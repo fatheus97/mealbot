@@ -38,7 +38,7 @@ sqlmodel[asyncio]==0.0.50
 SQLAlchemy[asyncio]~=2.1.9
 psycopg[binary,pool]~=3.3
 alembic~=1.19
-pydantic[email]~=2.13
+pydantic[email]~=2.14
 
 # For RAG features
 pgvector~=0.5
