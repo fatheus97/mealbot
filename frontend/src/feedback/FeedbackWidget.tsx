@@ -107,8 +107,11 @@ const bubble: CSSProperties = {
   width: 44,
   height: 44,
   borderRadius: "50%",
-  border: "1px solid #374151",
-  background: "#111827",
+  // The feedback accent (the pick outline and the form's Send use it too):
+  // a coloured dot reads on the dark page AND the light one, where a near-black
+  // one vanished into the dark theme. White on it is 6.3:1.
+  border: "2px solid #ffffff",
+  background: "#4f46e5",
   color: "#ffffff",
   display: "flex",
   alignItems: "center",
