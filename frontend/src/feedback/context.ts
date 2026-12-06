@@ -167,20 +167,37 @@ export function screenOf(el: Element | null, path: string = window.location.path
 const recentErrors: string[] = [];
 let installed = false;
 
+/** A URL's query and fragment can carry tokens (a reset link, a Stripe
+ *  session): an error message keeps only scheme, host and path (or the bare path). */
+export function stripUrlSecrets(message: string): string {
+  return message.replace(
+    /((?:\b[a-z][a-z0-9+.-]*:\/\/|(?<![\w/.])\/)[^\s?#'"<>)]*)[?#][^\s'"<>)]*/gi,
+    "$1",
+  );
+}
+
 function remember(message: string): void {
-  recentErrors.push(clip(message, MAX_ERROR));
+  recentErrors.push(clip(stripUrlSecrets(message), MAX_ERROR));
   if (recentErrors.length > MAX_ERRORS) recentErrors.shift();
+}
+
+// Module-level, so adding them again is a no-op (same function, same target):
+// a fresh arrow per install would record every error once per install.
+function onError(e: ErrorEvent): void {
+  remember(e.message || String(e.error));
+}
+
+function onRejection(e: PromiseRejectionEvent): void {
+  const reason: unknown = e.reason;
+  remember(reason instanceof Error ? `${reason.name}: ${reason.message}` : String(reason));
 }
 
 /** Start keeping the last few uncaught errors; once per page load. */
 export function installErrorCapture(target: Window = window): void {
   if (installed) return;
   installed = true;
-  target.addEventListener("error", (e) => remember(e.message || String(e.error)));
-  target.addEventListener("unhandledrejection", (e) => {
-    const reason: unknown = e.reason;
-    remember(reason instanceof Error ? `${reason.name}: ${reason.message}` : String(reason));
-  });
+  target.addEventListener("error", onError);
+  target.addEventListener("unhandledrejection", onRejection);
 }
 
 export function lastErrors(): string[] {
