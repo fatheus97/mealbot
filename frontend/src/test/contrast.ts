@@ -420,7 +420,7 @@ export interface UncoloredControl {
  * String CONTENTS are preserved, not blanked: the caller reads the quoted
  * `background` / `color` values out of this same text.
  */
-function stripComments(source: string): string {
+export function stripComments(source: string): string {
   const src = source.replace(/\r\n/g, '\n');
   const blank = (s: string) => s.replace(/[^\n]/g, ' ');
   let out = '';
