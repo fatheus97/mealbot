@@ -643,14 +643,14 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
   return (
     <section style={showForm ? { marginBottom: "2rem", borderTop: "2px solid #eee", paddingTop: "2rem" } : { marginBottom: "2rem" }}>
       {nothingToShow && empty}
-      {show !== "shopping" && <AllergenEditWarning
+      <AllergenEditWarning
         warnings={allergenWarnings}
         unchecked={editUnchecked}
         onDismiss={() => {
           setAllergenWarnings([]);
           setEditUnchecked(false);
         }}
-      />}
+      />
       <div hidden={!showForm}>
       <h2>{t("planner.heading")}</h2>
 
@@ -923,7 +923,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
 
       {/* Same adaptive-background problem as the tabs, and worse: plain `red`
           is 4.00:1 on white and 3.88:1 on #242424 — below AA in BOTH themes. */}
-      {(generatePlanMutation.isError || regenerateMutation.isError) && (
+      {generatePlanMutation.isError && (
         <div
           style={{
             color: PAGE_TEXT.error[scheme],
@@ -933,7 +933,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
           }}
         >
           <strong>{t("planner.errorPrefix")}</strong>{" "}
-          {(generatePlanMutation.error ?? regenerateMutation.error)?.message}
+          {generatePlanMutation.error?.message}
         </div>
       )}
       </div>
@@ -1030,9 +1030,11 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
               )}
             </div>
           </div>
-          {(unconfirmMutation.isError || reopenMutation.isError) && (
+          {/* Regenerate lives in this header, so its failure shows here: the
+              generate error box sits in the form, hidden on Today. */}
+          {(regenerateMutation.isError || unconfirmMutation.isError || reopenMutation.isError) && (
             <div role="alert" style={{ color: "#b91c1c", marginBottom: "1rem", padding: "0.5rem 0.75rem", backgroundColor: "#fef2f2", border: "1px solid #fecaca", borderRadius: "4px", fontSize: "0.9rem" }}>
-              {(unconfirmMutation.error ?? reopenMutation.error)?.message}
+              {(regenerateMutation.error ?? unconfirmMutation.error ?? reopenMutation.error)?.message}
             </div>
           )}
           {/* The expired-review dialog closes the moment the user answers, so a

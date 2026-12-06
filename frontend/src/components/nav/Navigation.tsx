@@ -14,6 +14,16 @@ import { T } from "../../theme/tokens";
  *  pinned to the bottom of a phone screen sits above it. */
 export const TAB_BAR_HEIGHT = 64;
 
+/** Bottom padding of a phone screen: the tab bar, plus room for the timer
+ *  bubble that floats 0.75rem above it (FloatingTimers), so the last line of a
+ *  screen can always be scrolled clear of both. */
+export const PHONE_BOTTOM_CLEARANCE = `calc(${TAB_BAR_HEIGHT}px + env(safe-area-inset-bottom) + 4.5rem)`;
+
+/** Desktop: the sidebar column and the whole frame's width. Anything fixed in
+ *  a bottom corner (the timer bubble) starts right of the sidebar. */
+export const SIDEBAR_WIDTH = 240;
+export const LAYOUT_MAX_WIDTH = 1240;
+
 /** Calendar and cookbook are sections of Plans. */
 function isActive(item: View, view: View): boolean {
   return item === "plans" ? view === "plans" || view === "calendar" || view === "cookbook" : item === view;
@@ -75,11 +85,12 @@ const ICONS: Record<"today" | "plans" | "new" | "fridge" | "shopping" | "account
   ),
 };
 
+/** The page's one h1: each layout renders exactly one Wordmark. */
 export function Wordmark() {
   return (
-    <span style={{ fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", fontSize: 17, color: T.fg }}>
+    <h1 style={{ margin: 0, lineHeight: 1.2, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", fontSize: 17, color: T.fg }}>
       Mealbot
-    </span>
+    </h1>
   );
 }
 
@@ -257,6 +268,9 @@ export function PlanSections({ view }: { view: View }) {
               padding: "0 0.5rem",
               border: "none",
               borderRadius: 0,
+              // Inside the button: the nav's overflow:hidden would clip a ring
+              // drawn outside it.
+              outlineOffset: -3,
               background: active ? T.fg : T.surface,
               color: active ? T.bg : T.fg,
               fontWeight: active ? 600 : 500,
@@ -319,6 +333,8 @@ export function Sidebar({ view, top, onOpenAdmin }: { view: View; top: string; o
         alignSelf: "start",
         height: `calc(100vh - ${top})`,
         boxSizing: "border-box",
+        // A short viewport (a phone on its side) must still reach Account.
+        overflowY: "auto",
         display: "flex",
         flexDirection: "column",
         gap: "1rem",

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { setMobileViewport } from "./test/media";
 import type { ReactNode } from "react";
 
@@ -235,5 +235,73 @@ describe("MainLayout screens", () => {
     expect(screen.getByText("AUTHBAR")).toBeVisible();
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
     expect(screen.queryByText(/^PLANNER:/)).not.toBeInTheDocument();
+  });
+
+  it("has one top-level heading, logged in on either layout and logged out", () => {
+    const { unmount } = render(<App />);
+    expect(screen.getAllByRole("heading", { level: 1, name: /mealbot/i })).toHaveLength(1);
+    unmount();
+    setMobileViewport(true);
+    const phone = render(<App />);
+    expect(screen.getAllByRole("heading", { level: 1, name: /mealbot/i })).toHaveLength(1);
+    phone.unmount();
+    mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true, isDemo: false };
+    render(<App />);
+    expect(screen.getAllByRole("heading", { level: 1, name: /mealbot/i })).toHaveLength(1);
+  });
+
+  it("keeps every screen mounted when the window crosses the phone breakpoint", () => {
+    // A phone rotated to landscape is a desktop layout. Only the navigation
+    // may change: the same planner node means nothing below it remounted, so
+    // a generation in flight or an open cook mode survives the turn.
+    const { rerender } = render(<App />);
+    const planner = screen.getByText(/^PLANNER:/);
+    setMobileViewport(true);
+    rerender(<App />);
+    expect(screen.getByRole("navigation", { name: "Plan sections", hidden: true })).toBeInTheDocument();
+    expect(screen.getByText(/^PLANNER:/)).toBe(planner);
+    setMobileViewport(false);
+    rerender(<App />);
+    expect(screen.getByText(/^PLANNER:/)).toBe(planner);
+  });
+
+  it("a calendar opened from Plans closes with one step back, leaving no second Plans entry", async () => {
+    window.history.replaceState(null, "", "/app/fridge");
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Meal plans" }));
+    fireEvent.click(screen.getByRole("button", { name: "Calendar" }));
+    fireEvent.click(screen.getByText("CLOSE_CALENDAR"));
+    // A second close before popstate lands must not step back twice.
+    fireEvent.click(screen.getByText("CLOSE_CALENDAR"));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "calendar stub" })).not.toBeInTheDocument());
+    expect(window.location.pathname).toBe("/app/plans");
+    expect(screen.getByText("OPEN_PLAN_7")).toBeVisible();
+    // One Back now leaves Plans: there is no duplicate Plans entry under it.
+    window.history.back();
+    await waitFor(() => expect(window.location.pathname).toBe("/app/fridge"));
+    expect(screen.getByText("FRIDGE")).toBeVisible();
+  });
+
+  it("a logout leaves the screen it happened on, so the next login opens on Today", () => {
+    window.history.replaceState(null, "", "/app/settings");
+    const { rerender } = render(<App />);
+    expect(screen.getByText("AUTHBAR")).toBeVisible();
+    mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true, isDemo: false };
+    rerender(<App />);
+    expect(window.location.pathname).toBe("/app");
+    mockAuth = { userId: 2, isAdmin: false, onboardingCompleted: true, isDemo: false };
+    rerender(<App />);
+    expect(screen.getByText("PLANNER:plan:none")).toBeVisible();
+  });
+
+  it("a login keeps the screen a reload or a link opened on", () => {
+    // null -> user is the profile resolving, not a session ending.
+    window.history.replaceState(null, "", "/app/fridge");
+    mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true, isDemo: false };
+    const { rerender } = render(<App />);
+    mockAuth = { userId: 1, isAdmin: false, onboardingCompleted: true, isDemo: false };
+    rerender(<App />);
+    expect(window.location.pathname).toBe("/app/fridge");
+    expect(screen.getByText("FRIDGE")).toBeVisible();
   });
 });

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { CookTimerProvider } from "./contexts/CookTimerContext";
 import { FloatingTimers } from "./components/recipe/FloatingTimers";
@@ -24,8 +24,17 @@ import { VerifyEmailHandler } from "./components/auth/VerifyEmailHandler";
 import { InviteRegisterModal } from "./components/InviteRegisterModal";
 import { PlanCalendar } from "./components/PlanCalendar";
 import { CookbookModal } from "./components/CookbookModal";
-import { PlanSections, Sidebar, TAB_BAR_HEIGHT, TabBar, TopBar, Wordmark } from "./components/nav/Navigation";
-import { currentView, navigate, useView, type View } from "./navigation/view";
+import {
+  LAYOUT_MAX_WIDTH,
+  PHONE_BOTTOM_CLEARANCE,
+  PlanSections,
+  SIDEBAR_WIDTH,
+  Sidebar,
+  TabBar,
+  TopBar,
+  Wordmark,
+} from "./components/nav/Navigation";
+import { cameFrom, currentView, navigate, useView, type View } from "./navigation/view";
 import { T } from "./theme/tokens";
 import { useI18n } from "./i18n";
 import type { MealPlanResponse, MealPlanSummary } from "./types";
@@ -89,9 +98,24 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
     navigate("today");
   };
   // The calendar calls onOpenPlan and THEN onClose: by then the screen is
-  // Today, and closing must not send it back to Plans.
+  // Today, and closing must not send it back to Plans. Opened from Plans, close
+  // steps BACK, so the section leaves no second Plans entry for Back to land
+  // on; a deep link has nothing in-app to step back to, so it is replaced.
+  // `leaving` absorbs a second close before popstate arrives (it is async),
+  // which would otherwise step back twice.
+  const leaving = useRef(false);
+  useEffect(() => {
+    leaving.current = false;
+  }, [view]);
   const closePlansSection = () => {
-    if (currentView() === "calendar" || currentView() === "cookbook") navigate("plans", { replace: true });
+    const current = currentView();
+    if (current !== "calendar" && current !== "cookbook") return;
+    if (cameFrom() !== "plans") {
+      navigate("plans", { replace: true });
+    } else if (!leaving.current) {
+      leaving.current = true;
+      window.history.back();
+    }
   };
 
   const banners = (
@@ -163,24 +187,31 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
     </>
   );
 
-  if (isMobile) {
-    return (
-      <div
-        style={{
-          padding: `calc(${DEMO_BANNER_HEIGHT} + 8px) 0.75rem calc(${TAB_BAR_HEIGHT}px + env(safe-area-inset-bottom) + 1.5rem)`,
-        }}
-      >
-        <TopBar view={view} onOpenAdmin={onOpenAdmin} />
-        {screens}
-        <TabBar view={view} />
-      </div>
-    );
-  }
-
+  // ONE tree for both layouts: the screens always sit in the same <main> at
+  // the same position, so crossing 640px (a phone rotated, a window resized)
+  // only swaps the navigation around them. Two returns would differ in that
+  // slot and remount every screen, losing a generation in flight.
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "240px minmax(0, 1fr)", maxWidth: 1240, margin: "0 auto", paddingTop: DEMO_BANNER_HEIGHT }}>
-      <Sidebar view={view} top={DEMO_BANNER_HEIGHT} onOpenAdmin={onOpenAdmin} />
-      <main style={{ minWidth: 0, maxWidth: 960, padding: "2rem 2rem 3rem" }}>{screens}</main>
+    <div
+      style={
+        isMobile
+          ? { padding: `calc(${DEMO_BANNER_HEIGHT} + 8px) 0.75rem ${PHONE_BOTTOM_CLEARANCE}` }
+          : {
+              display: "grid",
+              gridTemplateColumns: `${SIDEBAR_WIDTH}px minmax(0, 1fr)`,
+              maxWidth: LAYOUT_MAX_WIDTH,
+              margin: "0 auto",
+              paddingTop: DEMO_BANNER_HEIGHT,
+            }
+      }
+    >
+      {isMobile ? (
+        <TopBar view={view} onOpenAdmin={onOpenAdmin} />
+      ) : (
+        <Sidebar view={view} top={DEMO_BANNER_HEIGHT} onOpenAdmin={onOpenAdmin} />
+      )}
+      <main style={isMobile ? undefined : { minWidth: 0, maxWidth: 960, padding: "2rem 2rem 3rem" }}>{screens}</main>
+      {isMobile && <TabBar view={view} />}
     </div>
   );
 }
@@ -199,6 +230,16 @@ function AuthRoot() {
     setSeenUserId(userId);
     setView("main");
   }
+  // The screen lives in the URL, outside the userId-keyed remount, so a session
+  // that ends (logout, forced logout, a switch) would hand its screen, or an
+  // open calendar, to the next one. Not on null -> user: a reload or deep link
+  // keeps its screen while the profile resolves. An effect, not the render
+  // block above: navigate() re-renders other components.
+  const sessionUser = useRef(userId);
+  useEffect(() => {
+    if (sessionUser.current !== null && userId !== sessionUser.current) navigate("today", { replace: true });
+    sessionUser.current = userId;
+  }, [userId]);
   // The `&& isAdmin` guard also means a logout (isAdmin → false) drops out of the
   // admin view immediately.
   if (view === "admin" && isAdmin) {

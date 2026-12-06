@@ -56,15 +56,28 @@ export function currentView(): View {
   return viewFromPath(window.location.pathname);
 }
 
+/** Calendar and cookbook open over the Plans list, which keeps its scroll. */
+const OVERLAYS: View[] = ["calendar", "cookbook"];
+
 /** Go to a screen. Query strings are dropped: the one-shot links
  *  (`?verify_token=` and the rest) are read and stripped on load. */
 export function navigate(view: View, { replace = false }: { replace?: boolean } = {}): void {
-  if (currentView() === view && !replace) return;
+  const from = currentView();
+  if (from === view && !replace) return;
   const path = pathFor(view);
   if (replace) window.history.replaceState(null, "", path);
-  else window.history.pushState(null, "", path);
-  window.scrollTo(0, 0);
+  else window.history.pushState({ from }, "", path);
+  if (!OVERLAYS.includes(view)) window.scrollTo(0, 0);
   for (const listener of listeners) listener();
+}
+
+/** The screen this history entry was pushed from, or null when the app did
+ *  not push it (a deep link, a reload of a replaced entry, cook mode's own). */
+export function cameFrom(): View | null {
+  const state: unknown = window.history.state;
+  if (typeof state !== "object" || state === null || !("from" in state)) return null;
+  const from = (state as { from: unknown }).from;
+  return typeof from === "string" && from in PATHS ? (from as View) : null;
 }
 
 export function useView(): View {

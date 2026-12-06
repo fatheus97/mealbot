@@ -2405,4 +2405,31 @@ describe('MealPlanner screens (the show prop)', () => {
     rerender(<MealPlanner show="all" />);
     expect(screen.getByRole('spinbutton', { name: /days/i })).toBe(days);
   });
+
+  it('shows a failed regenerate on Today, where its button is', async () => {
+    // The generate error box sits in the form, which Today hides. Regenerate
+    // is for a plan generated here and not confirmed yet (an opened plan is
+    // confirmed), so generate it on New, then move to Today.
+    loginUser();
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return Promise.resolve(okEmpty());
+      if (url.endsWith('/regenerate')) {
+        return Promise.resolve({
+          ok: false,
+          status: 500,
+          json: () => Promise.resolve({ detail: 'Regeneration broke' }),
+          text: () => Promise.resolve('{"detail":"Regeneration broke"}'),
+        } as unknown as Response);
+      }
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(plan) } as unknown as Response);
+    });
+    usePreferencesStore.setState({ mode: 'plan_ahead' });
+    const { rerender } = render(<MealPlanner show="all" />, { wrapper: createWrapper() });
+    await userEvent.click(screen.getByRole('button', { name: /generate plan/i }));
+    await screen.findByText('Screen Soup');
+    rerender(<MealPlanner show="plan" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Lock' }));
+    await userEvent.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
+    expect(await screen.findByText(/Regeneration broke/)).toBeVisible();
+  });
 });
