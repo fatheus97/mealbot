@@ -70,6 +70,20 @@ describe("PickLayer", () => {
     expect(keyListener).not.toHaveBeenCalled();
   });
 
+  it("keeps keys from a dialog that starts listening on window mid-pick", () => {
+    // ConfirmDialog, PaywallModal and InfoHint listen on window in the capture
+    // phase, which runs before anything on document (#676 review).
+    const { target } = setup();
+    const late = vi.fn();
+    window.addEventListener("keydown", late, true);
+    try {
+      fireEvent.keyDown(target, { key: "Enter" });
+      expect(late).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener("keydown", late, true);
+    }
+  });
+
   it("turns a drag into an area", () => {
     const { target, onPicked } = setup();
 

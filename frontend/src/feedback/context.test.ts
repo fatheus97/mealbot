@@ -58,6 +58,16 @@ describe("describeElement", () => {
     expect(describeElement(input).description).toBe('field "•••"');
   });
 
+  it("never reads typed text from inside a picked section either", () => {
+    // React keeps a controlled textarea's child text equal to what was typed,
+    // so a plain textContent of the section would read the notes (#676 review).
+    mount(`<section id="s"><h3>Notes</h3><textarea>peanut allergy</textarea>
+      <div contenteditable="true">me@example.com</div><select><option>Vegan</option></select></section>`);
+    const d = describeElement(document.getElementById("s")!);
+    expect(d.description).toContain("Notes");
+    expect(d.description).not.toMatch(/peanut|example|Vegan/);
+  });
+
   it("leaves a select's options out of its wrapping label", () => {
     mount(`<label id="l">Diet <select id="s"><option>Vegan</option></select></label>`);
     expect(describeElement(document.getElementById("s")!).description).toBe('dropdown "Diet"');

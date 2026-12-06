@@ -35,16 +35,16 @@ function stopOnly(e: Event): void {
 /** The click that follows a pick's mouseup must not reach the page either: it
  *  would press the very button the user pointed at. Spendlik's rule, learned
  *  the hard way there (a pick moved a deal to its next state). */
-function swallowNextClick(doc: Document): void {
+function swallowNextClick(): void {
   const remove = (): void => {
-    doc.removeEventListener("click", handler, true);
+    window.removeEventListener("click", handler, true);
     window.clearTimeout(timer);
   };
   const handler = (e: Event): void => {
     swallow(e);
     remove();
   };
-  doc.addEventListener("click", handler, true);
+  window.addEventListener("click", handler, true);
   const timer = window.setTimeout(remove, TRAILING_CLICK_MS);
 }
 
@@ -70,8 +70,8 @@ interface Rect { left: number; top: number; width: number; height: number }
  * Pick mode: the page goes inert, the element under the pointer is outlined,
  * a click picks it and a drag picks an area. Esc or Cancel leaves; "Report
  * without pointing" skips straight to the form. Nothing on the page fires
- * while this is open: every click, key and submit aimed at it is swallowed in
- * the capture phase, so the app's own handlers never see them.
+ * while this is open: every click, key and submit aimed at it is swallowed at
+ * the start of the capture phase, so the app's own handlers never see them.
  */
 export function PickLayer({
   onPicked,
@@ -145,24 +145,30 @@ export function PickLayer({
         const r = element?.getBoundingClientRect();
         area = r ? toArea(r.left, r.top, r.width, r.height) : null;
       }
-      swallowNextClick(doc);
+      swallowNextClick();
       onPicked({ element, area });
     };
 
-    for (const name of SWALLOWED) doc.addEventListener(name, swallow, true);
-    for (const name of STOPPED) doc.addEventListener(name, stopOnly, true);
-    doc.addEventListener("keydown", onKey, true);
-    doc.addEventListener("mousemove", onMove, true);
-    doc.addEventListener("mousedown", onDown, true);
-    doc.addEventListener("mouseup", onUp, true);
+    // On window, the first stop of the capture phase: the app's dialogs listen
+    // for keys on window too (ConfirmDialog, PaywallModal, InfoHint), and one
+    // that opens mid-pick would otherwise hear the keys first. A listener that
+    // was registered on window BEFORE pick mode still runs first; none can be
+    // open then, since the bubble sits under every dialog.
+    const win = window;
+    for (const name of SWALLOWED) win.addEventListener(name, swallow, true);
+    for (const name of STOPPED) win.addEventListener(name, stopOnly, true);
+    win.addEventListener("keydown", onKey, true);
+    win.addEventListener("mousemove", onMove, true);
+    win.addEventListener("mousedown", onDown, true);
+    win.addEventListener("mouseup", onUp, true);
     return () => {
       root.style.cursor = cursor;
-      for (const name of SWALLOWED) doc.removeEventListener(name, swallow, true);
-      for (const name of STOPPED) doc.removeEventListener(name, stopOnly, true);
-      doc.removeEventListener("keydown", onKey, true);
-      doc.removeEventListener("mousemove", onMove, true);
-      doc.removeEventListener("mousedown", onDown, true);
-      doc.removeEventListener("mouseup", onUp, true);
+      for (const name of SWALLOWED) win.removeEventListener(name, swallow, true);
+      for (const name of STOPPED) win.removeEventListener(name, stopOnly, true);
+      win.removeEventListener("keydown", onKey, true);
+      win.removeEventListener("mousemove", onMove, true);
+      win.removeEventListener("mousedown", onDown, true);
+      win.removeEventListener("mouseup", onUp, true);
     };
   }, [onPicked, onCancel]);
 
