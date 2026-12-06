@@ -76,6 +76,7 @@ describe("FeedbackModal", () => {
         kind: "feature",
         message: "Please add a weekly shopping list export.",
         page: "settings",
+        context: null,
         screenshot_base64: null,
         screenshot_content_type: null,
       }),

@@ -15,6 +15,7 @@ import { RestockDialog } from "./components/RestockDialog";
 import { RestockPrompt } from "./components/RestockPrompt";
 import { CookbookFab } from "./components/CookbookFab";
 import { CalendarFab } from "./components/CalendarFab";
+import { FeedbackWidget } from "./feedback/FeedbackWidget";
 import { AdminDashboard } from "./components/admin/AdminDashboard";
 import { SubscriptionBanner } from "./components/billing/SubscriptionBanner";
 import { PaywallModal } from "./components/billing/PaywallModal";
@@ -109,6 +110,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       {userId && (
         <CalendarFab onOpenPlan={(plan, summary) => setOpenedPlan({ plan, summary })} />
       )}
+      {userId && <FeedbackWidget />}
     </div>
   );
 }

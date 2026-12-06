@@ -4,12 +4,18 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import './index.css'
 import App from './App.tsx'
 import { syncDocumentLang } from './i18n/documentLang'
+import { installErrorCapture } from './feedback/context'
 
 // app.html ships `<html lang="en">`; keep the attribute honest once a locale is
 // chosen. Not cosmetic — a screen reader picks its pronunciation rules from it,
 // so Czech text under lang="en" is read out with English phonetics. Wired here
 // rather than in a component because it is app bootstrap, not rendering.
 syncDocumentLang()
+
+// The last few uncaught errors ride along with a feedback report, so a "it
+// broke" message arrives with what broke. Installed before render so an error
+// during the first render is kept too.
+installErrorCapture()
 
 // Define a stable client with pragmatic cache boundaries
 const queryClient = new QueryClient({

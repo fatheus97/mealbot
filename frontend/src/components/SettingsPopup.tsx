@@ -5,6 +5,7 @@ import { PreferencesForm } from "./PreferencesForm";
 import type { PreferencesFormValues } from "./PreferencesForm";
 import { PantryStaples } from "./PantryStaples";
 import { FeedbackModal } from "./FeedbackModal";
+import { buildContext } from "../feedback/context";
 import { ChangeEmailModal } from "./auth/ChangeEmailModal";
 import { ChangePasswordModal } from "./auth/ChangePasswordModal";
 import { DeleteAccountModal } from "./auth/DeleteAccountModal";
@@ -20,8 +21,8 @@ interface SettingsPopupProps {
 }
 
 export function SettingsPopup({ onClose }: SettingsPopupProps) {
-  const { userId, email, isDemo } = useAuth();
-  const { t } = useI18n();
+  const { userId, email, isDemo, canSendFeedback } = useAuth();
+  const { t, locale } = useI18n();
   const { data: profile, isLoading } = useUserProfile(userId);
   const mutation = useUpdateUserProfile();
   // The KEY, not the sentence: an error already translated cannot follow a
@@ -347,8 +348,9 @@ export function SettingsPopup({ onClose }: SettingsPopupProps) {
 
       <HealthConsentSettings />
 
-      {/* Feedback entry point — a low-friction way for any logged-in user to report
-          a bug or request a feature. Opens above this popup (higher z-index). */}
+      {/* Feedback entry point, for whoever the bubble shows for (canSendFeedback:
+          the server's FEEDBACK_AUDIENCE). Opens above this popup (higher z-index). */}
+      {canSendFeedback && (
       <div
         style={{
           marginTop: "1.25rem",
@@ -381,10 +383,15 @@ export function SettingsPopup({ onClose }: SettingsPopupProps) {
           text={t("settings.feedbackHintText")}
         />
       </div>
+      )}
     </div>
     </div>
     {showFeedback && (
-      <FeedbackModal page="settings" onClose={() => setShowFeedback(false)} />
+      <FeedbackModal
+        page="settings"
+        context={buildContext(null, locale)}
+        onClose={() => setShowFeedback(false)}
+      />
     )}
     {showChangeEmail && (
       <ChangeEmailModal onClose={() => setShowChangeEmail(false)} />
