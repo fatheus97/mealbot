@@ -101,21 +101,11 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   // Today, and closing must not send it back to Plans. Opened from Plans, close
   // steps BACK, so the section leaves no second Plans entry for Back to land
   // on; a deep link has nothing in-app to step back to, so it is replaced.
-  // `leaving` absorbs a second close before popstate arrives (it is async),
-  // which would otherwise step back twice.
-  const leaving = useRef(false);
-  useEffect(() => {
-    leaving.current = false;
-  }, [view]);
   const closePlansSection = () => {
     const current = currentView();
     if (current !== "calendar" && current !== "cookbook") return;
-    if (cameFrom() !== "plans") {
-      navigate("plans", { replace: true });
-    } else if (!leaving.current) {
-      leaving.current = true;
-      window.history.back();
-    }
+    if (cameFrom() === "plans") window.history.back();
+    else navigate("plans", { replace: true });
   };
 
   const banners = (

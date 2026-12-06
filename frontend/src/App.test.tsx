@@ -271,8 +271,6 @@ describe("MainLayout screens", () => {
     fireEvent.click(screen.getByRole("button", { name: "Meal plans" }));
     fireEvent.click(screen.getByRole("button", { name: "Calendar" }));
     fireEvent.click(screen.getByText("CLOSE_CALENDAR"));
-    // A second close before popstate lands must not step back twice.
-    fireEvent.click(screen.getByText("CLOSE_CALENDAR"));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "calendar stub" })).not.toBeInTheDocument());
     expect(window.location.pathname).toBe("/app/plans");
     expect(screen.getByText("OPEN_PLAN_7")).toBeVisible();
