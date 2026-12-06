@@ -149,6 +149,7 @@ ErrorKey = Literal[
     # ── Feedback (app/api/feedback.py) ─────────────────────────────────────
     "feedback_disabled",
     "feedback_demo_blocked",
+    "feedback_paying_only",
     "feedback_duplicate",
     "feedback_too_many_open",
     "feedback_too_short",  # $min_len
@@ -382,6 +383,7 @@ _EN: Final[dict[str, str]] = {
     "feedback_demo_blocked": (
         "Demo accounts can't submit feedback. Please create an account."
     ),
+    "feedback_paying_only": "Right now only subscribers can send feedback.",
     "feedback_duplicate": "You've already sent this — thanks, we have it.",
     "feedback_too_many_open": (
         "You have several open reports already. Please wait for those to be "
@@ -667,6 +669,7 @@ _CS: Final[dict[str, str]] = {
     "feedback_demo_blocked": (
         "Z demo účtu nelze posílat zpětnou vazbu. Založte si prosím účet."
     ),
+    "feedback_paying_only": "Zpětnou vazbu teď mohou posílat jen předplatitelé.",
     "feedback_duplicate": "Tohle už jste nám poslali — díky, máme to.",
     "feedback_too_many_open": (
         "Máte už několik otevřených hlášení. Počkejte prosím, než je "

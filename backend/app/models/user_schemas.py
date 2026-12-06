@@ -341,6 +341,9 @@ class UserRead(UserBase):
     # Settings offers to withdraw whatever is recorded.
     health_consent: bool = False
     health_consent_at: datetime | None = None
+    # Whether the feedback widget shows: feedback is on and the user is in the
+    # FEEDBACK_AUDIENCE. The submit endpoint's 403 stays the backstop.
+    can_send_feedback: bool = False
 
 
 def user_to_read(
@@ -354,6 +357,8 @@ def user_to_read(
     # Local import: keeps the schemas layer free of a module-load dependency on
     # the services layer, and is_entitled is the one source of truth for the
     # entitlement rule (billing-off / admin / demo bypass all live there).
+    from app.core.config import settings
+    from app.services.feedback_intake import may_send_feedback
     from app.services.health_consent import has_health_consent
     from app.services.stripe_service import is_entitled
 
@@ -392,6 +397,7 @@ def user_to_read(
         # Raw, even for an older consent text: Settings must offer withdrawal
         # of any consent on record, not only of a current one.
         health_consent_at=u.health_consent_at,
+        can_send_feedback=settings.feedback_enabled and may_send_feedback(u),
     )
 
 class UserUpdate(SQLModel):

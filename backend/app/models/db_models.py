@@ -1357,6 +1357,9 @@ class FeedbackReport(SQLModel, table=True):
     # services.feedback_ticket — see that module's PII note.
     screenshot_base64: str | None = Field(default=None)
     screenshot_content_type: str | None = Field(default=None)
+    # FeedbackContext as JSON text (like triage_json): where on the screen the
+    # report was made. Validated on the way in, re-validated on every read.
+    context_json: str | None = Field(default=None)
     # Moderation lifecycle: "new" (unmoderated) | "reviewing" | "accepted" |
     # "rejected" | "spam". Loose str (not an enum column) so a new state needs no
     # migration; allowed transitions are enforced in the admin API. This tracks the
