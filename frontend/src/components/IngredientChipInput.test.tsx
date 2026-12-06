@@ -25,7 +25,7 @@ function Harness({
 }
 
 describe("IngredientChipInput", () => {
-  it("keeps the browser focus ring on its field (the only focus indicator)", () => {
+  it("does not switch off the browser focus ring inline on its field", () => {
     render(<Harness suggestions={[]} />);
     expect(screen.getByRole("textbox").style.outline).toBe("");
   });
