@@ -245,7 +245,7 @@ describe('every inline background/foreground pair in the app', () => {
     const failing = pairs
       .map((p) => ({ ...p, ...checkText(p.fg, p.bg, p.px, p.bold ? 700 : 400) }))
       .filter((p) => !p.passes)
-      .map((p) => `${p.file}:${p.line} ${p.fg} on ${p.bg} = ${p.ratio}:1 (needs ${p.floor})`);
+      .map((p) => `${p.file}:${p.line}${p.scheme ? ` [${p.scheme}]` : ''} ${p.fg} on ${p.bg} = ${p.ratio}:1 (needs ${p.floor})`);
     expect(failing).toEqual([]);
   });
 });
@@ -409,6 +409,31 @@ describe('findInlineColorPairs spellings', () => {
     expect(pair(`  cooked: { bg: "#dcfce7", text: "#166534" },`)).toEqual(['#166534|#dcfce7']);
     // …and the two admin StatusBadge maps spell it this way.
     expect(pair(`  open: { bg: "#dbeafe", fg: "#1d4ed8" },`)).toEqual(['#1d4ed8|#dbeafe']);
+  });
+
+  it('reads theme tokens, checking each pair as it renders in BOTH schemes', () => {
+    // The new look's colours are `T.key` references, not quoted literals. A
+    // scan that only reads literals would go quiet on every migrated screen.
+    const both = (src: string) =>
+      findInlineColorPairs(src, 'x.tsx').map((p) => `${p.scheme}:${p.fg}|${p.bg}`);
+    expect(both(`<div style={{ background: T.surface, color: T.fg }} />`)).toEqual([
+      'light:#1c1b1b|#f9f7f4',
+      'dark:#efece8|#1e1d1b',
+    ]);
+    // A token string in quotes, and a token beside a literal, resolve too.
+    expect(both(`<p style={{ background: "#ffffff", color: "var(--fg-muted)" }} />`)).toEqual([
+      'light:#57534e|#ffffff',
+      'dark:#aba59d|#ffffff',
+    ]);
+    // An unknown name is not a colour: no pair, rather than a made-up value.
+    expect(both(`<p style={{ background: T.nope, color: T.fg }} />`)).toEqual([]);
+  });
+
+  it('fails a token pair that only breaks in one scheme (negative control)', () => {
+    // fgMuted on primary is unreadable; the guard must say so for real tokens.
+    const failing = findInlineColorPairs(`<b style={{ background: T.primary, color: T.fgMuted }} />`, 'x.tsx')
+      .filter((p) => !checkText(p.fg, p.bg, p.px).passes);
+    expect(failing.length).toBeGreaterThan(0);
   });
 
   it('does not match a longer identifier that merely ends in a keyword', () => {
