@@ -1,10 +1,7 @@
 {
-  "App.tsx": 4,
   "components/AuthBar.tsx": 8,
-  "components/CalendarFab.tsx": 1,
   "components/ConfirmDialog.tsx": 8,
   "components/CookNowForm.tsx": 17,
-  "components/CookbookFab.tsx": 3,
   "components/CookbookModal.tsx": 53,
   "components/DayLayoutEditor.tsx": 13,
   "components/DemoBanner.tsx": 1,

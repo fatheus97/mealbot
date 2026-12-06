@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { ModalShell } from "./ModalShell";
 import { setMobileViewport } from "../test/test-utils";
+import { navigate, useView } from "../navigation/view";
 
 afterEach(() => {
   // A lockBodyScroll test could leave body.overflow set if an assertion threw
@@ -133,5 +134,35 @@ describe("ModalShell", () => {
     expect(mob.style.position).toBe("fixed");
     expect(mob.style.padding).toBe("0px");
     expect(mob.style.top).toBe("0px");
+  });
+
+  it("lets go of the scroll lock and Escape while Back hides its screen", () => {
+    // App keeps every screen mounted, so a modal open on Account survives a
+    // Back to Today, invisible. It must not freeze Today's scrolling or close
+    // on an Escape meant for Today; back on Account it takes both again.
+    const onClose = vi.fn();
+    function AccountScreen() {
+      const view = useView();
+      return (
+        <div hidden={view !== "account"}>
+          <ModalShell onClose={onClose} ariaLabel="Feedback">
+            <div>form</div>
+          </ModalShell>
+        </div>
+      );
+    }
+    window.history.replaceState(null, "", "/app/settings");
+    render(<AccountScreen />);
+    expect(document.body.style.overflow).toBe("hidden");
+
+    act(() => navigate("today"));
+    expect(document.body.style.overflow).toBe("");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => navigate("account"));
+    expect(document.body.style.overflow).toBe("hidden");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

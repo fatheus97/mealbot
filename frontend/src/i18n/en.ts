@@ -1120,7 +1120,7 @@ export const en = {
   "plans.summary": "{days}d / {meals} meals / {people}p",
   "plans.statusCount": "{status} ({cooked}/{total})",
   "plans.loading": "Loading plans...",
-  "plans.empty": "No plans yet. Generate one below to get started.",
+  "plans.empty": "No plans yet. Make your first one under New.",
   "plans.open": "Open",
   "plans.opening": "Loading...",
   "plans.delete": "Delete",
@@ -1153,9 +1153,21 @@ export const en = {
   "calendar.openingPlan": "Opening…",
   "calendar.rescheduleFailed": "Couldn't reschedule that plan. Please try again.",
 
-  // ─── Floating action buttons ──────────────────────────────────────────────
-  "fab.openCookbook": "Open cookbook",
-  "fab.openCalendar": "Open calendar",
+  // ─── Navigation (screens) ─────────────────────────────────────────────────
+  "nav.main": "Main navigation",
+  "nav.today": "Today",
+  "nav.plans": "Plans",
+  "nav.new": "New",
+  "nav.newMeal": "New meal",
+  "nav.fridge": "Fridge",
+  "nav.shopping": "Shopping",
+  "nav.planSections": "Plan sections",
+  "nav.mealPlans": "Meal plans",
+  "nav.calendar": "Calendar",
+  "nav.cookbook": "Cookbook",
+  "nav.account": "Account and settings",
+  "nav.todayEmpty": "No plan is open. Open one of your plans, or make a new one.",
+  "nav.shoppingEmpty": "A shopping list belongs to a plan. Open or make one to see its list.",
 
   // ─── Cookbook ─────────────────────────────────────────────────────────────
   "cookbook.title": "Cookbook",
