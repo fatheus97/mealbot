@@ -161,6 +161,10 @@ quote-aware, reads `background`/`backgroundColor`/`bg` × `color`/`text`/`fg`),
 colour → UA `buttontext`), `findKeywordColors` (bare `red`/`green`/… with no
 background to pair against), and constants asserted against `THEME`.
 **Still blind to ancestor `opacity`** — only the browser pass catches that.
+**Also blind to a colour chosen at runtime**: a ternary (`ok ? T.fg : T.bg`), a
+template literal or `color-mix()` is skipped, not guessed (which branches go
+together is runtime state; a contrast test pins the gap). As screens move to
+tokens, give each state its own style object, which the scan reads.
 That scan has been holed five times and each hole reported GREEN over a live
 failure, so: **patching the trigger that bit you is not fixing the class.**
 `https://` → lookbehind → protocol-relative `//cdn…` still slipped through →
