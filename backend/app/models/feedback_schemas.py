@@ -17,10 +17,19 @@ reference one source of truth without a models→core→models import cycle.
 import base64
 import binascii
 import logging
+import re
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 from app.core.feedback_gate import MESSAGE_MAX_LEN, PAGE_MAX_LEN
 
@@ -122,7 +131,18 @@ def _reject_oversized_dimensions(content_type: str, decoded: bytes) -> None:
 
 logger = logging.getLogger(__name__)
 
-ContextText = Annotated[str, Field(max_length=200)]
+# Text read off the screen can carry an email address (the "logged in as" line,
+# a household member's address). It is masked before it is stored, so it never
+# reaches the admin view as context or the issue tracker, which names the
+# reporter only by user_id.
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+
+def _mask_emails(text: str) -> str:
+    return _EMAIL.sub("•••", text)
+
+
+ContextText = Annotated[str, Field(max_length=200), AfterValidator(_mask_emails)]
 
 
 class FeedbackElement(BaseModel):
@@ -133,7 +153,7 @@ class FeedbackElement(BaseModel):
 
     tag: str = Field(max_length=30, pattern=r"^[a-z][a-z0-9-]*$")
     description: ContextText
-    selector: str = Field(max_length=400)
+    selector: Annotated[str, Field(max_length=400), AfterValidator(_mask_emails)]
 
 
 class FeedbackArea(BaseModel):
@@ -161,7 +181,9 @@ class FeedbackContext(BaseModel):
     language: Literal["en", "cs"]
     app_version: str | None = Field(default=None, max_length=40, pattern=r"^[0-9A-Za-z._-]+$")
     # The last few errors the page logged, the fastest clue to a bug.
-    errors: list[Annotated[str, Field(max_length=280)]] = Field(default_factory=list, max_length=5)
+    errors: list[Annotated[str, Field(max_length=280), AfterValidator(_mask_emails)]] = Field(
+        default_factory=list, max_length=5
+    )
 
 
 def parse_context(context_json: str | None) -> FeedbackContext | None:

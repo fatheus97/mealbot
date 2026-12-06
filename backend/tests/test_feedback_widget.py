@@ -172,6 +172,24 @@ class TestContext:
         assert resp.status_code == 422
         assert (await db_session.execute(select(FeedbackReport))).first() is None
 
+    async def test_email_addresses_read_off_the_screen_are_masked(
+        self, client: AsyncClient, db_session: AsyncSession
+    ) -> None:
+        context = _CONTEXT | {
+            "heading": "Logged in as jana.novak+test@example.co.uk",
+            "element": _CONTEXT["element"] | {"description": 'text "a@b.cz"',
+                                             "selector": 'li[data-member="x.y@mail.com"]'},
+            "errors": ["fetch failed for user z@z.io"],
+        }
+        assert (await client.post("/api/feedback", json=_GOOD | {"context": context})).status_code == 201
+        row = (await db_session.execute(select(FeedbackReport))).scalar_one()
+        assert row.context_json is not None
+        assert "@" not in row.context_json
+        stored = parse_context(row.context_json)
+        assert stored is not None
+        assert stored.heading == "Logged in as •••"
+        assert stored.errors == ["fetch failed for user •••"]
+
     def test_an_unreadable_stored_blob_reads_as_none(self) -> None:
         assert parse_context('{"viewport_width": "wide"}') is None
         assert parse_context("not json") is None
