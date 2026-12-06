@@ -79,6 +79,8 @@ h1 { margin: 6px 0 12px; font-size: 34px; line-height: 40px; font-weight: 600; l
 .tile-bg { background: var(--bg); color: var(--fg); }
 .tile-surface { background: var(--surface); color: var(--fg); }
 .tile-primary { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.mark-sizes { gap: 20px; }
+.mark-app { border-radius: 22%; }  /* roughly the corner a phone cuts */
 
 .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
 .swatch { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; }

@@ -98,6 +98,16 @@ describe("brand page rendering", () => {
     expect(fillTokenText(page)).toEqual([]);
   });
 
+  it("draws the mark only in the brand's primary green and its on-primary white", () => {
+    const allowed = [tokens.color.light.primary.value, tokens.color.light.onPrimary.value];
+    for (const file of ["favicon.svg", "brand/mark-full.svg"]) {
+      const svg = readFileSync(resolve(import.meta.dirname, "../../public", file), "utf8");
+      const used = [...svg.matchAll(/#[0-9a-fA-F]{6}\b/g)].map((m) => m[0].toUpperCase());
+      expect(used.length, file).toBeGreaterThan(0);
+      for (const colour of used) expect(allowed, `${file} uses ${colour}`).toContain(colour);
+    }
+  });
+
   it("lists the ad formats", () => {
     expect(adFormatsText()).toBe("feed 1080×1350");
   });
