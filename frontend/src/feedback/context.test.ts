@@ -119,6 +119,20 @@ describe("error capture", () => {
     window.dispatchEvent(new ErrorEvent("error", { message: "x".repeat(500) }));
     expect(lastErrors().at(-1)).toHaveLength(280);
   });
+
+  it("drops query strings and fragments from URLs in an error", () => {
+    // A reset link or a payment session id in an error message must not ride
+    // along into the report and the ticket (#674 review).
+    installErrorCapture();
+    window.dispatchEvent(new ErrorEvent("error", {
+      message: "Failed to load https://trymealbot.com/reset?token=abc123#x at /app (see http://x.io/a?b=c)",
+    }));
+    window.dispatchEvent(new ErrorEvent("error", { message: "POST /api/auth/reset?token=t0k 404, ratio 1/2?" }));
+    expect(lastErrors()).toEqual([
+      "Failed to load https://trymealbot.com/reset at /app (see http://x.io/a)",
+      "POST /api/auth/reset 404, ratio 1/2?",
+    ]);
+  });
 });
 
 describe("buildContext", () => {
