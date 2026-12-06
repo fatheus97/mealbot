@@ -6,12 +6,20 @@ paths: ["frontend/**"]
 # Frontend Rules
 
 ## Theme / colour contrast — CHECK THIS EVERY TIME (recurring bug)
-`frontend/src/index.css` is the **stock Vite template**: it is **dark-by-default**
-(`background-color:#242424`, light text) and only turns light under
-`@media (prefers-color-scheme: light)`. The app has **no designed theme system** —
-it stays legible in dark mode purely by leaning on the browser's *adaptive default
-text colour*. This has repeatedly caused white-on-white / dark-on-dark bugs in OS
-dark mode. So:
+`frontend/src/index.css` holds **no colour of its own**: it paints custom
+properties that `installTheme()` (`src/theme/tokens.ts`, called in `main.tsx`)
+sets on `<html>` from `public/brand/tokens.json` for the OS scheme. The page
+ground is `--bg` (warm grey `#EFECE8` light, `#151413` dark), text is `--fg`.
+Those switch with the scheme; the ~600 hex colours components still carry from
+before the new look do NOT (the hex ratchet, `src/test/hexRatchet.test.ts`,
+counts them down to zero, see `docs/visual-remake-build.md`). Mixing the two has
+repeatedly caused white-on-white / dark-on-dark bugs in OS dark mode. So:
+
+- **New code uses tokens, never hex:** `color: T.fgMuted`,
+  `background: T.surface` (`T` from `src/theme/tokens.ts`). A token is a CSS
+  variable, so it switches with the scheme inside an inline style and needs no
+  hook. The contrast guard checks each token pair in both schemes; a new hex
+  literal fails the ratchet.
 
 - **Never hardcode a light-theme colour that assumes a light background.** Dark
   text (`#111`, `#374151`, …) placed directly on the page background is invisible
@@ -20,11 +28,11 @@ dark mode. So:
 - **Rule of thumb: whenever you set a `background`, set an explicit contrasting
   `color` too.** For a block of content, pick ONE and be consistent: either put it
   on an explicit surface (`background` + explicit dark `color`, e.g. a light card),
-  or leave text colour to the adaptive default. The trap is mixing them —
+  or leave text colour to the page default. The trap is mixing them —
   hardcoded dark text on the adaptive (transparent) page background.
 - Inline styles can't use `@media (prefers-color-scheme)` (same reason
-  `useIsMobile` exists for responsiveness). To be theme-aware, use a
-  self-contained explicit surface, or a `matchMedia`-driven hook.
+  `useIsMobile` exists for responsiveness). To be theme-aware, use `T` tokens;
+  old code uses a self-contained explicit surface or the `usePrefersDark` hook.
 
 ## Verify BOTH colour schemes before shipping ANY visible UI change (mandatory)
 Drive the browser preview and check **dark AND light**. For EACH scheme:
@@ -42,8 +50,11 @@ before the flip stayed empty (`[]`) while `.matches` went `false → true`. So
 React never re-renders, `usePrefersDark` keeps its **mount-time** value, and
 every `PAGE_TEXT.x[scheme]` colour on screen belongs to the OTHER scheme. That
 reported the mode tabs at 2.54:1 "in light" — they were still painting their dark
-`#60a5fa`/`#9ca3af` on a white page. After the reload, re-check a known
-theme-following value (the active tab is `#2563eb` light / `#60a5fa` dark) to
+`#60a5fa`/`#9ca3af` on a white page. Since the new-look ground the PAGE itself
+is set the same way: `installTheme()` listens for that `change` too, so without
+a reload the ground and every token stay the mount-time scheme as well. After
+the reload, check `document.documentElement.dataset.theme` and a known value
+(the active mode tab is the `fg` token, `#1C1B1B` light / `#EFECE8` dark) to
 prove the boot took.
 
 This one lies in the **false-failure** direction, so it burns time rather than
@@ -61,7 +72,7 @@ second-guess a green run on those shapes.
 
 The browser pass covers what static source analysis genuinely cannot reach:
 - **a foreground declared with no background beside it** — the suite says so
-  itself (`contrast.ts:274`, "the important half"): it can't know which ancestor
+  itself (`findInlineColorPairs` in `contrast.ts`, "the important half"): it can't know which ancestor
   surface the text lands on;
 - **contrast killed by an ancestor's `opacity`**, which no per-declaration check sees;
 - **colours computed at runtime** — template literals, values from props or state;
@@ -88,7 +99,7 @@ is the long-term fix for the residual; tracked under ROADMAP "Frontend E2E (U-8)
 Seven PRs (#370, #375, #379, #381, #385, #386, #392) were spent on this. Every
 false-clean came from the measurement, not the eye. A sweep MUST:
 - **walk the background up to and INCLUDING `document.documentElement`.** index.css
-  paints `#242424` on `:root`; stopping at `<body>` finds nothing and silently
+  paints the ground (`var(--bg)`) on `:root`; stopping at `<body>` finds nothing and silently
   compares against a white default. This produced a full clean report over a page
   with three real failures.
 - **start that walk at the ELEMENT ITSELF, not `el.parentElement`.** A `<button>`

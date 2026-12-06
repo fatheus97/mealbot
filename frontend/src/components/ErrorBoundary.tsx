@@ -28,7 +28,7 @@ export class ErrorBoundary extends Component<Props, State> {
   render(): ReactNode {
     if (this.state.hasError) {
       return this.props.fallback ?? (
-        <div style={{ padding: "2rem", textAlign: "center", fontFamily: "sans-serif" }}>
+        <div style={{ padding: "2rem", textAlign: "center" }}>
           <h2>Something went wrong</h2>
           {/* This fallback is painted straight onto the adaptive page
               background, so a fixed grey inverts with the OS theme (#666 is

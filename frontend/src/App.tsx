@@ -53,7 +53,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       : "2rem 1rem";
 
   return (
-    <div style={{ maxWidth: 960, margin: "0 auto", padding, fontFamily: "sans-serif" }}>
+    <div style={{ maxWidth: 960, margin: "0 auto", padding }}>
       <DemoBanner />
       <div
         style={{
