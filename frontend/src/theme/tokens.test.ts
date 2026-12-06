@@ -1,7 +1,12 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import tokens from "../../public/brand/tokens.json";
 import { COLOR_KEYS, T, cssVarName, cssVars, installTheme } from "./tokens";
+import { stripComments } from "../test/contrast";
 import { setColorScheme } from "../test/media";
+
+const read = (path: string): string => readFileSync(resolve(process.cwd(), path), "utf-8");
 
 afterEach(() => {
   document.documentElement.removeAttribute("style");
@@ -24,6 +29,29 @@ describe("theme tokens", () => {
       expect(vars["--radius"]).toBe(`${tokens.radius.value}px`);
       expect(vars["--font"]).toContain(tokens.font.family);
     }
+  });
+
+  it("leaves the app stylesheet no colour of its own, only variables it sets", () => {
+    const css = stripComments(read("src/index.css"));
+    expect(css.match(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/gi)).toBeNull();
+    const used = [...css.matchAll(/var\((--[a-z-]+)\)/g)].map((m) => m[1]);
+    expect(used).toEqual(expect.arrayContaining(["--bg", "--fg", "--font"]));
+    const defined = Object.keys(cssVars("light"));
+    expect(used.filter((name) => !defined.includes(name))).toEqual([]);
+  });
+
+  it("gives the browser chrome the ground colour of each scheme", () => {
+    const html = read("app.html");
+    for (const scheme of ["light", "dark"] as const) {
+      const meta = new RegExp(
+        `<meta name="theme-color" content="([^"]+)" media="\\(prefers-color-scheme: ${scheme}\\)"`,
+      ).exec(html);
+      expect(meta?.[1].toLowerCase()).toBe(tokens.color[scheme].bg.value.toLowerCase());
+    }
+    // One value only, so the manifest takes the light ground (the app's default).
+    const manifest = JSON.parse(read("public/site.webmanifest")) as Record<string, string>;
+    expect(manifest.theme_color.toLowerCase()).toBe(tokens.color.light.bg.value.toLowerCase());
+    expect(manifest.background_color.toLowerCase()).toBe(tokens.color.light.bg.value.toLowerCase());
   });
 
   it("follows the OS scheme on install", () => {

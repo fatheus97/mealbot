@@ -1,10 +1,17 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import '@fontsource-variable/archivo'
 import './index.css'
 import App from './App.tsx'
 import { syncDocumentLang } from './i18n/documentLang'
 import { installErrorCapture } from './feedback/context'
+import { installTheme } from './theme/tokens'
+
+// index.css paints with custom properties only; this sets them for the OS
+// colour scheme and follows it when it changes. Before the first render, so no
+// screen ever paints without them.
+installTheme()
 
 // app.html ships `<html lang="en">`; keep the attribute honest once a locale is
 // chosen. Not cosmetic — a screen reader picks its pronunciation rules from it,

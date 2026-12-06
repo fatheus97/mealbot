@@ -81,15 +81,19 @@ export function blend(fg: string, alpha: number, bg: string): string {
 }
 
 /**
- * The two surfaces index.css actually paints, and the adaptive text colour each
- * one carries. `:root` is DARK by default and only flips light under
- * `@media (prefers-color-scheme: light)` — pinned against the stylesheet by
- * contrast.test.ts so these can't drift out of sync with it.
+ * The page ground index.css paints and the text colour it carries, per scheme:
+ * the `bg` and `fg` tokens, which `:root` reads as `var(--bg)` / `var(--fg)`
+ * (pinned against the stylesheet by contrast.test.ts). Both are opaque.
  */
+const surface = (scheme: ThemeName) => ({
+  bg: colorValue(scheme, "bg").toLowerCase(),
+  fg: colorValue(scheme, "fg").toLowerCase(),
+  fgAlpha: 1,
+});
 export const THEME = {
-  light: { bg: "#ffffff", fg: "#213547", fgAlpha: 1 },
-  dark: { bg: "#242424", fg: "#ffffff", fgAlpha: 0.87 },
-} as const satisfies Record<ThemeName, { bg: string; fg: string; fgAlpha: number }>;
+  light: surface("light"),
+  dark: surface("dark"),
+} satisfies Record<ThemeName, { bg: string; fg: string; fgAlpha: number }>;
 
 /**
  * The colour that `color: "inherit"` resolves to on the page background, in the
