@@ -207,7 +207,7 @@ jobs:
           # re-matches into `location /`, which masks a broken
           # `location = /app` block if only the prefix form were tested —
           # confirmed by hand while building this job.
-          routes=("/" "/app" "/app/" "/privacy" "/terms")
+          routes=("/" "/app" "/app/" "/privacy" "/terms" "/brand" "/brand/" "/brand/tokens.json")
           failed=0
           for route in "${routes[@]}"; do
             echo "--- ${route} ---"
@@ -219,6 +219,31 @@ jobs:
                 failed=1
               fi
             done
+          done
+          exit "$failed"
+
+      - name: Brand manual is noindex, the public pages are not
+        # /brand is unlisted (frontend/nginx.conf, the $robots_tag map). Both
+        # directions matter: a regex typo that drops the header leaks the
+        # manual into search, and one that matches too much de-indexes the
+        # landing page, which is worse and silent.
+        run: |
+          set -u
+          failed=0
+          for route in "/brand" "/brand/" "/brand/tokens.json"; do
+            headers="$(curl -sD - --connect-timeout 2 --max-time 5 -o /dev/null "http://localhost:8080${route}")"
+            if ! grep -qi '^X-Robots-Tag: noindex, nofollow' <<<"$headers"; then
+              echo "::error::${route} must send X-Robots-Tag: noindex, nofollow"
+              echo "$headers"
+              failed=1
+            fi
+          done
+          for route in "/" "/cs" "/privacy" "/terms" "/brandnew"; do
+            headers="$(curl -sD - --connect-timeout 2 --max-time 5 -o /dev/null "http://localhost:8080${route}")"
+            if grep -qi '^X-Robots-Tag:' <<<"$headers"; then
+              echo "::error::${route} must stay indexable but sends X-Robots-Tag"
+              failed=1
+            fi
           done
           exit "$failed"
 
