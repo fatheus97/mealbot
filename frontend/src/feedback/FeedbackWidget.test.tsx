@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders, setMobileViewport } from "../test/test-utils";
 import { FeedbackWidget } from "./FeedbackWidget";
+import { TAB_BAR_HEIGHT } from "../components/nav/Navigation";
 import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
 import * as api from "../api";
 
@@ -50,7 +51,7 @@ describe("FeedbackWidget", () => {
     setMobileViewport(true);
     const phone = renderWithProviders(<FeedbackWidget />);
     const onPhone = await screen.findByRole("button", { name: "Report a problem or an idea" });
-    expect(onPhone.style.bottom).toContain("64px");
+    expect(onPhone.style.bottom).toContain(`${TAB_BAR_HEIGHT}px`);
     phone.unmount();
     setMobileViewport(false);
     renderWithProviders(<FeedbackWidget />);
