@@ -5,6 +5,7 @@ the look first with today's behaviour, then the ten new behaviours one PR each.
 Source of truth for the look: the UX canvas
 (https://claude.ai/artifact/FNaLgmcjChEx24mKzwBnzC, boards `Ux-Map`, `Ux-P-*`,
 `Ux-D-*`) and `frontend/public/brand/tokens.json` (values, live at /brand).
+Every board and the reusable component specs: `docs/visual-remake-inventory.md`.
 
 ## What "the look" includes
 
