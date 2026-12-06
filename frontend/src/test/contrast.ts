@@ -40,6 +40,7 @@
  */
 
 import type { ThemeName } from "../constants/theme";
+import { COLOR_KEYS, colorValue, type ColorKey } from "../theme/tokens";
 
 /** `#rrggbb` → `[r, g, b]` (0-255). Throws on anything else, so a typo or an
  *  `rgba()`/named colour fails loudly instead of silently scoring as black. */
@@ -157,6 +158,41 @@ export interface InlinePair {
   bg: string;
   px: number;
   bold: boolean;
+  /** Set when a side is a theme token: the pair as it renders in that scheme. */
+  scheme?: ThemeName;
+}
+
+/** A colour value in a style block: a quoted literal, or a `T.key` token reference. */
+const COLOR_VALUE = String.raw`(?:["']([^"']+)["']|\bT\.([A-Za-z]+)\b)`;
+
+function tokenKey(name: string): ColorKey | null {
+  return (COLOR_KEYS as string[]).includes(name) ? (name as ColorKey) : null;
+}
+
+/**
+ * A declared colour as hex in `scheme`: `T.fg` and `"var(--fg)"` resolve through
+ * tokens.json, a literal through {@link toHex}. Null when it cannot be read.
+ */
+export function resolveColor(
+  quoted: string | undefined,
+  token: string | undefined,
+  scheme: ThemeName,
+): string | null {
+  if (token) {
+    const key = tokenKey(token);
+    return key ? colorValue(scheme, key).toLowerCase() : null;
+  }
+  if (quoted === undefined) return null;
+  const ref = /^var\(\s*--([a-z-]+)\s*\)$/i.exec(quoted.trim());
+  if (ref) {
+    const key = tokenKey(ref[1].replace(/-([a-z])/g, (_, c: string) => c.toUpperCase()));
+    return key ? colorValue(scheme, key).toLowerCase() : null;
+  }
+  return toHex(quoted);
+}
+
+function isThemed(quoted: string | undefined, token: string | undefined): boolean {
+  return Boolean(token) || /^\s*var\(/i.test(quoted ?? "");
 }
 
 /**
@@ -302,27 +338,33 @@ export function findInlineColorPairs(source: string, file: string): InlinePair[]
   const src = stripComments(source);
   const lineOf = (i: number) => src.slice(0, i).split('\n').length;
 
+  const bgRe = new RegExp(String.raw`(?:^|[^a-zA-Z])(?:background(?:Color)?|bg):\s*` + COLOR_VALUE, 'i');
+  const fgRe = new RegExp(String.raw`(?:^|[^a-zA-Z])(?:color|text|fg):\s*` + COLOR_VALUE, 'i');
   for (const { at, own } of styleBlocks(src)) {
-    const bgMatch = /(?:^|[^a-zA-Z])(?:background(?:Color)?|bg):\s*["']([^"']+)["']/i.exec(own);
+    const bgMatch = bgRe.exec(own);
     if (!bgMatch) continue;
-    const bg = toHex(bgMatch[1]);
-    if (!bg) continue;
     const rest = own.replace(bgMatch[0], '');
-    const fgMatch = /(?:^|[^a-zA-Z])(?:color|text|fg):\s*["']([^"']+)["']/i.exec(rest);
+    const fgMatch = fgRe.exec(rest);
     if (!fgMatch) continue;
-    const fg = toHex(fgMatch[1]);
-    if (!fg) continue;
-    const px = fontSizePx(own);
-    pairs.push({
-      file,
-      // The BACKGROUND's line, not the block's opening brace — that is the line
-      // someone has to go and edit.
-      line: lineOf(at + bgMatch.index),
-      fg,
-      bg,
-      px,
-      bold: /fontWeight:\s*"?(?:600|700|800|900|bold)/.test(own),
-    });
+    // A theme token differs per scheme, so such a pair is checked as it
+    // renders in EACH: a pair that only fails in dark mode is still a failure.
+    const themed = isThemed(bgMatch[1], bgMatch[2]) || isThemed(fgMatch[1], fgMatch[2]);
+    for (const scheme of themed ? (['light', 'dark'] as const) : [undefined]) {
+      const bg = resolveColor(bgMatch[1], bgMatch[2], scheme ?? 'light');
+      const fg = resolveColor(fgMatch[1], fgMatch[2], scheme ?? 'light');
+      if (!bg || !fg) continue;
+      pairs.push({
+        file,
+        // The BACKGROUND's line, not the block's opening brace — that is the line
+        // someone has to go and edit.
+        line: lineOf(at + bgMatch.index),
+        fg,
+        bg,
+        px: fontSizePx(own),
+        bold: /fontWeight:\s*"?(?:600|700|800|900|bold)/.test(own),
+        ...(scheme ? { scheme } : {}),
+      });
+    }
   }
   return pairs;
 }
