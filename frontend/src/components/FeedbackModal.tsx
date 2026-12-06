@@ -3,6 +3,7 @@ import { ModalShell } from "./ModalShell";
 import { useSubmitFeedback } from "../hooks/useServerState";
 import type { FeedbackContext, FeedbackKind, FeedbackScreenshotContentType } from "../types";
 import { useI18n, type TranslationKey } from "../i18n";
+import { captureScreen } from "../feedback/capture";
 
 // Mirror the backend bounds (core.feedback_gate): the client gates the MIN so the
 // user isn't bounced by a server 422, and caps the textarea at the MAX.
@@ -55,6 +56,9 @@ export function FeedbackModal({
   const [done, setDone] = useState(false);
   const [screenshot, setScreenshot] = useState<Screenshot | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [capturing, setCapturing] = useState(false);
+  const [pictureLarge, setPictureLarge] = useState(false);
 
   const trimmedLen = message.trim().length;
   const tooShort = trimmedLen < MESSAGE_MIN_LEN;
@@ -124,8 +128,28 @@ export function FeedbackModal({
     attachFile(file);
   }
 
+  // Only on the user's tap, never on its own: the picture can show diet and
+  // allergy settings, and sending that needs an active choice (Q63).
+  async function takePicture(): Promise<void> {
+    setCapturing(true);
+    setError(null);
+    try {
+      const file = await captureScreen({
+        // The feedback dialog itself stays out of the picture.
+        exclude: cardRef.current?.closest("[role='dialog']") ?? null,
+        area: context?.area ?? null,
+      });
+      attachFile(file);
+    } catch {
+      setError(t("feedback.pictureFailed"));
+    } finally {
+      setCapturing(false);
+    }
+  }
+
   function removeScreenshot(): void {
     setScreenshot(null);
+    setPictureLarge(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
@@ -151,7 +175,7 @@ export function FeedbackModal({
 
   return (
     <ModalShell onClose={onClose} ariaLabel={t("feedback.title")} zIndex={1200}>
-      <div style={card}>
+      <div ref={cardRef} style={card}>
         {done ? (
           <>
             <h3 style={heading}>{t("feedback.thanksTitle")}</h3>
@@ -240,31 +264,64 @@ export function FeedbackModal({
                 style={{ display: "none" }}
               />
               {screenshot ? (
-                <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-                  <img
-                    src={screenshot.previewUrl}
-                    alt={t("feedback.screenshotAlt")}
+                <div>
+                  {/* A tap shows it full width, so it can actually be checked
+                      before sending: it may show diet and allergy settings. */}
+                  <button
+                    type="button"
+                    onClick={() => setPictureLarge((v) => !v)}
+                    aria-expanded={pictureLarge}
+                    title={pictureLarge ? t("feedback.pictureSmaller") : t("feedback.pictureLarger")}
                     style={{
-                      height: 48,
-                      width: 48,
-                      objectFit: "cover",
-                      borderRadius: 6,
+                      display: "block",
+                      width: "100%",
+                      padding: 0,
                       border: `1px solid ${border}`,
+                      borderRadius: 6,
+                      background: "#f3f4f6",
+                      color: textColor,
+                      cursor: pictureLarge ? "zoom-out" : "zoom-in",
                     }}
-                  />
+                  >
+                    <img
+                      src={screenshot.previewUrl}
+                      alt={t("feedback.screenshotAlt")}
+                      style={{
+                        display: "block",
+                        width: "100%",
+                        maxHeight: pictureLarge ? "none" : 180,
+                        objectFit: "contain",
+                        borderRadius: 6,
+                      }}
+                    />
+                  </button>
+                  <p style={{ margin: "0.4rem 0", fontSize: 12, color: mutedColor }}>
+                    {t("feedback.pictureNotice")}
+                  </p>
                   <button type="button" onClick={removeScreenshot} style={secondaryBtn}>
                     {t("feedback.removeScreenshot")}
                   </button>
                 </div>
               ) : (
                 <>
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    style={secondaryBtn}
-                  >
-                    {t("feedback.attachScreenshot")}
-                  </button>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+                    <button
+                      type="button"
+                      onClick={() => void takePicture()}
+                      disabled={capturing}
+                      style={{ ...secondaryBtn, opacity: capturing ? 0.6 : 1 }}
+                    >
+                      {capturing ? t("feedback.pictureBusy") : t("feedback.addPicture")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={capturing}
+                      style={secondaryBtn}
+                    >
+                      {t("feedback.attachScreenshot")}
+                    </button>
+                  </div>
                   <p style={{ margin: "0.4rem 0 0", fontSize: 12, color: mutedColor }}>
                     {t("feedback.pasteHint")}
                   </p>
