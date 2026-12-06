@@ -16,10 +16,11 @@ reference one source of truth without a models→core→models import cycle.
 
 import base64
 import binascii
+import logging
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from app.core.feedback_gate import MESSAGE_MAX_LEN, PAGE_MAX_LEN
 
@@ -112,6 +113,69 @@ def _reject_oversized_dimensions(content_type: str, decoded: bytes) -> None:
         )
 
 
+# --- Where on the screen (the feedback widget) --------------------------------------
+#
+# What the reporter picked, so a report says WHICH thing it is about. The widget
+# never reads a form field's value; texts are UI text the user saw on screen.
+# Every field is bounded and extra keys are refused, so the stored blob cannot
+# grow past a few kilobytes whatever a client sends.
+
+logger = logging.getLogger(__name__)
+
+ContextText = Annotated[str, Field(max_length=200)]
+
+
+class FeedbackElement(BaseModel):
+    """The element under the pick: its tag, a human description such as
+    ``button "Lock"``, and a short CSS selector for a developer to find it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tag: str = Field(max_length=30, pattern=r"^[a-z][a-z0-9-]*$")
+    description: ContextText
+    selector: str = Field(max_length=400)
+
+
+class FeedbackArea(BaseModel):
+    """The picked rectangle, in CSS pixels of the viewport."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    x: float = Field(ge=0, le=20_000)
+    y: float = Field(ge=0, le=20_000)
+    width: float = Field(gt=0, le=20_000)
+    height: float = Field(gt=0, le=20_000)
+
+
+class FeedbackContext(BaseModel):
+    """Where the report was made. ``page`` stays on ``FeedbackCreate`` itself
+    (the screen's path), as before the widget."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    heading: ContextText | None = None  # the nearest section heading above the pick
+    element: FeedbackElement | None = None
+    area: FeedbackArea | None = None
+    viewport_width: int = Field(ge=1, le=20_000)
+    viewport_height: int = Field(ge=1, le=20_000)
+    language: Literal["en", "cs"]
+    app_version: str | None = Field(default=None, max_length=40, pattern=r"^[0-9A-Za-z._-]+$")
+    # The last few errors the page logged, the fastest clue to a bug.
+    errors: list[Annotated[str, Field(max_length=280)]] = Field(default_factory=list, max_length=5)
+
+
+def parse_context(context_json: str | None) -> FeedbackContext | None:
+    """The stored context, re-validated; None when absent or unreadable (logged),
+    so a detail view, an export or a ticket never fails on an old blob."""
+    if not context_json:
+        return None
+    try:
+        return FeedbackContext.model_validate_json(context_json)
+    except ValidationError:
+        logger.warning("feedback context_json failed to parse; returning None")
+        return None
+
+
 # --- Public (user submit) ---------------------------------------------------------
 
 
@@ -134,6 +198,8 @@ class FeedbackCreate(BaseModel):
         default=None, max_length=(MAX_SCREENSHOT_BYTES * 4 // 3) + 4
     )
     screenshot_content_type: FeedbackScreenshotContentType | None = Field(default=None)
+    # Sent by the feedback widget; older clients omit it.
+    context: FeedbackContext | None = None
 
     @field_validator("message", "page")
     @classmethod
@@ -251,6 +317,7 @@ class AdminFeedbackDetail(BaseModel):
     page: str | None
     screenshot_base64: str | None
     screenshot_content_type: str | None
+    context: FeedbackContext | None
     status: str
     created_at: datetime
     triage_status: str | None

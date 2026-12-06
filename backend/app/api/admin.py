@@ -72,6 +72,7 @@ from app.models.feedback_schemas import (
     AdminFeedbackListResponse,
     AdminFeedbackUpdate,
     FeedbackTriage,
+    parse_context,
 )
 from app.services import (
     feedback_credit,
@@ -1360,6 +1361,7 @@ async def _feedback_detail(session: AsyncSession, report: FeedbackReport) -> Adm
         page=report.page,
         screenshot_base64=report.screenshot_base64,
         screenshot_content_type=report.screenshot_content_type,
+        context=parse_context(report.context_json),
         status=report.status,
         created_at=report.created_at,
         triage_status=report.triage_status,

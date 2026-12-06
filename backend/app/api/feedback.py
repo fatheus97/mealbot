@@ -56,7 +56,8 @@ async def submit_feedback(
 ) -> FeedbackSubmitResponse:
     """Accept a bug report / feature request from a logged-in user.
 
-    Pipeline: kill switch → demo guard → cheap junk gate (422) → per-user abuse
+    Pipeline: kill switch → demo guard → audience (403 when paying-only) → cheap
+    junk gate (422) → per-user abuse
     checks (409 duplicate / 429 too-many-open) → store → schedule advisory triage.
     The per-user route rate limit (5/hour) is the hard throttle; the abuse checks are
     the softer queue-flood / double-submit guards on top of it.
@@ -68,6 +69,8 @@ async def submit_feedback(
         )
     if current_user.is_demo:
         raise LocalizedHTTPException(status.HTTP_403_FORBIDDEN, "feedback_demo_blocked")
+    if not feedback_intake.may_send_feedback(current_user):
+        raise LocalizedHTTPException(status.HTTP_403_FORBIDDEN, "feedback_paying_only")
     assert current_user.id is not None  # get_current_user only returns persisted users
 
     gate = evaluate_feedback(body.message)
@@ -97,6 +100,7 @@ async def submit_feedback(
         page=body.page,
         screenshot_base64=body.screenshot_base64,
         screenshot_content_type=body.screenshot_content_type,
+        context_json=body.context.model_dump_json() if body.context else None,
         status="new",
         # Mark "pending" up front so the queue shows triage is coming even before the
         # background task lands; the task flips it to done/failed.

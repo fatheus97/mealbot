@@ -25,12 +25,26 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
 from app.core.config import settings
-from app.models.db_models import FeedbackReport
+from app.models.db_models import FeedbackReport, User
+from app.services.stripe_service import is_paying
 
 # Reports still awaiting or in moderation — these count toward the per-user cap. A
 # "closed" report (accepted/rejected/spam) no longer occupies the queue, so it does
 # not. Kept in sync with the status vocabulary in FeedbackReport / the admin API.
 OPEN_STATUSES = frozenset({"new", "reviewing"})
+
+
+def may_send_feedback(user: User) -> bool:
+    """Whether ``user`` is in the audience ``settings.feedback_audience`` names.
+
+    The one rule behind both the submit endpoint's 403 and ``UserRead``'s
+    ``can_send_feedback`` (which hides the widget), so the two cannot disagree.
+    Demo accounts never qualify: they are gone within the hour and cannot be
+    answered.
+    """
+    if user.is_demo:
+        return False
+    return settings.feedback_audience == "registered" or is_paying(user)
 
 # Bound on how many recent rows the near-dup scan pulls into memory. The route rate
 # limit + open cap already keep a user's window small; this is a hard backstop so the

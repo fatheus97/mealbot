@@ -17,6 +17,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, JsonValue
 
+from app.models.feedback_schemas import FeedbackContext
 from app.models.plan_models import DietaryProfileRead
 from app.models.user_schemas import UserRead
 
@@ -75,6 +76,7 @@ class ExportedFeedback(BaseModel):
     created_at: datetime
     screenshot_base64: str | None
     screenshot_content_type: str | None
+    context: FeedbackContext | None = None  # where on the screen it was sent from
 
 
 class ExportedInvoice(BaseModel):
