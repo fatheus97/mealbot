@@ -21,6 +21,7 @@ import {
   MUTED_COLOR,
 } from '../components/PantryStaples';
 import { PAGE_TEXT, MUTED_PAGE_OPACITY, type ThemeName } from '../constants/theme';
+import tokens from '../../public/brand/tokens.json';
 import { colors as adminColors } from '../components/admin/theme';
 import { AUTHBAR_SURFACE, LINK_ON_AUTHBAR } from '../components/AuthBar';
 import { DISABLED_TEXT, DISABLED_SURFACE } from '../components/DayLayoutEditor';
@@ -106,9 +107,9 @@ describe('pantry staples colours', () => {
 });
 
 describe('theme surfaces', () => {
-  // THEME is a hand-copy of index.css. If someone restyles the page background
-  // there, every ratio below silently starts measuring against a surface the app
-  // no longer paints — so pin the two together.
+  // THEME reads the bg/fg tokens. If index.css ever paints the page with
+  // anything else, every ratio below silently measures against a surface the
+  // app no longer paints, so pin the two together.
   const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf-8').replace(
     /\/\*[\s\S]*?\*\//g,
     '',
@@ -118,24 +119,20 @@ describe('theme surfaces', () => {
     return source.slice(open + 1, source.indexOf('}', open));
   };
 
-  it('matches the dark default in index.css :root', () => {
+  it('measures against the ground and ink that index.css :root paints', () => {
     const root = rootBlock(css);
-    expect(root).toMatch(new RegExp(`background-color:\\s*${THEME.dark.bg}\\b`, 'i'));
-    // `:root` is dark FIRST — light is the @media override, not the other way
-    // round. Getting this backwards is what makes a "looks fine on my machine"
-    // check pass while dark mode is broken.
-    const [, r, g, b, a] = /color:\s*rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/.exec(root)!;
-    expect(`#${[r, g, b].map((v) => Number(v).toString(16).padStart(2, '0')).join('')}`).toBe(
-      THEME.dark.fg,
-    );
-    expect(Number(a)).toBe(THEME.dark.fgAlpha);
-  });
-
-  it('matches the light override in index.css', () => {
-    const light = rootBlock(css.slice(css.indexOf('@media (prefers-color-scheme: light)')));
-    expect(light).toMatch(new RegExp(`background-color:\\s*${THEME.light.bg}\\b`, 'i'));
-    expect(light).toMatch(new RegExp(`(?<!-)color:\\s*${THEME.light.fg}\\b`, 'i'));
-    expect(THEME.light.fgAlpha).toBe(1);
+    expect(root).toMatch(/background-color:\s*var\(--bg\)/);
+    expect(root).toMatch(/(?<!-)color:\s*var\(--fg\)/);
+    // One rule for both schemes: installTheme swaps the variables, so a
+    // per-scheme override in the sheet would paint a surface THEME never sees.
+    expect(css).not.toMatch(/prefers-color-scheme/);
+    for (const scheme of ['light', 'dark'] as const) {
+      expect(THEME[scheme]).toEqual({
+        bg: tokens.color[scheme].bg.value.toLowerCase(),
+        fg: tokens.color[scheme].fg.value.toLowerCase(),
+        fgAlpha: 1,
+      });
+    }
   });
 
   it('composites a translucent foreground before measuring it', () => {
@@ -144,9 +141,10 @@ describe('theme surfaces', () => {
     expect(blend('#ffffff', 1, '#000000')).toBe('#ffffff');
     expect(blend('#ffffff', 0, '#000000')).toBe('#000000');
     expect(blend('#ffffff', 0.5, '#000000')).toBe('#808080');
-    // index.css's own rgba(255,255,255,0.87) over #242424.
-    expect(adaptiveText('dark')).toBe('#e3e3e3');
-    // Light mode's default text is opaque, so it flattens to itself.
+    // A dimmed foreground flattens onto the ground; the full-strength ink is
+    // opaque in both schemes, so it flattens to itself.
+    expect(blend('#ffffff', 0.87, '#242424')).toBe('#e3e3e3');
+    expect(adaptiveText('dark')).toBe(THEME.dark.fg);
     expect(adaptiveText('light')).toBe(THEME.light.fg);
   });
 });
@@ -180,15 +178,16 @@ describe('colours on the adaptive page background', () => {
   }
 
   it('rejects the colours that shipped this bug', () => {
-    // Negative controls: the three measured failures, plus the `red` that was
-    // below AA in BOTH themes. If any of these starts passing, the surfaces or
-    // the floor have drifted and every assertion above is worthless.
+    // Negative controls: the three measured failures, plus the `red` that is
+    // below AA on the light ground. If any of these starts passing, the surfaces
+    // or the floor have drifted and every assertion above is worthless. (Ratios
+    // on today's grounds; on the old #242424 they were 2.05, 3.00, 2.70. Plain
+    // red was under AA on both old grounds; on the darker new one it is 4.60.)
     const dark = THEME.dark.bg;
-    expect(checkText('#4b5563', dark, 16).passes).toBe(false); // inactive tab, 2.05:1
-    expect(checkText('#2563eb', dark, 16).passes).toBe(false); // active tab, 3.00:1
-    expect(checkText('#666666', dark, 12.8).passes).toBe(false); // muted hint, 2.70:1
-    expect(checkText('#ff0000', dark, 16).passes).toBe(false); // plain `red`, 3.88:1
-    expect(checkText('#ff0000', THEME.light.bg, 16).passes).toBe(false); // ...and 4.00:1
+    expect(checkText('#4b5563', dark, 16).passes).toBe(false); // inactive tab, 2.43:1
+    expect(checkText('#2563eb', dark, 16).passes).toBe(false); // active tab, 3.56:1
+    expect(checkText('#666666', dark, 12.8).passes).toBe(false); // muted hint, 3.20:1
+    expect(checkText('#ff0000', THEME.light.bg, 16).passes).toBe(false); // plain `red`, 3.40:1
   });
 
   it('rejects each mode-tab colour on the OPPOSITE surface', () => {
@@ -199,15 +198,15 @@ describe('colours on the adaptive page background', () => {
     // dispatches no `change` event — so `usePrefersDark` keeps its mount-time
     // value and React never re-renders (.claude/rules/frontend.md).
     //
-    // Both directions of that artifact have now been reported as live bugs:
-    // light-on-dark (2.05/3.00, the block above) and dark-on-light (2.54 both,
-    // here). Neither is real — the tabs measure 5.17/7.56 in light and 6.11/6.11
-    // in dark once the app actually BOOTS under the scheme. These assertions pin
+    // Both directions of that artifact were once reported as live bugs, with the
+    // old blue tabs. Neither was real. Once the app actually BOOTS under the
+    // scheme, today's ink tabs measure 14.59/6.48 in light and 15.62/7.54 in
+    // dark; a stale dark render on the light ground reads 1.00/2.07. These pin
     // the arithmetic so the next such report can be settled without a browser:
     // if the numbers a sweep quotes are THESE, it measured a stale render.
     const light = THEME.light.bg;
-    expect(checkText(PAGE_TEXT.tabActive.dark, light, 16).passes).toBe(false); // #60a5fa, 2.54:1
-    expect(checkText(PAGE_TEXT.tabInactive.dark, light, 16).passes).toBe(false); // #9ca3af, 2.54:1
+    expect(checkText(PAGE_TEXT.tabActive.dark, light, 16).passes).toBe(false); // dark ink, 1.00:1
+    expect(checkText(PAGE_TEXT.tabInactive.dark, light, 16).passes).toBe(false); // dark muted, 2.07:1
     // ...and the same pair the right way round is exactly what the loop above
     // asserts passes, so this cannot be satisfied by a colour change.
   });
