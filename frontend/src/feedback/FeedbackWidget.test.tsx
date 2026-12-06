@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { renderWithProviders } from "../test/test-utils";
+import { renderWithProviders, setMobileViewport } from "../test/test-utils";
 import { FeedbackWidget } from "./FeedbackWidget";
 import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
 import * as api from "../api";
@@ -43,6 +43,21 @@ beforeEach(() => {
 });
 
 describe("FeedbackWidget", () => {
+  it("sits above the phone tab bar, and in the corner on a desktop", async () => {
+    // The tab bar is fixed to the bottom of a phone; a bubble at the old
+    // corner offset would sit on the Shopping tab.
+    signedIn(true);
+    setMobileViewport(true);
+    const phone = renderWithProviders(<FeedbackWidget />);
+    const onPhone = await screen.findByRole("button", { name: "Report a problem or an idea" });
+    expect(onPhone.style.bottom).toContain("64px");
+    phone.unmount();
+    setMobileViewport(false);
+    renderWithProviders(<FeedbackWidget />);
+    const onDesktop = await screen.findByRole("button", { name: "Report a problem or an idea" });
+    expect(onDesktop.style.bottom).toBe("1.5rem");
+  });
+
   it("does not show for someone outside the feedback audience", async () => {
     signedIn(false);
     renderWithProviders(<FeedbackWidget />);

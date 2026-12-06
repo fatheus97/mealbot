@@ -26,20 +26,34 @@ function sources(dir: string): string[] {
   });
 }
 
-function hexCounts(root: string): Record<string, number> {
-  const counts: Record<string, number> = {};
+/** Every hex literal per file, so a failure can name what it counted. */
+function hexLiterals(root: string): Record<string, string[]> {
+  const found: Record<string, string[]> = {};
   for (const file of sources(root)) {
     const rel = relative(root, file).replace(/\\/g, "/");
     if (EXEMPT.test(rel)) continue;
-    const n = stripComments(readFileSync(file, "utf-8")).match(HEX)?.length ?? 0;
-    if (n > 0) counts[rel] = n;
+    const hits = stripComments(readFileSync(file, "utf-8")).match(HEX);
+    if (hits) found[rel] = hits;
   }
-  return counts;
+  return found;
+}
+
+/** Files whose count differs from the baseline, with the literals counted: a
+ *  string like "#bad" is all hex letters, so name it rather than leave a bare
+ *  number to puzzle over. */
+function describeDrift(found: Record<string, string[]>, base: Record<string, number>): string {
+  const files = new Set([...Object.keys(found), ...Object.keys(base)]);
+  return [...files]
+    .filter((f) => (found[f]?.length ?? 0) !== (base[f] ?? 0))
+    .sort()
+    .map((f) => `${f}: baseline ${base[f] ?? 0}, now ${found[f]?.length ?? 0} [${(found[f] ?? []).join(", ")}]`)
+    .join("\n");
 }
 
 describe("hex colour ratchet", () => {
   const src = resolve(process.cwd(), "src");
-  const counts = hexCounts(src);
+  const found = hexLiterals(src);
+  const counts = Object.fromEntries(Object.entries(found).map(([f, hits]) => [f, hits.length]));
 
   it("counts colours at all", () => {
     // Guards the guard: a broken walk would pass an empty map against an
@@ -56,7 +70,7 @@ describe("hex colour ratchet", () => {
       writeFileSync(resolve(src, "test/hex-baseline.json"), `${JSON.stringify(counts, null, 2)}\n`);
       return;
     }
-    expect(counts).toEqual(baseline);
+    expect(counts, describeDrift(found, baseline)).toEqual(baseline);
   });
 
   it("does not count a hex inside a comment, an id selector or a longer word", () => {

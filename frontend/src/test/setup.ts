@@ -41,6 +41,8 @@ vi.stubGlobal('sessionStorage', createMemoryStorage());
 // A test that asserts on the call should `vi.spyOn(Element.prototype,
 // 'scrollIntoView')`; the restoreAllMocks below hands this no-op back.
 Element.prototype.scrollIntoView = () => {};
+// Same for window.scrollTo, which screen navigation calls (src/navigation/view.ts).
+window.scrollTo = () => {};
 
 afterEach(() => {
   localStorage.clear();
@@ -55,4 +57,7 @@ afterEach(() => {
   // dropping the global alone would leave that state dirty for the next install.
   __resetMediaForTests();
   Reflect.deleteProperty(window, 'matchMedia');
+  // The current screen lives in the URL (src/navigation/view.ts); a test that
+  // moved to /app/fridge must not start the next one there.
+  window.history.replaceState(null, '', '/');
 });

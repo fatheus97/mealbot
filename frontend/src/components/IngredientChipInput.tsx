@@ -182,7 +182,8 @@ export function IngredientChipInput({
             flex: 1,
             minWidth: "8rem",
             border: "none",
-            outline: "none",
+            // No `outline: "none"`: the frame above never shows focus, so the
+            // browser ring on this field is the only keyboard focus indicator.
             padding: "0.15rem",
             fontSize: "0.9rem",
             backgroundColor: "transparent",

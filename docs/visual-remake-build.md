@@ -80,7 +80,10 @@ suite, the ratchet, the full Vitest run and a dark and light browser pass.
 9. **Kalendář and Kuchařka**.
 10. **Settings**: section index or panes, household, paywall, account dialogs.
 11. **Login and first run**.
-12. **Clean-up**: remove `PAGE_TEXT` and `usePrefersDark`, the ratchet at zero.
+12. **Clean-up**: remove `PAGE_TEXT` and `usePrefersDark`, the ratchet at zero,
+    and a token focus ring again (two layers, e.g. `outline` in `--fg` over a
+    `box-shadow` in `--bg`), which only works once no surface pins white. Until
+    then focus is the browser's ring (#679).
 
 Then the ten new behaviours, one PR each, in the Q58 order: drafts in the plans
 list and calendar, fridge units, saved shopping ticks, optional onboarding

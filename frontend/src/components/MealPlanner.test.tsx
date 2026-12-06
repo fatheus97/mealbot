@@ -2350,3 +2350,86 @@ describe('MealPlanner meal lock copy', () => {
     expect(screen.getByText('2 jídla jsou zamčená. Nezamčená jídla se přegenerují.')).toBeInTheDocument();
   });
 });
+
+describe('MealPlanner screens (the show prop)', () => {
+  const plan = {
+    plan_id: 81,
+    start_date: null,
+    days: [{ meals: [{ name: 'Screen Soup', meal_type: 'lunch', ingredients: [], steps: [] }] }],
+    shopping_list: [{ name: 'Leeks', quantity_grams: 300 }],
+  };
+
+  it('Today shows the open plan without the forms or the mode tabs', () => {
+    loginUser();
+    render(<MealPlanner initialPlan={plan} show="plan" />, { wrapper: createWrapper() });
+    expect(screen.getByText('Screen Soup')).toBeVisible();
+    expect(screen.getByRole('tab', { name: /cook now/i, hidden: true })).not.toBeVisible();
+    expect(screen.getByRole('button', { name: /generate plan/i, hidden: true })).not.toBeVisible();
+  });
+
+  it('Shopping shows only the list of the open plan', () => {
+    loginUser();
+    render(<MealPlanner initialPlan={plan} show="shopping" />, { wrapper: createWrapper() });
+    expect(screen.getByText(/Leeks/)).toBeVisible();
+    expect(screen.getByText('Screen Soup')).not.toBeVisible();
+    expect(screen.getByRole('tab', { name: /plan ahead/i, hidden: true })).not.toBeVisible();
+  });
+
+  it('with no plan, Today and Shopping show what they were given instead', () => {
+    loginUser();
+    const { rerender } = render(<MealPlanner show="plan" empty={<p>NOTHING_OPEN</p>} />, { wrapper: createWrapper() });
+    expect(screen.getByText('NOTHING_OPEN')).toBeVisible();
+    rerender(<MealPlanner show="shopping" empty={<p>NO_LIST</p>} />);
+    expect(screen.getByText('NO_LIST')).toBeVisible();
+    // New ("all") never shows it: the forms are the content there.
+    rerender(<MealPlanner show="all" empty={<p>NO_LIST</p>} />);
+    expect(screen.queryByText('NO_LIST')).not.toBeInTheDocument();
+  });
+
+  it('Today shows the plan even while the planner is in Cook Now mode', () => {
+    loginUser();
+    usePreferencesStore.setState({ mode: 'cook_now' });
+    render(<MealPlanner initialPlan={plan} show="plan" />, { wrapper: createWrapper() });
+    expect(screen.getByText('Screen Soup')).toBeVisible();
+  });
+
+  it('keeps the forms MOUNTED on the other screens (a tab switch loses nothing)', () => {
+    // The same DOM node after a round trip means nothing remounted, so local
+    // state below it (a Cook Now result, a request in flight) survives too.
+    loginUser();
+    usePreferencesStore.setState({ mode: 'plan_ahead' });
+    const { rerender } = render(<MealPlanner show="all" />, { wrapper: createWrapper() });
+    const days = screen.getByRole('spinbutton', { name: /days/i });
+    rerender(<MealPlanner show="plan" />);
+    expect(days).toBeInTheDocument();
+    rerender(<MealPlanner show="all" />);
+    expect(screen.getByRole('spinbutton', { name: /days/i })).toBe(days);
+  });
+
+  it('shows a failed regenerate on Today, where its button is', async () => {
+    // The generate error box sits in the form, which Today hides. Regenerate
+    // is for a plan generated here and not confirmed yet (an opened plan is
+    // confirmed), so generate it on New, then move to Today.
+    loginUser();
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return Promise.resolve(okEmpty());
+      if (url.endsWith('/regenerate')) {
+        return Promise.resolve({
+          ok: false,
+          status: 500,
+          json: () => Promise.resolve({ detail: 'Regeneration broke' }),
+          text: () => Promise.resolve('{"detail":"Regeneration broke"}'),
+        } as unknown as Response);
+      }
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(plan) } as unknown as Response);
+    });
+    usePreferencesStore.setState({ mode: 'plan_ahead' });
+    const { rerender } = render(<MealPlanner show="all" />, { wrapper: createWrapper() });
+    await userEvent.click(screen.getByRole('button', { name: /generate plan/i }));
+    await screen.findByText('Screen Soup');
+    rerender(<MealPlanner show="plan" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Lock' }));
+    await userEvent.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
+    expect(await screen.findByText(/Regeneration broke/)).toBeVisible();
+  });
+});

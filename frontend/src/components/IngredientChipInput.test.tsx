@@ -25,6 +25,11 @@ function Harness({
 }
 
 describe("IngredientChipInput", () => {
+  it("does not switch off the browser focus ring inline on its field", () => {
+    render(<Harness suggestions={[]} />);
+    expect(screen.getByRole("textbox").style.outline).toBe("");
+  });
+
   it("commits a chip when Enter is pressed on a free-form entry (not in fridge)", async () => {
     const user = userEvent.setup();
     render(<Harness suggestions={["chicken", "rice"]} />);

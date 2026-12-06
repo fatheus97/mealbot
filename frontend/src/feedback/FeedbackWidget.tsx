@@ -1,5 +1,7 @@
 import { type CSSProperties, useCallback, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
+import { useIsMobile } from "../hooks/useIsMobile";
+import { TAB_BAR_HEIGHT } from "../components/nav/Navigation";
 import { useI18n } from "../i18n";
 import { FeedbackModal } from "../components/FeedbackModal";
 import type { FeedbackContext } from "../types";
@@ -13,9 +15,9 @@ interface Report {
 }
 
 /**
- * The feedback bubble: a bug button at the top of the right-hand button column
- * (above the cookbook and calendar buttons; the bottom-left corner belongs to
- * the cooking timers). It opens pick mode, then the feedback form with what
+ * The feedback bubble: a bug button in the bottom-right corner, on a phone
+ * above the tab bar (the bottom-left corner belongs to the cooking timers,
+ * which stop short of this one). It opens pick mode, then the feedback form with what
  * was picked. Shown only when the server says this user may send feedback
  * (UserRead.can_send_feedback: feedback on, user in FEEDBACK_AUDIENCE, not a
  * demo account).
@@ -26,6 +28,7 @@ interface Report {
 export function FeedbackWidget() {
   const { canSendFeedback } = useAuth();
   const { t, locale } = useI18n();
+  const isMobile = useIsMobile();
   const [stage, setStage] = useState<"idle" | "picking" | "form">("idle");
   const [report, setReport] = useState<Report | null>(null);
 
@@ -63,7 +66,7 @@ export function FeedbackWidget() {
           aria-label={t("feedback.bubbleLabel")}
           title={t("feedback.bubbleLabel")}
           {...{ [FEEDBACK_UI_ATTR]: "" }}
-          style={bubble}
+          style={isMobile ? { ...bubble, ...onPhone } : bubble}
         >
           <BugIcon />
         </button>
@@ -98,12 +101,10 @@ function BugIcon() {
   );
 }
 
-// The FAB column: CookbookFab at bottom 1.5rem (56px), CalendarFab above it,
-// this one on top, 44px and centred on the same 56px column.
 const bubble: CSSProperties = {
   position: "fixed",
-  right: "calc(1.5rem + 6px)",
-  bottom: "calc(1.5rem + 56px + 0.75rem + 56px + 0.75rem)",
+  right: "1.5rem",
+  bottom: "1.5rem",
   width: 44,
   height: 44,
   borderRadius: "50%",
@@ -120,4 +121,10 @@ const bubble: CSSProperties = {
   boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
   zIndex: 50,
   padding: 0,
+};
+
+// Same offsets as the timer bubble on the left (FloatingTimers).
+const onPhone: CSSProperties = {
+  right: "0.75rem",
+  bottom: `calc(${TAB_BAR_HEIGHT}px + env(safe-area-inset-bottom) + 0.75rem)`,
 };

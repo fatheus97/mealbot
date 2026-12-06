@@ -428,6 +428,30 @@ describe('findInlineColorPairs spellings', () => {
     expect(both(`<p style={{ background: T.nope, color: T.fg }} />`)).toEqual([]);
   });
 
+  describe('does NOT check a colour chosen at runtime (documented blind spot)', () => {
+    // Pinned so the gap stays visible: a ternary or a computed value is
+    // skipped, not guessed, because which branches go together is runtime
+    // state (`ok ? T.fg : T.bg` beside `ok ? T.bg : T.fg` is fine, while every
+    // cross pair fails). Give each state its own style object instead, which
+    // this scan reads, or check it in the browser. If one of these starts
+    // returning pairs, the scan learned that shape: update the rule in
+    // .claude/rules/frontend.md along with this test. One `it` per shape, so a
+    // failure names the shape that changed.
+    const scan = (src: string) => findInlineColorPairs(src, 'x.tsx');
+
+    it('skips a ternary over tokens', () => {
+      expect(scan(`<b style={{ background: ok ? T.fg : T.bg, color: ok ? T.bg : T.fg }} />`)).toEqual([]);
+    });
+
+    it('skips a ternary over literal hex values', () => {
+      expect(scan(`<b style={{ background: on ? "#111111" : "#ffffff", color: "#222222" }} />`)).toEqual([]);
+    });
+
+    it('skips a template literal', () => {
+      expect(scan(`<b style={{ background: \`color-mix(in srgb, \${a} 50%, white)\`, color: T.fg }} />`)).toEqual([]);
+    });
+  });
+
   it('fails a token pair that only breaks in one scheme (negative control)', () => {
     // fgMuted on primary is unreadable; the guard must say so for real tokens.
     const failing = findInlineColorPairs(`<b style={{ background: T.primary, color: T.fgMuted }} />`, 'x.tsx')

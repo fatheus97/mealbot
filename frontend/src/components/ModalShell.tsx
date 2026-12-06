@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { useView } from "../navigation/view";
 
 interface ModalShellProps {
   /** Dismiss handler — fired on a backdrop click (and on Escape when
@@ -70,6 +71,12 @@ export function ModalShell({
 }: ModalShellProps) {
   const isMobile = useIsMobile();
   const fullScreen = isMobile && mobileFullScreen;
+  // A modal stays mounted when Back or a tab hides its screen (App.tsx keeps
+  // every screen mounted). Hidden, it must not hold the scroll lock or answer
+  // Escape for the screen the user is on now. `view` re-runs both effects on
+  // every screen change, so returning to the screen takes them back.
+  const view = useView();
+  const ref = useRef<HTMLDivElement>(null);
 
   // ponytail: busy has no client timeout, and in prod nothing upstream has one
   // either. /api/* goes Caddy straight to the backend (Caddyfile:31-32, `handle
@@ -82,25 +89,26 @@ export function ModalShell({
   // failure for a change that happened. Upgrade path: after N seconds, re-read
   // the profile (GET /users) and report what actually happened.
   useEffect(() => {
-    if (!closeOnEscape || busy) return;
+    if (!closeOnEscape || busy || ref.current?.closest("[hidden]")) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [closeOnEscape, busy, onClose]);
+  }, [closeOnEscape, busy, onClose, view]);
 
   useEffect(() => {
-    if (!lockBodyScroll) return;
+    if (!lockBodyScroll || ref.current?.closest("[hidden]")) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = previous;
     };
-  }, [lockBodyScroll]);
+  }, [lockBodyScroll, view]);
 
   return (
     <div
+      ref={ref}
       role="dialog"
       aria-modal="true"
       aria-label={ariaLabel}
