@@ -33,6 +33,10 @@ logger = logging.getLogger(__name__)
 # failed charge doesn't instantly lock the user out mid-dunning — Stripe retries,
 # and moves the sub to ``canceled`` only once retries are exhausted.
 ENTITLED_STATUSES = frozenset({"trialing", "active", "past_due"})
+# A subscription whose current period is paid for. ``trialing`` is entitled but
+# has paid nothing, and ``past_due`` is a charge that failed (after a trial, the
+# first one), so neither counts as paying.
+PAYING_STATUSES = frozenset({"active"})
 
 # The plans a user can subscribe to. "annual" is only offered when
 # stripe_price_id_annual is configured; "monthly" is the always-present baseline.
@@ -107,6 +111,19 @@ def is_entitled(user: User) -> bool:
     if user.is_admin or user.is_demo or user.is_comped:
         return True
     return user.subscription_status in ENTITLED_STATUSES
+
+
+def is_paying(user: User) -> bool:
+    """Whether the user pays, or is let in as if they did (comped, admin).
+
+    Unlike ``is_entitled``, a free trial and a demo account do not count. With
+    billing off nobody can pay, so everyone counts rather than no one.
+    """
+    if not settings.billing_enabled:
+        return True
+    if user.is_admin or user.is_comped:
+        return True
+    return user.subscription_status in PAYING_STATUSES
 
 
 def _extract_period_end(subscription: dict[str, Any]) -> int | None:

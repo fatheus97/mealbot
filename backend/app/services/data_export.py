@@ -43,6 +43,7 @@ from app.models.export_schemas import (
     ExportedWasteRecord,
     UserDataExport,
 )
+from app.models.feedback_schemas import parse_context
 from app.models.user_schemas import UserRead
 from app.services.health_consent import merged_request_json, plan_health_rows, profile_read
 from app.services.kitchen import Kitchen, household_members
@@ -264,6 +265,7 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
                 created_at=r.created_at,
                 screenshot_base64=r.screenshot_base64,
                 screenshot_content_type=r.screenshot_content_type,
+                context=parse_context(r.context_json),
             )
             for r in reports
         ],

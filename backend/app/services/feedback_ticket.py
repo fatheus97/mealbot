@@ -17,7 +17,7 @@ import httpx
 
 from app.core.config import settings
 from app.models.db_models import FeedbackReport
-from app.models.feedback_schemas import FeedbackTriage
+from app.models.feedback_schemas import FeedbackTriage, parse_context
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +39,32 @@ def _build_title(report: FeedbackReport, triage: FeedbackTriage | None) -> str:
     return f"[{report.kind}] {base}"[:120]
 
 
+def _where(report: FeedbackReport) -> list[str]:
+    """Where on the screen the report was made, as a fenced block: inside a code
+    fence GitHub renders no markdown and notifies no @mention, and backticks are
+    swapped out so no value can close the fence."""
+    context = parse_context(report.context_json)
+    rows: list[str] = []
+    if report.page:
+        rows.append(f"screen: {report.page}")
+    if context is not None:
+        if context.heading:
+            rows.append(f"section: {context.heading}")
+        if context.element is not None:
+            rows += [f"element: {context.element.description}",
+                     f"selector: {context.element.tag} {context.element.selector}"]
+        if context.area is not None:
+            a = context.area
+            rows.append(f"area: {a.width:.0f}x{a.height:.0f} at {a.x:.0f},{a.y:.0f}")
+        rows.append(f"viewport: {context.viewport_width}x{context.viewport_height}, "
+                    f"language {context.language}, version {context.app_version or 'unknown'}")
+        rows += [f"console: {e}" for e in context.errors]
+    if not rows:
+        return []
+    clean = [" ".join(r.replace("`", "'").split()) for r in rows]
+    return ["", "### Where", "```text", *clean, "```"]
+
+
 def _build_body(report: FeedbackReport, triage: FeedbackTriage | None) -> str:
     lines = [
         f"**Feedback report #{report.id}** — user_id `{report.user_id}`, kind `{report.kind}`",
@@ -56,6 +82,7 @@ def _build_body(report: FeedbackReport, triage: FeedbackTriage | None) -> str:
         ]
         if triage.repro:
             lines.append(f"- repro: {triage.repro}")
+    lines += _where(report)
     if report.screenshot_base64:
         # Never the image itself — a screenshot can carry PII the module
         # docstring says to keep out of this repo, even though it's private.

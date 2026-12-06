@@ -1,4 +1,5 @@
 from enum import Enum
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -238,6 +239,11 @@ class Settings(BaseSettings):
     # misbehaves or costs spike.
     feedback_enabled: bool = True
     feedback_llm_triage_enabled: bool = True
+    # Who may send feedback. "registered": every signed-in account except demo
+    # ones (the launch default). "paying": only paying customers, comped testers
+    # and admins, never a free trial (owner, 2026-12-06: the switch for when
+    # feedback turns noisy or spammy). See feedback_intake.may_send_feedback.
+    feedback_audience: Literal["registered", "paying"] = "registered"
 
     # --- Feedback credit + ticket (6b) — the money-mover half of the feedback loop ---
     # An admin ACCEPT on a report queues a small labeled Stripe invoice-item credit (a
