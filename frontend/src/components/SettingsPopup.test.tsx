@@ -605,3 +605,45 @@ describe('SettingsPopup — your data section', () => {
     expect(screen.queryByRole('button', { name: /delete my account/i })).not.toBeInTheDocument();
   });
 });
+
+describe('SettingsPopup — feedback entry', () => {
+  // The entry follows the same server-side audience as the bubble
+  // (UserRead.can_send_feedback); the /users call is what sets it.
+  function serveProfile(canSendFeedback: boolean) {
+    const base = mockedAuthFetch.getMockImplementation() as (url: string) => Promise<unknown>;
+    mockedAuthFetch.mockImplementation((url: string) =>
+      url === '/users'
+        ? Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ ...mockProfile, is_demo: false, can_send_feedback: canSendFeedback }),
+          })
+        : base(url),
+    );
+  }
+
+  beforeEach(() => {
+    useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
+  });
+
+  it('is hidden for someone outside the feedback audience', async () => {
+    serveProfile(false);
+    loginUser();
+    mockedFetchProfile.mockResolvedValue(mockProfile);
+    render(<SettingsPopup onClose={vi.fn()} />, { wrapper: createWrapper() });
+
+    await waitFor(() => expect(mockedAuthFetch).toHaveBeenCalledWith('/users'));
+    await waitFor(() => expect(screen.getByText('Settings')).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: /send feedback/i })).not.toBeInTheDocument();
+  });
+
+  it('opens the feedback form for someone in it', async () => {
+    const user = userEvent.setup();
+    serveProfile(true);
+    loginUser();
+    mockedFetchProfile.mockResolvedValue(mockProfile);
+    render(<SettingsPopup onClose={vi.fn()} />, { wrapper: createWrapper() });
+
+    await user.click(await screen.findByRole('button', { name: /send feedback/i }));
+    expect(await screen.findByRole('dialog', { name: 'Send feedback' })).toBeInTheDocument();
+  });
+});

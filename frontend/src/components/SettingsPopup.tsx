@@ -3,6 +3,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useUserProfile, useUpdateUserProfile } from "../hooks/useServerState";
 import { PreferencesForm } from "./PreferencesForm";
 import type { PreferencesFormValues } from "./PreferencesForm";
+import type { FeedbackContext } from "../types";
 import { PantryStaples } from "./PantryStaples";
 import { FeedbackModal } from "./FeedbackModal";
 import { buildContext } from "../feedback/context";
@@ -30,7 +31,8 @@ export function SettingsPopup({ onClose }: SettingsPopupProps) {
   const [saveError, setSaveError] = useState<TranslationKey | null>(null);
   const [staplesDirty, setStaplesDirty] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [showFeedback, setShowFeedback] = useState(false);
+  // Where the form was opened from, taken once at that moment.
+  const [feedbackContext, setFeedbackContext] = useState<FeedbackContext | null>(null);
   const [showChangeEmail, setShowChangeEmail] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
@@ -363,7 +365,7 @@ export function SettingsPopup({ onClose }: SettingsPopupProps) {
       >
         <button
           type="button"
-          onClick={() => setShowFeedback(true)}
+          onClick={() => setFeedbackContext(buildContext(null, locale))}
           style={{
             flex: 1,
             padding: "0.55rem 0.75rem",
@@ -386,11 +388,11 @@ export function SettingsPopup({ onClose }: SettingsPopupProps) {
       )}
     </div>
     </div>
-    {showFeedback && (
+    {feedbackContext && (
       <FeedbackModal
         page="settings"
-        context={buildContext(null, locale)}
-        onClose={() => setShowFeedback(false)}
+        context={feedbackContext}
+        onClose={() => setFeedbackContext(null)}
       />
     )}
     {showChangeEmail && (

@@ -45,7 +45,10 @@ const ROLE_NAMES: Record<string, string> = {
 
 function isFormField(el: Element): boolean {
   return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement
-    || el instanceof HTMLSelectElement || (el as HTMLElement).isContentEditable;
+    || el instanceof HTMLSelectElement
+    || (el as HTMLElement).isContentEditable
+    // jsdom has no isContentEditable; the attribute is what marks the root.
+    || (el.getAttribute("contenteditable") ?? "false") !== "false";
 }
 
 /** The label a person sees for `el`, never a typed value. */
@@ -58,23 +61,30 @@ function labelOf(el: Element): string {
     const byFor = id ? el.ownerDocument.querySelector(`label[for="${CSS.escape(id)}"]`) : null;
     const wrapping = el.closest("label");
     // A wrapping label's text without the field's own text (a select's options).
-    const labelText = byFor?.textContent
-      ?? (wrapping ? textWithout(wrapping, el) : "");
+    const labelText = byFor ? visibleText(byFor) : wrapping ? visibleText(wrapping) : "";
     if (labelText.trim()) return labelText;
     return el.getAttribute("placeholder") ?? "";
   }
   if (el instanceof HTMLImageElement) return el.alt;
-  return el.textContent ?? "";
+  return visibleText(el);
 }
 
-function textWithout(container: Element, skip: Element): string {
+/**
+ * The text of `root` without anything inside a form field. Not textContent:
+ * React keeps a controlled textarea's child text equal to what was typed, so
+ * picking the section around a notes box would otherwise read the notes.
+ */
+function visibleText(root: Element): string {
   let out = "";
   const walk = (node: Node): void => {
-    if (node === skip) return;
-    if (node.nodeType === Node.TEXT_NODE) out += node.textContent ?? "";
+    if (node.nodeType === Node.TEXT_NODE) {
+      out += node.textContent ?? "";
+      return;
+    }
+    if (node instanceof Element && node !== root && isFormField(node)) return;
     node.childNodes.forEach(walk);
   };
-  walk(container);
+  walk(root);
   return out;
 }
 
