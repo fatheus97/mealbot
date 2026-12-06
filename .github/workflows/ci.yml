@@ -238,8 +238,8 @@ jobs:
               failed=1
             fi
           done
-          # Served straight from the file, never a redirect: the catch-all's
-          # 301 is built from nginx's own scheme, so behind TLS it says http://.
+          # Served straight from the file, never the catch-all's 301 to /brand/
+          # (an extra round trip). The noindex header is asserted above.
           for route in "/brand" "/brand/"; do
             code="$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 2 --max-time 5 "http://localhost:8080${route}")"
             if [ "$code" != "200" ]; then
