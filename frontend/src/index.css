@@ -62,10 +62,9 @@ button:hover {
   border-color: var(--line-strong);
 }
 
-:focus-visible {
-  outline: 2px solid var(--fg);
-  outline-offset: 2px;
-}
+/* Keyboard focus keeps the browser's own ring on purpose: it is two-toned and
+   shows on any surface, while one token colour follows the PAGE scheme and
+   vanishes on the cards that still pin a white surface in dark mode. */
 
 /* Phone breakpoint. Component layouts are inline-styled and go responsive via
    the useIsMobile() hook (inline styles beat stylesheets, so @media can't reach
