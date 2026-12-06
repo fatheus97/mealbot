@@ -22,7 +22,9 @@
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true,
-    "noUncheckedSideEffectImports": true
+    "noUncheckedSideEffectImports": true,
+    /* The brand tokens are one JSON file, served raw at /brand/tokens.json and imported here. */
+    "resolveJsonModule": true
   },
   "include": ["src"]
 }

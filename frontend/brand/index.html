@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Unlisted: nginx also sends X-Robots-Tag for everything under /brand. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Mealbot brand manual</title>
+    <script type="module" src="/src/brand/main.ts"></script>
+  </head>
+  <body>
+    <header class="top">
+      <span class="wordmark">Mealbot</span>
+      <span class="top-title">Brand manual</span>
+      <span class="grow"></span>
+      <button type="button" class="btn btn-secondary btn-compact" id="theme-toggle" aria-pressed="false">Dark theme</button>
+    </header>
+
+    <main class="page">
+      <section class="intro">
+        <p class="label">Version <span data-token="version"></span> · unlisted page</p>
+        <h1>How Mealbot looks and talks</h1>
+        <p class="lead-text" data-token="direction"></p>
+        <p>
+          Everything on this page is drawn from one file,
+          <a href="/brand/tokens.json">/brand/tokens.json</a>. The app, the landing page and the ads read the
+          same values, so change them there and nowhere else.
+        </p>
+      </section>
+
+      <section aria-labelledby="h-principles">
+        <h2 id="h-principles" class="label">Principles</h2>
+        <ul class="principles">
+          <li><strong>Calm.</strong> One action stands out per screen. Everything else is ink, grey and thin lines.</li>
+          <li><strong>Honest.</strong> Say only what the app does. Allergen checks are help, not a guarantee.</li>
+          <li><strong>Food first, no photos.</strong> Type, the recipe itself and space carry the page.</li>
+          <li><strong>Two languages.</strong> Czech and English everywhere. Czech runs longer, so design for Czech.</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="h-wordmark">
+        <h2 id="h-wordmark" class="label">Wordmark</h2>
+        <div class="wordmark-row">
+          <div class="wordmark-tile tile-bg"><span class="wordmark wordmark-lg">Mealbot</span></div>
+          <div class="wordmark-tile tile-surface"><span class="wordmark wordmark-lg">Mealbot</span></div>
+          <div class="wordmark-tile tile-primary"><span class="wordmark wordmark-lg">Mealbot</span></div>
+        </div>
+        <p class="small" data-token="wordmark.note"></p>
+        <p class="small">Clear space: <span data-token="wordmark.clearSpace"></span> Smallest size: <span data-token="wordmark.minSize"></span> px.</p>
+      </section>
+
+      <section aria-labelledby="h-colour">
+        <h2 id="h-colour" class="label">Colour</h2>
+        <p class="small">Light and dark are equal citizens. Every text pair on this page passes WCAG AA; the ratio shown is against the ground.</p>
+        <h3 class="sub">Light</h3>
+        <div class="swatches" id="swatches-light"></div>
+        <h3 class="sub">Dark</h3>
+        <div class="swatches" id="swatches-dark"></div>
+      </section>
+
+      <section aria-labelledby="h-type">
+        <h2 id="h-type" class="label">Typography</h2>
+        <p class="small"><span data-token="font.family"></span>, weights 400 to 700. <span data-token="font.license"></span>. <span data-token="font.source"></span></p>
+        <div id="type-scale"></div>
+      </section>
+
+      <section aria-labelledby="h-shape">
+        <h2 id="h-shape" class="label">Shape and space</h2>
+        <ul class="facts">
+          <li>Corners <span data-token="radius.value"></span> px. <span data-token="radius.use"></span></li>
+          <li>Spacing steps: <span data-token="space.scale"></span> px. Gutters <span data-token="space.phoneGutter"></span> px on a phone, <span data-token="space.desktopGutter"></span> px on a desktop.</li>
+          <li>Touch targets at least <span data-token="control.minTarget"></span> px. Primary buttons <span data-token="control.buttonHeight.phone"></span> px tall on a phone, <span data-token="control.buttonHeight.desktop"></span> px on a desktop.</li>
+          <li>Lines are 1 px. No shadows, no gradients, no left-border cards, no emoji.</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="h-components">
+        <h2 id="h-components" class="label">Components</h2>
+        <div class="demo">
+          <div class="demo-row">
+            <button type="button" class="btn btn-primary">Vytvořit jídelníček</button>
+            <button type="button" class="btn btn-secondary">Upravit recept</button>
+          </div>
+          <div class="demo-row segmented" role="radiogroup" aria-label="Mode">
+            <button type="button" role="radio" aria-checked="true" class="seg seg-on">Cook now</button>
+            <button type="button" role="radio" aria-checked="false" class="seg">Plan ahead</button>
+          </div>
+          <div class="demo-row">
+            <span class="chip">Smetana na vaření</span>
+            <span class="chip">Kuřecí prsa</span>
+            <span class="chip chip-add">+ Přidat</span>
+          </div>
+          <div class="card">
+            <p class="label">Oběd · 35 min</p>
+            <p class="lead">Kuřecí prsa na paprice s&nbsp;dušenou rýží</p>
+            <p class="small muted">Z lednice: kuřecí prsa, paprika, smetana</p>
+          </div>
+          <div class="warning" role="note"><strong>Bílý jogurt</strong> je den po datu, do plánu nešel.</div>
+        </div>
+        <p class="small">Selected choices use an ink fill. Green is reserved for the main action and chosen ingredients. Warnings use the warm accent, never red.</p>
+      </section>
+
+      <section aria-labelledby="h-voice">
+        <h2 id="h-voice" class="label">Voice and copy</h2>
+        <ul class="facts">
+          <li>Short, plain, friendly. Say what happens, then stop.</li>
+          <li>No em or en dashes as punctuation, no "…" character, no exclamation marks in the UI.</li>
+          <li>Czech: quotes „takhle“, one-letter words (a, i, k, s, v, z, o, u) stay on the line with the next word, a space before units (500 g, 35 min), dates as pátek 4. 12.</li>
+          <li>English: straight quotes, sentence case, the same units with a space.</li>
+          <li>Never invent a feature, a number or a claim. Prices only as published: 4,99 € a month, or 2,99 € a month billed yearly.</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="h-ads">
+        <h2 id="h-ads" class="label">Ads</h2>
+        <ul class="facts">
+          <li>Formats: <span id="ad-formats"></span>.</li>
+          <li><span data-token="ad.layout"></span></li>
+          <li><span data-token="ad.photos"></span></li>
+          <li>Every creative ships in Czech and English.</li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>
