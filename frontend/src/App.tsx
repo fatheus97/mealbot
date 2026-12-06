@@ -6,15 +6,13 @@ import { useIsMobile } from "./hooks/useIsMobile";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AppFooter } from "./components/AppFooter";
 import { AuthBar } from "./components/AuthBar";
-import { DemoBanner } from "./components/DemoBanner";
+import { DEMO_BANNER_HEIGHT, DemoBanner } from "./components/DemoBanner";
 import { Fridge } from "./components/Fridge";
 import { PlanCatalog } from "./components/PlanCatalog";
 import { MealPlanner } from "./components/MealPlanner";
 import { OnboardingModal } from "./components/OnboardingModal";
 import { RestockDialog } from "./components/RestockDialog";
 import { RestockPrompt } from "./components/RestockPrompt";
-import { CookbookFab } from "./components/CookbookFab";
-import { CalendarFab } from "./components/CalendarFab";
 import { AdminDashboard } from "./components/admin/AdminDashboard";
 import { SubscriptionBanner } from "./components/billing/SubscriptionBanner";
 import { PaywallModal } from "./components/billing/PaywallModal";
@@ -24,6 +22,12 @@ import { EmailVerificationBanner } from "./components/auth/EmailVerificationBann
 import { TermsUpdateBanner } from "./components/auth/TermsUpdateBanner";
 import { VerifyEmailHandler } from "./components/auth/VerifyEmailHandler";
 import { InviteRegisterModal } from "./components/InviteRegisterModal";
+import { PlanCalendar } from "./components/PlanCalendar";
+import { CookbookModal } from "./components/CookbookModal";
+import { PlanSections, Sidebar, TAB_BAR_HEIGHT, TabBar, TopBar, Wordmark } from "./components/nav/Navigation";
+import { currentView, navigate, useView, type View } from "./navigation/view";
+import { T } from "./theme/tokens";
+import { useI18n } from "./i18n";
 import type { MealPlanResponse, MealPlanSummary } from "./types";
 
 interface OpenedPlan {
@@ -31,9 +35,47 @@ interface OpenedPlan {
   summary: MealPlanSummary;
 }
 
+function EmptyScreen({ text }: { text: string }) {
+  const { t } = useI18n();
+  const button = {
+    minHeight: 48,
+    padding: "0 1.25rem",
+    borderRadius: "var(--radius)",
+    fontWeight: 600,
+    cursor: "pointer",
+  } as const;
+  return (
+    <div style={{ padding: "2rem 0" }}>
+      <p style={{ margin: "0 0 1.25rem", maxWidth: "32rem", color: T.fg }}>{text}</p>
+      <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+        <button
+          type="button"
+          onClick={() => navigate("new")}
+          style={{ ...button, border: "none", background: T.primary, color: T.onPrimary }}
+        >
+          {t("nav.newMeal")}
+        </button>
+        <button
+          type="button"
+          onClick={() => navigate("plans")}
+          style={{ ...button, border: `1px solid ${T.lineStrong}`, background: "transparent", color: T.fg }}
+        >
+          {t("nav.mealPlans")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** The screens that show the one MealPlanner (see its `show` prop). */
+const PLANNER_VIEWS: View[] = ["today", "new", "shopping"];
+const PLANS_VIEWS: View[] = ["plans", "calendar", "cookbook"];
+
 function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   const { userId, onboardingCompleted, isDemo } = useAuth();
   const isMobile = useIsMobile();
+  const view = useView();
+  const { t } = useI18n();
   // openedPlan and other component-local state in this subtree are scoped to a
   // single user session — see AuthRoot below for the userId-keyed remount that
   // discards them on logout/login transitions.
@@ -42,73 +84,103 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   // button, RestockPrompt, and onboarding) opens the same dialog.
   const [restockOpen, setRestockOpen] = useState(false);
 
-  // Extra bottom padding on mobile so the last rows can scroll clear of the
-  // fixed CookbookFab (bottom-right) instead of hiding under it.
-  const padding = isMobile
-    ? isDemo
-      ? "48px 0.75rem 5rem"
-      : "1.25rem 0.75rem 5rem"
-    : isDemo
-      ? "52px 1rem 2rem"
-      : "2rem 1rem";
+  const openPlan = (plan: MealPlanResponse, summary: MealPlanSummary) => {
+    setOpenedPlan({ plan, summary });
+    navigate("today");
+  };
+  // The calendar calls onOpenPlan and THEN onClose: by then the screen is
+  // Today, and closing must not send it back to Plans.
+  const closePlansSection = () => {
+    if (currentView() === "calendar" || currentView() === "cookbook") navigate("plans", { replace: true });
+  };
 
-  return (
-    <div style={{ maxWidth: 960, margin: "0 auto", padding }}>
+  const banners = (
+    <>
       <DemoBanner />
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "0.5rem",
-          borderBottom: "2px solid #333",
-          paddingBottom: "0.5rem",
-        }}
-      >
-        <h1 style={{ margin: 0 }}>🤖 Mealbot Planner</h1>
-        {onOpenAdmin && (
-          <button
-            onClick={onOpenAdmin}
-            style={{
-              padding: "0.35rem 0.75rem",
-              border: "1px solid #d1d5db",
-              borderRadius: 6,
-              background: "#fff",
-              color: "#111827",
-              cursor: "pointer",
-              fontSize: 14,
-              whiteSpace: "nowrap",
-            }}
-          >
-            🛠️ Admin
-          </button>
-        )}
-      </div>
-      <AuthBar />
       <EmailVerificationBanner />
       <TermsUpdateBanner />
       {userId && <SubscriptionBanner />}
-      <Fridge onStartRestock={() => setRestockOpen(true)} />
-      <PlanCatalog onOpenPlan={(plan, summary) => setOpenedPlan({ plan, summary })} />
-      <MealPlanner
-        key={openedPlan?.plan.plan_id ?? "new"}
-        initialPlan={openedPlan?.plan ?? null}
-        initialSummary={openedPlan?.summary}
-        onExitPlan={() => setOpenedPlan(null)}
-      />
-      {/* Legal footer, unconditional (logged in or not — the consent checkbox at
-          registration was the only other route to these documents). Inside the
-          padded container so the mobile FAB clearance applies to it too. */}
-      <AppFooter />
+    </>
+  );
+
+  const dialogs = (
+    <>
       {userId && !onboardingCompleted && !isDemo && (
         <OnboardingModal onStartRestock={() => setRestockOpen(true)} />
       )}
       {restockOpen && <RestockDialog onClose={() => setRestockOpen(false)} />}
       <RestockPrompt restockOpen={restockOpen} onStartRestock={() => setRestockOpen(true)} />
-      {userId && <CookbookFab />}
-      {userId && (
-        <CalendarFab onOpenPlan={(plan, summary) => setOpenedPlan({ plan, summary })} />
-      )}
+    </>
+  );
+
+  if (!userId) {
+    return (
+      <div style={{ maxWidth: 960, margin: "0 auto", padding: isMobile ? "1.25rem 0.75rem 2rem" : "2rem 1rem" }}>
+        {banners}
+        <header style={{ minHeight: 52, display: "flex", alignItems: "center", marginBottom: "1rem" }}>
+          <Wordmark />
+        </header>
+        <AuthBar />
+        <AppFooter />
+        {dialogs}
+      </div>
+    );
+  }
+
+  // Every screen stays MOUNTED and is only hidden, as on the single page they
+  // replace: a generation in flight, a half-filled form or an open fridge
+  // editor survives a tab switch. Calendar and cookbook are still the modals
+  // they were (their own screens come with step 9).
+  const screens = (
+    <>
+      {banners}
+      <div hidden={!PLANNER_VIEWS.includes(view)}>
+        <MealPlanner
+          key={openedPlan?.plan.plan_id ?? "new"}
+          initialPlan={openedPlan?.plan ?? null}
+          initialSummary={openedPlan?.summary}
+          onExitPlan={() => setOpenedPlan(null)}
+          show={view === "today" ? "plan" : view === "shopping" ? "shopping" : "all"}
+          empty={<EmptyScreen text={t(view === "shopping" ? "nav.shoppingEmpty" : "nav.todayEmpty")} />}
+        />
+      </div>
+      <div hidden={!PLANS_VIEWS.includes(view)}>
+        {isMobile && <PlanSections view={view} />}
+        <PlanCatalog onOpenPlan={openPlan} />
+      </div>
+      <div hidden={view !== "fridge"}>
+        <Fridge onStartRestock={() => setRestockOpen(true)} />
+      </div>
+      <div hidden={view !== "account"}>
+        <AuthBar />
+      </div>
+      {view === "calendar" && <PlanCalendar onClose={closePlansSection} onOpenPlan={openPlan} />}
+      {view === "cookbook" && <CookbookModal onClose={closePlansSection} />}
+      {/* Legal footer on every screen (the consent checkbox at registration was
+          the only other route to these documents). */}
+      <AppFooter />
+      {dialogs}
+    </>
+  );
+
+  if (isMobile) {
+    return (
+      <div
+        style={{
+          padding: `calc(${DEMO_BANNER_HEIGHT} + 8px) 0.75rem calc(${TAB_BAR_HEIGHT}px + env(safe-area-inset-bottom) + 1.5rem)`,
+        }}
+      >
+        <TopBar view={view} onOpenAdmin={onOpenAdmin} />
+        {screens}
+        <TabBar view={view} />
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "240px minmax(0, 1fr)", maxWidth: 1240, margin: "0 auto", paddingTop: DEMO_BANNER_HEIGHT }}>
+      <Sidebar view={view} top={DEMO_BANNER_HEIGHT} onOpenAdmin={onOpenAdmin} />
+      <main style={{ minWidth: 0, maxWidth: 960, padding: "2rem 2rem 3rem" }}>{screens}</main>
     </div>
   );
 }

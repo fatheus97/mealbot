@@ -2,6 +2,7 @@ import { createPortal } from "react-dom";
 import { useCookTimers } from "../../contexts/CookTimerContext";
 import { formatClock } from "./cookMode.utils";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { TAB_BAR_HEIGHT } from "../nav/Navigation";
 
 // The floating bubble: what a running timer looks like once you've left cook
 // mode. Hidden while cook mode is open, since that surface shows the same
@@ -95,9 +96,10 @@ export function FloatingTimers() {
     <div
       style={{
         position: "fixed",
-        bottom: "1.5rem",
+        // On a phone the tab bar owns the bottom edge; sit above it.
+        bottom: isMobile ? `calc(${TAB_BAR_HEIGHT}px + env(safe-area-inset-bottom) + 0.75rem)` : "1.5rem",
         left: isMobile ? "0.75rem" : "1.5rem",
-        // Never grow into the FAB column on the right.
+        // Never grow into the column on the right (the feedback button).
         maxWidth: `min(22rem, calc(100vw - ${isMobile ? "0.75rem" : "1.5rem"} - 5.5rem))`,
         // Many timers scroll rather than climbing the whole viewport.
         maxHeight: "40vh",

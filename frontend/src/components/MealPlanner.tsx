@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useRef, useEffect, useId, type CSSProperties } from "react";
+import { useState, useCallback, useMemo, useRef, useEffect, useId, type CSSProperties, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { AllergenWarning } from "../types";
 import { AllergenEditWarning } from "./AllergenEditWarning";
@@ -93,9 +93,19 @@ interface MealPlannerProps {
   // the parent can clear openedPlan and MealPlanner remounts cleanly with
   // no initialPlan. Optional so the non-opened path works without a prop.
   onExitPlan?: () => void;
+  /**
+   * Which part this screen shows (docs/visual-remake-build.md, step 3). ONE
+   * instance serves New ("all": the forms with the result under them, as
+   * before), Today ("plan": the open plan) and Shopping ("shopping": its
+   * list), so a running generation, ticks and form input survive moving
+   * between them; two instances would also fight over the persisted form store.
+   */
+  show?: "all" | "plan" | "shopping";
+  /** What "plan" and "shopping" show when there is nothing to show. */
+  empty?: ReactNode;
 }
 
-export function MealPlanner({ initialPlan, initialSummary, onExitPlan }: MealPlannerProps) {
+export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "all", empty }: MealPlannerProps) {
   const { userId, healthConsent } = useAuth();
   // Shared households: who this plan is for (EaterPicker).
   const eaterChoice = useEaterChoice();
@@ -627,16 +637,21 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan }: MealPla
     return null; // Don't render the planner if logged out
   }
 
+  const showForm = show === "all";
+  const nothingToShow = show === "plan" ? !currentPlan : show === "shopping" && !currentPlan?.shopping_list.length;
+
   return (
-    <section style={{ marginBottom: "2rem", borderTop: "2px solid #eee", paddingTop: "2rem" }}>
-      <AllergenEditWarning
+    <section style={showForm ? { marginBottom: "2rem", borderTop: "2px solid #eee", paddingTop: "2rem" } : { marginBottom: "2rem" }}>
+      {nothingToShow && empty}
+      {show !== "shopping" && <AllergenEditWarning
         warnings={allergenWarnings}
         unchecked={editUnchecked}
         onDismiss={() => {
           setAllergenWarnings([]);
           setEditUnchecked(false);
         }}
-      />
+      />}
+      <div hidden={!showForm}>
       <h2>{t("planner.heading")}</h2>
 
       <div role="tablist" style={{ display: "flex", gap: "0.25rem", marginBottom: "1rem", borderBottom: "2px solid #e5e7eb" }}>
@@ -699,8 +714,10 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan }: MealPla
       </div>
 
       {effectiveMode === "cook_now" && <CookNowForm />}
+      </div>
 
-      {effectiveMode === "plan_ahead" && (<>
+      {(effectiveMode === "plan_ahead" || !showForm) && (<>
+      <div hidden={!showForm}>
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "1rem", marginBottom: "1rem" }}>
         <label>
           {t("planner.days")}
@@ -919,10 +936,12 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan }: MealPla
           {(generatePlanMutation.error ?? regenerateMutation.error)?.message}
         </div>
       )}
+      </div>
 
       {/* Plan Render Output */}
       {currentPlan && (
-        <div ref={planContainerRef} style={{ marginTop: "2rem", padding: "1rem", backgroundColor: "#f9f9f9", color: "#111", borderRadius: "8px", overflowX: "auto", wordBreak: "break-word" }}>
+        <div ref={planContainerRef} hidden={nothingToShow} style={{ marginTop: showForm ? "2rem" : 0, padding: "1rem", backgroundColor: "#f9f9f9", color: "#111", borderRadius: "8px", overflowX: "auto", wordBreak: "break-word" }}>
+          <div hidden={show === "shopping"}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
               <h3 style={{ margin: 0 }}>
@@ -1124,6 +1143,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan }: MealPla
                })}
              </div>
           ))}
+          </div>
           {currentPlan.shopping_list.length > 0 && (
             <div style={{ marginTop: "1.5rem", padding: "1rem", backgroundColor: "#fff", color: "#111", border: "1px solid #ddd", borderRadius: "6px" }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem", marginBottom: "0.75rem", flexWrap: "wrap" }}>
@@ -1190,8 +1210,8 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan }: MealPla
               anywhere above the cards or the shopping list it would shift
               controls the user may be reaching for. A Cook Now plan needs no
               line (it never shows figures anywhere). */}
-          {nutritionDays && nutrition && <NutritionSources days={nutritionDays} source={nutrition.source} />}
-          {showNutrition && nutrition && !nutrition.available &&
+          {show !== "shopping" && nutritionDays && nutrition && <NutritionSources days={nutritionDays} source={nutrition.source} />}
+          {show !== "shopping" && showNutrition && nutrition && !nutrition.available &&
             (nutrition.unavailable_reason === "infant" || nutrition.unavailable_reason === "health_data_removed") && (
             <p style={{ fontSize: "0.85em", color: "#666", margin: "1rem 0 0 0" }}>
               <span style={hintedLabelRow}>

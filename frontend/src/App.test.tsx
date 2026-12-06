@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
+import { setMobileViewport } from "./test/media";
 import type { ReactNode } from "react";
 
 // Control the auth state directly (no full provider); reassigned per test.
@@ -16,17 +17,45 @@ vi.mock("./contexts/AuthContext", () => ({
 }));
 
 // Stub the heavy authenticated-shell children so AuthRoot renders in isolation.
-vi.mock("./components/AuthBar", () => ({ AuthBar: () => <div /> }));
-vi.mock("./components/DemoBanner", () => ({ DemoBanner: () => null }));
-vi.mock("./components/Fridge", () => ({ Fridge: () => <div /> }));
-vi.mock("./components/PlanCatalog", () => ({ PlanCatalog: () => <div /> }));
-vi.mock("./components/MealPlanner", () => ({ MealPlanner: () => <div /> }));
+vi.mock("./components/AuthBar", () => ({ AuthBar: () => <div>AUTHBAR</div> }));
+vi.mock("./components/DemoBanner", () => ({ DemoBanner: () => null, DEMO_BANNER_HEIGHT: "0px" }));
+vi.mock("./components/Fridge", () => ({ Fridge: () => <div>FRIDGE</div> }));
+// The stub hands back what MainLayout gives it: the plan it opened and the
+// part of the planner this screen shows.
+vi.mock("./components/PlanCatalog", () => ({
+  PlanCatalog: (p: { onOpenPlan: (plan: unknown, summary: unknown) => void }) => (
+    <button onClick={() => p.onOpenPlan({ plan_id: 7 }, { plan_id: 7 })}>OPEN_PLAN_7</button>
+  ),
+}));
+vi.mock("./components/MealPlanner", () => ({
+  MealPlanner: (p: { show: string; initialPlan: { plan_id: number } | null }) => (
+    <div>{`PLANNER:${p.show}:${p.initialPlan?.plan_id ?? "none"}`}</div>
+  ),
+}));
+vi.mock("./components/PlanCalendar", () => ({
+  PlanCalendar: (p: { onClose: () => void; onOpenPlan: (plan: unknown, summary: unknown) => void }) => (
+    <div role="dialog" aria-label="calendar stub">
+      <button onClick={p.onClose}>CLOSE_CALENDAR</button>
+      <button
+        onClick={() => {
+          // The real calendar opens the plan, THEN closes itself.
+          p.onOpenPlan({ plan_id: 9 }, { plan_id: 9 });
+          p.onClose();
+        }}
+      >
+        CALENDAR_OPEN_9
+      </button>
+    </div>
+  ),
+}));
+vi.mock("./components/CookbookModal", () => ({
+  CookbookModal: (p: { onClose: () => void }) => <button onClick={p.onClose}>CLOSE_COOKBOOK</button>,
+}));
 vi.mock("./components/OnboardingModal", () => ({
   OnboardingModal: (p: { onStartRestock: () => void }) => (
     <button onClick={p.onStartRestock}>ONBOARDING_SCAN</button>
   ),
 }));
-vi.mock("./components/CookbookFab", () => ({ CookbookFab: () => <div /> }));
 // RestockPrompt reads react-query; the stub shows what MainLayout hands it.
 vi.mock("./components/RestockPrompt", () => ({
   RestockPrompt: (p: { restockOpen: boolean; onStartRestock: () => void }) => (
@@ -113,5 +142,98 @@ describe("MainLayout restock wiring", () => {
     fireEvent.click(screen.getByText("ONBOARDING_SCAN"));
     expect(screen.getByText("RESTOCK_DIALOG")).toBeInTheDocument();
     expect(screen.getByText("PROMPT_SUSPENDED")).toBeInTheDocument();
+  });
+});
+
+describe("MainLayout screens", () => {
+  const visible = (text: string) => screen.getByText(text);
+
+  it("opens on Today: the planner shows the open plan, the other screens are hidden", () => {
+    render(<App />);
+    expect(visible("PLANNER:plan:none")).toBeVisible();
+    expect(screen.getByText("FRIDGE")).not.toBeVisible();
+    expect(screen.getByText("OPEN_PLAN_7")).not.toBeVisible();
+    expect(screen.getByText("AUTHBAR")).not.toBeVisible();
+  });
+
+  it("moves between screens from the desktop sidebar and keeps the URL", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Fridge" }));
+    expect(window.location.pathname).toBe("/app/fridge");
+    expect(screen.getByText("FRIDGE")).toBeVisible();
+    expect(screen.getByText(/^PLANNER:/)).not.toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "New meal" }));
+    expect(visible("PLANNER:all:none")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Shopping" }));
+    expect(visible("PLANNER:shopping:none")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Account and settings" }));
+    expect(screen.getByText("AUTHBAR")).toBeVisible();
+  });
+
+  it("starts on the screen the URL names (a reload stays put)", () => {
+    window.history.replaceState(null, "", "/app/fridge");
+    render(<App />);
+    expect(screen.getByText("FRIDGE")).toBeVisible();
+  });
+
+  it("opening a plan from the list shows it on Today", () => {
+    window.history.replaceState(null, "", "/app/plans");
+    render(<App />);
+    fireEvent.click(screen.getByText("OPEN_PLAN_7"));
+    expect(window.location.pathname).toBe("/app");
+    expect(visible("PLANNER:plan:7")).toBeVisible();
+  });
+
+  it("the calendar is a section of Plans: it opens there and closes back to the list", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Calendar" }));
+    expect(window.location.pathname).toBe("/app/plans/calendar");
+    expect(screen.getByRole("dialog", { name: "calendar stub" })).toBeInTheDocument();
+    fireEvent.click(screen.getByText("CLOSE_CALENDAR"));
+    expect(window.location.pathname).toBe("/app/plans");
+    expect(screen.queryByRole("dialog", { name: "calendar stub" })).not.toBeInTheDocument();
+    expect(screen.getByText("OPEN_PLAN_7")).toBeVisible();
+  });
+
+  it("a plan opened from the calendar stays on Today after the calendar closes itself", () => {
+    window.history.replaceState(null, "", "/app/plans/calendar");
+    render(<App />);
+    fireEvent.click(screen.getByText("CALENDAR_OPEN_9"));
+    expect(window.location.pathname).toBe("/app");
+    expect(visible("PLANNER:plan:9")).toBeVisible();
+  });
+
+  it("the cookbook opens from its URL and closes back to the plan list", () => {
+    window.history.replaceState(null, "", "/app/plans/cookbook");
+    render(<App />);
+    fireEvent.click(screen.getByText("CLOSE_COOKBOOK"));
+    expect(window.location.pathname).toBe("/app/plans");
+  });
+
+  it("on a phone: five tabs at the bottom, Plans sections on top, account in the top bar", () => {
+    setMobileViewport(true);
+    render(<App />);
+    const tabs = within(screen.getAllByRole("navigation", { name: "Main navigation" })[0]).getAllByRole("button");
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Today", "Plans", "New", "Fridge", "Shopping"]);
+    expect(tabs[0]).toHaveAttribute("aria-current", "page");
+
+    fireEvent.click(tabs[1]);
+    const sections = screen.getByRole("navigation", { name: "Plan sections" });
+    fireEvent.click(within(sections).getByRole("button", { name: "Cookbook" }));
+    expect(window.location.pathname).toBe("/app/plans/cookbook");
+    // Calendar and cookbook are sections of Plans: its tab stays lit.
+    expect(tabs[1]).toHaveAttribute("aria-current", "page");
+
+    fireEvent.click(screen.getByRole("button", { name: "Account and settings" }));
+    expect(screen.getByText("AUTHBAR")).toBeVisible();
+  });
+
+  it("logged out: the login, no tabs and no screens", () => {
+    mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true, isDemo: false };
+    render(<App />);
+    expect(screen.getByText("AUTHBAR")).toBeVisible();
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^PLANNER:/)).not.toBeInTheDocument();
   });
 });

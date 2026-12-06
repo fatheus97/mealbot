@@ -1039,7 +1039,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "plans.summary": "{days} d / {meals} jídel denně / {people} os.",
   "plans.statusCount": "{status} ({cooked}/{total})",
   "plans.loading": "Načítání jídelníčků...",
-  "plans.empty": "Zatím žádné jídelníčky. Vytvořte si níže první.",
+  "plans.empty": "Zatím žádné jídelníčky. První si vytvořte v sekci Nové.",
   "plans.open": "Otevřít",
   "plans.opening": "Načítání...",
   "plans.delete": "Smazat",
@@ -1074,9 +1074,21 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "calendar.openingPlan": "Otevírám…",
   "calendar.rescheduleFailed": "Jídelníček se nepodařilo přeplánovat. Zkuste to prosím znovu.",
 
-  // ─── Floating action buttons ──────────────────────────────────────────────
-  "fab.openCookbook": "Otevřít kuchařku",
-  "fab.openCalendar": "Otevřít kalendář",
+  // ─── Navigation (screens) ─────────────────────────────────────────────────
+  "nav.main": "Hlavní navigace",
+  "nav.today": "Dnes",
+  "nav.plans": "Plány",
+  "nav.new": "Nové",
+  "nav.newMeal": "Nové jídlo",
+  "nav.fridge": "Lednice",
+  "nav.shopping": "Nákup",
+  "nav.planSections": "Části plánů",
+  "nav.mealPlans": "Jídelníčky",
+  "nav.calendar": "Kalendář",
+  "nav.cookbook": "Kuchařka",
+  "nav.account": "Účet a nastavení",
+  "nav.todayEmpty": "Žádný jídelníček není otevřený. Otevřete některý ze svých plánů, nebo vytvořte nový.",
+  "nav.shoppingEmpty": "Nákupní seznam patří k jídelníčku. Otevřete nebo vytvořte jídelníček a uvidíte jeho seznam.",
 
   // ─── Cookbook ─────────────────────────────────────────────────────────────
   "cookbook.title": "Kuchařka",
