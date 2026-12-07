@@ -101,8 +101,11 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
   // Scan is a screen of its own too (/app/fridge/scan). The scanner stays
   // mounted under it, so a review list of paid scans survives leaving it.
   const scanning = view === "scan";
-  const scanOpener = useRef<HTMLElement | null>(null);
+  // Scan is the screen's one way in, so the focus returns to it by a ref:
+  // Safari does not focus a clicked button, and a reload has no opener.
+  const scanButton = useRef<HTMLButtonElement>(null);
   const scanBack = useRef<HTMLButtonElement>(null);
+  const wasScanning = useRef(false);
   // "Items added", said on the list the scan screen returns to.
   const [added, setAdded] = useState(false);
   const scanTitleId = useId();
@@ -346,10 +349,7 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
     navigate("fridgeItem");
   };
   const openAddModal = () => openEditor({ mode: "add", editIndex: null });
-  const openScan = () => {
-    scanOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    navigate("scan");
-  };
+  const openScan = () => navigate("scan");
   // As the editor closes: a step back when the app pushed the screen.
   const closeScan = () => {
     if (cameFrom() !== null) window.history.back();
@@ -468,17 +468,14 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
     if (opener?.isConnected && pendingRemoval === null) opener.focus();
   }, [onList, pendingRemoval]);
 
-  // Into the scan screen, the focus goes to its way back; out of it, to what
-  // opened it (the Scan button), else it would stay on a hidden control.
+  // Into the scan screen, the focus goes to its way back; out of it onto the
+  // list, to Scan, else it would stay on a hidden control. Never on a first
+  // mount, and never when the way out leads to another screen.
   useEffect(() => {
-    if (scanning) {
-      scanBack.current?.focus();
-      return;
-    }
-    const opener = scanOpener.current;
-    scanOpener.current = null;
-    if (opener?.isConnected) opener.focus();
-  }, [scanning]);
+    if (scanning) scanBack.current?.focus();
+    else if (wasScanning.current && onList) scanButton.current?.focus();
+    wasScanning.current = scanning;
+  }, [scanning, onList]);
 
   if (!userId) {
     return (
@@ -682,7 +679,7 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
         {/* Not before the list has loaded: a save would replace the whole
             fridge with what was added, with no version to refuse it by. */}
         <div className={styles.actions}>
-          <button type="button" onClick={openScan} className={`${ui.primary} ${styles.scan}${tall}`}>
+          <button type="button" ref={scanButton} onClick={openScan} className={`${ui.primary} ${styles.scan}${tall}`}>
             {t("fridge.scan")}
           </button>
           <button type="button" onClick={openAddModal} disabled={!serverFridge} className={`${ui.secondary}${tall}`}>

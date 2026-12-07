@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import styles from './Fridge.module.css';
 import ui from '../theme/ui.module.css';
+import { navigate } from '../navigation/view';
 
 // jsdom applies no module CSS, so a rule is read from the sheet itself.
 const sheet = readFileSync(resolve(process.cwd(), 'src/components/Fridge.module.css'), 'utf8');
@@ -1675,11 +1676,24 @@ describe('the fridge in the new look', () => {
       expect(said?.closest('.' + styles.footer)).not.toBeNull();
     });
 
-    it('shows the scan screen on a reload of its path, with nothing to lose', async () => {
+    it('shows the scan screen on a reload of its path, and closes it onto Scan', async () => {
       window.history.replaceState(null, '', '/app/fridge/scan');
       await show();
       expect(window.location.pathname).toBe('/app/fridge/scan');
       expect(screen.getByRole('heading', { name: 'Scan into fridge' })).toBeVisible();
+      // Nothing was clicked to open it, yet the way out still lands on Scan.
+      fireEvent.click(screen.getByRole('button', { name: 'Back to the fridge' }));
+      await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
+      expect(screen.getByRole('button', { name: 'Scan shopping' })).toHaveFocus();
+    });
+
+    it('takes no focus while the list loads, nor when the scan is left for another screen', async () => {
+      await show();
+      expect(screen.getByRole('button', { name: 'Scan shopping' })).not.toHaveFocus();
+      act(() => navigate('scan'));
+      expect(screen.getByRole('button', { name: 'Back to the fridge' })).toHaveFocus();
+      act(() => navigate('today', { replace: true }));
+      expect(screen.getByRole('button', { name: 'Scan shopping', hidden: true })).not.toHaveFocus();
     });
   });
 
