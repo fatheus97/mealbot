@@ -364,6 +364,10 @@ describe('CookMode', () => {
     expect(screen.getByRole('heading', { name: 'Tomato Soup' })).toHaveClass(styles.mealName);
     // A phone's Back and Next are the big targets at the bottom.
     expect(moduleRule('.phone .nav > button')).toMatch(/min-height: 60px;/);
+    // The timer hint takes its own line there, so the minutes field never
+    // wraps away from its Set timer button.
+    expect(screen.getByText('Tap a time in the step, or set one:')).toHaveClass(styles.customHint);
+    expect(moduleRule('.phone .customHint')).toMatch(/flex-basis: 100%;/);
   });
 
   it('opens the ingredients over the whole screen on a phone', async () => {

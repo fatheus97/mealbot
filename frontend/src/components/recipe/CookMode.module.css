@@ -403,6 +403,12 @@
   flex: none;
 }
 
+/* Too narrow for the hint, the field and its button on one line: the hint
+   goes above, so the field never wraps away from its button. */
+.phone .customHint {
+  flex-basis: 100%;
+}
+
 .phone .nav {
   flex-wrap: nowrap;
   margin: 0;
