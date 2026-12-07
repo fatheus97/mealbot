@@ -75,8 +75,9 @@ describe('ShoppingList', () => {
   it('says what the list leaves out and that ticks are not kept', () => {
     show();
     expect(screen.getByText("Ticks aren't saved.")).toBeInTheDocument();
-    // Staples are dropped when the list is made, so a later one can be on it.
-    expect(screen.getByRole('note')).toHaveTextContent('Pantry staples saved when this plan was made are left off.');
+    // Staples are dropped when the list is made (a regenerate remakes it), so
+    // one saved later can be on it.
+    expect(screen.getByRole('note')).toHaveTextContent('Pantry staples saved when this list was made are left off.');
   });
 
   it('ends with Copy, and Share only where the browser can share', () => {
