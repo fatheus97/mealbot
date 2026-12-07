@@ -1260,6 +1260,12 @@ export const en = {
   "feedback.aboutArea": "About: the area you marked",
   "feedback.aboutSomething": "About: the spot you pointed at",
   "feedback.repick": "Point again",
+  "feedback.addPicture": "📷 Add a picture of this screen",
+  "feedback.pictureBusy": "Taking the picture",
+  "feedback.pictureLarger": "Show the picture larger",
+  "feedback.pictureSmaller": "Show the picture smaller",
+  "feedback.pictureFailed": "Could not take the picture. You can paste or attach one instead.",
+  "feedback.pictureNotice": "Check the picture before you send: it shows your screen as it was, which can include your diet and allergy settings.",
   // Mirrors the FeedbackKind union; kindParity in i18n.test.ts pins the two.
   "feedbackKind.bug": "🐞 Something's broken",
   "feedbackKind.feature": "💡 Idea / feature request",
