@@ -345,9 +345,10 @@ async def get_plan_detail(
         raise LocalizedHTTPException(500, "plan_data_unreadable") from exc
 
     plan_obj.plan_id = plan.id
-    # Stamp the scheduling date from the column (like plan_id) — it lives on the
-    # row, not inside response_json.
+    # Stamp the scheduling date and the confirmation from the columns (like
+    # plan_id): they live on the row, not inside response_json.
     plan_obj.start_date = plan.start_date
+    plan_obj.confirmed = plan.confirmed_at is not None
     return plan_obj
 
 
@@ -537,6 +538,7 @@ async def repeat_plan_endpoint(
     response = MealPlanResponse.model_validate_json(copy.response_json)
     response.plan_id = copy.id
     response.start_date = copy.start_date
+    response.confirmed = copy.confirmed_at is not None
     return response
 
 
@@ -767,6 +769,7 @@ async def plan_meals_for_user(
     await session.refresh(plan)
     response_obj.plan_id = plan.id
     response_obj.start_date = plan.start_date
+    response_obj.confirmed = plan.confirmed_at is not None
     # After response_json was serialized, so the stored copy keeps 0.
     response_obj.past_dated_left_out = past_dated_left_out
 
@@ -1076,6 +1079,7 @@ async def regenerate_plan(
     # while the returned response still honors the "every read carries
     # start_date" contract. Read pre-commit while the attribute is loaded.
     response_obj.start_date = plan.start_date
+    response_obj.confirmed = plan.confirmed_at is not None
     response_obj.past_dated_left_out = past_dated_left_out
 
     # Telemetry: a regenerate replaces response_json, so it is a *new* machine

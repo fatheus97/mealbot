@@ -188,6 +188,9 @@ class TestRepeatCopies:
         )
         assert resp.status_code == 200
 
+        # What the planner starts from: a draft it can confirm, not the
+        # source's confirmed state.
+        assert resp.json()["confirmed"] is False
         copy = await db_session.get(MealPlan, resp.json()["plan_id"])
         assert copy is not None
         assert copy.confirmed_at is None

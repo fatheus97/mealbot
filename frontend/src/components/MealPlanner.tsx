@@ -155,7 +155,9 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
     () => lockedWithLeftovers(frozenMeals, currentPlan),
     [frozenMeals, currentPlan],
   );
-  const [isConfirmed, setIsConfirmed] = useState(initialPlan != null);
+  // From the server: a repeated copy opens as a draft to confirm, not as a
+  // plan that can never be confirmed.
+  const [isConfirmed, setIsConfirmed] = useState(initialPlan?.confirmed ?? false);
   const [isFinished, setIsFinished] = useState(initialSummary?.finished_at != null);
   // /app/recipe is a meal of the open plan (PlanDay) or of the draft
   // (PlanDraft). With no plan to show (a reload drops the open plan) a phone

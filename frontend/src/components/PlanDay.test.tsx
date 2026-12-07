@@ -12,6 +12,7 @@ const meal = (name: string, meal_type: string) => ({ name, meal_type, ingredient
 const planFrom = (start_date: string | null): MealPlanResponse => ({
   plan_id: 1,
   start_date,
+  confirmed: true,
   days: [
     { meals: [meal("Porridge", "breakfast"), meal("Curry", "hot_dinner")] },
     { meals: [meal("Toast", "breakfast"), meal("Soup", "hot_dinner")] },
