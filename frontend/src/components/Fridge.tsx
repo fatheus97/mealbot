@@ -450,7 +450,7 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
         </button>
         <p className={styles.when}>
           <span>
-            {datePhrase(item, t("fridge.expires", { date: formatDate(item.expiration_date) }))}
+            {item.expiration_date ? datePhrase(item, t("fridge.expires", { date: formatDate(item.expiration_date) })) : "—"}
             {dateHint(item)}
           </span>
           {tag(isExpired(item), item.need_to_use)}
@@ -469,7 +469,13 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
     return (
       <li key={group.key}>
         <div className={styles.row}>
-          <button type="button" onClick={() => toggleGroup(group.key)} aria-expanded={open} className={styles.open}>
+          <button
+            type="button"
+            onClick={() => toggleGroup(group.key)}
+            aria-expanded={open}
+            aria-label={`${group.displayName}, ${grams(group.totalQuantity)}`}
+            className={styles.open}
+          >
             <span className={styles.name}>
               <span aria-hidden="true" className={styles.chevron}>{open ? "▾" : "▸"}</span>
               {group.displayName}

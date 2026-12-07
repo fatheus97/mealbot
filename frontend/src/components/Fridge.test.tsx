@@ -1400,7 +1400,8 @@ describe('the fridge in the new look', () => {
 
   it('opens a pack group in place, its packs indented under it', async () => {
     const { user } = await show();
-    const rice = screen.getByRole('button', { name: /^Rice/ });
+    // Named like an item row: the chevron and the two spans name nothing.
+    const rice = screen.getByRole('button', { name: 'Rice, 1400 g' });
     expect(rice).toHaveAttribute('aria-expanded', 'false');
     expect(rice.closest('.' + styles.row)).toHaveTextContent('2 batches');
     expect(screen.queryByText('Batch 1')).toBeNull();
