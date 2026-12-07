@@ -5,6 +5,7 @@ import { renderWithProviders } from "../test/test-utils";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
 import { EaterPicker } from "./EaterPicker";
 import { useEaterChoice } from "../hooks/useEaterChoice";
+import { FEEDBACK_PRIVATE_ATTR } from "../feedback/context";
 import * as AuthCtx from "../contexts/AuthContext";
 import * as api from "../api";
 import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
@@ -99,6 +100,17 @@ describe("EaterPicker", () => {
     expect(screen.getByText("Allergies: Milk / dairy, Eggs")).toBeInTheDocument();
     expect(screen.getByText("Avoid: coriander")).toBeInTheDocument();
     expect(sent()).toBeNull();
+  });
+
+  it("keeps the members, the summary and their notes out of a feedback report", async () => {
+    setUp([ME, LAPSED]);
+    renderWithProviders(<Harness />);
+    const isPrivate = (el: Element) => el.closest(`[${FEEDBACK_PRIVATE_ATTR}]`) !== null;
+    expect(isPrivate(await screen.findByLabelText("me@example.com (you)"))).toBe(true);
+    expect(isPrivate(screen.getByLabelText("partner@example.com"))).toBe(true);
+    expect(isPrivate(screen.getByText(/^Allergies:/))).toBe(true);
+    expect(isPrivate(screen.getByText(/partner@example\.com.*consent/i))).toBe(true);
+    expect(isPrivate(screen.getByText("Who's eating"))).toBe(false);
   });
 
   it("drops an unticked person's diets from the summary and sends who is left", async () => {
