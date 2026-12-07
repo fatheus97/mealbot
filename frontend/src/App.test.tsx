@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { navigate } from "./navigation/view";
 import { setMobileViewport } from "./test/media";
 import type { ReactNode } from "react";
 
@@ -316,6 +317,28 @@ describe("MainLayout screens", () => {
     render(<App />);
     expect(screen.getByText("FRIDGE")).toBeVisible();
     expect(screen.getByRole("button", { name: "Fridge" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("scan on a phone is its own screen: the fridge, without the tab and top bars", () => {
+    setMobileViewport(true);
+    window.history.replaceState(null, "", "/app/fridge/scan");
+    render(<App />);
+    expect(screen.getByText("FRIDGE")).toBeVisible();
+    expect(screen.queryByRole("navigation", { name: "Main navigation" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Account and settings" })).not.toBeInTheDocument();
+  });
+
+  it("scan on a desktop is full screen: no sidebar, and leaving it remounts nothing", () => {
+    window.history.replaceState(null, "", "/app/fridge/scan");
+    render(<App />);
+    expect(screen.getByText("FRIDGE")).toBeVisible();
+    expect(screen.queryByRole("navigation", { name: "Main navigation" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1, name: /mealbot/i })).not.toBeInTheDocument();
+    // The sidebar's slot stays (empty), so <main> keeps its place in the tree.
+    const planner = screen.getByText(/^PLANNER:/);
+    act(() => navigate("fridge"));
+    expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeInTheDocument();
+    expect(screen.getByText(/^PLANNER:/)).toBe(planner);
   });
 
   it("a recipe URL on a desktop is Today, lit in the sidebar", () => {

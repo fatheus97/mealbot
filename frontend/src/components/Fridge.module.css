@@ -177,3 +177,27 @@
   flex-direction: column;
   gap: 10px;
 }
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.scan {
+  flex: 1 1 auto;
+}
+
+/* The scan screen: its bar, then the scanner. */
+.scanScreen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.scanScreen[hidden] {
+  display: none;
+}
+
+.scanTitle {
+  flex: 1 1 auto;
+}

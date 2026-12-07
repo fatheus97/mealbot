@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef, useId } from "react";
 import { useIsMutating, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../contexts/AuthContext.tsx";
 import { useIsMobile } from "../hooks/useIsMobile";
@@ -12,7 +12,7 @@ import { InfoHint } from "./InfoHint";
 import { Menu } from "./Menu";
 import { DateKindHint } from "./DateKindHint";
 import { useI18n } from "../i18n";
-import { cameFrom, navigate, useView } from "../navigation/view";
+import { cameFrom, currentView, navigate, useView } from "../navigation/view";
 import { isExpired } from "../utils/expiry";
 import ui from "../theme/ui.module.css";
 import styles from "./Fridge.module.css";
@@ -98,6 +98,22 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
   const leavingEditor = useRef(false);
   // What had the focus when the editor opened, to have it again on return.
   const editorOpener = useRef<HTMLElement | null>(null);
+  // Scan is a screen of its own too (/app/fridge/scan). The scanner stays
+  // mounted under it, so a review list of paid scans survives leaving it.
+  const scanning = view === "scan";
+  // Scan is the screen's one way in, so the focus returns to it by a ref:
+  // Safari does not focus a clicked button, and a reload has no opener.
+  const scanButton = useRef<HTMLButtonElement>(null);
+  const scanBack = useRef<HTMLButtonElement>(null);
+  const wasScanning = useRef(false);
+  // An add that closed the scan screen: say so once the list is back.
+  const addedOnReturn = useRef(false);
+  // closeScan ran and its step back has not landed yet.
+  const leavingScan = useRef(false);
+  // "Items added", said on the list the scan screen returns to.
+  const [added, setAdded] = useState(false);
+  const scanTitleId = useId();
+  const tall = isMobile ? ` ${ui.tall}` : "";
   const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval | null>(null);
   // The "where did it go?" answer for the removal currently being confirmed.
   // null = unanswered, which is a first-class outcome: the removal goes through
@@ -337,6 +353,29 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
     navigate("fridgeItem");
   };
   const openAddModal = () => openEditor({ mode: "add", editIndex: null });
+  const openScan = () => navigate("scan");
+  // As the editor closes: a step back when the app pushed the screen.
+  const closeScan = () => {
+    leavingScan.current = true;
+    if (cameFrom() !== null) window.history.back();
+    else navigate("fridge", { replace: true });
+  };
+  const sayAdded = useCallback(() => {
+    setAdded(true);
+    setTimeout(() => setAdded(false), 3000);
+  }, []);
+  // The add can land after the user left the scan screen (Back while it was
+  // on its way). It must not step history then: that would leave whatever
+  // screen they went to. The callback dates from the tap, so ask the URL.
+  const scanAdded = () => {
+    if (currentView() !== "scan") {
+      sayAdded();
+      return;
+    }
+    addedOnReturn.current = true;
+    // A Back already on its way still reads as "scan" until popstate lands.
+    if (!leavingScan.current) closeScan();
+  };
   const openEditModal = (flatIndex: number) => openEditor({ mode: "edit", editIndex: flatIndex });
 
   // Back to the list, the way it came: a step back in history when the app
@@ -444,6 +483,26 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
     editorOpener.current = null;
     if (opener?.isConnected && pendingRemoval === null) opener.focus();
   }, [onList, pendingRemoval]);
+
+  // Into the scan screen, the focus goes to its way back; out of it, to Scan,
+  // else it would stay on a hidden control. Never on a first mount. A way out
+  // to another screen leaves Scan hidden, and focus() skips a hidden element.
+  // "Items added" waits until the list has shown: a live region changed
+  // while hidden, or shown with its text in it, is not reliably read out.
+  useEffect(() => {
+    if (scanning) scanBack.current?.focus();
+    else if (wasScanning.current) {
+      leavingScan.current = false;
+      scanButton.current?.focus();
+      if (addedOnReturn.current) {
+        addedOnReturn.current = false;
+        // ponytail: a fixed delay past a frame or two; screen readers pick up a
+        // region shown with its text already in it unreliably.
+        setTimeout(sayAdded, 100);
+      }
+    }
+    wasScanning.current = scanning;
+  }, [scanning, sayAdded]);
 
   if (!userId) {
     return (
@@ -583,7 +642,7 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
   })();
 
   const list = (
-    <section className={styles.screen} hidden={view === "fridgeItem"}>
+    <section className={styles.screen} hidden={view !== "fridge"}>
       <div className={styles.head}>
         <div>
           {fridge.length > 0 && <p className={ui.eyebrow}>{tn("fridge.count", sortedGroups.length)}</p>}
@@ -643,20 +702,19 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
       )}
       {fridge.length === 0 && !isLoading && <p className={styles.muted}>{t("fridge.empty")}</p>}
 
-      {/* Scan keeps its own look until it becomes a screen of its own. */}
-      <ReceiptScanner currentFridge={fridge} />
-
       <div className={styles.footer}>
         {/* Not before the list has loaded: a save would replace the whole
             fridge with what was added, with no version to refuse it by. */}
-        <button
-          type="button"
-          onClick={openAddModal}
-          disabled={!serverFridge}
-          className={isMobile ? `${ui.secondary} ${ui.tall}` : ui.secondary}
-        >
-          {t("fridge.addIngredient")}
-        </button>
+        <div className={styles.actions}>
+          <button type="button" ref={scanButton} onClick={openScan} className={`${ui.primary} ${styles.scan}${tall}`}>
+            {t("fridge.scan")}
+          </button>
+          <button type="button" onClick={openAddModal} disabled={!serverFridge} className={`${ui.secondary}${tall}`}>
+            {t("fridge.addIngredient")}
+          </button>
+        </div>
+        {/* Always mounted, so screen readers announce what it says next. */}
+        <p role="status" className={styles.muted}>{added ? t("receipt.added") : ""}</p>
       </div>
 
     </section>
@@ -688,6 +746,22 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
         />
       )}
       {list}
+      <section className={styles.scanScreen} hidden={!scanning} aria-labelledby={`${scanTitleId}`}>
+        <div className={ui.subBar}>
+          {isMobile && (
+            <button type="button" ref={scanBack} onClick={closeScan} aria-label={t("fridgeItem.back")} className={ui.iconButton}>
+              ‹
+            </button>
+          )}
+          <h2 id={scanTitleId} className={`${ui.subTitle} ${styles.scanTitle}`}>{t("receipt.heading")}</h2>
+          {!isMobile && (
+            <button type="button" ref={scanBack} onClick={closeScan} aria-label={t("fridgeItem.back")} className={ui.iconButton}>
+              ×
+            </button>
+          )}
+        </div>
+        <ReceiptScanner currentFridge={fridge} onAdded={scanAdded} active={scanning} />
+      </section>
       {refusal && (
         <FloatingAlert dismissLabel={t("fridge.dismissNotice")} onDismiss={() => setRefusal(null)}>
           <div style={{ flex: 1 }}>{refusal.message}</div>

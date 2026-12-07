@@ -1,0 +1,374 @@
+/* Naskenovat do lednice (boards P-Scan and D-Scan): the source, the pickers
+   and the review list. The same body serves Start fresh inside its dialog.
+   Colours only through tokens. */
+
+.scanner {
+  container: scanner / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* "What are you scanning?": two choices, the chosen in ink. */
+.source {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sourceLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  max-width: 480px;
+}
+
+.choice {
+  position: relative;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: center;
+  cursor: pointer;
+}
+
+.choice:has(:checked) {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.choice:has(:focus-visible),
+.file:has(:focus-visible) {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+.choice:has(:disabled),
+.file:has(:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pickers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pickers > button,
+.pickers > .file {
+  flex: 1 1 180px;
+}
+
+/* A label drawn as a button, its file input hidden inside. */
+.file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.demo {
+  height: 120px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.camera {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.video {
+  width: 100%;
+  max-width: 480px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+/* Scanning, nothing found, added: one line, reserved so it shifts nothing. */
+.status {
+  margin: 0;
+  min-height: 19px;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--fg-muted);
+}
+
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.intro {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--fg-muted);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Tabbing down the list scrolls each control clear of the sticky Cancel/Add
+   below and the sticky sub bar above, else focus lands under them. */
+.list :is(input, button) {
+  scroll-margin: calc(var(--demo-banner-h, 0px) + 64px) 0 160px;
+}
+
+/* Narrow (a phone, the Start fresh dialog): a card per item, a label over
+   each field. Wide: the grid at the end of the file. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  padding: 10px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.head {
+  display: none;
+  padding: 6px 0;
+  border-bottom-color: var(--line-strong);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.name {
+  flex: 1 1 100%;
+  min-width: 0;
+  display: flex;
+  gap: 4px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.name > input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fieldLabel {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--fg-muted);
+}
+
+.qty {
+  width: 90px;
+  text-align: right;
+}
+
+/* The amount Add would refuse, marked where the eye is, not only in words. */
+.qty[aria-invalid="true"] {
+  border-color: var(--accent-text);
+  box-shadow: inset 0 0 0 1px var(--accent-text);
+}
+
+.result,
+.resultNew {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--fg-muted);
+}
+
+.resultNew {
+  color: var(--primary-text);
+}
+
+.estimate {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.soon {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.soon > input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.remove {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* "Also in another scan": a note under the name. */
+.twin {
+  flex: 1 1 100%;
+  margin: 6px 0 0;
+  max-width: 360px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.past {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 0 6px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* An opened pack: how much is left, the answer that set the amount in ink. */
+.left {
+  grid-column: 1 / -1;
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.leftChoice {
+  min-width: 56px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.leftChoice[aria-pressed="true"] {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.group {
+  margin: 0;
+  padding: 12px 0 4px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+/* Cancel and Add stick to the bottom while the list scrolls. */
+.footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.add {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.footerAlert {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+/* Wide enough for every column at its useful width (the name at 160px): one
+   grid row per item under the column labels, each field's own label kept for
+   screen readers only. */
+@container scanner (min-width: 752px) {
+  .row {
+    display: grid;
+    grid-template-columns: minmax(160px, 1fr) 150px 220px 130px 44px;
+    gap: 6px 12px;
+    align-items: start;
+    padding: 8px 0;
+  }
+
+  .head {
+    display: grid;
+    padding: 6px 0;
+  }
+
+  .fieldLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
