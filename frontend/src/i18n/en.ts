@@ -1018,16 +1018,19 @@ export const en = {
   "expired.leftOut_one": "1 item past its date was left out. Check it in the Fridge panel.",
   "expired.leftOut_other": "{count} items past their date were left out. Check them in the Fridge panel.",
 
-  // ─── Fridge item modal ────────────────────────────────────────────────────
-  "fridgeItem.addTitle": "Add Ingredient",
-  "fridgeItem.editTitle": "Edit Ingredient",
+  // ─── Fridge item screen ────────────────────────────────────────────────────
+  "fridgeItem.addTitle": "Add ingredient",
+  "fridgeItem.editTitle": "Edit ingredient",
+  // Over the form when the item is one pack of a group of the same food.
+  "fridgeItem.packOf": "{name} · batch {n} of {total}",
+  "fridgeItem.back": "Back to the fridge",
   "fridgeItem.nameRequired": "Name is required",
   "fridgeItem.quantityPositive": "Enter a quantity greater than 0",
   "fridgeItem.namePlaceholder": "e.g. Chicken breast",
   "fridgeItem.quantity": "Quantity (g)",
   "fridgeItem.expiration": "Date",
   // The kind picker (docs/food-storage-design.md, manual add). "No" keeps a
-  // scan's estimate while its date is untouched; see FridgeItemModal.
+  // scan's estimate while its date is untouched; see FridgeItemEditor.
   "fridgeItem.dateKind": "Date from the pack?",
   "fridgeItem.dateKindNone": "No",
   "fridgeItem.dateKindUseBy": "Yes, Use by",
@@ -1036,8 +1039,7 @@ export const en = {
   // field is empty: a picked pack kind takes the table's suggestion away.
   "fridgeItem.typePackDate": "Type the date printed on the pack.",
   "fridgeItem.needToUse": "Need to use",
-  "fridgeItem.ok": "OK",
-  "fridgeItem.cancel": "Cancel",
+  "fridgeItem.save": "Save",
   "fridgeItem.name": "Name",
 
   // ─── Receipt scanner ──────────────────────────────────────────────────────

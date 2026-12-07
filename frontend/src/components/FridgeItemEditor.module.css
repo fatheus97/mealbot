@@ -1,0 +1,109 @@
+/* Položka v lednici, one fridge item added or edited (board P-FridgeItem),
+   the same on a desktop. Colours only through tokens; the fields and the
+   switch come from NewForm.module.css. */
+
+.screen {
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* A label over its field. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qty {
+  max-width: 160px;
+}
+
+.date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.error {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--accent-text);
+}
+
+/* "Date from the pack?": three choices in one row, the chosen in ink. Native
+   radios under the labels, so arrow keys and the form read them as before. */
+.kinds {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.kinds > legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: minmax(64px, auto) 1fr 1fr;
+  gap: 4px;
+}
+
+.kind {
+  position: relative;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+}
+
+.kind:has(:checked) {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+}
+
+/* The radio itself is hidden, so its focus shows on the label. */
+.kind:has(:focus-visible) {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+/* Two lines reserved, so the switch and Save never jump when it fills.
+   Two classes: it outranks the note's margin whatever the sheet order. */
+.kinds .source {
+  min-height: 34px;
+  margin-top: 8px;
+}
+
+.footer {
+  display: flex;
+  gap: 8px;
+}
+
+/* Two classes, so the accent outranks the secondary button's own border. */
+.footer .remove {
+  flex: 0 0 auto;
+  border-color: var(--accent-text);
+  color: var(--accent-text);
+}
+
+.save {
+  flex: 1 1 auto;
+}

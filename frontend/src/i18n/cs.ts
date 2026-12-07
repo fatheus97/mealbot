@@ -939,6 +939,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // ─── Fridge item modal ────────────────────────────────────────────────────
   "fridgeItem.addTitle": "Přidat surovinu",
   "fridgeItem.editTitle": "Upravit surovinu",
+  "fridgeItem.packOf": "{name} · balení {n} z {total}",
+  "fridgeItem.back": "Zpět do lednice",
   "fridgeItem.nameRequired": "Název je povinný",
   "fridgeItem.quantityPositive": "Zadejte množství větší než 0",
   "fridgeItem.namePlaceholder": "např. kuřecí prsa",
@@ -950,8 +952,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridgeItem.dateKindBestBefore": "Ano, Minimální trvanlivost do",
   "fridgeItem.typePackDate": "Zadejte datum vytištěné na obalu.",
   "fridgeItem.needToUse": "Spotřebovat brzy",
-  "fridgeItem.ok": "OK",
-  "fridgeItem.cancel": "Zrušit",
+  "fridgeItem.save": "Uložit",
   "fridgeItem.name": "Název",
 
   // ─── Receipt scanner ──────────────────────────────────────────────────────
