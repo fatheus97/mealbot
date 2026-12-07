@@ -1,0 +1,79 @@
+import { useId } from "react";
+import { useAuth } from "../../contexts/AuthContext";
+import { usePlanList } from "../../hooks/useServerState";
+import { useOpenPlan, type OnOpenPlan } from "../../hooks/useOpenPlan";
+import { usePlanNames } from "../../hooks/usePlanNames";
+import { useI18n } from "../../i18n";
+import { isActive, useView } from "../../navigation/view";
+import ui from "../../theme/ui.module.css";
+import { SidebarLink } from "./Navigation";
+import styles from "./SidebarPlans.module.css";
+
+/** How many plans the sidebar lists; "All plans" holds every one. */
+const SHOWN = 5;
+
+/**
+ * Desktop: the plans in the sidebar (boards Ux-D-*), each one click from
+ * Today. In progress before finished, newest first within each (the list
+ * comes newest first). The plan Today shows is marked. The plan menus
+ * (repeat, date, delete) stay on the Plans screen, which "All plans" opens.
+ */
+export function SidebarPlans({ onOpenPlan, shownPlanId }: { onOpenPlan: OnOpenPlan; shownPlanId: number | null }) {
+  const { t } = useI18n();
+  const { userId } = useAuth();
+  const view = useView();
+  const headingId = useId();
+  const { data: plans = [] } = usePlanList(userId);
+  const names = usePlanNames();
+  const { open, openingId, error } = useOpenPlan(onOpenPlan);
+  const currentId = isActive("today", view) ? shownPlanId : null;
+  const listed = [
+    ...plans.filter((p) => p.status !== "finished"),
+    ...plans.filter((p) => p.status === "finished"),
+  ].slice(0, SHOWN);
+
+  return (
+    <section aria-labelledby={headingId} className={styles.plans}>
+      <h2 id={headingId} className={`${ui.eyebrow} ${styles.heading}`}>
+        {t("nav.mealPlans")}
+      </h2>
+      {listed.length > 0 && (
+        <ul className={styles.list}>
+          {listed.map((plan) => {
+            const current = plan.id === currentId;
+            const opening = openingId === plan.id;
+            return (
+              <li key={plan.id}>
+                {/* Not `disabled` while opening: that would drop the focus to <body>. */}
+                <button
+                  type="button"
+                  onClick={() => void open(plan)}
+                  aria-current={current ? "page" : undefined}
+                  aria-busy={opening}
+                  className={current ? `${styles.row} ${styles.current}` : styles.row}
+                >
+                  <span className={styles.title}>{names.title(plan)}</span>
+                  <span className={styles.meta}>
+                    {opening
+                      ? t("plans.opening")
+                      : plan.status === "finished"
+                        ? t("nav.planFinished")
+                        : t("nav.planInProgress", { cooked: plan.cooked_meals, total: plan.total_meals })}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {error && (
+        <p role="alert" className={ui.alert}>
+          {error}
+        </p>
+      )}
+      <SidebarLink view="plans" current={view}>
+        {t("nav.allPlans")}
+      </SidebarLink>
+    </section>
+  );
+}

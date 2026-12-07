@@ -25,7 +25,6 @@
   "components/OnboardingModal.tsx": 12,
   "components/PantryStaples.tsx": 14,
   "components/PlanCalendar.tsx": 32,
-  "components/PlanCatalog.tsx": 20,
   "components/PreferencesForm.tsx": 22,
   "components/ReceiptScanner.tsx": 28,
   "components/ResetPasswordModal.tsx": 13,

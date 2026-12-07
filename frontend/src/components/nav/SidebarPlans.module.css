@@ -1,0 +1,62 @@
+/* The desktop sidebar's plan list (boards Ux-D-*). Colours only through
+   tokens. The plan Today shows sits on the surface with a strong hairline. */
+
+.plans {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Two classes, so it outranks ui.eyebrow's margin whatever the sheet order. */
+.plans .heading {
+  margin-top: 6px;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.row {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.current {
+  border-color: var(--line-strong);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.meta {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg-muted);
+}

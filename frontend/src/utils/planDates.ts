@@ -120,6 +120,7 @@ export function dayShortParts(
   startISO: string | null | undefined,
   dayIndex0: number,
   locale: Locale,
+  withYear = false,
 ): { weekday: string; date: string } | null {
   if (!startISO) return null;
   const d = parseISODateLocal(startISO);
@@ -128,7 +129,11 @@ export function dayShortParts(
   const weekday = d.toLocaleDateString(tag, { weekday: "short" });
   return {
     weekday: weekday.charAt(0).toLocaleUpperCase(tag) + weekday.slice(1),
-    date: d.toLocaleDateString(tag, { day: "numeric", month: locale === "cs" ? "numeric" : "short" }),
+    date: d.toLocaleDateString(tag, {
+      day: "numeric",
+      month: locale === "cs" ? "numeric" : "short",
+      ...(withYear && { year: "numeric" }),
+    }),
   };
 }
 

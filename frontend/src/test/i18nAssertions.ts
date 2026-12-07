@@ -14,8 +14,9 @@ const EXPECTED_IN_EVERY_LOCALE: readonly TranslationKey[] = ['prefs.languagePlac
 /**
  * Proper names the Czech copy keeps in English, cut out of the rendered text
  * before matching. "Open Food Facts" is a database's name, and its "Open"
- * otherwise matches `plans.open`. The PHRASE is exempt, never the key: an
- * untranslated "Open" button elsewhere still fails.
+ * would match any key whose English is "Open" (`plans.open` was one until the
+ * plan list's cards opened themselves). The PHRASE is exempt, never the key:
+ * an untranslated "Open" button elsewhere still fails.
  */
 export const PROPER_NAMES: readonly string[] = ['Open Food Facts', 'Open Database License (ODbL)'];
 

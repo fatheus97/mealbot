@@ -48,9 +48,17 @@ export function ConfirmDialog({
   // question with the title, not the title alone.
   const messageId = useId();
 
-  // Focus Cancel by default — safer choice for a destructive prompt.
+  // Focus Cancel by default — safer choice for a destructive prompt. Closed,
+  // the dialog hands the focus back to what opened it: its own buttons go
+  // with it, which would leave the keyboard on <body>. Not when something
+  // else has taken the focus meanwhile, or the opener is gone (a deleted row).
   useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     cancelRef.current?.focus();
+    return () => {
+      const active = document.activeElement;
+      if (opener?.isConnected && (active === null || active === document.body)) opener.focus();
+    };
   }, []);
 
   useEffect(() => {
