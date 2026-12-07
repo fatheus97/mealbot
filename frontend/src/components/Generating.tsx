@@ -27,8 +27,13 @@ export function Generating({ title, explainer, rows, note }: {
   const titleRef = useRef<HTMLHeadingElement>(null);
   // The Generate button that had the focus is hidden now; the heading takes
   // it, so the keyboard stays on the screen and a screen reader reads it.
+  // Only from there: coming back to a wait through a mode tab keeps the focus
+  // on the tab.
   useEffect(() => {
-    titleRef.current?.focus();
+    const active = document.activeElement;
+    if (active === null || active === document.body || active.closest("[hidden]") !== null) {
+      titleRef.current?.focus();
+    }
   }, []);
 
   return (

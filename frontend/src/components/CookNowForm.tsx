@@ -28,7 +28,7 @@ import { EaterPicker } from "./EaterPicker";
 import { useEaterChoice } from "../hooks/useEaterChoice";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { Generating, type AskedRow } from "./Generating";
-import { useFocusAfterWait } from "../hooks/useFocusAfterWait";
+import { useFocusAfterWait, usePendingFor } from "../hooks/useWait";
 import { useI18n, useMealTypeLabel } from "../i18n";
 import { plannableNames } from "../utils/expiry";
 import type {
@@ -63,6 +63,7 @@ export function CookNowForm() {
   const generateMutation = useGenerateRecipe();
   const generateRef = useRef<HTMLButtonElement>(null);
   useFocusAfterWait(generateMutation.isPending, generateRef);
+  const waiting = usePendingFor(generateMutation.isPending, generateMutation.submittedAt);
   const cookMutation = useCookRecipe();
   const favoriteRecipeMutation = useFavoriteRecipe();
   const removeFromCookbookMutation = useRemoveFromCookbook();
@@ -235,7 +236,7 @@ export function CookNowForm() {
   const favoritePending = favoriteRecipeMutation.isPending || removeFromCookbookMutation.isPending;
 
   // What was sent, read from the request itself rather than the form.
-  const sent = generateMutation.isPending ? generateMutation.variables : undefined;
+  const sent = waiting ? generateMutation.variables : undefined;
   const asked = (req: SingleRecipeRequest): AskedRow[] => {
     const diets = [
       ...(req.diet_types ?? []).map((d) => t(`diet.${d}` as const)),
@@ -245,7 +246,7 @@ export function CookNowForm() {
       { label: t("cookNow.mealType"), value: t(`mealType.${req.meal_type}` as const) },
       { label: t("cookNow.people"), value: String(req.people_count) },
       ...(req.ingredients_to_use.length > 0
-        ? [{ label: t("generating.useFromFridge"), value: req.ingredients_to_use.join(", ") }]
+        ? [{ label: t("cookNow.feature"), value: req.ingredients_to_use.join(", ") }]
         : []),
       { label: t("generating.fridgeOnly"), value: t(req.stock_only ? "generating.yes" : "generating.no") },
       { label: t("form.dietTitle"), value: diets.length > 0 ? diets.join(", ") : t("form.dietNone") },

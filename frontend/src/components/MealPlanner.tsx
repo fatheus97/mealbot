@@ -29,7 +29,7 @@ import { type MealType } from "../constants/mealTypes";
 import type { MealPlanRequest, MealPlanResponse, MealPlanSummary, FrozenMeal, PlannedMeal, IngredientAmount, StockItem, WasteEntry } from "../types";
 import { todayISO, dayDateLabel, dayTitleLabel, addDaysISO } from "../utils/planDates";
 import { Generating, type AskedRow } from "./Generating";
-import { useFocusAfterWait } from "../hooks/useFocusAfterWait";
+import { useFocusAfterWait, usePendingFor } from "../hooks/useWait";
 import { ExpiredReviewDialog, type ExpiredDecision } from "./ExpiredReviewDialog";
 import { isExpired, plannableNames, STILL_FINE_EXTENSION_DAYS } from "../utils/expiry";
 import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, storageOf } from "../utils/leftovers";
@@ -124,6 +124,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   const generatePlanMutation = useGeneratePlan();
   const generateRef = useRef<HTMLButtonElement>(null);
   useFocusAfterWait(generatePlanMutation.isPending, generateRef);
+  const waiting = usePendingFor(generatePlanMutation.isPending, generatePlanMutation.submittedAt);
   const regenerateMutation = useRegeneratePlan();
   const confirmMutation = useConfirmPlan();
   const unconfirmMutation = useUnconfirmPlan();
@@ -1012,7 +1013,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
 
   // What was sent, read from the request itself rather than the form, which
   // nothing can change while it is hidden anyway.
-  const sentPlan = generatePlanMutation.isPending ? generatePlanMutation.variables : undefined;
+  const sentPlan = waiting ? generatePlanMutation.variables : undefined;
   const askedPlan = (sent: NonNullable<typeof sentPlan>): AskedRow[] => {
     const req = sent.request;
     const diets = [

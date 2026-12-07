@@ -591,7 +591,6 @@ export const en = {
   "generating.mealsEachDay": "Meals each day",
   "generating.perDay": "Set for each day",
   "generating.useUp": "Use up first",
-  "generating.useFromFridge": "Use from the fridge",
   "generating.stockOnly": "Only what you have",
   "generating.fridgeOnly": "Only from the fridge",
   "generating.yes": "Yes",

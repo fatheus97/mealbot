@@ -461,6 +461,8 @@ describe('CookNowForm', () => {
     const user = userEvent.setup();
     const generate = screen.getByRole('button', { name: /generate recipe/i });
     await user.click(generate);
+    // Not at once: a quick refusal must not flash the wait screen.
+    expect(screen.queryByRole('heading', { name: 'Making your recipe' })).toBeNull();
 
     expect(await screen.findByRole('heading', { name: 'Making your recipe' })).toHaveFocus();
     expect(generate).not.toBeVisible();

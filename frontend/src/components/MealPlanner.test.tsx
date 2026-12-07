@@ -802,6 +802,8 @@ describe('MealPlanner', () => {
       render(<MealPlanner />, { wrapper: createWrapper() });
       const generate = screen.getByRole('button', { name: /generate plan/i });
       await user.click(generate);
+      // Not at once: a quick refusal must not flash the wait screen.
+      expect(screen.queryByRole('heading', { name: 'Making your meal plan' })).toBeNull();
 
       const title = await screen.findByRole('heading', { name: 'Making your meal plan' });
       expect(title).toHaveFocus();
@@ -823,6 +825,31 @@ describe('MealPlanner', () => {
       expect(generate).toHaveFocus();
     } finally {
       usePreferencesStore.setState({ days: 3, peopleCount: 2, allergens: [] });
+    }
+  });
+
+  it('answers a quick refusal on the form, without the wait screen', async () => {
+    // A rate limit (POST /plan allows 3 a minute) or a paywall answers in one
+    // round trip; the form must not collapse to the wait and jump back.
+    loginUser();
+    mockedAuthFetch.mockReset();
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url.startsWith('/plan?')) {
+        return Promise.resolve({ ok: false, status: 429, json: () => Promise.resolve({ detail: 'Slow down' }) } as unknown as Response);
+      }
+      return Promise.resolve(okEmpty());
+    });
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    try {
+      const user = userEvent.setup();
+      render(<MealPlanner />, { wrapper: createWrapper() });
+      await user.click(screen.getByRole('button', { name: /generate plan/i }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Slow down');
+      await new Promise((r) => setTimeout(r, 600));
+      expect(screen.queryByRole('heading', { name: 'Making your meal plan' })).toBeNull();
+      expect(focus.mock.contexts.filter((el) => (el as HTMLElement).tagName === 'H3')).toEqual([]);
+    } finally {
+      focus.mockRestore();
     }
   });
 
