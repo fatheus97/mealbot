@@ -248,6 +248,48 @@ describe("PlanCatalog", () => {
     );
   });
 
+  it("waits while the date is half-typed instead of offering to remove it", async () => {
+    loginUser();
+    listPlans([WEEK]);
+    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const panel = (await screen.findByLabelText("Options for From Dec 3")).closest("details")!;
+    const input = within(panel).getByLabelText("Start date");
+    // A browser reports a date with a segment cleared as "" and badInput.
+    Object.defineProperty(input, "validity", { configurable: true, value: { badInput: true } });
+    fireEvent.change(input, { target: { value: "" } });
+    expect(within(panel).queryByRole("button", { name: "Remove the date" })).not.toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Move to this date" })).toBeDisabled();
+
+    Object.defineProperty(input, "validity", { configurable: true, value: { badInput: false } });
+    fireEvent.change(input, { target: { value: "2026-12-20" } });
+    expect(within(panel).getByRole("button", { name: "Move to this date" })).toBeEnabled();
+  });
+
+  it("clears a failed move's message when the next move starts", async () => {
+    loginUser();
+    let patches = 0;
+    mockedAuthFetch.mockImplementation((_url: string, opts?: { method?: string }) => {
+      if (opts?.method === "PATCH") {
+        patches += 1;
+        // The first fails; the second is still under way.
+        return patches === 1
+          ? Promise.resolve({ ok: false, status: 422, json: () => Promise.resolve({}) })
+          : new Promise(() => {});
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve([WEEK]) });
+    });
+    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const panel = (await screen.findByLabelText("Options for From Dec 3")).closest("details")!;
+    fireEvent.change(within(panel).getByLabelText("Start date"), { target: { value: "2019-12-20" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Move to this date" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't update that plan's date.");
+
+    fireEvent.change(within(panel).getByLabelText("Start date"), { target: { value: "2026-12-20" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Move to this date" }));
+    await waitFor(() => expect(patches).toBe(2));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("puts the date back and says so when a move fails", async () => {
     loginUser();
     mockedAuthFetch.mockImplementation((_url: string, opts?: { method?: string }) => {
