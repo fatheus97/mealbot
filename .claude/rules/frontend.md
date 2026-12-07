@@ -181,6 +181,17 @@ its base rule), and every `styles.x` a component reads must exist and be read.
 `css: false`, so jsdom applies none of these rules: assert a migrated style
 through this scan or the browser pass, never `toHaveStyle`.
 
+The scan only sees the module, so two rules keep what it grades equal to what
+the browser paints:
+- **`index.css` colours at element specificity only.** A module class is
+  (0,1,0); `button:hover` is (0,1,1) and beat it, ringing the green `.primary`
+  grey (#682 review). Wrap any pseudo-class or attribute in `:where()`; the
+  same test fails on a colour rule in `index.css` that would outrank a class.
+- **No `prefers-color-scheme` in a module.** The tokens switch with the scheme
+  and every pair is graded in both, so a scheme branch would be graded against
+  the wrong one. The scan refuses it, as it refuses `.module.css` imports in a
+  form it cannot read (`import * as`, named imports, `?inline`).
+
 ### Negative-control the control
 Revert the fix and confirm **which** assertion fails. Twice a test that looked
 like a control passed either way — the URL pair in #375 (both assertions returned

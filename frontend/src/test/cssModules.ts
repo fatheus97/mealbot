@@ -6,6 +6,16 @@
  *
  * Parsed with postcss, not regexes: the inline scanner's hand-written parser
  * was holed five times, and each hole reported green over a live failure.
+ *
+ * What it cannot see: a global rule that outranks a module class paints over
+ * it, and the pairs here would describe colours the browser never shows. That
+ * is why index.css colours only at element specificity (see
+ * `globalRulesOutrankingClasses`), and why a module may not branch on prefers-color-scheme: the
+ * tokens already switch, and the pairs here are graded in both schemes.
+ *
+ * Known blind spots of the reference check, none of which can hide a missing
+ * class: a `styles.x` inside a string or comment counts as a use (it can mask
+ * an orphan), and so does `foo.styles.x`.
  */
 import postcss, { type ChildNode, type Container, type Declaration, type Rule } from "postcss";
 import { COLOR_KEYS, colorValue, cssVarName } from "../theme/tokens";
@@ -117,9 +127,10 @@ function styleRules(root: postcss.Root): Rule[] {
   return rules;
 }
 
-/** The classes a selector names, ignoring pseudo-classes and attributes. */
+/** The classes a selector names, ignoring pseudo-classes and attributes. A
+ *  class inside :global() belongs to some other sheet, not this module. */
 function classesOf(selector: string): string[] {
-  return [...selector.matchAll(/\.([A-Za-z_][\w-]*)/g)].map((m) => m[1]);
+  return [...selector.replace(/:global\([^)]*\)/g, "").matchAll(/\.([A-Za-z_][\w-]*)/g)].map((m) => m[1]);
 }
 
 /** Every class a module defines, for the reference check. */
@@ -181,6 +192,9 @@ export function scanModule(css: string, file: string): ScanResult {
   });
   root.walkAtRules((at) => {
     if (at.name.toLowerCase() === "import") problems.push({ file, line: lineOf(at), problem: "@import in a module: compose classes instead" });
+    if (/prefers-color-scheme/i.test(at.params)) {
+      problems.push({ file, line: lineOf(at), problem: "prefers-color-scheme in a module: the tokens switch with the scheme" });
+    }
   });
 
   const entries = styleRules(root).flatMap((rule) =>
@@ -260,6 +274,39 @@ export function classReferences(source: string, binding: string): string[] {
   const dot = [...tsx.matchAll(new RegExp(String.raw`\b${binding}\.([A-Za-z_]\w*)`, "g"))].map((m) => m[1]);
   const bracket = [...tsx.matchAll(new RegExp(String.raw`\b${binding}\[\s*["']([\w-]+)["']\s*\]`, "g"))].map((m) => m[1]);
   return [...dot, ...bracket];
+}
+
+/** `.module.css` imports in a form the reference check does not read
+ *  (`import * as s`, `import s, { a }`, `?inline`, a bare side-effect import).
+ *  Their classes would only surface as orphans, so they are refused outright. */
+export function unreadModuleImports(tsx: string): string[] {
+  const all = [...tsx.matchAll(/^\s*import\s[^;]*?["']([^"']+\.module\.css[^"']*)["']/gm)].map((m) => m[0].trim());
+  const read = new Set(moduleImports(tsx).map((i) => i.path));
+  return all.filter((statement) => {
+    const m = /^import\s+\w+\s+from\s+["']([^"']+)["']/.exec(statement);
+    return !m || !read.has(m[1]);
+  });
+}
+
+const GLOBAL_COLOR_PROP = /^(color|background(-color)?|border(-[a-z]+)*|outline(-color)?)$/;
+
+/**
+ * Selectors in a global sheet that colour something above element specificity.
+ * A module class is (0,1,0); `button:hover` is (0,1,1) and beats it, so the
+ * module's own, checked colour would lose in the browser. `:where()` costs
+ * nothing, and `:root` styles <html>, which no module class sits on.
+ */
+export function globalRulesOutrankingClasses(css: string, file: string): string[] {
+  const root = postcss.parse(css, { from: file });
+  const found: string[] = [];
+  for (const rule of styleRules(root)) {
+    if (!ownDecls(rule).some((d) => GLOBAL_COLOR_PROP.test(d.prop.toLowerCase()))) continue;
+    for (const selector of rule.selectors) {
+      const rest = selector.replace(/:where\([^)]*\)/g, "").replace(/::[\w-]+/g, "").replace(/^:root$/, "");
+      if (/[.#[:]/.test(rest)) found.push(`${file}:${lineOf(rule)} ${selector}`);
+    }
+  }
+  return found;
 }
 
 /** A computed `styles[x]` cannot be checked statically, so it is not allowed. */

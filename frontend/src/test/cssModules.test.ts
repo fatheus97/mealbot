@@ -5,9 +5,11 @@ import {
   classReferences,
   dynamicClassReferences,
   failingPairs,
+  globalRulesOutrankingClasses,
   moduleClasses,
   moduleImports,
   scanModule,
+  unreadModuleImports,
 } from "./cssModules";
 
 const src = resolve(process.cwd(), "src");
@@ -58,6 +60,16 @@ describe("CSS Modules colour only with brand tokens", () => {
 
   it("ignores comments", () => {
     expect(problems("/* was #fff, now a token */ .a { color: var(--fg); }")).toEqual([]);
+  });
+
+  it("refuses a colour-scheme branch: the tokens already switch", () => {
+    expect(problems("@media (prefers-color-scheme: dark) { .a { color: var(--fg); } }")).toEqual([
+      "prefers-color-scheme in a module: the tokens switch with the scheme",
+    ]);
+  });
+
+  it("does not count a :global() class as the module's own", () => {
+    expect([...moduleClasses(":global(.legacy) .a { color: var(--fg); }")]).toEqual(["a"]);
   });
 
   it("requires a text colour wherever a background is set", () => {
@@ -153,6 +165,7 @@ describe("the app's CSS Modules", () => {
     }
     expect(missing).toEqual([]);
     expect(dynamic).toEqual([]);
+    expect(components.flatMap((f) => unreadModuleImports(readFileSync(f, "utf-8")).map((i) => `${rel(f)}: ${i}`))).toEqual([]);
     const orphans = modules.flatMap((f) => {
       const read = used.get(f) ?? new Set<string>();
       return [...moduleClasses(readFileSync(f, "utf-8"), rel(f))]
@@ -160,6 +173,29 @@ describe("the app's CSS Modules", () => {
         .map((name) => `${rel(f)}: .${name} is never used`);
     });
     expect(orphans).toEqual([]);
+  });
+});
+
+describe("the global sheet never outranks a module class", () => {
+  it("colours index.css only at element specificity", () => {
+    // index.css's button:hover was (0,1,1) and ringed the green .primary grey.
+    expect(globalRulesOutrankingClasses(readFileSync(resolve(src, "index.css"), "utf-8"), "src/index.css")).toEqual([]);
+  });
+
+  it("flags a pseudo-class or class rule that colours, and nothing else (negative control)", () => {
+    const css = `
+      :root { color: var(--fg); background-color: var(--bg); }
+      button { color: var(--fg); }
+      button:where(:hover) { border-color: var(--line-strong); }
+      a:hover { text-decoration: underline; }
+      button:hover { border-color: var(--line-strong); }
+      .x, input[type="number"] { background: var(--surface); color: var(--fg); }
+    `;
+    expect(globalRulesOutrankingClasses(css, "g.css").map((f) => f.replace(/^g\.css:\d+ /, ""))).toEqual([
+      "button:hover",
+      ".x",
+      'input[type="number"]',
+    ]);
   });
 });
 
@@ -178,6 +214,21 @@ describe("class reference parsing", () => {
     // `import ui from "./theme/ui.module.css"` contains `ui.module`; reading
     // it as a class failed the first real module this guard met.
     expect(classReferences(`import ui from "./theme/ui.module.css";\n<b className={ui.primary} />`, "ui")).toEqual(["primary"]);
+  });
+
+  it("refuses the import forms the reference check cannot read", () => {
+    const tsx = `import a from "./A.module.css";
+import * as b from "./B.module.css";
+import c, { d } from "./C.module.css";
+import e from "./E.module.css?inline";
+import "./F.module.css";
+import g from "./plain.css";`;
+    expect(unreadModuleImports(tsx)).toEqual([
+      'import * as b from "./B.module.css"',
+      'import c, { d } from "./C.module.css"',
+      'import e from "./E.module.css?inline"',
+      'import "./F.module.css"',
+    ]);
   });
 
   it("counts a computed key, which cannot be checked", () => {
