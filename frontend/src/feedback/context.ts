@@ -20,6 +20,10 @@ export const FEEDBACK_UI_ATTR = "data-feedback-ui";
  * allergies. Blank in the screen picture and never read when pointed at, so a
  * report (and the reporter's data export) holds only the reporter's own data.
  * Spread onto an element: `<div {...FEEDBACK_PRIVATE}>`.
+ *
+ * It is a list, not a rule the picture can work out: any component that shows
+ * another member's email or saved profile must spread it, or that data lands
+ * in the picture. Today that is EaterPicker and HouseholdSettings.
  */
 export const FEEDBACK_PRIVATE_ATTR = "data-feedback-private";
 export const FEEDBACK_PRIVATE = { [FEEDBACK_PRIVATE_ATTR]: "" } as const;
