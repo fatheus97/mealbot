@@ -197,6 +197,8 @@ describe("PlanDay on a phone", () => {
     expect(recipe("Curry")).toBeVisible();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Plan actions")).not.toBeInTheDocument();
+    // The card went with the list; the focus moves to Back.
+    expect(screen.getByRole("button", { name: "Back to the day" })).toHaveFocus();
 
     await user.click(screen.getByRole("button", { name: "Back to the day" }));
     // A step back, not a replace: a replace would leave two /app entries, and
@@ -234,5 +236,16 @@ describe("PlanDay on a phone", () => {
     expect(window.history.length).toBe(before);
     expect(screen.getByRole("button", { name: /Porridge/ })).toHaveFocus();
     back.mockRestore();
+  });
+
+  it("says so when the plan left the day empty, on the list and on the recipe screen", () => {
+    const plan: MealPlanResponse = { ...planFrom(null), days: [{ meals: [] }] };
+    const { unmount } = renderDay(plan);
+    expect(screen.getByText("Nothing is planned for this day.")).toBeVisible();
+    unmount();
+    window.history.replaceState(null, "", "/app/recipe");
+    renderDay(plan);
+    expect(screen.getByRole("button", { name: "Back to the day" })).toBeInTheDocument();
+    expect(screen.getByText("Nothing is planned for this day.")).toBeVisible();
   });
 });

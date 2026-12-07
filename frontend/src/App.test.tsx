@@ -243,6 +243,14 @@ describe("MainLayout screens", () => {
     render(<App />);
     expect(visible("PLANNER:plan:none")).toBeVisible();
     expect(screen.getByRole("button", { name: "Today" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "New meal" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("a recipe the draft opened keeps New lit, not Today", () => {
+    window.history.replaceState({ from: "new" }, "", "/app/recipe");
+    render(<App />);
+    expect(screen.getByRole("button", { name: "New meal" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Today" })).not.toHaveAttribute("aria-current");
   });
 
   it("logged out: the login, no tabs and no screens", () => {

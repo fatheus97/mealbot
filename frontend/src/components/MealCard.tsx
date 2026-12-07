@@ -43,9 +43,6 @@ interface MealCardProps {
   leftoverStorage?: LeftoverStorage | null;
   // Drives the compact badge; the full label stays in `title`.
   isMobile?: boolean;
-  // The meal name's heading level, its sections one below. Today's day is an
-  // h2, so a meal there is an h3; the draft list nests days in h4.
-  headingLevel?: 3 | 5;
   // localStorage key for cook-mode progress, owned by the parent so the
   // plan/day/meal coordinates stay in one place.
   cookStorageKey: string;
@@ -93,7 +90,6 @@ export function MealCard({
   leftoverSource = null,
   leftoverStorage = null,
   isMobile = false,
-  headingLevel = 3,
   cookStorageKey,
   nutrition = null,
   nutritionSource = null,
@@ -114,8 +110,6 @@ export function MealCard({
   onFinishCooking,
   onFavoriteToggle,
 }: MealCardProps) {
-  const Title = headingLevel === 3 ? "h3" : "h5";
-  const Section = headingLevel === 3 ? "h4" : "h6";
   const { t } = useI18n();
   const mealTypeLabel = useMealTypeLabel();
   // A leftover is identified by the LINK, never by an empty ingredient list —
@@ -177,7 +171,8 @@ export function MealCard({
       </p>
 
       <div className={styles.titleRow}>
-        <Title className={wide ? `${styles.title} ${styles.titleWide}` : styles.title}>{meal.name}</Title>
+        {/* Today's day and the draft's recipe screen are h2. */}
+        <h3 className={wide ? `${styles.title} ${styles.titleWide}` : styles.title}>{meal.name}</h3>
         {entry && (
           // Disabled, not hidden, on a leftover. The backend 422s a favorite on
           // one (a content-free "reheat of X" in the RAG corpus would be served
@@ -248,12 +243,12 @@ export function MealCard({
           <div className={wide && !isLeftover ? styles.columns : undefined}>
             {!isLeftover && (
               <section>
-                <Section className={styles.sectionLabel}>{t("editor.ingredients")}</Section>
+                <h4 className={styles.sectionLabel}>{t("editor.ingredients")}</h4>
                 <IngredientsList ingredients={meal.ingredients ?? []} rows />
               </section>
             )}
             <section>
-              <Section className={styles.sectionLabel}>{t("editor.steps")}</Section>
+              <h4 className={styles.sectionLabel}>{t("editor.steps")}</h4>
               <RecipeSteps steps={meal.steps ?? []} timerLabel={meal.name} reopenKey={cookStorageKey} numbered />
             </section>
           </div>

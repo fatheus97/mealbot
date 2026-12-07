@@ -10,6 +10,7 @@ import { formatAmount } from "../utils/pieces";
 import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useFinishPlan, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUpdateFridge, useRecordWaste, useUserProfile, usePlanNutrition, cachedShelf, ShelfChangedError, type ShelfData } from "../hooks/useServerState";
 import { MealCard } from "./MealCard";
 import { PlanDay } from "./PlanDay";
+import { PlanDraft } from "./PlanDraft";
 import { navigate, useView } from "../navigation/view";
 import ui from "../theme/ui.module.css";
 import { T } from "../theme/tokens";
@@ -158,13 +159,13 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
   );
   const [isConfirmed, setIsConfirmed] = useState(initialPlan != null);
   const [isFinished, setIsFinished] = useState(initialSummary?.finished_at != null);
-  // /app/recipe is a meal of the open plan's day (PlanDay). With no confirmed
-  // plan to show (a reload drops the open plan; Un-confirm, then Forward into
-  // it) a phone would get a screen with no bars and no way back, so it is Today.
+  // /app/recipe is a meal of the open plan (PlanDay) or of the draft
+  // (PlanDraft). With no plan to show (a reload drops the open plan) a phone
+  // would get a screen with no bars and no way back, so it is Today.
   const view = useView();
   useEffect(() => {
-    if (view === "recipe" && !(currentPlan && isConfirmed)) navigate("today", { replace: true });
-  }, [view, currentPlan, isConfirmed]);
+    if (view === "recipe" && !currentPlan) navigate("today", { replace: true });
+  }, [view, currentPlan]);
   // Per-run only: intentionally not persisted in the preferences store —
   // "use these ingredients" is a one-shot hint for THIS plan generation.
   const [ingredientsToUse, setIngredientsToUse] = useState<string[]>([]);
@@ -365,6 +366,9 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
     setCurrentPlan(null);
     setFrozenMeals(new Set());
     setCheckedItems(new Set());
+    // An editor left open on the old plan would hold the new draft's Confirm
+    // and Regenerate with nothing on screen to close it.
+    setEditingMeal(null);
     setIsConfirmed(false);
     setIsFinished(false);
     // An edit notice describes the plan being replaced, not the new one.
@@ -680,7 +684,6 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
             : leftoverStorageOf(currentPlan, idx, mealIdx)
         }
         isMobile={isMobile}
-        headingLevel={isConfirmed ? 3 : 5}
         cookStorageKey={`cookmode:${planId}:${idx}:${mealIdx}`}
         nutrition={nutritionDays?.[idx]?.meals[mealIdx] ?? null}
         nutritionSource={nutrition?.source ?? null}
@@ -709,6 +712,21 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
         onFinishCooking={() => handleFinishCooking(idx, mealIdx)}
         onFavoriteToggle={(next) => handleFavoriteToggle(idx, mealIdx, next)}
       />
+    );
+  };
+
+  // A day's nutrition total under its name: the short line on a phone, the
+  // full one (with protein, fat and carbohydrate) on a desktop. Null when
+  // there is none, so the draft adds no empty row for it.
+  const dayExtra = (d: number) => {
+    const loading = showNutrition && nutritionLoading;
+    const day = nutritionDays?.[d];
+    if (!loading && !day) return null;
+    return (
+      <>
+        {loading && <DayNutritionPlaceholder isMobile={isMobile} block />}
+        {day && <DayNutritionLine day={day} isMobile={isMobile} block />}
+      </>
     );
   };
 
@@ -1068,56 +1086,16 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
       )}
       </div>
 
-      {/* Plan Render Output. A confirmed plan is Today's day view (PlanDay,
-          token-styled on the page ground). A draft keeps its old list on the
-          pinned light card until the draft review is restyled. */}
+      {/* Plan Render Output: a confirmed plan is Today's day view (PlanDay),
+          a draft its review (PlanDraft), both on the page ground. */}
       {currentPlan && (
         <div
           ref={planContainerRef}
           hidden={nothingToShow}
-          style={
-            isConfirmed
-              ? { marginTop: showForm ? "2rem" : 0 }
-              : { marginTop: showForm ? "2rem" : 0, padding: "1rem", backgroundColor: "#f9f9f9", color: "#111", borderRadius: "8px", overflowX: "auto", wordBreak: "break-word" }
-          }
+          style={{ marginTop: showForm ? "2rem" : 0 }}
         >
           <div hidden={show === "shopping"}>
-          {!isConfirmed && (
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                <h3 style={{ margin: 0 }}>{t("planner.titleGenerated")}</h3>
-                {/* One hint per plan rather than one per Lock button: before
-                    anything is locked, Regenerate Unlocked is hidden, so nothing
-                    else on screen says regeneration exists. */}
-                <InfoHint text={t("planner.regenerateHint")} label={t("planner.regenerateHintLabel")} />
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                {frozenMeals.size > 0 && (
-                  <button
-                    onClick={handleRegenerate}
-                    disabled={regenerateMutation.isPending}
-                    style={{ padding: "0.4rem 1.2rem", fontSize: "0.95rem", backgroundColor: "#2563eb", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer" }}
-                  >
-                    {regenerateMutation.isPending ? t("planner.regenerating") : t("planner.regenerate")}
-                  </button>
-                )}
-                <button
-                  onClick={handleConfirm}
-                  disabled={confirmMutation.isPending || editingMeal != null}
-                  style={{ padding: "0.4rem 1.2rem", fontSize: "0.95rem", backgroundColor: "#15803d", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer" }}
-                >
-                  {confirmMutation.isPending ? t("planner.confirming") : t("planner.confirm")}
-                </button>
-                <InfoHint text={t("planner.confirmHint")} label={t("planner.confirmHintLabel")} />
-              </div>
-            </div>
-          )}
-          {/* Confirm swaps the draft list for Today, which remounts every card,
-              and an open editor would lose what was typed. */}
-          {!isConfirmed && editingMeal != null && (
-            <p style={{ margin: "0 0 1rem 0", fontSize: "0.85em" }}>{t("planner.finishEditFirst")}</p>
-          )}
-          {/* Regenerate lives in the draft header and un-confirm / reopen in
+          {/* Regenerate lives in the draft review and un-confirm / reopen in
               Today's menu, so their failures show here: the generate error box
               sits in the form, hidden on Today. */}
           {(regenerateMutation.isError || unconfirmMutation.isError || reopenMutation.isError) && (
@@ -1142,13 +1120,8 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
             </div>
           )}
           {(currentPlan.past_dated_left_out ?? 0) > 0 && (
-            <p style={{ fontSize: "0.85em", color: isConfirmed ? T.fgMuted : "#666", margin: "0 0 1rem 0" }}>
+            <p style={{ fontSize: "0.85em", color: T.fgMuted, margin: "0 0 1rem 0" }}>
               {tn("expired.leftOut", currentPlan.past_dated_left_out ?? 0)}
-            </p>
-          )}
-          {!isConfirmed && frozenMeals.size > 0 && (
-            <p style={{ fontSize: "0.85em", color: "#666", margin: "0 0 1rem 0" }}>
-              {tn("planner.frozenCount", lockedMeals.size)} {t("planner.unfrozenRegenerated")}
             </p>
           )}
           {isConfirmed ? (
@@ -1160,37 +1133,23 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
               isFinished={isFinished}
               isCooked={(d, m) => findEntry(d, m)?.cooked_at != null}
               renderMeal={renderMeal}
-              dayExtra={(d) => (
-                <>
-                  {showNutrition && nutritionLoading && <DayNutritionPlaceholder isMobile={isMobile} block />}
-                  {nutritionDays?.[d] && <DayNutritionLine day={nutritionDays[d]} isMobile={isMobile} block />}
-                </>
-              )}
+              dayExtra={dayExtra}
               menu={planMenu}
             />
           ) : (
-            <>
-          {currentPlan.days.map((dayPlan, idx) => (
-             <div key={idx} style={{ marginBottom: "1.5rem" }}>
-               <h4 style={{ borderBottom: "1px solid #ddd", paddingBottom: "0.5rem" }}>
-                 {t("planner.day", { n: idx + 1 })}
-                 {/* Pre-confirm, the date follows the (editable) Start-date field
-                     so the preview updates live; once confirmed or viewing an
-                     opened plan, it reads the server value on currentPlan (which
-                     handleConfirm keeps in sync) so an edit to the field can't
-                     misrepresent a plan whose date is already committed. */}
-                 {dayDateLabel(isConfirmed ? currentPlan.start_date : startDate, idx, locale) && (
-                   <span style={{ marginLeft: "0.6rem", color: "#666", fontSize: "0.85rem", fontWeight: 400 }}>
-                     {dayDateLabel(isConfirmed ? currentPlan.start_date : startDate, idx, locale)}
-                   </span>
-                 )}
-                 {showNutrition && nutritionLoading && <DayNutritionPlaceholder isMobile={isMobile} />}
-                 {nutritionDays?.[idx] && <DayNutritionLine day={nutritionDays[idx]} isMobile={isMobile} />}
-               </h4>
-               {dayPlan.meals.map((_, mealIdx) => renderMeal(idx, mealIdx))}
-             </div>
-          ))}
-            </>
+            <PlanDraft
+              plan={currentPlan}
+              startDate={startDate || null}
+              locked={lockedMeals}
+              onToggleLock={toggleFreeze}
+              onRegenerate={handleRegenerate}
+              regenerating={regenerateMutation.isPending}
+              onConfirm={handleConfirm}
+              confirming={confirmMutation.isPending}
+              editing={editingMeal}
+              renderMeal={renderMeal}
+              dayExtra={dayExtra}
+            />
           )}
           </div>
           {/* Shopping has its own screen now; Today shows the day only. */}
@@ -1263,7 +1222,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
           {show !== "shopping" && nutritionDays && nutrition && <NutritionSources days={nutritionDays} source={nutrition.source} />}
           {show !== "shopping" && showNutrition && nutrition && !nutrition.available &&
             (nutrition.unavailable_reason === "infant" || nutrition.unavailable_reason === "health_data_removed") && (
-            <p style={{ fontSize: "0.85em", color: isConfirmed ? T.fgMuted : "#666", margin: "1rem 0 0 0" }}>
+            <p style={{ fontSize: "0.85em", color: T.fgMuted, margin: "1rem 0 0 0" }}>
               <span style={hintedLabelRow}>
                 {t("nutrition.unavailable")}
                 <InfoHint

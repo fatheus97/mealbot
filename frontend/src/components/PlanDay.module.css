@@ -38,27 +38,10 @@
   gap: 8px;
 }
 
-/* Phone sub-screen bar: back chevron and the day. It sticks below the demo
-   banner, which is fixed over the top of the page in a demo session. */
-.subBar {
-  position: sticky;
-  top: var(--demo-banner-h, 0px);
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 52px;
-  margin: 0 -0.75rem;
-  padding: 0 0.75rem;
-  border-bottom: 1px solid var(--line);
-  background: var(--bg);
-  color: var(--fg);
-}
-
-.subTitle {
+/* A day the plan left empty, on the list and on the recipe screen alike. */
+.empty {
   margin: 0;
-  font-size: 16px;
-  font-weight: 600;
+  color: var(--fg-muted);
 }
 
 .list {

@@ -5,6 +5,7 @@ import {
   parseISODateLocal,
   dayDateLabel,
   dayTitleLabel,
+  dayShortParts,
   planDayIndex,
   formatISODate,
   startOfMonthISO,
@@ -80,6 +81,14 @@ describe("planDates", () => {
       // Czech writes weekdays in lower case; this one starts a heading.
       expect(dayTitleLabel("2026-12-07", 1, "cs")).toBe("Úterý 8. prosince");
       expect(dayTitleLabel(null, 0, "en")).toBeNull();
+    });
+  });
+
+  describe("dayShortParts", () => {
+    it("splits the day for a narrow column, the Czech month as a number", () => {
+      expect(dayShortParts("2026-12-07", 3, "en")).toEqual({ weekday: "Thu", date: "Dec 10" });
+      expect(dayShortParts("2026-12-07", 3, "cs")).toEqual({ weekday: "Čt", date: "10. 12." });
+      expect(dayShortParts(null, 0, "en")).toBeNull();
     });
   });
 
