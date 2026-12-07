@@ -689,7 +689,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "storage.keepsWeeksRange_few": "V lednici obvykle vydrží {low} až {count} týdny, podle USDA FoodKeeper (USA).",
   "storage.keepsWeeksRange_many": "V lednici obvykle vydrží {low} až {count} týdne, podle USDA FoodKeeper (USA).",
   "storage.keepsWeeksRange_other": "V lednici obvykle vydrží {low} až {count} týdnů, podle USDA FoodKeeper (USA).",
-  "meal.ingredients": "Suroviny:",
   "meal.leftoversShort": "↻ Zbytky",
   "meal.leftoversFromTitle": "Zbytky z jídla „{source}“",
   "meal.leftoversFromBadge": "↻ Zbytky z jídla „{source}“",

@@ -24,6 +24,7 @@ import {
 import { DietChoice, MoreWishes, Stepper, SwitchRow } from "./NewFormParts";
 import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
+import card from "./MealCard.module.css";
 import { EaterPicker } from "./EaterPicker";
 import { useEaterChoice } from "../hooks/useEaterChoice";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
@@ -403,141 +404,95 @@ export function CookNowForm() {
       )}
 
       {recipe && (
-        <div
-          style={{
-            padding: "1rem",
-            backgroundColor: "#f9fafb",
-            border: "1px solid #e5e7eb",
-            borderRadius: "8px",
-            color: "#111",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
-            <div style={{ display: "flex", alignItems: "flex-start", gap: "0.5rem", flex: 1 }}>
-              <div style={{ paddingTop: "1.4rem" }}>
-                <FavoriteHeart
-                  isFavorite={isFavorited}
-                  onToggle={handleFavoriteToggle}
-                  disabled={favoritePending}
-                />
-              </div>
-              <div>
-                <strong style={{ textTransform: "uppercase", color: "#6b7280", fontSize: "0.85rem" }}>
-                  {mealTypeLabel(recipe.meal_type, recipe.meal_type_label)}
-                </strong>
-                <h3 style={{ margin: "0.25rem 0 0.5rem 0" }}>{recipe.name}</h3>
-                {recipe.total_time_minutes != null && (
-                  <span style={{ fontSize: "0.9rem", color: "#6b7280" }}>
-                    {recipe.total_time_minutes} min
-                  </span>
-                )}
-              </div>
-            </div>
-            {editing || cooking ? null : cookedEntry ? (
-              <span style={{ color: "#15803d", fontWeight: 600 }}>✓ {t("meal.cooked")}</span>
-            ) : (
-              <div style={{ display: "flex", gap: "0.5rem", alignItems: "flex-start" }}>
-                {!savedEntry && (
-                  <button
-                    type="button"
-                    onClick={() => setEditing(true)}
-                    style={{
-                      padding: "0.5rem 1rem",
-                      backgroundColor: "#fff",
-                      color: "#374151",
-                      border: "1px solid #d1d5db",
-                      borderRadius: "6px",
-                      cursor: "pointer",
-                    }}
-                  >
-                    {t("meal.edit")}
-                  </button>
-                )}
-                {recipe.steps.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      cookMutation.reset(); // clear any prior cook error so it can't bleed into this session
-                      setEditing(false);
-                      setCooking(true);
-                    }}
-                    style={{
-                      padding: "0.5rem 1rem",
-                      backgroundColor: "#fff",
-                      // #16a34a measured 3.30:1 on white — under the 4.5 AA
-                      // floor. Invisible to the same-line contrast scan
-                      // because this style object spans several lines.
-                      color: "#15803d",
-                      border: "1px solid #15803d",
-                      borderRadius: "6px",
-                      cursor: "pointer",
-                    }}
-                  >
-                    {t("meal.startCooking")}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleCook}
-                  disabled={cookMutation.isPending}
-                  style={{
-                    padding: "0.5rem 1.25rem",
-                    backgroundColor: "#15803d",
-                    color: "white",
-                    border: "none",
-                    borderRadius: "6px",
-                    cursor: cookMutation.isPending ? "not-allowed" : "pointer",
-                  }}
-                >
-                  {cookMutation.isPending ? t("cookNow.saving") : t("meal.markCooked")}
-                </button>
-                {/* The row aligns to flex-start; centre the hint on the button. */}
-                <span style={{ display: "inline-flex", alignSelf: "center" }}>
-                  <InfoHint text={t("cookNow.markCookedHint")} label={t("cookNow.markCookedHintLabel")} />
-                </span>
-              </div>
-            )}
+        // The same article as a meal of the day (MealCard), so a recipe reads
+        // the same wherever it came from.
+        <article className={isMobile ? card.article : `${card.article} ${card.wide}`}>
+          <p className={card.meta}>
+            <span>{mealTypeLabel(recipe.meal_type, recipe.meal_type_label)}</span>
+            {recipe.total_time_minutes != null && <span>· {recipe.total_time_minutes} min</span>}
+          </p>
+          <div className={card.titleRow}>
+            <h3 className={isMobile ? card.title : `${card.title} ${card.titleWide}`}>{recipe.name}</h3>
+            <FavoriteHeart
+              onTheme
+              isFavorite={isFavorited}
+              onToggle={handleFavoriteToggle}
+              disabled={favoritePending}
+            />
           </div>
+          {cookedEntry && <p className={card.state}>✓ {t("meal.cooked")}</p>}
 
-          {/* Sits BELOW the header row on purpose. The star and the action
-              buttons are both in that row, so surfacing the failure here pushes
-              only the passive ingredients/steps down — it never shifts a
-              control out from under the cursor (see the CLS rule). Colour is a
-              fixed dark red because this card pins its own light surface. */}
+          {/* Under the title row that holds the heart: it pushes down only the
+              recipe text, never a control (see the CLS rule). */}
           {(favoriteRecipeMutation.isError || removeFromCookbookMutation.isError) && (
-            <div role="alert" style={{ color: "#b91c1c", marginTop: "0.5rem" }}>
+            <p role="alert" className={card.error}>
               {favoriteRecipeMutation.isError
                 ? t("cookNow.favoriteFailed")
                 : t("cookNow.unfavoriteFailed")}
-            </div>
-          )}
-
-          {pastDatedLeftOut > 0 && (
-            <p style={{ fontSize: "0.85em", color: "#6b7280", margin: "0.5rem 0 0" }}>
-              {tn("expired.leftOut", pastDatedLeftOut)}
             </p>
           )}
 
-          {editing ? (
-            <div style={{ marginTop: "0.75rem" }}>
-              <MealEditor
-                meal={recipe}
-                onSave={(updated) => {
-                  setRecipe(updated);
-                  setEditing(false);
-                }}
-                onCancel={() => setEditing(false)}
-              />
-            </div>
-          ) : (
-            <>
-              <div style={{ marginTop: "0.75rem" }}>
-                <em>{t("meal.ingredients")}</em>{" "}
-                <IngredientsList ingredients={recipe.ingredients} />
-              </div>
+          {pastDatedLeftOut > 0 && <p className={card.notice}>{tn("expired.leftOut", pastDatedLeftOut)}</p>}
 
-              <RecipeSteps steps={recipe.steps} timerLabel={recipe.name} reopenKey={COOKNOW_COOK_KEY} />
-            </>
+          {editing ? (
+            <MealEditor
+              meal={recipe}
+              onSave={(updated) => {
+                setRecipe(updated);
+                setEditing(false);
+              }}
+              onCancel={() => setEditing(false)}
+            />
+          ) : (
+            <div className={isMobile ? undefined : card.columns}>
+              <section>
+                <h4 className={card.sectionLabel}>{t("editor.ingredients")}</h4>
+                <IngredientsList ingredients={recipe.ingredients} rows />
+              </section>
+              <section>
+                <h4 className={card.sectionLabel}>{t("editor.steps")}</h4>
+                <RecipeSteps steps={recipe.steps} timerLabel={recipe.name} reopenKey={COOKNOW_COOK_KEY} numbered />
+              </section>
+            </div>
+          )}
+
+          {!editing && !cooking && !cookedEntry && (
+            <div className={isMobile ? `${card.actions} ${card.footer}` : card.actions}>
+              {recipe.steps.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    cookMutation.reset(); // clear any prior cook error so it can't bleed into this session
+                    setEditing(false);
+                    setCooking(true);
+                  }}
+                  className={isMobile ? `${ui.primary} ${ui.tall} ${card.grow}` : `${ui.primary} ${card.grow}`}
+                >
+                  {t("meal.startCooking")}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleCook}
+                disabled={cookMutation.isPending}
+                className={recipe.steps.length > 0 ? ui.secondary : `${ui.secondary} ${card.grow}`}
+              >
+                {cookMutation.isPending ? t("cookNow.saving") : t("meal.markCooked")}
+              </button>
+              <InfoHint text={t("cookNow.markCookedHint")} label={t("cookNow.markCookedHintLabel")} />
+              {!savedEntry && (
+                <button type="button" onClick={() => setEditing(true)} className={ui.secondary}>
+                  {t("meal.edit")}
+                </button>
+              )}
+              {/* Last in the row, on a line of its own: the buttons above it
+                  stay where the finger was. */}
+              {cookMutation.isError && (
+                <p role="alert" className={card.error}>
+                  {cookMutation.error?.message ?? t("cookNow.saveFailed")}
+                </p>
+              )}
+            </div>
           )}
 
           {/* Fullscreen cooking overlay (portals to <body>). */}
@@ -556,13 +511,7 @@ export function CookNowForm() {
               }
             />
           )}
-
-          {cookMutation.isError && (
-            <div role="alert" style={{ color: "#b91c1c", marginTop: "0.5rem" }}>
-              {cookMutation.error?.message ?? t("cookNow.saveFailed")}
-            </div>
-          )}
-        </div>
+        </article>
       )}
     </div>
   );

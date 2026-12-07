@@ -768,7 +768,6 @@ export const en = {
   "storage.keepsWeeks_other": "Usually keeps {count} weeks in a fridge, based on USDA FoodKeeper (US).",
   "storage.keepsWeeksRange_one": "Usually keeps {low} to {count} week in a fridge, based on USDA FoodKeeper (US).",
   "storage.keepsWeeksRange_other": "Usually keeps {low} to {count} weeks in a fridge, based on USDA FoodKeeper (US).",
-  "meal.ingredients": "Ingredients:",
   // The ↻ glyph carries the meaning on narrow screens; the word is the label.
   "meal.leftoversShort": "↻ Leftovers",
   "meal.leftoversFromTitle": "Leftovers from {source}",
