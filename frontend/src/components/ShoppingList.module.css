@@ -7,11 +7,19 @@
   gap: 14px;
 }
 
+/* Under a draft on New: clear of its Confirm row. On Shopping the draft
+   before it is hidden, and the list starts the screen. */
+:not([hidden]) + .screen {
+  margin-top: 24px;
+}
+
+/* The count drops under the title rather than off the edge (large text). */
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
 }
 
 .titleRow {

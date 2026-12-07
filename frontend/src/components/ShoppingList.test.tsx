@@ -75,7 +75,8 @@ describe('ShoppingList', () => {
   it('says what the list leaves out and that ticks are not kept', () => {
     show();
     expect(screen.getByText("Ticks aren't saved.")).toBeInTheDocument();
-    expect(screen.getByRole('note')).toHaveTextContent('Your pantry staples are left off this list.');
+    // Staples are dropped when the list is made, so a later one can be on it.
+    expect(screen.getByRole('note')).toHaveTextContent('Pantry staples saved when this plan was made are left off.');
   });
 
   it('ends with Copy, and Share only where the browser can share', () => {
@@ -94,6 +95,14 @@ describe('ShoppingList', () => {
     }
     // Side by side, each taking half.
     expect(moduleRule('.footer > button')).toMatch(/flex: 1 1 0;/);
+  });
+
+  it('keeps clear of a draft above it and wraps its head on large text', () => {
+    // On New it follows the draft's Confirm row; on Shopping that draft is
+    // hidden and the list starts the screen.
+    expect(moduleRule(':not([hidden]) + .screen')).toMatch(/margin-top: 24px;/);
+    expect(moduleRule('.screen')).not.toMatch(/margin/);
+    expect(moduleRule('.head')).toMatch(/flex-wrap: wrap;/);
   });
 
   it('sizes rows and boxes up on a phone', () => {

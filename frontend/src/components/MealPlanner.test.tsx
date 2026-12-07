@@ -1678,6 +1678,17 @@ describe('MealPlanner', () => {
     expect(checkbox).not.toBeChecked();
   });
 
+  it("dates a draft's list by the form, as the draft above it is", async () => {
+    // The server echoes the date the draft was generated with; until Confirm
+    // saves a new one, the form's date is the draft's.
+    await renderWithShoppingList();
+    const date = screen.getByLabelText('Start date');
+    fireEvent.change(date, { target: { value: '2026-12-24' } });
+    expect(screen.getByText('Plan from Dec 24, 2026')).toBeInTheDocument();
+    fireEvent.change(date, { target: { value: '' } });
+    expect(screen.queryByText(/^Plan from/)).not.toBeInTheDocument();
+  });
+
   it('clears ticks when a new plan is generated (no stale indices)', async () => {
     const user = await renderWithShoppingList();
 

@@ -1109,7 +1109,9 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
           {show !== "plan" && currentPlan.shopping_list.length > 0 && (
             <ShoppingList
               items={currentPlan.shopping_list}
-              startDate={currentPlan.start_date}
+              // A draft's dates are the form's until Confirm saves them,
+              // as in PlanDraft just above.
+              startDate={isConfirmed ? currentPlan.start_date : startDate || null}
               checked={checkedItems}
               onToggle={toggleShoppingItem}
             />
