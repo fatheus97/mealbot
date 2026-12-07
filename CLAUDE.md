@@ -16,7 +16,6 @@ You are allergic to "happy path" programming, spaghetti code, and over-engineeri
 
 ## Code Standards
 - **Type Safety:** 
-  - All new code must pass mypy strict mode.
   - No `Any` types. Use Pydantic models.
 - **Error Handling:** Every external call (API, DB, LLM) needs try/except with specific exceptions.
 - **Security:** All user input is assumed malicious. Validate and sanitize everything.

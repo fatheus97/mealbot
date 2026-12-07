@@ -291,3 +291,41 @@ inherits the other's CSS** (`vite.config.ts` has four HTML entry points; only
   run them in a `node:26.4.0` container with a cached `node_modules` volume, and
   drive the browser preview via a throwaway Vite container on the compose network
   (`VITE_PROXY_TARGET=http://backend:8000`). Exact commands are in project memory.
+
+## Vitest in Docker: a count drop has a second, benign cause — don't chase a phantom rebase
+`.claude/rules/testing.md` says a test-count drop means the tree moved. It can also mean two tools
+fought over one container. Three consecutive frontend runs, same tree, same
+commit (2026-08-08):
+
+| single `docker run` | result |
+|---|---|
+| `npm run build` then Vitest | 1102 passed / 85 files |
+| `tsc -b --force` then Vitest | **11 files failed to COLLECT, 732 passed** |
+| Vitest alone, fresh container | 1102 passed / 85 files |
+
+Every one of the 11 files passed when run standalone. Note the first row —
+`npm run build` alongside Vitest was fine — so this is not "two commands is too
+many"; `--force` is what's implicated.
+
+**The mechanism was not isolated, and the intuitive guess is wrong.** "`--force`
+rewrites files while Vitest reads them" cannot be it: both tsconfigs set
+`"noEmit": true`, so `tsc -b` emits nothing, and its only write is a
+`tsBuildInfoFile` under `node_modules/` — which is shadowed by a volume, not
+part of the bind mount (`docker-compose.override.yml:15` uses an anonymous one;
+the ad-hoc `docker run` recipe uses a named one). So that write never reaches
+the mounted source tree. Row 1 is the counterexample: `npm run build` is
+`tsc -b && vite build`, and `vite build` *does* write into the bind-mounted
+tree (`dist/`), yet that run was clean. What
+`--force` adds over row 1 is type-check **work**, not writes, so resource
+pressure is the surviving candidate. Treat the table as a reproduction recipe,
+not an explanation.
+
+What matters is that the signature — a big count drop plus import/collection
+failures — is **identical** to the moved-checkout case in `testing.md`, and that is the
+expensive misdiagnosis. So:
+
+- Give Vitest its **own** `docker run`. Costs one extra container, removes the
+  ambiguity entirely.
+- If the count drops anyway, **re-run the suite alone in a clean container
+  before** concluding anything about the tree. One command separates the two
+  causes; a rebase hunt does not.
