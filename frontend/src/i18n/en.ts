@@ -768,7 +768,6 @@ export const en = {
   "storage.keepsWeeks_other": "Usually keeps {count} weeks in a fridge, based on USDA FoodKeeper (US).",
   "storage.keepsWeeksRange_one": "Usually keeps {low} to {count} week in a fridge, based on USDA FoodKeeper (US).",
   "storage.keepsWeeksRange_other": "Usually keeps {low} to {count} weeks in a fridge, based on USDA FoodKeeper (US).",
-  "meal.ingredients": "Ingredients:",
   // The ↻ glyph carries the meaning on narrow screens; the word is the label.
   "meal.leftoversShort": "↻ Leftovers",
   "meal.leftoversFromTitle": "Leftovers from {source}",
@@ -882,6 +881,7 @@ export const en = {
   "cookNow.generating": "Generating…",
   "cookNow.generateFailed": "Failed to generate recipe.",
   "cookNow.saveFailed": "Failed to save recipe.",
+  "cookNow.dismissError": "Dismiss",
   "cookNow.favoriteFailed": "Couldn't save to your cookbook — check your connection and try again.",
   "cookNow.unfavoriteFailed": "Couldn't remove from your cookbook — check your connection and try again.",
   "cookNow.saving": "Saving…",

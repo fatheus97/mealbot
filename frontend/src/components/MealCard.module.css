@@ -1,4 +1,5 @@
-/* One meal as a recipe article (boards P-Recipe, D-Today). The article sets
+/* One meal as a recipe article (boards P-Recipe, D-Today), and Cook now's
+   result (P-Result-Recipe, D-Result-Recipe). The article sets
    its own surface and ink, and the text rules below hang off it so the module
    guard checks each colour against that surface. */
 
@@ -74,6 +75,26 @@
   color: var(--fg-muted);
 }
 
+/* Cook now's "left out, past its date" line. */
+.article .notice {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* A failed cook. Last in the actions row, it takes a line of its own. */
+.article .error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--accent-text);
+}
+
 .article .sectionLabel {
   margin: 14px 0 6px;
   font-size: 11px;
@@ -113,4 +134,11 @@
 
 .grow {
   flex: 1 1 auto;
+}
+
+/* A button and its hint, kept on one line when the actions wrap. */
+.group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }

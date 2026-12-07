@@ -85,11 +85,11 @@ export function untranslatedEnglishIn(
   ignore: readonly TranslationKey[] = [],
 ): string[] {
   // NOTE: the result is a list of KEYS, not of distinct strings. One rendered
-  // string can match several — an untranslated "Ingredients:" reports under
-  // `meal.ingredients`, `cook.ingredients` AND `editor.ingredients`, because
-  // all three have that English value and whole-word matching finds the
-  // shorter ones inside it. Every entry is a genuine match; the LENGTH is not
-  // a count of things to fix. Read the failure, do not tally it.
+  // string can match several — an untranslated "Ingredients" reports under
+  // `cook.ingredients` AND `editor.ingredients`, which share that English
+  // value, and whole-word matching also finds a short value inside a longer
+  // one. Every entry is a genuine match; the LENGTH is not a count of things
+  // to fix. Read the failure, do not tally it.
   const found: string[] = [];
   // A space in place of each name keeps the word boundaries on both sides. The
   // needle is cut the same way, so a value that CONTAINS a name ("…labels in
