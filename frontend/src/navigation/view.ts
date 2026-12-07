@@ -16,6 +16,8 @@ export type View =
   | "cookbook"
   | "new"
   | "fridge"
+  /** One fridge item being added or edited, as its own screen. */
+  | "fridgeItem"
   | "shopping"
   | "account";
 
@@ -27,6 +29,7 @@ const PATHS: Record<View, string> = {
   cookbook: "/app/plans/cookbook",
   new: "/app/new",
   fridge: "/app/fridge",
+  fridgeItem: "/app/fridge/item",
   shopping: "/app/shopping",
   account: "/app/settings",
 };
@@ -88,7 +91,8 @@ export function cameFrom(): View | null {
  *  cookbook are sections of Plans. A recipe belongs to the screen that opened
  *  it: the New draft's, else Today's (a deep link too). */
 export function isActive(item: View, view: View): boolean {
-  const screen = view === "recipe" ? (cameFrom() === "new" ? "new" : "today") : view;
+  const screen =
+    view === "recipe" ? (cameFrom() === "new" ? "new" : "today") : view === "fridgeItem" ? "fridge" : view;
   if (item === "plans") return screen === "plans" || screen === "calendar" || screen === "cookbook";
   return item === screen;
 }

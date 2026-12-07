@@ -302,6 +302,22 @@ describe("MainLayout screens", () => {
     expect(screen.queryByRole("button", { name: "Account and settings" })).not.toBeInTheDocument();
   });
 
+  it("a fridge item on a phone is its own screen: the fridge, without the tab and top bars", () => {
+    setMobileViewport(true);
+    window.history.replaceState(null, "", "/app/fridge/item");
+    render(<App />);
+    expect(screen.getByText("FRIDGE")).toBeVisible();
+    expect(screen.queryByRole("navigation", { name: "Main navigation" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Account and settings" })).not.toBeInTheDocument();
+  });
+
+  it("a fridge item on a desktop keeps Fridge lit in the sidebar", () => {
+    window.history.replaceState(null, "", "/app/fridge/item");
+    render(<App />);
+    expect(screen.getByText("FRIDGE")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Fridge" })).toHaveAttribute("aria-current", "page");
+  });
+
   it("a recipe URL on a desktop is Today, lit in the sidebar", () => {
     window.history.replaceState(null, "", "/app/recipe");
     render(<App />);

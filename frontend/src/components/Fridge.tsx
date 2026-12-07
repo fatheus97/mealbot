@@ -5,14 +5,14 @@ import { useIsMobile } from "../hooks/useIsMobile";
 import { cachedShelf, shelfSaveKey, ShelfChangedError, useFridge, useRecordWaste, useUpdateFridge, useUserProfile } from "../hooks/useServerState";
 import type { StockItem, WasteEntry, RemovalWasteReason } from "../types";
 import { ReceiptScanner } from "./ReceiptScanner";
-import { FridgeItemModal } from "./FridgeItemModal";
-import type { FridgeItemValues } from "./FridgeItemModal";
+import { FridgeItemEditor, type FridgeItemValues } from "./FridgeItemEditor";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FloatingAlert } from "./FloatingAlert";
 import { InfoHint } from "./InfoHint";
 import { Menu } from "./Menu";
 import { DateKindHint } from "./DateKindHint";
 import { useI18n } from "../i18n";
+import { cameFrom, navigate, useView } from "../navigation/view";
 import { isExpired } from "../utils/expiry";
 import ui from "../theme/ui.module.css";
 import styles from "./Fridge.module.css";
@@ -88,6 +88,16 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
   // Stable group order — only changes on load, save, add, remove, and sort toggle
   const [groupOrder, setGroupOrder] = useState<string[]>([]);
   const [modalState, setModalState] = useState<{ mode: "add" | "edit"; editIndex: number | null } | null>(null);
+  // The item editor is a screen of its own (/app/fridge/item), so the phone's
+  // Back leaves it as the arrow does. The list stays mounted under it.
+  const view = useView();
+  const editing = modalState !== null && view === "fridgeItem";
+  // Set from the editor closing itself until the view leaves it: in that gap
+  // the editor's path is still current with nothing to show, which is also
+  // what a reload looks like, and only a reload is sent to the list.
+  const leavingEditor = useRef(false);
+  // What had the focus when the editor opened, to have it again on return.
+  const editorOpener = useRef<HTMLElement | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval | null>(null);
   // The "where did it go?" answer for the removal currently being confirmed.
   // null = unanswered, which is a first-class outcome: the removal goes through
@@ -317,10 +327,26 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
 
     setPendingRemoval(null);
     setWasteAnswer(null);
+    if (modalState !== null) closeEditor();
   };
 
-  const openAddModal = () => setModalState({ mode: "add", editIndex: null });
-  const openEditModal = (flatIndex: number) => setModalState({ mode: "edit", editIndex: flatIndex });
+  const openEditor = (state: { mode: "add" | "edit"; editIndex: number | null }) => {
+    editorOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    leavingEditor.current = false;
+    setModalState(state);
+    navigate("fridgeItem");
+  };
+  const openAddModal = () => openEditor({ mode: "add", editIndex: null });
+  const openEditModal = (flatIndex: number) => openEditor({ mode: "edit", editIndex: flatIndex });
+
+  // Back to the list, the way it came: a step back in history when the app
+  // pushed the editor, else the editor's entry becomes the list.
+  const closeEditor = () => {
+    setModalState(null);
+    leavingEditor.current = true;
+    if (cameFrom() !== null) window.history.back();
+    else navigate("fridge", { replace: true });
+  };
 
   const handleModalOk = (values: FridgeItemValues) => {
     let updated: EditableStockItem[];
@@ -347,16 +373,14 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
         date_kind: values.date_kind,
       };
     } else {
-      setModalState(null);
+      closeEditor();
       return;
     }
     setFridge(updated);
     refreshGroupOrder(updated, sortKey, sortDir);
     persistFridge(updated);
-    setModalState(null);
+    closeEditor();
   };
-
-  const handleModalCancel = () => setModalState(null);
 
   const toggleSort = (key: SortKey) => {
     const newDir = sortKey === key
@@ -377,6 +401,49 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
       return next;
     });
   };
+
+  // Leaving the editor's path closes it unsaved, as the arrow does: the
+  // system Back, or the sidebar on a desktop. Reset while rendering, the way
+  // React resets state on a changed input, so no stale editor ever draws.
+  const [shownView, setShownView] = useState(view);
+  if (view !== shownView) {
+    setShownView(view);
+    if (view !== "fridgeItem" && modalState !== null) {
+      setModalState(null);
+      // A remove question asked from the editor goes with it: the list was
+      // hidden, so the editor is the only place one could come from.
+      setPendingRemoval(null);
+      setWasteAnswer(null);
+    }
+  }
+
+  useEffect(() => {
+    if (view !== "fridgeItem") {
+      leavingEditor.current = false;
+      return;
+    }
+    if (modalState !== null || leavingEditor.current) return;
+    // The editor's path with no item to show: Forward onto it, a reload, or a
+    // link. When the app pushed it, the list is the entry behind it, so step
+    // back; rewriting it would leave two list entries and a Back that does
+    // nothing. A link has nothing behind it in the app, so it becomes the list.
+    leavingEditor.current = true;
+    if (cameFrom() !== null) window.history.back();
+    else navigate("fridge", { replace: true });
+  }, [view, modalState]);
+
+  // Back on the list, the focus goes where it was: the row or Add that opened
+  // the editor. Not under a remove dialog, which places it itself.
+  // ponytail: a save's answer reseeds the list with new row keys, which
+  // remounts the rows and drops this focus to the page; keep _editId across
+  // a reseed of the same rows if keyboard users need it after Save too.
+  const onList = view === "fridge";
+  useEffect(() => {
+    if (!onList) return;
+    const opener = editorOpener.current;
+    editorOpener.current = null;
+    if (opener?.isConnected && pendingRemoval === null) opener.focus();
+  }, [onList, pendingRemoval]);
 
   if (!userId) {
     return (
@@ -479,7 +546,8 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
           </button>
           <p className={styles.when}>
             <span>
-              {tn("fridge.batches", group.batchCount)} · {t("fridge.earliest", { date: formatDate(group.earliestExpiration) })}
+              {tn("fridge.batches", group.batchCount)}
+              {group.earliestExpiration && ` · ${t("fridge.earliest", { date: formatDate(group.earliestExpiration) })}`}
             </span>
             {tag(batches.some(isExpired), batches.some((b) => !isExpired(b) && b.need_to_use))}
           </p>
@@ -504,8 +572,18 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
     quantity: t("fridge.sortQty"),
   };
 
-  return (
-    <section className={styles.screen}>
+  // Over the editor when the item is one pack of a group: which pack it is.
+  const editIndex = modalState?.mode === "edit" ? modalState.editIndex : null;
+  const editedPack = (() => {
+    if (editIndex === null) return undefined;
+    const group = groupedItems.find((g) => g.batchCount > 1 && g.flatIndices.includes(editIndex));
+    if (!group) return undefined;
+    const n = sortedBatchIndices(group).indexOf(editIndex) + 1;
+    return t("fridgeItem.packOf", { name: group.displayName, n, total: group.batchCount });
+  })();
+
+  const list = (
+    <section className={styles.screen} hidden={view === "fridgeItem"}>
       <div className={styles.head}>
         <div>
           {fridge.length > 0 && <p className={ui.eyebrow}>{tn("fridge.count", sortedGroups.length)}</p>}
@@ -579,34 +657,48 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
         >
           {t("fridge.addIngredient")}
         </button>
-        {/* Last on the screen, so it pushes nothing down. */}
-        {notice && <p role="alert" className={ui.alert}>{notice}</p>}
       </div>
 
+    </section>
+  );
+
+  return (
+    <>
+      {editing && modalState && (
+        <FridgeItemEditor
+          // A new editor per item: the form seeds its fields once, on mount.
+          key={editIndex ?? "new"}
+          mode={modalState.mode}
+          initialValues={
+            editIndex !== null
+              ? {
+                  name: fridge[editIndex].name,
+                  quantity_grams: fridge[editIndex].quantity_grams,
+                  expiration_date: fridge[editIndex].expiration_date ?? null,
+                  need_to_use: fridge[editIndex].need_to_use,
+                  date_kind: fridge[editIndex].date_kind ?? null,
+                }
+              : { name: "", quantity_grams: 100, expiration_date: null, need_to_use: false, date_kind: null }
+          }
+          context={editedPack}
+          onOk={handleModalOk}
+          onCancel={closeEditor}
+          onRemove={editIndex !== null ? () => requestRemoveItem(editIndex) : undefined}
+          needToUseEnabled={needToUseEnabled}
+        />
+      )}
+      {list}
       {refusal && (
         <FloatingAlert dismissLabel={t("fridge.dismissNotice")} onDismiss={() => setRefusal(null)}>
           <div style={{ flex: 1 }}>{refusal.message}</div>
         </FloatingAlert>
       )}
-
-      {modalState && (
-        <FridgeItemModal
-          mode={modalState.mode}
-          initialValues={
-            modalState.mode === "edit" && modalState.editIndex !== null
-              ? {
-                  name: fridge[modalState.editIndex].name,
-                  quantity_grams: fridge[modalState.editIndex].quantity_grams,
-                  expiration_date: fridge[modalState.editIndex].expiration_date ?? null,
-                  need_to_use: fridge[modalState.editIndex].need_to_use,
-                  date_kind: fridge[modalState.editIndex].date_kind ?? null,
-                }
-              : { name: "", quantity_grams: 100, expiration_date: null, need_to_use: false, date_kind: null }
-          }
-          onOk={handleModalOk}
-          onCancel={handleModalCancel}
-          needToUseEnabled={needToUseEnabled}
-        />
+      {/* Floating, not in the list: a save can fail while the editor is up,
+          and the list is hidden then. */}
+      {notice && (
+        <FloatingAlert dismissLabel={t("fridge.dismissNotice")} onDismiss={() => setNotice("")}>
+          <div style={{ flex: 1 }}>{notice}</div>
+        </FloatingAlert>
       )}
 
       {pendingRemoval && (
@@ -673,6 +765,6 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
           )}
         </ConfirmDialog>
       )}
-    </section>
+    </>
   );
 }

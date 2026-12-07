@@ -70,6 +70,9 @@ function EmptyScreen({ text }: { text: string }) {
 
 /** The screens that show the one MealPlanner (see its `show` prop). */
 const PLANNER_VIEWS: View[] = ["today", "recipe", "new", "shopping"];
+/** Phone sub-screens: their own back bar replaces both bars
+ *  (docs/visual-remake-inventory.md, "Sub-screens"). */
+const SUB_SCREENS: View[] = ["recipe", "fridgeItem"];
 const PLANS_VIEWS: View[] = ["plans", "calendar", "cookbook"];
 
 function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
@@ -165,7 +168,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
         {isMobile && <PlanSections view={view} />}
         <PlanCatalog onOpenPlan={openPlan} />
       </div>
-      <div hidden={view !== "fridge"}>
+      <div hidden={view !== "fridge" && view !== "fridgeItem"}>
         <Fridge onStartRestock={() => setRestockOpen(true)} />
       </div>
       <div hidden={view !== "account"}>
@@ -198,10 +201,8 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
             }
       }
     >
-      {/* A recipe is a phone sub-screen: its own back bar replaces both bars
-          (docs/visual-remake-inventory.md, "Sub-screens"). */}
       {isMobile ? (
-        view !== "recipe" && <TopBar view={view} onOpenAdmin={onOpenAdmin} />
+        !SUB_SCREENS.includes(view) && <TopBar view={view} onOpenAdmin={onOpenAdmin} />
       ) : (
         <Sidebar
           view={view}
@@ -211,7 +212,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
         />
       )}
       <main style={isMobile ? undefined : { minWidth: 0, maxWidth: 960, padding: "2rem 2rem 3rem" }}>{screens}</main>
-      {isMobile && view !== "recipe" && <TabBar view={view} />}
+      {isMobile && !SUB_SCREENS.includes(view) && <TabBar view={view} />}
       {/* After <main>, so the screens keep their slot; fixed, so placement
           here is only about staying mounted on every screen. */}
       <FeedbackWidget />
