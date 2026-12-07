@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../test/test-utils";
 import { FeedbackModal } from "./FeedbackModal";
@@ -367,6 +367,8 @@ describe("FeedbackModal", () => {
             items: [{ type: "image/png", getAsFile: () => new File(["png"], "p.png", { type: "image/png" }) }],
           },
         });
+        // Long enough for a FileReader to land, had the paste been taken.
+        await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
         expect(screen.queryByAltText(/screenshot preview/i)).not.toBeInTheDocument();
 
         finish(new File(["fake-jpeg-bytes"], "screen.jpg", { type: "image/jpeg" }));
