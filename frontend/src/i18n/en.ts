@@ -881,6 +881,7 @@ export const en = {
   "cookNow.generating": "Generating…",
   "cookNow.generateFailed": "Failed to generate recipe.",
   "cookNow.saveFailed": "Failed to save recipe.",
+  "cookNow.dismissError": "Dismiss",
   "cookNow.favoriteFailed": "Couldn't save to your cookbook — check your connection and try again.",
   "cookNow.unfavoriteFailed": "Couldn't remove from your cookbook — check your connection and try again.",
   "cookNow.saving": "Saving…",

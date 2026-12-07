@@ -733,7 +733,7 @@ describe('the Cook now result', () => {
     expect(start).toHaveClass(ui.primary, ui.tall);
     expect(start.parentElement).toHaveClass(card.actions);
     expect(start.parentElement).not.toHaveClass(card.footer);
-    expect(within(article).getByRole('button', { name: /mark as cooked/i }).parentElement).toBe(start.parentElement);
+    expect(within(article).getByRole('button', { name: /mark as cooked/i }).parentElement?.parentElement).toBe(start.parentElement);
   });
 
   it('says on an accent line what was left out past its date', async () => {
@@ -753,26 +753,51 @@ describe('the Cook now result', () => {
     const alert = await within(article).findByRole('alert');
     expect(alert).toHaveTextContent('Fridge write failed');
     expect(alert).toHaveClass(card.error);
-    expect(cook.parentElement?.lastElementChild).toBe(alert);
+    expect(cook.parentElement?.parentElement?.lastElementChild).toBe(alert);
     expect(moduleRule('.article .error')).toMatch(/flex-basis: 100%/);
   });
 
-  it('shows a failed star under the title, before the recipe text', async () => {
+  it('keeps the no-undo hint with Mark as cooked when the row wraps', async () => {
+    const { article } = await showRecipe();
+    const cook = within(article).getByRole('button', { name: /mark as cooked/i });
+    expect(cook.parentElement).toHaveClass(card.group);
+    expect(cook.parentElement).toContainElement(within(article).getByRole('button', { name: 'About marking as cooked' }));
+    expect(moduleRule('.group')).toMatch(/display: inline-flex/);
+  });
+
+  it('does not bring back a failed cook once the recipe is edited', async () => {
+    mockedCook.mockRejectedValueOnce(new Error('Fridge write failed'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { user, article } = await showRecipe();
+    await user.click(within(article).getByRole('button', { name: /mark as cooked/i }));
+    await within(article).findByRole('alert');
+    await user.click(within(article).getByRole('button', { name: 'Edit' }));
+    await user.click(within(article).getByRole('button', { name: 'Save' }));
+    expect(within(article).getByRole('button', { name: /mark as cooked/i })).toBeInTheDocument();
+    expect(within(article).queryByRole('alert')).toBeNull();
+  });
+
+  it('floats a failed star over the page, so nothing in the recipe moves, until dismissed', async () => {
     mockedFavorite.mockRejectedValueOnce(new Error('offline'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { user, article } = await showRecipe();
     await user.click(within(article).getByRole('switch', { name: /add to cookbook/i }));
-    const alert = await within(article).findByRole('alert');
-    expect(alert).toHaveClass(card.error);
-    const ingredients = within(article).getByRole('heading', { name: 'Ingredients' });
-    expect(alert.compareDocumentPosition(ingredients) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't save to your cookbook");
+    expect(article).not.toContainElement(alert);
+    expect(alert.style.position).toBe('fixed');
+    await user.click(within(alert).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('swaps the actions for a Cooked line once cooked', async () => {
+  it('puts the Cooked line where the actions were and gives it the focus', async () => {
     mockedCook.mockResolvedValueOnce({ id: 42, name: 'Quick Soup', is_favorite: false });
     const { user, article } = await showRecipe();
     await user.click(within(article).getByRole('button', { name: /mark as cooked/i }));
-    expect(await within(article).findByText('✓ Cooked')).toHaveClass(card.state);
+    const line = await within(article).findByText('✓ Cooked');
+    expect(line).toHaveClass(card.state);
+    expect(line).toHaveFocus();
+    expect(article.lastElementChild).toBe(line);
     expect(within(article).queryByRole('button', { name: 'Start cooking' })).toBeNull();
     expect(within(article).queryByRole('button', { name: 'Edit' })).toBeNull();
   });

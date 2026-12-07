@@ -86,7 +86,7 @@
   line-height: 20px;
 }
 
-/* A failed save or cook. In the actions row it takes a line of its own. */
+/* A failed cook. Last in the actions row, it takes a line of its own. */
 .article .error {
   flex-basis: 100%;
   margin: 0;
@@ -134,4 +134,11 @@
 
 .grow {
   flex: 1 1 auto;
+}
+
+/* A button and its hint, kept on one line when the actions wrap. */
+.group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }

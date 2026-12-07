@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useReopenTarget } from "../contexts/CookTimerContext";
 import { useIsMobile } from "../hooks/useIsMobile";
@@ -13,6 +13,7 @@ import { IngredientChipInput } from "./IngredientChipInput";
 import { InfoHint } from "./InfoHint";
 import { FIELD_LIMITS } from "../constants/fieldLimits";
 import { FavoriteHeart } from "./FavoriteHeart";
+import { FloatingAlert } from "./FloatingAlert";
 import { IngredientsList } from "./recipe/IngredientsList";
 import { RecipeSteps } from "./recipe/RecipeSteps";
 import { MealEditor } from "./recipe/MealEditor";
@@ -113,6 +114,15 @@ export function CookNowForm() {
   // and we treat the recipe as "saved." Subsequent star toggles route through
   // the plan-side /favorite endpoint by id rather than re-creating a row.
   const [savedEntry, setSavedEntry] = useState<{ id: number; isFavorite: boolean } | null>(null);
+
+  // Marking as cooked swaps the actions for the Cooked line, and the button
+  // that had the focus goes with them; the line takes it, unless the user has
+  // already moved on.
+  const cookedRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const active = document.activeElement;
+    if (cookedEntry && (active === null || active === document.body)) cookedRef.current?.focus();
+  }, [cookedEntry]);
 
   if (!userId) return null;
 
@@ -420,16 +430,22 @@ export function CookNowForm() {
               disabled={favoritePending}
             />
           </div>
-          {cookedEntry && <p className={card.state}>✓ {t("meal.cooked")}</p>}
 
-          {/* Under the title row that holds the heart: it pushes down only the
-              recipe text, never a control (see the CLS rule). */}
+          {/* Floating, not in the flow: under the heart it would push the
+              actions at the end of the recipe down under the cursor (the CLS
+              rule), and at the end it would be out of view of the heart. */}
           {(favoriteRecipeMutation.isError || removeFromCookbookMutation.isError) && (
-            <p role="alert" className={card.error}>
+            <FloatingAlert
+              dismissLabel={t("cookNow.dismissError")}
+              onDismiss={() => {
+                favoriteRecipeMutation.reset();
+                removeFromCookbookMutation.reset();
+              }}
+            >
               {favoriteRecipeMutation.isError
                 ? t("cookNow.favoriteFailed")
                 : t("cookNow.unfavoriteFailed")}
-            </p>
+            </FloatingAlert>
           )}
 
           {pastDatedLeftOut > 0 && <p className={card.notice}>{tn("expired.leftOut", pastDatedLeftOut)}</p>}
@@ -474,17 +490,29 @@ export function CookNowForm() {
                   {t("meal.startCooking")}
                 </button>
               )}
-              <button
-                type="button"
-                onClick={handleCook}
-                disabled={cookMutation.isPending}
-                className={recipe.steps.length > 0 ? ui.secondary : `${ui.secondary} ${card.grow}`}
-              >
-                {cookMutation.isPending ? t("cookNow.saving") : t("meal.markCooked")}
-              </button>
-              <InfoHint text={t("cookNow.markCookedHint")} label={t("cookNow.markCookedHintLabel")} />
+              {/* One group, so a wrapping row never leaves the hint beside Edit. */}
+              <span className={recipe.steps.length > 0 ? card.group : `${card.group} ${card.grow}`}>
+                <button
+                  type="button"
+                  onClick={handleCook}
+                  disabled={cookMutation.isPending}
+                  className={recipe.steps.length > 0 ? ui.secondary : `${ui.secondary} ${card.grow}`}
+                >
+                  {cookMutation.isPending ? t("cookNow.saving") : t("meal.markCooked")}
+                </button>
+                <InfoHint text={t("cookNow.markCookedHint")} label={t("cookNow.markCookedHintLabel")} />
+              </span>
               {!savedEntry && (
-                <button type="button" onClick={() => setEditing(true)} className={ui.secondary}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    // A failed cook is about the recipe before the edit; left
+                    // set, it would come back as a fresh alert on Save.
+                    cookMutation.reset();
+                    setEditing(true);
+                  }}
+                  className={ui.secondary}
+                >
                   {t("meal.edit")}
                 </button>
               )}
@@ -496,6 +524,12 @@ export function CookNowForm() {
                 </p>
               )}
             </div>
+          )}
+          {/* Where the actions were, so it shows where the user clicked. */}
+          {!editing && !cooking && cookedEntry && (
+            <p ref={cookedRef} tabIndex={-1} className={card.state}>
+              ✓ {t("meal.cooked")}
+            </p>
           )}
 
           {/* Fullscreen cooking overlay (portals to <body>). */}

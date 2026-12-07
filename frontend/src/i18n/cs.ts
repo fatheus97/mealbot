@@ -787,6 +787,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cookNow.generating": "Vytvářím…",
   "cookNow.generateFailed": "Recept se nepodařilo vytvořit.",
   "cookNow.saveFailed": "Recept se nepodařilo uložit.",
+  "cookNow.dismissError": "Zavřít",
   "cookNow.favoriteFailed": "Nepodařilo se uložit do kuchařky — zkontrolujte připojení a zkuste to znovu.",
   "cookNow.unfavoriteFailed": "Nepodařilo se odebrat z kuchařky — zkontrolujte připojení a zkuste to znovu.",
   "cookNow.saving": "Ukládám…",
