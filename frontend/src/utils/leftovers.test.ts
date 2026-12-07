@@ -16,6 +16,7 @@ function plan(): MealPlanResponse {
   return {
     plan_id: 1,
     start_date: "2026-08-10",
+    confirmed: false,
     days: [
       {
         meals: [

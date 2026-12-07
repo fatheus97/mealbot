@@ -348,6 +348,30 @@ class TestGetPlanDetail:
         assert len(detail["days"]) == 1
         assert len(detail["days"][0]["meals"]) == 2
 
+    async def test_says_whether_the_plan_is_confirmed(
+        self, client: AsyncClient, auth_headers: dict[str, str]
+    ) -> None:
+        """The planner starts from this flag, so a plan reads as confirmed
+        exactly while confirmed_at is set: not as generated, yes once
+        confirmed, not again after an unconfirm."""
+        body = await _create_plan(client, auth_headers)
+        plan_id = body["plan_id"]
+        assert body["confirmed"] is False
+
+        async def detail() -> bool:
+            resp = await client.get(f"/api/plan/{plan_id}", headers=auth_headers)
+            assert resp.status_code == 200
+            confirmed: bool = resp.json()["confirmed"]
+            return confirmed
+
+        assert await detail() is False
+        resp = await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)
+        assert resp.status_code == 200
+        assert await detail() is True
+        resp = await client.post(f"/api/plan/{plan_id}/unconfirm", headers=auth_headers)
+        assert resp.status_code == 200
+        assert await detail() is False
+
     async def test_get_plan_not_found(
         self, client: AsyncClient, auth_headers: dict[str, str]
     ) -> None:

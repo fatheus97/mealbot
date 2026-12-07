@@ -966,6 +966,10 @@ class MealPlanResponse(BaseModel):
     # into response_json is an inert placeholder that reads always overwrite, so
     # the column stays authoritative and there's no second copy to drift.
     start_date: date | None = None
+    # Whether the plan is confirmed (MealPlan.confirmed_at set), stamped from
+    # the row the same way. The planner starts from it: a plan opened from a
+    # list is confirmed, a repeated copy is not until it is confirmed.
+    confirmed: bool = False
     days: list[SingleDayResponse]
     shopping_list: list[ShoppingListItem]
     # Fridge rows left out of THIS generation because their date had passed
