@@ -7,8 +7,10 @@ import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
 import { AuthProvider } from '../contexts/AuthContext';
 import type { ReactNode } from 'react';
-import { setColorScheme } from '../test/media';
-import { PAGE_TEXT, MUTED_PAGE_OPACITY } from '../constants/theme';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import newForm from './NewForm.module.css';
+import ui from '../theme/ui.module.css';
 
 vi.mock('../api', () => ({
   authFetch: vi.fn(),
@@ -169,14 +171,15 @@ describe('CookNowForm', () => {
     loginUser();
     render(<CookNowForm />, { wrapper: createWrapper() });
 
-    const fields = [
-      screen.getByLabelText('Meal type'),
-      screen.getByLabelText('People'),
-      screen.getByLabelText('Taste preferences (comma separated)'),
-      screen.getByLabelText('Note (optional)'),
-    ];
-    for (const field of fields) {
-      expect(getComputedStyle(field).boxSizing).toBe('border-box');
+    expect(screen.getByLabelText('Meal type')).toHaveClass(newForm.field);
+    expect(screen.getByLabelText('People')).toHaveClass(newForm.count);
+    expect(screen.getByLabelText('Taste preferences (comma separated)')).toHaveClass(newForm.field);
+    expect(screen.getByLabelText('Note (optional)')).toHaveClass(newForm.field);
+    // jsdom applies no module CSS, so read the rules from the module itself.
+    const css = readFileSync(resolve(process.cwd(), 'src/components/NewForm.module.css'), 'utf-8');
+    for (const selector of ['.field', '.count']) {
+      const start = css.indexOf(`${selector} {`);
+      expect(css.slice(start, css.indexOf('}', start))).toContain('box-sizing: border-box');
     }
   });
 
@@ -507,6 +510,7 @@ describe('CookNowForm', () => {
 
     render(<CookNowForm />, { wrapper: createWrapper() });
     const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Edit diets and allergies' }));
     await user.click(screen.getByRole('button', { name: 'Vegan' }));
     await user.click(screen.getByRole('button', { name: 'Peanuts' }));
     await user.click(screen.getByRole('button', { name: /generate recipe/i }));
@@ -529,6 +533,7 @@ describe('CookNowForm', () => {
     expect(screen.queryByRole('checkbox', { name: /i consent/i })).toBeNull();
     expect(generate).toBeEnabled();
 
+    await user.click(screen.getByRole('button', { name: 'Edit diets and allergies' }));
     await user.click(screen.getByRole('button', { name: 'Halal' }));
     expect(screen.getByRole('checkbox', { name: /i consent/i })).not.toBeChecked();
     expect(generate).toBeDisabled();
@@ -610,37 +615,26 @@ describe('CookNowForm', () => {
   });
 });
 
-describe('CookNowForm colours on the adaptive page background', () => {
-  // This form pins no surface of its own until the recipe card, so the intro
-  // line and the generate-failure alert render straight onto the page
-  // background — #242424 in dark mode. #555 measured 2.08:1 there and #b91c1c
-  // 2.40:1. Ratios are pinned in test/contrast.test.ts; this asserts the branch.
-  const rgb = (hex: string) => {
-    const i = parseInt(hex.slice(1), 16);
-    return `rgb(${(i >> 16) & 255}, ${(i >> 8) & 255}, ${i & 255})`;
-  };
-
-  it('dims the intro with inherit+opacity rather than a fixed grey', () => {
+describe('CookNowForm colours come from the module', () => {
+  // The intro and the generate-failure alert sit on the page ground. Inline
+  // colours there shipped at 2.08:1 and 2.40:1 in dark mode; module tokens
+  // switch with the scheme, so pin that nothing inline is left.
+  it('gives the intro the muted module style', () => {
     loginUser();
     render(<CookNowForm />, { wrapper: createWrapper() });
     const intro = screen.getByText(/generate one recipe for what/i);
-    // `inherit` cannot invert with the scheme, so it needs no per-theme branch —
-    // but the opacity is a real contrast lever, so pin it.
-    expect(intro.style.color).toBe('inherit');
-    expect(intro.style.opacity).toBe(String(MUTED_PAGE_OPACITY));
+    expect(intro).toHaveClass(newForm.intro);
+    expect(intro.getAttribute('style')).toBeNull();
   });
 
-  it('flips the generate-failure alert with the OS colour scheme', async () => {
-    setColorScheme('dark');
+  it('shows a failure in the shared alert', async () => {
     loginUser();
     mockedGenerate.mockRejectedValueOnce(new Error("boom"));
     vi.spyOn(console, 'error').mockImplementation(() => {});
     render(<CookNowForm />, { wrapper: createWrapper() });
     await userEvent.setup().click(screen.getByRole('button', { name: /generate recipe/i }));
     const alert = await screen.findByRole('alert');
-    expect(alert.style.color).toBe(rgb(PAGE_TEXT.error.dark));
-    // The border was left at a fixed #fca5a5 while the text moved — pin that
-    // they now travel together.
-    expect(alert.style.border).toContain(rgb(PAGE_TEXT.error.dark));
+    expect(alert).toHaveClass(ui.alert);
+    expect(alert.getAttribute('style')).toBeNull();
   });
 });

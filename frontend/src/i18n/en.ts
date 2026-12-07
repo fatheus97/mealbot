@@ -555,16 +555,33 @@ export const en = {
 
   // ─── Meal planner ─────────────────────────────────────────────────────────
   "planner.cookNow": "Cook Now",
+  "planner.intro": "Meals for several days and the shopping list for them.",
+  // The New forms (boards P-New-*, D-New): the mode switch, steppers and
+  // the diet summary.
+  "form.modes": "What would you like to do",
+  "form.fewerDays": "Fewer days",
+  "form.moreDays": "More days",
+  "form.fewerMeals": "Fewer meals a day",
+  "form.moreMeals": "More meals a day",
+  "form.fewerPeople": "Fewer people",
+  "form.morePeople": "More people",
+  "form.dietTitle": "Diets and allergies",
+  "form.dietNone": "None chosen",
+  "form.dietEdit": "Edit",
+  "form.dietEditLabel": "Edit diets and allergies",
+  "form.more": "More wishes",
+  "form.moreCook": "tastes, foods to avoid, note",
+  "form.morePlan": "tastes, foods to avoid",
   "planner.planAhead": "Plan Ahead",
-  "planner.days": "Days to plan:",
-  "planner.mealsPerDay": "Meals per day:",
-  "planner.people": "People count:",
+  "planner.days": "Days to plan",
+  "planner.mealsPerDay": "Meals per day",
+  "planner.people": "People",
   "planner.stockOnly": "Use only stock ingredients (no shopping)",
-  "planner.tastes": "Taste Preferences (comma separated):",
+  "planner.tastes": "Taste preferences (comma separated)",
   "planner.tastesPlaceholder": "e.g. spicy, savory, Asian",
-  "planner.avoid": "Ingredients to Avoid:",
+  "planner.avoid": "Ingredients to avoid",
   "planner.avoidPlaceholder": "Type an ingredient to avoid and press Enter",
-  "planner.useUp": "Ingredients to use up (this run only):",
+  "planner.useUp": "Ingredients to use up (this run only)",
   "planner.useUpPlaceholder": "Type an ingredient and press Enter (fridge items auto-suggest)",
   "planner.customizeDays": "Customize meal types per day",
   // Info hints (ROADMAP U-9). Only for controls whose BEHAVIOUR is not derivable
@@ -1237,7 +1254,7 @@ export const en = {
   // Missed in the slice that translated the rest of this component: the
   // checker compares against `en`, so a literal with no key is invisible to
   // it. See test/i18nAssertions.ts.
-  "planner.heading": "Meal Planner",
+  "planner.heading": "New meal",
 
   // ─── Planner: an edit the allergen check could not run on ─────────────────
   // Shared households only (AllergenEditWarning, `unchecked`).

@@ -87,11 +87,18 @@ suite, the ratchet, the full Vitest run and a dark and light browser pass.
    feedback bubble moved above the tab bar.
 4. **Dnes and the recipe**, including the plan list and draft review.
 5. **Nové**: the Cook now and Plan forms, the waiting screen, the results.
+   The forms keep today's fields: the board's four meal types are today's
+   eleven in a select, and the meals-per-day count stays a count.
 6. **Lednice**: fridge list, item editor, scan.
 7. **Nákup**.
 8. **Cook mode** and its timers.
 9. **Kalendář and Kuchařka**.
-10. **Settings**: section index or panes, household, paywall, account dialogs.
+10. **Settings**: section index or panes, household, paywall, account dialogs,
+    and the form pieces Settings shares with the Nové forms: the diet chips,
+    the ingredient chip field, the consent box and the per-day editor. They
+    keep the old look until then, because Settings (and the first-run dialog,
+    step 11) still pin a white card around them, and token colours would go
+    light on it in dark mode.
 11. **Login and first run**.
 12. **Clean-up**: remove `PAGE_TEXT` and `usePrefersDark`, the ratchet at zero,
     and a token focus ring again (two layers, e.g. `outline` in `--fg` over a
