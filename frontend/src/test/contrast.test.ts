@@ -21,10 +21,12 @@ import {
   MUTED_COLOR,
 } from '../components/PantryStaples';
 import { PAGE_TEXT, MUTED_PAGE_OPACITY, type ThemeName } from '../constants/theme';
+import tokens from '../../public/brand/tokens.json';
 import { colors as adminColors } from '../components/admin/theme';
 import { AUTHBAR_SURFACE, LINK_ON_AUTHBAR } from '../components/AuthBar';
 import { DISABLED_TEXT, DISABLED_SURFACE } from '../components/DayLayoutEditor';
 import { FAVORITE_SAVED, FAVORITE_UNSAVED } from '../components/FavoriteHeart';
+import { colorValue } from '../theme/tokens';
 import {
   OUT_OF_MONTH_SURFACE,
   OUT_OF_MONTH_DAY,
@@ -106,9 +108,9 @@ describe('pantry staples colours', () => {
 });
 
 describe('theme surfaces', () => {
-  // THEME is a hand-copy of index.css. If someone restyles the page background
-  // there, every ratio below silently starts measuring against a surface the app
-  // no longer paints — so pin the two together.
+  // THEME reads the bg/fg tokens. If index.css ever paints the page with
+  // anything else, every ratio below silently measures against a surface the
+  // app no longer paints, so pin the two together.
   const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf-8').replace(
     /\/\*[\s\S]*?\*\//g,
     '',
@@ -118,24 +120,20 @@ describe('theme surfaces', () => {
     return source.slice(open + 1, source.indexOf('}', open));
   };
 
-  it('matches the dark default in index.css :root', () => {
+  it('measures against the ground and ink that index.css :root paints', () => {
     const root = rootBlock(css);
-    expect(root).toMatch(new RegExp(`background-color:\\s*${THEME.dark.bg}\\b`, 'i'));
-    // `:root` is dark FIRST — light is the @media override, not the other way
-    // round. Getting this backwards is what makes a "looks fine on my machine"
-    // check pass while dark mode is broken.
-    const [, r, g, b, a] = /color:\s*rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/.exec(root)!;
-    expect(`#${[r, g, b].map((v) => Number(v).toString(16).padStart(2, '0')).join('')}`).toBe(
-      THEME.dark.fg,
-    );
-    expect(Number(a)).toBe(THEME.dark.fgAlpha);
-  });
-
-  it('matches the light override in index.css', () => {
-    const light = rootBlock(css.slice(css.indexOf('@media (prefers-color-scheme: light)')));
-    expect(light).toMatch(new RegExp(`background-color:\\s*${THEME.light.bg}\\b`, 'i'));
-    expect(light).toMatch(new RegExp(`(?<!-)color:\\s*${THEME.light.fg}\\b`, 'i'));
-    expect(THEME.light.fgAlpha).toBe(1);
+    expect(root).toMatch(/background-color:\s*var\(--bg\)/);
+    expect(root).toMatch(/(?<!-)color:\s*var\(--fg\)/);
+    // One rule for both schemes: installTheme swaps the variables, so a
+    // per-scheme override in the sheet would paint a surface THEME never sees.
+    expect(css).not.toMatch(/prefers-color-scheme/);
+    for (const scheme of ['light', 'dark'] as const) {
+      expect(THEME[scheme]).toEqual({
+        bg: tokens.color[scheme].bg.value.toLowerCase(),
+        fg: tokens.color[scheme].fg.value.toLowerCase(),
+        fgAlpha: 1,
+      });
+    }
   });
 
   it('composites a translucent foreground before measuring it', () => {
@@ -144,9 +142,10 @@ describe('theme surfaces', () => {
     expect(blend('#ffffff', 1, '#000000')).toBe('#ffffff');
     expect(blend('#ffffff', 0, '#000000')).toBe('#000000');
     expect(blend('#ffffff', 0.5, '#000000')).toBe('#808080');
-    // index.css's own rgba(255,255,255,0.87) over #242424.
-    expect(adaptiveText('dark')).toBe('#e3e3e3');
-    // Light mode's default text is opaque, so it flattens to itself.
+    // A dimmed foreground flattens onto the ground; the full-strength ink is
+    // opaque in both schemes, so it flattens to itself.
+    expect(blend('#ffffff', 0.87, '#242424')).toBe('#e3e3e3');
+    expect(adaptiveText('dark')).toBe(THEME.dark.fg);
     expect(adaptiveText('light')).toBe(THEME.light.fg);
   });
 });
@@ -180,15 +179,16 @@ describe('colours on the adaptive page background', () => {
   }
 
   it('rejects the colours that shipped this bug', () => {
-    // Negative controls: the three measured failures, plus the `red` that was
-    // below AA in BOTH themes. If any of these starts passing, the surfaces or
-    // the floor have drifted and every assertion above is worthless.
+    // Negative controls: the three measured failures, plus the `red` that is
+    // below AA on the light ground. If any of these starts passing, the surfaces
+    // or the floor have drifted and every assertion above is worthless. (Ratios
+    // on today's grounds; on the old #242424 they were 2.05, 3.00, 2.70. Plain
+    // red was under AA on both old grounds; on the darker new one it is 4.60.)
     const dark = THEME.dark.bg;
-    expect(checkText('#4b5563', dark, 16).passes).toBe(false); // inactive tab, 2.05:1
-    expect(checkText('#2563eb', dark, 16).passes).toBe(false); // active tab, 3.00:1
-    expect(checkText('#666666', dark, 12.8).passes).toBe(false); // muted hint, 2.70:1
-    expect(checkText('#ff0000', dark, 16).passes).toBe(false); // plain `red`, 3.88:1
-    expect(checkText('#ff0000', THEME.light.bg, 16).passes).toBe(false); // ...and 4.00:1
+    expect(checkText('#4b5563', dark, 16).passes).toBe(false); // inactive tab, 2.43:1
+    expect(checkText('#2563eb', dark, 16).passes).toBe(false); // active tab, 3.56:1
+    expect(checkText('#666666', dark, 12.8).passes).toBe(false); // muted hint, 3.20:1
+    expect(checkText('#ff0000', THEME.light.bg, 16).passes).toBe(false); // plain `red`, 3.40:1
   });
 
   it('rejects each mode-tab colour on the OPPOSITE surface', () => {
@@ -199,15 +199,15 @@ describe('colours on the adaptive page background', () => {
     // dispatches no `change` event — so `usePrefersDark` keeps its mount-time
     // value and React never re-renders (.claude/rules/frontend.md).
     //
-    // Both directions of that artifact have now been reported as live bugs:
-    // light-on-dark (2.05/3.00, the block above) and dark-on-light (2.54 both,
-    // here). Neither is real — the tabs measure 5.17/7.56 in light and 6.11/6.11
-    // in dark once the app actually BOOTS under the scheme. These assertions pin
+    // Both directions of that artifact were once reported as live bugs, with the
+    // old blue tabs. Neither was real. Once the app actually BOOTS under the
+    // scheme, today's ink tabs measure 14.59/6.48 in light and 15.62/7.54 in
+    // dark; a stale dark render on the light ground reads 1.00/2.07. These pin
     // the arithmetic so the next such report can be settled without a browser:
     // if the numbers a sweep quotes are THESE, it measured a stale render.
     const light = THEME.light.bg;
-    expect(checkText(PAGE_TEXT.tabActive.dark, light, 16).passes).toBe(false); // #60a5fa, 2.54:1
-    expect(checkText(PAGE_TEXT.tabInactive.dark, light, 16).passes).toBe(false); // #9ca3af, 2.54:1
+    expect(checkText(PAGE_TEXT.tabActive.dark, light, 16).passes).toBe(false); // dark ink, 1.00:1
+    expect(checkText(PAGE_TEXT.tabInactive.dark, light, 16).passes).toBe(false); // dark muted, 2.07:1
     // ...and the same pair the right way round is exactly what the loop above
     // asserts passes, so this cannot be satisfied by a colour change.
   });
@@ -245,7 +245,7 @@ describe('every inline background/foreground pair in the app', () => {
     const failing = pairs
       .map((p) => ({ ...p, ...checkText(p.fg, p.bg, p.px, p.bold ? 700 : 400) }))
       .filter((p) => !p.passes)
-      .map((p) => `${p.file}:${p.line} ${p.fg} on ${p.bg} = ${p.ratio}:1 (needs ${p.floor})`);
+      .map((p) => `${p.file}:${p.line}${p.scheme ? ` [${p.scheme}]` : ''} ${p.fg} on ${p.bg} = ${p.ratio}:1 (needs ${p.floor})`);
     expect(failing).toEqual([]);
   });
 });
@@ -409,6 +409,55 @@ describe('findInlineColorPairs spellings', () => {
     expect(pair(`  cooked: { bg: "#dcfce7", text: "#166534" },`)).toEqual(['#166534|#dcfce7']);
     // …and the two admin StatusBadge maps spell it this way.
     expect(pair(`  open: { bg: "#dbeafe", fg: "#1d4ed8" },`)).toEqual(['#1d4ed8|#dbeafe']);
+  });
+
+  it('reads theme tokens, checking each pair as it renders in BOTH schemes', () => {
+    // The new look's colours are `T.key` references, not quoted literals. A
+    // scan that only reads literals would go quiet on every migrated screen.
+    const both = (src: string) =>
+      findInlineColorPairs(src, 'x.tsx').map((p) => `${p.scheme}:${p.fg}|${p.bg}`);
+    expect(both(`<div style={{ background: T.surface, color: T.fg }} />`)).toEqual([
+      'light:#1c1b1b|#f9f7f4',
+      'dark:#efece8|#1e1d1b',
+    ]);
+    // A token string in quotes, and a token beside a literal, resolve too.
+    expect(both(`<p style={{ background: "#ffffff", color: "var(--fg-muted)" }} />`)).toEqual([
+      'light:#57534e|#ffffff',
+      'dark:#aba59d|#ffffff',
+    ]);
+    // An unknown name is not a colour: no pair, rather than a made-up value.
+    expect(both(`<p style={{ background: T.nope, color: T.fg }} />`)).toEqual([]);
+  });
+
+  describe('does NOT check a colour chosen at runtime (documented blind spot)', () => {
+    // Pinned so the gap stays visible: a ternary or a computed value is
+    // skipped, not guessed, because which branches go together is runtime
+    // state (`ok ? T.fg : T.bg` beside `ok ? T.bg : T.fg` is fine, while every
+    // cross pair fails). Give each state its own style object instead, which
+    // this scan reads, or check it in the browser. If one of these starts
+    // returning pairs, the scan learned that shape: update the rule in
+    // .claude/rules/frontend.md along with this test. One `it` per shape, so a
+    // failure names the shape that changed.
+    const scan = (src: string) => findInlineColorPairs(src, 'x.tsx');
+
+    it('skips a ternary over tokens', () => {
+      expect(scan(`<b style={{ background: ok ? T.fg : T.bg, color: ok ? T.bg : T.fg }} />`)).toEqual([]);
+    });
+
+    it('skips a ternary over literal hex values', () => {
+      expect(scan(`<b style={{ background: on ? "#111111" : "#ffffff", color: "#222222" }} />`)).toEqual([]);
+    });
+
+    it('skips a template literal', () => {
+      expect(scan(`<b style={{ background: \`color-mix(in srgb, \${a} 50%, white)\`, color: T.fg }} />`)).toEqual([]);
+    });
+  });
+
+  it('fails a token pair that only breaks in one scheme (negative control)', () => {
+    // fgMuted on primary is unreadable; the guard must say so for real tokens.
+    const failing = findInlineColorPairs(`<b style={{ background: T.primary, color: T.fgMuted }} />`, 'x.tsx')
+      .filter((p) => !checkText(p.fg, p.bg, p.px).passes);
+    expect(failing.length).toBeGreaterThan(0);
   });
 
   it('does not match a longer identifier that merely ends in a keyword', () => {
@@ -633,6 +682,20 @@ describe('the favourite heart (formerly a star)', () => {
       expect(checkText(FAVORITE_UNSAVED, bg, 22.4)).toMatchObject({ passes: true });
     });
   }
+
+  // MealCard is on the token surface since step 4a, and passes onTheme: ink
+  // when saved, muted when not. The fixed red there was 2.68:1 in dark.
+  for (const scheme of ['light', 'dark'] as const) {
+    it(`on the token card both states clear 3:1 in ${scheme}`, () => {
+      const surface = colorValue(scheme, 'surface');
+      expect(checkText(colorValue(scheme, 'fg'), surface, 24, 700)).toMatchObject({ passes: true });
+      expect(checkText(colorValue(scheme, 'fgMuted'), surface, 24, 700)).toMatchObject({ passes: true });
+    });
+  }
+
+  it('fails the fixed red on the dark token card (why MealCard passes onTheme)', () => {
+    expect(checkText(FAVORITE_SAVED, colorValue('dark', 'surface'), 24, 700).passes).toBe(false);
+  });
 
   it('rejects the pair that shipped', () => {
     expect(checkText('#d1d5db', '#f9fafb', 22.4).passes).toBe(false); // unsaved, 1.41:1

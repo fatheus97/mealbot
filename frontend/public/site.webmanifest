@@ -20,7 +20,7 @@
       "purpose": "maskable"
     }
   ],
-  "theme_color": "#242424",
-  "background_color": "#242424",
+  "theme_color": "#EFECE8",
+  "background_color": "#EFECE8",
   "display": "standalone"
 }

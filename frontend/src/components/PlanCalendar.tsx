@@ -176,7 +176,6 @@ export function PlanCalendar({ onClose, onOpenPlan }: PlanCalendarProps) {
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
-          fontFamily: "sans-serif",
           boxShadow: "0 12px 40px rgba(0,0,0,0.4)",
         }}
       >

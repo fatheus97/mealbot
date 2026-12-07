@@ -5,34 +5,15 @@
  */
 import tokens from "../../public/brand/tokens.json";
 import { contrastRatio } from "../test/contrast";
+import { COLOR_KEYS, type Scheme } from "../theme/tokens";
 
-export type BrandTheme = "light" | "dark";
-type ColorKey = keyof typeof tokens.color.light;
+// The token helpers live in theme/tokens.ts, shared with the app.
+export { COLOR_KEYS, applyTheme, cssVarName, cssVars } from "../theme/tokens";
+
+export type BrandTheme = Scheme;
 type TypeKey = keyof typeof tokens.type;
 
-export const COLOR_KEYS = Object.keys(tokens.color.light) as ColorKey[];
 export const TYPE_KEYS = Object.keys(tokens.type) as TypeKey[];
-
-/** camelCase token key → CSS custom property, e.g. fgMuted → --fg-muted. */
-export function cssVarName(key: string): string {
-  return "--" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
-}
-
-/** Every CSS custom property the page's stylesheet uses, for one theme. */
-export function cssVars(theme: BrandTheme): Record<string, string> {
-  const vars: Record<string, string> = {};
-  for (const key of COLOR_KEYS) vars[cssVarName(key)] = tokens.color[theme][key].value;
-  // The web self-hosts the variable cut, whose family name differs from the
-  // static one Google Fonts serves to the ad renderer.
-  vars["--font"] = `'${tokens.font.family} Variable', ${tokens.font.stack}`;
-  vars["--radius"] = `${tokens.radius.value}px`;
-  return vars;
-}
-
-export function applyTheme(root: HTMLElement, theme: BrandTheme): void {
-  for (const [name, value] of Object.entries(cssVars(theme))) root.style.setProperty(name, value);
-  root.dataset.theme = theme;
-}
 
 /** Look up a dotted path ("wordmark.note") in tokens.json; undefined if absent. */
 export function tokenAt(path: string): unknown {

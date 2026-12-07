@@ -1,6 +1,22 @@
 import { resolve } from 'node:path'
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import type { Connect, Plugin } from 'vite'
+
+// The app's screens are URLs under /app (src/navigation/view.ts). nginx serves
+// app.html for every one of them; do the same here, or a reload on
+// /app/fridge would get the marketing page (Vite's own fallback is
+// index.html). Paths with a dot are files and pass through.
+const appRoutes: Connect.NextHandleFunction = (req, _res, next) => {
+  const [path, query] = (req.url ?? '').split('?')
+  if (/^\/app(\/[^.]*)?$/.test(path)) req.url = '/app.html' + (query ? `?${query}` : '')
+  next()
+}
+const appRoutesPlugin: Plugin = {
+  name: 'mealbot-app-routes',
+  configureServer: (server) => void server.middlewares.use(appRoutes),
+  configurePreviewServer: (server) => void server.middlewares.use(appRoutes),
+}
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -13,7 +29,7 @@ export default defineConfig(({ mode }) => {
   const proxyTarget = env.VITE_PROXY_TARGET || 'http://backend:8000'
 
   return {
-    plugins: [react()],
+    plugins: [react(), appRoutesPlugin],
     build: {
       rollupOptions: {
         // Eight-page build: index.html (the static marketing landing at `/`)

@@ -1,0 +1,125 @@
+/* The inline recipe editor. It sets its own surface and ink, so it reads on
+   the recipe card, the Cook now result and any ground. Tokens only. */
+
+.editor {
+  margin-top: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.editor .header {
+  margin-bottom: 0.4rem;
+  font-size: 0.75rem;
+  color: var(--fg-muted);
+}
+
+.label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.input {
+  width: 100%;
+  margin-top: 0.2rem;
+  padding: 0.35rem;
+  box-sizing: border-box;
+}
+
+.time {
+  max-width: 10rem;
+}
+
+.fieldset {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  border: none;
+}
+
+.legend {
+  margin-bottom: 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.ingredientRow {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.3rem;
+}
+
+.wrap {
+  flex-wrap: wrap;
+}
+
+.ingredientName {
+  flex: 2;
+  margin-top: 0;
+}
+
+.ingredientNameFull {
+  flex: 1 1 100%;
+}
+
+.grams {
+  flex: 1;
+  max-width: 6rem;
+  margin-top: 0;
+}
+
+.spice {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+}
+
+.stepRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin-bottom: 0.3rem;
+}
+
+.editor .stepNo {
+  padding-top: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--fg-muted);
+}
+
+.stepText {
+  margin-top: 0;
+  resize: vertical;
+}
+
+/* "+ Add" and the row remove buttons. */
+.small {
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.editor .remove {
+  color: var(--accent-text);
+}
+
+.editor .error {
+  margin-bottom: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--accent-text);
+}
+
+.buttons {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.3rem;
+}

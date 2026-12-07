@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * An alert that must be seen wherever the user has scrolled to, and stays until
@@ -9,6 +10,10 @@ import type { CSSProperties, ReactNode } from "react";
  * opaque surface — background AND colour set together — because inline styles
  * cannot reach `@media (prefers-color-scheme)` and a bare background would go
  * white-on-white in dark mode.
+ *
+ * Portalled to the body: the screen that raised it is hidden when the user
+ * moves to another one (App.tsx), and a warning about the plan must stay up
+ * while they read the shopping list it applies to.
  */
 export function FloatingAlert({
   dismissLabel,
@@ -19,13 +24,14 @@ export function FloatingAlert({
   onDismiss: () => void;
   children: ReactNode;
 }) {
-  return (
+  return createPortal(
     <div role="alert" style={wrap}>
       {children}
       <button type="button" onClick={onDismiss} aria-label={dismissLabel} style={close}>
         &times;
       </button>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

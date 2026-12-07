@@ -2,6 +2,7 @@ import { createPortal } from "react-dom";
 import { useCookTimers } from "../../contexts/CookTimerContext";
 import { formatClock } from "./cookMode.utils";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { LAYOUT_MAX_WIDTH, SIDEBAR_WIDTH, TAB_BAR_HEIGHT } from "../nav/Navigation";
 
 // The floating bubble: what a running timer looks like once you've left cook
 // mode. Hidden while cook mode is open, since that surface shows the same
@@ -13,8 +14,9 @@ import { useIsMobile } from "../../hooks/useIsMobile";
 //
 // Layout: `position: fixed` is out of flow, so appearing and disappearing
 // shifts nothing (the CLS trap the admin bulk-actions bar hit in #268). Anchored
-// bottom-LEFT because the cookbook and calendar FABs own the bottom-right
-// corner, and capped in width so it can never reach them.
+// bottom-left, over the content: on a phone above the tab bar, on a desktop
+// right of the sidebar (its Account link sits in that corner). Capped in width
+// so it never reaches the bottom-right corner.
 
 const bubble: React.CSSProperties = {
   background: "#0f172a",
@@ -91,14 +93,21 @@ export function FloatingTimers() {
 
   if (!bubbleVisible) return null;
 
+  // The frame is centred at LAYOUT_MAX_WIDTH, so on a wide screen the sidebar
+  // starts at the side margin, not at the window edge.
+  const left = isMobile
+    ? "0.75rem"
+    : `calc(max(0px, (100vw - ${LAYOUT_MAX_WIDTH}px) / 2) + ${SIDEBAR_WIDTH}px + 1.5rem)`;
+
   return createPortal(
     <div
       style={{
         position: "fixed",
-        bottom: "1.5rem",
-        left: isMobile ? "0.75rem" : "1.5rem",
-        // Never grow into the FAB column on the right.
-        maxWidth: `min(22rem, calc(100vw - ${isMobile ? "0.75rem" : "1.5rem"} - 5.5rem))`,
+        // On a phone the tab bar owns the bottom edge; sit above it.
+        bottom: isMobile ? `calc(${TAB_BAR_HEIGHT}px + env(safe-area-inset-bottom) + 0.75rem)` : "1.5rem",
+        left,
+        // Never grow into the column on the right (the feedback button).
+        maxWidth: `min(22rem, calc(100vw - ${left} - 5.5rem))`,
         // Many timers scroll rather than climbing the whole viewport.
         maxHeight: "40vh",
         overflowY: "auto",

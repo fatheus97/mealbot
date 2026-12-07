@@ -1,0 +1,136 @@
+/* Today (boards P-Today, P-Recipe, D-Today). Colours only through tokens. */
+
+.day {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.headText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.title {
+  margin: 0;
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.finished {
+  margin-left: 8px;
+  vertical-align: 1px;
+}
+
+.nav {
+  display: flex;
+  gap: 8px;
+}
+
+/* A day the plan left empty, on the list and on the recipe screen alike. */
+.empty {
+  margin: 0;
+  color: var(--fg-muted);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* A meal on the phone's day: transparent with a hairline. */
+.card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 13px 14px 13px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.cardTop {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.status {
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--primary-text);
+}
+
+.name {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.nameDone {
+  color: var(--fg-muted);
+}
+
+/* Meal tabs: a segmented control, the selected one in ink. */
+.tabs {
+  display: flex;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.tab {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+/* .tabs clips its corners, which would clip the browser's focus ring too:
+   draw it inside the tab. */
+.tab:focus-visible {
+  outline-offset: -4px;
+}
+
+.tab + .tab {
+  border-left: 1px solid var(--line-strong);
+}
+
+.tab[aria-pressed="true"] {
+  background: var(--fg);
+  color: var(--bg);
+}

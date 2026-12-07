@@ -1,0 +1,57 @@
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { navigate, pathFor, useView, viewFromPath, type View } from "./view";
+
+afterEach(() => window.history.replaceState(null, "", "/"));
+
+describe("screen paths", () => {
+  it("maps every screen to a path and back", () => {
+    const views: View[] = ["today", "recipe", "plans", "calendar", "cookbook", "new", "fridge", "shopping", "account"];
+    for (const view of views) expect(viewFromPath(pathFor(view))).toBe(view);
+    expect(pathFor("today")).toBe("/app");
+    expect(pathFor("calendar")).toBe("/app/plans/calendar");
+    expect(pathFor("recipe")).toBe("/app/recipe");
+  });
+
+  it("opens Today for the app's own entry points and any unknown path", () => {
+    for (const path of ["/", "/app", "/app/", "/app.html", "/app/nope", "/app/plans/x"]) {
+      expect(viewFromPath(path)).toBe("today");
+    }
+    expect(viewFromPath("/app/fridge/")).toBe("fridge");
+  });
+});
+
+describe("useView", () => {
+  it("follows navigate, then the back button", () => {
+    window.history.replaceState(null, "", "/app");
+    const { result } = renderHook(() => useView());
+    expect(result.current).toBe("today");
+
+    act(() => navigate("fridge"));
+    expect(result.current).toBe("fridge");
+    expect(window.location.pathname).toBe("/app/fridge");
+
+    act(() => {
+      window.history.replaceState(null, "", "/app/plans");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(result.current).toBe("plans");
+  });
+
+  it("adds a history entry per screen, and none when replacing or staying", () => {
+    window.history.replaceState(null, "", "/app");
+    const before = window.history.length;
+    navigate("plans");
+    expect(window.history.length).toBe(before + 1);
+    navigate("plans");
+    navigate("new", { replace: true });
+    expect(window.history.length).toBe(before + 1);
+    expect(window.location.pathname).toBe("/app/new");
+  });
+
+  it("drops a one-shot query string when it moves", () => {
+    window.history.replaceState(null, "", "/app?billing=success");
+    navigate("shopping");
+    expect(window.location.search).toBe("");
+  });
+});
