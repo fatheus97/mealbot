@@ -1485,6 +1485,19 @@ describe('the fridge in the new look', () => {
     expect(screen.queryByText(/items?$/)).toBeNull();
   });
 
+  it('says a failed load out loud, and an unreachable server quietly', async () => {
+    mockedAuthFetch.mockResolvedValue({ ok: false, status: 500, json: () => Promise.resolve({}) });
+    const failed = render(<Fridge />, { wrapper: createWrapper() });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Error: Fridge fetch failed: 500');
+    expect(screen.getByRole('alert')).toHaveClass(ui.alert);
+    failed.unmount();
+
+    mockedAuthFetch.mockRejectedValue(new TypeError('Failed to fetch'));
+    render(<Fridge />, { wrapper: createWrapper() });
+    expect(await screen.findByText('Connecting to server…')).toHaveClass(styles.muted);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('leaves no untranslated English in Czech, packs open and menu included', async () => {
     useLocaleStore.setState({ locale: 'cs', explicit: true });
     const { user, container } = await show(FOOD, { onStartRestock: vi.fn() });
