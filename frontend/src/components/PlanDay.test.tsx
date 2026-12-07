@@ -235,4 +235,15 @@ describe("PlanDay on a phone", () => {
     expect(screen.getByRole("button", { name: /Porridge/ })).toHaveFocus();
     back.mockRestore();
   });
+
+  it("says so when the plan left the day empty, on the list and on the recipe screen", () => {
+    const plan: MealPlanResponse = { ...planFrom(null), days: [{ meals: [] }] };
+    const { unmount } = renderDay(plan);
+    expect(screen.getByText("Nothing is planned for this day.")).toBeVisible();
+    unmount();
+    window.history.replaceState(null, "", "/app/recipe");
+    renderDay(plan);
+    expect(screen.getByRole("button", { name: "Back to the day" })).toBeInTheDocument();
+    expect(screen.getByText("Nothing is planned for this day.")).toBeVisible();
+  });
 });

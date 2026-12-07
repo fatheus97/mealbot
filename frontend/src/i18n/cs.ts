@@ -528,6 +528,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.customizeDaysHint":
     "Vypnuto: použije se vaše uložené výchozí rozvržení, a pokud žádné nemáte, počet z „Jídel denně“ · Zapnuto: přepíše se po dnech",
   "planner.day": "{n}. den",
+  "planner.dayEmpty": "Na tento den není nic naplánováno.",
   "planner.dayLayoutLabel": "Rozvržení {n}. dne",
   "planner.startDate": "Datum začátku",
   "planner.generate": "Vytvořit jídelníček",

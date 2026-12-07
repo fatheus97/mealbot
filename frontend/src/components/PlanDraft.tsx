@@ -55,7 +55,8 @@ export function PlanDraft({
   const reviewRef = useRef<HTMLDivElement>(null);
   const wasOnRecipe = useRef(false);
   // A forward step back into /app/recipe with nothing chosen shows the first meal.
-  const shown = onRecipe ? (selected ?? "0-0") : null;
+  const firstDay = Math.max(0, plan.days.findIndex((d) => d.meals.length > 0));
+  const shown = onRecipe ? (selected ?? `${firstDay}-0`) : null;
 
   // The review is hidden under the recipe, and Back takes the focus with it:
   // hand it to the meal that was opened.
@@ -257,7 +258,9 @@ export function PlanDraft({
     </div>
   );
 
-  const shownDay = shown ? Number(shown.split("-")[0]) : 0;
+  const [shownDay, shownMeal] = shown ? shown.split("-").map(Number) : [0, 0];
+  // The model can return a day with no meals; never leave the screen blank.
+  const nothingShown = shown != null && plan.days[shownDay]?.meals[shownMeal] == null;
   const startParts = dayShortParts(startDate, 0, locale);
 
   return (
@@ -299,6 +302,7 @@ export function PlanDraft({
             <h2 className={ui.subTitle}>{dayName(shownDay)}</h2>
           </div>
         )}
+        {nothingShown && <p className={styles.note}>{t("planner.dayEmpty")}</p>}
         {/* Only the shown recipe is mounted, and the one open in the editor,
             which keeps what was typed while the review is back on screen. */}
         {plan.days.map((dayPlan, d) =>

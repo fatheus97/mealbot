@@ -595,6 +595,7 @@ export const en = {
   "planner.customizeDaysHint":
     "Off: uses your saved default layout, or the \"Meals per day\" count if you have none · On: overrides it per day",
   "planner.day": "Day {n}",
+  "planner.dayEmpty": "Nothing is planned for this day.",
   "planner.dayLayoutLabel": "Day {n} layout",
   "planner.startDate": "Start date",
   "planner.generate": "Generate Plan",

@@ -208,6 +208,7 @@ export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu
         </ul>
       )}
 
+      {meals.length === 0 && <p className={styles.empty}>{t("planner.dayEmpty")}</p>}
       {recipeOpen && meals.length > 1 && tabs}
 
       {plan.days.map((d, di) =>

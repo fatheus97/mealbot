@@ -38,6 +38,12 @@
   gap: 8px;
 }
 
+/* A day the plan left empty, on the list and on the recipe screen alike. */
+.empty {
+  margin: 0;
+  color: var(--fg-muted);
+}
+
 .list {
   list-style: none;
   margin: 0;

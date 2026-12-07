@@ -160,6 +160,20 @@ describe("PlanDraft on a desktop", () => {
     expect(back).not.toHaveBeenCalled();
     expect(window.location.pathname).toBe("/app");
   });
+
+  it("skips an empty first day on such an entry", () => {
+    window.history.replaceState(null, "", "/app/recipe");
+    renderDraft({ plan: { ...PLAN, days: [{ meals: [] }, PLAN.days[1]] } });
+    expect(screen.getByText("Toast recipe")).toBeVisible();
+    expect(screen.queryByText("Nothing is planned for this day.")).not.toBeInTheDocument();
+  });
+
+  it("never leaves the recipe screen blank", () => {
+    window.history.replaceState(null, "", "/app/recipe");
+    renderDraft({ plan: { ...PLAN, days: [{ meals: [] }] } });
+    expect(screen.getByRole("button", { name: "Back to the draft" })).toBeInTheDocument();
+    expect(screen.getByText("Nothing is planned for this day.")).toBeVisible();
+  });
 });
 
 describe("PlanDraft on a phone", () => {
