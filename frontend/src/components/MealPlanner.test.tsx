@@ -2604,7 +2604,7 @@ describe('MealPlanner meal lock copy', () => {
     // fixture's "Meal A" is model-written data shared with the English tests,
     // and its "Meal" matches the literal part of draft.mealN ("Meal {n}"),
     // which this one-day plan never renders: its columns are named by type.
-    expect(untranslatedEnglishIn(document.body, 4, ['draft.mealN'])).toEqual([]);
+    expect(untranslatedEnglishIn(document.body, undefined, ['draft.mealN'])).toEqual([]);
   });
 });
 
