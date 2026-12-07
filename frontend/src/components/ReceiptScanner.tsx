@@ -6,10 +6,12 @@ import { useIsMobile } from "../hooks/useIsMobile";
 import type { DateKind, ScanSource, ScannedItemType, StockItem } from "../types";
 import { InfoHint } from "./InfoHint";
 import { DateKindHint } from "./DateKindHint";
-import { MUTED_PAGE_TEXT } from "../constants/theme";
 import demoReceiptUrl from "../assets/demo-receipt.svg";
 import { useI18n, type TranslationKey } from "../i18n";
 import { isExpired } from "../utils/expiry";
+import ui from "../theme/ui.module.css";
+import newForm from "./NewForm.module.css";
+import styles from "./ReceiptScanner.module.css";
 
 type ScannerState = "idle" | "scanning" | "review" | "error" | "camera";
 
@@ -21,6 +23,8 @@ interface ReceiptScannerProps {
   saveLabel?: (count: number) => string;
   /** The parent holds Confirm, Empty and the pickers (Start fresh, while Finish it runs). */
   disabled?: boolean;
+  /** After a merge added the rows (the Scan screen goes back to the fridge). */
+  onAdded?: () => void;
 }
 
 interface ReviewItem {
@@ -38,11 +42,10 @@ interface ReviewItem {
   // row asks how much is left, and addedQty starts empty until answered.
   packageGrams?: number;
   // Which scan of this review list the row came from (1, 2, ...), for the
-  // "also in another scan" flag.
+  // "also in another scan" flag and the group it is listed under.
   scan: number;
+  source: ScanSource;
 }
-
-const FLAG = { fontSize: "0.75rem", padding: "0.15rem 0.4rem", borderRadius: "4px" } as const;
 
 // Quick answers to "how much is left?" for an opened package. "Almost nothing"
 // is 5%: about a spoonful in a 500 g bag.
@@ -58,7 +61,7 @@ const parseQty = (s: string): number => {
 // demo always shows dates relative to today — no stale "expired yesterday"
 // rows for recruiters who open the demo weeks after the build.
 const DEMO_SCAN_TEMPLATE: Array<
-  Omit<ReviewItem, "expirationDate" | "dateKind" | "name" | "scan"> & { nameKey: TranslationKey; shelfLifeDays: number }
+  Omit<ReviewItem, "expirationDate" | "dateKind" | "name" | "scan" | "source"> & { nameKey: TranslationKey; shelfLifeDays: number }
 > = [
   { nameKey: "receipt.demo.milk",     addedQty: "1000", existingQty: 0, needToUse: false, itemType: "ingredient", shelfLifeDays: 7 },
   { nameKey: "receipt.demo.eggs",     addedQty: "360",  existingQty: 0, needToUse: false, itemType: "ingredient", shelfLifeDays: 21 },
@@ -81,12 +84,12 @@ const buildDemoScanItems = (t: (key: TranslationKey) => string): ReviewItem[] =>
     const y = exp.getFullYear();
     const m = String(exp.getMonth() + 1).padStart(2, "0");
     const d = String(exp.getDate()).padStart(2, "0");
-    return { ...item, name: t(nameKey), expirationDate: `${y}-${m}-${d}`, dateKind: "estimated_ai", scan: 1 };
+    return { ...item, name: t(nameKey), expirationDate: `${y}-${m}-${d}`, dateKind: "estimated_ai", scan: 1, source: "receipt" };
   });
 };
 
-export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = false }: ReceiptScannerProps) {
-  const { t } = useI18n();
+export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = false, onAdded }: ReceiptScannerProps) {
+  const { t, tn } = useI18n();
   const { isDemo } = useAuth();
   const isMobile = useIsMobile();
   const [state, setState] = useState<ScannerState>("idle");
@@ -311,6 +314,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
           dateKind: scanned.date_kind ?? null,
           packageGrams: scanned.opened ? scanned.quantity_grams : undefined,
           scan: scanCount + 1,
+          source,
         };
       });
 
@@ -400,6 +404,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
         });
         setNotice(t("receipt.added"));
         setTimeout(() => setNotice(""), 3000);
+        onAdded?.();
       }
       clearList();
     } catch (err) {
@@ -448,90 +453,246 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
     setReviewItems((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // Source, file and camera: the first scan in idle/error, "add another" in review.
+  const tall = isMobile ? ` ${ui.tall}` : "";
+  const scanLabel = (src: ScanSource, n: number) =>
+    tn(src === "food_photo" ? "receipt.groupFoodPhoto" : "receipt.groupReceipt", n);
+
+  // Source, file and camera: always on top, for the first scan and the next.
   const busy = scanMutation.isPending || cameraOpening || confirming;
   const scanPickers = (
     <>
-      <div
-        role="radiogroup"
-        aria-label={t("receipt.sourceLabel")}
-        style={{ display: "flex", alignItems: "center", gap: "1rem", flexWrap: "wrap", width: "100%" }}
-      >
-        {([["receipt", "receipt.sourceReceipt"], ["food_photo", "receipt.sourceFoodPhoto"]] as const).map(
-          ([value, labelKey]) => (
-            <label key={value} style={{ display: "flex", alignItems: "center", gap: "0.3rem" }}>
-              <input
-                type="radio"
-                name={sourceGroupName}
-                checked={source === value}
-                onChange={() => setSource(value)}
-                disabled={busy}
-              />
-              {t(labelKey)}
-            </label>
-          ),
-        )}
-        <InfoHint label={t("receipt.foodPhotoHintLabel")} text={t("receipt.foodPhotoHint")} />
+      <div className={styles.source}>
+        <span id={`${sourceGroupName}-label`} className={styles.sourceLabel}>
+          <span className={ui.eyebrow}>{t("receipt.sourceLabel")}</span>
+          <InfoHint label={t("receipt.foodPhotoHintLabel")} text={t("receipt.foodPhotoHint")} />
+        </span>
+        {/* Native radios under the labels, so arrow keys move between them. */}
+        <div role="radiogroup" aria-labelledby={`${sourceGroupName}-label`} className={styles.segmented}>
+          {([["receipt", "receipt.sourceReceipt"], ["food_photo", "receipt.sourceFoodPhoto"]] as const).map(
+            ([value, labelKey]) => (
+              <label key={value} className={styles.choice}>
+                <input
+                  type="radio"
+                  name={sourceGroupName}
+                  className={ui.srOnly}
+                  checked={source === value}
+                  onChange={() => setSource(value)}
+                  disabled={busy}
+                />
+                {t(labelKey)}
+              </label>
+            ),
+          )}
+        </div>
       </div>
-      <input
-        ref={fileInputRef}
-        type="file"
-        // A food photo is never a PDF; the server rejects that pairing too.
-        accept={isFoodPhoto ? "image/jpeg,image/png" : "image/jpeg,image/png,application/pdf,.pdf"}
-        aria-label={isFoodPhoto ? t("receipt.selectFoodPhoto") : t("receipt.selectFile")}
-        onChange={handleFileChange}
-        disabled={busy}
-      />
-      {cameraSupported && (
-        <button onClick={openCamera} disabled={busy}>
-          {cameraOpening ? t("receipt.openingCamera") : t("receipt.takePhoto")}
-        </button>
-      )}
+      {scanCount > 0 && <p className={ui.eyebrow}>{t("receipt.addAnother")}</p>}
+      <div className={styles.pickers}>
+        {cameraSupported && (
+          <button type="button" onClick={openCamera} disabled={busy} className={ui.secondary}>
+            {cameraOpening ? t("receipt.openingCamera") : t("receipt.takePhoto")}
+          </button>
+        )}
+        {/* The input under its label, so the whole button opens the picker. */}
+        <label className={`${ui.secondary} ${styles.file}`}>
+          <input
+            ref={fileInputRef}
+            type="file"
+            className={ui.srOnly}
+            // A food photo is never a PDF; the server rejects that pairing too.
+            accept={isFoodPhoto ? "image/jpeg,image/png" : "image/jpeg,image/png,application/pdf,.pdf"}
+            onChange={handleFileChange}
+            disabled={busy}
+          />
+          {isFoodPhoto ? t("receipt.selectFoodPhoto") : t("receipt.selectFile")}
+        </label>
+        {onSave && scanCount === 0 && (
+          <button
+            type="button"
+            className={ui.secondary}
+            onClick={() =>
+              void saveVia(onSave, [], []).catch((err: unknown) =>
+                fail(err instanceof Error ? err.message : t("receipt.mergeFailed")),
+              )
+            }
+            disabled={busy}
+          >
+            {t("restock.emptyNow")}
+          </button>
+        )}
+      </div>
     </>
   );
 
-  return (
-    <div style={{ marginBottom: "1.5rem", padding: "1rem", backgroundColor: "#1e293b", borderRadius: "8px", color: "rgba(255, 255, 255, 0.87)" }}>
-      <h3 style={{ marginTop: 0 }}>{t("receipt.heading")}</h3>
+  // The demo has a single scan, of its own receipt.
+  const demoPicker = (
+    <div className={styles.pickers}>
+      <img src={demoReceiptUrl} alt={t("receipt.demoAlt")} className={styles.demo} />
+      <button
+        type="button"
+        onClick={handleDemoScan}
+        disabled={state === "scanning"}
+        className={ui.secondary}
+      >
+        {t("receipt.scanDemo")}
+      </button>
+    </div>
+  );
 
-      {/* File input — always visible in idle/error states. Selecting a file auto-triggers the scan. */}
-      {(state === "idle" || state === "error") && (
-        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
-          {isDemo ? (
-            <>
-              <img
-                src={demoReceiptUrl}
-                alt={t("receipt.demoAlt")}
-                style={{ height: 120, border: "1px solid #334155", borderRadius: 4 }}
-              />
-              <button onClick={handleDemoScan} disabled={scanMutation.isPending}>
-                {t("receipt.scanDemo")}
-              </button>
-            </>
-          ) : (
-            <>
-              {scanPickers}
-              {onSave && (
-                <button
-                  onClick={() =>
-                    void saveVia(onSave, [], []).catch((err: unknown) =>
-                      fail(err instanceof Error ? err.message : t("receipt.mergeFailed")),
-                    )
-                  }
-                  disabled={busy}
-                >
-                  {t("restock.emptyNow")}
-                </button>
-              )}
-            </>
-          )}
+  const derive = (item: ReviewItem) => {
+    const addedNum = parseQty(item.addedQty);
+    const isInvalid = Number.isNaN(addedNum);
+    const isNew = item.existingQty === 0;
+    const resultLabel = isInvalid
+      ? ""
+      : isNew
+        ? t("receipt.resultNew")
+        : t("receipt.resultTotal", { grams: item.existingQty + addedNum });
+    return { isInvalid, isNew, resultLabel };
+  };
+  // The scans each name came from. Images are not normalized against each
+  // other, so a name in two scans may be one food seen twice (a receipt and a
+  // photo) or two real packs: flag it, and let the person decide.
+  const scansByName = new Map<string, Set<number>>();
+  for (const row of reviewItems) {
+    const key = row.name.trim().toLowerCase();
+    if (key) scansByName.set(key, (scansByName.get(key) ?? new Set<number>()).add(row.scan));
+  }
+  const flags = (item: ReviewItem) => {
+    const twin = (scansByName.get(item.name.trim().toLowerCase())?.size ?? 0) > 1;
+    const past = isExpired({ expiration_date: item.expirationDate });
+    return (
+      <>
+        {twin && <p className={styles.twin}>{t("receipt.alsoInOtherScan")}</p>}
+        {past && <span className={styles.past}>{t("receipt.pastDate")}</span>}
+      </>
+    );
+  };
+  const setLeft = (index: number, grams: number) => {
+    updateReviewItem(index, "addedQty", String(Math.max(1, Math.round(grams))));
+    setConfirmError("");
+  };
+  // "How much is left?" for an opened pack. The answer that gave today's
+  // amount is shown chosen, in ink.
+  const leftPrompt = (item: ReviewItem, index: number) => {
+    const packageGrams = item.packageGrams;
+    if (packageGrams === undefined) return null;
+    const choices: ReadonlyArray<readonly [number, string]> = [
+      [ALMOST_EMPTY_FRACTION, t("receipt.leftAlmostEmpty")],
+      ...LEFT_FRACTIONS,
+    ];
+    return (
+      <div className={styles.left}>
+        <span>{t("receipt.openedAsk", { grams: packageGrams })}</span>
+        {choices.map(([fraction, label]) => (
+          <button
+            key={fraction}
+            type="button"
+            onClick={() => setLeft(index, packageGrams * fraction)}
+            aria-label={t("receipt.itemLeft", { n: index + 1, amount: label })}
+            aria-pressed={item.addedQty === String(Math.max(1, Math.round(packageGrams * fraction)))}
+            className={styles.leftChoice}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    );
+  };
+  // Which estimate a row's date is: the intro hint explains the dates in
+  // general, this says per row whether the table or the AI set it. A retyped
+  // date and an opened pack have no kind and show nothing.
+  const estimateTag = (item: ReviewItem) =>
+    item.dateKind === "estimated_table" || item.dateKind === "estimated_ai" ? (
+      <span className={styles.estimate}>
+        <span className={ui.tag}>{t("storage.kindEstimate")}</span>
+        <DateKindHint kind={item.dateKind} />
+      </span>
+    ) : null;
+  const onQtyChange = (index: number) => (e: ChangeEvent<HTMLInputElement>) => {
+    const v = e.target.value;
+    if (v === "" || /^\d*\.?\d*$/.test(v)) {
+      updateReviewItem(index, "addedQty", v);
+      setConfirmError("");
+    }
+  };
+  // One row layout for both: a grid under column labels on a desktop, a card
+  // with a label over each field on a phone.
+  const fieldLabel = isMobile ? styles.fieldLabel : ui.srOnly;
+  const row = (item: ReviewItem, index: number) => {
+    const { isInvalid, isNew, resultLabel } = derive(item);
+    return (
+      <li key={index} className={isMobile ? styles.card : styles.row}>
+        <div className={styles.name}>
+          <input
+            type="text"
+            value={item.name}
+            onChange={(e) => updateReviewName(index, e.target.value)}
+            aria-label={t("receipt.itemName", { n: index + 1 })}
+            className={newForm.field}
+          />
+          {flags(item)}
         </div>
-      )}
+        <div>
+          <label className={styles.field}>
+            <span className={fieldLabel}>{t("receipt.qty")}</span>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={item.addedQty}
+              onChange={onQtyChange(index)}
+              aria-invalid={isInvalid}
+              aria-label={t("receipt.itemQty", { n: index + 1 })}
+              className={`${newForm.field} ${styles.qty}`}
+            />
+          </label>
+          <span className={isNew ? styles.resultNew : styles.result}>{resultLabel}</span>
+        </div>
+        <div>
+          <label className={styles.field}>
+            <span className={fieldLabel}>{t("receipt.expires")}</span>
+            <input
+              type="date"
+              value={item.expirationDate ?? ""}
+              onChange={(e) => updateReviewDate(index, e.target.value || null)}
+              aria-label={t("receipt.itemExpiration", { n: index + 1 })}
+              className={`${newForm.field} ${newForm.inline}`}
+            />
+          </label>
+          {estimateTag(item)}
+        </div>
+        <label className={styles.soon}>
+          <input
+            type="checkbox"
+            checked={item.needToUse}
+            onChange={() => updateReviewItem(index, "needToUse", !item.needToUse)}
+            aria-label={t("receipt.itemNeedToUse", { n: index + 1 })}
+          />
+          {t("receipt.useSoon")}
+        </label>
+        <button
+          type="button"
+          onClick={() => removeReviewItem(index)}
+          aria-label={t("receipt.itemRemove", { n: index + 1 })}
+          className={styles.remove}
+        >
+          ×
+        </button>
+        {leftPrompt(item, index)}
+      </li>
+    );
+  };
+  // Rows by the scan they came from, headed when the list holds more than one.
+  const groups = [...new Set(reviewItems.map((item) => item.scan))].map((scan) => ({
+    scan,
+    rows: reviewItems.flatMap((item, index) => (item.scan === scan ? [{ item, index }] : [])),
+  }));
 
-      {/* Camera capture state — live preview + snap. Snapping draws the frame to
-          a canvas → JPEG → the same handleScan() path as an uploaded file. */}
-      {state === "camera" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+  return (
+    <div className={styles.scanner}>
+      {/* Camera capture: live preview and snap. Snapping draws the frame to a
+          canvas, then JPEG, then the same handleScan() as an uploaded file. */}
+      {state === "camera" ? (
+        <div className={styles.camera}>
           <video
             ref={videoRef}
             autoPlay
@@ -539,288 +700,92 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
             playsInline
             aria-label={t("receipt.cameraPreview")}
             onLoadedMetadata={() => setVideoReady(true)}
-            style={{ width: "100%", maxWidth: 480, borderRadius: 8, background: "#000" }}
+            className={styles.video}
           />
-          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+          <div className={styles.pickers}>
             <button
+              type="button"
               onClick={capturePhoto}
               disabled={!videoReady}
               title={videoReady ? undefined : t("receipt.waitingForCamera")}
-              style={{ backgroundColor: "#2563eb", color: "white", border: "none", padding: "0.5rem 1rem", borderRadius: 4 }}
+              className={ui.primary}
             >
               {videoReady ? t("receipt.capture") : t("receipt.startingCamera")}
             </button>
-            <button onClick={closeCamera}>{t("receipt.cancel")}</button>
+            <button type="button" onClick={closeCamera} className={ui.secondary}>
+              {t("receipt.cancel")}
+            </button>
           </div>
         </div>
+      ) : isDemo ? (
+        state !== "review" && demoPicker
+      ) : (
+        scanPickers
       )}
 
-      {/* Scanning state */}
-      {state === "scanning" && (
-        <p>{isFoodPhoto ? t("receipt.scanningFoodPhoto") : t("receipt.scanning")}</p>
+      {/* Always mounted, so screen readers announce what it says next. */}
+      {state !== "camera" && (
+        <p role="status" className={styles.status}>
+          {state === "scanning" || scanMutation.isPending
+            ? isFoodPhoto ? t("receipt.scanningFoodPhoto") : t("receipt.scanning")
+            : scanInfo || notice}
+        </p>
+      )}
+      {errorMessage && state !== "camera" && (
+        <p role="alert" className={ui.alert}>{errorMessage}</p>
       )}
 
-      {/* Error state */}
-      {state === "error" && (
-        <p role="alert" style={{ color: "#f87171", marginTop: "0.5rem" }}>{errorMessage}</p>
-      )}
-
-      {/* Review state */}
       {state === "review" && (
-        <>
-          {/* The expiry hint rides on the intro line, once, rather than on the
-              "Expires" column: on mobile that label repeats on every card. */}
-          <p style={{ color: "#94a3b8", marginBottom: "0.5rem" }}>
+        <div className={styles.review}>
+          {/* The expiry hint rides on the intro line, once, rather than on
+              every row's date. */}
+          <p className={styles.intro}>
             {t("receipt.reviewIntro")}{" "}
             <InfoHint label={t("receipt.expiresHintLabel")} text={t("receipt.expiresHint")} />
           </p>
           {reviewItems.length === 0 ? (
             <p>{isFoodPhoto ? t("receipt.noItemsFoodPhoto") : t("receipt.noItems")}</p>
           ) : (
-            (() => {
-              const typeBadge = (item: ReviewItem) => ({
-                fontSize: "0.75rem",
-                padding: "0.15rem 0.4rem",
-                borderRadius: "4px",
-                backgroundColor: item.itemType === "ingredient" ? "#1e3a2f" : "#3b1e2f",
-                color: item.itemType === "ingredient" ? "#4ade80" : "#f9a8d4",
-              });
-              const derive = (item: ReviewItem) => {
-                const addedNum = parseQty(item.addedQty);
-                const isInvalid = Number.isNaN(addedNum);
-                const isNew = item.existingQty === 0;
-                const resultLabel = isInvalid
-                  ? "—"
-                  : isNew
-                    ? t("receipt.resultNew", { grams: addedNum })
-                    : `+${addedNum} → ${item.existingQty + addedNum}g`;
-                return { addedNum, isInvalid, isNew, resultLabel };
-              };
-              // The scans each name came from. Images are not normalized
-              // against each other, so a name in two scans may be one food
-              // seen twice (a receipt and a photo) or two real packs: flag it,
-              // and let the person decide.
-              const scansByName = new Map<string, Set<number>>();
-              for (const row of reviewItems) {
-                const key = row.name.trim().toLowerCase();
-                if (key) scansByName.set(key, (scansByName.get(key) ?? new Set<number>()).add(row.scan));
-              }
-              const flags = (item: ReviewItem) => {
-                const twin = (scansByName.get(item.name.trim().toLowerCase())?.size ?? 0) > 1;
-                const past = isExpired({ expiration_date: item.expirationDate });
-                if (!twin && !past) return null;
-                return (
-                  <div style={{ display: "flex", gap: "0.3rem", flexWrap: "wrap", marginTop: "0.3rem" }}>
-                    {twin && (
-                      <span style={{ ...FLAG, backgroundColor: "#3b2f1e", color: "#fbbf24" }}>
-                        {t("receipt.alsoInOtherScan")}
-                      </span>
-                    )}
-                    {past && (
-                      <span style={{ ...FLAG, backgroundColor: "#3b1e1e", color: "#f87171" }}>
-                        {t("receipt.pastDate")}
-                      </span>
-                    )}
-                  </div>
-                );
-              };
-              const setLeft = (index: number, grams: number) => {
-                updateReviewItem(index, "addedQty", String(Math.max(1, Math.round(grams))));
-                setConfirmError("");
-              };
-              const leftPrompt = (item: ReviewItem, index: number) => {
-                const packageGrams = item.packageGrams;
-                if (packageGrams === undefined) return null;
-                const choices: ReadonlyArray<readonly [number, string]> = [
-                  [ALMOST_EMPTY_FRACTION, t("receipt.leftAlmostEmpty")],
-                  ...LEFT_FRACTIONS,
-                ];
-                return (
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.3rem", flexWrap: "wrap", fontSize: "0.8rem", color: "#fbbf24", marginTop: "0.3rem" }}>
-                    <span>{t("receipt.openedAsk", { grams: packageGrams })}</span>
-                    {choices.map(([fraction, label]) => (
-                      <button
-                        key={fraction}
-                        type="button"
-                        onClick={() => setLeft(index, packageGrams * fraction)}
-                        aria-label={t("receipt.itemLeft", { n: index + 1, amount: label })}
-                        style={{ padding: "0.1rem 0.45rem", fontSize: "0.8rem" }}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                );
-              };
-              // Which estimate a row's date is, next to its date input: the
-              // intro hint explains the dates in general, this says per row
-              // whether the table or the AI set it. A retyped date and an
-              // opened pack have no kind and show nothing. The hint sits
-              // outside the muted text, whose opacity would fade its bubble.
-              const estimateTag = (item: ReviewItem) =>
-                item.dateKind === "estimated_table" || item.dateKind === "estimated_ai" ? (
-                  <span style={{ display: "inline-flex", alignItems: "center", marginLeft: "0.3rem", whiteSpace: "nowrap" }}>
-                    <span style={{ ...MUTED_PAGE_TEXT, fontSize: "0.75rem" }}>{t("storage.kindEstimate")}</span>
-                    <DateKindHint kind={item.dateKind} />
-                  </span>
-                ) : null;
-              const onQtyChange = (index: number) => (e: ChangeEvent<HTMLInputElement>) => {
-                const v = e.target.value;
-                if (v === "" || /^\d*\.?\d*$/.test(v)) {
-                  updateReviewItem(index, "addedQty", v);
-                  setConfirmError("");
-                }
-              };
-
-              if (isMobile) {
-                return (
-                  <div style={{ marginBottom: "0.5rem" }}>
-                    {reviewItems.map((item, index) => {
-                      const { isInvalid, isNew, resultLabel } = derive(item);
-                      return (
-                        <div key={index} style={{ border: "1px solid #334155", borderRadius: 8, padding: "0.6rem 0.75rem", marginBottom: "0.5rem" }}>
-                          <input
-                            type="text"
-                            value={item.name}
-                            onChange={(e) => updateReviewName(index, e.target.value)}
-                            aria-label={t("receipt.itemName", { n: index + 1 })}
-                            style={{ width: "100%", boxSizing: "border-box" }}
-                          />
-                          {flags(item)}
-                          <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap", margin: "0.4rem 0" }}>
-                            <span style={typeBadge(item)}>
-                              {item.itemType === "ingredient" ? t("receipt.typeIngredient") : t("receipt.typeSnack")}
-                            </span>
-                            <span style={{ fontSize: "0.85rem", color: isNew && !isInvalid ? "#4ade80" : "#94a3b8" }}>
-                              {resultLabel}
-                            </span>
-                          </div>
-                          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "flex-end" }}>
-                            <label style={{ display: "flex", flexDirection: "column", gap: "0.15rem", fontSize: "0.8rem" }}>
-                              {t("receipt.qty")}
-                              <input
-                                type="text"
-                                inputMode="decimal"
-                                value={item.addedQty}
-                                onChange={onQtyChange(index)}
-                                style={{ width: "6rem", border: isInvalid ? "1px solid #ef4444" : undefined }}
-                                aria-invalid={isInvalid}
-                                aria-label={t("receipt.itemQty", { n: index + 1 })}
-                              />
-                            </label>
-                            <label style={{ display: "flex", flexDirection: "column", gap: "0.15rem", fontSize: "0.8rem" }}>
-                              {t("receipt.expires")}
-                              <input
-                                type="date"
-                                value={item.expirationDate ?? ""}
-                                onChange={(e) => updateReviewDate(index, e.target.value || null)}
-                                aria-label={t("receipt.itemExpiration", { n: index + 1 })}
-                              />
-                            </label>
-                            {estimateTag(item)}
-                            <label style={{ display: "flex", alignItems: "center", gap: "0.3rem", fontSize: "0.85rem" }}>
-                              <input
-                                type="checkbox"
-                                checked={item.needToUse}
-                                onChange={() => updateReviewItem(index, "needToUse", !item.needToUse)}
-                                aria-label={t("receipt.itemNeedToUse", { n: index + 1 })}
-                              />
-                              {t("receipt.useSoon")}
-                            </label>
-                          </div>
-                          {leftPrompt(item, index)}
-                          <button onClick={() => removeReviewItem(index)} style={{ width: "100%", marginTop: "0.5rem" }}>
-                            {t("receipt.remove")}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              }
-
-              return (
-                <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: "0.5rem" }}>
-                  <thead>
-                    <tr style={{ textAlign: "left", borderBottom: "1px solid #ccc" }}>
-                      <th>{t("receipt.colIngredient")}</th>
-                      <th>{t("receipt.colType")}</th>
-                      <th>{t("receipt.colAddedQty")}</th>
-                      <th>{t("receipt.expires")}</th>
-                      <th>{t("receipt.colResult")}</th>
-                      <th>{t("receipt.colNeedToUse")}</th>
-                      <th>{t("receipt.colAction")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {reviewItems.map((item, index) => {
-                      const { isInvalid, isNew, resultLabel } = derive(item);
-                      return (
-                        <tr key={index} style={{ borderBottom: "1px solid #eee" }}>
-                          <td>
-                            <input
-                              type="text"
-                              value={item.name}
-                              onChange={(e) => updateReviewName(index, e.target.value)}
-                            />
-                            {flags(item)}
-                          </td>
-                          <td>
-                            <span style={typeBadge(item)}>
-                              {item.itemType === "ingredient" ? t("receipt.typeIngredient") : t("receipt.typeSnack")}
-                            </span>
-                          </td>
-                          <td>
-                            <input
-                              type="text"
-                              inputMode="decimal"
-                              value={item.addedQty}
-                              onChange={onQtyChange(index)}
-                              style={{ width: "80px", border: isInvalid ? "1px solid #ef4444" : undefined }}
-                              aria-invalid={isInvalid}
-                            />
-                            {leftPrompt(item, index)}
-                          </td>
-                          <td>
-                            <input
-                              type="date"
-                              value={item.expirationDate ?? ""}
-                              onChange={(e) => updateReviewDate(index, e.target.value || null)}
-                              style={{ width: "130px" }}
-                            />
-                            {estimateTag(item)}
-                          </td>
-                          <td style={{ color: isNew && !isInvalid ? "#4ade80" : "inherit" }}>
-                            {resultLabel}
-                          </td>
-                          <td>
-                            <input
-                              type="checkbox"
-                              checked={item.needToUse}
-                              onChange={() => updateReviewItem(index, "needToUse", !item.needToUse)}
-                            />
-                          </td>
-                          <td>
-                            <button onClick={() => removeReviewItem(index)}>{t("receipt.remove")}</button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              );
-            })()
+            <>
+              {!isMobile && (
+                <div aria-hidden="true" className={`${styles.row} ${styles.head}`}>
+                  <span>{t("receipt.colIngredient")}</span>
+                  <span>{t("receipt.qty")}</span>
+                  <span>{t("receipt.expires")}</span>
+                  <span>{t("receipt.colNeedToUse")}</span>
+                  <span />
+                </div>
+              )}
+              {groups.map(({ scan, rows }) => (
+                <div key={scan}>
+                  {groups.length > 1 && (
+                    <h3 className={styles.group}>{scanLabel(rows[0].item.source, rows.length)}</h3>
+                  )}
+                  <ul className={styles.list}>{rows.map(({ item, index }) => row(item, index))}</ul>
+                </div>
+              ))}
+            </>
           )}
-          {confirmError && (
-            <p role="alert" style={{ color: "#f87171", margin: "0.25rem 0 0.5rem" }}>{confirmError}</p>
-          )}
-          <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+          {confirmError && <p role="alert" className={ui.alert}>{confirmError}</p>}
+          {/* Sticks to the bottom of the screen while the list scrolls. */}
+          <div className={styles.footer}>
+            {/* Not while a scan or camera is in flight: it would land after the
+                list is gone and reopen a review of the discarded scan. */}
             <button
+              type="button"
+              onClick={clearList}
+              disabled={scanMutation.isPending || cameraOpening}
+              className={`${ui.secondary}${tall}`}
+            >
+              {t("receipt.cancel")}
+            </button>
+            <button
+              type="button"
               onClick={handleConfirm}
               // Not while a scan is adding rows (they would miss this save) or
               // the camera is being acquired (its stream would outlive the list).
               disabled={confirming || scanMutation.isPending || cameraOpening || reviewItems.length === 0}
-              style={{ backgroundColor: "#2563eb", color: "white", border: "none", padding: "0.5rem 1rem", borderRadius: "4px", cursor: "pointer" }}
+              className={`${ui.primary} ${styles.add}${tall}`}
             >
               {saving
                 ? t("restock.saving")
@@ -828,36 +793,8 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
                   ? t("receipt.adding")
                   : saveLabel ? saveLabel(reviewItems.length) : t("receipt.add")}
             </button>
-            {/* Not while a scan or camera is in flight: it would land after the
-                list is gone and reopen a review of the discarded scan. */}
-            <button onClick={clearList} disabled={scanMutation.isPending || cameraOpening}>
-              {t("receipt.cancel")}
-            </button>
           </div>
-          {/* Below the buttons, so its status line toggling shifts nothing the
-              person is about to click. The demo has a single scan only. */}
-          {!isDemo && (
-            <div style={{ marginTop: "1rem", paddingTop: "0.75rem", borderTop: "1px solid #334155" }}>
-              <p style={{ margin: "0 0 0.5rem", fontWeight: 600 }}>{t("receipt.addAnother")}</p>
-              <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
-                {scanPickers}
-              </div>
-              {/* Always mounted, so screen readers announce what it says next. */}
-              <p role="status" style={{ margin: "0.5rem 0 0" }}>
-                {scanMutation.isPending
-                  ? isFoodPhoto ? t("receipt.scanningFoodPhoto") : t("receipt.scanning")
-                  : scanInfo}
-              </p>
-              {errorMessage && (
-                <p role="alert" style={{ color: "#f87171", margin: "0.5rem 0 0" }}>{errorMessage}</p>
-              )}
-            </div>
-          )}
-        </>
-      )}
-
-      {notice && (
-        <div style={{ marginTop: "0.5rem", color: "#4ade80" }}>{notice}</div>
+        </div>
       )}
     </div>
   );

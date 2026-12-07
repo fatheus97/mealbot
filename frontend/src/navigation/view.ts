@@ -18,6 +18,8 @@ export type View =
   | "fridge"
   /** One fridge item being added or edited, as its own screen. */
   | "fridgeItem"
+  /** Scanning a receipt or a food photo into the fridge. */
+  | "scan"
   | "shopping"
   | "account";
 
@@ -30,6 +32,7 @@ const PATHS: Record<View, string> = {
   new: "/app/new",
   fridge: "/app/fridge",
   fridgeItem: "/app/fridge/item",
+  scan: "/app/fridge/scan",
   shopping: "/app/shopping",
   account: "/app/settings",
 };
@@ -92,7 +95,9 @@ export function cameFrom(): View | null {
  *  it: the New draft's, else Today's (a deep link too). */
 export function isActive(item: View, view: View): boolean {
   const screen =
-    view === "recipe" ? (cameFrom() === "new" ? "new" : "today") : view === "fridgeItem" ? "fridge" : view;
+    view === "recipe"
+      ? cameFrom() === "new" ? "new" : "today"
+      : view === "fridgeItem" || view === "scan" ? "fridge" : view;
   if (item === "plans") return screen === "plans" || screen === "calendar" || screen === "cookbook";
   return item === screen;
 }

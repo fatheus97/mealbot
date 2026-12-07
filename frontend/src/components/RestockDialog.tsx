@@ -16,13 +16,11 @@ import { localeTags } from "../i18n/localeFormat";
 import type { StockItem } from "../types";
 import { ModalShell } from "./ModalShell";
 import { ReceiptScanner } from "./ReceiptScanner";
+import { T } from "../theme/tokens";
 
-// An explicit dark surface, like the scanner it holds: legible in both schemes.
-const SURFACE = "#0f172a";
-const TEXT = "#e2e8f0";
-const MUTED = "#94a3b8";
-const ERROR = "#f87171";
-const NOTICE: CSSProperties = { margin: "0 0 0.75rem", color: MUTED };
+// The ground of the new look, as the scanner it holds: token colours on a
+// token surface, so each scheme brings its own pair.
+const NOTICE: CSSProperties = { margin: "0 0 0.75rem", color: T.fgMuted };
 
 /** A list as the server compares it: a (name, quantity, expiry) multiset, no ids. */
 const listKey = (items: StockItem[]) =>
@@ -169,8 +167,8 @@ export function RestockDialog({ onClose }: { onClose: () => void }) {
     <ModalShell onClose={() => {}} ariaLabel={t("restock.title")} closeOnEscape={false}>
       <div
         style={{
-          background: SURFACE,
-          color: TEXT,
+          background: T.bg,
+          color: T.fg,
           padding: "1.25rem",
           boxSizing: "border-box",
           overflowY: "auto",
@@ -204,7 +202,7 @@ export function RestockDialog({ onClose }: { onClose: () => void }) {
             {shared && <p style={NOTICE}>{t("restock.shared")}</p>}
             {openPlans.map((plan) => (
               <div key={plan.id} style={{ display: "flex", gap: "0.75rem", alignItems: "center", margin: "0 0 0.75rem" }}>
-                <p style={{ margin: 0, color: MUTED, flex: 1 }}>
+                <p style={{ margin: 0, color: T.fgMuted, flex: 1 }}>
                   {t("restock.openPlan", {
                     date: new Date(plan.created_at).toLocaleDateString(localeTags(locale), {
                       day: "numeric",
@@ -229,7 +227,7 @@ export function RestockDialog({ onClose }: { onClose: () => void }) {
             )}
           </>
         )}
-        {message && <p role="alert" style={{ color: ERROR, margin: "0.75rem 0 0" }}>{message}</p>}
+        {message && <p role="alert" style={{ color: T.accentText, margin: "0.75rem 0 0" }}>{message}</p>}
       </div>
     </ModalShell>
   );
