@@ -10,6 +10,7 @@ import { usePreferencesStore, DEFAULT_PREFERENCES } from '../store/usePreference
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { dayTitleLabel, todayISO, addDaysISO } from '../utils/planDates';
 import { setMobileViewport } from '../test/media';
+import { untranslatedEnglishIn } from '../test/i18nAssertions';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import newForm from './NewForm.module.css';
@@ -2598,6 +2599,9 @@ describe('MealPlanner meal lock copy', () => {
 
     expect(screen.getAllByRole('button', { name: /^Zamknout: /, pressed: true })).toHaveLength(2);
     expect(screen.getByText('2 jídla jsou zamčená. Nezamčená jídla se přegenerují.')).toBeInTheDocument();
+    // The locked state is its own branch of the draft (lock status, Unlock
+    // titles, the regenerate button), so sweep it while it is open.
+    expect(untranslatedEnglishIn(document.body)).toEqual([]);
   });
 });
 
