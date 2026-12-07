@@ -915,6 +915,7 @@ export const en = {
   "cook.backToCooking": "Back to cooking {label}",
   "cook.timerFor": "Timer for {label}",
   "cook.dismissTimer": "Dismiss timer for {label}",
+  "cook.cancelTimer": "Cancel the timer for {label}",
 
   // ─── Meal editor ──────────────────────────────────────────────────────────
   "editor.header": "Editing {mealType} — meal type is fixed",

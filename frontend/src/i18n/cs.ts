@@ -824,8 +824,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cook.screenAwake": "Obrazovka zůstane rozsvícená, dokud vaříte.",
   "cook.progress": "Postup vaření",
   "cook.backToCooking": "Zpět k vaření: {label}",
-  "cook.timerFor": "Časovač pro {label}",
-  "cook.dismissTimer": "Skrýt časovač pro {label}",
+  "cook.timerFor": "Časovač: {label}",
+  "cook.dismissTimer": "Skrýt časovač: {label}",
+  "cook.cancelTimer": "Zrušit časovač: {label}",
 
   // ─── Meal editor ──────────────────────────────────────────────────────────
   "editor.header": "Úprava: {mealType} — typ jídla nelze změnit",

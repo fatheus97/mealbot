@@ -12,6 +12,10 @@
   user-select: none;
   -webkit-user-select: none;
   cursor: default;
+  /* On a short screen (a phone on its side) the head, the timers and the
+     step buttons leave the step no room: the whole screen scrolls then, so
+     the step and Next stay reachable. */
+  overflow-y: auto;
 }
 
 /* Close, the dish, and "the screen stays on". */
@@ -42,6 +46,11 @@
   font-size: 13px;
   line-height: 19px;
   color: var(--fg-muted);
+}
+
+/* Not held (yet, or released while the tab was hidden): keeps its room. */
+.awake[aria-hidden="true"] {
+  visibility: hidden;
 }
 
 .progressRow {
@@ -76,7 +85,8 @@
    the timers and the step buttons stay put. */
 .body {
   flex: 1;
-  min-height: 0;
+  /* A floor for the step: below it the whole screen scrolls instead. */
+  min-height: 40vh;
   overflow-y: auto;
   display: flex;
   flex-wrap: wrap;
@@ -289,7 +299,9 @@
 
 .customInput {
   width: 72px;
-  min-height: 44px;
+  /* height, not min-height: index.css floors phone fields at 40px with
+     !important, which a min-height here would lose to. */
+  height: 44px;
   box-sizing: border-box;
   padding: 0 10px;
   border: 1px solid var(--line-strong);
@@ -364,9 +376,19 @@
   color: var(--fg-muted);
 }
 
-.phone .stepColumn,
-.phone .side {
+.phone .stepColumn {
   flex: none;
+}
+
+/* The side column fills the rest of the screen and the Ingredients button
+   sits at its foot, as on the board: temperature lines arriving late, or the
+   "screen stays on" line, push nothing under the user's thumb. */
+.phone .side {
+  flex: 1 0 auto;
+}
+
+.phone .ingredientsToggle {
+  margin-top: auto;
 }
 
 .phone .step {
@@ -429,7 +451,8 @@
 
 /* The phone's ingredients, over the whole screen. */
 .sheet {
-  position: absolute;
+  /* fixed, not absolute: the overlay itself can scroll on a short screen. */
+  position: fixed;
   inset: 0;
   z-index: 10;
   box-sizing: border-box;

@@ -121,7 +121,7 @@ describe('FloatingTimers', () => {
     });
     expect(screen.getByLabelText(/Timer 9:30 remaining/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /dismiss timer for Tomato Soup/i }));
+    fireEvent.click(screen.getByRole('button', { name: /cancel the timer for Tomato Soup/i }));
     expect(screen.queryByRole('group', { name: /timer for/i })).toBeNull();
   });
 
@@ -145,18 +145,21 @@ describe('FloatingTimers', () => {
       fireEvent.click(screen.getByRole('button', { name: /^10 minutes$/i }));
       fireEvent.click(screen.getByRole('button', { name: 'Zavřít režim vaření' }));
 
-      const bubble = screen.getByRole('group', { name: 'Časovač pro Tomato Soup' });
+      const bubble = screen.getByRole('group', { name: 'Časovač: Tomato Soup' });
       expect(bubble).toHaveClass(styles.bubble);
       expect(bubble).not.toHaveClass(styles.finished);
       expect(within(bubble).getByRole('button', { name: 'Zpět k vaření: Tomato Soup' })).toBeInTheDocument();
       expect(within(bubble).getByLabelText('Časovač, zbývá 10:00')).toBeInTheDocument();
-      expect(within(bubble).getByRole('button', { name: 'Pozastavit' })).toBeInTheDocument();
-      expect(within(bubble).getByRole('button', { name: 'Skrýt časovač pro Tomato Soup' })).toBeInTheDocument();
+      // An icon named by the word, so the dish's name keeps its room.
+      expect(within(bubble).getByRole('button', { name: 'Pozastavit' }).textContent).toBe('');
+      // Running, the ✕ cancels: the alarm will not ring.
+      expect(within(bubble).getByRole('button', { name: 'Zrušit časovač: Tomato Soup' })).toBeInTheDocument();
 
       act(() => {
         vi.advanceTimersByTime(600 * 1000);
       });
       expect(within(bubble).getByText('⏰ Čas vypršel!')).toBeInTheDocument();
+      expect(within(bubble).getByRole('button', { name: 'Skrýt časovač: Tomato Soup' })).toBeInTheDocument();
       expect(bubble).toHaveClass(styles.bubble, styles.finished);
     } finally {
       useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });

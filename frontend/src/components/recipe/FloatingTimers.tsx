@@ -19,6 +19,20 @@ import styles from "./FloatingTimers.module.css";
 // right of the sidebar (its Account link sits in that corner). Capped in width
 // so it never reaches the bottom-right corner.
 
+// Icons, not words, for Pause and Resume: at 320px a word ("Pozastavit")
+// left the timer's name no room at all. The words are their names.
+const PAUSE_ICON = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <rect x="6" y="5" width="4" height="14" rx="1" />
+    <rect x="14" y="5" width="4" height="14" rx="1" />
+  </svg>
+);
+const RESUME_ICON = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M8 5.5v13l11-6.5z" />
+  </svg>
+);
+
 // Wraps the clock + name in a button when there's somewhere to go back to, and
 // leaves them as plain text otherwise — rather than rendering a dead button.
 function ReopenTarget({
@@ -90,15 +104,23 @@ export function FloatingTimers() {
             </span>
           </ReopenTarget>
           {!timer.finished && (
-            <button type="button" className={styles.button} onClick={() => toggle(timer.id)}>
-              {timer.running ? t("cook.pause") : t("cook.resume")}
+            <button
+              type="button"
+              className={styles.button}
+              onClick={() => toggle(timer.id)}
+              aria-label={timer.running ? t("cook.pause") : t("cook.resume")}
+              title={timer.running ? t("cook.pause") : t("cook.resume")}
+            >
+              {timer.running ? PAUSE_ICON : RESUME_ICON}
             </button>
           )}
+          {/* A running timer is cancelled (its alarm will not ring), a
+              finished one only dismissed; the name says which. */}
           <button
             type="button"
             className={styles.button}
             onClick={() => dismiss(timer.id)}
-            aria-label={t("cook.dismissTimer", { label: timer.label })}
+            aria-label={t(timer.finished ? "cook.dismissTimer" : "cook.cancelTimer", { label: timer.label })}
           >
             ✕
           </button>

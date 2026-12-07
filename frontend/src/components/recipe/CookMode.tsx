@@ -276,7 +276,15 @@ export function CookMode({
   const manualOk = manualSeconds > 0 && manualSeconds <= 6 * 3600;
 
   const stepOf = t("cook.stepOf", { n: current + 1, total });
-  const awakeLine = awake && <p className={styles.awake}>{t("cook.screenAwake")}</p>;
+  // Its room is kept wherever the browser can hold the lock, so the line
+  // turning on (the lock resolves after paint) or off (released when the tab
+  // hides) moves nothing. Until the lock is held it is hidden from sight and
+  // from screen readers, so it is never untrue.
+  const awakeLine = "wakeLock" in navigator && (
+    <p className={styles.awake} aria-hidden={!awake}>
+      {t("cook.screenAwake")}
+    </p>
+  );
 
   // Same read-only display rule as every other ingredient list: an amount
   // must not read "2 pcs" on the card and "100g" mid-recipe.
@@ -340,17 +348,19 @@ export function CookMode({
         </div>
       </div>
 
-      <div className={styles.body}>
+      {/* A swipe left or right anywhere here pages between steps on touch
+          devices, not only on the step's text (a short step is one line);
+          taps and vertical scrolls are ignored. */}
+      <div
+        className={styles.body}
+        onTouchStart={onStepTouchStart}
+        onTouchEnd={onStepTouchEnd}
+        onTouchCancel={onStepTouchCancel}
+      >
         {isMobile && <h2 id={titleId} className={styles.mealName}>{meal.name}</h2>}
 
-        {/* The current step; its durations are tappable timers. Swipe
-            left/right here pages between steps on touch devices. */}
-        <div
-          className={styles.stepColumn}
-          onTouchStart={onStepTouchStart}
-          onTouchEnd={onStepTouchEnd}
-          onTouchCancel={onStepTouchCancel}
-        >
+        {/* The current step; its durations are tappable timers. */}
+        <div className={styles.stepColumn}>
           <p className={styles.step}>
             {stepSegments.map((seg, i) => {
               const secs = seg.seconds;

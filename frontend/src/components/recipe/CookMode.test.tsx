@@ -368,6 +368,8 @@ describe('CookMode', () => {
     // wraps away from its Set timer button.
     expect(screen.getByText('Tap a time in the step, or set one:')).toHaveClass(styles.customHint);
     expect(moduleRule('.phone .customHint')).toMatch(/flex-basis: 100%;/);
+    // index.css floors phone fields at min-height 40px !important; a height wins.
+    expect(moduleRule('.customInput')).toMatch(/^\s+height: 44px;/m);
   });
 
   it('opens the ingredients over the whole screen on a phone', async () => {
@@ -385,7 +387,11 @@ describe('CookMode', () => {
     expect(aside).toHaveClass(styles.sheet);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(aside!.textContent).toMatch(/tomato/i);
-    expect(moduleRule('.sheet')).toMatch(/position: absolute;\s+inset: 0;/);
+    expect(moduleRule('.sheet')).toMatch(/position: fixed;\s+inset: 0;/);
+    // The button sits at the foot of the column, where late content cannot move it.
+    expect(toggle.parentElement).toHaveClass(styles.side);
+    expect(moduleRule('.phone .side')).toMatch(/flex: 1 0 auto;/);
+    expect(moduleRule('.phone .ingredientsToggle')).toMatch(/margin-top: auto;/);
     await user.click(screen.getByRole('button', { name: /hide ingredients/i }));
     expect(document.querySelector('aside')).toBeNull();
   });
@@ -415,13 +421,37 @@ describe('CookMode', () => {
     });
     try {
       renderCookMode();
-      expect(await screen.findByText('The screen stays on while you cook.')).toHaveClass(styles.awake);
-      // The browser let go (the tab hid): the line must not stay behind.
+      // Its room is kept from the start, so turning on moves nothing; until
+      // the lock is held it is hidden from sight and from screen readers.
+      const line = screen.getByText('The screen stays on while you cook.');
+      expect(line).toHaveClass(styles.awake);
+      expect(line).toHaveAttribute('aria-hidden', 'true');
+      expect(moduleRule('.awake[aria-hidden="true"]')).toMatch(/visibility: hidden;/);
+      await waitFor(() => expect(line).toHaveAttribute('aria-hidden', 'false'));
+      // The browser let go (the tab hid): the claim goes, its room stays.
       act(() => release());
-      expect(screen.queryByText('The screen stays on while you cook.')).not.toBeInTheDocument();
+      expect(line).toHaveAttribute('aria-hidden', 'true');
+      expect(line).toBeInTheDocument();
     } finally {
       Reflect.deleteProperty(navigator, 'wakeLock');
     }
+  });
+
+  it('pages on a swipe anywhere in the step area, not only on the text', () => {
+    // A short step is one line: the old full-height target must not shrink to it.
+    renderCookMode();
+    const temps = screen.getByRole('region', { name: 'Safe core temperature' });
+    fireEvent.touchStart(temps, { changedTouches: [{ clientX: 300, clientY: 200 }] });
+    fireEvent.touchEnd(temps, { changedTouches: [{ clientX: 200, clientY: 208 }] });
+    expect(screen.getByText('Step 2 of 3')).toBeInTheDocument();
+  });
+
+  it('scrolls the whole screen when it is too short, so Next stays reachable', () => {
+    // jsdom has no layout; the rules are what keeps a phone on its side usable.
+    expect(moduleRule('.overlay')).toMatch(/overflow-y: auto;/);
+    expect(moduleRule('.body')).toMatch(/min-height: 40vh;/);
+    // The sheet is pinned to the screen, not to the scrolled overlay.
+    expect(moduleRule('.sheet')).toMatch(/position: fixed;/);
   });
 
   it('claims nothing about the screen where the browser cannot keep it on', () => {
@@ -449,8 +479,8 @@ describe('CookMode', () => {
 
   it('swipes left for next step and right for previous', () => {
     renderCookMode();
-    // The step-content div (parent of the step <p>) carries the touch handlers
-    // and persists across step changes.
+    // The step area carries the touch handlers; a touch on the step's text
+    // reaches it, and the paragraph persists across step changes.
     const stepArea = screen.getByText('Chop the onion').parentElement!;
 
     // Swipe left (finger moves right → left) → next step.

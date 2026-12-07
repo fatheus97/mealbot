@@ -17,10 +17,10 @@
 .bubble {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   min-height: 48px;
   box-sizing: border-box;
-  padding: 2px 4px 2px 14px;
+  padding: 2px 4px 2px 12px;
   border-radius: 999px;
   background: var(--fg);
   color: var(--bg);
@@ -71,11 +71,15 @@ div.reopen {
   font-size: 14px;
 }
 
+/* 44px squares: an icon (Pause, Resume) or the ✕. */
 .button {
   flex-shrink: 0;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border: 1px solid;
   border-radius: 999px;
   background: transparent;
