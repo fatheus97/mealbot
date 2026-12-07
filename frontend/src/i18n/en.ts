@@ -676,6 +676,9 @@ export const en = {
   "planner.copyLabel": "Copy shopping list",
   "planner.share": "Share",
   "planner.shareLabel": "Share shopping list",
+  "shopping.inBasket": "{done} of {total} in the basket",
+  "shopping.ticksNotSaved": "Ticks aren't saved.",
+  "shopping.pantryLeftOff": "Pantry staples saved when this list was made are left off.",
   "planner.shoppingListHintLabel": "About the shopping list",
   "planner.shoppingListHint":
     "Worked out when the plan was generated, minus what your fridge held then that wasn't past its date, and your pantry staples. Later edits don't update it, and ticks aren't saved.",
