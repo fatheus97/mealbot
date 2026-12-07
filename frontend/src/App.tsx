@@ -13,6 +13,7 @@ import { MealPlanner } from "./components/MealPlanner";
 import { OnboardingModal } from "./components/OnboardingModal";
 import { RestockDialog } from "./components/RestockDialog";
 import { RestockPrompt } from "./components/RestockPrompt";
+import { FeedbackWidget } from "./feedback/FeedbackWidget";
 import { AdminDashboard } from "./components/admin/AdminDashboard";
 import { SubscriptionBanner } from "./components/billing/SubscriptionBanner";
 import { PaywallModal } from "./components/billing/PaywallModal";
@@ -190,6 +191,9 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       )}
       <main style={isMobile ? undefined : { minWidth: 0, maxWidth: 960, padding: "2rem 2rem 3rem" }}>{screens}</main>
       {isMobile && view !== "recipe" && <TabBar view={view} />}
+      {/* After <main>, so the screens keep their slot; fixed, so placement
+          here is only about staying mounted on every screen. */}
+      <FeedbackWidget />
     </div>
   );
 }

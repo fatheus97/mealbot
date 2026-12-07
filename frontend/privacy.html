@@ -138,7 +138,7 @@
       <a class="back" href="/">&larr; Back to Mealbot</a>
 
       <h1>Privacy Policy</h1>
-      <p class="muted">Last updated: <time datetime="2026-11-28">28 November 2026</time></p>
+      <p class="muted">Last updated: <time datetime="2026-12-07">7 December 2026</time></p>
 
       <p>
         This describes what Mealbot actually does with your data — written from the code, not
@@ -229,10 +229,23 @@
 
       <h3>Support and access requests</h3>
       <p>
-        If you send feedback, we store your message. If you request access from the landing
-        page while sign-ups are closed, we store the email address and message you submit —
-        including any dietary details you choose to mention there. Please do not put health
-        details in either; if you do, we use them only to deal with your message.
+        If you send feedback, we store your message, the kind of report you chose and the
+        screen you sent it from. If you point at something on the screen, we also store what
+        you pointed at: the label of that button or text, the nearest heading, the size of
+        your window, the app's language and version, and the last few errors the page logged.
+        We never read what you typed into a form field.
+      </p>
+      <p>
+        If you add a picture to a report, one you paste or pick or one the app takes of your
+        screen when you ask it to, we store it with the report. It shows whatever was on your
+        screen, which can include your diet and allergy settings, so look at it before you
+        send. Only we see it: it goes to no AI model and is not filed in our issue tracker.
+      </p>
+      <p>
+        If you request access from the landing page while sign-ups are closed, we store the
+        email address and message you submit, including any dietary details you choose to
+        mention there. Please do not write health details in a message or an access request;
+        if you do, we use them only to deal with your message.
       </p>
 
       <h3>Which link brought you</h3>
@@ -349,7 +362,7 @@
             </tr>
             <tr>
               <td>GitHub</td>
-              <td>The text of feedback you submit, filed to a private repository under a numeric ID</td>
+              <td>The text of feedback you submit and where in the app you sent it from (the screen, what you pointed at, recent page errors), filed to a private repository under a numeric ID. Never a picture.</td>
               <td>Tracking reported bugs</td>
             </tr>
             <tr>
@@ -494,6 +507,10 @@
               <td>Feedback and its automatic categorisation</td>
               <td>Our legitimate interest in handling your reports and improving Mealbot (Art. 6(1)(f))</td>
             </tr>
+            <tr>
+              <td>A picture you add to a report that shows your diet or allergy settings</td>
+              <td>Your explicit consent, which you give by choosing to add it (Art. 9(2)(a)). You can withdraw it by asking us to delete the report.</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -578,10 +595,10 @@
           <li>
             <strong>The export contains what you put in.</strong> Your profile and preferences,
             your meal plans and their recipes, your cookbook, your fridge and pantry staples,
-            the bug reports you sent us, and your paid invoices. The file names its own
-            omissions, so you can see what is not in it: your password (we only ever store a
-            hash), session tokens, and the model-performance telemetry described above — ask
-            and we will send you that too.
+            the bug reports you sent us with their pictures, and your paid invoices. The file
+            names its own omissions, so you can see what is not in it: your password (we only
+            ever store a hash), session tokens, and the model-performance telemetry described
+            above — ask and we will send you that too.
           </li>
           <li>
             <strong>In a shared household, the export says which parts are shared.</strong> It

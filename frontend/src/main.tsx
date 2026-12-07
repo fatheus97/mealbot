@@ -5,6 +5,7 @@ import '@fontsource-variable/archivo'
 import './index.css'
 import App from './App.tsx'
 import { syncDocumentLang } from './i18n/documentLang'
+import { installErrorCapture } from './feedback/context'
 import { installTheme } from './theme/tokens'
 
 // index.css paints with custom properties only; this sets them for the OS
@@ -17,6 +18,11 @@ installTheme()
 // so Czech text under lang="en" is read out with English phonetics. Wired here
 // rather than in a component because it is app bootstrap, not rendering.
 syncDocumentLang()
+
+// The last few uncaught errors ride along with a feedback report, so a "it
+// broke" message arrives with what broke. Installed before render so an error
+// during the first render is kept too.
+installErrorCapture()
 
 // Define a stable client with pragmatic cache boundaries
 const queryClient = new QueryClient({

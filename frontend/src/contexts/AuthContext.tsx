@@ -58,6 +58,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isSubscribed, setIsSubscribed] = useState<boolean>(
     () => window.localStorage.getItem("mealbot_is_subscribed") === "true"
   );
+  // Not persisted: the widget simply appears once the profile loads (it is
+  // fixed-position, so there is no layout shift to avoid).
+  const [canSendFeedback, setCanSendFeedback] = useState(false);
   const [isComped, setIsComped] = useState<boolean>(
     () => window.localStorage.getItem("mealbot_is_comped") === "true"
   );
@@ -110,6 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCancelAtPeriodEnd(Boolean(profile.cancel_at_period_end));
     setIsSubscribed(Boolean(profile.is_subscribed));
     setIsComped(Boolean(profile.is_comped));
+    setCanSendFeedback(Boolean(profile.can_send_feedback));
     // `?? true` so a payload predating this field (or a test mock without it)
     // reads as verified rather than nagging someone who has nothing to do.
     setEmailVerified(profile.email_verified ?? true);
@@ -138,6 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCancelAtPeriodEnd(false);
     setIsSubscribed(false);
     setIsComped(false);
+    setCanSendFeedback(false);
     setEmailVerified(true);
     setTermsUpdate(null);
     setHealthConsent(false);
@@ -394,7 +399,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId, refreshProfile]);
 
   return (
-    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, isComped, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, setOnboardingCompleted, loginDemo, register, registerViaInvite, refreshProfile }}>
+    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, isComped, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, setOnboardingCompleted, loginDemo, register, registerViaInvite, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );
