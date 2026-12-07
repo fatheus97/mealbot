@@ -12,11 +12,17 @@ interface InfoHintProps {
 const BUBBLE_WIDTH = 240;
 /** Minimum gap kept between the bubble and the viewport edge. */
 const EDGE_GAP = 8;
+/** Room above the trigger that a bubble of about eight lines needs. */
+// ponytail: a fixed estimate, not the bubble's measured height; measure it in a
+// layout effect if a hint ever runs much longer than eight lines.
+const ROOM_ABOVE = 160;
 
-/** Which trigger edge the bubble is pinned to, and how wide it may grow there. */
+/** Which trigger edge the bubble is pinned to, how wide it may grow there, and
+ *  whether it opens below the trigger instead of above. */
 interface Placement {
   side: "left" | "right";
   maxWidth: number;
+  below: boolean;
 }
 
 /**
@@ -37,7 +43,11 @@ function placeFor(trigger: HTMLElement): Placement {
   const side =
     roomLeftward >= BUBBLE_WIDTH + EDGE_GAP || roomLeftward >= roomRightward ? "right" : "left";
   const room = side === "left" ? roomRightward : roomLeftward;
-  return { side, maxWidth: Math.min(window.innerWidth - 2 * EDGE_GAP, room - EDGE_GAP) };
+  // Above by default; near the top of the screen (a hint in a header, or in a
+  // menu that opens from one) the bubble would start above the page, where no
+  // scroll reaches it, so it opens below when there is more room there.
+  const below = rect.top < ROOM_ABOVE && window.innerHeight - rect.bottom > rect.top;
+  return { side, maxWidth: Math.min(window.innerWidth - 2 * EDGE_GAP, room - EDGE_GAP), below };
 }
 
 /**
@@ -51,7 +61,8 @@ function placeFor(trigger: HTMLElement): Placement {
  *    without leaning on inherited/adaptive text colour (the white-on-white trap).
  *  - The bubble is absolutely positioned (out of document flow), so revealing it never
  *    pushes surrounding content around under the user's cursor.
- *  - Near a screen edge the bubble opens toward the roomier side (see placeFor).
+ *  - Near a screen edge the bubble opens toward the roomier side, and near the top it
+ *    opens below the trigger (see placeFor).
  *
  * Escape CONSUMES the event while the bubble is open, so a hint inside a modal that also
  * closes on Escape (ModalShell, PaywallModal, CookbookModal) dismisses only the hint —
@@ -133,6 +144,7 @@ export function InfoHint({ text, label = "More information" }: InfoHintProps) {
           style={{
             ...bubbleStyle,
             ...(placement.side === "left" ? { left: 0 } : { right: 0 }),
+            ...(placement.below ? { top: "calc(100% + 8px)" } : { bottom: "calc(100% + 8px)" }),
             maxWidth: placement.maxWidth,
           }}
         >
@@ -170,8 +182,8 @@ const triggerStyle: CSSProperties = {
 
 const bubbleStyle: CSSProperties = {
   position: "absolute",
-  bottom: "calc(100% + 8px)", // float above the icon so it never covers the trigger
-  // left/right and maxWidth are measured per open (see placeFor), never fixed here.
+  // Above or below the icon, never over it; that, left/right and maxWidth are
+  // measured per open (see placeFor), never fixed here.
   zIndex: 20,
   width: BUBBLE_WIDTH,
   boxSizing: "border-box", // so maxWidth bounds the painted box, padding included

@@ -31,7 +31,6 @@ interface GroupedItem {
   displayName: string;
   totalQuantity: number;
   earliestExpiration: string | null;
-  needToUse: boolean;
   batchCount: number;
   flatIndices: number[];
 }
@@ -111,7 +110,6 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
           displayName: "",
           totalQuantity: item.quantity_grams,
           earliestExpiration: item.expiration_date ?? null,
-          needToUse: item.need_to_use,
           batchCount: 1,
           flatIndices: [index],
         });
@@ -130,11 +128,7 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
         if (item.expiration_date) {
           if (!existing.earliestExpiration || item.expiration_date < existing.earliestExpiration) {
             existing.earliestExpiration = item.expiration_date;
-            existing.needToUse = item.need_to_use;
           }
-        }
-        if (item.need_to_use) {
-          existing.needToUse = true;
         }
       } else {
         // Single item: use stable _editId key so edits don't change position
@@ -144,7 +138,6 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
           displayName: item.name,
           totalQuantity: item.quantity_grams,
           earliestExpiration: item.expiration_date ?? null,
-          needToUse: item.need_to_use,
           batchCount: 1,
           flatIndices: [index],
         });
@@ -463,9 +456,11 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
   };
 
   // Batches of one food: the row opens and closes the group, whose batches
-  // sit indented under it.
+  // sit indented under it. It answers "use soon" for its in-date batches,
+  // whatever their order on the server.
   const groupRow = (group: GroupedItem) => {
     const open = expandedGroups.has(group.key);
+    const batches = group.flatIndices.map((i) => fridge[i]);
     return (
       <li key={group.key}>
         <div className={styles.row}>
@@ -486,7 +481,7 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
             <span>
               {tn("fridge.batches", group.batchCount)} · {t("fridge.earliest", { date: formatDate(group.earliestExpiration) })}
             </span>
-            {tag(group.flatIndices.some((i) => isExpired(fridge[i])), group.needToUse)}
+            {tag(batches.some(isExpired), batches.some((b) => !isExpired(b) && b.need_to_use))}
           </p>
           <button type="button" onClick={() => requestRemoveGroup(group)} aria-label={t("fridge.removeAll")} className={styles.remove}>
             ×

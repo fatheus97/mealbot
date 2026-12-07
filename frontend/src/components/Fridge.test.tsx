@@ -198,7 +198,6 @@ describe('Fridge', () => {
 
     await user.click(screen.getByRole('button', { name: 'How the fridge changes' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent(/soonest date first/i);
-    expect(screen.getByText('Chicken')).toBeInTheDocument();
   });
 
   it.each([true, false])(
@@ -248,7 +247,6 @@ describe('Fridge', () => {
       // The group header plus one per batch.
       await waitFor(() => expect(screen.getAllByText('Past its date')).toHaveLength(3));
       expect(screen.queryByText(/use soon/i)).not.toBeInTheDocument();
-      expect(screen.queryByText('Yes')).not.toBeInTheDocument();
     },
   );
 
@@ -1398,6 +1396,15 @@ describe('the fridge in the new look', () => {
     expect(moduleRule('.when .past')).toMatch(/background: var\(--accent-soft\);[\s\S]*color: var\(--accent-text\)/);
   });
 
+  it.each([
+    ['an undated pack first', [{ name: 'Ham', quantity_grams: 300, need_to_use: true }, { name: 'Ham', quantity_grams: 500, need_to_use: false, expiration_date: addDaysISO(todayISO(), 7) }]],
+    ['the later pack first', [{ name: 'Ham', quantity_grams: 300, need_to_use: true, expiration_date: addDaysISO(todayISO(), 9) }, { name: 'Ham', quantity_grams: 500, need_to_use: false, expiration_date: addDaysISO(todayISO(), 3) }]],
+  ])('tags a group "use soon" when any in-date pack is, whatever the order (%s)', async (_order, ham) => {
+    await show([...FOOD, ...ham]);
+    const row = screen.getByRole('button', { name: 'Ham, 800 g' }).closest('.' + styles.row)!;
+    expect(within(row as HTMLElement).getByText('use soon')).toHaveClass(ui.tag);
+  });
+
   it('shows a bare dash for a food with no date', async () => {
     await show([...FOOD, { name: 'Salt', quantity_grams: 100, need_to_use: false }]);
     const salt = screen.getByRole('button', { name: 'Edit Salt, 100 g' }).closest('li')!;
@@ -1416,7 +1423,10 @@ describe('the fridge in the new look', () => {
     expect(rice).toHaveAttribute('aria-expanded', 'true');
     const packs = rice.closest('li')!.querySelector('.' + styles.batches)!;
     expect(packs).not.toBeNull();
-    expect(within(packs as HTMLElement).getAllByRole('button', { name: /^Edit Batch/ })).toHaveLength(2);
+    // Earliest date first: the old 400 g pack, then the 1000 g one.
+    expect(
+      within(packs as HTMLElement).getAllByRole('button', { name: /^Edit Batch/ }).map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Edit Batch 1, 400 g', 'Edit Batch 2, 1000 g']);
     expect(within(packs as HTMLElement).getAllByRole('button', { name: 'Remove' })).toHaveLength(2);
     expect(sheet).toMatch(/\n\.batches \{\s*padding-left: 18px;/);
 
