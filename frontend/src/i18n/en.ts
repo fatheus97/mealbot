@@ -600,7 +600,6 @@ export const en = {
   "planner.generate": "Generate Plan",
   "planner.generating": "Generating Plan (This takes a moment)...",
   "planner.errorPrefix": "Error:",
-  "planner.titleGenerated": "Your Generated Plan",
   "planner.badgeFinished": "Finished",
 
   "planner.regenerate": "Regenerate Unlocked",
@@ -1172,6 +1171,19 @@ export const en = {
   "today.menu": "Plan actions",
   "today.back": "Back to the day",
   "today.mealsLabel": "Meals of the day",
+  "draft.toApprove": "Draft to approve",
+  "draft.days_one": "{count} day",
+  "draft.days_other": "{count} days",
+  "draft.meals_one": "{count} meal",
+  "draft.meals_other": "{count} meals",
+  "draft.from": "From {date}",
+  "draft.title": "Draft plan",
+  "draft.nothingLocked": "Nothing locked yet.",
+  "draft.lock": "Lock: {meal}",
+  "draft.gridLabel": "The draft by day",
+  "draft.dayColumn": "Day",
+  "draft.mealN": "Meal {n}",
+  "draft.back": "Back to the draft",
   "nav.shoppingEmpty": "A shopping list belongs to a plan. Open or make one to see its list.",
 
   // ─── Cookbook ─────────────────────────────────────────────────────────────

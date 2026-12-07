@@ -1,0 +1,318 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useI18n, useMealTypeLabel } from "../i18n";
+import { useIsMobile } from "../hooks/useIsMobile";
+import { cameFrom, navigate, useView } from "../navigation/view";
+import { dayShortParts, dayTitleLabel } from "../utils/planDates";
+import { InfoHint } from "./InfoHint";
+import type { MealPlanResponse, PlannedMeal } from "../types";
+import ui from "../theme/ui.module.css";
+import styles from "./PlanDraft.module.css";
+
+interface PlanDraftProps {
+  plan: MealPlanResponse;
+  /** The form's start date: a draft's days follow it until it is confirmed. */
+  startDate: string | null;
+  /** What a regenerate keeps ("day-meal"), leftovers of a locked meal included. */
+  locked: ReadonlySet<string>;
+  onToggleLock: (day: number, meal: number) => void;
+  onRegenerate: () => void;
+  regenerating: boolean;
+  onConfirm: () => void;
+  confirming: boolean;
+  /** The meal open in the recipe editor ("day-meal"), if any. */
+  editing: string | null;
+  /** The recipe of one meal (MealCard). */
+  renderMeal: (day: number, meal: number) => ReactNode;
+  /** Under a day's name, e.g. the day's nutrition total. */
+  dayExtra?: (day: number) => ReactNode;
+}
+
+function LockIcon({ open }: { open: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="5" y="10.5" width="14" height="10" rx="1.5" />
+      <path d={open ? "M8 10.5V8a4 4 0 0 1 7.6-1.8" : "M8 10.5V8a4 4 0 0 1 8 0v2.5"} />
+    </svg>
+  );
+}
+
+/**
+ * The draft review (boards P-Result-Draft, D-Draft): a phone lists the days
+ * and opens one at a time, a desktop lays the days out against their meals.
+ * A meal opens its recipe as a screen of its own (`/app/recipe`), where it can
+ * be edited, so Back returns to the review.
+ */
+export function PlanDraft({
+  plan, startDate, locked, onToggleLock, onRegenerate, regenerating, onConfirm, confirming, editing, renderMeal, dayExtra,
+}: PlanDraftProps) {
+  const { t, tn, locale } = useI18n();
+  const mealTypeLabel = useMealTypeLabel();
+  const isMobile = useIsMobile();
+  const onRecipe = useView() === "recipe";
+  const baseId = useId();
+  const [selected, setSelected] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set([0]));
+  const reviewRef = useRef<HTMLDivElement>(null);
+  const wasOnRecipe = useRef(false);
+  // A forward step back into /app/recipe with nothing chosen shows the first meal.
+  const shown = onRecipe ? (selected ?? "0-0") : null;
+
+  // The review is hidden under the recipe, and Back takes the focus with it:
+  // hand it to the meal that was opened.
+  useEffect(() => {
+    if (onRecipe) wasOnRecipe.current = true;
+    else if (wasOnRecipe.current) {
+      wasOnRecipe.current = false;
+      reviewRef.current?.querySelector<HTMLElement>(`[data-meal="${selected}"]`)?.focus();
+    }
+  }, [onRecipe, selected]);
+
+  const openRecipe = (key: string) => {
+    setSelected(key);
+    navigate("recipe");
+  };
+  // As on Today: Back steps back to the screen that opened the recipe, and an
+  // entry the app did not push is replaced with the day.
+  const closeRecipe = () => {
+    if (cameFrom() !== null) window.history.back();
+    else navigate("today", { replace: true });
+  };
+  const toggleDay = (day: number) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(day)) next.delete(day);
+      else next.add(day);
+      return next;
+    });
+
+  const dayName = (d: number) => dayTitleLabel(startDate, d, locale) ?? t("planner.day", { n: d + 1 });
+  const dayShort = (d: number) => {
+    const parts = dayShortParts(startDate, d, locale);
+    return parts ? `${parts.weekday} ${parts.date}` : t("planner.day", { n: d + 1 });
+  };
+  const typeOf = (m: PlannedMeal) => mealTypeLabel(m.meal_type, m.meal_type_label);
+  const minutes = (m: PlannedMeal) => (m.total_time_minutes != null ? `${m.total_time_minutes} min` : null);
+  // Where a leftover comes from, e.g. "Thu Dec 10 · Lunch".
+  const sourceOf = (m: PlannedMeal) => {
+    const ref = m.leftover_of;
+    const source = ref ? plan.days[ref.day_index]?.meals[ref.meal_index] : undefined;
+    return ref && source ? `${dayShort(ref.day_index)} · ${typeOf(source)}` : null;
+  };
+
+  const first = plan.days[0]?.meals ?? [];
+  // Columns are meal types when every day has the same ones in the same order
+  // (the usual plan), else positions, and each cell names its own type.
+  const uniform = plan.days.every(
+    (d) => d.meals.length === first.length && d.meals.every((m, i) => m.meal_type === first[i].meal_type),
+  );
+  const columns = plan.days.reduce((n, d) => Math.max(n, d.meals.length), 0);
+  const template = { gridTemplateColumns: columns > 0 ? `72px repeat(${columns}, minmax(0, 1fr))` : "72px" };
+  const mealCount = plan.days.reduce((sum, d) => sum + d.meals.length, 0);
+
+  const lockButton = (d: number, mi: number, m: PlannedMeal) => {
+    const on = locked.has(`${d}-${mi}`);
+    return (
+      <button
+        type="button"
+        aria-pressed={on}
+        aria-label={t("draft.lock", { meal: `${typeOf(m)}, ${dayShort(d)}` })}
+        onClick={() => onToggleLock(d, mi)}
+        className={`${ui.iconButton} ${styles.lock}`}
+      >
+        <LockIcon open={!on} />
+      </button>
+    );
+  };
+
+  // The meal as a button that opens its recipe. A phone row names its type
+  // and time on top; a desktop cell has the type in its column.
+  const mealButton = (d: number, mi: number, m: PlannedMeal) => {
+    const key = `${d}-${mi}`;
+    const leftover = m.leftover_of != null;
+    const top = [
+      (isMobile || !uniform) && typeOf(m),
+      leftover ? t("meal.leftovers") : isMobile && minutes(m),
+    ].filter(Boolean).join(" · ");
+    const meta = leftover ? sourceOf(m) : isMobile ? null : minutes(m);
+    return (
+      <button type="button" data-meal={key} onClick={() => openRecipe(key)} className={styles.open}>
+        {top && <span className={leftover ? `${ui.eyebrow} ${styles.leftover}` : ui.eyebrow}>{top}</span>}
+        <span className={styles.name}>{m.name}</span>
+        {meta && <span className={styles.meta}>{meta}</span>}
+        {/* A leftover has no lock to say so, and the server keeps it with
+            the meal it comes from. */}
+        {leftover && locked.has(key) && <span className={ui.tag}>{t("meal.lockedWithSource")}</span>}
+      </button>
+    );
+  };
+
+  const lockStatus = (
+    <>
+      <p role="status" className={styles.lockStatus}>
+        {locked.size > 0
+          ? `${tn("planner.frozenCount", locked.size)} ${t("planner.unfrozenRegenerated")}`
+          : t("draft.nothingLocked")}
+      </p>
+      <InfoHint text={t("planner.regenerateHint")} label={t("planner.regenerateHintLabel")} />
+      {locked.size > 0 && (
+        <button
+          type="button"
+          onClick={onRegenerate}
+          // A regenerate swaps the meals under an open editor.
+          disabled={regenerating || editing != null}
+          className={ui.secondary}
+        >
+          {regenerating ? t("planner.regenerating") : t("planner.regenerate")}
+        </button>
+      )}
+    </>
+  );
+
+  const confirm = (
+    <div className={isMobile ? `${styles.confirm} ${styles.confirmWide}` : styles.confirm}>
+      <button
+        type="button"
+        onClick={onConfirm}
+        // Confirm swaps the draft for Today, which remounts every card.
+        disabled={confirming || editing != null}
+        className={isMobile ? `${ui.primary} ${ui.tall} ${styles.confirmWide}` : ui.primary}
+      >
+        {confirming ? t("planner.confirming") : t("planner.confirm")}
+      </button>
+      <InfoHint text={t("planner.confirmHint")} label={t("planner.confirmHintLabel")} />
+    </div>
+  );
+
+  const days = (
+    <div className={styles.days}>
+      {plan.days.map((dayPlan, d) => {
+        const open = expanded.has(d);
+        const panel = `${baseId}-day-${d}`;
+        return (
+          <section key={d}>
+            <h3 className={styles.dayHeading}>
+              <button type="button" aria-expanded={open} aria-controls={panel} onClick={() => toggleDay(d)} className={styles.dayButton}>
+                <span className={styles.dayName}>{dayName(d)}</span>
+                <span className={styles.daySummary}>
+                  {open ? tn("draft.meals", dayPlan.meals.length) : dayPlan.meals.map((m) => m.name).join(", ")}
+                </span>
+                <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+              </button>
+            </h3>
+            <div id={panel} hidden={!open}>
+              {dayExtra?.(d)}
+              <ul className={styles.rows}>
+                {dayPlan.meals.map((m, mi) => (
+                  <li key={mi} className={styles.row}>
+                    {mealButton(d, mi, m)}
+                    {m.leftover_of == null && lockButton(d, mi, m)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+
+  const grid = (
+    <div className={styles.gridScroll}>
+      <div role="table" aria-label={t("draft.gridLabel")} className={styles.grid}>
+        <div role="row" className={styles.gridRow} style={template}>
+          <span role="columnheader" className={styles.columnHeader}>{t("draft.dayColumn")}</span>
+          {Array.from({ length: columns }, (_, i) => (
+            <span key={i} role="columnheader" className={styles.columnHeader}>
+              {uniform ? typeOf(first[i]) : t("draft.mealN", { n: i + 1 })}
+            </span>
+          ))}
+        </div>
+        {plan.days.map((dayPlan, d) => {
+          const parts = dayShortParts(startDate, d, locale);
+          return (
+            <div key={d} role="row" className={styles.gridRow} style={template}>
+              <span role="rowheader" className={styles.rowHeader}>
+                <span className={styles.weekday}>{parts?.weekday ?? t("planner.day", { n: d + 1 })}</span>
+                {parts && <span className={styles.date}>{parts.date}</span>}
+                {dayExtra?.(d)}
+              </span>
+              {Array.from({ length: columns }, (_, mi) => {
+                const m = dayPlan.meals[mi];
+                if (!m) return <span key={mi} role="cell" />;
+                const leftover = m.leftover_of != null;
+                const cell = leftover
+                  ? `${styles.cell} ${styles.cellLeftover}`
+                  : locked.has(`${d}-${mi}`) ? `${styles.cell} ${styles.cellLocked}` : styles.cell;
+                return (
+                  <div key={mi} role="cell" className={cell}>
+                    {mealButton(d, mi, m)}
+                    {!leftover && lockButton(d, mi, m)}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  const shownDay = shown ? Number(shown.split("-")[0]) : 0;
+  const startParts = dayShortParts(startDate, 0, locale);
+
+  return (
+    <div>
+      <div ref={reviewRef} hidden={onRecipe}>
+        <div className={styles.review}>
+          <header className={styles.header}>
+            <p className={`${ui.eyebrow} ${styles.context}`}>
+              {`${t("draft.toApprove")} · ${tn("draft.days", plan.days.length)} · ${tn("draft.meals", mealCount)}`}
+            </p>
+            <h2 className={styles.title}>
+              {startParts ? t("draft.from", { date: startParts.date }) : t("draft.title")}
+            </h2>
+          </header>
+          {isMobile ? (
+            <>
+              <div className={`${styles.lockBar} ${styles.strip}`}>{lockStatus}</div>
+              {days}
+            </>
+          ) : (
+            grid
+          )}
+          <div className={styles.footer}>
+            {editing != null && <p className={styles.note}>{t("planner.finishEditFirst")}</p>}
+            <div className={styles.footerRow}>
+              {!isMobile && <div className={styles.lockBar}>{lockStatus}</div>}
+              {confirm}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className={styles.recipe}>
+        {shown && (
+          <div className={ui.subBar}>
+            <button type="button" onClick={closeRecipe} aria-label={t("draft.back")} className={ui.iconButton}>
+              <span aria-hidden="true">‹</span>
+            </button>
+            <h2 className={ui.subTitle}>{dayName(shownDay)}</h2>
+          </div>
+        )}
+        {/* Only the shown recipe is mounted, and the one open in the editor,
+            which keeps what was typed while the review is back on screen. */}
+        {plan.days.map((dayPlan, d) =>
+          dayPlan.meals.map((_, mi) => {
+            const key = `${d}-${mi}`;
+            if (key !== shown && key !== editing) return null;
+            return (
+              <div key={key} hidden={key !== shown}>
+                {renderMeal(d, mi)}
+              </div>
+            );
+          }),
+        )}
+      </div>
+    </div>
+  );
+}

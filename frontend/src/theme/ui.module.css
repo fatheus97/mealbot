@@ -181,3 +181,27 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Sub-screen bar: a back chevron and a title, over a recipe of the day or of
+   the draft. It sticks below the demo banner, which is fixed over the top of
+   the page in a demo session. */
+.subBar {
+  position: sticky;
+  top: var(--demo-banner-h, 0px);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  margin: 0 -0.75rem;
+  padding: 0 0.75rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.subTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}

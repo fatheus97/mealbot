@@ -108,14 +108,11 @@ describe("MealCard", () => {
     expect(screen.getByLabelText("Total time 35 minutes")).toBeInTheDocument();
   });
 
-  it("ranks the name under Today's day heading, or under a draft's day", () => {
-    const { unmount } = renderCard();
+  it("ranks the name under the screen's h2, its sections one below", () => {
+    renderCard();
     expect(screen.getByRole("heading", { level: 3, name: "Chicken curry" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 4, name: "Ingredients" })).toBeInTheDocument();
-    unmount();
-    renderCard({ headingLevel: 5 });
-    expect(screen.getByRole("heading", { level: 5, name: "Chicken curry" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 6, name: "Steps" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 4, name: "Steps" })).toBeInTheDocument();
   });
 
   it("colours the cookbook heart from the theme, not the fixed red the dark card fails", () => {

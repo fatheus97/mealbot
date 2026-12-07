@@ -133,11 +133,11 @@ export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu
   return (
     <div className={styles.day}>
       {isMobile && view === "recipe" ? (
-        <div className={styles.subBar}>
+        <div className={ui.subBar}>
           <button type="button" onClick={closeRecipe} aria-label={t("today.back")} className={ui.iconButton}>
             <span aria-hidden="true">‹</span>
           </button>
-          <h2 className={styles.subTitle}>{dayOf}</h2>
+          <h2 className={ui.subTitle}>{dayOf}</h2>
         </div>
       ) : (
         <header className={styles.header}>
