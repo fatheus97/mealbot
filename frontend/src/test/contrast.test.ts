@@ -26,6 +26,7 @@ import { colors as adminColors } from '../components/admin/theme';
 import { AUTHBAR_SURFACE, LINK_ON_AUTHBAR } from '../components/AuthBar';
 import { DISABLED_TEXT, DISABLED_SURFACE } from '../components/DayLayoutEditor';
 import { FAVORITE_SAVED, FAVORITE_UNSAVED } from '../components/FavoriteHeart';
+import { colorValue } from '../theme/tokens';
 import {
   OUT_OF_MONTH_SURFACE,
   OUT_OF_MONTH_DAY,
@@ -681,6 +682,20 @@ describe('the favourite heart (formerly a star)', () => {
       expect(checkText(FAVORITE_UNSAVED, bg, 22.4)).toMatchObject({ passes: true });
     });
   }
+
+  // MealCard is on the token surface since step 4a, and passes onTheme: ink
+  // when saved, muted when not. The fixed red there was 2.68:1 in dark.
+  for (const scheme of ['light', 'dark'] as const) {
+    it(`on the token card both states clear 3:1 in ${scheme}`, () => {
+      const surface = colorValue(scheme, 'surface');
+      expect(checkText(colorValue(scheme, 'fg'), surface, 24, 700)).toMatchObject({ passes: true });
+      expect(checkText(colorValue(scheme, 'fgMuted'), surface, 24, 700)).toMatchObject({ passes: true });
+    });
+  }
+
+  it('fails the fixed red on the dark token card (why MealCard passes onTheme)', () => {
+    expect(checkText(FAVORITE_SAVED, colorValue('dark', 'surface'), 24, 700).passes).toBe(false);
+  });
 
   it('rejects the pair that shipped', () => {
     expect(checkText('#d1d5db', '#f9fafb', 22.4).passes).toBe(false); // unsaved, 1.41:1

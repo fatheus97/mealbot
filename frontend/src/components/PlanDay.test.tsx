@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PlanDay } from "./PlanDay";
@@ -67,15 +67,30 @@ describe("PlanDay on a desktop", () => {
     renderDay(planFrom(null));
     const prev = screen.getByRole("button", { name: "Previous day" });
     const next = screen.getByRole("button", { name: "Next day" });
-    expect(prev).toBeDisabled();
+    expect(prev).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("heading", { name: "Day 1" })).toBeInTheDocument();
+    await user.click(prev);
     expect(screen.getByRole("heading", { name: "Day 1" })).toBeInTheDocument();
 
     await user.click(next);
     await user.click(next);
     expect(screen.getByRole("heading", { name: "Day 3" })).toBeInTheDocument();
-    expect(next).toBeDisabled();
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    await user.click(next);
+    expect(screen.getByRole("heading", { name: "Day 3" })).toBeInTheDocument();
     expect(recipe("Eggs")).toBeVisible();
     expect(recipe("Porridge")).not.toBeVisible();
+  });
+
+  it("keeps the keyboard focus on the arrow that reaches the last day", async () => {
+    const user = userEvent.setup();
+    renderDay(planFrom(null));
+    const next = screen.getByRole("button", { name: "Next day" });
+    next.focus();
+    await user.keyboard("{Enter}{Enter}");
+    expect(screen.getByRole("heading", { name: "Day 3" })).toBeInTheDocument();
+    // A disabled button under the focus would drop it to <body>.
+    expect(next).toHaveFocus();
   });
 
   it("shows one meal at a time behind tabs, and a new day starts on its first meal", async () => {
@@ -139,6 +154,27 @@ describe("PlanDay on a desktop", () => {
     await user.click(screen.getByRole("button", { name: "Finish Plan" }));
     expect(menu.open).toBe(false);
   });
+
+  it("closes the menu when the keyboard leaves it, and a later Escape leaves the focus alone", async () => {
+    const user = userEvent.setup();
+    renderDay(planFrom(null));
+    const toggle = screen.getByLabelText("Plan actions");
+    const menu = toggle.closest("details")!;
+    await user.click(toggle);
+    await user.tab(); // Finish Plan
+    await user.tab(); // the "i" hint
+    expect(menu.open).toBe(true);
+    await user.tab(); // out, to the first meal tab
+    expect(menu.open).toBe(false);
+    const tab = document.activeElement;
+    expect(tab).toHaveAttribute("aria-pressed");
+
+    // Opened by pointer, then Escape while the focus is elsewhere.
+    menu.open = true;
+    await user.keyboard("{Escape}");
+    expect(menu.open).toBe(false);
+    expect(tab).toHaveFocus();
+  });
 });
 
 describe("PlanDay on a phone", () => {
@@ -151,27 +187,49 @@ describe("PlanDay on a phone", () => {
     expect(recipe("Porridge")).not.toBeVisible();
   });
 
-  it("opens a meal as its own screen, and Back returns to the day", async () => {
+  it("opens a meal as its own screen, and Back steps back to the day", async () => {
+    const back = vi.spyOn(window.history, "back");
     const user = userEvent.setup();
     renderDay(planFrom(null));
     await user.click(screen.getByRole("button", { name: /Curry/ }));
     expect(window.location.pathname).toBe("/app/recipe");
+    expect(screen.getByRole("heading", { name: "Day 1 of 3" })).toBeInTheDocument();
     expect(recipe("Curry")).toBeVisible();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Plan actions")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Back to the day" }));
+    // A step back, not a replace: a replace would leave two /app entries, and
+    // the system Back on the day would then do nothing visible.
+    expect(back).toHaveBeenCalledOnce();
     await waitFor(() => expect(window.location.pathname).toBe("/app"));
     expect(screen.getByRole("list")).toBeInTheDocument();
+    back.mockRestore();
   });
 
-  it("replaces a deep-linked recipe with the day instead of leaving the app", async () => {
+  it("steps back to whichever screen opened the recipe, as the system Back would", async () => {
+    // With a confirmed plan the New screen shows the day under its form.
+    window.history.replaceState(null, "", "/app/new");
+    const back = vi.spyOn(window.history, "back");
+    const user = userEvent.setup();
+    renderDay(planFrom(null));
+    await user.click(screen.getByRole("button", { name: /Curry/ }));
+    await user.click(screen.getByRole("button", { name: "Back to the day" }));
+    expect(back).toHaveBeenCalledOnce();
+    await waitFor(() => expect(window.location.pathname).toBe("/app/new"));
+    back.mockRestore();
+  });
+
+  it("replaces a recipe entry the app did not push with the day", async () => {
     window.history.replaceState(null, "", "/app/recipe");
+    const back = vi.spyOn(window.history, "back");
     const user = userEvent.setup();
     renderDay(planFrom(null));
     const before = window.history.length;
     await user.click(screen.getByRole("button", { name: "Back to the day" }));
+    expect(back).not.toHaveBeenCalled();
     expect(window.location.pathname).toBe("/app");
     expect(window.history.length).toBe(before);
+    back.mockRestore();
   });
 });

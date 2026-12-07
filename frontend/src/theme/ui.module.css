@@ -67,7 +67,8 @@
   cursor: pointer;
 }
 
-.iconButton:disabled {
+.iconButton:disabled,
+.iconButton[aria-disabled="true"] {
   opacity: 0.4;
   cursor: not-allowed;
 }

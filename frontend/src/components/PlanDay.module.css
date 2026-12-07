@@ -38,10 +38,11 @@
   gap: 8px;
 }
 
-/* Phone sub-screen bar: back chevron and the day. */
+/* Phone sub-screen bar: back chevron and the day. It sticks below the demo
+   banner, which is fixed over the top of the page in a demo session. */
 .subBar {
   position: sticky;
-  top: 0;
+  top: var(--demo-banner-h, 0px);
   z-index: 4;
   display: flex;
   align-items: center;
@@ -55,6 +56,7 @@
 }
 
 .subTitle {
+  margin: 0;
   font-size: 16px;
   font-weight: 600;
 }
@@ -82,6 +84,7 @@
   color: var(--fg);
   text-align: left;
   font-weight: 400;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
@@ -132,6 +135,12 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   cursor: pointer;
+}
+
+/* .tabs clips its corners, which would clip the browser's focus ring too:
+   draw it inside the tab. */
+.tab:focus-visible {
+  outline-offset: -4px;
 }
 
 .tab + .tab {

@@ -622,6 +622,7 @@ export const en = {
   "planner.frozenCount_other": "{count} meals locked.",
   "planner.unfrozenRegenerated": "Unlocked meals will be regenerated.",
   "planner.confirmHintLabel": "About confirming",
+  "planner.finishEditFirst": "Save or cancel the recipe you are editing first.",
   "planner.confirmHint":
     "Saves the plan to My Plans and takes the ingredients you already have, except spices, out of your fridge right away.",
   "planner.finishHintLabel": "About finishing",

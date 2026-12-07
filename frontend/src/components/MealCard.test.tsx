@@ -108,6 +108,21 @@ describe("MealCard", () => {
     expect(screen.getByLabelText("Total time 35 minutes")).toBeInTheDocument();
   });
 
+  it("ranks the name under Today's day heading, or under a draft's day", () => {
+    const { unmount } = renderCard();
+    expect(screen.getByRole("heading", { level: 3, name: "Chicken curry" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 4, name: "Ingredients" })).toBeInTheDocument();
+    unmount();
+    renderCard({ headingLevel: 5 });
+    expect(screen.getByRole("heading", { level: 5, name: "Chicken curry" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 6, name: "Steps" })).toBeInTheDocument();
+  });
+
+  it("colours the cookbook heart from the theme, not the fixed red the dark card fails", () => {
+    renderCard({ entry: { ...ENTRY, is_favorite: true }, isConfirmed: true });
+    expect(screen.getByRole("switch", { name: /cookbook/i }).style.color).toBe("var(--fg)");
+  });
+
   it("omits the time when the meal has none", () => {
     renderCard({ meal: { ...MEAL, total_time_minutes: null } });
     expect(screen.queryByLabelText(/Total time/)).not.toBeInTheDocument();

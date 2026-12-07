@@ -1,4 +1,5 @@
 import { useI18n } from "../i18n";
+import { T } from "../theme/tokens";
 
 interface FavoriteHeartProps {
   isFavorite: boolean;
@@ -7,13 +8,16 @@ interface FavoriteHeartProps {
   // Tooltip override — defaults adapt to current state.
   title?: string;
   size?: number;
+  // On a theme surface (MealCard's token card): ink when saved, muted when
+  // not, which hold 3:1 in both schemes. Without it, the fixed pair below.
+  onTheme?: boolean;
 }
 
 /**
- * Colours for the two states. Both call sites (CookNowForm's recipe card,
- * MealCard inside the plan output) sit on a PINNED light surface — #f9fafb and
- * #f9f9f9, or one of MealCard's pale accent tints — so these are fixed rather
- * than theme-following.
+ * Colours for the two states on a PINNED light surface (CookNowForm's recipe
+ * card, #f9fafb), so these are fixed rather than theme-following. MealCard is
+ * on the token surface now and passes `onTheme`: #be123c on the dark surface
+ * is 2.68:1.
  *
  * This is an icon-only control, so its glyph IS the component and WCAG 1.4.11
  * wants 3:1. The star it replaced first shipped at #d1d5db / #f59e0b (1.41:1
@@ -36,6 +40,7 @@ export function FavoriteHeart({
   disabled = false,
   title,
   size = 1.4,
+  onTheme = false,
 }: FavoriteHeartProps) {
   const { t } = useI18n();
   const label = isFavorite ? t("cookbook.removeLabel") : t("cookbook.addLabel");
@@ -56,7 +61,7 @@ export function FavoriteHeart({
         border: "none",
         padding: 0,
         cursor: disabled ? "default" : "pointer",
-        color: isFavorite ? FAVORITE_SAVED : FAVORITE_UNSAVED,
+        color: onTheme ? (isFavorite ? T.fg : T.fgMuted) : isFavorite ? FAVORITE_SAVED : FAVORITE_UNSAVED,
         lineHeight: 0,
         transition: "color 0.1s",
       }}

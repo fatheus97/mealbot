@@ -10,6 +10,7 @@ import { formatAmount } from "../utils/pieces";
 import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useFinishPlan, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUpdateFridge, useRecordWaste, useUserProfile, usePlanNutrition, cachedShelf, ShelfChangedError, type ShelfData } from "../hooks/useServerState";
 import { MealCard } from "./MealCard";
 import { PlanDay } from "./PlanDay";
+import { navigate, useView } from "../navigation/view";
 import ui from "../theme/ui.module.css";
 import { T } from "../theme/tokens";
 import { DayNutritionLine, DayNutritionPlaceholder, NutritionSources } from "./MealNutrition";
@@ -157,6 +158,13 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
   );
   const [isConfirmed, setIsConfirmed] = useState(initialPlan != null);
   const [isFinished, setIsFinished] = useState(initialSummary?.finished_at != null);
+  // /app/recipe is a meal of the open plan's day (PlanDay). With no confirmed
+  // plan to show (a reload drops the open plan; Un-confirm, then Forward into
+  // it) a phone would get a screen with no bars and no way back, so it is Today.
+  const view = useView();
+  useEffect(() => {
+    if (view === "recipe" && !(currentPlan && isConfirmed)) navigate("today", { replace: true });
+  }, [view, currentPlan, isConfirmed]);
   // Per-run only: intentionally not persisted in the preferences store —
   // "use these ingredients" is a one-shot hint for THIS plan generation.
   const [ingredientsToUse, setIngredientsToUse] = useState<string[]>([]);
@@ -672,6 +680,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
             : leftoverStorageOf(currentPlan, idx, mealIdx)
         }
         isMobile={isMobile}
+        headingLevel={isConfirmed ? 3 : 5}
         cookStorageKey={`cookmode:${planId}:${idx}:${mealIdx}`}
         nutrition={nutritionDays?.[idx]?.meals[mealIdx] ?? null}
         nutritionSource={nutrition?.source ?? null}
@@ -713,17 +722,22 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
         meal turns out to be cooked.
       */}
       {!isFinished && (mealEntries?.every((e) => e.cooked_at == null) ?? false) && (
+        <>
         <div className={ui.menuRow}>
           <button
             type="button"
             onClick={handleUnconfirm}
-            disabled={unconfirmMutation.isPending}
+            disabled={unconfirmMutation.isPending || editingMeal != null}
             title={t("planner.unconfirmTitle")}
             className={ui.menuItem}
           >
             {unconfirmMutation.isPending ? t("planner.unconfirming") : t("planner.unconfirm")}
           </button>
         </div>
+        {/* Un-confirm swaps Today for the draft list, which remounts every
+            card, and an open editor would lose what was typed. */}
+        {editingMeal != null && <p style={{ margin: "0 14px 10px", fontSize: "0.85em" }}>{t("planner.finishEditFirst")}</p>}
+        </>
       )}
       {!isFinished && (
         <div className={ui.menuRow}>
@@ -1089,7 +1103,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
                 )}
                 <button
                   onClick={handleConfirm}
-                  disabled={confirmMutation.isPending}
+                  disabled={confirmMutation.isPending || editingMeal != null}
                   style={{ padding: "0.4rem 1.2rem", fontSize: "0.95rem", backgroundColor: "#15803d", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer" }}
                 >
                   {confirmMutation.isPending ? t("planner.confirming") : t("planner.confirm")}
@@ -1097,6 +1111,11 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
                 <InfoHint text={t("planner.confirmHint")} label={t("planner.confirmHintLabel")} />
               </div>
             </div>
+          )}
+          {/* Confirm swaps the draft list for Today, which remounts every card,
+              and an open editor would lose what was typed. */}
+          {!isConfirmed && editingMeal != null && (
+            <p style={{ margin: "0 0 1rem 0", fontSize: "0.85em" }}>{t("planner.finishEditFirst")}</p>
           )}
           {/* Regenerate lives in the draft header and un-confirm / reopen in
               Today's menu, so their failures show here: the generate error box
@@ -1134,6 +1153,9 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
           )}
           {isConfirmed ? (
             <PlanDay
+              // Another plan opened here starts on its own today, not on the
+              // day the last one was showing (which it may not even have).
+              key={currentPlan.plan_id}
               plan={currentPlan}
               isFinished={isFinished}
               isCooked={(d, m) => findEntry(d, m)?.cooked_at != null}

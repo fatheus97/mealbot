@@ -557,6 +557,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.frozenCount_other": "{count} jídel je zamčeno.",
   "planner.unfrozenRegenerated": "Nezamčená jídla se přegenerují.",
   "planner.confirmHintLabel": "O potvrzení jídelníčku",
+  "planner.finishEditFirst": "Nejdřív uložte nebo zrušte úpravu receptu.",
   "planner.confirmHint":
     "Uloží jídelníček do sekce „Moje jídelníčky“ a hned odečte z lednice suroviny, které už máte. Koření se neodečítá.",
   "planner.finishHintLabel": "O dokončení jídelníčku",

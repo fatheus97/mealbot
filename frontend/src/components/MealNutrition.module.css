@@ -81,6 +81,7 @@
   border-collapse: collapse;
   width: 100%;
   word-break: normal;
+  overflow-wrap: normal;
 }
 
 .scroller {

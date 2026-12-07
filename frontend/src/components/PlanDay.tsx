@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useI18n, useMealTypeLabel } from "../i18n";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { cameFrom, navigate, useView } from "../navigation/view";
@@ -42,15 +42,17 @@ export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu
   const menuRef = useRef<HTMLDetailsElement>(null);
 
   // <details> opens and closes itself but, unlike a menu, stays open on a
-  // click elsewhere or Escape. Escape hands focus back to the ⋯ button.
+  // click elsewhere, Escape, or Tab out of it. Escape from inside hands focus
+  // back to the ⋯ button; from anywhere else it leaves focus where it is.
   useEffect(() => {
     const close = (event: PointerEvent | KeyboardEvent) => {
       const menu = menuRef.current;
       if (!menu?.open) return;
       if (event instanceof KeyboardEvent) {
         if (event.key !== "Escape") return;
+        const focusInside = menu.contains(document.activeElement);
         menu.open = false;
-        menu.querySelector("summary")?.focus();
+        if (focusInside) menu.querySelector("summary")?.focus();
       } else if (!menu.contains(event.target as Node)) {
         menu.open = false;
       }
@@ -62,6 +64,12 @@ export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu
       document.removeEventListener("keydown", close);
     };
   }, []);
+  // A click on nothing focusable blurs to null; the pointerdown above has
+  // already judged those, so only a real focus target outside closes here.
+  const closeOnFocusOut = (event: FocusEvent<HTMLDetailsElement>) => {
+    const next = event.relatedTarget as Node | null;
+    if (next && !event.currentTarget.contains(next)) event.currentTarget.open = false;
+  };
   // Choosing an action closes the menu; an "i" hint inside it does not.
   const closeAfterAction = (event: ReactMouseEvent) => {
     if ((event.target as Element).closest(`.${ui.menuItem}`) && menuRef.current) menuRef.current.open = false;
@@ -75,10 +83,11 @@ export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu
     setMeal(index);
     navigate("recipe");
   };
-  // Opened from the day, Back steps back to it; a reload or a deep link of
-  // /app/recipe has nothing in the app to step back to, so it is replaced.
+  // Opened from a screen of the app, Back steps back to it, so the arrow and
+  // the system Back agree. An entry the app did not push has nothing to step
+  // back to, so it is replaced with the day.
   const closeRecipe = () => {
-    if (cameFrom() === "today") window.history.back();
+    if (cameFrom() !== null) window.history.back();
     else navigate("today", { replace: true });
   };
 
@@ -116,7 +125,7 @@ export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu
           <button type="button" onClick={closeRecipe} aria-label={t("today.back")} className={ui.iconButton}>
             <span aria-hidden="true">‹</span>
           </button>
-          <span className={styles.subTitle}>{dayOf}</span>
+          <h2 className={styles.subTitle}>{dayOf}</h2>
         </div>
       ) : (
         <header className={styles.header}>
@@ -129,10 +138,13 @@ export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu
             {dayExtra?.(day)}
           </div>
           <div className={styles.nav}>
+            {/* aria-disabled, not disabled: stepping onto the first or last
+                day must not disable the button under the keyboard focus,
+                which would drop focus to <body>. */}
             <button
               type="button"
-              onClick={() => goToDay(day - 1)}
-              disabled={day === 0}
+              onClick={() => day > 0 && goToDay(day - 1)}
+              aria-disabled={day === 0}
               aria-label={t("today.prevDay")}
               className={ui.iconButton}
             >
@@ -140,15 +152,15 @@ export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu
             </button>
             <button
               type="button"
-              onClick={() => goToDay(day + 1)}
-              disabled={day === total - 1}
+              onClick={() => day < total - 1 && goToDay(day + 1)}
+              aria-disabled={day === total - 1}
               aria-label={t("today.nextDay")}
               className={ui.iconButton}
             >
               <span aria-hidden="true">›</span>
             </button>
             {menu && (
-              <details ref={menuRef} className={ui.menu}>
+              <details ref={menuRef} onBlur={closeOnFocusOut} className={ui.menu}>
                 <summary aria-label={t("today.menu")} className={ui.iconButton}>
                   <span aria-hidden="true">⋯</span>
                 </summary>

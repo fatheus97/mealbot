@@ -1147,6 +1147,53 @@ describe('MealPlanner', () => {
     });
   });
 
+  it('holds Confirm and Un-confirm while a recipe edit is open, so the typed text survives', async () => {
+    // Both swap the draft list and Today, which remounts every card; an open
+    // editor would come back seeded from the saved recipe.
+    loginUser();
+    const planResponse = {
+      plan_id: 56,
+      days: [{ meals: [{ name: 'Egg Scramble', meal_type: 'breakfast', ingredients: [{ name: 'eggs', quantity_grams: 120 }], steps: ['Whisk'] }] }],
+      shopping_list: [],
+    };
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return Promise.resolve(okEmpty());
+      if (url.endsWith('/confirm') || url.includes('/meals')) {
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([]) } as unknown as Response);
+      }
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(planResponse) } as unknown as Response);
+    });
+    const user = userEvent.setup();
+    render(<MealPlanner />, { wrapper: createWrapper() });
+    await user.click(screen.getByRole('tab', { name: /plan ahead/i }));
+    await user.click(screen.getByRole('button', { name: /generate plan/i }));
+    await screen.findByText('Egg Scramble');
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('button', { name: /confirm plan/i })).toBeDisabled();
+    expect(screen.getByText('Save or cancel the recipe you are editing first.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText('Save or cancel the recipe you are editing first.')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /confirm plan/i }));
+    const unconfirm = await screen.findByRole('button', { name: /un-confirm$/i });
+    expect(unconfirm).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(unconfirm).toBeDisabled();
+    expect(screen.getByText('Save or cancel the recipe you are editing first.')).toBeInTheDocument();
+  });
+
+  it('sends /app/recipe to Today when no confirmed plan is there to show', async () => {
+    // A reload drops the open plan; on a phone /app/recipe has no bars, so
+    // without this it would be a screen with no way out.
+    loginUser();
+    mockedAuthFetch.mockImplementation(() => Promise.resolve(okEmpty()));
+    window.history.replaceState(null, '', '/app/recipe');
+    render(<MealPlanner />, { wrapper: createWrapper() });
+    await waitFor(() => expect(window.location.pathname).toBe('/app'));
+    window.history.replaceState(null, '', '/');
+  });
+
   it('hides Un-confirm when at least one meal is cooked', async () => {
     loginUser();
 

@@ -42,11 +42,15 @@ export interface ModulePair {
   weight: number;
 }
 
-/** Custom properties a module may read: the colour tokens plus the two
- *  non-colour ones installTheme sets. Anything else is a typo or a value the
- *  theme does not define, which renders as nothing at all. */
+/** Custom properties a module may read: the colour tokens, the two
+ *  non-colour ones installTheme sets, and the optional ones below. Anything
+ *  else is a typo or a value the theme does not define, which renders as
+ *  nothing at all. */
 const COLOR_VARS = new Map(COLOR_KEYS.map((key) => [cssVarName(key), key]));
-const KNOWN_VARS = new Set([...COLOR_VARS.keys(), "--font", "--radius"]);
+/** Set only while something is on screen (DemoBanner publishes its height),
+ *  so these, and only these, need a fallback. */
+const OPTIONAL_VARS = new Set(["--demo-banner-h"]);
+const KNOWN_VARS = new Set([...COLOR_VARS.keys(), "--font", "--radius", ...OPTIONAL_VARS]);
 
 /** Properties whose whole value is one colour. */
 const COLOR_ONLY = new Set([
@@ -100,7 +104,7 @@ function colorProblems(decl: Declaration): string[] {
   if (COLOR_FUNCTION.test(value)) problems.push(`colour function in ${prop}: use a token`);
   for (const m of value.matchAll(VAR)) {
     if (!KNOWN_VARS.has(m[1])) problems.push(`unknown custom property ${m[1]}`);
-    if (m[2]) problems.push(`fallback in var(${m[1]}): tokens always resolve, drop it`);
+    if (m[2] && !OPTIONAL_VARS.has(m[1])) problems.push(`fallback in var(${m[1]}): tokens always resolve, drop it`);
   }
   if (!COLOR_ONLY.has(prop) && !COLOR_SHORTHAND.test(prop)) return problems;
   const words = value

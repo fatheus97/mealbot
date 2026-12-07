@@ -175,9 +175,10 @@ function Provenance({ figure }: { figure: MealNutrition }) {
   return (
     <>
       {/* Six columns do not fit 375px; the table scrolls inside the panel.
-          The plan around it sets word-break: break-word, which lets every cell
-          break between any two letters, so the table squeezed into the box
-          ("ho/us/ko/vý") and never scrolled. normal breaks only between words.
+          The recipe card around it sets overflow-wrap: anywhere (the plan list
+          once set word-break: break-word), which lets every cell break between
+          any two letters, so the table squeezed into the box ("ho/us/ko/vý")
+          and never scrolled. normal, for both, breaks only between words.
           The box holds no focusable element, so it takes focus itself:
           Safari does not make a scroller focusable, and without this a
           keyboard user there could not reach the clipped columns. */}
