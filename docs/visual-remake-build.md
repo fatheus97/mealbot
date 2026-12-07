@@ -43,6 +43,19 @@ sets the total to zero. The admin dashboard keeps its own light palette
 (`components/admin/theme.ts`, English, pinned surface); it is not part of the
 remake.
 
+**Restyled screens use CSS Modules (Q65, 2026-12-07).** From step 4 on, a screen's
+look lives in its own `*.module.css` next to the component (Vite builds them in,
+no library), with the shared pieces in `src/theme/ui.module.css`. Inline styles
+cannot express hover, pressed or disabled states or width rules, and a custom
+inline border silently cancelled the base hover style. A module colours only
+through the token variables: `src/test/cssModules.test.ts` fails a literal
+colour, an unknown variable, a background without a text colour, any pair under
+AA in either scheme, a class a component reads that the module lacks, and a class
+nobody reads. Per-device layout stays in `useIsMobile()`, because phone and
+desktop boards differ in structure, not only in sizes. The frameworks stay:
+React with Vite, and FastAPI, whose Python carries the AI core (model SDKs,
+Pydantic structured output, the local embedding model, the evals).
+
 **Screens are URLs, no router library.** nginx already serves `app.html` for every
 `/app/*` path (`location /app/`). A small view store reads `location.pathname`,
 writes it with `history.pushState`, and listens to `popstate`, so the phone's
