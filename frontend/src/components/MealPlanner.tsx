@@ -27,7 +27,9 @@ import { InfoHint } from "./InfoHint";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import { type MealType } from "../constants/mealTypes";
 import type { MealPlanRequest, MealPlanResponse, MealPlanSummary, FrozenMeal, PlannedMeal, IngredientAmount, StockItem, WasteEntry } from "../types";
-import { todayISO, dayDateLabel, addDaysISO } from "../utils/planDates";
+import { todayISO, dayDateLabel, dayTitleLabel, addDaysISO } from "../utils/planDates";
+import { Generating, type AskedRow } from "./Generating";
+import { useFocusAfterWait } from "../hooks/useFocusAfterWait";
 import { ExpiredReviewDialog, type ExpiredDecision } from "./ExpiredReviewDialog";
 import { isExpired, plannableNames, STILL_FINE_EXTENSION_DAYS } from "../utils/expiry";
 import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, storageOf } from "../utils/leftovers";
@@ -120,6 +122,8 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   const showPieces = useShowPieces();
   const isMobile = useIsMobile();
   const generatePlanMutation = useGeneratePlan();
+  const generateRef = useRef<HTMLButtonElement>(null);
+  useFocusAfterWait(generatePlanMutation.isPending, generateRef);
   const regenerateMutation = useRegeneratePlan();
   const confirmMutation = useConfirmPlan();
   const unconfirmMutation = useUnconfirmPlan();
@@ -988,6 +992,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
       <div className={newForm.footer}>
         <HealthConsentCheckbox active={needsConsent} />
         <button
+          ref={generateRef}
           type="button"
           onClick={handleGenerate}
           disabled={generatePlanMutation.isPending || (needsConsent && !healthConsent)}
@@ -1004,6 +1009,37 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
       </div>
     </>
   );
+
+  // What was sent, read from the request itself rather than the form, which
+  // nothing can change while it is hidden anyway.
+  const sentPlan = generatePlanMutation.isPending ? generatePlanMutation.variables : undefined;
+  const askedPlan = (sent: NonNullable<typeof sentPlan>): AskedRow[] => {
+    const req = sent.request;
+    const diets = [
+      ...(req.diet_types ?? []).map((d) => t(`diet.${d}` as const)),
+      ...(req.allergens ?? []).map((a) => t(`allergen.${a}` as const)),
+    ];
+    // Without day layouts the server takes the saved default layout, or the
+    // count when there is none (the customize-days hint says the same).
+    const savedLayout = profile?.default_day_layout ?? [];
+    const meals = req.day_layouts
+      ? t("generating.perDay")
+      : savedLayout.length > 0
+        ? savedLayout.map((m) => t(`mealType.${m}` as const)).join(", ")
+        : String(req.meals_per_day);
+    const start = sent.startDate ? dayTitleLabel(sent.startDate, 0, locale) : null;
+    return [
+      ...(start ? [{ label: t("generating.start"), value: start }] : []),
+      { label: t("generating.length"), value: tn("generating.days", sent.days) },
+      { label: t("generating.mealsEachDay"), value: meals },
+      { label: t("planner.people"), value: String(req.people_count) },
+      ...(req.ingredients_to_use.length > 0
+        ? [{ label: t("generating.useUp"), value: req.ingredients_to_use.join(", ") }]
+        : []),
+      { label: t("generating.stockOnly"), value: t(req.stock_only ? "generating.yes" : "generating.no") },
+      { label: t("form.dietTitle"), value: diets.length > 0 ? diets.join(", ") : t("form.dietNone") },
+    ];
+  };
 
   return (
     <section style={{ marginBottom: "2rem" }}>
@@ -1044,7 +1080,23 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
               ))}
             </div>
           </div>
-          {effectiveMode === "cook_now" ? <CookNowForm /> : planForm}
+          {effectiveMode === "cook_now" ? <CookNowForm /> : (
+            <>
+              {/* Hidden, not unmounted: a failed run comes back to the form
+                  exactly as it was, folds and half-typed chips included. */}
+              <div hidden={sentPlan !== undefined}>
+                <div className={newForm.screen}>{planForm}</div>
+              </div>
+              {sentPlan && (
+                <Generating
+                  title={t("generating.planTitle")}
+                  explainer={t("generating.planExplainer")}
+                  rows={askedPlan(sentPlan)}
+                  note={t("generating.planNote")}
+                />
+              )}
+            </>
+          )}
         </div>
       </div>
 
