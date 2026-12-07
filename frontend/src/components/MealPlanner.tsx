@@ -4,8 +4,6 @@ import type { AllergenWarning } from "../types";
 import { AllergenEditWarning } from "./AllergenEditWarning";
 import { useAuth, useShowPieces } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { usePrefersDark } from "../hooks/usePrefersDark";
-import { PAGE_TEXT, MUTED_PAGE_TEXT } from "../constants/theme";
 import { formatAmount } from "../utils/pieces";
 import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useFinishPlan, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUpdateFridge, useRecordWaste, useUserProfile, usePlanNutrition, cachedShelf, ShelfChangedError, type ShelfData } from "../hooks/useServerState";
 import { MealCard } from "./MealCard";
@@ -13,6 +11,8 @@ import { PlanDay } from "./PlanDay";
 import { PlanDraft } from "./PlanDraft";
 import { navigate, useView } from "../navigation/view";
 import ui from "../theme/ui.module.css";
+import newForm from "./NewForm.module.css";
+import { DietChoice, MoreWishes, Stepper, SwitchRow } from "./NewFormParts";
 import { T } from "../theme/tokens";
 import { DayNutritionLine, DayNutritionPlaceholder, NutritionSources } from "./MealNutrition";
 import { IngredientChipInput } from "./IngredientChipInput";
@@ -20,7 +20,6 @@ import { FIELD_LIMITS } from "../constants/fieldLimits";
 import { DayLayoutEditor } from "./DayLayoutEditor";
 import { useI18n } from "../i18n";
 import { CookNowForm } from "./CookNowForm";
-import { DietarySelector } from "./DietarySelector";
 import { EaterPicker } from "./EaterPicker";
 import { useEaterChoice } from "../hooks/useEaterChoice";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
@@ -120,10 +119,6 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   const { t, tn, locale } = useI18n();
   const showPieces = useShowPieces();
   const isMobile = useIsMobile();
-  // The tab bar and the inline error sit on the adaptive page background, which
-  // index.css swaps between #ffffff and #242424 — inline styles can't follow
-  // that with `@media`, so the theme has to be read in JS. See constants/theme.
-  const scheme = usePrefersDark() ? "dark" : "light";
   const generatePlanMutation = useGeneratePlan();
   const regenerateMutation = useRegeneratePlan();
   const confirmMutation = useConfirmPlan();
@@ -174,10 +169,8 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   // Per-run only: intentionally not persisted in the preferences store —
   // "use these ingredients" is a one-shot hint for THIS plan generation.
   const [ingredientsToUse, setIngredientsToUse] = useState<string[]>([]);
-  // Stable ids so each hinted label can bind to its field with htmlFor. The
-  // implicit (wrapping) label those fields used to have could not survive an
-  // InfoHint being added — see the comment at the mealsPerDay field.
-  const mealsPerDayId = useId();
+  // Stable ids so each hinted label can bind to its field with htmlFor: a
+  // wrapping label could not hold an InfoHint as well (see the planForm).
   const tastesId = useId();
   const avoidId = useId();
 
@@ -796,8 +789,224 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   const showForm = show === "all";
   const nothingToShow = show === "plan" ? !currentPlan : show === "shopping" && !currentPlan?.shopping_list.length;
 
+  const planForm = (
+    <>
+      <p className={newForm.intro}>{t("planner.intro")}</p>
+      <div className={isMobile ? newForm.fields : `${newForm.fields} ${newForm.panel}`}>
+        <div className={newForm.column}>
+          {/* Day 1 is this real-world date. */}
+          <div className={newForm.row}>
+            <label htmlFor="plan-start-date" className={newForm.rowLabel}>
+              {t("planner.startDate")}
+            </label>
+            <input
+              id="plan-start-date"
+              type="date"
+              className={`${newForm.field} ${newForm.inline}`}
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+            />
+          </div>
+          <Stepper
+            label={t("planner.days")}
+            value={days}
+            min={1}
+            max={7}
+            onChange={setDays}
+            fewerLabel={t("form.fewerDays")}
+            moreLabel={t("form.moreDays")}
+          />
+          {/* The hint sits OUTSIDE the <label>: a <button> inside a label makes
+              it address two controls (the browser hands label clicks to the
+              first, and getByLabelText resolves to the hint). */}
+          <Stepper
+            label={t("planner.mealsPerDay")}
+            hint={<InfoHint text={t("planner.mealsPerDayHint")} label={t("planner.mealsPerDayHintLabel")} />}
+            value={mealsPerDay}
+            min={1}
+            max={5}
+            onChange={setMealsPerDay}
+            fewerLabel={t("form.fewerMeals")}
+            moreLabel={t("form.moreMeals")}
+          />
+          <Stepper
+            label={t("planner.people")}
+            value={peopleCount}
+            min={1}
+            max={10}
+            onChange={setPeopleCount}
+            fewerLabel={t("form.fewerPeople")}
+            moreLabel={t("form.morePeople")}
+          />
+          <SwitchRow
+            label={t("planner.customizeDays")}
+            note={t("planner.customizeDaysHint")}
+            checked={customizeDays}
+            onChange={setCustomizeDays}
+          />
+          {customizeDays && (
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", paddingBottom: "12px" }}>
+              {Array.from({ length: days }).map((_, dayIdx) => {
+                const layout = dayLayouts[dayIdx] ?? userDefaultLayout;
+                const expanded = expandedDays.has(dayIdx);
+                return (
+                  <div
+                    key={dayIdx}
+                    style={{
+                      border: "1px solid #ddd",
+                      borderRadius: "6px",
+                      padding: "0.5rem 0.75rem",
+                      // Explicit light SURFACE, so the fixed #666 labels below (and
+                      // DayLayoutEditor's) are measured against #fcfcfc in both
+                      // themes. `color` is not optional here: without it "Day N"
+                      // and the ▼ caret inherit the adaptive default and go
+                      // white-on-white in dark mode.
+                      backgroundColor: "#fcfcfc",
+                      color: "#111",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleDayExpanded(dayIdx)}
+                      aria-expanded={expanded}
+                      style={{
+                        display: "flex",
+                        width: "100%",
+                        alignItems: "center",
+                        background: "none",
+                        border: "none",
+                        cursor: "pointer",
+                        padding: 0,
+                        fontSize: "0.95rem",
+                        // A <button> does NOT inherit `color` — with none set it
+                        // uses the UA `buttontext`, and `color-scheme: light dark`
+                        // in index.css makes that WHITE under an OS dark theme.
+                        // So "Day N" and the caret rendered white on the #fcfcfc
+                        // card above (1.03:1) even though the card pins #111.
+                        color: "inherit",
+                      }}
+                    >
+                      <span style={{ marginRight: "0.4rem" }}>{expanded ? "▼" : "▶"}</span>
+                      <strong>{t("planner.day", { n: dayIdx + 1 })}</strong>
+                      {dayDateLabel(startDate, dayIdx, locale) && (
+                        <span style={{ marginLeft: "0.5rem", color: "#666", fontSize: "0.85rem", fontWeight: 400 }}>
+                          {dayDateLabel(startDate, dayIdx, locale)}
+                        </span>
+                      )}
+                      <span style={{ marginLeft: "0.75rem", color: "#666", fontSize: "0.85rem" }}>
+                        {layout.map((mt) => t(`mealType.${mt}` as const)).join(" · ")}
+                      </span>
+                    </button>
+                    {expanded && (
+                      <div style={{ marginTop: "0.5rem" }}>
+                        <DayLayoutEditor
+                          value={layout}
+                          onChange={(next) => setDayLayoutAt(dayIdx, next)}
+                          ariaLabel={t("planner.dayLayoutLabel", { n: dayIdx + 1 })}
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {eaterChoice.members.length > 1 && (
+            <div className={newForm.block}>
+              <EaterPicker choice={eaterChoice} />
+            </div>
+          )}
+        </div>
+
+        <div className={newForm.column}>
+          <label className={newForm.block}>
+            <span className={newForm.label}>{t("planner.useUp")}</span>
+            <IngredientChipInput
+              values={ingredientsToUse}
+              onChange={setIngredientsToUse}
+              suggestions={fridgeSuggestions}
+              placeholder={t("planner.useUpPlaceholder")}
+              maxItems={FIELD_LIMITS.ingredientsToUse}
+            />
+          </label>
+          <SwitchRow
+            label={t("planner.stockOnly")}
+            hint={<InfoHint text={t("planner.stockOnlyHint")} label={t("planner.stockOnlyHintLabel")} />}
+            checked={stockOnly}
+            onChange={setStockOnly}
+          />
+          <DietChoice
+            dietTypes={dietTypes}
+            allergens={allergens}
+            onToggleDiet={toggleDietType}
+            onToggleAllergen={toggleAllergen}
+          />
+          <MoreWishes summary={t("form.morePlan")}>
+            <div className={newForm.block}>
+              <span className={newForm.label}>
+                <label htmlFor={tastesId}>{t("planner.tastes")}</label>
+                <InfoHint text={t("planner.tastesHint")} label={t("planner.tastesHintLabel")} />
+              </span>
+              <input
+                id={tastesId}
+                type="text"
+                className={newForm.field}
+                value={tastePreferences}
+                onChange={(e) => setTastePreferences(e.target.value)}
+                placeholder={t("planner.tastesPlaceholder")}
+              />
+              {/* Free text cannot be hard-capped like the chip inputs (the
+                  user is mid-sentence), so say what the server will do. Always
+                  rendered, so appearing shifts nothing below (CLS). */}
+              <div aria-live="polite" className={`${newForm.note} ${newForm.limit}`}>
+                {tasteCount > FIELD_LIMITS.tastePreferences
+                  ? t("fields.tastesOverLimit", {
+                      max: String(FIELD_LIMITS.tastePreferences),
+                      count: String(tasteCount),
+                    })
+                  : ""}
+              </div>
+            </div>
+            <div className={newForm.block}>
+              <span className={newForm.label}>
+                <label htmlFor={avoidId}>{t("planner.avoid")}</label>
+                <InfoHint text={t("fields.avoidHint")} label={t("fields.avoidHintLabel")} />
+              </span>
+              <IngredientChipInput
+                id={avoidId}
+                values={parseList(avoidIngredients)}
+                onChange={(next) => setAvoidIngredients(next.join(", "))}
+                suggestions={[]}
+                placeholder={t("planner.avoidPlaceholder")}
+                maxItems={FIELD_LIMITS.avoidIngredients}
+              />
+            </div>
+          </MoreWishes>
+        </div>
+      </div>
+
+      <div className={newForm.footer}>
+        <HealthConsentCheckbox active={needsConsent} />
+        <button
+          type="button"
+          onClick={handleGenerate}
+          disabled={generatePlanMutation.isPending || (needsConsent && !healthConsent)}
+          className={isMobile ? `${ui.primary} ${ui.tall} ${newForm.wide}` : ui.primary}
+        >
+          {generatePlanMutation.isPending ? t("planner.generating") : t("planner.generate")}
+        </button>
+        {generatePlanMutation.isError && (
+          <div role="alert" className={ui.alert}>
+            <strong>{t("planner.errorPrefix")}</strong>{" "}
+            {generatePlanMutation.error?.message}
+          </div>
+        )}
+      </div>
+    </>
+  );
+
   return (
-    <section style={showForm ? { marginBottom: "2rem", borderTop: "2px solid #eee", paddingTop: "2rem" } : { marginBottom: "2rem" }}>
+    <section style={{ marginBottom: "2rem" }}>
       {nothingToShow && empty}
       <AllergenEditWarning
         warnings={allergenWarnings}
@@ -808,292 +1017,38 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
         }}
       />
       <div hidden={!showForm}>
-      <h2>{t("planner.heading")}</h2>
-
-      <div role="tablist" style={{ display: "flex", gap: "0.25rem", marginBottom: "1rem", borderBottom: "2px solid #e5e7eb" }}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={effectiveMode === "cook_now"}
-          onClick={() => {
-            setMode("cook_now");
-            if (initialPlan != null) onExitPlan?.();
-          }}
-          style={{
-            padding: "0.5rem 1.25rem",
-            background: "none",
-            border: "none",
-            cursor: "pointer",
-            fontSize: "1rem",
-            fontWeight: effectiveMode === "cook_now" ? 600 : 400,
-            borderBottom:
-              effectiveMode === "cook_now"
-                ? `2px solid ${PAGE_TEXT.tabActive[scheme]}`
-                : "2px solid transparent",
-            marginBottom: "-2px",
-            color:
-              effectiveMode === "cook_now"
-                ? PAGE_TEXT.tabActive[scheme]
-                : PAGE_TEXT.tabInactive[scheme],
-          }}
-        >
-          {t("planner.cookNow")}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={effectiveMode === "plan_ahead"}
-          onClick={() => {
-            setMode("plan_ahead");
-            if (initialPlan != null) onExitPlan?.();
-          }}
-          style={{
-            padding: "0.5rem 1.25rem",
-            background: "none",
-            border: "none",
-            cursor: "pointer",
-            fontSize: "1rem",
-            fontWeight: effectiveMode === "plan_ahead" ? 600 : 400,
-            borderBottom:
-              effectiveMode === "plan_ahead"
-                ? `2px solid ${PAGE_TEXT.tabActive[scheme]}`
-                : "2px solid transparent",
-            marginBottom: "-2px",
-            color:
-              effectiveMode === "plan_ahead"
-                ? PAGE_TEXT.tabActive[scheme]
-                : PAGE_TEXT.tabInactive[scheme],
-          }}
-        >
-          {t("planner.planAhead")}
-        </button>
-      </div>
-
-      {effectiveMode === "cook_now" && <CookNowForm />}
+        <div className={newForm.screen}>
+          <div className={newForm.head}>
+            <h2 className={newForm.title}>{t("planner.heading")}</h2>
+            {/* Either tab leaves an opened plan for that mode's fresh form,
+                the highlighted one included: the bar's only way out of it. */}
+            <div
+              role="tablist"
+              aria-label={t("form.modes")}
+              className={isMobile ? newForm.modes : `${newForm.modes} ${newForm.modesWide}`}
+            >
+              {(["cook_now", "plan_ahead"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="tab"
+                  aria-selected={effectiveMode === m}
+                  className={newForm.mode}
+                  onClick={() => {
+                    setMode(m);
+                    if (initialPlan != null) onExitPlan?.();
+                  }}
+                >
+                  {t(m === "cook_now" ? "planner.cookNow" : "planner.planAhead")}
+                </button>
+              ))}
+            </div>
+          </div>
+          {effectiveMode === "cook_now" ? <CookNowForm /> : planForm}
+        </div>
       </div>
 
       {(effectiveMode === "plan_ahead" || !showForm) && (<>
-      <div hidden={!showForm}>
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "1rem", marginBottom: "1rem" }}>
-        <label>
-          {t("planner.days")}
-          <input type="number" value={days} onChange={(e) => setDays(Number(e.target.value) || 1)} min={1} max={7} style={{ width: "100%", marginTop: "0.25rem", boxSizing: "border-box" }} />
-        </label>
-
-        {/* The hint sits OUTSIDE the <label>, and the label is bound to the input
-            by htmlFor rather than by wrapping it. A <button> nested inside a
-            <label> makes that label address TWO controls: the browser hands
-            label clicks to the first one, and getByLabelText resolves to the
-            hint instead of the field. Explicit association is the fix, not a
-            test workaround. InfoHint's bubble is absolutely positioned, so
-            opening it shifts nothing (CLS — .claude/rules/frontend.md). */}
-        <div>
-          <span style={hintedLabelRow}>
-            <label htmlFor={mealsPerDayId}>{t("planner.mealsPerDay")}</label>
-            <InfoHint text={t("planner.mealsPerDayHint")} label={t("planner.mealsPerDayHintLabel")} />
-          </span>
-          <input id={mealsPerDayId} type="number" value={mealsPerDay} onChange={(e) => setMealsPerDay(Number(e.target.value) || 1)} min={1} max={5} style={{ width: "100%", marginTop: "0.25rem", boxSizing: "border-box" }} />
-        </div>
-
-        <label>
-          {t("planner.people")}
-          <input type="number" value={peopleCount} onChange={(e) => setPeopleCount(Number(e.target.value) || 1)} min={1} max={10} style={{ width: "100%", marginTop: "0.25rem", boxSizing: "border-box" }} />
-        </label>
-
-        <div style={{ gridColumn: isMobile ? "auto" : "span 2" }}>
-          <EaterPicker choice={eaterChoice} />
-          <DietarySelector
-            dietTypes={dietTypes}
-            allergens={allergens}
-            onToggleDiet={toggleDietType}
-            onToggleAllergen={toggleAllergen}
-          />
-        </div>
-
-        <div style={{ gridColumn: isMobile ? "auto" : "span 2", display: "flex", alignItems: "center", gap: "0.5rem" }}>
-          <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", cursor: "pointer" }}>
-            <input
-              type="checkbox"
-              checked={stockOnly}
-              onChange={(e) => setStockOnly(e.target.checked)}
-            />
-            {t("planner.stockOnly")}
-          </label>
-          <InfoHint text={t("planner.stockOnlyHint")} label={t("planner.stockOnlyHintLabel")} />
-        </div>
-
-        <div style={{ gridColumn: isMobile ? "auto" : "span 2" }}>
-          <span style={hintedLabelRow}>
-            <label htmlFor={tastesId}>{t("planner.tastes")}</label>
-            <InfoHint text={t("planner.tastesHint")} label={t("planner.tastesHintLabel")} />
-          </span>
-          <input id={tastesId} type="text" value={tastePreferences} onChange={(e) => setTastePreferences(e.target.value)} placeholder={t("planner.tastesPlaceholder")} style={{ width: "100%", marginTop: "0.25rem", boxSizing: "border-box" }} />
-          {/* Free text, so it cannot be hard-capped the way the chip inputs are —
-              the user is mid-sentence. Say what the server will do instead, so the
-              truncation is visible rather than silent. Always rendered (never
-              `{over && …}`) so appearing does not shove the fields below it down. */}
-          <div
-            aria-live="polite"
-            style={{ ...MUTED_PAGE_TEXT, marginTop: "0.2rem", fontSize: "0.75rem", minHeight: "1rem" }}
-          >
-            {tasteCount > FIELD_LIMITS.tastePreferences
-              ? t("fields.tastesOverLimit", {
-                  max: String(FIELD_LIMITS.tastePreferences),
-                  count: String(tasteCount),
-                })
-              : ""}
-          </div>
-        </div>
-
-        <div style={{ gridColumn: isMobile ? "auto" : "span 2" }}>
-          <span style={hintedLabelRow}>
-            <label htmlFor={avoidId}>{t("planner.avoid")}</label>
-            <InfoHint text={t("fields.avoidHint")} label={t("fields.avoidHintLabel")} />
-          </span>
-          <IngredientChipInput
-            id={avoidId}
-            values={parseList(avoidIngredients)}
-            onChange={(next) => setAvoidIngredients(next.join(", "))}
-            suggestions={[]}
-            placeholder={t("planner.avoidPlaceholder")}
-            maxItems={FIELD_LIMITS.avoidIngredients}
-          />
-        </div>
-
-        <label style={{ gridColumn: isMobile ? "auto" : "span 2" }}>
-          {t("planner.useUp")}
-          <IngredientChipInput
-            values={ingredientsToUse}
-            onChange={setIngredientsToUse}
-            suggestions={fridgeSuggestions}
-            placeholder={t("planner.useUpPlaceholder")}
-            maxItems={FIELD_LIMITS.ingredientsToUse}
-          />
-        </label>
-
-        <label style={{ gridColumn: isMobile ? "auto" : "span 2", display: "flex", alignItems: "center", gap: "0.5rem", cursor: "pointer" }}>
-          <input
-            type="checkbox"
-            checked={customizeDays}
-            onChange={(e) => setCustomizeDays(e.target.checked)}
-          />
-          {t("planner.customizeDays")}
-          <span style={{ ...MUTED_PAGE_TEXT, fontSize: "0.8rem", marginLeft: "auto" }}>
-            {t("planner.customizeDaysHint")}
-          </span>
-        </label>
-
-        {customizeDays && (
-          <div style={{ gridColumn: isMobile ? "auto" : "span 2", display: "flex", flexDirection: "column", gap: "0.4rem" }}>
-            {Array.from({ length: days }).map((_, dayIdx) => {
-              const layout = dayLayouts[dayIdx] ?? userDefaultLayout;
-              const expanded = expandedDays.has(dayIdx);
-              return (
-                <div
-                  key={dayIdx}
-                  style={{
-                    border: "1px solid #ddd",
-                    borderRadius: "6px",
-                    padding: "0.5rem 0.75rem",
-                    // Explicit light SURFACE, so the fixed #666 labels below (and
-                    // DayLayoutEditor's) are measured against #fcfcfc in both
-                    // themes. `color` is not optional here: without it "Day N"
-                    // and the ▼ caret inherit the adaptive default and go
-                    // white-on-white in dark mode.
-                    backgroundColor: "#fcfcfc",
-                    color: "#111",
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => toggleDayExpanded(dayIdx)}
-                    aria-expanded={expanded}
-                    style={{
-                      display: "flex",
-                      width: "100%",
-                      alignItems: "center",
-                      background: "none",
-                      border: "none",
-                      cursor: "pointer",
-                      padding: 0,
-                      fontSize: "0.95rem",
-                      // A <button> does NOT inherit `color` — with none set it
-                      // uses the UA `buttontext`, and `color-scheme: light dark`
-                      // in index.css makes that WHITE under an OS dark theme.
-                      // So "Day N" and the caret rendered white on the #fcfcfc
-                      // card above (1.03:1) even though the card pins #111.
-                      color: "inherit",
-                    }}
-                  >
-                    <span style={{ marginRight: "0.4rem" }}>{expanded ? "▼" : "▶"}</span>
-                    <strong>{t("planner.day", { n: dayIdx + 1 })}</strong>
-                    {dayDateLabel(startDate, dayIdx, locale) && (
-                      <span style={{ marginLeft: "0.5rem", color: "#666", fontSize: "0.85rem", fontWeight: 400 }}>
-                        {dayDateLabel(startDate, dayIdx, locale)}
-                      </span>
-                    )}
-                    <span style={{ marginLeft: "0.75rem", color: "#666", fontSize: "0.85rem" }}>
-                      {layout.map((mt) => t(`mealType.${mt}` as const)).join(" · ")}
-                    </span>
-                  </button>
-                  {expanded && (
-                    <div style={{ marginTop: "0.5rem" }}>
-                      <DayLayoutEditor
-                        value={layout}
-                        onChange={(next) => setDayLayoutAt(dayIdx, next)}
-                        ariaLabel={t("planner.dayLayoutLabel", { n: dayIdx + 1 })}
-                      />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Start date — Day 1 maps to this real-world date. No explicit text
-          colour on the label so it stays legible in both themes (it sits on the
-          adaptive page background, not an explicit surface). */}
-      <div style={{ marginBottom: "1rem", display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
-        <label htmlFor="plan-start-date" style={{ fontSize: "1rem" }}>
-          {t("planner.startDate")}
-        </label>
-        <input
-          id="plan-start-date"
-          type="date"
-          value={startDate}
-          onChange={(e) => setStartDate(e.target.value)}
-          style={{ padding: "0.35rem 0.5rem", fontSize: "1rem" }}
-        />
-      </div>
-
-      <HealthConsentCheckbox active={needsConsent} />
-      <button
-        onClick={handleGenerate}
-        disabled={generatePlanMutation.isPending || (needsConsent && !healthConsent)}
-        style={{ padding: "0.5rem 2rem", fontSize: "1.1rem" }}
-      >
-        {generatePlanMutation.isPending ? t("planner.generating") : t("planner.generate")}
-      </button>
-
-      {/* Same adaptive-background problem as the tabs, and worse: plain `red`
-          is 4.00:1 on white and 3.88:1 on #242424 — below AA in BOTH themes. */}
-      {generatePlanMutation.isError && (
-        <div
-          style={{
-            color: PAGE_TEXT.error[scheme],
-            marginTop: "1rem",
-            padding: "1rem",
-            border: `1px solid ${PAGE_TEXT.error[scheme]}`,
-          }}
-        >
-          <strong>{t("planner.errorPrefix")}</strong>{" "}
-          {generatePlanMutation.error?.message}
-        </div>
-      )}
-      </div>
-
       {/* Plan Render Output: a confirmed plan is Today's day view (PlanDay),
           a draft its review (PlanDraft), both on the page ground. */}
       {currentPlan && (

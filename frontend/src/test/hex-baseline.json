@@ -1,7 +1,7 @@
 {
   "components/AuthBar.tsx": 8,
   "components/ConfirmDialog.tsx": 8,
-  "components/CookNowForm.tsx": 17,
+  "components/CookNowForm.tsx": 16,
   "components/CookbookModal.tsx": 53,
   "components/DayLayoutEditor.tsx": 13,
   "components/DemoBanner.tsx": 1,
@@ -21,7 +21,7 @@
   "components/IngredientChipInput.tsx": 8,
   "components/InviteRegisterModal.tsx": 13,
   "components/LanguageSwitcher.tsx": 3,
-  "components/MealPlanner.tsx": 14,
+  "components/MealPlanner.tsx": 12,
   "components/OnboardingModal.tsx": 12,
   "components/PantryStaples.tsx": 14,
   "components/PlanCalendar.tsx": 32,

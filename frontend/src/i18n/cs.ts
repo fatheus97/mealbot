@@ -499,16 +499,31 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   // ─── Meal planner ─────────────────────────────────────────────────────────
   "planner.cookNow": "Uvařit hned",
+  "planner.intro": "Jídla na několik dní a nákupní seznam k nim.",
+  "form.modes": "Co chcete udělat",
+  "form.fewerDays": "Méně dní",
+  "form.moreDays": "Více dní",
+  "form.fewerMeals": "Méně jídel denně",
+  "form.moreMeals": "Více jídel denně",
+  "form.fewerPeople": "Méně osob",
+  "form.morePeople": "Více osob",
+  "form.dietTitle": "Dieta a alergeny",
+  "form.dietNone": "Nic nevybráno",
+  "form.dietEdit": "Upravit",
+  "form.dietEditLabel": "Upravit dietu a alergeny",
+  "form.more": "Další přání",
+  "form.moreCook": "chutě, čemu se vyhnout, poznámka",
+  "form.morePlan": "chutě, čemu se vyhnout",
   "planner.planAhead": "Naplánovat dopředu",
-  "planner.days": "Počet dní:",
-  "planner.mealsPerDay": "Jídel denně:",
-  "planner.people": "Počet osob:",
+  "planner.days": "Počet dní",
+  "planner.mealsPerDay": "Jídel denně",
+  "planner.people": "Počet osob",
   "planner.stockOnly": "Použít jen suroviny ze zásob (bez nákupu)",
-  "planner.tastes": "Chuťové preference (oddělené čárkou):",
+  "planner.tastes": "Chuťové preference (oddělené čárkou)",
   "planner.tastesPlaceholder": "např. pikantní, slané, asijské",
-  "planner.avoid": "Suroviny, kterým se vyhnout:",
+  "planner.avoid": "Suroviny, kterým se vyhnout",
   "planner.avoidPlaceholder": "Napište surovinu a stiskněte Enter",
-  "planner.useUp": "Suroviny ke spotřebování (jen pro toto generování):",
+  "planner.useUp": "Suroviny ke spotřebování (jen pro toto generování)",
   "planner.useUpPlaceholder": "Napište surovinu a stiskněte Enter (položky z lednice se napovídají)",
   "planner.customizeDays": "Upravit typy jídel pro jednotlivé dny",
   // Info hints (ROADMAP U-9). Vykání ("dostanete", "vaše") jako ve zbytku aplikace.
@@ -1162,7 +1177,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cookbook.addLabel": "Přidat do kuchařky",
 
   // ─── Planner heading ──────────────────────────────────────────────────────
-  "planner.heading": "Plánovač jídel",
+  "planner.heading": "Nové jídlo",
 
   // ─── Planner: an edit the allergen check could not run on ─────────────────
   "planner.editUncheckedHeadline": "Tato úprava nebyla zkontrolována na alergie.",

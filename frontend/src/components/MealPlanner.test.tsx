@@ -9,15 +9,19 @@ import { CookTimerProvider } from '../contexts/CookTimerContext';
 import { usePreferencesStore, DEFAULT_PREFERENCES } from '../store/usePreferencesStore';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { dayTitleLabel, todayISO, addDaysISO } from '../utils/planDates';
-import { setColorScheme, setMobileViewport } from '../test/media';
-import { PAGE_TEXT } from '../constants/theme';
+import { setMobileViewport } from '../test/media';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import newForm from './NewForm.module.css';
 import type { ReactNode } from 'react';
 
-/** jsdom normalises `style.color` to `rgb(r, g, b)`, so compare in that form
- *  rather than asserting a hex that will never match. */
-function hexToRgb(hex: string): string {
-  const int = parseInt(hex.slice(1), 16);
-  return `rgb(${(int >> 16) & 255}, ${(int >> 8) & 255}, ${int & 255})`;
+/** The fields' widths include their border and padding (#10: a full-width
+ *  field ran past the container's right edge on a phone). jsdom applies no
+ *  module CSS, so the rule is read from the module itself. */
+function moduleRule(selector: string): string {
+  const css = readFileSync(resolve(process.cwd(), 'src/components/NewForm.module.css'), 'utf-8');
+  const start = css.indexOf(`${selector} {`);
+  return start < 0 ? '' : css.slice(start, css.indexOf('}', start));
 }
 
 vi.mock('../api', () => ({
@@ -99,49 +103,22 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, 'clipboard');
 });
 
-describe('MealPlanner mode-tab colours follow the OS colour scheme', () => {
-  // The tabs sit on the adaptive page background (index.css: #ffffff light,
-  // #242424 dark) with no surface of their own, and inline styles can't reach
-  // `@media (prefers-color-scheme)`. Shipped at 2.05:1 (inactive) and 3.00:1
-  // (active) in dark mode. jsdom can't measure a ratio, so assert the branch —
-  // the ratios themselves are pinned in test/contrast.test.ts.
-  const tabColors = () => ({
-    active: screen.getByRole('tab', { name: 'Plan Ahead' }).style.color,
-    inactive: screen.getByRole('tab', { name: 'Cook Now' }).style.color,
-  });
-
-  function renderPlanAhead() {
+describe('MealPlanner mode switch', () => {
+  // On the page ground, outlined, the chosen mode in the ink fill (Q64). The
+  // colours are module tokens now, so nothing inline can stay on one scheme.
+  it('marks the chosen mode and paints it from the module', () => {
     loginUser();
     usePreferencesStore.setState({ mode: 'plan_ahead' });
     render(<MealPlanner />, { wrapper: createWrapper() });
-  }
-
-  it('uses the light-surface colours when the OS asks for light', () => {
-    setColorScheme('light');
-    renderPlanAhead();
-    expect(tabColors()).toEqual({
-      active: hexToRgb(PAGE_TEXT.tabActive.light),
-      inactive: hexToRgb(PAGE_TEXT.tabInactive.light),
-    });
-  });
-
-  it('uses the dark-surface colours when the OS asks for dark', () => {
-    setColorScheme('dark');
-    renderPlanAhead();
-    expect(tabColors()).toEqual({
-      active: hexToRgb(PAGE_TEXT.tabActive.dark),
-      inactive: hexToRgb(PAGE_TEXT.tabInactive.dark),
-    });
-  });
-
-  it('carries the theme through to the active tab underline', () => {
-    setColorScheme('dark');
-    renderPlanAhead();
-    // The underline is the same accent; leaving it on the light blue would put
-    // a 3:1 rule under a 6:1 label.
-    expect(screen.getByRole('tab', { name: 'Plan Ahead' }).style.borderBottom).toContain(
-      hexToRgb(PAGE_TEXT.tabActive.dark),
-    );
+    const plan = screen.getByRole('tab', { name: 'Plan Ahead' });
+    const cook = screen.getByRole('tab', { name: 'Cook Now' });
+    expect(plan).toHaveAttribute('aria-selected', 'true');
+    expect(cook).toHaveAttribute('aria-selected', 'false');
+    for (const tab of [plan, cook]) {
+      expect(tab).toHaveClass(newForm.mode);
+      expect(tab.getAttribute('style')).toBeNull();
+    }
+    expect(screen.getByRole('tablist', { name: 'What would you like to do' })).toBeInTheDocument();
   });
 });
 
@@ -184,11 +161,12 @@ describe('MealPlanner taste-preference cap', () => {
     renderWithTastes('spicy');
     // The container is always in the DOM (empty), never `{over && <div/>}` —
     // mounting it on demand is the CLS trap in .claude/rules/frontend.md.
-    const input = screen.getByLabelText('Taste Preferences (comma separated):');
+    const input = screen.getByLabelText('Taste preferences (comma separated)');
     const hint = input.nextElementSibling as HTMLElement;
     expect(hint).toBeTruthy();
     expect(hint.textContent).toBe('');
-    expect(hint.style.minHeight).toBe('1rem');
+    expect(hint).toHaveClass(newForm.limit);
+    expect(moduleRule('.limit')).toMatch(/min-height: \d+px/);
   });
 });
 
@@ -202,31 +180,27 @@ describe('MealPlanner', () => {
     loginUser();
     render(<MealPlanner />, { wrapper: createWrapper() });
 
-    expect(screen.getByText('Meal Planner')).toBeInTheDocument();
-    expect(screen.getByText('Days to plan:')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'New meal' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Days to plan')).toBeInTheDocument();
+    expect(screen.getByText('Diets and allergies')).toBeInTheDocument();
     expect(screen.getByText('Diets (combine any)')).toBeInTheDocument();
     expect(screen.getByText('Allergies to avoid')).toBeInTheDocument();
-    expect(screen.getByText('Meals per day:')).toBeInTheDocument();
-    expect(screen.getByText('People count:')).toBeInTheDocument();
+    expect(screen.getByLabelText('Meals per day')).toBeInTheDocument();
+    expect(screen.getByLabelText('People')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /generate plan/i })).toBeInTheDocument();
   });
 
   it('keeps full-width fields inside their container on narrow screens (#10)', () => {
-    // These fields are `width: "100%"` under the default content-box model, so
-    // their own border/padding pushed them past the container's right edge on
-    // mobile. border-box makes width:100% inclusive of border/padding instead.
     loginUser();
     render(<MealPlanner />, { wrapper: createWrapper() });
 
-    const fields = [
-      screen.getByLabelText('Days to plan:'),
-      screen.getByLabelText('Meals per day:'),
-      screen.getByLabelText('People count:'),
-      screen.getByLabelText('Taste Preferences (comma separated):'),
-    ];
-    for (const field of fields) {
-      expect(getComputedStyle(field).boxSizing).toBe('border-box');
+    for (const label of ['Days to plan', 'Meals per day', 'People']) {
+      expect(screen.getByLabelText(label)).toHaveClass(newForm.count);
     }
+    expect(screen.getByLabelText('Taste preferences (comma separated)')).toHaveClass(newForm.field);
+    expect(screen.getByLabelText('Start date')).toHaveClass(newForm.field);
+    expect(moduleRule('.count')).toContain('box-sizing: border-box');
+    expect(moduleRule('.field')).toContain('box-sizing: border-box');
   });
 
   it('disables generate button while pending', async () => {
@@ -767,6 +741,47 @@ describe('MealPlanner', () => {
       expect(body.avoid_ingredients).toEqual(['cilantro']);
     } finally {
       usePreferencesStore.setState({ avoidIngredients: '' });
+    }
+  });
+
+  it('steps the people count, and only that, into the generate request', async () => {
+    // Each count is its own stepper; a + wired to the wrong setter would move
+    // another count and still look like it worked.
+    loginUser();
+    mockedAuthFetch.mockReset();
+    usePreferencesStore.setState({ days: 3, peopleCount: 2 });
+
+    const planResponse = { plan_id: 7, start_date: null, days: [{ meals: [] }], shopping_list: [] };
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return Promise.resolve(okEmpty());
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(planResponse),
+      } as unknown as Response);
+    });
+
+    try {
+      const user = userEvent.setup();
+      render(<MealPlanner />, { wrapper: createWrapper() });
+
+      await user.click(screen.getByRole('button', { name: 'More people' }));
+      expect(screen.getByLabelText('People')).toHaveValue(3);
+      expect(screen.getByLabelText('Days to plan')).toHaveValue(3);
+
+      await user.click(screen.getByRole('button', { name: /generate plan/i }));
+      const isGenerateCall = (call: unknown[]) =>
+        typeof call[0] === 'string' && call[0].startsWith('/plan?');
+      await waitFor(() =>
+        expect(mockedAuthFetch.mock.calls.some(isGenerateCall)).toBe(true),
+      );
+
+      const generateCall = mockedAuthFetch.mock.calls.find(isGenerateCall);
+      expect(generateCall?.[0]).toMatch(/^\/plan\?days=3\b/);
+      const body = JSON.parse(generateCall?.[1]?.body ?? 'null') as { people_count?: unknown };
+      expect(body.people_count).toBe(3);
+    } finally {
+      usePreferencesStore.setState({ days: 3, peopleCount: 2 });
     }
   });
 
@@ -1691,7 +1706,7 @@ describe('MealPlanner info hints (U-9)', () => {
     render(<MealPlanner />, { wrapper: createWrapper() });
     // Bound by htmlFor, so the label still names exactly one control: the chip
     // input, not the hint button next to it.
-    expect(screen.getByLabelText('Ingredients to Avoid:')).toBe(
+    expect(screen.getByLabelText('Ingredients to avoid')).toBe(
       screen.getByPlaceholderText(/to avoid and press enter/i),
     );
     await user.click(screen.getByRole('button', { name: 'About the avoid list' }));

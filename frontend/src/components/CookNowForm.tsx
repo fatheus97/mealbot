@@ -1,9 +1,7 @@
-import { useId, useMemo, useState, type CSSProperties } from "react";
+import { useId, useMemo, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useReopenTarget } from "../contexts/CookTimerContext";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { usePrefersDark } from "../hooks/usePrefersDark";
-import { PAGE_TEXT, MUTED_PAGE_TEXT } from "../constants/theme";
 import {
   useFridge,
   useGenerateRecipe,
@@ -23,7 +21,9 @@ import {
   MEAL_TYPES,
   type MealType,
 } from "../constants/mealTypes";
-import { DietarySelector } from "./DietarySelector";
+import { DietChoice, MoreWishes, Stepper, SwitchRow } from "./NewFormParts";
+import ui from "../theme/ui.module.css";
+import newForm from "./NewForm.module.css";
 import { EaterPicker } from "./EaterPicker";
 import { useEaterChoice } from "../hooks/useEaterChoice";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
@@ -42,29 +42,21 @@ import type {
 // once a cook succeeds.
 const COOKNOW_COOK_KEY = "cookmode:cooknow";
 
-// A field label with its InfoHint beside it (same shape as MealPlanner's).
-const hintedLabelRow: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: "0.35rem",
-};
-
 // Cook Now: one-shot single-recipe generator. The saved recipe carries its
 // full PlannedMeal through /recipe/cook so the server doesn't re-invoke the
 // LLM on the cook action — it just persists + debits fridge + marks cooked.
 export function CookNowForm() {
   const { t, tn } = useI18n();
-  // The avoid field's label binds by htmlFor: its InfoHint must sit OUTSIDE the
-  // <label>, or the label would address two controls (see MealPlanner).
+  // Fields whose label is not their parent bind by htmlFor.
   const avoidId = useId();
+  const mealTypeId = useId();
+  const tastesId = useId();
+  const noteId = useId();
   const mealTypeLabel = useMealTypeLabel();
   const { userId, healthConsent } = useAuth();
   // Shared households: who this recipe is for (EaterPicker).
   const eaterChoice = useEaterChoice();
   const isMobile = useIsMobile();
-  // The intro line and the generate-failure alert sit on the ADAPTIVE page
-  // background — this form pins no surface of its own until the recipe card.
-  const scheme = usePrefersDark() ? "dark" : "light";
   const { data: fridgeItems } = useFridge(userId);
   const generateMutation = useGenerateRecipe();
   const cookMutation = useCookRecipe();
@@ -239,43 +231,55 @@ export function CookNowForm() {
   const favoritePending = favoriteRecipeMutation.isPending || removeFromCookbookMutation.isPending;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-      {/* #555 was 2.08:1 on the #242424 index.css paints in dark mode (7.46:1
-          light). `inherit` + opacity dims the adaptive default instead, so it
-          cannot invert with the scheme. */}
-      <p style={{ ...MUTED_PAGE_TEXT, margin: 0 }}>
-        {t("cookNow.intro")}
-      </p>
+    <div className={newForm.screen}>
+      <p className={newForm.intro}>{t("cookNow.intro")}</p>
 
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "1rem" }}>
-        <label>
-          {t("cookNow.mealType")}
-          <select
-            value={mealType}
-            onChange={(e) => setMealType(e.target.value as MealType)}
-            style={{ width: "100%", marginTop: "0.25rem", padding: "0.4rem", boxSizing: "border-box" }}
-          >
-            {MEAL_TYPES.map((mt) => (
-              <option key={mt} value={mt}>{t(`mealType.${mt}` as const)}</option>
-            ))}
-          </select>
-        </label>
-
-        <label>
-          {t("cookNow.people")}
-          <input
-            type="number"
+      <div className={isMobile ? newForm.fields : `${newForm.fields} ${newForm.panel}`}>
+        <div className={newForm.column}>
+          <div className={newForm.row}>
+            <label htmlFor={mealTypeId} className={newForm.rowLabel}>
+              {t("cookNow.mealType")}
+            </label>
+            <select
+              id={mealTypeId}
+              className={`${newForm.field} ${newForm.inline}`}
+              value={mealType}
+              onChange={(e) => setMealType(e.target.value as MealType)}
+            >
+              {MEAL_TYPES.map((mt) => (
+                <option key={mt} value={mt}>{t(`mealType.${mt}` as const)}</option>
+              ))}
+            </select>
+          </div>
+          <Stepper
+            label={t("cookNow.people")}
             value={peopleCount}
-            onChange={(e) => setPeopleCount(Number(e.target.value) || 1)}
             min={1}
             max={10}
-            style={{ width: "100%", marginTop: "0.25rem", padding: "0.4rem", boxSizing: "border-box" }}
+            onChange={setPeopleCount}
+            fewerLabel={t("form.fewerPeople")}
+            moreLabel={t("form.morePeople")}
           />
-        </label>
+          {eaterChoice.members.length > 1 && (
+            <div className={newForm.block}>
+              <EaterPicker choice={eaterChoice} />
+            </div>
+          )}
+        </div>
 
-        <div style={{ gridColumn: isMobile ? "auto" : "span 2" }}>
-          <EaterPicker choice={eaterChoice} />
-          <DietarySelector
+        <div className={newForm.column}>
+          <label className={newForm.block}>
+            <span className={newForm.label}>{t("cookNow.feature")}</span>
+            <IngredientChipInput
+              values={ingredientsToUse}
+              onChange={setIngredientsToUse}
+              suggestions={fridgeSuggestions}
+              placeholder={t("cookNow.featurePlaceholder")}
+              maxItems={FIELD_LIMITS.ingredientsToUse}
+            />
+          </label>
+          <SwitchRow label={t("cookNow.stockOnly")} checked={stockOnly} onChange={setStockOnly} />
+          <DietChoice
             dietTypes={dietTypes}
             allergens={allergens}
             onToggleDiet={(d) =>
@@ -289,115 +293,76 @@ export function CookNowForm() {
               )
             }
           />
+          <MoreWishes summary={t("form.moreCook")}>
+            <div className={newForm.block}>
+              <label htmlFor={tastesId} className={newForm.label}>{t("cookNow.tastes")}</label>
+              <input
+                id={tastesId}
+                type="text"
+                className={newForm.field}
+                value={tastePreferences}
+                onChange={(e) => setTastePreferences(e.target.value)}
+                placeholder={t("cookNow.tastesPlaceholder")}
+              />
+              {/* See MealPlanner: free text can't be hard-capped, so state what
+                  the server will do. Always rendered so it shifts nothing. */}
+              <div aria-live="polite" className={`${newForm.note} ${newForm.limit}`}>
+                {tasteCount > FIELD_LIMITS.tastePreferences
+                  ? t("fields.tastesOverLimit", {
+                      max: String(FIELD_LIMITS.tastePreferences),
+                      count: String(tasteCount),
+                    })
+                  : ""}
+              </div>
+            </div>
+            {/* The avoid label binds by htmlFor: its InfoHint must sit OUTSIDE
+                the <label>, or the label would address two controls. */}
+            <div className={newForm.block}>
+              <span className={newForm.label}>
+                <label htmlFor={avoidId}>{t("cookNow.avoid")}</label>
+                <InfoHint text={t("fields.avoidHint")} label={t("fields.avoidHintLabel")} />
+              </span>
+              <IngredientChipInput
+                id={avoidId}
+                values={avoidIngredients}
+                onChange={setAvoidIngredients}
+                suggestions={[]}
+                placeholder={t("cookNow.avoidPlaceholder")}
+                maxItems={FIELD_LIMITS.avoidIngredients}
+              />
+            </div>
+            <div className={newForm.block}>
+              <label htmlFor={noteId} className={newForm.label}>{t("cookNow.note")}</label>
+              <input
+                id={noteId}
+                type="text"
+                className={newForm.field}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={t("cookNow.notePlaceholder")}
+                maxLength={200}
+              />
+            </div>
+          </MoreWishes>
         </div>
-
-        <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-          <input
-            type="checkbox"
-            checked={stockOnly}
-            onChange={(e) => setStockOnly(e.target.checked)}
-          />
-          {t("cookNow.stockOnly")}
-        </label>
-
-        <label style={{ gridColumn: isMobile ? "auto" : "span 2" }}>
-          {t("cookNow.tastes")}
-          <input
-            type="text"
-            value={tastePreferences}
-            onChange={(e) => setTastePreferences(e.target.value)}
-            placeholder={t("cookNow.tastesPlaceholder")}
-            style={{ width: "100%", marginTop: "0.25rem", padding: "0.4rem", boxSizing: "border-box" }}
-          />
-          {/* See MealPlanner: free text can't be hard-capped, so state what the
-              server will do. Always rendered so it can't shift the fields below. */}
-          <div
-            aria-live="polite"
-            style={{ ...MUTED_PAGE_TEXT, marginTop: "0.2rem", fontSize: "0.75rem", minHeight: "1rem" }}
-          >
-            {tasteCount > FIELD_LIMITS.tastePreferences
-              ? t("fields.tastesOverLimit", {
-                  max: String(FIELD_LIMITS.tastePreferences),
-                  count: String(tasteCount),
-                })
-              : ""}
-          </div>
-        </label>
-
-        <div style={{ gridColumn: isMobile ? "auto" : "span 2" }}>
-          <span style={hintedLabelRow}>
-            <label htmlFor={avoidId}>{t("cookNow.avoid")}</label>
-            <InfoHint text={t("fields.avoidHint")} label={t("fields.avoidHintLabel")} />
-          </span>
-          <IngredientChipInput
-            id={avoidId}
-            values={avoidIngredients}
-            onChange={setAvoidIngredients}
-            suggestions={[]}
-            placeholder={t("cookNow.avoidPlaceholder")}
-            maxItems={FIELD_LIMITS.avoidIngredients}
-          />
-        </div>
-
-        <label style={{ gridColumn: isMobile ? "auto" : "span 2" }}>
-          {t("cookNow.feature")}
-          <IngredientChipInput
-            values={ingredientsToUse}
-            onChange={setIngredientsToUse}
-            suggestions={fridgeSuggestions}
-            placeholder={t("cookNow.featurePlaceholder")}
-            maxItems={FIELD_LIMITS.ingredientsToUse}
-          />
-        </label>
-
-        <label style={{ gridColumn: isMobile ? "auto" : "span 2" }}>
-          {t("cookNow.note")}
-          <input
-            type="text"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder={t("cookNow.notePlaceholder")}
-            maxLength={200}
-            style={{ width: "100%", marginTop: "0.25rem", padding: "0.4rem", boxSizing: "border-box" }}
-          />
-        </label>
       </div>
 
-      <HealthConsentCheckbox active={needsConsent} id="health-consent-cook" />
-      <button
-        type="button"
-        onClick={handleGenerate}
-        disabled={generateMutation.isPending || (needsConsent && !healthConsent)}
-        style={{
-          alignSelf: "flex-start",
-          padding: "0.5rem 1.5rem",
-          fontSize: "1rem",
-          backgroundColor: "#2563eb",
-          color: "white",
-          border: "none",
-          borderRadius: "6px",
-          cursor: generateMutation.isPending ? "not-allowed" : "pointer",
-        }}
-      >
-        {generateMutation.isPending ? t("cookNow.generating") : t("cookNow.generate")}
-      </button>
-
-      {/* On the adaptive background, unlike the cook-failure alert further down
-          which lives inside the recipe card's pinned #f9fafb (6.20:1).
-          #b91c1c was 2.40:1 here in dark mode. */}
-      {generateMutation.isError && (
-        <div
-          role="alert"
-          style={{
-            color: PAGE_TEXT.error[scheme],
-            border: `1px solid ${PAGE_TEXT.error[scheme]}`,
-            padding: "0.5rem",
-            borderRadius: "4px",
-          }}
+      <div className={newForm.footer}>
+        <HealthConsentCheckbox active={needsConsent} id="health-consent-cook" />
+        <button
+          type="button"
+          onClick={handleGenerate}
+          disabled={generateMutation.isPending || (needsConsent && !healthConsent)}
+          className={isMobile ? `${ui.primary} ${ui.tall} ${newForm.wide}` : ui.primary}
         >
-          {generateMutation.error?.message ?? t("cookNow.generateFailed")}
-        </div>
-      )}
+          {generateMutation.isPending ? t("cookNow.generating") : t("cookNow.generate")}
+        </button>
+        {generateMutation.isError && (
+          <div role="alert" className={ui.alert}>
+            {generateMutation.error?.message ?? t("cookNow.generateFailed")}
+          </div>
+        )}
+      </div>
 
       {recipe && (
         <div
