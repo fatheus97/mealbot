@@ -5,6 +5,7 @@ import { PlanDay } from "./PlanDay";
 import { setMobileViewport } from "../test/media";
 import { addDaysISO, dayTitleLabel, todayISO } from "../utils/planDates";
 import type { MealPlanResponse } from "../types";
+import ui from "../theme/ui.module.css";
 
 const meal = (name: string, meal_type: string) => ({ name, meal_type, ingredients: [], steps: [] });
 
@@ -26,7 +27,14 @@ function renderDay(plan: MealPlanResponse, { cooked = [] as string[], menu = tru
       isFinished={false}
       isCooked={(d, m) => cooked.includes(`${d}-${m}`)}
       renderMeal={(d, m) => <p>{plan.days[d].meals[m].name} recipe</p>}
-      menu={menu ? <button type="button">Finish Plan</button> : undefined}
+      menu={
+        menu ? (
+          <>
+            <button type="button" className={ui.menuItem}>Finish Plan</button>
+            <button type="button" aria-label="About finishing">i</button>
+          </>
+        ) : undefined
+      }
     />,
   );
 }
@@ -106,6 +114,30 @@ describe("PlanDay on a desktop", () => {
     renderDay(planFrom(null));
     const menu = screen.getByLabelText("Plan actions").closest("details")!;
     expect(within(menu).getByRole("button", { name: "Finish Plan" })).toBeInTheDocument();
+  });
+
+  it("closes the menu like a menu: Escape, a click elsewhere, or an action", async () => {
+    const user = userEvent.setup();
+    renderDay(planFrom(null));
+    const toggle = screen.getByLabelText("Plan actions");
+    const menu = toggle.closest("details")!;
+
+    await user.click(toggle);
+    expect(menu.open).toBe(true);
+    await user.keyboard("{Escape}");
+    expect(menu.open).toBe(false);
+    expect(toggle).toHaveFocus();
+
+    await user.click(toggle);
+    // The "i" hint explains an action; reading it must not close the menu.
+    await user.click(screen.getByRole("button", { name: "About finishing" }));
+    expect(menu.open).toBe(true);
+    await user.click(screen.getByRole("heading", { name: "Day 1" }));
+    expect(menu.open).toBe(false);
+
+    await user.click(toggle);
+    await user.click(screen.getByRole("button", { name: "Finish Plan" }));
+    expect(menu.open).toBe(false);
   });
 });
 

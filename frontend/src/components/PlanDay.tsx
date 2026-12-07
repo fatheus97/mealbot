@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useI18n, useMealTypeLabel } from "../i18n";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { cameFrom, navigate, useView } from "../navigation/view";
@@ -39,6 +39,33 @@ export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu
   const [meal, setMeal] = useState(0);
   const meals = plan.days[day]?.meals ?? [];
   const recipeOpen = !isMobile || view === "recipe";
+  const menuRef = useRef<HTMLDetailsElement>(null);
+
+  // <details> opens and closes itself but, unlike a menu, stays open on a
+  // click elsewhere or Escape. Escape hands focus back to the ⋯ button.
+  useEffect(() => {
+    const close = (event: PointerEvent | KeyboardEvent) => {
+      const menu = menuRef.current;
+      if (!menu?.open) return;
+      if (event instanceof KeyboardEvent) {
+        if (event.key !== "Escape") return;
+        menu.open = false;
+        menu.querySelector("summary")?.focus();
+      } else if (!menu.contains(event.target as Node)) {
+        menu.open = false;
+      }
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, []);
+  // Choosing an action closes the menu; an "i" hint inside it does not.
+  const closeAfterAction = (event: ReactMouseEvent) => {
+    if ((event.target as Element).closest(`.${ui.menuItem}`) && menuRef.current) menuRef.current.open = false;
+  };
 
   const goToDay = (next: number) => {
     setDay(next);
@@ -121,11 +148,13 @@ export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu
               <span aria-hidden="true">›</span>
             </button>
             {menu && (
-              <details className={ui.menu}>
+              <details ref={menuRef} className={ui.menu}>
                 <summary aria-label={t("today.menu")} className={ui.iconButton}>
                   <span aria-hidden="true">⋯</span>
                 </summary>
-                <div className={ui.menuPanel}>{menu}</div>
+                <div className={ui.menuPanel} onClick={closeAfterAction}>
+                  {menu}
+                </div>
               </details>
             )}
           </div>
