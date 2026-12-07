@@ -1456,7 +1456,12 @@ describe('the fridge in the new look', () => {
     expect(list).not.toBeVisible();
     expect(sheet).toMatch(/\.screen\[hidden\] \{\s*display: none;/);
 
-    await user.click(screen.getByRole('button', { name: 'Back to the fridge' }));
+    // The step back lands a task later. Until then the list stays hidden: on
+    // a phone the bars come back only with the view, and a list drawn
+    // without them would jump down when they do.
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the fridge' }));
+    expect(window.location.pathname).toBe('/app/fridge/item');
+    expect(list).not.toBeVisible();
     await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
     expect(list).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Edit ingredient' })).toBeNull();
@@ -1465,16 +1470,39 @@ describe('the fridge in the new look', () => {
 
   it('leaves the editor unsaved on the system Back', async () => {
     const { user } = await show();
+    // Marks the list's own entry, to tell it from a rewritten copy of it.
+    window.history.replaceState({ mark: 'list' }, '', '/app/fridge');
     await user.click(screen.getByRole('button', { name: 'Edit Milk, 500 g' }));
     await user.type(screen.getByLabelText('Name'), ' drink');
     act(() => window.history.back());
     await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
     expect(screen.queryByRole('heading', { name: 'Edit ingredient' })).toBeNull();
     expect(mockedAuthFetch.mock.calls.filter((c) => c[1]?.method === 'PUT')).toHaveLength(0);
-    // Forward again finds nothing to edit, so it is the list.
+
+    // Forward lands on the editor's entry with nothing to edit. It steps back
+    // to the list's entry rather than rewriting itself into a second one,
+    // which would leave a Back that does nothing.
+    const forwarded = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
     act(() => window.history.forward());
-    await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
+    await act(async () => {
+      await forwarded;
+    });
+    await waitFor(() => expect(window.history.state).toEqual({ mark: 'list' }));
+    expect(window.location.pathname).toBe('/app/fridge');
     expect(screen.queryByRole('heading', { name: 'Edit ingredient' })).toBeNull();
+  });
+
+  it('closes the remove question with the editor on the system Back, and the focus goes to the row', async () => {
+    const { user } = await show();
+    const row = screen.getByRole('button', { name: 'Edit Milk, 500 g' });
+    await user.click(row);
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    act(() => window.history.back());
+    await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit Milk, 500 g' })).toBeVisible();
+    expect(row).toHaveFocus();
   });
 
   it('sends a reload of the editor to the list', async () => {
@@ -1566,17 +1594,29 @@ describe('the fridge in the new look', () => {
     expect(screen.getByRole('button', { name: 'Add ingredient' })).not.toHaveClass(ui.tall);
   });
 
-  it('shows a failed save last, after Add, so it pushes nothing down', async () => {
-    const { user } = await show([{ name: 'Milk', quantity_grams: 500, need_to_use: false }]);
-    mockedAuthFetch.mockResolvedValue({ ok: false, status: 500, headers: new Headers(), json: () => Promise.resolve({}) });
-    await user.click(screen.getByRole('button', { name: 'Remove' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
+  it('says a failed save floating over whichever screen is up, the editor included', async () => {
+    const { user } = await show();
+    // The save is still on its way when the next editor opens.
+    let fail = () => {};
+    mockedAuthFetch.mockImplementation((_path: string, opts?: { method?: string }) =>
+      opts?.method === 'PUT'
+        ? new Promise((resolve) => {
+            fail = () => resolve({ ok: false, status: 500, headers: new Headers(), json: () => Promise.resolve({}) });
+          })
+        : Promise.resolve({ ok: true, status: 200, headers: new Headers({ 'X-Fridge-Version': '1:4' }), json: () => Promise.resolve(FOOD) }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Edit Milk, 500 g' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
+    await user.click(screen.getByRole('button', { name: 'Add ingredient' }));
+    expect(screen.getByRole('heading', { name: 'Add ingredient' })).toBeInTheDocument();
+
+    await act(async () => fail());
     const notice = await screen.findByText(/failed to save/i);
-    expect(notice).toHaveClass(ui.alert);
-    expect(notice).toHaveAttribute('role', 'alert');
-    expect(notice.parentElement).toHaveClass(styles.footer);
-    expect(notice.parentElement?.lastElementChild).toBe(notice);
-    expect(notice.previousElementSibling).toBe(screen.getByRole('button', { name: 'Add ingredient' }));
+    expect(notice).toBeVisible();
+    expect(notice.closest('[role="alert"]')).not.toBeNull();
+    // Out of the list (hidden under the editor), so it pushes nothing down.
+    expect(notice.closest('section')).toBeNull();
   });
 
   it('shows no count and no sort on an empty fridge', async () => {

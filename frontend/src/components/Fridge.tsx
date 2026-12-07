@@ -408,13 +408,28 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
   const [shownView, setShownView] = useState(view);
   if (view !== shownView) {
     setShownView(view);
-    if (view !== "fridgeItem" && modalState !== null) setModalState(null);
+    if (view !== "fridgeItem" && modalState !== null) {
+      setModalState(null);
+      // A remove question asked from the editor goes with it: the list was
+      // hidden, so the editor is the only place one could come from.
+      setPendingRemoval(null);
+      setWasteAnswer(null);
+    }
   }
 
   useEffect(() => {
-    if (view !== "fridgeItem") leavingEditor.current = false;
-    // A reload of the editor's path, or a link to it, has no item to show.
-    else if (modalState === null && !leavingEditor.current) navigate("fridge", { replace: true });
+    if (view !== "fridgeItem") {
+      leavingEditor.current = false;
+      return;
+    }
+    if (modalState !== null || leavingEditor.current) return;
+    // The editor's path with no item to show: Forward onto it, a reload, or a
+    // link. When the app pushed it, the list is the entry behind it, so step
+    // back; rewriting it would leave two list entries and a Back that does
+    // nothing. A link has nothing behind it in the app, so it becomes the list.
+    leavingEditor.current = true;
+    if (cameFrom() !== null) window.history.back();
+    else navigate("fridge", { replace: true });
   }, [view, modalState]);
 
   // Back on the list, the focus goes where it was: the row or Add that opened
@@ -422,12 +437,13 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
   // ponytail: a save's answer reseeds the list with new row keys, which
   // remounts the rows and drops this focus to the page; keep _editId across
   // a reseed of the same rows if keyboard users need it after Save too.
+  const onList = view === "fridge";
   useEffect(() => {
-    if (editing) return;
+    if (!onList) return;
     const opener = editorOpener.current;
     editorOpener.current = null;
     if (opener?.isConnected && pendingRemoval === null) opener.focus();
-  }, [editing, pendingRemoval]);
+  }, [onList, pendingRemoval]);
 
   if (!userId) {
     return (
@@ -567,7 +583,7 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
   })();
 
   const list = (
-    <section className={styles.screen} hidden={editing}>
+    <section className={styles.screen} hidden={view === "fridgeItem"}>
       <div className={styles.head}>
         <div>
           {fridge.length > 0 && <p className={ui.eyebrow}>{tn("fridge.count", sortedGroups.length)}</p>}
@@ -641,8 +657,6 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
         >
           {t("fridge.addIngredient")}
         </button>
-        {/* Last on the screen, so it pushes nothing down. */}
-        {notice && <p role="alert" className={ui.alert}>{notice}</p>}
       </div>
 
     </section>
@@ -677,6 +691,13 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
       {refusal && (
         <FloatingAlert dismissLabel={t("fridge.dismissNotice")} onDismiss={() => setRefusal(null)}>
           <div style={{ flex: 1 }}>{refusal.message}</div>
+        </FloatingAlert>
+      )}
+      {/* Floating, not in the list: a save can fail while the editor is up,
+          and the list is hidden then. */}
+      {notice && (
+        <FloatingAlert dismissLabel={t("fridge.dismissNotice")} onDismiss={() => setNotice("")}>
+          <div style={{ flex: 1 }}>{notice}</div>
         </FloatingAlert>
       )}
 
