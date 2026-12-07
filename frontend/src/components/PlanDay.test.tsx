@@ -204,6 +204,8 @@ describe("PlanDay on a phone", () => {
     expect(back).toHaveBeenCalledOnce();
     await waitFor(() => expect(window.location.pathname).toBe("/app"));
     expect(screen.getByRole("list")).toBeInTheDocument();
+    // The keyboard comes back to the card it left from, not to <body>.
+    expect(screen.getByRole("button", { name: /Curry/ })).toHaveFocus();
     back.mockRestore();
   });
 
@@ -230,6 +232,7 @@ describe("PlanDay on a phone", () => {
     expect(back).not.toHaveBeenCalled();
     expect(window.location.pathname).toBe("/app");
     expect(window.history.length).toBe(before);
+    expect(screen.getByRole("button", { name: /Porridge/ })).toHaveFocus();
     back.mockRestore();
   });
 });

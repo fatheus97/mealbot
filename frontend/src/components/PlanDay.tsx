@@ -40,6 +40,18 @@ export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu
   const meals = plan.days[day]?.meals ?? [];
   const recipeOpen = !isMobile || view === "recipe";
   const menuRef = useRef<HTMLDetailsElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const wasOnRecipe = useRef(false);
+
+  // The card that opened the recipe unmounts with the list, so coming back
+  // would leave the focus on <body>: hand it to that card again.
+  useEffect(() => {
+    if (view === "recipe") wasOnRecipe.current = true;
+    else if (wasOnRecipe.current) {
+      wasOnRecipe.current = false;
+      listRef.current?.querySelectorAll("button")[meal]?.focus();
+    }
+  }, [view, meal]);
 
   // <details> opens and closes itself but, unlike a menu, stays open on a
   // click elsewhere, Escape, or Tab out of it. Escape from inside hands focus
@@ -174,7 +186,7 @@ export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu
       )}
 
       {isMobile && view !== "recipe" && (
-        <ul className={styles.list}>
+        <ul ref={listRef} className={styles.list}>
           {meals.map((m, i) => {
             const cooked = isCooked(day, i);
             return (
