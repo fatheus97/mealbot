@@ -10,6 +10,7 @@ import { usePreferencesStore, DEFAULT_PREFERENCES } from '../store/usePreference
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { dayTitleLabel, todayISO, addDaysISO } from '../utils/planDates';
 import { setMobileViewport } from '../test/media';
+import { untranslatedEnglishIn } from '../test/i18nAssertions';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import newForm from './NewForm.module.css';
@@ -2611,6 +2612,12 @@ describe('MealPlanner meal lock copy', () => {
 
     expect(screen.getAllByRole('button', { name: /^Zamknout: /, pressed: true })).toHaveLength(2);
     expect(screen.getByText('2 jídla jsou zamčená. Nezamčená jídla se přegenerují.')).toBeInTheDocument();
+    // No other test sweeps the draft review in Czech (PlanDraft.test.tsx has
+    // none), so check the whole page with the lock status showing. The
+    // fixture's "Meal A" is model-written data shared with the English tests,
+    // and its "Meal" matches the literal part of draft.mealN ("Meal {n}"),
+    // which this one-day plan never renders: its columns are named by type.
+    expect(untranslatedEnglishIn(document.body, undefined, ['draft.mealN'])).toEqual([]);
   });
 });
 
