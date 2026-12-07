@@ -108,6 +108,8 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
   const wasScanning = useRef(false);
   // An add that closed the scan screen: say so once the list is back.
   const addedOnReturn = useRef(false);
+  // closeScan ran and its step back has not landed yet.
+  const leavingScan = useRef(false);
   // "Items added", said on the list the scan screen returns to.
   const [added, setAdded] = useState(false);
   const scanTitleId = useId();
@@ -354,6 +356,7 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
   const openScan = () => navigate("scan");
   // As the editor closes: a step back when the app pushed the screen.
   const closeScan = () => {
+    leavingScan.current = true;
     if (cameFrom() !== null) window.history.back();
     else navigate("fridge", { replace: true });
   };
@@ -370,7 +373,8 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
       return;
     }
     addedOnReturn.current = true;
-    closeScan();
+    // A Back already on its way still reads as "scan" until popstate lands.
+    if (!leavingScan.current) closeScan();
   };
   const openEditModal = (flatIndex: number) => openEditor({ mode: "edit", editIndex: flatIndex });
 
@@ -483,15 +487,18 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
   // Into the scan screen, the focus goes to its way back; out of it, to Scan,
   // else it would stay on a hidden control. Never on a first mount. A way out
   // to another screen leaves Scan hidden, and focus() skips a hidden element.
-  // "Items added" waits a task past the list showing: a live region changed
-  // while hidden is never read out.
+  // "Items added" waits until the list has shown: a live region changed
+  // while hidden, or shown with its text in it, is not reliably read out.
   useEffect(() => {
     if (scanning) scanBack.current?.focus();
     else if (wasScanning.current) {
+      leavingScan.current = false;
       scanButton.current?.focus();
       if (addedOnReturn.current) {
         addedOnReturn.current = false;
-        setTimeout(sayAdded, 0);
+        // ponytail: a fixed delay past a frame or two; screen readers pick up a
+        // region shown with its text already in it unreliably.
+        setTimeout(sayAdded, 100);
       }
     }
     wasScanning.current = scanning;

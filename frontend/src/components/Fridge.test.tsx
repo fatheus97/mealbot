@@ -1673,6 +1673,11 @@ describe('the fridge in the new look', () => {
       new MutationObserver(() => {
         if (status.textContent) listHiddenWhenSaid.push(listOf().hidden);
       }).observe(status, { childList: true, subtree: true, characterData: true });
+      // Nor in the same moment the list shows: it must be on screen first.
+      const saidWhenShown: string[] = [];
+      new MutationObserver(() => {
+        if (!listOf().hidden) saidWhenShown.push(status.textContent ?? '');
+      }).observe(listOf(), { attributes: true, attributeFilter: ['hidden'] });
       await user.click(screen.getByRole('button', { name: 'Scan shopping' }));
       await upload(user);
       await user.click(screen.getByRole('button', { name: /add to fridge/i }));
@@ -1681,6 +1686,29 @@ describe('the fridge in the new look', () => {
       expect(mockedMerge).toHaveBeenCalledTimes(1);
       expect(status).toBeVisible();
       expect(listHiddenWhenSaid).toEqual([false]);
+      expect(saidWhenShown).toEqual(['']);
+    });
+
+    it('steps back once when an add lands while its own Back is on the way', async () => {
+      let land = () => {};
+      mockedMerge.mockImplementation(() => new Promise((resolve) => { land = () => resolve([]); }));
+      const { user } = await show();
+      await user.click(screen.getByRole('button', { name: 'Scan shopping' }));
+      await upload(user);
+      await user.click(screen.getByRole('button', { name: /add to fridge/i }));
+      // A step back that has not landed yet: the URL still reads the scan.
+      const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+      try {
+        fireEvent.click(screen.getByRole('button', { name: 'Back to the fridge' }));
+        await act(async () => {
+          land();
+          await new Promise((r) => setTimeout(r, 50));
+        });
+        expect(window.location.pathname).toBe('/app/fridge/scan');
+        expect(back).toHaveBeenCalledTimes(1);
+      } finally {
+        back.mockRestore();
+      }
     });
 
     it('leaves the user where they went when an add lands after they left the scan', async () => {

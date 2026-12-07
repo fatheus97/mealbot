@@ -138,7 +138,7 @@
 /* Tabbing down the list scrolls each control clear of the sticky Cancel/Add
    below and the sticky sub bar above, else focus lands under them. */
 .list :is(input, button) {
-  scroll-margin: 64px 0 96px;
+  scroll-margin: calc(var(--demo-banner-h, 0px) + 64px) 0 160px;
 }
 
 /* Narrow (a phone, the Start fresh dialog): a card per item, a label over
@@ -337,7 +337,8 @@
 }
 
 .add {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .footerAlert {
@@ -359,6 +360,7 @@
 
   .head {
     display: grid;
+    padding: 6px 0;
   }
 
   .fieldLabel {

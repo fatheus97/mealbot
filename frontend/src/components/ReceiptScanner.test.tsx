@@ -1231,7 +1231,7 @@ describe('ReceiptScanner in the new look', () => {
     expect(moduleRule('.head')).toMatch(/display: none;/);
     expect(moduleRule('.fieldLabel')).not.toMatch(/clip-path/);
     const wide = sheet.slice(sheet.indexOf('@container scanner (min-width: 752px) {'));
-    expect(wide).not.toBe(sheet);
+    expect(sheet).toContain('@container scanner (min-width: 752px) {');
     expect(wide).toMatch(/\.row \{\s*display: grid;\s*grid-template-columns: minmax\(160px, 1fr\)/);
     expect(wide).toMatch(/\.head \{\s*display: grid;/);
     expect(wide).toMatch(/\.fieldLabel \{[^}]*clip-path: inset\(50%\);/);
@@ -1319,7 +1319,9 @@ describe('ReceiptScanner in the new look', () => {
     else expect(add).not.toHaveClass(ui.tall);
     expect(moduleRule('.footer')).toMatch(/position: sticky;\s*bottom: 0;/);
     // Tabbing down the list keeps each control clear of the bars that stick.
-    expect(moduleRule('.list :is(input, button)')).toMatch(/scroll-margin: 64px 0 96px;/);
+    expect(moduleRule('.list :is(input, button)')).toMatch(/scroll-margin: calc\(var\(--demo-banner-h, 0px\) \+ 64px\) 0 160px;/);
+    // Add shrinks beside Cancel (a long Start fresh label wraps inside it).
+    expect(moduleRule('.add')).toMatch(/flex: 1 1 0;\s*min-width: 0;/);
   });
 
   it('names each row’s remove, and flags a twin and a past date in accent', async () => {
