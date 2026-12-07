@@ -10,6 +10,7 @@ import {
 } from "../../hooks/useServerState";
 import type {
   AdminFeedbackItem,
+  FeedbackContext,
   FeedbackModerationStatus,
   FeedbackStatusFilter,
 } from "../../types";
@@ -290,6 +291,8 @@ function FeedbackDetailModal({ id, onClose }: { id: number; onClose: () => void 
 
             <div style={messageBox}>{d.message}</div>
 
+            {d.context && <WhereBlock context={d.context} />}
+
             {d.screenshot_base64 && d.screenshot_content_type && (
               <div style={{ marginTop: "0.5rem" }}>
                 <img
@@ -551,6 +554,43 @@ const detailCard: CSSProperties = {
   boxShadow: "0 4px 24px rgba(0,0,0,0.25)",
   border: `1px solid ${colors.border}`,
   boxSizing: "border-box",
+};
+
+/** Where on the screen the report was sent from (the feedback widget). */
+function WhereBlock({ context }: { context: FeedbackContext }) {
+  const { element, area } = context;
+  const rows: [string, string][] = [];
+  if (context.heading) rows.push(["Section", context.heading]);
+  if (element) {
+    rows.push(["Pointed at", element.description]);
+    rows.push(["Selector", `${element.tag} ${element.selector}`]);
+  }
+  if (area) rows.push(["Area", `${area.width}×${area.height} at ${area.x},${area.y}`]);
+  rows.push(["Window", `${context.viewport_width}×${context.viewport_height} · ${context.language}`]);
+  for (const error of context.errors) rows.push(["Page error", error]);
+  return (
+    <dl aria-label="Where it was sent from" style={whereBox}>
+      {rows.map(([label, value], i) => (
+        <div key={i} style={{ display: "flex", gap: "0.5rem" }}>
+          <dt style={{ minWidth: 80, color: colors.textMuted }}>{label}</dt>
+          <dd style={{ margin: 0, color: colors.text, wordBreak: "break-word" }}>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const whereBox: CSSProperties = {
+  margin: "0.5rem 0 0",
+  padding: "0.5rem 0.75rem",
+  background: colors.surface,
+  border: `1px solid ${colors.border}`,
+  borderRadius: radius,
+  color: colors.text,
+  fontSize: 12,
+  display: "flex",
+  flexDirection: "column",
+  gap: "0.2rem",
 };
 
 const messageBox: CSSProperties = {

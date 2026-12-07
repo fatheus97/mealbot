@@ -195,6 +195,41 @@ describe("FeedbackPanel", () => {
     expect(img.src).toBe("data:image/png;base64,c2NyZWVuc2hvdA==");
   });
 
+  it("shows where on the screen the report was sent from", async () => {
+    vi.mocked(api.fetchAdminFeedbackDetail).mockResolvedValue({
+      ...detailResp,
+      context: {
+        heading: "Tuesday",
+        element: { tag: "button", description: 'button "Lock"', selector: "#plan > button" },
+        area: { x: 10, y: 20, width: 80, height: 32 },
+        viewport_width: 390,
+        viewport_height: 844,
+        language: "cs",
+        errors: ["TypeError: x is undefined"],
+      },
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<FeedbackPanel />);
+    await screen.findByText("Plan crash on regenerate");
+
+    await user.click(screen.getByRole("button", { name: "View" }));
+    const where = await screen.findByLabelText("Where it was sent from");
+    expect(where).toHaveTextContent('button "Lock"');
+    expect(where).toHaveTextContent("button #plan > button");
+    expect(where).toHaveTextContent("80×32 at 10,20");
+    expect(where).toHaveTextContent("390×844 · cs");
+    expect(where).toHaveTextContent("TypeError: x is undefined");
+  });
+
+  it("shows no where-block for a report from before the widget", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<FeedbackPanel />);
+    await screen.findByText("Plan crash on regenerate");
+    await user.click(screen.getByRole("button", { name: "View" }));
+    await screen.findByRole("dialog");
+    expect(screen.queryByLabelText("Where it was sent from")).toBeNull();
+  });
+
   it("shows no screenshot when the report has none", async () => {
     const user = userEvent.setup();
     renderWithProviders(<FeedbackPanel />);

@@ -32,15 +32,30 @@ const GROUP_TITLE = { inProgress: "plans.inProgress", finished: "plans.finished"
 function StartDateField({ saved, onMove }: { saved: string; onMove: (startDate: string | null) => void }) {
   const { t } = useI18n();
   const [value, setValue] = useState(saved);
+  // A half-typed date also reads "" (validity.badInput). That is not "no
+  // date", so the button waits instead of offering to remove the date.
+  const [halfTyped, setHalfTyped] = useState(false);
   return (
     <>
       {/* A date input is already YYYY-MM-DD: no UTC-shifting `new Date(str)`. */}
       <label className={styles.dateRow}>
         {t("planner.startDate")}
-        <input type="date" value={value} onChange={(e) => setValue(e.target.value)} />
+        <input
+          type="date"
+          value={value}
+          onChange={(e) => {
+            setValue(e.target.value);
+            setHalfTyped(e.target.validity.badInput);
+          }}
+        />
       </label>
-      <button type="button" onClick={() => onMove(value || null)} disabled={value === saved} className={ui.menuItem}>
-        {value === "" && saved !== "" ? t("plans.clearDate") : t("plans.move")}
+      <button
+        type="button"
+        onClick={() => onMove(value || null)}
+        disabled={halfTyped || value === saved}
+        className={ui.menuItem}
+      >
+        {value === "" && saved !== "" && !halfTyped ? t("plans.clearDate") : t("plans.move")}
       </button>
     </>
   );
@@ -152,7 +167,9 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
       : t("plans.deleteBodyUndated", { date: names.made(plan.created_at), size });
   };
 
-  const reschedule = (planId: number, startDate: string | null) =>
+  const reschedule = (planId: number, startDate: string | null) => {
+    // A new move answers the last failure; its own outcome comes next.
+    setRescheduleError(null);
     rescheduleMutation.mutate(
       { planId, startDate },
       {
@@ -163,6 +180,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
         },
       },
     );
+  };
 
   const card = (plan: MealPlanSummary) => {
     const title = names.title(plan);

@@ -3,8 +3,10 @@ import { useAuth } from "../contexts/AuthContext";
 import { useUserProfile, useUpdateUserProfile } from "../hooks/useServerState";
 import { PreferencesForm } from "./PreferencesForm";
 import type { PreferencesFormValues } from "./PreferencesForm";
+import type { FeedbackContext } from "../types";
 import { PantryStaples } from "./PantryStaples";
 import { FeedbackModal } from "./FeedbackModal";
+import { buildContext } from "../feedback/context";
 import { ChangeEmailModal } from "./auth/ChangeEmailModal";
 import { ChangePasswordModal } from "./auth/ChangePasswordModal";
 import { DeleteAccountModal } from "./auth/DeleteAccountModal";
@@ -20,8 +22,8 @@ interface SettingsPopupProps {
 }
 
 export function SettingsPopup({ onClose }: SettingsPopupProps) {
-  const { userId, email, isDemo } = useAuth();
-  const { t } = useI18n();
+  const { userId, email, isDemo, canSendFeedback } = useAuth();
+  const { t, locale } = useI18n();
   const { data: profile, isLoading } = useUserProfile(userId);
   const mutation = useUpdateUserProfile();
   // The KEY, not the sentence: an error already translated cannot follow a
@@ -29,7 +31,8 @@ export function SettingsPopup({ onClose }: SettingsPopupProps) {
   const [saveError, setSaveError] = useState<TranslationKey | null>(null);
   const [staplesDirty, setStaplesDirty] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [showFeedback, setShowFeedback] = useState(false);
+  // Where the form was opened from, taken once at that moment.
+  const [feedbackContext, setFeedbackContext] = useState<FeedbackContext | null>(null);
   const [showChangeEmail, setShowChangeEmail] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
@@ -347,8 +350,9 @@ export function SettingsPopup({ onClose }: SettingsPopupProps) {
 
       <HealthConsentSettings />
 
-      {/* Feedback entry point — a low-friction way for any logged-in user to report
-          a bug or request a feature. Opens above this popup (higher z-index). */}
+      {/* Feedback entry point, for whoever the bubble shows for (canSendFeedback:
+          the server's FEEDBACK_AUDIENCE). Opens above this popup (higher z-index). */}
+      {canSendFeedback && (
       <div
         style={{
           marginTop: "1.25rem",
@@ -361,7 +365,7 @@ export function SettingsPopup({ onClose }: SettingsPopupProps) {
       >
         <button
           type="button"
-          onClick={() => setShowFeedback(true)}
+          onClick={() => setFeedbackContext(buildContext(null, locale))}
           style={{
             flex: 1,
             padding: "0.55rem 0.75rem",
@@ -381,10 +385,15 @@ export function SettingsPopup({ onClose }: SettingsPopupProps) {
           text={t("settings.feedbackHintText")}
         />
       </div>
+      )}
     </div>
     </div>
-    {showFeedback && (
-      <FeedbackModal page="settings" onClose={() => setShowFeedback(false)} />
+    {feedbackContext && (
+      <FeedbackModal
+        page="settings"
+        context={feedbackContext}
+        onClose={() => setFeedbackContext(null)}
+      />
     )}
     {showChangeEmail && (
       <ChangeEmailModal onClose={() => setShowChangeEmail(false)} />
