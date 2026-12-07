@@ -456,8 +456,11 @@ export function CookNowForm() {
             </div>
           )}
 
+          {/* In the flow, not MealCard's sticky phone footer: that one sits at
+              the bottom of a recipe screen with no tab bar, and here the tab
+              bar and the feedback bubble would cover it. */}
           {!editing && !cooking && !cookedEntry && (
-            <div className={isMobile ? `${card.actions} ${card.footer}` : card.actions}>
+            <div className={card.actions}>
               {recipe.steps.length > 0 && (
                 <button
                   type="button"

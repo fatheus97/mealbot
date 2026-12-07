@@ -722,14 +722,17 @@ describe('the Cook now result', () => {
     expect(start.parentElement).not.toHaveClass(card.footer);
   });
 
-  it('keeps its actions in a footer at the bottom of a phone screen', async () => {
+  it('keeps its actions in the flow on a phone, clear of the tab bar', async () => {
+    // MealCard's sticky footer belongs to a recipe screen with no tab bar; on
+    // New it would stick behind the fixed tab bar and the feedback bubble.
     setMobileViewport(true);
     const { title, article } = await showRecipe();
     expect(article).not.toHaveClass(card.wide);
     expect(title).not.toHaveClass(card.titleWide);
     const start = within(article).getByRole('button', { name: 'Start cooking' });
     expect(start).toHaveClass(ui.primary, ui.tall);
-    expect(start.parentElement).toHaveClass(card.actions, card.footer);
+    expect(start.parentElement).toHaveClass(card.actions);
+    expect(start.parentElement).not.toHaveClass(card.footer);
     expect(within(article).getByRole('button', { name: /mark as cooked/i }).parentElement).toBe(start.parentElement);
   });
 
