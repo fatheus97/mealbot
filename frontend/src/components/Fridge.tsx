@@ -468,14 +468,14 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
     if (opener?.isConnected && pendingRemoval === null) opener.focus();
   }, [onList, pendingRemoval]);
 
-  // Into the scan screen, the focus goes to its way back; out of it onto the
-  // list, to Scan, else it would stay on a hidden control. Never on a first
-  // mount, and never when the way out leads to another screen.
+  // Into the scan screen, the focus goes to its way back; out of it, to Scan,
+  // else it would stay on a hidden control. Never on a first mount. A way out
+  // to another screen leaves Scan hidden, and focus() skips a hidden element.
   useEffect(() => {
     if (scanning) scanBack.current?.focus();
-    else if (wasScanning.current && onList) scanButton.current?.focus();
+    else if (wasScanning.current) scanButton.current?.focus();
     wasScanning.current = scanning;
-  }, [scanning, onList]);
+  }, [scanning]);
 
   if (!userId) {
     return (

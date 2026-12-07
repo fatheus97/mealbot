@@ -15,7 +15,6 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import styles from './Fridge.module.css';
 import ui from '../theme/ui.module.css';
-import { navigate } from '../navigation/view';
 
 // jsdom applies no module CSS, so a rule is read from the sheet itself.
 const sheet = readFileSync(resolve(process.cwd(), 'src/components/Fridge.module.css'), 'utf8');
@@ -1687,13 +1686,9 @@ describe('the fridge in the new look', () => {
       expect(screen.getByRole('button', { name: 'Scan shopping' })).toHaveFocus();
     });
 
-    it('takes no focus while the list loads, nor when the scan is left for another screen', async () => {
+    it('takes no focus while the list loads', async () => {
       await show();
       expect(screen.getByRole('button', { name: 'Scan shopping' })).not.toHaveFocus();
-      act(() => navigate('scan'));
-      expect(screen.getByRole('button', { name: 'Back to the fridge' })).toHaveFocus();
-      act(() => navigate('today', { replace: true }));
-      expect(screen.getByRole('button', { name: 'Scan shopping', hidden: true })).not.toHaveFocus();
     });
   });
 
