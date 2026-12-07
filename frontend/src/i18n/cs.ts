@@ -1193,6 +1193,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // ─── Cookbook ─────────────────────────────────────────────────────────────
   "cookbook.title": "Kuchařka",
   "cookbook.loading": "Načítání…",
+  "cookbook.back": "Zpět",
+  "cookbook.backToIndex": "Zpět na obsah",
   "cookbook.close": "Zavřít kuchařku",
   "cookbook.search": "Hledat recepty…",
   "cookbook.loadFailed": "Kuchařku se nepodařilo načíst.",

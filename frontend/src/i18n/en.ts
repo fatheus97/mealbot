@@ -1255,6 +1255,8 @@ export const en = {
   "cookbook.title": "Cookbook",
   "cookbook.loading": "Loading…",
   "cookbook.close": "Close cookbook",
+  "cookbook.back": "Back",
+  "cookbook.backToIndex": "Back to index",
   "cookbook.search": "Search recipes…",
   "cookbook.loadFailed": "Failed to load cookbook.",
   "cookbook.noMatches": "No recipes match your search.",

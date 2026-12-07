@@ -782,7 +782,7 @@ function CookbookSpread({ item, onBack, onClose, onRemove, removing, textReveale
             onClick={onBack}
             style={{ background: "none", border: "none", cursor: "pointer", color: "#7a5a2e", fontFamily: "inherit", fontSize: "0.95rem", padding: "0.5rem 0.6rem 0.5rem 0", minHeight: 44 }}
           >
-            ← Back
+            ← {t("cookbook.back")}
           </button>
           <button
             type="button"
@@ -867,7 +867,7 @@ function CookbookSpread({ item, onBack, onClose, onRemove, removing, textReveale
               alignSelf: "flex-start",
             }}
           >
-            ← Back to index
+            ← {t("cookbook.backToIndex")}
           </button>
           <h2 style={{ margin: 0, fontFamily: "inherit", fontSize: "1.35rem", color: "#3b2412", lineHeight: 1.15 }}>
             {item.name}
