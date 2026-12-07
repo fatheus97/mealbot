@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { stubLocationReload } from '../test/location';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MealPlanner } from './MealPlanner';
@@ -782,6 +782,75 @@ describe('MealPlanner', () => {
       expect(body.people_count).toBe(3);
     } finally {
       usePreferencesStore.setState({ days: 3, peopleCount: 2 });
+    }
+  });
+
+  it('waits on its own screen showing what was sent, and comes back to the form if it fails', async () => {
+    loginUser();
+    localStorage.setItem('mealbot_health_consent', 'true');
+    mockedAuthFetch.mockReset();
+    usePreferencesStore.setState({ days: 3, peopleCount: 2, allergens: ['peanuts'] });
+
+    let fail: (res: Response) => void = () => {};
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url.startsWith('/plan?')) return new Promise<Response>((resolve) => { fail = resolve; });
+      return Promise.resolve(okEmpty());
+    });
+
+    try {
+      render(<MealPlanner />, { wrapper: createWrapper() });
+      const generate = screen.getByRole('button', { name: /generate plan/i });
+      // Synchronous, so no timer can run before the next line.
+      generate.focus();
+      fireEvent.click(generate);
+      // Not at once: a quick refusal must not flash the wait screen.
+      expect(screen.queryByRole('heading', { name: 'Making your meal plan' })).toBeNull();
+
+      const title = await screen.findByRole('heading', { name: 'Making your meal plan' }, { timeout: 3000 });
+      expect(title).toHaveFocus();
+      expect(generate).not.toBeVisible();
+      const asked = screen.getByRole('region', { name: 'Your request' });
+      const pairs = [...asked.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
+      expect(pairs).toEqual(expect.arrayContaining([
+        ['Length', '3 days'],
+        ['People', '2'],
+        ['Only what you have', 'No'],
+        ['Diets and allergies', 'Peanuts'],
+      ]));
+      expect(screen.getByText('Nothing is taken from the fridge until you confirm the plan.')).toBeVisible();
+
+      fail({ ok: false, status: 500, json: () => Promise.resolve({ detail: 'Model down' }) } as unknown as Response);
+      expect(await screen.findByRole('alert')).toHaveTextContent('Model down');
+      expect(screen.queryByRole('heading', { name: 'Making your meal plan' })).toBeNull();
+      expect(generate).toBeVisible();
+      expect(generate).toHaveFocus();
+    } finally {
+      usePreferencesStore.setState({ days: 3, peopleCount: 2, allergens: [] });
+    }
+  });
+
+  it('answers a quick refusal on the form, without the wait screen', async () => {
+    // A rate limit (POST /plan allows 3 a minute) or a paywall answers in one
+    // round trip; the form must not collapse to the wait and jump back.
+    loginUser();
+    mockedAuthFetch.mockReset();
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url.startsWith('/plan?')) {
+        return Promise.resolve({ ok: false, status: 429, json: () => Promise.resolve({ detail: 'Slow down' }) } as unknown as Response);
+      }
+      return Promise.resolve(okEmpty());
+    });
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    try {
+      const user = userEvent.setup();
+      render(<MealPlanner />, { wrapper: createWrapper() });
+      await user.click(screen.getByRole('button', { name: /generate plan/i }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Slow down');
+      await new Promise((r) => setTimeout(r, 600));
+      expect(screen.queryByRole('heading', { name: 'Making your meal plan' })).toBeNull();
+      expect(focus.mock.contexts.filter((el) => (el as HTMLElement).tagName === 'H3')).toEqual([]);
+    } finally {
+      focus.mockRestore();
     }
   });
 

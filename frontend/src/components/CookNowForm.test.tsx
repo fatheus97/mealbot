@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CookNowForm } from './CookNowForm';
@@ -450,6 +450,40 @@ describe('CookNowForm', () => {
 
     await waitFor(() => expect(mockedGenerate).toHaveBeenCalledTimes(1));
     expect(mockedGenerate.mock.calls[0][0].stock_only).toBe(true);
+  });
+
+  it('waits on its own screen showing what was sent, then shows the recipe', async () => {
+    loginUser();
+    let finish: (value: unknown) => void = () => {};
+    mockedGenerate.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+
+    render(<CookNowForm />, { wrapper: createWrapper() });
+    const generate = screen.getByRole('button', { name: /generate recipe/i });
+    // Synchronous, so no timer can run before the next line.
+    generate.focus();
+    fireEvent.click(generate);
+    // Not at once: a quick refusal must not flash the wait screen.
+    expect(screen.queryByRole('heading', { name: 'Making your recipe' })).toBeNull();
+
+    expect(await screen.findByRole('heading', { name: 'Making your recipe' }, { timeout: 3000 })).toHaveFocus();
+    expect(generate).not.toBeVisible();
+    const asked = screen.getByRole('region', { name: 'Your request' });
+    const pairs = [...asked.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
+    expect(pairs).toEqual(expect.arrayContaining([
+      ['Meal type', 'Main course'],
+      ['People', '2'],
+      ['Only from the fridge', 'No'],
+    ]));
+    expect(screen.getByText('Nothing is taken from the fridge until you mark the recipe as cooked.')).toBeVisible();
+
+    finish({
+      recipe: { name: 'Bowl', meal_type: 'main_course', meal_type_label: 'Main course', ingredients: [], steps: ['Toss'] },
+      generation_id: null,
+    });
+    expect(await screen.findByText('Bowl')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Making your recipe' })).toBeNull();
+    expect(generate).toBeVisible();
+    expect(generate).toHaveFocus();
   });
 
   it('cooks for the members ticked, and leaves eaters out while everyone is', async () => {

@@ -1,0 +1,135 @@
+/* The wait while a plan or a recipe is generated (boards P-Generating,
+   D-Generating). Colours only through tokens. */
+
+.wait {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 14px;
+}
+
+/* A desktop keeps the text to a readable width in the wide main panel. */
+.wide {
+  max-width: 680px;
+  gap: 20px;
+  padding-top: 24px;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--primary-text);
+}
+
+.title {
+  margin: 4px 0 0;
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--fg);
+}
+
+.wide .title {
+  margin-top: 8px;
+  font-size: 34px;
+  line-height: 40px;
+}
+
+.explainer {
+  margin: 10px 0 0;
+  color: var(--fg-muted);
+}
+
+/* A still mark on a track: nothing reports progress, so it never fills. */
+.track {
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--line);
+  color: var(--fg);
+}
+
+.mark {
+  width: 34%;
+  height: 100%;
+  margin-left: 24%;
+  border-radius: 2px;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.card {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.wide .card {
+  padding: 20px 24px;
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.list {
+  margin: 10px 0 0;
+}
+
+/* Label over value on a phone, side by side on a desktop. */
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.wide .row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  padding: 9px 0;
+}
+
+.label {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--fg-muted);
+}
+
+.wide .label {
+  flex: 0 0 190px;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.value {
+  margin: 0;
+}
+
+.wide .value {
+  flex: 1 1 240px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--fg-muted);
+}

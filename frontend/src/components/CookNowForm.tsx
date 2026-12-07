@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useReopenTarget } from "../contexts/CookTimerContext";
 import { useIsMobile } from "../hooks/useIsMobile";
@@ -27,6 +27,8 @@ import newForm from "./NewForm.module.css";
 import { EaterPicker } from "./EaterPicker";
 import { useEaterChoice } from "../hooks/useEaterChoice";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
+import { Generating, type AskedRow } from "./Generating";
+import { useFocusAfterWait, usePendingFor } from "../hooks/useWait";
 import { useI18n, useMealTypeLabel } from "../i18n";
 import { plannableNames } from "../utils/expiry";
 import type {
@@ -59,6 +61,9 @@ export function CookNowForm() {
   const isMobile = useIsMobile();
   const { data: fridgeItems } = useFridge(userId);
   const generateMutation = useGenerateRecipe();
+  const generateRef = useRef<HTMLButtonElement>(null);
+  useFocusAfterWait(generateMutation.isPending, generateRef);
+  const waiting = usePendingFor(generateMutation.isPending, generateMutation.submittedAt);
   const cookMutation = useCookRecipe();
   const favoriteRecipeMutation = useFavoriteRecipe();
   const removeFromCookbookMutation = useRemoveFromCookbook();
@@ -230,139 +235,172 @@ export function CookNowForm() {
   const isFavorited = savedEntry?.isFavorite ?? false;
   const favoritePending = favoriteRecipeMutation.isPending || removeFromCookbookMutation.isPending;
 
+  // What was sent, read from the request itself rather than the form.
+  const sent = waiting ? generateMutation.variables : undefined;
+  const asked = (req: SingleRecipeRequest): AskedRow[] => {
+    const diets = [
+      ...(req.diet_types ?? []).map((d) => t(`diet.${d}` as const)),
+      ...(req.allergens ?? []).map((a) => t(`allergen.${a}` as const)),
+    ];
+    return [
+      { label: t("cookNow.mealType"), value: t(`mealType.${req.meal_type}` as const) },
+      { label: t("cookNow.people"), value: String(req.people_count) },
+      ...(req.ingredients_to_use.length > 0
+        ? [{ label: t("cookNow.feature"), value: req.ingredients_to_use.join(", ") }]
+        : []),
+      { label: t("generating.fridgeOnly"), value: t(req.stock_only ? "generating.yes" : "generating.no") },
+      { label: t("form.dietTitle"), value: diets.length > 0 ? diets.join(", ") : t("form.dietNone") },
+    ];
+  };
+
   return (
     <div className={newForm.screen}>
-      <p className={newForm.intro}>{t("cookNow.intro")}</p>
+      {/* Hidden, not unmounted: a failed run comes back to the form
+          exactly as it was, folds and half-typed chips included. */}
+      <div hidden={sent !== undefined}>
+        <div className={newForm.screen}>
+          <p className={newForm.intro}>{t("cookNow.intro")}</p>
 
-      <div className={isMobile ? newForm.fields : `${newForm.fields} ${newForm.panel}`}>
-        <div className={newForm.column}>
-          <div className={newForm.row}>
-            <label htmlFor={mealTypeId} className={newForm.rowLabel}>
-              {t("cookNow.mealType")}
-            </label>
-            <select
-              id={mealTypeId}
-              className={`${newForm.field} ${newForm.inline}`}
-              value={mealType}
-              onChange={(e) => setMealType(e.target.value as MealType)}
-            >
-              {MEAL_TYPES.map((mt) => (
-                <option key={mt} value={mt}>{t(`mealType.${mt}` as const)}</option>
-              ))}
-            </select>
-          </div>
-          <Stepper
-            label={t("cookNow.people")}
-            value={peopleCount}
-            min={1}
-            max={10}
-            onChange={setPeopleCount}
-            fewerLabel={t("form.fewerPeople")}
-            moreLabel={t("form.morePeople")}
-          />
-          {eaterChoice.members.length > 1 && (
-            <div className={newForm.block}>
-              <EaterPicker choice={eaterChoice} />
-            </div>
-          )}
-        </div>
-
-        <div className={newForm.column}>
-          <label className={newForm.block}>
-            <span className={newForm.label}>{t("cookNow.feature")}</span>
-            <IngredientChipInput
-              values={ingredientsToUse}
-              onChange={setIngredientsToUse}
-              suggestions={fridgeSuggestions}
-              placeholder={t("cookNow.featurePlaceholder")}
-              maxItems={FIELD_LIMITS.ingredientsToUse}
-            />
-          </label>
-          <SwitchRow label={t("cookNow.stockOnly")} checked={stockOnly} onChange={setStockOnly} />
-          <DietChoice
-            dietTypes={dietTypes}
-            allergens={allergens}
-            onToggleDiet={(d) =>
-              setDietTypes((prev) =>
-                prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d],
-              )
-            }
-            onToggleAllergen={(a) =>
-              setAllergens((prev) =>
-                prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a],
-              )
-            }
-          />
-          <MoreWishes summary={t("form.moreCook")}>
-            <div className={newForm.block}>
-              <label htmlFor={tastesId} className={newForm.label}>{t("cookNow.tastes")}</label>
-              <input
-                id={tastesId}
-                type="text"
-                className={newForm.field}
-                value={tastePreferences}
-                onChange={(e) => setTastePreferences(e.target.value)}
-                placeholder={t("cookNow.tastesPlaceholder")}
-              />
-              {/* See MealPlanner: free text can't be hard-capped, so state what
-                  the server will do. Always rendered so it shifts nothing. */}
-              <div aria-live="polite" className={`${newForm.note} ${newForm.limit}`}>
-                {tasteCount > FIELD_LIMITS.tastePreferences
-                  ? t("fields.tastesOverLimit", {
-                      max: String(FIELD_LIMITS.tastePreferences),
-                      count: String(tasteCount),
-                    })
-                  : ""}
+          <div className={isMobile ? newForm.fields : `${newForm.fields} ${newForm.panel}`}>
+            <div className={newForm.column}>
+              <div className={newForm.row}>
+                <label htmlFor={mealTypeId} className={newForm.rowLabel}>
+                  {t("cookNow.mealType")}
+                </label>
+                <select
+                  id={mealTypeId}
+                  className={`${newForm.field} ${newForm.inline}`}
+                  value={mealType}
+                  onChange={(e) => setMealType(e.target.value as MealType)}
+                >
+                  {MEAL_TYPES.map((mt) => (
+                    <option key={mt} value={mt}>{t(`mealType.${mt}` as const)}</option>
+                  ))}
+                </select>
               </div>
-            </div>
-            {/* The avoid label binds by htmlFor: its InfoHint must sit OUTSIDE
-                the <label>, or the label would address two controls. */}
-            <div className={newForm.block}>
-              <span className={newForm.label}>
-                <label htmlFor={avoidId}>{t("cookNow.avoid")}</label>
-                <InfoHint text={t("fields.avoidHint")} label={t("fields.avoidHintLabel")} />
-              </span>
-              <IngredientChipInput
-                id={avoidId}
-                values={avoidIngredients}
-                onChange={setAvoidIngredients}
-                suggestions={[]}
-                placeholder={t("cookNow.avoidPlaceholder")}
-                maxItems={FIELD_LIMITS.avoidIngredients}
+              <Stepper
+                label={t("cookNow.people")}
+                value={peopleCount}
+                min={1}
+                max={10}
+                onChange={setPeopleCount}
+                fewerLabel={t("form.fewerPeople")}
+                moreLabel={t("form.morePeople")}
               />
+              {eaterChoice.members.length > 1 && (
+                <div className={newForm.block}>
+                  <EaterPicker choice={eaterChoice} />
+                </div>
+              )}
             </div>
-            <div className={newForm.block}>
-              <label htmlFor={noteId} className={newForm.label}>{t("cookNow.note")}</label>
-              <input
-                id={noteId}
-                type="text"
-                className={newForm.field}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder={t("cookNow.notePlaceholder")}
-                maxLength={200}
+
+            <div className={newForm.column}>
+              <label className={newForm.block}>
+                <span className={newForm.label}>{t("cookNow.feature")}</span>
+                <IngredientChipInput
+                  values={ingredientsToUse}
+                  onChange={setIngredientsToUse}
+                  suggestions={fridgeSuggestions}
+                  placeholder={t("cookNow.featurePlaceholder")}
+                  maxItems={FIELD_LIMITS.ingredientsToUse}
+                />
+              </label>
+              <SwitchRow label={t("cookNow.stockOnly")} checked={stockOnly} onChange={setStockOnly} />
+              <DietChoice
+                dietTypes={dietTypes}
+                allergens={allergens}
+                onToggleDiet={(d) =>
+                  setDietTypes((prev) =>
+                    prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d],
+                  )
+                }
+                onToggleAllergen={(a) =>
+                  setAllergens((prev) =>
+                    prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a],
+                  )
+                }
               />
+              <MoreWishes summary={t("form.moreCook")}>
+                <div className={newForm.block}>
+                  <label htmlFor={tastesId} className={newForm.label}>{t("cookNow.tastes")}</label>
+                  <input
+                    id={tastesId}
+                    type="text"
+                    className={newForm.field}
+                    value={tastePreferences}
+                    onChange={(e) => setTastePreferences(e.target.value)}
+                    placeholder={t("cookNow.tastesPlaceholder")}
+                  />
+                  {/* See MealPlanner: free text can't be hard-capped, so state what
+                      the server will do. Always rendered so it shifts nothing. */}
+                  <div aria-live="polite" className={`${newForm.note} ${newForm.limit}`}>
+                    {tasteCount > FIELD_LIMITS.tastePreferences
+                      ? t("fields.tastesOverLimit", {
+                          max: String(FIELD_LIMITS.tastePreferences),
+                          count: String(tasteCount),
+                        })
+                      : ""}
+                  </div>
+                </div>
+                {/* The avoid label binds by htmlFor: its InfoHint must sit OUTSIDE
+                    the <label>, or the label would address two controls. */}
+                <div className={newForm.block}>
+                  <span className={newForm.label}>
+                    <label htmlFor={avoidId}>{t("cookNow.avoid")}</label>
+                    <InfoHint text={t("fields.avoidHint")} label={t("fields.avoidHintLabel")} />
+                  </span>
+                  <IngredientChipInput
+                    id={avoidId}
+                    values={avoidIngredients}
+                    onChange={setAvoidIngredients}
+                    suggestions={[]}
+                    placeholder={t("cookNow.avoidPlaceholder")}
+                    maxItems={FIELD_LIMITS.avoidIngredients}
+                  />
+                </div>
+                <div className={newForm.block}>
+                  <label htmlFor={noteId} className={newForm.label}>{t("cookNow.note")}</label>
+                  <input
+                    id={noteId}
+                    type="text"
+                    className={newForm.field}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder={t("cookNow.notePlaceholder")}
+                    maxLength={200}
+                  />
+                </div>
+              </MoreWishes>
             </div>
-          </MoreWishes>
+          </div>
+
+          <div className={newForm.footer}>
+            <HealthConsentCheckbox active={needsConsent} id="health-consent-cook" />
+            <button
+              ref={generateRef}
+              type="button"
+              onClick={handleGenerate}
+              disabled={generateMutation.isPending || (needsConsent && !healthConsent)}
+              className={isMobile ? `${ui.primary} ${ui.tall} ${newForm.wide}` : ui.primary}
+            >
+              {generateMutation.isPending ? t("cookNow.generating") : t("cookNow.generate")}
+            </button>
+            {generateMutation.isError && (
+              <div role="alert" className={ui.alert}>
+                {generateMutation.error?.message ?? t("cookNow.generateFailed")}
+              </div>
+            )}
+          </div>
         </div>
       </div>
-
-      <div className={newForm.footer}>
-        <HealthConsentCheckbox active={needsConsent} id="health-consent-cook" />
-        <button
-          type="button"
-          onClick={handleGenerate}
-          disabled={generateMutation.isPending || (needsConsent && !healthConsent)}
-          className={isMobile ? `${ui.primary} ${ui.tall} ${newForm.wide}` : ui.primary}
-        >
-          {generateMutation.isPending ? t("cookNow.generating") : t("cookNow.generate")}
-        </button>
-        {generateMutation.isError && (
-          <div role="alert" className={ui.alert}>
-            {generateMutation.error?.message ?? t("cookNow.generateFailed")}
-          </div>
-        )}
-      </div>
+      {sent && (
+        <Generating
+          title={t("generating.recipeTitle")}
+          explainer={t("generating.recipeExplainer")}
+          rows={asked(sent)}
+          note={t("generating.recipeNote")}
+        />
+      )}
 
       {recipe && (
         <div
