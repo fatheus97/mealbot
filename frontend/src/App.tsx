@@ -35,6 +35,7 @@ import {
   Wordmark,
 } from "./components/nav/Navigation";
 import { SidebarPlans } from "./components/nav/SidebarPlans";
+import { notePlanOpened } from "./hooks/useOpenPlan";
 import { cameFrom, currentView, navigate, useView, type View } from "./navigation/view";
 import { T } from "./theme/tokens";
 import ui from "./theme/ui.module.css";
@@ -44,6 +45,9 @@ import type { MealPlanResponse, MealPlanSummary } from "./types";
 interface OpenedPlan {
   plan: MealPlanResponse;
   summary: MealPlanSummary;
+  /** Counts opens. The planner remounts on each, even onto the same plan id:
+   *  by then it may hold another plan, one made on New. */
+  seq: number;
 }
 
 function EmptyScreen({ text }: { text: string }) {
@@ -84,7 +88,14 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   const [restockOpen, setRestockOpen] = useState(false);
 
   const openPlan = (plan: MealPlanResponse, summary: MealPlanSummary) => {
-    setOpenedPlan({ plan, summary });
+    notePlanOpened();
+    // The planner already holds it (opened, or confirmed on New): just show
+    // it. A remount would drop an edit or a cook mode in progress for nothing.
+    if (plan.plan_id != null && plan.plan_id === shownPlanId) {
+      navigate("today");
+      return;
+    }
+    setOpenedPlan((prev) => ({ plan, summary, seq: (prev?.seq ?? 0) + 1 }));
     navigate("today");
   };
   // The calendar calls onOpenPlan and THEN onClose: by then the screen is
@@ -140,7 +151,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       {banners}
       <div hidden={!PLANNER_VIEWS.includes(view)}>
         <MealPlanner
-          key={openedPlan?.plan.plan_id ?? "new"}
+          key={openedPlan ? `open-${openedPlan.seq}` : "new"}
           initialPlan={openedPlan?.plan ?? null}
           initialSummary={openedPlan?.summary}
           onExitPlan={() => setOpenedPlan(null)}

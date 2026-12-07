@@ -1,33 +1,63 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { fetchPlan } from "../api";
 import { useI18n } from "../i18n";
 import type { MealPlanResponse, MealPlanSummary } from "../types";
 
 export type OnOpenPlan = (plan: MealPlanResponse, summary: MealPlanSummary) => void;
 
+// The last open started from ANY list (the desktop shows the sidebar and the
+// plan list side by side). Only that one may land: an older fetch that
+// resolves later is dropped, and an older failure stops being shown.
+let latest = 0;
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+const startOpen = () => {
+  latest += 1;
+  for (const listener of listeners) listener();
+  return latest;
+};
+
+/** A plan was opened some other way (the calendar, Repeat): it is the newest
+ *  open, so the lists drop what they were still fetching and their errors. */
+export function notePlanOpened(): void {
+  startOpen();
+}
+
 /**
  * Opens a listed plan: fetches it whole and hands it to the screen that shows
- * it (App's openPlan). Shared by the plan list and the desktop sidebar. One
- * open at a time per list: a click while one loads is ignored.
+ * it (App's openPlan). Shared by the plan list and the desktop sidebar. The
+ * newest click wins across lists; within a list, a click while its own open
+ * is still the newest is ignored.
  */
 export function useOpenPlan(onOpenPlan: OnOpenPlan) {
   const { t } = useI18n();
-  const [openingId, setOpeningId] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const newest = useSyncExternalStore(subscribe, () => latest);
+  const [opening, setOpening] = useState<{ id: number; token: number } | null>(null);
+  const [failed, setFailed] = useState<number | null>(null);
 
   const open = async (summary: MealPlanSummary) => {
-    if (openingId !== null) return;
-    setOpeningId(summary.id);
-    setError(null);
+    if (opening !== null && opening.token === latest) return;
+    const token = startOpen();
+    setOpening({ id: summary.id, token });
     try {
-      onOpenPlan(await fetchPlan(summary.id), summary);
+      const plan = await fetchPlan(summary.id);
+      if (token === latest) onOpenPlan(plan, summary);
     } catch (err) {
       console.error("Failed to load plan:", err);
-      setError(t("plans.openFailed"));
+      setFailed(token);
     } finally {
-      setOpeningId(null);
+      setOpening((current) => (current?.token === token ? null : current));
     }
   };
 
-  return { open, openingId, error };
+  return {
+    open,
+    openingId: opening !== null && opening.token === newest ? opening.id : null,
+    error: failed !== null && failed === newest ? t("plans.openFailed") : null,
+  };
 }

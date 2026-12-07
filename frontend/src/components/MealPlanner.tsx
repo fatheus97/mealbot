@@ -146,8 +146,8 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   const [cookingMeal, setCookingMeal] = useState<string | null>(null);
 
   // Derive initial state directly from the initialPlan prop. The parent
-  // (App.tsx) remounts this component via `key={openedPlan?.plan.plan_id}`
-  // when a different plan is opened, so prop→state sync via useEffect is
+  // (App.tsx) remounts this component via its `key` on every plan it opens
+  // (unless this one already holds it), so prop→state sync via useEffect is
   // unnecessary and was flagged by react-hooks/set-state-in-effect.
   const [currentPlan, setCurrentPlan] = useState<MealPlanResponse | null>(initialPlan ?? null);
   // Calendar start date (YYYY-MM-DD) sent at generation and confirm. A fresh
