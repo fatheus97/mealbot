@@ -2,9 +2,8 @@ import { useState, useCallback, useMemo, useRef, useEffect, useId, type CSSPrope
 import { useQueryClient } from "@tanstack/react-query";
 import type { AllergenWarning } from "../types";
 import { AllergenEditWarning } from "./AllergenEditWarning";
-import { useAuth, useShowPieces } from "../contexts/AuthContext";
+import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { formatAmount } from "../utils/pieces";
 import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useFinishPlan, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUpdateFridge, useRecordWaste, useUserProfile, usePlanNutrition, cachedShelf, ShelfChangedError, type ShelfData } from "../hooks/useServerState";
 import { MealCard } from "./MealCard";
 import { PlanDay } from "./PlanDay";
@@ -24,9 +23,10 @@ import { EaterPicker } from "./EaterPicker";
 import { useEaterChoice } from "../hooks/useEaterChoice";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { InfoHint } from "./InfoHint";
+import { ShoppingList } from "./ShoppingList";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import { type MealType } from "../constants/mealTypes";
-import type { MealPlanRequest, MealPlanResponse, MealPlanSummary, FrozenMeal, PlannedMeal, IngredientAmount, StockItem, WasteEntry } from "../types";
+import type { MealPlanRequest, MealPlanResponse, MealPlanSummary, FrozenMeal, PlannedMeal, StockItem, WasteEntry } from "../types";
 import { todayISO, dayDateLabel, dayTitleLabel, addDaysISO } from "../utils/planDates";
 import { Generating, type AskedRow } from "./Generating";
 import { useFocusAfterWait, usePendingFor } from "../hooks/useWait";
@@ -50,25 +50,6 @@ function resizeLayouts(
   return [...current, ...extra];
 }
 
-// Plain-text render of the shopping list for clipboard / share export, e.g.
-// "Eggs — 200g\nMilk — 500g". Empty string when there's nothing to export so
-// callers can bail without emitting a blank clipboard entry.
-function shoppingListToText(
-  items: IngredientAmount[] | undefined,
-  showPieces: boolean,
-): string {
-  if (!items || items.length === 0) return "";
-  // Copy/Share follow what is on screen — a list you copy to your phone and
-  // then read in the aisle should not silently switch units on you.
-  return items
-    .map((i) => `${i.name} — ${formatAmount(i.quantity_grams, i.canonical_name, showPieces).text}`)
-    .join("\n");
-}
-
-// Explicit light-surface buttons for the shopping-list card. The card is on the
-// plan-output surface (which pins its own light background + dark text), so
-// light-styled controls with an explicit colour stay legible in both OS colour
-// schemes — per .claude/rules/frontend.md (set a colour whenever you set a bg).
 /**
  * A label and its info hint on one baseline.
  *
@@ -80,16 +61,6 @@ const hintedLabelRow: CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
   gap: "0.35rem",
-};
-
-const shoppingListBtn: CSSProperties = {
-  padding: "0.3rem 0.7rem",
-  fontSize: "0.8rem",
-  border: "1px solid #cbd5e1",
-  borderRadius: 6,
-  background: "#fff",
-  color: "#111",
-  cursor: "pointer",
 };
 
 interface MealPlannerProps {
@@ -119,7 +90,6 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   // Shared households: who this plan is for (EaterPicker).
   const eaterChoice = useEaterChoice();
   const { t, tn, locale } = useI18n();
-  const showPieces = useShowPieces();
   const isMobile = useIsMobile();
   const generatePlanMutation = useGeneratePlan();
   const generateRef = useRef<HTMLButtonElement>(null);
@@ -220,22 +190,10 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   const [dayLayouts, setDayLayouts] = useState<MealType[][]>([]);
   const [expandedDays, setExpandedDays] = useState<Set<number>>(new Set([0]));
 
-  // Shopping-list check-off (ephemeral — index-keyed, reset whenever the list
-  // changes) plus the transient "Copied ✓" affordance for the copy button.
+  // Shopping-list ticks: never saved, index-keyed, reset whenever a new list
+  // replaces the old. Here rather than in ShoppingList, so they survive the
+  // Today and Shopping tabs unmounting it.
   const [checkedItems, setCheckedItems] = useState<Set<number>>(new Set());
-  const [copiedList, setCopiedList] = useState(false);
-  // Web Share is feature-detected, NOT gated on mobile: a capable desktop
-  // browser should get the Share button too, and unsupported contexts simply
-  // fall back to the always-present Copy button.
-  const canShareList = typeof navigator.share === "function";
-
-  // Clear the "Copied ✓" label a moment after a copy. A timer side-effect
-  // (not prop→state sync), so an effect is the right tool here.
-  useEffect(() => {
-    if (!copiedList) return;
-    const timer = setTimeout(() => setCopiedList(false), 1500);
-    return () => clearTimeout(timer);
-  }, [copiedList]);
 
   const planId = currentPlan?.plan_id ?? null;
   useEffect(() => {
@@ -410,8 +368,6 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
     );
   };
 
-  // Shopping-list check-off + export (frontend-only; ticks live in component
-  // state, never the backend).
   const toggleShoppingItem = (i: number) => {
     setCheckedItems((prev) => {
       const next = new Set(prev);
@@ -419,25 +375,6 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
       else next.add(i);
       return next;
     });
-  };
-
-  const copyShoppingList = () => {
-    const text = shoppingListToText(currentPlan?.shopping_list, showPieces);
-    if (!text) return;
-    // Best-effort — optional chaining short-circuits the whole chain (incl.
-    // .then) when the Clipboard API is unavailable, so this never throws.
-    void navigator.clipboard?.writeText(text).then(
-      () => setCopiedList(true),
-      () => undefined,
-    );
-  };
-
-  const shareShoppingList = () => {
-    const text = shoppingListToText(currentPlan?.shopping_list, showPieces);
-    if (!text) return;
-    // Only reachable from a button rendered when navigator.share exists.
-    // Swallow rejections, including the user dismissing the share sheet.
-    void navigator.share({ title: t("planner.shoppingList"), text }).catch(() => undefined);
   };
 
   const handleConfirm = () => {
@@ -1170,66 +1107,12 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
           </div>
           {/* Shopping has its own screen now; Today shows the day only. */}
           {show !== "plan" && currentPlan.shopping_list.length > 0 && (
-            <div style={{ marginTop: "1.5rem", padding: "1rem", backgroundColor: "#fff", color: "#111", border: "1px solid #ddd", borderRadius: "6px" }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem", marginBottom: "0.75rem", flexWrap: "wrap" }}>
-                <span style={hintedLabelRow}>
-                  <h4 style={{ margin: 0 }}>{t("planner.shoppingList")}</h4>
-                  <InfoHint text={t("planner.shoppingListHint")} label={t("planner.shoppingListHintLabel")} />
-                </span>
-                <div style={{ display: "flex", gap: "0.5rem" }}>
-                  <button
-                    type="button"
-                    onClick={copyShoppingList}
-                    aria-label={t("planner.copyLabel")}
-                    style={{ ...shoppingListBtn, minWidth: "5.5rem" }}
-                  >
-                    {copiedList ? t("planner.copied") : t("planner.copy")}
-                  </button>
-                  {canShareList && (
-                    <button
-                      type="button"
-                      onClick={shareShoppingList}
-                      aria-label={t("planner.shareLabel")}
-                      style={shoppingListBtn}
-                    >
-                      {t("planner.share")}
-                    </button>
-                  )}
-                </div>
-              </div>
-              <ul style={{ margin: 0, padding: 0, listStyle: "none", fontSize: "0.9em" }}>
-                {currentPlan.shopping_list.map((item, i) => {
-                  const checked = checkedItems.has(i);
-                  return (
-                    <li key={i} style={{ marginBottom: "0.25rem" }}>
-                      <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", cursor: "pointer" }}>
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleShoppingItem(i)}
-                          aria-label={`Mark ${item.name} as bought`}
-                        />
-                        {(() => {
-                          // The shopping list is where a piece count earns its
-                          // keep: "8 eggs" is what you count into the trolley,
-                          // "480g" is not. Exact grams stay in the title, since
-                          // the count comes from a typical piece weight.
-                          const a = formatAmount(item.quantity_grams, item.canonical_name, showPieces);
-                          return (
-                            <span
-                              title={a.isPieces ? a.exactGrams : undefined}
-                              style={{ textDecoration: checked ? "line-through" : "none", color: checked ? "#6b7280" : "inherit" }}
-                            >
-                              {item.name} — {a.text}
-                            </span>
-                          );
-                        })()}
-                      </label>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
+            <ShoppingList
+              items={currentPlan.shopping_list}
+              startDate={currentPlan.start_date}
+              checked={checkedItems}
+              onToggle={toggleShoppingItem}
+            />
           )}
           {/* Last in the plan block: it appears when the figures arrive, and
               anywhere above the cards or the shopping list it would shift

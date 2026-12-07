@@ -608,6 +608,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.copyLabel": "Kopírovat nákupní seznam",
   "planner.share": "Sdílet",
   "planner.shareLabel": "Sdílet nákupní seznam",
+  "shopping.inBasket": "V košíku {done} z {total}",
+  "shopping.ticksNotSaved": "Odškrtnutí se neukládá.",
+  "shopping.pantryLeftOff": "Zásoby spíže v seznamu nejsou.",
   "planner.shoppingListHintLabel": "O nákupním seznamu",
   "planner.shoppingListHint":
     "Seznam se sestaví při vytvoření jídelníčku a nezahrnuje to, co tehdy bylo v lednici a nebylo po datu, ani zásoby spíže. Pozdější úpravy ho nezmění a odškrtnuté položky se neukládají.",

@@ -1591,7 +1591,7 @@ describe('MealPlanner', () => {
   };
 
   // Log in, generate a plan whose response carries a 2-item shopping list, and
-  // wait for the Shopping List card to render. Returns the userEvent instance.
+  // wait for the shopping list to render. Returns the userEvent instance.
   async function renderWithShoppingList() {
     loginUser();
     mockedAuthFetch.mockImplementation((url: string) => {
@@ -1608,7 +1608,7 @@ describe('MealPlanner', () => {
     // its default isn't guaranteed to be plan_ahead (mirrors the un-confirm test).
     await user.click(screen.getByRole('tab', { name: /plan ahead/i }));
     await user.click(screen.getByRole('button', { name: /generate plan/i }));
-    await screen.findByText('Shopping List');
+    await screen.findByRole('heading', { name: 'Shopping' });
     return user;
   }
 
@@ -1663,34 +1663,32 @@ describe('MealPlanner', () => {
     expect(arg.text).toContain('Milk');
   });
 
-  it('ticks a shopping-list item (strike-through) and unticks it', async () => {
+  it('ticks a shopping-list item and unticks it', async () => {
     const user = await renderWithShoppingList();
 
-    const checkbox = screen.getByRole('checkbox', { name: /mark eggs as bought/i });
-    const span = checkbox.closest('label')?.querySelector('span');
+    const checkbox = screen.getByRole('checkbox', { name: /^eggs/i });
     expect(checkbox).not.toBeChecked();
-    expect(span).toHaveStyle({ textDecoration: 'none' });
+    expect(screen.getByText('0 of 2 in the basket')).toBeInTheDocument();
 
     await user.click(checkbox);
     expect(checkbox).toBeChecked();
-    expect(span).toHaveStyle({ textDecoration: 'line-through' });
+    expect(screen.getByText('1 of 2 in the basket')).toBeInTheDocument();
 
     await user.click(checkbox);
     expect(checkbox).not.toBeChecked();
-    expect(span).toHaveStyle({ textDecoration: 'none' });
   });
 
   it('clears ticks when a new plan is generated (no stale indices)', async () => {
     const user = await renderWithShoppingList();
 
-    await user.click(screen.getByRole('checkbox', { name: /mark eggs as bought/i }));
-    expect(screen.getByRole('checkbox', { name: /mark eggs as bought/i })).toBeChecked();
+    await user.click(screen.getByRole('checkbox', { name: /^eggs/i }));
+    expect(screen.getByRole('checkbox', { name: /^eggs/i })).toBeChecked();
 
     // Regenerating via a fresh generate replaces the list — ticks must reset so
     // a checked index never maps onto a different item.
     await user.click(screen.getByRole('button', { name: /generate plan/i }));
     await waitFor(() =>
-      expect(screen.getByRole('checkbox', { name: /mark eggs as bought/i })).not.toBeChecked(),
+      expect(screen.getByRole('checkbox', { name: /^eggs/i })).not.toBeChecked(),
     );
   });
 
@@ -1699,7 +1697,7 @@ describe('MealPlanner', () => {
     await user.click(screen.getByRole('button', { name: 'About the shopping list' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent(/ticks aren't saved/i);
     // The heading keeps its own text: the hint sits beside it, not inside it.
-    expect(screen.getByRole('heading', { name: 'Shopping List' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Shopping' })).toBeInTheDocument();
   });
 });
 
@@ -2628,6 +2626,18 @@ describe('MealPlanner screens (the show prop)', () => {
     expect(screen.getByText(/Leeks/)).toBeVisible();
     expect(screen.getByText('Screen Soup')).not.toBeVisible();
     expect(screen.getByRole('tab', { name: /plan ahead/i, hidden: true })).not.toBeVisible();
+  });
+
+  it('keeps the ticks while the user is away on Today', async () => {
+    // The list unmounts on Today, so the ticks live in the planner.
+    loginUser();
+    const user = userEvent.setup();
+    const { rerender } = render(<MealPlanner initialPlan={plan} show="shopping" />, { wrapper: createWrapper() });
+    await user.click(screen.getByRole('checkbox', { name: /^leeks/i }));
+    rerender(<MealPlanner initialPlan={plan} show="plan" />);
+    expect(screen.queryByRole('checkbox', { name: /^leeks/i })).not.toBeInTheDocument();
+    rerender(<MealPlanner initialPlan={plan} show="shopping" />);
+    expect(screen.getByRole('checkbox', { name: /^leeks/i })).toBeChecked();
   });
 
   it('with no plan, Today and Shopping show what they were given instead', () => {
