@@ -467,7 +467,11 @@ describe('CookNowForm', () => {
     // Not at once: a quick refusal must not flash the wait screen.
     expect(screen.queryByRole('heading', { name: 'Making your recipe' })).toBeNull();
 
-    expect(await screen.findByRole('heading', { name: 'Making your recipe' }, { timeout: 3000 })).toHaveFocus();
+    const title = await screen.findByRole('heading', { name: 'Making your recipe' }, { timeout: 3000 });
+    // The focus moves in a passive effect after the wait screen's timer, so
+    // the heading can be in the DOM a moment before it has the focus. CI hit
+    // that gap once (#695): wait for the focus itself.
+    await waitFor(() => expect(title).toHaveFocus());
     expect(generate).not.toBeVisible();
     const asked = screen.getByRole('region', { name: 'Your request' });
     const pairs = [...asked.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
@@ -485,7 +489,8 @@ describe('CookNowForm', () => {
     expect(await screen.findByText('Bowl')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Making your recipe' })).toBeNull();
     expect(generate).toBeVisible();
-    expect(generate).toHaveFocus();
+    // Same gap on the way back (useFocusAfterWait is an effect too).
+    await waitFor(() => expect(generate).toHaveFocus());
   });
 
   it('cooks for the members ticked, and leaves eaters out while everyone is', async () => {
