@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { tokenizeStepTimers } from "./cookMode.utils";
 import { useOptionalCookTimerActions } from "../../contexts/CookTimerContext";
+import styles from "./Recipe.module.css";
 
 interface Props {
   steps: string[];
@@ -12,6 +13,8 @@ interface Props {
   // Omit where there is no cook mode for this recipe (the cookbook): the timer
   // still runs, the bubble just isn't a link.
   reopenKey?: string;
+  // The new look: "01", "02" in the brand green beside each step.
+  numbered?: boolean;
 }
 
 // A duration inside a plain step list, tappable to start a timer.
@@ -33,7 +36,7 @@ const inlineTimer: React.CSSProperties = {
   cursor: "pointer",
 };
 
-export function RecipeSteps({ steps, timerLabel, reopenKey }: Props) {
+export function RecipeSteps({ steps, timerLabel, reopenKey, numbered = false }: Props) {
   // Actions-only: this must not re-render once a second while a timer counts
   // down, or every step in every open recipe re-tokenizes on every tick.
   const actions = useOptionalCookTimerActions();
@@ -47,28 +50,44 @@ export function RecipeSteps({ steps, timerLabel, reopenKey }: Props) {
     [steps, enabled],
   );
 
+  const body = (i: number, step: string) =>
+    tokenized
+      ? tokenized[i].map((seg, j) => {
+          const secs = seg.seconds;
+          return secs != null ? (
+            <button
+              key={j}
+              type="button"
+              style={inlineTimer}
+              title={`Start a ${seg.text} timer`}
+              onClick={() => actions?.start(secs, timerLabel!, reopenKey)}
+            >
+              {seg.text}
+            </button>
+          ) : (
+            <span key={j}>{seg.text}</span>
+          );
+        })
+      : step;
+
+  if (numbered) {
+    return (
+      <ol className={styles.steps}>
+        {steps.map((step, i) => (
+          <li key={i} className={styles.step}>
+            <span aria-hidden="true" className={styles.stepNo}>{String(i + 1).padStart(2, "0")}</span>
+            <span>{body(i, step)}</span>
+          </li>
+        ))}
+      </ol>
+    );
+  }
+
   return (
     <ol style={{ marginTop: "0.25rem", paddingLeft: "1.25rem" }}>
       {steps.map((step, i) => (
         <li key={i} style={{ marginBottom: "0.4rem", lineHeight: 1.45 }}>
-          {tokenized
-            ? tokenized[i].map((seg, j) => {
-                const secs = seg.seconds;
-                return secs != null ? (
-                  <button
-                    key={j}
-                    type="button"
-                    style={inlineTimer}
-                    title={`Start a ${seg.text} timer`}
-                    onClick={() => actions?.start(secs, timerLabel!, reopenKey)}
-                  >
-                    {seg.text}
-                  </button>
-                ) : (
-                  <span key={j}>{seg.text}</span>
-                );
-              })
-            : step}
+          {body(i, step)}
         </li>
       ))}
     </ol>

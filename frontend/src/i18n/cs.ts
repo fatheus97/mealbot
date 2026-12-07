@@ -533,9 +533,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.generate": "Vytvořit jídelníček",
   "planner.generating": "Vytváříme jídelníček (chvíli to potrvá)...",
   "planner.errorPrefix": "Chyba:",
-
-  "planner.titleFinished": "Dokončený jídelníček",
-  "planner.titleConfirmed": "Potvrzený jídelníček",
   "planner.titleGenerated": "Váš jídelníček",
   "planner.badgeFinished": "Dokončeno",
 
@@ -560,6 +557,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.frozenCount_other": "{count} jídel je zamčeno.",
   "planner.unfrozenRegenerated": "Nezamčená jídla se přegenerují.",
   "planner.confirmHintLabel": "O potvrzení jídelníčku",
+  "planner.finishEditFirst": "Nejdřív uložte nebo zrušte úpravu receptu.",
   "planner.confirmHint":
     "Uloží jídelníček do sekce „Moje jídelníčky“ a hned odečte z lednice suroviny, které už máte. Koření se neodečítá.",
   "planner.finishHintLabel": "O dokončení jídelníčku",
@@ -1088,6 +1086,13 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nav.cookbook": "Kuchařka",
   "nav.account": "Účet a nastavení",
   "nav.todayEmpty": "Žádný jídelníček není otevřený. Otevřete některý ze svých plánů, nebo vytvořte nový.",
+  "today.planFrom": "Jídelníček od {date}",
+  "today.dayOf": "{n}. den z {total}",
+  "today.prevDay": "Předchozí den",
+  "today.nextDay": "Následující den",
+  "today.menu": "Akce jídelníčku",
+  "today.back": "Zpět na den",
+  "today.mealsLabel": "Jídla dne",
   "nav.shoppingEmpty": "Nákupní seznam patří k jídelníčku. Otevřete nebo vytvořte jídelníček a uvidíte jeho seznam.",
 
   // ─── Cookbook ─────────────────────────────────────────────────────────────

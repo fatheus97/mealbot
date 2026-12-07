@@ -2,6 +2,8 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import type { IngredientAmount, PlannedMeal } from "../../types";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useI18n, useMealTypeLabel } from "../../i18n";
+import ui from "../../theme/ui.module.css";
+import styles from "./MealEditor.module.css";
 
 interface Props {
   meal: PlannedMeal;
@@ -24,27 +26,6 @@ interface Props {
 // yanks focus to the wrong input. `_key` is stripped before onSave.
 type IngredientRow = IngredientAmount & { _key: number };
 type StepRow = { _key: number; value: string };
-
-const inputStyle: React.CSSProperties = {
-  width: "100%",
-  padding: "0.35rem",
-  boxSizing: "border-box",
-};
-
-const smallBtn: React.CSSProperties = {
-  background: "none",
-  // Load-bearing. A <button> does NOT inherit `color`; with none set it takes
-  // the UA `buttontext`, which `color-scheme: light dark` (index.css) turns
-  // WHITE under a dark OS theme. Overriding the background to `none` exposes
-  // the card's pinned #fff, so "+ Add ingredient" / "+ Add step" were rendering
-  // white-on-white at 1:1.
-  color: "inherit",
-  border: "1px solid #ccc",
-  borderRadius: "4px",
-  padding: "0.15rem 0.5rem",
-  cursor: "pointer",
-  fontSize: "0.85rem",
-};
 
 // Editable form for a single meal's content (name, time, ingredients, steps).
 // Reusable across the Plan Ahead result view and the Cook Now preview.
@@ -130,39 +111,26 @@ export function MealEditor({ meal, onSave, onCancel, saving = false, error = nul
   };
 
   return (
-    <div
-      style={{
-        border: "1px solid #cbd5e1",
-        borderRadius: "6px",
-        padding: "0.75rem",
-        // Pinning a background without a colour is the bug this card shipped:
-        // every <label> and <legend> below sets no colour of its own, so they
-        // inherited the adaptive default and rendered WHITE ON WHITE under a
-        // dark OS theme. Set both, always (.claude/rules/frontend.md).
-        backgroundColor: "#fff",
-        color: "#111",
-        marginTop: "0.5rem",
-      }}
-    >
-      <div style={{ fontSize: "0.75rem", color: "#6b7280", marginBottom: "0.4rem" }}>
+    <div className={styles.editor}>
+      <div className={styles.header}>
         {t("editor.header", {
           mealType: mealTypeLabel(meal.meal_type, meal.meal_type_label),
         })}
       </div>
 
-      <label style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.5rem" }}>
+      <label className={styles.label}>
         {t("editor.nameLabel")}
         <input
           type="text"
           value={name}
           maxLength={200}
           onChange={(e) => setName(e.target.value)}
-          style={{ ...inputStyle, marginTop: "0.2rem" }}
+          className={styles.input}
           aria-label={t("editor.name")}
         />
       </label>
 
-      <label style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.5rem" }}>
+      <label className={styles.label}>
         {t("editor.totalTime")}
         <input
           type="number"
@@ -170,7 +138,7 @@ export function MealEditor({ meal, onSave, onCancel, saving = false, error = nul
           min={1}
           max={600}
           onChange={(e) => setTime(e.target.value)}
-          style={{ ...inputStyle, marginTop: "0.2rem", maxWidth: "10rem" }}
+          className={`${styles.input} ${styles.time}`}
           aria-label={t("editor.totalTimeLabel")}
         />
       </label>
@@ -179,16 +147,16 @@ export function MealEditor({ meal, onSave, onCancel, saving = false, error = nul
           group's accessible name (its button label always, its bubble text while open). */}
       <fieldset
         aria-labelledby={ingredientsLegendId}
-        style={{ border: "none", padding: 0, margin: "0 0 0.5rem 0" }}
+        className={styles.fieldset}
       >
-        <legend style={{ fontSize: "0.85rem", fontWeight: 600, marginBottom: "0.3rem" }}>
+        <legend className={styles.legend}>
           <span id={ingredientsLegendId}>{t("editor.ingredients")}</span>
           {ingredientsHint && <> {ingredientsHint}</>}
         </legend>
         {ingredients.map((ing, idx) => (
           <div
             key={ing._key}
-            style={{ display: "flex", gap: "0.4rem", alignItems: "center", marginBottom: "0.3rem", flexWrap: isMobile ? "wrap" : "nowrap" }}
+            className={isMobile ? `${styles.ingredientRow} ${styles.wrap}` : styles.ingredientRow}
           >
             <input
               type="text"
@@ -196,7 +164,7 @@ export function MealEditor({ meal, onSave, onCancel, saving = false, error = nul
               maxLength={100}
               placeholder={t("editor.ingredient")}
               onChange={(e) => setIngredientAt(ing._key, { name: e.target.value })}
-              style={{ ...inputStyle, flex: isMobile ? "1 1 100%" : 2 }}
+              className={isMobile ? `${styles.input} ${styles.ingredientName} ${styles.ingredientNameFull}` : `${styles.input} ${styles.ingredientName}`}
               aria-label={t("editor.ingredientName", { n: idx + 1 })}
             />
             <input
@@ -205,10 +173,10 @@ export function MealEditor({ meal, onSave, onCancel, saving = false, error = nul
               min={0}
               placeholder={t("editor.grams")}
               onChange={(e) => setIngredientAt(ing._key, { quantity_grams: Number(e.target.value) })}
-              style={{ ...inputStyle, flex: 1, maxWidth: "6rem" }}
+              className={`${styles.input} ${styles.grams}`}
               aria-label={t("editor.ingredientGrams", { n: idx + 1 })}
             />
-            <label style={{ fontSize: "0.8rem", display: "flex", alignItems: "center", gap: "0.2rem" }}>
+            <label className={styles.spice}>
               <input
                 type="checkbox"
                 checked={ing.is_spice ?? false}
@@ -220,75 +188,68 @@ export function MealEditor({ meal, onSave, onCancel, saving = false, error = nul
             <button
               type="button"
               onClick={() => removeIngredient(ing._key)}
-              style={{ ...smallBtn, color: "#b91c1c" }}
+              className={`${styles.small} ${styles.remove}`}
               aria-label={t("editor.removeIngredient", { n: idx + 1 })}
             >
               ✕
             </button>
           </div>
         ))}
-        <button type="button" onClick={addIngredient} style={smallBtn}>
+        <button type="button" onClick={addIngredient} className={styles.small}>
           {t("editor.addIngredient")}
         </button>
       </fieldset>
 
-      <fieldset style={{ border: "none", padding: 0, margin: "0 0 0.5rem 0" }}>
-        <legend style={{ fontSize: "0.85rem", fontWeight: 600, marginBottom: "0.3rem" }}>
+      <fieldset className={styles.fieldset}>
+        <legend className={styles.legend}>
           {t("editor.steps")}
         </legend>
         {steps.map((step, idx) => (
           <div
             key={step._key}
-            style={{ display: "flex", gap: "0.4rem", alignItems: "flex-start", marginBottom: "0.3rem" }}
+            className={styles.stepRow}
           >
-            <span style={{ fontSize: "0.85rem", paddingTop: "0.4rem", color: "#6b7280" }}>{idx + 1}.</span>
+            <span className={styles.stepNo}>{idx + 1}.</span>
             <textarea
               value={step.value}
               maxLength={1000}
               rows={2}
               onChange={(e) => setStepAt(step._key, e.target.value)}
-              style={{ ...inputStyle, resize: "vertical" }}
+              className={`${styles.input} ${styles.stepText}`}
               aria-label={t("editor.step", { n: idx + 1 })}
             />
             <button
               type="button"
               onClick={() => removeStep(step._key)}
-              style={{ ...smallBtn, color: "#b91c1c" }}
+              className={`${styles.small} ${styles.remove}`}
               aria-label={t("editor.removeStep", { n: idx + 1 })}
             >
               ✕
             </button>
           </div>
         ))}
-        <button type="button" onClick={addStep} style={smallBtn}>
+        <button type="button" onClick={addStep} className={styles.small}>
           {t("editor.addStep")}
         </button>
       </fieldset>
 
       {hasBadQuantity && (
-        <div role="alert" style={{ color: "#b91c1c", fontSize: "0.8rem", marginBottom: "0.4rem" }}>
+        <div role="alert" className={styles.error}>
           {t("editor.needsPositiveAmount")}
         </div>
       )}
       {error && (
-        <div role="alert" style={{ color: "#b91c1c", fontSize: "0.8rem", marginBottom: "0.4rem" }}>
+        <div role="alert" className={styles.error}>
           {error}
         </div>
       )}
 
-      <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.3rem" }}>
+      <div className={styles.buttons}>
         <button
           type="button"
           onClick={handleSave}
           disabled={!canSave}
-          style={{
-            padding: "0.35rem 1rem",
-            backgroundColor: canSave ? "#15803d" : "#6b7280",
-            color: "#fff",
-            border: "none",
-            borderRadius: "4px",
-            cursor: canSave ? "pointer" : "not-allowed",
-          }}
+          className={ui.primary}
         >
           {saving ? t("editor.saving") : t("editor.save")}
         </button>
@@ -296,14 +257,7 @@ export function MealEditor({ meal, onSave, onCancel, saving = false, error = nul
           type="button"
           onClick={onCancel}
           disabled={saving}
-          style={{
-            padding: "0.35rem 1rem",
-            backgroundColor: "#6b7280",
-            color: "#fff",
-            border: "none",
-            borderRadius: "4px",
-            cursor: saving ? "not-allowed" : "pointer",
-          }}
+          className={ui.secondary}
         >
           {t("editor.cancel")}
         </button>

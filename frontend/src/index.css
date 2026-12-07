@@ -58,7 +58,10 @@ button {
   cursor: pointer;
   transition: border-color 0.25s;
 }
-button:hover {
+/* :where() keeps this at element specificity, so any class (a CSS Module's
+   .primary) outranks it; as button:hover it beat a single class and ringed
+   the green button grey. cssModules.test.ts holds this sheet to that. */
+button:where(:hover) {
   border-color: var(--line-strong);
 }
 

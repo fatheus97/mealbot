@@ -24,9 +24,11 @@ export const PHONE_BOTTOM_CLEARANCE = `calc(${TAB_BAR_HEIGHT}px + env(safe-area-
 export const SIDEBAR_WIDTH = 240;
 export const LAYOUT_MAX_WIDTH = 1240;
 
-/** Calendar and cookbook are sections of Plans. */
+/** Calendar and cookbook are sections of Plans; a recipe is part of Today. */
 function isActive(item: View, view: View): boolean {
-  return item === "plans" ? view === "plans" || view === "calendar" || view === "cookbook" : item === view;
+  if (item === "plans") return view === "plans" || view === "calendar" || view === "cookbook";
+  if (item === "today") return view === "today" || view === "recipe";
+  return item === view;
 }
 
 function Icon({ children }: { children: ReactNode }) {
@@ -295,7 +297,7 @@ const SIDEBAR: { view: View; label: TranslationKey }[] = [
 ];
 
 function SidebarLink({ view, current, children }: { view: View; current: View; children: ReactNode }) {
-  const active = view === current;
+  const active = isActive(view, current);
   return (
     <button
       type="button"

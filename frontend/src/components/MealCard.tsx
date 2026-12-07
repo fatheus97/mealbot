@@ -10,21 +10,17 @@ import { useReopenTarget } from "../contexts/CookTimerContext";
 import { useI18n, useMealTypeLabel } from "../i18n";
 import type { LeftoverStorage, MealEntrySummary, MealNutrition, PlannedMeal, SourceAttribution } from "../types";
 import { LEFTOVER_KEEP_KEY } from "../utils/leftovers";
+import ui from "../theme/ui.module.css";
+import styles from "./MealCard.module.css";
 
-// One meal inside a rendered plan: the action row (freeze / cook / edit /
-// start-cooking / favorite), the ingredients+steps body (or the inline editor),
+// One meal of a plan as a recipe article (boards P-Recipe, D-Today): meta
+// line, name, the ingredients and steps (or the inline editor), the actions,
 // and the fullscreen cooking overlay.
 //
-// Extracted verbatim from MealPlanner's nested day→meal map, which had grown to
-// ~150 lines of inline JSX inside a closure. All plan state stays in the parent;
-// this component is presentational and takes pre-bound callbacks, so it never
-// needs to know its own day/meal indices.
-//
-// NOTE: this file is 100% inline styles like the rest of the app (CSS `@media`
-// can't reach them — see .claude/rules/frontend.md). The card renders inside
-// MealPlanner's explicit light surface (`#f9f9f9` / `#111`), so the hardcoded
-// dark text here is safe *in that context* — don't lift these styles to a
-// component that renders on the adaptive page background.
+// All plan state stays in the parent; this component is presentational and
+// takes pre-bound callbacks, so it never needs to know its own day/meal
+// indices. Styled by MealCard.module.css with the brand tokens, so it sets its
+// own surface and reads on any ground.
 interface MealCardProps {
   meal: PlannedMeal;
   // The persisted meal row; null pre-confirm (entries only exist once the
@@ -47,6 +43,9 @@ interface MealCardProps {
   leftoverStorage?: LeftoverStorage | null;
   // Drives the compact badge; the full label stays in `title`.
   isMobile?: boolean;
+  // The meal name's heading level, its sections one below. Today's day is an
+  // h2, so a meal there is an h3; the draft list nests days in h4.
+  headingLevel?: 3 | 5;
   // localStorage key for cook-mode progress, owned by the parent so the
   // plan/day/meal coordinates stay in one place.
   cookStorageKey: string;
@@ -94,6 +93,7 @@ export function MealCard({
   leftoverSource = null,
   leftoverStorage = null,
   isMobile = false,
+  headingLevel = 3,
   cookStorageKey,
   nutrition = null,
   nutritionSource = null,
@@ -114,6 +114,8 @@ export function MealCard({
   onFinishCooking,
   onFavoriteToggle,
 }: MealCardProps) {
+  const Title = headingLevel === 3 ? "h3" : "h5";
+  const Section = headingLevel === 3 ? "h4" : "h6";
   const { t } = useI18n();
   const mealTypeLabel = useMealTypeLabel();
   // A leftover is identified by the LINK, never by an empty ingredient list —
@@ -145,190 +147,60 @@ export function MealCard({
   const nutritionOpen = nutritionShown && openFor === meal;
   const nutritionPanelId = useId();
 
-  // Explicit precedence instead of a fourth nested ternary. Cooked wins (it is
-  // the most recent fact about the meal), then frozen (an active user choice),
-  // then leftover (a static property).
-  const accent = isCooked
-    ? { border: "#15803d", bg: "#f0fdf4" }
-    : isFrozen
-      ? { border: "#4a90d9", bg: "#eef4fb" }
-      : isLeftover
-        ? { border: "#a78bfa", bg: "#f5f3ff" }
-        : { border: "transparent", bg: "transparent" };
+  const wide = !isMobile;
+  const showCookToggle = isConfirmed && !isFinished && !!entry && !isCooking;
+  const showLock = !isConfirmed && !isLeftover;
+  const showEdit = !isEditing && !isFinished && !isCooking;
+  const showStart = canStartCooking && !isEditing && !isCooking;
 
   return (
-    <div
-      style={{
-        marginLeft: "1rem",
-        marginBottom: "1rem",
-        padding: "0.5rem",
-        borderLeft: `3px solid ${accent.border}`,
-        backgroundColor: accent.bg,
-        borderRadius: "4px",
-      }}
-    >
-      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-        {/* The Lock toggle is hidden on a leftover: the server freezes a link
-            group atomically (source + its leftovers together), so a per-meal
-            toggle here would imply control the user doesn't have. Lock the source
-            instead and the leftover follows. */}
-        {!isConfirmed && !isLeftover && (
-          <button
-            onClick={onToggleFreeze}
-            title={isFrozen ? t("meal.unfreezeTitle") : t("meal.freezeTitle")}
-            style={{
-              background: "none",
-              border: "1px solid #ccc",
-              borderRadius: "4px",
-              padding: "0.15rem 0.4rem",
-              cursor: "pointer",
-              fontSize: "0.85rem",
-              color: isFrozen ? "#2563eb" : "#4b5563",
-            }}
-          >
-            {isFrozen ? t("meal.frozen") : t("meal.freeze")}
-          </button>
+    <article className={wide ? `${styles.article} ${styles.wide}` : styles.article}>
+      <p className={styles.meta}>
+        <span>{mealTypeLabel(meal.meal_type, meal.meal_type_label)}</span>
+        {meal.total_time_minutes != null && (
+          <span aria-label={`Total time ${meal.total_time_minutes} minutes`}>· {meal.total_time_minutes} min</span>
         )}
-        {isConfirmed && !isFinished && entry && !isCooking && (
-          <button
-            onClick={onCookToggle}
-            disabled={cookTogglePending}
-            title={isCooked ? t("meal.markNotCooked") : t("meal.markCooked")}
-            style={{
-              background: "none",
-              border: `1px solid ${isCooked ? "#15803d" : "#ccc"}`,
-              borderRadius: "4px",
-              padding: "0.15rem 0.4rem",
-              cursor: "pointer",
-              fontSize: "0.85rem",
-              color: isCooked ? "#15803d" : "#4b5563",
-            }}
-          >
-            {isCooked ? t("meal.cooked") : t("meal.cook")}
-          </button>
-        )}
-        {isFinished && entry && (
-          <span style={{
-            fontSize: "0.85rem",
-            color: isCooked ? "#15803d" : "#4b5563",
-            fontStyle: "italic",
-          }}>
-            {isCooked ? t("meal.cooked") : t("meal.notCooked")}
-          </span>
-        )}
-        {!isEditing && !isFinished && !isCooking && (
-          <button
-            onClick={onStartEdit}
-            title={t("meal.editTitle")}
-            style={{
-              background: "none",
-              border: "1px solid #ccc",
-              borderRadius: "4px",
-              padding: "0.15rem 0.4rem",
-              cursor: "pointer",
-              fontSize: "0.85rem",
-              color: "#555",
-            }}
-          >
-            {t("meal.edit")}
-          </button>
-        )}
-        {/* Gated on isLeftover EXPLICITLY, not on steps.length. A leftover has
-            a reheat step, so a length check would let cook mode open and write
-            progress under cookmode:${planId}:${day}:${meal} for a meal that
-            isn't being cooked. Marking it cooked via the Cook button is still
-            correct and stays available. */}
-        {canStartCooking && !isEditing && !isCooking && (
-          <button
-            onClick={onStartCooking}
-            title={t("meal.startCookingTitle")}
-            style={{
-              background: "none",
-              border: "1px solid #15803d",
-              borderRadius: "4px",
-              padding: "0.15rem 0.4rem",
-              cursor: "pointer",
-              fontSize: "0.85rem",
-              color: "#15803d",
-            }}
-          >
-            {t("meal.startCooking")}
-          </button>
-        )}
-        <strong>{mealTypeLabel(meal.meal_type, meal.meal_type_label).toUpperCase()}:</strong> {meal.name}
         {isLeftover && (
-          // Explicit color paired with the background — the card sits on
-          // MealPlanner's light surface, but this badge carries its own pair so
-          // it stays legible if it's ever reused elsewhere.
-          // Short form on mobile: the full label eats a whole line at 375px
-          // next to four buttons, and the header row already wraps.
+          // Short form on a phone: the full label eats a whole line at 375px.
           <span
             title={leftoverSource ? t("meal.leftoversFromTitle", { source: leftoverSource }) : t("meal.leftovers")}
-            style={{
-              marginLeft: "0.4rem",
-              padding: "0.1rem 0.45rem",
-              borderRadius: "10px",
-              fontSize: "0.75rem",
-              fontWeight: 600,
-              backgroundColor: "#ede9fe",
-              color: "#5b21b6",
-              whiteSpace: "nowrap",
-            }}
+            className={ui.tag}
           >
             {isMobile || !leftoverSource
               ? t("meal.leftoversShort")
               : t("meal.leftoversFromBadge", { source: leftoverSource })}
           </span>
         )}
-        {/* A leftover has no Lock toggle to say "Locked", so without this the
-            accent colour alone would carry the state (WCAG 1.4.1), and a
+        {/* A leftover has no Lock toggle to say "Locked", so without this a
             screen reader could not find the meal the lock count includes. */}
-        {isLeftover && isFrozen && (
-          <span
-            style={{
-              padding: "0.1rem 0.45rem",
-              borderRadius: "10px",
-              fontSize: "0.75rem",
-              fontWeight: 600,
-              backgroundColor: "#dbeafe",
-              color: "#1e40af",
-            }}
-          >
-            {t("meal.lockedWithSource")}
-          </span>
-        )}
-        {meal.total_time_minutes != null && (
-          <span
-            style={{ marginLeft: "0.5rem", fontSize: "0.85em", color: "#666" }}
-            aria-label={`Total time ${meal.total_time_minutes} minutes`}
-          >
-            · {meal.total_time_minutes} min
-          </span>
-        )}
+        {isLeftover && isFrozen && <span className={ui.tag}>{t("meal.lockedWithSource")}</span>}
+      </p>
+
+      <div className={styles.titleRow}>
+        <Title className={wide ? `${styles.title} ${styles.titleWide}` : styles.title}>{meal.name}</Title>
         {entry && (
-          // Disabled — not hidden — on a leftover. The backend 422s a favorite
-          // on one (a content-free "reheat of X" embedded in the global RAG
-          // corpus would be served back to future generations as a proven
-          // recipe with no ingredients), and useFavoriteMeal has no onError, so
-          // an enabled star would be a control that silently never works.
-          // Disabling with an explanation is better than removing it: the star
-          // is present on every other meal, so its absence would just look like
-          // a bug.
+          // Disabled, not hidden, on a leftover. The backend 422s a favorite on
+          // one (a content-free "reheat of X" in the RAG corpus would be served
+          // back as a proven recipe), and useFavoriteMeal has no onError, so an
+          // enabled heart would be a control that silently never works.
           <FavoriteHeart
+            onTheme
             isFavorite={entry.is_favorite}
             onToggle={onFavoriteToggle}
             disabled={favoritePending || isLeftover}
-            title={
-              isLeftover
-                ? t("meal.leftoverFavoriteTitle")
-                : undefined
-            }
+            title={isLeftover ? t("meal.leftoverFavoriteTitle") : undefined}
           />
         )}
-        {/* Last in the row, so its arrival moves no control sideways; the
-            placeholder holds its size while the figures load. Hidden while
-            editing, like Edit and Start cooking. */}
-        {!isEditing && nutritionShown && nutrition && (
+      </div>
+
+      {isFinished && entry && (
+        <p className={styles.state}>{isCooked ? `✓ ${t("meal.cooked")}` : t("meal.notCooked")}</p>
+      )}
+
+      {/* The placeholder holds the chip's size while the figures load, so
+          nothing below moves when they arrive. Hidden while editing. */}
+      {!isEditing && nutritionShown && nutrition && (
+        <div className={styles.chipRow}>
           <NutritionChip
             figure={nutrition}
             expanded={nutritionOpen}
@@ -336,9 +208,13 @@ export function MealCard({
             isMobile={isMobile}
             onToggle={() => setOpenFor((open) => (open === meal ? null : meal))}
           />
-        )}
-        {!isEditing && !nutrition && nutritionPending && <NutritionChipPlaceholder isMobile={isMobile} />}
-      </div>
+        </div>
+      )}
+      {!isEditing && !nutrition && nutritionPending && (
+        <div className={styles.chipRow}>
+          <NutritionChipPlaceholder isMobile={isMobile} />
+        </div>
+      )}
 
       {isEditing ? (
         <MealEditor
@@ -356,42 +232,86 @@ export function MealCard({
         />
       ) : (
         <>
-          {/* A leftover has no ingredients of its own — they were bought and
-              cooked with the source meal — so an empty "Ingredients:" list
-              would read as a bug. Say where the food came from instead. */}
-          {isLeftover ? (
-            <div style={{ margin: "0.25rem 0", fontSize: "0.9em", color: "#444" }}>
-              <em>
-                {leftoverSource
-                  ? t("meal.leftoverFrom", { source: leftoverSource })
-                  : t("meal.leftoverFromUnknown")}
-              </em>
-            </div>
-          ) : (
-            <div style={{ margin: "0.25rem 0", fontSize: "0.9em", color: "#444" }}>
-              <em>{t("meal.ingredients")}</em>{" "}
-              <IngredientsList ingredients={meal.ingredients ?? []} />
-            </div>
+          {/* A leftover has no ingredients of its own (they were bought and
+              cooked with the source meal), so an empty list would read as a
+              bug. Say where the food came from instead. */}
+          {isLeftover && (
+            <p className={styles.note}>
+              {leftoverSource ? t("meal.leftoverFrom", { source: leftoverSource }) : t("meal.leftoverFromUnknown")}
+            </p>
           )}
-          {/* Under the ingredients, in flow, opened only by its own chip: the
-              content it pushes down is this card's steps, never a control the
-              user was already reaching for. */}
+          {/* Under the chip, in flow, opened only by the chip: what it pushes
+              down is this recipe's own text, never a control. */}
           {nutritionOpen && nutrition && nutritionSource && (
             <NutritionPanel id={nutritionPanelId} figure={nutrition} source={nutritionSource} />
           )}
-
-          <div style={{ fontSize: "0.9em" }}>
-            <RecipeSteps steps={meal.steps ?? []} timerLabel={meal.name} reopenKey={cookStorageKey} />
+          <div className={wide && !isLeftover ? styles.columns : undefined}>
+            {!isLeftover && (
+              <section>
+                <Section className={styles.sectionLabel}>{t("editor.ingredients")}</Section>
+                <IngredientsList ingredients={meal.ingredients ?? []} rows />
+              </section>
+            )}
+            <section>
+              <Section className={styles.sectionLabel}>{t("editor.steps")}</Section>
+              <RecipeSteps steps={meal.steps ?? []} timerLabel={meal.name} reopenKey={cookStorageKey} numbered />
+            </section>
           </div>
           {/* Rendered from i18n, never written into the steps: the stored
               reheat step is an identity key (leftovers.leftover_steps). */}
-          {isLeftover && leftoverStorage && (
-            <p style={{ margin: "0.25rem 0 0", fontSize: "0.85em", color: "#444" }}>
-              {t(LEFTOVER_KEEP_KEY[leftoverStorage])}
-            </p>
-          )}
+          {isLeftover && leftoverStorage && <p className={styles.note}>{t(LEFTOVER_KEEP_KEY[leftoverStorage])}</p>}
         </>
       )}
+
+      {(showStart || showCookToggle || showLock || showEdit) && (
+        <div className={wide ? styles.actions : `${styles.actions} ${styles.footer}`}>
+          {/* Gated on isLeftover EXPLICITLY (inside canStartCooking), not on
+              steps.length: a leftover has a reheat step, and cook mode would
+              write progress for a meal that is not being cooked. */}
+          {showStart && (
+            <button
+              type="button"
+              onClick={onStartCooking}
+              title={t("meal.startCookingTitle")}
+              className={wide ? `${ui.primary} ${styles.grow}` : `${ui.primary} ${ui.tall} ${styles.grow}`}
+            >
+              {t("meal.startCooking")}
+            </button>
+          )}
+          {showCookToggle && (
+            <button
+              type="button"
+              onClick={onCookToggle}
+              disabled={cookTogglePending}
+              aria-pressed={isCooked}
+              title={isCooked ? t("meal.markNotCooked") : t("meal.markCooked")}
+              className={showStart ? ui.toggle : `${ui.toggle} ${styles.grow}`}
+            >
+              {isCooked ? t("meal.cooked") : t("meal.cook")}
+            </button>
+          )}
+          {/* No Lock on a leftover: the server freezes a link group atomically
+              (source and its leftovers), so a per-meal toggle would imply
+              control the user does not have. Lock the source instead. */}
+          {showLock && (
+            <button
+              type="button"
+              onClick={onToggleFreeze}
+              aria-pressed={isFrozen}
+              title={isFrozen ? t("meal.unfreezeTitle") : t("meal.freezeTitle")}
+              className={ui.toggle}
+            >
+              {isFrozen ? t("meal.frozen") : t("meal.freeze")}
+            </button>
+          )}
+          {showEdit && (
+            <button type="button" onClick={onStartEdit} title={t("meal.editTitle")} className={ui.secondary}>
+              {t("meal.edit")}
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Fullscreen cooking overlay (portals to <body>). */}
       {isCooking && entry && (
         <CookMode
@@ -407,13 +327,9 @@ export function MealCard({
               : null
           }
           donePending={cookPending}
-          doneError={
-            cookFailed
-              ? t("meal.cookFailed")
-              : null
-          }
+          doneError={cookFailed ? t("meal.cookFailed") : null}
         />
       )}
-    </div>
+    </article>
   );
 }

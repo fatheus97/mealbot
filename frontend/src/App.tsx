@@ -63,7 +63,7 @@ function EmptyScreen({ text }: { text: string }) {
 }
 
 /** The screens that show the one MealPlanner (see its `show` prop). */
-const PLANNER_VIEWS: View[] = ["today", "new", "shopping"];
+const PLANNER_VIEWS: View[] = ["today", "recipe", "new", "shopping"];
 const PLANS_VIEWS: View[] = ["plans", "calendar", "cookbook"];
 
 function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
@@ -140,7 +140,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
           initialPlan={openedPlan?.plan ?? null}
           initialSummary={openedPlan?.summary}
           onExitPlan={() => setOpenedPlan(null)}
-          show={view === "today" ? "plan" : view === "shopping" ? "shopping" : "all"}
+          show={view === "today" || view === "recipe" ? "plan" : view === "shopping" ? "shopping" : "all"}
           empty={<EmptyScreen text={t(view === "shopping" ? "nav.shoppingEmpty" : "nav.todayEmpty")} />}
         />
       </div>
@@ -181,13 +181,15 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
             }
       }
     >
+      {/* A recipe is a phone sub-screen: its own back bar replaces both bars
+          (docs/visual-remake-inventory.md, "Sub-screens"). */}
       {isMobile ? (
-        <TopBar view={view} onOpenAdmin={onOpenAdmin} />
+        view !== "recipe" && <TopBar view={view} onOpenAdmin={onOpenAdmin} />
       ) : (
         <Sidebar view={view} top={DEMO_BANNER_HEIGHT} onOpenAdmin={onOpenAdmin} />
       )}
       <main style={isMobile ? undefined : { minWidth: 0, maxWidth: 960, padding: "2rem 2rem 3rem" }}>{screens}</main>
-      {isMobile && <TabBar view={view} />}
+      {isMobile && view !== "recipe" && <TabBar view={view} />}
     </div>
   );
 }
