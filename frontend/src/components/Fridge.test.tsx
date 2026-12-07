@@ -11,6 +11,17 @@ import { setMobileViewport } from '../test/test-utils';
 import type { ReactNode } from 'react';
 import type { StockItem } from '../types';
 import { addDaysISO, todayISO } from '../utils/planDates';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import styles from './Fridge.module.css';
+import ui from '../theme/ui.module.css';
+
+// jsdom applies no module CSS, so a rule is read from the sheet itself.
+const sheet = readFileSync(resolve(process.cwd(), 'src/components/Fridge.module.css'), 'utf8');
+const moduleRule = (selector: string) => {
+  const at = sheet.indexOf(`${selector} {`);
+  return at < 0 ? '' : sheet.slice(at, sheet.indexOf('}', at));
+};
 
 vi.mock('../api', () => ({
   authFetch: vi.fn(),
@@ -173,7 +184,7 @@ describe('Fridge', () => {
     expect(screen.queryByRole('button', { name: 'How the fridge changes' })).not.toBeInTheDocument();
   });
 
-  it('explains what changes the fridge, and opening the hint does not collapse it', async () => {
+  it('explains what changes the fridge', async () => {
     loginUser();
     mockedAuthFetch.mockResolvedValueOnce({
       ok: true,
@@ -185,8 +196,6 @@ describe('Fridge', () => {
     render(<Fridge />, { wrapper: createWrapper() });
     await waitFor(() => expect(screen.getByText('Chicken')).toBeInTheDocument());
 
-    // The hint sits inside the clickable collapse header; InfoHint stops its
-    // click, so the section must stay open.
     await user.click(screen.getByRole('button', { name: 'How the fridge changes' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent(/soonest date first/i);
     expect(screen.getByText('Chicken')).toBeInTheDocument();
@@ -213,13 +222,6 @@ describe('Fridge', () => {
 
       expect(screen.getByText('Past its date')).toBeInTheDocument();
       expect(screen.queryByText(/use soon/i)).not.toBeInTheDocument();
-      if (!mobile) {
-        // The desktop table's "Need to use?" column must not say Yes either.
-        const row = screen.getByText('Old milk').closest('tr');
-        expect(row).not.toBeNull();
-        expect(within(row as HTMLElement).queryByText('Yes')).not.toBeInTheDocument();
-        expect(within(row as HTMLElement).getByText('\u2014')).toBeInTheDocument();
-      }
     },
   );
 
@@ -250,7 +252,7 @@ describe('Fridge', () => {
     },
   );
 
-  it('renders items as cards (not a table) on a mobile viewport', async () => {
+  it('gives each item a row that opens its editor, and its own remove', async () => {
     loginUser();
     setMobileViewport(true);
     mockedAuthFetch.mockResolvedValueOnce({
@@ -263,17 +265,17 @@ describe('Fridge', () => {
         ]),
     });
 
+    const user = userEvent.setup();
     render(<Fridge />, { wrapper: createWrapper() });
     await waitFor(() => expect(screen.getByText('Chicken')).toBeInTheDocument());
 
-    // Mobile branch: the 5-col table is replaced by cards + sort chips.
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Name/ })).toBeInTheDocument();
-    // Each item is a card with its own Edit/Remove (still wired to the same handlers).
-    expect(screen.getAllByRole('button', { name: /^Edit$/ })).toHaveLength(2);
     expect(screen.getAllByRole('button', { name: /^Remove$/ })).toHaveLength(2);
-    // need_to_use item surfaces the "use soon" badge.
-    expect(screen.getByText(/use soon/i)).toBeInTheDocument();
+    // need_to_use item carries the "use soon" tag.
+    expect(screen.getByText(/use soon/i)).toHaveClass(ui.tag);
+    await user.click(screen.getByRole('button', { name: 'Edit Rice, 1000 g' }));
+    expect(screen.getByText('Edit Ingredient')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Rice')).toBeInTheDocument();
   });
 
   it('renders server items as read-only text', async () => {
@@ -298,43 +300,12 @@ describe('Fridge', () => {
     expect(screen.getByText('Rice')).toBeInTheDocument();
   });
 
-  it('hides the need-to-use column when the preference is disabled', async () => {
-    loginUser();
-    mockedFetchProfile.mockResolvedValueOnce({
-      id: 1,
-      email: 'test@test.com',
-      country: null,
-      language: 'English',
-      measurement_system: 'metric',
-      variability: 'traditional',
-      include_spices: true,
-      track_snacks: true,
-      show_pieces: false,
-      need_to_use_enabled: false,
-      onboarding_completed: true,
-      is_admin: false,
-      default_day_layout: null,
-    });
-    mockedAuthFetch.mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      // The backend already masks need_to_use to false at the source when the
-      // preference is off — this data models that server contract.
-      json: () => Promise.resolve([{ name: 'Chicken', quantity_grams: 500, need_to_use: false }]),
-    });
-
-    render(<Fridge />, { wrapper: createWrapper() });
-    await waitFor(() => expect(screen.getByText('Chicken')).toBeInTheDocument());
-
-    expect(screen.queryByText('Need to use?')).not.toBeInTheDocument();
-  });
-
-  it('hides the mobile "use soon" badge when the preference is disabled, even if the item data says true', async () => {
+  it('hides the "use soon" tag when the preference is disabled, even if the item data says true', async () => {
     // Regression: the backend masks need_to_use at the source, but the fridge
     // query cache isn't always fresh relative to the preference (staleTime +
     // no refetchOnWindowFocus — see useUpdateUserProfile's invalidation fix).
-    // The mobile badges must not depend solely on the server having masked
-    // the payload; gate on the preference client-side too. This item's
+    // The tags must not depend solely on the server having masked the
+    // payload; gate on the preference client-side too. This item's
     // need_to_use is deliberately true to model exactly that stale-cache case.
     loginUser();
     setMobileViewport(true);
@@ -365,20 +336,20 @@ describe('Fridge', () => {
     expect(screen.queryByText(/use soon/i)).not.toBeInTheDocument();
   });
 
-  it('shows the need-to-use column by default (profile not yet resolved)', async () => {
+  it('shows the "use soon" tag by default (profile not yet resolved)', async () => {
     loginUser();
-    // fetchUserProfile intentionally left unmocked (resolves undefined) —
-    // the column must not flicker away while the profile is still loading.
+    // fetchUserProfile intentionally left unmocked (resolves undefined): the
+    // tag must not flicker away while the profile is still loading.
     mockedAuthFetch.mockResolvedValueOnce({
       ok: true,
       status: 200,
-      json: () => Promise.resolve([{ name: 'Chicken', quantity_grams: 500, need_to_use: false }]),
+      json: () => Promise.resolve([{ name: 'Chicken', quantity_grams: 500, need_to_use: true }]),
     });
 
     render(<Fridge />, { wrapper: createWrapper() });
     await waitFor(() => expect(screen.getByText('Chicken')).toBeInTheDocument());
 
-    expect(screen.getByText('Need to use?')).toBeInTheDocument();
+    expect(screen.getByText('use soon')).toBeInTheDocument();
   });
 
   it('adds a new item via modal and auto-saves', async () => {
@@ -910,7 +881,7 @@ describe('Fridge — changed on another device', () => {
     await reload(queryClient);
     await waitFor(() => expect(screen.getByText('Apple')).toBeInTheDocument());
 
-    await user.click(screen.getAllByRole('button', { name: /^edit$/i })[1]);
+    await user.click(screen.getAllByRole('button', { name: /^edit /i })[1]);
     await rename(user, 'Milk', 'Cream');
 
     await waitFor(() => expect(names(server.items)).toEqual(['Apple', 'Cream']));
@@ -924,7 +895,7 @@ describe('Fridge — changed on another device', () => {
     render(<Fridge />, { wrapper });
     await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: /^edit$/i }));
+    await user.click(screen.getByRole('button', { name: /^edit /i }));
     // Apple lands at index 0, where Milk was when the dialog opened.
     server.write([APPLE, MILK]);
     await reload(queryClient);
@@ -965,7 +936,7 @@ describe('Fridge — changed on another device', () => {
     render(<Fridge />, { wrapper });
     await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: /^edit$/i }));
+    await user.click(screen.getByRole('button', { name: /^edit /i }));
     server.write([APPLE, MILK]);
     await reload(queryClient);
     await user.click(screen.getByRole('button', { name: /cancel/i }));
@@ -1004,11 +975,11 @@ describe('Fridge — changed on another device', () => {
     render(<Fridge />, { wrapper });
     await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
 
-    await user.click(screen.getAllByRole('button', { name: /^edit$/i })[1]);
+    await user.click(screen.getAllByRole('button', { name: /^edit /i })[1]);
     await rename(user, 'Milk', 'Cream');
     await waitFor(() => expect(puts()).toHaveLength(1));
 
-    await user.click(screen.getAllByRole('button', { name: /^edit$/i })[0]);
+    await user.click(screen.getAllByRole('button', { name: /^edit /i })[0]);
     server.hold = null;
     await act(async () => { answer(); await Promise.resolve(); });
     await waitFor(() => expect(names(server.items)).toEqual(['Apple', 'Cream']));
@@ -1030,10 +1001,10 @@ describe('Fridge — changed on another device', () => {
     render(<Fridge />, { wrapper });
     await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
 
-    await user.click(screen.getAllByRole('button', { name: /^edit$/i })[1]);
+    await user.click(screen.getAllByRole('button', { name: /^edit /i })[1]);
     await rename(user, 'Milk', 'Cream');
     await waitFor(() => expect(puts()).toHaveLength(1));
-    await user.click(screen.getAllByRole('button', { name: /^edit$/i })[0]);
+    await user.click(screen.getAllByRole('button', { name: /^edit /i })[0]);
     await rename(user, 'Apple', 'Pear');
 
     // The first answers with a list that lacks Pear; the second is still out.
@@ -1057,7 +1028,7 @@ describe('Fridge — changed on another device', () => {
     render(<Fridge />, { wrapper });
     await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: /^edit$/i }));
+    await user.click(screen.getByRole('button', { name: /^edit /i }));
     server.write([APPLE, MILK]);
     await reload(queryClient);
 
@@ -1214,7 +1185,7 @@ describe('Fridge — changed on another device', () => {
     await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
 
     server.hold = new Promise((r) => { answer = r; });
-    await user.click(screen.getByRole('button', { name: /^edit$/i }));
+    await user.click(screen.getByRole('button', { name: /^edit /i }));
     await rename(user, 'Milk', 'Cream');
     await waitFor(() => expect(puts()).toHaveLength(1));
     server.write([APPLE, MILK]);
@@ -1237,11 +1208,11 @@ describe('Fridge — changed on another device', () => {
     await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
 
     server.failPut = true;
-    await user.click(screen.getByRole('button', { name: /^edit$/i }));
+    await user.click(screen.getByRole('button', { name: /^edit /i }));
     await rename(user, 'Milk', 'Cream');
     await waitFor(() => expect(screen.getByText(/failed to save/i)).toBeInTheDocument());
 
-    await user.click(screen.getByText(/^Ingredient/));
+    await user.click(screen.getByRole('button', { name: /^Name/ }));
 
     expect(screen.getByText('Cream')).toBeInTheDocument();
     expect(screen.queryByText('Milk')).not.toBeInTheDocument();
@@ -1256,7 +1227,7 @@ describe('Fridge — changed on another device', () => {
     await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
 
     server.hold = new Promise((r) => { answer = r; });
-    await user.click(screen.getByRole('button', { name: /^edit$/i }));
+    await user.click(screen.getByRole('button', { name: /^edit /i }));
     await rename(user, 'Milk', 'Cream');
     await waitFor(() => expect(puts()).toHaveLength(1));
     first.unmount();
@@ -1286,7 +1257,7 @@ describe('Fridge — changed on another device', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(REFUSED);
 
       await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
-      await user.click(screen.getByRole('button', { name: /^edit$/i }));
+      await user.click(screen.getByRole('button', { name: /^edit /i }));
       await rename(user, 'Milk', 'Cream');
 
       await waitFor(() => expect(names(server.items)).toEqual(['Cream']));
@@ -1330,5 +1301,181 @@ describe('Fridge — changed on another device', () => {
     expect(puts()[0][1].headers).toEqual({ 'X-Fridge-Version': '1:3' });
     await waitFor(() => expect(screen.getByText('Apple')).toBeInTheDocument());
     expect(screen.getByText('Milk')).toBeInTheDocument();
+  });
+});
+
+describe('the fridge in the new look', () => {
+  beforeEach(() => {
+    useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
+    mockedAuthFetch.mockReset();
+    mockedFetchProfile.mockResolvedValue(profileFixture());
+    localStorage.clear();
+    loginUser();
+    setMobileViewport(false);
+  });
+
+  afterEach(() => {
+    mockedAuthFetch.mockReset();
+    mockedFetchProfile.mockReset();
+  });
+
+  const serve = (rows: Omit<StockItem, 'id'>[]) =>
+    mockedAuthFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'X-Fridge-Version': '1:3' }),
+      json: () => Promise.resolve(rows),
+    });
+
+  const FOOD: Omit<StockItem, 'id'>[] = [
+    { name: 'Milk', quantity_grams: 500, need_to_use: false, expiration_date: addDaysISO(todayISO(), 9) },
+    { name: 'Apple', quantity_grams: 300, need_to_use: true, expiration_date: addDaysISO(todayISO(), 2) },
+    { name: 'Rice', quantity_grams: 1000, need_to_use: false, expiration_date: addDaysISO(todayISO(), 40) },
+    { name: 'Rice', quantity_grams: 400, need_to_use: false, expiration_date: '2000-01-01' },
+  ];
+
+  async function show(rows = FOOD, props: Parameters<typeof Fridge>[0] = {}) {
+    serve(rows);
+    const user = userEvent.setup();
+    const view = render(<Fridge {...props} />, { wrapper: createWrapper() });
+    await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
+    return { user, ...view };
+  }
+
+  const rowNames = () =>
+    Array.from(document.querySelectorAll(`.${styles.list} > li .${styles.name}`)).map((n) => n.textContent?.replace(/^[▸▾]/, ''));
+
+  it('heads the screen with the count over the title, both as the board draws them', async () => {
+    await show();
+    const title = screen.getByRole('heading', { name: 'Fridge' });
+    expect(title).toHaveClass(styles.title);
+    expect(title.closest('section')).toHaveClass(styles.screen);
+    // Three foods; the two Rice packs are one row.
+    const count = screen.getByText('3 items');
+    expect(count).toHaveClass(ui.eyebrow);
+    expect(count.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(moduleRule('.title')).toMatch(/font-size: 24px/);
+  });
+
+  it('sorts with a three-way segmented control, the chosen order in ink', async () => {
+    const { user } = await show();
+    const sort = screen.getByRole('group', { name: 'Sort by' });
+    expect(sort).toHaveClass(styles.sort);
+    const options = within(sort).getAllByRole('button');
+    expect(options.map((o) => o.textContent?.replace(/ [▲▼]$/, ''))).toEqual(['Date', 'Name', 'Qty']);
+    options.forEach((o) => expect(o).toHaveClass(styles.sortOption));
+    expect(within(sort).getByRole('button', { name: /^Name/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(rowNames()).toEqual(['Apple', 'Milk', 'Rice']);
+
+    await user.click(within(sort).getByRole('button', { name: /^Date/ }));
+    expect(within(sort).getByRole('button', { name: /^Date/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(sort).getByRole('button', { name: /^Name/ })).toHaveAttribute('aria-pressed', 'false');
+    // Rice's earliest pack is past its date, so it comes first.
+    expect(rowNames()).toEqual(['Rice', 'Apple', 'Milk']);
+
+    // The chosen one again turns the order round.
+    await user.click(within(sort).getByRole('button', { name: /^Date/ }));
+    expect(within(sort).getByRole('button', { name: /^Date/ })).toHaveTextContent('▼');
+    expect(rowNames()).toEqual(['Milk', 'Apple', 'Rice']);
+
+    expect(moduleRule('.sort')).toMatch(/grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+    expect(moduleRule('.sortOption[aria-pressed="true"]')).toMatch(/background: var\(--fg\);[\s\S]*color: var\(--bg\)/);
+  });
+
+  it('puts the date under the name and tags it: past its date in accent, use soon in green', async () => {
+    const { user } = await show();
+    const apple = screen.getByRole('button', { name: /^Edit Apple/ }).closest('li')!;
+    expect(within(apple).getByText('use soon')).toHaveClass(ui.tag);
+    expect(within(apple).getByText('use soon')).not.toHaveClass(styles.past);
+    expect(within(apple).getByText('use soon').parentElement).toHaveClass(styles.when);
+
+    const rice = screen.getByRole('button', { name: /^Rice/ });
+    await user.click(rice);
+    const past = screen.getAllByText('Past its date');
+    // The group's line and the old pack's own line.
+    expect(past).toHaveLength(2);
+    past.forEach((tag) => expect(tag).toHaveClass(ui.tag, styles.past));
+    expect(moduleRule('.when .past')).toMatch(/background: var\(--accent-soft\);[\s\S]*color: var\(--accent-text\)/);
+  });
+
+  it('opens a pack group in place, its packs indented under it', async () => {
+    const { user } = await show();
+    const rice = screen.getByRole('button', { name: /^Rice/ });
+    expect(rice).toHaveAttribute('aria-expanded', 'false');
+    expect(rice.closest('.' + styles.row)).toHaveTextContent('2 batches');
+    expect(screen.queryByText('Batch 1')).toBeNull();
+
+    await user.click(rice);
+    expect(rice).toHaveAttribute('aria-expanded', 'true');
+    const packs = rice.closest('li')!.querySelector('.' + styles.batches)!;
+    expect(packs).not.toBeNull();
+    expect(within(packs as HTMLElement).getAllByRole('button', { name: /^Edit Batch/ })).toHaveLength(2);
+    expect(within(packs as HTMLElement).getAllByRole('button', { name: 'Remove' })).toHaveLength(2);
+    expect(sheet).toMatch(/\n\.batches \{\s*padding-left: 18px;/);
+
+    // The group's own × removes every pack.
+    await user.click(within(rice.closest('.' + styles.row) as HTMLElement).getByRole('button', { name: 'Remove all' }));
+    expect(within(screen.getByRole('dialog')).getByText('Remove all batches?')).toBeInTheDocument();
+  });
+
+  it('keeps Start fresh in the ⋯ menu', async () => {
+    const onStartRestock = vi.fn();
+    const { user } = await show(FOOD, { onStartRestock });
+    const summary = screen.getByLabelText('Fridge actions');
+    const menu = summary.closest('details')!;
+    expect(menu.open).toBe(false);
+    await user.click(summary);
+    expect(menu.open).toBe(true);
+    const start = within(menu).getByRole('button', { name: 'Start fresh' });
+    expect(start).toHaveClass(ui.menuItem);
+    await user.click(start);
+    expect(onStartRestock).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends with Add, tall on a phone, after the scanner', async () => {
+    setMobileViewport(true);
+    await show();
+    const add = screen.getByRole('button', { name: 'Add ingredient' });
+    expect(add).toHaveClass(ui.secondary, ui.tall);
+    expect(add.parentElement).toHaveClass(styles.footer);
+    const scanner = screen.getByRole('heading', { name: 'Scan into fridge' });
+    expect(scanner.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('is not tall on a desktop', async () => {
+    await show();
+    expect(screen.getByRole('button', { name: 'Add ingredient' })).not.toHaveClass(ui.tall);
+  });
+
+  it('shows a failed save last, after Add, so it pushes nothing down', async () => {
+    const { user } = await show([{ name: 'Milk', quantity_grams: 500, need_to_use: false }]);
+    mockedAuthFetch.mockResolvedValue({ ok: false, status: 500, headers: new Headers(), json: () => Promise.resolve({}) });
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
+    const notice = await screen.findByText(/failed to save/i);
+    expect(notice).toHaveClass(ui.alert);
+    expect(notice).toHaveAttribute('role', 'alert');
+    expect(notice.parentElement).toHaveClass(styles.footer);
+    expect(notice.parentElement?.lastElementChild).toBe(notice);
+    expect(notice.previousElementSibling).toBe(screen.getByRole('button', { name: 'Add ingredient' }));
+  });
+
+  it('shows no count and no sort on an empty fridge', async () => {
+    serve([]);
+    render(<Fridge />, { wrapper: createWrapper() });
+    expect(await screen.findByText('Fridge is empty.')).toHaveClass(styles.muted);
+    expect(screen.queryByRole('group', { name: 'Sort by' })).toBeNull();
+    expect(screen.queryByText(/items?$/)).toBeNull();
+  });
+
+  it('leaves no untranslated English in Czech, packs open and menu included', async () => {
+    useLocaleStore.setState({ locale: 'cs', explicit: true });
+    const { user, container } = await show(FOOD, { onStartRestock: vi.fn() });
+    expect(screen.getByText('3 položky')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Řadit podle' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Rice/ }));
+    await user.click(screen.getByLabelText('Akce lednice'));
+    expect(screen.getByText('2 balení', { exact: false })).toBeInTheDocument();
+    expect(untranslatedEnglishIn(container)).toEqual([]);
   });
 });

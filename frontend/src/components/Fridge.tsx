@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useIsMutating, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../contexts/AuthContext.tsx";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { usePrefersDark } from "../hooks/usePrefersDark";
 import { cachedShelf, shelfSaveKey, ShelfChangedError, useFridge, useRecordWaste, useUpdateFridge, useUserProfile } from "../hooks/useServerState";
 import type { StockItem, WasteEntry, RemovalWasteReason } from "../types";
 import { ReceiptScanner } from "./ReceiptScanner";
@@ -11,10 +10,12 @@ import type { FridgeItemValues } from "./FridgeItemModal";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FloatingAlert } from "./FloatingAlert";
 import { InfoHint } from "./InfoHint";
+import { Menu } from "./Menu";
 import { DateKindHint } from "./DateKindHint";
-import { MUTED_PAGE_TEXT, PAGE_TEXT } from "../constants/theme";
 import { useI18n } from "../i18n";
 import { isExpired } from "../utils/expiry";
+import ui from "../theme/ui.module.css";
+import styles from "./Fridge.module.css";
 
 type PendingRemoval =
   | { kind: "item"; index: number; name: string; quantity: number }
@@ -37,18 +38,6 @@ interface GroupedItem {
 
 type SortKey = "name" | "quantity" | "expires";
 
-/**
- * Batch rows/cards pin a dark slate surface (#0f172a) in BOTH themes, so their
- * foregrounds are fixed rather than theme-following. Ratios on #0f172a:
- * body 14.48:1, muted 6.96:1, badge 5.61:1 — see contrast.test.ts.
- */
-export const ON_DARK_SURFACE = "#0f172a";
-/** The expanded summary row sits one step lighter than its batch rows. */
-export const ON_DARK_ROW_SURFACE = "#1e293b";
-export const ON_DARK_TEXT = "#e2e8f0";
-export const ON_DARK_MUTED = "#94a3b8";
-export const ON_DARK_ERROR = "#f87171";
-
 /** Format ISO date string (YYYY-MM-DD) using the OS/browser locale, or return fallback. */
 const localeDateFormatter = new Intl.DateTimeFormat(navigator.language, {
   year: "numeric",
@@ -69,7 +58,6 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
   const { t, tn } = useI18n();
   const { userId, isDemo } = useAuth();
   const isMobile = useIsMobile();
-  const scheme = usePrefersDark() ? "dark" : "light";
 
   const queryClient = useQueryClient();
   const { data: serverFridge, dataUpdatedAt, isLoading, error: fetchError } = useFridge(userId);
@@ -95,7 +83,6 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
   // A refused save. It stays until dismissed or the next edit: the edit has just
   // vanished from the list, and this is the only thing that says why.
   const [refusal, setRefusal] = useState<{ message: string } | null>(null);
-  const [expanded, setExpanded] = useState(true);
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
@@ -400,16 +387,14 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
 
   if (!userId) {
     return (
-      <section style={{ marginBottom: "2rem" }}>
-        <h2>{t("fridge.title")}</h2>
-        <p>{t("fridge.loginPrompt")}</p>
+      <section className={styles.screen}>
+        <h2 className={styles.title}>{t("fridge.title")}</h2>
+        <p className={styles.muted}>{t("fridge.loginPrompt")}</p>
       </section>
     );
   }
 
   // A group's batches ordered earliest-expiration first (null dates last).
-  // Shared by the table (renderMultiBatchGroup) and card (renderMultiBatchCard)
-  // renderers so their sub-row ordering can't drift apart.
   const sortedBatchIndices = (group: GroupedItem): number[] =>
     [...group.flatIndices].sort((a, b) => {
       const aDate = fridge[a].expiration_date ?? "";
@@ -420,18 +405,10 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
       return aDate.localeCompare(bDate);
     });
 
-  // Past-dated food is out of planning until the user re-dates it, so "use
-  // soon: yes" would contradict its badge. A group answers for its in-date batches.
-  const needToUseLabel = (items: readonly EditableStockItem[]) => {
-    const inDate = items.filter((i) => !isExpired(i));
-    if (inDate.length === 0) return "\u2014";
-    return inDate.some((i) => i.need_to_use) ? t("fridge.yes") : t("fridge.no");
-  };
-
   // A row's date with its kind: the pack's own words, or "Estimate" with a
   // hint saying whose. An unknown kind (legacy, or typed by hand) and an
-  // undated row keep `plain`. The multi-batch summaries stay plain: their
-  // batches carry the kinds.
+  // undated row keep `plain`. A group's line stays plain: its batches carry
+  // the kinds.
   const datePhrase = (item: StockItem, plain: string): string => {
     if (!item.expiration_date) return plain;
     const date = formatDate(item.expiration_date);
@@ -445,375 +422,165 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
   };
   const dateHint = (item: StockItem) => (item.expiration_date ? <DateKindHint kind={item.date_kind} /> : null);
 
-  const renderSingleRow = (group: GroupedItem) => {
-    const idx = group.flatIndices[0];
-    const item = fridge[idx];
+  // Past-dated food is out of planning until the user re-dates it, so it says
+  // so instead of "use soon", which would contradict it.
+  const tag = (expired: boolean, useSoon: boolean) =>
+    expired ? (
+      <span className={`${ui.tag} ${styles.past}`}>{t("receipt.pastDate")}</span>
+    ) : needToUseEnabled && useSoon ? (
+      <span className={ui.tag}>{t("fridge.useSoon")}</span>
+    ) : null;
+
+  const grams = (quantity: number) => `${Math.round(quantity)} g`;
+
+  // One batch: its name and amount open the editor, the date line sits under
+  // them, and × asks to remove it.
+  const itemRow = (flatIdx: number, label: string, key: string | number) => {
+    const item = fridge[flatIdx];
     return (
-      <tr key={item._editId} style={{ borderBottom: "1px solid #eee" }}>
-        <td>{item.name}</td>
-        <td>{Math.round(item.quantity_grams)}</td>
-        <td style={{ fontSize: "0.85rem" }}>{datePhrase(item, formatDate(item.expiration_date))}{dateHint(item)}{isExpired(item) && <span style={{ ...useSoonBadge, marginLeft: "0.4rem" }}>{t("receipt.pastDate")}</span>}</td>
-        {needToUseEnabled && <td>{needToUseLabel([item])}</td>}
-        <td style={{ display: "flex", gap: "0.25rem" }}>
-          <button onClick={() => openEditModal(idx)}>{t("meal.edit")}</button>
-          <button onClick={() => requestRemoveItem(idx)}>{t("fridge.remove")}</button>
-        </td>
-      </tr>
+      <li key={key} className={styles.row}>
+        <button
+          type="button"
+          onClick={() => openEditModal(flatIdx)}
+          aria-label={t("fridge.editItem", { name: label, grams: Math.round(item.quantity_grams) })}
+          className={styles.open}
+        >
+          <span className={styles.name}>{label}</span>
+          <span className={styles.qty}>{grams(item.quantity_grams)}</span>
+        </button>
+        <p className={styles.when}>
+          <span>
+            {datePhrase(item, t("fridge.expires", { date: formatDate(item.expiration_date) }))}
+            {dateHint(item)}
+          </span>
+          {tag(isExpired(item), item.need_to_use)}
+        </p>
+        <button type="button" onClick={() => requestRemoveItem(flatIdx)} aria-label={t("fridge.remove")} className={styles.remove}>
+          ×
+        </button>
+      </li>
     );
   };
 
-  const renderMultiBatchGroup = (group: GroupedItem) => {
-    const isExpanded = expandedGroups.has(group.key);
-    const rows: React.ReactNode[] = [];
-
-    // Summary row
-    const rowMuted = isExpanded ? ON_DARK_MUTED : PAGE_TEXT.muted[scheme];
-    rows.push(
-      <tr
-        key={group.key}
-        style={{
-          borderBottom: isExpanded ? "none" : "1px solid #eee",
-          // Expanded pins a dark slate surface, so it must pin a light colour
-          // too — otherwise the row's text inherits the ADAPTIVE default and
-          // goes dark-on-dark (#213547 on #1e293b = 1.6:1) in light mode.
-          // Collapsed is transparent, so the adaptive default is right there.
-          backgroundColor: isExpanded ? ON_DARK_ROW_SURFACE : "transparent",
-          color: isExpanded ? ON_DARK_TEXT : undefined,
-          cursor: "pointer",
-        }}
-        onClick={() => toggleGroup(group.key)}
-      >
-        {/* This row is two-surfaced: expanded it pins #1e293b, collapsed it is
-            transparent over the adaptive page background. A single fixed grey
-            cannot clear AA on both (#94a3b8 is 5.71:1 on #1e293b but 2.56:1 on
-            white), so the muted colour follows the surface the row is actually
-            on. */}
-        <td style={{ userSelect: "none", display: "flex", alignItems: "center", gap: "0.3rem" }}>
-          <span style={{ fontSize: "0.8rem", color: rowMuted }}>
-            {isExpanded ? "\u25BC" : "\u25B6"}
-          </span>
-          <span>{group.displayName}</span>
-          <span style={{ fontSize: "0.8rem", color: rowMuted, whiteSpace: "nowrap" }}>
-            {tn("fridge.batches", group.batchCount)}
-          </span>
-        </td>
-        <td style={{ color: rowMuted }}>{Math.round(group.totalQuantity)}</td>
-        <td style={{ fontSize: "0.85rem", color: rowMuted }}>
-          {formatDate(group.earliestExpiration)}
-          {isExpired({ expiration_date: group.earliestExpiration }) && (
-            // Expanded, this row pins #1e293b, so the badge must pin a light colour too.
-            <span style={{ ...(isExpanded ? onDarkBadge : useSoonBadge), marginLeft: "0.4rem" }}>
-              {t("receipt.pastDate")}
+  // Batches of one food: the row opens and closes the group, whose batches
+  // sit indented under it.
+  const groupRow = (group: GroupedItem) => {
+    const open = expandedGroups.has(group.key);
+    return (
+      <li key={group.key}>
+        <div className={styles.row}>
+          <button type="button" onClick={() => toggleGroup(group.key)} aria-expanded={open} className={styles.open}>
+            <span className={styles.name}>
+              <span aria-hidden="true" className={styles.chevron}>{open ? "▾" : "▸"}</span>
+              {group.displayName}
             </span>
-          )}
-        </td>
-        {needToUseEnabled && <td>{needToUseLabel(group.flatIndices.map((i) => fridge[i]))}</td>}
-        <td>
-          <button onClick={(e) => { e.stopPropagation(); requestRemoveGroup(group); }}>
-            {t("fridge.removeAll")}
+            <span className={styles.qty}>{grams(group.totalQuantity)}</span>
           </button>
-        </td>
-      </tr>
-    );
-
-    // Sub-rows (when expanded), sorted by expiration date (earliest first, null last)
-    if (isExpanded) {
-      const sortedIndices = sortedBatchIndices(group);
-      sortedIndices.forEach((flatIdx, batchIdx) => {
-        const item = fridge[flatIdx];
-        rows.push(
-          <tr
-            key={`${group.key}_batch_${batchIdx}`}
-            style={{
-              borderBottom: batchIdx === sortedIndices.length - 1 ? "1px solid #eee" : "1px solid #334155",
-              // Same as the summary row: a pinned dark surface needs a pinned
-              // light colour, or the batch cells read #213547 on #0f172a
-              // (1.42:1) in light mode. 14.48:1 both ways.
-              backgroundColor: ON_DARK_SURFACE,
-              color: ON_DARK_TEXT,
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <td style={{ paddingLeft: "2rem", color: ON_DARK_MUTED, fontSize: "0.9rem" }}>
-              <span style={{ borderLeft: "2px solid #334155", paddingLeft: "0.5rem" }}>
-                {t("fridge.batchN", { n: batchIdx + 1 })}
-              </span>
-            </td>
-            <td>{Math.round(item.quantity_grams)}</td>
-            <td style={{ fontSize: "0.85rem" }}>{datePhrase(item, formatDate(item.expiration_date))}{dateHint(item)}{isExpired(item) && <span style={{ ...onDarkBadge, marginLeft: "0.4rem" }}>{t("receipt.pastDate")}</span>}</td>
-            {needToUseEnabled && <td>{needToUseLabel([item])}</td>}
-            <td style={{ display: "flex", gap: "0.25rem" }}>
-              <button onClick={() => openEditModal(flatIdx)}>{t("meal.edit")}</button>
-              <button onClick={() => requestRemoveItem(flatIdx)}>{t("fridge.remove")}</button>
-            </td>
-          </tr>
-        );
-      });
-    }
-
-    return rows;
-  };
-
-  // --- Mobile card layout (the 5-col table is unusable at phone widths) ---
-  const cardStyle: React.CSSProperties = {
-    border: "1px solid #334155",
-    borderRadius: 8,
-    padding: "0.6rem 0.75rem",
-    marginBottom: "0.5rem",
-  };
-  const cardHeaderRow: React.CSSProperties = {
-    display: "flex",
-    alignItems: "center",
-    gap: "0.4rem",
-    flexWrap: "wrap",
-  };
-  // These cards carry NO background of their own, so they sit on the adaptive
-  // page background — but their palette was picked for a dark surface only.
-  // Measured at 375px in light mode: the meta text was 2.56:1 and the badge
-  // 1.9:1. Both now take the per-theme pair.
-  const cardMeta: React.CSSProperties = {
-    display: "flex",
-    gap: "0.75rem",
-    flexWrap: "wrap",
-    fontSize: "0.85rem",
-    color: PAGE_TEXT.muted[scheme],
-    margin: "0.35rem 0",
-  };
-  const cardActions: React.CSSProperties = { display: "flex", gap: "0.4rem" };
-  const cardActionBtn: React.CSSProperties = { flex: 1, padding: "0.4rem" };
-  const useSoonBadge: React.CSSProperties = {
-    fontSize: "0.7rem",
-    color: PAGE_TEXT.error[scheme],
-    border: `1px solid ${PAGE_TEXT.error[scheme]}`,
-    borderRadius: 4,
-    padding: "0.05rem 0.4rem",
-  };
-  // Batch cards pin #0f172a in BOTH themes, so anything inside them keeps a
-  // fixed light foreground rather than following the OS scheme.
-  const onDarkBadge: React.CSSProperties = { ...useSoonBadge, color: ON_DARK_ERROR, border: `1px solid ${ON_DARK_ERROR}` };
-
-  const renderSingleCard = (group: GroupedItem) => {
-    const idx = group.flatIndices[0];
-    const item = fridge[idx];
-    return (
-      <div key={item._editId} style={cardStyle}>
-        <div style={cardHeaderRow}>
-          <strong>{item.name || "—"}</strong>
-          {isExpired(item)
-            ? <span style={useSoonBadge}>{t("receipt.pastDate")}</span>
-            : needToUseEnabled && item.need_to_use && <span style={useSoonBadge}>{t("fridge.useSoon")}</span>}
+          <p className={styles.when}>
+            <span>
+              {tn("fridge.batches", group.batchCount)} · {t("fridge.earliest", { date: formatDate(group.earliestExpiration) })}
+            </span>
+            {tag(group.flatIndices.some((i) => isExpired(fridge[i])), group.needToUse)}
+          </p>
+          <button type="button" onClick={() => requestRemoveGroup(group)} aria-label={t("fridge.removeAll")} className={styles.remove}>
+            ×
+          </button>
         </div>
-        <div style={cardMeta}>
-          <span>{Math.round(item.quantity_grams)} g</span>
-          <span>{datePhrase(item, t("fridge.expires", { date: formatDate(item.expiration_date) }))}{dateHint(item)}</span>
-        </div>
-        <div style={cardActions}>
-          <button style={cardActionBtn} onClick={() => openEditModal(idx)}>{t("meal.edit")}</button>
-          <button style={cardActionBtn} onClick={() => requestRemoveItem(idx)}>{t("fridge.remove")}</button>
-        </div>
-      </div>
+        {open && (
+          <ul className={styles.batches}>
+            {sortedBatchIndices(group).map((flatIdx, n) =>
+              itemRow(flatIdx, t("fridge.batchN", { n: n + 1 }), `${group.key}_batch_${n}`),
+            )}
+          </ul>
+        )}
+      </li>
     );
   };
 
-  const renderMultiBatchCard = (group: GroupedItem) => {
-    const isExpanded = expandedGroups.has(group.key);
-    const sortedIndices = sortedBatchIndices(group);
-    return (
-      <div key={group.key} style={cardStyle}>
-        <div style={{ ...cardHeaderRow, cursor: "pointer" }} onClick={() => toggleGroup(group.key)}>
-          {/* The multi-batch CARD carries no background, so it is on the
-              adaptive page background — #888 was 4.38:1 dark / 3.54:1 light. */}
-          <span style={{ ...MUTED_PAGE_TEXT, fontSize: "0.8rem" }}>{isExpanded ? "▼" : "▶"}</span>
-          <strong>{group.displayName}</strong>
-          <span style={{ fontSize: "0.8rem", color: PAGE_TEXT.muted[scheme] }}>{tn("fridge.batches", group.batchCount)}</span>
-          {group.flatIndices.some((i) => isExpired(fridge[i]))
-            ? <span style={useSoonBadge}>{t("receipt.pastDate")}</span>
-            : needToUseEnabled && group.needToUse && <span style={useSoonBadge}>{t("fridge.useSoon")}</span>}
-        </div>
-        <div style={cardMeta}>
-          <span>{t("fridge.gramsTotal", { grams: Math.round(group.totalQuantity) })}</span>
-          <span>{t("fridge.earliest", { date: formatDate(group.earliestExpiration) })}</span>
-        </div>
-        <div style={cardActions}>
-          <button style={cardActionBtn} onClick={() => requestRemoveGroup(group)}>{t("fridge.removeAll")}</button>
-        </div>
-        {isExpanded && sortedIndices.map((flatIdx, batchIdx) => {
-          const item = fridge[flatIdx];
-          return (
-            <div
-              key={`${group.key}_batch_${batchIdx}`}
-              style={{ ...cardStyle, marginTop: "0.5rem", marginBottom: 0, backgroundColor: ON_DARK_SURFACE, color: ON_DARK_TEXT }}
-            >
-              <div style={cardHeaderRow}>
-                <span style={{ color: ON_DARK_MUTED }}>{t("fridge.batchN", { n: batchIdx + 1 })}</span>
-                {isExpired(item)
-                  ? <span style={onDarkBadge}>{t("receipt.pastDate")}</span>
-                  : needToUseEnabled && item.need_to_use && <span style={onDarkBadge}>{t("fridge.useSoon")}</span>}
-              </div>
-              {/* This card pins #0f172a in BOTH themes, so it must NOT take the
-                  theme-following `cardMeta` colour — #475569 on #0f172a is
-                  1.7:1. Fixed surface, fixed foreground. */}
-              <div style={{ ...cardMeta, color: ON_DARK_MUTED }}>
-                <span>{Math.round(item.quantity_grams)} g</span>
-                <span>{datePhrase(item, t("fridge.expires", { date: formatDate(item.expiration_date) }))}{dateHint(item)}</span>
-              </div>
-              <div style={cardActions}>
-                <button style={cardActionBtn} onClick={() => openEditModal(flatIdx)}>{t("meal.edit")}</button>
-                <button style={cardActionBtn} onClick={() => requestRemoveItem(flatIdx)}>{t("fridge.remove")}</button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    );
-  };
-
-  const mobileSortLabels: Record<SortKey, string> = {
+  const sortLabels: Record<SortKey, string> = {
+    expires: t("fridge.sortExpires"),
     name: t("fridge.sortName"),
     quantity: t("fridge.sortQty"),
-    expires: t("fridge.sortExpires"),
   };
 
   return (
-    <section style={{ marginBottom: "2rem" }}>
-      <div
-        style={{ display: "flex", alignItems: "center", gap: "0.5rem", cursor: "pointer", userSelect: "none" }}
-        onClick={() => setExpanded(!expanded)}
-      >
-        {/* This header sits on the ADAPTIVE page background, so a fixed grey
-            inverts with the theme: #888 measured 4.38:1 in dark and 3.54:1 in
-            light \u2014 under AA in both. `inherit` + opacity dims whatever the
-            adaptive default is instead. */}
-        <span style={{ ...MUTED_PAGE_TEXT, fontSize: "0.9rem" }}>{expanded ? "\u25BC" : "\u25B6"}</span>
-        <h2 style={{ margin: 0 }}>{t("fridge.title")}</h2>
-        {/* Safe inside the collapsible header: InfoHint stops its click from
-            propagating, so opening the hint never toggles the section. */}
-        <InfoHint label={t("fridge.titleHintLabel")} text={t("fridge.titleHint")} />
-        {fridge.length > 0 && (
-          <span style={{ ...MUTED_PAGE_TEXT, fontSize: "0.85rem" }}>
-            {sortedGroups.length === fridge.length
-              ? `(${sortedGroups.length})`
-              : t("fridge.groupSummary", { shown: sortedGroups.length, total: fridge.length })}
-          </span>
+    <section className={styles.screen}>
+      <div className={styles.head}>
+        <div>
+          {fridge.length > 0 && <p className={ui.eyebrow}>{tn("fridge.count", sortedGroups.length)}</p>}
+          <div className={styles.titleRow}>
+            <h2 className={styles.title}>{t("fridge.title")}</h2>
+            <InfoHint label={t("fridge.titleHintLabel")} text={t("fridge.titleHint")} />
+          </div>
+        </div>
+        {/* The demo never scans for real. Start fresh waits for the first
+            load like Add: the dialog captures the list's token. */}
+        {onStartRestock && !isDemo && (
+          <Menu label={t("fridge.actions")}>
+            <div className={ui.menuRow}>
+              <button type="button" onClick={onStartRestock} disabled={!serverFridge} className={ui.menuItem}>
+                {t("fridge.startFresh")}
+              </button>
+              <InfoHint label={t("fridge.startFreshHintLabel")} text={t("fridge.startFreshHint")} />
+            </div>
+          </Menu>
         )}
       </div>
 
-      {expanded && (
-        <div style={{ marginTop: "1rem" }}>
-          <ReceiptScanner currentFridge={fridge} />
-
-          {isLoading && <p>{t("fridge.loading")}</p>}
-          {/* Both branches sit on the adaptive page background. `red` is below
-              AA in BOTH themes (4.00:1 light / 3.88:1 dark), so the error
-              branch takes the per-theme pair from constants/theme. */}
-          {/* Only with no list to show: a failed background refresh leaves the
-              list intact, and refreshes again on the next focus. */}
-          {fetchError && !serverFridge && (
-            <p
-              style={
-                fetchError instanceof TypeError
-                  ? MUTED_PAGE_TEXT
-                  : { color: PAGE_TEXT.error[scheme] }
-              }
+      {fridge.length > 0 && (
+        <div role="group" aria-label={t("fridge.sort")} className={styles.sort}>
+          {(["expires", "name", "quantity"] as SortKey[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => toggleSort(k)}
+              aria-pressed={sortKey === k}
+              className={styles.sortOption}
             >
-              {fetchError instanceof TypeError
-                ? t("fridge.connecting")
-                : t("planner.errorPrefix") + " " + fetchError.message}
-            </p>
-          )}
-
-          {isMobile ? (
-            <div>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "0.4rem",
-                  flexWrap: "wrap",
-                  margin: "0.25rem 0 0.75rem",
-                  fontSize: "0.85rem",
-                }}
-              >
-                <span style={MUTED_PAGE_TEXT}>{t("fridge.sort")}</span>
-                {(["name", "quantity", "expires"] as SortKey[]).map((k) => (
-                  <button
-                    key={k}
-                    onClick={() => toggleSort(k)}
-                    style={{
-                      padding: "0.25rem 0.6rem",
-                      fontSize: "0.85rem",
-                      minHeight: "unset",
-                      borderColor: sortKey === k ? "#646cff" : undefined,
-                    }}
-                  >
-                    {mobileSortLabels[k]}
-                    {sortKey === k ? (sortDir === "asc" ? " \u25B2" : " \u25BC") : ""}
-                  </button>
-                ))}
-              </div>
-              {sortedGroups.map((group) =>
-                group.batchCount === 1
-                  ? renderSingleCard(group)
-                  : renderMultiBatchCard(group)
-              )}
-              {fridge.length === 0 && !isLoading && <p>{t("fridge.empty")}</p>}
-            </div>
-          ) : (
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
-              <thead>
-                <tr style={{ textAlign: "left", borderBottom: "1px solid #ccc" }}>
-                  <th style={{ cursor: "pointer", userSelect: "none" }} onClick={() => toggleSort("name")}>
-                    {t("fridge.colIngredient")}{sortKey === "name" ? (sortDir === "asc" ? " \u25B2" : " \u25BC") : null}
-                  </th>
-                  <th style={{ cursor: "pointer", userSelect: "none" }} onClick={() => toggleSort("quantity")}>
-                    {t("fridge.colQty")}{sortKey === "quantity" ? (sortDir === "asc" ? " \u25B2" : " \u25BC") : null}
-                  </th>
-                  <th style={{ cursor: "pointer", userSelect: "none" }} onClick={() => toggleSort("expires")}>
-                    {t("fridge.colExpires")}{sortKey === "expires" ? (sortDir === "asc" ? " \u25B2" : " \u25BC") : null}
-                  </th>
-                  {needToUseEnabled && <th>{t("fridge.colNeedToUse")}</th>}
-                  <th>{t("fridge.colAction")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sortedGroups.map((group) =>
-                  group.batchCount === 1
-                    ? renderSingleRow(group)
-                    : renderMultiBatchGroup(group)
-                )}
-                {fridge.length === 0 && !isLoading && (
-                  <tr>
-                    <td colSpan={needToUseEnabled ? 5 : 4}>{t("fridge.empty")}</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          )}
-
-          <div style={{ marginTop: "0.5rem" }}>
-            {/* Not before the list has loaded: a save would replace the whole
-                fridge with what was added, with no version to refuse it by. */}
-            <button onClick={openAddModal} disabled={!serverFridge}>{t("fridge.addIngredient")}</button>
-            {/* Same rule as Add: the dialog captures the list's token, so not
-                before the first load. The demo never scans for real. */}
-            {onStartRestock && !isDemo && (
-              <>
-                <button onClick={onStartRestock} disabled={!serverFridge} style={{ marginLeft: "0.5rem" }}>
-                  {t("fridge.startFresh")}
-                </button>
-                <InfoHint label={t("fridge.startFreshHintLabel")} text={t("fridge.startFreshHint")} />
-              </>
-            )}
-            {/* Adaptive page background again — plain `red` is 4.00:1 light
-                and 3.88:1 dark, under AA in both. */}
-            {notice && (
-              <div style={{ marginTop: "0.5rem", color: PAGE_TEXT.error[scheme] }}>
-                {notice}
-              </div>
-            )}
-          </div>
+              {sortLabels[k]}
+              {sortKey === k ? (sortDir === "asc" ? " ▲" : " ▼") : ""}
+            </button>
+          ))}
         </div>
       )}
+
+      {isLoading && <p className={styles.muted}>{t("fridge.loading")}</p>}
+      {/* Only with no list to show: a failed background refresh leaves the
+          list intact, and refreshes again on the next focus. */}
+      {fetchError && !serverFridge && (
+        fetchError instanceof TypeError ? (
+          <p className={styles.muted}>{t("fridge.connecting")}</p>
+        ) : (
+          <p role="alert" className={ui.alert}>{t("planner.errorPrefix") + " " + fetchError.message}</p>
+        )
+      )}
+
+      {fridge.length > 0 && (
+        <ul className={styles.list}>
+          {sortedGroups.map((group) =>
+            group.batchCount === 1 ? itemRow(group.flatIndices[0], fridge[group.flatIndices[0]].name || "—", fridge[group.flatIndices[0]]._editId) : groupRow(group),
+          )}
+        </ul>
+      )}
+      {fridge.length === 0 && !isLoading && <p className={styles.muted}>{t("fridge.empty")}</p>}
+
+      {/* Scan keeps its own look until it becomes a screen of its own. */}
+      <ReceiptScanner currentFridge={fridge} />
+
+      <div className={styles.footer}>
+        {/* Not before the list has loaded: a save would replace the whole
+            fridge with what was added, with no version to refuse it by. */}
+        <button
+          type="button"
+          onClick={openAddModal}
+          disabled={!serverFridge}
+          className={isMobile ? `${ui.secondary} ${ui.tall}` : ui.secondary}
+        >
+          {t("fridge.addIngredient")}
+        </button>
+        {/* Last on the screen, so it pushes nothing down. */}
+        {notice && <p role="alert" className={ui.alert}>{notice}</p>}
+      </div>
 
       {refusal && (
         <FloatingAlert dismissLabel={t("fridge.dismissNotice")} onDismiss={() => setRefusal(null)}>

@@ -33,13 +33,6 @@ import {
   IN_MONTH_DAY,
   TODAY_COLOR,
 } from '../components/PlanCalendar';
-import {
-  ON_DARK_SURFACE,
-  ON_DARK_ROW_SURFACE,
-  ON_DARK_TEXT,
-  ON_DARK_MUTED,
-  ON_DARK_ERROR,
-} from '../components/Fridge';
 
 /** Every non-test .tsx/.ts under a directory. */
 function walkTsx(dir: string): string[] {
@@ -332,39 +325,6 @@ describe('the AuthBar surface', () => {
 
   it('rejects the blue that shipped', () => {
     expect(checkText('#007bff', AUTHBAR_SURFACE, 13.6).passes).toBe(false);
-  });
-});
-
-describe('the fridge batch surface', () => {
-  // Batch rows/cards pin #0f172a in BOTH themes, so — unlike PAGE_TEXT — their
-  // foregrounds must NOT follow the scheme. They shipped with no `color` at
-  // all, which meant the cells inherited the adaptive default and read #213547
-  // on #0f172a (1.42:1) under a LIGHT OS theme: the mirror image of the dark
-  // bug, and the reason a one-theme check keeps missing half of these.
-  const cases: [string, string, number][] = [
-    ['body', ON_DARK_TEXT, 16],
-    ['muted', ON_DARK_MUTED, 13.6],
-    ['use-soon badge', ON_DARK_ERROR, 11.2],
-  ];
-  // BOTH pinned slates: batch rows/cards use #0f172a, and the expanded summary
-  // row sits one step lighter at #1e293b while sharing these same foregrounds.
-  // Asserting only the darker one left the lighter pairing resting on a
-  // hand-computed number in a code comment.
-  const surfaces: [string, string][] = [
-    ['batch', ON_DARK_SURFACE],
-    ['expanded summary row', ON_DARK_ROW_SURFACE],
-  ];
-  for (const [surfaceName, surface] of surfaces) {
-    for (const [name, color, px] of cases) {
-      it(`${name} meets WCAG AA on the pinned ${surfaceName} surface`, () => {
-        expect(checkText(color, surface, px)).toMatchObject({ passes: true });
-      });
-    }
-  }
-
-  it('rejects the adaptive light-theme default that these cells were inheriting', () => {
-    expect(checkText(THEME.light.fg, ON_DARK_SURFACE, 16).passes).toBe(false);
-    expect(checkText(THEME.light.fg, ON_DARK_ROW_SURFACE, 16).passes).toBe(false);
   });
 });
 
