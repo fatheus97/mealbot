@@ -529,6 +529,23 @@ describe("PlanCatalog — repeat this week", () => {
     );
   });
 
+  it("says on the card that a copy is under way, the menu having closed", async () => {
+    loginUser();
+    const scheduled: MealPlanSummary = { ...SAMPLE_PLAN, id: 2, start_date: "2026-08-01" };
+    let finish: (v: unknown) => void = () => {};
+    mockedAuthFetch.mockImplementation((url: string, opts?: { method?: string }) => {
+      if (opts?.method === "POST" && url.endsWith("/repeat")) return new Promise((resolve) => (finish = resolve));
+      return Promise.resolve({ ok: true, json: () => Promise.resolve([scheduled]) });
+    });
+    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    await userEvent.click(await screen.findByRole("button", { name: /repeat/i }));
+    const cardButton = screen.getByRole("button", { name: /^From Aug 1/ });
+    await waitFor(() => expect(cardButton).toHaveTextContent(/Copying…$/));
+    expect(cardButton).toHaveAttribute("aria-busy", "true");
+    finish({ ok: true, status: 200, json: () => Promise.resolve({ plan_id: 99, start_date: "2026-08-01", days: [], shopping_list: [] }) });
+    await waitFor(() => expect(cardButton).toHaveAttribute("aria-busy", "false"));
+  });
+
   describe("in a shared household", () => {
     const shared = (meNeedsConsent = false): Household => ({
       members: [
