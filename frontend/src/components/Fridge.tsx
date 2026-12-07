@@ -12,7 +12,7 @@ import { InfoHint } from "./InfoHint";
 import { Menu } from "./Menu";
 import { DateKindHint } from "./DateKindHint";
 import { useI18n } from "../i18n";
-import { cameFrom, navigate, useView } from "../navigation/view";
+import { cameFrom, currentView, navigate, useView } from "../navigation/view";
 import { isExpired } from "../utils/expiry";
 import ui from "../theme/ui.module.css";
 import styles from "./Fridge.module.css";
@@ -106,6 +106,8 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
   const scanButton = useRef<HTMLButtonElement>(null);
   const scanBack = useRef<HTMLButtonElement>(null);
   const wasScanning = useRef(false);
+  // An add that closed the scan screen: say so once the list is back.
+  const addedOnReturn = useRef(false);
   // "Items added", said on the list the scan screen returns to.
   const [added, setAdded] = useState(false);
   const scanTitleId = useId();
@@ -355,10 +357,20 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
     if (cameFrom() !== null) window.history.back();
     else navigate("fridge", { replace: true });
   };
-  const scanAdded = () => {
-    closeScan();
+  const sayAdded = useCallback(() => {
     setAdded(true);
     setTimeout(() => setAdded(false), 3000);
+  }, []);
+  // The add can land after the user left the scan screen (Back while it was
+  // on its way). It must not step history then: that would leave whatever
+  // screen they went to. The callback dates from the tap, so ask the URL.
+  const scanAdded = () => {
+    if (currentView() !== "scan") {
+      sayAdded();
+      return;
+    }
+    addedOnReturn.current = true;
+    closeScan();
   };
   const openEditModal = (flatIndex: number) => openEditor({ mode: "edit", editIndex: flatIndex });
 
@@ -471,11 +483,19 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
   // Into the scan screen, the focus goes to its way back; out of it, to Scan,
   // else it would stay on a hidden control. Never on a first mount. A way out
   // to another screen leaves Scan hidden, and focus() skips a hidden element.
+  // "Items added" waits a task past the list showing: a live region changed
+  // while hidden is never read out.
   useEffect(() => {
     if (scanning) scanBack.current?.focus();
-    else if (wasScanning.current) scanButton.current?.focus();
+    else if (wasScanning.current) {
+      scanButton.current?.focus();
+      if (addedOnReturn.current) {
+        addedOnReturn.current = false;
+        setTimeout(sayAdded, 0);
+      }
+    }
     wasScanning.current = scanning;
-  }, [scanning]);
+  }, [scanning, sayAdded]);
 
   if (!userId) {
     return (
@@ -733,7 +753,7 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
             </button>
           )}
         </div>
-        <ReceiptScanner currentFridge={fridge} onAdded={scanAdded} />
+        <ReceiptScanner currentFridge={fridge} onAdded={scanAdded} active={scanning} />
       </section>
       {refusal && (
         <FloatingAlert dismissLabel={t("fridge.dismissNotice")} onDismiss={() => setRefusal(null)}>

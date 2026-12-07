@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import styles from './Fridge.module.css';
 import ui from '../theme/ui.module.css';
+import { navigate } from '../navigation/view';
 
 // jsdom applies no module CSS, so a rule is read from the sheet itself.
 const sheet = readFileSync(resolve(process.cwd(), 'src/components/Fridge.module.css'), 'utf8');
@@ -1662,17 +1663,63 @@ describe('the fridge in the new look', () => {
       expect(mockedScan).toHaveBeenCalledTimes(1);
     });
 
-    it('adds the rows, goes back to the list and says so there', async () => {
+    it('adds the rows, goes back to the list and says so there, once it shows', async () => {
       const { user } = await show();
       mockedMerge.mockResolvedValue([]);
+      const status = screen.getAllByRole('status').find((s) => s.closest('.' + styles.footer))!;
+      // A live region changed while hidden is never read out: record whether
+      // the list was hidden each time this one got its text.
+      const listHiddenWhenSaid: boolean[] = [];
+      new MutationObserver(() => {
+        if (status.textContent) listHiddenWhenSaid.push(listOf().hidden);
+      }).observe(status, { childList: true, subtree: true, characterData: true });
       await user.click(screen.getByRole('button', { name: 'Scan shopping' }));
       await upload(user);
       await user.click(screen.getByRole('button', { name: /add to fridge/i }));
-      await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
+      await waitFor(() => expect(status).toHaveTextContent('Items added to fridge!'));
+      expect(window.location.pathname).toBe('/app/fridge');
       expect(mockedMerge).toHaveBeenCalledTimes(1);
-      const said = screen.getAllByRole('status').find((s) => s.textContent === 'Items added to fridge!');
-      expect(said).toBeVisible();
-      expect(said?.closest('.' + styles.footer)).not.toBeNull();
+      expect(status).toBeVisible();
+      expect(listHiddenWhenSaid).toEqual([false]);
+    });
+
+    it('leaves the user where they went when an add lands after they left the scan', async () => {
+      let land = () => {};
+      mockedMerge.mockImplementation(() => new Promise((resolve) => { land = () => resolve([]); }));
+      const { user } = await show();
+      // The list was reached from another screen, so a stray step back would leave it.
+      act(() => navigate('today'));
+      act(() => navigate('fridge'));
+      await user.click(screen.getByRole('button', { name: 'Scan shopping' }));
+      await upload(user);
+      await user.click(screen.getByRole('button', { name: /add to fridge/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Back to the fridge' }));
+      await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
+      await act(async () => {
+        land();
+        await new Promise((r) => setTimeout(r, 50));
+      });
+      expect(window.location.pathname).toBe('/app/fridge');
+      expect(screen.getAllByRole('status').some((s) => s.textContent === 'Items added to fridge!')).toBe(true);
+    });
+
+    it('lets go of the camera when the scan screen is left', async () => {
+      const stop = vi.fn();
+      Object.defineProperty(navigator, 'mediaDevices', {
+        configurable: true,
+        value: { getUserMedia: vi.fn(() => Promise.resolve({ getTracks: () => [{ stop }] })) },
+      });
+      try {
+        const { user } = await show();
+        await user.click(screen.getByRole('button', { name: 'Scan shopping' }));
+        await user.click(screen.getByRole('button', { name: 'Take photo' }));
+        await screen.findByLabelText(/camera preview/i);
+        fireEvent.click(screen.getByRole('button', { name: 'Back to the fridge' }));
+        await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
+        expect(stop).toHaveBeenCalled();
+      } finally {
+        Reflect.deleteProperty(navigator, 'mediaDevices');
+      }
     });
 
     it('shows the scan screen on a reload of its path, and closes it onto Scan', async () => {

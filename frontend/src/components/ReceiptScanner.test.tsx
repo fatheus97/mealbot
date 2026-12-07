@@ -297,8 +297,8 @@ describe('ReceiptScanner', () => {
 
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     const name = screen.getByLabelText(/item 1 name/i);
-    expect(name.closest('li')).toHaveClass(styles.card);
-    // The field's own label shows over it on a phone (the desktop has column labels).
+    expect(name.closest('li')).toHaveClass(styles.row);
+    // The field's own label, shown over it while the scanner is narrow.
     expect(within(name.closest('li')!).getByText('Qty (g)')).toHaveClass(styles.fieldLabel);
     const qty = screen.getByLabelText(/item 1 quantity/i);
     await user.clear(qty);
@@ -1213,18 +1213,82 @@ describe('ReceiptScanner in the new look', () => {
     expect(screen.getByRole('heading', { name: 'Food photo · 1 item' })).toHaveClass(styles.group);
   });
 
-  it('labels the desktop columns once, for sight only, over a grid of rows', async () => {
+  it("lays the rows out by the scanner's own width: a grid under column labels when wide, else cards", async () => {
     mockedScanReceipt.mockResolvedValue({ generation_id: 7, items: [item('rice')] });
     const user = userEvent.setup();
     renderWithProviders(<ReceiptScanner currentFridge={[]} />);
     await scanOnce(user, 'rice');
     const row = screen.getByLabelText('Item 1 name').closest('li')!;
     expect(row).toHaveClass(styles.row);
+    // The column labels are for sight only; each field keeps its own label.
     const head = document.querySelector(`.${styles.head}`)!;
     expect(head).toHaveAttribute('aria-hidden', 'true');
     expect(head).toHaveTextContent('IngredientQty (g)DateNeed to use?');
-    // Each field keeps its own name; its label is for screen readers only here.
-    expect(within(row).getByText('Qty (g)')).toHaveClass(ui.srOnly);
+    expect(within(row).getByText('Qty (g)')).toHaveClass(styles.fieldLabel);
+    // jsdom has no layout: the switch is the stylesheet's. Narrow by default,
+    // a card with labels shown and no head row; the scanner is the container.
+    expect(moduleRule('.scanner')).toMatch(/container: scanner \/ inline-size;/);
+    expect(moduleRule('.head')).toMatch(/display: none;/);
+    expect(moduleRule('.fieldLabel')).not.toMatch(/clip-path/);
+    const wide = sheet.slice(sheet.indexOf('@container scanner (min-width: 752px) {'));
+    expect(wide).not.toBe(sheet);
+    expect(wide).toMatch(/\.row \{\s*display: grid;\s*grid-template-columns: minmax\(160px, 1fr\)/);
+    expect(wide).toMatch(/\.head \{\s*display: grid;/);
+    expect(wide).toMatch(/\.fieldLabel \{[^}]*clip-path: inset\(50%\);/);
+  });
+
+  it('marks a refused amount on its field, and says why next to Add', async () => {
+    mockedScanReceipt.mockResolvedValue({ generation_id: 7, items: [item('rice')] });
+    const user = userEvent.setup();
+    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    await scanOnce(user, 'rice');
+    const qty = screen.getByLabelText(/item 1 quantity/i);
+    await user.clear(qty);
+    await user.click(screen.getByRole('button', { name: /add to fridge/i }));
+    expect(qty).toHaveAttribute('aria-invalid', 'true');
+    expect(moduleRule('.qty[aria-invalid="true"]')).toMatch(/border-color: var\(--accent-text\);/);
+    // In the sticky footer, so it shows wherever the list is scrolled to.
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/needs a quantity greater than 0/i);
+    expect(alert).toHaveClass(styles.footerAlert);
+    expect(alert.parentElement).toHaveClass(styles.footer);
+  });
+
+  it('lets go of the camera when its host hides it', async () => {
+    const { stop } = mockCamera('granted');
+    try {
+      const user = userEvent.setup();
+      const { rerender } = renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+      await user.click(screen.getByRole('button', { name: 'Take photo' }));
+      await screen.findByLabelText(/camera preview/i);
+      expect(stop).not.toHaveBeenCalled();
+      rerender(<ReceiptScanner currentFridge={[]} active={false} />);
+      expect(stop).toHaveBeenCalled();
+      expect(screen.queryByLabelText(/camera preview/i)).toBeNull();
+      expect(screen.getByRole('button', { name: 'Take photo' })).toBeInTheDocument();
+    } finally {
+      Reflect.deleteProperty(navigator, 'mediaDevices');
+    }
+  });
+
+  it('lets go of a camera granted after its host hid it', async () => {
+    const stop = vi.fn();
+    let grant: (s: MediaStream) => void = () => {};
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn(() => new Promise<MediaStream>((resolve) => { grant = resolve; })) },
+    });
+    try {
+      const user = userEvent.setup();
+      const { rerender } = renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+      await user.click(screen.getByRole('button', { name: 'Take photo' }));
+      rerender(<ReceiptScanner currentFridge={[]} active={false} />);
+      await act(async () => grant({ getTracks: () => [{ stop }] } as unknown as MediaStream));
+      expect(stop).toHaveBeenCalled();
+      expect(screen.queryByLabelText(/camera preview/i)).toBeNull();
+    } finally {
+      Reflect.deleteProperty(navigator, 'mediaDevices');
+    }
   });
 
   it("marks the answer that set an opened pack's amount, in ink", async () => {
@@ -1254,6 +1318,8 @@ describe('ReceiptScanner in the new look', () => {
     if (mobile) expect(add).toHaveClass(ui.tall);
     else expect(add).not.toHaveClass(ui.tall);
     expect(moduleRule('.footer')).toMatch(/position: sticky;\s*bottom: 0;/);
+    // Tabbing down the list keeps each control clear of the bars that stick.
+    expect(moduleRule('.list :is(input, button)')).toMatch(/scroll-margin: 64px 0 96px;/);
   });
 
   it('names each row’s remove, and flags a twin and a past date in accent', async () => {

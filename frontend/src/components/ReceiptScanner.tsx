@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useId } from "react";
+import { useState, useRef, useEffect, useId, useCallback } from "react";
 import type { ChangeEvent } from "react";
 import { useScanReceipt, useMergeFridge } from "../hooks/useServerState";
 import { useAuth } from "../contexts/AuthContext";
@@ -25,6 +25,9 @@ interface ReceiptScannerProps {
   disabled?: boolean;
   /** After a merge added the rows (the Scan screen goes back to the fridge). */
   onAdded?: () => void;
+  /** False while the host hides the scanner without unmounting it (the scan
+   * screen keeps a review of paid scans). Hidden, it lets go of the camera. */
+  active?: boolean;
 }
 
 interface ReviewItem {
@@ -88,7 +91,7 @@ const buildDemoScanItems = (t: (key: TranslationKey) => string): ReviewItem[] =>
   });
 };
 
-export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = false, onAdded }: ReceiptScannerProps) {
+export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = false, onAdded, active = true }: ReceiptScannerProps) {
   const { t, tn } = useI18n();
   const { isDemo } = useAuth();
   const isMobile = useIsMobile();
@@ -148,7 +151,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
 
   // Release the camera (stop every track) — call on capture, cancel, and unmount
   // so a live camera indicator never lingers after the user is done.
-  const stopCamera = () => {
+  const stopCamera = useCallback(() => {
     capturingRef.current = false;
     const stream = streamRef.current;
     if (stream) {
@@ -156,7 +159,22 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
       streamRef.current = null;
     }
     if (videoRef.current) videoRef.current.srcObject = null;
-  };
+  }, []);
+
+  // Hidden by its host, the scanner stops the camera (no live camera, and no
+  // camera indicator, on a screen nobody sees) and leaves the camera view for
+  // the list or the pickers. A capture still encoding drops its frame, as on
+  // Cancel; a permission prompt answered later lets its stream go (openCamera).
+  const activeRef = useRef(active);
+  useEffect(() => {
+    activeRef.current = active;
+    if (!active) stopCamera();
+  }, [active, stopCamera]);
+  const [wasActive, setWasActive] = useState(active);
+  if (active !== wasActive) {
+    setWasActive(active);
+    if (!active && state === "camera") setState(scanCount > 0 ? "review" : "idle");
+  }
 
   // Attach the live stream once the <video> for the camera state has mounted.
   useEffect(() => {
@@ -206,7 +224,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
       // all three, so retry-after-denial and add-another must still work).
       const openableState =
         stateRef.current === "idle" || stateRef.current === "error" || stateRef.current === "review";
-      if (!mountedRef.current || !openableState) {
+      if (!mountedRef.current || !activeRef.current || !openableState) {
         stream.getTracks().forEach((t) => t.stop());
         return;
       }
@@ -615,13 +633,13 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
       setConfirmError("");
     }
   };
-  // One row layout for both: a grid under column labels on a desktop, a card
-  // with a label over each field on a phone.
-  const fieldLabel = isMobile ? styles.fieldLabel : ui.srOnly;
+  // One row markup. The scanner's own width picks the layout (a container
+  // query): a grid under column labels when wide, else a card with a label over
+  // each field. Not the viewport: Start fresh holds it in a narrower dialog.
   const row = (item: ReviewItem, index: number) => {
     const { isInvalid, isNew, resultLabel } = derive(item);
     return (
-      <li key={index} className={isMobile ? styles.card : styles.row}>
+      <li key={index} className={styles.row}>
         <div className={styles.name}>
           <input
             type="text"
@@ -634,7 +652,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
         </div>
         <div>
           <label className={styles.field}>
-            <span className={fieldLabel}>{t("receipt.qty")}</span>
+            <span className={styles.fieldLabel}>{t("receipt.qty")}</span>
             <input
               type="text"
               inputMode="decimal"
@@ -649,7 +667,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
         </div>
         <div>
           <label className={styles.field}>
-            <span className={fieldLabel}>{t("receipt.expires")}</span>
+            <span className={styles.fieldLabel}>{t("receipt.expires")}</span>
             <input
               type="date"
               value={item.expirationDate ?? ""}
@@ -747,15 +765,13 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
             <p>{isFoodPhoto ? t("receipt.noItemsFoodPhoto") : t("receipt.noItems")}</p>
           ) : (
             <>
-              {!isMobile && (
-                <div aria-hidden="true" className={`${styles.row} ${styles.head}`}>
-                  <span>{t("receipt.colIngredient")}</span>
-                  <span>{t("receipt.qty")}</span>
-                  <span>{t("receipt.expires")}</span>
-                  <span>{t("receipt.colNeedToUse")}</span>
-                  <span />
-                </div>
-              )}
+              <div aria-hidden="true" className={`${styles.row} ${styles.head}`}>
+                <span>{t("receipt.colIngredient")}</span>
+                <span>{t("receipt.qty")}</span>
+                <span>{t("receipt.expires")}</span>
+                <span>{t("receipt.colNeedToUse")}</span>
+                <span />
+              </div>
               {groups.map(({ scan, rows }) => (
                 <div key={scan}>
                   {groups.length > 1 && (
@@ -766,9 +782,10 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
               ))}
             </>
           )}
-          {confirmError && <p role="alert" className={ui.alert}>{confirmError}</p>}
-          {/* Sticks to the bottom of the screen while the list scrolls. */}
+          {/* Sticks to the bottom of the screen while the list scrolls. A failed
+              Add says why right over it: below the list it could be off screen. */}
           <div className={styles.footer}>
+            {confirmError && <p role="alert" className={`${ui.alert} ${styles.footerAlert}`}>{confirmError}</p>}
             {/* Not while a scan or camera is in flight: it would land after the
                 list is gone and reopen a review of the discarded scan. */}
             <button
