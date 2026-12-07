@@ -119,14 +119,14 @@ describe("InfoHint", () => {
 
   describe("bubble placement (stays on screen)", () => {
     /** Pin the trigger's measured box: an 18px circle whose left edge sits at `left`. */
-    function placeTrigger(trigger: HTMLElement, left: number) {
+    function placeTrigger(trigger: HTMLElement, left: number, top = 300) {
       vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue({
         left,
         right: left + 18,
-        top: 300,
-        bottom: 318,
+        top,
+        bottom: top + 18,
         x: left,
-        y: 300,
+        y: top,
         width: 18,
         height: 18,
         toJSON: () => ({}),
@@ -157,6 +157,32 @@ describe("InfoHint", () => {
         expect(tip.style.right).toBe("");
       },
     );
+
+    it("opens above the trigger by default", async () => {
+      const user = userEvent.setup();
+      render(<InfoHint text="Mid-screen explanation" />);
+      const trigger = screen.getByRole("button", { name: "More information" });
+      placeTrigger(trigger, 900);
+
+      await user.click(trigger);
+      const tip = screen.getByRole("tooltip");
+      expect(tip.style.bottom).toBe("calc(100% + 8px)");
+      expect(tip.style.top).toBe("");
+    });
+
+    it("near the TOP of the screen opens below, where it can be read", async () => {
+      // Regression: a hint in the fridge's ⋯ menu, near the top of the page,
+      // opened upward and its first lines started above the page, out of reach.
+      const user = userEvent.setup();
+      render(<InfoHint text="Top-edge explanation" />);
+      const trigger = screen.getByRole("button", { name: "More information" });
+      placeTrigger(trigger, 900, 100);
+
+      await user.click(trigger);
+      const tip = screen.getByRole("tooltip");
+      expect(tip.style.top).toBe("calc(100% + 8px)");
+      expect(tip.style.bottom).toBe("");
+    });
 
     it("far from the left edge keeps the default right anchor", async () => {
       const user = userEvent.setup();

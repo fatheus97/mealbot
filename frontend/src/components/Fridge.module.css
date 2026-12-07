@@ -1,0 +1,173 @@
+/* Lednice, the fridge list (board P-Fridge), the same on a desktop. Colours
+   only through tokens. The scanner, the item editor and the remove dialog keep
+   their own look until they move. */
+
+.screen {
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.title {
+  margin: 0;
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.muted {
+  margin: 0;
+  color: var(--fg-muted);
+}
+
+/* Sort: a segmented control, the chosen order in ink. */
+.sort {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.sortOption {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.sortOption[aria-pressed="true"] {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.list,
+.batches {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.list {
+  border-top: 1px solid var(--line);
+}
+
+/* A pack group's batches, indented under it. */
+.batches {
+  padding-left: 18px;
+}
+
+/* One row: name and amount on top, the date line under them, × on the right
+   across both lines. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 4px;
+  padding: 4px 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.open {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.name {
+  min-width: 0;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.chevron {
+  display: inline-block;
+  width: 1.1em;
+  color: var(--fg-muted);
+}
+
+.qty {
+  flex: 0 0 auto;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.when {
+  grid-column: 1;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--fg-muted);
+}
+
+/* Past its date: the accent tag. Two classes, so it outranks ui.tag's green
+   whatever the sheet order. */
+.when .past {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.remove {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.remove:hover {
+  color: var(--fg);
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
