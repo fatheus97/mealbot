@@ -8,7 +8,7 @@ import { AuthProvider } from '../contexts/AuthContext';
 import { CookTimerProvider } from '../contexts/CookTimerContext';
 import { usePreferencesStore, DEFAULT_PREFERENCES } from '../store/usePreferencesStore';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
-import { dayDateLabel, todayISO, addDaysISO } from '../utils/planDates';
+import { dayTitleLabel, todayISO, addDaysISO } from '../utils/planDates';
 import { setColorScheme, setMobileViewport } from '../test/media';
 import { PAGE_TEXT } from '../constants/theme';
 import type { ReactNode } from 'react';
@@ -352,6 +352,8 @@ describe('MealPlanner', () => {
       { wrapper: createWrapper() },
     );
 
+    // Today opens on the day's first meal; the source is the second.
+    await user.click(await screen.findByRole('button', { name: /main course/i, pressed: false }));
     await user.click(await screen.findByRole('button', { name: 'Start cooking' }));
     // One step, so cook mode opens on its last step, where the note shows.
     expect(await screen.findByText(/planned as leftovers\. Let the extra portions cool/)).toBeInTheDocument();
@@ -490,25 +492,19 @@ describe('MealPlanner', () => {
     await user.click(screen.getByRole('button', { name: /generate plan/i }));
     await waitFor(() => expect(screen.getByText('Scrambled Eggs')).toBeInTheDocument());
 
-    // Lock the meal so the frozen state is populated. The meal container
-    // is the parent of the BREAKFAST label — grab it so we can inspect its
-    // inline backgroundColor across confirm.
-    const mealLabel = screen.getByText(/BREAKFAST:/i);
-    const mealContainer = mealLabel.closest('div[style]')?.parentElement as HTMLElement;
-    expect(mealContainer).toBeTruthy();
-
     await user.click(screen.getByRole('button', { name: 'Lock' }));
-    // Sanity: blue applied while frozen pre-confirm.
-    expect(mealContainer.style.backgroundColor).toBe('rgb(238, 244, 251)');
+    expect(screen.getByRole('button', { name: 'Locked' })).toHaveAttribute('aria-pressed', 'true');
 
     await user.click(screen.getByRole('button', { name: /confirm plan/i }));
 
-    // Regression guard: previously `frozenMeals` was left populated after
-    // confirm, so `isFrozen ? blue : isCooked ? green : transparent` kept
-    // the meal blue forever and the cooked-green style could never paint.
+    // Regression guard: `frozenMeals` once outlived confirm, which kept the
+    // meal painted as locked so cooked could never show. A lock only steers a
+    // regenerate, so confirm drops them: back in the draft, nothing is locked.
+    await user.click(await screen.findByRole('button', { name: /un-confirm$/i }));
     await waitFor(() => {
-      expect(mealContainer.style.backgroundColor).toBe('transparent');
+      expect(screen.getByRole('button', { name: 'Lock' })).toHaveAttribute('aria-pressed', 'false');
     });
+    expect(screen.queryByRole('button', { name: 'Regenerate Unlocked' })).not.toBeInTheDocument();
   });
 
   it('regenerate sends correct frozen_meals', async () => {
@@ -914,14 +910,10 @@ describe('MealPlanner', () => {
     // matching if the suite's default ever changes — the component reads the
     // same value.
     const locale = useLocaleStore.getState().locale;
-    await waitFor(() =>
-      expect(
-        screen.getByText(dayDateLabel('2026-08-01', 0, locale)!, { exact: false }),
-      ).toBeInTheDocument(),
-    );
-    expect(
-      screen.getByText(dayDateLabel('2026-08-01', 1, locale)!, { exact: false }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: dayTitleLabel('2026-08-01', 0, locale)! })).toBeInTheDocument();
+    // Today shows a day at a time.
+    await userEvent.click(screen.getByRole('button', { name: 'Next day' }));
+    expect(screen.getByRole('heading', { name: dayTitleLabel('2026-08-01', 1, locale)! })).toBeInTheDocument();
   });
 
   it('renders total cook time badge only when present', async () => {
@@ -1255,7 +1247,7 @@ describe('MealPlanner', () => {
     );
 
     // Finished plan: Reopen visible, Un-confirm/Finish hidden.
-    expect(screen.getByText(/finished plan/i)).toBeInTheDocument();
+    expect(screen.getByText('Finished')).toBeInTheDocument();
     const reopenBtn = await screen.findByRole('button', { name: /^reopen$/i });
     expect(screen.queryByRole('button', { name: /un-confirm/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /finish plan/i })).not.toBeInTheDocument();
@@ -1266,9 +1258,9 @@ describe('MealPlanner', () => {
       expect(mockedAuthFetch).toHaveBeenCalledWith('/plan/70/reopen', { method: 'POST' });
     });
 
-    // After reopen, header reverts to "Confirmed Plan".
+    // After reopen, the Finished tag goes.
     await waitFor(() => {
-      expect(screen.getByText(/confirmed plan/i)).toBeInTheDocument();
+      expect(screen.queryByText('Finished')).not.toBeInTheDocument();
     });
   });
 
@@ -1321,7 +1313,7 @@ describe('MealPlanner', () => {
     });
 
     // Plan stays finished — failure must not flip local state.
-    expect(screen.getByText(/finished plan/i)).toBeInTheDocument();
+    expect(screen.getByText('Finished')).toBeInTheDocument();
   });
 
   // --- Shopping list: copy / share / check-off (frontend-only, no backend) ---
@@ -1629,14 +1621,14 @@ describe('MealPlanner — expired-item review after finishing', () => {
   it('does not prompt when the waste preference is off', async () => {
     await finishPlan({ waste_tracking_enabled: false }, [EXPIRED, FRESH]);
 
-    await waitFor(() => expect(screen.getByText(/finished plan/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Finished')).toBeInTheDocument());
     expect(screen.queryByText(/anything past its date/i)).not.toBeInTheDocument();
   });
 
   it('does not prompt when nothing is past its date', async () => {
     await finishPlan({ waste_tracking_enabled: true }, [FRESH]);
 
-    await waitFor(() => expect(screen.getByText(/finished plan/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Finished')).toBeInTheDocument());
     expect(screen.queryByText(/anything past its date/i)).not.toBeInTheDocument();
   });
 
@@ -1649,7 +1641,7 @@ describe('MealPlanner — expired-item review after finishing', () => {
     // The in-date batch must not be dragged into a question about spoilage.
     expect(within(dialog).queryByText('Rice')).not.toBeInTheDocument();
     // The finish itself already landed server-side — the prompt is separate.
-    expect(screen.getByText(/finished plan/i)).toBeInTheDocument();
+    expect(screen.getByText('Finished')).toBeInTheDocument();
   });
 
   it('bins an item: drops it from the fridge PUT and records it as waste', async () => {
@@ -2009,7 +2001,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
 
     const line = await screen.findByText(
       '≈ 1,850 kcal · 95 g protein · 71 g fat · 190 g carbohydrate per person');
-    expect(line.closest('h4')).toHaveTextContent(/^Day 1/);
+    expect(within(line.closest('header')!).getByRole('heading')).toHaveTextContent(/^Day 1$/);
   });
 
   it('rounds a partial day down and says "at least"', async () => {
@@ -2049,7 +2041,8 @@ describe('MealPlanner nutrition (opt-in)', () => {
     await waitFor(() => expect(mockedFetchNutrition).toHaveBeenCalledWith(99));
     const holder = await screen.findByText(/per person/);
     expect(holder).toHaveAttribute('aria-hidden', 'true');
-    expect(holder).toHaveStyle({ visibility: 'hidden' });
+    // visibility: hidden is in MealNutrition.module.css, which jsdom does not apply.
+    expect(holder.className).toMatch(/hidden/);
   });
 
   it('shows nothing for a Cook Now plan', async () => {
@@ -2283,7 +2276,7 @@ describe('MealPlanner meal lock copy', () => {
     });
   // The card is the styled parent of the row holding the meal name.
   const cardOf = async (name: RegExp) =>
-    (await screen.findByText(name)).closest('div[style]')?.parentElement as HTMLElement;
+    (await screen.findByText(name)).closest('article') as HTMLElement;
 
   it('shows and counts a leftover as locked with its source, as the server keeps it', async () => {
     serveWithLeftover();
@@ -2292,16 +2285,14 @@ describe('MealPlanner meal lock copy', () => {
     await user.click(screen.getByRole('button', { name: 'Generate Plan' }));
     const leftoverCard = await cardOf(/Leftovers: Curry/);
     const sourceCard = await cardOf(/^Curry$/);
-    expect(leftoverCard.style.backgroundColor).toBe('rgb(245, 243, 255)');
     expect(screen.queryByText('Locked with the original meal')).not.toBeInTheDocument();
 
     // Only the source has a toggle; the leftover follows it.
     await user.click(screen.getByRole('button', { name: 'Lock' }));
 
     expect(screen.getByText('2 meals locked. Unlocked meals will be regenerated.')).toBeInTheDocument();
-    expect(leftoverCard.style.backgroundColor).toBe('rgb(238, 244, 251)');
-    // Text, not only the colour (WCAG 1.4.1), and on the leftover alone: the
-    // source already says Locked on its own button.
+    // Said in text, on the leftover alone: the source already says Locked on
+    // its own button.
     expect(within(leftoverCard).getByText('Locked with the original meal')).toBeInTheDocument();
     expect(within(sourceCard).queryByText('Locked with the original meal')).not.toBeInTheDocument();
 
@@ -2312,7 +2303,6 @@ describe('MealPlanner meal lock copy', () => {
 
     await user.click(screen.getByRole('button', { name: 'Locked' }));
     expect(screen.queryByText(/meals? locked/)).not.toBeInTheDocument();
-    expect(leftoverCard.style.backgroundColor).toBe('rgb(245, 243, 255)');
     expect(screen.queryByText('Locked with the original meal')).not.toBeInTheDocument();
   });
 

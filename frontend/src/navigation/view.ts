@@ -8,6 +8,9 @@ import { useSyncExternalStore } from "react";
  */
 export type View =
   | "today"
+  /** One meal of Today, as its own screen on a phone (on a desktop Today
+   *  shows the recipe beside the day anyway). */
+  | "recipe"
   | "plans"
   | "calendar"
   | "cookbook"
@@ -18,6 +21,7 @@ export type View =
 
 const PATHS: Record<View, string> = {
   today: "/app",
+  recipe: "/app/recipe",
   plans: "/app/plans",
   calendar: "/app/plans/calendar",
   cookbook: "/app/plans/cookbook",

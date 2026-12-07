@@ -1,0 +1,49 @@
+/* A recipe's ingredients and steps in the new look (boards P-Recipe,
+   D-Today). Colours only through tokens; they inherit the card's surface. */
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.amount {
+  flex: 0 0 auto;
+  color: var(--fg-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.spice {
+  font-style: italic;
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.step {
+  display: flex;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.stepNo {
+  flex: 0 0 24px;
+  font-weight: 700;
+  color: var(--primary-text);
+}

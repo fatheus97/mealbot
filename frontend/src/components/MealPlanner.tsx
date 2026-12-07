@@ -9,6 +9,9 @@ import { PAGE_TEXT, MUTED_PAGE_TEXT } from "../constants/theme";
 import { formatAmount } from "../utils/pieces";
 import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useFinishPlan, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUpdateFridge, useRecordWaste, useUserProfile, usePlanNutrition, cachedShelf, ShelfChangedError, type ShelfData } from "../hooks/useServerState";
 import { MealCard } from "./MealCard";
+import { PlanDay } from "./PlanDay";
+import ui from "../theme/ui.module.css";
+import { T } from "../theme/tokens";
 import { DayNutritionLine, DayNutritionPlaceholder, NutritionSources } from "./MealNutrition";
 import { IngredientChipInput } from "./IngredientChipInput";
 import { FIELD_LIMITS } from "../constants/fieldLimits";
@@ -633,6 +636,119 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
     }
   };
 
+  // One meal's recipe card, for the draft list and for Today alike.
+  const renderMeal = (idx: number, mealIdx: number) => {
+    if (!currentPlan) return null;
+    const meal = currentPlan.days[idx].meals[mealIdx];
+    const isFrozen = lockedMeals.has(`${idx}-${mealIdx}`);
+    const entry = findEntry(idx, mealIdx);
+    const isCooked = entry?.cooked_at != null;
+    const isEditing = editingMeal === `${idx}-${mealIdx}`;
+    const isCooking = cookingMeal === `${idx}-${mealIdx}`;
+    return (
+      <MealCard
+        key={mealIdx}
+        meal={meal}
+        entry={entry}
+        isFrozen={isFrozen}
+        isCooked={isCooked}
+        isEditing={isEditing}
+        isCooking={isCooking}
+        isConfirmed={isConfirmed}
+        isFinished={isFinished}
+        // SAME start-date expression as the day header above, or
+        // the badge and the header disagree while the user is
+        // editing the date pre-confirm.
+        leftoverSource={leftoverSourceLabel(
+          currentPlan,
+          meal.leftover_of,
+          isConfirmed ? currentPlan.start_date : startDate,
+          locale,
+          t,
+        )}
+        leftoverStorage={
+          meal.leftover_of
+            ? storageOf(meal.leftover_of)
+            : leftoverStorageOf(currentPlan, idx, mealIdx)
+        }
+        isMobile={isMobile}
+        cookStorageKey={`cookmode:${planId}:${idx}:${mealIdx}`}
+        nutrition={nutritionDays?.[idx]?.meals[mealIdx] ?? null}
+        nutritionSource={nutrition?.source ?? null}
+        nutritionPending={showNutrition && nutritionLoading}
+        cookTogglePending={cookMutation.isPending || uncookMutation.isPending}
+        cookPending={cookMutation.isPending}
+        favoritePending={favoriteMutation.isPending}
+        savePending={updateMealMutation.isPending}
+        saveError={
+          updateMealMutation.isError
+            ? (updateMealMutation.error?.message ?? t("planner.saveFailed"))
+            : null
+        }
+        cookFailed={cookMutation.isError}
+        onToggleFreeze={() => toggleFreeze(idx, mealIdx)}
+        onCookToggle={() => handleCookToggle(idx, mealIdx)}
+        onStartEdit={() => setEditingMeal(`${idx}-${mealIdx}`)}
+        onCancelEdit={() => setEditingMeal(null)}
+        onSave={(updated) => handleSaveEdit(idx, mealIdx, updated)}
+        onStartCooking={() => {
+          cookMutation.reset(); // clear any prior cook error so it can't bleed into this session
+          setEditingMeal(null);
+          setCookingMeal(`${idx}-${mealIdx}`);
+        }}
+        onStopCooking={() => setCookingMeal(null)}
+        onFinishCooking={() => handleFinishCooking(idx, mealIdx)}
+        onFavoriteToggle={(next) => handleFavoriteToggle(idx, mealIdx, next)}
+      />
+    );
+  };
+
+  // Today's ⋯ menu: the actions on the plan as a whole.
+  const planMenu = (
+    <>
+      {/*
+        Defensive default: hide Un-confirm until mealEntries has actually
+        loaded. `?? true` would flash it on a freshly-opened stale plan
+        (mealEntries undefined) and let the user click into a backend 409 if a
+        meal turns out to be cooked.
+      */}
+      {!isFinished && (mealEntries?.every((e) => e.cooked_at == null) ?? false) && (
+        <div className={ui.menuRow}>
+          <button
+            type="button"
+            onClick={handleUnconfirm}
+            disabled={unconfirmMutation.isPending}
+            title={t("planner.unconfirmTitle")}
+            className={ui.menuItem}
+          >
+            {unconfirmMutation.isPending ? t("planner.unconfirming") : t("planner.unconfirm")}
+          </button>
+        </div>
+      )}
+      {!isFinished && (
+        <div className={ui.menuRow}>
+          <button type="button" onClick={handleFinish} disabled={finishMutation.isPending} className={ui.menuItem}>
+            {finishMutation.isPending ? t("planner.finishing") : t("planner.finish")}
+          </button>
+          <InfoHint text={t("planner.finishHint")} label={t("planner.finishHintLabel")} />
+        </div>
+      )}
+      {isFinished && (
+        <div className={ui.menuRow}>
+          <button
+            type="button"
+            onClick={handleReopen}
+            disabled={reopenMutation.isPending}
+            title={t("planner.reopenTitle")}
+            className={ui.menuItem}
+          >
+            {reopenMutation.isPending ? t("planner.reopening") : t("planner.reopen")}
+          </button>
+        </div>
+      )}
+    </>
+  );
+
   if (!userId) {
     return null; // Don't render the planner if logged out
   }
@@ -938,102 +1054,55 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
       )}
       </div>
 
-      {/* Plan Render Output */}
+      {/* Plan Render Output. A confirmed plan is Today's day view (PlanDay,
+          token-styled on the page ground). A draft keeps its old list on the
+          pinned light card until the draft review is restyled. */}
       {currentPlan && (
-        <div ref={planContainerRef} hidden={nothingToShow} style={{ marginTop: showForm ? "2rem" : 0, padding: "1rem", backgroundColor: "#f9f9f9", color: "#111", borderRadius: "8px", overflowX: "auto", wordBreak: "break-word" }}>
+        <div
+          ref={planContainerRef}
+          hidden={nothingToShow}
+          style={
+            isConfirmed
+              ? { marginTop: showForm ? "2rem" : 0 }
+              : { marginTop: showForm ? "2rem" : 0, padding: "1rem", backgroundColor: "#f9f9f9", color: "#111", borderRadius: "8px", overflowX: "auto", wordBreak: "break-word" }
+          }
+        >
           <div hidden={show === "shopping"}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-              <h3 style={{ margin: 0 }}>
-                {isFinished
-                  ? t("planner.titleFinished")
-                  : isConfirmed
-                    ? t("planner.titleConfirmed")
-                    : t("planner.titleGenerated")}
-              </h3>
-              {/* One hint per plan rather than one per Lock button: before
-                  anything is locked, Regenerate Unlocked is hidden, so nothing
-                  else on screen says regeneration exists. */}
-              {!isConfirmed && (
+          {!isConfirmed && (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+                <h3 style={{ margin: 0 }}>{t("planner.titleGenerated")}</h3>
+                {/* One hint per plan rather than one per Lock button: before
+                    anything is locked, Regenerate Unlocked is hidden, so nothing
+                    else on screen says regeneration exists. */}
                 <InfoHint text={t("planner.regenerateHint")} label={t("planner.regenerateHintLabel")} />
-              )}
-              {isFinished && (
-                <span style={{
-                  padding: "0.15rem 0.6rem", borderRadius: "12px", fontSize: "0.8rem",
-                  fontWeight: 600, backgroundColor: "#f3e8ff", color: "#7c3aed",
-                }}>
-                  {t("planner.badgeFinished")}
-                </span>
-              )}
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              {!isConfirmed && frozenMeals.size > 0 && (
-                <button
-                  onClick={handleRegenerate}
-                  disabled={regenerateMutation.isPending}
-                  style={{ padding: "0.4rem 1.2rem", fontSize: "0.95rem", backgroundColor: "#2563eb", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer" }}
-                >
-                  {regenerateMutation.isPending ? t("planner.regenerating") : t("planner.regenerate")}
-                </button>
-              )}
-              {!isConfirmed && (
-                <>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                {frozenMeals.size > 0 && (
                   <button
-                    onClick={handleConfirm}
-                    disabled={confirmMutation.isPending}
-                    style={{ padding: "0.4rem 1.2rem", fontSize: "0.95rem", backgroundColor: "#15803d", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer" }}
+                    onClick={handleRegenerate}
+                    disabled={regenerateMutation.isPending}
+                    style={{ padding: "0.4rem 1.2rem", fontSize: "0.95rem", backgroundColor: "#2563eb", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer" }}
                   >
-                    {confirmMutation.isPending ? t("planner.confirming") : t("planner.confirm")}
+                    {regenerateMutation.isPending ? t("planner.regenerating") : t("planner.regenerate")}
                   </button>
-                  <InfoHint text={t("planner.confirmHint")} label={t("planner.confirmHintLabel")} />
-                </>
-              )}
-              {/*
-                Defensive default: hide Un-confirm until mealEntries has
-                actually loaded. `?? true` would flash the button on a
-                freshly-opened stale plan (mealEntries undefined) and let
-                the user click into a backend 409 if a meal turns out to
-                be cooked. The brief flash-of-no-button right after a
-                fresh confirm is harmless — entries fetch resolves in <1s.
-              */}
-              {isConfirmed && !isFinished && (mealEntries?.every((e) => e.cooked_at == null) ?? false) && (
+                )}
                 <button
-                  onClick={handleUnconfirm}
-                  disabled={unconfirmMutation.isPending}
-                  title={t("planner.unconfirmTitle")}
-                  style={{ padding: "0.4rem 1.2rem", fontSize: "0.95rem", backgroundColor: "#6b7280", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer" }}
+                  onClick={handleConfirm}
+                  disabled={confirmMutation.isPending}
+                  style={{ padding: "0.4rem 1.2rem", fontSize: "0.95rem", backgroundColor: "#15803d", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer" }}
                 >
-                  {unconfirmMutation.isPending ? t("planner.unconfirming") : t("planner.unconfirm")}
+                  {confirmMutation.isPending ? t("planner.confirming") : t("planner.confirm")}
                 </button>
-              )}
-              {isConfirmed && !isFinished && (
-                <>
-                  <button
-                    onClick={handleFinish}
-                    disabled={finishMutation.isPending}
-                    style={{ padding: "0.4rem 1.2rem", fontSize: "0.95rem", backgroundColor: "#7c3aed", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer" }}
-                  >
-                    {finishMutation.isPending ? t("planner.finishing") : t("planner.finish")}
-                  </button>
-                  <InfoHint text={t("planner.finishHint")} label={t("planner.finishHintLabel")} />
-                </>
-              )}
-              {isFinished && (
-                <button
-                  onClick={handleReopen}
-                  disabled={reopenMutation.isPending}
-                  title={t("planner.reopenTitle")}
-                  style={{ padding: "0.4rem 1.2rem", fontSize: "0.95rem", backgroundColor: "#6b7280", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer" }}
-                >
-                  {reopenMutation.isPending ? t("planner.reopening") : t("planner.reopen")}
-                </button>
-              )}
+                <InfoHint text={t("planner.confirmHint")} label={t("planner.confirmHintLabel")} />
+              </div>
             </div>
-          </div>
-          {/* Regenerate lives in this header, so its failure shows here: the
-              generate error box sits in the form, hidden on Today. */}
+          )}
+          {/* Regenerate lives in the draft header and un-confirm / reopen in
+              Today's menu, so their failures show here: the generate error box
+              sits in the form, hidden on Today. */}
           {(regenerateMutation.isError || unconfirmMutation.isError || reopenMutation.isError) && (
-            <div role="alert" style={{ color: "#b91c1c", marginBottom: "1rem", padding: "0.5rem 0.75rem", backgroundColor: "#fef2f2", border: "1px solid #fecaca", borderRadius: "4px", fontSize: "0.9rem" }}>
+            <div role="alert" className={ui.alert}>
               {(regenerateMutation.error ?? unconfirmMutation.error ?? reopenMutation.error)?.message}
             </div>
           )}
@@ -1045,7 +1114,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
               is deliberately NOT surfaced here — it is optional metadata whose
               failure changes nothing the user asked for. */}
           {updateFridgeMutation.isError && (
-            <div role="alert" style={{ color: "#b91c1c", marginBottom: "1rem", padding: "0.5rem 0.75rem", backgroundColor: "#fef2f2", border: "1px solid #fecaca", borderRadius: "4px", fontSize: "0.9rem" }}>
+            <div role="alert" className={ui.alert}>
               {/* Not the server's sentence for a refusal ("make your change
                   again"): the dialog that made the change has closed for good. */}
               {updateFridgeMutation.error instanceof ShelfChangedError
@@ -1054,7 +1123,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
             </div>
           )}
           {(currentPlan.past_dated_left_out ?? 0) > 0 && (
-            <p style={{ fontSize: "0.85em", color: "#666", margin: "0 0 1rem 0" }}>
+            <p style={{ fontSize: "0.85em", color: isConfirmed ? T.fgMuted : "#666", margin: "0 0 1rem 0" }}>
               {tn("expired.leftOut", currentPlan.past_dated_left_out ?? 0)}
             </p>
           )}
@@ -1063,6 +1132,22 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
               {tn("planner.frozenCount", lockedMeals.size)} {t("planner.unfrozenRegenerated")}
             </p>
           )}
+          {isConfirmed ? (
+            <PlanDay
+              plan={currentPlan}
+              isFinished={isFinished}
+              isCooked={(d, m) => findEntry(d, m)?.cooked_at != null}
+              renderMeal={renderMeal}
+              dayExtra={(d) => (
+                <>
+                  {showNutrition && nutritionLoading && <DayNutritionPlaceholder isMobile={isMobile} block />}
+                  {nutritionDays?.[d] && <DayNutritionLine day={nutritionDays[d]} isMobile={isMobile} block />}
+                </>
+              )}
+              menu={planMenu}
+            />
+          ) : (
+            <>
           {currentPlan.days.map((dayPlan, idx) => (
              <div key={idx} style={{ marginBottom: "1.5rem" }}>
                <h4 style={{ borderBottom: "1px solid #ddd", paddingBottom: "0.5rem" }}>
@@ -1080,73 +1165,14 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
                  {showNutrition && nutritionLoading && <DayNutritionPlaceholder isMobile={isMobile} />}
                  {nutritionDays?.[idx] && <DayNutritionLine day={nutritionDays[idx]} isMobile={isMobile} />}
                </h4>
-               {dayPlan.meals.map((meal, mealIdx) => {
-                 const isFrozen = lockedMeals.has(`${idx}-${mealIdx}`);
-                 const entry = findEntry(idx, mealIdx);
-                 const isCooked = entry?.cooked_at != null;
-                 const isEditing = editingMeal === `${idx}-${mealIdx}`;
-                 const isCooking = cookingMeal === `${idx}-${mealIdx}`;
-                 return (
-                   <MealCard
-                     key={mealIdx}
-                     meal={meal}
-                     entry={entry}
-                     isFrozen={isFrozen}
-                     isCooked={isCooked}
-                     isEditing={isEditing}
-                     isCooking={isCooking}
-                     isConfirmed={isConfirmed}
-                     isFinished={isFinished}
-                     // SAME start-date expression as the day header above, or
-                     // the badge and the header disagree while the user is
-                     // editing the date pre-confirm.
-                     leftoverSource={leftoverSourceLabel(
-                       currentPlan,
-                       meal.leftover_of,
-                       isConfirmed ? currentPlan.start_date : startDate,
-                       locale,
-                       t,
-                     )}
-                     leftoverStorage={
-                       meal.leftover_of
-                         ? storageOf(meal.leftover_of)
-                         : leftoverStorageOf(currentPlan, idx, mealIdx)
-                     }
-                     isMobile={isMobile}
-                     cookStorageKey={`cookmode:${planId}:${idx}:${mealIdx}`}
-                     nutrition={nutritionDays?.[idx]?.meals[mealIdx] ?? null}
-                     nutritionSource={nutrition?.source ?? null}
-                     nutritionPending={showNutrition && nutritionLoading}
-                     cookTogglePending={cookMutation.isPending || uncookMutation.isPending}
-                     cookPending={cookMutation.isPending}
-                     favoritePending={favoriteMutation.isPending}
-                     savePending={updateMealMutation.isPending}
-                     saveError={
-                       updateMealMutation.isError
-                         ? (updateMealMutation.error?.message ?? t("planner.saveFailed"))
-                         : null
-                     }
-                     cookFailed={cookMutation.isError}
-                     onToggleFreeze={() => toggleFreeze(idx, mealIdx)}
-                     onCookToggle={() => handleCookToggle(idx, mealIdx)}
-                     onStartEdit={() => setEditingMeal(`${idx}-${mealIdx}`)}
-                     onCancelEdit={() => setEditingMeal(null)}
-                     onSave={(updated) => handleSaveEdit(idx, mealIdx, updated)}
-                     onStartCooking={() => {
-                       cookMutation.reset(); // clear any prior cook error so it can't bleed into this session
-                       setEditingMeal(null);
-                       setCookingMeal(`${idx}-${mealIdx}`);
-                     }}
-                     onStopCooking={() => setCookingMeal(null)}
-                     onFinishCooking={() => handleFinishCooking(idx, mealIdx)}
-                     onFavoriteToggle={(next) => handleFavoriteToggle(idx, mealIdx, next)}
-                   />
-                 );
-               })}
+               {dayPlan.meals.map((_, mealIdx) => renderMeal(idx, mealIdx))}
              </div>
           ))}
+            </>
+          )}
           </div>
-          {currentPlan.shopping_list.length > 0 && (
+          {/* Shopping has its own screen now; Today shows the day only. */}
+          {show !== "plan" && currentPlan.shopping_list.length > 0 && (
             <div style={{ marginTop: "1.5rem", padding: "1rem", backgroundColor: "#fff", color: "#111", border: "1px solid #ddd", borderRadius: "6px" }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem", marginBottom: "0.75rem", flexWrap: "wrap" }}>
                 <span style={hintedLabelRow}>
@@ -1215,7 +1241,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
           {show !== "shopping" && nutritionDays && nutrition && <NutritionSources days={nutritionDays} source={nutrition.source} />}
           {show !== "shopping" && showNutrition && nutrition && !nutrition.available &&
             (nutrition.unavailable_reason === "infant" || nutrition.unavailable_reason === "health_data_removed") && (
-            <p style={{ fontSize: "0.85em", color: "#666", margin: "1rem 0 0 0" }}>
+            <p style={{ fontSize: "0.85em", color: isConfirmed ? T.fgMuted : "#666", margin: "1rem 0 0 0" }}>
               <span style={hintedLabelRow}>
                 {t("nutrition.unavailable")}
                 <InfoHint

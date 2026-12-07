@@ -229,6 +229,22 @@ describe("MainLayout screens", () => {
     expect(screen.getByText("AUTHBAR")).toBeVisible();
   });
 
+  it("a recipe opened on a phone is its own screen: the plan, without the tab and top bars", () => {
+    setMobileViewport(true);
+    window.history.replaceState(null, "", "/app/recipe");
+    render(<App />);
+    expect(visible("PLANNER:plan:none")).toBeVisible();
+    expect(screen.queryByRole("navigation", { name: "Main navigation" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Account and settings" })).not.toBeInTheDocument();
+  });
+
+  it("a recipe URL on a desktop is Today, lit in the sidebar", () => {
+    window.history.replaceState(null, "", "/app/recipe");
+    render(<App />);
+    expect(visible("PLANNER:plan:none")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Today" })).toHaveAttribute("aria-current", "page");
+  });
+
   it("logged out: the login, no tabs and no screens", () => {
     mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true, isDemo: false };
     render(<App />);

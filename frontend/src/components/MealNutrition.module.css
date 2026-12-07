@@ -1,0 +1,123 @@
+/* Nutrition chip, day line and panel. Neutral on purpose: the design bans
+   green/red coding of nutrition. Colours only through tokens. */
+
+.chip {
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hidden {
+  visibility: hidden;
+}
+
+/* Beside the date in a day header, as one piece that wraps only at " · ". */
+.dayLine {
+  display: inline-block;
+  margin-left: 0.6rem;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.dayLineBlock {
+  margin-left: 0;
+}
+
+.panel {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 0.85rem;
+}
+
+.panel .muted {
+  margin: 0.35rem 0;
+  color: var(--fg-muted);
+}
+
+.panel .last {
+  margin-bottom: 0;
+}
+
+.panel .first {
+  margin-top: 0;
+}
+
+.panel .link {
+  color: var(--primary-text);
+  text-decoration: underline;
+}
+
+.panel .small {
+  color: var(--fg-muted);
+}
+
+.plain {
+  margin: 0.35rem 0;
+}
+
+.table {
+  border-collapse: collapse;
+  margin: 0.25rem 0;
+}
+
+.caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: 0.2rem;
+}
+
+.wideTable {
+  border-collapse: collapse;
+  width: 100%;
+  word-break: normal;
+}
+
+.scroller {
+  overflow-x: auto;
+  margin: 0.35rem 0;
+}
+
+.row {
+  border-bottom: 1px solid var(--line);
+}
+
+.headRow {
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.th {
+  text-align: left;
+  padding: 0.2rem 0.5rem 0.2rem 0;
+  font-weight: 600;
+}
+
+.td {
+  padding: 0.2rem 0.5rem 0.2rem 0;
+  vertical-align: top;
+}
+
+.num {
+  padding: 0.2rem 0.5rem 0.2rem 0;
+  vertical-align: top;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.right {
+  text-align: right;
+}
+
+.sources {
+  margin: 1rem 0 0;
+}

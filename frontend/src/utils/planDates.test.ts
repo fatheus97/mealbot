@@ -4,6 +4,8 @@ import {
   todayISO,
   parseISODateLocal,
   dayDateLabel,
+  dayTitleLabel,
+  planDayIndex,
   formatISODate,
   startOfMonthISO,
   addDaysISO,
@@ -69,6 +71,31 @@ describe("planDates", () => {
       expect(label).toContain("1");
       // Distinct from the start day's label.
       expect(label).not.toBe(dayDateLabel("2026-07-31", 0, "en"));
+    });
+  });
+
+  describe("dayTitleLabel", () => {
+    it("spells the day out, capitalised in Czech too", () => {
+      expect(dayTitleLabel("2026-12-07", 1, "en")).toBe("Tuesday, December 8");
+      // Czech writes weekdays in lower case; this one starts a heading.
+      expect(dayTitleLabel("2026-12-07", 1, "cs")).toBe("Úterý 8. prosince");
+      expect(dayTitleLabel(null, 0, "en")).toBeNull();
+    });
+  });
+
+  describe("planDayIndex", () => {
+    it("finds a date inside the plan, and nothing outside it", () => {
+      expect(planDayIndex("2026-12-07", "2026-12-07", 3)).toBe(0);
+      expect(planDayIndex("2026-12-07", "2026-12-09", 3)).toBe(2);
+      expect(planDayIndex("2026-12-07", "2026-12-10", 3)).toBeNull();
+      expect(planDayIndex("2026-12-07", "2026-12-06", 3)).toBeNull();
+      expect(planDayIndex(null, "2026-12-07", 3)).toBeNull();
+    });
+
+    it("counts whole days across a DST change", () => {
+      // Europe/Prague leaves summer time on 2026-10-25: that day is 25 hours.
+      expect(planDayIndex("2026-10-24", "2026-10-26", 7)).toBe(2);
+      expect(planDayIndex("2026-03-28", "2026-03-30", 7)).toBe(2);
     });
   });
 

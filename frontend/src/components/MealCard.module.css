@@ -1,0 +1,113 @@
+/* One meal as a recipe article (boards P-Recipe, D-Today). The article sets
+   its own surface and ink, and the text rules below hang off it so the module
+   guard checks each colour against that surface. */
+
+.article {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.wide {
+  padding: 30px 34px;
+}
+
+.article .meta {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--primary-text);
+}
+
+.titleRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.article .title {
+  margin: 0;
+  font-size: 26px;
+  line-height: 31px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.article .titleWide {
+  font-size: 34px;
+  line-height: 40px;
+  letter-spacing: -0.01em;
+}
+
+.article .state {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+.chipRow {
+  display: flex;
+}
+
+.article .note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--fg-muted);
+}
+
+.article .sectionLabel {
+  margin: 14px 0 6px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+/* Desktop: ingredients beside the steps. */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 32px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* Phone: the actions stay at the bottom of the screen while the recipe
+   scrolls, like the board's footer. */
+.article .footer {
+  position: sticky;
+  bottom: 0;
+  margin: 14px -16px -16px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.grow {
+  flex: 1 1 auto;
+}

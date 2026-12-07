@@ -25,6 +25,10 @@ const MEAL: PlannedMeal = {
   total_time_minutes: 35,
 };
 
+// A Czech plan carries its server labels in Czech. The English MEAL label used to
+// slip past the dictionary check only because the card upper-cased it in JS.
+const MEAL_CS: PlannedMeal = { ...MEAL, meal_type_label: "Teplá večeře" };
+
 const ENTRY: MealEntrySummary = {
   id: 7,
   day_index: 1,
@@ -85,7 +89,7 @@ describe("MealCard", () => {
     // ASCII. Only sees what is RENDERED, so the conditional branches below get
     // their own cases (see test/i18nAssertions.ts).
     useLocaleStore.setState({ locale: "cs", explicit: true });
-    renderCard();
+    renderCard({ meal: MEAL_CS });
     expect(untranslatedEnglishIn(document.body)).toEqual([]);
   });
 
@@ -93,13 +97,13 @@ describe("MealCard", () => {
     // Those labels swap on a ternary, so the default render never shows them —
     // the exact shape that let an English string ship twice in earlier slices.
     useLocaleStore.setState({ locale: "cs", explicit: true });
-    renderCard({ isCooked: true, isFrozen: true });
+    renderCard({ meal: MEAL_CS, isCooked: true, isFrozen: true });
     expect(untranslatedEnglishIn(document.body)).toEqual([]);
   });
 
   it("renders the meal type, name and total time", () => {
     renderCard();
-    expect(screen.getByText(/HOT DINNER/)).toBeInTheDocument();
+    expect(screen.getByText("Hot dinner")).toBeInTheDocument();
     expect(screen.getByText(/Chicken curry/)).toBeInTheDocument();
     expect(screen.getByLabelText("Total time 35 minutes")).toBeInTheDocument();
   });
@@ -779,7 +783,9 @@ describe("MealCard nutrition", () => {
     expect(standIn).toBeInstanceOf(HTMLButtonElement);
     expect(standIn).toBeDisabled();
     expect(standIn).toHaveAttribute("tabindex", "-1");
-    expect((standIn as HTMLElement).style.visibility).toBe("hidden");
+    // visibility: hidden lives in MealNutrition.module.css; jsdom applies no
+    // module CSS, so the class is what can be checked here.
+    expect(standIn?.className).toMatch(/hidden/);
   });
 
   it("drops the stand-in once figures arrive", () => {
@@ -801,7 +807,7 @@ describe("MealCard nutrition", () => {
   it("formats Czech numbers and leaves no English behind", async () => {
     useLocaleStore.setState({ locale: "cs", explicit: true });
     const user = userEvent.setup();
-    renderCard({ nutrition: PARTIAL, nutritionSource: SOURCE });
+    renderCard({ meal: MEAL_CS, nutrition: PARTIAL, nutritionSource: SOURCE });
 
     // U+00A0 between thousands: Intl's Czech grouping separator.
     const chip = screen.getByRole("button", { name: "Nejméně 1 850 kcal na porci" });
