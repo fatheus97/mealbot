@@ -588,6 +588,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.regenerateHintLabel": "O zamykání a přegenerování",
   "planner.regenerateHint":
     "Zamkněte jídla, která chcete ponechat, a objeví se tlačítko „Přegenerovat nezamčené“. To vytvoří zbývající jídla znovu podle původního zadání tohoto jídelníčku, ne podle formuláře výše. Zbytky nemají vlastní tlačítko „Zamknout“ a zůstanou zachované, když zamknete jídlo, ze kterého pocházejí.",
+  // "jídlo" declines after the numeral: 1 jídlo / 2–4 jídla / 5+ jídel, and
+  // the verb agrees with it: "je zamčené" for one, "jsou zamčená" for the
+  // 2–4 form, neuter singular "je zamčeno" for 5+ and for decimals (1,5 jídla).
+  // PlanDraft joins this and planner.unfrozenRegenerated with a space: one
+  // key per sentence.
   "planner.frozenCount_one": "1 jídlo je zamčené.",
   "planner.frozenCount_few": "{count} jídla jsou zamčená.",
   "planner.frozenCount_many": "{count} jídla je zamčeno.",
