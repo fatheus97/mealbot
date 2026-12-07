@@ -72,7 +72,9 @@ function EmptyScreen({ text }: { text: string }) {
 const PLANNER_VIEWS: View[] = ["today", "recipe", "new", "shopping"];
 /** Phone sub-screens: their own back bar replaces both bars
  *  (docs/visual-remake-inventory.md, "Sub-screens"). */
-const SUB_SCREENS: View[] = ["recipe", "fridgeItem"];
+const SUB_SCREENS: View[] = ["recipe", "fridgeItem", "scan"];
+/** Desktop screens without the sidebar, their own bar on top (D-Scan). */
+const FULL_SCREENS: View[] = ["scan"];
 const PLANS_VIEWS: View[] = ["plans", "calendar", "cookbook"];
 
 function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
@@ -168,7 +170,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
         {isMobile && <PlanSections view={view} />}
         <PlanCatalog onOpenPlan={openPlan} />
       </div>
-      <div hidden={view !== "fridge" && view !== "fridgeItem"}>
+      <div hidden={view !== "fridge" && view !== "fridgeItem" && view !== "scan"}>
         <Fridge onStartRestock={() => setRestockOpen(true)} />
       </div>
       <div hidden={view !== "account"}>
@@ -186,7 +188,9 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   // ONE tree for both layouts: the screens always sit in the same <main> at
   // the same position, so crossing 640px (a phone rotated, a window resized)
   // only swaps the navigation around them. Two returns would differ in that
-  // slot and remount every screen, losing a generation in flight.
+  // slot and remount every screen, losing a generation in flight. A full
+  // screen leaves the sidebar's slot empty (false), so <main> keeps it too.
+  const fullScreen = !isMobile && FULL_SCREENS.includes(view);
   return (
     <div
       style={
@@ -194,7 +198,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
           ? { padding: `calc(${DEMO_BANNER_HEIGHT} + 8px) 0.75rem ${PHONE_BOTTOM_CLEARANCE}` }
           : {
               display: "grid",
-              gridTemplateColumns: `${SIDEBAR_WIDTH}px minmax(0, 1fr)`,
+              gridTemplateColumns: fullScreen ? "minmax(0, 1fr)" : `${SIDEBAR_WIDTH}px minmax(0, 1fr)`,
               maxWidth: LAYOUT_MAX_WIDTH,
               margin: "0 auto",
               paddingTop: DEMO_BANNER_HEIGHT,
@@ -204,14 +208,26 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       {isMobile ? (
         !SUB_SCREENS.includes(view) && <TopBar view={view} onOpenAdmin={onOpenAdmin} />
       ) : (
-        <Sidebar
-          view={view}
-          top={DEMO_BANNER_HEIGHT}
-          plans={<SidebarPlans onOpenPlan={openPlan} shownPlanId={shownPlanId} />}
-          onOpenAdmin={onOpenAdmin}
-        />
+        !fullScreen && (
+          <Sidebar
+            view={view}
+            top={DEMO_BANNER_HEIGHT}
+            plans={<SidebarPlans onOpenPlan={openPlan} shownPlanId={shownPlanId} />}
+            onOpenAdmin={onOpenAdmin}
+          />
+        )
       )}
-      <main style={isMobile ? undefined : { minWidth: 0, maxWidth: 960, padding: "2rem 2rem 3rem" }}>{screens}</main>
+      <main
+        style={
+          isMobile
+            ? undefined
+            : fullScreen
+              ? { minWidth: 0, width: "100%", maxWidth: 1120, margin: "0 auto", boxSizing: "border-box", padding: "1rem 2rem 0" }
+              : { minWidth: 0, maxWidth: 960, padding: "2rem 2rem 3rem" }
+        }
+      >
+        {screens}
+      </main>
       {isMobile && !SUB_SCREENS.includes(view) && <TabBar view={view} />}
       {/* After <main>, so the screens keep their slot; fixed, so placement
           here is only about staying mounted on every screen. */}

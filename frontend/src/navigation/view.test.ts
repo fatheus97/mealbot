@@ -6,12 +6,13 @@ afterEach(() => window.history.replaceState(null, "", "/"));
 
 describe("screen paths", () => {
   it("maps every screen to a path and back", () => {
-    const views: View[] = ["today", "recipe", "plans", "calendar", "cookbook", "new", "fridge", "fridgeItem", "shopping", "account"];
+    const views: View[] = ["today", "recipe", "plans", "calendar", "cookbook", "new", "fridge", "fridgeItem", "scan", "shopping", "account"];
     for (const view of views) expect(viewFromPath(pathFor(view))).toBe(view);
     expect(pathFor("today")).toBe("/app");
     expect(pathFor("calendar")).toBe("/app/plans/calendar");
     expect(pathFor("recipe")).toBe("/app/recipe");
     expect(pathFor("fridgeItem")).toBe("/app/fridge/item");
+    expect(pathFor("scan")).toBe("/app/fridge/scan");
   });
 
   it("opens Today for the app's own entry points and any unknown path", () => {
@@ -26,6 +27,7 @@ describe("isActive", () => {
   it("lights Fridge for an item of it", () => {
     expect(isActive("fridge", "fridgeItem")).toBe(true);
     expect(isActive("today", "fridgeItem")).toBe(false);
+    expect(isActive("fridge", "scan")).toBe(true);
   });
 });
 
