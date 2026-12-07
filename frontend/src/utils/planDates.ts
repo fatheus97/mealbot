@@ -94,6 +94,33 @@ export function dayDateLabel(
   });
 }
 
+/**
+ * Today's heading for day `dayIndex0` of a plan, e.g. "Tuesday, December 4" or
+ * "Úterý 4. prosince" (capitalised: Czech writes weekdays in lower case, but
+ * this one starts a heading). Null when the plan is unscheduled.
+ */
+export function dayTitleLabel(
+  startISO: string | null | undefined,
+  dayIndex0: number,
+  locale: Locale,
+): string | null {
+  if (!startISO) return null;
+  const d = parseISODateLocal(startISO);
+  d.setDate(d.getDate() + dayIndex0);
+  const label = d.toLocaleDateString(localeTags(locale), { weekday: "long", month: "long", day: "numeric" });
+  return label.charAt(0).toLocaleUpperCase(localeTags(locale)) + label.slice(1);
+}
+
+/** Which day of a plan `iso` is (0-based), or null when it falls outside the
+ *  plan's `days` or the plan is unscheduled. Whole local days, so a DST change
+ *  inside the plan cannot shift it by one. */
+export function planDayIndex(startISO: string | null | undefined, iso: string, days: number): number | null {
+  if (!startISO) return null;
+  const ms = parseISODateLocal(iso).getTime() - parseISODateLocal(startISO).getTime();
+  const index = Math.round(ms / 86_400_000);
+  return index >= 0 && index < days ? index : null;
+}
+
 /** A single ISO date as a short human label, e.g. "Jul 21, 2026". */
 export function formatISODate(iso: string, locale: Locale): string {
   return parseISODateLocal(iso).toLocaleDateString(localeTags(locale), {

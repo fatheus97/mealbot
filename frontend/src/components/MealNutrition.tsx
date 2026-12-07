@@ -1,14 +1,14 @@
-import type { CSSProperties } from "react";
 import { useI18n, type TranslationKey } from "../i18n";
 import { Trans } from "../i18n/Trans";
 import { formatNumber } from "../i18n/localeFormat";
 import { formatISODate } from "../utils/planDates";
 import type { Locale } from "../store/useLocaleStore";
 import type { DayNutrition, MealNutrition, NutrientValues, SourceAttribution } from "../types";
+import styles from "./MealNutrition.module.css";
 
 // The per-meal nutrition chip and its inline panel (docs/nutrition-design.md,
-// "What the user sees"). Both render inside MealCard, on MealPlanner's explicit
-// light surface; each sets its own background AND colour anyway, so neither
+// "What the user sees"). Both render inside MealCard; each sets its own
+// background AND colour (MealNutrition.module.css, brand tokens), so neither
 // depends on where it lands.
 //
 // Rounding is display-only (the API sends unrounded values so the maths can be
@@ -30,19 +30,6 @@ function roundedGrams(grams: number, locale: Locale, atLeast: boolean): string {
   return formatNumber(Math.round(grams), locale);
 }
 
-const chipStyle: CSSProperties = {
-  marginLeft: "0.4rem",
-  padding: "0.1rem 0.5rem",
-  borderRadius: "10px",
-  fontSize: "0.75rem",
-  fontWeight: 600,
-  // Neutral grey on purpose: the design bans green/red coding of nutrition.
-  background: "#f3f4f6",
-  color: "#374151",
-  border: "1px solid #d1d5db",
-  cursor: "pointer",
-  whiteSpace: "nowrap",
-};
 
 export function NutritionChip({
   figure,
@@ -74,7 +61,7 @@ export function NutritionChip({
       // Only while open: the panel is not in the DOM otherwise, and a
       // reference to a missing id is an ARIA error.
       aria-controls={expanded ? panelId : undefined}
-      style={chipStyle}
+      className={styles.chip}
     >
       {label}
     </button>
@@ -87,7 +74,7 @@ export function NutritionChip({
 export function NutritionChipPlaceholder({ isMobile }: { isMobile: boolean }) {
   const { t, locale } = useI18n();
   return (
-    <button type="button" disabled tabIndex={-1} aria-hidden="true" style={{ ...chipStyle, visibility: "hidden" }}>
+    <button type="button" disabled tabIndex={-1} aria-hidden="true" className={`${styles.chip} ${styles.hidden}`}>
       {t(isMobile ? "nutrition.chipShort" : "nutrition.chip", { kcal: formatNumber(1000, locale) })}
     </button>
   );
@@ -100,18 +87,13 @@ export function NutritionChipPlaceholder({ isMobile }: { isMobile: boolean }) {
 // just above the phone breakpoint), it moves to its own row as one piece, and
 // wraps only at the " · " separators (the keys hold number and unit together
 // with no-break spaces).
-const dayLineStyle: CSSProperties = {
-  display: "inline-block",
-  marginLeft: "0.6rem",
-  fontSize: "0.85rem",
-  fontWeight: 400,
-};
 
 /** The per-person day total in the day header (design decision 10): one
  *  serving of each meal that day, added up. The server sends it only when
  *  every meal of the day has a figure, and marks it partial when any meal is
  *  an "at least". Descriptive only: no targets, no colours. */
-export function DayNutritionLine({ day, isMobile }: { day: DayNutrition; isMobile: boolean }) {
+/** `block` drops the gap that sets it beside a date: Today puts it on its own line. */
+export function DayNutritionLine({ day, isMobile, block = false }: { day: DayNutrition; isMobile: boolean; block?: boolean }) {
   const { t, locale } = useI18n();
   const values = day.per_person;
   if (!values) return null;
@@ -125,36 +107,20 @@ export function DayNutritionLine({ day, isMobile }: { day: DayNutrition; isMobil
         fat: roundedGrams(values.fat, locale, atLeast),
         carbohydrate: roundedGrams(values.carbohydrate, locale, atLeast),
       });
-  return <span style={dayLineStyle}>{text}</span>;
+  return <span className={block ? `${styles.dayLine} ${styles.dayLineBlock}` : styles.dayLine}>{text}</span>;
 }
 
 /** The day line's box, invisible, held while the figures load, so the header
  *  does not reflow when they arrive. */
-export function DayNutritionPlaceholder({ isMobile }: { isMobile: boolean }) {
+export function DayNutritionPlaceholder({ isMobile, block = false }: { isMobile: boolean; block?: boolean }) {
   const { t, locale } = useI18n();
   const n = formatNumber(100, locale);
   const text = isMobile
     ? t("nutrition.dayTotalShort", { kcal: formatNumber(1000, locale) })
     : t("nutrition.dayTotal", { kcal: formatNumber(1000, locale), protein: n, fat: n, carbohydrate: n });
-  return <span aria-hidden="true" style={{ ...dayLineStyle, visibility: "hidden" }}>{text}</span>;
+  const line = block ? `${styles.dayLine} ${styles.dayLineBlock}` : styles.dayLine;
+  return <span aria-hidden="true" className={`${line} ${styles.hidden}`}>{text}</span>;
 }
-
-const panelStyle: CSSProperties = {
-  margin: "0.5rem 0",
-  padding: "0.5rem 0.75rem",
-  backgroundColor: "#fff",
-  color: "#111",
-  border: "1px solid #ddd",
-  borderRadius: "6px",
-  fontSize: "0.85rem",
-};
-const muted: CSSProperties = { color: "#555", margin: "0.35rem 0" };
-const th: CSSProperties = { textAlign: "left", padding: "0.2rem 0.5rem 0.2rem 0", fontWeight: 600 };
-const td: CSSProperties = { padding: "0.2rem 0.5rem 0.2rem 0", verticalAlign: "top" };
-const num: CSSProperties = { ...td, textAlign: "right", whiteSpace: "nowrap" };
-const row: CSSProperties = { borderBottom: "1px solid #eee" };
-// index.css paints links #646cff, which fails AA on this white panel.
-const link: CSSProperties = { color: "#1d4ed8", textDecoration: "underline" };
 
 // The Open Food Facts attribution (docs/nutrition-design.md, "Open Food Facts
 // label rows"). Fixed text, so it lives here and not in the API. ODbL 4.3 asks
@@ -174,24 +140,24 @@ function PerServing({ values, complete }: { values: NutrientValues; complete: bo
     ["nutrition.carbohydrate", values.carbohydrate],
   ];
   return (
-    <table style={{ borderCollapse: "collapse", margin: "0.25rem 0" }}>
-      <caption style={{ textAlign: "left", fontWeight: 600, paddingBottom: "0.2rem" }}>
+    <table className={styles.table}>
+      <caption className={styles.caption}>
         {t(complete ? "nutrition.perServing" : "nutrition.perServingAtLeast")}
       </caption>
       <tbody>
-        <tr style={row}>
-          <th scope="row" style={th}>{t("nutrition.energy")}</th>
-          <td style={num}>
+        <tr className={styles.row}>
+          <th scope="row" className={styles.th}>{t("nutrition.energy")}</th>
+          <td className={styles.num}>
             {roundedKcal(values.kcal, locale, atLeast)} {t("nutrition.kcalUnit")}{" "}
-            <small style={{ color: "#555" }}>
+            <small className={styles.small}>
               ({roundedKcal(values.kj, locale, atLeast)} {t("nutrition.kjUnit")})
             </small>
           </td>
         </tr>
         {macros.map(([key, grams]) => (
-          <tr key={key} style={row}>
-            <th scope="row" style={th}>{t(key)}</th>
-            <td style={num}>{roundedGrams(grams, locale, atLeast)} {g}</td>
+          <tr key={key} className={styles.row}>
+            <th scope="row" className={styles.th}>{t(key)}</th>
+            <td className={styles.num}>{roundedGrams(grams, locale, atLeast)} {g}</td>
           </tr>
         ))}
       </tbody>
@@ -209,9 +175,10 @@ function Provenance({ figure }: { figure: MealNutrition }) {
   return (
     <>
       {/* Six columns do not fit 375px; the table scrolls inside the panel.
-          The plan around it sets word-break: break-word, which lets every cell
-          break between any two letters, so the table squeezed into the box
-          ("ho/us/ko/vý") and never scrolled. normal breaks only between words.
+          The recipe card around it sets overflow-wrap: anywhere (the plan list
+          once set word-break: break-word), which lets every cell break between
+          any two letters, so the table squeezed into the box ("ho/us/ko/vý")
+          and never scrolled. normal, for both, breaks only between words.
           The box holds no focusable element, so it takes focus itself:
           Safari does not make a scroller focusable, and without this a
           keyboard user there could not reach the clipped columns. */}
@@ -219,37 +186,37 @@ function Provenance({ figure }: { figure: MealNutrition }) {
         role="region"
         aria-label={t("nutrition.provenanceLabel")}
         tabIndex={0}
-        style={{ overflowX: "auto", margin: "0.35rem 0" }}
+        className={styles.scroller}
       >
-        <table style={{ borderCollapse: "collapse", width: "100%", wordBreak: "normal" }}>
+        <table className={styles.wideTable}>
           <thead>
-            <tr style={{ borderBottom: "1px solid #ccc" }}>
-              <th scope="col" style={th}>{t("nutrition.colIngredient")}</th>
-              <th scope="col" style={{ ...th, textAlign: "right" }}>{t("nutrition.colGrams")}</th>
-              <th scope="col" style={th}>{t("nutrition.colFood")}</th>
-              <th scope="col" style={{ ...th, textAlign: "right" }}>{t("nutrition.colPer100")}</th>
-              <th scope="col" style={{ ...th, textAlign: "right" }}>{t("nutrition.colDish")}</th>
-              <th scope="col" style={th}>{t("nutrition.colConfidence")}</th>
+            <tr className={styles.headRow}>
+              <th scope="col" className={styles.th}>{t("nutrition.colIngredient")}</th>
+              <th scope="col" className={`${styles.th} ${styles.right}`}>{t("nutrition.colGrams")}</th>
+              <th scope="col" className={styles.th}>{t("nutrition.colFood")}</th>
+              <th scope="col" className={`${styles.th} ${styles.right}`}>{t("nutrition.colPer100")}</th>
+              <th scope="col" className={`${styles.th} ${styles.right}`}>{t("nutrition.colDish")}</th>
+              <th scope="col" className={styles.th}>{t("nutrition.colConfidence")}</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((ing, i) => (
-              <tr key={i} style={row}>
-                <td style={td}>{ing.name}</td>
+              <tr key={i} className={styles.row}>
+                <td className={styles.td}>{ing.name}</td>
                 {/* A seasoning is a "to taste" placeholder: the recipe gives no
                     amount, so neither does the table, and it adds 0. */}
-                <td style={num}>
+                <td className={styles.num}>
                   {ing.status === "seasoning"
                     ? t("nutrition.toTaste")
                     : `${roundedGrams(ing.grams, locale, false)} ${t("editor.grams")}`}
                 </td>
-                <td style={td}>{ing.source_name} ({ing.alim_code ?? ing.off_id})</td>
-                <td style={num}>{ing.per_100g ? formatNumber(ing.per_100g.kcal, locale) : ""}</td>
-                <td style={num}>{ing.contribution ? formatNumber(ing.contribution.kcal, locale) : ""}</td>
+                <td className={styles.td}>{ing.source_name} ({ing.alim_code ?? ing.off_id})</td>
+                <td className={styles.num}>{ing.per_100g ? formatNumber(ing.per_100g.kcal, locale) : ""}</td>
+                <td className={styles.num}>{ing.contribution ? formatNumber(ing.contribution.kcal, locale) : ""}</td>
                 {/* Ciqual's own letter, or for a label median the number of
                     products behind it: a letter derived from counts would read
                     as Ciqual's rating. */}
-                <td style={td}>
+                <td className={styles.td}>
                   {ing.label_products !== null ? tn("nutrition.labelMedian", ing.label_products) : ing.confidence}
                 </td>
               </tr>
@@ -260,14 +227,14 @@ function Provenance({ figure }: { figure: MealNutrition }) {
       {/* Outside the scroll box: anything that pops out of it (an InfoHint
           bubble) is clipped, since overflow-x:auto makes overflow-y auto too.
           Each hint explains a kind of row the table lists. */}
-      {rows.some((ing) => ing.alim_code !== null) && <p style={muted}>{t("nutrition.confidenceHint")}</p>}
-      {rows.some((ing) => ing.off_id !== null) && <p style={muted}>{t("nutrition.labelMedianHint")}</p>}
+      {rows.some((ing) => ing.alim_code !== null) && <p className={styles.muted}>{t("nutrition.confidenceHint")}</p>}
+      {rows.some((ing) => ing.off_id !== null) && <p className={styles.muted}>{t("nutrition.labelMedianHint")}</p>}
     </>
   );
 }
 
 const externalLink = (href: string, text: string) => (
-  <a href={href} target="_blank" rel="noopener noreferrer" style={link}>
+  <a href={href} target="_blank" rel="noopener noreferrer" className={styles.link}>
     {text}
   </a>
 );
@@ -278,7 +245,7 @@ const externalLink = (href: string, text: string) => (
 function OffNotice() {
   const { t } = useI18n();
   return (
-    <p style={{ ...muted, marginBottom: 0 }}>
+    <p className={`${styles.muted} ${styles.last}`}>
       <Trans
         k="nutrition.offNotice"
         nodes={{
@@ -309,23 +276,23 @@ export function NutritionPanel({
     .filter((ing) => ing.status === "not_counted" && ing.reason !== null)
     .map((ing) => `${ing.name} (${t(`nutritionReason.${ing.reason}` as TranslationKey)})`);
   return (
-    <div id={id} style={panelStyle}>
+    <div id={id} className={styles.panel}>
       {figure.per_serving ? (
         <>
           <PerServing values={figure.per_serving} complete={figure.complete} />
-          <p style={muted}>
+          <p className={styles.muted}>
             {tn("nutrition.servings", figure.servings)} {t("nutrition.servingNote")}
           </p>
         </>
       ) : (
-        <p style={{ margin: "0.35rem 0" }}>{t("nutrition.notEnoughData")}</p>
+        <p className={styles.plain}>{t("nutrition.notEnoughData")}</p>
       )}
-      {figure.leftover_of && <p style={muted}>{t("nutrition.leftoverNote")}</p>}
+      {figure.leftover_of && <p className={styles.muted}>{t("nutrition.leftoverNote")}</p>}
       {notCounted.length > 0 && (
-        <p style={{ margin: "0.35rem 0" }}>{t("nutrition.notCounted", { names: notCounted.join(", ") })}</p>
+        <p className={styles.plain}>{t("nutrition.notCounted", { names: notCounted.join(", ") })}</p>
       )}
       <Provenance figure={figure} />
-      <p style={muted}>
+      <p className={styles.muted}>
         {t("nutrition.captionCalculated")} {usesOff && `${t("nutrition.captionLabels")} `}
         {t("nutrition.captionRealValues")} {t("nutrition.captionNotAdvice")}
       </p>
@@ -343,12 +310,12 @@ export function NutritionPanel({
 function SourceLine({ source }: { source: SourceAttribution }) {
   const { locale } = useI18n();
   return (
-    <p style={{ ...muted, marginBottom: 0 }}>
+    <p className={`${styles.muted} ${styles.last}`}>
       <Trans
         k="nutrition.source"
         nodes={{
           source: (
-            <a href={`https://doi.org/${source.doi}`} target="_blank" rel="noopener noreferrer" style={link}>
+            <a href={`https://doi.org/${source.doi}`} target="_blank" rel="noopener noreferrer" className={styles.link}>
               {source.name} ({source.publisher})
             </a>
           ),
@@ -371,8 +338,8 @@ export function NutritionSources({ days, source }: { days: DayNutrition[]; sourc
   const meals = days.flatMap((day) => day.meals);
   if (!meals.some((meal) => meal.per_serving !== null)) return null;
   return (
-    <div style={{ ...panelStyle, margin: "1rem 0 0 0" }}>
-      <p style={{ ...muted, marginTop: 0 }}>{t("nutrition.captionNotAdvice")}</p>
+    <div className={`${styles.panel} ${styles.sources}`}>
+      <p className={`${styles.muted} ${styles.first}`}>{t("nutrition.captionNotAdvice")}</p>
       <SourceLine source={source} />
       {meals.some((meal) => meal.sources.includes("off")) && <OffNotice />}
     </div>

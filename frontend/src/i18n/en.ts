@@ -600,9 +600,6 @@ export const en = {
   "planner.generate": "Generate Plan",
   "planner.generating": "Generating Plan (This takes a moment)...",
   "planner.errorPrefix": "Error:",
-
-  "planner.titleFinished": "Finished Plan",
-  "planner.titleConfirmed": "Confirmed Plan",
   "planner.titleGenerated": "Your Generated Plan",
   "planner.badgeFinished": "Finished",
 
@@ -625,6 +622,7 @@ export const en = {
   "planner.frozenCount_other": "{count} meals locked.",
   "planner.unfrozenRegenerated": "Unlocked meals will be regenerated.",
   "planner.confirmHintLabel": "About confirming",
+  "planner.finishEditFirst": "Save or cancel the recipe you are editing first.",
   "planner.confirmHint":
     "Saves the plan to My Plans and takes the ingredients you already have, except spices, out of your fridge right away.",
   "planner.finishHintLabel": "About finishing",
@@ -1167,6 +1165,13 @@ export const en = {
   "nav.cookbook": "Cookbook",
   "nav.account": "Account and settings",
   "nav.todayEmpty": "No plan is open. Open one of your plans, or make a new one.",
+  "today.planFrom": "Plan from {date}",
+  "today.dayOf": "Day {n} of {total}",
+  "today.prevDay": "Previous day",
+  "today.nextDay": "Next day",
+  "today.menu": "Plan actions",
+  "today.back": "Back to the day",
+  "today.mealsLabel": "Meals of the day",
   "nav.shoppingEmpty": "A shopping list belongs to a plan. Open or make one to see its list.",
 
   // ─── Cookbook ─────────────────────────────────────────────────────────────

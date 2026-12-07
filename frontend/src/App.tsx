@@ -37,6 +37,7 @@ import {
 } from "./components/nav/Navigation";
 import { cameFrom, currentView, navigate, useView, type View } from "./navigation/view";
 import { T } from "./theme/tokens";
+import ui from "./theme/ui.module.css";
 import { useI18n } from "./i18n";
 import type { MealPlanResponse, MealPlanSummary } from "./types";
 
@@ -47,29 +48,14 @@ interface OpenedPlan {
 
 function EmptyScreen({ text }: { text: string }) {
   const { t } = useI18n();
-  const button = {
-    minHeight: 48,
-    padding: "0 1.25rem",
-    borderRadius: "var(--radius)",
-    fontWeight: 600,
-    cursor: "pointer",
-  } as const;
   return (
     <div style={{ padding: "2rem 0" }}>
       <p style={{ margin: "0 0 1.25rem", maxWidth: "32rem", color: T.fg }}>{text}</p>
       <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-        <button
-          type="button"
-          onClick={() => navigate("new")}
-          style={{ ...button, border: "none", background: T.primary, color: T.onPrimary }}
-        >
+        <button type="button" onClick={() => navigate("new")} className={ui.primary}>
           {t("nav.newMeal")}
         </button>
-        <button
-          type="button"
-          onClick={() => navigate("plans")}
-          style={{ ...button, border: `1px solid ${T.lineStrong}`, background: "transparent", color: T.fg }}
-        >
+        <button type="button" onClick={() => navigate("plans")} className={ui.secondary}>
           {t("nav.mealPlans")}
         </button>
       </div>
@@ -78,7 +64,7 @@ function EmptyScreen({ text }: { text: string }) {
 }
 
 /** The screens that show the one MealPlanner (see its `show` prop). */
-const PLANNER_VIEWS: View[] = ["today", "new", "shopping"];
+const PLANNER_VIEWS: View[] = ["today", "recipe", "new", "shopping"];
 const PLANS_VIEWS: View[] = ["plans", "calendar", "cookbook"];
 
 function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
@@ -155,7 +141,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
           initialPlan={openedPlan?.plan ?? null}
           initialSummary={openedPlan?.summary}
           onExitPlan={() => setOpenedPlan(null)}
-          show={view === "today" ? "plan" : view === "shopping" ? "shopping" : "all"}
+          show={view === "today" || view === "recipe" ? "plan" : view === "shopping" ? "shopping" : "all"}
           empty={<EmptyScreen text={t(view === "shopping" ? "nav.shoppingEmpty" : "nav.todayEmpty")} />}
         />
       </div>
@@ -196,13 +182,15 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
             }
       }
     >
+      {/* A recipe is a phone sub-screen: its own back bar replaces both bars
+          (docs/visual-remake-inventory.md, "Sub-screens"). */}
       {isMobile ? (
-        <TopBar view={view} onOpenAdmin={onOpenAdmin} />
+        view !== "recipe" && <TopBar view={view} onOpenAdmin={onOpenAdmin} />
       ) : (
         <Sidebar view={view} top={DEMO_BANNER_HEIGHT} onOpenAdmin={onOpenAdmin} />
       )}
       <main style={isMobile ? undefined : { minWidth: 0, maxWidth: 960, padding: "2rem 2rem 3rem" }}>{screens}</main>
-      {isMobile && <TabBar view={view} />}
+      {isMobile && view !== "recipe" && <TabBar view={view} />}
       {/* After <main>, so the screens keep their slot; fixed, so placement
           here is only about staying mounted on every screen. */}
       <FeedbackWidget />

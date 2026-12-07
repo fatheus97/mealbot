@@ -6,10 +6,11 @@ afterEach(() => window.history.replaceState(null, "", "/"));
 
 describe("screen paths", () => {
   it("maps every screen to a path and back", () => {
-    const views: View[] = ["today", "plans", "calendar", "cookbook", "new", "fridge", "shopping", "account"];
+    const views: View[] = ["today", "recipe", "plans", "calendar", "cookbook", "new", "fridge", "shopping", "account"];
     for (const view of views) expect(viewFromPath(pathFor(view))).toBe(view);
     expect(pathFor("today")).toBe("/app");
     expect(pathFor("calendar")).toBe("/app/plans/calendar");
+    expect(pathFor("recipe")).toBe("/app/recipe");
   });
 
   it("opens Today for the app's own entry points and any unknown path", () => {

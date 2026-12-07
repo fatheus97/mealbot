@@ -21,9 +21,7 @@
   "components/IngredientChipInput.tsx": 8,
   "components/InviteRegisterModal.tsx": 13,
   "components/LanguageSwitcher.tsx": 3,
-  "components/MealCard.tsx": 27,
-  "components/MealNutrition.tsx": 11,
-  "components/MealPlanner.tsx": 39,
+  "components/MealPlanner.tsx": 25,
   "components/OnboardingModal.tsx": 12,
   "components/PantryStaples.tsx": 14,
   "components/PlanCalendar.tsx": 32,
@@ -45,7 +43,6 @@
   "components/recipe/CookMode.tsx": 34,
   "components/recipe/CookTemperatures.tsx": 1,
   "components/recipe/FloatingTimers.tsx": 8,
-  "components/recipe/MealEditor.tsx": 15,
   "constants/theme.ts": 4,
   "feedback/FeedbackWidget.tsx": 3,
   "feedback/PickLayer.tsx": 6
