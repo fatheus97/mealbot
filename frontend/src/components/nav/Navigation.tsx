@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { useI18n } from "../../i18n";
 import type { TranslationKey } from "../../i18n";
-import { cameFrom, navigate, type View } from "../../navigation/view";
+import { isActive, navigate, type View } from "../../navigation/view";
 import { T } from "../../theme/tokens";
 
 /**
@@ -23,14 +23,6 @@ export const PHONE_BOTTOM_CLEARANCE = `calc(${TAB_BAR_HEIGHT}px + env(safe-area-
  *  a bottom corner (the timer bubble) starts right of the sidebar. */
 export const SIDEBAR_WIDTH = 240;
 export const LAYOUT_MAX_WIDTH = 1240;
-
-/** Calendar and cookbook are sections of Plans. A recipe belongs to the
- *  screen that opened it: the New draft's, else Today's (a deep link too). */
-function isActive(item: View, view: View): boolean {
-  const screen = view === "recipe" ? (cameFrom() === "new" ? "new" : "today") : view;
-  if (item === "plans") return screen === "plans" || screen === "calendar" || screen === "cookbook";
-  return item === screen;
-}
 
 function Icon({ children }: { children: ReactNode }) {
   return (
@@ -288,17 +280,20 @@ export function PlanSections({ view }: { view: View }) {
   );
 }
 
+// Plans has its own block below the screens (SidebarPlans), ending in its
+// "All plans" link.
 const SIDEBAR: { view: View; label: TranslationKey }[] = [
   { view: "today", label: "nav.today" },
-  { view: "plans", label: "nav.mealPlans" },
   { view: "calendar", label: "nav.calendar" },
   { view: "cookbook", label: "nav.cookbook" },
   { view: "fridge", label: "nav.fridge" },
   { view: "shopping", label: "nav.shopping" },
 ];
 
-function SidebarLink({ view, current, children }: { view: View; current: View; children: ReactNode }) {
-  const active = isActive(view, current);
+export function SidebarLink({ view, current, children }: { view: View; current: View; children: ReactNode }) {
+  // Calendar and cookbook have their own links here, so Plans is lit on its
+  // own screen only (on a phone its tab covers all three).
+  const active = view === "plans" ? current === "plans" : isActive(view, current);
   return (
     <button
       type="button"
@@ -325,8 +320,19 @@ function SidebarLink({ view, current, children }: { view: View; current: View; c
   );
 }
 
-/** Desktop: wordmark, New meal, the screens, the account at the bottom. */
-export function Sidebar({ view, top, onOpenAdmin }: { view: View; top: string; onOpenAdmin?: () => void }) {
+/** Desktop: wordmark, New meal, the screens, the plans (`plans`, given by
+ *  App, which opens them), the account at the bottom. */
+export function Sidebar({
+  view,
+  top,
+  plans,
+  onOpenAdmin,
+}: {
+  view: View;
+  top: string;
+  plans?: ReactNode;
+  onOpenAdmin?: () => void;
+}) {
   const { t } = useI18n();
   return (
     <aside
@@ -375,6 +381,7 @@ export function Sidebar({ view, top, onOpenAdmin }: { view: View; top: string; o
           </SidebarLink>
         ))}
       </nav>
+      {plans}
       <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: "0.5rem" }}>
         {onOpenAdmin && <AdminButton onOpenAdmin={onOpenAdmin} />}
         <SidebarLink view="account" current={view}>

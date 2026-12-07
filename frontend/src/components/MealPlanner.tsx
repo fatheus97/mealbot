@@ -98,6 +98,9 @@ interface MealPlannerProps {
   // the parent can clear openedPlan and MealPlanner remounts cleanly with
   // no initialPlan. Optional so the non-opened path works without a prop.
   onExitPlan?: () => void;
+  /** Told the confirmed plan this planner holds (null: none, or a draft), so
+   *  the desktop sidebar can mark it among the plans. */
+  onShownPlan?: (planId: number | null) => void;
   /**
    * Which part this screen shows (docs/visual-remake-build.md, step 3). ONE
    * instance serves New ("all": the forms with the result under them, as
@@ -110,7 +113,7 @@ interface MealPlannerProps {
   empty?: ReactNode;
 }
 
-export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "all", empty }: MealPlannerProps) {
+export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPlan, show = "all", empty }: MealPlannerProps) {
   const { userId, healthConsent } = useAuth();
   // Shared households: who this plan is for (EaterPicker).
   const eaterChoice = useEaterChoice();
@@ -143,8 +146,8 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
   const [cookingMeal, setCookingMeal] = useState<string | null>(null);
 
   // Derive initial state directly from the initialPlan prop. The parent
-  // (App.tsx) remounts this component via `key={openedPlan?.plan.plan_id}`
-  // when a different plan is opened, so prop→state sync via useEffect is
+  // (App.tsx) remounts this component via its `key` on every plan it opens
+  // (unless this one already holds it), so prop→state sync via useEffect is
   // unnecessary and was flagged by react-hooks/set-state-in-effect.
   const [currentPlan, setCurrentPlan] = useState<MealPlanResponse | null>(initialPlan ?? null);
   // Calendar start date (YYYY-MM-DD) sent at generation and confirm. A fresh
@@ -235,6 +238,9 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
   }, [copiedList]);
 
   const planId = currentPlan?.plan_id ?? null;
+  useEffect(() => {
+    onShownPlan?.(isConfirmed ? planId : null);
+  }, [onShownPlan, isConfirmed, planId]);
   const { data: mealEntries } = useMealEntries(isConfirmed ? planId : null);
   // Opt-in (Settings): while off, the query never runs and nothing renders.
   // Read from the profile query, not an AuthContext mirror, so a Settings save

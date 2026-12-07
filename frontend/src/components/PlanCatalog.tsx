@@ -8,16 +8,15 @@ import {
   useReschedulePlan,
   useRepeatPlan,
 } from "../hooks/useServerState";
-import { fetchPlan } from "../api";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EaterPicker } from "./EaterPicker";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { useEaterChoice } from "../hooks/useEaterChoice";
 import { Menu } from "./Menu";
-import type { MealPlanResponse, MealPlanSummary } from "../types";
+import { useOpenPlan, type OnOpenPlan } from "../hooks/useOpenPlan";
+import { usePlanNames } from "../hooks/usePlanNames";
+import type { MealPlanSummary } from "../types";
 import { useI18n } from "../i18n";
-import { localeTags } from "../i18n/localeFormat";
-import { dayShortParts } from "../utils/planDates";
 import ui from "../theme/ui.module.css";
 import styles from "./PlanCatalog.module.css";
 
@@ -63,11 +62,11 @@ function StartDateField({ saved, onMove }: { saved: string; onMove: (startDate: 
 }
 
 interface PlanCatalogProps {
-  onOpenPlan: (plan: MealPlanResponse, summary: MealPlanSummary) => void;
+  onOpenPlan: OnOpenPlan;
 }
 
 export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
-  const { t, tn, locale } = useI18n();
+  const { t, tn } = useI18n();
   const { userId, healthConsent } = useAuth();
   const isMobile = useIsMobile();
   const baseId = useId();
@@ -80,9 +79,9 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
   // Your own saved data needs your consent while you are eating, as in the
   // planner; the server refuses the repeat without it.
   const repeatNeedsConsent = eaterChoice.youNeedConsent && !healthConsent;
-  const [loadingPlanId, setLoadingPlanId] = useState<number | null>(null);
+  const { open, openingId, error: openError } = useOpenPlan(onOpenPlan);
+  const names = usePlanNames();
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
-  const [openError, setOpenError] = useState<string | null>(null);
   const [rescheduleError, setRescheduleError] = useState<string | null>(null);
   // Bumped on a failed reschedule to remount the (uncontrolled) date inputs
   // back onto the server value.
@@ -91,20 +90,6 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
   const [repeatError, setRepeatError] = useState<string | null>(null);
 
   if (!userId) return null;
-
-  const handleOpen = async (summary: MealPlanSummary) => {
-    setLoadingPlanId(summary.id);
-    setOpenError(null);
-    try {
-      const data: MealPlanResponse = await fetchPlan(summary.id);
-      onOpenPlan(data, summary);
-    } catch (err) {
-      console.error("Failed to load plan:", err);
-      setOpenError(t("plans.openFailed"));
-    } finally {
-      setLoadingPlanId(null);
-    }
-  };
 
   // Repeat copies the plan's meals onto a new date and hands the copy to the
   // PLANNER, not back to this list. That is not a shortcut — the copy is
@@ -167,33 +152,8 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
         : t("plans.deleteFailed")
       : null;
 
-  // A fifth copy of the same `undefined`-locale bug, found by review after I
-  // claimed planDates held the last one. Unlike the admin ones this renders a
-  // plan's created-at date beside Czech copy in My Plans, on a screen every
-  // regular user sees.
-  const formatDate = (dateStr: string) => {
-    const d = new Date(dateStr);
-    return d.toLocaleDateString(localeTags(locale), {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  };
-
-  // A plan's name is its first day ("From Dec 3"), or the day it was made
-  // when it has no date yet. Finished plans are history and carry the year,
-  // or two Decembers would read the same.
-  const cardTitle = (plan: MealPlanSummary) => {
-    const first = dayShortParts(plan.start_date, 0, locale, plan.status === "finished");
-    return first ? t("plans.cardFrom", { date: first.date }) : t("plans.cardMade", { date: formatDate(plan.created_at) });
-  };
-  const cardRange = (plan: MealPlanSummary) => {
-    const first = dayShortParts(plan.start_date, 0, locale);
-    const last = dayShortParts(plan.start_date, plan.days - 1, locale);
-    return first && last ? t("plans.range", { from: first.date, to: last.date }) : null;
-  };
   const cardMeta = (plan: MealPlanSummary) =>
-    [cardRange(plan), tn("plans.days", plan.days), tn("plans.meals", plan.total_meals), tn("plans.people", plan.people_count)]
+    [names.range(plan), tn("plans.days", plan.days), tn("plans.meals", plan.total_meals), tn("plans.people", plan.people_count)]
       .filter(Boolean)
       .join(" · ");
 
@@ -201,10 +161,10 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
   // by the day it was made when it has none.
   const deleteBody = (plan: MealPlanSummary) => {
     const size = `${tn("plans.days", plan.days)}, ${tn("plans.meals", plan.total_meals)}`;
-    const range = cardRange(plan);
+    const range = names.range(plan);
     return range
       ? t("plans.deleteBody", { range, size })
-      : t("plans.deleteBodyUndated", { date: formatDate(plan.created_at), size });
+      : t("plans.deleteBodyUndated", { date: names.made(plan.created_at), size });
   };
 
   const reschedule = (planId: number, startDate: string | null) => {
@@ -223,16 +183,16 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
   };
 
   const card = (plan: MealPlanSummary) => {
-    const title = cardTitle(plan);
+    const title = names.title(plan);
     const inProgress = plan.status !== "finished";
-    const opening = loadingPlanId === plan.id;
+    const opening = openingId === plan.id;
     const repeating = repeatingPlanId === plan.id;
     return (
       <li key={plan.id} className={inProgress ? `${styles.card} ${styles.current}` : styles.card}>
         {/* Not `disabled` while opening: that would drop the focus to <body>. */}
         <button
           type="button"
-          onClick={() => loadingPlanId === null && handleOpen(plan)}
+          onClick={() => void open(plan)}
           aria-busy={opening || repeating}
           className={styles.open}
         >

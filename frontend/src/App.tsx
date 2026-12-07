@@ -35,6 +35,8 @@ import {
   TopBar,
   Wordmark,
 } from "./components/nav/Navigation";
+import { SidebarPlans } from "./components/nav/SidebarPlans";
+import { notePlanOpened } from "./hooks/useOpenPlan";
 import { cameFrom, currentView, navigate, useView, type View } from "./navigation/view";
 import { T } from "./theme/tokens";
 import ui from "./theme/ui.module.css";
@@ -44,6 +46,9 @@ import type { MealPlanResponse, MealPlanSummary } from "./types";
 interface OpenedPlan {
   plan: MealPlanResponse;
   summary: MealPlanSummary;
+  /** Counts opens. The planner remounts on each, even onto the same plan id:
+   *  by then it may hold another plan, one made on New. */
+  seq: number;
 }
 
 function EmptyScreen({ text }: { text: string }) {
@@ -76,12 +81,22 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   // single user session — see AuthRoot below for the userId-keyed remount that
   // discards them on logout/login transitions.
   const [openedPlan, setOpenedPlan] = useState<OpenedPlan | null>(null);
+  // The confirmed plan the planner holds, opened or made here: the sidebar
+  // marks it while Today shows it.
+  const [shownPlanId, setShownPlanId] = useState<number | null>(null);
   // Start fresh lives here, not in Fridge, so every entry point (the Fridge
   // button, RestockPrompt, and onboarding) opens the same dialog.
   const [restockOpen, setRestockOpen] = useState(false);
 
   const openPlan = (plan: MealPlanResponse, summary: MealPlanSummary) => {
-    setOpenedPlan({ plan, summary });
+    notePlanOpened();
+    // The planner already holds it (opened, or confirmed on New): just show
+    // it. A remount would drop an edit or a cook mode in progress for nothing.
+    if (plan.plan_id != null && plan.plan_id === shownPlanId) {
+      navigate("today");
+      return;
+    }
+    setOpenedPlan((prev) => ({ plan, summary, seq: (prev?.seq ?? 0) + 1 }));
     navigate("today");
   };
   // The calendar calls onOpenPlan and THEN onClose: by then the screen is
@@ -137,10 +152,11 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       {banners}
       <div hidden={!PLANNER_VIEWS.includes(view)}>
         <MealPlanner
-          key={openedPlan?.plan.plan_id ?? "new"}
+          key={openedPlan ? `open-${openedPlan.seq}` : "new"}
           initialPlan={openedPlan?.plan ?? null}
           initialSummary={openedPlan?.summary}
           onExitPlan={() => setOpenedPlan(null)}
+          onShownPlan={setShownPlanId}
           show={view === "today" || view === "recipe" ? "plan" : view === "shopping" ? "shopping" : "all"}
           empty={<EmptyScreen text={t(view === "shopping" ? "nav.shoppingEmpty" : "nav.todayEmpty")} />}
         />
@@ -187,7 +203,12 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       {isMobile ? (
         view !== "recipe" && <TopBar view={view} onOpenAdmin={onOpenAdmin} />
       ) : (
-        <Sidebar view={view} top={DEMO_BANNER_HEIGHT} onOpenAdmin={onOpenAdmin} />
+        <Sidebar
+          view={view}
+          top={DEMO_BANNER_HEIGHT}
+          plans={<SidebarPlans onOpenPlan={openPlan} shownPlanId={shownPlanId} />}
+          onOpenAdmin={onOpenAdmin}
+        />
       )}
       <main style={isMobile ? undefined : { minWidth: 0, maxWidth: 960, padding: "2rem 2rem 3rem" }}>{screens}</main>
       {isMobile && view !== "recipe" && <TabBar view={view} />}
