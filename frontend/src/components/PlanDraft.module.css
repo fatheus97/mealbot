@@ -1,0 +1,305 @@
+/* The draft review (boards P-Result-Draft, D-Draft). Colours only through
+   tokens. A locked meal is the ink fill of every other toggle (Q64 default). */
+
+.review,
+.recipe {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* The context eyebrow ("Draft to approve") is green, as on the boards. */
+.header > .context {
+  color: var(--primary-text);
+}
+
+.title {
+  margin: 0;
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+/* Lock count and Regenerate unlocked: a surface strip on a phone, the start
+   of the footer row on a desktop. */
+.lockBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.strip {
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.lockStatus {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+/* On a phone the count takes its own line with room for two, so locking the
+   first meal (a longer sentence) moves nothing below it. */
+.strip .lockStatus {
+  flex-basis: 100%;
+  min-height: 40px;
+  padding-top: 6px;
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.footerRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.confirmWide {
+  flex: 1 1 auto;
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--fg-muted);
+}
+
+.noteLink {
+  min-height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Phone: one day per row, open ones list their meals. */
+.days {
+  border-top: 1px solid var(--line-strong);
+}
+
+.dayHeading {
+  margin: 0;
+  font-size: inherit;
+}
+
+.dayButton {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 2px;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.days > :first-child .dayButton {
+  border-top: none;
+}
+
+.dayName {
+  flex: none;
+  font-weight: 600;
+}
+
+.daySummary {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--fg-muted);
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+
+/* The meal itself opens its recipe; the lock beside it is its own button. */
+.open {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 4px 2px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.open > .leftover {
+  color: var(--primary-text);
+}
+
+/* A tag inside a narrow cell wraps instead of running under the next one. */
+.open > .wrapTag {
+  white-space: normal;
+}
+
+.name {
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 600;
+}
+
+.meta {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--fg-muted);
+}
+
+.lock[aria-pressed="true"] {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+}
+
+/* Desktop: days down, meals across. Scrolls sideways before it squeezes. */
+.gridScroll {
+  overflow-x: auto;
+}
+
+.grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gridRow {
+  display: grid;
+  gap: 6px;
+}
+
+.columnHeader {
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.rowHeader {
+  display: flex;
+  flex-direction: column;
+  padding-top: 8px;
+}
+
+.weekday {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.date {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg-muted);
+}
+
+.cell {
+  min-height: 62px;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 4px 8px 4px 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.cellLocked {
+  border-color: var(--fg);
+}
+
+/* The day's total, under the day's meals. */
+.extraRow {
+  margin-top: -2px;
+  padding-left: 78px;
+}
+
+.extraRow:has(> .extra:empty) {
+  display: none;
+}
+
+/* A leftover is a link to an earlier meal: dashed, and no lock of its own. */
+.cellLeftover {
+  border: 1px dashed var(--line-strong);
+  background: transparent;
+  color: var(--fg-muted);
+}
+
+.cell .open {
+  padding: 4px 8px;
+  font-size: 14px;
+  line-height: 19px;
+}
+
+.cell .name {
+  font-size: 14px;
+  line-height: 19px;
+}
+
+.cellLeftover .open {
+  color: var(--fg-muted);
+}

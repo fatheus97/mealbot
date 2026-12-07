@@ -111,6 +111,27 @@ export function dayTitleLabel(
   return label.charAt(0).toLocaleUpperCase(localeTags(locale)) + label.slice(1);
 }
 
+/**
+ * A plan day as two short parts for a narrow column, e.g. `{ weekday: "Thu",
+ * date: "Dec 10" }` or `{ weekday: "Čt", date: "10. 12." }` (Czech writes the
+ * month as a number here, as its boards do). Null when the plan is unscheduled.
+ */
+export function dayShortParts(
+  startISO: string | null | undefined,
+  dayIndex0: number,
+  locale: Locale,
+): { weekday: string; date: string } | null {
+  if (!startISO) return null;
+  const d = parseISODateLocal(startISO);
+  d.setDate(d.getDate() + dayIndex0);
+  const tag = localeTags(locale);
+  const weekday = d.toLocaleDateString(tag, { weekday: "short" });
+  return {
+    weekday: weekday.charAt(0).toLocaleUpperCase(tag) + weekday.slice(1),
+    date: d.toLocaleDateString(tag, { day: "numeric", month: locale === "cs" ? "numeric" : "short" }),
+  };
+}
+
 /** Which day of a plan `iso` is (0-based), or null when it falls outside the
  *  plan's `days` or the plan is unscheduled. Whole local days, so a DST change
  *  inside the plan cannot shift it by one. */

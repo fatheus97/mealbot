@@ -70,6 +70,19 @@ const okEmpty = () =>
     json: () => Promise.resolve({}),
   }) as unknown as Response;
 
+// A draft lists its meals (PlanDraft); each opens its recipe as a screen of
+// its own, with Back to the review. The lock beside a meal is named "Lock: …"
+// and names the meal too, as does the note that opens a meal being edited:
+// the meal's own button is the one that is neither.
+const LOCK = /^Lock: /;
+const draftMeal = (name: string) =>
+  screen.getByRole('button', { name: (n) => !/^(Lock: |Open )/.test(n) && new RegExp(name).test(n) });
+const openDraftMeal = (name: string) => userEvent.click(draftMeal(name));
+const backToDraft = async () => {
+  await userEvent.click(screen.getByRole('button', { name: 'Back to the draft' }));
+  await screen.findByRole('button', { name: /confirm plan/i });
+};
+
 beforeEach(() => {
   stubLocationReload();
   mockedAuthFetch.mockImplementation((url: string) => {
@@ -300,6 +313,7 @@ describe('MealPlanner', () => {
         },
       ],
     });
+    await openDraftMeal('Leftovers: Porridge');
     expect(screen.getByText(/in the freezer within 2 hours of cooking/)).toBeInTheDocument();
     expect(screen.queryByText(/eat within 2 days/)).not.toBeInTheDocument();
   });
@@ -429,16 +443,20 @@ describe('MealPlanner', () => {
       expect(screen.getByText('Scrambled Eggs')).toBeInTheDocument();
     });
 
-    // Click the lock button (accessible name is text content "Lock")
-    const freezeBtn = screen.getByRole('button', { name: 'Lock' });
-    await user.click(freezeBtn);
-
-    expect(screen.getByText('Locked')).toBeInTheDocument();
+    // The lock beside the meal keeps its name and says its state in aria-pressed.
+    const lock = screen.getByRole('button', { name: LOCK });
+    await user.click(lock);
+    expect(lock).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('1 meal locked. Unlocked meals will be regenerated.')).toBeInTheDocument();
 
-    // Click again to unlock (now text content is "Locked")
-    await user.click(screen.getByRole('button', { name: 'Locked' }));
+    await user.click(lock);
+    expect(lock).toHaveAttribute('aria-pressed', 'false');
     expect(screen.queryByText(/meals? locked/)).not.toBeInTheDocument();
+
+    // The recipe's own Lock shows the same state.
+    await user.click(lock);
+    await openDraftMeal('Scrambled Eggs');
+    expect(screen.getByRole('button', { name: 'Locked' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('clears frozen styling on confirm so cooked-green can paint', async () => {
@@ -492,8 +510,8 @@ describe('MealPlanner', () => {
     await user.click(screen.getByRole('button', { name: /generate plan/i }));
     await waitFor(() => expect(screen.getByText('Scrambled Eggs')).toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: 'Lock' }));
-    expect(screen.getByRole('button', { name: 'Locked' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: LOCK }));
+    expect(screen.getByRole('button', { name: LOCK })).toHaveAttribute('aria-pressed', 'true');
 
     await user.click(screen.getByRole('button', { name: /confirm plan/i }));
 
@@ -502,9 +520,9 @@ describe('MealPlanner', () => {
     // regenerate, so confirm drops them: back in the draft, nothing is locked.
     await user.click(await screen.findByRole('button', { name: /un-confirm$/i }));
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Lock' })).toHaveAttribute('aria-pressed', 'false');
+      expect(screen.getByRole('button', { name: LOCK })).toHaveAttribute('aria-pressed', 'false');
     });
-    expect(screen.queryByRole('button', { name: 'Regenerate Unlocked' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /regenerate unlocked/i })).toBeDisabled();
   });
 
   it('regenerate sends correct frozen_meals', async () => {
@@ -552,9 +570,7 @@ describe('MealPlanner', () => {
       expect(screen.getByText('Meal A')).toBeInTheDocument();
     });
 
-    // Lock the first meal (accessible name is text content "Lock")
-    const freezeButtons = screen.getAllByRole('button', { name: 'Lock' });
-    await user.click(freezeButtons[0]);
+    await user.click(screen.getAllByRole('button', { name: LOCK })[0]);
 
     await user.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
 
@@ -829,9 +845,11 @@ describe('MealPlanner', () => {
     });
     const notice = 'This edit was not checked for allergies.';
     const editAndSave = async () => {
+      await openDraftMeal('Opened Meal');
       await userEvent.click(screen.getByRole('button', { name: /^Edit$/ }));
       await userEvent.click(screen.getByRole('button', { name: /^Save$/ }));
       expect(await screen.findByRole('alert')).toHaveTextContent(notice);
+      await backToDraft();
     };
 
     render(<MealPlanner />, { wrapper: createWrapper() });
@@ -840,7 +858,7 @@ describe('MealPlanner', () => {
 
     await editAndSave();
     // Regenerate shows once something is locked.
-    await userEvent.click(screen.getByRole('button', { name: 'Lock' }));
+    await userEvent.click(screen.getByRole('button', { name: LOCK }));
     await userEvent.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
 
@@ -965,12 +983,16 @@ describe('MealPlanner', () => {
       expect(screen.getByText('Timed Meal')).toBeInTheDocument();
     });
 
-    // Present for the meal that has total_time_minutes.
+    // The review says the time of the meal that has one, and none for the other.
+    expect(draftMeal('Timed Meal')).toHaveTextContent('35 min');
+    expect(draftMeal('Legacy Meal')).not.toHaveTextContent(/min/);
+
+    await openDraftMeal('Timed Meal');
     expect(screen.getByLabelText(/total time 35 minutes/i)).toBeInTheDocument();
     expect(screen.getByText(/· 35 min/)).toBeInTheDocument();
-
-    // Absent for the legacy meal — only one badge should exist total.
-    expect(screen.queryAllByLabelText(/total time .* minutes/i)).toHaveLength(1);
+    await backToDraft();
+    await openDraftMeal('Legacy Meal');
+    expect(screen.queryAllByLabelText(/total time .* minutes/i)).toHaveLength(0);
   });
 
   // Regression: the Cook Now / Plan Ahead mode tabs must stay visible while
@@ -1141,9 +1163,9 @@ describe('MealPlanner', () => {
       expect(mockedAuthFetch).toHaveBeenCalledWith('/plan/55/unconfirm', { method: 'POST' });
     });
 
-    // After successful un-confirm, header reverts and the button is gone.
+    // After successful un-confirm, the draft review is back.
     await waitFor(() => {
-      expect(screen.getByText(/your generated plan/i)).toBeInTheDocument();
+      expect(screen.getByText(/^Draft to approve/)).toBeInTheDocument();
     });
   });
 
@@ -1168,11 +1190,25 @@ describe('MealPlanner', () => {
     await user.click(screen.getByRole('tab', { name: /plan ahead/i }));
     await user.click(screen.getByRole('button', { name: /generate plan/i }));
     await screen.findByText('Egg Scramble');
+    await user.click(screen.getByRole('button', { name: LOCK }));
 
+    // Back to the review with the editor open: the typed name is kept, and
+    // Confirm and Regenerate wait for it (both replace the cards).
+    await openDraftMeal('Egg Scramble');
     await user.click(screen.getByRole('button', { name: 'Edit' }));
+    const name = screen.getByDisplayValue('Egg Scramble');
+    await user.clear(name);
+    await user.type(name, 'Egg Royale');
+    await backToDraft();
     expect(screen.getByRole('button', { name: /confirm plan/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /regenerate unlocked/i })).toBeDisabled();
     expect(screen.getByText('Save or cancel the recipe you are editing first.')).toBeInTheDocument();
+
+    await openDraftMeal('Egg Scramble');
+    expect(screen.getByDisplayValue('Egg Royale')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await backToDraft();
+    expect(screen.getByRole('button', { name: /regenerate unlocked/i })).toBeEnabled();
     expect(screen.queryByText('Save or cancel the recipe you are editing first.')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /confirm plan/i }));
@@ -1181,6 +1217,40 @@ describe('MealPlanner', () => {
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     expect(unconfirm).toBeDisabled();
     expect(screen.getByText('Save or cancel the recipe you are editing first.')).toBeInTheDocument();
+  });
+
+  it('lets go of an editor left open when a new plan is generated', async () => {
+    // The edited card belongs to the old draft: kept, it would hold the new
+    // draft's Confirm and Regenerate with nothing on screen to close it.
+    loginUser();
+    const planFor = (id: number, meal: string) => ({
+      plan_id: id,
+      days: [{ meals: [{ name: meal, meal_type: 'breakfast', ingredients: [], steps: ['Cook'] }] }],
+      shopping_list: [],
+    });
+    const plans = [planFor(60, 'First Meal'), planFor(61, 'Second Meal')];
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return Promise.resolve(okEmpty());
+      if (url.startsWith('/plan?days=')) {
+        const plan = plans.shift();
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(plan) } as unknown as Response);
+      }
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([]) } as unknown as Response);
+    });
+    const user = userEvent.setup();
+    render(<MealPlanner />, { wrapper: createWrapper() });
+    await user.click(screen.getByRole('tab', { name: /plan ahead/i }));
+    await user.click(screen.getByRole('button', { name: /generate plan/i }));
+    await screen.findByText('First Meal');
+    await openDraftMeal('First Meal');
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await backToDraft();
+    expect(screen.getByRole('button', { name: /confirm plan/i })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: /generate plan/i }));
+    await screen.findByText('Second Meal');
+    expect(screen.getByRole('button', { name: /confirm plan/i })).toBeEnabled();
+    expect(screen.queryByText('Save or cancel the recipe you are editing first.')).not.toBeInTheDocument();
   });
 
   it('sends /app/recipe to Today when no confirmed plan is there to show', async () => {
@@ -2239,13 +2309,17 @@ describe('MealPlanner nutrition (opt-in)', () => {
       .mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
     render(<MealPlanner />, { wrapper: createWrapper() });
     await userEvent.click(screen.getByRole('button', { name: /generate plan/i }));
+    await openDraftMeal('Opened Meal');
     await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
 
     await userEvent.click(screen.getByRole('button', { name: 'Lock' }));
+    await backToDraft();
     await userEvent.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
 
     // While the new figures load, the old ones are gone, not left on new meals.
     await waitFor(() => expect(mockedFetchNutrition).toHaveBeenCalledTimes(2));
+    await openDraftMeal('Opened Meal');
+    expect(screen.getByRole('heading', { name: 'Opened Meal' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /540 kcal/ })).not.toBeInTheDocument();
     await act(async () => { release(figure(610)); });
     expect(await screen.findByRole('button', { name: '≈ 610 kcal per serving' })).toBeInTheDocument();
@@ -2290,9 +2364,9 @@ describe('MealPlanner meal lock copy', () => {
     // Checked in both states, because each state has its own title.
     expect(document.body.innerHTML).not.toMatch(/freez|frozen/i);
 
-    for (const btn of screen.getAllByRole('button', { name: 'Lock' })) await user.click(btn);
+    for (const btn of screen.getAllByRole('button', { name: LOCK })) await user.click(btn);
 
-    expect(screen.getAllByRole('button', { name: 'Locked' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: LOCK, pressed: true })).toHaveLength(2);
     expect(screen.getByText('2 meals locked. Unlocked meals will be regenerated.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /regenerate unlocked/i })).toBeInTheDocument();
     // The hint renders its text only while open.
@@ -2321,34 +2395,32 @@ describe('MealPlanner meal lock copy', () => {
         ok: true, status: 200, json: () => Promise.resolve(withLeftover),
       } as unknown as Response);
     });
-  // The card is the styled parent of the row holding the meal name.
-  const cardOf = async (name: RegExp) =>
-    (await screen.findByText(name)).closest('article') as HTMLElement;
+  // The leftover's meal in the review: the button that opens its recipe.
+  const leftoverMeal = () => screen.findByRole('button', { name: /Leftovers: Curry/ });
 
   it('shows and counts a leftover as locked with its source, as the server keeps it', async () => {
     serveWithLeftover();
     const user = userEvent.setup();
     render(<MealPlanner />, { wrapper: createWrapper() });
     await user.click(screen.getByRole('button', { name: 'Generate Plan' }));
-    const leftoverCard = await cardOf(/Leftovers: Curry/);
-    const sourceCard = await cardOf(/^Curry$/);
+    const leftover = await leftoverMeal();
     expect(screen.queryByText('Locked with the original meal')).not.toBeInTheDocument();
 
-    // Only the source has a toggle; the leftover follows it.
-    await user.click(screen.getByRole('button', { name: 'Lock' }));
+    // Only the source has a lock; the leftover follows it.
+    expect(screen.getAllByRole('button', { name: LOCK })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: LOCK }));
 
     expect(screen.getByText('2 meals locked. Unlocked meals will be regenerated.')).toBeInTheDocument();
-    // Said in text, on the leftover alone: the source already says Locked on
-    // its own button.
-    expect(within(leftoverCard).getByText('Locked with the original meal')).toBeInTheDocument();
-    expect(within(sourceCard).queryByText('Locked with the original meal')).not.toBeInTheDocument();
+    // Said in text, on the leftover alone: the source's lock says it already.
+    expect(within(leftover).getByText('Locked with the original meal')).toBeInTheDocument();
+    expect(screen.getAllByText('Locked with the original meal')).toHaveLength(1);
 
     await user.click(screen.getByRole('button', { name: 'About locking and regenerating' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent(
       /Leftovers have no Lock button of their own and are kept when the meal they come from is locked\.$/,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Locked' }));
+    await user.click(screen.getByRole('button', { name: LOCK }));
     expect(screen.queryByText(/meals? locked/)).not.toBeInTheDocument();
     expect(screen.queryByText('Locked with the original meal')).not.toBeInTheDocument();
   });
@@ -2359,18 +2431,18 @@ describe('MealPlanner meal lock copy', () => {
     const user = userEvent.setup();
     render(<MealPlanner />, { wrapper: createWrapper() });
     await user.click(screen.getByRole('button', { name: 'Vytvořit jídelníček' }));
-    const leftoverCard = await cardOf(/Leftovers: Curry/);
+    const leftover = await leftoverMeal();
     expect(screen.queryByText('Zamčeno s původním jídlem')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Zamknout' }));
+    await user.click(screen.getByRole('button', { name: /^Zamknout: / }));
 
-    expect(within(leftoverCard).getByText('Zamčeno s původním jídlem')).toBeInTheDocument();
+    expect(within(leftover).getByText('Zamčeno s původním jídlem')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'O zamykání a přegenerování' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent(
       /Zbytky nemají vlastní tlačítko „Zamknout“ a zůstanou zachované, když zamknete jídlo, ze kterého pocházejí\.$/,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Zamčeno' }));
+    await user.click(screen.getByRole('button', { name: /^Zamknout: / }));
     expect(screen.queryByText('Zamčeno s původním jídlem')).not.toBeInTheDocument();
   });
 
@@ -2381,9 +2453,9 @@ describe('MealPlanner meal lock copy', () => {
     await user.click(screen.getByRole('button', { name: 'Vytvořit jídelníček' }));
     await screen.findByText('Meal A');
 
-    for (const btn of screen.getAllByRole('button', { name: 'Zamknout' })) await user.click(btn);
+    for (const btn of screen.getAllByRole('button', { name: /^Zamknout: / })) await user.click(btn);
 
-    expect(screen.getAllByRole('button', { name: 'Zamčeno' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /^Zamknout: /, pressed: true })).toHaveLength(2);
     expect(screen.getByText('2 jídla jsou zamčená. Nezamčená jídla se přegenerují.')).toBeInTheDocument();
   });
 });
@@ -2465,7 +2537,7 @@ describe('MealPlanner screens (the show prop)', () => {
     await userEvent.click(screen.getByRole('button', { name: /generate plan/i }));
     await screen.findByText('Screen Soup');
     rerender(<MealPlanner show="plan" />);
-    await userEvent.click(screen.getByRole('button', { name: 'Lock' }));
+    await userEvent.click(screen.getByRole('button', { name: LOCK }));
     await userEvent.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
     expect(await screen.findByText(/Regeneration broke/)).toBeVisible();
   });
