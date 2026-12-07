@@ -215,6 +215,9 @@ describe("PlanCatalog", () => {
     // Typing is not moving: a half-typed year once went to the server digit
     // by digit. The button applies the date.
     fireEvent.change(input, { target: { value: "2026-12-20" } });
+    // A mutation calls out a tick later: give one a chance to, or this check
+    // could never fail.
+    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(mockedAuthFetch).not.toHaveBeenCalledWith("/plan/2", expect.objectContaining({ method: "PATCH" }));
     fireEvent.click(move);
 
