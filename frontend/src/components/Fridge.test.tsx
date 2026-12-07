@@ -1398,6 +1398,12 @@ describe('the fridge in the new look', () => {
     expect(moduleRule('.when .past')).toMatch(/background: var\(--accent-soft\);[\s\S]*color: var\(--accent-text\)/);
   });
 
+  it('shows a bare dash for a food with no date', async () => {
+    await show([...FOOD, { name: 'Salt', quantity_grams: 100, need_to_use: false }]);
+    const salt = screen.getByRole('button', { name: 'Edit Salt, 100 g' }).closest('li')!;
+    expect(salt.querySelector('.' + styles.when)).toHaveTextContent(/^—$/);
+  });
+
   it('opens a pack group in place, its packs indented under it', async () => {
     const { user } = await show();
     // Named like an item row: the chevron and the two spans name nothing.
