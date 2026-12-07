@@ -93,9 +93,17 @@ describe("planDates", () => {
     });
 
     it("counts whole days across a DST change", () => {
-      // Europe/Prague leaves summer time on 2026-10-25: that day is 25 hours.
-      expect(planDayIndex("2026-10-24", "2026-10-26", 7)).toBe(2);
-      expect(planDayIndex("2026-03-28", "2026-03-30", 7)).toBe(2);
+      // CI runs in UTC, which has no DST, so pin a zone that does: Prague's
+      // 2026-03-29 has 23 hours and 2026-10-25 has 25.
+      const tz = process.env.TZ;
+      process.env.TZ = "Europe/Prague";
+      try {
+        expect(planDayIndex("2026-03-28", "2026-03-30", 7)).toBe(2);
+        expect(planDayIndex("2026-10-24", "2026-10-26", 7)).toBe(2);
+      } finally {
+        if (tz === undefined) delete process.env.TZ;
+        else process.env.TZ = tz;
+      }
     });
   });
 
