@@ -20,4 +20,4 @@ Sessions run in parallel worktrees and a checkout can move under you (see
   guard works, break it on purpose and confirm the check goes red. A control
   that silently did not apply looks identical to a passing test.
 
-A frontend count drop has a second, benign cause (two tools in one container): see `.claude/rules/frontend.md`.
+Frontend: give Vitest its own `docker run`, and if the count drops, re-run it alone in a clean container before suspecting the tree (two tools in one container can cause it; evidence in `.claude/rules/frontend.md`).

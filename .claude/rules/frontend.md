@@ -292,7 +292,7 @@ inherits the other's CSS** (`vite.config.ts` has four HTML entry points; only
   drive the browser preview via a throwaway Vite container on the compose network
   (`VITE_PROXY_TARGET=http://backend:8000`). Exact commands are in project memory.
 
-## Vitest in Docker: a count drop has a second, benign cause — don't chase a phantom rebase
+## Vitest in Docker: a count drop can be benign
 `.claude/rules/testing.md` says a test-count drop means the tree moved. It can also mean two tools
 fought over one container. Three consecutive frontend runs, same tree, same
 commit (2026-08-08):
