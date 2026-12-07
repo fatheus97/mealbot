@@ -154,7 +154,6 @@ describe('translation parity', () => {
       'fridgeItem.ok', // "OK" — international
       'onboarding.stockOk', // "OK" — international
       'receipt.typeSnack', // "snack" — loanword; Czech uses it too
-      'plans.statusCount', // "{status} ({cooked}/{total})" — placeholders + punctuation only
       'nutrition.chipShort', // "≈ {kcal} kcal" — symbol, placeholder and unit only
       'nutrition.kcalUnit', // "kcal" — unit symbol, identical in every language
       'nutrition.kjUnit', // "kJ" — SI unit symbol

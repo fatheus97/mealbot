@@ -1,0 +1,128 @@
+/* The plan list (board P-Plans). Colours only through tokens. A plan still in
+   progress is a surface card with a green border; a finished one is a hairline
+   outline on the ground. */
+
+.catalog {
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.heading {
+  margin: 0;
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.muted {
+  margin: 0;
+  color: var(--fg-muted);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.current {
+  border-color: var(--primary);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+/* The whole card opens the plan; the ⋯ menu sits over its right edge. */
+.open {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 10px 60px 10px 14px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.title {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.meta {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg-muted);
+}
+
+.status {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+.current .status {
+  color: var(--primary-text);
+}
+
+.menu {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+
+/* The start date, picked in place inside the menu. */
+.dateRow {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 10px 0 14px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* Retry inside the alert: a link-like button in the alert's own colour. */
+.retry {
+  min-height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Two classes, so it outranks ui.menuItem's ink whatever the sheet order. */
+.menu .danger {
+  color: var(--accent-text);
+}
