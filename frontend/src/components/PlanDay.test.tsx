@@ -197,6 +197,8 @@ describe("PlanDay on a phone", () => {
     expect(recipe("Curry")).toBeVisible();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Plan actions")).not.toBeInTheDocument();
+    // The card went with the list; the focus moves to Back.
+    expect(screen.getByRole("button", { name: "Back to the day" })).toHaveFocus();
 
     await user.click(screen.getByRole("button", { name: "Back to the day" }));
     // A step back, not a replace: a replace would leave two /app entries, and

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useI18n, useMealTypeLabel } from "../i18n";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { cameFrom, navigate, useView } from "../navigation/view";
@@ -53,22 +53,34 @@ export function PlanDraft({
   const [selected, setSelected] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set([0]));
   const reviewRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
   const wasOnRecipe = useRef(false);
   // A forward step back into /app/recipe with nothing chosen shows the first meal.
   const firstDay = Math.max(0, plan.days.findIndex((d) => d.meals.length > 0));
-  const shown = onRecipe ? (selected ?? `${firstDay}-0`) : null;
+  const shownKey = selected ?? `${firstDay}-0`;
+  const shown = onRecipe ? shownKey : null;
 
-  // The review is hidden under the recipe, and Back takes the focus with it:
-  // hand it to the meal that was opened.
+  // The meal button that opened the recipe is hidden with the review, so the
+  // focus moves to the recipe's Back. Coming back, it returns to that meal,
+  // but only when it was lost with the recipe (Back, the system Back): a
+  // sidebar link the user chose keeps it.
   useEffect(() => {
-    if (onRecipe) wasOnRecipe.current = true;
-    else if (wasOnRecipe.current) {
+    if (onRecipe) {
+      if (!wasOnRecipe.current) backRef.current?.focus();
+      wasOnRecipe.current = true;
+    } else if (wasOnRecipe.current) {
       wasOnRecipe.current = false;
-      reviewRef.current?.querySelector<HTMLElement>(`[data-meal="${selected}"]`)?.focus();
+      const active = document.activeElement;
+      if (active === null || active === document.body) {
+        reviewRef.current?.querySelector<HTMLElement>(`[data-meal="${shownKey}"]`)?.focus();
+      }
     }
-  }, [onRecipe, selected]);
+  }, [onRecipe, shownKey]);
 
   const openRecipe = (key: string) => {
+    // Confirm swaps the draft for Today: a recipe opened meanwhile would land
+    // on a different meal of the confirmed plan.
+    if (confirming) return;
     setSelected(key);
     navigate("recipe");
   };
@@ -108,6 +120,9 @@ export function PlanDraft({
   );
   const columns = plan.days.reduce((n, d) => Math.max(n, d.meals.length), 0);
   const template = { gridTemplateColumns: columns > 0 ? `72px repeat(${columns}, minmax(0, 1fr))` : "72px" };
+  // Each meal column keeps room for a readable name beside its lock; past
+  // that the grid scrolls sideways rather than squeezing.
+  const gridWidth = { minWidth: Math.max(640, 72 + columns * 186) };
   const mealCount = plan.days.reduce((sum, d) => sum + d.meals.length, 0);
 
   const lockButton = (d: number, mi: number, m: PlannedMeal) => {
@@ -116,7 +131,8 @@ export function PlanDraft({
       <button
         type="button"
         aria-pressed={on}
-        aria-label={t("draft.lock", { meal: `${typeOf(m)}, ${dayShort(d)}` })}
+        // The name too: a day can hold two meals of one type.
+        aria-label={t("draft.lock", { meal: `${m.name} (${typeOf(m)}, ${dayShort(d)})` })}
         onClick={() => onToggleLock(d, mi)}
         className={`${ui.iconButton} ${styles.lock}`}
       >
@@ -142,7 +158,8 @@ export function PlanDraft({
         {meta && <span className={styles.meta}>{meta}</span>}
         {/* A leftover has no lock to say so, and the server keeps it with
             the meal it comes from. */}
-        {leftover && locked.has(key) && <span className={ui.tag}>{t("meal.lockedWithSource")}</span>}
+        {leftover && locked.has(key) && <span className={`${ui.tag} ${styles.wrapTag}`}>{t("meal.lockedWithSource")}</span>}
+        {editing === key && <span className={`${ui.tag} ${styles.wrapTag}`}>{t("draft.editing")}</span>}
       </button>
     );
   };
@@ -155,17 +172,16 @@ export function PlanDraft({
           : t("draft.nothingLocked")}
       </p>
       <InfoHint text={t("planner.regenerateHint")} label={t("planner.regenerateHintLabel")} />
-      {locked.size > 0 && (
-        <button
-          type="button"
-          onClick={onRegenerate}
-          // A regenerate swaps the meals under an open editor.
-          disabled={regenerating || editing != null}
-          className={ui.secondary}
-        >
-          {regenerating ? t("planner.regenerating") : t("planner.regenerate")}
-        </button>
-      )}
+      {/* Always there, so the first lock does not push the days down. */}
+      <button
+        type="button"
+        onClick={onRegenerate}
+        // Nothing to keep yet; and a regenerate swaps the meals under an open editor.
+        disabled={locked.size === 0 || regenerating || editing != null}
+        className={ui.secondary}
+      >
+        {regenerating ? t("planner.regenerating") : t("planner.regenerate")}
+      </button>
     </>
   );
 
@@ -219,7 +235,7 @@ export function PlanDraft({
 
   const grid = (
     <div className={styles.gridScroll}>
-      <div role="table" aria-label={t("draft.gridLabel")} className={styles.grid}>
+      <div role="table" aria-label={t("draft.gridLabel")} className={styles.grid} style={gridWidth}>
         <div role="row" className={styles.gridRow} style={template}>
           <span role="columnheader" className={styles.columnHeader}>{t("draft.dayColumn")}</span>
           {Array.from({ length: columns }, (_, i) => (
@@ -230,12 +246,13 @@ export function PlanDraft({
         </div>
         {plan.days.map((dayPlan, d) => {
           const parts = dayShortParts(startDate, d, locale);
+          const extra = dayExtra?.(d);
           return (
-            <div key={d} role="row" className={styles.gridRow} style={template}>
+            <Fragment key={d}>
+            <div role="row" className={styles.gridRow} style={template}>
               <span role="rowheader" className={styles.rowHeader}>
                 <span className={styles.weekday}>{parts?.weekday ?? t("planner.day", { n: d + 1 })}</span>
                 {parts && <span className={styles.date}>{parts.date}</span>}
-                {dayExtra?.(d)}
               </span>
               {Array.from({ length: columns }, (_, mi) => {
                 const m = dayPlan.meals[mi];
@@ -252,6 +269,16 @@ export function PlanDraft({
                 );
               })}
             </div>
+            {/* The day's total runs under its meals: the day column is too
+                narrow for it, and a desktop has room for the full line. */}
+            {extra != null && (
+              <div role="row" className={styles.extraRow}>
+                <span role="cell" aria-colspan={columns + 1} className={styles.extra}>
+                  {extra}
+                </span>
+              </div>
+            )}
+            </Fragment>
           );
         })}
       </div>
@@ -261,6 +288,8 @@ export function PlanDraft({
   const [shownDay, shownMeal] = shown ? shown.split("-").map(Number) : [0, 0];
   // The model can return a day with no meals; never leave the screen blank.
   const nothingShown = shown != null && plan.days[shownDay]?.meals[shownMeal] == null;
+  const [editDay, editMeal] = editing ? editing.split("-").map(Number) : [-1, -1];
+  const editedName = plan.days[editDay]?.meals[editMeal]?.name;
   const startParts = dayShortParts(startDate, 0, locale);
 
   return (
@@ -284,7 +313,14 @@ export function PlanDraft({
             grid
           )}
           <div className={styles.footer}>
-            {editing != null && <p className={styles.note}>{t("planner.finishEditFirst")}</p>}
+            {editing != null && (
+              <p className={styles.note}>
+                {t("planner.finishEditFirst")}{" "}
+                <button type="button" onClick={() => openRecipe(editing)} className={styles.noteLink}>
+                  {t("draft.openEditing", { meal: editedName ?? "" })}
+                </button>
+              </p>
+            )}
             <div className={styles.footerRow}>
               {!isMobile && <div className={styles.lockBar}>{lockStatus}</div>}
               {confirm}
@@ -296,7 +332,7 @@ export function PlanDraft({
       <div className={styles.recipe}>
         {shown && (
           <div className={ui.subBar}>
-            <button type="button" onClick={closeRecipe} aria-label={t("draft.back")} className={ui.iconButton}>
+            <button ref={backRef} type="button" onClick={closeRecipe} aria-label={t("draft.back")} className={ui.iconButton}>
               <span aria-hidden="true">‹</span>
             </button>
             <h2 className={ui.subTitle}>{dayName(shownDay)}</h2>

@@ -366,6 +366,9 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
     setCurrentPlan(null);
     setFrozenMeals(new Set());
     setCheckedItems(new Set());
+    // An editor left open on the old plan would hold the new draft's Confirm
+    // and Regenerate with nothing on screen to close it.
+    setEditingMeal(null);
     setIsConfirmed(false);
     setIsFinished(false);
     // An edit notice describes the plan being replaced, not the new one.
@@ -709,6 +712,21 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
         onFinishCooking={() => handleFinishCooking(idx, mealIdx)}
         onFavoriteToggle={(next) => handleFavoriteToggle(idx, mealIdx, next)}
       />
+    );
+  };
+
+  // A day's nutrition total under its name: the short line on a phone, the
+  // full one (with protein, fat and carbohydrate) on a desktop. Null when
+  // there is none, so the draft adds no empty row for it.
+  const dayExtra = (d: number) => {
+    const loading = showNutrition && nutritionLoading;
+    const day = nutritionDays?.[d];
+    if (!loading && !day) return null;
+    return (
+      <>
+        {loading && <DayNutritionPlaceholder isMobile={isMobile} block />}
+        {day && <DayNutritionLine day={day} isMobile={isMobile} block />}
+      </>
     );
   };
 
@@ -1115,12 +1133,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
               isFinished={isFinished}
               isCooked={(d, m) => findEntry(d, m)?.cooked_at != null}
               renderMeal={renderMeal}
-              dayExtra={(d) => (
-                <>
-                  {showNutrition && nutritionLoading && <DayNutritionPlaceholder isMobile={isMobile} block />}
-                  {nutritionDays?.[d] && <DayNutritionLine day={nutritionDays[d]} isMobile={isMobile} block />}
-                </>
-              )}
+              dayExtra={dayExtra}
               menu={planMenu}
             />
           ) : (
@@ -1135,14 +1148,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, show = "a
               confirming={confirmMutation.isPending}
               editing={editingMeal}
               renderMeal={renderMeal}
-              // The day's name sits in a narrow column on a desktop, so the
-              // draft shows the short day total on both.
-              dayExtra={(d) => (
-                <>
-                  {showNutrition && nutritionLoading && <DayNutritionPlaceholder isMobile block />}
-                  {nutritionDays?.[d] && <DayNutritionLine day={nutritionDays[d]} isMobile block />}
-                </>
-              )}
+              dayExtra={dayExtra}
             />
           )}
           </div>

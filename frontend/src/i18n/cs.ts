@@ -1110,6 +1110,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "draft.dayColumn": "Den",
   "draft.mealN": "{n}. jídlo",
   "draft.back": "Zpět na návrh",
+  "draft.editing": "Upravuje se",
+  "draft.openEditing": "Otevřít recept {meal}",
   "nav.shoppingEmpty": "Nákupní seznam patří k jídelníčku. Otevřete nebo vytvořte jídelníček a uvidíte jeho seznam.",
 
   // ─── Cookbook ─────────────────────────────────────────────────────────────

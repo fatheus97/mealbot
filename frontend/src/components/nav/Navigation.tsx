@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { useI18n } from "../../i18n";
 import type { TranslationKey } from "../../i18n";
-import { navigate, type View } from "../../navigation/view";
+import { cameFrom, navigate, type View } from "../../navigation/view";
 import { T } from "../../theme/tokens";
 
 /**
@@ -24,11 +24,12 @@ export const PHONE_BOTTOM_CLEARANCE = `calc(${TAB_BAR_HEIGHT}px + env(safe-area-
 export const SIDEBAR_WIDTH = 240;
 export const LAYOUT_MAX_WIDTH = 1240;
 
-/** Calendar and cookbook are sections of Plans; a recipe is part of Today. */
+/** Calendar and cookbook are sections of Plans. A recipe belongs to the
+ *  screen that opened it: the New draft's, else Today's (a deep link too). */
 function isActive(item: View, view: View): boolean {
-  if (item === "plans") return view === "plans" || view === "calendar" || view === "cookbook";
-  if (item === "today") return view === "today" || view === "recipe";
-  return item === view;
+  const screen = view === "recipe" ? (cameFrom() === "new" ? "new" : "today") : view;
+  if (item === "plans") return screen === "plans" || screen === "calendar" || screen === "cookbook";
+  return item === screen;
 }
 
 function Icon({ children }: { children: ReactNode }) {
@@ -348,7 +349,7 @@ export function Sidebar({ view, top, onOpenAdmin }: { view: View; top: string; o
       <Wordmark />
       <button
         type="button"
-        aria-current={view === "new" ? "page" : undefined}
+        aria-current={isActive("new", view) ? "page" : undefined}
         onClick={() => navigate("new")}
         style={{
           display: "flex",
