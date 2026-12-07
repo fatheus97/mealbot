@@ -807,7 +807,10 @@ describe('MealPlanner', () => {
       expect(screen.queryByRole('heading', { name: 'Making your meal plan' })).toBeNull();
 
       const title = await screen.findByRole('heading', { name: 'Making your meal plan' }, { timeout: 3000 });
-      expect(title).toHaveFocus();
+      // The focus moves in a passive effect after the wait screen's timer, so
+      // the heading can be in the DOM a moment before it has the focus (CI hit
+      // that gap in the same test in CookNowForm, #695): wait for the focus.
+      await waitFor(() => expect(title).toHaveFocus());
       expect(generate).not.toBeVisible();
       const asked = screen.getByRole('region', { name: 'Your request' });
       const pairs = [...asked.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
@@ -823,7 +826,8 @@ describe('MealPlanner', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('Model down');
       expect(screen.queryByRole('heading', { name: 'Making your meal plan' })).toBeNull();
       expect(generate).toBeVisible();
-      expect(generate).toHaveFocus();
+      // Same gap on the way back (useFocusAfterWait is an effect too).
+      await waitFor(() => expect(generate).toHaveFocus());
     } finally {
       usePreferencesStore.setState({ days: 3, peopleCount: 2, allergens: [] });
     }
