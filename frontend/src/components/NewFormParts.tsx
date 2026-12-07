@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useI18n } from "../i18n";
 import { DietarySelector } from "./DietarySelector";
+import { InfoHint } from "./InfoHint";
 import type { Allergen, DietType } from "../types";
 import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
@@ -13,7 +14,9 @@ import newForm from "./NewForm.module.css";
  */
 
 /** A count with − and + beside it. Typing works as before; the buttons step
- *  by one and stop at the bounds. */
+ *  by one and stop at the bounds. aria-disabled, not disabled: reaching a
+ *  bound must not disable the button under the keyboard focus, which would
+ *  drop focus to <body> (as in PlanDay). */
 export function Stepper({ label, hint, value, min, max, onChange, fewerLabel, moreLabel }: {
   label: string;
   /** An InfoHint, outside the label so the label names only the field. */
@@ -36,8 +39,8 @@ export function Stepper({ label, hint, value, min, max, onChange, fewerLabel, mo
         type="button"
         className={ui.iconButton}
         aria-label={fewerLabel}
-        disabled={value <= min}
-        onClick={() => onChange(value - 1)}
+        aria-disabled={value <= min}
+        onClick={() => value > min && onChange(value - 1)}
       >
         −
       </button>
@@ -54,8 +57,8 @@ export function Stepper({ label, hint, value, min, max, onChange, fewerLabel, mo
         type="button"
         className={ui.iconButton}
         aria-label={moreLabel}
-        disabled={value >= max}
-        onClick={() => onChange(value + 1)}
+        aria-disabled={value >= max}
+        onClick={() => value < max && onChange(value + 1)}
       >
         +
       </button>
@@ -73,6 +76,7 @@ export function SwitchRow({ label, hint, note, checked, onChange }: {
   onChange: (next: boolean) => void;
 }) {
   const id = useId();
+  const noteId = useId();
   return (
     <div className={newForm.row}>
       <span className={newForm.summary}>
@@ -80,13 +84,14 @@ export function SwitchRow({ label, hint, note, checked, onChange }: {
           <label htmlFor={id}>{label}</label>
           {hint}
         </span>
-        {note && <span className={newForm.note}>{note}</span>}
+        {note && <span id={noteId} className={newForm.note}>{note}</span>}
       </span>
       <input
         id={id}
         type="checkbox"
         role="switch"
         className={newForm.switch}
+        aria-describedby={note ? noteId : undefined}
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
       />
@@ -95,7 +100,9 @@ export function SwitchRow({ label, hint, note, checked, onChange }: {
 }
 
 /** Diets and allergies for this run: what is chosen, and Edit opening the
- *  chips. The chips stay mounted while closed, so nothing chosen is lost. */
+ *  chips. The chips stay mounted while closed, so nothing chosen is lost. The
+ *  screening disclaimer and the sulphite caveat never hide behind Edit: the
+ *  choice may come from an earlier visit, and Generate is right below. */
 export function DietChoice({ dietTypes, allergens, onToggleDiet, onToggleAllergen }: {
   dietTypes: DietType[];
   allergens: Allergen[];
@@ -114,8 +121,16 @@ export function DietChoice({ dietTypes, allergens, onToggleDiet, onToggleAllerge
       <div className={newForm.rowLabel}>
         <span className={newForm.summary}>
           <span>{t("form.dietTitle")}</span>
-          <span className={newForm.note}>{chosen.length > 0 ? chosen.join(", ") : t("form.dietNone")}</span>
+          {/* One line while the chips are open, so a tap that lengthens it
+              moves no chip under the finger. The chips show the rest. */}
+          <span className={open ? `${newForm.note} ${newForm.oneLine}` : newForm.note}>
+            {chosen.length > 0 ? chosen.join(", ") : t("form.dietNone")}
+          </span>
         </span>
+        {/* Open, the sulphites chip carries this hint itself. */}
+        {!open && allergens.includes("sulphites") && (
+          <InfoHint label={t("diet.sulphiteHintLabel")} text={t("diet.sulphiteHintText")} />
+        )}
         {/* Its own name: a plan's meal cards below have Edit buttons too. The
             name starts with the visible word, so speech input finds it. */}
         <button
@@ -135,8 +150,11 @@ export function DietChoice({ dietTypes, allergens, onToggleDiet, onToggleAllerge
           allergens={allergens}
           onToggleDiet={onToggleDiet}
           onToggleAllergen={onToggleAllergen}
+          disclaimer={false}
         />
       </div>
+      {/* Transparency, never a guarantee (docs/dietary-reference.md Part 4). */}
+      <p className={newForm.note}>{t("diet.screeningDisclaimer")}</p>
     </div>
   );
 }

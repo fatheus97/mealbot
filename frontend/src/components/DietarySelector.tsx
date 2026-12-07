@@ -22,6 +22,9 @@ interface Props {
   onToggleDiet: (diet: DietType) => void;
   onToggleAllergen: (allergen: Allergen) => void;
   disabled?: boolean;
+  /** False when the caller shows the disclaimer itself, outside a panel
+   *  that may be closed (DietChoice). */
+  disclaimer?: boolean;
 }
 
 const sectionLabel: CSSProperties = {
@@ -84,6 +87,7 @@ export function DietarySelector({
   onToggleDiet,
   onToggleAllergen,
   disabled,
+  disclaimer = true,
 }: Props) {
   const { t } = useI18n();
   return (
@@ -146,9 +150,11 @@ export function DietarySelector({
         </div>
         {/* Transparency, never a guarantee — mirrors the backend liability rule
             (docs/dietary-reference.md Part 4). Never say "safe". */}
-        <div style={{ fontSize: "0.72rem", opacity: 0.75, marginTop: "0.35rem" }}>
-          {t("diet.screeningDisclaimer")}
-        </div>
+        {disclaimer && (
+          <div style={{ fontSize: "0.72rem", opacity: 0.75, marginTop: "0.35rem" }}>
+            {t("diet.screeningDisclaimer")}
+          </div>
+        )}
       </div>
     </div>
   );

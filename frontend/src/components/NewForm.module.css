@@ -228,6 +228,11 @@
   left: 3px;
   width: 24px;
   height: 24px;
+  box-sizing: border-box;
+  /* Invisible here. High Contrast paints every background as the page colour
+     but forces borders to the text colour, so this is what draws the thumb
+     there, and its place still says on or off. */
+  border: 1px solid transparent;
   border-radius: 12px;
   background: var(--fg);
   color: var(--bg);
@@ -271,6 +276,14 @@
 .muted {
   font-weight: 400;
   color: var(--fg-muted);
+}
+
+/* The diet summary while the chips are open: one line, so a chip tap that
+   lengthens it pushes no chip down under the finger. */
+.oneLine {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Consent, the button and a failure: under the fields. */
