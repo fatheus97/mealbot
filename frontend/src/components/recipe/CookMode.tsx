@@ -89,6 +89,8 @@ export function CookMode({
   const [manualMin, setManualMin] = useState("");
   // Held while the screen wake lock is, so the line saying so is never untrue.
   const [awake, setAwake] = useState(false);
+  // A refused lock removes the line for good, instead of a blank reserved row.
+  const [refused, setRefused] = useState(false);
   const titleId = useId();
   const tempsId = useId();
 
@@ -197,6 +199,7 @@ export function CookMode({
           }
           sentinel = s;
           setAwake(true);
+          setRefused(false);
           // The browser auto-releases the lock when the tab hides; drop our ref
           // so the next visibilitychange re-acquires instead of short-circuiting.
           s.addEventListener?.("release", () => {
@@ -207,6 +210,7 @@ export function CookMode({
         })
         .catch(() => {
           pending = false;
+          if (!cancelled) setRefused(true);
         });
     };
     request();
@@ -280,7 +284,7 @@ export function CookMode({
   // turning on (the lock resolves after paint) or off (released when the tab
   // hides) moves nothing. Until the lock is held it is hidden from sight and
   // from screen readers, so it is never untrue.
-  const awakeLine = "wakeLock" in navigator && (
+  const awakeLine = "wakeLock" in navigator && !refused && (
     <p className={styles.awake} aria-hidden={!awake}>
       {t("cook.screenAwake")}
     </p>
@@ -379,6 +383,18 @@ export function CookMode({
             the leftovers note comes first, as the one line new there; then the
             cooking temperatures, on every step. */}
         <div className={styles.side}>
+          {/* First on a phone, right under the step: nothing that arrives
+              late (temperatures, the awake line, timers) can move it. */}
+          {isMobile && (
+            <button
+              type="button"
+              onClick={() => setShowIngredients((v) => !v)}
+              aria-expanded={showIngredients}
+              className={`${ui.secondary} ${styles.ingredientsToggle}`}
+            >
+              {t("cook.ingredients")}
+            </button>
+          )}
           {!isMobile && (
             <section className={styles.box} aria-labelledby={`${titleId}-ingredients`}>
               <h3 id={`${titleId}-ingredients`} className={ui.eyebrow}>{t("cook.ingredients")}</h3>
@@ -390,19 +406,7 @@ export function CookMode({
             <h3 id={tempsId} className={ui.eyebrow}>{t("cook.safeTemperature")}</h3>
             <CookTemperatures ingredients={meal.ingredients} mealEntryId={mealEntryId} />
           </section>
-          {isMobile && (
-            <>
-              {awakeLine}
-              <button
-                type="button"
-                onClick={() => setShowIngredients((v) => !v)}
-                aria-expanded={showIngredients}
-                className={`${ui.secondary} ${styles.ingredientsToggle}`}
-              >
-                {t("cook.ingredients")}
-              </button>
-            </>
-          )}
+          {isMobile && awakeLine}
         </div>
       </div>
 

@@ -82,11 +82,14 @@
 }
 
 /* The step beside the ingredients and temperatures; scrolls on its own so
-   the timers and the step buttons stay put. */
+   the timers and the step buttons stay put, unless the screen is too short
+   for the floor below, when the whole screen scrolls instead. */
 .body {
   flex: 1;
-  /* A floor for the step: below it the whole screen scrolls instead. */
-  min-height: 40vh;
+  /* Measured on the whole box, padding included, so two or three timers
+     still leave Next on a 360x640 phone. */
+  box-sizing: border-box;
+  min-height: 180px;
   overflow-y: auto;
   display: flex;
   flex-wrap: wrap;
@@ -378,17 +381,6 @@
 
 .phone .stepColumn {
   flex: none;
-}
-
-/* The side column fills the rest of the screen and the Ingredients button
-   sits at its foot, as on the board: temperature lines arriving late, or the
-   "screen stays on" line, push nothing under the user's thumb. */
-.phone .side {
-  flex: 1 0 auto;
-}
-
-.phone .ingredientsToggle {
-  margin-top: auto;
 }
 
 .phone .step {
