@@ -127,6 +127,8 @@ describe("FeedbackModal", () => {
 
       // Preview + Remove replace the Attach button once a file is set.
       expect(await screen.findByAltText(/screenshot preview/i)).toBeInTheDocument();
+      // Any picture can show diet and allergy settings, not only one the app takes.
+      expect(screen.getByText(/diet and allergy settings/i)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /remove/i })).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /attach screenshot/i })).not.toBeInTheDocument();
 
@@ -209,6 +211,7 @@ describe("FeedbackModal", () => {
       });
 
       expect(await screen.findByAltText(/screenshot preview/i)).toBeInTheDocument();
+      expect(screen.getByText(/diet and allergy settings/i)).toBeInTheDocument();
 
       await user.click(screen.getByRole("button", { name: "Send" }));
       await waitFor(() => {
@@ -334,6 +337,48 @@ describe("FeedbackModal", () => {
         expect(screen.getByPlaceholderText(/what happened/i)).toHaveValue(
           "The regenerate button is broken.",
         );
+        // The message says to attach one instead: both ways must work again.
+        expect(screen.getByRole("button", { name: /add a picture of this screen/i })).toBeEnabled();
+        expect(screen.getByRole("button", { name: /attach screenshot/i })).toBeEnabled();
+        expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+      });
+
+      it("holds Send and a pasted picture while the picture is taken", async () => {
+        vi.mocked(api.submitFeedback).mockResolvedValue({ id: 1, status: "new" });
+        let finish: (file: File) => void = () => {};
+        vi.mocked(captureScreen).mockReturnValue(
+          new Promise<File>((resolve) => {
+            finish = resolve;
+          }),
+        );
+        const user = userEvent.setup();
+        renderWithProviders(<FeedbackModal context={context} onClose={() => {}} />);
+        await fillValidMessage(user);
+
+        await user.click(screen.getByRole("button", { name: /add a picture of this screen/i }));
+
+        expect(screen.getByRole("button", { name: /taking the picture/i })).toBeDisabled();
+        expect(screen.getByRole("button", { name: /attach screenshot/i })).toBeDisabled();
+        // Sent now, the report would go out without the picture just asked for.
+        expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+        // A picture pasted meanwhile would be replaced by the one being taken.
+        fireEvent.paste(screen.getByPlaceholderText(/what happened/i), {
+          clipboardData: {
+            items: [{ type: "image/png", getAsFile: () => new File(["png"], "p.png", { type: "image/png" }) }],
+          },
+        });
+        expect(screen.queryByAltText(/screenshot preview/i)).not.toBeInTheDocument();
+
+        finish(new File(["fake-jpeg-bytes"], "screen.jpg", { type: "image/jpeg" }));
+
+        expect(await screen.findByAltText(/screenshot preview/i)).toBeInTheDocument();
+        const send = screen.getByRole("button", { name: "Send" });
+        expect(send).toBeEnabled();
+        await user.click(send);
+        await waitFor(() => {
+          const payload = vi.mocked(api.submitFeedback).mock.calls[0][0];
+          expect(payload.screenshot_content_type).toBe("image/jpeg");
+        });
       });
     });
 

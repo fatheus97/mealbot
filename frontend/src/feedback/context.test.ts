@@ -3,6 +3,7 @@ import {
   buildContext,
   clip,
   describeElement,
+  FEEDBACK_PRIVATE_ATTR,
   installErrorCapture,
   lastErrors,
   nearestHeading,
@@ -66,6 +67,20 @@ describe("describeElement", () => {
     const d = describeElement(document.getElementById("s")!);
     expect(d.description).toContain("Notes");
     expect(d.description).not.toMatch(/peanut|example|Vegan/);
+  });
+
+  it("never reads other people's data, picked directly or inside a section", () => {
+    mount(`<section id="s"><h3>Who is eating</h3>
+      <ul id="m" ${FEEDBACK_PRIVATE_ATTR} aria-label="Members"><li id="b">partner@example.cz</li></ul>
+      <div ${FEEDBACK_PRIVATE_ATTR}>Allergies: peanuts</div></section>`);
+    const section = describeElement(document.getElementById("s")!);
+    expect(section.description).toContain("Who is eating");
+    expect(section.description).not.toMatch(/partner|peanut/);
+    expect(describeElement(document.getElementById("b")!).description).toBe("list item");
+    expect(describeElement(document.getElementById("m")!).description).toBe("ul");
+    expect(visibleLabel(document.getElementById("b")!)).toBe("");
+    // A marker for the picture, not a name worth a selector step.
+    expect(selectorOf(document.querySelector("#s > div")!)).toBe("#s > div");
   });
 
   it("leaves a select's options out of its wrapping label", () => {

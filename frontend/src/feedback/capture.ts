@@ -5,22 +5,25 @@
  *
  * The page is re-drawn from the DOM (html2canvas-pro, loaded on first use so it
  * costs nothing until then), not read from the screen's pixels, so the feedback
- * form on top of it is simply left out. Password fields are greyed out.
+ * form on top of it is simply left out. Password fields are greyed out, other
+ * household members' data is blanked and email addresses read "•••".
  */
 
 import type { FeedbackArea } from "../types";
-import { FEEDBACK_UI_ATTR } from "./context";
+import { FEEDBACK_PRIVATE_ATTR, FEEDBACK_UI_ATTR } from "./context";
 
 // Backend bounds (feedback_schemas.MAX_SCREENSHOT_BYTES / MAX_SCREENSHOT_PIXELS).
 const MAX_BYTES = 3 * 1024 * 1024;
 const MAX_PIXELS = 25_000_000;
 const QUALITY = 0.85;
 const MAX_SCALE = 2;
+// The server's email mask (feedback_schemas._EMAIL), with its Unicode \w.
+const EMAIL = /[\p{L}\p{N}_.+-]+@[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)+/gu;
 
 /** The part of CanvasRenderingContext2D the outline draws with (testable without a canvas). */
 export type OutlinePen = Pick<
   CanvasRenderingContext2D,
-  "save" | "restore" | "strokeRect" | "lineWidth" | "strokeStyle"
+  "save" | "restore" | "setTransform" | "strokeRect" | "lineWidth" | "strokeStyle"
 >;
 
 /** Mark the picked spot: a white band under a red one, visible on any page colour. */
@@ -31,6 +34,9 @@ export function drawOutline(pen: OutlinePen, area: FeedbackArea, scale: number):
   const w = area.width * scale + 2 * pad;
   const h = area.height * scale + 2 * pad;
   pen.save();
+  // html2canvas leaves its own scale and scroll offset on the context; the
+  // outline is already in device pixels of the visible part.
+  pen.setTransform(1, 0, 0, 1, 0, 0);
   pen.lineWidth = 6 * scale;
   pen.strokeStyle = "#ffffff";
   pen.strokeRect(x, y, w, h);
@@ -48,11 +54,27 @@ export function captureScale(width: number, height: number, ratio: number): numb
   return Math.max(0.1, Math.min(ratio || 1, MAX_SCALE, fit));
 }
 
-/** In the copy that gets drawn, never in the page: grey out password fields. */
+/**
+ * In the copy that gets drawn, never in the page: grey out password fields,
+ * blank other people's data (its box stays, so nothing moves) and mask email
+ * addresses, as the server does in the report's text.
+ */
 export function maskClone(doc: Document): void {
   doc.querySelectorAll<HTMLInputElement>("input[type='password']").forEach((input) => {
     input.value = "";
     input.style.background = "#9ca3af";
+  });
+  doc.querySelectorAll<HTMLElement>(`[${FEEDBACK_PRIVATE_ATTR}]`).forEach((el) => {
+    el.style.visibility = "hidden";
+  });
+  const texts = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+  for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+    const masked = (node.nodeValue ?? "").replace(EMAIL, "•••");
+    if (masked !== node.nodeValue) node.nodeValue = masked;
+  }
+  doc.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea").forEach((field) => {
+    const masked = field.value.replace(EMAIL, "•••");
+    if (masked !== field.value) field.value = masked;
   });
 }
 

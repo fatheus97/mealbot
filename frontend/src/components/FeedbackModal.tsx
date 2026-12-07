@@ -71,10 +71,11 @@ export function FeedbackModal({
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
-  function attachFile(file: File): void {
+  /** Resolves once the picture is in the form, or was refused. */
+  function attachFile(file: File): Promise<void> {
     if (!ALLOWED_SCREENSHOT_TYPES.has(file.type)) {
       rejectFile("feedback.screenshotUnsupportedType");
-      return;
+      return Promise.resolve();
     }
     // A 0-byte file (truncated download, failed screenshot tool) would
     // otherwise pass every client gate, then 422 the WHOLE submission
@@ -84,28 +85,34 @@ export function FeedbackModal({
     // Catch it here instead, before it's ever bundled into that request.
     if (file.size === 0) {
       rejectFile("feedback.screenshotEmpty");
-      return;
+      return Promise.resolve();
     }
     if (file.size > MAX_SCREENSHOT_BYTES) {
       rejectFile("feedback.screenshotTooLarge");
-      return;
+      return Promise.resolve();
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      // readAsDataURL always yields "data:<type>;base64,<data>" for a Blob.
-      const base64 = String(reader.result).split(",")[1] ?? "";
-      setScreenshot({
-        base64,
-        contentType: file.type as FeedbackScreenshotContentType,
-        previewUrl: String(reader.result),
-      });
-      setError(null);
-    };
-    // Without this, a failed read (permissions, corrupt file, browser quirk)
-    // leaves the user staring at the unchanged Attach button with no
-    // indication anything happened at all.
-    reader.onerror = () => rejectFile("feedback.screenshotReadFailed");
-    reader.readAsDataURL(file);
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        // readAsDataURL always yields "data:<type>;base64,<data>" for a Blob.
+        const base64 = String(reader.result).split(",")[1] ?? "";
+        setScreenshot({
+          base64,
+          contentType: file.type as FeedbackScreenshotContentType,
+          previewUrl: String(reader.result),
+        });
+        setError(null);
+        resolve();
+      };
+      // Without this, a failed read (permissions, corrupt file, browser quirk)
+      // leaves the user staring at the unchanged Attach button with no
+      // indication anything happened at all.
+      reader.onerror = () => {
+        rejectFile("feedback.screenshotReadFailed");
+        resolve();
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   function onPaste(e: React.ClipboardEvent): void {
@@ -125,7 +132,9 @@ export function FeedbackModal({
     if (!file) return;
     // Otherwise the browser also inserts the image's filename as text.
     e.preventDefault();
-    attachFile(file);
+    // The picture being taken lands in a moment and would replace this one.
+    if (capturing) return;
+    void attachFile(file);
   }
 
   // Only on the user's tap, never on its own: the picture can show diet and
@@ -139,7 +148,9 @@ export function FeedbackModal({
         exclude: cardRef.current?.closest("[role='dialog']") ?? null,
         area: context?.area ?? null,
       });
-      attachFile(file);
+      // Still "capturing" until the picture is in the form: Send waits, or the
+      // report would go out without the picture the user asked for.
+      await attachFile(file);
     } catch {
       setError(t("feedback.pictureFailed"));
     } finally {
@@ -259,7 +270,7 @@ export function FeedbackModal({
                 aria-label={t("feedback.attachScreenshot")}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
-                  if (file) attachFile(file);
+                  if (file) void attachFile(file);
                 }}
                 style={{ display: "none" }}
               />
@@ -342,9 +353,9 @@ export function FeedbackModal({
               </button>
               <button
                 type="submit"
-                disabled={submit.isPending || tooShort}
+                disabled={submit.isPending || tooShort || capturing}
                 title={tooShort ? t("feedback.tooShort") : undefined}
-                style={{ ...primaryBtn, opacity: submit.isPending || tooShort ? 0.6 : 1 }}
+                style={{ ...primaryBtn, opacity: submit.isPending || tooShort || capturing ? 0.6 : 1 }}
               >
                 {submit.isPending ? t("feedback.sending") : t("feedback.send")}
               </button>

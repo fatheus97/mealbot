@@ -3,6 +3,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { ALLERGENS, DIET_TYPES, type Allergen, type DietType } from "../constants/dietary";
 import { MUTED_PAGE_TEXT } from "../constants/theme";
 import type { EaterChoice } from "../hooks/useEaterChoice";
+import { FEEDBACK_PRIVATE } from "../feedback/context";
 import { useI18n } from "../i18n";
 import type { HouseholdMember } from "../types";
 import { InfoHint } from "./InfoHint";
@@ -23,6 +24,9 @@ const isAllergen = (a: string): a is Allergen => (ALLERGENS as readonly string[]
  *
  * THEME: sits on the adaptive page, so text keeps the page's colour and the
  * muted lines use MUTED_PAGE_TEXT.
+ *
+ * The members, the summary and the consent notes are other people's data:
+ * FEEDBACK_PRIVATE keeps them out of a feedback report's picture and pointing.
  */
 export function EaterPicker({
   choice,
@@ -68,7 +72,7 @@ export function EaterPicker({
           text={t(purpose === "repeat" ? "eaters.hintRepeat" : "eaters.hint")}
         />
       </legend>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem 1rem", margin: "0.35rem 0" }}>
+      <div {...FEEDBACK_PRIVATE} style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem 1rem", margin: "0.35rem 0" }}>
         {members.map((member) => (
           <label key={member.id} style={{ display: "flex", alignItems: "center", gap: "0.4rem", cursor: "pointer", overflowWrap: "anywhere" }}>
             <input
@@ -81,7 +85,7 @@ export function EaterPicker({
           </label>
         ))}
       </div>
-      <div style={{ ...MUTED_PAGE_TEXT, fontSize: "0.8rem" }}>
+      <div {...FEEDBACK_PRIVATE} style={{ ...MUTED_PAGE_TEXT, fontSize: "0.8rem" }}>
         {nothing ? (
           // Not while someone ticked has data the notes below name: that would
           // say they have nothing saved.
@@ -112,7 +116,7 @@ export function EaterPicker({
         </p>
       )}
       {others.map((member) => (
-        <p key={member.id} role="note" style={{ ...line, fontSize: "0.8rem" }}>
+        <p key={member.id} role="note" {...FEEDBACK_PRIVATE} style={{ ...line, fontSize: "0.8rem" }}>
           {t("eaters.needsConsent", { email: member.email })}
         </p>
       ))}
