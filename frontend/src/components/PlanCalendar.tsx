@@ -34,7 +34,7 @@ function shortDayLabel(iso: string, locale: Locale): string {
   });
 }
 
-// Status → chip colours (same palette as PlanCatalog). The whole calendar is an
+// Status → chip colours (PlanCatalog's old palette). The whole calendar is an
 // explicit light surface (#fff / dark text), so these fixed colours stay legible
 // in both themes — the ModalShell backdrop handles the dark/light dimming.
 // Not exported: the `findInlineColorPairs` source scan reads these pairs

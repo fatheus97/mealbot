@@ -10,11 +10,20 @@ function node(text: string): HTMLElement {
 
 describe("untranslatedEnglishIn", () => {
   it("lets a proper name through, and still catches the English word inside it", () => {
-    // Czech copy names the database in English; its "Open" is not a missed key.
-    expect(untranslatedEnglishIn(node("Obsahuje informace z databáze Open Food Facts."))).toEqual([]);
-    // The control: the same word as a label of its own is a missed translation.
-    expect(untranslatedEnglishIn(node("Open"))).toContain("plans.open: Open");
-    expect(untranslatedEnglishIn(node("Open Food Facts · Open"))).toContain("plans.open: Open");
+    // No key is "Open" today (the plan list's cards open themselves), so the
+    // test brings its own: without one the first assertion would pass for
+    // want of anything to match.
+    const dictionary = en as Record<string, string>;
+    dictionary["test.open"] = "Open";
+    try {
+      // Czech copy names the database in English; its "Open" is not a missed key.
+      expect(untranslatedEnglishIn(node("Obsahuje informace z databáze Open Food Facts."))).toEqual([]);
+      // The control: the same word as a label of its own is a missed translation.
+      expect(untranslatedEnglishIn(node("Open"))).toContain("test.open: Open");
+      expect(untranslatedEnglishIn(node("Open Food Facts · Open"))).toContain("test.open: Open");
+    } finally {
+      delete dictionary["test.open"];
+    }
   });
 
   it("still reports a key whose own English value contains a proper name", () => {

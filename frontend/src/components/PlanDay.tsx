@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type FocusEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n, useMealTypeLabel } from "../i18n";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { cameFrom, navigate, useView } from "../navigation/view";
+import { Menu } from "./Menu";
 import { dayTitleLabel, formatISODate, planDayIndex, todayISO } from "../utils/planDates";
 import type { MealPlanResponse } from "../types";
 import ui from "../theme/ui.module.css";
@@ -39,7 +40,6 @@ export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu
   const [meal, setMeal] = useState(0);
   const meals = plan.days[day]?.meals ?? [];
   const recipeOpen = !isMobile || view === "recipe";
-  const menuRef = useRef<HTMLDetailsElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const wasOnRecipe = useRef(false);
 
@@ -52,40 +52,6 @@ export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu
       listRef.current?.querySelectorAll("button")[meal]?.focus();
     }
   }, [view, meal]);
-
-  // <details> opens and closes itself but, unlike a menu, stays open on a
-  // click elsewhere, Escape, or Tab out of it. Escape from inside hands focus
-  // back to the ⋯ button; from anywhere else it leaves focus where it is.
-  useEffect(() => {
-    const close = (event: PointerEvent | KeyboardEvent) => {
-      const menu = menuRef.current;
-      if (!menu?.open) return;
-      if (event instanceof KeyboardEvent) {
-        if (event.key !== "Escape") return;
-        const focusInside = menu.contains(document.activeElement);
-        menu.open = false;
-        if (focusInside) menu.querySelector("summary")?.focus();
-      } else if (!menu.contains(event.target as Node)) {
-        menu.open = false;
-      }
-    };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, []);
-  // A click on nothing focusable blurs to null; the pointerdown above has
-  // already judged those, so only a real focus target outside closes here.
-  const closeOnFocusOut = (event: FocusEvent<HTMLDetailsElement>) => {
-    const next = event.relatedTarget as Node | null;
-    if (next && !event.currentTarget.contains(next)) event.currentTarget.open = false;
-  };
-  // Choosing an action closes the menu; an "i" hint inside it does not.
-  const closeAfterAction = (event: ReactMouseEvent) => {
-    if ((event.target as Element).closest(`.${ui.menuItem}`) && menuRef.current) menuRef.current.open = false;
-  };
 
   const goToDay = (next: number) => {
     setDay(next);
@@ -171,16 +137,7 @@ export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu
             >
               <span aria-hidden="true">›</span>
             </button>
-            {menu && (
-              <details ref={menuRef} onBlur={closeOnFocusOut} className={ui.menu}>
-                <summary aria-label={t("today.menu")} className={ui.iconButton}>
-                  <span aria-hidden="true">⋯</span>
-                </summary>
-                <div className={ui.menuPanel} onClick={closeAfterAction}>
-                  {menu}
-                </div>
-              </details>
-            )}
+            {menu && <Menu label={t("today.menu")}>{menu}</Menu>}
           </div>
         </header>
       )}

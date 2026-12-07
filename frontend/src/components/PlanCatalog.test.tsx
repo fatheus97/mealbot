@@ -7,8 +7,8 @@ import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
 import { AuthProvider } from "../contexts/AuthContext";
 import { setMobileViewport } from "../test/test-utils";
-import { setColorScheme } from "../test/media";
-import { PAGE_TEXT } from "../constants/theme";
+import ui from "../theme/ui.module.css";
+import styles from "./PlanCatalog.module.css";
 import type { ReactNode } from "react";
 import type { MealPlanSummary } from "../types";
 
@@ -60,6 +60,32 @@ const SAMPLE_PLAN: MealPlanSummary = {
   cooked_meals: 0,
   finished_at: null,
 };
+// A week from Thursday 3 December, five of its 21 meals cooked.
+const WEEK: MealPlanSummary = {
+  ...SAMPLE_PLAN,
+  id: 2,
+  days: 7,
+  start_date: "2026-12-03",
+  status: "active",
+  total_meals: 21,
+  cooked_meals: 5,
+};
+const DONE: MealPlanSummary = {
+  ...SAMPLE_PLAN,
+  id: 3,
+  start_date: "2026-11-21",
+  status: "finished",
+  cooked_meals: 6,
+  finished_at: "2026-11-23T10:00:00Z",
+};
+
+function listPlans(plans: MealPlanSummary[]) {
+  mockedAuthFetch.mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(plans) });
+}
+
+// The card itself opens the plan; its name starts with the plan's title.
+const card = (title: RegExp) => screen.getByRole("button", { name: title });
+const SAMPLE = /^Made Mar 10, 2026/;
 
 beforeEach(() => {
   vi.stubGlobal("alert", vi.fn());
@@ -76,24 +102,24 @@ describe("PlanCatalog", () => {
   });
 
   it("leaves no untranslated English when switched to Czech, empty AND populated", async () => {
-    // Two states: the empty prompt, and a plan row — where the summary line
-    // and the status badge live. Neither renders in the other.
+    // Two states: the empty prompt, and the plan cards. Neither renders in
+    // the other.
     loginUser();
     useLocaleStore.setState({ locale: "cs", explicit: true });
 
-    mockedAuthFetch.mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) });
+    listPlans([]);
     const empty = render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
     await waitFor(() => expect(screen.getByText(/Zatím žádné/)).toBeInTheDocument());
     expect(untranslatedEnglishIn(empty.container)).toEqual([]);
     empty.unmount();
 
-    mockedAuthFetch.mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([SAMPLE_PLAN]) });
+    listPlans([WEEK, DONE, SAMPLE_PLAN]);
     const populated = render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
-    await waitFor(() => expect(screen.getByText(/naplánováno/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("5 z 21 uvařeno")).toBeInTheDocument());
     expect(untranslatedEnglishIn(populated.container)).toEqual([]);
 
     // …and the delete dialog, whose BODY only exists once it is open.
-    await userEvent.click(screen.getByRole("button", { name: "Smazat" }));
+    await userEvent.click(within(card(/^Od 3\. 12\./).closest("li")!).getByRole("button", { name: "Smazat" }));
     await waitFor(() => expect(screen.getByText(/trvale smažete/)).toBeInTheDocument());
     expect(untranslatedEnglishIn(document.body)).toEqual([]);
   });
@@ -108,10 +134,7 @@ describe("PlanCatalog", () => {
 
   it("shows empty state when no plans", async () => {
     loginUser();
-    mockedAuthFetch.mockResolvedValueOnce({
-      ok: true,
-      json: () => Promise.resolve([]),
-    });
+    listPlans([]);
 
     render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
 
@@ -120,129 +143,135 @@ describe("PlanCatalog", () => {
     });
   });
 
-  it("renders plan summaries with status badges", async () => {
+  it("names a plan by its first day and groups it by whether it is finished", async () => {
     loginUser();
-    mockedAuthFetch.mockResolvedValueOnce({
-      ok: true,
-      json: () => Promise.resolve([SAMPLE_PLAN]),
-    });
-
+    listPlans([WEEK, DONE, SAMPLE_PLAN]);
     render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
 
-    await waitFor(() => {
-      expect(screen.getByText(/2d \/ 3 meals \/ 2p/)).toBeInTheDocument();
-      expect(screen.getByText(/planned \(0\/6\)/)).toBeInTheDocument();
-    });
+    const week = await screen.findByRole("button", { name: /^From Dec 3/ });
+    expect(week).toHaveTextContent(/^From Dec 3Dec 3 to Dec 9 · 7 days · 21 meals · 2 people5 of 21 cooked$/);
+    // A plan with no date yet goes by the day it was made.
+    expect(card(SAMPLE)).toHaveTextContent(/2 days · 6 meals · 2 people0 of 6 cooked$/);
+
+    const inProgress = screen.getByRole("region", { name: "In progress" });
+    const finished = screen.getByRole("region", { name: "Finished" });
+    expect(within(inProgress).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(finished).getByRole("button", { name: /^From Nov 21/ })).toHaveTextContent("Nov 21 to Nov 22");
+    // A plan still in progress is the green card; a finished one is not.
+    expect(week.closest("li")).toHaveClass(styles.current);
+    expect(within(finished).getByRole("listitem")).not.toHaveClass(styles.current);
   });
 
-  it("shows an editable schedule date on every plan (prefilled when scheduled)", async () => {
+  it("writes Czech dates and counts the Czech way", async () => {
     loginUser();
-    const scheduled: MealPlanSummary = {
-      ...SAMPLE_PLAN,
-      id: 2,
-      start_date: "2026-08-01",
-    };
-    mockedAuthFetch.mockResolvedValueOnce({
-      ok: true,
-      json: () => Promise.resolve([scheduled, SAMPLE_PLAN]),
-    });
-
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    listPlans([WEEK, { ...SAMPLE_PLAN, people_count: 1, days: 1, total_meals: 1, cooked_meals: 1 }]);
     render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
 
-    // Scheduled plan → date input prefilled; unscheduled plan → empty input.
-    const schedInput = await screen.findByLabelText(/reschedule plan 2/i);
-    expect(schedInput).toHaveValue("2026-08-01");
-    const unschedInput = screen.getByLabelText(/reschedule plan 1/i);
-    expect(unschedInput).toHaveValue("");
+    expect(await screen.findByRole("button", { name: /^Od 3\. 12\./ })).toHaveTextContent(
+      "3. 12. až 9. 12. · 7 dní · 21 jídel · 2 lidé5 z 21 uvařeno",
+    );
+    expect(screen.getByRole("button", { name: /^Vytvořeno/ })).toHaveTextContent("1 den · 1 jídlo · 1 člověk1 z 1 uvařeno");
   });
 
-  it("reschedules a plan inline via the date input (PATCH)", async () => {
+  it("keeps each plan's actions in its own ⋯ menu", async () => {
     loginUser();
-    const scheduled: MealPlanSummary = {
-      ...SAMPLE_PLAN,
-      id: 2,
-      start_date: "2026-08-01",
-    };
+    listPlans([WEEK, SAMPLE_PLAN]);
+    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+
+    const menu = await screen.findByLabelText("Options for From Dec 3");
+    const panel = menu.closest("details")!;
+    expect(within(panel).getByRole("button", { name: "Repeat" })).toHaveClass(ui.menuItem);
+    expect(within(panel).getByLabelText("Start date")).toHaveValue("2026-12-03");
+    expect(within(panel).getByRole("button", { name: "Delete" })).toHaveClass(styles.danger);
+    // An unscheduled plan's date field starts empty.
+    const other = screen.getByLabelText(/^Options for Made Mar 10, 2026/).closest("details")!;
+    expect(within(other).getByLabelText("Start date")).toHaveValue("");
+  });
+
+  it("reschedules a plan from its menu (PATCH)", async () => {
+    loginUser();
     mockedAuthFetch.mockImplementation((_url: string, opts?: { method?: string }) => {
       if (opts?.method === "PATCH")
         return Promise.resolve({
           ok: true,
           status: 200,
-          json: () => Promise.resolve({ plan_id: 2, start_date: "2026-08-20" }),
+          json: () => Promise.resolve({ plan_id: 2, start_date: "2026-12-20" }),
         });
-      return Promise.resolve({ ok: true, json: () => Promise.resolve([scheduled]) });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve([WEEK]) });
     });
 
     render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
 
-    const input = await screen.findByLabelText(/reschedule plan 2/i);
-    fireEvent.change(input, { target: { value: "2026-08-20" } });
+    const input = within((await screen.findByLabelText("Options for From Dec 3")).closest("details")!).getByLabelText(
+      "Start date",
+    );
+    fireEvent.change(input, { target: { value: "2026-12-20" } });
 
     await waitFor(() =>
       expect(mockedAuthFetch).toHaveBeenCalledWith("/plan/2", {
         method: "PATCH",
-        body: JSON.stringify({ start_date: "2026-08-20" }),
+        body: JSON.stringify({ start_date: "2026-12-20" }),
       }),
     );
   });
 
-  it("stacks each plan into two rows on mobile so the actions don't clip", async () => {
+  it("names the screen in a heading, which a phone keeps for screen readers", async () => {
     loginUser();
+    listPlans([SAMPLE_PLAN]);
+    const { unmount } = render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    expect(await screen.findByRole("heading", { level: 2, name: "My Plans" })).not.toHaveClass(ui.srOnly);
+    unmount();
+
+    // The phone's section switch already says "Meal plans" above it.
     setMobileViewport(true);
-    mockedAuthFetch.mockResolvedValueOnce({
-      ok: true,
-      json: () => Promise.resolve([SAMPLE_PLAN]),
-    });
-
+    listPlans([SAMPLE_PLAN]);
     render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
-    await waitFor(() =>
-      expect(screen.getByText(/2d \/ 3 meals \/ 2p/)).toBeInTheDocument(),
-    );
-
-    // The row card (info block over the action buttons) stacks vertically on
-    // mobile instead of a single overflowing row.
-    const infoBlock = screen.getByText(/2d \/ 3 meals \/ 2p/).closest("div");
-    const rowCard = infoBlock?.parentElement;
-    expect(rowCard?.style.flexDirection).toBe("column");
-    // Both actions still present and reachable.
-    expect(screen.getByRole("button", { name: /open/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /delete/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "My Plans" })).toHaveClass(ui.srOnly);
   });
 
-  it("calls onOpenPlan when Open button clicked", async () => {
+  it("opens the plan when its card is clicked", async () => {
     loginUser();
     const onOpenPlan = vi.fn();
-
-    // First call: list plans
-    mockedAuthFetch.mockResolvedValueOnce({
-      ok: true,
-      json: () => Promise.resolve([SAMPLE_PLAN]),
-    });
+    listPlans([SAMPLE_PLAN]);
 
     render(<PlanCatalog onOpenPlan={onOpenPlan} />, { wrapper: createWrapper() });
 
-    await waitFor(() => {
-      expect(screen.getByText("Open")).toBeInTheDocument();
-    });
-
-    // Second call: load plan detail (uses fetchPlan, not authFetch)
+    // The detail comes from fetchPlan, not authFetch.
     const planDetail = { plan_id: 1, days: [], shopping_list: [] };
     mockedFetchPlan.mockResolvedValueOnce(planDetail);
 
     const user = userEvent.setup();
-    await user.click(screen.getByText("Open"));
+    await user.click(await screen.findByRole("button", { name: SAMPLE }));
 
     await waitFor(() => {
       expect(onOpenPlan).toHaveBeenCalledWith(planDetail, SAMPLE_PLAN);
     });
   });
 
+  it("opens once however often the card is clicked, and keeps the focus on it meanwhile", async () => {
+    loginUser();
+    listPlans([SAMPLE_PLAN]);
+    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+
+    let finish: (v: unknown) => void = () => {};
+    mockedFetchPlan.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const user = userEvent.setup();
+    const open = await screen.findByRole("button", { name: SAMPLE });
+    await user.click(open);
+    await user.click(open);
+
+    expect(mockedFetchPlan).toHaveBeenCalledOnce();
+    expect(open).toHaveAttribute("aria-busy", "true");
+    expect(open).toHaveTextContent(/Loading\.\.\.$/);
+    expect(open).toHaveFocus();
+    finish({ plan_id: 1, days: [], shopping_list: [] });
+    await waitFor(() => expect(open).toHaveAttribute("aria-busy", "false"));
+  });
+
   it("shows delete confirmation dialog on Delete click", async () => {
     loginUser();
-    mockedAuthFetch.mockResolvedValueOnce({
-      ok: true,
-      json: () => Promise.resolve([SAMPLE_PLAN]),
-    });
+    listPlans([SAMPLE_PLAN]);
 
     render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
 
@@ -267,10 +296,7 @@ describe("PlanCatalog", () => {
     ["finished", false],
   ] as const)("says deleting returns the food only when there is some (%s)", async (status, notes) => {
     loginUser();
-    mockedAuthFetch.mockResolvedValueOnce({
-      ok: true,
-      json: () => Promise.resolve([{ ...SAMPLE_PLAN, status }]),
-    });
+    listPlans([{ ...SAMPLE_PLAN, status }]);
 
     render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
     await waitFor(() => {
@@ -292,10 +318,7 @@ describe("PlanCatalog", () => {
   it("translates the delete note (the dialog is behind a click, so no other Czech test sees it)", async () => {
     loginUser();
     useLocaleStore.setState({ locale: "cs", explicit: true });
-    mockedAuthFetch.mockResolvedValueOnce({
-      ok: true,
-      json: () => Promise.resolve([{ ...SAMPLE_PLAN, status: "active" }]),
-    });
+    listPlans([{ ...SAMPLE_PLAN, status: "active" }]);
 
     render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
     await waitFor(() => {
@@ -310,10 +333,7 @@ describe("PlanCatalog", () => {
 
   it("cancels delete on Cancel click", async () => {
     loginUser();
-    mockedAuthFetch.mockResolvedValueOnce({
-      ok: true,
-      json: () => Promise.resolve([SAMPLE_PLAN]),
-    });
+    listPlans([SAMPLE_PLAN]);
 
     render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
 
@@ -332,10 +352,7 @@ describe("PlanCatalog", () => {
 
   it("fires the delete mutation when the dialog is confirmed", async () => {
     loginUser();
-    mockedAuthFetch.mockResolvedValueOnce({
-      ok: true,
-      json: () => Promise.resolve([SAMPLE_PLAN]),
-    });
+    listPlans([SAMPLE_PLAN]);
     // DELETE /plan/{id}
     mockedAuthFetch.mockResolvedValueOnce({
       ok: true,
@@ -343,10 +360,7 @@ describe("PlanCatalog", () => {
       json: () => Promise.resolve({}),
     });
     // Refetch after delete (empty list)
-    mockedAuthFetch.mockResolvedValueOnce({
-      ok: true,
-      json: () => Promise.resolve([]),
-    });
+    listPlans([]);
 
     render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
 
@@ -367,72 +381,26 @@ describe("PlanCatalog", () => {
     });
   });
 
-  it("shows inline error when opening a plan fails", async () => {
+  it("shows an alert, in the brand's alert style, when opening a plan fails", async () => {
     // Previously the failure was swallowed into console.error only; the user
-    // clicked Open, nothing happened, no feedback.
+    // clicked Open, nothing happened, no feedback. Its colours are tokens, so
+    // the CSS guard (test/cssModules.ts) checks them in both schemes.
     loginUser();
-    mockedAuthFetch.mockResolvedValueOnce({
-      ok: true,
-      json: () => Promise.resolve([SAMPLE_PLAN]),
-    });
-
-    // Suppress console.error — the handler still logs, we just don't want
-    // the spew in test output.
+    listPlans([SAMPLE_PLAN]);
     vi.spyOn(console, "error").mockImplementation(() => {});
 
     const onOpenPlan = vi.fn();
     render(<PlanCatalog onOpenPlan={onOpenPlan} />, { wrapper: createWrapper() });
 
-    await waitFor(() => {
-      expect(screen.getByText("Open")).toBeInTheDocument();
-    });
-
     mockedFetchPlan.mockRejectedValueOnce(new Error("Failed to load plan: 500"));
 
     const user = userEvent.setup();
-    await user.click(screen.getByText("Open"));
+    await user.click(await screen.findByRole("button", { name: SAMPLE }));
 
     const banner = await screen.findByRole("alert");
     expect(banner.textContent).toBe("Couldn't open that plan. Please try again.");
+    expect(banner).toHaveClass(ui.alert);
     expect(onOpenPlan).not.toHaveBeenCalled();
-  });
-});
-
-describe("PlanCatalog alert colour follows the OS colour scheme", () => {
-  // These alerts render ABOVE the plan cards, so they sit on the adaptive page
-  // background rather than the cards' pinned #f9f9f9. #b91c1c was 2.40:1 there
-  // in dark mode. jsdom computes no ratios — those are pinned in
-  // test/contrast.test.ts — so this asserts the branch.
-  const rgb = (hex: string) => {
-    const i = parseInt(hex.slice(1), 16);
-    return `rgb(${(i >> 16) & 255}, ${(i >> 8) & 255}, ${i & 255})`;
-  };
-
-  async function renderOpenFailure(scheme: "light" | "dark") {
-    setColorScheme(scheme);
-    loginUser();
-    mockedAuthFetch.mockResolvedValueOnce({
-      ok: true,
-      json: () => Promise.resolve([SAMPLE_PLAN]),
-    });
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
-    await waitFor(() => expect(screen.getByText("Open")).toBeInTheDocument());
-    mockedFetchPlan.mockRejectedValueOnce(new Error("boom"));
-    await userEvent.setup().click(screen.getByText("Open"));
-    return await screen.findByRole("alert");
-  }
-
-  it("uses the light-surface red when the OS asks for light", async () => {
-    const alert = await renderOpenFailure("light");
-    expect(alert.style.color).toBe(rgb(PAGE_TEXT.error.light));
-  });
-
-  it("uses the dark-surface red when the OS asks for dark", async () => {
-    const alert = await renderOpenFailure("dark");
-    expect(alert.style.color).toBe(rgb(PAGE_TEXT.error.dark));
-    // The two must actually differ, or the test would pass on a hardcoded hex.
-    expect(PAGE_TEXT.error.dark).not.toBe(PAGE_TEXT.error.light);
   });
 });
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import {
@@ -13,28 +13,23 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { EaterPicker } from "./EaterPicker";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { useEaterChoice } from "../hooks/useEaterChoice";
-import { MUTED_PAGE_TEXT, PAGE_TEXT } from "../constants/theme";
-import { usePrefersDark } from "../hooks/usePrefersDark";
-import type { MealPlanResponse, MealPlanSummary, PlanStatus } from "../types";
+import { Menu } from "./Menu";
+import type { MealPlanResponse, MealPlanSummary } from "../types";
 import { useI18n } from "../i18n";
 import { localeTags } from "../i18n/localeFormat";
-
-const STATUS_COLORS: Record<PlanStatus, { bg: string; text: string }> = {
-  planned: { bg: "#e2e8f0", text: "#475569" },
-  active: { bg: "#dbeafe", text: "#1d4ed8" },
-  cooked: { bg: "#dcfce7", text: "#166534" }, // 6.49:1 (was #16a34a, 3.00:1)
-  finished: { bg: "#f3e8ff", text: "#7c3aed" },
-};
+import { dayShortParts } from "../utils/planDates";
+import ui from "../theme/ui.module.css";
+import styles from "./PlanCatalog.module.css";
 
 interface PlanCatalogProps {
   onOpenPlan: (plan: MealPlanResponse, summary: MealPlanSummary) => void;
 }
 
 export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
-  const { t, locale } = useI18n();
+  const { t, tn, locale } = useI18n();
   const { userId, healthConsent } = useAuth();
   const isMobile = useIsMobile();
-  const scheme = usePrefersDark() ? "dark" : "light";
+  const baseId = useId();
   const { data: plans, isLoading } = usePlanList(userId);
   const deleteMutation = useDeletePlan();
   const rescheduleMutation = useReschedulePlan();
@@ -44,7 +39,6 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
   // Your own saved data needs your consent while you are eating, as in the
   // planner; the server refuses the repeat without it.
   const repeatNeedsConsent = eaterChoice.youNeedConsent && !healthConsent;
-  const [expanded, setExpanded] = useState(true);
   const [loadingPlanId, setLoadingPlanId] = useState<number | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
@@ -145,209 +139,121 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
     });
   };
 
+  // A plan's name is its first day ("From Dec 3"), or the day it was made
+  // when it has no date yet.
+  const cardTitle = (plan: MealPlanSummary) => {
+    const first = dayShortParts(plan.start_date, 0, locale);
+    return first ? t("plans.cardFrom", { date: first.date }) : t("plans.cardMade", { date: formatDate(plan.created_at) });
+  };
+  const cardMeta = (plan: MealPlanSummary) => {
+    const first = dayShortParts(plan.start_date, 0, locale);
+    const last = dayShortParts(plan.start_date, plan.days - 1, locale);
+    return [
+      first && last ? t("plans.range", { from: first.date, to: last.date }) : null,
+      tn("plans.days", plan.days),
+      tn("plans.meals", plan.total_meals),
+      tn("plans.people", plan.people_count),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  };
+
+  const card = (plan: MealPlanSummary) => {
+    const title = cardTitle(plan);
+    const inProgress = plan.status !== "finished";
+    const opening = loadingPlanId === plan.id;
+    return (
+      <li key={plan.id} className={inProgress ? `${styles.card} ${styles.current}` : styles.card}>
+        {/* Not `disabled` while opening: that would drop the focus to <body>. */}
+        <button
+          type="button"
+          onClick={() => loadingPlanId === null && handleOpen(plan)}
+          aria-busy={opening}
+          className={styles.open}
+        >
+          <span className={styles.title}>{title}</span>
+          <span className={styles.meta}>{cardMeta(plan)}</span>
+          <span className={styles.status}>
+            {opening ? t("plans.opening") : t("plans.cooked", { cooked: plan.cooked_meals, total: plan.total_meals })}
+          </span>
+        </button>
+        <div className={styles.menu}>
+          <Menu label={t("plans.menu", { title })}>
+            {/* Repeat copies this plan's meals onto its own start date (the
+                field below), or unscheduled when it has none; the planner is
+                where the copy is dated and confirmed. */}
+            <button
+              type="button"
+              onClick={() => handleRepeat(plan, plan.start_date ?? null)}
+              disabled={repeatingPlanId === plan.id || repeatNeedsConsent}
+              className={ui.menuItem}
+            >
+              {repeatingPlanId === plan.id ? t("plans.repeating") : t("plans.repeat")}
+            </button>
+            {/* Uncontrolled (key + defaultValue) so a successful move remounts
+                on the new server date without snap-back; a failed one resets
+                via the nonce bump. A date input is already YYYY-MM-DD, so no
+                UTC-shifting `new Date(str)` is involved. */}
+            <label className={styles.dateRow}>
+              {t("planner.startDate")}
+              <input
+                key={`${plan.start_date}-${rescheduleNonce}`}
+                type="date"
+                defaultValue={plan.start_date ?? ""}
+                onChange={(e) =>
+                  rescheduleMutation.mutate(
+                    { planId: plan.id, startDate: e.target.value || null },
+                    {
+                      onSuccess: () => setRescheduleError(null),
+                      onError: () => {
+                        setRescheduleError(t("plans.dateFailed"));
+                        setRescheduleNonce((n) => n + 1);
+                      },
+                    },
+                  )
+                }
+              />
+            </label>
+            <button type="button" onClick={() => setConfirmDeleteId(plan.id)} className={`${ui.menuItem} ${styles.danger}`}>
+              {t("plans.delete")}
+            </button>
+          </Menu>
+        </div>
+      </li>
+    );
+  };
+
+  const group = (key: "inProgress" | "finished", list: MealPlanSummary[]) =>
+    list.length > 0 && (
+      <section aria-labelledby={`${baseId}-${key}`} className={styles.group}>
+        <h3 id={`${baseId}-${key}`} className={ui.eyebrow}>
+          {t(`plans.${key}`)}
+        </h3>
+        <ul className={styles.list}>{list.map(card)}</ul>
+      </section>
+    );
+
   return (
-    <section style={{ marginBottom: "2rem", borderTop: "2px solid #eee", paddingTop: "1.5rem" }}>
-      <div
-        style={{ display: "flex", alignItems: "center", gap: "0.5rem", cursor: "pointer", userSelect: "none" }}
-        onClick={() => setExpanded(!expanded)}
-      >
-        {/* Adaptive page background \u2014 see the same fix in Fridge's header.
-            #888 was 4.38:1 dark / 3.54:1 light, under AA in both. */}
-        <span style={{ ...MUTED_PAGE_TEXT, fontSize: "0.9rem" }}>{expanded ? "\u25BC" : "\u25B6"}</span>
-        <h2 style={{ margin: 0 }}>{t("plans.title")}</h2>
-        {plans && plans.length > 0 && (
-          <span style={{ ...MUTED_PAGE_TEXT, fontSize: "0.85rem" }}>({plans.length})</span>
-        )}
-      </div>
+    <section aria-labelledby={`${baseId}-title`} className={styles.catalog}>
+      {/* On a phone the section switch above already names the screen. */}
+      <h2 id={`${baseId}-title`} className={isMobile ? ui.srOnly : styles.heading}>
+        {t("plans.title")}
+      </h2>
+      {isLoading && <p className={styles.muted}>{t("plans.loading")}</p>}
+      {openError && <p role="alert" className={ui.alert}>{openError}</p>}
+      {rescheduleError && <p role="alert" className={ui.alert}>{rescheduleError}</p>}
+      {repeatError && <p role="alert" className={ui.alert}>{repeatError}</p>}
+      {plans && plans.length === 0 && <p className={styles.muted}>{t("plans.empty")}</p>}
 
-      {expanded && (
-        <div style={{ marginTop: "1rem" }}>
-          {isLoading && <p style={MUTED_PAGE_TEXT}>{t("plans.loading")}</p>}
-
-          {/* Both alerts sit on the ADAPTIVE page background — the plan cards
-              below pin #f9f9f9, but these render above them. #b91c1c was
-              2.40:1 in dark mode. The #555 spans inside the cards further down
-              are correct as-is: those DO have a pinned light surface. */}
-          {openError && (
-            <p role="alert" style={{ color: PAGE_TEXT.error[scheme], fontSize: "0.9rem", marginTop: 0 }}>
-              {openError}
-            </p>
-          )}
-          {rescheduleError && (
-            <p role="alert" style={{ color: PAGE_TEXT.error[scheme], fontSize: "0.9rem", marginTop: 0 }}>
-              {rescheduleError}
-            </p>
-          )}
-          {repeatError && (
-            <p role="alert" style={{ color: PAGE_TEXT.error[scheme], fontSize: "0.9rem", marginTop: 0 }}>
-              {repeatError}
-            </p>
-          )}
-
-          {plans && plans.length === 0 && (
-            <p style={{ ...MUTED_PAGE_TEXT, fontSize: "0.9rem" }}>
-              {t("plans.empty")}
-            </p>
-          )}
-
-          {plans && plans.length > 0 && (
-            <div style={{ marginBottom: "0.75rem" }}>
-              <EaterPicker choice={eaterChoice} purpose="repeat" />
-              <HealthConsentCheckbox active={eaterChoice.youNeedConsent} id="health-consent-repeat" />
-            </div>
-          )}
-
-          {plans && plans.length > 0 && (
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-              {plans.map((plan: MealPlanSummary) => {
-                const colors = STATUS_COLORS[plan.status];
-                return (
-                  <div
-                    key={plan.id}
-                    style={{
-                      display: "flex",
-                      // Mobile: stack the info over the actions (a single row is
-                      // too wide for a phone and the Delete button gets clipped).
-                      flexDirection: isMobile ? "column" : "row",
-                      alignItems: isMobile ? "stretch" : "center",
-                      justifyContent: "space-between",
-                      gap: isMobile ? "0.6rem" : undefined,
-                      padding: "0.75rem 1rem",
-                      backgroundColor: "#f9f9f9",
-                      border: "1px solid #e5e7eb",
-                      borderRadius: "6px",
-                      fontSize: "0.9rem",
-                    }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", gap: isMobile ? "0.5rem 1rem" : "1rem", flexWrap: "wrap", flex: 1 }}>
-                      <span style={{ color: "#555", minWidth: "90px" }}>
-                        {formatDate(plan.created_at)}
-                      </span>
-                      {/* Explicit dark color: the card bg is a fixed light
-                          (#f9f9f9), so inheriting the scheme's text color would
-                          render white-on-light in dark mode. */}
-                      <span style={{ color: "#333" }}>
-                        {t("plans.summary", {
-                          days: plan.days,
-                          meals: plan.meals_per_day,
-                          people: plan.people_count,
-                        })}
-                      </span>
-                      {/* Editable schedule date — reschedule (or clear) any plan
-                          right here, not only inside the calendar. Uncontrolled
-                          (key + defaultValue) so a successful move remounts on the
-                          new server date without snap-back; a failed one resets via
-                          the nonce bump. A date input is already YYYY-MM-DD, so no
-                          UTC-shifting `new Date(str)` is involved. */}
-                      <label style={{ color: "#555", display: "flex", alignItems: "center", gap: "0.25rem", fontSize: "0.85rem" }}>
-                        <span aria-hidden>📅</span>
-                        <input
-                          key={`${plan.start_date}-${rescheduleNonce}`}
-                          type="date"
-                          aria-label={`Reschedule plan ${plan.id}`}
-                          defaultValue={plan.start_date ?? ""}
-                          onChange={(e) =>
-                            rescheduleMutation.mutate(
-                              { planId: plan.id, startDate: e.target.value || null },
-                              {
-                                onSuccess: () => setRescheduleError(null),
-                                onError: () => {
-                                  setRescheduleError(
-                                    t("plans.dateFailed"),
-                                  );
-                                  setRescheduleNonce((n) => n + 1);
-                                },
-                              },
-                            )
-                          }
-                          style={{ padding: "0.15rem 0.3rem", fontSize: "0.8rem" }}
-                        />
-                      </label>
-                      <span
-                        style={{
-                          padding: "0.15rem 0.5rem",
-                          borderRadius: "12px",
-                          fontSize: "0.8rem",
-                          fontWeight: 600,
-                          backgroundColor: colors.bg,
-                          color: colors.text,
-                        }}
-                      >
-                        {t("plans.statusCount", {
-                          status: t(`planStatus.${plan.status}` as const),
-                          cooked: plan.cooked_meals,
-                          total: plan.total_meals,
-                        })}
-                      </span>
-                    </div>
-
-                    <div style={{ display: "flex", gap: "0.5rem" }}>
-                      <button
-                        onClick={() => handleOpen(plan)}
-                        disabled={loadingPlanId === plan.id}
-                        style={{
-                          flex: isMobile ? 1 : undefined,
-                          padding: "0.3rem 0.8rem",
-                          fontSize: "0.85rem",
-                          backgroundColor: "#2563eb", // 5.17:1 with #fff (was #4a90d9, 3.34:1)
-                          color: "#fff",
-                          border: "none",
-                          borderRadius: "4px",
-                          cursor: "pointer",
-                        }}
-                      >
-                        {loadingPlanId === plan.id ? t("plans.opening") : t("plans.open")}
-                      </button>
-
-                      {/* Repeat copies this plan's meals onto the date in the
-                          field above — the one the card already has, rather
-                          than a second date picker. Passing null (no date set)
-                          is legitimate: the copy is simply unscheduled, and the
-                          planner is where the user dates and confirms it.
-                          Colours are the existing secondary-button pair from
-                          the same card, not new ones. */}
-                      <button
-                        onClick={() => handleRepeat(plan, plan.start_date ?? null)}
-                        disabled={repeatingPlanId === plan.id || repeatNeedsConsent}
-                        style={{
-                          flex: isMobile ? 1 : undefined,
-                          padding: "0.3rem 0.8rem",
-                          fontSize: "0.85rem",
-                          backgroundColor: "#e2e8f0",
-                          color: "#475569", // 7.06:1 on #e2e8f0 — the STATUS_COLORS.planned pair
-                          border: "none",
-                          borderRadius: "4px",
-                          cursor: "pointer",
-                        }}
-                      >
-                        {repeatingPlanId === plan.id
-                          ? t("plans.repeating")
-                          : t("plans.repeat")}
-                      </button>
-
-                      <button
-                        onClick={() => setConfirmDeleteId(plan.id)}
-                        style={{
-                          flex: isMobile ? 1 : undefined,
-                          padding: "0.3rem 0.8rem",
-                          fontSize: "0.85rem",
-                          backgroundColor: "#fee2e2",
-                          color: "#b91c1c", // 5.30:1 on #fee2e2 (was #dc2626, 3.95:1)
-                          border: "none",
-                          borderRadius: "4px",
-                          cursor: "pointer",
-                        }}
-                      >
-                        {t("plans.delete")}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+      {plans && plans.length > 0 && (
+        <div>
+          <EaterPicker choice={eaterChoice} purpose="repeat" />
+          <HealthConsentCheckbox active={eaterChoice.youNeedConsent} id="health-consent-repeat" />
         </div>
       )}
+
+      {group("inProgress", plans?.filter((p) => p.status !== "finished") ?? [])}
+      {group("finished", plans?.filter((p) => p.status === "finished") ?? [])}
 
       {planPendingDelete && (
         <ConfirmDialog
