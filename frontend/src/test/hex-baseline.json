@@ -11,7 +11,7 @@
   "components/FeedbackModal.tsx": 13,
   "components/FloatingAlert.tsx": 3,
   "components/ForgotPasswordModal.tsx": 13,
-  "components/Fridge.tsx": 17,
+  "components/Fridge.tsx": 4,
   "components/FridgeItemModal.tsx": 6,
   "components/HealthConsentSettings.tsx": 11,
   "components/HouseholdProfile.tsx": 10,
