@@ -278,7 +278,7 @@ export function FeedbackModal({
                       padding: 0,
                       border: `1px solid ${border}`,
                       borderRadius: 6,
-                      background: "#f3f4f6",
+                      background: "transparent",
                       color: textColor,
                       cursor: pictureLarge ? "zoom-out" : "zoom-in",
                     }}
