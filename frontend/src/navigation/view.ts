@@ -84,6 +84,15 @@ export function cameFrom(): View | null {
   return typeof from === "string" && from in PATHS ? (from as View) : null;
 }
 
+/** Whether a navigation item stands for the screen shown. Calendar and
+ *  cookbook are sections of Plans. A recipe belongs to the screen that opened
+ *  it: the New draft's, else Today's (a deep link too). */
+export function isActive(item: View, view: View): boolean {
+  const screen = view === "recipe" ? (cameFrom() === "new" ? "new" : "today") : view;
+  if (item === "plans") return screen === "plans" || screen === "calendar" || screen === "cookbook";
+  return item === screen;
+}
+
 export function useView(): View {
   return useSyncExternalStore(subscribe, currentView, () => "today");
 }

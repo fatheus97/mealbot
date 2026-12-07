@@ -28,10 +28,32 @@ vi.mock("./components/PlanCatalog", () => ({
   ),
 }));
 vi.mock("./components/MealPlanner", () => ({
-  MealPlanner: (p: { show: string; initialPlan: { plan_id: number } | null }) => (
-    <div>{`PLANNER:${p.show}:${p.initialPlan?.plan_id ?? "none"}`}</div>
+  MealPlanner: (p: {
+    show: string;
+    initialPlan: { plan_id: number } | null;
+    onShownPlan: (planId: number | null) => void;
+  }) => (
+    <>
+      <div>{`PLANNER:${p.show}:${p.initialPlan?.plan_id ?? "none"}`}</div>
+      <button onClick={() => p.onShownPlan(3)}>SHOW_PLAN_3</button>
+    </>
   ),
 }));
+// The sidebar's plans read react-query; the stub shows what MainLayout hands
+// it, and its All plans goes where the real one does.
+vi.mock("./components/nav/SidebarPlans", async () => {
+  const { navigate } = await vi.importActual<typeof import("./navigation/view")>("./navigation/view");
+  return {
+    SidebarPlans: (p: { onOpenPlan: (plan: unknown, summary: unknown) => void; shownPlanId: number | null }) => (
+      <>
+        <button onClick={() => p.onOpenPlan({ plan_id: 5 }, { plan_id: 5 })}>
+          {`SIDEBAR_PLANS:${p.shownPlanId ?? "none"}`}
+        </button>
+        <button onClick={() => navigate("plans")}>All plans</button>
+      </>
+    ),
+  };
+});
 vi.mock("./components/PlanCalendar", () => ({
   PlanCalendar: (p: { onClose: () => void; onOpenPlan: (plan: unknown, summary: unknown) => void }) => (
     <div role="dialog" aria-label="calendar stub">
@@ -177,6 +199,17 @@ describe("MainLayout screens", () => {
     expect(screen.getByText("FRIDGE")).toBeVisible();
   });
 
+  it("the desktop sidebar opens a plan on Today and is told which plan Today shows", () => {
+    window.history.replaceState(null, "", "/app/fridge");
+    render(<App />);
+    fireEvent.click(screen.getByText("SIDEBAR_PLANS:none"));
+    expect(window.location.pathname).toBe("/app");
+    expect(visible("PLANNER:plan:5")).toBeVisible();
+    // The planner reports the confirmed plan it holds, opened or made there.
+    fireEvent.click(screen.getByText("SHOW_PLAN_3"));
+    expect(screen.getByText("SIDEBAR_PLANS:3")).toBeInTheDocument();
+  });
+
   it("opening a plan from the list shows it on Today", () => {
     window.history.replaceState(null, "", "/app/plans");
     render(<App />);
@@ -292,7 +325,7 @@ describe("MainLayout screens", () => {
   it("a calendar opened from Plans closes with one step back, leaving no second Plans entry", async () => {
     window.history.replaceState(null, "", "/app/fridge");
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "Meal plans" }));
+    fireEvent.click(screen.getByRole("button", { name: "All plans" }));
     fireEvent.click(screen.getByRole("button", { name: "Calendar" }));
     fireEvent.click(screen.getByText("CLOSE_CALENDAR"));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "calendar stub" })).not.toBeInTheDocument());

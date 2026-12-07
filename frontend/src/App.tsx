@@ -34,6 +34,7 @@ import {
   TopBar,
   Wordmark,
 } from "./components/nav/Navigation";
+import { SidebarPlans } from "./components/nav/SidebarPlans";
 import { cameFrom, currentView, navigate, useView, type View } from "./navigation/view";
 import { T } from "./theme/tokens";
 import ui from "./theme/ui.module.css";
@@ -75,6 +76,9 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   // single user session — see AuthRoot below for the userId-keyed remount that
   // discards them on logout/login transitions.
   const [openedPlan, setOpenedPlan] = useState<OpenedPlan | null>(null);
+  // The confirmed plan the planner holds, opened or made here: the sidebar
+  // marks it while Today shows it.
+  const [shownPlanId, setShownPlanId] = useState<number | null>(null);
   // Start fresh lives here, not in Fridge, so every entry point (the Fridge
   // button, RestockPrompt, and onboarding) opens the same dialog.
   const [restockOpen, setRestockOpen] = useState(false);
@@ -140,6 +144,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
           initialPlan={openedPlan?.plan ?? null}
           initialSummary={openedPlan?.summary}
           onExitPlan={() => setOpenedPlan(null)}
+          onShownPlan={setShownPlanId}
           show={view === "today" || view === "recipe" ? "plan" : view === "shopping" ? "shopping" : "all"}
           empty={<EmptyScreen text={t(view === "shopping" ? "nav.shoppingEmpty" : "nav.todayEmpty")} />}
         />
@@ -186,7 +191,12 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       {isMobile ? (
         view !== "recipe" && <TopBar view={view} onOpenAdmin={onOpenAdmin} />
       ) : (
-        <Sidebar view={view} top={DEMO_BANNER_HEIGHT} onOpenAdmin={onOpenAdmin} />
+        <Sidebar
+          view={view}
+          top={DEMO_BANNER_HEIGHT}
+          plans={<SidebarPlans onOpenPlan={openPlan} shownPlanId={shownPlanId} />}
+          onOpenAdmin={onOpenAdmin}
+        />
       )}
       <main style={isMobile ? undefined : { minWidth: 0, maxWidth: 960, padding: "2rem 2rem 3rem" }}>{screens}</main>
       {isMobile && view !== "recipe" && <TabBar view={view} />}

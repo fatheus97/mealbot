@@ -1140,7 +1140,11 @@ describe('MealPlanner', () => {
     });
 
     const user = userEvent.setup();
-    render(<MealPlanner />, { wrapper: createWrapper() });
+    // The sidebar marks the plan the planner holds once it is confirmed: a
+    // draft is not among the listed plans.
+    const shown = vi.fn();
+    render(<MealPlanner onShownPlan={shown} />, { wrapper: createWrapper() });
+    expect(shown).toHaveBeenLastCalledWith(null);
 
     // Earlier tests in this file end with mode=cook_now (persisted in
     // zustand) so the Plan Ahead form isn't rendered on mount. Click the
@@ -1149,6 +1153,7 @@ describe('MealPlanner', () => {
 
     await user.click(screen.getByRole('button', { name: /generate plan/i }));
     await waitFor(() => expect(screen.getByText('Egg Scramble')).toBeInTheDocument());
+    expect(shown).toHaveBeenLastCalledWith(null);
 
     // Pre-confirm: no Un-confirm button.
     expect(screen.queryByRole('button', { name: /un-confirm/i })).not.toBeInTheDocument();
@@ -1157,6 +1162,7 @@ describe('MealPlanner', () => {
 
     // Post-confirm: Un-confirm appears.
     const unconfirmBtn = await screen.findByRole('button', { name: /un-confirm$/i });
+    expect(shown).toHaveBeenLastCalledWith(55);
     await user.click(unconfirmBtn);
 
     await waitFor(() => {
@@ -1167,6 +1173,15 @@ describe('MealPlanner', () => {
     await waitFor(() => {
       expect(screen.getByText(/^Draft to approve/)).toBeInTheDocument();
     });
+    expect(shown).toHaveBeenLastCalledWith(null);
+  });
+
+  it('tells the sidebar the plan it was opened on', () => {
+    loginUser();
+    const shown = vi.fn();
+    const initialPlan = { plan_id: 99, start_date: null, days: [], shopping_list: [] };
+    render(<MealPlanner initialPlan={initialPlan} onShownPlan={shown} />, { wrapper: createWrapper() });
+    expect(shown).toHaveBeenLastCalledWith(99);
   });
 
   it('holds Confirm and Un-confirm while a recipe edit is open, so the typed text survives', async () => {
