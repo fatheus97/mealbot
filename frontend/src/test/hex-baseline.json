@@ -9,7 +9,7 @@
   "components/ErrorBoundary.tsx": 2,
   "components/ExpiredReviewDialog.tsx": 6,
   "components/FavoriteHeart.tsx": 2,
-  "components/FeedbackModal.tsx": 10,
+  "components/FeedbackModal.tsx": 13,
   "components/FloatingAlert.tsx": 3,
   "components/ForgotPasswordModal.tsx": 13,
   "components/Fridge.tsx": 17,
@@ -43,5 +43,7 @@
   "components/recipe/CookMode.tsx": 34,
   "components/recipe/CookTemperatures.tsx": 1,
   "components/recipe/FloatingTimers.tsx": 8,
-  "constants/theme.ts": 4
+  "constants/theme.ts": 4,
+  "feedback/FeedbackWidget.tsx": 3,
+  "feedback/PickLayer.tsx": 6
 }

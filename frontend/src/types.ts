@@ -473,6 +473,8 @@ export interface AuthLoginResponse {
   // asks, and the server's 403 is the backstop either way.
   health_consent?: boolean;
   health_consent_at?: string | null;
+  /** Whether the feedback widget shows (server: feedback on and the user in FEEDBACK_AUDIENCE). */
+  can_send_feedback?: boolean;
 }
 
 /** A legal change the user has not accepted yet (server: UserRead.terms_update).
@@ -537,6 +539,8 @@ export interface AuthState {
   cancelAtPeriodEnd: boolean;
   isSubscribed: boolean;
   isComped: boolean;
+  /** Show the feedback widget (server-computed, see UserRead.can_send_feedback). */
+  canSendFeedback: boolean;
   // False only once the profile has resolved AND says unconfirmed — defaults
   // true so a slow /users call never flashes a "confirm your email" nag at
   // someone who already has.
@@ -890,6 +894,33 @@ export type FeedbackKind = "bug" | "feature" | "other";
 /** Content types the backend accepts for a feedback screenshot (FeedbackCreate). */
 export type FeedbackScreenshotContentType = "image/png" | "image/jpeg";
 
+/** What the reporter pointed at (backend FeedbackElement). */
+export interface FeedbackElement {
+  tag: string;
+  description: string;
+  selector: string;
+}
+
+/** The picked rectangle, CSS px of the viewport (backend FeedbackArea). */
+export interface FeedbackArea {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Where on the screen a report was made (backend FeedbackContext). */
+export interface FeedbackContext {
+  heading: string | null;
+  element: FeedbackElement | null;
+  area: FeedbackArea | null;
+  viewport_width: number;
+  viewport_height: number;
+  language: "en" | "cs";
+  app_version?: string | null;
+  errors: string[];
+}
+
 /** Body for POST /feedback (authenticated). `page` is optional client context.
  *  The screenshot pair is both-or-neither — the backend 422s a mismatch. */
 export interface FeedbackCreateRequest {
@@ -898,6 +929,7 @@ export interface FeedbackCreateRequest {
   page?: string | null;
   screenshot_base64?: string | null;
   screenshot_content_type?: FeedbackScreenshotContentType | null;
+  context?: FeedbackContext | null;
 }
 
 export interface FeedbackSubmitResponse {
@@ -955,6 +987,8 @@ export interface AdminFeedbackDetail {
   page: string | null;
   screenshot_base64: string | null;
   screenshot_content_type: string | null;
+  /** Where on the screen it was sent from; null for reports before the widget. */
+  context?: FeedbackContext | null;
   status: string;
   created_at: string;
   triage_status: string | null;

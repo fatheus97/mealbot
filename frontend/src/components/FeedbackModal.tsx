@@ -1,7 +1,7 @@
 import { type CSSProperties, useRef, useState } from "react";
 import { ModalShell } from "./ModalShell";
 import { useSubmitFeedback } from "../hooks/useServerState";
-import type { FeedbackKind, FeedbackScreenshotContentType } from "../types";
+import type { FeedbackContext, FeedbackKind, FeedbackScreenshotContentType } from "../types";
 import { useI18n, type TranslationKey } from "../i18n";
 
 // Mirror the backend bounds (core.feedback_gate): the client gates the MIN so the
@@ -33,10 +33,19 @@ interface Screenshot {
 export function FeedbackModal({
   onClose,
   page,
+  context,
+  about,
+  onRepick,
 }: {
   onClose: () => void;
   /** Optional coarse context (e.g. "settings") stored with the report. */
   page?: string;
+  /** Where on the screen the report was made (feedback/context.ts). */
+  context?: FeedbackContext;
+  /** What the user pointed at, in words, e.g. 'About: "Lock"'. */
+  about?: string | null;
+  /** Go back to pointing; the typed text is lost, so it shows only before typing. */
+  onRepick?: () => void;
 }) {
   const { t } = useI18n();
   const submit = useSubmitFeedback();
@@ -128,6 +137,7 @@ export function FeedbackModal({
         kind,
         message: message.trim(),
         page: page ?? null,
+        context: context ?? null,
         screenshot_base64: screenshot?.base64 ?? null,
         screenshot_content_type: screenshot?.contentType ?? null,
       },
@@ -160,6 +170,28 @@ export function FeedbackModal({
             <p style={{ margin: "0 0 1rem", fontSize: 13, color: mutedColor }}>
               {t("feedback.intro")}
             </p>
+
+            {about && (
+              <div style={aboutRow}>
+                <span style={{ flex: "1 1 auto", minWidth: 0, overflowWrap: "anywhere" }}>
+                  {about}
+                </span>
+                {/* Hidden, not removed, once there is something to lose: the
+                    row keeps its height, so nothing shifts under the cursor. */}
+                {onRepick && (
+                  <button
+                    type="button"
+                    onClick={onRepick}
+                    style={{
+                      ...linkBtn,
+                      visibility: message.length === 0 && !screenshot ? "visible" : "hidden",
+                    }}
+                  >
+                    {t("feedback.repick")}
+                  </button>
+                )}
+              </div>
+            )}
 
             <label style={labelStyle}>
               {t("feedback.type")}
@@ -340,6 +372,29 @@ const secondaryBtn: CSSProperties = {
   color: textColor,
   cursor: "pointer",
   fontSize: 14,
+};
+
+const aboutRow: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: "0.5rem",
+  margin: "0 0 0.9rem",
+  padding: "0.45rem 0.6rem",
+  borderRadius: 6,
+  background: "#eef2ff",
+  color: "#3730a3",
+  fontSize: 13,
+};
+
+const linkBtn: CSSProperties = {
+  flex: "0 0 auto",
+  padding: "0.2rem 0.4rem",
+  border: "none",
+  background: "transparent",
+  color: "#3730a3",
+  textDecoration: "underline",
+  cursor: "pointer",
+  fontSize: 13,
 };
 
 const bannerStyle: CSSProperties = {
