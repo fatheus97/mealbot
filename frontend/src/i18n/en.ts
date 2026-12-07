@@ -1060,7 +1060,6 @@ export const en = {
   "receipt.qty": "Qty (g)",
   "receipt.expires": "Date",
   "receipt.useSoon": "use soon",
-  "receipt.remove": "Remove",
   "receipt.add": "Add to Fridge",
   "receipt.adding": "Adding...",
   "receipt.added": "Items added to fridge!",

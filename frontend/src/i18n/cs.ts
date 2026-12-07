@@ -971,7 +971,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "receipt.qty": "Množství (g)",
   "receipt.expires": "Datum",
   "receipt.useSoon": "spotřebovat brzy",
-  "receipt.remove": "Odebrat",
   "receipt.add": "Přidat do lednice",
   "receipt.adding": "Přidávám...",
   "receipt.added": "Položky byly přidány do lednice!",

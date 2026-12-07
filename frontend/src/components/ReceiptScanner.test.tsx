@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, screen, waitFor, fireEvent, render } from '@testing-library/react';
+import { act, screen, waitFor, fireEvent, render, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -8,6 +8,16 @@ import { ReceiptScanner } from './ReceiptScanner';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
 import { renderWithProviders, setMobileViewport } from '../test/test-utils';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import styles from './ReceiptScanner.module.css';
+import ui from '../theme/ui.module.css';
+
+const sheet = readFileSync(resolve(process.cwd(), 'src/components/ReceiptScanner.module.css'), 'utf8');
+const moduleRule = (selector: string) => {
+  const at = sheet.indexOf(`${selector} {`);
+  return at < 0 ? '' : sheet.slice(at, sheet.indexOf('}', at));
+};
 
 vi.mock('../api', () => ({
   authFetch: vi.fn(),
@@ -232,9 +242,8 @@ describe('ReceiptScanner', () => {
       expect(screen.getByDisplayValue('rice')).toBeInTheDocument();
     });
 
-    // New items should show "(new)"
-    expect(screen.getByText(/500g \(new\)/)).toBeInTheDocument();
-    expect(screen.getByText(/1000g \(new\)/)).toBeInTheDocument();
+    // Neither is in the fridge yet.
+    expect(screen.getAllByText('New item')).toHaveLength(2);
 
     // Should show Add to Fridge and Cancel buttons
     expect(screen.getByRole('button', { name: /add to fridge/i })).toBeInTheDocument();
@@ -269,7 +278,7 @@ describe('ReceiptScanner', () => {
     expect(screen.getByRole('tooltip')).toHaveTextContent(/not read from the package/i);
   });
 
-  it('renders review items as cards (not a table) on mobile, edits still flow', async () => {
+  it('renders one list on a phone too, a label over each field, and edits still flow', async () => {
     setMobileViewport(true);
     mockedScanReceipt.mockResolvedValue({
       generation_id: 7,
@@ -286,17 +295,17 @@ describe('ReceiptScanner', () => {
       expect(screen.getByDisplayValue('chicken breast')).toBeInTheDocument(),
     );
 
-    // Mobile branch: the 7-col editable table becomes labelled cards.
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(screen.getByLabelText(/item 1 name/i)).toBeInTheDocument();
+    const name = screen.getByLabelText(/item 1 name/i);
+    expect(name.closest('li')).toHaveClass(styles.card);
+    // The field's own label shows over it on a phone (the desktop has column labels).
+    expect(within(name.closest('li')!).getByText('Qty (g)')).toHaveClass(styles.fieldLabel);
     const qty = screen.getByLabelText(/item 1 quantity/i);
-    // Edits still flow through the same updateReviewItem handler + qty validation.
     await user.clear(qty);
+    expect(screen.getAllByText('New item')).toHaveLength(1);
     await user.type(qty, '250');
     expect(qty).toHaveValue('250');
-    // Result label recomputes from the edited value (derive() is shared with the
-    // table renderer), and the confirm control is preserved.
-    expect(screen.getByText(/250g \(new\)/)).toBeInTheDocument();
+    expect(screen.getAllByText('New item')).toHaveLength(2);
     expect(screen.getByRole('button', { name: /add to fridge/i })).toBeInTheDocument();
   });
 
@@ -318,10 +327,8 @@ describe('ReceiptScanner', () => {
     const input = screen.getByLabelText(/select receipt image/i);
     await user.upload(input, createFile());
 
-    await waitFor(() => {
-      // Should show "+500 → 700g" for existing item
-      expect(screen.getByText(/\+500 → 700g/)).toBeInTheDocument();
-    });
+    // What the fridge will hold once this is added.
+    expect(await screen.findByText('Fridge will hold 700 g')).toHaveClass(styles.result);
   });
 
   it('calls merge on confirm and shows success', async () => {
@@ -1147,5 +1154,136 @@ describe('ReceiptScanner', () => {
 
       await waitFor(() => expect(mockedScanReceipt).toHaveBeenCalledTimes(1));
     });
+  });
+});
+
+describe('ReceiptScanner in the new look', () => {
+  beforeEach(() => {
+    useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
+  });
+
+  const item = (name: string, extra: Record<string, unknown> = {}) => ({
+    name, quantity_grams: 500, need_to_use: false, item_type: 'ingredient' as const, ...extra,
+  });
+
+  async function scanOnce(user: ReturnType<typeof userEvent.setup>, first: string) {
+    await user.upload(screen.getByLabelText(/select receipt image/i), createFile());
+    await screen.findByDisplayValue(first);
+  }
+
+  it('asks the source with two choices in one row, the chosen in ink', () => {
+    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    const group = screen.getByRole('radiogroup', { name: 'What are you scanning?' });
+    expect(group).toHaveClass(styles.segmented);
+    const receipt = within(group).getByRole('radio', { name: 'Receipt' });
+    expect(receipt).toBeChecked();
+    // A native radio under its label, so arrow keys move between them.
+    expect(receipt).toHaveClass(ui.srOnly);
+    expect(receipt.closest('label')).toHaveClass(styles.choice);
+    expect(moduleRule('.choice:has(:checked)')).toMatch(/background: var\(--fg\);\s*color: var\(--bg\);/);
+    expect(sheet).toMatch(/\.choice:has\(:focus-visible\),\s*\.file:has\(:focus-visible\) \{\s*outline: 2px solid var\(--fg\);/);
+  });
+
+  it('offers the camera and the file as two buttons, the file input inside its label', () => {
+    mockCamera('granted');
+    try {
+      renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+      expect(screen.getByRole('button', { name: 'Take photo' })).toHaveClass(ui.secondary);
+      const file = screen.getByLabelText('Select receipt image or PDF');
+      expect(file).toHaveClass(ui.srOnly);
+      expect(file.closest('label')).toHaveClass(ui.secondary, styles.file);
+    } finally {
+      Reflect.deleteProperty(navigator, 'mediaDevices');
+    }
+  });
+
+  it('heads the rows of each scan once the list holds two, never for one', async () => {
+    mockedScanReceipt
+      .mockResolvedValueOnce({ generation_id: 7, items: [item('rice'), item('milk')] })
+      .mockResolvedValueOnce({ generation_id: 8, items: [item('apples')] });
+    const user = userEvent.setup();
+    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    await scanOnce(user, 'rice');
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+
+    await user.click(screen.getByRole('radio', { name: /food photo/i }));
+    await user.upload(screen.getByLabelText(/select a photo of your food/i), createFile('food.jpg'));
+    await screen.findByDisplayValue('apples');
+    expect(screen.getByRole('heading', { name: 'Receipt · 2 items' })).toHaveClass(styles.group);
+    expect(screen.getByRole('heading', { name: 'Food photo · 1 item' })).toHaveClass(styles.group);
+  });
+
+  it('labels the desktop columns once, for sight only, over a grid of rows', async () => {
+    mockedScanReceipt.mockResolvedValue({ generation_id: 7, items: [item('rice')] });
+    const user = userEvent.setup();
+    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    await scanOnce(user, 'rice');
+    const row = screen.getByLabelText('Item 1 name').closest('li')!;
+    expect(row).toHaveClass(styles.row);
+    const head = document.querySelector(`.${styles.head}`)!;
+    expect(head).toHaveAttribute('aria-hidden', 'true');
+    expect(head).toHaveTextContent('IngredientQty (g)DateNeed to use?');
+    // Each field keeps its own name; its label is for screen readers only here.
+    expect(within(row).getByText('Qty (g)')).toHaveClass(ui.srOnly);
+  });
+
+  it("marks the answer that set an opened pack's amount, in ink", async () => {
+    mockedScanReceipt.mockResolvedValue({ generation_id: 4, items: [item('cane sugar', { need_to_use: true, opened: true })] });
+    const user = userEvent.setup();
+    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    await scanOnce(user, 'cane sugar');
+    const half = screen.getByRole('button', { name: 'Item 1: ½ left' });
+    expect(half).toHaveClass(styles.leftChoice);
+    expect(half).toHaveAttribute('aria-pressed', 'false');
+    await user.click(half);
+    expect(half).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Item 1: ¼ left' })).toHaveAttribute('aria-pressed', 'false');
+    expect(moduleRule('.leftChoice[aria-pressed="true"]')).toMatch(/background: var\(--fg\);\s*color: var\(--bg\);/);
+  });
+
+  it.each([true, false])('ends the review with Cancel and Add, stuck to the bottom, tall on a phone (%s)', async (mobile) => {
+    setMobileViewport(mobile);
+    mockedScanReceipt.mockResolvedValue({ generation_id: 7, items: [item('rice')] });
+    const user = userEvent.setup();
+    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    await scanOnce(user, 'rice');
+    const add = screen.getByRole('button', { name: /add to fridge/i });
+    expect(add).toHaveClass(ui.primary, styles.add);
+    expect(add.parentElement).toHaveClass(styles.footer);
+    expect(add.previousElementSibling).toBe(screen.getByRole('button', { name: 'Cancel' }));
+    if (mobile) expect(add).toHaveClass(ui.tall);
+    else expect(add).not.toHaveClass(ui.tall);
+    expect(moduleRule('.footer')).toMatch(/position: sticky;\s*bottom: 0;/);
+  });
+
+  it('names each row’s remove, and flags a twin and a past date in accent', async () => {
+    mockedScanReceipt
+      .mockResolvedValueOnce({ generation_id: 7, items: [item('milk', { expiration_date: '2001-01-01' })] })
+      .mockResolvedValueOnce({ generation_id: 8, items: [item('milk')] });
+    const user = userEvent.setup();
+    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    await scanOnce(user, 'milk');
+    await user.upload(screen.getByLabelText(/select receipt image/i), createFile());
+    await waitFor(() => expect(screen.getAllByDisplayValue('milk')).toHaveLength(2));
+    expect(screen.getByRole('button', { name: 'Remove item 2' })).toHaveClass(styles.remove);
+    expect(screen.getAllByText("Also in another scan. Remove one if it's the same food.")[0]).toHaveClass(styles.twin);
+    expect(screen.getByText('Past its date')).toHaveClass(styles.past);
+  });
+
+  it('heads the scans in Czech with Czech plurals', async () => {
+    useLocaleStore.setState({ locale: 'cs', explicit: true });
+    mockedScanReceipt
+      .mockResolvedValueOnce({ generation_id: 7, items: [item('rýže'), item('mléko'), item('máslo')] })
+      .mockResolvedValueOnce({ generation_id: 8, items: ['a', 'b', 'c', 'd', 'e'].map((n) => item(`jablko ${n}`)) });
+    const user = userEvent.setup();
+    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    await user.upload(screen.getByLabelText(/vyberte obrázek/i), createFile());
+    await screen.findByDisplayValue('rýže');
+    await user.click(screen.getByRole('radio', { name: 'Fotku jídla' }));
+    await user.upload(screen.getByLabelText('Vyberte fotku jídla'), createFile('food.jpg'));
+    await screen.findByDisplayValue('jablko e');
+    expect(screen.getByRole('heading', { name: 'Účtenka · 3 položky' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Fotka jídla · 5 položek' })).toBeInTheDocument();
+    expect(screen.getAllByText('Nová položka')).toHaveLength(8);
   });
 });

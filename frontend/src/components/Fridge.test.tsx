@@ -30,9 +30,11 @@ vi.mock('../api', () => ({
   recordWaste: vi.fn(),
   // The add modal's FoodKeeper lookup; these tests type names the table lacks.
   lookupKeepTime: vi.fn(() => Promise.resolve(null)),
+  scanReceipt: vi.fn(),
+  mergeFridgeItems: vi.fn(),
 }));
 
-import { authFetch, fetchUserProfile, recordWaste } from '../api';
+import { authFetch, fetchUserProfile, mergeFridgeItems, recordWaste, scanReceipt } from '../api';
 
 const mockedAuthFetch = authFetch as ReturnType<typeof vi.fn>;
 const mockedFetchProfile = fetchUserProfile as ReturnType<typeof vi.fn>;
@@ -1579,19 +1581,106 @@ describe('the fridge in the new look', () => {
     expect(onStartRestock).toHaveBeenCalledTimes(1);
   });
 
-  it('ends with Add, tall on a phone, after the scanner', async () => {
+  it('ends with Scan first, in green, and Add, both tall on a phone', async () => {
     setMobileViewport(true);
     await show();
+    const scan = screen.getByRole('button', { name: 'Scan shopping' });
     const add = screen.getByRole('button', { name: 'Add ingredient' });
+    expect(scan).toHaveClass(ui.primary, styles.scan, ui.tall);
     expect(add).toHaveClass(ui.secondary, ui.tall);
-    expect(add.parentElement).toHaveClass(styles.footer);
-    const scanner = screen.getByRole('heading', { name: 'Scan into fridge' });
-    expect(scanner.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(scan.parentElement).toHaveClass(styles.actions);
+    expect(scan.nextElementSibling).toBe(add);
+    expect(scan.closest('.' + styles.footer)).not.toBeNull();
+    // The scanner is no longer on the list: it is the scan screen's.
+    expect(screen.getByRole('heading', { name: 'Scan into fridge', hidden: true })).not.toBeVisible();
   });
 
   it('is not tall on a desktop', async () => {
     await show();
     expect(screen.getByRole('button', { name: 'Add ingredient' })).not.toHaveClass(ui.tall);
+    expect(screen.getByRole('button', { name: 'Scan shopping' })).not.toHaveClass(ui.tall);
+  });
+
+  describe('the scan screen', () => {
+    const mockedScan = scanReceipt as ReturnType<typeof vi.fn>;
+    const mockedMerge = mergeFridgeItems as ReturnType<typeof vi.fn>;
+    const listOf = () => screen.getByRole('heading', { name: 'Fridge', hidden: true }).closest('section')!;
+    const upload = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.upload(screen.getByLabelText('Select receipt image or PDF'), new File(['x'], 'r.jpg', { type: 'image/jpeg' }));
+      await screen.findByDisplayValue('Butter');
+    };
+
+    beforeEach(() => {
+      mockedScan.mockReset();
+      mockedMerge.mockReset();
+      mockedScan.mockResolvedValue({
+        generation_id: 3,
+        items: [{ name: 'Butter', quantity_grams: 250, need_to_use: false, item_type: 'ingredient' }],
+      });
+    });
+
+    it('opens as its own screen, the focus on its way back, and closes back onto Scan', async () => {
+      const { user } = await show();
+      const scan = screen.getByRole('button', { name: 'Scan shopping' });
+      await user.click(scan);
+      expect(window.location.pathname).toBe('/app/fridge/scan');
+      const title = screen.getByRole('heading', { name: 'Scan into fridge' });
+      expect(title).toBeVisible();
+      expect(listOf()).not.toBeVisible();
+      // A desktop closes with × at the end of the bar (board D-Scan).
+      const close = screen.getByRole('button', { name: 'Back to the fridge' });
+      expect(close).toHaveTextContent('×');
+      expect(title.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(close).toHaveFocus();
+      expect(sheet).toMatch(/\.scanScreen\[hidden\] \{\s*display: none;/);
+
+      fireEvent.click(close);
+      await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
+      expect(listOf()).toBeVisible();
+      expect(title).not.toBeVisible();
+      expect(scan).toHaveFocus();
+    });
+
+    it('on a phone, goes back with the arrow before the title', async () => {
+      setMobileViewport(true);
+      const { user } = await show();
+      await user.click(screen.getByRole('button', { name: 'Scan shopping' }));
+      const back = screen.getByRole('button', { name: 'Back to the fridge' });
+      expect(back).toHaveTextContent('‹');
+      const title = screen.getByRole('heading', { name: 'Scan into fridge' });
+      expect(back.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('keeps a review of paid scans when the screen is left and opened again', async () => {
+      const { user } = await show();
+      await user.click(screen.getByRole('button', { name: 'Scan shopping' }));
+      await upload(user);
+      act(() => window.history.back());
+      await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
+      await user.click(screen.getByRole('button', { name: 'Scan shopping' }));
+      expect(screen.getByDisplayValue('Butter')).toBeVisible();
+      expect(mockedScan).toHaveBeenCalledTimes(1);
+    });
+
+    it('adds the rows, goes back to the list and says so there', async () => {
+      const { user } = await show();
+      mockedMerge.mockResolvedValue([]);
+      await user.click(screen.getByRole('button', { name: 'Scan shopping' }));
+      await upload(user);
+      await user.click(screen.getByRole('button', { name: /add to fridge/i }));
+      await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
+      expect(mockedMerge).toHaveBeenCalledTimes(1);
+      const said = screen.getAllByRole('status').find((s) => s.textContent === 'Items added to fridge!');
+      expect(said).toBeVisible();
+      expect(said?.closest('.' + styles.footer)).not.toBeNull();
+    });
+
+    it('shows the scan screen on a reload of its path, with nothing to lose', async () => {
+      window.history.replaceState(null, '', '/app/fridge/scan');
+      await show();
+      expect(window.location.pathname).toBe('/app/fridge/scan');
+      expect(screen.getByRole('heading', { name: 'Scan into fridge' })).toBeVisible();
+    });
   });
 
   it('says a failed save floating over whichever screen is up, the editor included', async () => {
