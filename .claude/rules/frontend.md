@@ -170,6 +170,17 @@ failure, so: **patching the trigger that bit you is not fixing the class.**
 `https://` → lookbehind → protocol-relative `//cdn…` still slipped through →
 quote-tracking. `bg`/`text` → `fg` still hidden. Fix by construction.
 
+### CSS Modules (screens restyled for the new look)
+From the visual remake's step 4, a restyled screen keeps its look in a
+`*.module.css` beside it; shared pieces are in `src/theme/ui.module.css`.
+`src/test/cssModules.test.ts` is their guard: token variables only (no hex,
+`rgb()`, named colour or `var()` fallback), a text colour wherever a background
+is set, AA for every pair in both schemes (a `:hover` or `.a.b` rule pairs with
+its base rule), and every `styles.x` a component reads must exist and be read.
+`styles[computed]` is refused because it cannot be checked. Vitest runs with
+`css: false`, so jsdom applies none of these rules: assert a migrated style
+through this scan or the browser pass, never `toHaveStyle`.
+
 ### Negative-control the control
 Revert the fix and confirm **which** assertion fails. Twice a test that looked
 like a control passed either way — the URL pair in #375 (both assertions returned

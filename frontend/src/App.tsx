@@ -36,6 +36,7 @@ import {
 } from "./components/nav/Navigation";
 import { cameFrom, currentView, navigate, useView, type View } from "./navigation/view";
 import { T } from "./theme/tokens";
+import ui from "./theme/ui.module.css";
 import { useI18n } from "./i18n";
 import type { MealPlanResponse, MealPlanSummary } from "./types";
 
@@ -46,29 +47,14 @@ interface OpenedPlan {
 
 function EmptyScreen({ text }: { text: string }) {
   const { t } = useI18n();
-  const button = {
-    minHeight: 48,
-    padding: "0 1.25rem",
-    borderRadius: "var(--radius)",
-    fontWeight: 600,
-    cursor: "pointer",
-  } as const;
   return (
     <div style={{ padding: "2rem 0" }}>
       <p style={{ margin: "0 0 1.25rem", maxWidth: "32rem", color: T.fg }}>{text}</p>
       <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-        <button
-          type="button"
-          onClick={() => navigate("new")}
-          style={{ ...button, border: "none", background: T.primary, color: T.onPrimary }}
-        >
+        <button type="button" onClick={() => navigate("new")} className={ui.primary}>
           {t("nav.newMeal")}
         </button>
-        <button
-          type="button"
-          onClick={() => navigate("plans")}
-          style={{ ...button, border: `1px solid ${T.lineStrong}`, background: "transparent", color: T.fg }}
-        >
+        <button type="button" onClick={() => navigate("plans")} className={ui.secondary}>
           {t("nav.mealPlans")}
         </button>
       </div>
