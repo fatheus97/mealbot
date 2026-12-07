@@ -1,0 +1,455 @@
+/* Cook mode, boards P-Cook and D-Cook: full screen on the page's tokens.
+   Desktop rules first; `.phone` (set by useIsMobile) adjusts them. */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--fg);
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+/* Close, the dish, and "the screen stays on". */
+.head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 14px 28px;
+  border-bottom: 1px solid var(--line);
+}
+
+.titleBlock {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.title {
+  margin: 2px 0 0;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+}
+
+.awake {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--fg-muted);
+}
+
+.progressRow {
+  flex: none;
+  padding: 18px 28px 0;
+}
+
+.stepOf {
+  margin: 0 0 8px;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  color: var(--fg);
+  overflow: hidden;
+}
+
+.progressFill {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+  color: var(--on-primary);
+  transition: width 0.2s;
+}
+
+/* The step beside the ingredients and temperatures; scrolls on its own so
+   the timers and the step buttons stay put. */
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 28px 40px;
+  padding: 32px 28px;
+}
+
+.stepColumn {
+  flex: 999 1 520px;
+  min-width: 0;
+}
+
+.step {
+  margin: 0;
+  max-width: 860px;
+  font-size: 34px;
+  line-height: 48px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+
+/* A duration in the step: tap to start its timer. */
+.inlineTimer {
+  min-height: 48px;
+  margin: 0 2px;
+  padding: 0 14px;
+  vertical-align: 4px;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font: inherit;
+  font-size: 0.76em;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.side {
+  flex: 1 0 300px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.box {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.ingredients {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.ingredient {
+  display: flex;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.ingredient:last-child {
+  border-bottom: 0;
+}
+
+.ingredientName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.amount {
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+
+.note {
+  margin: 0;
+  font-weight: 500;
+}
+
+/* The temperature lines (CookTemperatures) under their heading. */
+.temps {
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+
+.temps p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* Inside a sentence a link needs more than its colour. */
+.temps a {
+  color: var(--primary-text);
+  text-decoration: underline;
+}
+
+/* Timers, the custom row and the step buttons. */
+.foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 14px 28px 18px;
+  border-top: 1px solid var(--line);
+}
+
+.timerArea {
+  flex: 1 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Many timers scroll rather than squeezing the step above. */
+.timerList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+/* A running timer: ink, as on the boards. */
+.timer {
+  min-height: 56px;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 0 6px 0 14px;
+  border-radius: var(--radius);
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.timerLabel {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 17px;
+}
+
+.clock {
+  min-width: 64px;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeUp {
+  font-size: 14px;
+}
+
+.timerButton,
+.timerLink {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.timerLink {
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Time's up: the accent, until dismissed. */
+.finished {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.custom {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.customHint {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--fg-muted);
+}
+
+.customInput {
+  width: 72px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.customGo {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.customGo:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.error {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* Phone: a top bar with the step count, the step on its own, the side
+   column under it, and big Back and Next at the bottom. */
+.phone .head {
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 8px 12px 8px 8px;
+  border-bottom: 0;
+}
+
+.phone .stepOf {
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+}
+
+.phone .progressRow {
+  padding: 0 16px;
+}
+
+.phone .body {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 22px;
+  padding: 24px 20px 16px;
+}
+
+.mealName {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 400;
+  color: var(--fg-muted);
+}
+
+.phone .stepColumn,
+.phone .side {
+  flex: none;
+}
+
+.phone .step {
+  font-size: 26px;
+  line-height: 40px;
+}
+
+.phone .inlineTimer {
+  min-height: 44px;
+  padding: 0 12px;
+  vertical-align: middle;
+}
+
+.phone .temps {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.ingredientsToggle {
+  min-height: 52px;
+  font-size: 16px;
+}
+
+.phone .foot {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 12px;
+  padding: 12px 20px calc(20px + env(safe-area-inset-bottom));
+}
+
+.phone .timerArea {
+  flex: none;
+}
+
+.phone .nav {
+  flex-wrap: nowrap;
+  margin: 0;
+}
+
+.phone .nav > button {
+  min-height: 60px;
+  font-size: 17px;
+}
+
+.phone .nav > :first-child {
+  flex: 1;
+}
+
+.phone .nav > :last-child {
+  flex: 2;
+}
+
+/* The phone's ingredients, over the whole screen. */
+.sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  box-sizing: border-box;
+  padding: 8px 20px 20px;
+  overflow-y: auto;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+}
+
+.sheetTitle {
+  margin: 0;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+}
+
+.sheet .ingredient {
+  font-size: 16px;
+  line-height: 24px;
+  padding: 10px 0;
+}

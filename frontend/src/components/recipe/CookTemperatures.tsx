@@ -26,13 +26,11 @@ const SOURCE_KEY: Record<CookSource, TranslationKey> = {
 export const NHS_AT_RISK_URL = "https://www.nhs.uk/pregnancy/keeping-well/foods-to-avoid/";
 export const SZU_AT_RISK_URL = "https://szu.gov.cz/wp-content/uploads/2023/02/alim_nakazy_shrnuti_FIN_2022.pdf";
 
-// Light enough on cook mode's #0b1220; the app's usual link blue is not.
-const link: React.CSSProperties = { color: "#93c5fd", textDecoration: "underline" };
-const line: React.CSSProperties = { margin: "0 0 0.35rem" };
-
+// Unstyled here: cook mode's box (CookMode.module.css, `.temps`) spaces the
+// lines and colours and underlines the links.
 const externalLink = (href: string, text: string) => (
   // A new tab: leaving the SPA would lose an unsaved Cook Now recipe.
-  <a href={href} target="_blank" rel="noopener noreferrer" style={link}>
+  <a href={href} target="_blank" rel="noopener noreferrer">
     {text}
   </a>
 );
@@ -70,12 +68,10 @@ export function CookTemperatures({
   return (
     <>
       {known.map((row) => (
-        <p key={row.category} style={line}>
-          {text(row)}
-        </p>
+        <p key={row.category}>{text(row)}</p>
       ))}
-      {isError && <p style={line}>{t("storage.cookLookupFailed")}</p>}
-      <p style={line}>
+      {isError && <p>{t("storage.cookLookupFailed")}</p>}
+      <p>
         <Trans
           k="storage.atRisk"
           nodes={{ nhs: externalLink(NHS_AT_RISK_URL, "NHS"), szu: externalLink(SZU_AT_RISK_URL, "SZÚ") }}

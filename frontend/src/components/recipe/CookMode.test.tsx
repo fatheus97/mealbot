@@ -1,7 +1,7 @@
 import { StrictMode, type ReactNode, type ReactElement } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, act, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, act, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CookMode } from './CookMode';
 import { useLocaleStore, DEFAULT_LOCALE } from '../../store/useLocaleStore';
@@ -11,6 +11,10 @@ import { parseDurationSeconds, tokenizeStepTimers, TIME_WORD_TABLES } from './co
 import { createTestQueryClient, setMobileViewport } from '../../test/test-utils';
 import { fetchCookTemperatures } from '../../api';
 import type { PlannedMeal } from '../../types';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import styles from './CookMode.module.css';
+import ui from '../../theme/ui.module.css';
 
 vi.mock('../../api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api')>()),
@@ -18,6 +22,13 @@ vi.mock('../../api', async (importOriginal) => ({
 }));
 
 const KEY = 'cookmode:test:0:0';
+
+// jsdom applies no module CSS, so a rule is read from the sheet itself.
+const sheet = readFileSync(resolve(process.cwd(), 'src/components/recipe/CookMode.module.css'), 'utf8');
+const moduleRule = (selector: string) => {
+  const at = sheet.indexOf(`${selector} {`);
+  return at < 0 ? '' : sheet.slice(at, sheet.indexOf('}', at));
+};
 
 // CookMode asks the server for its temperature lines, so every render needs
 // a QueryClient; a fresh one per render keeps answers from leaking.
@@ -103,9 +114,19 @@ describe('CookMode cooking temperatures', () => {
       const link = screen.getByRole('link', { name });
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-      // Not marked by colour alone (WCAG 1.4.1): the global style drops underlines.
-      expect(link).toHaveStyle({ textDecoration: 'underline' });
+      expect(link.closest('section')).toHaveClass(styles.temps);
     }
+    // Not marked by colour alone (WCAG 1.4.1): the global style drops
+    // underlines, so the temperature box puts them back.
+    expect(moduleRule('.temps a')).toMatch(/text-decoration: underline;/);
+  });
+
+  it('heads the temperature lines in a box of their own', async () => {
+    vi.mocked(fetchCookTemperatures).mockResolvedValue(ODD);
+    renderCookMode();
+    const box = screen.getByRole('region', { name: 'Safe core temperature' });
+    expect(await within(box).findByText(/81 °C/)).toBeInTheDocument();
+    expect(within(box).getByText(/Stricter advice applies/)).toBeInTheDocument();
   });
 
   it('says the lookup failed and keeps the higher-risk line', async () => {
@@ -162,11 +183,21 @@ describe('CookMode translation', () => {
 
   it('stays translated with the ingredients panel open', () => {
     // A conditional branch the default render never shows — the shape that let
-    // English ship twice in earlier slices.
+    // English ship twice in earlier slices. The panel is the phone's.
+    setMobileViewport(true);
     useLocaleStore.setState({ locale: 'cs', explicit: true });
     renderCookMode({ meal: { ...sampleMeal(), name: 'Rajská polévka', meal_type_label: 'Polévka' } });
     fireEvent.click(screen.getByRole('button', { name: 'Suroviny' }));
     expect(untranslatedEnglishIn(document.body)).toEqual([]);
+  });
+
+  it('names the step buttons and the progress in Czech', () => {
+    useLocaleStore.setState({ locale: 'cs', explicit: true });
+    renderCookMode({ meal: { ...sampleMeal(), name: 'Rajská polévka', meal_type_label: 'Polévka' } });
+    expect(screen.getByRole('button', { name: 'Zpět' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Další' })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Postup vaření' })).toHaveAttribute('aria-valuetext', 'Krok 1 z 3');
+    expect(screen.getByRole('region', { name: 'Bezpečná teplota uvnitř' })).toBeInTheDocument();
   });
 });
 
@@ -307,43 +338,98 @@ describe('CookMode', () => {
   it('shows the first step and step progress', () => {
     renderCookMode();
     expect(screen.getByText('Chop the onion')).toBeInTheDocument();
-    expect(screen.getByLabelText('Step 1 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Step 1 of 3')).toBeInTheDocument();
+    const bar = screen.getByRole('progressbar', { name: 'Cooking progress' });
+    expect(bar).toHaveAttribute('aria-valuenow', '1');
+    expect(bar).toHaveAttribute('aria-valuemax', '3');
+    expect(bar).toHaveAttribute('aria-valuetext', 'Step 1 of 3');
   });
 
-  it('shows the ingredients panel as a full-screen overlay on mobile', async () => {
+  it('heads a desktop with the meal type and the dish, which names the dialog', () => {
+    setMobileViewport(false);
+    renderCookMode();
+    const dialog = screen.getByRole('dialog', { name: 'Tomato Soup' });
+    expect(dialog).not.toHaveClass(styles.phone);
+    expect(within(dialog).getByText('Soup')).toHaveClass(ui.eyebrow);
+    expect(screen.getByRole('heading', { name: 'Tomato Soup' })).toHaveClass(styles.title);
+  });
+
+  it('puts the step count in the top bar on a phone, the dish under it', () => {
+    setMobileViewport(true);
+    renderCookMode();
+    const dialog = screen.getByRole('dialog', { name: 'Tomato Soup' });
+    expect(dialog).toHaveClass(styles.overlay, styles.phone);
+    const stepOf = screen.getByText('Step 1 of 3');
+    expect(stepOf.closest('header')).not.toBeNull();
+    expect(screen.getByRole('heading', { name: 'Tomato Soup' })).toHaveClass(styles.mealName);
+    // A phone's Back and Next are the big targets at the bottom.
+    expect(moduleRule('.phone .nav > button')).toMatch(/min-height: 60px;/);
+  });
+
+  it('opens the ingredients over the whole screen on a phone', async () => {
     setMobileViewport(true);
     const user = userEvent.setup();
     renderCookMode();
-    // No panel until toggled.
+    // No list until asked for: the step needs the room.
     expect(document.querySelector('aside')).toBeNull();
-    await user.click(screen.getByRole('button', { name: /^ingredients$/i }));
+    expect(screen.queryByText('tomato')).not.toBeInTheDocument();
+    const toggle = screen.getByRole('button', { name: /^ingredients$/i });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
 
     const aside = document.querySelector('aside');
-    expect(aside).not.toBeNull();
-    // Mobile branch: full-screen overlay (absolute inset:0), not the desktop
-    // side panel (which is position:static with a fixed width).
-    expect(aside!.style.position).toBe('absolute');
+    expect(aside).toHaveClass(styles.sheet);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(aside!.textContent).toMatch(/tomato/i);
-    // Still dismissable via the toggle.
-    await user.click(screen.getByRole('button', { name: /^ingredients$/i }));
+    expect(moduleRule('.sheet')).toMatch(/position: absolute;\s+inset: 0;/);
+    await user.click(screen.getByRole('button', { name: /hide ingredients/i }));
     expect(document.querySelector('aside')).toBeNull();
   });
 
-  it('shows the ingredients panel as a side panel (not absolute) on desktop', async () => {
+  it('shows the ingredients beside the step on a desktop, with no toggle', () => {
     setMobileViewport(false);
-    const user = userEvent.setup();
     renderCookMode();
-    await user.click(screen.getByRole('button', { name: /^ingredients$/i }));
-    const aside = document.querySelector('aside');
-    expect(aside).not.toBeNull();
-    expect(aside!.style.position).not.toBe('absolute');
+    const box = screen.getByRole('region', { name: 'Ingredients' });
+    expect(box).toHaveClass(styles.box);
+    expect(box.parentElement).toHaveClass(styles.side);
+    expect(within(box).getByText('tomato')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^ingredients$/i })).not.toBeInTheDocument();
+    expect(document.querySelector('aside')).toBeNull();
+  });
+
+  it('says the screen stays on only while the wake lock is held', async () => {
+    let release: () => void = () => {};
+    const sentinel = {
+      release: vi.fn(() => Promise.resolve()),
+      addEventListener: (_: 'release', fn: () => void) => {
+        release = fn;
+      },
+    };
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: { request: vi.fn(() => Promise.resolve(sentinel)) },
+    });
+    try {
+      renderCookMode();
+      expect(await screen.findByText('The screen stays on while you cook.')).toHaveClass(styles.awake);
+      // The browser let go (the tab hid): the line must not stay behind.
+      act(() => release());
+      expect(screen.queryByText('The screen stays on while you cook.')).not.toBeInTheDocument();
+    } finally {
+      Reflect.deleteProperty(navigator, 'wakeLock');
+    }
+  });
+
+  it('claims nothing about the screen where the browser cannot keep it on', () => {
+    renderCookMode();
+    expect(screen.queryByText('The screen stays on while you cook.')).not.toBeInTheDocument();
   });
 
   it('advances with Next and persists the step to localStorage', async () => {
     const user = userEvent.setup();
     renderCookMode();
     await user.click(screen.getByRole('button', { name: /next/i }));
-    expect(screen.getByLabelText('Step 2 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Step 2 of 3')).toBeInTheDocument();
     // Step 2's "10 minutes" renders as an inline tappable timer button.
     expect(screen.getByRole('button', { name: /^10 minutes$/i })).toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem(KEY) as string).step).toBe(1);
@@ -366,12 +452,12 @@ describe('CookMode', () => {
     // Swipe left (finger moves right → left) → next step.
     fireEvent.touchStart(stepArea, { changedTouches: [{ clientX: 300, clientY: 200 }] });
     fireEvent.touchEnd(stepArea, { changedTouches: [{ clientX: 200, clientY: 208 }] });
-    expect(screen.getByLabelText('Step 2 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Step 2 of 3')).toBeInTheDocument();
 
     // Swipe right → previous step.
     fireEvent.touchStart(stepArea, { changedTouches: [{ clientX: 200, clientY: 200 }] });
     fireEvent.touchEnd(stepArea, { changedTouches: [{ clientX: 320, clientY: 196 }] });
-    expect(screen.getByLabelText('Step 1 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Step 1 of 3')).toBeInTheDocument();
   });
 
   it('ignores taps and vertical scrolls (only decisive horizontal swipes page)', () => {
@@ -381,19 +467,19 @@ describe('CookMode', () => {
     // Tap (no movement) — must not navigate.
     fireEvent.touchStart(stepArea, { changedTouches: [{ clientX: 200, clientY: 200 }] });
     fireEvent.touchEnd(stepArea, { changedTouches: [{ clientX: 205, clientY: 202 }] });
-    expect(screen.getByLabelText('Step 1 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Step 1 of 3')).toBeInTheDocument();
 
     // Vertical-dominant drag (scrolling a long step) — must not navigate.
     fireEvent.touchStart(stepArea, { changedTouches: [{ clientX: 200, clientY: 100 }] });
     fireEvent.touchEnd(stepArea, { changedTouches: [{ clientX: 230, clientY: 300 }] });
-    expect(screen.getByLabelText('Step 1 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Step 1 of 3')).toBeInTheDocument();
   });
 
   it('resumes from the saved step on mount', () => {
     localStorage.setItem(KEY, JSON.stringify({ step: 2 }));
     renderCookMode();
     expect(screen.getByText('Serve hot')).toBeInTheDocument();
-    expect(screen.getByLabelText('Step 3 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Step 3 of 3')).toBeInTheDocument();
   });
 
   it('Done on the last step calls onDone and leaves storage for the parent', async () => {
@@ -508,11 +594,15 @@ describe('CookMode', () => {
     });
   });
 
-  it('toggles the ingredients panel with amounts', async () => {
-    const user = userEvent.setup();
+  it('lists each ingredient with its amount, a spice without one', () => {
     renderCookMode();
-    await user.click(screen.getByRole('button', { name: /^ingredients$/i }));
-    expect(screen.getByText(/tomato — 300g/i)).toBeInTheDocument();
+    const box = screen.getByRole('region', { name: 'Ingredients' });
+    const [tomato, salt] = within(box).getAllByRole('listitem');
+    expect(within(tomato).getByText('tomato')).toHaveClass(styles.ingredientName);
+    expect(within(tomato).getByText('300g')).toHaveClass(styles.amount);
+    // A spice is to taste: in italics, with no amount.
+    expect(salt.textContent).toBe('salt');
+    expect(within(salt).getByText('salt').tagName).toBe('EM');
   });
 
   it('makes a duration in the step a tappable timer and counts it down', () => {
@@ -684,11 +774,11 @@ describe('CookMode', () => {
 
   it('navigates steps with the arrow keys', () => {
     renderCookMode();
-    expect(screen.getByLabelText('Step 1 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Step 1 of 3')).toBeInTheDocument();
     fireEvent.keyDown(document.body, { key: 'ArrowRight' });
-    expect(screen.getByLabelText('Step 2 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Step 2 of 3')).toBeInTheDocument();
     fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
-    expect(screen.getByLabelText('Step 1 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Step 1 of 3')).toBeInTheDocument();
   });
 
   it('surfaces a cook-failure error inside the overlay', () => {

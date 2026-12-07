@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { PlannedMeal } from "../../types";
 import { formatClock, tokenizeStepTimers } from "./cookMode.utils";
@@ -8,6 +8,8 @@ import { formatAmount } from "../../utils/pieces";
 import { useI18n, useMealTypeLabel } from "../../i18n";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { CookTemperatures } from "./CookTemperatures";
+import ui from "../../theme/ui.module.css";
+import styles from "./CookMode.module.css";
 
 interface Props {
   meal: PlannedMeal;
@@ -64,30 +66,6 @@ interface WakeLockLike {
   wakeLock?: { request(type: "screen"): Promise<WakeSentinel> };
 }
 
-const chipBtn: React.CSSProperties = {
-  padding: "0.4rem 0.9rem",
-  borderRadius: "999px",
-  border: "1px solid #334155",
-  background: "#1e293b",
-  color: "#e2e8f0",
-  cursor: "pointer",
-  fontSize: "0.9rem",
-};
-
-// A duration mention rendered inline in the step, tappable to start its timer.
-const inlineTimer: React.CSSProperties = {
-  background: "rgba(34,197,94,0.15)",
-  color: "#4ade80",
-  border: "1px solid rgba(34,197,94,0.5)",
-  borderRadius: "6px",
-  padding: "0 0.35rem",
-  margin: "0 0.15rem",
-  cursor: "pointer",
-  fontSize: "inherit",
-  fontFamily: "inherit",
-  fontWeight: 700,
-};
-
 export function CookMode({
   meal,
   storageKey,
@@ -109,6 +87,10 @@ export function CookMode({
   const [current, setCurrent] = useState<number>(() => Math.min(readStep(storageKey), Math.max(0, total - 1)));
   const [showIngredients, setShowIngredients] = useState(false);
   const [manualMin, setManualMin] = useState("");
+  // Held while the screen wake lock is, so the line saying so is never untrue.
+  const [awake, setAwake] = useState(false);
+  const titleId = useId();
+  const tempsId = useId();
 
   // Timers live at app level, so one started here survives closing this overlay
   // to check the fridge — and several can run at once. While cook mode is open
@@ -214,10 +196,13 @@ export function CookMode({
             return;
           }
           sentinel = s;
+          setAwake(true);
           // The browser auto-releases the lock when the tab hides; drop our ref
           // so the next visibilitychange re-acquires instead of short-circuiting.
           s.addEventListener?.("release", () => {
-            if (sentinel === s) sentinel = null;
+            if (sentinel !== s) return;
+            sentinel = null;
+            if (!cancelled) setAwake(false);
           });
         })
         .catch(() => {
@@ -290,73 +275,87 @@ export function CookMode({
   const manualSeconds = Math.round(Number(manualMin) * 60);
   const manualOk = manualSeconds > 0 && manualSeconds <= 6 * 3600;
 
+  const stepOf = t("cook.stepOf", { n: current + 1, total });
+  const awakeLine = awake && <p className={styles.awake}>{t("cook.screenAwake")}</p>;
+
+  // Same read-only display rule as every other ingredient list: an amount
+  // must not read "2 pcs" on the card and "100g" mid-recipe.
+  const ingredientList = (
+    <ul className={styles.ingredients}>
+      {meal.ingredients.map((ing, i) => {
+        const a = ing.is_spice ? null : formatAmount(ing.quantity_grams, ing.canonical_name, showPieces);
+        return (
+          <li key={i} className={styles.ingredient}>
+            <span className={styles.ingredientName}>{ing.is_spice ? <em>{ing.name}</em> : ing.name}</span>
+            {a && (
+              <span className={styles.amount} title={a.isPieces ? a.exactGrams : undefined}>
+                {a.text}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+
   return createPortal(
+    // Full screen on both devices, on the page's own tokens. Display text is
+    // not selectable (a tap on a step showed a caret that read as "type
+    // here"); the timer field opts back in.
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Cooking ${meal.name}`}
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 1000,
-        background: "#0b1220",
-        color: "#f8fafc",
-        display: "flex",
-        // Tap-through wizard: display text isn't selectable, so tapping a step
-        // or title doesn't show an I-beam cursor / selection caret (which read
-        // as "you can type here"). Buttons/input set their own cursor; the
-        // timer input opts back into selection below.
-        userSelect: "none",
-        WebkitUserSelect: "none",
-        cursor: "default",
-      }}
+      aria-labelledby={titleId}
+      className={`${styles.overlay}${isMobile ? ` ${styles.phone}` : ""}`}
     >
-      {/* Main column — shrinks when the ingredients panel opens (no overlap). */}
-      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", padding: "1rem", boxSizing: "border-box" }}>
-        {/* Header */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem", flexWrap: "wrap" }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.05em", color: "#94a3b8" }}>
-              {mealTypeLabel(meal.meal_type, meal.meal_type_label)}
+      <header className={styles.head}>
+        <button type="button" onClick={onClose} aria-label={t("cook.closeTitle")} className={ui.iconButton}>
+          ×
+        </button>
+        {isMobile ? (
+          <p className={styles.stepOf}>{stepOf}</p>
+        ) : (
+          <>
+            <div className={styles.titleBlock}>
+              <p className={ui.eyebrow}>{mealTypeLabel(meal.meal_type, meal.meal_type_label)}</p>
+              <h2 id={titleId} className={styles.title}>{meal.name}</h2>
             </div>
-            <div style={{ fontSize: "1.15rem", fontWeight: 700 }}>{meal.name}</div>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <span aria-label={t("cook.stepOf", { n: current + 1, total })} style={{ fontSize: "0.9rem", color: "#cbd5e1" }}>
-              {t("cook.stepOf", { n: current + 1, total })}
-            </span>
-            <button
-              type="button"
-              onClick={() => setShowIngredients((v) => !v)}
-              aria-pressed={showIngredients}
-              style={{ ...chipBtn, borderColor: showIngredients ? "#22c55e" : "#334155" }}
-            >
-              {t("cook.ingredients")}
-            </button>
-            <button type="button" onClick={onClose} aria-label={t("cook.closeTitle")} style={{ ...chipBtn, borderColor: "#475569" }}>
-              ✕
-            </button>
-          </div>
-        </div>
+            {awakeLine}
+          </>
+        )}
+      </header>
 
-        {/* Progress bar */}
-        <div style={{ height: "4px", background: "#1e293b", borderRadius: "2px", margin: "0.75rem 0 1rem" }}>
-          <div style={{ height: "100%", width: `${Math.min(100, ((current + 1) / Math.max(1, total)) * 100)}%`, background: "#22c55e", borderRadius: "2px", transition: "width 0.2s" }} />
-        </div>
-
-        {/* Current step (durations are tappable timers). Swipe left/right here
-            pages between steps on touch devices. */}
+      <div className={styles.progressRow}>
+        {!isMobile && <p className={styles.stepOf}>{stepOf}</p>}
         <div
+          role="progressbar"
+          aria-label={t("cook.progress")}
+          aria-valuemin={1}
+          aria-valuemax={total}
+          aria-valuenow={current + 1}
+          aria-valuetext={stepOf}
+          className={styles.progress}
+        >
+          <span className={styles.progressFill} style={{ width: `${Math.min(100, ((current + 1) / Math.max(1, total)) * 100)}%` }} />
+        </div>
+      </div>
+
+      <div className={styles.body}>
+        {isMobile && <h2 id={titleId} className={styles.mealName}>{meal.name}</h2>}
+
+        {/* The current step; its durations are tappable timers. Swipe
+            left/right here pages between steps on touch devices. */}
+        <div
+          className={styles.stepColumn}
           onTouchStart={onStepTouchStart}
           onTouchEnd={onStepTouchEnd}
           onTouchCancel={onStepTouchCancel}
-          style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", textAlign: "center", overflowY: "auto" }}
         >
-          <p style={{ fontSize: "1.6rem", lineHeight: 1.5, maxWidth: "40rem", margin: 0 }}>
+          <p className={styles.step}>
             {stepSegments.map((seg, i) => {
               const secs = seg.seconds;
               return secs != null ? (
-                <button key={i} type="button" onClick={() => startTimer(secs)} title={t("cook.startTimer")} style={inlineTimer}>
+                <button key={i} type="button" onClick={() => startTimer(secs)} title={t("cook.startTimer")} className={styles.inlineTimer}>
                   {seg.text}
                 </button>
               ) : (
@@ -366,62 +365,77 @@ export function CookMode({
           </p>
         </div>
 
-        {/* On the last step the leftovers note comes first, as the one line
-            new there; then the cooking temperatures, on every step. One box
-            with its own scroll, capped at 22vh, so on a short screen the
-            step text keeps the rest; lines arriving late shrink the step
-            area instead of moving the timers and the footer. */}
-        <div style={{ color: "#94a3b8", textAlign: "center", fontSize: "0.85rem", maxHeight: "22vh", overflowY: "auto", margin: "0.25rem 0 0.5rem" }}>
-          {isLast && note && <p style={{ margin: "0 0 0.35rem", fontSize: "0.9rem" }}>{note}</p>}
-          <CookTemperatures ingredients={meal.ingredients} mealEntryId={mealEntryId} />
+        {/* Beside the step on a desktop, under it on a phone. On the last step
+            the leftovers note comes first, as the one line new there; then the
+            cooking temperatures, on every step. */}
+        <div className={styles.side}>
+          {!isMobile && (
+            <section className={styles.box} aria-labelledby={`${titleId}-ingredients`}>
+              <h3 id={`${titleId}-ingredients`} className={ui.eyebrow}>{t("cook.ingredients")}</h3>
+              {ingredientList}
+            </section>
+          )}
+          {isLast && note && <p className={styles.note}>{note}</p>}
+          <section className={styles.temps} aria-labelledby={tempsId}>
+            <h3 id={tempsId} className={ui.eyebrow}>{t("cook.safeTemperature")}</h3>
+            <CookTemperatures ingredients={meal.ingredients} mealEntryId={mealEntryId} />
+          </section>
+          {isMobile && (
+            <>
+              {awakeLine}
+              <button
+                type="button"
+                onClick={() => setShowIngredients((v) => !v)}
+                aria-expanded={showIngredients}
+                className={`${ui.secondary} ${styles.ingredientsToggle}`}
+              >
+                {t("cook.ingredients")}
+              </button>
+            </>
+          )}
         </div>
+      </div>
 
-        {/* Timer bar (bottom). Every running timer is listed — a second one is
-            added, never swapped in, so "pasta on, now the sauce" works. The
-            manual row stays available underneath instead of being replaced by
-            the first timer, since that was the only way to add another. */}
-        <div style={{ minHeight: "3rem", display: "flex", flexDirection: "column", alignItems: "center", gap: "0.5rem", margin: "0.5rem 0" }}>
-          {/* Many timers scroll rather than squeezing the step text above. */}
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.4rem", maxHeight: "30vh", overflowY: "auto", width: "100%" }}>
-            {timers.map((timer) => (
-              <div key={timer.id} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "0.6rem", flexWrap: "wrap" }}>
-                <span
-                  aria-label={t("cook.timerRemaining", { clock: formatClock(timer.remaining) })}
-                  style={{ fontSize: timers.length > 1 ? "1.3rem" : "1.9rem", fontWeight: 700, fontVariantNumeric: "tabular-nums", color: timer.finished ? "#f87171" : "#22c55e" }}
-                >
-                  {formatClock(timer.remaining)}
-                </span>
-                {/* Name the timer whenever it isn't this meal's. Timers are
-                    app-level and outlive the overlay, so cooking A, closing with
-                    a timer running, then opening B would otherwise show A's
-                    countdown here unlabelled next to a bare "Cancel". */}
-                {timer.label !== meal.name && (
-                  <span style={{ fontSize: "0.85rem", color: "#94a3b8", maxWidth: "12rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {timer.label}
+      <div className={styles.foot}>
+        {/* Every running timer is listed: a second one is added, never swapped
+            in, so "pasta on, now the sauce" works. The custom row stays under
+            them, since it is the only way to add one the step does not name. */}
+        <div className={styles.timerArea}>
+          {timers.length > 0 && (
+            <div className={styles.timerList}>
+              {timers.map((timer) => (
+                <div key={timer.id} className={`${styles.timer}${timer.finished ? ` ${styles.finished}` : ""}`}>
+                  {/* Named whenever it is not this meal's: timers are app-level
+                      and outlive the overlay, so cooking A, closing with a timer
+                      running, then opening B would otherwise show A's countdown
+                      here unlabelled next to a bare "Cancel". */}
+                  {timer.label !== meal.name && <span className={styles.timerLabel}>{timer.label}</span>}
+                  <span className={styles.clock} aria-label={t("cook.timerRemaining", { clock: formatClock(timer.remaining) })}>
+                    {formatClock(timer.remaining)}
                   </span>
-                )}
-                {timer.finished ? (
-                  <>
-                    <strong style={{ color: "#f87171" }}>{t("cook.timeUp")}</strong>
-                    <button type="button" onClick={() => dismiss(timer.id)} style={{ ...chipBtn, background: "#f87171", color: "#0b1220", borderColor: "#f87171" }}>
-                      {t("cook.dismiss")}
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button type="button" onClick={() => toggle(timer.id)} style={chipBtn}>
-                      {timer.running ? t("cook.pause") : t("cook.resume")}
-                    </button>
-                    <button type="button" onClick={() => dismiss(timer.id)} style={chipBtn}>
-                      {t("cook.cancel")}
-                    </button>
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "0.6rem", flexWrap: "wrap" }}>
-            <span style={{ fontSize: "0.85rem", color: "#94a3b8" }}>
+                  {timer.finished ? (
+                    <>
+                      <strong className={styles.timeUp}>{t("cook.timeUp")}</strong>
+                      <button type="button" onClick={() => dismiss(timer.id)} className={styles.timerButton}>
+                        {t("cook.dismiss")}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" onClick={() => toggle(timer.id)} className={styles.timerButton}>
+                        {timer.running ? t("cook.pause") : t("cook.resume")}
+                      </button>
+                      <button type="button" onClick={() => dismiss(timer.id)} className={styles.timerLink}>
+                        {t("cook.cancel")}
+                      </button>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          <div className={styles.custom}>
+            <span className={styles.customHint}>
               {timers.length > 0 ? t("cook.addAnotherTimer") : t("cook.firstTimerHint")}
             </span>
             <input
@@ -431,94 +445,49 @@ export function CookMode({
               onChange={(e) => setManualMin(e.target.value)}
               placeholder={t("cook.minutesAbbrev")}
               aria-label={t("cook.customTimerLabel")}
-              style={{ width: "4.5rem", padding: "0.35rem", borderRadius: "6px", border: "1px solid #334155", background: "#0f172a", color: "#e2e8f0", userSelect: "text", WebkitUserSelect: "text" }}
+              className={styles.customInput}
             />
-            <button
-              type="button"
-              onClick={() => startTimer(manualSeconds)}
-              disabled={!manualOk}
-              style={{ ...chipBtn, opacity: manualOk ? 1 : 0.5 }}
-            >
+            <button type="button" onClick={() => startTimer(manualSeconds)} disabled={!manualOk} className={styles.customGo}>
               {t("cook.setTimer")}
             </button>
           </div>
         </div>
 
         {doneError && (
-          <div role="alert" style={{ color: "#f87171", textAlign: "center", fontSize: "0.9rem", marginBottom: "0.4rem" }}>
+          <p role="alert" className={`${ui.alert} ${styles.error}`}>
             {doneError}
-          </div>
+          </p>
         )}
 
-        {/* Footer nav */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
-          <button
-            type="button"
-            onClick={() => move(-1)}
-            disabled={current === 0}
-            style={{ ...chipBtn, opacity: current === 0 ? 0.4 : 1 }}
-          >
-            ‹ Back
+        <div className={styles.nav}>
+          <button type="button" onClick={() => move(-1)} disabled={current === 0} className={ui.secondary}>
+            <span aria-hidden="true">‹ </span>
+            {t("cook.back")}
           </button>
           {isLast ? (
-            <button
-              type="button"
-              onClick={handleDone}
-              disabled={donePending}
-              style={{ padding: "0.6rem 1.6rem", borderRadius: "8px", border: "none", background: "#15803d", color: "#fff", fontWeight: 700, fontSize: "1rem", cursor: donePending ? "not-allowed" : "pointer" }}
-            >
+            <button type="button" onClick={handleDone} disabled={donePending} className={ui.primary}>
               {donePending ? t("cook.saving") : doneText}
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={() => move(1)}
-              style={{ padding: "0.6rem 1.6rem", borderRadius: "8px", border: "none", background: "#2563eb", color: "#fff", fontWeight: 700, fontSize: "1rem", cursor: "pointer" }}
-            >
-              Next ›
+            <button type="button" onClick={() => move(1)} className={ui.primary}>
+              {t("cook.next")}
+              <span aria-hidden="true"> ›</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Ingredients panel. Desktop: a flex sibling that narrows the main column.
-          Mobile: a full-screen overlay (40vw would leave the step text too
-          cramped on a phone), toggled on/off over the steps. */}
-      {showIngredients && (
-        <aside
-          style={
-            isMobile
-              ? { position: "absolute", inset: 0, zIndex: 10, background: "#0f172a", padding: "1rem", overflowY: "auto", boxSizing: "border-box" }
-              : { width: "min(20rem, 40vw)", flexShrink: 0, background: "#0f172a", borderLeft: "1px solid #1e293b", padding: "1rem", overflowY: "auto", boxSizing: "border-box" }
-          }
-        >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
-            <strong>{t("cook.ingredients")}</strong>
-            <button type="button" onClick={() => setShowIngredients(false)} aria-label={t("cook.hideIngredients")} style={chipBtn}>
-              ✕
+      {/* Phone: the ingredients open over the whole screen (a side column
+          would leave the step text too cramped), toggled over the steps. */}
+      {isMobile && showIngredients && (
+        <aside className={styles.sheet} aria-labelledby={`${titleId}-sheet`}>
+          <div className={styles.sheetHead}>
+            <h3 id={`${titleId}-sheet`} className={styles.sheetTitle}>{t("cook.ingredients")}</h3>
+            <button type="button" onClick={() => setShowIngredients(false)} aria-label={t("cook.hideIngredients")} className={ui.iconButton}>
+              ×
             </button>
           </div>
-          <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-            {meal.ingredients.map((ing, i) => (
-              <li key={i} style={{ padding: "0.3rem 0", borderBottom: "1px solid #1e293b", fontSize: "0.95rem" }}>
-                {ing.is_spice ? (
-                  <em>{ing.name}</em>
-                ) : (
-                  (() => {
-                    // Same read-only display rule as every other ingredient
-                    // list — an amount must not read "2 pcs" on the card and
-                    // "100g" mid-recipe for the same ingredient.
-                    const a = formatAmount(ing.quantity_grams, ing.canonical_name, showPieces);
-                    return (
-                      <span title={a.isPieces ? a.exactGrams : undefined}>
-                        {ing.name} — {a.text}
-                      </span>
-                    );
-                  })()
-                )}
-              </li>
-            ))}
-          </ul>
+          {ingredientList}
         </aside>
       )}
     </div>,

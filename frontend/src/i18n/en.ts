@@ -907,6 +907,14 @@ export const en = {
   "cook.saving": "Saving…",
   "cook.timeUp": "⏰ Time's up!",
   "cook.timerRemaining": "Timer {clock} remaining",
+  "cook.back": "Back",
+  "cook.next": "Next",
+  "cook.safeTemperature": "Safe core temperature",
+  "cook.screenAwake": "The screen stays on while you cook.",
+  "cook.progress": "Cooking progress",
+  "cook.backToCooking": "Back to cooking {label}",
+  "cook.timerFor": "Timer for {label}",
+  "cook.dismissTimer": "Dismiss timer for {label}",
 
   // ─── Meal editor ──────────────────────────────────────────────────────────
   "editor.header": "Editing {mealType} — meal type is fixed",
