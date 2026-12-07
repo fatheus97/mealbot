@@ -15,6 +15,7 @@ const START = "2026-12-10";
 const PLAN: MealPlanResponse = {
   plan_id: 1,
   start_date: null,
+  confirmed: false,
   days: [
     { meals: [meal("Porridge", "breakfast", { total_time_minutes: 15 }), meal("Curry", "hot_dinner", { total_time_minutes: 40 })] },
     { meals: [meal("Toast", "breakfast"), meal("Leftovers: Curry", "hot_dinner", { leftover_of: { day_index: 0, meal_index: 1 } })] },

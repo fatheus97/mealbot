@@ -191,6 +191,9 @@ export interface MealPlanResponse {
   // Real-world date of Day 1 as "YYYY-MM-DD" (null = unscheduled). Day N falls
   // on start_date + (N - 1). See utils/planDates.
   start_date: string | null;
+  // Confirmed on the server (shopped for, its meals cookable). A plan opened
+  // from a list is; a repeated copy is not until it is confirmed.
+  confirmed: boolean;
   days: SingleDayPlan[];
   shopping_list: IngredientAmount[];
   // Fridge rows left out of THIS generation because their date had passed.

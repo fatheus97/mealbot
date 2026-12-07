@@ -324,6 +324,7 @@ describe('MealPlanner', () => {
     const initialPlan = {
       plan_id: 61,
       start_date: null,
+      confirmed: true,
       days: [
         {
           meals: [
@@ -778,6 +779,7 @@ describe('MealPlanner', () => {
     const initialPlan = {
       plan_id: 99,
       start_date: null,
+      confirmed: true,
       days: [
         {
           meals: [
@@ -814,7 +816,7 @@ describe('MealPlanner', () => {
       steps: ['Cook'],
     };
     mockedUpdateMeal.mockResolvedValue({ ...meal, allergen_warnings: [], health_data_removed: removed });
-    const initialPlan = { plan_id: 99, start_date: null, days: [{ meals: [meal] }], shopping_list: [] };
+    const initialPlan = { plan_id: 99, start_date: null, confirmed: true, days: [{ meals: [meal] }], shopping_list: [] };
 
     render(<MealPlanner initialPlan={initialPlan} />, { wrapper: createWrapper() });
     await userEvent.click(screen.getByRole('button', { name: /^Edit$/ }));
@@ -906,6 +908,7 @@ describe('MealPlanner', () => {
     const initialPlan = {
       plan_id: 91,
       start_date: '2026-08-01',
+      confirmed: true,
       days: [
         { meals: [{ name: 'Day1 Meal', meal_type: 'lunch', ingredients: [], steps: [] }] },
         { meals: [{ name: 'Day2 Meal', meal_type: 'dinner', ingredients: [], steps: [] }] },
@@ -1004,6 +1007,7 @@ describe('MealPlanner', () => {
     const initialPlan = {
       plan_id: 77,
       start_date: null,
+      confirmed: true,
       days: [
         {
           meals: [
@@ -1028,6 +1032,7 @@ describe('MealPlanner', () => {
     const initialPlan = {
       plan_id: 77,
       start_date: null,
+      confirmed: true,
       days: [
         {
           meals: [
@@ -1059,6 +1064,7 @@ describe('MealPlanner', () => {
     const initialPlan = {
       plan_id: 77,
       start_date: null,
+      confirmed: true,
       days: [
         {
           meals: [
@@ -1179,9 +1185,41 @@ describe('MealPlanner', () => {
   it('tells the sidebar the plan it was opened on', () => {
     loginUser();
     const shown = vi.fn();
-    const initialPlan = { plan_id: 99, start_date: null, days: [], shopping_list: [] };
+    const initialPlan = { plan_id: 99, start_date: null, confirmed: true, days: [], shopping_list: [] };
     render(<MealPlanner initialPlan={initialPlan} onShownPlan={shown} />, { wrapper: createWrapper() });
     expect(shown).toHaveBeenLastCalledWith(99);
+  });
+
+  it('opens a repeated copy as a draft to confirm, not as a confirmed plan', async () => {
+    // Repeat hands the planner a copy the server has not confirmed. Seeded as
+    // confirmed, it showed Un-confirm for a plan with no meals to cook, and
+    // the copy could never be confirmed.
+    loginUser();
+    mockedAuthFetch.mockImplementation((url: string) =>
+      Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(url === '/config' ? {} : []) } as unknown as Response),
+    );
+    const shown = vi.fn();
+    const copy = {
+      plan_id: 64,
+      start_date: '2026-12-14',
+      confirmed: false,
+      days: [{ meals: [{ name: 'Egg Scramble', meal_type: 'breakfast', ingredients: [], steps: [] }] }],
+      shopping_list: [],
+    };
+    const user = userEvent.setup();
+    render(<MealPlanner initialPlan={copy} onShownPlan={shown} show="plan" />, { wrapper: createWrapper() });
+
+    expect(screen.getByText('Egg Scramble')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /un-confirm/i })).not.toBeInTheDocument();
+    // Not one of the listed plans yet, so the sidebar marks nothing.
+    expect(shown).toHaveBeenLastCalledWith(null);
+
+    await user.click(screen.getByRole('button', { name: /confirm plan/i }));
+    await waitFor(() =>
+      expect(mockedAuthFetch).toHaveBeenCalledWith('/plan/64/confirm', expect.objectContaining({ method: 'POST' })),
+    );
+    expect(await screen.findByRole('button', { name: /un-confirm$/i })).toBeInTheDocument();
+    expect(shown).toHaveBeenLastCalledWith(64);
   });
 
   it('holds Confirm and Un-confirm while a recipe edit is open, so the typed text survives', async () => {
@@ -1285,6 +1323,7 @@ describe('MealPlanner', () => {
     const initialPlan = {
       plan_id: 60,
       start_date: null,
+      confirmed: true,
       days: [{ meals: [{ name: 'Egg Scramble', meal_type: 'breakfast', ingredients: [], steps: [] }] }],
       shopping_list: [],
     };
@@ -1339,6 +1378,7 @@ describe('MealPlanner', () => {
     const initialPlan = {
       plan_id: 70,
       start_date: null,
+      confirmed: true,
       days: [{ meals: [{ name: 'Stew', meal_type: 'dinner', ingredients: [], steps: [] }] }],
       shopping_list: [],
     };
@@ -1402,6 +1442,7 @@ describe('MealPlanner', () => {
     const initialPlan = {
       plan_id: 80,
       start_date: null,
+      confirmed: true,
       days: [{ meals: [{ name: 'Stew', meal_type: 'dinner', ingredients: [], steps: [] }] }],
       shopping_list: [],
     };
@@ -1626,7 +1667,7 @@ describe('MealPlanner info hints (U-9)', () => {
     mockPlanEndpoints({});
     render(
       <MealPlanner
-        initialPlan={{ plan_id: 92, start_date: null, days: [{ meals: [meal] }], shopping_list: [] }}
+        initialPlan={{ plan_id: 92, start_date: null, confirmed: true, days: [{ meals: [meal] }], shopping_list: [] }}
         initialSummary={{
           id: 92, start_date: null, created_at: new Date().toISOString(), days: 1,
           meals_per_day: 1, people_count: 2, status: 'finished', total_meals: 1,
@@ -1664,6 +1705,7 @@ describe('MealPlanner — expired-item review after finishing', () => {
   const initialPlan = {
     plan_id: PLAN_ID,
     start_date: null,
+    confirmed: true,
     days: [{ meals: [{ name: 'Stew', meal_type: 'dinner', ingredients: [], steps: [] }] }],
     shopping_list: [],
   };
@@ -2042,7 +2084,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
     ingredients: [{ name: 'rice', quantity_grams: 100 }],
     steps: ['Cook'],
   };
-  const plan = { plan_id: 99, start_date: null, days: [{ meals: [meal] }], shopping_list: [] };
+  const plan = { plan_id: 99, start_date: null, confirmed: true, days: [{ meals: [meal] }], shopping_list: [] };
   const SOURCE = { name: 'Ciqual 2025', publisher: 'Anses', published: '2025-11-19', doi: '10.57745/RDMHWY' };
   const NOT_ADVICE = 'Not dietary or medical advice. Do not use these figures to dose insulin or any other medicine.';
   // Typed, so tsc flags a field the API gains and this mock lacks.
@@ -2479,6 +2521,7 @@ describe('MealPlanner screens (the show prop)', () => {
   const plan = {
     plan_id: 81,
     start_date: null,
+    confirmed: true,
     days: [{ meals: [{ name: 'Screen Soup', meal_type: 'lunch', ingredients: [], steps: [] }] }],
     shopping_list: [{ name: 'Leeks', quantity_grams: 300 }],
   };
