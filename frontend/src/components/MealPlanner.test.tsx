@@ -743,6 +743,47 @@ describe('MealPlanner', () => {
     }
   });
 
+  it('steps the people count, and only that, into the generate request', async () => {
+    // Each count is its own stepper; a + wired to the wrong setter would move
+    // another count and still look like it worked.
+    loginUser();
+    mockedAuthFetch.mockReset();
+    usePreferencesStore.setState({ days: 3, peopleCount: 2 });
+
+    const planResponse = { plan_id: 7, start_date: null, days: [{ meals: [] }], shopping_list: [] };
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return Promise.resolve(okEmpty());
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(planResponse),
+      } as unknown as Response);
+    });
+
+    try {
+      const user = userEvent.setup();
+      render(<MealPlanner />, { wrapper: createWrapper() });
+
+      await user.click(screen.getByRole('button', { name: 'More people' }));
+      expect(screen.getByLabelText('People')).toHaveValue(3);
+      expect(screen.getByLabelText('Days to plan')).toHaveValue(3);
+
+      await user.click(screen.getByRole('button', { name: /generate plan/i }));
+      const isGenerateCall = (call: unknown[]) =>
+        typeof call[0] === 'string' && call[0].startsWith('/plan?');
+      await waitFor(() =>
+        expect(mockedAuthFetch.mock.calls.some(isGenerateCall)).toBe(true),
+      );
+
+      const generateCall = mockedAuthFetch.mock.calls.find(isGenerateCall);
+      expect(generateCall?.[0]).toMatch(/^\/plan\?days=3\b/);
+      const body = JSON.parse(generateCall?.[1]?.body ?? 'null') as { people_count?: unknown };
+      expect(body.people_count).toBe(3);
+    } finally {
+      usePreferencesStore.setState({ days: 3, peopleCount: 2 });
+    }
+  });
+
   it('scrolls to the plan on mount when initialPlan is provided', () => {
     loginUser();
 

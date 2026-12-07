@@ -37,7 +37,7 @@ export function Stepper({ label, hint, value, min, max, onChange, fewerLabel, mo
         className={ui.iconButton}
         aria-label={fewerLabel}
         disabled={value <= min}
-        onClick={() => onChange(Math.max(min, value - 1))}
+        onClick={() => onChange(value - 1)}
       >
         −
       </button>
@@ -55,7 +55,7 @@ export function Stepper({ label, hint, value, min, max, onChange, fewerLabel, mo
         className={ui.iconButton}
         aria-label={moreLabel}
         disabled={value >= max}
-        onClick={() => onChange(Math.min(max, value + 1))}
+        onClick={() => onChange(value + 1)}
       >
         +
       </button>

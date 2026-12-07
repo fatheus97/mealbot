@@ -427,6 +427,31 @@ describe('CookNowForm', () => {
     expect(call.avoid_ingredients).toEqual(['peanuts', 'cilantro']);
   });
 
+  it('sends stock_only once the fridge-only switch is on', async () => {
+    loginUser();
+    mockedGenerate.mockResolvedValueOnce({
+      recipe: {
+        name: 'Bowl',
+        meal_type: 'main_course',
+        meal_type_label: 'Main course',
+        ingredients: [],
+        steps: ['Toss'],
+      },
+      generation_id: null,
+    });
+
+    render(<CookNowForm />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    const onlyFridge = screen.getByRole('switch', { name: "Only use what's in the fridge" });
+    expect(onlyFridge).not.toBeChecked();
+    await user.click(onlyFridge);
+    expect(onlyFridge).toBeChecked();
+    await user.click(screen.getByRole('button', { name: /generate recipe/i }));
+
+    await waitFor(() => expect(mockedGenerate).toHaveBeenCalledTimes(1));
+    expect(mockedGenerate.mock.calls[0][0].stock_only).toBe(true);
+  });
+
   it('cooks for the members ticked, and leaves eaters out while everyone is', async () => {
     vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({
       userId: 1,
