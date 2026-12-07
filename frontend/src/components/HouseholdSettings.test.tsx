@@ -5,6 +5,7 @@ import { renderWithProviders } from "../test/test-utils";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
 import { stubLocationReload } from "../test/location";
 import { HouseholdSettings } from "./HouseholdSettings";
+import { FEEDBACK_PRIVATE_ATTR } from "../feedback/context";
 import * as AuthCtx from "../contexts/AuthContext";
 import * as api from "../api";
 import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
@@ -74,6 +75,30 @@ describe("HouseholdSettings", () => {
     expect(list).toHaveTextContent("me@example.com (you)");
     expect(list).toHaveTextContent("partner@example.com");
     expect(list).not.toHaveTextContent("partner@example.com (you)");
+  });
+
+  it("keeps emails and codes out of a feedback report", async () => {
+    const isPrivate = (el: Element) => el.closest(`[${FEEDBACK_PRIVATE_ATTR}]`) !== null;
+    setUp(
+      authState(),
+      household({ invites: [{ id: 5, email: "a@example.com", expires_at: "2026-11-10T10:00:00Z" }] }),
+    );
+    vi.spyOn(api, "createHouseholdInvite").mockResolvedValue({
+      id: 7,
+      email: "partner@example.com",
+      expires_at: "2026-11-10T10:00:00Z",
+      code: "the-secret-code",
+    });
+    renderWithProviders(<HouseholdSettings />);
+    const user = userEvent.setup();
+    expect(isPrivate(await screen.findByRole("list", { name: "Members" }))).toBe(true);
+    expect(isPrivate(screen.getByText(/a@example\.com/))).toBe(true);
+    expect(isPrivate(screen.getByLabelText("Invite code"))).toBe(true);
+    await user.type(screen.getByLabelText("Their email address"), "partner@example.com");
+    await user.click(screen.getByRole("button", { name: "Create invite code" }));
+    expect(isPrivate(await screen.findByDisplayValue("the-secret-code"))).toBe(true);
+    expect(isPrivate(screen.getByRole("button", { name: "Revoke" }))).toBe(true);
+    expect(isPrivate(screen.getByRole("button", { name: "Create invite code" }))).toBe(false);
   });
 
   it("shows a new invite's code once, with a way to copy it", async () => {

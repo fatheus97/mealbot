@@ -6,6 +6,7 @@ import {
   useHousehold,
   useRevokeHouseholdInvite,
 } from "../hooks/useServerState";
+import { FEEDBACK_PRIVATE } from "../feedback/context";
 import { useI18n } from "../i18n";
 import { formatDate } from "../i18n/localeFormat";
 import type { HouseholdInviteCreated } from "../types";
@@ -123,7 +124,9 @@ export function HouseholdSettings() {
 
       {household && (
         <>
-          <ul aria-label={t("household.members")} style={{ margin: "0 0 0.75rem", padding: 0, listStyle: "none" }}>
+          {/* FEEDBACK_PRIVATE: other people's emails and the invite codes stay
+              out of a feedback report's picture and pointing. */}
+          <ul aria-label={t("household.members")} {...FEEDBACK_PRIVATE} style={{ margin: "0 0 0.75rem", padding: 0, listStyle: "none" }}>
             {members.map((member) => (
               <li key={member.id} style={{ fontSize: 13, color: "#111827", padding: "0.15rem 0" }}>
                 {member.id === userId
@@ -153,7 +156,7 @@ export function HouseholdSettings() {
           )}
 
           {created && (
-            <div style={codeBox}>
+            <div {...FEEDBACK_PRIVATE} style={codeBox}>
               <div style={{ fontSize: 13, color: "#111827", marginBottom: "0.35rem" }}>
                 {t("household.codeFor", { email: created.email })}
               </div>
@@ -180,7 +183,7 @@ export function HouseholdSettings() {
               <div style={{ fontSize: 13, color: "#6b7280", margin: "0.75rem 0 0.25rem" }}>
                 {t("household.openInvites")}
               </div>
-              <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>
+              <ul {...FEEDBACK_PRIVATE} style={{ margin: 0, padding: 0, listStyle: "none" }}>
                 {household.invites.map((invite) => (
                   <li key={invite.id} style={{ ...row, justifyContent: "space-between", padding: "0.15rem 0" }}>
                     <span style={{ fontSize: 13, color: "#111827", overflowWrap: "anywhere" }}>
@@ -219,6 +222,7 @@ export function HouseholdSettings() {
                   onChange={(e) => setCode(e.target.value)}
                   aria-label={t("household.joinCode")}
                   placeholder={t("household.joinCode")}
+                  {...FEEDBACK_PRIVATE}
                   autoComplete="off"
                   style={{ ...input, fontFamily: "monospace" }}
                 />

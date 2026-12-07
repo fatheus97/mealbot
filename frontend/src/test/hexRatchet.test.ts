@@ -12,10 +12,13 @@ import baseline from "./hex-baseline.json";
  * A file not listed must have none. The last remake PR leaves this file empty.
  *
  * Not counted: tests, the token module, the brand page (it renders tokens), the
- * contrast guard itself and the admin dashboard, which keeps its own pinned
- * light palette and is not part of the remake.
+ * contrast guard itself, the admin dashboard, which keeps its own pinned
+ * light palette and is not part of the remake, and the feedback screen
+ * picture's marks (feedback/capture.ts): a white-under-red outline and a grey
+ * over password fields, painted into the image in fixed colours so they show
+ * on any page, light or dark. They are not the app's look.
  */
-const EXEMPT = /^(test|theme|brand|components\/admin)\//;
+const EXEMPT = /^(test|theme|brand|components\/admin)\/|^feedback\/capture\.ts$/;
 const HEX = /#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-zA-Z_-])/g;
 
 function sources(dir: string): string[] {

@@ -15,6 +15,19 @@ import type { Locale } from "../store/useLocaleStore";
 /** Elements of the feedback widget itself: never picked, never described. */
 export const FEEDBACK_UI_ATTR = "data-feedback-ui";
 
+/**
+ * Other people's data on screen: a household member's email, diets and
+ * allergies. Blank in the screen picture and never read when pointed at, so a
+ * report (and the reporter's data export) holds only the reporter's own data.
+ * Spread onto an element: `<div {...FEEDBACK_PRIVATE}>`.
+ *
+ * It is a list, not a rule the picture can work out: any component that shows
+ * another member's email or saved profile must spread it, or that data lands
+ * in the picture. Today that is EaterPicker and HouseholdSettings.
+ */
+export const FEEDBACK_PRIVATE_ATTR = "data-feedback-private";
+export const FEEDBACK_PRIVATE = { [FEEDBACK_PRIVATE_ATTR]: "" } as const;
+
 const MAX_TEXT = 200;
 const MAX_SELECTOR = 400;
 const MAX_ERROR = 280;
@@ -53,6 +66,7 @@ function isFormField(el: Element): boolean {
 
 /** The label a person sees for `el`, never a typed value. */
 function labelOf(el: Element): string {
+  if (el.closest(`[${FEEDBACK_PRIVATE_ATTR}]`)) return "";
   if (el instanceof HTMLInputElement && el.type === "password") return "•••";
   const aria = el.getAttribute("aria-label");
   if (aria) return aria;
@@ -70,9 +84,10 @@ function labelOf(el: Element): string {
 }
 
 /**
- * The text of `root` without anything inside a form field. Not textContent:
- * React keeps a controlled textarea's child text equal to what was typed, so
- * picking the section around a notes box would otherwise read the notes.
+ * The text of `root` without anything inside a form field or another person's
+ * data. Not textContent: React keeps a controlled textarea's child text equal
+ * to what was typed, so picking the section around a notes box would
+ * otherwise read the notes.
  */
 function visibleText(root: Element): string {
   let out = "";
@@ -81,7 +96,8 @@ function visibleText(root: Element): string {
       out += node.textContent ?? "";
       return;
     }
-    if (node instanceof Element && node !== root && isFormField(node)) return;
+    if (node instanceof Element && node !== root
+      && (isFormField(node) || node.hasAttribute(FEEDBACK_PRIVATE_ATTR))) return;
     node.childNodes.forEach(walk);
   };
   walk(root);
@@ -109,7 +125,7 @@ function step(el: Element): { part: string; done: boolean } {
   const tag = el.tagName.toLowerCase();
   if (el.id) return { part: `#${CSS.escape(el.id)}`, done: true };
   const data = Array.from(el.attributes).find(
-    (a) => a.name.startsWith("data-") && a.name !== FEEDBACK_UI_ATTR,
+    (a) => a.name.startsWith("data-") && a.name !== FEEDBACK_UI_ATTR && a.name !== FEEDBACK_PRIVATE_ATTR,
   );
   if (data) {
     const value = data.value.length <= 40 ? `="${data.value.replace(/"/g, "'")}"` : "";
