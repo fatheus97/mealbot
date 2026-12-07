@@ -53,6 +53,14 @@
   font-weight: 600;
 }
 
+/* On a phone the count takes its own line with room for two, so locking the
+   first meal (a longer sentence) moves nothing below it. */
+.strip .lockStatus {
+  flex-basis: 100%;
+  min-height: 40px;
+  padding-top: 6px;
+}
+
 .footer {
   display: flex;
   flex-direction: column;
@@ -84,6 +92,18 @@
   font-size: 13px;
   line-height: 19px;
   color: var(--fg-muted);
+}
+
+.noteLink {
+  min-height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 /* Phone: one day per row, open ones list their meals. */
@@ -170,6 +190,11 @@
   color: var(--primary-text);
 }
 
+/* A tag inside a narrow cell wraps instead of running under the next one. */
+.open > .wrapTag {
+  white-space: normal;
+}
+
 .name {
   font-size: 15px;
   line-height: 21px;
@@ -194,7 +219,6 @@
 }
 
 .grid {
-  min-width: 640px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -246,6 +270,16 @@
 
 .cellLocked {
   border-color: var(--fg);
+}
+
+/* The day's total, under the day's meals. */
+.extraRow {
+  margin-top: -2px;
+  padding-left: 78px;
+}
+
+.extraRow:has(> .extra:empty) {
+  display: none;
 }
 
 /* A leftover is a link to an earlier meal: dashed, and no lock of its own. */

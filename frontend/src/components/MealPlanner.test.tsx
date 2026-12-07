@@ -71,10 +71,13 @@ const okEmpty = () =>
   }) as unknown as Response;
 
 // A draft lists its meals (PlanDraft); each opens its recipe as a screen of
-// its own, with Back to the review. The lock beside a meal is named "Lock: …".
+// its own, with Back to the review. The lock beside a meal is named "Lock: …"
+// and names the meal too, as does the note that opens a meal being edited:
+// the meal's own button is the one that is neither.
 const LOCK = /^Lock: /;
-const openDraftMeal = (name: string) =>
-  userEvent.click(screen.getByRole('button', { name: new RegExp(name) }));
+const draftMeal = (name: string) =>
+  screen.getByRole('button', { name: (n) => !/^(Lock: |Open )/.test(n) && new RegExp(name).test(n) });
+const openDraftMeal = (name: string) => userEvent.click(draftMeal(name));
 const backToDraft = async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Back to the draft' }));
   await screen.findByRole('button', { name: /confirm plan/i });
@@ -519,7 +522,7 @@ describe('MealPlanner', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: LOCK })).toHaveAttribute('aria-pressed', 'false');
     });
-    expect(screen.queryByRole('button', { name: 'Regenerate Unlocked' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /regenerate unlocked/i })).toBeDisabled();
   });
 
   it('regenerate sends correct frozen_meals', async () => {
@@ -981,8 +984,8 @@ describe('MealPlanner', () => {
     });
 
     // The review says the time of the meal that has one, and none for the other.
-    expect(screen.getByRole('button', { name: /Timed Meal/ })).toHaveTextContent('35 min');
-    expect(screen.getByRole('button', { name: /Legacy Meal/ })).not.toHaveTextContent(/min/);
+    expect(draftMeal('Timed Meal')).toHaveTextContent('35 min');
+    expect(draftMeal('Legacy Meal')).not.toHaveTextContent(/min/);
 
     await openDraftMeal('Timed Meal');
     expect(screen.getByLabelText(/total time 35 minutes/i)).toBeInTheDocument();
@@ -1214,6 +1217,40 @@ describe('MealPlanner', () => {
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     expect(unconfirm).toBeDisabled();
     expect(screen.getByText('Save or cancel the recipe you are editing first.')).toBeInTheDocument();
+  });
+
+  it('lets go of an editor left open when a new plan is generated', async () => {
+    // The edited card belongs to the old draft: kept, it would hold the new
+    // draft's Confirm and Regenerate with nothing on screen to close it.
+    loginUser();
+    const planFor = (id: number, meal: string) => ({
+      plan_id: id,
+      days: [{ meals: [{ name: meal, meal_type: 'breakfast', ingredients: [], steps: ['Cook'] }] }],
+      shopping_list: [],
+    });
+    const plans = [planFor(60, 'First Meal'), planFor(61, 'Second Meal')];
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return Promise.resolve(okEmpty());
+      if (url.startsWith('/plan?days=')) {
+        const plan = plans.shift();
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(plan) } as unknown as Response);
+      }
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([]) } as unknown as Response);
+    });
+    const user = userEvent.setup();
+    render(<MealPlanner />, { wrapper: createWrapper() });
+    await user.click(screen.getByRole('tab', { name: /plan ahead/i }));
+    await user.click(screen.getByRole('button', { name: /generate plan/i }));
+    await screen.findByText('First Meal');
+    await openDraftMeal('First Meal');
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await backToDraft();
+    expect(screen.getByRole('button', { name: /confirm plan/i })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: /generate plan/i }));
+    await screen.findByText('Second Meal');
+    expect(screen.getByRole('button', { name: /confirm plan/i })).toBeEnabled();
+    expect(screen.queryByText('Save or cancel the recipe you are editing first.')).not.toBeInTheDocument();
   });
 
   it('sends /app/recipe to Today when no confirmed plan is there to show', async () => {

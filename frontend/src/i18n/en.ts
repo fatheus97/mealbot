@@ -1195,6 +1195,8 @@ export const en = {
   "draft.dayColumn": "Day",
   "draft.mealN": "Meal {n}",
   "draft.back": "Back to the draft",
+  "draft.editing": "Editing",
+  "draft.openEditing": "Open {meal}",
   "nav.shoppingEmpty": "A shopping list belongs to a plan. Open or make one to see its list.",
 
   // ─── Cookbook ─────────────────────────────────────────────────────────────

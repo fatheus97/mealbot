@@ -41,13 +41,16 @@ export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu
   const meals = plan.days[day]?.meals ?? [];
   const recipeOpen = !isMobile || view === "recipe";
   const listRef = useRef<HTMLUListElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
   const wasOnRecipe = useRef(false);
 
-  // The card that opened the recipe unmounts with the list, so coming back
-  // would leave the focus on <body>: hand it to that card again.
+  // The card that opened the recipe unmounts with the list, so the focus
+  // moves to the recipe's Back, and coming back it goes to that card again.
   useEffect(() => {
-    if (view === "recipe") wasOnRecipe.current = true;
-    else if (wasOnRecipe.current) {
+    if (view === "recipe") {
+      if (!wasOnRecipe.current) backRef.current?.focus();
+      wasOnRecipe.current = true;
+    } else if (wasOnRecipe.current) {
       wasOnRecipe.current = false;
       listRef.current?.querySelectorAll("button")[meal]?.focus();
     }
@@ -100,7 +103,7 @@ export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu
     <div className={styles.day}>
       {isMobile && view === "recipe" ? (
         <div className={ui.subBar}>
-          <button type="button" onClick={closeRecipe} aria-label={t("today.back")} className={ui.iconButton}>
+          <button ref={backRef} type="button" onClick={closeRecipe} aria-label={t("today.back")} className={ui.iconButton}>
             <span aria-hidden="true">‹</span>
           </button>
           <h2 className={ui.subTitle}>{dayOf}</h2>
