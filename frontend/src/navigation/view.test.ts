@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { navigate, pathFor, useView, viewFromPath, type View } from "./view";
+import { isActive, navigate, pathFor, useView, viewFromPath, type View } from "./view";
 
 afterEach(() => window.history.replaceState(null, "", "/"));
 
@@ -19,6 +19,13 @@ describe("screen paths", () => {
       expect(viewFromPath(path)).toBe("today");
     }
     expect(viewFromPath("/app/fridge/")).toBe("fridge");
+  });
+});
+
+describe("isActive", () => {
+  it("lights Fridge for an item of it", () => {
+    expect(isActive("fridge", "fridgeItem")).toBe(true);
+    expect(isActive("today", "fridgeItem")).toBe(false);
   });
 });
 

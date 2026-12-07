@@ -82,6 +82,8 @@ function loginUser() {
 
 beforeEach(() => {
   stubLocationReload();
+  // The item editor is a screen of its own; every test starts on the list.
+  window.history.replaceState(null, '', '/app/fridge');
 });
 
 describe('Fridge', () => {
@@ -272,7 +274,7 @@ describe('Fridge', () => {
     // need_to_use item carries the "use soon" tag.
     expect(screen.getByText(/use soon/i)).toHaveClass(ui.tag);
     await user.click(screen.getByRole('button', { name: 'Edit Rice, 1000 g' }));
-    expect(screen.getByText('Edit Ingredient')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Edit ingredient' })).toBeInTheDocument();
     expect(screen.getByDisplayValue('Rice')).toBeInTheDocument();
   });
 
@@ -373,10 +375,10 @@ describe('Fridge', () => {
     });
 
     await user.click(screen.getByRole('button', { name: /add ingredient/i }));
-    expect(screen.getByText('Add Ingredient')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Add ingredient' })).toBeInTheDocument();
 
     await user.type(screen.getByPlaceholderText(/chicken breast/i), 'Butter');
-    await user.click(screen.getByRole('button', { name: /ok/i }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(screen.getByText('Butter')).toBeInTheDocument();
 
@@ -504,11 +506,11 @@ describe('Fridge', () => {
 
     // Edit only the quantity: the stored kind rides through the modal.
     await user.click(screen.getByRole('button', { name: /edit/i }));
-    expect(screen.getByRole('combobox', { name: 'Date from the pack?' })).toHaveValue('best_before');
+    expect(screen.getByRole('radio', { name: 'Yes, Best before' })).toBeChecked();
     const qty = screen.getByDisplayValue('500');
     await user.clear(qty);
     await user.type(qty, '250');
-    await user.click(screen.getByRole('button', { name: /ok/i }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(mockedAuthFetch).toHaveBeenCalledWith('/fridge', {
         method: 'PUT',
@@ -531,8 +533,8 @@ describe('Fridge', () => {
     fireEvent.change(container.ownerDocument.querySelector('input[type="date"]') as HTMLInputElement, {
       target: { value: '2099-05-01' },
     });
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Date from the pack?' }), 'best_before');
-    await user.click(screen.getByRole('button', { name: /ok/i }));
+    await user.click(screen.getByRole('radio', { name: 'Yes, Best before' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(mockedAuthFetch).toHaveBeenCalledWith('/fridge', {
         method: 'PUT',
@@ -566,13 +568,13 @@ describe('Fridge', () => {
 
     await user.click(screen.getByRole('button', { name: /edit/i }));
 
-    expect(screen.getByText('Edit Ingredient')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Edit ingredient' })).toBeInTheDocument();
     expect(screen.getByDisplayValue('Milk')).toBeInTheDocument();
 
     const nameInput = screen.getByDisplayValue('Milk');
     await user.clear(nameInput);
     await user.type(nameInput, 'Cream');
-    await user.click(screen.getByRole('button', { name: /ok/i }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(screen.getByText('Cream')).toBeInTheDocument();
     expect(screen.queryByText('Milk')).not.toBeInTheDocument();
@@ -833,7 +835,7 @@ describe('Fridge — changed on another device', () => {
     const input = screen.getByDisplayValue(from);
     await user.clear(input);
     await user.type(input, to);
-    await user.click(screen.getByRole('button', { name: /^ok$/i }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
   }
 
   /** A partner's write reaches this screen the way a focus refetch brings it. */
@@ -851,7 +853,7 @@ describe('Fridge — changed on another device', () => {
     await waitFor(() => expect(addButton()).toBeEnabled());
     await user.click(addButton());
     await user.type(screen.getAllByRole('textbox')[0], name);
-    await user.click(screen.getByRole('button', { name: /^ok$/i }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
   }
 
   beforeEach(() => {
@@ -937,7 +939,7 @@ describe('Fridge — changed on another device', () => {
     await user.click(screen.getByRole('button', { name: /^edit /i }));
     server.write([APPLE, MILK]);
     await reload(queryClient);
-    await user.click(screen.getByRole('button', { name: /cancel/i }));
+    await user.click(screen.getByRole('button', { name: 'Back to the fridge' }));
 
     await waitFor(() => expect(screen.getByText('Apple')).toBeInTheDocument());
     expect(puts()).toHaveLength(0);
@@ -956,7 +958,7 @@ describe('Fridge — changed on another device', () => {
     await waitFor(() => expect(screen.getByText('Apple')).toBeInTheDocument());
 
     await user.type(screen.getAllByRole('textbox')[0], 'Pear');
-    await user.click(screen.getByRole('button', { name: /^ok$/i }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(names(server.items)).toEqual(['Apple', 'Milk', 'Pear']));
     expect(screen.queryByText(REFUSED)).not.toBeInTheDocument();
@@ -1433,6 +1435,106 @@ describe('the fridge in the new look', () => {
     // The group's own × removes every pack.
     await user.click(within(rice.closest('.' + styles.row) as HTMLElement).getByRole('button', { name: 'Remove all' }));
     expect(within(screen.getByRole('dialog')).getByText('Remove all batches?')).toBeInTheDocument();
+  });
+
+  it('says only the count for a group with no date, never "earliest —"', async () => {
+    await show([...FOOD, { name: 'Salt', quantity_grams: 500, need_to_use: false }, { name: 'Salt', quantity_grams: 250, need_to_use: false }]);
+    const salt = screen.getByRole('button', { name: 'Salt, 750 g' }).closest('.' + styles.row)!;
+    expect(within(salt as HTMLElement).getByText('2 batches')).toBeInTheDocument();
+    expect(salt).not.toHaveTextContent(/earliest/);
+  });
+
+  it('opens an item as its own screen, with the list kept under it, and Back returns to its row', async () => {
+    const { user } = await show();
+    const row = screen.getByRole('button', { name: 'Edit Milk, 500 g' });
+    await user.click(row);
+    expect(window.location.pathname).toBe('/app/fridge/item');
+    expect(screen.getByRole('heading', { name: 'Edit ingredient' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveFocus();
+    // Hidden, not unmounted: a scan in progress keeps its state.
+    const list = screen.getByRole('heading', { name: 'Fridge', hidden: true }).closest('section')!;
+    expect(list).not.toBeVisible();
+    expect(sheet).toMatch(/\.screen\[hidden\] \{\s*display: none;/);
+
+    await user.click(screen.getByRole('button', { name: 'Back to the fridge' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
+    expect(list).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Edit ingredient' })).toBeNull();
+    expect(row).toHaveFocus();
+  });
+
+  it('leaves the editor unsaved on the system Back', async () => {
+    const { user } = await show();
+    await user.click(screen.getByRole('button', { name: 'Edit Milk, 500 g' }));
+    await user.type(screen.getByLabelText('Name'), ' drink');
+    act(() => window.history.back());
+    await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
+    expect(screen.queryByRole('heading', { name: 'Edit ingredient' })).toBeNull();
+    expect(mockedAuthFetch.mock.calls.filter((c) => c[1]?.method === 'PUT')).toHaveLength(0);
+    // Forward again finds nothing to edit, so it is the list.
+    act(() => window.history.forward());
+    await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
+    expect(screen.queryByRole('heading', { name: 'Edit ingredient' })).toBeNull();
+  });
+
+  it('sends a reload of the editor to the list', async () => {
+    window.history.replaceState(null, '', '/app/fridge/item');
+    await show();
+    expect(window.location.pathname).toBe('/app/fridge');
+    expect(screen.getByRole('heading', { name: 'Fridge' })).toBeVisible();
+  });
+
+  // A save comes back as it was sent, as the server answers it, so the list
+  // the save reseeds from is the saved one.
+  const echoSaves = () =>
+    mockedAuthFetch.mockImplementation((_path: string, opts?: { method?: string; body?: string }) =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'X-Fridge-Version': '1:4' }),
+        json: () => Promise.resolve(opts?.method === 'PUT' ? JSON.parse(opts.body ?? '[]') : FOOD),
+      }),
+    );
+
+  it('saves and goes back to the list', async () => {
+    const { user } = await show();
+    echoSaves();
+    await user.click(screen.getByRole('button', { name: 'Edit Milk, 500 g' }));
+    const qty = screen.getByLabelText('Quantity (g)');
+    await user.clear(qty);
+    await user.type(qty, '250');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
+    expect(screen.queryByRole('heading', { name: 'Edit ingredient' })).toBeNull();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Milk, 250 g' })).toBeVisible());
+    const put = mockedAuthFetch.mock.calls.find((c) => c[1]?.method === 'PUT')!;
+    expect(JSON.parse(put[1]!.body as string)).toContainEqual(expect.objectContaining({ name: 'Milk', quantity_grams: 250 }));
+  });
+
+  it('names the pack being edited over the form', async () => {
+    const { user } = await show();
+    await user.click(screen.getByRole('button', { name: 'Rice, 1400 g' }));
+    await user.click(screen.getByRole('button', { name: 'Edit Batch 2, 1000 g' }));
+    expect(screen.getByText('Rice · batch 2 of 2')).toHaveClass(ui.eyebrow);
+  });
+
+  it('removes from the editor through the remove question: Cancel stays, Remove leaves', async () => {
+    const { user } = await show();
+    echoSaves();
+    await user.click(screen.getByRole('button', { name: 'Edit Milk, 500 g' }));
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Remove "Milk" (500 g) from your fridge?')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('heading', { name: 'Edit ingredient' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
+    expect(screen.queryByRole('heading', { name: 'Edit ingredient' })).toBeNull();
+    expect(rowNames()).not.toContain('Milk');
+    const put = mockedAuthFetch.mock.calls.find((c) => c[1]?.method === 'PUT')!;
+    expect((JSON.parse(put[1]!.body as string) as StockItem[]).map((r) => r.name)).not.toContain('Milk');
   });
 
   it('keeps Start fresh in the ⋯ menu', async () => {
