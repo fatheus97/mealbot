@@ -2599,9 +2599,12 @@ describe('MealPlanner meal lock copy', () => {
 
     expect(screen.getAllByRole('button', { name: /^Zamknout: /, pressed: true })).toHaveLength(2);
     expect(screen.getByText('2 jídla jsou zamčená. Nezamčená jídla se přegenerují.')).toBeInTheDocument();
-    // The locked state is its own branch of the draft (lock status, Unlock
-    // titles, the regenerate button), so sweep it while it is open.
-    expect(untranslatedEnglishIn(document.body)).toEqual([]);
+    // No other test sweeps the draft review in Czech (PlanDraft.test.tsx has
+    // none), so check the whole page with the lock status showing. The
+    // fixture's "Meal A" is model-written data shared with the English tests,
+    // and its "Meal" matches the literal part of draft.mealN ("Meal {n}"),
+    // which this one-day plan never renders: its columns are named by type.
+    expect(untranslatedEnglishIn(document.body, 4, ['draft.mealN'])).toEqual([]);
   });
 });
 
