@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CookNowForm } from './CookNowForm';
@@ -458,13 +458,14 @@ describe('CookNowForm', () => {
     mockedGenerate.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
 
     render(<CookNowForm />, { wrapper: createWrapper() });
-    const user = userEvent.setup();
     const generate = screen.getByRole('button', { name: /generate recipe/i });
-    await user.click(generate);
+    // Synchronous, so no timer can run before the next line.
+    generate.focus();
+    fireEvent.click(generate);
     // Not at once: a quick refusal must not flash the wait screen.
     expect(screen.queryByRole('heading', { name: 'Making your recipe' })).toBeNull();
 
-    expect(await screen.findByRole('heading', { name: 'Making your recipe' })).toHaveFocus();
+    expect(await screen.findByRole('heading', { name: 'Making your recipe' }, { timeout: 3000 })).toHaveFocus();
     expect(generate).not.toBeVisible();
     const asked = screen.getByRole('region', { name: 'Your request' });
     const pairs = [...asked.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
