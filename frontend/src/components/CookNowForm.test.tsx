@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CookNowForm } from './CookNowForm';
@@ -10,6 +10,8 @@ import type { ReactNode } from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import newForm from './NewForm.module.css';
+import card from './MealCard.module.css';
+import { setMobileViewport } from '../test/media';
 import ui from '../theme/ui.module.css';
 
 vi.mock('../api', () => ({
@@ -671,6 +673,133 @@ describe('CookNowForm', () => {
     await user.click(screen.getByRole('button', { name: /mark as cooked/i }));
     await screen.findByText(/✓ cooked/i);
     expect(hint()).not.toBeInTheDocument();
+  });
+});
+
+describe('the Cook now result', () => {
+  const soup = {
+    name: 'Quick Soup',
+    meal_type: 'soup',
+    meal_type_label: 'Soup',
+    ingredients: [{ name: 'chicken', quantity_grams: 200, is_spice: false }],
+    steps: ['Simmer', 'Serve'],
+    total_time_minutes: 20,
+  };
+
+  async function showRecipe(extra: Record<string, unknown> = {}) {
+    loginUser();
+    mockedGenerate.mockResolvedValueOnce({ recipe: soup, generation_id: 7, ...extra });
+    render(<CookNowForm />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /generate recipe/i }));
+    const title = await screen.findByRole('heading', { name: 'Quick Soup' }, { timeout: 3000 });
+    const article = title.closest('article');
+    if (!article) throw new Error('the recipe is not an article');
+    return { user, title, article };
+  }
+
+  // jsdom applies no module CSS, so a rule is read from the sheet itself.
+  const sheet = readFileSync(resolve(process.cwd(), 'src/components/MealCard.module.css'), 'utf-8');
+  const moduleRule = (selector: string) => {
+    const at = sheet.indexOf(`${selector} {`);
+    return at < 0 ? '' : sheet.slice(at, sheet.indexOf('}', at));
+  };
+
+  it('is the recipe article of the day on a desktop: meta, a large title, ingredients beside steps', async () => {
+    const { title, article } = await showRecipe();
+    expect(article).toHaveClass(card.article, card.wide);
+    expect(article.getAttribute('style')).toBeNull();
+    expect(title).toHaveClass(card.title, card.titleWide);
+    expect(within(article).getByText('Soup').parentElement).toHaveClass(card.meta);
+    const [ingredients, steps] = within(article).getAllByRole('heading', { level: 4 });
+    expect(ingredients).toHaveTextContent('Ingredients');
+    expect(ingredients).toHaveClass(card.sectionLabel);
+    expect(steps).toHaveTextContent('Steps');
+    expect(ingredients.closest('section')?.parentElement).toHaveClass(card.columns);
+    const start = within(article).getByRole('button', { name: 'Start cooking' });
+    expect(start).toHaveClass(ui.primary);
+    expect(start.parentElement).toHaveClass(card.actions);
+    expect(start.parentElement).not.toHaveClass(card.footer);
+  });
+
+  it('keeps its actions in the flow on a phone, clear of the tab bar', async () => {
+    // MealCard's sticky footer belongs to a recipe screen with no tab bar; on
+    // New it would stick behind the fixed tab bar and the feedback bubble.
+    setMobileViewport(true);
+    const { title, article } = await showRecipe();
+    expect(article).not.toHaveClass(card.wide);
+    expect(title).not.toHaveClass(card.titleWide);
+    const start = within(article).getByRole('button', { name: 'Start cooking' });
+    expect(start).toHaveClass(ui.primary, ui.tall);
+    expect(start.parentElement).toHaveClass(card.actions);
+    expect(start.parentElement).not.toHaveClass(card.footer);
+    expect(within(article).getByRole('button', { name: /mark as cooked/i }).parentElement?.parentElement).toBe(start.parentElement);
+  });
+
+  it('says on an accent line what was left out past its date', async () => {
+    const { article } = await showRecipe({ past_dated_left_out: 2 });
+    const note = within(article).getByText('2 items past their date were left out. Check them in the Fridge panel.');
+    expect(note).toHaveClass(card.notice);
+    expect(moduleRule('.article .notice')).toMatch(/background: var\(--accent-soft\)/);
+    expect(moduleRule('.article .notice')).toMatch(/color: var\(--accent-text\)/);
+  });
+
+  it('shows a failed cook on its own line after the buttons, so none of them moves', async () => {
+    mockedCook.mockRejectedValueOnce(new Error('Fridge write failed'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { user, article } = await showRecipe();
+    const cook = within(article).getByRole('button', { name: /mark as cooked/i });
+    await user.click(cook);
+    const alert = await within(article).findByRole('alert');
+    expect(alert).toHaveTextContent('Fridge write failed');
+    expect(alert).toHaveClass(card.error);
+    expect(cook.parentElement?.parentElement?.lastElementChild).toBe(alert);
+    expect(moduleRule('.article .error')).toMatch(/flex-basis: 100%/);
+  });
+
+  it('keeps the no-undo hint with Mark as cooked when the row wraps', async () => {
+    const { article } = await showRecipe();
+    const cook = within(article).getByRole('button', { name: /mark as cooked/i });
+    expect(cook.parentElement).toHaveClass(card.group);
+    expect(cook.parentElement).toContainElement(within(article).getByRole('button', { name: 'About marking as cooked' }));
+    expect(moduleRule('.group')).toMatch(/display: inline-flex/);
+  });
+
+  it('does not bring back a failed cook once the recipe is edited', async () => {
+    mockedCook.mockRejectedValueOnce(new Error('Fridge write failed'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { user, article } = await showRecipe();
+    await user.click(within(article).getByRole('button', { name: /mark as cooked/i }));
+    await within(article).findByRole('alert');
+    await user.click(within(article).getByRole('button', { name: 'Edit' }));
+    await user.click(within(article).getByRole('button', { name: 'Save' }));
+    expect(within(article).getByRole('button', { name: /mark as cooked/i })).toBeInTheDocument();
+    expect(within(article).queryByRole('alert')).toBeNull();
+  });
+
+  it('floats a failed star over the page, so nothing in the recipe moves, until dismissed', async () => {
+    mockedFavorite.mockRejectedValueOnce(new Error('offline'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { user, article } = await showRecipe();
+    await user.click(within(article).getByRole('switch', { name: /add to cookbook/i }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't save to your cookbook");
+    expect(article).not.toContainElement(alert);
+    expect(alert.style.position).toBe('fixed');
+    await user.click(within(alert).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('puts the Cooked line where the actions were and gives it the focus', async () => {
+    mockedCook.mockResolvedValueOnce({ id: 42, name: 'Quick Soup', is_favorite: false });
+    const { user, article } = await showRecipe();
+    await user.click(within(article).getByRole('button', { name: /mark as cooked/i }));
+    const line = await within(article).findByText('✓ Cooked');
+    expect(line).toHaveClass(card.state);
+    expect(line).toHaveFocus();
+    expect(article.lastElementChild).toBe(line);
+    expect(within(article).queryByRole('button', { name: 'Start cooking' })).toBeNull();
+    expect(within(article).queryByRole('button', { name: 'Edit' })).toBeNull();
   });
 });
 
