@@ -143,6 +143,13 @@
   cursor: pointer;
 }
 
+/* A row of the panel on its own spans the panel, so the whole row is the
+   target (inside a .menuRow it shares the row instead). */
+.menuPanel > .menuItem {
+  display: block;
+  width: 100%;
+}
+
 .menuItem:disabled {
   opacity: 0.5;
   cursor: not-allowed;

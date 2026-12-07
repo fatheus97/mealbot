@@ -156,7 +156,11 @@ describe("PlanCatalog", () => {
     const inProgress = screen.getByRole("region", { name: "In progress" });
     const finished = screen.getByRole("region", { name: "Finished" });
     expect(within(inProgress).getAllByRole("listitem")).toHaveLength(2);
-    expect(within(finished).getByRole("button", { name: /^From Nov 21/ })).toHaveTextContent("Nov 21 to Nov 22");
+    // A finished plan is history: its name carries the year, or two
+    // Decembers would read the same. One in progress needs none.
+    expect(within(finished).getByRole("button", { name: /^From Nov 21/ })).toHaveTextContent(
+      /^From Nov 21, 2026Nov 21 to Nov 22/,
+    );
     // A plan still in progress is the green card; a finished one is not.
     expect(week.closest("li")).toHaveClass(styles.current);
     expect(within(finished).getByRole("listitem")).not.toHaveClass(styles.current);
@@ -206,7 +210,13 @@ describe("PlanCatalog", () => {
     const input = within((await screen.findByLabelText("Options for From Dec 3")).closest("details")!).getByLabelText(
       "Start date",
     );
+    const move = screen.getByRole("button", { name: "Move to this date" });
+    expect(move).toBeDisabled();
+    // Typing is not moving: a half-typed year once went to the server digit
+    // by digit. The button applies the date.
     fireEvent.change(input, { target: { value: "2026-12-20" } });
+    expect(mockedAuthFetch).not.toHaveBeenCalledWith("/plan/2", expect.objectContaining({ method: "PATCH" }));
+    fireEvent.click(move);
 
     await waitFor(() =>
       expect(mockedAuthFetch).toHaveBeenCalledWith("/plan/2", {
@@ -214,6 +224,87 @@ describe("PlanCatalog", () => {
         body: JSON.stringify({ start_date: "2026-12-20" }),
       }),
     );
+  });
+
+  it("takes the date off a plan when the field is emptied", async () => {
+    loginUser();
+    mockedAuthFetch.mockImplementation((_url: string, opts?: { method?: string }) => {
+      if (opts?.method === "PATCH")
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ plan_id: 2, start_date: null }) });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve([WEEK]) });
+    });
+    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const panel = (await screen.findByLabelText("Options for From Dec 3")).closest("details")!;
+    fireEvent.change(within(panel).getByLabelText("Start date"), { target: { value: "" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Remove the date" }));
+    await waitFor(() =>
+      expect(mockedAuthFetch).toHaveBeenCalledWith("/plan/2", {
+        method: "PATCH",
+        body: JSON.stringify({ start_date: null }),
+      }),
+    );
+  });
+
+  it("puts the date back and says so when a move fails", async () => {
+    loginUser();
+    mockedAuthFetch.mockImplementation((_url: string, opts?: { method?: string }) => {
+      if (opts?.method === "PATCH") return Promise.resolve({ ok: false, status: 422, json: () => Promise.resolve({}) });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve([WEEK]) });
+    });
+    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const panel = (await screen.findByLabelText("Options for From Dec 3")).closest("details")!;
+    fireEvent.change(within(panel).getByLabelText("Start date"), { target: { value: "2019-12-20" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Move to this date" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't update that plan's date.");
+    expect(within(panel).getByLabelText("Start date")).toHaveValue("2026-12-03");
+  });
+
+  it("closes the menu after an action and leaves the focus on its ⋯ button", async () => {
+    loginUser();
+    listPlans([WEEK]);
+    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    const summary = await screen.findByLabelText("Options for From Dec 3");
+    const menu = summary.closest("details")!;
+    await user.click(summary);
+    expect(menu).toHaveProperty("open", true);
+    await user.click(within(menu).getByRole("button", { name: "Delete" }));
+    expect(menu).toHaveProperty("open", false);
+    // The chosen item hid with the panel; the dialog took the focus from the
+    // ⋯ button and will hand it back there.
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(summary).toHaveFocus();
+  });
+
+  it("says so, with a way to try again, when the list fails to load", async () => {
+    loginUser();
+    mockedAuthFetch.mockResolvedValueOnce({ ok: false, status: 500, json: () => Promise.resolve({}) });
+    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't load your plans.");
+    expect(alert).toHaveClass(ui.alert);
+
+    listPlans([WEEK]);
+    await userEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: /^From Dec 3/ })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("names the plan in the delete dialog the way its card does", async () => {
+    loginUser();
+    listPlans([WEEK, SAMPLE_PLAN]);
+    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    const week = (await screen.findByLabelText("Options for From Dec 3")).closest("details")!;
+    await user.click(within(week).getByRole("button", { name: "Delete" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "This will permanently delete the plan for Dec 3 to Dec 9 (7 days, 21 meals). This cannot be undone.",
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    const undated = screen.getByLabelText(/^Options for Made Mar 10, 2026/).closest("details")!;
+    await user.click(within(undated).getByRole("button", { name: "Delete" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("the plan made Mar 10, 2026 (2 days, 6 meals)");
   });
 
   it("names the screen in a heading, which a phone keeps for screen readers", async () => {
@@ -264,6 +355,10 @@ describe("PlanCatalog", () => {
     expect(mockedFetchPlan).toHaveBeenCalledOnce();
     expect(open).toHaveAttribute("aria-busy", "true");
     expect(open).toHaveTextContent(/Loading\.\.\.$/);
+    // Not `disabled`: a browser drops the focus of a button that becomes
+    // disabled to <body>. jsdom does not, so the focus check alone could
+    // never fail; the enabled one can.
+    expect(open).toBeEnabled();
     expect(open).toHaveFocus();
     finish({ plan_id: 1, days: [], shopping_list: [] });
     await waitFor(() => expect(open).toHaveAttribute("aria-busy", "false"));

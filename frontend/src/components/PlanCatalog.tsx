@@ -21,6 +21,32 @@ import { dayShortParts } from "../utils/planDates";
 import ui from "../theme/ui.module.css";
 import styles from "./PlanCatalog.module.css";
 
+// Literal keys, so the check that every key is used can see them.
+const GROUP_TITLE = { inProgress: "plans.inProgress", finished: "plans.finished" } as const;
+
+/**
+ * The start date, picked in the menu and applied by its own button. Applied
+ * on every change, a typed year went out digit by digit (0002-12-03), which
+ * the server refused and the reset wiped mid-typing. Emptied, the button
+ * takes the date off the plan, as clearing the field always did.
+ */
+function StartDateField({ saved, onMove }: { saved: string; onMove: (startDate: string | null) => void }) {
+  const { t } = useI18n();
+  const [value, setValue] = useState(saved);
+  return (
+    <>
+      {/* A date input is already YYYY-MM-DD: no UTC-shifting `new Date(str)`. */}
+      <label className={styles.dateRow}>
+        {t("planner.startDate")}
+        <input type="date" value={value} onChange={(e) => setValue(e.target.value)} />
+      </label>
+      <button type="button" onClick={() => onMove(value || null)} disabled={value === saved} className={ui.menuItem}>
+        {value === "" && saved !== "" ? t("plans.clearDate") : t("plans.move")}
+      </button>
+    </>
+  );
+}
+
 interface PlanCatalogProps {
   onOpenPlan: (plan: MealPlanResponse, summary: MealPlanSummary) => void;
 }
@@ -30,7 +56,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
   const { userId, healthConsent } = useAuth();
   const isMobile = useIsMobile();
   const baseId = useId();
-  const { data: plans, isLoading } = usePlanList(userId);
+  const { data: plans, isLoading, isError, refetch } = usePlanList(userId);
   const deleteMutation = useDeletePlan();
   const rescheduleMutation = useReschedulePlan();
   const repeatMutation = useRepeatPlan();
@@ -140,41 +166,68 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
   };
 
   // A plan's name is its first day ("From Dec 3"), or the day it was made
-  // when it has no date yet.
+  // when it has no date yet. Finished plans are history and carry the year,
+  // or two Decembers would read the same.
   const cardTitle = (plan: MealPlanSummary) => {
-    const first = dayShortParts(plan.start_date, 0, locale);
+    const first = dayShortParts(plan.start_date, 0, locale, plan.status === "finished");
     return first ? t("plans.cardFrom", { date: first.date }) : t("plans.cardMade", { date: formatDate(plan.created_at) });
   };
-  const cardMeta = (plan: MealPlanSummary) => {
+  const cardRange = (plan: MealPlanSummary) => {
     const first = dayShortParts(plan.start_date, 0, locale);
     const last = dayShortParts(plan.start_date, plan.days - 1, locale);
-    return [
-      first && last ? t("plans.range", { from: first.date, to: last.date }) : null,
-      tn("plans.days", plan.days),
-      tn("plans.meals", plan.total_meals),
-      tn("plans.people", plan.people_count),
-    ]
+    return first && last ? t("plans.range", { from: first.date, to: last.date }) : null;
+  };
+  const cardMeta = (plan: MealPlanSummary) =>
+    [cardRange(plan), tn("plans.days", plan.days), tn("plans.meals", plan.total_meals), tn("plans.people", plan.people_count)]
       .filter(Boolean)
       .join(" · ");
+
+  // The delete dialog names the plan the way its card does: by its dates, or
+  // by the day it was made when it has none.
+  const deleteBody = (plan: MealPlanSummary) => {
+    const size = `${tn("plans.days", plan.days)}, ${tn("plans.meals", plan.total_meals)}`;
+    const range = cardRange(plan);
+    return range
+      ? t("plans.deleteBody", { range, size })
+      : t("plans.deleteBodyUndated", { date: formatDate(plan.created_at), size });
   };
+
+  const reschedule = (planId: number, startDate: string | null) =>
+    rescheduleMutation.mutate(
+      { planId, startDate },
+      {
+        onSuccess: () => setRescheduleError(null),
+        onError: () => {
+          setRescheduleError(t("plans.dateFailed"));
+          setRescheduleNonce((n) => n + 1);
+        },
+      },
+    );
 
   const card = (plan: MealPlanSummary) => {
     const title = cardTitle(plan);
     const inProgress = plan.status !== "finished";
     const opening = loadingPlanId === plan.id;
+    const repeating = repeatingPlanId === plan.id;
     return (
       <li key={plan.id} className={inProgress ? `${styles.card} ${styles.current}` : styles.card}>
         {/* Not `disabled` while opening: that would drop the focus to <body>. */}
         <button
           type="button"
           onClick={() => loadingPlanId === null && handleOpen(plan)}
-          aria-busy={opening}
+          aria-busy={opening || repeating}
           className={styles.open}
         >
           <span className={styles.title}>{title}</span>
           <span className={styles.meta}>{cardMeta(plan)}</span>
+          {/* The card says what is under way: the menu that started a copy
+              has closed by then. */}
           <span className={styles.status}>
-            {opening ? t("plans.opening") : t("plans.cooked", { cooked: plan.cooked_meals, total: plan.total_meals })}
+            {opening
+              ? t("plans.opening")
+              : repeating
+                ? t("plans.repeating")
+                : t("plans.cooked", { cooked: plan.cooked_meals, total: plan.total_meals })}
           </span>
         </button>
         <div className={styles.menu}>
@@ -185,35 +238,18 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
             <button
               type="button"
               onClick={() => handleRepeat(plan, plan.start_date ?? null)}
-              disabled={repeatingPlanId === plan.id || repeatNeedsConsent}
+              disabled={repeating || repeatNeedsConsent}
               className={ui.menuItem}
             >
-              {repeatingPlanId === plan.id ? t("plans.repeating") : t("plans.repeat")}
+              {t("plans.repeat")}
             </button>
-            {/* Uncontrolled (key + defaultValue) so a successful move remounts
-                on the new server date without snap-back; a failed one resets
-                via the nonce bump. A date input is already YYYY-MM-DD, so no
-                UTC-shifting `new Date(str)` is involved. */}
-            <label className={styles.dateRow}>
-              {t("planner.startDate")}
-              <input
-                key={`${plan.start_date}-${rescheduleNonce}`}
-                type="date"
-                defaultValue={plan.start_date ?? ""}
-                onChange={(e) =>
-                  rescheduleMutation.mutate(
-                    { planId: plan.id, startDate: e.target.value || null },
-                    {
-                      onSuccess: () => setRescheduleError(null),
-                      onError: () => {
-                        setRescheduleError(t("plans.dateFailed"));
-                        setRescheduleNonce((n) => n + 1);
-                      },
-                    },
-                  )
-                }
-              />
-            </label>
+            {/* Keyed on the server date and the nonce: a move that lands, or
+                one that fails, starts the field again from the server value. */}
+            <StartDateField
+              key={`${plan.start_date}-${rescheduleNonce}`}
+              saved={plan.start_date ?? ""}
+              onMove={(startDate) => reschedule(plan.id, startDate)}
+            />
             <button type="button" onClick={() => setConfirmDeleteId(plan.id)} className={`${ui.menuItem} ${styles.danger}`}>
               {t("plans.delete")}
             </button>
@@ -223,11 +259,11 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
     );
   };
 
-  const group = (key: "inProgress" | "finished", list: MealPlanSummary[]) =>
+  const group = (key: keyof typeof GROUP_TITLE, list: MealPlanSummary[]) =>
     list.length > 0 && (
       <section aria-labelledby={`${baseId}-${key}`} className={styles.group}>
         <h3 id={`${baseId}-${key}`} className={ui.eyebrow}>
-          {t(`plans.${key}`)}
+          {t(GROUP_TITLE[key])}
         </h3>
         <ul className={styles.list}>{list.map(card)}</ul>
       </section>
@@ -240,6 +276,16 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
         {t("plans.title")}
       </h2>
       {isLoading && <p className={styles.muted}>{t("plans.loading")}</p>}
+      {/* Without it a failed load is an empty screen, wholly so on a phone,
+          where the heading is for screen readers only. */}
+      {isError && (
+        <div role="alert" className={ui.alert}>
+          {t("plans.loadFailed")}{" "}
+          <button type="button" onClick={() => void refetch()} className={styles.retry}>
+            {t("plans.retry")}
+          </button>
+        </div>
+      )}
       {openError && <p role="alert" className={ui.alert}>{openError}</p>}
       {rescheduleError && <p role="alert" className={ui.alert}>{rescheduleError}</p>}
       {repeatError && <p role="alert" className={ui.alert}>{repeatError}</p>}
@@ -262,11 +308,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
           // food for uncooked meals gets the note: a "cooked" plan has
           // nothing left to return and a "finished" one already returned it.
           message={
-            t("plans.deleteBody", {
-              days: planPendingDelete.days,
-              meals: planPendingDelete.meals_per_day,
-              date: formatDate(planPendingDelete.created_at),
-            }) +
+            deleteBody(planPendingDelete) +
             (planPendingDelete.status === "planned" || planPendingDelete.status === "active"
               ? ` ${t("plans.deleteReturnsFood")}`
               : "")

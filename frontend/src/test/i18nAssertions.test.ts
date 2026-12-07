@@ -10,9 +10,10 @@ function node(text: string): HTMLElement {
 
 describe("untranslatedEnglishIn", () => {
   it("lets a proper name through, and still catches the English word inside it", () => {
-    // No key is "Open" today (the plan list's cards open themselves), so the
-    // test brings its own: without one the first assertion would pass for
-    // want of anything to match.
+    // No key is "Open" on its own today (the plan list's cards open
+    // themselves; "Open {meal}" stops at its placeholder), so the test brings
+    // its own: without one the first assertion would pass for want of
+    // anything to match.
     const dictionary = en as Record<string, string>;
     dictionary["test.open"] = "Open";
     try {

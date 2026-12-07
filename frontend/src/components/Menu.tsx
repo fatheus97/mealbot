@@ -47,7 +47,12 @@ export function Menu({ label, children }: MenuProps) {
     if (next && !event.currentTarget.contains(next)) event.currentTarget.open = false;
   };
   const closeAfterAction = (event: MouseEvent) => {
-    if ((event.target as Element).closest(`.${ui.menuItem}`) && ref.current) ref.current.open = false;
+    const menu = ref.current;
+    if (!menu || !(event.target as Element).closest(`.${ui.menuItem}`)) return;
+    menu.open = false;
+    // The chosen item hides with the panel; the ⋯ button keeps the focus (and
+    // a dialog the item opened hands it back there).
+    menu.querySelector("summary")?.focus();
   };
 
   return (

@@ -109,6 +109,19 @@
   font-weight: 500;
 }
 
+/* Retry inside the alert: a link-like button in the alert's own colour. */
+.retry {
+  min-height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* Two classes, so it outranks ui.menuItem's ink whatever the sheet order. */
 .menu .danger {
   color: var(--accent-text);

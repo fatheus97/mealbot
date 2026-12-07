@@ -1124,14 +1124,18 @@ export const en = {
   "plans.repeating": "Copying…",
   "plans.repeatFailed": "Couldn't repeat that plan. Please try again.",
   "plans.deleteTitle": "Delete this plan?",
-  "plans.deleteBody":
-    "This will permanently delete the {days}-day / {meals}-meal plan from {date}. This cannot be undone.",
+  "plans.deleteBody": "This will permanently delete the plan for {range} ({size}). This cannot be undone.",
+  "plans.deleteBodyUndated": "This will permanently delete the plan made {date} ({size}). This cannot be undone.",
   // Appended to deleteBody for "planned"/"active" plans only (PlanCatalog).
   "plans.deleteReturnsFood":
     "Food taken for meals not marked Cooked goes back to your fridge.",
   "plans.openFailed": "Couldn't open that plan. Please try again.",
   "plans.deleteFailed": "Failed to delete plan.",
   "plans.dateFailed": "Couldn't update that plan's date. Please try again.",
+  "plans.move": "Move to this date",
+  "plans.clearDate": "Remove the date",
+  "plans.loadFailed": "Couldn't load your plans.",
+  "plans.retry": "Try again",
   "plans.inProgress": "In progress",
   "plans.finished": "Finished",
   "plans.cardFrom": "From {date}",
