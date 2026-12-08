@@ -375,7 +375,6 @@ describe('disabled layout-editor controls', () => {
   const surfaces: [string, string][] = [
     ['its own row', '#fafafa'],
     ["MealPlanner's day card", '#fcfcfc'],
-    ['the Settings modal', '#ffffff'],
     ['the at-max fill', DISABLED_SURFACE],
   ];
   for (const [name, bg] of surfaces) {

@@ -1,7 +1,7 @@
 {
   "components/AuthBar.tsx": 7,
   "components/ConfirmDialog.tsx": 8,
-  "components/DayLayoutEditor.tsx": 13,
+  "components/DayLayoutEditor.tsx": 12,
   "components/DemoBanner.tsx": 1,
   "components/DietarySelector.tsx": 4,
   "components/ErrorBoundary.tsx": 2,
