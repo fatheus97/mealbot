@@ -13,7 +13,7 @@ import { InfoHint } from "./InfoHint";
 import { Menu } from "./Menu";
 import { DateKindHint } from "./DateKindHint";
 import { useI18n } from "../i18n";
-import { cameFrom, currentView, navigate, useView } from "../navigation/view";
+import { cameFrom, currentView, navigate, useView, type View } from "../navigation/view";
 import { isExpired } from "../utils/expiry";
 import ui from "../theme/ui.module.css";
 import styles from "./Fridge.module.css";
@@ -108,6 +108,9 @@ export function Fridge({
   const leavingEditor = useRef(false);
   // What had the focus when the editor opened, to have it again on return.
   const editorOpener = useRef<HTMLElement | null>(null);
+  // The screen it opened from: on a wide computer the list is in the right
+  // panel, beside every screen, so the way back is not always the list's.
+  const editorFrom = useRef<View | null>(null);
   // Scan is a screen of its own too (/app/fridge/scan). The scanner stays
   // mounted under it, so a review list of paid scans survives leaving it.
   const scanning = view === "scan";
@@ -358,6 +361,7 @@ export function Fridge({
 
   const openEditor = (state: { mode: "add" | "edit"; editIndex: number | null }) => {
     editorOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    editorFrom.current = view;
     leavingEditor.current = false;
     setModalState(state);
     navigate("fridgeItem");
@@ -481,18 +485,19 @@ export function Fridge({
     else navigate("fridge", { replace: true });
   }, [view, modalState]);
 
-  // Back on the list, the focus goes where it was: the row or Add that opened
-  // the editor. Not under a remove dialog, which places it itself.
+  // Back on the screen the editor opened from, the focus goes where it was:
+  // the row or Add that opened it. Not under a remove dialog, which places it
+  // itself, and not on a screen the user went to instead (a sidebar link
+  // keeps the focus it was given).
   // ponytail: a save's answer reseeds the list with new row keys, which
   // remounts the rows and drops this focus to the page; keep _editId across
   // a reseed of the same rows if keyboard users need it after Save too.
-  const onList = panel ? view !== "fridgeItem" && view !== "scan" : view === "fridge";
   useEffect(() => {
-    if (!onList) return;
+    if (view === "fridgeItem") return;
     const opener = editorOpener.current;
     editorOpener.current = null;
-    if (opener?.isConnected && pendingRemoval === null) opener.focus();
-  }, [onList, pendingRemoval]);
+    if (opener?.isConnected && view === editorFrom.current && pendingRemoval === null) opener.focus();
+  }, [view, pendingRemoval]);
 
   // Into the scan screen, the focus goes to its way back; out of it, to Scan,
   // else it would stay on a hidden control. Never on a first mount. A way out

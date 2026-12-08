@@ -39,7 +39,7 @@ import {
 import { SidebarPlans } from "./components/nav/SidebarPlans";
 import { PANEL_WIDTH, RightPanel, type PanelTab } from "./components/nav/RightPanel";
 import { notePlanOpened } from "./hooks/useOpenPlan";
-import { navigate, PANEL_VIEWS, useView, type View } from "./navigation/view";
+import { navigate, useMainView, useView, type View } from "./navigation/view";
 import { T } from "./theme/tokens";
 import ui from "./theme/ui.module.css";
 import { useI18n } from "./i18n";
@@ -88,7 +88,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   const { t } = useI18n();
   // On a wide computer Fridge and Shopping are the right panel's tabs, not
   // screens: their URLs show Today in the middle and pick the tab.
-  const mainView: View = isWide && PANEL_VIEWS.includes(view) ? "today" : view;
+  const mainView = useMainView();
   const [panelTab, setPanelTab] = useState<PanelTab>(view === "shopping" ? "shopping" : "fridge");
   // The panel's slots, set by RightPanel's refs; null while it is not there.
   const [fridgeSlot, setFridgeSlot] = useState<HTMLElement | null>(null);
@@ -257,6 +257,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
           tab={panelTab}
           onTab={setPanelTab}
           hidden={fullScreen}
+          inert={view === "fridgeItem"}
           fridgeSlot={setFridgeSlot}
           shoppingSlot={setShoppingSlot}
         />

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useI18n } from "../i18n";
 import ui from "../theme/ui.module.css";
 import { DialogError } from "./DialogError";
@@ -120,7 +121,11 @@ export function ConfirmDialog({
     }
   };
 
-  return (
+  // On <body>, not where the caller sits: screens stay mounted under
+  // `hidden` (App.tsx), and on a wide computer the fridge list is portalled
+  // into the right panel while Fridge itself sits in a hidden screen. In
+  // place, the dialog would be invisible there and still take Escape.
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -174,6 +179,7 @@ export function ConfirmDialog({
             about to click again. */}
         <DialogError message={error} />
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

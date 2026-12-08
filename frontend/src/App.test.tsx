@@ -235,9 +235,20 @@ describe("MainLayout on a wide computer", () => {
     expect(within(panel()).getByText("FRIDGE")).toBe(fridge);
   });
 
+  it("goes inert while the fridge editor is open, as the list is on a narrow window", () => {
+    render(<App />);
+    act(() => navigate("fridgeItem"));
+    expect(panel()).toBeVisible();
+    expect(panel()).toHaveAttribute("inert");
+    act(() => navigate("today"));
+    expect(panel()).not.toHaveAttribute("inert");
+  });
+
   it("a window narrowing past the breakpoint takes the lists back into the screens, remounting no screen", () => {
     render(<App />);
     const mount = screen.getByText(/^MOUNT:/).textContent;
+    // The mock sends no change event (useIsMobile.test.ts covers the hook
+    // following one); a navigation re-renders under the new width.
     setWideViewport(false);
     act(() => navigate("fridge"));
     expect(screen.queryByRole("complementary", { name: "Fridge and shopping" })).toBeNull();

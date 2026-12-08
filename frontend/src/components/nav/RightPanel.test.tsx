@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../test/test-utils";
 import { RightPanel, type PanelTab } from "./RightPanel";
 
-function panel(tab: PanelTab, hidden = false) {
+function panel(tab: PanelTab, hidden = false, inert = false) {
   const slots: { fridge: HTMLDivElement | null; shopping: HTMLDivElement | null } = { fridge: null, shopping: null };
   const onTab = vi.fn();
   const node = (t: PanelTab) => (
@@ -12,6 +12,7 @@ function panel(tab: PanelTab, hidden = false) {
       tab={t}
       onTab={onTab}
       hidden={hidden}
+      inert={inert}
       fridgeSlot={(n) => {
         slots.fridge = n;
       }}
@@ -47,5 +48,17 @@ describe("RightPanel", () => {
     expect(document.querySelector('aside[aria-label="Fridge and shopping"]')).not.toBeVisible();
     expect(slots.fridge).toBeInTheDocument();
     expect(slots.shopping).toBeInTheDocument();
+  });
+
+  it("goes inert while the fridge editor is open, still in view", () => {
+    panel("fridge", false, true);
+    const aside = screen.getByRole("complementary", { name: "Fridge and shopping" });
+    expect(aside).toHaveAttribute("inert");
+    expect(aside).toBeVisible();
+  });
+
+  it("is not inert otherwise", () => {
+    panel("fridge");
+    expect(screen.getByRole("complementary", { name: "Fridge and shopping" })).not.toHaveAttribute("inert");
   });
 });

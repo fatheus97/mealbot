@@ -1492,6 +1492,46 @@ describe('the fridge in the new look', () => {
     panel.remove();
   });
 
+  it('on a wide computer shows the remove dialog although the screen holding Fridge is hidden', async () => {
+    // App keeps Fridge in a hidden screen while its list sits in the panel.
+    window.history.replaceState(null, '', '/app');
+    const panel = document.createElement('div');
+    document.body.appendChild(panel);
+    serve(FOOD);
+    const user = userEvent.setup();
+    render(<div hidden><Fridge panel={panel} /></div>, { wrapper: createWrapper() });
+    await waitFor(() => expect(within(panel).getByText('Milk')).toBeInTheDocument());
+
+    await user.click(within(panel).getAllByRole('button', { name: 'Remove' })[0]);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    panel.remove();
+  });
+
+  it('on a wide computer leaves the focus where the user went when they leave the editor for another screen', async () => {
+    window.history.replaceState(null, '', '/app');
+    const panel = document.createElement('div');
+    const elsewhere = document.createElement('button');
+    document.body.append(panel, elsewhere);
+    const { user } = await show(FOOD, { panel });
+    const row = within(panel).getByRole('button', { name: 'Edit Milk, 500 g' });
+    await user.click(row);
+    expect(window.location.pathname).toBe('/app/fridge/item');
+
+    // A sidebar link: it takes the focus, then the screen changes.
+    elsewhere.focus();
+    act(() => navigate('cookbook'));
+    expect(elsewhere).toHaveFocus();
+    // Nor later, back on the screen the editor opened from.
+    act(() => navigate('today'));
+    expect(elsewhere).toHaveFocus();
+    panel.remove();
+    elsewhere.remove();
+  });
+
   it('leaves the editor unsaved on the system Back', async () => {
     const { user } = await show();
     // Marks the list's own entry, to tell it from a rewritten copy of it.

@@ -7,6 +7,7 @@ import { CookMode } from './CookMode';
 import type { PlannedMeal } from '../../types';
 import { useLocaleStore, DEFAULT_LOCALE } from '../../store/useLocaleStore';
 import styles from './FloatingTimers.module.css';
+import { setWideViewport } from '../../test/media';
 
 // The cooking-temperature box fetches; CookMode.test.tsx covers it. Stubbed
 // here so these tests need no QueryClient.
@@ -89,6 +90,25 @@ describe('FloatingTimers', () => {
       vi.advanceTimersByTime(90 * 1000);
     });
     expect(screen.getByLabelText(/Timer 8:30 remaining/i)).toBeInTheDocument();
+  });
+
+  // The frame is centred, so the bubble's offset counts the side margin.
+  const bubbleLeft = () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: /^10 minutes$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /close cooking mode/i }));
+    return document.querySelector<HTMLElement>(`.${styles.stack}`)!.style.left;
+  };
+
+  it('sits beside the sidebar of a computer frame', () => {
+    // jsdom folds the calc: half the 1240px frame.
+    expect(bubbleLeft()).toContain('-620px');
+  });
+
+  it('counts the right panel in the frame on a wide computer', () => {
+    setWideViewport(true);
+    // Half of 1240 + 280.
+    expect(bubbleLeft()).toContain('-760px');
   });
 
   it('hides the bubble again when cook mode reopens', () => {

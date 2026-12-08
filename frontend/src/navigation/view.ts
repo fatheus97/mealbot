@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { useIsWide } from "../hooks/useIsMobile";
 
 /**
  * Which screen the app shows, kept in the URL so a reload stays on it and the
@@ -155,4 +156,12 @@ export function isActive(item: View, view: View): boolean {
 
 export function useView(): View {
   return useSyncExternalStore(subscribe, currentView, () => "today");
+}
+
+/** The screen in the middle: on a wide computer the panel's tabs show
+ *  Today there (see {@link PANEL_VIEWS}). */
+export function useMainView(): View {
+  const view = useView();
+  const wide = useIsWide();
+  return wide && PANEL_VIEWS.includes(view) ? "today" : view;
 }

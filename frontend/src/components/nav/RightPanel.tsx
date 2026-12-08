@@ -23,6 +23,7 @@ export function RightPanel({
   tab,
   onTab,
   hidden,
+  inert,
   fridgeSlot,
   shoppingSlot,
 }: {
@@ -30,12 +31,16 @@ export function RightPanel({
   onTab: (tab: PanelTab) => void;
   /** Full-screen views (scan) hide it, mounted, so the lists stay put. */
   hidden: boolean;
+  /** The fridge editor is open: the lists wait, as they do on a narrow
+   *  window where the editor replaces them, so no row or Add drops the
+   *  edit unasked. */
+  inert: boolean;
   fridgeSlot: (node: HTMLDivElement | null) => void;
   shoppingSlot: (node: HTMLDivElement | null) => void;
 }) {
   const { t } = useI18n();
   return (
-    <aside aria-label={t("nav.panel")} className={styles.panel} hidden={hidden}>
+    <aside aria-label={t("nav.panel")} className={styles.panel} hidden={hidden} inert={inert}>
       <div className={styles.tabs}>
         {TABS.map((item) => (
           <button
