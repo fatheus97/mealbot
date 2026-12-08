@@ -26,7 +26,8 @@ export const PROPER_NAMES: readonly string[] = ['Open Food Facts', 'Open Databas
  * ⚠️ SCOPE 1 — only what is IN THE DOM when it runs. Anything behind a
  * `{cond && …}` — a confirm dialog, a success notice, an expandable row — is
  * invisible, and a passing result says nothing about it. Verified by negative
- * control: replacing a string inside SettingsPopup's confirm-discard block
+ * control: replacing a string inside the old SettingsPopup's (since removed)
+ * confirm-discard block
  * with English does NOT fail this check, while doing the same to a string
  * rendered by default does. Drive the branch open first.
  *
