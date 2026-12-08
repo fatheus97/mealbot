@@ -1,6 +1,6 @@
 /* The ingredient chip field (boards P-New-*, D-New, P-Household): removable
-   chips (ui.chip) and the text input inside one 44px field frame, with the
-   fridge suggestions below. Colours only through tokens. */
+   chips (ui.chip) and the text input inside one field frame, with the fridge
+   suggestions below. Colours only through tokens. */
 
 .wrap {
   position: relative;
@@ -12,7 +12,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  min-height: 44px;
+  /* Room for one row of 44px chips from the start, so the first chip moves
+     nothing below the field (and the phone's 40px input floor changes nothing). */
+  min-height: 54px;
   box-sizing: border-box;
   padding: 4px;
   border: 1px solid var(--line-strong);

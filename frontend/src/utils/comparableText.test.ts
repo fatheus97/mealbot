@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { comparableText } from "./comparableText";
 
 describe("comparableText", () => {
-  it("is the same text whatever order the keys were set in", () => {
+  it("is the same text whatever order the keys were set in, at any depth", () => {
     expect(comparableText({ a: 1, b: [2, 3] })).toBe(comparableText({ b: [2, 3], a: 1 }));
+    expect(comparableText({ a: [{ x: 1, y: 2 }] })).toBe(comparableText({ a: [{ y: 2, x: 1 }] }));
   });
 
   it("tells values apart, top level and nested", () => {

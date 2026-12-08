@@ -120,6 +120,23 @@ function colorProblems(decl: Declaration): string[] {
   return problems;
 }
 
+/**
+ * Keyboard focus is the browser's own ring until a token ring exists
+ * (docs/visual-remake-build.md, step 12; #679), so no module may switch it
+ * off. A field inside a frame that shows no focus has no other indicator.
+ */
+function focusRingProblem(decl: Declaration): string | null {
+  const prop = decl.prop.toLowerCase();
+  const words = decl.value.trim().toLowerCase().split(/\s+/);
+  const zero = words.length === 1 && /^0[a-z%]*$/.test(words[0]);
+  const off =
+    (prop === "outline" && (zero || words.includes("none") || words.includes("transparent"))) ||
+    (prop === "outline-style" && words.includes("none")) ||
+    (prop === "outline-width" && zero) ||
+    (prop === "outline-color" && words.includes("transparent"));
+  return off ? `${prop}: ${decl.value.trim()} switches the focus ring off: keep the browser's ring` : null;
+}
+
 /** Every rule that is not a keyframe step, with its comma-separated selectors. */
 function styleRules(root: postcss.Root): Rule[] {
   const rules: Rule[] = [];
@@ -193,6 +210,8 @@ export function scanModule(css: string, file: string): ScanResult {
   const problems: ModuleProblem[] = [];
   root.walkDecls((decl) => {
     for (const problem of colorProblems(decl)) problems.push({ file, line: lineOf(decl), problem });
+    const ring = focusRingProblem(decl);
+    if (ring) problems.push({ file, line: lineOf(decl), problem: ring });
   });
   root.walkAtRules((at) => {
     if (at.name.toLowerCase() === "import") problems.push({ file, line: lineOf(at), problem: "@import in a module: compose classes instead" });
