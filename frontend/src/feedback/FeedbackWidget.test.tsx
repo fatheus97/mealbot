@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders, setMobileViewport } from "../test/test-utils";
@@ -6,6 +8,7 @@ import { FeedbackWidget } from "./FeedbackWidget";
 import { TAB_BAR_HEIGHT } from "../components/nav/Navigation";
 import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
 import * as api from "../api";
+import styles from "./FeedbackWidget.module.css";
 
 vi.mock("../api", () => ({
   authFetch: vi.fn(),
@@ -56,7 +59,15 @@ describe("FeedbackWidget", () => {
     setMobileViewport(false);
     renderWithProviders(<FeedbackWidget />);
     const onDesktop = await screen.findByRole("button", { name: "Report a problem or an idea" });
-    expect(onDesktop.style.bottom).toBe("1.5rem");
+    // The corner comes from the module (jsdom applies none of it, vitest
+    // css: false), so no inline offset may override it on a desktop.
+    expect(onDesktop).toHaveClass(styles.bubble);
+    expect(onDesktop.style.bottom).toBe("");
+    const css = readFileSync(
+      resolve(process.cwd(), "src/feedback/FeedbackWidget.module.css"),
+      "utf8",
+    );
+    expect(css).toMatch(/\.bubble \{[^}]*bottom: 1\.5rem;/);
   });
 
   it("does not show for someone outside the feedback audience", async () => {

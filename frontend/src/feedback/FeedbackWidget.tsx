@@ -7,6 +7,7 @@ import { FeedbackModal } from "../components/FeedbackModal";
 import type { FeedbackContext } from "../types";
 import { FEEDBACK_UI_ATTR, buildContext, screenOf, visibleLabel, type Pick } from "./context";
 import { PickLayer } from "./PickLayer";
+import styles from "./FeedbackWidget.module.css";
 
 interface Report {
   page: string;
@@ -66,7 +67,8 @@ export function FeedbackWidget() {
           aria-label={t("feedback.bubbleLabel")}
           title={t("feedback.bubbleLabel")}
           {...{ [FEEDBACK_UI_ATTR]: "" }}
-          style={isMobile ? { ...bubble, ...onPhone } : bubble}
+          className={styles.bubble}
+          style={isMobile ? onPhone : undefined}
         >
           <BugIcon />
         </button>
@@ -100,28 +102,6 @@ function BugIcon() {
     </svg>
   );
 }
-
-const bubble: CSSProperties = {
-  position: "fixed",
-  right: "1.5rem",
-  bottom: "1.5rem",
-  width: 44,
-  height: 44,
-  borderRadius: "50%",
-  // The feedback accent (the pick outline and the form's Send use it too):
-  // a coloured dot reads on the dark page AND the light one, where a near-black
-  // one vanished into the dark theme. White on it is 6.3:1.
-  border: "2px solid #ffffff",
-  background: "#4f46e5",
-  color: "#ffffff",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  cursor: "pointer",
-  boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
-  zIndex: 50,
-  padding: 0,
-};
 
 // Same offsets as the timer bubble on the left (FloatingTimers).
 const onPhone: CSSProperties = {

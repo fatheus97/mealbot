@@ -1,0 +1,56 @@
+/* Pick mode: the outline round what is under the pointer, and the hint bar
+   at the top. Colours only through the brand tokens:
+   src/test/cssModules.test.ts fails anything else. The outline's place and
+   size come inline from the pointer. */
+
+.outline {
+  position: fixed;
+  z-index: 1150;
+  box-sizing: border-box;
+  border: 2px solid var(--primary);
+  border-radius: var(--radius);
+  pointer-events: none;
+}
+
+/* A drag marks an area, not an element. */
+.area {
+  border-style: dashed;
+}
+
+/* Ink on the ground's colour, inverted, so the bar stands out from any page
+   it lands on in either scheme. */
+.hint {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  z-index: 1150;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: min(92vw, 34rem);
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 14px;
+  line-height: 20px;
+  cursor: default;
+  transform: translateX(-50%);
+}
+
+.hintText {
+  flex: 1 1 14rem;
+}
+
+.hintButton {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--bg);
+  border-radius: var(--radius);
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 13px;
+  cursor: pointer;
+}
