@@ -310,6 +310,8 @@ export interface CookbookItem {
 export interface CookbookListResponse {
   total: number;
   items: CookbookItem[];
+  /** Where the next page starts; null on the last page. */
+  next_offset: number | null;
 }
 
 export interface CookbookCountResponse {

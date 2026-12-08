@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, patch
 
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import col, select
 
 from app.core.email_normalize import normalize_email
 from app.core.security import get_password_hash
@@ -132,6 +133,66 @@ class TestCookbookList:
 
         resp = await client.get("/api/cookbook?limit=2&offset=4", headers=auth_headers)
         assert len(resp.json()["items"]) == 1
+
+    @staticmethod
+    async def _walk(client: AsyncClient, auth_headers: dict[str, str]) -> list[str]:
+        """Every page from offset 0, following next_offset like the client."""
+        names: list[str] = []
+        offset: int | None = 0
+        while offset is not None:
+            resp = await client.get(f"/api/cookbook?limit=2&offset={offset}", headers=auth_headers)
+            body = resp.json()
+            names += [item["name"] for item in body["items"]]
+            assert body["next_offset"] is None or body["next_offset"] > offset
+            offset = body["next_offset"]
+        return names
+
+    async def test_next_offset_walks_every_recipe_once_and_ends(
+        self, client: AsyncClient, auth_headers: dict[str, str],
+        db_session: AsyncSession, test_user: User,
+    ) -> None:
+        for i in range(5):
+            await _seed_favorite(db_session, test_user, f"Recipe {i}")
+
+        first = (await client.get("/api/cookbook?limit=2&offset=0", headers=auth_headers)).json()
+        assert first["next_offset"] == 2
+        last = (await client.get("/api/cookbook?limit=2&offset=4", headers=auth_headers)).json()
+        assert last["next_offset"] is None
+        assert sorted(await self._walk(client, auth_headers)) == [f"Recipe {i}" for i in range(5)]
+
+    async def test_saved_at_the_same_instant_pages_newest_id_first(
+        self, client: AsyncClient, auth_headers: dict[str, str],
+        db_session: AsyncSession, test_user: User,
+    ) -> None:
+        # Postgres orders rows that tie on created_at arbitrarily per query, so
+        # without a tiebreak one page can repeat a row the last one showed.
+        same = datetime(2026, 4, 1, 12, 0, tzinfo=UTC)
+        for i in range(5):
+            entry = await db_session.get(MealEntry, await _seed_favorite(db_session, test_user, f"Recipe {i}"))
+            assert entry is not None
+            entry.created_at = same
+        await db_session.flush()
+
+        assert await self._walk(client, auth_headers) == [f"Recipe {i}" for i in reversed(range(5))]
+
+    async def test_next_offset_steps_past_a_corrupt_row(
+        self, client: AsyncClient, auth_headers: dict[str, str],
+        db_session: AsyncSession, test_user: User,
+    ) -> None:
+        for i in range(5):
+            await _seed_favorite(db_session, test_user, f"Recipe {i}")
+        # Newest first, so Recipe 3 is on the first page with Recipe 4.
+        corrupt = (await db_session.execute(
+            select(MealEntry).where(col(MealEntry.name) == "Recipe 3")
+        )).scalar_one()
+        corrupt.meal_json = "{not json"
+        await db_session.flush()
+
+        first = (await client.get("/api/cookbook?limit=2&offset=0", headers=auth_headers)).json()
+        assert [item["name"] for item in first["items"]] == ["Recipe 4"]
+        # Counting the items would give 1 and show Recipe 4 again.
+        assert first["next_offset"] == 2
+        assert await self._walk(client, auth_headers) == ["Recipe 4", "Recipe 2", "Recipe 1", "Recipe 0"]
 
     async def test_per_user_scoping(
         self, client: AsyncClient, auth_headers: dict[str, str],
