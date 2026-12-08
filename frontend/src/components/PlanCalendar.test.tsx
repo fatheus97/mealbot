@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -11,6 +11,7 @@ import { setMobileViewport } from "../test/test-utils";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import styles from "./PlanCalendar.module.css";
+import { notePlanOpened } from "../hooks/useOpenPlan";
 
 // vitest runs with css: false, so the rules are read as text.
 const sheet = readFileSync(resolve(__dirname, "PlanCalendar.module.css"), "utf8").replace(/\r\n/g, "\n");
@@ -306,6 +307,24 @@ describe("PlanCalendar", () => {
     );
   });
 
+  it("drops its open when a newer one starts elsewhere (the sidebar sits beside it)", async () => {
+    loginUser();
+    routeDefault();
+    let resolve: (plan: unknown) => void = () => {};
+    mockedFetchPlan.mockReturnValue(new Promise((r) => { resolve = r; }));
+    const onOpenPlan = vi.fn();
+    const user = userEvent.setup();
+    render(<PlanCalendar onOpenPlan={onOpenPlan} />, { wrapper: createWrapper() });
+    await screen.findByText(/Chicken Curry/);
+    await user.click(screen.getByRole("button", { name: /^open$/i }));
+    await waitFor(() => expect(mockedFetchPlan).toHaveBeenCalledWith(5));
+    act(() => notePlanOpened());
+    await act(async () => {
+      resolve({ plan_id: 5, start_date: PLAN_START, days: [], shopping_list: [] });
+    });
+    expect(onOpenPlan).not.toHaveBeenCalled();
+  });
+
   it("reschedules a plan via the date input (PATCH)", async () => {
     loginUser();
     routeDefault();
@@ -313,7 +332,7 @@ describe("PlanCalendar", () => {
       wrapper: createWrapper(),
     });
 
-    const input = await screen.findByLabelText(/reschedule plan 5/i);
+    const input = await screen.findByLabelText(/start of plan 5/i);
     fireEvent.change(input, { target: { value: "2026-08-20" } });
 
     await waitFor(() =>
@@ -338,12 +357,16 @@ describe("PlanCalendar", () => {
       wrapper: createWrapper(),
     });
 
-    const input = await screen.findByLabelText(/reschedule plan 5/i);
+    const input = await screen.findByLabelText(/start of plan 5/i);
     fireEvent.change(input, { target: { value: "2026-08-20" } });
 
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(/Couldn't reschedule/i),
     );
+    // After the card, never above it: the card and its Open button stay put.
+    // (Re-queried: the failed input remounts on the server's date.)
+    const card = screen.getByLabelText(/start of plan 5/i).closest(`.${styles.plan}`)!;
+    expect(card.compareDocumentPosition(screen.getByRole("alert")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("hides the weekday grid on mobile (agenda fallback) but keeps the list", async () => {
@@ -421,6 +444,15 @@ describe("PlanCalendar", () => {
     expect(chip).toHaveClass(styles.chip, styles.planned);
     const tag = screen.getByText("planned", { selector: `.${styles.status}` });
     expect(tag).toHaveClass(styles.planned);
+    // jsdom applies no cascade, so the order is checked in the sheet: a base
+    // rule after the status looks wins the tie and erases their borders.
+    const firstLook = sheet.indexOf(".planned {");
+    for (const base of [".swatch {", ".chip {", ".status {"]) {
+      expect(sheet.indexOf(base), base).toBeGreaterThan(-1);
+      expect(sheet.indexOf(base), base).toBeLessThan(firstLook);
+    }
+    // Finished is a dashed edge you can see (board: 1px dashed fgMuted).
+    expect(moduleRule(".finished")).toMatch(/border-color: var\(--fg-muted\);[\s\S]*border-style: dashed;/);
   });
 
   it("keeps the start field at 44px and names it in Czech", async () => {
@@ -428,7 +460,8 @@ describe("PlanCalendar", () => {
     routeDefault();
     useLocaleStore.setState({ locale: "cs", explicit: true });
     render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
-    const input = await screen.findByLabelText("Přesunout jídelníček 5");
+    // The name starts with the visible label (WCAG 2.5.3): "Začátek" by voice works.
+    const input = await screen.findByLabelText("Začátek jídelníčku 5");
     expect(input).toHaveClass(styles.startInput);
     expect(input.closest("label")).toHaveTextContent(/^Začátek/);
     // index.css floors phone fields at min-height 40px !important; a height wins.

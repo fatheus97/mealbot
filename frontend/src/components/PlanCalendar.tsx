@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { usePlanList, usePlanCalendar, useReschedulePlan } from "../hooks/useServerState";
-import { fetchPlan } from "../api";
+import { useOpenPlan } from "../hooks/useOpenPlan";
 import {
   todayISO,
   startOfMonthISO,
@@ -67,8 +67,9 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
   const isMobile = useIsMobile();
   const headingId = useId();
   const [monthCursor, setMonthCursor] = useState<string>(() => startOfMonthISO(todayISO()));
-  const [openingId, setOpeningId] = useState<number | null>(null);
-  const [openError, setOpenError] = useState<string | null>(null);
+  // A plan the list does not hold (yet): the only failure the shared open
+  // cannot see, since it starts from a summary.
+  const [notListed, setNotListed] = useState(false);
   const [rescheduleError, setRescheduleError] = useState<string | null>(null);
   // Bumped on a failed reschedule so the (uncontrolled) date inputs remount on
   // the server value — otherwise a failed input keeps showing the unsaved date.
@@ -96,23 +97,16 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
     }
   }
 
-  const handleOpen = async (planId: number) => {
+  // The same open as the plan list and the sidebar, which now sit beside the
+  // calendar: the newest click from any of them wins, an older fetch that
+  // lands later is dropped.
+  const { open, openingId, error } = useOpenPlan(onOpenPlan);
+  const handleOpen = (planId: number) => {
     const summary = planList?.find((s) => s.id === planId);
-    if (!summary) {
-      setOpenError(t("plans.openFailed"));
-      return;
-    }
-    setOpeningId(planId);
-    setOpenError(null);
-    try {
-      const plan = await fetchPlan(planId);
-      onOpenPlan(plan, summary);
-    } catch {
-      setOpenError(t("plans.openFailed"));
-    } finally {
-      setOpeningId(null);
-    }
+    setNotListed(!summary);
+    if (summary) void open(summary);
   };
+  const openError = notListed ? t("plans.openFailed") : error;
 
   const leftoverTitle = (m: CalendarMeal) =>
     calendarLeftoverTitle(m.source_date, m.source_name, (iso) => formatISODate(iso, locale), t);
@@ -154,8 +148,6 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
           </button>
         </div>
       </div>
-
-      {isLoading && <p className={styles.muted}>{t("calendar.loading")}</p>}
 
       {/* Desktop: the month grid, a chip per plan and day that opens the plan.
           A phone has only the list below: seven columns do not fit 375px. */}
@@ -219,20 +211,12 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
         </>
       )}
 
-      {openError && (
-        <p role="alert" className={`${ui.alert} ${styles.alert}`}>
-          {openError}
-        </p>
-      )}
-      {rescheduleError && (
-        <p role="alert" className={`${ui.alert} ${styles.alert}`}>
-          {rescheduleError}
-        </p>
-      )}
-
-      {/* The scheduled plans: open one, or move or clear its start date. */}
+      {/* The scheduled plans: open one, or move or clear its start date. The
+          loading line and the errors come after the grid and the cards, so
+          neither pushes down what the user is about to click. */}
       <div className={styles.plans}>
         {!isMobile && <h3 className={ui.eyebrow}>{t("calendar.scheduled")}</h3>}
+        {isLoading && <p className={styles.muted}>{t("calendar.loading")}</p>}
         {!isLoading && plans.length === 0 && (
           <p className={styles.muted}>
             {/* monthLabelIN, not monthLabelOf: this one sits inside a sentence, and
@@ -309,6 +293,16 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
             </ul>
           </div>
         ))}
+        {openError && (
+          <p role="alert" className={`${ui.alert} ${styles.alert}`}>
+            {openError}
+          </p>
+        )}
+        {rescheduleError && (
+          <p role="alert" className={`${ui.alert} ${styles.alert}`}>
+            {rescheduleError}
+          </p>
+        )}
       </div>
     </section>
   );

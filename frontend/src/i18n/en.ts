@@ -1196,7 +1196,7 @@ export const en = {
   "calendar.today": "Today",
   "calendar.legend": "Plan status",
   "calendar.start": "Start",
-  "calendar.reschedulePlan": "Reschedule plan {id}",
+  "calendar.reschedulePlan": "Start of plan {id}",
   "calendar.plan": "Plan",
   "calendar.planNumbered": "Plan #{id}",
   "calendar.emptyMonth": "No scheduled plans in {month}. Give a plan a start date to see it here.",

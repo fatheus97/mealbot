@@ -105,13 +105,14 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
     navigate("today");
   };
   // The cookbook is still a modal (its own screen comes with step 9b). Opened
-  // from Plans, close steps BACK, so the section leaves no second Plans entry
+  // from Plans or the calendar, close steps BACK to it, so the section leaves no second Plans entry
   // for Back to land on; a deep link has nothing in-app to step back to, so it
   // is replaced. Anywhere else (a plan it opened is on Today) it does nothing.
   const closePlansSection = () => {
     const current = currentView();
     if (current !== "cookbook") return;
-    if (cameFrom() === "plans") window.history.back();
+    const from = cameFrom();
+    if (from === "plans" || from === "calendar") window.history.back();
     else navigate("plans", { replace: true });
   };
 

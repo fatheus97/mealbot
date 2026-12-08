@@ -171,7 +171,21 @@
   font-weight: 400;
 }
 
-/* Status looks, shared by the chips, the legend swatches and the status tag. */
+/* The status tag on a plan card. Before the status looks below: same
+   specificity, so a later rule here would erase their borders. */
+.status {
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* Status looks, shared by the chips, the legend swatches and the status tag.
+   Keep them after every base rule they colour (.swatch, .chip, .status). */
 .planned {
   border-color: var(--line);
   background: var(--surface);
@@ -191,7 +205,7 @@
 }
 
 .finished {
-  border-color: var(--line);
+  border-color: var(--fg-muted);
   background: transparent;
   color: var(--fg-muted);
   border-style: dashed;
@@ -225,17 +239,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-}
-
-.status {
-  padding: 0 6px;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  font-size: 11px;
-  line-height: 16px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
 }
 
 .start {

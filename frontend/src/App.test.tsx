@@ -259,6 +259,16 @@ describe("MainLayout screens", () => {
     expect(visible("PLANNER:plan:9")).toBeVisible();
   });
 
+  it("the cookbook opened from the calendar closes back to the calendar", async () => {
+    window.history.replaceState(null, "", "/app/plans/calendar");
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Cookbook" }));
+    expect(window.location.pathname).toBe("/app/plans/cookbook");
+    fireEvent.click(screen.getByText("CLOSE_COOKBOOK"));
+    await waitFor(() => expect(window.location.pathname).toBe("/app/plans/calendar"));
+    expect(screen.getByRole("region", { name: "calendar stub" })).toBeVisible();
+  });
+
   it("the cookbook opens from its URL and closes back to the plan list", () => {
     window.history.replaceState(null, "", "/app/plans/cookbook");
     render(<App />);

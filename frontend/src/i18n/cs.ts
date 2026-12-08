@@ -1128,7 +1128,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "calendar.today": "Dnes",
   "calendar.legend": "Stav jídelníčku",
   "calendar.start": "Začátek",
-  "calendar.reschedulePlan": "Přesunout jídelníček {id}",
+  "calendar.reschedulePlan": "Začátek jídelníčku {id}",
   "calendar.plan": "Jídelníček",
   "calendar.planNumbered": "Jídelníček č. {id}",
   // {month} arrives in the LOCATIVE from monthLabelIn ("srpnu 2026"), so this
