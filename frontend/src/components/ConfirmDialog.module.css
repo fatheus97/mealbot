@@ -77,10 +77,16 @@
   flex: 0 1 auto;
   flex-direction: column;
   gap: 8px;
-  min-height: 112px;
   max-height: 42dvh;
   margin: 16px 0 0;
   overflow-y: auto;
+}
+
+/* The floor that stops the shrinking at about one group, only once there is
+   a second group to scroll to: a min-height also floors the natural height,
+   and a single group (102px) would get dead space under it. */
+.scroll:has(> :nth-child(2)) {
+  min-height: 112px;
 }
 
 .scroll > .group {
