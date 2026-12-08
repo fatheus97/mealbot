@@ -1532,6 +1532,24 @@ describe('the fridge in the new look', () => {
     elsewhere.remove();
   });
 
+  it('on a wide computer leaves the focus on a sidebar link to the very screen the editor opened from', async () => {
+    window.history.replaceState(null, '', '/app');
+    const panel = document.createElement('div');
+    const todayLink = document.createElement('button');
+    document.body.append(panel, todayLink);
+    const { user } = await show(FOOD, { panel });
+    await user.click(within(panel).getByRole('button', { name: 'Edit Milk, 500 g' }));
+    expect(window.location.pathname).toBe('/app/fridge/item');
+
+    // A step forward from the editor, to Today again: not a way back.
+    todayLink.focus();
+    act(() => navigate('today'));
+    expect(window.location.pathname).toBe('/app');
+    expect(todayLink).toHaveFocus();
+    panel.remove();
+    todayLink.remove();
+  });
+
   it('leaves the editor unsaved on the system Back', async () => {
     const { user } = await show();
     // Marks the list's own entry, to tell it from a rewritten copy of it.

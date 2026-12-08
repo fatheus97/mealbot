@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "../i18n";
+import { useView } from "../navigation/view";
 import ui from "../theme/ui.module.css";
 import { DialogError } from "./DialogError";
 import styles from "./ConfirmDialog.module.css";
@@ -52,20 +53,35 @@ export function ConfirmDialog({
   // question with the title, not the title alone.
   const messageId = useId();
 
+  // The dialog is drawn on <body> (see the return), so it asks a marker
+  // left where the caller renders it whether the caller's screen shows.
+  // Screens stay mounted under `hidden` (App.tsx): a dialog left up over the
+  // screen Back went to would act on the one the user left, so it hides
+  // with its screen, Escape included, and comes back with it. A screen
+  // shows or hides only when the view changes, so that is when it asks.
+  const view = useView();
+  const anchor = useRef<HTMLSpanElement | null>(null);
+  const [shown, setShown] = useState(false);
+  useLayoutEffect(() => {
+    setShown(!anchor.current?.parentElement?.closest("[hidden]"));
+  }, [view]);
+
   // Focus Cancel by default — safer choice for a destructive prompt. Closed,
   // the dialog hands the focus back to what opened it: its own buttons go
   // with it, which would leave the keyboard on <body>. Not when something
   // else has taken the focus meanwhile, or the opener is gone (a deleted row).
   useEffect(() => {
+    if (!shown) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     cancelRef.current?.focus();
     return () => {
       const active = document.activeElement;
       if (opener?.isConnected && (active === null || active === document.body)) opener.focus();
     };
-  }, []);
+  }, [shown]);
 
   useEffect(() => {
+    if (!shown) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !loading) {
         // Stop other window-level Escape listeners (e.g. ModalShell,
@@ -81,7 +97,7 @@ export function ConfirmDialog({
     // when both register on `window`, so capture is the safer guarantee.
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [onCancel, loading]);
+  }, [onCancel, loading, shown]);
 
   // Focus trap: cycle Tab/Shift+Tab within the dialog so keyboard users can't
   // reach the page underneath.
@@ -121,65 +137,69 @@ export function ConfirmDialog({
     }
   };
 
-  // On <body>, not where the caller sits: screens stay mounted under
-  // `hidden` (App.tsx), and on a wide computer the fridge list is portalled
-  // into the right panel while Fridge itself sits in a hidden screen. In
-  // place, the dialog would be invisible there and still take Escape.
-  return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      aria-describedby={message ? messageId : undefined}
-      onKeyDown={handleDialogKeyDown}
-      style={{
-        position: "fixed",
-        inset: 0,
-        backgroundColor: "rgba(0, 0, 0, 0.45)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        zIndex: 1100,
-        padding: "1rem",
-        boxSizing: "border-box",
-      }}
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !loading) onCancel();
-      }}
-    >
-      {/* The shared panel (token surface, anchored at the top), as a column so
-          a caller's scrolling list can shrink. Busy buttons take their look
-          from the shared :disabled rule. */}
-      <div className={`${ui.dialog} ${styles.panel}`}>
-        <h3 id={titleId} className={ui.dialogTitle}>
-          {title}
-        </h3>
-        <p id={messageId} className={styles.message}>
-          {message}
-        </p>
+  // On <body>, not in place: a caller may sit in an element that clips or
+  // stacks it (the right panel scrolls and is sticky). Where it shows is the
+  // marker's call, above.
+  return (
+    <>
+      <span ref={anchor} hidden />
+      {shown && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          aria-describedby={message ? messageId : undefined}
+          onKeyDown={handleDialogKeyDown}
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(0, 0, 0, 0.45)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1100,
+            padding: "1rem",
+            boxSizing: "border-box",
+          }}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !loading) onCancel();
+          }}
+        >
+          {/* The shared panel (token surface, anchored at the top), as a column so
+              a caller's scrolling list can shrink. Busy buttons take their look
+              from the shared :disabled rule. */}
+          <div className={`${ui.dialog} ${styles.panel}`}>
+            <h3 id={titleId} className={ui.dialogTitle}>
+              {title}
+            </h3>
+            <p id={messageId} className={styles.message}>
+              {message}
+            </p>
 
-        {children}
+            {children}
 
-        <div className={ui.dialogActions}>
-          <button ref={cancelRef} type="button" onClick={onCancel} disabled={loading} className={ui.secondary}>
-            {cancelText}
-          </button>
-          <button
-            ref={confirmRef}
-            type="button"
-            onClick={onConfirm}
-            disabled={loading}
-            className={destructive ? ui.danger : ui.primary}
-          >
-            {loading ? loadingText : confirmText}
-          </button>
-        </div>
+            <div className={ui.dialogActions}>
+              <button ref={cancelRef} type="button" onClick={onCancel} disabled={loading} className={ui.secondary}>
+                {cancelText}
+              </button>
+              <button
+                ref={confirmRef}
+                type="button"
+                onClick={onConfirm}
+                disabled={loading}
+                className={destructive ? ui.danger : ui.primary}
+              >
+                {loading ? loadingText : confirmText}
+              </button>
+            </div>
 
-        {/* Under the buttons, so a failed confirm moves nothing the user is
-            about to click again. */}
-        <DialogError message={error} />
-      </div>
-    </div>,
-    document.body,
+            {/* Under the buttons, so a failed confirm moves nothing the user is
+                about to click again. */}
+            <DialogError message={error} />
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }

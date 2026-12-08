@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useRef, useId } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef, useId, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useIsMutating, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../contexts/AuthContext.tsx";
@@ -492,12 +492,19 @@ export function Fridge({
   // ponytail: a save's answer reseeds the list with new row keys, which
   // remounts the rows and drops this focus to the page; keep _editId across
   // a reseed of the same rows if keyboard users need it after Save too.
+  // A link out of the editor to that same screen is a step forward, pushed
+  // from the editor; a way back is not.
   useEffect(() => {
     if (view === "fridgeItem") return;
     const opener = editorOpener.current;
     editorOpener.current = null;
-    if (opener?.isConnected && view === editorFrom.current && pendingRemoval === null) opener.focus();
+    const back = view === editorFrom.current && cameFrom() !== "fridgeItem";
+    if (opener?.isConnected && back && pendingRemoval === null) opener.focus();
   }, [view, pendingRemoval]);
+
+  // On a wide computer the list and its remove dialog live in the right
+  // panel's fridge slot.
+  const inPanel = (node: ReactNode) => (panel ? createPortal(node, panel) : node);
 
   // Into the scan screen, the focus goes to its way back; out of it, to Scan,
   // else it would stay on a hidden control. Never on a first mount. A way out
@@ -760,7 +767,7 @@ export function Fridge({
           needToUseEnabled={needToUseEnabled}
         />
       )}
-      {panel ? createPortal(list, panel) : list}
+      {inPanel(list)}
       <section className={styles.scanScreen} hidden={!scanning} aria-labelledby={`${scanTitleId}`}>
         <div className={ui.subBar}>
           {isMobile && (
@@ -790,7 +797,9 @@ export function Fridge({
         </FloatingAlert>
       )}
 
-      {pendingRemoval && (
+      {/* With the panel, the dialog belongs to it, not to this screen (hidden
+          then), so it shows wherever the panel does. */}
+      {pendingRemoval && inPanel(
         <ConfirmDialog
           title={pendingRemoval.kind === "group" ? t("fridge.removeGroupTitle") : t("fridge.removeItemTitle")}
           message={
@@ -831,7 +840,7 @@ export function Fridge({
               <p className={confirm.meta}>{t("fridge.wasteOptionalHint")}</p>
             </fieldset>
           )}
-        </ConfirmDialog>
+        </ConfirmDialog>,
       )}
     </>
   );
