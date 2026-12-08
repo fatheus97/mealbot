@@ -135,12 +135,15 @@ export function Cookbook() {
   // Escape on a phone's recipe goes back to the list, like the back bar. Not
   // while any dialog is open (the confirm dialog, which lets Escape through
   // during a removal, or the feedback form), wherever focus fell inside it;
-  // nor when focus sits in another layer of the page.
+  // nor when focus sits in another layer of the page. A dialog left pending on
+  // a hidden screen does not count: screens and their dialogs stay mounted
+  // under `hidden`, and a ConfirmDialog carries its own.
   useEffect(() => {
     if (!isMobile || !picked) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (document.querySelector('[aria-modal="true"]')) return;
+      const modals = document.querySelectorAll('[aria-modal="true"]');
+      if (Array.from(modals).some((el) => !el.closest("[hidden]"))) return;
       const target = e.target as Node;
       if (target !== document.body && !sectionRef.current?.contains(target)) return;
       returnTo.current = picked.meal_entry_id;
