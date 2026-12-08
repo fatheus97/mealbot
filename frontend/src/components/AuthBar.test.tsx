@@ -718,6 +718,45 @@ describe('AuthBar layout', () => {
     expect(follows(alert, register)).toBe(true);
   });
 
+  it('keeps a sign-in error when the terms box is ticked, so nothing below it moves', async () => {
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return Promise.resolve(config({ registration_enabled: true }));
+      if (url === '/users') return Promise.resolve(okEmpty());
+      if (url === '/auth/login') {
+        return Promise.resolve({ ok: false, status: 401, json: () => Promise.resolve({}) } as unknown as Response);
+      }
+      return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
+    });
+    const user = userEvent.setup();
+    render(<AuthBar />, { wrapper: createWrapper() });
+    await screen.findByRole('button', { name: /^register$/i });
+    await user.type(screen.getByPlaceholderText('Email'), 'bad@x.com');
+    await user.type(screen.getByPlaceholderText('Password'), 'wrong');
+    await user.click(screen.getByRole('button', { name: /sign in/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/login failed/i);
+
+    await user.click(screen.getByRole('checkbox', { name: /i accept the/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/login failed/i);
+  });
+
+  it('clears the accept-the-terms error when the box is ticked', async () => {
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return Promise.resolve(config({ registration_enabled: true }));
+      if (url === '/users') return Promise.resolve(okEmpty());
+      return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
+    });
+    const user = userEvent.setup();
+    render(<AuthBar />, { wrapper: createWrapper() });
+    const register = await screen.findByRole('button', { name: /^register$/i });
+    await user.type(screen.getByPlaceholderText('Email'), 'new@x.com');
+    await user.type(screen.getByPlaceholderText('Password'), 'correct-horse');
+    await user.click(register);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/accept the terms/i);
+
+    await user.click(screen.getByRole('checkbox', { name: /i accept the/i }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('puts a register error under Register, not under Sign In', async () => {
     mockedAuthFetch.mockImplementation((url: string) => {
       if (url === '/config') return Promise.resolve(config({ registration_enabled: true }));

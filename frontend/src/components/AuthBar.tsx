@@ -178,7 +178,13 @@ export function AuthBar() {
         <div className={styles.block}>
           <TermsConsent
             checked={acceptTerms}
-            onChange={(next) => { setAcceptTerms(next); setAuthError(null); }}
+            // Clears only Register's own error ("accept the terms"). A
+            // sign-in error sits ABOVE this box: clearing it here would pull
+            // Register and the demo up under the pointer mid-reach.
+            onChange={(next) => {
+              setAcceptTerms(next);
+              setAuthError((e) => (e?.at === "register" ? null : e));
+            }}
             disabled={loading}
           />
           <button
