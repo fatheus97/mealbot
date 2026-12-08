@@ -3,17 +3,19 @@ import { useBilling } from "../../hooks/useBilling";
 import { useI18n, type TranslationKey } from "../../i18n";
 import { formatDate } from "../../i18n/localeFormat";
 import { InfoHint } from "../InfoHint";
+import ui from "../../theme/ui.module.css";
+import styles from "./SubscriptionBanner.module.css";
 
 type Variant = "trialing" | "active" | "past_due" | "subscribe";
 
-// All variants are self-contained light surfaces (explicit background + explicit
-// dark text), so they stay legible in BOTH OS colour schemes — inline styles
-// can't reach `@media (prefers-color-scheme)` (see .claude/rules/frontend.md).
-const SURFACE: Record<Variant, { bg: string; color: string; border: string }> = {
-  trialing: { bg: "#eff6ff", color: "#1e3a8a", border: "#bfdbfe" },
-  active: { bg: "#f0fdf4", color: "#166534", border: "#bbf7d0" },
-  past_due: { bg: "#fef2f2", color: "#991b1b", border: "#fecaca" },
-  subscribe: { bg: "#fffbeb", color: "#92400e", border: "#fde68a" },
+// Token surfaces, so every variant follows light and dark: the paid states on
+// primarySoft, the ones that need the user (a failed card, a canceled
+// subscription) on accentSoft, and the plain nudge to subscribe on the surface.
+const SURFACE: Record<Variant, string> = {
+  trialing: styles.good,
+  active: styles.good,
+  past_due: styles.warn,
+  subscribe: styles.plain,
 };
 
 export function SubscriptionBanner() {
@@ -46,9 +48,9 @@ export function SubscriptionBanner() {
   const canceling =
     cancelAtPeriodEnd &&
     (variant === "trialing" || variant === "active" || variant === "past_due");
-  // A "canceled — ends {date}" message shouldn't sit on the positive green/blue
-  // surface; use the cautionary amber one so colour matches the copy.
-  const surface = canceling ? SURFACE.subscribe : SURFACE[variant];
+  // A "canceled — ends {date}" message shouldn't sit on the positive green
+  // surface; it takes the cautionary one, so colour matches the copy.
+  const surface = canceling ? styles.warn : SURFACE[variant];
 
   // A WHOLE sentence per state, picked here and interpolated once. This used to
   // build the message from a stem plus a shared " — renews {date}" suffix,
@@ -96,23 +98,7 @@ export function SubscriptionBanner() {
   const primary = !canceling && (variant === "subscribe" || variant === "past_due");
 
   return (
-    <div
-      role="status"
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        flexWrap: "wrap",
-        gap: "0.5rem",
-        margin: "0.75rem 0",
-        padding: "0.6rem 0.85rem",
-        background: surface.bg,
-        color: surface.color,
-        border: `1px solid ${surface.border}`,
-        borderRadius: 8,
-        fontSize: "0.9rem",
-      }}
-    >
+    <div role="status" className={`${styles.banner} ${surface}`}>
       <span>
         {message}
         {/* "Renews" on a trial is the FIRST charge, which the label does not
@@ -127,7 +113,7 @@ export function SubscriptionBanner() {
           </>
         )}
         {error && (
-          <span role="alert" style={{ color: "#b91c1c", marginLeft: 8 }}>
+          <span role="alert" className={styles.error}>
             {error}
           </span>
         )}
@@ -136,17 +122,7 @@ export function SubscriptionBanner() {
         type="button"
         onClick={onClick}
         disabled={pending}
-        style={{
-          padding: "0.35rem 0.85rem",
-          fontSize: "0.85rem",
-          borderRadius: 6,
-          cursor: pending ? "default" : "pointer",
-          border: primary ? "none" : "1px solid currentColor",
-          background: primary ? "#2563eb" : "transparent",
-          color: primary ? "#fff" : surface.color,
-          opacity: pending ? 0.65 : 1,
-          whiteSpace: "nowrap",
-        }}
+        className={`${primary ? ui.primary : ui.secondary} ${styles.action}`}
       >
         {pending ? "…" : label}
       </button>

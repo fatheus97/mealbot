@@ -4,11 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { untranslatedEnglishIn } from "../../test/i18nAssertions";
 import { useLocaleStore, DEFAULT_LOCALE } from "../../store/useLocaleStore";
 import { PaywallModal } from "./PaywallModal";
+import { setMobileViewport } from "../../test/media";
+import ui from "../../theme/ui.module.css";
 
 const { startCheckout, reset, billingState, authState } = vi.hoisted(() => ({
   startCheckout: vi.fn(),
   reset: vi.fn(),
-  billingState: { checkoutPending: false },
+  billingState: { checkoutPending: false, error: null as string | null },
   authState: { annualBillingAvailable: false },
 }));
 
@@ -18,7 +20,7 @@ vi.mock("../../hooks/useBilling", () => ({
     openPortal: vi.fn(),
     checkoutPending: billingState.checkoutPending,
     portalPending: false,
-    error: null,
+    error: billingState.error,
     reset,
   }),
 }));
@@ -40,7 +42,9 @@ describe("PaywallModal", () => {
     startCheckout.mockClear();
     reset.mockClear();
     billingState.checkoutPending = false;
+    billingState.error = null;
     authState.annualBillingAvailable = false;
+    setMobileViewport(false);
   });
 
   it("is closed until the paywall event fires", () => {
@@ -141,6 +145,29 @@ describe("PaywallModal", () => {
     // With both controls disabled, focus must stay inside the dialog, not revert
     // to <body> and let Tab escape to the page behind the backdrop.
     expect(screen.getByRole("dialog")).toHaveFocus();
+  });
+
+  it("fills a phone's screen, and floats as a panel on a computer", () => {
+    setMobileViewport(true);
+    const { unmount } = render(<PaywallModal />);
+    firePaywall();
+    expect(screen.getByRole("dialog").firstElementChild).toHaveClass(ui.dialog, ui.dialogFull);
+    unmount();
+
+    setMobileViewport(false);
+    render(<PaywallModal />);
+    firePaywall();
+    const panel = screen.getByRole("dialog").firstElementChild;
+    expect(panel).toHaveClass(ui.dialog);
+    expect(panel).not.toHaveClass(ui.dialogFull);
+  });
+
+  it("puts a failed checkout's error under the buttons, where it moves none of them", () => {
+    billingState.error = "Payments are briefly unavailable.";
+    render(<PaywallModal />);
+    firePaywall();
+    const start = screen.getByRole("button", { name: /start free trial/i });
+    expect(start.compareDocumentPosition(screen.getByRole("alert")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   // The legal links are asserted in BOTH locales, because the bug was not a

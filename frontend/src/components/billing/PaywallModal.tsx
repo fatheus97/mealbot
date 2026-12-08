@@ -1,10 +1,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useBilling } from "../../hooks/useBilling";
 import { useAuth } from "../../contexts/AuthContext";
+import { useIsMobile } from "../../hooks/useIsMobile";
 import { useI18n, type TranslationKey } from "../../i18n";
 import { Trans } from "../../i18n/Trans";
 import { legalHref } from "../../i18n/localeFormat";
 import { InfoHint } from "../InfoHint";
+import { DialogError } from "../DialogError";
+import ui from "../../theme/ui.module.css";
+import styles from "./PaywallModal.module.css";
 import type { BillingPlan } from "../../types";
 
 // Marketing copy for the plan toggle. The authoritative amount is shown on Stripe's
@@ -40,14 +44,15 @@ const PLAN_OPTIONS: {
  * by the `mealbot:paywall` window event that authFetch dispatches — so no call
  * site has to wire it up. Mounted once at the app root.
  *
- * The card is a self-contained light surface (explicit background + dark text),
- * so it reads correctly in both OS colour schemes (.claude/rules/frontend.md).
+ * The shared dialog panel (token surface, so it follows light and dark), the
+ * whole screen on a phone.
  */
 export function PaywallModal() {
   const [open, setOpen] = useState(false);
   const { startCheckout, checkoutPending, error, reset } = useBilling();
   const { annualBillingAvailable } = useAuth();
   const { t, locale } = useI18n();
+  const isMobile = useIsMobile();
   const [plan, setPlan] = useState<BillingPlan>("monthly");
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -137,96 +142,55 @@ export function PaywallModal() {
         alignItems: "center",
         justifyContent: "center",
         zIndex: 1200,
-        padding: "1rem",
+        // The phone sheet fills the screen, so no gap around it there.
+        padding: isMobile ? 0 : "1rem",
+        boxSizing: "border-box",
       }}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !checkoutPending) setOpen(false);
       }}
     >
-      <div
-        style={{
-          backgroundColor: "#fff",
-          color: "#1f2937",
-          borderRadius: 12,
-          padding: "1.5rem",
-          width: "min(92vw, 420px)",
-          boxShadow: "0 4px 24px rgba(0,0,0,0.25)",
-          border: "1px solid #e5e7eb",
-        }}
-      >
+      <div className={isMobile ? `${ui.dialog} ${ui.dialogFull}` : ui.dialog}>
         {/* The hint sits BESIDE the h3, not in it: the h3 names the dialog
             (aria-labelledby), and the hint's label would join that name. Outside
             the annual-only plan group, so both layouts show it. */}
-        <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", margin: "0 0 0.5rem 0" }}>
-          <h3 id={titleId} style={{ margin: 0, fontSize: "1.15rem" }}>
+        <div className={styles.titleRow}>
+          <h3 id={titleId} className={ui.dialogTitle}>
             {t("billing.paywall.title")}
           </h3>
           <InfoHint label={t("billing.paywall.allowanceHintLabel")} text={t("billing.paywall.allowanceHint")} />
         </div>
-        <p style={{ margin: "0 0 1rem 0", color: "#374151", fontSize: "0.95rem", lineHeight: 1.5 }}>
-          {t("billing.paywall.body")}
-        </p>
+        <p className={styles.text}>{t("billing.paywall.body")}</p>
 
         {annualBillingAvailable && (
-          <div role="group" aria-label={t("billing.paywall.planGroup")} style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem" }}>
-            {PLAN_OPTIONS.map((opt) => {
-              const selected = plan === opt.plan;
-              return (
-                <button
-                  key={opt.plan}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setPlan(opt.plan)}
-                  disabled={checkoutPending}
-                  style={{
-                    flex: 1,
-                    textAlign: "left",
-                    padding: "0.6rem 0.7rem",
-                    borderRadius: 8,
-                    border: selected ? "2px solid #2563eb" : "1px solid #d1d5db",
-                    background: selected ? "#eff6ff" : "#fff",
-                    color: "#1f2937",
-                    cursor: checkoutPending ? "default" : "pointer",
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.25rem" }}>
-                    <span style={{ fontWeight: 600, fontSize: "0.9rem" }}>{t(opt.label)}</span>
-                    {opt.badge && (
-                      <span style={{ fontSize: "0.65rem", fontWeight: 700, color: "#166534", background: "#dcfce7", borderRadius: 999, padding: "0.05rem 0.4rem" }}>
-                        {t(opt.badge)}
-                      </span>
-                    )}
-                  </div>
-                  <div style={{ fontSize: "1.1rem", fontWeight: 700, marginTop: 2 }}>{t(opt.price)}</div>
-                  <div style={{ fontSize: "0.72rem", color: "#6b7280" }}>{t(opt.sub)}</div>
-                </button>
-              );
-            })}
+          <div role="group" aria-label={t("billing.paywall.planGroup")} className={styles.plans}>
+            {PLAN_OPTIONS.map((opt) => (
+              <button
+                key={opt.plan}
+                type="button"
+                aria-pressed={plan === opt.plan}
+                onClick={() => setPlan(opt.plan)}
+                disabled={checkoutPending}
+                className={styles.plan}
+              >
+                <span className={styles.planHead}>
+                  <span className={styles.planName}>{t(opt.label)}</span>
+                  {opt.badge && <span className={ui.tag}>{t(opt.badge)}</span>}
+                </span>
+                <span className={styles.price}>{t(opt.price)}</span>
+                <span className={styles.planSub}>{t(opt.sub)}</span>
+              </button>
+            ))}
           </div>
         )}
 
-        {error && (
-          <div role="alert" style={{ color: "#b91c1c", fontSize: "0.85rem", marginBottom: "0.75rem" }}>
-            {error}
-          </div>
-        )}
-
-        <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "0.5rem" }}>
+        <div className={`${ui.dialogActions} ${styles.actions}`}>
           <button
             ref={laterRef}
             type="button"
             onClick={() => setOpen(false)}
             disabled={checkoutPending}
-            style={{
-              padding: "0.45rem 1rem",
-              fontSize: "0.9rem",
-              backgroundColor: "#e5e7eb",
-              color: "#333",
-              border: "none",
-              borderRadius: 6,
-              cursor: checkoutPending ? "default" : "pointer",
-              opacity: checkoutPending ? 0.6 : 1,
-            }}
+            className={ui.secondary}
           >
             {t("billing.paywall.later")}
           </button>
@@ -234,16 +198,7 @@ export function PaywallModal() {
             type="button"
             onClick={() => startCheckout(plan)}
             disabled={checkoutPending}
-            style={{
-              padding: "0.45rem 1rem",
-              fontSize: "0.9rem",
-              backgroundColor: "#2563eb",
-              color: "#fff",
-              border: "none",
-              borderRadius: 6,
-              cursor: checkoutPending ? "default" : "pointer",
-              opacity: checkoutPending ? 0.7 : 1,
-            }}
+            className={ui.primary}
           >
             {checkoutPending ? t("billing.paywall.starting") : t("billing.paywall.start")}
           </button>
@@ -252,10 +207,13 @@ export function PaywallModal() {
           <InfoHint label={t("billing.paywall.trialHintLabel")} text={t("billing.paywall.trialHint")} />
         </div>
 
+        {/* Under the buttons, as in every dialog: a failed checkout start
+            moves nothing the user is about to click again. */}
+        <DialogError message={error} />
+
         {/* The paywall is where money starts changing hands, and it linked to
             neither legal document. Both open in a new tab so reading them does
-            not abandon a checkout mid-flow. Colours are pinned against this
-            card's own explicit light surface.
+            not abandon a checkout mid-flow.
 
             The hrefs are locale-derived (`legalHref`), not "/terms": the Czech
             editions are EQUALLY AUTHORITATIVE (#396), so sending a Czech user
@@ -265,34 +223,17 @@ export function PaywallModal() {
             One key with two holes rather than a prefix/label/suffix split —
             Czech puts both document names in the instrumental after
             "souhlasíte s", which no concatenation can express. */}
-        <p
-          style={{
-            margin: "1rem 0 0",
-            fontSize: "0.78rem",
-            color: "#6b7280",
-            textAlign: "right",
-          }}
-        >
+        <p className={styles.legal}>
           <Trans
             k="billing.paywall.legal"
             nodes={{
               terms: (
-                <a
-                  href={legalHref(locale, "terms")}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={legalLink}
-                >
+                <a href={legalHref(locale, "terms")} target="_blank" rel="noopener noreferrer">
                   {t("auth.acceptTerms.termsLink")}
                 </a>
               ),
               privacy: (
-                <a
-                  href={legalHref(locale, "privacy")}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={legalLink}
-                >
+                <a href={legalHref(locale, "privacy")} target="_blank" rel="noopener noreferrer">
                   {t("auth.acceptTerms.privacyLink")}
                 </a>
               ),
@@ -303,5 +244,3 @@ export function PaywallModal() {
     </div>
   );
 }
-
-const legalLink: React.CSSProperties = { color: "#2563eb", textDecoration: "underline" };
