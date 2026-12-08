@@ -93,6 +93,9 @@ describe("ConfirmDialog", () => {
       host.hidden = true;
     });
     expect(screen.queryByRole("dialog")).toBeNull();
+    // What the browser paints: toBeVisible and the role queries trust the
+    // hidden attribute, but an inline display on the backdrop beats it.
+    expect(getComputedStyle(screen.getByRole("dialog", { hidden: true })).display).toBe("none");
     await act(async () => {
       host.hidden = false;
     });
