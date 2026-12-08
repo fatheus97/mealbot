@@ -281,6 +281,10 @@ export const en = {
   "settings.yourData": "Your data",
   // Settings screen (boards P-Settings, D-Settings).
   "settings.saved": "Preferences saved.",
+  "settings.logoutDiscardTitle": "Log out without saving?",
+  "settings.logoutDiscardBody": "You have unsaved pantry staples. Logging out discards them.",
+  "settings.logoutDiscardConfirm": "Discard and log out",
+  "settings.logoutDiscardCancel": "Keep editing",
   "settings.back": "Back",
   "settings.backToIndex": "Back to settings",
   "settings.sections": "Settings sections",
@@ -300,6 +304,7 @@ export const en = {
   "settings.summary.healthOn": "Consent given {date}",
   "settings.summary.healthGiven": "Consent given",
   "settings.summary.healthNone": "No consent given",
+  "settings.summary.healthRenew": "Consent needs renewing",
   "settings.summary.data": "Download your data, delete your account",
   "settings.summary.feedback": "€1 off for each accepted report, up to €3 a month",
   "staples.remove": "Remove {name}",

@@ -5,6 +5,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Settings } from './Settings';
+import { navigate, openSettings } from '../navigation/view';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { usePreferencesStore, DEFAULT_PREFERENCES } from '../store/usePreferencesStore';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
@@ -50,7 +51,17 @@ const mockProfile = {
 
 // PreferencesForm fetches /countries and /languages, AuthProvider /config and
 // /users, PantryStaples /staples. `canSendFeedback` is the server's audience.
-function stubAuthFetch({ canSendFeedback = false, logout }: { canSendFeedback?: boolean; logout?: () => Promise<unknown> } = {}) {
+function stubAuthFetch({
+  canSendFeedback = false,
+  logout,
+  user = {},
+  staples = [],
+}: {
+  canSendFeedback?: boolean;
+  logout?: () => Promise<unknown>;
+  user?: Record<string, unknown>;
+  staples?: string[];
+} = {}) {
   mockedAuthFetch.mockImplementation((url: string) => {
     if (url === '/countries') {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ countries: ['Germany', 'France', 'Italy'] }) });
@@ -62,10 +73,10 @@ function stubAuthFetch({ canSendFeedback = false, logout }: { canSendFeedback?: 
     if (url === '/users') {
       return Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ ...mockProfile, is_demo: false, can_send_feedback: canSendFeedback }),
+        json: () => Promise.resolve({ ...mockProfile, is_demo: false, can_send_feedback: canSendFeedback, ...user }),
       });
     }
-    if (url === '/staples') return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([]) });
+    if (url === '/staples') return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(staples) });
     if (url === '/auth/logout' && logout) return logout();
     return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
   });
@@ -96,12 +107,13 @@ async function formReady() {
 }
 
 /** Pretend to be a demo session (the account and data sections go). */
-async function asDemo() {
+async function asDemo({ householdsEnabled = false } = {}) {
   const AuthCtx = await import('../contexts/AuthContext');
   vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({
     userId: 1,
     email: 'demo-abc@mealbot.local',
     isDemo: true,
+    householdsEnabled,
     logout: vi.fn(),
   } as unknown as ReturnType<typeof AuthCtx.useAuth>);
 }
@@ -242,6 +254,39 @@ describe('Settings on a desktop', () => {
     expect(screen.queryByText('Preferences saved.')).not.toBeInTheDocument();
   });
 
+  it('keeps the form, and the focus on Save, through its own save', async () => {
+    mockedUpdateProfile.mockResolvedValueOnce({ ...mockProfile, show_pieces: true });
+    const user = userEvent.setup();
+    renderSettings();
+    await formReady();
+    mockedFetchProfile.mockResolvedValue({ ...mockProfile, show_pieces: true });
+
+    await user.click(screen.getByRole('checkbox', { name: /show pieces instead of grams/i }));
+    const save = screen.getByRole('button', { name: /save preferences/i });
+    await user.click(save);
+    expect(await screen.findByText('Preferences saved.')).toBeInTheDocument();
+    // The refetch the save sets off brings back the values just sent.
+    await waitFor(() => expect(mockedFetchProfile).toHaveBeenCalledTimes(2));
+
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(screen.getByRole('button', { name: /save preferences/i })).toBe(save);
+    expect(save).toHaveFocus();
+    expect(mockedAuthFetch.mock.calls.filter(([url]) => url === '/countries')).toHaveLength(1);
+  });
+
+  it('clears "Saved" on a day-layout edit, which fires no change event', async () => {
+    mockedUpdateProfile.mockResolvedValueOnce(mockProfile);
+    const user = userEvent.setup();
+    renderSettings();
+    await formReady();
+
+    await user.click(screen.getByRole('button', { name: /save preferences/i }));
+    expect(await screen.findByText('Preferences saved.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /add slot/i }));
+
+    expect(screen.queryByText('Preferences saved.')).not.toBeInTheDocument();
+  });
+
   it('shows an inline error when the save fails', async () => {
     mockedUpdateProfile.mockRejectedValueOnce(new Error('Server error'));
     const user = userEvent.setup();
@@ -333,10 +378,12 @@ describe('Settings: account section', () => {
   it('is gone, with your data, for a demo session', async () => {
     // The address is server-generated, the password random, and a demo
     // account is swept within the hour: every one of these could only fail.
-    await asDemo();
+    // Households on, so only the demo rule can be what hides that section.
+    await asDemo({ householdsEnabled: true });
     renderSettings();
 
     const nav = screen.getByRole('navigation', { name: 'Settings sections' });
+    expect(within(nav).queryByRole('button', { name: 'Household' })).not.toBeInTheDocument();
     expect(within(nav).queryByRole('button', { name: 'Account' })).not.toBeInTheDocument();
     expect(within(nav).queryByRole('button', { name: 'Your data' })).not.toBeInTheDocument();
     expect(screen.queryByText('Email address')).not.toBeInTheDocument();
@@ -425,6 +472,32 @@ describe('Settings: logout', () => {
     expect(client.getQueryData(['planList', 1])).toBeUndefined();
   });
 
+  it('asks before a logout drops unsaved pantry staples', async () => {
+    const user = userEvent.setup();
+    stubAuthFetch({ logout: () => Promise.resolve({ ok: true, status: 204 }) });
+    renderSettings();
+    const logoutCalls = () => mockedAuthFetch.mock.calls.filter(([url]) => url === '/auth/logout');
+
+    await user.click(screen.getByRole('button', { name: 'Pantry staples' }));
+    await user.type(await screen.findByLabelText('New staple name'), 'flour');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Logout' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Log out without saving?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(logoutCalls()).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Remove flour' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Logout' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Log out without saving?' })).getByRole('button', {
+        name: 'Discard and log out',
+      }),
+    );
+    await waitFor(() => expect(logoutCalls()).toHaveLength(1));
+  });
+
   it('still clears this browser when the server call fails', async () => {
     const user = userEvent.setup();
     stubAuthFetch({ logout: () => Promise.reject(new Error('network down')) });
@@ -453,6 +526,40 @@ describe('Settings on a phone', () => {
     expect(screen.getByRole('button', { name: 'Logout' })).toBeInTheDocument();
     // No section is open on the index.
     expect(screen.queryByRole('button', { name: /save preferences/i })).not.toBeInTheDocument();
+  });
+
+  // The top bar's account button that opened Settings is gone on a phone.
+  it('puts the focus on Back when it comes in from another screen', async () => {
+    window.history.replaceState({ from: 'today' }, '', '/app/settings');
+    renderSettings();
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus();
+
+    // Kept mounted after a visit: the next visit needs it as much.
+    act(() => navigate('today'));
+    screen.getByRole('button', { name: 'Back' }).blur();
+    act(() => openSettings(null));
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus();
+  });
+
+  it('leaves the focus alone on a page opened at its address', () => {
+    renderSettings();
+    expect(screen.getByRole('button', { name: 'Back' })).not.toHaveFocus();
+  });
+
+  it('says a consent to an older text needs renewing', async () => {
+    stubAuthFetch({ user: { health_consent: false, health_consent_at: '2026-04-03T10:00:00Z' } });
+    renderSettings();
+
+    expect(await screen.findByRole('button', { name: 'Health data Consent needs renewing' })).toBeInTheDocument();
+  });
+
+  it('reads all Czech on the index, plural forms included', async () => {
+    stubAuthFetch({ staples: ['flour', 'rice', 'oil'] });
+    useLocaleStore.setState({ locale: 'cs', explicit: true });
+    const { container } = renderSettings();
+
+    expect(await screen.findByRole('button', { name: 'Zásoby spíže 3 položky' })).toBeInTheDocument();
+    expect(untranslatedEnglishIn(container)).toEqual([]);
   });
 
   it('opens a section as its own screen and goes back to its row', async () => {

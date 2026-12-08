@@ -11,6 +11,7 @@ import {
   navigate,
   openSettings,
   useSettingsSection,
+  useView,
   type SettingsSection,
 } from "../navigation/view";
 import { LOCALE_NAMES, UI_LOCALES, useLocaleStore } from "../store/useLocaleStore";
@@ -18,6 +19,7 @@ import type { FeedbackContext, MeasurementSystem } from "../types";
 import { preferencesFromProfile } from "../utils/preferences";
 import { ChangeEmailModal } from "./auth/ChangeEmailModal";
 import { ChangePasswordModal } from "./auth/ChangePasswordModal";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { DeleteAccountModal } from "./auth/DeleteAccountModal";
 import { FeedbackModal } from "./FeedbackModal";
 import { HealthConsentSettings } from "./HealthConsentSettings";
@@ -45,6 +47,9 @@ const GROUPS: [Group, TranslationKey][] = [
   ["account", "settings.group.account"],
   ["app", "settings.group.app"],
 ];
+
+/** The form's values with their keys in one order, so two copies compare as text. */
+const canonical = (values: PreferencesFormValues) => JSON.stringify(values, Object.keys(values).sort());
 
 const UNIT_LABELS: Record<MeasurementSystem, TranslationKey> = {
   metric: "prefs.unitsMetric",
@@ -87,6 +92,11 @@ export function Settings() {
   // later language switch.
   const [saveError, setSaveError] = useState<TranslationKey | null>(null);
   const [saved, setSaved] = useState(false);
+  // The values this screen last sent. Their own refetch must not restart the
+  // form: that would drop the focus on Save and reload the country list.
+  const [ownSave, setOwnSave] = useState<string | null>(null);
+  const [staplesDirty, setStaplesDirty] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
   // Where the form was opened from, taken once at that moment.
   const [feedbackContext, setFeedbackContext] = useState<FeedbackContext | null>(null);
   const [showChangeEmail, setShowChangeEmail] = useState(false);
@@ -113,6 +123,7 @@ export function Settings() {
   const handleSubmit = async (values: PreferencesFormValues) => {
     setSaveError(null);
     setSaved(false);
+    setOwnSave(canonical(values));
     try {
       await mutation.mutateAsync({
         country: values.country || null,
@@ -136,6 +147,15 @@ export function Settings() {
   };
 
   const initial = profile ? preferencesFromProfile(profile) : null;
+  // The form reads its values once, on mount. It starts again from the
+  // server's values whenever they change from elsewhere (another device, a
+  // refetch on focus), so an untouched copy never saves stale values over
+  // them. Its own save coming back is not such a change.
+  const initialText = initial ? canonical(initial) : null;
+  const [form, setForm] = useState({ base: initialText, version: 0 });
+  if (initialText !== form.base) {
+    setForm({ base: initialText, version: initialText === ownSave ? form.version : form.version + 1 });
+  }
 
   const all: (Section & { shown: boolean })[] = [
     {
@@ -151,19 +171,14 @@ export function Settings() {
         <>
           {isLoading && <p className={styles.note}>{t("settings.loading")}</p>}
           {initial && (
-            // The form reads its values once, on mount. Keyed on the saved
-            // values, it starts again from what the server holds whenever that
-            // changes, and an untouched copy never saves stale values over it.
-            // Any edit clears the last "Saved".
-            <div onChange={() => setSaved(false)}>
-              <PreferencesForm
-                key={JSON.stringify(initial)}
-                initialValues={initial}
-                onSubmit={handleSubmit}
-                submitLabel={t("settings.save")}
-                loading={mutation.isPending}
-              />
-            </div>
+            <PreferencesForm
+              key={form.version}
+              initialValues={initial}
+              onSubmit={handleSubmit}
+              onEdit={() => setSaved(false)}
+              submitLabel={t("settings.save")}
+              loading={mutation.isPending}
+            />
           )}
           <p aria-live="polite" className={`${saveError ? styles.error : `${styles.note} ${styles.ok}`} ${styles.status}`}>
             {saveError ? t(saveError) : saved ? t("settings.saved") : ""}
@@ -177,7 +192,7 @@ export function Settings() {
       shown: true,
       title: t("staples.title"),
       summary: staples ? tn("settings.summary.pantry", staples.length) : "",
-      body: <PantryStaples />,
+      body: <PantryStaples onDirtyChange={setStaplesDirty} />,
     },
     {
       key: "household",
@@ -193,12 +208,14 @@ export function Settings() {
       group: "cooking",
       shown: true,
       title: t("settings.section.health"),
-      summary:
-        healthConsentAt
+      // A consent on record to an older text is not one the planner uses.
+      summary: healthConsent
+        ? healthConsentAt
           ? t("settings.summary.healthOn", { date: formatDate(healthConsentAt, locale) })
-          : healthConsent
-            ? t("settings.summary.healthGiven")
-            : t("settings.summary.healthNone"),
+          : t("settings.summary.healthGiven")
+        : healthConsentAt
+          ? t("settings.summary.healthRenew")
+          : t("settings.summary.healthNone"),
       body: <HealthConsentSettings />,
     },
     {
@@ -318,22 +335,25 @@ export function Settings() {
   const shown = isMobile ? open : (open ?? sections[0]);
 
   // Phone focus, as in the cookbook: a section opens on its Back, and the
-  // index returns to the row it left.
+  // index returns to the row it left. Coming in from another screen, the
+  // control that opened Settings is gone with the top bar, so focus goes to
+  // Back too; not on a page opened at this address, which starts at the top.
+  const visible = useView() === "account";
   const backRef = useRef<HTMLButtonElement>(null);
   const indexRef = useRef<HTMLDivElement>(null);
   const left = useRef<SettingsSection | null>(null);
   const openKey = open?.key ?? null;
   useEffect(() => {
-    if (isMobile) {
+    if (isMobile && visible) {
       if (openKey) backRef.current?.focus({ preventScroll: true });
       else if (left.current) {
         indexRef.current
           ?.querySelector<HTMLElement>(`[data-section="${left.current}"]`)
           ?.focus({ preventScroll: true });
-      }
+      } else if (cameFrom()) backRef.current?.focus({ preventScroll: true });
     }
     left.current = openKey;
-  }, [openKey, isMobile]);
+  }, [openKey, isMobile, visible]);
 
   // Back from the index leaves Settings for where it came from; a deep link
   // has nowhere in the app to step back to, so it goes to Today.
@@ -343,7 +363,12 @@ export function Settings() {
   const backToIndex = () => (cameFrom() === "account" ? window.history.back() : openSettings(null, { replace: true }));
 
   const logoutButton = (
-    <button type="button" onClick={() => void logout()} className={`${ui.secondary} ${styles.logout}`}>
+    <button
+      type="button"
+      // Unsaved staples survive leaving Settings, but not a logout.
+      onClick={() => (staplesDirty ? setConfirmLogout(true) : void logout())}
+      className={`${ui.secondary} ${styles.logout}`}
+    >
       {t("auth.logout")}
     </button>
   );
@@ -448,6 +473,19 @@ export function Settings() {
       {showChangeEmail && <ChangeEmailModal onClose={() => setShowChangeEmail(false)} />}
       {showChangePassword && <ChangePasswordModal onClose={() => setShowChangePassword(false)} />}
       {showDeleteAccount && <DeleteAccountModal onClose={() => setShowDeleteAccount(false)} />}
+      {confirmLogout && (
+        <ConfirmDialog
+          title={t("settings.logoutDiscardTitle")}
+          message={t("settings.logoutDiscardBody")}
+          confirmLabel={t("settings.logoutDiscardConfirm")}
+          cancelLabel={t("settings.logoutDiscardCancel")}
+          onConfirm={() => {
+            setConfirmLogout(false);
+            void logout();
+          }}
+          onCancel={() => setConfirmLogout(false)}
+        />
+      )}
     </section>
   );
 }

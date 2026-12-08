@@ -239,6 +239,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.yourData": "Vaše data",
   // Settings screen (boards P-Settings, D-Settings).
   "settings.saved": "Předvolby jsou uložené.",
+  "settings.logoutDiscardTitle": "Odhlásit se bez uložení?",
+  "settings.logoutDiscardBody": "Máte neuložené zásoby spíže. Odhlášením je zahodíte.",
+  "settings.logoutDiscardConfirm": "Zahodit a odhlásit",
+  "settings.logoutDiscardCancel": "Pokračovat v úpravách",
   "settings.back": "Zpět",
   "settings.backToIndex": "Zpět na nastavení",
   "settings.sections": "Oddíly nastavení",
@@ -262,6 +266,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.summary.healthOn": "Souhlas udělen {date}",
   "settings.summary.healthGiven": "Souhlas udělen",
   "settings.summary.healthNone": "Souhlas neudělen",
+  "settings.summary.healthRenew": "Souhlas je třeba obnovit",
   "settings.summary.data": "Stáhnout data, smazat účet",
   "settings.summary.feedback": "Sleva 1 € za přijaté hlášení, až 3 € měsíčně",
   "staples.remove": "Odebrat {name}",

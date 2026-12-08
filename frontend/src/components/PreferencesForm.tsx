@@ -27,6 +27,8 @@ export interface PreferencesFormValues {
 interface PreferencesFormProps {
   initialValues: PreferencesFormValues;
   onSubmit: (values: PreferencesFormValues) => void;
+  /** Any edit, including the day layout's buttons, which fire no change event. */
+  onEdit?: () => void;
   submitLabel: string;
   loading?: boolean;
 }
@@ -74,7 +76,7 @@ function completeOnKey(
   };
 }
 
-export function PreferencesForm({ initialValues, onSubmit, submitLabel, loading }: PreferencesFormProps) {
+export function PreferencesForm({ initialValues, onSubmit, onEdit, submitLabel, loading }: PreferencesFormProps) {
   const { t } = useI18n();
   const [country, setCountry] = useState(initialValues.country);
   const [language, setLanguage] = useState(initialValues.language);
@@ -147,7 +149,7 @@ export function PreferencesForm({ initialValues, onSubmit, submitLabel, loading 
     ));
 
   return (
-    <form onSubmit={handleSubmit} className={styles.form}>
+    <form onSubmit={handleSubmit} onChange={onEdit} className={styles.form}>
       <fieldset className={styles.fieldset}>
         <legend className={`${ui.eyebrow} ${styles.legend}`}>{t("prefs.groupRecipes")}</legend>
         <label className={styles.labelled}>
@@ -269,7 +271,10 @@ export function PreferencesForm({ initialValues, onSubmit, submitLabel, loading 
         <p className={styles.note}>{t("prefs.dayLayoutHint")}</p>
         <DayLayoutEditor
           value={defaultDayLayout}
-          onChange={setDefaultDayLayout}
+          onChange={(next) => {
+            setDefaultDayLayout(next);
+            onEdit?.();
+          }}
           disabled={loading}
           ariaLabel={t("prefs.dayLayout")}
         />

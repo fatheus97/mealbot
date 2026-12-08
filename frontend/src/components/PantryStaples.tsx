@@ -38,7 +38,12 @@ type Notice = { ok: boolean } & (
  * list for real groceries you keep stocked (oil, flour, rice) that are never
  * "spices" and so can't be dropped by that toggle.
  */
-export function PantryStaples() {
+export function PantryStaples({
+  onDirtyChange,
+}: {
+  /** Settings asks before a logout would drop unsaved staples. */
+  onDirtyChange?: (dirty: boolean) => void;
+} = {}) {
   const { userId } = useAuth();
   const { t, tn } = useI18n();
   const queryClient = useQueryClient();
@@ -52,6 +57,9 @@ export function PantryStaples() {
   const [items, setItems] = useState<string[]>([]);
   const [input, setInput] = useState("");
   const [dirty, setDirty] = useState(false);
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
   const [notice, setNotice] = useState<Notice | null>(null);
   const lastServerSig = useRef<string | null>(null);
   // The version of the list the chips were seeded from. Save sends it, so a
