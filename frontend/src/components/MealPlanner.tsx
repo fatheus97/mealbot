@@ -787,60 +787,29 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
             onChange={setCustomizeDays}
           />
           {customizeDays && (
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", paddingBottom: "12px" }}>
+            <div className={newForm.days}>
               {Array.from({ length: days }).map((_, dayIdx) => {
                 const layout = dayLayouts[dayIdx] ?? userDefaultLayout;
                 const expanded = expandedDays.has(dayIdx);
                 return (
-                  <div
-                    key={dayIdx}
-                    style={{
-                      border: "1px solid #ddd",
-                      borderRadius: "6px",
-                      padding: "0.5rem 0.75rem",
-                      // Explicit light SURFACE, so the fixed #666 labels below (and
-                      // DayLayoutEditor's) are measured against #fcfcfc in both
-                      // themes. `color` is not optional here: without it "Day N"
-                      // and the ▼ caret inherit the adaptive default and go
-                      // white-on-white in dark mode.
-                      backgroundColor: "#fcfcfc",
-                      color: "#111",
-                    }}
-                  >
+                  <div key={dayIdx} className={newForm.dayCard}>
                     <button
                       type="button"
                       onClick={() => toggleDayExpanded(dayIdx)}
                       aria-expanded={expanded}
-                      style={{
-                        display: "flex",
-                        width: "100%",
-                        alignItems: "center",
-                        background: "none",
-                        border: "none",
-                        cursor: "pointer",
-                        padding: 0,
-                        fontSize: "0.95rem",
-                        // A <button> does NOT inherit `color` — with none set it
-                        // uses the UA `buttontext`, and `color-scheme: light dark`
-                        // in index.css makes that WHITE under an OS dark theme.
-                        // So "Day N" and the caret rendered white on the #fcfcfc
-                        // card above (1.03:1) even though the card pins #111.
-                        color: "inherit",
-                      }}
+                      className={newForm.dayToggle}
                     >
-                      <span style={{ marginRight: "0.4rem" }}>{expanded ? "▼" : "▶"}</span>
+                      <span aria-hidden="true">{expanded ? "▼" : "▶"}</span>
                       <strong>{t("planner.day", { n: dayIdx + 1 })}</strong>
                       {dayDateLabel(startDate, dayIdx, locale) && (
-                        <span style={{ marginLeft: "0.5rem", color: "#666", fontSize: "0.85rem", fontWeight: 400 }}>
-                          {dayDateLabel(startDate, dayIdx, locale)}
-                        </span>
+                        <span className={newForm.dayMeta}>{dayDateLabel(startDate, dayIdx, locale)}</span>
                       )}
-                      <span style={{ marginLeft: "0.75rem", color: "#666", fontSize: "0.85rem" }}>
+                      <span className={newForm.dayMeta}>
                         {layout.map((mt) => t(`mealType.${mt}` as const)).join(" · ")}
                       </span>
                     </button>
                     {expanded && (
-                      <div style={{ marginTop: "0.5rem" }}>
+                      <div className={newForm.dayEditor}>
                         <DayLayoutEditor
                           value={layout}
                           onChange={(next) => setDayLayoutAt(dayIdx, next)}

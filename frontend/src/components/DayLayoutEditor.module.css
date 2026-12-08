@@ -1,0 +1,77 @@
+/* The per-day meal layout (Settings > Preferences, and each day of the plan
+   form): numbered rows, each a meal-type select with move and remove buttons
+   (ui.iconButton), then an add button. Colours only through tokens, so the
+   disabled look follows the disabled attribute by construction. */
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.empty {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg-muted);
+}
+
+.slots {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.number {
+  min-width: 1.5rem;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-muted);
+}
+
+.select {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font-size: 15px;
+}
+
+/* Two classes, so it outranks ui.iconButton's colour whatever the sheet order. */
+.slot .remove {
+  color: var(--accent-text);
+}
+
+/* Add chip: dashed outline. */
+.add {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* At the cap it still says why ("max 8"), so the text stays readable: muted,
+   not faded. */
+.add:disabled {
+  border-color: var(--line);
+  color: var(--fg-muted);
+  cursor: not-allowed;
+}

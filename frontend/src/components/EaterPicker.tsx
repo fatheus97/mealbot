@@ -1,12 +1,11 @@
-import type { CSSProperties } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { ALLERGENS, DIET_TYPES, type Allergen, type DietType } from "../constants/dietary";
-import { MUTED_PAGE_TEXT } from "../constants/theme";
 import type { EaterChoice } from "../hooks/useEaterChoice";
 import { FEEDBACK_PRIVATE } from "../feedback/context";
 import { useI18n } from "../i18n";
 import type { HouseholdMember } from "../types";
 import { InfoHint } from "./InfoHint";
+import styles from "./EaterPicker.module.css";
 
 const isDiet = (d: string): d is DietType => (DIET_TYPES as readonly string[]).includes(d);
 const isAllergen = (a: string): a is Allergen => (ALLERGENS as readonly string[]).includes(a);
@@ -22,8 +21,7 @@ const isAllergen = (a: string): a is Allergen => (ALLERGENS as readonly string[]
  * server will not use it), so the summary leaves them out and a note names
  * them instead; for you, the form's consent box covers it.
  *
- * THEME: sits on the adaptive page, so text keeps the page's colour and the
- * muted lines use MUTED_PAGE_TEXT.
+ * Its look is EaterPicker.module.css, token colours only.
  *
  * The members, the summary and the consent notes are other people's data:
  * FEEDBACK_PRIVATE keeps them out of a feedback report's picture and pointing.
@@ -64,19 +62,20 @@ export function EaterPicker({
   const nothing = diets.length === 0 && allergens.length === 0 && avoid.length === 0;
 
   return (
-    <fieldset style={{ border: "none", margin: 0, padding: 0 }}>
-      <legend style={{ display: "flex", alignItems: "center", gap: "0.4rem", padding: 0, fontWeight: 600, fontSize: "0.85rem" }}>
+    <fieldset className={styles.picker}>
+      <legend className={styles.legend}>
         {t("eaters.title")}
         <InfoHint
           label={t("eaters.hintLabel")}
           text={t(purpose === "repeat" ? "eaters.hintRepeat" : "eaters.hint")}
         />
       </legend>
-      <div {...FEEDBACK_PRIVATE} style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem 1rem", margin: "0.35rem 0" }}>
+      <div {...FEEDBACK_PRIVATE} className={styles.members}>
         {members.map((member) => (
-          <label key={member.id} style={{ display: "flex", alignItems: "center", gap: "0.4rem", cursor: "pointer", overflowWrap: "anywhere" }}>
+          <label key={member.id} className={styles.member}>
             <input
               type="checkbox"
+              className={styles.box}
               checked={eaters === null || eaters.includes(member.id)}
               disabled={member.id === lastOne}
               onChange={() => toggle(member.id)}
@@ -85,43 +84,41 @@ export function EaterPicker({
           </label>
         ))}
       </div>
-      <div {...FEEDBACK_PRIVATE} style={{ ...MUTED_PAGE_TEXT, fontSize: "0.8rem" }}>
+      <div {...FEEDBACK_PRIVATE} className={styles.summary}>
         {nothing ? (
           // Not while someone ticked has data the notes below name: that would
           // say they have nothing saved.
-          flagged.length === 0 && <p style={line}>{t("eaters.summaryNone")}</p>
+          flagged.length === 0 && <p className={styles.line}>{t("eaters.summaryNone")}</p>
         ) : (
           <>
-            <p style={line}>{t(purpose === "repeat" ? "eaters.summaryTitleRepeat" : "eaters.summaryTitle")}</p>
+            <p className={styles.line}>{t(purpose === "repeat" ? "eaters.summaryTitleRepeat" : "eaters.summaryTitle")}</p>
             {diets.length > 0 && (
-              <p style={line}>
+              <p className={styles.line}>
                 {t("eaters.summaryDiets", { list: diets.map((d) => t(`diet.${d}` as const)).join(", ") })}
               </p>
             )}
             {allergens.length > 0 && (
-              <p style={line}>
+              <p className={styles.line}>
                 {t("eaters.summaryAllergies", {
                   list: allergens.map((a) => t(`allergen.${a}` as const)).join(", "),
                 })}
               </p>
             )}
-            {avoid.length > 0 && <p style={line}>{t("eaters.summaryAvoid", { list: avoid.join(", ") })}</p>}
+            {avoid.length > 0 && <p className={styles.line}>{t("eaters.summaryAvoid", { list: avoid.join(", ") })}</p>}
           </>
         )}
-        {diets.includes("baby_food") && <p style={line}>{t("eaters.babyFood")}</p>}
+        {diets.includes("baby_food") && <p className={styles.line}>{t("eaters.babyFood")}</p>}
       </div>
       {choice.youNeedConsent && (
-        <p role="note" style={{ ...line, fontSize: "0.8rem" }}>
+        <p role="note" className={styles.note}>
           {t("eaters.needsYourConsent")}
         </p>
       )}
       {others.map((member) => (
-        <p key={member.id} role="note" {...FEEDBACK_PRIVATE} style={{ ...line, fontSize: "0.8rem" }}>
+        <p key={member.id} role="note" {...FEEDBACK_PRIVATE} className={styles.note}>
           {t("eaters.needsConsent", { email: member.email })}
         </p>
       ))}
     </fieldset>
   );
 }
-
-const line: CSSProperties = { margin: "0.15rem 0" };

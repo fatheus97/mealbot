@@ -1,0 +1,81 @@
+/* The ingredient chip field (boards P-New-*, D-New, P-Household): removable
+   chips (ui.chip) and the text input inside one 44px field frame, with the
+   fridge suggestions below. Colours only through tokens. */
+
+.wrap {
+  position: relative;
+  width: 100%;
+}
+
+.frame {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  cursor: text;
+}
+
+/* No outline override: the frame never shows focus, so the browser ring on
+   this field is the only keyboard focus indicator. */
+.input {
+  flex: 1 1 8rem;
+  min-width: 8rem;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: 15px;
+}
+
+.count {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 17px;
+  text-align: right;
+  color: var(--fg-muted);
+}
+
+/* At the limit the message matters: full strength. */
+.full {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.suggestions {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  max-height: 14rem;
+  overflow-y: auto;
+  margin: 2px 0 0;
+  padding: 4px 0;
+  list-style: none;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.option:hover {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
