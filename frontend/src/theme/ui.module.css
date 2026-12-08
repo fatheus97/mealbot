@@ -129,7 +129,8 @@
   right: 0;
   top: 50px;
   z-index: 5;
-  min-width: 252px;
+  /* Fits the right panel's column (232px plus its 16px padding). */
+  min-width: 240px;
   padding: 4px 0;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);

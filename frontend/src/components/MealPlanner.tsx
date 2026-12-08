@@ -1,4 +1,5 @@
 import { useState, useCallback, useMemo, useRef, useEffect, useId, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import type { AllergenWarning } from "../types";
 import { AllergenEditWarning } from "./AllergenEditWarning";
@@ -83,9 +84,12 @@ interface MealPlannerProps {
   show?: "all" | "plan" | "shopping";
   /** What "plan" and "shopping" show when there is nothing to show. */
   empty?: ReactNode;
+  /** The right panel's slot on a wide computer, and what it shows with no
+   *  list: the shopping list lives there instead of under the plan. */
+  panel?: { node: HTMLElement; empty: ReactNode } | null;
 }
 
-export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPlan, show = "all", empty }: MealPlannerProps) {
+export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPlan, show = "all", empty, panel = null }: MealPlannerProps) {
   const { userId, healthConsent } = useAuth();
   // Shared households: who this plan is for (EaterPicker).
   const eaterChoice = useEaterChoice();
@@ -731,6 +735,16 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
 
   const showForm = show === "all";
   const nothingToShow = show === "plan" ? !currentPlan : show === "shopping" && !currentPlan?.shopping_list.length;
+  const shoppingList = currentPlan && currentPlan.shopping_list.length > 0 ? (
+    <ShoppingList
+      items={currentPlan.shopping_list}
+      // A draft's dates are the form's until Confirm saves them,
+      // as in PlanDraft.
+      startDate={isConfirmed ? currentPlan.start_date : startDate || null}
+      checked={checkedItems}
+      onToggle={toggleShoppingItem}
+    />
+  ) : null;
 
   const planForm = (
     <>
@@ -1080,17 +1094,9 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
             />
           )}
           </div>
-          {/* Shopping has its own screen now; Today shows the day only. */}
-          {show !== "plan" && currentPlan.shopping_list.length > 0 && (
-            <ShoppingList
-              items={currentPlan.shopping_list}
-              // A draft's dates are the form's until Confirm saves them,
-              // as in PlanDraft just above.
-              startDate={isConfirmed ? currentPlan.start_date : startDate || null}
-              checked={checkedItems}
-              onToggle={toggleShoppingItem}
-            />
-          )}
+          {/* Shopping has its own screen now (or the right panel); Today
+              shows the day only. */}
+          {show !== "plan" && !panel && shoppingList}
           {/* Last in the plan block: it appears when the figures arrive, and
               anywhere above the cards or the shopping list it would shift
               controls the user may be reaching for. A Cook Now plan needs no
@@ -1113,6 +1119,10 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
         </div>
       )}
       </>)}
+
+      {/* Outside the plan block: the panel shows the list on every screen,
+          New's Cook now form included, where that block is not rendered. */}
+      {panel && createPortal(shoppingList ?? panel.empty, panel.node)}
 
       {expiredReview && (
         <ExpiredReviewDialog

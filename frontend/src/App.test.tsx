@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { navigate } from "./navigation/view";
-import { setMobileViewport } from "./test/media";
+import { setMobileViewport, setWideViewport } from "./test/media";
 import type { ReactNode } from "react";
 
 // Control the auth state directly (no full provider); reassigned per test.
@@ -30,7 +30,14 @@ vi.mock("./components/Settings", () => ({
   ),
 }));
 vi.mock("./components/DemoBanner", () => ({ DemoBanner: () => null, DEMO_BANNER_HEIGHT: "0px" }));
-vi.mock("./components/Fridge", () => ({ Fridge: () => <div>FRIDGE</div> }));
+// Into the right panel's slot when given one, as the real one does.
+vi.mock("./components/Fridge", async () => {
+  const { createPortal } = await vi.importActual<typeof import("react-dom")>("react-dom");
+  return {
+    Fridge: (p: { panel?: HTMLElement | null }) =>
+      p.panel ? createPortal(<div>FRIDGE</div>, p.panel) : <div>FRIDGE</div>,
+  };
+});
 // The stub hands back what MainLayout gives it: the plan it opened and the
 // part of the planner this screen shows.
 vi.mock("./components/PlanCatalog", () => ({
@@ -41,16 +48,19 @@ vi.mock("./components/PlanCatalog", () => ({
 // MOUNT counts mounts, so a test can tell a remount from a re-render.
 vi.mock("./components/MealPlanner", async () => {
   const { useState } = await vi.importActual<typeof import("react")>("react");
+  const { createPortal } = await vi.importActual<typeof import("react-dom")>("react-dom");
   let mounts = 0;
   return {
     MealPlanner: (p: {
       show: string;
       initialPlan: { plan_id: number } | null;
       onShownPlan: (planId: number | null) => void;
+      panel?: { node: HTMLElement } | null;
     }) => {
       const [mount] = useState(() => ++mounts);
       return (
         <>
+          {p.panel && createPortal(<div>SHOPPING_PANEL</div>, p.panel.node)}
           <div>{`PLANNER:${p.show}:${p.initialPlan?.plan_id ?? "none"}`}</div>
           <span>{`MOUNT:${mount}`}</span>
           <button onClick={() => p.onShownPlan(3)}>SHOW_PLAN_3</button>
@@ -176,6 +186,93 @@ describe("MainLayout restock wiring", () => {
     fireEvent.click(screen.getByText("ONBOARDING_SCAN"));
     expect(screen.getByText("RESTOCK_DIALOG")).toBeInTheDocument();
     expect(screen.getByText("PROMPT_SUSPENDED")).toBeInTheDocument();
+  });
+});
+
+describe("MainLayout on a wide computer", () => {
+  beforeEach(() => {
+    window.history.replaceState(null, "", "/app");
+    setWideViewport(true);
+  });
+  // By its label: Testing Library gives a hidden <aside> no landmark role.
+  const panel = () => document.querySelector<HTMLElement>('aside[aria-label="Fridge and shopping"]')!;
+
+  it("keeps the fridge and the shopping list in a right panel, and drops their sidebar links", () => {
+    render(<App />);
+    expect(within(panel()).getByText("FRIDGE")).toBeVisible();
+    expect(within(panel()).getByText("SHOPPING_PANEL")).not.toBeVisible();
+    expect(within(panel()).getByRole("button", { name: "Fridge" })).toHaveAttribute("aria-pressed", "true");
+    const nav = screen.getByRole("navigation", { name: "Main navigation" });
+    expect(within(nav).getByRole("button", { name: "Today" })).toBeInTheDocument();
+    expect(within(nav).queryByRole("button", { name: "Fridge" })).toBeNull();
+    expect(within(nav).queryByRole("button", { name: "Shopping" })).toBeNull();
+
+    fireEvent.click(within(panel()).getByRole("button", { name: "Shopping" }));
+    expect(within(panel()).getByText("SHOPPING_PANEL")).toBeVisible();
+    expect(within(panel()).getByText("FRIDGE")).not.toBeVisible();
+    expect(screen.getByText("PLANNER:plan:none")).toBeVisible();
+  });
+
+  it("a fridge or shopping URL shows Today in the middle and turns the panel to it", () => {
+    window.history.replaceState(null, "", "/app/shopping");
+    render(<App />);
+    expect(screen.getByText("PLANNER:plan:none")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Today" })).toHaveAttribute("aria-current", "page");
+    expect(within(panel()).getByRole("button", { name: "Shopping" })).toHaveAttribute("aria-pressed", "true");
+
+    act(() => navigate("fridge"));
+    expect(within(panel()).getByRole("button", { name: "Fridge" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("PLANNER:plan:none")).toBeVisible();
+  });
+
+  it("on a fridge or shopping URL a tab click replaces the URL with its own; elsewhere the URL stays", () => {
+    window.history.replaceState(null, "", "/app/shopping");
+    render(<App />);
+    const scrollTo = vi.spyOn(window, "scrollTo");
+    fireEvent.click(within(panel()).getByRole("button", { name: "Fridge" }));
+    expect(window.location.pathname).toBe("/app/fridge");
+    // Today stays in the middle: the page keeps its scroll.
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(within(panel()).getByRole("button", { name: "Fridge" })).toHaveAttribute("aria-pressed", "true");
+    // Replaced, not pushed: Back still leaves the panel URLs.
+    expect(window.history.state).toBeNull();
+
+    act(() => navigate("calendar"));
+    fireEvent.click(within(panel()).getByRole("button", { name: "Shopping" }));
+    expect(window.location.pathname).toBe("/app/plans/calendar");
+    expect(within(panel()).getByRole("button", { name: "Shopping" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("scan is full screen: the panel hides, mounted, so the lists in it stay", () => {
+    window.history.replaceState(null, "", "/app/fridge/scan");
+    render(<App />);
+    expect(panel()).not.toBeVisible();
+    const fridge = within(panel()).getByText("FRIDGE");
+    act(() => navigate("fridge"));
+    expect(panel()).toBeVisible();
+    expect(within(panel()).getByText("FRIDGE")).toBe(fridge);
+  });
+
+  it("goes inert while the fridge editor is open, as the list is on a narrow window", () => {
+    render(<App />);
+    act(() => navigate("fridgeItem"));
+    expect(panel()).toBeVisible();
+    expect(panel()).toHaveAttribute("inert");
+    act(() => navigate("today"));
+    expect(panel()).not.toHaveAttribute("inert");
+  });
+
+  it("a window narrowing past the breakpoint takes the lists back into the screens, remounting no screen", () => {
+    render(<App />);
+    const mount = screen.getByText(/^MOUNT:/).textContent;
+    // The mock sends no change event (useIsMobile.test.ts covers the hook
+    // following one); a navigation re-renders under the new width.
+    setWideViewport(false);
+    act(() => navigate("fridge"));
+    expect(screen.queryByRole("complementary", { name: "Fridge and shopping" })).toBeNull();
+    expect(screen.getByText("FRIDGE")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Fridge" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByText(/^MOUNT:/).textContent).toBe(mount);
   });
 });
 

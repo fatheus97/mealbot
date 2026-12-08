@@ -1,8 +1,9 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { useI18n } from "../../i18n";
 import type { TranslationKey } from "../../i18n";
-import { isActive, navigate, type View } from "../../navigation/view";
+import { isActive, navigate, PANEL_VIEWS, type View } from "../../navigation/view";
 import { T } from "../../theme/tokens";
+import { useIsWide } from "../../hooks/useIsMobile";
 
 /**
  * The frame of the new look (docs/visual-remake-build.md, step 3): a phone top
@@ -360,6 +361,8 @@ export function Sidebar({
   onOpenAdmin?: () => void;
 }) {
   const { t } = useI18n();
+  // On a wide computer Fridge and Shopping are the right panel's tabs.
+  const wide = useIsWide();
   return (
     <aside
       style={{
@@ -401,7 +404,7 @@ export function Sidebar({
         {t("nav.newMeal")}
       </button>
       <nav aria-label={t("nav.main")} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        {SIDEBAR.map((item) => (
+        {SIDEBAR.filter((item) => !wide || !PANEL_VIEWS.includes(item.view)).map((item) => (
           <SidebarLink key={item.view} view={item.view} current={view}>
             {t(item.label)}
           </SidebarLink>

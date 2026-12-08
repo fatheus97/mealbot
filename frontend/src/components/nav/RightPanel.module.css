@@ -1,0 +1,50 @@
+/* The right panel on a wide computer (board D, "Lednice a nákup"): two tabs
+   over the fridge or the shopping list. Colours only through tokens. */
+
+.panel {
+  position: sticky;
+  top: var(--demo-banner-h, 0px);
+  align-self: start;
+  height: calc(100vh - var(--demo-banner-h, 0px));
+  box-sizing: border-box;
+  /* A short window must still reach the last row. */
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* The bottom clears the feedback bubble (44px, 24px from the corner). */
+  padding: 24px 16px 84px;
+  border-left: 1px solid var(--line);
+  color: var(--fg);
+}
+
+/* The flex above would otherwise outrank the hidden attribute. */
+.panel[hidden] {
+  display: none;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.tab {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.tab[aria-pressed="true"] {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+}

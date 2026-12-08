@@ -1,6 +1,6 @@
 import { renderHook, act } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useIsMobile } from "./useIsMobile";
+import { useIsMobile, useIsWide } from "./useIsMobile";
 
 type Listener = () => void;
 
@@ -60,6 +60,23 @@ describe("useIsMobile", () => {
   it("falls back to false when matchMedia is unavailable (SSR / old jsdom)", () => {
     Reflect.deleteProperty(window, "matchMedia");
     const { result } = renderHook(() => useIsMobile());
+    expect(result.current).toBe(false);
+  });
+});
+
+describe("useIsWide", () => {
+  it("asks for a computer with room for the right panel, and follows a resize", () => {
+    const mm = installMatchMedia(true);
+    const { result } = renderHook(() => useIsWide());
+    expect(window.matchMedia).toHaveBeenCalledWith("(min-width: 1240px)");
+    expect(result.current).toBe(true);
+    act(() => mm.setMatches(false));
+    expect(result.current).toBe(false);
+  });
+
+  it("falls back to false when matchMedia is unavailable", () => {
+    Reflect.deleteProperty(window, "matchMedia");
+    const { result } = renderHook(() => useIsWide());
     expect(result.current).toBe(false);
   });
 });

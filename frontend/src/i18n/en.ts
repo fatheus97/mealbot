@@ -1243,6 +1243,7 @@ export const en = {
   "nav.newMeal": "New meal",
   "nav.fridge": "Fridge",
   "nav.shopping": "Shopping",
+  "nav.panel": "Fridge and shopping",
   "nav.planSections": "Plan sections",
   "nav.mealPlans": "Meal plans",
   "nav.allPlans": "All plans",
