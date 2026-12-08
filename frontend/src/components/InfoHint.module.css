@@ -29,12 +29,14 @@
 }
 
 /* The ink fill, so the bubble stands apart from whatever it opens over
-   without a shadow (the look draws none). */
+   without a shadow (the look draws none). The ground-coloured edge keeps it
+   apart from an ink fill under it too (a pressed toggle). */
 .bubble {
   position: absolute;
   z-index: 20;
   box-sizing: border-box; /* so maxWidth bounds the painted box, padding included */
   padding: 8px 10px;
+  border: 1px solid var(--bg);
   border-radius: var(--radius);
   background: var(--fg);
   color: var(--bg);

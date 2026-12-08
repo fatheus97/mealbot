@@ -32,6 +32,8 @@ describe("FloatingAlert", () => {
     // jsdom applies no stylesheet, so read the rule that floats it.
     const css = readFileSync(resolve(process.cwd(), "src/components/FloatingAlert.module.css"), "utf8");
     expect(css).toMatch(/\.alert\s*\{[^}]*position:\s*fixed;/);
+    // Below the demo banner, which publishes its height while it shows.
+    expect(css).toMatch(/\.alert\s*\{[^}]*top:\s*calc\(var\(--demo-banner-h, 0px\) \+ 16px\);/);
     // A border shorthand resets border-color and, when this sheet loads after
     // ui's, beats the skin's colour.
     expect(css).toMatch(/\.alert\s*\{[^}]*border-style:\s*solid;/);

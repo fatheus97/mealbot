@@ -14,7 +14,8 @@ interface FavoriteHeartProps {
  * Ink when saved, muted when not: both hold 3:1 on the token ground and card
  * in both schemes. This is an icon-only control, so its glyph IS the component
  * and WCAG 1.4.11 wants 3:1. The star it replaced first shipped at 1.41:1 and
- * 2.06:1, which is why test/contrast.test.ts grades both states.
+ * 2.06:1, which is why test/contrast.test.ts grades both tokens, and
+ * FavoriteHeart.test.tsx pins which state paints which.
  */
 
 // The heart, drawn rather than typed: "♥" renders as a colour emoji on some
