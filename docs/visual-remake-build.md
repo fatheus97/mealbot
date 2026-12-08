@@ -33,7 +33,8 @@ cannot. `installTheme()` sets the variables on `<html>` for the OS scheme and
 follows changes. Light and dark therefore come from the same token pairs that
 `src/brand/render.test.ts` checks for AA, which retires the app's recurring
 dark-mode bug class by construction. `PAGE_TEXT`, `MUTED_PAGE_TEXT` and
-`usePrefersDark` (`constants/theme.ts`) go away as screens migrate.
+`usePrefersDark` (`constants/theme.ts`) went away once every screen had
+migrated (step 12c).
 
 **The contrast guard reads tokens.** `findInlineColorPairs` resolves `T.key` and
 `"var(--key)"` and checks such a pair in both schemes (done in the groundwork

@@ -30,11 +30,11 @@ function sources(dir: string): string[] {
 }
 
 /** Every hex literal per file, so a failure can name what it counted. */
-function hexLiterals(root: string): Record<string, string[]> {
+function hexLiterals(root: string, exempt: RegExp = EXEMPT): Record<string, string[]> {
   const found: Record<string, string[]> = {};
   for (const file of sources(root)) {
     const rel = relative(root, file).replace(/\\/g, "/");
-    if (EXEMPT.test(rel)) continue;
+    if (exempt.test(rel)) continue;
     const hits = stripComments(readFileSync(file, "utf-8")).match(HEX);
     if (hits) found[rel] = hits;
   }
@@ -59,9 +59,19 @@ describe("hex colour ratchet", () => {
   const counts = Object.fromEntries(Object.entries(found).map(([f, hits]) => [f, hits.length]));
 
   it("counts colours at all", () => {
-    // Guards the guard: a broken walk would pass an empty map against an
-    // emptied baseline.
-    expect(Object.keys(counts).length + Object.keys(baseline).length).toBeGreaterThan(0);
+    // Guards the guard: the baseline is empty, so a broken walk or pattern
+    // would pass an empty map against it. The admin palette is exempt and
+    // keeps its hex colours, so the same walk with nothing exempt must count
+    // them.
+    const everything = hexLiterals(src, /(?!)/);
+    expect(everything["components/admin/theme.ts"]?.length ?? 0).toBeGreaterThan(5);
+    // ...and an exemption that swallows everything (a stray `|` in EXEMPT)
+    // would pass too, so the app itself must still be in the walk.
+    const walked = sources(src)
+      .map((file) => relative(src, file).replace(/\\/g, "/"))
+      .filter((rel) => !EXEMPT.test(rel));
+    expect(walked).toContain("components/MealPlanner.tsx");
+    expect(walked.length).toBeGreaterThan(50);
   });
 
   it("matches the baseline exactly (lower it when a screen migrates)", () => {
