@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { OnboardingModal } from './OnboardingModal';
 import { ModalShell } from './ModalShell';
+import { VerifyEmailHandler } from './auth/VerifyEmailHandler';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
@@ -17,9 +18,10 @@ vi.mock('../api', () => ({
   fetchUserProfile: vi.fn(),
   updateUserProfile: vi.fn(),
   answerRestockPrompt: vi.fn(),
+  verifyEmail: vi.fn(),
 }));
 
-import { answerRestockPrompt, authFetch, fetchUserProfile, updateUserProfile } from '../api';
+import { answerRestockPrompt, authFetch, fetchUserProfile, updateUserProfile, verifyEmail } from '../api';
 import type { UserProfile } from '../types';
 
 const mockedUpdateProfile = updateUserProfile as ReturnType<typeof vi.fn>;
@@ -465,17 +467,29 @@ describe('OnboardingModal stock step', () => {
   });
 
   // The email-confirmation toast is drawn on <body> and can be up before this
-  // opens: the link tapped while signed out, then a sign-in. It stays live.
-  it('leaves a message already on the page live', () => {
-    const toast = document.createElement('div');
-    toast.setAttribute('role', 'status');
-    document.body.appendChild(toast);
+  // opens: the link tapped while signed out, then a sign-in. It stays live,
+  // whichever way the link went: the real toast, so a wrapper around it (the
+  // body child would then carry no role) turns this red.
+  it.each(['status', 'alert'] as const)('leaves the confirmation toast (%s) already up live', async (role) => {
+    const mockedVerify = verifyEmail as ReturnType<typeof vi.fn>;
+    if (role === 'status') {
+      mockedVerify.mockResolvedValueOnce(undefined);
+    } else {
+      // A link that did not work, for an address not yet confirmed.
+      mockedVerify.mockRejectedValueOnce(new Error('used'));
+      localStorage.setItem('mealbot_email_verified', 'false');
+      mockedFetchProfile.mockResolvedValue({ ...freshProfile, email_verified: false });
+    }
+    window.history.replaceState(null, '', '/app?verify_token=abc');
     try {
+      render(<VerifyEmailHandler />, { wrapper: createWrapper() });
+      const toast = await screen.findByRole(role);
       const { container } = renderOnboarding();
       expect(container).toHaveAttribute('inert');
-      expect(toast).not.toHaveAttribute('inert');
+      expect(toast.closest('[inert]')).toBeNull();
     } finally {
-      toast.remove();
+      window.history.replaceState(null, '', '/');
+      localStorage.removeItem('mealbot_email_verified');
     }
   });
 

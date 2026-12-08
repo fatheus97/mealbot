@@ -62,7 +62,8 @@ export function OnboardingModal({ onStartRestock }: { onStartRestock: () => void
   // <body> before this opens (the link tapped signed out, then a sign-in), and
   // an inert one keeps its place over the scrim with an x that does nothing.
   // ponytail: marks what is on <body> when it opens; a portal opened later
-  // stays live, and none but such a toast can open while the app is inert.
+  // stays live. Only live regions can open then (that toast, a FloatingAlert
+  // from a save already in flight), and those should stay live anyway.
   const backdrop = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const host = backdrop.current;
