@@ -1,0 +1,11 @@
+/* The page shown when a render throws. Painted straight onto the ground, so
+   the text takes the token ink, which switches with the scheme. Colours only
+   through the brand tokens: src/test/cssModules.test.ts fails anything else. */
+.fallback {
+  padding: 32px;
+  text-align: center;
+}
+
+.text {
+  color: var(--fg-muted);
+}

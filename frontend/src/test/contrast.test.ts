@@ -17,7 +17,6 @@ import {
 import { PAGE_TEXT, MUTED_PAGE_OPACITY, type ThemeName } from '../constants/theme';
 import tokens from '../../public/brand/tokens.json';
 import { colors as adminColors } from '../components/admin/theme';
-import { FAVORITE_SAVED, FAVORITE_UNSAVED } from '../components/FavoriteHeart';
 import { colorValue } from '../theme/tokens';
 
 /** Every non-test .tsx/.ts under a directory. */
@@ -508,34 +507,20 @@ describe('the scans accept both quote styles', () => {
 
 describe('the favourite heart (formerly a star)', () => {
   // An icon-only toggle: the glyph IS the control, so WCAG 1.4.11 wants 3:1.
-  // As a star it shipped at 1.41:1 unsaved and 2.06:1 saved, on the two PINNED
-  // light surfaces it renders on. Only the unsaved state was ever on screen
-  // during a sweep — the saved one is a click away, the classic one-state blind
-  // spot. MealCard's cooked tint (#f0fdf4) sits behind it too. The leftover
-  // tint (#f5f3ff) is left out on purpose: the heart is ALWAYS disabled on a
-  // leftover, and WCAG 1.4.3 / 1.4.11 exempt inactive controls (unsaved grey is
-  // 4.4:1 there, so do not enable it on leftovers without revisiting this).
-  const surfaces = ['#f9fafb', '#f9f9f9', '#f0fdf4'];
-  for (const bg of surfaces) {
-    it(`both states clear AA on ${bg}`, () => {
-      expect(checkText(FAVORITE_SAVED, bg, 22.4)).toMatchObject({ passes: true });
-      expect(checkText(FAVORITE_UNSAVED, bg, 22.4)).toMatchObject({ passes: true });
-    });
-  }
-
-  // MealCard is on the token surface since step 4a, and passes onTheme: ink
-  // when saved, muted when not. The fixed red there was 2.68:1 in dark.
+  // As a star it shipped at 1.41:1 unsaved and 2.06:1 saved. Only the unsaved
+  // state was ever on screen during a sweep: the saved one is a click away,
+  // the classic one-state blind spot. Ink when saved, muted when not, on the
+  // card (MealCard, CookNowForm's recipe) and on the ground. The fixed red it
+  // wore before was 2.68:1 on the dark card.
   for (const scheme of ['light', 'dark'] as const) {
-    it(`on the token card both states clear 3:1 in ${scheme}`, () => {
-      const surface = colorValue(scheme, 'surface');
-      expect(checkText(colorValue(scheme, 'fg'), surface, 24, 700)).toMatchObject({ passes: true });
-      expect(checkText(colorValue(scheme, 'fgMuted'), surface, 24, 700)).toMatchObject({ passes: true });
-    });
+    for (const ground of ['surface', 'bg'] as const) {
+      it(`both states clear 3:1 on ${ground} in ${scheme}`, () => {
+        const behind = colorValue(scheme, ground);
+        expect(checkText(colorValue(scheme, 'fg'), behind, 24, 700)).toMatchObject({ passes: true });
+        expect(checkText(colorValue(scheme, 'fgMuted'), behind, 24, 700)).toMatchObject({ passes: true });
+      });
+    }
   }
-
-  it('fails the fixed red on the dark token card (why MealCard passes onTheme)', () => {
-    expect(checkText(FAVORITE_SAVED, colorValue('dark', 'surface'), 24, 700).passes).toBe(false);
-  });
 
   it('rejects the pair that shipped', () => {
     expect(checkText('#d1d5db', '#f9fafb', 22.4).passes).toBe(false); // unsaved, 1.41:1
@@ -543,11 +528,13 @@ describe('the favourite heart (formerly a star)', () => {
   });
 
   it('does not rely on the two states differing from each other', () => {
-    // They are about 1.3:1 apart, close in luminance. That is FINE only because
-    // the heart changes shape too (filled vs outline); if someone ever unifies
-    // the shape, this assertion is the reminder that colour alone cannot carry
-    // the state.
-    expect(contrastRatio(FAVORITE_SAVED, FAVORITE_UNSAVED)).toBeLessThan(1.5);
+    // They are about 2:1 apart, under the 3:1 that colour alone would need.
+    // That is FINE only because the heart changes shape too (filled vs
+    // outline); if someone ever unifies the shape, this assertion is the
+    // reminder that colour alone cannot carry the state.
+    for (const scheme of ['light', 'dark'] as const) {
+      expect(contrastRatio(colorValue(scheme, 'fg'), colorValue(scheme, 'fgMuted'))).toBeLessThan(3);
+    }
   });
 });
 

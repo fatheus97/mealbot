@@ -430,7 +430,6 @@ export function CookNowForm() {
           <div className={card.titleRow}>
             <h3 className={isMobile ? card.title : `${card.title} ${card.titleWide}`}>{recipe.name}</h3>
             <FavoriteHeart
-              onTheme
               isFavorite={isFavorited}
               onToggle={handleFavoriteToggle}
               disabled={favoritePending}

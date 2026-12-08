@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useIsMobile } from "../hooks/useIsMobile";
+import styles from "./InfoHint.module.css";
 
 interface InfoHintProps {
   /** The short explanation revealed in the tooltip. */
@@ -149,7 +150,7 @@ export function InfoHint({ text, label = "More information" }: InfoHintProps) {
   }, [open]);
 
   return (
-    <span ref={rootRef} style={rootStyle}>
+    <span ref={rootRef} className={styles.root}>
       <button
         type="button"
         aria-label={label}
@@ -166,7 +167,8 @@ export function InfoHint({ text, label = "More information" }: InfoHintProps) {
           e.stopPropagation();
           show(e);
         }}
-        style={{ ...triggerStyle, width: size, height: size, minWidth: size, minHeight: size }}
+        className={styles.trigger}
+        style={{ width: size, height: size, minWidth: size, minHeight: size }}
       >
         <span aria-hidden="true">i</span>
       </button>
@@ -174,8 +176,9 @@ export function InfoHint({ text, label = "More information" }: InfoHintProps) {
         <span
           role="tooltip"
           id={tooltipId}
+          className={styles.bubble}
           style={{
-            ...bubbleStyle,
+            width: BUBBLE_WIDTH,
             ...(placement.side === "left" ? { left: 0 } : { right: 0 }),
             ...(placement.below ? { top: "calc(100% + 8px)" } : { bottom: "calc(100% + 8px)" }),
             maxWidth: placement.maxWidth,
@@ -188,47 +191,3 @@ export function InfoHint({ text, label = "More information" }: InfoHintProps) {
   );
 }
 
-const rootStyle: CSSProperties = {
-  position: "relative",
-  display: "inline-flex",
-  verticalAlign: "middle",
-};
-
-const triggerStyle: CSSProperties = {
-  // width/height/minWidth/minHeight are applied per-viewport at the call site (see `size`).
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  padding: 0,
-  flexShrink: 0,
-  borderRadius: "50%",
-  border: "1px solid #94a3b8", // defines the circle against a white surface (else too faint)
-  background: "#e5e7eb", // explicit light circle — self-contained, not the page bg
-  color: "#374151", // dark glyph on the light circle → contrast in light AND dark mode
-  fontSize: 12,
-  fontWeight: 700,
-  fontStyle: "italic",
-  fontFamily: "Georgia, 'Times New Roman', serif",
-  lineHeight: 1,
-  cursor: "pointer",
-};
-
-const bubbleStyle: CSSProperties = {
-  position: "absolute",
-  // Above or below the icon, never over it; that, left/right and maxWidth are
-  // measured per open (see placeFor), never fixed here.
-  zIndex: 20,
-  width: BUBBLE_WIDTH,
-  boxSizing: "border-box", // so maxWidth bounds the painted box, padding included
-  padding: "0.5rem 0.625rem",
-  borderRadius: 8,
-  background: "#1f2937", // self-contained dark surface — legible over any page
-  color: "#f9fafb",
-  fontSize: 12,
-  fontWeight: 400,
-  fontStyle: "normal",
-  lineHeight: 1.45,
-  textAlign: "left",
-  boxShadow: "0 6px 20px rgba(0, 0, 0, 0.22)",
-  pointerEvents: "none", // purely informational — never intercepts a click
-};

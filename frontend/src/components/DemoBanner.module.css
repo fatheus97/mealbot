@@ -1,0 +1,18 @@
+/* The demo notice, fixed over the top of every screen. The brand has no blue,
+   so it wears the ink fill (tokens.json: fg is also the selected state of a
+   choice), the strongest pair the tokens have in both schemes. Colours only
+   through the brand tokens: src/test/cssModules.test.ts fails anything else. */
+.banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  z-index: 1000;
+  padding: 8px 16px;
+  background: var(--fg);
+  color: var(--bg);
+  text-align: center;
+  font-size: 14px;
+  line-height: 20px;
+}

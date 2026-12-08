@@ -179,7 +179,6 @@ export function MealCard({
           // back as a proven recipe), and useFavoriteMeal has no onError, so an
           // enabled heart would be a control that silently never works.
           <FavoriteHeart
-            onTheme
             isFavorite={entry.is_favorite}
             onToggle={onFavoriteToggle}
             disabled={favoritePending || isLeftover}
