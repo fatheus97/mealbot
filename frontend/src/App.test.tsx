@@ -122,9 +122,6 @@ vi.mock("./components/admin/AdminDashboard", () => ({
 
 import App from "./App";
 
-/** The top bar puts the focus back a frame after the view changes. */
-const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-
 beforeEach(() => {
   mockAuth = { userId: 1, isAdmin: false, onboardingCompleted: true, isDemo: false };
 });
@@ -311,7 +308,7 @@ describe("MainLayout screens", () => {
   });
 
   // Settings hid the top bar, and the account button with it.
-  it("gives the focus back to the account button on the way out of Settings", async () => {
+  it("gives the focus back to the account button on the way out of Settings", () => {
     setMobileViewport(true);
     render(<App />);
     // Not on load: nothing was left yet.
@@ -324,14 +321,13 @@ describe("MainLayout screens", () => {
 
     act(() => navigate("today"));
 
-    await waitFor(() => expect(screen.getByRole("button", { name: "Account and settings" })).toHaveFocus());
+    expect(screen.getByRole("button", { name: "Account and settings" })).toHaveFocus();
     // Only a way back from Settings moves it: not one from another sub-screen,
     // which also hides the bar.
     screen.getByRole("button", { name: "Account and settings" }).blur();
     act(() => navigate("scan"));
     expect(screen.queryByRole("button", { name: "Account and settings" })).not.toBeInTheDocument();
     act(() => navigate("today"));
-    await nextFrame();
     expect(screen.getByRole("button", { name: "Account and settings" })).not.toHaveFocus();
   });
 
@@ -363,6 +359,8 @@ describe("MainLayout screens", () => {
     cancel.focus();
     try {
       act(() => navigate("today"));
+      // Still shown when the bar first looks: the focus stays put until it hides.
+      expect(cancel).toHaveFocus();
       await waitFor(() => expect(screen.getByRole("button", { name: "Account and settings" })).toHaveFocus());
     } finally {
       observer.disconnect();
@@ -370,12 +368,12 @@ describe("MainLayout screens", () => {
     }
   });
 
-  it("does not pull the focus out of a field when the top bar comes back", async () => {
+  it("does not pull the focus out of a field when the top bar comes back", () => {
     setMobileViewport(true);
     const { rerender } = render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Account and settings" }));
     act(() => navigate("today"));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Account and settings" })).toHaveFocus());
+    expect(screen.getByRole("button", { name: "Account and settings" })).toHaveFocus();
 
     // Typing somewhere, then a rotation past the phone breakpoint and back
     // remounts the bar while it still counts as just back from Settings.
@@ -386,7 +384,6 @@ describe("MainLayout screens", () => {
     rerender(<App />);
     setMobileViewport(true);
     rerender(<App />);
-    await nextFrame();
 
     expect(field).toHaveFocus();
     field.remove();
