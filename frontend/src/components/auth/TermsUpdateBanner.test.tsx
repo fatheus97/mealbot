@@ -8,6 +8,9 @@ import * as AuthCtx from "../../contexts/AuthContext";
 import { TermsVersionStaleError } from "../../api";
 import { useLocaleStore, DEFAULT_LOCALE } from "../../store/useLocaleStore";
 import type { AuthState, TermsUpdate } from "../../types";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import ui from "../../theme/ui.module.css";
 
 const UPDATE: TermsUpdate = {
   version: "2026-11-01",
@@ -94,6 +97,26 @@ describe("TermsUpdateBanner", () => {
     await userEvent.click(screen.getByRole("button", { name: "I agree" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/try again/i);
     expect(screen.getByRole("button", { name: "I agree" })).toBeEnabled();
+  });
+
+  it("sits on the neutral banner skin, with its agree button the primary one", () => {
+    vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState());
+    renderWithProviders(<TermsUpdateBanner />);
+    const banner = screen.getByRole("region", { name: /changed our privacy policy/i });
+    expect(banner).toHaveClass(ui.bannerPlain);
+    expect(screen.getByRole("button", { name: /i agree/i })).toHaveClass(ui.primary);
+  });
+
+  it("leaves its border colour to the skin", () => {
+    // jsdom applies no stylesheet, so read the rule. A border shorthand resets
+    // border-color and, when this sheet loads after ui's, draws an ink border
+    // instead of the skin's hairline (seen in the browser).
+    const css = readFileSync(
+      resolve(process.cwd(), "src/components/auth/TermsUpdateBanner.module.css"),
+      "utf8",
+    );
+    expect(css).toMatch(/\.banner\s*\{[^}]*border-style:\s*solid;/);
+    expect(css).not.toMatch(/\.banner\s*\{[^}]*\bborder:/);
   });
 
   it("renders NOTHING when no change is due", () => {

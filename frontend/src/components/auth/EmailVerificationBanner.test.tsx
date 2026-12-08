@@ -5,6 +5,7 @@ import { renderWithProviders } from "../../test/test-utils";
 import { EmailVerificationBanner } from "./EmailVerificationBanner";
 import * as AuthCtx from "../../contexts/AuthContext";
 import type { AuthState } from "../../types";
+import ui from "../../theme/ui.module.css";
 
 /** Baseline: a logged-in, UNVERIFIED user — the only state that renders. */
 function authState(over: Partial<AuthState> = {}): AuthState {
@@ -87,14 +88,14 @@ describe("EmailVerificationBanner", () => {
     expect(screen.queryByRole("button", { name: "About older links" })).not.toBeInTheDocument();
   });
 
-  it("uses an explicit background AND colour so it can't go dark-on-dark", () => {
-    // The recurring white-on-white trap (.claude/rules/frontend.md): a surface
-    // that sets one but not the other inherits the adaptive default.
+  it("sits on the shared banner, on the accent skin of a state that needs the user", () => {
+    // Token skins set background AND colour together, so it cannot go
+    // dark-on-dark (.claude/rules/frontend.md); cssModules.test.ts checks the
+    // pair in both schemes.
     vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState({}));
     renderWithProviders(<EmailVerificationBanner />);
-    const banner = screen.getByRole("status");
-    expect(banner.style.backgroundColor).toBeTruthy();
-    expect(banner.style.color).toBeTruthy();
+    expect(screen.getByRole("status")).toHaveClass(ui.banner, ui.bannerWarn);
+    expect(screen.getByRole("button", { name: /resend/i })).toHaveClass(ui.primary, ui.bannerAction);
   });
 });
 
