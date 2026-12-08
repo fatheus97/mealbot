@@ -1,9 +1,11 @@
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { ChangeEmailModal } from "./ChangeEmailModal";
 import { useI18n } from "../../i18n";
 import { Trans } from "../../i18n/Trans";
 import { InfoHint } from "../InfoHint";
+import ui from "../../theme/ui.module.css";
+import styles from "./EmailVerificationBanner.module.css";
 
 /**
  * "Confirm your email" prompt for an unverified account.
@@ -18,9 +20,8 @@ import { InfoHint } from "../InfoHint";
  * (a demo address is server-generated with no inbox to confirm — the profile
  * already reports those as verified).
  *
- * Theme-safety (.claude/rules/frontend.md): a self-contained opaque surface
- * with an explicit background AND an explicit contrasting colour, so it can't
- * land dark-on-dark in OS dark mode.
+ * The shared banner on the accent skin, as a failed card is: it needs the
+ * user. Token colours, so it follows light and dark.
  */
 export function EmailVerificationBanner() {
   const { userId, email, emailVerified, resendVerification } = useAuth();
@@ -47,8 +48,8 @@ export function EmailVerificationBanner() {
     // whole form out as if it were a notification, and fight the dialog's own
     // announcement.
     <>
-    <div role="status" style={wrap}>
-      <span style={{ flex: "1 1 260px" }}>
+    <div role="status" className={`${ui.banner} ${ui.bannerWarn}`}>
+      <span className={styles.text}>
         {/* Naming the address is the whole point: a user who mistyped it at
             sign-up cannot otherwise tell why the link never arrived, and
             "check your inbox" reads as advice to wait longer.
@@ -60,41 +61,44 @@ export function EmailVerificationBanner() {
           k="verify.body"
           nodes={{
             title: <strong>{t("verify.title")}</strong>,
-            email: <strong>{email}</strong>,
+            email: <strong className={styles.email}>{email}</strong>,
           }}
         />
       </span>
-      {state === "sent" ? (
-        // Deliberately not a disabled button: once sent, the useful thing to
-        // say is "we sent it", and the 60s server cooldown would silently
-        // swallow an immediate second press anyway.
-        <span style={{ fontWeight: 600, whiteSpace: "nowrap" }}>{t("verify.sent")}</span>
-      ) : (
-        <button
-          type="button"
-          onClick={() => void resend()}
-          disabled={state === "sending"}
-          style={button}
-        >
-          {state === "sending" ? t("verify.sending") : t("verify.resend")}
+      <span className={styles.actions}>
+        {state === "sent" ? (
+          // Deliberately not a disabled button: once sent, the useful thing to
+          // say is "we sent it", and the 60s server cooldown would silently
+          // swallow an immediate second press anyway.
+          <span className={styles.sent}>{t("verify.sent")}</span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void resend()}
+            disabled={state === "sending"}
+            className={`${ui.primary} ${ui.bannerAction}`}
+          >
+            {state === "sending" ? t("verify.sending") : t("verify.resend")}
+          </button>
+        )}
+        {/* aria-live="off": this banner is a polite live region, and the hint's
+            bubble mounting inside it would otherwise be announced as a status
+            update on top of its own aria-describedby reading. */}
+        <span aria-live="off" className={styles.hint}>
+          <InfoHint label={t("verify.resendHintLabel")} text={t("verify.resendHint")} />
+        </span>
+        {/* The escape hatch from the lockout: resending only ever re-mails the
+            SAME address, so a user who mistyped it can press "Resend link" all
+            day and never receive anything. Text-styled but a real <button>: it
+            opens a dialog, not a navigation. */}
+        <button type="button" onClick={() => setChanging(true)} className={styles.link}>
+          {t("verify.wrongAddress")}
         </button>
-      )}
-      {/* aria-live="off": this banner is a polite live region, and the hint's
-          bubble mounting inside it would otherwise be announced as a status
-          update on top of its own aria-describedby reading. */}
-      <span aria-live="off" style={{ display: "inline-flex" }}>
-        <InfoHint label={t("verify.resendHintLabel")} text={t("verify.resendHint")} />
       </span>
-      {/* The escape hatch from the lockout: resending only ever re-mails the
-          SAME address, so a user who mistyped it can press "Resend link" all
-          day and never receive anything. */}
-      <button type="button" onClick={() => setChanging(true)} style={linkButton}>
-        {t("verify.wrongAddress")}
-      </button>
       {state === "error" && (
         // role=alert: the surrounding region is a polite role=status, so a
         // failure announced inside it can be missed entirely.
-        <span role="alert" style={{ flexBasis: "100%", fontSize: "0.85rem" }}>
+        <span role="alert" className={styles.error}>
           {t("verify.resendFailed")}
         </span>
       )}
@@ -103,46 +107,3 @@ export function EmailVerificationBanner() {
     </>
   );
 }
-
-// Explicit background + explicit colour, together (the white-on-white rule).
-const wrap: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: "0.75rem",
-  flexWrap: "wrap",
-  backgroundColor: "#fef3c7",
-  color: "#78350f",
-  border: "1px solid #fcd34d",
-  borderRadius: 8,
-  padding: "0.7rem 0.9rem",
-  marginBottom: "1rem",
-  fontSize: "0.9rem",
-};
-
-// Text-styled but a real <button>: it opens a dialog, not a navigation, and an
-// <a href="#"> would announce as a link to a screen reader. Colour is pinned to
-// the banner's own foreground, which is explicit, so it cannot go
-// dark-on-dark — the surface it sits on sets both background and colour.
-const linkButton: CSSProperties = {
-  background: "none",
-  border: "none",
-  padding: 0,
-  color: "#78350f",
-  textDecoration: "underline",
-  cursor: "pointer",
-  fontSize: "0.85rem",
-  fontFamily: "inherit",
-  whiteSpace: "nowrap",
-};
-
-const button: CSSProperties = {
-  padding: "0.4rem 0.85rem",
-  borderRadius: 6,
-  border: "1px solid #b45309",
-  backgroundColor: "#b45309",
-  color: "#ffffff",
-  cursor: "pointer",
-  fontSize: "0.85rem",
-  fontWeight: 600,
-  whiteSpace: "nowrap",
-};

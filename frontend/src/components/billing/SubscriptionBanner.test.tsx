@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SubscriptionBanner } from "./SubscriptionBanner";
-import styles from "./SubscriptionBanner.module.css";
 import ui from "../../theme/ui.module.css";
 import { untranslatedEnglishIn } from "../../test/i18nAssertions";
 import { useLocaleStore, DEFAULT_LOCALE } from "../../store/useLocaleStore";
@@ -161,23 +160,23 @@ describe("SubscriptionBanner", () => {
   // tint, the ones that need the user on the accent, the nudge plain. A
   // canceled subscription is cautionary whatever its status.
   it.each([
-    ["a trial", { subscriptionStatus: "trialing", isSubscribed: true }, styles.good, ui.secondary],
-    ["an active subscription", { subscriptionStatus: "active", isSubscribed: true }, styles.good, ui.secondary],
-    ["a failed card", { subscriptionStatus: "past_due", isSubscribed: true }, styles.warn, ui.primary],
+    ["a trial", { subscriptionStatus: "trialing", isSubscribed: true }, ui.bannerGood, ui.secondary],
+    ["an active subscription", { subscriptionStatus: "active", isSubscribed: true }, ui.bannerGood, ui.secondary],
+    ["a failed card", { subscriptionStatus: "past_due", isSubscribed: true }, ui.bannerWarn, ui.primary],
     [
       "a canceled subscription still running",
       { subscriptionStatus: "active", isSubscribed: true, cancelAtPeriodEnd: true },
-      styles.warn,
+      ui.bannerWarn,
       ui.secondary,
     ],
-    ["no subscription", { subscriptionStatus: "canceled", isSubscribed: false }, styles.plain, ui.primary],
+    ["no subscription", { subscriptionStatus: "canceled", isSubscribed: false }, ui.bannerPlain, ui.primary],
   ])("puts %s on its token surface", (_label, overrides, surface, button) => {
     mockedUseAuth.mockReturnValue(authState(overrides));
     render(<SubscriptionBanner />);
     const banner = screen.getByRole("status");
-    expect(banner).toHaveClass(styles.banner, surface);
+    expect(banner).toHaveClass(ui.banner, surface);
     // The banner's own action is its last child (a trial also holds a hint button).
-    expect(banner.lastElementChild).toHaveClass(button, styles.action);
+    expect(banner.lastElementChild).toHaveClass(button, ui.bannerAction);
   });
 
   describe("in Czech", () => {

@@ -1,9 +1,11 @@
-import { useId, useState, type CSSProperties } from "react";
+import { useId, useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { TermsVersionStaleError } from "../../api";
 import { useI18n } from "../../i18n";
 import { Trans } from "../../i18n/Trans";
 import { legalHref } from "../../i18n/localeFormat";
+import ui from "../../theme/ui.module.css";
+import styles from "./TermsUpdateBanner.module.css";
 
 /**
  * "We've changed our Privacy Policy and Terms" for a user who has not accepted
@@ -18,8 +20,8 @@ import { legalHref } from "../../i18n/localeFormat";
  * The summary is server text (app.core.legal.CHANGE_SUMMARY, shared with the
  * notice email), shown in the UI locale with English as the fallback.
  *
- * Theme-safety (.claude/rules/frontend.md): one explicit light surface with an
- * explicit dark colour; the links inherit that colour.
+ * The neutral banner skin on a block of text: token colours, so it follows
+ * light and dark.
  */
 export function TermsUpdateBanner() {
   const { userId, termsUpdate, acceptTerms } = useAuth();
@@ -42,70 +44,44 @@ export function TermsUpdateBanner() {
   }
 
   return (
-    <section aria-labelledby={titleId} style={wrap}>
-      <strong id={titleId} style={{ display: "block", marginBottom: "0.35rem" }}>
+    <section aria-labelledby={titleId} className={`${styles.banner} ${ui.bannerPlain}`}>
+      <strong id={titleId} className={styles.title}>
         {t("termsUpdate.title")}
       </strong>
-      {summary && <p style={para}>{summary}</p>}
-      <p style={para}>
+      {summary && <p className={styles.para}>{summary}</p>}
+      <p className={styles.para}>
         <Trans
           k="termsUpdate.readFull"
           nodes={{
             privacy: (
-              <a href={legalHref(locale, "privacy")} target="_blank" rel="noopener noreferrer" style={link}>
+              <a href={legalHref(locale, "privacy")} target="_blank" rel="noopener noreferrer" className={styles.link}>
                 {t("termsUpdate.readFull.privacy")}
               </a>
             ),
             terms: (
-              <a href={legalHref(locale, "terms")} target="_blank" rel="noopener noreferrer" style={link}>
+              <a href={legalHref(locale, "terms")} target="_blank" rel="noopener noreferrer" className={styles.link}>
                 {t("termsUpdate.readFull.terms")}
               </a>
             ),
           }}
         />
       </p>
-      <p style={para}>
+      <p className={styles.para}>
         {t("termsUpdate.continuing")} {t("termsUpdate.disagree")}
       </p>
       <button
         type="button"
         onClick={() => void agree(termsUpdate.version)}
         disabled={state === "saving"}
-        style={button}
+        className={ui.primary}
       >
         {state === "saving" ? t("termsUpdate.saving") : t("termsUpdate.agree")}
       </button>
       {(state === "failed" || state === "stale") && (
-        <span role="alert" style={{ display: "block", marginTop: "0.5rem", fontSize: "0.85rem" }}>
+        <span role="alert" className={styles.error}>
           {state === "stale" ? t("termsUpdate.stale") : t("termsUpdate.failed")}
         </span>
       )}
     </section>
   );
 }
-
-// Explicit background + explicit colour, together (the white-on-white rule).
-const wrap: CSSProperties = {
-  backgroundColor: "#eff6ff",
-  color: "#1e3a8a",
-  border: "1px solid #93c5fd",
-  borderRadius: 8,
-  padding: "0.8rem 0.9rem",
-  marginBottom: "1rem",
-  fontSize: "0.9rem",
-  lineHeight: 1.45,
-};
-
-const para: CSSProperties = { margin: "0 0 0.5rem" };
-
-const link: CSSProperties = { color: "inherit", textDecoration: "underline" };
-
-const button: CSSProperties = {
-  padding: "0.4rem 0.9rem",
-  border: "1px solid #1d4ed8",
-  borderRadius: 6,
-  backgroundColor: "#1d4ed8",
-  color: "#ffffff",
-  cursor: "pointer",
-  fontWeight: 600,
-};

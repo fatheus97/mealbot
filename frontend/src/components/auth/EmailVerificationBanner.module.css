@@ -1,0 +1,49 @@
+/* The confirm-your-email banner, on the shared ui.banner. Colours only through
+   the brand tokens: src/test/cssModules.test.ts fails anything else. The text
+   and links take the banner skin's colour. */
+
+.text {
+  flex: 1 1 260px;
+}
+
+/* overflow-wrap: the address can be one long unbroken word on a phone. */
+.email {
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sent {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.hint {
+  display: inline-flex;
+}
+
+/* A text link button: the banner's own colour, underlined, a 44px target. */
+.link {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Its own line under the row: a failed resend. */
+.error {
+  flex-basis: 100%;
+  font-weight: 600;
+}

@@ -9,6 +9,10 @@ import type { AuthState } from "../../types";
 import { useLocaleStore, DEFAULT_LOCALE } from "../../store/useLocaleStore";
 import { untranslatedEnglishIn } from "../../test/i18nAssertions";
 import { cs } from "../../i18n/cs";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import ui from "../../theme/ui.module.css";
+import styles from "./VerifyEmailHandler.module.css";
 
 function mockAuth(over: Partial<AuthState> = {}) {
   vi.spyOn(AuthCtx, "useAuth").mockReturnValue({
@@ -184,11 +188,37 @@ describe("VerifyEmailHandler", () => {
 
     renderWithProviders(<VerifyEmailHandler />);
     const toast = await screen.findByRole("status");
-    expect(toast.style.position).toBe("fixed");
-    // Self-contained surface: both halves set together, or it can go
-    // dark-on-dark in the other colour scheme.
-    expect(toast.style.backgroundColor).toBeTruthy();
-    expect(toast.style.color).toBeTruthy();
+    expect(toast).toHaveClass(styles.toast);
+    // jsdom applies no stylesheet, so read the rule that floats it.
+    const css = readFileSync(
+      resolve(process.cwd(), "src/components/auth/VerifyEmailHandler.module.css"),
+      "utf8",
+    );
+    expect(css).toMatch(/\.toast\s*\{[^}]*position:\s*fixed;/);
+    // A border shorthand resets border-color and, when this sheet loads after
+    // ui's, beats the skin's colour (an ink border, seen in the browser).
+    expect(css).toMatch(/\.toast\s*\{[^}]*border-style:\s*solid;/);
+    expect(css).not.toMatch(/\.toast\s*\{[^}]*\bborder:/);
+  });
+
+  it("wears the good banner skin for a confirmed address", async () => {
+    // Token skins set background AND colour together, so it cannot go
+    // dark-on-dark in either scheme.
+    mockAuth();
+    vi.spyOn(api, "verifyEmail").mockResolvedValue(undefined);
+    setUrl("?verify_token=abc");
+
+    renderWithProviders(<VerifyEmailHandler />);
+    expect(await screen.findByRole("status")).toHaveClass(ui.bannerGood);
+  });
+
+  it("wears the accent banner skin for a link that did not work", async () => {
+    mockAuth({ userId: 1, emailVerified: false });
+    vi.spyOn(api, "verifyEmail").mockRejectedValue(new Error("expired"));
+    setUrl("?verify_token=stale");
+
+    renderWithProviders(<VerifyEmailHandler />);
+    expect(await screen.findByRole("alert")).toHaveClass(ui.bannerWarn);
   });
 });
 
