@@ -1471,6 +1471,27 @@ describe('the fridge in the new look', () => {
     expect(row).toHaveFocus();
   });
 
+  it('on a wide computer lists the fridge in the right panel on every screen; the editor stays a screen', async () => {
+    window.history.replaceState(null, '', '/app');
+    const panel = document.createElement('div');
+    document.body.appendChild(panel);
+    const { user, container } = await show(FOOD, { panel });
+    const row = within(panel).getByRole('button', { name: 'Edit Milk, 500 g' });
+    expect(row).toBeVisible();
+    expect(container.querySelector(`.${styles.list}`)).toBeNull();
+
+    await user.click(row);
+    expect(window.location.pathname).toBe('/app/fridge/item');
+    expect(within(container).getByRole('heading', { name: 'Edit ingredient' })).toBeInTheDocument();
+    // The list stays in view beside the editor.
+    expect(row).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the fridge' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/app'));
+    expect(row).toHaveFocus();
+    panel.remove();
+  });
+
   it('leaves the editor unsaved on the system Back', async () => {
     const { user } = await show();
     // Marks the list's own entry, to tell it from a rewritten copy of it.

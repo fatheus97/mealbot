@@ -13,13 +13,15 @@
  * each other, so `setMobileViewport(true)` after `setColorScheme('dark')` would
  * silently drop the theme.
  */
-const media = { isMobile: false, isDark: false };
+const media = { isMobile: false, isWide: false, isDark: false };
 
 function install() {
   window.matchMedia = ((query: string) => ({
     matches: /max-width/.test(query)
       ? media.isMobile
-      : /prefers-color-scheme:\s*dark/.test(query)
+      : /min-width/.test(query)
+        ? media.isWide
+        : /prefers-color-scheme:\s*dark/.test(query)
         ? media.isDark
         : /prefers-color-scheme:\s*light/.test(query)
           ? !media.isDark
@@ -42,6 +44,17 @@ function install() {
  */
 export function setMobileViewport(isMobile: boolean) {
   media.isMobile = isMobile;
+  if (isMobile) media.isWide = false;
+  install();
+}
+
+/**
+ * Install a `matchMedia` mock so `useIsWide()` reports a computer wide enough
+ * for the right panel. Implies not a phone.
+ */
+export function setWideViewport(isWide: boolean) {
+  media.isWide = isWide;
+  if (isWide) media.isMobile = false;
   install();
 }
 
@@ -55,9 +68,10 @@ export function setColorScheme(scheme: "light" | "dark") {
   install();
 }
 
-/** Drop both axes back to their defaults. Called from the global `afterEach`,
+/** Drop every axis back to their defaults. Called from the global `afterEach`,
  *  so a dark-mode or mobile test cannot leak into the next one. */
 export function __resetMediaForTests() {
   media.isMobile = false;
+  media.isWide = false;
   media.isDark = false;
 }

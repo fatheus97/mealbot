@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef, useId } from "react";
+import { createPortal } from "react-dom";
 import { useIsMutating, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../contexts/AuthContext.tsx";
 import { useIsMobile } from "../hooks/useIsMobile";
@@ -54,7 +55,15 @@ function formatDate(iso: string | null | undefined, fallback = "\u2014"): string
   return localeDateFormatter.format(date);
 }
 
-export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
+export function Fridge({
+  onStartRestock,
+  panel = null,
+}: {
+  onStartRestock?: () => void;
+  /** The right panel's slot on a wide computer: the list lives there, in
+   *  view beside every screen, while the editor and scan stay screens. */
+  panel?: HTMLElement | null;
+}) {
   const { t, tn } = useI18n();
   const { userId, isDemo } = useAuth();
   const isMobile = useIsMobile();
@@ -477,7 +486,7 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
   // ponytail: a save's answer reseeds the list with new row keys, which
   // remounts the rows and drops this focus to the page; keep _editId across
   // a reseed of the same rows if keyboard users need it after Save too.
-  const onList = view === "fridge";
+  const onList = panel ? view !== "fridgeItem" && view !== "scan" : view === "fridge";
   useEffect(() => {
     if (!onList) return;
     const opener = editorOpener.current;
@@ -643,7 +652,7 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
   })();
 
   const list = (
-    <section className={styles.screen} hidden={view !== "fridge"}>
+    <section className={styles.screen} hidden={!panel && view !== "fridge"}>
       <div className={styles.head}>
         <div>
           {fridge.length > 0 && <p className={ui.eyebrow}>{tn("fridge.count", sortedGroups.length)}</p>}
@@ -746,7 +755,7 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
           needToUseEnabled={needToUseEnabled}
         />
       )}
-      {list}
+      {panel ? createPortal(list, panel) : list}
       <section className={styles.scanScreen} hidden={!scanning} aria-labelledby={`${scanTitleId}`}>
         <div className={ui.subBar}>
           {isMobile && (

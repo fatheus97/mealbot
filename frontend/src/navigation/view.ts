@@ -73,14 +73,24 @@ function sectionFromPath(pathname: string): SettingsSection | null {
 
 const listeners = new Set<() => void>();
 
+// Every subscriber in one go. Through ONE popstate listener, not one each: a
+// browser runs microtasks between event listeners, and React flushes a store
+// update in a microtask, so one listener per subscriber re-rendered each in a
+// commit of its own. On Back a child's effect then ran before its parent had
+// rendered the screen (leaving scan, Fridge focused its Scan button while the
+// right panel around it was still hidden).
+function notify(): void {
+  for (const listener of listeners) listener();
+}
+
 function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
   // popstate covers back/forward. Cook mode pushes its own entry on the SAME
   // path, so its back step leaves the view as it is.
-  window.addEventListener("popstate", listener);
+  if (listeners.size === 0) window.addEventListener("popstate", notify);
+  listeners.add(listener);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener("popstate", listener);
+    if (listeners.size === 0) window.removeEventListener("popstate", notify);
   };
 }
 
@@ -97,7 +107,7 @@ export function navigate(view: View, { replace = false }: { replace?: boolean } 
   if (replace) window.history.replaceState(null, "", path);
   else window.history.pushState({ from }, "", path);
   window.scrollTo(0, 0);
-  for (const listener of listeners) listener();
+  notify();
 }
 
 /** Open a section of Settings, or its index with null. A phone pushes, so the
@@ -110,7 +120,7 @@ export function openSettings(section: SettingsSection | null, { replace = false 
   if (replace) window.history.replaceState(window.history.state, "", path);
   else window.history.pushState({ from: currentView() }, "", path);
   window.scrollTo(0, 0);
-  for (const listener of listeners) listener();
+  notify();
 }
 
 /** The section of Settings in the URL, or null (its index, or not Settings). */
@@ -126,6 +136,10 @@ export function cameFrom(): View | null {
   const from = (state as { from: unknown }).from;
   return typeof from === "string" && from in PATHS ? (from as View) : null;
 }
+
+/** Screens that are the right panel's tabs on a wide computer, not screens
+ *  of their own: their URLs show Today in the middle and pick the tab. */
+export const PANEL_VIEWS: View[] = ["fridge", "shopping"];
 
 /** Whether a navigation item stands for the screen shown. Calendar and
  *  cookbook are sections of Plans. A recipe belongs to the screen that opened

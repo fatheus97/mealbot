@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { CookTimerProvider } from "./contexts/CookTimerContext";
 import { FloatingTimers } from "./components/recipe/FloatingTimers";
-import { useIsMobile } from "./hooks/useIsMobile";
+import { useIsMobile, useIsWide } from "./hooks/useIsMobile";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AppFooter } from "./components/AppFooter";
 import { AuthBar } from "./components/AuthBar";
@@ -37,8 +37,9 @@ import {
   Wordmark,
 } from "./components/nav/Navigation";
 import { SidebarPlans } from "./components/nav/SidebarPlans";
+import { PANEL_WIDTH, RightPanel, type PanelTab } from "./components/nav/RightPanel";
 import { notePlanOpened } from "./hooks/useOpenPlan";
-import { navigate, useView, type View } from "./navigation/view";
+import { navigate, PANEL_VIEWS, useView, type View } from "./navigation/view";
 import { T } from "./theme/tokens";
 import ui from "./theme/ui.module.css";
 import { useI18n } from "./i18n";
@@ -77,12 +78,21 @@ const SUB_SCREENS: View[] = ["recipe", "fridgeItem", "scan", "account"];
 /** Desktop screens without the sidebar, their own bar on top (D-Scan). */
 const FULL_SCREENS: View[] = ["scan"];
 const PLANS_VIEWS: View[] = ["plans", "calendar", "cookbook"];
+const FRIDGE_VIEWS: View[] = ["fridge", "fridgeItem", "scan"];
 
 function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   const { userId, onboardingCompleted, isDemo } = useAuth();
   const isMobile = useIsMobile();
+  const isWide = useIsWide();
   const view = useView();
   const { t } = useI18n();
+  // On a wide computer Fridge and Shopping are the right panel's tabs, not
+  // screens: their URLs show Today in the middle and pick the tab.
+  const mainView: View = isWide && PANEL_VIEWS.includes(view) ? "today" : view;
+  const [panelTab, setPanelTab] = useState<PanelTab>(view === "shopping" ? "shopping" : "fridge");
+  // The panel's slots, set by RightPanel's refs; null while it is not there.
+  const [fridgeSlot, setFridgeSlot] = useState<HTMLElement | null>(null);
+  const [shoppingSlot, setShoppingSlot] = useState<HTMLElement | null>(null);
   // openedPlan and other component-local state in this subtree are scoped to a
   // single user session — see AuthRoot below for the userId-keyed remount that
   // discards them on logout/login transitions.
@@ -103,6 +113,9 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   if (view !== shownView) {
     setLeftView(shownView);
     setShownView(view);
+    // A way into the fridge or the shopping list turns the panel to it.
+    if (view === "shopping") setPanelTab("shopping");
+    else if (FRIDGE_VIEWS.includes(view)) setPanelTab("fridge");
   }
   if (view === "account" && !settingsMounted) setSettingsMounted(true);
 
@@ -158,15 +171,16 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   const screens = (
     <>
       {banners}
-      <div hidden={!PLANNER_VIEWS.includes(view)}>
+      <div hidden={!PLANNER_VIEWS.includes(mainView)}>
         <MealPlanner
           key={openedPlan ? `open-${openedPlan.seq}` : "new"}
           initialPlan={openedPlan?.plan ?? null}
           initialSummary={openedPlan?.summary}
           onExitPlan={() => setOpenedPlan(null)}
           onShownPlan={setShownPlanId}
-          show={view === "today" || view === "recipe" ? "plan" : view === "shopping" ? "shopping" : "all"}
-          empty={<EmptyScreen text={t(view === "shopping" ? "nav.shoppingEmpty" : "nav.todayEmpty")} />}
+          show={mainView === "today" || mainView === "recipe" ? "plan" : mainView === "shopping" ? "shopping" : "all"}
+          empty={<EmptyScreen text={t(mainView === "shopping" ? "nav.shoppingEmpty" : "nav.todayEmpty")} />}
+          panel={shoppingSlot && { node: shoppingSlot, empty: <EmptyScreen text={t("nav.shoppingEmpty")} /> }}
         />
       </div>
       <div hidden={!PLANS_VIEWS.includes(view)}>
@@ -177,8 +191,8 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
         {view === "calendar" && <PlanCalendar onOpenPlan={openPlan} />}
         {view === "cookbook" && <Cookbook />}
       </div>
-      <div hidden={view !== "fridge" && view !== "fridgeItem" && view !== "scan"}>
-        <Fridge onStartRestock={() => setRestockOpen(true)} />
+      <div hidden={!FRIDGE_VIEWS.includes(mainView)}>
+        <Fridge onStartRestock={() => setRestockOpen(true)} panel={fridgeSlot} />
       </div>
       <div hidden={view !== "account"}>{settingsMounted && <Settings />}</div>
       {/* Legal footer on every screen (the consent checkbox at registration was
@@ -201,8 +215,10 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
           ? { padding: `calc(${DEMO_BANNER_HEIGHT} + 8px) 0.75rem ${PHONE_BOTTOM_CLEARANCE}` }
           : {
               display: "grid",
-              gridTemplateColumns: fullScreen ? "minmax(0, 1fr)" : `${SIDEBAR_WIDTH}px minmax(0, 1fr)`,
-              maxWidth: LAYOUT_MAX_WIDTH,
+              gridTemplateColumns: fullScreen
+                ? "minmax(0, 1fr)"
+                : `${SIDEBAR_WIDTH}px minmax(0, 1fr)${isWide ? ` ${PANEL_WIDTH}px` : ""}`,
+              maxWidth: LAYOUT_MAX_WIDTH + (isWide ? PANEL_WIDTH : 0),
               margin: "0 auto",
               paddingTop: DEMO_BANNER_HEIGHT,
             }
@@ -215,7 +231,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       ) : (
         !fullScreen && (
           <Sidebar
-            view={view}
+            view={mainView}
             top={DEMO_BANNER_HEIGHT}
             plans={<SidebarPlans onOpenPlan={openPlan} shownPlanId={shownPlanId} />}
             onOpenAdmin={onOpenAdmin}
@@ -233,6 +249,18 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       >
         {screens}
       </main>
+      {/* After <main>, so the screens keep their slot when a window crosses
+          the wide breakpoint; mounted through scan (hidden), so the lists
+          portalled into it stay put. */}
+      {isWide && (
+        <RightPanel
+          tab={panelTab}
+          onTab={setPanelTab}
+          hidden={fullScreen}
+          fridgeSlot={setFridgeSlot}
+          shoppingSlot={setShoppingSlot}
+        />
+      )}
       {isMobile && !SUB_SCREENS.includes(view) && <TabBar view={view} />}
       {/* After <main>, so the screens keep their slot; fixed, so placement
           here is only about staying mounted on every screen. */}
