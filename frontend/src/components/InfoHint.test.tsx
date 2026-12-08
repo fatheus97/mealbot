@@ -196,6 +196,88 @@ describe("InfoHint", () => {
       expect(tip.style.left).toBe("");
     });
 
+    /** Render a hint inside a scrolling panel (ui.dialog) on the 1024x768
+     *  jsdom screen. Its outer box is x 400 to 940, y 250 to 900; inside a 1px
+     *  border and a 17px scrollbar its scrollport is x 401 to 922, y 251 to 899. */
+    function renderInPanel() {
+      render(
+        <div data-testid="panel" style={{ overflowY: "auto" }}>
+          <InfoHint text="Panel explanation" />
+        </div>,
+      );
+      const panel = screen.getByTestId("panel");
+      vi.spyOn(panel, "getBoundingClientRect").mockReturnValue({
+        left: 400,
+        right: 940,
+        top: 250,
+        bottom: 900,
+        x: 400,
+        y: 250,
+        width: 540,
+        height: 650,
+        toJSON: () => ({}),
+      });
+      for (const [key, value] of Object.entries({
+        clientLeft: 1,
+        clientTop: 1,
+        clientWidth: 521,
+        clientHeight: 648,
+      })) {
+        Object.defineProperty(panel, key, { configurable: true, value });
+      }
+      return screen.getByRole("button", { name: "More information" });
+    }
+
+    it("near the TOP of a scrolling panel opens below, though the screen has room above", async () => {
+      // Regression: the paywall's title hint, 30px under the panel's top edge,
+      // opened upward on a tall window. The panel scrolls, so it clips, and the
+      // bubble showed only its last line.
+      const user = userEvent.setup();
+      const trigger = renderInPanel();
+      placeTrigger(trigger, 700, 280);
+
+      await user.click(trigger);
+      const tip = screen.getByRole("tooltip");
+      expect(tip.style.top).toBe("calc(100% + 8px)");
+      expect(tip.style.bottom).toBe("");
+    });
+
+    it("near the LEFT edge of a scrolling panel grows rightward, within the panel", async () => {
+      // 57px from the panel's left edge, 458px from the screen's: measured
+      // against the screen it grew leftward, out of the panel, where it was cut off.
+      const user = userEvent.setup();
+      const trigger = renderInPanel();
+      placeTrigger(trigger, 440, 600);
+
+      await user.click(trigger);
+      const tip = screen.getByRole("tooltip");
+      expect(tip.style.left).toMatch(/^0(px)?$/);
+      // Up to the scrollbar, not the panel's outer edge: 922 - 440 - 8. The
+      // outer box would give 940 - 440 - 8 = 492, 18px of it under the scrollbar.
+      expect(tip.style.maxWidth).toBe("474px");
+    });
+
+    it("ignores overflow on the page root, which scrolls the window, not a panel", async () => {
+      // ModalShell sets body overflow hidden, and a common html { overflow-x:
+      // hidden } would put html in the walk. Neither is a panel: measured as one,
+      // the box collapses (html's clientHeight is the window's, its rect moves
+      // with the scroll; jsdom's are 0) and a hint near the top opens upward.
+      document.documentElement.style.overflowX = "hidden";
+      document.body.style.overflow = "hidden";
+      try {
+        const user = userEvent.setup();
+        render(<InfoHint text="Root explanation" />);
+        const trigger = screen.getByRole("button", { name: "More information" });
+        placeTrigger(trigger, 900, 100);
+
+        await user.click(trigger);
+        expect(screen.getByRole("tooltip").style.top).toBe("calc(100% + 8px)");
+      } finally {
+        document.documentElement.style.overflowX = "";
+        document.body.style.overflow = "";
+      }
+    });
+
     /** Open a hint whose trigger sits at x=`left` on a screen `width` px wide. */
     async function openAt(left: number, width: number) {
       const user = userEvent.setup();

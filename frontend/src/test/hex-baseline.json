@@ -12,8 +12,6 @@
   "components/auth/TermsConsent.tsx": 1,
   "components/auth/TermsUpdateBanner.tsx": 6,
   "components/auth/VerifyEmailHandler.tsx": 6,
-  "components/billing/PaywallModal.tsx": 19,
-  "components/billing/SubscriptionBanner.tsx": 15,
   "constants/theme.ts": 4,
   "feedback/FeedbackWidget.tsx": 3,
   "feedback/PickLayer.tsx": 6

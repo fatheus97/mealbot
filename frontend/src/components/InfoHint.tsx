@@ -38,16 +38,49 @@ interface Placement {
  */
 function placeFor(trigger: HTMLElement): Placement {
   const rect = trigger.getBoundingClientRect();
-  const roomLeftward = rect.right;
-  const roomRightward = window.innerWidth - rect.left;
+  const box = visibleBox(trigger);
+  const roomLeftward = rect.right - box.left;
+  const roomRightward = box.right - rect.left;
   const side =
     roomLeftward >= BUBBLE_WIDTH + EDGE_GAP || roomLeftward >= roomRightward ? "right" : "left";
   const room = side === "left" ? roomRightward : roomLeftward;
-  // Above by default; near the top of the screen (a hint in a header, or in a
-  // menu that opens from one) the bubble would start above the page, where no
-  // scroll reaches it, so it opens below when there is more room there.
-  const below = rect.top < ROOM_ABOVE && window.innerHeight - rect.bottom > rect.top;
-  return { side, maxWidth: Math.min(window.innerWidth - 2 * EDGE_GAP, room - EDGE_GAP), below };
+  // Above by default; near the top of the box (a hint in a header, in a menu
+  // that opens from one, or in a dialog's title) the bubble would start above
+  // it, where no scroll reaches it, so it opens below when there is more room there.
+  const roomAbove = rect.top - box.top;
+  const below = roomAbove < ROOM_ABOVE && box.bottom - rect.bottom > roomAbove;
+  return { side, maxWidth: Math.min(box.right - box.left - 2 * EDGE_GAP, room - EDGE_GAP), below };
+}
+
+/**
+ * The box the bubble has to stay inside: the screen, narrowed to the nearest
+ * ancestor that clips its overflow. A dialog panel that scrolls (ui.dialog) is
+ * one: a bubble sticking out past its top or left edge is cut off, and no
+ * scroll reaches the part outside, while the window still had room for it.
+ * Measured at its scrollport (inside the border and the scrollbar), which is
+ * where it clips; its outer box would let a bubble run under the scrollbar.
+ * The walk stops below <body>: overflow on body or html scrolls the window,
+ * which the screen box already is (and html's clientHeight is the window's
+ * while its rect moves with the scroll, which would shrink the box).
+ */
+// ponytail: the NEAREST clipping ancestor only; intersect every one up the
+// chain if a hint ever sits in a scroller inside another, smaller scroller.
+function visibleBox(trigger: HTMLElement) {
+  const box = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+  for (let el = trigger.parentElement; el && el !== document.body; el = el.parentElement) {
+    const { overflowX, overflowY } = getComputedStyle(el);
+    if (!/auto|scroll|hidden|clip/.test(`${overflowX} ${overflowY}`)) continue;
+    const r = el.getBoundingClientRect();
+    const left = r.left + el.clientLeft;
+    const top = r.top + el.clientTop;
+    return {
+      left: Math.max(box.left, left),
+      top: Math.max(box.top, top),
+      right: Math.min(box.right, left + el.clientWidth),
+      bottom: Math.min(box.bottom, top + el.clientHeight),
+    };
+  }
+  return box;
 }
 
 /**
@@ -61,8 +94,8 @@ function placeFor(trigger: HTMLElement): Placement {
  *    without leaning on inherited/adaptive text colour (the white-on-white trap).
  *  - The bubble is absolutely positioned (out of document flow), so revealing it never
  *    pushes surrounding content around under the user's cursor.
- *  - Near a screen edge the bubble opens toward the roomier side, and near the top it
- *    opens below the trigger (see placeFor).
+ *  - Near an edge of the screen, or of a scrolling panel it sits in, the bubble opens
+ *    toward the roomier side, and near the top it opens below the trigger (see placeFor).
  *
  * Escape CONSUMES the event while the bubble is open, so a hint inside a modal that also
  * closes on Escape (ModalShell, PaywallModal) dismisses only the hint —

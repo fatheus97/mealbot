@@ -1,0 +1,99 @@
+/* The paywall's own pieces, inside the shared ui.dialog panel. Colours only
+   through the brand tokens: src/test/cssModules.test.ts fails anything else. */
+
+/* The title and its hint on one line; the row carries the title's gap. */
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.titleRow > h3 {
+  margin: 0;
+}
+
+.text {
+  margin: 0 0 16px;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+/* Monthly and annual side by side (docs/visual-remake-inventory.md,
+   D-Paywall: two plan cards, at least 104px tall). */
+.plans {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-height: 104px;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The chosen plan: a 2px primary edge. The second pixel is an inset shadow,
+   so choosing moves nothing. */
+.plan[aria-pressed="true"] {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.plan:disabled {
+  cursor: default;
+}
+
+.planHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+}
+
+.planName {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.price {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 700;
+}
+
+.planSub {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg-muted);
+}
+
+/* The trial hint sits in the button row, centred on the buttons. */
+.actions {
+  align-items: center;
+}
+
+.legal {
+  margin: 16px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg-muted);
+  text-align: right;
+}
+
+/* Inside a sentence a link needs more than its colour. */
+.legal a {
+  color: var(--primary-text);
+  text-decoration: underline;
+}
