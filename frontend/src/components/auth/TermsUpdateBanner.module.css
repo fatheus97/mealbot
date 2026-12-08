@@ -5,7 +5,10 @@
 .banner {
   margin: 12px 0;
   padding: 12px 14px;
-  border: 1px solid;
+  /* Width and style only: the shorthand would reset border-color and, as
+     this sheet can load after ui's, beat the skin's colour. */
+  border-width: 1px;
+  border-style: solid;
   border-radius: var(--radius);
   font-size: 14px;
   line-height: 20px;
