@@ -19,7 +19,16 @@ vi.mock("./contexts/AuthContext", () => ({
 
 // Stub the heavy authenticated-shell children so AuthRoot renders in isolation.
 vi.mock("./components/AuthBar", () => ({ AuthBar: () => <div>AUTHBAR</div> }));
-vi.mock("./components/Settings", () => ({ Settings: () => <div>SETTINGS</div> }));
+// Settings stays mounted and hidden when left, so the button it focused on
+// the way in keeps the focus: the mock has one, to test that hand-back.
+vi.mock("./components/Settings", () => ({
+  Settings: () => (
+    <div>
+      SETTINGS
+      <button type="button">Settings back</button>
+    </div>
+  ),
+}));
 vi.mock("./components/DemoBanner", () => ({ DemoBanner: () => null, DEMO_BANNER_HEIGHT: "0px" }));
 vi.mock("./components/Fridge", () => ({ Fridge: () => <div>FRIDGE</div> }));
 // The stub hands back what MainLayout gives it: the plan it opened and the
@@ -209,6 +218,9 @@ describe("MainLayout screens", () => {
     expect(screen.getByRole("button", { name: "Account and settings" })).not.toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Account and settings" }));
     expect(screen.queryByRole("button", { name: "Account and settings" })).not.toBeInTheDocument();
+    // Settings put the focus on its Back button, which is hidden, not gone,
+    // once the screen is left.
+    screen.getByRole("button", { name: "Settings back" }).focus();
 
     act(() => navigate("today"));
 

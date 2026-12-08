@@ -136,12 +136,18 @@ export function TopBar({
 }) {
   const { t } = useI18n();
   const accountButton = useRef<HTMLButtonElement>(null);
-  // Only when the focus was lost with Settings' Back button. The prop stays
-  // true while the screen does, and a remount (a rotation across the phone
-  // breakpoint) must not pull the focus out of a field being typed in.
+  // Only when the focus was lost with Settings. Settings stays mounted and is
+  // only hidden, so its Back button still holds the focus when this runs: the
+  // browser drops it to the body later, or never. Inside a hidden screen counts
+  // as lost. The prop stays true while the screen does, and a remount (a
+  // rotation across the phone breakpoint) must not pull the focus out of a
+  // field being typed in.
   useEffect(() => {
     const active = document.activeElement;
-    if (focusAccount && (active === null || active === document.body)) {
+    if (
+      focusAccount &&
+      (active === null || active === document.body || active.closest("[hidden]") !== null)
+    ) {
       accountButton.current?.focus({ preventScroll: true });
     }
   }, [focusAccount]);
