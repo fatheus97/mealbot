@@ -124,7 +124,7 @@ describe('CookMode cooking temperatures', () => {
   it('heads the temperature lines in a box of their own', async () => {
     vi.mocked(fetchCookTemperatures).mockResolvedValue(ODD);
     renderCookMode();
-    const box = screen.getByRole('region', { name: 'Safe core temperature' });
+    const box = screen.getByRole('region', { name: 'Core temperature' });
     expect(await within(box).findByText(/81 °C/)).toBeInTheDocument();
     expect(within(box).getByText(/Stricter advice applies/)).toBeInTheDocument();
   });
@@ -197,7 +197,7 @@ describe('CookMode translation', () => {
     expect(screen.getByRole('button', { name: 'Zpět' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Další' })).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Postup vaření' })).toHaveAttribute('aria-valuetext', 'Krok 1 z 3');
-    expect(screen.getByRole('region', { name: 'Bezpečná teplota uvnitř' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Teplota uvnitř' })).toBeInTheDocument();
   });
 });
 
@@ -443,7 +443,7 @@ describe('CookMode', () => {
   it('pages on a swipe anywhere in the step area, not only on the text', () => {
     // A short step is one line: the old full-height target must not shrink to it.
     renderCookMode();
-    const temps = screen.getByRole('region', { name: 'Safe core temperature' });
+    const temps = screen.getByRole('region', { name: 'Core temperature' });
     fireEvent.touchStart(temps, { changedTouches: [{ clientX: 300, clientY: 200 }] });
     fireEvent.touchEnd(temps, { changedTouches: [{ clientX: 200, clientY: 208 }] });
     expect(screen.getByText('Step 2 of 3')).toBeInTheDocument();
