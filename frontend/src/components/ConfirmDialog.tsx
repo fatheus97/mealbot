@@ -1,7 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "../i18n";
-import { useView } from "../navigation/view";
 import ui from "../theme/ui.module.css";
 import { DialogError } from "./DialogError";
 import styles from "./ConfirmDialog.module.css";
@@ -57,27 +56,37 @@ export function ConfirmDialog({
   // left where the caller renders it whether the caller's screen shows.
   // Screens stay mounted under `hidden` (App.tsx): a dialog left up over the
   // screen Back went to would act on the one the user left, so it hides
-  // with its screen, Escape included, and comes back with it. A screen
-  // shows or hides only when the view changes, so that is when it asks.
-  const view = useView();
+  // with its screen, Escape included, and comes back with it. Watched, not
+  // re-checked on a view change: the right panel's tabs and a window
+  // crossing its breakpoint hide a screen with the view unchanged.
   const anchor = useRef<HTMLSpanElement | null>(null);
   const [shown, setShown] = useState(false);
   useLayoutEffect(() => {
-    setShown(!anchor.current?.parentElement?.closest("[hidden]"));
-  }, [view]);
+    const check = () => setShown(!anchor.current?.parentElement?.closest("[hidden]"));
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(document.body, { attributes: true, attributeFilter: ["hidden"], subtree: true });
+    return () => observer.disconnect();
+  }, []);
 
-  // Focus Cancel by default — safer choice for a destructive prompt. Closed,
-  // the dialog hands the focus back to what opened it: its own buttons go
-  // with it, which would leave the keyboard on <body>. Not when something
-  // else has taken the focus meanwhile, or the opener is gone (a deleted row).
+  // Closed, the dialog hands the focus back to what opened it: its own
+  // buttons go with it, which would leave the keyboard on <body>. Not when
+  // something else has taken the focus meanwhile, or the opener is gone (a
+  // deleted row). Taken once, at mount, before Cancel has it: a dialog that
+  // hid with its screen and came back must not hand it to whatever the user
+  // reached meanwhile.
   useEffect(() => {
-    if (!shown) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    cancelRef.current?.focus();
     return () => {
       const active = document.activeElement;
       if (opener?.isConnected && (active === null || active === document.body)) opener.focus();
     };
+  }, []);
+
+  // Cancel takes the focus whenever the dialog shows: the safer choice for a
+  // destructive prompt.
+  useEffect(() => {
+    if (shown) cancelRef.current?.focus();
   }, [shown]);
 
   useEffect(() => {

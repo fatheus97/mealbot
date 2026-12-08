@@ -84,14 +84,22 @@ function notify(): void {
   for (const listener of listeners) listener();
 }
 
+// Whether the screen shown was reached by Back or Forward. Set before the
+// subscribers hear of it, so an effect of the new screen can read it.
+let traversed = false;
+function onPopState(): void {
+  traversed = true;
+  notify();
+}
+
 function subscribe(listener: () => void): () => void {
   // popstate covers back/forward. Cook mode pushes its own entry on the SAME
   // path, so its back step leaves the view as it is.
-  if (listeners.size === 0) window.addEventListener("popstate", notify);
+  if (listeners.size === 0) window.addEventListener("popstate", onPopState);
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0) window.removeEventListener("popstate", notify);
+    if (listeners.size === 0) window.removeEventListener("popstate", onPopState);
   };
 }
 
@@ -108,6 +116,7 @@ export function navigate(view: View, { replace = false }: { replace?: boolean } 
   if (replace) window.history.replaceState(null, "", path);
   else window.history.pushState({ from }, "", path);
   window.scrollTo(0, 0);
+  traversed = false;
   notify();
 }
 
@@ -121,12 +130,21 @@ export function openSettings(section: SettingsSection | null, { replace = false 
   if (replace) window.history.replaceState(window.history.state, "", path);
   else window.history.pushState({ from: currentView() }, "", path);
   window.scrollTo(0, 0);
+  traversed = false;
   notify();
 }
 
 /** The section of Settings in the URL, or null (its index, or not Settings). */
 export function useSettingsSection(): SettingsSection | null {
   return useSyncExternalStore(subscribe, () => sectionFromPath(window.location.pathname), () => null);
+}
+
+/** Whether the screen shown was reached by Back or Forward, not pushed or
+ *  replaced by the app. Unlike {@link cameFrom}, which says how the entry
+ *  was first made, this tells a way back from a link forward to the same
+ *  screen. */
+export function arrivedByHistory(): boolean {
+  return traversed;
 }
 
 /** The screen this history entry was pushed from, or null when the app did

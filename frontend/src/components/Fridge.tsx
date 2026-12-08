@@ -13,7 +13,7 @@ import { InfoHint } from "./InfoHint";
 import { Menu } from "./Menu";
 import { DateKindHint } from "./DateKindHint";
 import { useI18n } from "../i18n";
-import { cameFrom, currentView, navigate, useView, type View } from "../navigation/view";
+import { arrivedByHistory, cameFrom, currentView, navigate, useView, type View } from "../navigation/view";
 import { isExpired } from "../utils/expiry";
 import ui from "../theme/ui.module.css";
 import styles from "./Fridge.module.css";
@@ -492,13 +492,13 @@ export function Fridge({
   // ponytail: a save's answer reseeds the list with new row keys, which
   // remounts the rows and drops this focus to the page; keep _editId across
   // a reseed of the same rows if keyboard users need it after Save too.
-  // A link out of the editor to that same screen is a step forward, pushed
-  // from the editor; a way back is not.
+  // The editor closes by a step back (closeEditor, the system Back); a link
+  // out of it, even to that same screen, is a push.
   useEffect(() => {
     if (view === "fridgeItem") return;
     const opener = editorOpener.current;
     editorOpener.current = null;
-    const back = view === editorFrom.current && cameFrom() !== "fridgeItem";
+    const back = view === editorFrom.current && arrivedByHistory();
     if (opener?.isConnected && back && pendingRemoval === null) opener.focus();
   }, [view, pendingRemoval]);
 

@@ -3,7 +3,6 @@ import { useState } from "react";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { navigate } from "../navigation/view";
 import ui from "../theme/ui.module.css";
 import styles from "./ConfirmDialog.module.css";
 
@@ -31,28 +30,41 @@ describe("ConfirmDialog", () => {
   // Screens stay mounted under `hidden`, and the dialog is drawn on <body>:
   // Back to another screen must not leave it up over that one.
   it("hides with the screen it was opened on, Escape and all, and comes back with it", async () => {
-    const onCancel = vi.fn();
-    const host = (hidden: boolean) => (
-      <div hidden={hidden}>
-        <ConfirmDialog title="Remove?" message="Sure?" onConfirm={vi.fn()} onCancel={onCancel} />
-      </div>
-    );
-    window.history.replaceState(null, "", "/app/fridge");
+    function Host() {
+      const [open, setOpen] = useState(false);
+      return (
+        <div data-testid="screen">
+          <button type="button" onClick={() => setOpen(true)}>
+            Remove
+          </button>
+          {open && <ConfirmDialog title="Remove?" message="Sure?" onConfirm={vi.fn()} onCancel={() => setOpen(false)} />}
+        </div>
+      );
+    }
     const user = userEvent.setup();
-    const { rerender } = render(host(false));
+    render(<Host />);
+    await user.click(screen.getByRole("button", { name: "Remove" }));
     expect(screen.getByRole("dialog")).toBeVisible();
 
-    // A screen hides as the view changes (App.tsx).
-    rerender(host(true));
-    act(() => navigate("today"));
+    // Only the attribute, nothing re-rendered: a panel tab or a window
+    // crossing the breakpoint hides a screen with the view unchanged.
+    const host = screen.getByTestId("screen");
+    await act(async () => {
+      host.hidden = true;
+    });
     expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
     await user.keyboard("{Escape}");
-    expect(onCancel).not.toHaveBeenCalled();
 
-    rerender(host(false));
-    act(() => navigate("fridge"));
+    await act(async () => {
+      host.hidden = false;
+    });
+    // Still open: Escape did not reach it while hidden.
     expect(screen.getByRole("dialog")).toBeVisible();
     expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    // Closed, the focus goes to what opened it, not to where it was while
+    // the dialog was away.
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Remove" })).toHaveFocus();
   });
 
   it("renders title, message, and default labels", () => {
