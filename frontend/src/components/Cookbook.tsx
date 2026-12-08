@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useCookbook, useRemoveFromCookbook } from "../hooks/useServerState";
 import { IngredientsList } from "./recipe/IngredientsList";
 import { RecipeSteps } from "./recipe/RecipeSteps";
@@ -31,12 +31,11 @@ export function Cookbook() {
   const searchRef = useRef<HTMLInputElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const recipeRef = useRef<HTMLElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
   // Where focus lands when a phone comes back to the list: the row of the
   // recipe it read, or the search field when that recipe was just removed.
+  // Only a phone sets it, so crossing 640px never replays a desktop's.
   const returnTo = useRef<number | "search" | null>(null);
-  // The pick the focus effect last acted on, so a resize across 640px (which
-  // re-runs it) moves neither focus nor scroll.
-  const lastPicked = useRef<CookbookItem | null>(null);
 
   // 250ms debounce keeps the API quiet while the user types.
   useEffect(() => {
@@ -61,15 +60,25 @@ export function Cookbook() {
   const fresh = picked && data?.items.find((item) => item.meal_entry_id === picked.meal_entry_id);
   const shown = isMobile ? (fresh ?? picked) : (fresh ?? groups[0]?.[1][0] ?? null);
 
-  // Acts on a new pick only. A desktop brings the recipe into view (between
-  // 641px and about 1010px it wraps below the list). A phone swaps the list
-  // for the recipe and back, so focus moves with it: otherwise it falls to
-  // the page with the control that held it (WCAG 2.4.3).
+  // A new recipe opens at its top: the desktop pane scrolls inside, and React
+  // keeps the same element (and its scrollTop) from one recipe to the next.
+  useLayoutEffect(() => {
+    if (recipeRef.current) recipeRef.current.scrollTop = 0;
+  }, [shown?.meal_entry_id]);
+
+  // On a pick, or a pick crossing 640px. A desktop brings the recipe into
+  // view where it wrapped below the list (641px to about 1010px); beside the
+  // list it sticks in view, and scrolling there would move the list under
+  // the cursor. A phone swaps the list for the recipe and back, so focus
+  // moves with it: otherwise it falls to the page with the control that held
+  // it, which the swap unmounts (WCAG 2.4.3).
   useEffect(() => {
-    if (lastPicked.current === picked) return;
-    lastPicked.current = picked;
     if (!isMobile) {
-      if (picked) recipeRef.current?.scrollIntoView({ block: "nearest" });
+      const recipe = recipeRef.current;
+      const list = listRef.current;
+      if (picked && recipe && list && recipe.getBoundingClientRect().top >= list.getBoundingClientRect().bottom) {
+        recipe.scrollIntoView({ block: "nearest" });
+      }
       return;
     }
     if (picked) {
@@ -90,11 +99,14 @@ export function Cookbook() {
 
   // Escape on a phone's recipe goes back to the list, like the back bar. Not
   // with the confirm dialog open: Escape is the dialog's, and while a removal
-  // runs the dialog lets it through.
+  // runs the dialog lets it through. Nor when focus sits in another layer
+  // (the feedback dialog, say), whose own Escape must not close this too.
   useEffect(() => {
     if (!isMobile || !picked || pendingRemoval) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
+      const target = e.target as Node;
+      if (target !== document.body && !sectionRef.current?.contains(target)) return;
       returnTo.current = picked.meal_entry_id;
       setPicked(null);
     };
@@ -179,7 +191,7 @@ export function Cookbook() {
 
   if (isMobile && recipe) {
     return (
-      <section aria-labelledby={headingId} className={styles.cookbook}>
+      <section ref={sectionRef} aria-labelledby={headingId} className={styles.cookbook}>
         <div className={ui.subBar}>
           <button ref={backRef} type="button" onClick={back} aria-label={t("cookbook.back")} className={ui.iconButton}>
             <span aria-hidden="true">‹</span>
@@ -273,7 +285,7 @@ export function Cookbook() {
   );
 
   return (
-    <section aria-labelledby={headingId} className={isMobile ? `${styles.cookbook} ${styles.phone}` : styles.cookbook}>
+    <section ref={sectionRef} aria-labelledby={headingId} className={isMobile ? `${styles.cookbook} ${styles.phone}` : styles.cookbook}>
       {isMobile ? (
         <h2 id={headingId} className={ui.srOnly}>{t("cookbook.title")}</h2>
       ) : (

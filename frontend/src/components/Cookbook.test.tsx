@@ -313,10 +313,20 @@ describe("Cookbook", () => {
     expect(recipe).toMatch(/position: sticky/);
     expect(recipe).toMatch(/top: calc\(var\(--demo-banner-h, 0px\) \+ 16px\)/);
     expect(recipe).toMatch(/align-self: flex-start/);
+    expect(recipe).toMatch(/max-height: calc\(100vh - var\(--demo-banner-h, 0px\) - 32px\)/);
     expect(recipe).toMatch(/overflow-y: auto/);
   });
 
-  it("on a desktop brings a picked recipe into view, and not on the first paint", async () => {
+  // jsdom does no layout: place the recipe at `recipeTop`, the list's bottom at 700.
+  const layout = (recipeTop: number) =>
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const top = this.tagName === "ARTICLE" ? recipeTop : 0;
+      const bottom = this.classList.contains(styles.list) ? 700 : top;
+      return { top, bottom, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+
+  it("on a desktop scrolls a pick into view where the recipe wrapped below the list", async () => {
+    layout(760);
     const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
     render(<Cookbook />, { wrapper: createWrapper() });
     const user = userEvent.setup();
@@ -327,6 +337,51 @@ describe("Cookbook", () => {
     expect(scroll).toHaveBeenCalledTimes(1);
     expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
     expect(scroll.mock.contexts[0]).toBe(screen.getByRole("article", { name: "Tomato Soup" }));
+  });
+
+  it("on a desktop leaves the page alone when the recipe sits beside the list", async () => {
+    layout(120);
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^Tomato Soup/ }));
+    expect(screen.getByRole("article", { name: "Tomato Soup" })).toBeInTheDocument();
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it("opens each recipe at its top, though the pane keeps one element", async () => {
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    const pane = await screen.findByRole("article", { name: "Chicken Curry" });
+    let top = 0;
+    Object.defineProperty(pane, "scrollTop", { configurable: true, get: () => top, set: (v: number) => { top = v; } });
+    pane.scrollTop = 240;
+
+    await user.click(screen.getByRole("button", { name: /^Tomato Soup/ }));
+    expect(screen.getByRole("article", { name: "Tomato Soup" })).toBe(pane);
+    expect(top).toBe(0);
+  });
+
+  it("crossing to a phone with a pick opens its recipe with focus on Back", async () => {
+    const { rerender } = render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^Tomato Soup/ }));
+
+    setMobileViewport(true);
+    rerender(<Cookbook />);
+    expect(screen.getByRole("article", { name: "Tomato Soup" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Back to the cookbook" })).toHaveFocus();
+  });
+
+  it("on a phone, Escape aimed at another layer leaves the recipe open", async () => {
+    setMobileViewport(true);
+    render(<><Cookbook /><input aria-label="another layer" /></>, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^Tomato Soup/ }));
+    screen.getByRole("textbox", { name: "another layer" }).focus();
+
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("article", { name: "Tomato Soup" })).toBeInTheDocument();
   });
 
   it("crossing to a phone after a desktop removal moves no focus", async () => {
