@@ -87,9 +87,25 @@ describe("the reset dialog's rule hint", () => {
     expect(follows(line!, screen.getByRole("button", { name: /set new password/i }))).toBe(true);
 
     await user.type(screen.getAllByPlaceholderText(/password/i)[0], "short");
-    // The same element, now holding the rule: nothing was inserted above the buttons.
+    // The same element, now holding the rule, and still right above the
+    // buttons: nothing was inserted between them.
     expect(line).toBeInTheDocument();
     expect(line).toHaveTextContent(/at least 8 characters/i);
+    expect(line!.nextElementSibling).toContainElement(
+      screen.getByRole("button", { name: /set new password/i }),
+    );
+  });
+
+  it("holds the mismatch in the same line, not one of its own", async () => {
+    const user = userEvent.setup();
+    render(<ResetPasswordModal />);
+    const line = document.querySelector(`.${styles.hint}`);
+    const actions = line!.nextElementSibling;
+    const [pw, confirm] = screen.getAllByPlaceholderText(/password/i);
+    await user.type(pw, "ValidPass123");
+    await user.type(confirm, "Different123");
+    expect(line).toHaveTextContent(/don't match/i);
+    expect(line!.nextElementSibling).toBe(actions);
   });
 
   it("shows one line at a time: the first unmet rule before the mismatch", async () => {
