@@ -244,3 +244,31 @@ describe("InviteRegisterModal layout", () => {
     expect(screen.queryByText(/don't match/i)).not.toBeInTheDocument();
   });
 });
+
+describe("InviteRegisterModal while the request is running", () => {
+  it("keeps Escape and the backdrop from closing it, then closes on success", async () => {
+    setUrl("?invite=tok-busy");
+    let release: () => void = () => {};
+    vi.mocked(api.redeemInvite).mockReturnValue(new Promise<void>((res) => { release = res; }));
+    const user = userEvent.setup();
+    renderWithProviders(<InviteRegisterModal />);
+    await user.type(screen.getByPlaceholderText("Email"), "beta@example.com");
+    await user.type(screen.getByPlaceholderText("Password"), "BetaPass123");
+    await user.type(screen.getByPlaceholderText("Confirm password"), "BetaPass123");
+    await user.click(screen.getByRole("checkbox", { name: /i accept the/i }));
+    await user.click(screen.getByRole("button", { name: /create account/i }));
+
+    // The invite is spent by this request: closing now would hide whether an
+    // account was made, with the token already gone from the URL.
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("dialog"));
+    expect(screen.getByRole("heading", { name: /create your account/i })).toBeInTheDocument();
+
+    release();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("heading", { name: /create your account/i }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+});

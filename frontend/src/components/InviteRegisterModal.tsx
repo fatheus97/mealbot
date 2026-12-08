@@ -92,7 +92,11 @@ export function InviteRegisterModal() {
   };
 
   return (
-    <ModalShell onClose={close} ariaLabel={t("auth.invite.title")} zIndex={1300}>
+    // busy: the invite is single-use and spent by this request. Closing
+    // mid-request hid the outcome: an account made whose automatic sign-in
+    // failed, or an error, landed on a closed dialog whose token was already
+    // scrubbed from the URL. Escape and the backdrop wait, as Cancel does.
+    <ModalShell onClose={close} busy={pending} ariaLabel={t("auth.invite.title")} zIndex={1300}>
       <div className={isMobile ? `${ui.dialog} ${ui.dialogFull}` : ui.dialog}>
         <h3 className={ui.dialogTitle}>{t("auth.invite.title")}</h3>
 
