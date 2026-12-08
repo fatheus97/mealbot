@@ -50,17 +50,15 @@
 
 /* Always in the layout, contents swap. ModalShell centres the panel, so a
    panel growing downward moves the buttons up from under the cursor (CLS).
-   One line of error fits 56px (14 + a 40px ui.alert); delete's billing
-   message needs two (14 + 62). */
+   Two lines of error fit: 14 + a 62px two-line ui.alert. Padding, not the
+   alert's margin: a child's top margin collapses through the slot and makes
+   it 14px taller, which moved the buttons 7px. */
 .errorSlot {
-  min-height: 56px;
-}
-
-.errorSlotLong {
+  box-sizing: border-box;
   min-height: 76px;
+  padding-top: 14px;
 }
 
-.errorSlot > [role="alert"],
-.errorSlotLong > [role="alert"] {
-  margin: 14px 0 0;
+.errorSlot > [role="alert"] {
+  margin: 0;
 }
