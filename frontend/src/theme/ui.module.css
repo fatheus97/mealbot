@@ -297,13 +297,15 @@
    Anchored near the top instead of centred: a centred panel that grows (an
    error under the buttons) moves its buttons up by half the growth, out from
    under the cursor. Anchored, growth only moves what is below it, whatever
-   the message's length (CLS, .claude/rules/frontend.md). */
+   the message's length (CLS, .claude/rules/frontend.md). dvh, as ModalShell:
+   with a mobile browser's toolbar showing, vh is taller than the screen the
+   scrim covers, and the panel's bottom would be cut off. */
 .dialog {
   box-sizing: border-box;
   align-self: flex-start;
   width: min(92vw, 540px);
-  margin-top: 10vh;
-  max-height: calc(90vh - 2rem);
+  margin-top: 10dvh;
+  max-height: calc(90dvh - 2rem);
   overflow-y: auto;
   padding: 28px 32px;
   border: 1px solid var(--line);

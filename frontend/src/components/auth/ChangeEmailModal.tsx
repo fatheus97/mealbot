@@ -3,6 +3,7 @@ import { ModalShell } from "../ModalShell";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import ui from "../../theme/ui.module.css";
 import styles from "./AccountDialog.module.css";
+import { DialogError } from "./DialogError";
 import { useAuth } from "../../contexts/AuthContext";
 import { changeEmail } from "../../api";
 import { useI18n } from "../../i18n";
@@ -144,16 +145,7 @@ export function ChangeEmailModal({ onClose }: { onClose: () => void }) {
               </button>
             </div>
 
-            {/* Below the buttons, and ui.dialog is anchored at the top, so an
-                error of any length moves nothing the user is about to click
-                (.claude/rules/frontend.md, CLS). */}
-            <div className={styles.errorSlot}>
-              {error && (
-                <div role="alert" className={ui.alert}>
-                  {error}
-                </div>
-              )}
-            </div>
+            <DialogError message={error} />
           </form>
         )}
       </div>

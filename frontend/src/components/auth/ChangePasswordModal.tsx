@@ -3,6 +3,7 @@ import { ModalShell } from "../ModalShell";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import ui from "../../theme/ui.module.css";
 import styles from "./AccountDialog.module.css";
+import { DialogError } from "./DialogError";
 import { changePassword } from "../../api";
 import { useAuth } from "../../contexts/AuthContext";
 import { useI18n } from "../../i18n";
@@ -11,8 +12,8 @@ import { passwordProblem } from "../../utils/passwordRules";
 /**
  * "Change password" modal, for POST /auth/password.
  *
- * Same shape as ChangeEmailModal (opened from Settings, reserved error slot,
- * the ui.dialog panel). What the copy has to get right is the session
+ * Same shape as ChangeEmailModal (opened from Settings, the ui.dialog panel,
+ * the server's error in DialogError). What the copy has to get right is the session
  * outcome: the server revokes every session and mints a fresh one for THIS
  * device, so the user stays signed in here while every other device is signed
  * out. Nothing needs refreshing afterwards; the profile has not changed.
@@ -139,9 +140,8 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
               />
             </label>
 
-            {/* Reserved, like the error slot below: a rule hint that appears as
-                the user types must not push the buttons down (CLS,
-                .claude/rules/frontend.md). */}
+            {/* Reserved: a rule hint that appears as the user types must not
+                push the buttons down (CLS, .claude/rules/frontend.md). */}
             <p aria-live="polite" className={`${styles.note} ${styles.hint}`}>
               {hint ? t(hint) : null}
             </p>
@@ -156,14 +156,7 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
               </button>
             </div>
 
-            {/* Below the buttons on a top-anchored panel (see ChangeEmailModal). */}
-            <div className={styles.errorSlot}>
-              {error && (
-                <div role="alert" className={ui.alert}>
-                  {error}
-                </div>
-              )}
-            </div>
+            <DialogError message={error} />
           </form>
         )}
       </div>

@@ -154,24 +154,29 @@ describe("ChangeEmailModal", () => {
     expect(submit).toBeEnabled();
   });
 
-  it("reserves the error slot so a failure does not move the buttons", async () => {
-    // ModalShell centres the card vertically, so growing it downward pushes the
-    // whole card UP — putting the error below the buttons is NOT enough on its
-    // own. The reserved slot is what actually holds them still.
-    const user = userEvent.setup();
-    vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState());
-    vi.spyOn(api, "changeEmail").mockRejectedValue(new Error("Current password is incorrect"));
+  it("scrolls the server's error into view", async () => {
+    // The panel scrolls on a short window, and the error lands under the
+    // buttons, past its visible edge. jsdom has no layout, so this checks the
+    // call; the browser pass checks the geometry.
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      const user = userEvent.setup();
+      vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState());
+      vi.spyOn(api, "changeEmail").mockRejectedValue(new Error("Current password is incorrect"));
 
-    renderWithProviders(<ChangeEmailModal onClose={vi.fn()} />);
-    const submit = screen.getByRole("button", { name: /change address/i });
-    const before = submit.parentElement?.getBoundingClientRect().top;
+      renderWithProviders(<ChangeEmailModal onClose={vi.fn()} />);
+      await user.type(screen.getByLabelText(/new email address/i), "right@example.com");
+      await user.type(screen.getByLabelText(/current password/i), "wrong");
+      await user.click(screen.getByRole("button", { name: /change address/i }));
 
-    await user.type(screen.getByLabelText(/new email address/i), "right@example.com");
-    await user.type(screen.getByLabelText(/current password/i), "wrong");
-    await user.click(submit);
-    await screen.findByRole("alert");
-
-    expect(submit.parentElement?.getBoundingClientRect().top).toBe(before);
+      const alert = await screen.findByRole("alert");
+      expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
+      expect(scroll.mock.contexts).toContain(alert);
+    } finally {
+      // jsdom has none of its own; leave it as found.
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
   });
 
   it("explains why it asks for the password", async () => {

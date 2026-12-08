@@ -3,6 +3,7 @@ import { ModalShell } from "../ModalShell";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import ui from "../../theme/ui.module.css";
 import styles from "./AccountDialog.module.css";
+import { DialogError } from "./DialogError";
 import { useAuth } from "../../contexts/AuthContext";
 import { useHousehold } from "../../hooks/useServerState";
 import { deleteAccount } from "../../api";
@@ -122,16 +123,7 @@ export function DeleteAccountModal({ onClose }: { onClose: () => void }) {
             </button>
           </div>
 
-          {/* Below the buttons on a top-anchored panel, so even the long 503
-              billing message (several lines) moves nothing the user is about to
-              click (CLS, .claude/rules/frontend.md). */}
-          <div className={styles.errorSlot}>
-            {error && (
-              <div role="alert" className={ui.alert}>
-                {error}
-              </div>
-            )}
-          </div>
+          <DialogError message={error} />
         </form>
       </div>
     </ModalShell>
