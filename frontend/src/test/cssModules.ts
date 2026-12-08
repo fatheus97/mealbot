@@ -121,9 +121,9 @@ function colorProblems(decl: Declaration): string[] {
 }
 
 /**
- * Keyboard focus is the browser's own ring until a token ring exists
- * (docs/visual-remake-build.md, step 12; #679), so no module may switch it
- * off. A field inside a frame that shows no focus has no other indicator.
+ * Keyboard focus is the token ring in index.css (`:focus-visible`), and no
+ * module may switch it off. A field inside a frame that shows no focus has no
+ * other indicator.
  */
 function focusRingProblem(decl: Declaration): string | null {
   const prop = decl.prop.toLowerCase();
@@ -136,7 +136,7 @@ function focusRingProblem(decl: Declaration): string | null {
     (prop === "outline-style" && words.includes("none")) ||
     (prop === "outline-width" && zero) ||
     (prop === "outline-color" && words.includes("transparent"));
-  return off ? `${prop}: ${decl.value.trim()} switches the focus ring off: keep the browser's ring` : null;
+  return off ? `${prop}: ${decl.value.trim()} switches the focus ring off: keep the ring from index.css` : null;
 }
 
 /** Every rule that is not a keyframe step, with its comma-separated selectors. */
@@ -320,12 +320,21 @@ const GLOBAL_COLOR_PROP = /^(color|background(-color)?|border(-[a-z]+)*|outline(
  * A module class is (0,1,0); `button:hover` is (0,1,1) and beats it, so the
  * module's own, checked colour would lose in the browser. `:where()` costs
  * nothing, and `:root` styles <html>, which no module class sits on.
+ *
+ * One exception: the focus ring, a bare `:focus-visible` that sets only
+ * outline and box-shadow. Both paint outside the control, so no checked pair
+ * changes under it.
  */
 export function globalRulesOutrankingClasses(css: string, file: string): string[] {
   const root = postcss.parse(css, { from: file });
   const found: string[] = [];
   for (const rule of styleRules(root)) {
     if (!ownDecls(rule).some((d) => GLOBAL_COLOR_PROP.test(d.prop.toLowerCase()))) continue;
+    const ring =
+      rule.selectors.length === 1 &&
+      rule.selectors[0] === ":focus-visible" &&
+      ownDecls(rule).every((d) => /^(outline(-[a-z]+)?|box-shadow)$/.test(d.prop.toLowerCase()));
+    if (ring) continue;
     for (const selector of rule.selectors) {
       const rest = selector.replace(/:where\([^)]*\)/g, "").replace(/::[\w-]+/g, "").replace(/^:root$/, "");
       if (/[.#[:]/.test(rest)) found.push(`${file}:${lineOf(rule)} ${selector}`);

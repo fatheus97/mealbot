@@ -3,6 +3,7 @@ import { act, render, screen, fireEvent, waitFor, within } from "@testing-librar
 import { navigate } from "./navigation/view";
 import { setMobileViewport, setWideViewport } from "./test/media";
 import type { ReactNode } from "react";
+import ui from "./theme/ui.module.css";
 
 // Control the auth state directly (no full provider); reassigned per test.
 let mockAuth: {
@@ -468,6 +469,8 @@ describe("MainLayout screens", () => {
 
     fireEvent.click(tabs[1]);
     const sections = screen.getByRole("navigation", { name: "Plan sections" });
+    // The nav clips its corners, so the focus ring goes inside each section.
+    for (const button of within(sections).getAllByRole("button")) expect(button).toHaveClass(ui.focusInside);
     fireEvent.click(within(sections).getByRole("button", { name: "Cookbook" }));
     expect(window.location.pathname).toBe("/app/plans/cookbook");
     // Calendar and cookbook are sections of Plans: its tab stays lit.

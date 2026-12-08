@@ -3,6 +3,7 @@ import { useI18n } from "../../i18n";
 import type { TranslationKey } from "../../i18n";
 import { isActive, navigate, PANEL_VIEWS, type View } from "../../navigation/view";
 import { T } from "../../theme/tokens";
+import ui from "../../theme/ui.module.css";
 import { useIsWide } from "../../hooks/useIsMobile";
 
 /**
@@ -284,15 +285,15 @@ export function PlanSections({ view }: { view: View }) {
             type="button"
             aria-current={active ? "page" : undefined}
             onClick={() => navigate(section.view)}
+            // The focus ring inside the button: the nav's overflow:hidden
+            // would clip one drawn outside it.
+            className={ui.focusInside}
             style={{
               flex: 1,
               minHeight: 44,
               padding: "0 0.5rem",
               border: "none",
               borderRadius: 0,
-              // Inside the button: the nav's overflow:hidden would clip a ring
-              // drawn outside it.
-              outlineOffset: -3,
               background: active ? T.fg : T.surface,
               color: active ? T.bg : T.fg,
               fontWeight: active ? 600 : 500,

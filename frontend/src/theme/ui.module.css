@@ -232,6 +232,14 @@
   cursor: not-allowed;
 }
 
+/* The focus ring drawn inside the control, for one whose parent clips it (a
+   segmented control with overflow: hidden). The same two layers as the ring
+   in index.css: the page-colour band at the edge, the ink ring inside it. */
+.focusInside:focus-visible {
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 2px var(--bg);
+}
+
 /* Text for screen readers only. */
 .srOnly {
   position: absolute;

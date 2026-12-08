@@ -65,9 +65,18 @@ button:where(:hover) {
   border-color: var(--line-strong);
 }
 
-/* Keyboard focus keeps the browser's own ring on purpose: it is two-toned and
-   shows on any surface, while one token colour follows the PAGE scheme and
-   vanishes on the cards that still pin a white surface in dark mode. */
+/* Keyboard focus in two layers, so it shows on any ground: a ring in the ink
+   (--fg) and, between the control and the ring, a band in the page colour
+   (--bg). On the page and on cards the ring shows; on an ink surface (the
+   dark bars) the band does. The one global rule above element specificity
+   (cssModules.test.ts allows it): it paints outside the control, so no
+   module's text and background pair changes. A control its parent clips
+   draws it inside instead (ui.focusInside). */
+:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--bg);
+}
 
 /* Phone breakpoint. Component layouts are inline-styled and go responsive via
    the useIsMobile() hook (inline styles beat stylesheets, so @media can't reach

@@ -27,7 +27,7 @@ function Harness({
 describe("IngredientChipInput", () => {
   // The module side (outline: none in IngredientChipInput.module.css) is
   // caught for every module by the guard in test/cssModules.ts.
-  it("does not switch off the browser focus ring inline on its field", () => {
+  it("does not switch off the focus ring inline on its field", () => {
     render(<Harness suggestions={[]} />);
     expect(screen.getByRole("textbox").style.outline).toBe("");
   });
