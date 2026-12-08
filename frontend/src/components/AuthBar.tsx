@@ -178,12 +178,14 @@ export function AuthBar() {
         <div className={styles.block}>
           <TermsConsent
             checked={acceptTerms}
-            // Clears only Register's own error ("accept the terms"). A
+            // Clears only the error the box answers, "accept the terms". A
             // sign-in error sits ABOVE this box: clearing it here would pull
-            // Register and the demo up under the pointer mid-reach.
+            // Register and the demo up under the pointer mid-reach. And
+            // "account created, please sign in" must survive an untick, or a
+            // user who loses it registers again and meets a 409.
             onChange={(next) => {
               setAcceptTerms(next);
-              setAuthError((e) => (e?.at === "register" ? null : e));
+              setAuthError((e) => (e?.key === "auth.error.acceptTerms" ? null : e));
             }}
             disabled={loading}
           />

@@ -739,6 +739,32 @@ describe('AuthBar layout', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/login failed/i);
   });
 
+  it('keeps "account created" when the box is unticked, so nobody registers twice', async () => {
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return Promise.resolve(config({ registration_enabled: true }));
+      if (url === '/users') return Promise.resolve(okEmpty());
+      if (url === '/users/register') {
+        return Promise.resolve({ ok: true, status: 201, json: () => Promise.resolve({}) } as unknown as Response);
+      }
+      if (url === '/auth/login') {
+        return Promise.resolve({ ok: false, status: 429, json: () => Promise.resolve({}) } as unknown as Response);
+      }
+      return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
+    });
+    const user = userEvent.setup();
+    render(<AuthBar />, { wrapper: createWrapper() });
+    const register = await screen.findByRole('button', { name: /^register$/i });
+    await user.type(screen.getByPlaceholderText('Email'), 'new@x.com');
+    await user.type(screen.getByPlaceholderText('Password'), 'correct-horse');
+    const box = screen.getByRole('checkbox', { name: /i accept the/i });
+    await user.click(box);
+    await user.click(register);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/account created/i);
+
+    await user.click(box);
+    expect(screen.getByRole('alert')).toHaveTextContent(/account created/i);
+  });
+
   it('clears the accept-the-terms error when the box is ticked', async () => {
     mockedAuthFetch.mockImplementation((url: string) => {
       if (url === '/config') return Promise.resolve(config({ registration_enabled: true }));
@@ -811,7 +837,7 @@ describe('AuthBar layout', () => {
     // On screen, not in a title tooltip a touch screen never shows.
     expect(demo).not.toHaveAttribute('title');
     expect(demo).toHaveAccessibleDescription(/no signup needed/i);
-    expect(follows(demo, screen.getByText(/no signup needed/i))).toBe(true);
+    expect(demo.nextElementSibling).toBe(screen.getByText(/no signup needed/i));
   });
 
   it('keeps the closed-alpha sentence one paragraph, not flex items of the block', async () => {

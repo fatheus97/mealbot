@@ -7,8 +7,8 @@ import ui from "../theme/ui.module.css";
  * screen (AuthBar). Without a message it renders nothing, so a dialog that
  * does not fail keeps its plain bottom padding.
  *
- * Under the buttons, the alert appearing moves only what is below them,
- * never the control the user just pressed (ui.dialog is anchored at the top).
+ * Under the buttons, the alert appearing moves only what is below it
+ * (ui.dialog is anchored at the top).
  * On a short window (a phone in landscape gets the computer layout) the panel
  * or the page scrolls instead, and an alert added under the buttons could land
  * below the visible edge, leaving a failed request with no visible answer. So
