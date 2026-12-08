@@ -259,7 +259,7 @@ describe("ConfirmDialog", () => {
 
   it("stops Escape from propagating to ancestor window listeners", async () => {
     // Regression: when ConfirmDialog is mounted inside another window-level
-    // Escape handler (e.g. CookbookModal), the ancestor used to also fire
+    // Escape handler (e.g. ModalShell), the ancestor used to also fire
     // and close itself.
     const ancestorEsc = vi.fn();
     const onCancel = vi.fn();

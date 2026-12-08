@@ -65,14 +65,14 @@ describe("useView", () => {
     expect(window.location.search).toBe("");
   });
 
-  it("opens the calendar at the top, and only the cookbook over the list's scroll", () => {
+  it("opens every screen at the top, the calendar and the cookbook too", () => {
     const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     window.history.replaceState(null, "", "/app/plans");
     navigate("calendar");
     expect(scrollTo).toHaveBeenCalledWith(0, 0);
     scrollTo.mockClear();
     navigate("cookbook");
-    expect(scrollTo).not.toHaveBeenCalled();
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
     scrollTo.mockRestore();
   });
 });

@@ -29,7 +29,7 @@ export const FAVORITE_UNSAVED = "#6b7280"; // 4.6:1 on #f9fafb
 // The heart, drawn rather than typed: "♥" renders as a colour emoji on some
 // platforms, which ignores CSS colour and would lose the filled/outline pair
 // that carries the state.
-const HEART_PATH =
+export const HEART_PATH =
   "M12 20.5s-7.5-4.6-9.6-9.2C1 8.1 2.9 4.5 6.4 4.5c2.1 0 3.9 1.2 5.6 3.3 1.7-2.1 3.5-3.3 5.6-3.3 3.5 0 5.4 3.6 4 6.8-2.1 4.6-9.6 9.2-9.6 9.2z";
 
 // Cookbook membership toggle. Replaces the ★ star, which read as a rating (the

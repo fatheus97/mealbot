@@ -65,7 +65,7 @@ function placeFor(trigger: HTMLElement): Placement {
  *    opens below the trigger (see placeFor).
  *
  * Escape CONSUMES the event while the bubble is open, so a hint inside a modal that also
- * closes on Escape (ModalShell, PaywallModal, CookbookModal) dismisses only the hint —
+ * closes on Escape (ModalShell, PaywallModal) dismisses only the hint —
  * one Escape, one dismissal, innermost first. Without this the modal closed too, taking
  * the thing the user was reading the hint ABOUT with it. Same technique and reasoning as
  * ConfirmDialog: capture phase + stopImmediatePropagation, because bubble-vs-capture
@@ -99,8 +99,8 @@ export function InfoHint({ text, label = "More information" }: InfoHintProps) {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       // Consume it: the hint is the innermost thing on screen, so one Escape
-      // should dismiss one layer. An enclosing modal (ModalShell, PaywallModal,
-      // CookbookModal) also listens on window, and without this BOTH close —
+      // should dismiss one layer. An enclosing modal (ModalShell, PaywallModal)
+      // also listens on window, and without this BOTH close —
       // taking away the thing the user opened the hint about. Registered in the
       // capture phase below for the same reason ConfirmDialog is: ordering
       // between two bubble-phase window listeners is not well-defined.

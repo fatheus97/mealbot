@@ -244,12 +244,12 @@ export function MealCard({
             {!isLeftover && (
               <section>
                 <h4 className={styles.sectionLabel}>{t("editor.ingredients")}</h4>
-                <IngredientsList ingredients={meal.ingredients ?? []} rows />
+                <IngredientsList ingredients={meal.ingredients ?? []} />
               </section>
             )}
             <section>
               <h4 className={styles.sectionLabel}>{t("editor.steps")}</h4>
-              <RecipeSteps steps={meal.steps ?? []} timerLabel={meal.name} reopenKey={cookStorageKey} numbered />
+              <RecipeSteps steps={meal.steps ?? []} timerLabel={meal.name} reopenKey={cookStorageKey} />
             </section>
           </div>
           {/* Rendered from i18n, never written into the steps: the stored

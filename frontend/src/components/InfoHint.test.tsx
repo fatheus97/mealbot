@@ -10,8 +10,8 @@ const escapeWatchers: Array<() => void> = [];
 /**
  * Stand in for an enclosing modal's Escape handler.
  *
- * Bubble-phase on `window`, which is exactly how ModalShell / PaywallModal /
- * CookbookModal register theirs — a capture-phase or document-level stub would
+ * Bubble-phase on `window`, which is exactly how ModalShell / PaywallModal
+ * register theirs — a capture-phase or document-level stub would
  * not reproduce the ordering the fix depends on.
  */
 function watchEscape() {
@@ -75,7 +75,7 @@ describe("InfoHint", () => {
 
   it("CONSUMES the Escape, so an enclosing modal does not close too", async () => {
     // Regression: the hint used to let Escape through, so pressing it inside
-    // ModalShell / PaywallModal / CookbookModal dismissed the hint AND the
+    // ModalShell / PaywallModal dismissed the hint AND the
     // modal — taking away the very thing the hint was explaining. One Escape
     // should dismiss one layer, innermost first.
     const user = userEvent.setup();
