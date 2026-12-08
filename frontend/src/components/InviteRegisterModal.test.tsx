@@ -272,3 +272,19 @@ describe("InviteRegisterModal while the request is running", () => {
     );
   });
 });
+
+describe("InviteRegisterModal's confirm field", () => {
+  it("must be filled in: a valid password alone does not enable Create account", async () => {
+    setUrl("?invite=tok-confirm");
+    const user = userEvent.setup();
+    renderWithProviders(<InviteRegisterModal />);
+    await user.type(screen.getByPlaceholderText("Email"), "beta@example.com");
+    await user.type(screen.getByPlaceholderText("Password"), "BetaPass123");
+    await user.click(screen.getByRole("checkbox", { name: /i accept the/i }));
+    const submit = screen.getByRole("button", { name: /create account/i });
+    expect(submit).toBeDisabled();
+
+    await user.type(screen.getByPlaceholderText("Confirm password"), "BetaPass123");
+    expect(submit).toBeEnabled();
+  });
+});

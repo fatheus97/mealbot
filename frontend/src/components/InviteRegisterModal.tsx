@@ -71,7 +71,9 @@ export function InviteRegisterModal() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (problem || mismatch || !emailOk || !acceptTerms) return;
+    // An empty confirm is not a match: the second field is the only typo
+    // check on a password the user cannot see, as in ChangePasswordModal.
+    if (problem || confirm !== password || !emailOk || !acceptTerms) return;
     setPending(true);
     setError(null);
     try {
@@ -160,7 +162,7 @@ export function InviteRegisterModal() {
               </button>
               <button
                 type="submit"
-                disabled={pending || !emailOk || password.length === 0 || problem !== null || mismatch || !acceptTerms}
+                disabled={pending || !emailOk || password.length === 0 || problem !== null || confirm !== password || !acceptTerms}
                 className={ui.primary}
               >
                 {pending ? t("auth.invite.creating") : t("auth.invite.submit")}
