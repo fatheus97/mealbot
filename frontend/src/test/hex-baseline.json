@@ -1,14 +1,10 @@
 {
-  "components/AuthBar.tsx": 7,
   "components/DemoBanner.tsx": 1,
   "components/ErrorBoundary.tsx": 2,
   "components/FavoriteHeart.tsx": 2,
   "components/FeedbackModal.tsx": 13,
   "components/FloatingAlert.tsx": 3,
   "components/InfoHint.tsx": 5,
-  "components/InviteRegisterModal.tsx": 13,
-  "components/LanguageSwitcher.tsx": 3,
-  "components/auth/TermsConsent.tsx": 1,
   "constants/theme.ts": 4,
   "feedback/FeedbackWidget.tsx": 3,
   "feedback/PickLayer.tsx": 6

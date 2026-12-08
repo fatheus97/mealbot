@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import { useI18n } from "../i18n";
 import {
   useLocaleStore,
@@ -6,6 +5,8 @@ import {
   LOCALE_NAMES,
   type Locale,
 } from "../store/useLocaleStore";
+import ui from "../theme/ui.module.css";
+import styles from "./LanguageSwitcher.module.css";
 
 /**
  * UI language picker.
@@ -31,23 +32,23 @@ import {
  * value, so it can be mounted anywhere — including logged-out screens and,
  * later, the static landing page — without dragging providers along.
  */
-export function LanguageSwitcher({ style }: { style?: CSSProperties }) {
+export function LanguageSwitcher() {
   const { t, locale } = useI18n();
   const setLocale = useLocaleStore((s) => s.setLocale);
 
   return (
-    <label style={{ ...wrap, ...style }}>
+    <label className={styles.wrap}>
       {/* Visually hidden rather than absent: an unlabelled <select> announces
           only its current value, so a screen-reader user hears "English" with
           no indication of what it controls. */}
-      <span style={srOnly}>{t("lang.label")}</span>
-      <span aria-hidden="true" style={{ fontSize: "1rem", lineHeight: 1 }}>
+      <span className={ui.srOnly}>{t("lang.label")}</span>
+      <span aria-hidden="true" className={styles.globe}>
         🌐
       </span>
       <select
         value={locale}
         onChange={(e) => setLocale(e.target.value as Locale)}
-        style={select}
+        className={styles.select}
       >
         {UI_LOCALES.map((code) => (
           <option key={code} value={code}>
@@ -58,46 +59,3 @@ export function LanguageSwitcher({ style }: { style?: CSSProperties }) {
     </label>
   );
 }
-
-const wrap: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: "0.3rem",
-  cursor: "pointer",
-};
-
-// Explicit background AND colour together, per .claude/rules/frontend.md: a
-// bare <select> inherits the adaptive text colour, which goes white-on-white
-// once a background is set anywhere up the tree.
-//
-// No inline `fontSize`: index.css pins `select { font-size: 16px !important }`
-// under 640px because iOS auto-zooms the whole page when a focused field is
-// smaller. That rule now outranks inline styles, so this is no longer load-
-// bearing — but there is no desktop size worth pinning here either, and the
-// UA default is fine.
-const select: CSSProperties = {
-  padding: "0.3rem 0.4rem",
-  borderRadius: 6,
-  border: "1px solid #94a3b8",
-  backgroundColor: "#ffffff",
-  color: "#111111",
-  fontFamily: "inherit",
-  cursor: "pointer",
-};
-
-/**
- * The standard clip-rect pattern: removed from the visual layout but still in
- * the accessibility tree. `display:none` / `visibility:hidden` would take it
- * out of both, which is exactly what must not happen to a label.
- */
-const srOnly: CSSProperties = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-  border: 0,
-};

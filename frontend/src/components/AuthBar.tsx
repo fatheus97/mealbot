@@ -3,10 +3,13 @@ import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { AutoLoginAfterRegisterError, LoginFailedError } from "../contexts/authErrors";
 import { ForgotPasswordModal } from "./ForgotPasswordModal";
+import { DialogError } from "./DialogError";
 import { TermsConsent } from "./auth/TermsConsent";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { useI18n, type TranslationKey } from "../i18n";
 import { Trans } from "../i18n/Trans";
+import ui from "../theme/ui.module.css";
+import styles from "./AuthBar.module.css";
 
 const SUPPORT_EMAIL = "info@trymealbot.com";
 
@@ -28,15 +31,20 @@ const LOGIN_STATUS_MESSAGES: Partial<Record<number, TranslationKey>> = {
 const loginStatus = (error: unknown): number =>
   error instanceof LoginFailedError ? error.status : 0;
 
-/**
- * Link colour for the aliceblue bar below. The old #007bff was 3.71:1 on
- * #f0f8ff — under AA in BOTH themes, since the surface is pinned. Checked in
- * contrast.test.ts alongside the surface it sits on.
- */
-export const AUTHBAR_SURFACE = "#f0f8ff";
-export const LINK_ON_AUTHBAR = "#1d4ed8"; // 6.25:1
+/** Which button's request failed: its error goes right under that button. */
+type ErrorAt = "signIn" | "register" | "demo";
 
-/** The login panel. Signed in, the account lives in Settings. */
+/**
+ * The login panel. Signed in, the account lives in Settings.
+ *
+ * The board's layout (P-Login, D-Login) with today's controls: one column on
+ * the ground, at most 380 wide. Sign in first; then creating an account (or,
+ * while registration is closed, who to write to); then the demo. A failed
+ * request's error sits under the button that sent it, so its appearing moves
+ * only what is below it (CLS, .claude/rules/frontend.md). One alert shows at a
+ * time, so pressing a lower button clears an error above it, and that button
+ * moves up as the old alert goes, after the click.
+ */
 export function AuthBar() {
   const { email, login, loginDemo, demoEnabled, register, registrationEnabled } = useAuth();
   const isMobile = useIsMobile();
@@ -50,8 +58,14 @@ export function AuthBar() {
   // other label here but cannot reach a string that was already translated, and
   // this one persists until a keystroke clears it. Translate at render instead —
   // the same store-intent-not-output shape EmailVerificationBanner uses.
-  const [authError, setAuthError] = useState<TranslationKey | null>(null);
+  const [authError, setAuthError] = useState<{ key: TranslationKey; at: ErrorAt } | null>(null);
   const [acceptTerms, setAcceptTerms] = useState(false);
+
+  // supportEmail passed unconditionally — interpolate() leaves the messages
+  // that have no such placeholder untouched.
+  const errorAt = (at: ErrorAt) =>
+    authError?.at === at ? t(authError.key, { supportEmail: SUPPORT_EMAIL }) : null;
+  const button = isMobile ? ui.tall : "";
 
   const handleLogin = async () => {
     setLoading(true);
@@ -66,7 +80,7 @@ export function AuthBar() {
       // follows it just repeats the request. 403 is the disabled account (401
       // is the credential failure, so the split is unambiguous); 429 is the
       // 10/minute rate limit, where retrying is actively counterproductive.
-      setAuthError(LOGIN_STATUS_MESSAGES[loginStatus(error)] ?? "auth.error.login");
+      setAuthError({ key: LOGIN_STATUS_MESSAGES[loginStatus(error)] ?? "auth.error.login", at: "signIn" });
     } finally {
       setLoading(false);
     }
@@ -76,14 +90,14 @@ export function AuthBar() {
     // Surface a client-side guard before hitting the backend so the user
     // doesn't have to wait for a 422 to see "password too short".
     if (inputPassword.length < 8) {
-      setAuthError("auth.error.passwordTooShort");
+      setAuthError({ key: "auth.error.passwordTooShort", at: "register" });
       return;
     }
     // Checked here rather than by disabling Register: the same two fields also
     // drive Sign In, and disabling the button would leave a user who has not
     // ticked the box guessing which of the three controls they broke.
     if (!acceptTerms) {
-      setAuthError("auth.error.acceptTerms");
+      setAuthError({ key: "auth.error.acceptTerms", at: "register" });
       return;
     }
     setLoading(true);
@@ -97,139 +111,142 @@ export function AuthBar() {
         // Crucial distinction: the account was created. Telling the user
         // "registration failed" here would get them to submit again and
         // hit a 409 on the duplicate email.
-        setAuthError("auth.error.accountCreated");
+        setAuthError({ key: "auth.error.accountCreated", at: "register" });
       } else {
         // Neutral copy covers 403 (flag flipped), 409 (duplicate), 422
         // (weak password that passed the client guard), 5xx, etc.
-        setAuthError("auth.error.register");
+        setAuthError({ key: "auth.error.register", at: "register" });
       }
     } finally {
       setLoading(false);
     }
   };
 
+  const handleDemo = async () => {
+    setLoading(true);
+    setAuthError(null);
+    try {
+      await loginDemo();
+    } catch {
+      setAuthError({ key: "auth.error.demo", at: "demo" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <section style={{ marginBottom: "1.5rem", padding: "1rem", backgroundColor: AUTHBAR_SURFACE, color: "#111", borderRadius: "8px" }}>
+    <section className={styles.panel}>
       {/* The switcher rides on the heading's own row rather than adding one, so
           it costs no vertical space and cannot shift the form below it. */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
-        <h2 style={{ margin: 0 }}>{t("auth.login")}</h2>
+      <div className={styles.head}>
+        <h2 className={styles.title}>{t("auth.login")}</h2>
         <LanguageSwitcher />
       </div>
-      <div style={{ display: "flex", gap: "0.5rem", alignItems: isMobile ? "stretch" : "center", flexDirection: isMobile ? "column" : "row", flexWrap: "wrap", marginTop: "0.75rem" }}>
-        {/* A real <form> so pressing Enter in either field submits (implicit
-           submission only works inside a form). display:contents keeps the
-           inputs/buttons participating directly in the parent flex row, so the
-           layout is unchanged. Sign In is the submit button; Register/Demo are
-           type="button" so Enter (or an accidental submit) can't trigger them. */}
-        <form
-          onSubmit={e => { e.preventDefault(); handleLogin(); }}
-          style={{ display: "contents" }}
-        >
-          <input
-            value={inputEmail}
-            onChange={e => { setInputEmail(e.target.value); setAuthError(null); }}
-            placeholder={t("auth.email")}
-            style={{ padding: "0.5rem" }}
-          />
-          <input
-            type="password"
-            value={inputPassword}
-            onChange={e => { setInputPassword(e.target.value); setAuthError(null); }}
-            placeholder={t("auth.password")}
-            style={{ padding: "0.5rem" }}
-          />
-          <button type="submit" disabled={loading} style={{ padding: "0.5rem 1rem" }}>
-            {loading ? t("auth.busy") : t("auth.signIn")}
-          </button>
-          {registrationEnabled && (
-            <button
-              type="button"
-              onClick={handleRegister}
-              disabled={loading}
-              style={{ padding: "0.5rem 1rem", backgroundColor: "#2563eb", color: "white", border: "none", borderRadius: "4px" }}
-            >
-              {loading ? t("auth.busy") : t("auth.register")}
-            </button>
-          )}
-          {demoEnabled && (
-            <button
-              type="button"
-              onClick={async () => {
-                setLoading(true);
-                setAuthError(null);
-                try {
-                  await loginDemo();
-                } catch {
-                  setAuthError("auth.error.demo");
-                } finally {
-                  setLoading(false);
-                }
-              }}
-              disabled={loading}
-              title={t("auth.demoTitle")}
-              style={{ padding: "0.5rem 1rem", backgroundColor: "#2e7d32", color: "white", border: "none", borderRadius: "4px" }}
-            >
-              {loading ? t("auth.busy") : t("auth.tryDemo")}
-            </button>
-          )}
-        </form>
-      </div>
+
+      {/* A real <form> so pressing Enter in either field submits (implicit
+          submission only works inside a form). Sign In is the only submit
+          button; Register and the demo sit outside the form, so Enter (or an
+          accidental submit) can't trigger them. */}
+      <form
+        className={styles.form}
+        onSubmit={e => { e.preventDefault(); void handleLogin(); }}
+      >
+        <input
+          value={inputEmail}
+          onChange={e => { setInputEmail(e.target.value); setAuthError(null); }}
+          placeholder={t("auth.email")}
+          className={`${ui.field} ${styles.input}`}
+        />
+        <input
+          type="password"
+          value={inputPassword}
+          onChange={e => { setInputPassword(e.target.value); setAuthError(null); }}
+          placeholder={t("auth.password")}
+          className={`${ui.field} ${styles.input}`}
+        />
+        <button type="button" onClick={() => setShowForgot(true)} className={styles.link}>
+          {t("auth.forgotPassword")}
+        </button>
+        <button type="submit" disabled={loading} className={`${ui.primary} ${button}`}>
+          {loading ? t("auth.busy") : t("auth.signIn")}
+        </button>
+        <DialogError message={errorAt("signIn")} />
+      </form>
+
       {/* Only where an account can actually be created — the Register button is
           gated on the same flag, and a consent checkbox with nothing to consent
           to would just be clutter on a login form. */}
       {registrationEnabled && (
-        <div style={{ marginTop: "0.75rem" }}>
+        <div className={styles.block}>
           <TermsConsent
             checked={acceptTerms}
-            onChange={(next) => { setAcceptTerms(next); setAuthError(null); }}
+            // Clears only the error the box answers, "accept the terms". A
+            // sign-in error sits ABOVE this box: clearing it here would pull
+            // Register and the demo up under the pointer mid-reach. And
+            // "account created, please sign in" must survive an untick, or a
+            // user who loses it can tick again, register a second time and
+            // meet a 409 on their own address.
+            onChange={(next) => {
+              setAcceptTerms(next);
+              setAuthError((e) => (e?.key === "auth.error.acceptTerms" ? null : e));
+            }}
             disabled={loading}
           />
+          <button
+            type="button"
+            onClick={() => void handleRegister()}
+            disabled={loading}
+            className={`${ui.secondary} ${button}`}
+          >
+            {loading ? t("auth.busy") : t("auth.register")}
+          </button>
+          <DialogError message={errorAt("register")} />
         </div>
       )}
-      {authError && (
-        <p role="alert" style={{ marginTop: "0.75rem", marginBottom: 0, color: "#b91c1c", fontSize: "0.85rem" }}>
-          {/* supportEmail passed unconditionally — interpolate() leaves the
-              messages that have no such placeholder untouched. */}
-          {t(authError, { supportEmail: SUPPORT_EMAIL })}
-        </p>
+      {registrationEnabled === false && (
+        // The sentence is a paragraph INSIDE the block, never the block
+        // itself: .block is a flex column, and <Trans> returns bare text runs
+        // around the link, so each run would become a flex item of its own,
+        // on its own line.
+        <div className={styles.block}>
+          <p className={styles.text}>
+            <Trans
+              k="auth.closedAlpha"
+              nodes={{
+                supportEmail: (
+                  <a href={`mailto:${SUPPORT_EMAIL}`} className={styles.mail}>
+                    {SUPPORT_EMAIL}
+                  </a>
+                ),
+              }}
+            />
+          </p>
+        </div>
       )}
-      <p style={{ marginTop: "0.75rem", marginBottom: 0, fontSize: "0.85rem" }}>
-        <button
-          type="button"
-          onClick={() => setShowForgot(true)}
-          style={{
-            background: "none",
-            border: "none",
-            padding: 0,
-            color: LINK_ON_AUTHBAR,
-            cursor: "pointer",
-            fontSize: "0.85rem",
-            textDecoration: "underline",
-          }}
-        >
-          {t("auth.forgotPassword")}
-        </button>
-      </p>
+
+      {demoEnabled && (
+        <div className={styles.block}>
+          <button
+            type="button"
+            onClick={() => void handleDemo()}
+            disabled={loading}
+            aria-describedby="auth-demo-note"
+            className={`${ui.secondary} ${button}`}
+          >
+            {loading ? t("auth.busy") : t("auth.tryDemo")}
+          </button>
+          {/* Shown, as the boards draw it, rather than hidden in a title
+              tooltip that a phone never shows. */}
+          <p id="auth-demo-note" className={styles.note}>{t("auth.demoTitle")}</p>
+          <DialogError message={errorAt("demo")} />
+        </div>
+      )}
+
       {showForgot && (
         <ForgotPasswordModal
           onClose={() => setShowForgot(false)}
           initialEmail={inputEmail}
         />
-      )}
-      {registrationEnabled === false && (
-        <p style={{ marginTop: "0.75rem", fontSize: "0.85rem", color: "#555" }}>
-          <Trans
-            k="auth.closedAlpha"
-            nodes={{
-              supportEmail: (
-                <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: LINK_ON_AUTHBAR }}>
-                  {SUPPORT_EMAIL}
-                </a>
-              ),
-            }}
-          />
-        </p>
       )}
     </section>
   );

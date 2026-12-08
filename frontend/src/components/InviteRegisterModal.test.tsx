@@ -6,6 +6,9 @@ import { InviteRegisterModal } from "./InviteRegisterModal";
 import * as api from "../api";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
 import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
+import { setMobileViewport } from "../test/media";
+import ui from "../theme/ui.module.css";
+import styles from "./auth/AccountDialog.module.css";
 
 // InviteRegisterModal reads registerViaInvite off the real AuthContext, which
 // calls authFetch("/config") on mount and authFetch("/auth/login") during the
@@ -173,5 +176,115 @@ describe("InviteRegisterModal", () => {
       expect(await screen.findByText(/^Heslo .*\.$/)).toBeInTheDocument();
       expect(untranslatedEnglishIn(document.body)).toEqual([]);
     });
+  });
+});
+
+// The new look (step 11b): the password dialogs' panel, the error under the
+// buttons, and one reserved line for the password hint.
+describe("InviteRegisterModal layout", () => {
+  /** True when `later` comes after `earlier` in the document. */
+  const follows = (earlier: Element, later: Element) =>
+    (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  const panel = () => screen.getByRole("dialog").firstElementChild;
+
+  beforeEach(() => setUrl("?invite=tok"));
+  afterEach(() => setMobileViewport(false));
+
+  it("fills a phone's screen", () => {
+    setMobileViewport(true);
+    renderWithProviders(<InviteRegisterModal />);
+    expect(panel()).toHaveClass(ui.dialog, ui.dialogFull);
+  });
+
+  it("floats as a panel on a computer", () => {
+    setMobileViewport(false);
+    renderWithProviders(<InviteRegisterModal />);
+    expect(panel()).toHaveClass(ui.dialog);
+    expect(panel()).not.toHaveClass(ui.dialogFull);
+  });
+
+  it("puts a failed request's error under the buttons, where it moves none of them", async () => {
+    vi.mocked(api.redeemInvite).mockRejectedValueOnce(
+      new Error("This invite link is invalid or has expired."),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<InviteRegisterModal />);
+    await user.type(screen.getByPlaceholderText("Email"), "x@y.com");
+    await user.type(screen.getByPlaceholderText("Password"), "ValidPass123");
+    await user.type(screen.getByPlaceholderText("Confirm password"), "ValidPass123");
+    await user.click(screen.getByRole("checkbox", { name: /i accept the/i }));
+    const submit = screen.getByRole("button", { name: /create account/i });
+    await user.click(submit);
+    expect(follows(submit, await screen.findByRole("alert"))).toBe(true);
+  });
+
+  it("has the hint line before anything is typed, so the hint appearing moves nothing", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<InviteRegisterModal />);
+    const line = document.querySelector(`.${styles.hint}`);
+    expect(line).not.toBeNull();
+    expect(line).toBeEmptyDOMElement();
+    const terms = screen.getByRole("checkbox", { name: /i accept the/i });
+    expect(follows(line!, terms)).toBe(true);
+    const next = line!.nextElementSibling;
+
+    await user.type(screen.getByPlaceholderText("Password"), "short");
+    // The same element, now holding the rule, with nothing inserted after it.
+    expect(line).toBeInTheDocument();
+    expect(line).toHaveTextContent(/at least 8 characters/i);
+    expect(line!.nextElementSibling).toBe(next);
+  });
+
+  it("shows one line at a time: the first unmet rule before the mismatch", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<InviteRegisterModal />);
+    await user.type(screen.getByPlaceholderText("Password"), "short");
+    await user.type(screen.getByPlaceholderText("Confirm password"), "other");
+    expect(document.querySelector(`.${styles.hint}`)).toHaveTextContent(/at least 8 characters/i);
+    expect(screen.queryByText(/don't match/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("InviteRegisterModal while the request is running", () => {
+  it("keeps Escape and the backdrop from closing it, then closes on success", async () => {
+    setUrl("?invite=tok-busy");
+    let release: () => void = () => {};
+    vi.mocked(api.redeemInvite).mockReturnValue(new Promise<void>((res) => { release = res; }));
+    const user = userEvent.setup();
+    renderWithProviders(<InviteRegisterModal />);
+    await user.type(screen.getByPlaceholderText("Email"), "beta@example.com");
+    await user.type(screen.getByPlaceholderText("Password"), "BetaPass123");
+    await user.type(screen.getByPlaceholderText("Confirm password"), "BetaPass123");
+    await user.click(screen.getByRole("checkbox", { name: /i accept the/i }));
+    await user.click(screen.getByRole("button", { name: /create account/i }));
+
+    // The invite is spent by this request: closing now would hide whether an
+    // account was made, with the token already gone from the URL.
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("dialog"));
+    expect(screen.getByRole("heading", { name: /create your account/i })).toBeInTheDocument();
+
+    release();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("heading", { name: /create your account/i }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+});
+
+describe("InviteRegisterModal's confirm field", () => {
+  it("must be filled in: a valid password alone does not enable Create account", async () => {
+    setUrl("?invite=tok-confirm");
+    const user = userEvent.setup();
+    renderWithProviders(<InviteRegisterModal />);
+    await user.type(screen.getByPlaceholderText("Email"), "beta@example.com");
+    await user.type(screen.getByPlaceholderText("Password"), "BetaPass123");
+    await user.click(screen.getByRole("checkbox", { name: /i accept the/i }));
+    const submit = screen.getByRole("button", { name: /create account/i });
+    expect(submit).toBeDisabled();
+
+    await user.type(screen.getByPlaceholderText("Confirm password"), "BetaPass123");
+    expect(submit).toBeEnabled();
   });
 });

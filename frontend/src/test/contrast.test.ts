@@ -17,7 +17,6 @@ import {
 import { PAGE_TEXT, MUTED_PAGE_OPACITY, type ThemeName } from '../constants/theme';
 import tokens from '../../public/brand/tokens.json';
 import { colors as adminColors } from '../components/admin/theme';
-import { AUTHBAR_SURFACE, LINK_ON_AUTHBAR } from '../components/AuthBar';
 import { FAVORITE_SAVED, FAVORITE_UNSAVED } from '../components/FavoriteHeart';
 import { colorValue } from '../theme/tokens';
 
@@ -268,19 +267,6 @@ describe('form controls that override their background', () => {
     expect(findUncoloredControls(withColor, 'x.tsx')).toEqual([]);
     const withoutColor = `<button style={{ background: "url(https://x.test/a.png)" }} />`;
     expect(findUncoloredControls(withoutColor, 'x.tsx')).toHaveLength(1);
-  });
-});
-
-describe('the AuthBar surface', () => {
-  // Pinned #f0f8ff, so both halves are fixed and the check is exact. The old
-  // #007bff link was 3.71:1 — under AA in BOTH themes, and invisible to the
-  // pair scan because the background is declared 110 lines above the colour.
-  it('keeps its link above AA', () => {
-    expect(checkText(LINK_ON_AUTHBAR, AUTHBAR_SURFACE, 13.6)).toMatchObject({ passes: true });
-  });
-
-  it('rejects the blue that shipped', () => {
-    expect(checkText('#007bff', AUTHBAR_SURFACE, 13.6).passes).toBe(false);
   });
 });
 
