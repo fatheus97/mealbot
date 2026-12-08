@@ -385,6 +385,80 @@ describe("Cookbook", () => {
     expect(screen.getByRole("article", { name: "Tomato Soup" })).toBeInTheDocument();
   });
 
+  it("on a phone, Escape with focus nowhere goes back to the list", async () => {
+    setMobileViewport(true);
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^Tomato Soup/ }));
+    (document.activeElement as HTMLElement).blur();
+    expect(document.activeElement).toBe(document.body);
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+  });
+
+  it("on a phone, Escape leaves the recipe open while another dialog is open, wherever focus fell", async () => {
+    setMobileViewport(true);
+    render(<><Cookbook /><div role="dialog" aria-modal="true" aria-label="feedback">form</div></>, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^Tomato Soup/ }));
+    (document.activeElement as HTMLElement).blur();
+
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("article", { name: "Tomato Soup" })).toBeInTheDocument();
+  });
+
+  it("crossing back to a desktop focuses the picked recipe's row", async () => {
+    setMobileViewport(true);
+    const { rerender } = render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^Tomato Soup/ }));
+
+    setMobileViewport(false);
+    rerender(<Cookbook />);
+    expect(screen.getByRole("article", { name: "Tomato Soup" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Tomato Soup/ })).toHaveFocus();
+  });
+
+  it("a phone removal that finishes on a desktop leaves no focus target for a later crossing", async () => {
+    setMobileViewport(true);
+    let finish: (value: unknown) => void = () => {};
+    mockedAuthFetch.mockImplementation((_url: string, init?: RequestInit) =>
+      init?.method === "DELETE" ? new Promise((resolve) => { finish = resolve; }) : Promise.resolve(listOk),
+    );
+    const { rerender } = render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^Tomato Soup/ }));
+    await user.click(screen.getByRole("button", { name: "Remove from cookbook" }));
+    const confirmDialog = await screen.findByRole("dialog", { name: /Remove from cookbook/i });
+    await user.click(within(confirmDialog).getByRole("button", { name: "Remove" }));
+
+    setMobileViewport(false);
+    rerender(<Cookbook />);
+    await act(async () => finish({ ok: true, status: 204, json: async () => ({}) }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    setMobileViewport(true);
+    rerender(<Cookbook />);
+    expect(screen.getByRole("searchbox")).not.toHaveFocus();
+  });
+
+  it("opens the recipe a search switches the pane to at its top", async () => {
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    const pane = await screen.findByRole("article", { name: "Chicken Curry" });
+    let top = 0;
+    Object.defineProperty(pane, "scrollTop", { configurable: true, get: () => top, set: (v: number) => { top = v; } });
+    pane.scrollTop = 240;
+
+    mockedAuthFetch.mockResolvedValue({
+      ok: true, status: 200, json: () => Promise.resolve({ total: 1, items: [TWO_RECIPES.items[1]] }),
+    });
+    await user.type(screen.getByRole("searchbox"), "soup");
+    expect(await screen.findByRole("article", { name: "Tomato Soup" })).toBe(pane);
+    expect(top).toBe(0);
+  });
+
   it("crossing to a phone after a desktop removal moves no focus", async () => {
     const { rerender } = render(<Cookbook />, { wrapper: createWrapper() });
     const user = userEvent.setup();

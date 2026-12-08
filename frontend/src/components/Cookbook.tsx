@@ -71,13 +71,21 @@ export function Cookbook() {
   // list it sticks in view, and scrolling there would move the list under
   // the cursor. A phone swaps the list for the recipe and back, so focus
   // moves with it: otherwise it falls to the page with the control that held
-  // it, which the swap unmounts (WCAG 2.4.3).
+  // it, which the swap unmounts (WCAG 2.4.3). Crossing back to a desktop
+  // unmounts the phone's Back button, so focus goes to the pick's row.
   useEffect(() => {
     if (!isMobile) {
+      // A removal that finished after a phone turned into a desktop may have
+      // left a phone's return target; a later crossing must not act on it.
+      returnTo.current = null;
+      if (!picked) return;
       const recipe = recipeRef.current;
       const list = listRef.current;
-      if (picked && recipe && list && recipe.getBoundingClientRect().top >= list.getBoundingClientRect().bottom) {
+      if (recipe && list && recipe.getBoundingClientRect().top >= list.getBoundingClientRect().bottom) {
         recipe.scrollIntoView({ block: "nearest" });
+      }
+      if (document.activeElement === document.body) {
+        list?.querySelector<HTMLElement>(`[data-entry="${picked.meal_entry_id}"]`)?.focus({ preventScroll: true });
       }
       return;
     }
@@ -98,13 +106,14 @@ export function Cookbook() {
   };
 
   // Escape on a phone's recipe goes back to the list, like the back bar. Not
-  // with the confirm dialog open: Escape is the dialog's, and while a removal
-  // runs the dialog lets it through. Nor when focus sits in another layer
-  // (the feedback dialog, say), whose own Escape must not close this too.
+  // while any dialog is open (the confirm dialog, which lets Escape through
+  // during a removal, or the feedback form), wherever focus fell inside it;
+  // nor when focus sits in another layer of the page.
   useEffect(() => {
-    if (!isMobile || !picked || pendingRemoval) return;
+    if (!isMobile || !picked) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
       const target = e.target as Node;
       if (target !== document.body && !sectionRef.current?.contains(target)) return;
       returnTo.current = picked.meal_entry_id;
@@ -112,7 +121,7 @@ export function Cookbook() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isMobile, picked, pendingRemoval]);
+  }, [isMobile, picked]);
 
   const cancelRemove = () => {
     if (removeMutation.isPending) return;
