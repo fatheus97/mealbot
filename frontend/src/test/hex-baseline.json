@@ -35,9 +35,6 @@
   "components/auth/VerifyEmailHandler.tsx": 6,
   "components/billing/PaywallModal.tsx": 19,
   "components/billing/SubscriptionBanner.tsx": 15,
-  "components/recipe/CookMode.tsx": 34,
-  "components/recipe/CookTemperatures.tsx": 1,
-  "components/recipe/FloatingTimers.tsx": 8,
   "constants/theme.ts": 4,
   "feedback/FeedbackWidget.tsx": 3,
   "feedback/PickLayer.tsx": 6

@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, act, fireEvent } from '@testing-library/react';
+import { render, screen, act, fireEvent, within } from '@testing-library/react';
 import { useState } from 'react';
 import { CookTimerProvider, useReopenTarget } from '../../contexts/CookTimerContext';
 import { FloatingTimers } from './FloatingTimers';
 import { CookMode } from './CookMode';
 import type { PlannedMeal } from '../../types';
+import { useLocaleStore, DEFAULT_LOCALE } from '../../store/useLocaleStore';
+import styles from './FloatingTimers.module.css';
 
 // The cooking-temperature box fetches; CookMode.test.tsx covers it. Stubbed
 // here so these tests need no QueryClient.
@@ -119,7 +121,7 @@ describe('FloatingTimers', () => {
     });
     expect(screen.getByLabelText(/Timer 9:30 remaining/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /dismiss timer for Tomato Soup/i }));
+    fireEvent.click(screen.getByRole('button', { name: /cancel the timer for Tomato Soup/i }));
     expect(screen.queryByRole('group', { name: /timer for/i })).toBeNull();
   });
 
@@ -134,6 +136,34 @@ describe('FloatingTimers', () => {
     expect(screen.getByLabelText(/Timer 0:00 remaining/i)).toBeInTheDocument();
     // A finished timer offers no Pause/Resume, only dismissal.
     expect(screen.queryByRole('button', { name: /^pause$/i })).toBeNull();
+  });
+
+  it('speaks Czech, and turns to the accent when the time is up', () => {
+    useLocaleStore.setState({ locale: 'cs', explicit: true });
+    try {
+      render(<Harness />);
+      fireEvent.click(screen.getByRole('button', { name: /^10 minutes$/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Zavřít režim vaření' }));
+
+      const bubble = screen.getByRole('group', { name: 'Časovač: Tomato Soup' });
+      expect(bubble).toHaveClass(styles.bubble);
+      expect(bubble).not.toHaveClass(styles.finished);
+      expect(within(bubble).getByRole('button', { name: 'Zpět k vaření: Tomato Soup' })).toBeInTheDocument();
+      expect(within(bubble).getByLabelText('Časovač, zbývá 10:00')).toBeInTheDocument();
+      // An icon named by the word, so the dish's name keeps its room.
+      expect(within(bubble).getByRole('button', { name: 'Pozastavit' }).textContent).toBe('');
+      // Running, the ✕ cancels: the alarm will not ring.
+      expect(within(bubble).getByRole('button', { name: 'Zrušit časovač: Tomato Soup' })).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(600 * 1000);
+      });
+      expect(within(bubble).getByText('⏰ Čas vypršel!')).toBeInTheDocument();
+      expect(within(bubble).getByRole('button', { name: 'Skrýt časovač: Tomato Soup' })).toBeInTheDocument();
+      expect(bubble).toHaveClass(styles.bubble, styles.finished);
+    } finally {
+      useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
+    }
   });
 
   // Timers are app-level and outlive the overlay, but only one CookMode is ever
@@ -201,7 +231,7 @@ describe('FloatingTimers', () => {
     fireEvent.click(screen.getByRole('button', { name: /back to cooking Tomato Soup/i }));
 
     // Cook mode is back, on the step we left, and the timer kept running.
-    expect(screen.getByLabelText('Step 2 of 2')).toBeInTheDocument();
+    expect(screen.getByText('Step 2 of 2')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: /timer for/i })).toBeNull();
     expect(screen.getByLabelText(/Timer 3:00 remaining/i)).toBeInTheDocument();
   });
