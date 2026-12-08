@@ -16,6 +16,7 @@ import type { PreferencesFormValues } from "./PreferencesForm";
 import type { RestockStatus, StockItem } from "../types";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { DialogError } from "./DialogError";
+import { lockPageScroll } from "../utils/pageScrollLock";
 import ui from "../theme/ui.module.css";
 import styles from "./OnboardingModal.module.css";
 
@@ -66,11 +67,10 @@ export function OnboardingModal({ onStartRestock }: { onStartRestock: () => void
       (el) => el !== host && !el.hasAttribute("inert"),
     );
     for (const el of others) el.setAttribute("inert", "");
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const release = lockPageScroll();
     return () => {
       for (const el of others) el.removeAttribute("inert");
-      document.body.style.overflow = overflow;
+      release();
     };
   }, []);
 

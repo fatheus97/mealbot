@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { verifyEmail } from "../../api";
 import { useI18n } from "../../i18n";
@@ -20,6 +21,12 @@ type Phase = "idle" | "working" | "done" | "failed";
  * outside the page container, and floating it keeps it out of document flow so
  * an async message can't shove the page down under the user's cursor (the CLS
  * rule in .claude/rules/frontend.md).
+ *
+ * Drawn on <body>, not in the app root: the first-run dialog marks the app
+ * root inert while it is open, and a link opened in a new tab before
+ * onboarding is done lands exactly there. Inside the root the toast would sit
+ * over the scrim with an x that does nothing and a message no screen reader
+ * hears.
  *
  * Works logged-OUT as well as logged-in — the backend endpoint is
  * unauthenticated because these links are routinely opened in a different
@@ -77,7 +84,7 @@ export function VerifyEmailHandler() {
   const alreadyDone = !ok && userId !== null && emailVerified;
   const success = ok || alreadyDone;
 
-  return (
+  return createPortal(
     <div
       // Failures are announced assertively: this is the only thing telling the
       // user their confirmation didn't work.
@@ -103,6 +110,7 @@ export function VerifyEmailHandler() {
       >
         &times;
       </button>
-    </div>
+    </div>,
+    document.body,
   );
 }

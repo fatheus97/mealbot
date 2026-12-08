@@ -4,6 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { OnboardingModal } from './OnboardingModal';
+import { ModalShell } from './ModalShell';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
@@ -460,6 +461,36 @@ describe('OnboardingModal stock step', () => {
     await user.click(screen.getByRole('button', { name: 'Later' }));
     expect(screen.getByText('ONBOARDING_DONE')).toBeInTheDocument();
     expect(container).not.toHaveAttribute('inert');
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  // A registration through an invite closes its dialog (a ModalShell, which
+  // stills the page too) and opens this one in a single commit. Each used to
+  // save and restore the body's overflow by itself, so this one saved the
+  // other's "hidden": the page scrolled behind it, and after it never again.
+  it('takes the page lock over from the invite dialog it replaces, and gives it back', async () => {
+    function Harness() {
+      const { onboardingCompleted } = useAuth();
+      const [invite, setInvite] = useState(true);
+      if (invite) {
+        return (
+          <ModalShell onClose={() => {}} ariaLabel="Join">
+            <button type="button" onClick={() => setInvite(false)}>
+              Join
+            </button>
+          </ModalShell>
+        );
+      }
+      return onboardingCompleted ? <p>ONBOARDING_DONE</p> : <OnboardingModal onStartRestock={() => {}} />;
+    }
+    const user = userEvent.setup();
+    render(<Harness />, { wrapper: createWrapper() });
+    await user.click(screen.getByRole('button', { name: 'Join' }));
+    expect(document.body.style.overflow).toBe('hidden');
+
+    await submit(user);
+    await user.click(await screen.findByRole('button', { name: 'Later' }));
+    expect(screen.getByText('ONBOARDING_DONE')).toBeInTheDocument();
     expect(document.body.style.overflow).toBe('');
   });
 

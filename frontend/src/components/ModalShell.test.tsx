@@ -98,6 +98,24 @@ describe("ModalShell", () => {
     expect(document.body.style.overflow).toBe("auto");
   });
 
+  it("keeps the page still until the last of two overlapping modals closes", () => {
+    document.body.style.overflow = "auto";
+    const first = render(
+      <ModalShell onClose={() => {}} ariaLabel="First">
+        <div>a</div>
+      </ModalShell>,
+    );
+    const second = render(
+      <ModalShell onClose={() => {}} ariaLabel="Second">
+        <div>b</div>
+      </ModalShell>,
+    );
+    first.unmount();
+    expect(document.body.style.overflow).toBe("hidden");
+    second.unmount();
+    expect(document.body.style.overflow).toBe("auto");
+  });
+
   it("leaves body scroll untouched when lockBodyScroll is false", () => {
     document.body.style.overflow = "auto";
     render(
