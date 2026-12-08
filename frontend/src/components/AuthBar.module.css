@@ -32,11 +32,13 @@
   gap: 10px;
 }
 
-/* Login fields are 48 high on a surface (inventory: Inputs). */
+/* Login fields are 48 high on a surface (inventory: Inputs). A height, not
+   a min-height: index.css floors phone fields with min-height 40 !important,
+   which would win over a min-height here. */
 .input {
   display: block;
   width: 100%;
-  min-height: 48px;
+  height: 48px;
   background: var(--surface);
   color: var(--fg);
 }
