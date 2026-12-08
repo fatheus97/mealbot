@@ -261,12 +261,10 @@
   font-size: 14px;
 }
 
-.spacer {
-  flex: 1;
-}
-
-/* "Open": the ink button of D-Calendar. */
+/* "Open": the ink button of D-Calendar, kept at the right edge even when it
+   wraps under the date on a phone. */
 .open {
+  margin-left: auto;
   min-height: 44px;
   padding: 0 18px;
   border: 1px solid var(--fg);

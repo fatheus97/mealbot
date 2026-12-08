@@ -275,7 +275,6 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
                   }
                 />
               </label>
-              <span className={styles.spacer} />
               <button
                 type="button"
                 className={styles.open}
