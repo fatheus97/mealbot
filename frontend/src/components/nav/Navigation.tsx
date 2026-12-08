@@ -136,8 +136,14 @@ export function TopBar({
 }) {
   const { t } = useI18n();
   const accountButton = useRef<HTMLButtonElement>(null);
+  // Only when the focus was lost with Settings' Back button. The prop stays
+  // true while the screen does, and a remount (a rotation across the phone
+  // breakpoint) must not pull the focus out of a field being typed in.
   useEffect(() => {
-    if (focusAccount) accountButton.current?.focus({ preventScroll: true });
+    const active = document.activeElement;
+    if (focusAccount && (active === null || active === document.body)) {
+      accountButton.current?.focus({ preventScroll: true });
+    }
   }, [focusAccount]);
   return (
     <header

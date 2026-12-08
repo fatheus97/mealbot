@@ -213,11 +213,34 @@ describe("MainLayout screens", () => {
     act(() => navigate("today"));
 
     expect(screen.getByRole("button", { name: "Account and settings" })).toHaveFocus();
-    // Only a way back from Settings moves it.
+    // Only a way back from Settings moves it: not one from another sub-screen,
+    // which also hides the bar.
     screen.getByRole("button", { name: "Account and settings" }).blur();
-    act(() => navigate("fridge"));
+    act(() => navigate("scan"));
+    expect(screen.queryByRole("button", { name: "Account and settings" })).not.toBeInTheDocument();
     act(() => navigate("today"));
     expect(screen.getByRole("button", { name: "Account and settings" })).not.toHaveFocus();
+  });
+
+  it("does not pull the focus out of a field when the top bar comes back", () => {
+    setMobileViewport(true);
+    const { rerender } = render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Account and settings" }));
+    act(() => navigate("today"));
+    expect(screen.getByRole("button", { name: "Account and settings" })).toHaveFocus();
+
+    // Typing somewhere, then a rotation past the phone breakpoint and back
+    // remounts the bar while it still counts as just back from Settings.
+    const field = document.createElement("input");
+    document.body.appendChild(field);
+    field.focus();
+    setMobileViewport(false);
+    rerender(<App />);
+    setMobileViewport(true);
+    rerender(<App />);
+
+    expect(field).toHaveFocus();
+    field.remove();
   });
 
   it("moves between screens from the desktop sidebar and keeps the URL", () => {

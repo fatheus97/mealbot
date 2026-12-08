@@ -316,6 +316,9 @@ describe('Settings on a desktop', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /save preferences/i })).not.toHaveAttribute('aria-disabled'));
     expect(screen.queryByText('Preferences saved.')).not.toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /show approximate nutrition/i })).toBeChecked();
+    // And it still counts as unsaved.
+    await user.click(screen.getByRole('button', { name: 'Logout' }));
+    expect(await screen.findByRole('dialog', { name: 'Log out without saving?' })).toBeInTheDocument();
   });
 
   it('clears "Saved" on a day-layout edit, which fires no change event', async () => {
@@ -552,6 +555,22 @@ describe('Settings: logout', () => {
 
     expect(await screen.findByRole('dialog', { name: 'Log out without saving?' })).toBeInTheDocument();
     expect(mockedAuthFetch.mock.calls.filter(([url]) => url === '/auth/logout')).toHaveLength(0);
+  });
+
+  it('logs out without asking once the edits are saved', async () => {
+    mockedUpdateProfile.mockResolvedValueOnce({ ...mockProfile, variability: 'experimental' });
+    const user = userEvent.setup();
+    stubAuthFetch({ logout: () => Promise.resolve({ ok: true, status: 204 }) });
+    renderSettings();
+    await formReady();
+
+    await user.click(screen.getByRole('radio', { name: /experimental/i }));
+    await user.click(screen.getByRole('button', { name: /save preferences/i }));
+    expect(await screen.findByText('Preferences saved.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Logout' }));
+
+    await waitFor(() => expect(mockedAuthFetch.mock.calls.filter(([url]) => url === '/auth/logout')).toHaveLength(1));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('still clears this browser when the server call fails', async () => {
