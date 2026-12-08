@@ -1,0 +1,385 @@
+/* Účet a nastavení (boards P-Settings, D-Settings), and the section contents:
+   preferences, pantry, household, health data. Colours only through tokens.
+   The diet chips, the ingredient chip field, the consent box and the per-day
+   editor inside them keep their own look until step 10b. */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.title {
+  margin: 4px 0 0;
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+/* Desktop: the section nav, then the open section on a surface. */
+.layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 32px;
+}
+
+.nav {
+  flex: 0 0 200px;
+  display: flex;
+  flex-direction: column;
+}
+
+.navList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.navItem {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.navItem[aria-current="page"] {
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.logout {
+  width: 100%;
+  margin-top: 16px;
+}
+
+.paneSlot {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+/* Phone: one section as its own screen, on the ground. */
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.paneTitle {
+  margin: 0;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+}
+
+.paneText {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--fg-muted);
+}
+
+/* Phone index: groups of 58px rows, each with its state in one line. */
+.group {
+  margin: 22px 0 6px;
+}
+
+.index > .group:first-child {
+  margin-top: 14px;
+}
+
+.rows {
+  border-bottom: 1px solid var(--line);
+}
+
+.row {
+  width: 100%;
+  min-height: 58px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 2px 8px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.rowText {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rowTitle {
+  font-weight: 500;
+}
+
+.rowSummary {
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex: none;
+  font-size: 22px;
+  line-height: 1;
+}
+
+/* Section contents. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg-muted);
+}
+
+.error {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--accent-text);
+}
+
+.ok {
+  color: var(--primary-text);
+}
+
+/* A reserved line for a status, so one appearing moves nothing below (CLS). */
+.status {
+  min-height: 18px;
+}
+
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The basis is for a row beside its button. In a column (a label over its
+   field) the same basis would become a 12rem-tall field. */
+.inline > .field {
+  flex: 1 1 12rem;
+}
+
+.field {
+  min-width: 0;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font-size: 15px;
+}
+
+.field[aria-invalid="true"] {
+  border-color: var(--accent-text);
+}
+
+.mono {
+  font-family: monospace;
+}
+
+/* A destructive action: the accent outline, the same shape as ui.secondary. */
+.danger {
+  min-height: 48px;
+  padding: 0 1.25rem;
+  border: 1px solid var(--accent-text);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--accent-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.danger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* A one-time invite code, set off from the section around it. */
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wrap {
+  overflow-wrap: anywhere;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-left: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  font-size: 14px;
+}
+
+.chipRemove {
+  width: 40px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.chipRemove:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Preferences: groups under an eyebrow, choice cards, switches. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: 10px;
+}
+
+.labelled {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.strong {
+  font-weight: 500;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+/* A choice card: its radio is visually hidden, the card shows the choice,
+   ink filled when chosen (Q64), and carries the focus ring. */
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.choice:has(input:checked) {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.choice:has(input:focus-visible) {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+.choiceTitle {
+  font-weight: 600;
+}
+
+.choiceHint {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg-muted);
+}
+
+.choice:has(input:checked) .choiceHint {
+  color: var(--bg);
+}
+
+.switchText {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.submit {
+  align-self: flex-start;
+}
+
+.stack > p {
+  margin: 0;
+}

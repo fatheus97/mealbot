@@ -24,6 +24,7 @@ import { TermsUpdateBanner } from "./components/auth/TermsUpdateBanner";
 import { VerifyEmailHandler } from "./components/auth/VerifyEmailHandler";
 import { InviteRegisterModal } from "./components/InviteRegisterModal";
 import { PlanCalendar } from "./components/PlanCalendar";
+import { Settings } from "./components/Settings";
 import { Cookbook } from "./components/Cookbook";
 import {
   LAYOUT_MAX_WIDTH,
@@ -72,7 +73,7 @@ function EmptyScreen({ text }: { text: string }) {
 const PLANNER_VIEWS: View[] = ["today", "recipe", "new", "shopping"];
 /** Phone sub-screens: their own back bar replaces both bars
  *  (docs/visual-remake-inventory.md, "Sub-screens"). */
-const SUB_SCREENS: View[] = ["recipe", "fridgeItem", "scan"];
+const SUB_SCREENS: View[] = ["recipe", "fridgeItem", "scan", "account"];
 /** Desktop screens without the sidebar, their own bar on top (D-Scan). */
 const FULL_SCREENS: View[] = ["scan"];
 const PLANS_VIEWS: View[] = ["plans", "calendar", "cookbook"];
@@ -92,6 +93,18 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   // Start fresh lives here, not in Fridge, so every entry point (the Fridge
   // button, RestockPrompt, and onboarding) opens the same dialog.
   const [restockOpen, setRestockOpen] = useState(false);
+  // Settings mounts on its first visit, not with the app: its sections fetch
+  // the profile, staples, household and the country and language lists.
+  // Then it stays mounted like every screen, so unsaved edits survive.
+  const [settingsMounted, setSettingsMounted] = useState(view === "account");
+  // The screen just left, for focus on the way back from a sub-screen.
+  const [shownView, setShownView] = useState(view);
+  const [leftView, setLeftView] = useState<View | null>(null);
+  if (view !== shownView) {
+    setLeftView(shownView);
+    setShownView(view);
+  }
+  if (view === "account" && !settingsMounted) setSettingsMounted(true);
 
   const openPlan = (plan: MealPlanResponse, summary: MealPlanSummary) => {
     notePlanOpened();
@@ -167,9 +180,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       <div hidden={view !== "fridge" && view !== "fridgeItem" && view !== "scan"}>
         <Fridge onStartRestock={() => setRestockOpen(true)} />
       </div>
-      <div hidden={view !== "account"}>
-        <AuthBar />
-      </div>
+      <div hidden={view !== "account"}>{settingsMounted && <Settings />}</div>
       {/* Legal footer on every screen (the consent checkbox at registration was
           the only other route to these documents). */}
       <AppFooter />
@@ -198,7 +209,9 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       }
     >
       {isMobile ? (
-        !SUB_SCREENS.includes(view) && <TopBar view={view} onOpenAdmin={onOpenAdmin} />
+        !SUB_SCREENS.includes(view) && (
+          <TopBar view={view} onOpenAdmin={onOpenAdmin} focusAccount={leftView === "account"} />
+        )
       ) : (
         !fullScreen && (
           <Sidebar

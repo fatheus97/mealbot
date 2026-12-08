@@ -234,7 +234,7 @@ describe("HouseholdSettings", () => {
     );
     act(() => useLocaleStore.setState({ locale: "cs", explicit: true }));
     renderWithProviders(<HouseholdSettings />);
-    expect(await screen.findByText("Domácnost")).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "Členové" })).toBeInTheDocument();
     expect(untranslatedEnglishIn(document.body)).toEqual([]);
   });
 });

@@ -19,6 +19,16 @@ vi.mock("./contexts/AuthContext", () => ({
 
 // Stub the heavy authenticated-shell children so AuthRoot renders in isolation.
 vi.mock("./components/AuthBar", () => ({ AuthBar: () => <div>AUTHBAR</div> }));
+// Settings stays mounted and hidden when left, so the button it focused on
+// the way in keeps the focus: the mock has one, to test that hand-back.
+vi.mock("./components/Settings", () => ({
+  Settings: () => (
+    <div>
+      SETTINGS
+      <button type="button">Settings back</button>
+    </div>
+  ),
+}));
 vi.mock("./components/DemoBanner", () => ({ DemoBanner: () => null, DEMO_BANNER_HEIGHT: "0px" }));
 vi.mock("./components/Fridge", () => ({ Fridge: () => <div>FRIDGE</div> }));
 // The stub hands back what MainLayout gives it: the plan it opened and the
@@ -177,7 +187,72 @@ describe("MainLayout screens", () => {
     expect(visible("PLANNER:plan:none")).toBeVisible();
     expect(screen.getByText("FRIDGE")).not.toBeVisible();
     expect(screen.getByText("OPEN_PLAN_7")).not.toBeVisible();
-    expect(screen.getByText("AUTHBAR")).not.toBeVisible();
+    // Settings mounts on its first visit, not with the app (its sections fetch).
+    expect(screen.queryByText("SETTINGS")).not.toBeInTheDocument();
+    expect(screen.queryByText("AUTHBAR")).not.toBeInTheDocument();
+  });
+
+  it("keeps Settings mounted once visited, as every screen", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Account and settings" }));
+    expect(window.location.pathname).toBe("/app/settings");
+    expect(screen.getByText("SETTINGS")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Fridge" }));
+    expect(screen.getByText("SETTINGS")).not.toBeVisible();
+  });
+
+  it("opens Settings on a phone as a sub-screen, without the tab and top bars", () => {
+    setMobileViewport(true);
+    window.history.replaceState(null, "", "/app/settings/pantry");
+    render(<App />);
+    expect(screen.getByText("SETTINGS")).toBeVisible();
+    expect(screen.queryByRole("navigation", { name: "Main navigation" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Account and settings" })).not.toBeInTheDocument();
+  });
+
+  // Settings hid the top bar, and the account button with it.
+  it("gives the focus back to the account button on the way out of Settings", () => {
+    setMobileViewport(true);
+    render(<App />);
+    // Not on load: nothing was left yet.
+    expect(screen.getByRole("button", { name: "Account and settings" })).not.toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Account and settings" }));
+    expect(screen.queryByRole("button", { name: "Account and settings" })).not.toBeInTheDocument();
+    // Settings put the focus on its Back button, which is hidden, not gone,
+    // once the screen is left.
+    screen.getByRole("button", { name: "Settings back" }).focus();
+
+    act(() => navigate("today"));
+
+    expect(screen.getByRole("button", { name: "Account and settings" })).toHaveFocus();
+    // Only a way back from Settings moves it: not one from another sub-screen,
+    // which also hides the bar.
+    screen.getByRole("button", { name: "Account and settings" }).blur();
+    act(() => navigate("scan"));
+    expect(screen.queryByRole("button", { name: "Account and settings" })).not.toBeInTheDocument();
+    act(() => navigate("today"));
+    expect(screen.getByRole("button", { name: "Account and settings" })).not.toHaveFocus();
+  });
+
+  it("does not pull the focus out of a field when the top bar comes back", () => {
+    setMobileViewport(true);
+    const { rerender } = render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Account and settings" }));
+    act(() => navigate("today"));
+    expect(screen.getByRole("button", { name: "Account and settings" })).toHaveFocus();
+
+    // Typing somewhere, then a rotation past the phone breakpoint and back
+    // remounts the bar while it still counts as just back from Settings.
+    const field = document.createElement("input");
+    document.body.appendChild(field);
+    field.focus();
+    setMobileViewport(false);
+    rerender(<App />);
+    setMobileViewport(true);
+    rerender(<App />);
+
+    expect(field).toHaveFocus();
+    field.remove();
   });
 
   it("moves between screens from the desktop sidebar and keeps the URL", () => {
@@ -192,7 +267,7 @@ describe("MainLayout screens", () => {
     fireEvent.click(screen.getByRole("button", { name: "Shopping" }));
     expect(visible("PLANNER:shopping:none")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Account and settings" }));
-    expect(screen.getByText("AUTHBAR")).toBeVisible();
+    expect(screen.getByText("SETTINGS")).toBeVisible();
   });
 
   it("starts on the screen the URL names (a reload stays put)", () => {
@@ -302,7 +377,7 @@ describe("MainLayout screens", () => {
     expect(tabs[1]).toHaveAttribute("aria-current", "page");
 
     fireEvent.click(screen.getByRole("button", { name: "Account and settings" }));
-    expect(screen.getByText("AUTHBAR")).toBeVisible();
+    expect(screen.getByText("SETTINGS")).toBeVisible();
   });
 
   it("a recipe opened on a phone is its own screen: the plan, without the tab and top bars", () => {
@@ -421,7 +496,7 @@ describe("MainLayout screens", () => {
   it("a logout leaves the screen it happened on, so the next login opens on Today", () => {
     window.history.replaceState(null, "", "/app/settings");
     const { rerender } = render(<App />);
-    expect(screen.getByText("AUTHBAR")).toBeVisible();
+    expect(screen.getByText("SETTINGS")).toBeVisible();
     mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true, isDemo: false };
     rerender(<App />);
     expect(window.location.pathname).toBe("/app");

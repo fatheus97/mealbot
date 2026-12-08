@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { ALLERGENS, DIET_TYPES, type Allergen, type DietType } from "../constants/dietary";
 import { FIELD_LIMITS } from "../constants/fieldLimits";
@@ -14,6 +14,8 @@ import { DietarySelector } from "./DietarySelector";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { InfoHint } from "./InfoHint";
 import { IngredientChipInput } from "./IngredientChipInput";
+import ui from "../theme/ui.module.css";
+import styles from "./Settings.module.css";
 
 interface Draft {
   dietTypes: DietType[];
@@ -46,8 +48,6 @@ const toggle = <T,>(list: T[], value: T): T[] =>
  *
  * Nothing is edited until the user changes something: until then the editor
  * shows the server's copy, so there is no seeding effect to race a reload.
- *
- * THEME: lives inside SettingsPopup's explicit light surface.
  */
 export function HouseholdProfile() {
   const { userId, healthConsent } = useAuth();
@@ -100,13 +100,13 @@ export function HouseholdProfile() {
   };
 
   return (
-    <div style={{ marginTop: "1rem" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", marginBottom: "0.5rem" }}>
-        <span style={{ fontSize: 13, color: "#6b7280" }}>{t("household.profileTitle")}</span>
+    <div className={styles.stack}>
+      <div className={styles.inline}>
+        <h3 className={ui.eyebrow}>{t("household.profileTitle")}</h3>
         <InfoHint label={t("household.profileHintLabel")} text={t("household.profileHint")} />
       </div>
       {isError && (
-        <p role="alert" style={errorText}>
+        <p role="alert" className={styles.error}>
           {t("household.profileLoadFailed")}
         </p>
       )}
@@ -117,7 +117,7 @@ export function HouseholdProfile() {
         onToggleAllergen={(a) => edit({ ...shown, allergens: toggle(shown.allergens, a) })}
         disabled={save.isPending}
       />
-      <label htmlFor="household-profile-avoid" style={{ display: "block", fontSize: 13, margin: "0.5rem 0 0.25rem" }}>
+      <label htmlFor="household-profile-avoid" className={styles.strong}>
         {t("cookNow.avoid")}
       </label>
       <IngredientChipInput
@@ -128,94 +128,60 @@ export function HouseholdProfile() {
         placeholder={t("cookNow.avoidPlaceholder")}
         maxItems={FIELD_LIMITS.avoidIngredients}
       />
-      <HealthConsentCheckbox active={carries && draft !== null} id="health-consent-profile" lightSurface />
-      <div style={{ ...row, marginTop: "0.5rem" }}>
-        <button
-          type="button"
-          onClick={() => void handleSave()}
-          disabled={saveOff}
-          style={{ ...secondary, opacity: saveOff ? 0.6 : 1 }}
-        >
+      <HealthConsentCheckbox active={carries && draft !== null} id="health-consent-profile" />
+      <div className={styles.inline}>
+        <button type="button" onClick={() => void handleSave()} disabled={saveOff} className={ui.secondary}>
           {save.isPending ? t("household.profileSaving") : t("household.profileSave")}
         </button>
         {draft !== null && (
-          <button type="button" onClick={() => setDraft(null)} disabled={save.isPending} style={secondary}>
+          <button type="button" onClick={() => setDraft(null)} disabled={save.isPending} className={ui.secondary}>
             {t("household.cancel")}
           </button>
         )}
       </div>
       {/* Reserved line, so a status appearing never moves the buttons below. */}
-      <p aria-live="polite" style={{ ...note, minHeight: "1rem", margin: "0.35rem 0 0" }}>
+      <p aria-live="polite" className={`${styles.note} ${styles.status}`}>
         {saved
           ? t("household.profileSaved")
           : profile?.updated_at
             ? t("household.profileSavedOn", { date: formatDate(profile.updated_at, locale) })
             : ""}
       </p>
-      {profile?.updated_at && (
-        <div style={{ marginTop: "0.5rem" }}>
-          {!confirmingRemove ? (
-            <button type="button" onClick={() => setConfirmingRemove(true)} style={danger}>
+      {profile?.updated_at &&
+        (!confirmingRemove ? (
+          <div>
+            <button type="button" onClick={() => setConfirmingRemove(true)} className={styles.danger}>
               {t("household.profileRemove")}
             </button>
-          ) : (
-            <div>
-              <p style={{ fontSize: 13, color: "#111827", margin: "0 0 0.5rem" }}>
-                {t("household.profileRemoveConfirm")}
-              </p>
-              <div style={row}>
-                <button
-                  type="button"
-                  onClick={() => void handleRemove()}
-                  disabled={remove.isPending}
-                  style={{ ...danger, opacity: remove.isPending ? 0.6 : 1 }}
-                >
-                  {remove.isPending ? t("household.profileRemoving") : t("household.profileRemoveButton")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmingRemove(false)}
-                  disabled={remove.isPending}
-                  style={secondary}
-                >
-                  {t("household.cancel")}
-                </button>
-              </div>
+          </div>
+        ) : (
+          <div className={styles.stack}>
+            <p>{t("household.profileRemoveConfirm")}</p>
+            <div className={styles.inline}>
+              <button
+                type="button"
+                onClick={() => void handleRemove()}
+                disabled={remove.isPending}
+                className={styles.danger}
+              >
+                {remove.isPending ? t("household.profileRemoving") : t("household.profileRemoveButton")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmingRemove(false)}
+                disabled={remove.isPending}
+                className={ui.secondary}
+              >
+                {t("household.cancel")}
+              </button>
             </div>
-          )}
-        </div>
-      )}
+          </div>
+        ))}
       {error && (
-        <p role="alert" style={errorText}>
+        <p role="alert" className={styles.error}>
           {error}
         </p>
       )}
     </div>
   );
 }
-
-const row: CSSProperties = { display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" };
-
-const note: CSSProperties = { fontSize: 12, color: "#4b5563" };
-
-const errorText: CSSProperties = { margin: "0.4rem 0 0", color: "#b91c1c", fontSize: 12 };
-
-const secondary: CSSProperties = {
-  padding: "0.5rem 0.75rem",
-  border: "1px solid #d1d5db",
-  borderRadius: 6,
-  background: "#f9fafb",
-  color: "#111827",
-  cursor: "pointer",
-  fontSize: 13,
-};
-
-const danger: CSSProperties = {
-  padding: "0.5rem 0.75rem",
-  border: "1px solid #fecaca",
-  borderRadius: 6,
-  background: "#fef2f2",
-  color: "#b91c1c",
-  cursor: "pointer",
-  fontSize: 13,
-};

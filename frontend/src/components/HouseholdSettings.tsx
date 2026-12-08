@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { joinHousehold, leaveHousehold } from "../api";
 import {
@@ -11,7 +11,8 @@ import { useI18n } from "../i18n";
 import { formatDate } from "../i18n/localeFormat";
 import type { HouseholdInviteCreated } from "../types";
 import { HouseholdProfile } from "./HouseholdProfile";
-import { InfoHint } from "./InfoHint";
+import ui from "../theme/ui.module.css";
+import styles from "./Settings.module.css";
 
 /**
  * The Settings section for sharing a kitchen (docs/household-design.md, "Join
@@ -26,8 +27,7 @@ import { InfoHint } from "./InfoHint";
  * A new invite's code is shown once, here, and exists nowhere else afterwards:
  * the server keeps only its hash.
  *
- * THEME: lives inside SettingsPopup's explicit light surface, so it pins its
- * own colours like the rows around it.
+ * The Household section of Settings, which shows `household.hint` above it.
  */
 export function HouseholdSettings() {
   const { userId, isDemo, householdsEnabled } = useAuth();
@@ -110,14 +110,9 @@ export function HouseholdSettings() {
   };
 
   return (
-    <div style={{ marginTop: "1.25rem", borderTop: "1px solid #e5e7eb", paddingTop: "1rem" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", marginBottom: "0.5rem" }}>
-        <span style={{ fontSize: 13, color: "#6b7280" }}>{t("household.title")}</span>
-        <InfoHint label={t("household.hintLabel")} text={t("household.hint")} />
-      </div>
-
+    <div className={styles.stack}>
       {isError && (
-        <p role="alert" style={errorText}>
+        <p role="alert" className={styles.error}>
           {t("household.loadFailed")}
         </p>
       )}
@@ -126,9 +121,9 @@ export function HouseholdSettings() {
         <>
           {/* FEEDBACK_PRIVATE: other people's emails and the invite codes stay
               out of a feedback report's picture and pointing. */}
-          <ul aria-label={t("household.members")} {...FEEDBACK_PRIVATE} style={{ margin: "0 0 0.75rem", padding: 0, listStyle: "none" }}>
+          <ul aria-label={t("household.members")} {...FEEDBACK_PRIVATE} className={styles.list}>
             {members.map((member) => (
-              <li key={member.id} style={{ fontSize: 13, color: "#111827", padding: "0.15rem 0" }}>
+              <li key={member.id} className={styles.wrap}>
                 {member.id === userId
                   ? t("household.you", { email: member.email })
                   : member.email}
@@ -137,9 +132,9 @@ export function HouseholdSettings() {
           </ul>
 
           {full ? (
-            <p style={note}>{t("household.full", { maximum: household.max_members })}</p>
+            <p className={styles.note}>{t("household.full", { maximum: household.max_members })}</p>
           ) : (
-            <form onSubmit={(e) => void handleInvite(e)} style={row}>
+            <form onSubmit={(e) => void handleInvite(e)} className={styles.inline}>
               <input
                 type="email"
                 required
@@ -147,32 +142,30 @@ export function HouseholdSettings() {
                 onChange={(e) => setInviteEmail(e.target.value)}
                 aria-label={t("household.inviteEmail")}
                 placeholder={t("household.inviteEmail")}
-                style={input}
+                className={styles.field}
               />
-              <button type="submit" disabled={createInvite.isPending} style={secondary}>
+              <button type="submit" disabled={createInvite.isPending} className={ui.secondary}>
                 {createInvite.isPending ? t("household.inviting") : t("household.inviteButton")}
               </button>
             </form>
           )}
 
           {created && (
-            <div {...FEEDBACK_PRIVATE} style={codeBox}>
-              <div style={{ fontSize: 13, color: "#111827", marginBottom: "0.35rem" }}>
-                {t("household.codeFor", { email: created.email })}
-              </div>
-              <div style={row}>
+            <div {...FEEDBACK_PRIVATE} className={styles.box}>
+              <p className={`${styles.note} ${styles.wrap}`}>{t("household.codeFor", { email: created.email })}</p>
+              <div className={styles.inline}>
                 <input
                   readOnly
                   value={created.code}
                   aria-label={t("household.codeLabel")}
                   onFocus={(e) => e.currentTarget.select()}
-                  style={{ ...input, fontFamily: "monospace" }}
+                  className={`${styles.field} ${styles.mono}`}
                 />
-                <button type="button" onClick={() => void handleCopy()} style={secondary}>
+                <button type="button" onClick={() => void handleCopy()} className={ui.secondary}>
                   {copied ? t("household.copied") : t("household.copy")}
                 </button>
               </div>
-              <p style={{ ...note, margin: "0.35rem 0 0" }}>
+              <p className={styles.note}>
                 {t("household.codeNote", { date: formatDate(created.expires_at, locale) })}
               </p>
             </div>
@@ -180,13 +173,11 @@ export function HouseholdSettings() {
 
           {household.invites.length > 0 && (
             <>
-              <div style={{ fontSize: 13, color: "#6b7280", margin: "0.75rem 0 0.25rem" }}>
-                {t("household.openInvites")}
-              </div>
-              <ul {...FEEDBACK_PRIVATE} style={{ margin: 0, padding: 0, listStyle: "none" }}>
+              <h3 className={ui.eyebrow}>{t("household.openInvites")}</h3>
+              <ul {...FEEDBACK_PRIVATE} className={styles.list}>
                 {household.invites.map((invite) => (
-                  <li key={invite.id} style={{ ...row, justifyContent: "space-between", padding: "0.15rem 0" }}>
-                    <span style={{ fontSize: 13, color: "#111827", overflowWrap: "anywhere" }}>
+                  <li key={invite.id} className={styles.inline}>
+                    <span className={`${styles.rowText} ${styles.wrap}`}>
                       {t("household.inviteUntil", {
                         email: invite.email,
                         date: formatDate(invite.expires_at, locale),
@@ -196,7 +187,7 @@ export function HouseholdSettings() {
                       type="button"
                       onClick={() => void handleRevoke(invite.id)}
                       disabled={revokeInvite.isPending}
-                      style={secondary}
+                      className={ui.secondary}
                     >
                       {t("household.revoke")}
                     </button>
@@ -209,12 +200,10 @@ export function HouseholdSettings() {
           <HouseholdProfile />
 
           {members.length === 1 ? (
-            <form onSubmit={(e) => void handleJoin(e)} style={{ marginTop: "1rem" }}>
-              <div style={{ fontSize: 13, color: "#6b7280", marginBottom: "0.25rem" }}>
-                {t("household.joinTitle")}
-              </div>
-              <p style={note}>{t("household.joinHint")}</p>
-              <div style={row}>
+            <form onSubmit={(e) => void handleJoin(e)} className={styles.stack}>
+              <h3 className={ui.eyebrow}>{t("household.joinTitle")}</h3>
+              <p className={styles.note}>{t("household.joinHint")}</p>
+              <div className={styles.inline}>
                 <input
                   required
                   maxLength={512}
@@ -224,101 +213,54 @@ export function HouseholdSettings() {
                   placeholder={t("household.joinCode")}
                   {...FEEDBACK_PRIVATE}
                   autoComplete="off"
-                  style={{ ...input, fontFamily: "monospace" }}
+                  className={`${styles.field} ${styles.mono}`}
                 />
-                <button type="submit" disabled={joining} style={secondary}>
+                <button type="submit" disabled={joining} className={ui.secondary}>
                   {joining ? t("household.joining") : t("household.joinButton")}
                 </button>
               </div>
             </form>
           ) : (
-            <div style={{ marginTop: "1rem" }}>
-              {/* The confirm REPLACES the button in place, so nothing the user
-                  might click moves (CLS, .claude/rules/frontend.md). */}
-              {!confirmingLeave ? (
-                <button type="button" onClick={() => setConfirmingLeave(true)} style={danger}>
+            // The confirm REPLACES the button in place, so nothing the user
+            // might click moves (CLS, .claude/rules/frontend.md).
+            !confirmingLeave ? (
+              <div>
+                <button type="button" onClick={() => setConfirmingLeave(true)} className={styles.danger}>
                   {t("household.leave")}
                 </button>
-              ) : (
-                <div>
-                  <p style={{ fontSize: 13, color: "#111827", margin: "0 0 0.5rem" }}>
-                    {t("household.leaveConfirm")}
-                  </p>
-                  <div style={row}>
-                    <button
-                      type="button"
-                      onClick={() => void handleLeave()}
-                      disabled={leaving}
-                      style={{ ...danger, opacity: leaving ? 0.6 : 1 }}
-                    >
-                      {leaving ? t("household.leaving") : t("household.leaveButton")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmingLeave(false)}
-                      disabled={leaving}
-                      style={secondary}
-                    >
-                      {t("household.cancel")}
-                    </button>
-                  </div>
+              </div>
+            ) : (
+              <div className={styles.stack}>
+                <p>{t("household.leaveConfirm")}</p>
+                <div className={styles.inline}>
+                  <button
+                    type="button"
+                    onClick={() => void handleLeave()}
+                    disabled={leaving}
+                    className={styles.danger}
+                  >
+                    {leaving ? t("household.leaving") : t("household.leaveButton")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingLeave(false)}
+                    disabled={leaving}
+                    className={ui.secondary}
+                  >
+                    {t("household.cancel")}
+                  </button>
                 </div>
-              )}
-            </div>
+              </div>
+            )
           )}
         </>
       )}
 
       {error && (
-        <p role="alert" style={errorText}>
+        <p role="alert" className={styles.error}>
           {error}
         </p>
       )}
     </div>
   );
 }
-
-const row: CSSProperties = { display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" };
-
-const input: CSSProperties = {
-  flex: "1 1 12rem",
-  minWidth: 0,
-  padding: "0.5rem 0.6rem",
-  border: "1px solid #d1d5db",
-  borderRadius: 6,
-  background: "#ffffff",
-  color: "#111827",
-  fontSize: 13,
-};
-
-const note: CSSProperties = { fontSize: 12, color: "#4b5563", margin: "0 0 0.5rem" };
-
-const codeBox: CSSProperties = {
-  marginTop: "0.75rem",
-  padding: "0.6rem",
-  border: "1px solid #d1d5db",
-  borderRadius: 6,
-  background: "#f9fafb",
-};
-
-const errorText: CSSProperties = { margin: "0.4rem 0 0", color: "#b91c1c", fontSize: 12 };
-
-const secondary: CSSProperties = {
-  padding: "0.5rem 0.75rem",
-  border: "1px solid #d1d5db",
-  borderRadius: 6,
-  background: "#f9fafb",
-  color: "#111827",
-  cursor: "pointer",
-  fontSize: 13,
-};
-
-const danger: CSSProperties = {
-  padding: "0.5rem 0.75rem",
-  border: "1px solid #fecaca",
-  borderRadius: 6,
-  background: "#fef2f2",
-  color: "#b91c1c",
-  cursor: "pointer",
-  fontSize: 13,
-};

@@ -1,4 +1,4 @@
-import { useId, useState, type CSSProperties } from "react";
+import { useId, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../contexts/AuthContext";
 import {
@@ -13,27 +13,8 @@ import { useI18n, type TranslationKey } from "../i18n";
 import { preferencesFromProfile } from "../utils/preferences";
 import type { PreferencesFormValues } from "./PreferencesForm";
 import type { RestockStatus, StockItem } from "../types";
-
-// The stock step's buttons: PreferencesForm's submit look, and the retry
-// button's colours at the same size.
-const primaryButton: CSSProperties = {
-  padding: "0.6rem 1.5rem",
-  fontSize: "1rem",
-  backgroundColor: "#2563eb",
-  color: "white",
-  border: "none",
-  borderRadius: 6,
-  cursor: "pointer",
-};
-const secondaryButton: CSSProperties = {
-  padding: "0.6rem 1.5rem",
-  fontSize: "1rem",
-  background: "#f9fafb",
-  color: "#111827",
-  border: "1px solid #d1d5db",
-  borderRadius: 6,
-  cursor: "pointer",
-};
+import { T } from "../theme/tokens";
+import ui from "../theme/ui.module.css";
 
 /**
  * First-run setup: the preferences, then, for an empty fridge, an offer to
@@ -137,8 +118,10 @@ export function OnboardingModal({ onStartRestock }: { onStartRestock: () => void
         // unconfirmed email, the pointer) must be the dialog's description.
         aria-describedby={step === "stock" && !emailVerified ? `${textId} ${pointerId}` : textId}
         style={{
-          backgroundColor: "white",
-          color: "#111",
+          // Tokens since the preferences form inside moved to them (step 10):
+          // its colours would go light on a pinned white card in dark mode.
+          backgroundColor: T.surface,
+          color: T.fg,
           borderRadius: "12px",
           padding: "2rem",
           maxWidth: "480px",
@@ -153,7 +136,7 @@ export function OnboardingModal({ onStartRestock }: { onStartRestock: () => void
           // so a reload skips this screen anyway.
           <>
             <h2 id={titleId} style={{ marginTop: 0, marginBottom: "0.25rem" }}>{t("onboarding.stockTitle")}</h2>
-            <p id={textId} style={{ color: "#666", marginTop: 0, marginBottom: "1.5rem" }}>
+            <p id={textId} style={{ color: T.fgMuted, marginTop: 0, marginBottom: "1.5rem" }}>
               {t("onboarding.stockText")}
             </p>
             {emailVerified ? (
@@ -162,11 +145,11 @@ export function OnboardingModal({ onStartRestock }: { onStartRestock: () => void
                   type="button"
                   autoFocus
                   onClick={() => finishStock(true)}
-                  style={primaryButton}
+                  className={ui.primary}
                 >
                   {t("onboarding.stockScan")}
                 </button>
-                <button type="button" onClick={() => finishStock(false)} style={secondaryButton}>
+                <button type="button" onClick={() => finishStock(false)} className={ui.secondary}>
                   {t("onboarding.stockLater")}
                 </button>
               </div>
@@ -174,7 +157,7 @@ export function OnboardingModal({ onStartRestock }: { onStartRestock: () => void
               // Every scan returns 403 until the email is confirmed.
               <>
                 <p id={pointerId} style={{ marginTop: 0, marginBottom: "1.5rem" }}>{t("onboarding.stockVerifyFirst")}</p>
-                <button type="button" autoFocus onClick={() => finishStock(false)} style={primaryButton}>
+                <button type="button" autoFocus onClick={() => finishStock(false)} className={ui.primary}>
                   {t("onboarding.stockOk")}
                 </button>
               </>
@@ -183,7 +166,7 @@ export function OnboardingModal({ onStartRestock }: { onStartRestock: () => void
         ) : (
           <>
             <h2 id={titleId} style={{ marginTop: 0, marginBottom: "0.25rem" }}>{t("onboarding.title")}</h2>
-            <p id={textId} style={{ color: "#666", marginTop: 0, marginBottom: "1.5rem" }}>
+            <p id={textId} style={{ color: T.fgMuted, marginTop: 0, marginBottom: "1.5rem" }}>
               {t("onboarding.subtitle")}
             </p>
             {profile ? (
@@ -198,20 +181,13 @@ export function OnboardingModal({ onStartRestock }: { onStartRestock: () => void
               // overwrite this component exists to prevent. The modal has no close,
               // so a retry is the only way on.
               <div>
-                <p role="alert" style={{ marginTop: 0, color: "#b91c1c", fontSize: "0.9rem" }}>
+                <p role="alert" style={{ marginTop: 0, color: T.accentText, fontSize: "0.9rem" }}>
                   {t("onboarding.loadFailed")}
                 </p>
                 <button
                   type="button"
                   onClick={() => void refetch()}
-                  style={{
-                    padding: "0.4rem 0.75rem",
-                    border: "1px solid #d1d5db",
-                    borderRadius: 6,
-                    background: "#f9fafb",
-                    color: "#111827",
-                    cursor: "pointer",
-                  }}
+                  className={ui.secondary}
                 >
                   {t("onboarding.retry")}
                 </button>
@@ -220,7 +196,7 @@ export function OnboardingModal({ onStartRestock }: { onStartRestock: () => void
               <p>{t("settings.loading")}</p>
             )}
             {saveError && (
-              <p role="alert" style={{ marginTop: "0.75rem", marginBottom: 0, color: "#b91c1c", fontSize: "0.9rem" }}>
+              <p role="alert" style={{ marginTop: "0.75rem", marginBottom: 0, color: T.accentText, fontSize: "0.9rem" }}>
                 {t(saveError)}
               </p>
             )}

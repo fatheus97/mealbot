@@ -22,12 +22,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // ─── Language switcher ────────────────────────────────────────────────────
   "lang.label": "Jazyk",
   // Info hints (ROADMAP U-9). Vykání, termíny z UI aplikace; viz en.ts.
-  "lang.hintLabel": "O volbě jazyka",
   "lang.hint":
     "Mění jen texty aplikace, a to jen v tomto prohlížeči. Jídelníčky a recepty se vytvářejí v jazyce, který máte zvolený v Nastavení.",
 
   // ─── Auth panel ───────────────────────────────────────────────────────────
-  "auth.welcome": "Vítejte",
   "auth.login": "Přihlášení",
   "auth.email": "E-mail",
   "auth.password": "Heslo",
@@ -39,7 +37,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "auth.tryDemo": "Vyzkoušet demo",
   "auth.demoTitle": "Bez registrace — prozkoumejte aplikaci s ukázkovými daty.",
   "auth.logout": "Odhlásit se",
-  "auth.settings": "Nastavení",
   "auth.busy": "...",
   "auth.forgotPassword": "Zapomněli jste heslo?",
 
@@ -230,15 +227,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "verifyToast.dismiss": "Zavřít",
 
   // ─── Settings modal ───────────────────────────────────────────────────────
-  "settings.title": "Nastavení",
-  "settings.close": "Zavřít nastavení",
   "settings.loading": "Načítání...",
   "settings.save": "Uložit nastavení",
   "settings.saveFailed": "Nastavení se nepodařilo uložit. Zkuste to prosím znovu.",
-  "settings.discardTitle": "Zahodit neuložené zásoby spíže",
-  "settings.discardBody": "Máte neuložené zásoby spíže. Chcete je zahodit?",
-  "settings.discardConfirm": "Zahodit a zavřít",
-  "settings.discardCancel": "Pokračovat v úpravách",
   "settings.emailAddress": "E-mailová adresa",
   "settings.changeEmail": "Změnit",
   "settings.changeEmailHintLabel": "Co způsobí změna e-mailu",
@@ -246,6 +237,43 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Dokud novou adresu nepotvrdíte, nemůžete vytvářet nové jídelníčky a recepty ani skenovat. Na ostatních zařízeních vás navíc odhlásíme.",
   "settings.changePassword": "Změnit heslo",
   "settings.yourData": "Vaše data",
+  // Settings screen (boards P-Settings, D-Settings).
+  "settings.saved": "Předvolby jsou uložené.",
+  "settings.logoutDiscardTitle": "Odhlásit se bez uložení?",
+  "settings.logoutDiscardBody": "V nastavení máte neuložené změny. Odhlášením je zahodíte.",
+  "settings.logoutDiscardConfirm": "Zahodit a odhlásit",
+  "settings.logoutDiscardCancel": "Pokračovat v úpravách",
+  "settings.back": "Zpět",
+  "settings.backToIndex": "Zpět na nastavení",
+  "settings.sections": "Oddíly nastavení",
+  "settings.group.cooking": "Vaření a domácnost",
+  "settings.group.account": "Účet",
+  "settings.group.app": "Aplikace",
+  "settings.section.preferences": "Předvolby",
+  "settings.section.health": "Zdravotní údaje",
+  "settings.section.account": "Účet",
+  "settings.section.feedback": "Zpětná vazba",
+  "settings.section.language": "Jazyk aplikace",
+  "settings.preferencesText": "Podle nich Mealbot vytváří jídla a ukazuje lednici a nákup.",
+  "settings.summary.pantry_one": "{count} položka",
+  "settings.summary.pantry_few": "{count} položky",
+  "settings.summary.pantry_many": "{count} položky",
+  "settings.summary.pantry_other": "{count} položek",
+  "settings.summary.household_one": "{count} člen",
+  "settings.summary.household_few": "{count} členové",
+  "settings.summary.household_many": "{count} člena",
+  "settings.summary.household_other": "{count} členů",
+  "settings.summary.healthOn": "Souhlas udělen {date}",
+  "settings.summary.healthGiven": "Souhlas udělen",
+  "settings.summary.healthNone": "Souhlas neudělen",
+  "settings.summary.healthRenew": "Souhlas je třeba obnovit",
+  "settings.summary.data": "Stáhnout data, smazat účet",
+  "settings.summary.feedback": "Sleva 1 € za přijaté hlášení, až 3 € měsíčně",
+  "staples.remove": "Odebrat {name}",
+  "staples.loadFailed": "Zásoby spíže se nepodařilo načíst: {message}",
+  "prefs.groupRecipes": "Recepty",
+  "prefs.groupFridge": "Lednice a nákup",
+  "prefs.groupPlan": "Jídelníček",
   "eaters.title": "Kdo bude jíst",
   "eaters.hintLabel": "Jak se vaří pro sdílenou domácnost",
   "eaters.hint":
@@ -265,7 +293,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "eaters.needsConsent":
     "U {email} chybí potvrzený souhlas s použitím diet a alergií. Zrušte zaškrtnutí, chcete-li vařit bez nich, nebo požádejte o potvrzení v Nastavení.",
   "household.title": "Domácnost",
-  "household.hintLabel": "Co dělá sdílená domácnost",
   "household.hint":
     "Všichni v domácnosti sdílejí jednu lednici, zásoby spíže, plány a kuchařku a vidí navzájem své uložené diety a alergie. Každý má dál svůj vlastní účet a předplatné.",
   "household.members": "Členové",
@@ -313,7 +340,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "household.profileRemoving": "Mažu…",
   "household.profileFailed": "Diety a alergie se nepodařilo uložit. Zkuste to prosím znovu.",
   "household.profileLoadFailed": "Uložené diety a alergie se nepodařilo načíst.",
-  "settings.healthConsent.title": "Strava a alergie",
   "settings.healthConsent.givenOn":
     "Dne {date} jste souhlasili se zpracováním svých typů stravy, alergií a surovin, kterým se chcete vyhnout.",
   "settings.healthConsent.given":
@@ -334,7 +360,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "O tohle jste už párkrát žádali. Zkuste to prosím později.",
   "settings.deleteAccount": "Smazat můj účet",
   "settings.sendFeedback": "💬 Poslat zpětnou vazbu",
-  "settings.feedbackHintLabel": "Jak funguje kredit za zpětnou vazbu",
   "settings.feedbackHintText":
     "Za každé přijaté hlášení chyby nebo návrh funkce získáte €1 slevy — až €3 měsíčně. Objeví se jako kredit „Feedback reward“ na vaší příští faktuře, takže ho můžete dostat jen na měsíčním tarifu (s předplatným nebo ve zkušební době) — roční tarify už jsou zlevněné.",
 
@@ -396,7 +421,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "prefs.needToUseEnabledHint":
     "Když je volba vypnutá, příznak „spotřebovat brzy“ se nikde v lednici nezobrazuje a při generování jídelníčku se už nezohledňuje. Kdykoliv ji můžete znovu zapnout — nic se neztratí.",
 
-  "prefs.foodWaste": "Plýtvání potravinami",
   "prefs.wasteTracking": "Ptát se, kam potravina zmizela",
   "prefs.wasteTrackingHint":
     "Mealbot se ptá, kam potravina zmizela: když něco odeberete z lednice a když po dokončení jídelníčku zůstanou v lednici položky po uvedeném datu. Odpověď je vždy dobrovolná. Ve výchozím stavu vypnuto — dokud to nezapnete, nikdo se vás na nic neptá a nic se nezaznamenává.",

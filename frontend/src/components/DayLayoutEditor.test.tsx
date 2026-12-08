@@ -14,6 +14,13 @@ describe('DayLayoutEditor', () => {
     expect(screen.getByText(/no default set/i)).toBeInTheDocument();
   });
 
+  it('gives the empty-state hint the text colour of the surface it sits on', () => {
+    // It lands straight on its parent's surface: a light card in the planner,
+    // the token-coloured Settings pane. A fixed grey was 2.93:1 on the dark pane.
+    renderEditor([]);
+    expect(screen.getByText(/no default set/i).style.color).toBe('inherit');
+  });
+
   it('renders one select per slot, prefilled with the slot values', () => {
     renderEditor(['sweet_breakfast', 'main_course']);
     const selects = screen.getAllByRole('combobox');

@@ -71,13 +71,13 @@ describe('PantryStaples', () => {
 
     await waitFor(() => expect(screen.getByText('Salt')).toBeInTheDocument());
     expect(screen.getByText('Olive Oil')).toBeInTheDocument();
-    // The heading carries the count.
+    // Each chip names what its × removes.
     expect(
-      screen.getByRole('heading', { name: /pantry staples \(2\)/i }),
+      screen.getByRole('button', { name: 'Remove Olive Oil' }),
     ).toBeInTheDocument();
   });
 
-  it('explains how staples match, beside the heading rather than inside it', async () => {
+  it('explains how staples match', async () => {
     loginUser();
     mockStaples([{ name: 'Salt' }]);
     const user = userEvent.setup();
@@ -85,8 +85,6 @@ describe('PantryStaples', () => {
     render(<PantryStaples />, { wrapper: createWrapper() });
     await waitFor(() => expect(screen.getByText('Salt')).toBeInTheDocument());
 
-    // Exact name: a hint inside the <h4> would add its label to the heading's.
-    expect(screen.getByRole('heading', { name: 'Pantry staples (1)' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'How staples are matched' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent(
       /matches exactly .* only on shopping lists made after you save/i,

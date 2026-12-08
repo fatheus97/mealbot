@@ -19,9 +19,9 @@ const newId = (): string =>
  * carries real information ("8 slots max"). Kept at one grey for both: it still
  * reads clearly dimmer than the active #374151 (4.63:1 vs 9.88:1).
  *
- * Ratios on every surface this editor renders on — its own #fafafa row, the
- * #fcfcfc day card in MealPlanner, and the white Settings modal via
- * PreferencesForm — are asserted in contrast.test.ts.
+ * Ratios on the surfaces its disabled controls sit on (its own #fafafa row,
+ * the #fcfcfc day card in MealPlanner, the at-max fill) are asserted in
+ * contrast.test.ts.
  */
 export const DISABLED_TEXT = "#6b7280";
 export const DISABLED_SURFACE = "#f9fafb";
@@ -124,7 +124,10 @@ export function DayLayoutEditor({
         {label}
       </span>
       {value.length === 0 && (
-        <p style={{ margin: 0, fontSize: "0.85rem", color: "#666" }}>
+        // Sits straight on whatever surface holds the editor (a light day card
+        // in the planner, the token-coloured Settings pane), so it takes that
+        // surface's text colour: a fixed grey was 2.93:1 on the dark pane.
+        <p style={{ margin: 0, fontSize: "0.85rem", color: "inherit" }}>
           {t("layout.empty")}
         </p>
       )}

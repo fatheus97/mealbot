@@ -33,12 +33,10 @@ export const en = {
   // visible from the control: each one below is checked against the code it
   // describes. Labels never repeat the control's own name, so a hint and its
   // control never share an accessible name (see planner.mealsPerDayHintLabel).
-  "lang.hintLabel": "About the language picker",
   "lang.hint":
     "Changes the app's own text, in this browser only. Plans and recipes are written in the Language chosen in Settings.",
 
   // ─── Auth panel ───────────────────────────────────────────────────────────
-  "auth.welcome": "Welcome",
   "auth.login": "Login",
   "auth.email": "Email",
   "auth.password": "Password",
@@ -47,7 +45,6 @@ export const en = {
   "auth.tryDemo": "Try Demo",
   "auth.demoTitle": "No signup needed — explore with mocked data.",
   "auth.logout": "Logout",
-  "auth.settings": "Settings",
   "auth.busy": "...",
   "auth.forgotPassword": "Forgot your password?",
 
@@ -272,15 +269,9 @@ export const en = {
   "verifyToast.dismiss": "Dismiss",
 
   // ─── Settings modal ───────────────────────────────────────────────────────
-  "settings.title": "Settings",
-  "settings.close": "Close settings",
   "settings.loading": "Loading...",
   "settings.save": "Save preferences",
   "settings.saveFailed": "Failed to save preferences. Please try again.",
-  "settings.discardTitle": "Discard unsaved pantry staples",
-  "settings.discardBody": "You have unsaved pantry staples. Discard them?",
-  "settings.discardConfirm": "Discard & close",
-  "settings.discardCancel": "Keep editing",
   "settings.emailAddress": "Email address",
   "settings.changeEmail": "Change",
   "settings.changeEmailHintLabel": "What changing your email does",
@@ -288,6 +279,39 @@ export const en = {
     "Until you confirm the new address, new plans, recipes and scans are paused. Your other devices are also signed out.",
   "settings.changePassword": "Change password",
   "settings.yourData": "Your data",
+  // Settings screen (boards P-Settings, D-Settings).
+  "settings.saved": "Preferences saved.",
+  "settings.logoutDiscardTitle": "Log out without saving?",
+  "settings.logoutDiscardBody": "You have unsaved changes in Settings. Logging out discards them.",
+  "settings.logoutDiscardConfirm": "Discard and log out",
+  "settings.logoutDiscardCancel": "Keep editing",
+  "settings.back": "Back",
+  "settings.backToIndex": "Back to settings",
+  "settings.sections": "Settings sections",
+  "settings.group.cooking": "Cooking and household",
+  "settings.group.account": "Account",
+  "settings.group.app": "App",
+  "settings.section.preferences": "Preferences",
+  "settings.section.health": "Health data",
+  "settings.section.account": "Account",
+  "settings.section.feedback": "Feedback",
+  "settings.section.language": "App language",
+  "settings.preferencesText": "Mealbot uses these to make your meals and to show the fridge and the shopping list.",
+  "settings.summary.pantry_one": "{count} item",
+  "settings.summary.pantry_other": "{count} items",
+  "settings.summary.household_one": "{count} member",
+  "settings.summary.household_other": "{count} members",
+  "settings.summary.healthOn": "Consent given {date}",
+  "settings.summary.healthGiven": "Consent given",
+  "settings.summary.healthNone": "No consent given",
+  "settings.summary.healthRenew": "Consent needs renewing",
+  "settings.summary.data": "Download your data, delete your account",
+  "settings.summary.feedback": "€1 off for each accepted report, up to €3 a month",
+  "staples.remove": "Remove {name}",
+  "staples.loadFailed": "Couldn't load your staples: {message}",
+  "prefs.groupRecipes": "Recipes",
+  "prefs.groupFridge": "Fridge and shopping",
+  "prefs.groupPlan": "Meal plan",
   "eaters.title": "Who's eating",
   "eaters.hintLabel": "How meals for a shared household are cooked",
   "eaters.hint":
@@ -307,7 +331,6 @@ export const en = {
   "eaters.needsConsent":
     "{email} hasn't confirmed consent to use their diets and allergies. Untick them to cook without them, or ask them to confirm it in Settings.",
   "household.title": "Household",
-  "household.hintLabel": "What a shared household does",
   "household.hint":
     "Everyone in a household shares one fridge, pantry staples, plans and cookbook, and sees each other's saved diets and allergies. Each of you keeps your own account and subscription.",
   "household.members": "Members",
@@ -355,7 +378,6 @@ export const en = {
   "household.profileRemoving": "Removing…",
   "household.profileFailed": "Couldn't save your diets and allergies. Please try again.",
   "household.profileLoadFailed": "Couldn't load your saved diets and allergies.",
-  "settings.healthConsent.title": "Diets and allergies",
   "settings.healthConsent.givenOn":
     "On {date} you consented to Mealbot processing your diets, allergies and ingredients to avoid.",
   "settings.healthConsent.given":
@@ -376,7 +398,6 @@ export const en = {
     "You've requested this a few times already. Please try again later.",
   "settings.deleteAccount": "Delete my account",
   "settings.sendFeedback": "💬 Send feedback",
-  "settings.feedbackHintLabel": "How feedback credit works",
   "settings.feedbackHintText":
     "Earn €1 off for every accepted bug report or feature request — up to €3/month. It shows up as a “Feedback reward” credit on your next invoice, so you'll need to be on the monthly plan (subscribed or on a free trial) to receive it — annual plans are already discounted.",
 
@@ -441,7 +462,6 @@ export const en = {
   "prefs.needToUseEnabledHint":
     "If off, the need-to-use flag is hidden everywhere in the fridge and no longer prioritized when generating meal plans. Turn it back on any time — nothing is lost.",
 
-  "prefs.foodWaste": "Food waste",
   "prefs.wasteTracking": "Ask where food went",
   // Names BOTH surfaces. The preference gates the finish-plan review entirely,
   // not just its logging, so a hint describing only the fridge dialog would

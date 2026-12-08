@@ -29,6 +29,7 @@
 }
 
 .primary:disabled,
+.primary[aria-disabled="true"],
 .secondary:disabled {
   opacity: 0.5;
   cursor: not-allowed;

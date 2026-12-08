@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { useI18n } from "../../i18n";
 import type { TranslationKey } from "../../i18n";
 import { isActive, navigate, type View } from "../../navigation/view";
@@ -124,8 +124,33 @@ function AdminButton({ onOpenAdmin }: { onOpenAdmin: () => void }) {
 }
 
 /** Phone: wordmark, and the way to the account screen. */
-export function TopBar({ view, onOpenAdmin }: { view: View; onOpenAdmin?: () => void }) {
+export function TopBar({
+  view,
+  onOpenAdmin,
+  focusAccount = false,
+}: {
+  view: View;
+  onOpenAdmin?: () => void;
+  /** Back from Settings, which hid this bar: the focus returns to its opener. */
+  focusAccount?: boolean;
+}) {
   const { t } = useI18n();
+  const accountButton = useRef<HTMLButtonElement>(null);
+  // Only when the focus was lost with Settings. Settings stays mounted and is
+  // only hidden, so its Back button still holds the focus when this runs: the
+  // browser drops it to the body later, or never. Inside a hidden screen counts
+  // as lost. The prop stays true while the screen does, and a remount (a
+  // rotation across the phone breakpoint) must not pull the focus out of a
+  // field being typed in.
+  useEffect(() => {
+    const active = document.activeElement;
+    if (
+      focusAccount &&
+      (active === null || active === document.body || active.closest("[hidden]") !== null)
+    ) {
+      accountButton.current?.focus({ preventScroll: true });
+    }
+  }, [focusAccount]);
   return (
     <header
       style={{
@@ -142,6 +167,7 @@ export function TopBar({ view, onOpenAdmin }: { view: View; onOpenAdmin?: () => 
       <div style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
         {onOpenAdmin && <AdminButton onOpenAdmin={onOpenAdmin} />}
         <button
+          ref={accountButton}
           type="button"
           aria-label={t("nav.account")}
           aria-current={view === "account" ? "page" : undefined}

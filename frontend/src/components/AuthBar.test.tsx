@@ -5,7 +5,6 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthBar } from './AuthBar';
 import { AuthProvider } from '../contexts/AuthContext';
-import { usePreferencesStore, DEFAULT_PREFERENCES } from '../store/usePreferencesStore';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import type { ReactNode } from 'react';
 
@@ -132,113 +131,6 @@ describe('AuthBar', () => {
     await waitFor(() => {
       expect(localStorage.getItem('mealbot_user_id')).toBe('1');
     });
-  });
-
-  it('shows email and logout when logged in (localStorage hint)', () => {
-    localStorage.setItem('mealbot_user_id', '1');
-    localStorage.setItem('mealbot_user_email', 'user@test.com');
-
-    render(<AuthBar />, { wrapper: createWrapper() });
-
-    expect(screen.getByText('Welcome')).toBeInTheDocument();
-    expect(screen.getByText(/user@test.com/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /logout/i })).toBeInTheDocument();
-  });
-
-  it('explains the language picker once logged in, from outside its label', async () => {
-    localStorage.setItem('mealbot_user_id', '1');
-    localStorage.setItem('mealbot_user_email', 'user@test.com');
-    const user = userEvent.setup();
-    render(<AuthBar />, { wrapper: createWrapper() });
-
-    // The picker's <label> still names only its <select>.
-    expect(screen.getByRole('combobox', { name: 'Language' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'About the language picker' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent(
-      /in this browser only\. Plans and recipes are written in the Language chosen in Settings/i,
-    );
-  });
-
-  it('shows no language hint when logged out (it points at Settings, not reachable yet)', () => {
-    render(<AuthBar />, { wrapper: createWrapper() });
-    expect(screen.getByRole('combobox', { name: 'Language' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'About the language picker' })).not.toBeInTheDocument();
-  });
-
-  it('logout clears state', async () => {
-    localStorage.setItem('mealbot_user_id', '1');
-    localStorage.setItem('mealbot_user_email', 'user@test.com');
-
-    mockedAuthFetch.mockImplementation((url: string) => {
-      if (url === '/config') return Promise.resolve(okEmpty());
-      if (url === '/users') return Promise.resolve(okEmpty());
-      if (url === '/auth/logout') {
-        return Promise.resolve({ ok: true, status: 204 } as unknown as Response);
-      }
-      return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
-    });
-
-    const user = userEvent.setup();
-    render(<AuthBar />, { wrapper: createWrapper() });
-
-    await user.click(screen.getByRole('button', { name: /logout/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText('Login')).toBeInTheDocument();
-    });
-    expect(localStorage.getItem('mealbot_user_id')).toBeNull();
-  });
-
-  it('logout POSTs to /auth/logout for server-side session revocation', async () => {
-    localStorage.setItem('mealbot_user_id', '1');
-    localStorage.setItem('mealbot_user_email', 'user@test.com');
-
-    mockedAuthFetch.mockImplementation((url: string) => {
-      if (url === '/config') return Promise.resolve(okEmpty());
-      if (url === '/users') return Promise.resolve(okEmpty());
-      if (url === '/auth/logout') {
-        return Promise.resolve({ ok: true, status: 204 } as unknown as Response);
-      }
-      return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
-    });
-
-    const user = userEvent.setup();
-    render(<AuthBar />, { wrapper: createWrapper() });
-
-    await user.click(screen.getByRole('button', { name: /logout/i }));
-
-    const logoutCalls = mockedAuthFetch.mock.calls.filter(
-      (c) => c[0] === '/auth/logout',
-    );
-    expect(logoutCalls).toHaveLength(1);
-    expect(logoutCalls[0][1]).toMatchObject({ method: 'POST' });
-    await waitFor(() => {
-      expect(localStorage.getItem('mealbot_user_id')).toBeNull();
-    });
-  });
-
-  it('logout still clears local state when server revocation call fails', async () => {
-    localStorage.setItem('mealbot_user_id', '1');
-    localStorage.setItem('mealbot_user_email', 'user@test.com');
-
-    mockedAuthFetch.mockImplementation((url: string) => {
-      if (url === '/config') return Promise.resolve(okEmpty());
-      if (url === '/users') return Promise.resolve(okEmpty());
-      if (url === '/auth/logout') {
-        return Promise.reject(new Error('network down'));
-      }
-      return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
-    });
-
-    const user = userEvent.setup();
-    render(<AuthBar />, { wrapper: createWrapper() });
-
-    await user.click(screen.getByRole('button', { name: /logout/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText('Login')).toBeInTheDocument();
-    });
-    expect(localStorage.getItem('mealbot_user_id')).toBeNull();
   });
 
   it('hides Register button when registration_enabled=false', async () => {
@@ -730,45 +622,6 @@ describe('AuthBar', () => {
     const banner = await screen.findByRole('alert');
     expect(banner.textContent).toBe('Demo unavailable. Please try again.');
     expect(alertSpy).not.toHaveBeenCalled();
-  });
-
-  it('logout clears query cache and resets persisted preferences (cross-account leak guard)', async () => {
-    localStorage.setItem('mealbot_user_id', '1');
-    localStorage.setItem('mealbot_user_email', 'user-a@test.com');
-
-    mockedAuthFetch.mockImplementation((url: string) => {
-      if (url === '/config') return Promise.resolve(okEmpty());
-      if (url === '/users') return Promise.resolve(okEmpty());
-      if (url === '/auth/logout') {
-        return Promise.resolve({ ok: true, status: 204 } as unknown as Response);
-      }
-      return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
-    });
-
-    usePreferencesStore.getState().toggleDietType('vegan');
-    usePreferencesStore.getState().setTastePreferences('private taste notes');
-    usePreferencesStore.getState().setAvoidIngredients('peanuts');
-
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-    });
-    queryClient.setQueryData(['planList', 1], [{ id: 99, label: 'A secret plan' }]);
-    expect(queryClient.getQueryData(['planList', 1])).toBeDefined();
-
-    const user = userEvent.setup();
-    render(<AuthBar />, { wrapper: createWrapper(queryClient) });
-
-    await user.click(screen.getByRole('button', { name: /logout/i }));
-
-    await waitFor(() => {
-      const prefs = usePreferencesStore.getState();
-      expect(prefs.dietTypes).toEqual(DEFAULT_PREFERENCES.dietTypes);
-    });
-    const prefs = usePreferencesStore.getState();
-    expect(prefs.tastePreferences).toBe(DEFAULT_PREFERENCES.tastePreferences);
-    expect(prefs.avoidIngredients).toBe(DEFAULT_PREFERENCES.avoidIngredients);
-    expect(localStorage.getItem('mealbot-preferences')).toBeNull();
-    expect(queryClient.getQueryData(['planList', 1])).toBeUndefined();
   });
 
   it('re-translates a standing error when the language changes', async () => {
