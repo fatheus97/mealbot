@@ -3,6 +3,7 @@ import { act, render, screen, fireEvent, waitFor, within } from "@testing-librar
 import { navigate } from "./navigation/view";
 import { setMobileViewport, setWideViewport } from "./test/media";
 import type { ReactNode } from "react";
+import userEvent from "@testing-library/user-event";
 
 // Control the auth state directly (no full provider); reassigned per test.
 let mockAuth: {
@@ -231,6 +232,27 @@ describe("MainLayout on a wide computer", () => {
     expect(screen.getByText("PLANNER:plan:none")).toBeVisible();
   });
 
+  it("opens the tab order with skip links to the screen and to the panel", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.tab();
+    expect(screen.getByRole("link", { name: "Skip to main content" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    const main = screen.getByRole("main");
+    expect(main).toHaveFocus();
+    // No #hash in the address: the app routes on the path.
+    expect(window.location.pathname).toBe("/app");
+    expect(window.location.hash).toBe("");
+    // The tabindex lasts only for the jump, or a click on empty space would
+    // take the focus.
+    await user.tab();
+    expect(main).not.toHaveAttribute("tabindex");
+
+    await user.click(screen.getByRole("link", { name: "Skip to fridge and shopping" }));
+    expect(panel()).toHaveFocus();
+    expect(window.location.hash).toBe("");
+  });
+
   it("a fridge or shopping URL shows Today in the middle and turns the panel to it", () => {
     window.history.replaceState(null, "", "/app/shopping");
     render(<App />);
@@ -265,6 +287,8 @@ describe("MainLayout on a wide computer", () => {
     window.history.replaceState(null, "", "/app/fridge/scan");
     render(<App />);
     expect(panel()).not.toBeVisible();
+    // A link to a hidden panel would go nowhere.
+    expect(screen.queryByRole("link", { name: "Skip to fridge and shopping" })).toBeNull();
     const fridge = within(panel()).getByText("FRIDGE");
     act(() => navigate("fridge"));
     expect(panel()).toBeVisible();
@@ -276,8 +300,10 @@ describe("MainLayout on a wide computer", () => {
     act(() => navigate("fridgeItem"));
     expect(panel()).toBeVisible();
     expect(panel()).toHaveAttribute("inert");
+    expect(screen.queryByRole("link", { name: "Skip to fridge and shopping" })).toBeNull();
     act(() => navigate("today"));
     expect(panel()).not.toHaveAttribute("inert");
+    expect(screen.getByRole("link", { name: "Skip to fridge and shopping" })).toBeInTheDocument();
   });
 
   it("a window narrowing past the breakpoint takes the lists back into the screens, remounting no screen", () => {
@@ -299,6 +325,10 @@ describe("MainLayout screens", () => {
 
   it("opens on Today: the planner shows the open plan, the other screens are hidden", () => {
     render(<App />);
+    // Without the right panel only the link to the screen opens the tab order.
+    expect(screen.getAllByRole("link", { name: /^Skip to/ }).map((link) => link.textContent)).toEqual([
+      "Skip to main content",
+    ]);
     expect(visible("PLANNER:plan:none")).toBeVisible();
     expect(screen.getByText("FRIDGE")).not.toBeVisible();
     expect(screen.getByText("OPEN_PLAN_7")).not.toBeVisible();
