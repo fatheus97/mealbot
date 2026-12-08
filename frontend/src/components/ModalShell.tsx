@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useView } from "../navigation/view";
+import { lockPageScroll } from "../utils/pageScrollLock";
 
 interface ModalShellProps {
   /** Dismiss handler — fired on a backdrop click (and on Escape when
@@ -33,7 +34,8 @@ interface ModalShellProps {
    */
   busy?: boolean;
   /**
-   * Freeze background scroll while open (save + restore `body.overflow`).
+   * Freeze background scroll while open (the shared count in
+   * utils/pageScrollLock, so overlapping dialogs give it back only once).
    * Defaults true — a full-screen mobile modal with the page scrolling behind
    * it is a bug. Opt out if the consumer already manages this itself.
    */
@@ -99,11 +101,7 @@ export function ModalShell({
 
   useEffect(() => {
     if (!lockBodyScroll || ref.current?.closest("[hidden]")) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previous;
-    };
+    return lockPageScroll();
   }, [lockBodyScroll, view]);
 
   return (

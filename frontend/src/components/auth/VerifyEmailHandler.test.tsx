@@ -37,8 +37,11 @@ describe("VerifyEmailHandler", () => {
   it("renders nothing when there is no verify_token", () => {
     mockAuth();
     const spy = vi.spyOn(api, "verifyEmail");
-    const { container } = renderWithProviders(<VerifyEmailHandler />);
-    expect(container).toBeEmptyDOMElement();
+    renderWithProviders(<VerifyEmailHandler />);
+    // The toast is drawn on <body>, so the render container would be empty
+    // even with one up: ask the page.
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(spy).not.toHaveBeenCalled();
   });
 
@@ -199,6 +202,21 @@ describe("VerifyEmailHandler", () => {
     // ui's, beats the skin's colour (an ink border, seen in the browser).
     expect(css).toMatch(/\.toast\s*\{[^}]*border-style:\s*solid;/);
     expect(css).not.toMatch(/\.toast\s*\{[^}]*\bborder:/);
+  });
+
+  // The first-run dialog marks the app root inert while it is open, and a
+  // confirmation link opened in a new tab before onboarding is done lands
+  // right under it. Inert, the toast's x would do nothing and no screen
+  // reader would hear it.
+  it("stays usable while the first-run dialog makes the app inert", async () => {
+    mockAuth();
+    vi.spyOn(api, "verifyEmail").mockResolvedValue(undefined);
+    setUrl("?verify_token=abc");
+
+    const { container } = renderWithProviders(<VerifyEmailHandler />);
+    const toast = await screen.findByRole("status");
+    container.setAttribute("inert", "");
+    expect(toast.closest("[inert]")).toBeNull();
   });
 
   it("wears the good banner skin for a confirmed address", async () => {
