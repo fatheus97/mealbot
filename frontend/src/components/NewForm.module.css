@@ -1,12 +1,52 @@
 /* Nové, the Cook now and Plan forms (boards P-New-CookNow, P-New-Plan, D-New).
    Colours only through tokens. The pieces shared with Settings (diet chips, the
-   ingredient chip field, the consent box, the per-day editor) keep their own
-   look until Settings moves (docs/visual-remake-build.md, step 10). */
+   ingredient chip field, the consent box, the per-day editor) carry their own
+   modules. */
 
 .screen {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+/* "Customise each day": one card per day, a header that opens its layout. */
+.days {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 12px;
+}
+
+.dayCard {
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.dayToggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dayMeta {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--fg-muted);
+}
+
+.dayEditor {
+  padding-bottom: 12px;
 }
 
 /* Title and the mode switch: one row on a desktop, stacked on a phone. */

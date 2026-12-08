@@ -29,6 +29,7 @@ import { PantryStaples } from "./PantryStaples";
 import { PreferencesForm, type PreferencesFormValues } from "./PreferencesForm";
 import ui from "../theme/ui.module.css";
 import styles from "./Settings.module.css";
+import { comparableText } from "../utils/comparableText";
 
 type Group = "cooking" | "account" | "app";
 
@@ -47,9 +48,6 @@ const GROUPS: [Group, TranslationKey][] = [
   ["account", "settings.group.account"],
   ["app", "settings.group.app"],
 ];
-
-/** The form's values with their keys in one order, so two copies compare as text. */
-const canonical = (values: PreferencesFormValues) => JSON.stringify(values, Object.keys(values).sort());
 
 const UNIT_LABELS: Record<MeasurementSystem, TranslationKey> = {
   metric: "prefs.unitsMetric",
@@ -134,7 +132,7 @@ export function Settings() {
   const handleSubmit = async (values: PreferencesFormValues) => {
     setSaveError(null);
     setSaved(false);
-    setOwnSave(canonical(values));
+    setOwnSave(comparableText(values));
     editedDuringSave.current = false;
     try {
       await mutation.mutateAsync({
@@ -168,7 +166,7 @@ export function Settings() {
   // server's values whenever they change from elsewhere (another device, a
   // refetch on focus), so an untouched copy never saves stale values over
   // them. Its own save coming back is not such a change.
-  const initialText = initial ? canonical(initial) : null;
+  const initialText = initial ? comparableText(initial) : null;
   const [form, setForm] = useState({ base: initialText, version: 0 });
   if (initialText !== form.base) {
     const own = initialText === ownSave;

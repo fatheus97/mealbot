@@ -1,11 +1,10 @@
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { HealthConsentStaleError } from "../api";
 import { useI18n } from "../i18n";
 import { Trans } from "../i18n/Trans";
 import { legalHref } from "../i18n/localeFormat";
-import { usePrefersDark } from "../hooks/usePrefersDark";
-import { MUTED_PAGE_TEXT, PAGE_TEXT } from "../constants/theme";
+import styles from "./HealthConsentCheckbox.module.css";
 
 /**
  * Explicit consent (GDPR Art. 9(2)(a)) to process the diets, allergens and
@@ -18,9 +17,7 @@ import { MUTED_PAGE_TEXT, PAGE_TEXT } from "../constants/theme";
  * turns true; the server refuses such a request anyway (403), so this is the
  * proactive surface and the 403 the backstop. Withdrawing lives in Settings.
  *
- * THEME: sits on the adaptive page background (the planner and Cook Now
- * forms), so the text inherits the adaptive colour and the link only adds an
- * underline; the one coloured line, the error, picks its colour per scheme.
+ * Its look is HealthConsentCheckbox.module.css, token colours only.
  */
 export function HealthConsentCheckbox({ active, id = "health-consent" }: {
   /** Whether the form currently carries diets, allergens or ingredients to avoid. */
@@ -30,7 +27,6 @@ export function HealthConsentCheckbox({ active, id = "health-consent" }: {
 }) {
   const { t, locale } = useI18n();
   const { healthConsent, grantHealthConsent } = useAuth();
-  const scheme = usePrefersDark() ? "dark" : "light";
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,8 +46,8 @@ export function HealthConsentCheckbox({ active, id = "health-consent" }: {
   };
 
   return (
-    <div style={wrap}>
-      <label htmlFor={id} style={row}>
+    <div className={styles.wrap}>
+      <label htmlFor={id} className={styles.row}>
         <input
           id={id}
           type="checkbox"
@@ -60,14 +56,14 @@ export function HealthConsentCheckbox({ active, id = "health-consent" }: {
           checked={saving}
           disabled={saving}
           onChange={(e) => void handleChange(e.target.checked)}
-          style={{ marginTop: 3, flexShrink: 0 }}
+          className={styles.box}
         />
         <span>
           <Trans
             k="healthConsent.label"
             nodes={{
               privacy: (
-                <a href={legalHref(locale, "privacy")} target="_blank" rel="noopener noreferrer" style={link}>
+                <a href={legalHref(locale, "privacy")} target="_blank" rel="noopener noreferrer" className={styles.link}>
                   {t("healthConsent.privacyLink")}
                 </a>
               ),
@@ -75,30 +71,12 @@ export function HealthConsentCheckbox({ active, id = "health-consent" }: {
           />
         </span>
       </label>
-      <p style={{ ...MUTED_PAGE_TEXT, fontSize: 12, margin: "0.35rem 0 0 1.6rem" }}>
-        {t("healthConsent.note")}
-      </p>
+      <p className={styles.note}>{t("healthConsent.note")}</p>
       {error && (
-        <p
-          role="alert"
-          style={{ color: PAGE_TEXT.error[scheme], fontSize: 13, margin: "0.35rem 0 0 1.6rem" }}
-        >
+        <p role="alert" className={styles.error}>
           {error}
         </p>
       )}
     </div>
   );
 }
-
-const wrap: CSSProperties = { margin: "0 0 0.75rem", maxWidth: 640 };
-
-const row: CSSProperties = {
-  display: "flex",
-  alignItems: "flex-start",
-  gap: "0.5rem",
-  fontSize: 14,
-  lineHeight: 1.45,
-  cursor: "pointer",
-};
-
-const link: CSSProperties = { color: "inherit", textDecoration: "underline" };

@@ -163,16 +163,16 @@ export function PantryStaples({
       )}
 
       {items.length > 0 ? (
-        <div className={styles.chips}>
+        <div className={ui.chips}>
           {items.map((name, i) => (
-            <span key={`${name}-${i}`} className={styles.chip}>
+            <span key={`${name}-${i}`} className={ui.chip}>
               {name}
               <button
                 type="button"
                 aria-label={t("staples.remove", { name })}
                 disabled={updateStaples.isPending}
                 onClick={() => removeStaple(i)}
-                className={styles.chipRemove}
+                className={ui.chipRemove}
               >
                 {"×"}
               </button>

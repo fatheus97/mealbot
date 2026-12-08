@@ -1,0 +1,45 @@
+/* The health-data consent box above Generate and in Household. Colours only
+   through tokens, so it follows the scheme on the ground or on a panel. */
+
+.wrap {
+  max-width: 640px;
+  margin: 0 0 12px;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.box {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+.link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.note,
+.error {
+  margin: 6px 0 0 30px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.note {
+  color: var(--fg-muted);
+}
+
+.error {
+  color: var(--accent-text);
+}

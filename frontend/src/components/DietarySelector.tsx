@@ -1,20 +1,16 @@
-import type { CSSProperties } from "react";
 import { InfoHint } from "./InfoHint";
 
 import { ALLERGENS, DIET_TYPES } from "../constants/dietary";
 import { useI18n } from "../i18n";
 import type { Allergen, DietType } from "../constants/dietary";
+import ui from "../theme/ui.module.css";
+import styles from "./DietarySelector.module.css";
 
 // Controlled multi-select for combinable diets + structured allergens (dietary
 // differentiator slice 5). Reusable by both the Plan-Ahead form (store-backed
 // state) and the Cook-Now form (local state) — it owns no state, only renders.
-//
-// Theme-safety (see .claude/rules/frontend.md — the recurring white-on-white
-// bug): an UNSELECTED chip uses a transparent background + a visible border and
-// leaves its text to the page's adaptive default `color: inherit`, so it stays
-// legible in both light and dark. A SELECTED chip sets an explicit accent
-// background AND an explicit white text colour together. Both states carry a
-// 1px border so toggling never shifts layout (no CLS).
+// Its look is DietarySelector.module.css: token colours only, so it follows
+// the scheme on whatever surface holds it.
 
 interface Props {
   dietTypes: DietType[];
@@ -27,55 +23,19 @@ interface Props {
   disclaimer?: boolean;
 }
 
-const sectionLabel: CSSProperties = {
-  fontWeight: 600,
-  fontSize: "0.85rem",
-  marginBottom: "0.35rem",
-};
-
-const chipRow: CSSProperties = {
-  display: "flex",
-  flexWrap: "wrap",
-  gap: "0.4rem",
-};
-
-const chipBase: CSSProperties = {
-  padding: "0.3rem 0.7rem",
-  fontSize: "0.8rem",
-  lineHeight: 1.2,
-  borderRadius: 999,
-  fontFamily: "inherit",
-  userSelect: "none",
-};
-
 function Chip({
   label,
   selected,
-  accent,
   onClick,
   disabled,
 }: {
   label: string;
   selected: boolean;
-  accent: string;
   onClick: () => void;
   disabled?: boolean;
 }) {
-  const style: CSSProperties = selected
-    ? { ...chipBase, background: accent, color: "#fff", border: `1px solid ${accent}` }
-    : { ...chipBase, background: "transparent", color: "inherit", border: "1px solid #cbd5e1" };
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-pressed={selected}
-      style={{
-        ...style,
-        cursor: disabled ? "not-allowed" : "pointer",
-        opacity: disabled ? 0.55 : 1,
-      }}
-    >
+    <button type="button" onClick={onClick} disabled={disabled} aria-pressed={selected} className={styles.chip}>
       {label}
     </button>
   );
@@ -91,16 +51,15 @@ export function DietarySelector({
 }: Props) {
   const { t } = useI18n();
   return (
-    <div style={{ display: "grid", gap: "0.75rem" }}>
-      <div>
-        <div style={sectionLabel}>{t("diet.sectionDiets")}</div>
-        <div style={chipRow}>
+    <div className={styles.groups}>
+      <div className={styles.group}>
+        <div className={ui.eyebrow}>{t("diet.sectionDiets")}</div>
+        <div className={styles.chips}>
           {DIET_TYPES.map((d) => (
             <Chip
               key={d}
               label={t(`diet.${d}` as const)}
               selected={dietTypes.includes(d)}
-              accent="#2563eb"
               onClick={() => onToggleDiet(d)}
               disabled={disabled}
             />
@@ -108,16 +67,15 @@ export function DietarySelector({
         </div>
       </div>
 
-      <div>
-        <div style={sectionLabel}>{t("diet.sectionAllergies")}</div>
-        <div style={chipRow}>
+      <div className={styles.group}>
+        <div className={ui.eyebrow}>{t("diet.sectionAllergies")}</div>
+        <div className={styles.chips}>
           {ALLERGENS.map((a) => {
             const chip = (
               <Chip
                 key={a}
                 label={t(`allergen.${a}` as const)}
                 selected={allergens.includes(a)}
-                accent="#b91c1c"
                 onClick={() => onToggleAllergen(a)}
                 disabled={disabled}
               />
@@ -135,10 +93,7 @@ export function DietarySelector({
             // a conditional line, so selecting it shifts no layout.
             if (a !== "sulphites") return chip;
             return (
-              <span
-                key={a}
-                style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem" }}
-              >
+              <span key={a} className={styles.withHint}>
                 {chip}
                 <InfoHint
                   label={t("diet.sulphiteHintLabel")}
@@ -151,9 +106,7 @@ export function DietarySelector({
         {/* Transparency, never a guarantee — mirrors the backend liability rule
             (docs/dietary-reference.md Part 4). Never say "safe". */}
         {disclaimer && (
-          <div style={{ fontSize: "0.72rem", opacity: 0.75, marginTop: "0.35rem" }}>
-            {t("diet.screeningDisclaimer")}
-          </div>
+          <p className={styles.disclaimer}>{t("diet.screeningDisclaimer")}</p>
         )}
       </div>
     </div>

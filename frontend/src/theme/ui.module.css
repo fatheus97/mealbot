@@ -194,6 +194,43 @@
   white-space: nowrap;
 }
 
+/* Removable chip: primarySoft, the name, and a x that is its own 44px target
+   (pantry staples, the ingredient chip field). */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-left: 12px;
+  border-radius: var(--radius);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.chipRemove {
+  width: 40px;
+  height: 44px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary-text);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.chipRemove:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Text for screen readers only. */
 .srOnly {
   position: absolute;

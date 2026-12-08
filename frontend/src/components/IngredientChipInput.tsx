@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { useI18n } from "../i18n";
-import { MUTED_PAGE_TEXT } from "../constants/theme";
+import ui from "../theme/ui.module.css";
+import styles from "./IngredientChipInput.module.css";
 
 interface IngredientChipInputProps {
   values: string[];
@@ -116,35 +117,10 @@ export function IngredientChipInput({
   };
 
   return (
-    <div style={{ position: "relative", width: "100%", marginTop: "0.25rem" }}>
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          gap: "0.25rem",
-          padding: "0.25rem 0.5rem",
-          border: "1px solid #ccc",
-          borderRadius: "4px",
-          minHeight: "2rem",
-          backgroundColor: "white",
-        }}
-        onClick={() => inputRef.current?.focus()}
-      >
+    <div className={styles.wrap}>
+      <div className={styles.frame} onClick={() => inputRef.current?.focus()}>
         {values.map((chip, idx) => (
-          <span
-            key={`${chip}-${idx}`}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "0.25rem",
-              padding: "0.15rem 0.5rem",
-              backgroundColor: "#dbeafe",
-              color: "#1e3a8a",
-              borderRadius: "12px",
-              fontSize: "0.85rem",
-            }}
-          >
+          <span key={`${chip}-${idx}`} className={ui.chip}>
             {chip}
             <button
               type="button"
@@ -153,15 +129,7 @@ export function IngredientChipInput({
                 removeChip(idx);
               }}
               aria-label={t("chips.remove", { chip })}
-              style={{
-                background: "none",
-                border: "none",
-                color: "#1e3a8a",
-                cursor: "pointer",
-                padding: 0,
-                fontSize: "0.9rem",
-                lineHeight: 1,
-              }}
+              className={ui.chipRemove}
             >
               ×
             </button>
@@ -178,41 +146,16 @@ export function IngredientChipInput({
           // Delay blur so suggestion onMouseDown can fire first.
           onBlur={() => setTimeout(() => setIsFocused(false), 120)}
           placeholder={values.length === 0 ? placeholder : ""}
-          style={{
-            flex: 1,
-            minWidth: "8rem",
-            border: "none",
-            // No `outline: "none"`: the frame above never shows focus, so the
-            // browser ring on this field is the only keyboard focus indicator.
-            padding: "0.15rem",
-            fontSize: "0.9rem",
-            backgroundColor: "transparent",
-            color: "#111",
-          }}
+          className={styles.input}
         />
       </div>
 
       {maxItems !== undefined && (
-        // ALWAYS rendered once maxItems is set — never `{isFull && …}`. This sits
-        // directly above other form controls, so mounting it on demand would push
-        // them down mid-interaction (the CLS trap in .claude/rules/frontend.md).
-        // No explicit `color`: it sits on the adaptive page background, so it
-        // inherits the browser's default text colour and stays legible in BOTH
-        // schemes. Do not hardcode one here.
-        <div
-          aria-live="polite"
-          style={{
-            // MUTED_PAGE_TEXT is `inherit` + 0.75 opacity, so it dims the
-            // adaptive default rather than picking a grey that could invert when
-            // the scheme flips. At the limit the message matters, so it goes
-            // full-strength instead.
-            ...(isFull ? {} : MUTED_PAGE_TEXT),
-            marginTop: "0.2rem",
-            fontSize: "0.75rem",
-            textAlign: "right",
-            fontWeight: isFull ? 600 : 400,
-          }}
-        >
+        // ALWAYS rendered once maxItems is set, never `{isFull && ...}`. This
+        // sits directly above other form controls, so mounting it on demand
+        // would push them down mid-interaction (the CLS trap in
+        // .claude/rules/frontend.md).
+        <div aria-live="polite" className={isFull ? `${styles.count} ${styles.full}` : styles.count}>
           {isFull
             ? t("chips.limitReached", { max: String(maxItems) })
             : t("chips.count", { count: String(values.length), max: String(maxItems) })}
@@ -220,25 +163,7 @@ export function IngredientChipInput({
       )}
 
       {showSuggestions && (
-        <ul
-          role="listbox"
-          style={{
-            position: "absolute",
-            top: "100%",
-            left: 0,
-            right: 0,
-            zIndex: 10,
-            margin: 0,
-            padding: 0,
-            listStyle: "none",
-            backgroundColor: "white",
-            border: "1px solid #ccc",
-            borderRadius: "4px",
-            maxHeight: "14rem",
-            overflowY: "auto",
-            boxShadow: "0 2px 6px rgba(0,0,0,0.1)",
-          }}
-        >
+        <ul role="listbox" className={styles.suggestions}>
           {filteredSuggestions.map((s) => (
             <li
               key={s}
@@ -250,18 +175,7 @@ export function IngredientChipInput({
                 e.preventDefault();
                 commitChip(s);
               }}
-              style={{
-                padding: "0.35rem 0.6rem",
-                cursor: "pointer",
-                fontSize: "0.85rem",
-                color: "#111",
-              }}
-              onMouseEnter={(e) => {
-                (e.currentTarget as HTMLLIElement).style.backgroundColor = "#f1f5f9";
-              }}
-              onMouseLeave={(e) => {
-                (e.currentTarget as HTMLLIElement).style.backgroundColor = "transparent";
-              }}
+              className={styles.option}
             >
               {s}
             </li>
