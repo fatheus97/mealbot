@@ -1123,11 +1123,12 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "plans.menu": "Možnosti jídelníčku {title}",
 
   // ─── Plan calendar ────────────────────────────────────────────────────────
-  "calendar.title": "Kalendář jídelníčků",
   "calendar.previousMonth": "Předchozí měsíc",
   "calendar.nextMonth": "Další měsíc",
   "calendar.today": "Dnes",
-  "calendar.close": "Zavřít kalendář",
+  "calendar.legend": "Stav jídelníčku",
+  "calendar.start": "Začátek",
+  "calendar.reschedulePlan": "Přesunout jídelníček {id}",
   "calendar.plan": "Jídelníček",
   "calendar.planNumbered": "Jídelníček č. {id}",
   // {month} arrives in the LOCATIVE from monthLabelIn ("srpnu 2026"), so this
@@ -1136,7 +1137,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "calendar.emptyMonth": "V {month} nejsou naplánované žádné jídelníčky. Přiřaďte jídelníčku datum začátku a objeví se tady.",
   "calendar.loading": "Načítání…",
   "calendar.scheduled": "Naplánované jídelníčky",
-  "calendar.openPlan": "Otevřít →",
+  "calendar.openPlan": "Otevřít",
   "calendar.openingPlan": "Otevírám…",
   "calendar.rescheduleFailed": "Jídelníček se nepodařilo přeplánovat. Zkuste to prosím znovu.",
 

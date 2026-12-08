@@ -1,0 +1,299 @@
+/* The plan calendar (boards P-Calendar and D-Calendar), a section of Plans.
+   Colours only through tokens. A chip's status shows in its colour AND in the
+   legend's words (desktop) or the plan card's status tag (both), so colour is
+   never the only carrier. */
+
+.calendar {
+  max-width: 960px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.month {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.phone .month {
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.monthNav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.todayButton {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.muted {
+  margin: 0;
+  color: var(--fg-muted);
+}
+
+/* Legend: the four statuses, each a sample chip and its word. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--fg-muted);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  width: 18px;
+  height: 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+}
+
+.weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  margin-bottom: -10px;
+}
+
+.weekday {
+  padding: 0 4px 4px;
+  text-align: center;
+}
+
+/* 1px lines between the cells: the grid's own colour shows through its gaps. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  border: 1px solid var(--line);
+  background: var(--line);
+  color: var(--fg);
+}
+
+.cell {
+  min-height: 112px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--fg);
+}
+
+/* The days of the months either side: the ground instead of the surface and a
+   muted number. Never opacity, which would dim the chips (buttons) with it. */
+.outside {
+  background: var(--bg);
+  color: var(--fg-muted);
+}
+
+.today {
+  outline: 1px solid var(--line-strong);
+  outline-offset: -1px;
+}
+
+.date {
+  align-self: flex-end;
+  min-width: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.today .date {
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 700;
+}
+
+/* One chip per plan and day, its meals stacked in day order. */
+.chip {
+  width: 100%;
+  min-height: 24px;
+  display: flex;
+  flex-direction: column;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chip:disabled {
+  cursor: progress;
+}
+
+.meal {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A leftover: a glyph and italics only. The chip's colour already says the
+   plan's status, so a second colour on it would collide. */
+.leftover {
+  font-style: italic;
+  font-weight: 400;
+}
+
+/* Status looks, shared by the chips, the legend swatches and the status tag. */
+.planned {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.active {
+  border-color: var(--primary);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.cooked {
+  border-color: var(--primary-soft);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+.finished {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--fg-muted);
+  border-style: dashed;
+}
+
+.alert {
+  margin: 0;
+}
+
+/* The scheduled plans: open one, or move its start date. On a phone this list
+   is the whole calendar; a seven-column grid does not fit 375px. */
+.plans {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.planHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.status {
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.start {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+
+/* index.css floors phone fields at min-height 40px !important; a height wins. */
+.startInput {
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 14px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* "Open": the ink button of D-Calendar. */
+.open {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--fg);
+  border-radius: var(--radius);
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.open:disabled {
+  cursor: progress;
+}
+
+.days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.dayLabel {
+  margin-right: 8px;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
