@@ -143,14 +143,20 @@ export function TopBar({
   // as lost. The prop stays true while the screen does, and a remount (a
   // rotation across the phone breakpoint) must not pull the focus out of a
   // field being typed in.
+  // A frame later, not now: a question left open on Settings (ConfirmDialog,
+  // drawn on <body>) hides only after this commit, when its MutationObserver
+  // has seen the screen go, so its Cancel still looks focused and shown here.
+  // ponytail: one frame assumes that re-render lands first; it is queued
+  // before this runs, so a frame is ample.
   useEffect(() => {
-    const active = document.activeElement;
-    if (
-      focusAccount &&
-      (active === null || active === document.body || active.closest("[hidden]") !== null)
-    ) {
-      accountButton.current?.focus({ preventScroll: true });
-    }
+    if (!focusAccount) return;
+    const frame = requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (active === null || active === document.body || active.closest("[hidden]") !== null) {
+        accountButton.current?.focus({ preventScroll: true });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [focusAccount]);
   return (
     <header

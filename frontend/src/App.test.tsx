@@ -122,6 +122,9 @@ vi.mock("./components/admin/AdminDashboard", () => ({
 
 import App from "./App";
 
+/** The top bar puts the focus back a frame after the view changes. */
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
 beforeEach(() => {
   mockAuth = { userId: 1, isAdmin: false, onboardingCompleted: true, isDemo: false };
 });
@@ -308,7 +311,7 @@ describe("MainLayout screens", () => {
   });
 
   // Settings hid the top bar, and the account button with it.
-  it("gives the focus back to the account button on the way out of Settings", () => {
+  it("gives the focus back to the account button on the way out of Settings", async () => {
     setMobileViewport(true);
     render(<App />);
     // Not on load: nothing was left yet.
@@ -321,22 +324,54 @@ describe("MainLayout screens", () => {
 
     act(() => navigate("today"));
 
-    expect(screen.getByRole("button", { name: "Account and settings" })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Account and settings" })).toHaveFocus());
     // Only a way back from Settings moves it: not one from another sub-screen,
     // which also hides the bar.
     screen.getByRole("button", { name: "Account and settings" }).blur();
     act(() => navigate("scan"));
     expect(screen.queryByRole("button", { name: "Account and settings" })).not.toBeInTheDocument();
     act(() => navigate("today"));
+    await nextFrame();
     expect(screen.getByRole("button", { name: "Account and settings" })).not.toHaveFocus();
   });
 
-  it("does not pull the focus out of a field when the top bar comes back", () => {
+  // A question left open on Settings (log out with unsaved changes) is drawn
+  // on <body> and hides only after the screen does: ConfirmDialog learns it
+  // from a MutationObserver, after this bar's effect has run. The focus on its
+  // Cancel must come back to the account button too.
+  it("gives the focus back from a dialog that hides after Settings does", async () => {
+    setMobileViewport(true);
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Account and settings" }));
+    const settings = screen.getByText("SETTINGS");
+    const dialog = document.createElement("div");
+    const cancel = document.createElement("button");
+    cancel.textContent = "Cancel";
+    dialog.appendChild(cancel);
+    document.body.appendChild(dialog);
+    // Writes only a change, as React does: setting hidden to the value it
+    // already has still queues a record, and this observer would feed itself.
+    const observer = new MutationObserver(() => {
+      const hide = settings.closest("[hidden]") !== null;
+      if (dialog.hidden !== hide) dialog.hidden = hide;
+    });
+    observer.observe(document.body, { attributes: true, attributeFilter: ["hidden"], subtree: true });
+    cancel.focus();
+    try {
+      act(() => navigate("today"));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Account and settings" })).toHaveFocus());
+    } finally {
+      observer.disconnect();
+      dialog.remove();
+    }
+  });
+
+  it("does not pull the focus out of a field when the top bar comes back", async () => {
     setMobileViewport(true);
     const { rerender } = render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Account and settings" }));
     act(() => navigate("today"));
-    expect(screen.getByRole("button", { name: "Account and settings" })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Account and settings" })).toHaveFocus());
 
     // Typing somewhere, then a rotation past the phone breakpoint and back
     // remounts the bar while it still counts as just back from Settings.
@@ -347,6 +382,7 @@ describe("MainLayout screens", () => {
     rerender(<App />);
     setMobileViewport(true);
     rerender(<App />);
+    await nextFrame();
 
     expect(field).toHaveFocus();
     field.remove();
