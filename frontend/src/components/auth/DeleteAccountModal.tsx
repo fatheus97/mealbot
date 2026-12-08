@@ -3,7 +3,7 @@ import { ModalShell } from "../ModalShell";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import ui from "../../theme/ui.module.css";
 import styles from "./AccountDialog.module.css";
-import { DialogError } from "./DialogError";
+import { DialogError } from "../DialogError";
 import { useAuth } from "../../contexts/AuthContext";
 import { useHousehold } from "../../hooks/useServerState";
 import { deleteAccount } from "../../api";
@@ -110,7 +110,7 @@ export function DeleteAccountModal({ onClose }: { onClose: () => void }) {
           </label>
 
           {/* Disabled buttons take their look from the shared :disabled rule. */}
-          <div className={styles.actions}>
+          <div className={ui.dialogActions}>
             <button type="button" onClick={onClose} disabled={busy} className={ui.secondary}>
               {t("auth.deleteAccount.cancel")}
             </button>

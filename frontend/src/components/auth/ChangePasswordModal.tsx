@@ -3,7 +3,7 @@ import { ModalShell } from "../ModalShell";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import ui from "../../theme/ui.module.css";
 import styles from "./AccountDialog.module.css";
-import { DialogError } from "./DialogError";
+import { DialogError } from "../DialogError";
 import { changePassword } from "../../api";
 import { useAuth } from "../../contexts/AuthContext";
 import { useI18n } from "../../i18n";
@@ -83,7 +83,7 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
           <>
             <h3 className={ui.dialogTitle}>{t("auth.changePassword.doneTitle")}</h3>
             <p className={styles.text}>{t("auth.changePassword.doneBody")}</p>
-            <div className={styles.actions}>
+            <div className={ui.dialogActions}>
               <button type="button" onClick={onClose} className={ui.primary}>
                 {t("auth.changePassword.done")}
               </button>
@@ -147,7 +147,7 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
             </p>
 
             {/* Disabled buttons take their look from the shared :disabled rule. */}
-            <div className={styles.actions}>
+            <div className={ui.dialogActions}>
               <button type="button" onClick={onClose} disabled={busy} className={ui.secondary}>
                 {t("auth.changePassword.cancel")}
               </button>

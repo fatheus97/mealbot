@@ -4,6 +4,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { useI18n } from "../i18n";
 import { formatISODate } from "../utils/planDates";
 import { allowsStillFine } from "../utils/expiry";
+import confirm from "./ConfirmDialog.module.css";
 
 export type ExpiredChoice = "thrown_out" | "still_fine";
 
@@ -60,25 +61,14 @@ export function ExpiredReviewDialog({
       onConfirm={handleConfirm}
       onCancel={onSkip}
     >
-      {/* Scrolls on its own: ConfirmDialog's panel has no max-height, so a
-          long list would otherwise push the buttons off-screen. */}
-      <div style={{ maxHeight: "42vh", overflowY: "auto", margin: "0 0 1rem 0" }}>
+      {/* Scrolls on its own and shrinks to the room the panel leaves, so a
+          long list keeps the buttons on screen. ConfirmDialog's classes: token
+          colours on its token panel. */}
+      <div className={confirm.scroll}>
         {items.map((item, i) => (
-          <fieldset
-            key={item.id ?? `${item.name}-${item.expiration_date}-${i}`}
-            style={{
-              border: "1px solid #e5e7eb",
-              borderRadius: "6px",
-              padding: "0.5rem 0.7rem",
-              margin: "0 0 0.5rem 0",
-            }}
-          >
-            {/* Inside ConfirmDialog's explicit white/#111 surface, so these
-                foregrounds are measured against white in BOTH themes. */}
-            <legend style={{ fontSize: "0.85rem", color: "#111", padding: "0 0.3rem" }}>
-              {item.name}
-            </legend>
-            <p style={{ fontSize: "0.78rem", color: "#374151", margin: "0 0 0.4rem" }}>
+          <fieldset key={item.id ?? `${item.name}-${item.expiration_date}-${i}`} className={confirm.group}>
+            <legend className={confirm.legend}>{item.name}</legend>
+            <p className={confirm.meta}>
               {t("expired.itemMeta", {
                 grams: Math.round(item.quantity_grams),
                 date: item.expiration_date
@@ -86,7 +76,7 @@ export function ExpiredReviewDialog({
                   : "—",
               })}
             </p>
-            <div style={{ display: "flex", gap: "0.9rem", flexWrap: "wrap" }}>
+            <div className={confirm.choices}>
               {/* "Keep it" only for a best-before date: past a use-by date,
                   or one whose kind is unknown, the only answers are
                   "threw it out" or none. */}
@@ -94,17 +84,7 @@ export function ExpiredReviewDialog({
                 ? ([["still_fine", "expired.stillFine"], ["thrown_out", "expired.thrownOut"]] as const)
                 : ([["thrown_out", "expired.thrownOut"]] as const)
               ).map(([value, labelKey]) => (
-                <label
-                  key={value}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0.35rem",
-                    cursor: "pointer",
-                    fontSize: "0.85rem",
-                    color: "#111",
-                  }}
-                >
+                <label key={value} className={confirm.choice}>
                   <input
                     // One answer: a checkbox, so a second click takes it back.
                     // A lone radio could never be cleared again but by Skip.
@@ -131,13 +111,9 @@ export function ExpiredReviewDialog({
         ))}
       </div>
       {items.some(allowsStillFine) && (
-        <p style={{ fontSize: "0.78rem", color: "#374151", margin: "0 0 0.5rem" }}>
-          {t("expired.bestBeforeHint")}
-        </p>
+        <p className={confirm.note}>{t("expired.bestBeforeHint")}</p>
       )}
-      <p style={{ fontSize: "0.78rem", color: "#374151", margin: "0 0 1rem" }}>
-        {t("expired.optionalHint")}
-      </p>
+      <p className={confirm.note}>{t("expired.optionalHint")}</p>
     </ConfirmDialog>
   );
 }
