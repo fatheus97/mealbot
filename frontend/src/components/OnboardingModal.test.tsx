@@ -7,6 +7,8 @@ import { OnboardingModal } from './OnboardingModal';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
+import { setMobileViewport } from '../test/media';
+import ui from '../theme/ui.module.css';
 import type { ReactNode } from 'react';
 
 vi.mock('../api', () => ({
@@ -260,6 +262,23 @@ describe('OnboardingModal', () => {
       (el) => el.textContent === 'Failed to save preferences. Please try again.',
     );
     expect(savedErrors).toHaveLength(1);
+    // Under the button that sent it, so it appears where the eye already is.
+    const button = screen.getByRole('button', { name: /get started/i });
+    expect(button.compareDocumentPosition(savedErrors[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('fills a phone screen, and floats a panel on a computer', async () => {
+    loginUser();
+    setMobileViewport(true);
+    const { unmount } = render(<OnboardingModal onStartRestock={() => {}} />, { wrapper: createWrapper() });
+    expect(await screen.findByRole('dialog')).toHaveClass(ui.dialog, ui.dialogFull);
+    unmount();
+
+    setMobileViewport(false);
+    render(<OnboardingModal onStartRestock={() => {}} />, { wrapper: createWrapper() });
+    const panel = await screen.findByRole('dialog');
+    expect(panel).toHaveClass(ui.dialog);
+    expect(panel).not.toHaveClass(ui.dialogFull);
   });
 
   it('gives a brand-new user exactly the default preferences', async () => {
@@ -435,6 +454,11 @@ describe('OnboardingModal stock step', () => {
     expect(localStorage.getItem('mealbot_onboarding')).toBe('true');
     expect(screen.queryByText('ONBOARDING_DONE')).not.toBeInTheDocument();
     expect(onStartRestock).not.toHaveBeenCalled();
+    // The way on sits last in the row, as in every dialog, and still has focus.
+    const scan = screen.getByRole('button', { name: 'Scan my food' });
+    expect(scan).toHaveFocus();
+    const later = screen.getByRole('button', { name: 'Later' });
+    expect(later.compareDocumentPosition(scan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Scan my food' }));
     expect(onStartRestock).toHaveBeenCalledTimes(1);

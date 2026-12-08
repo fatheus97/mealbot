@@ -13,8 +13,10 @@ import { useI18n, type TranslationKey } from "../i18n";
 import { preferencesFromProfile } from "../utils/preferences";
 import type { PreferencesFormValues } from "./PreferencesForm";
 import type { RestockStatus, StockItem } from "../types";
-import { T } from "../theme/tokens";
+import { useIsMobile } from "../hooks/useIsMobile";
+import { DialogError } from "./DialogError";
 import ui from "../theme/ui.module.css";
+import styles from "./OnboardingModal.module.css";
 
 /**
  * First-run setup: the preferences, then, for an empty fridge, an offer to
@@ -44,6 +46,7 @@ export function OnboardingModal({ onStartRestock }: { onStartRestock: () => void
   const textId = useId();
   const pointerId = useId();
   const answerRestock = useAnswerRestock();
+  const isMobile = useIsMobile();
 
   // The stock step IS the restock question, asked at first run: any of its
   // buttons answers it, so RestockPrompt does not ask "Start fresh?" right
@@ -99,15 +102,21 @@ export function OnboardingModal({ onStartRestock }: { onStartRestock: () => void
   };
 
   return (
+    // The scrim stays inline until step 12 gives it a token. On a phone the
+    // backdrop is the whole screen (100dvh, as ModalShell: vh is taller than
+    // the screen while the toolbar shows) and the panel fills it. No Escape,
+    // no click outside: first run has no way out but its own buttons.
     <div
       style={{
         position: "fixed",
-        inset: 0,
+        ...(isMobile ? { top: 0, left: 0, right: 0, height: "100dvh" } : { inset: 0 }),
         backgroundColor: "rgba(0, 0, 0, 0.6)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         zIndex: 1000,
+        padding: isMobile ? 0 : "1rem",
+        boxSizing: "border-box",
       }}
     >
       <div
@@ -117,30 +126,22 @@ export function OnboardingModal({ onStartRestock }: { onStartRestock: () => void
         // The stock step moves focus to its button, so the question (and for an
         // unconfirmed email, the pointer) must be the dialog's description.
         aria-describedby={step === "stock" && !emailVerified ? `${textId} ${pointerId}` : textId}
-        style={{
-          // Tokens since the preferences form inside moved to them (step 10):
-          // its colours would go light on a pinned white card in dark mode.
-          backgroundColor: T.surface,
-          color: T.fg,
-          borderRadius: "12px",
-          padding: "2rem",
-          maxWidth: "480px",
-          width: "90%",
-          maxHeight: "90vh",
-          overflowY: "auto",
-          boxShadow: "0 8px 32px rgba(0,0,0,0.3)",
-        }}
+        className={isMobile ? `${ui.dialog} ${ui.dialogFull}` : ui.dialog}
       >
         {step === "stock" ? (
           // Every button finishes onboarding: the server flag is already true,
           // so a reload skips this screen anyway.
           <>
-            <h2 id={titleId} style={{ marginTop: 0, marginBottom: "0.25rem" }}>{t("onboarding.stockTitle")}</h2>
-            <p id={textId} style={{ color: T.fgMuted, marginTop: 0, marginBottom: "1.5rem" }}>
+            <h2 id={titleId} className={ui.dialogTitle}>{t("onboarding.stockTitle")}</h2>
+            <p id={textId} className={styles.text}>
               {t("onboarding.stockText")}
             </p>
             {emailVerified ? (
-              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+              // The way on last, as in every dialog; autoFocus still lands on it.
+              <div className={ui.dialogActions}>
+                <button type="button" onClick={() => finishStock(false)} className={ui.secondary}>
+                  {t("onboarding.stockLater")}
+                </button>
                 <button
                   type="button"
                   autoFocus
@@ -149,57 +150,56 @@ export function OnboardingModal({ onStartRestock }: { onStartRestock: () => void
                 >
                   {t("onboarding.stockScan")}
                 </button>
-                <button type="button" onClick={() => finishStock(false)} className={ui.secondary}>
-                  {t("onboarding.stockLater")}
-                </button>
               </div>
             ) : (
               // Every scan returns 403 until the email is confirmed.
               <>
-                <p id={pointerId} style={{ marginTop: 0, marginBottom: "1.5rem" }}>{t("onboarding.stockVerifyFirst")}</p>
-                <button type="button" autoFocus onClick={() => finishStock(false)} className={ui.primary}>
-                  {t("onboarding.stockOk")}
-                </button>
+                <p id={pointerId} className={styles.pointer}>{t("onboarding.stockVerifyFirst")}</p>
+                <div className={ui.dialogActions}>
+                  <button type="button" autoFocus onClick={() => finishStock(false)} className={ui.primary}>
+                    {t("onboarding.stockOk")}
+                  </button>
+                </div>
               </>
             )}
           </>
         ) : (
           <>
-            <h2 id={titleId} style={{ marginTop: 0, marginBottom: "0.25rem" }}>{t("onboarding.title")}</h2>
-            <p id={textId} style={{ color: T.fgMuted, marginTop: 0, marginBottom: "1.5rem" }}>
+            <h2 id={titleId} className={ui.dialogTitle}>{t("onboarding.title")}</h2>
+            <p id={textId} className={styles.text}>
               {t("onboarding.subtitle")}
             </p>
-            {profile ? (
-              <PreferencesForm
-                initialValues={preferencesFromProfile(profile)}
-                onSubmit={handleSubmit}
-                submitLabel={t("onboarding.submit")}
-                loading={mutation.isPending}
-              />
-            ) : isError ? (
-              // No defaults form as a fallback: for a returning user that is the
-              // overwrite this component exists to prevent. The modal has no close,
-              // so a retry is the only way on.
-              <div>
-                <p role="alert" style={{ marginTop: 0, color: T.accentText, fontSize: "0.9rem" }}>
-                  {t("onboarding.loadFailed")}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => void refetch()}
-                  className={ui.secondary}
-                >
-                  {t("onboarding.retry")}
-                </button>
-              </div>
-            ) : (
-              <p>{t("settings.loading")}</p>
-            )}
-            {saveError && (
-              <p role="alert" style={{ marginTop: "0.75rem", marginBottom: 0, color: T.accentText, fontSize: "0.9rem" }}>
-                {t(saveError)}
-              </p>
-            )}
+            <div className={styles.body}>
+              {profile ? (
+                <PreferencesForm
+                  initialValues={preferencesFromProfile(profile)}
+                  onSubmit={handleSubmit}
+                  submitLabel={t("onboarding.submit")}
+                  loading={mutation.isPending}
+                />
+              ) : isError ? (
+                // No defaults form as a fallback: for a returning user that is the
+                // overwrite this component exists to prevent. The modal has no close,
+                // so a retry is the only way on.
+                <>
+                  <p role="alert" className={ui.alert}>
+                    {t("onboarding.loadFailed")}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void refetch()}
+                    className={ui.secondary}
+                  >
+                    {t("onboarding.retry")}
+                  </button>
+                </>
+              ) : (
+                <p className={styles.text}>{t("settings.loading")}</p>
+              )}
+              {/* Under the form's button that sent it; scrolls itself into
+                  view, since the form is taller than a phone screen. */}
+              <DialogError message={saveError && t(saveError)} />
+            </div>
           </>
         )}
       </div>
