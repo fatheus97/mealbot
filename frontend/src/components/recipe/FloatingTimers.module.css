@@ -1,0 +1,90 @@
+/* The timer bubble outside cook mode: ink, like the timers in cook mode's
+   own bar. Placement (which corner, above the tab bar or right of the
+   sidebar) is computed in FloatingTimers.tsx from the frame's sizes. */
+
+.stack {
+  position: fixed;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* Many timers scroll rather than climbing the whole viewport. */
+  max-height: 40vh;
+  overflow-y: auto;
+  pointer-events: none;
+}
+
+.bubble {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 2px 4px 2px 12px;
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--bg);
+  pointer-events: auto;
+}
+
+/* Time's up: the accent, until dismissed. */
+.finished {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+/* The clock and the name; a button when there is somewhere to go back to.
+   No `flex: 1`: a flex-basis of 0 adds nothing to the bubble's intrinsic
+   width, and the fixed, content-sized bubble would collapse to its buttons.
+   `min-width: 0` lets the name ellipsis. */
+.reopen {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+div.reopen {
+  cursor: default;
+}
+
+.clock {
+  flex-shrink: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+/* 44px squares: an icon (Pause, Resume) or the ✕. */
+.button {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}

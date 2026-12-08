@@ -821,6 +821,15 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cook.saving": "Ukládám…",
   "cook.timeUp": "⏰ Čas vypršel!",
   "cook.timerRemaining": "Časovač, zbývá {clock}",
+  "cook.back": "Zpět",
+  "cook.next": "Další",
+  "cook.coreTemperature": "Teplota uvnitř",
+  "cook.screenAwake": "Obrazovka zůstane rozsvícená, dokud vaříte.",
+  "cook.progress": "Postup vaření",
+  "cook.backToCooking": "Zpět k vaření: {label}",
+  "cook.timerFor": "Časovač: {label}",
+  "cook.dismissTimer": "Skrýt časovač: {label}",
+  "cook.cancelTimer": "Zrušit časovač: {label}",
 
   // ─── Meal editor ──────────────────────────────────────────────────────────
   "editor.header": "Úprava: {mealType} — typ jídla nelze změnit",
@@ -1189,6 +1198,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // ─── Cookbook ─────────────────────────────────────────────────────────────
   "cookbook.title": "Kuchařka",
   "cookbook.loading": "Načítání…",
+  "cookbook.back": "Zpět",
+  "cookbook.backToIndex": "Zpět na obsah",
   "cookbook.close": "Zavřít kuchařku",
   "cookbook.search": "Hledat recepty…",
   "cookbook.loadFailed": "Kuchařku se nepodařilo načíst.",

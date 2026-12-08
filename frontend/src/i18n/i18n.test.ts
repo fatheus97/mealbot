@@ -195,8 +195,14 @@ describe('storage advice wording', () => {
   // cannot see the food, its storage or its cold chain.
   const EN = /\bsafe|still good|\bfresh\b|ok to eat/i;
   const CS = /bezpečn|v pořádku|čerstv/i;
+  // cook.* too: cook mode shows the cooking temperatures under its own
+  // heading, which shipped once as "Safe core temperature" (#700) because
+  // its key sat outside these prefixes.
   const inScope = (k: string) =>
-    k.startsWith('storage.') || k.startsWith('expired.') || k.startsWith('fridgeItem.dateKind');
+    k.startsWith('storage.') ||
+    k.startsWith('expired.') ||
+    k.startsWith('fridgeItem.dateKind') ||
+    k.startsWith('cook.');
   const storageKeys = (Object.keys(en) as TranslationKey[]).filter(inScope);
   // Czech plural forms (_few, _many) are keys English lacks: read Czech by its own.
   const czechKeys = Object.keys(cs).filter(inScope);
@@ -212,6 +218,7 @@ describe('storage advice wording', () => {
         'fridgeItem.dateKindBestBefore',
         'storage.cookHold',
         'storage.atRisk',
+        'cook.coreTemperature',
       ]),
     );
     expect(czechKeys).toEqual(expect.arrayContaining(['storage.keepsDaysRange_few', 'storage.keepsWeeks_many']));
