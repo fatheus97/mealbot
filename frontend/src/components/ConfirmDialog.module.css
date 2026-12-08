@@ -2,6 +2,15 @@
    brand tokens: src/test/cssModules.test.ts fails anything else. Content a
    caller passes as children sets its own top margin. */
 
+/* The panel as a column, so a scrolling list (.scroll) can shrink to the room
+   the panel's max-height leaves and the buttons stay on screen. Margins do
+   not collapse in a column; none of the pieces has a bottom margin, so the
+   spacing is the same as in a block. */
+.panel {
+  display: flex;
+  flex-direction: column;
+}
+
 .message {
   margin: 0;
   font-size: 15px;
@@ -37,6 +46,11 @@
   column-gap: 16px;
 }
 
+/* The fridge's optional hint, under its choices. */
+.choices + .meta {
+  margin-top: 4px;
+}
+
 .choice {
   display: flex;
   align-items: center;
@@ -53,12 +67,17 @@
   color: var(--fg-muted);
 }
 
-/* A list of groups that scrolls on its own: the panel would otherwise grow
-   past the screen with a long list and push the buttons off it. */
+/* A list of groups that scrolls on its own. It takes at most 42dvh, and
+   less when the rest of the panel needs the room (a phone, where the hints
+   under it run to several lines): it shrinks inside .panel, down to about one
+   group, so the buttons stay on screen. Only a very short window falls back
+   to scrolling the whole panel. */
 .scroll {
   display: flex;
+  flex: 0 1 auto;
   flex-direction: column;
   gap: 8px;
+  min-height: 112px;
   max-height: 42dvh;
   margin: 16px 0 0;
   overflow-y: auto;

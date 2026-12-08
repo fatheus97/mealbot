@@ -61,8 +61,9 @@ export function ExpiredReviewDialog({
       onConfirm={handleConfirm}
       onCancel={onSkip}
     >
-      {/* Scrolls on its own, so a long list cannot push the buttons off the
-          screen. ConfirmDialog's classes: token colours on its token panel. */}
+      {/* Scrolls on its own and shrinks to the room the panel leaves, so a
+          long list keeps the buttons on screen. ConfirmDialog's classes: token
+          colours on its token panel. */}
       <div className={confirm.scroll}>
         {items.map((item, i) => (
           <fieldset key={item.id ?? `${item.name}-${item.expiration_date}-${i}`} className={confirm.group}>

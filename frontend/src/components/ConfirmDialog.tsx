@@ -142,9 +142,10 @@ export function ConfirmDialog({
         if (e.target === e.currentTarget && !loading) onCancel();
       }}
     >
-      {/* The shared panel (token surface, anchored at the top). Busy buttons
-          take their look from the shared :disabled rule. */}
-      <div className={ui.dialog}>
+      {/* The shared panel (token surface, anchored at the top), as a column so
+          a caller's scrolling list can shrink. Busy buttons take their look
+          from the shared :disabled rule. */}
+      <div className={`${ui.dialog} ${styles.panel}`}>
         <h3 id={titleId} className={ui.dialogTitle}>
           {title}
         </h3>

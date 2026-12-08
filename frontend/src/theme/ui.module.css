@@ -340,16 +340,12 @@
   margin-top: 20px;
 }
 
-/* A request's error, under a dialog's buttons (DialogError). .dialog is
-   anchored at the top, so the panel growing here moves nothing above it. The
-   gap is padding: a child's top margin would collapse through the wrapper.
-   The scroll margin keeps the alert off the panel's bottom edge when
-   DialogError scrolls it into view. */
+/* A request's error, under a dialog's buttons (DialogError, on top of
+   .alert, which it follows here so its margin wins). .dialog is anchored at
+   the top, so the panel growing here moves nothing above it. The scroll
+   margin keeps the alert off the panel's bottom edge when DialogError
+   scrolls it into view. */
 .dialogError {
-  padding-top: 14px;
-}
-
-.dialogError > [role="alert"] {
-  margin: 0;
+  margin: 14px 0 0;
   scroll-margin-bottom: 28px;
 }

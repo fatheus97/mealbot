@@ -4,6 +4,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ConfirmDialog } from "./ConfirmDialog";
 import ui from "../theme/ui.module.css";
+import styles from "./ConfirmDialog.module.css";
 
 describe("ConfirmDialog", () => {
   it("hands the focus back to what opened it when it closes", async () => {
@@ -192,7 +193,10 @@ describe("ConfirmDialog", () => {
       </ConfirmDialog>,
     );
 
-    expect(screen.getByText("Where did it go?")).toBeInTheDocument();
+    const child = screen.getByText("Where did it go?");
+    const after = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(after(screen.getByText("Sure?"), child)).toBe(true);
+    expect(after(child, screen.getByRole("button", { name: "Cancel" }))).toBe(true);
   });
 
   it("keeps the focus trap closed when children add focusable controls", async () => {
@@ -304,7 +308,10 @@ describe("ConfirmDialog", () => {
     const { rerender } = render(
       <ConfirmDialog title="Delete?" message="Sure?" onConfirm={vi.fn()} onCancel={vi.fn()} />,
     );
-    expect(screen.getByRole("dialog").firstElementChild).toHaveClass(ui.dialog);
+    // The column (styles.panel) is what lets a caller's scrolling list shrink
+    // and keep the buttons on screen; jsdom has no layout, the browser pass
+    // measures it.
+    expect(screen.getByRole("dialog").firstElementChild).toHaveClass(ui.dialog, styles.panel);
     expect(screen.getByRole("button", { name: "Cancel" })).toHaveClass(ui.secondary);
     expect(screen.getByRole("button", { name: "Delete" })).toHaveClass(ui.danger);
 
@@ -320,5 +327,12 @@ describe("ConfirmDialog", () => {
     );
     const confirm = screen.getByRole("button", { name: "Delete" });
     expect(confirm.compareDocumentPosition(screen.getByRole("alert")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("leaves no empty error slot under the buttons when nothing failed", () => {
+    render(<ConfirmDialog title="Delete?" message="Sure?" onConfirm={vi.fn()} onCancel={vi.fn()} />);
+    const panel = screen.getByRole("dialog").firstElementChild as HTMLElement;
+    expect(panel.lastElementChild).toHaveClass(ui.dialogActions);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
