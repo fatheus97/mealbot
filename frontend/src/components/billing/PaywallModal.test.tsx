@@ -147,10 +147,6 @@ describe("PaywallModal", () => {
     expect(screen.getByRole("dialog")).toHaveFocus();
   });
 
-  // The legal links are asserted in BOTH locales, because the bug was not a
-  // missing translation — the markup was correct English and the hrefs were
-  // correct for English. Only a Czech reader saw the wrong document, and no
-  // English-locale test could ever have noticed.
   it("fills a phone's screen, and floats as a panel on a computer", () => {
     setMobileViewport(true);
     const { unmount } = render(<PaywallModal />);
@@ -174,6 +170,10 @@ describe("PaywallModal", () => {
     expect(start.compareDocumentPosition(screen.getByRole("alert")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  // The legal links are asserted in BOTH locales, because the bug was not a
+  // missing translation — the markup was correct English and the hrefs were
+  // correct for English. Only a Czech reader saw the wrong document, and no
+  // English-locale test could ever have noticed.
   it("links English readers to the English contract", () => {
     render(<PaywallModal />);
     firePaywall();

@@ -196,6 +196,56 @@ describe("InfoHint", () => {
       expect(tip.style.left).toBe("");
     });
 
+    /** Render a hint inside a scrolling panel (ui.dialog) whose box is pinned
+     *  to x 600 to 1140, y 250 to 900, on the 1024x768 jsdom screen. */
+    function renderInPanel() {
+      render(
+        <div data-testid="panel" style={{ overflowY: "auto" }}>
+          <InfoHint text="Panel explanation" />
+        </div>,
+      );
+      vi.spyOn(screen.getByTestId("panel"), "getBoundingClientRect").mockReturnValue({
+        left: 600,
+        right: 1140,
+        top: 250,
+        bottom: 900,
+        x: 600,
+        y: 250,
+        width: 540,
+        height: 650,
+        toJSON: () => ({}),
+      });
+      return screen.getByRole("button", { name: "More information" });
+    }
+
+    it("near the TOP of a scrolling panel opens below, though the screen has room above", async () => {
+      // Regression: the paywall's title hint, 30px under the panel's top edge,
+      // opened upward on a tall window. The panel scrolls, so it clips, and the
+      // bubble showed only its last line.
+      const user = userEvent.setup();
+      const trigger = renderInPanel();
+      placeTrigger(trigger, 900, 280);
+
+      await user.click(trigger);
+      const tip = screen.getByRole("tooltip");
+      expect(tip.style.top).toBe("calc(100% + 8px)");
+      expect(tip.style.bottom).toBe("");
+    });
+
+    it("near the LEFT edge of a scrolling panel grows rightward, within the panel", async () => {
+      // 58px from the panel's left edge, 658px from the screen's: measured
+      // against the screen it grew leftward, out of the panel, where it was cut off.
+      const user = userEvent.setup();
+      const trigger = renderInPanel();
+      placeTrigger(trigger, 640, 600);
+
+      await user.click(trigger);
+      const tip = screen.getByRole("tooltip");
+      expect(tip.style.left).toMatch(/^0(px)?$/);
+      // The panel's right edge, clamped to the screen: 1024 - 640 - 8.
+      expect(tip.style.maxWidth).toBe("376px");
+    });
+
     /** Open a hint whose trigger sits at x=`left` on a screen `width` px wide. */
     async function openAt(left: number, width: number) {
       const user = userEvent.setup();
