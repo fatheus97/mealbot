@@ -823,7 +823,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cook.timerRemaining": "Časovač, zbývá {clock}",
   "cook.back": "Zpět",
   "cook.next": "Další",
-  "cook.safeTemperature": "Bezpečná teplota uvnitř",
+  "cook.coreTemperature": "Teplota uvnitř",
   "cook.screenAwake": "Obrazovka zůstane rozsvícená, dokud vaříte.",
   "cook.progress": "Postup vaření",
   "cook.backToCooking": "Zpět k vaření: {label}",

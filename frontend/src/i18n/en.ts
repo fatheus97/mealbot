@@ -912,7 +912,7 @@ export const en = {
   "cook.timerRemaining": "Timer {clock} remaining",
   "cook.back": "Back",
   "cook.next": "Next",
-  "cook.safeTemperature": "Safe core temperature",
+  "cook.coreTemperature": "Core temperature",
   "cook.screenAwake": "The screen stays on while you cook.",
   "cook.progress": "Cooking progress",
   "cook.backToCooking": "Back to cooking {label}",

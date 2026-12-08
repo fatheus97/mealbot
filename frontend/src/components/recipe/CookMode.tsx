@@ -403,7 +403,7 @@ export function CookMode({
           )}
           {isLast && note && <p className={styles.note}>{note}</p>}
           <section className={styles.temps} aria-labelledby={tempsId}>
-            <h3 id={tempsId} className={ui.eyebrow}>{t("cook.safeTemperature")}</h3>
+            <h3 id={tempsId} className={ui.eyebrow}>{t("cook.coreTemperature")}</h3>
             <CookTemperatures ingredients={meal.ingredients} mealEntryId={mealEntryId} />
           </section>
           {isMobile && awakeLine}
