@@ -330,3 +330,26 @@
   line-height: 32px;
   font-weight: 600;
 }
+
+/* A dialog's buttons: at the end of the row, wrapping on a narrow panel. */
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+/* A request's error, under a dialog's buttons (DialogError). .dialog is
+   anchored at the top, so the panel growing here moves nothing above it. The
+   gap is padding: a child's top margin would collapse through the wrapper.
+   The scroll margin keeps the alert off the panel's bottom edge when
+   DialogError scrolls it into view. */
+.dialogError {
+  padding-top: 14px;
+}
+
+.dialogError > [role="alert"] {
+  margin: 0;
+  scroll-margin-bottom: 28px;
+}

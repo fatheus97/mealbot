@@ -16,6 +16,7 @@ import { cameFrom, currentView, navigate, useView } from "../navigation/view";
 import { isExpired } from "../utils/expiry";
 import ui from "../theme/ui.module.css";
 import styles from "./Fridge.module.css";
+import confirm from "./ConfirmDialog.module.css";
 
 type PendingRemoval =
   | { kind: "item"; index: number; name: string; quantity: number }
@@ -792,35 +793,16 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
           onCancel={cancelRemoval}
         >
           {wasteTrackingEnabled && (
-            // Sits INSIDE ConfirmDialog's explicit white/#111 surface, so these
-            // foregrounds are measured against white, not the page background.
-            <fieldset
-              style={{
-                border: "1px solid #e5e7eb",
-                borderRadius: "6px",
-                padding: "0.6rem 0.75rem",
-                margin: "0 0 1rem 0",
-              }}
-            >
-              <legend style={{ fontSize: "0.82rem", color: "#374151", padding: "0 0.3rem" }}>
-                {t("fridge.wasteQuestion")}
-              </legend>
-              <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
+            // ConfirmDialog's own classes for the content it carries: token
+            // colours on its token panel, so both schemes bring their pair.
+            <fieldset className={confirm.group}>
+              <legend className={confirm.legend}>{t("fridge.wasteQuestion")}</legend>
+              <div className={confirm.choices}>
                 {([
                   ["eaten", "fridge.wasteEaten"],
                   ["thrown_out", "fridge.wasteThrownOut"],
                 ] as const).map(([value, labelKey]) => (
-                  <label
-                    key={value}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.35rem",
-                      cursor: "pointer",
-                      fontSize: "0.88rem",
-                      color: "#111",
-                    }}
-                  >
+                  <label key={value} className={confirm.choice}>
                     <input
                       type="radio"
                       name="waste-reason"
@@ -832,9 +814,7 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
                   </label>
                 ))}
               </div>
-              <p style={{ fontSize: "0.78rem", color: "#374151", margin: "0.45rem 0 0" }}>
-                {t("fridge.wasteOptionalHint")}
-              </p>
+              <p className={confirm.meta}>{t("fridge.wasteOptionalHint")}</p>
             </fieldset>
           )}
         </ConfirmDialog>

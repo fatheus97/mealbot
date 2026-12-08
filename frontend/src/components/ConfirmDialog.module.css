@@ -1,0 +1,69 @@
+/* ConfirmDialog's text, inside the ui.dialog panel. Colours only through the
+   brand tokens: src/test/cssModules.test.ts fails anything else. Content a
+   caller passes as children sets its own top margin. */
+
+.message {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+/* Choices a caller puts between the message and the buttons (the fridge's
+   "ate it / threw it out", the expired-food review). */
+.group {
+  min-width: 0;
+  margin: 16px 0 0;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.legend {
+  padding: 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.meta {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg-muted);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg-muted);
+}
+
+/* A list of groups that scrolls on its own: the panel would otherwise grow
+   past the screen with a long list and push the buttons off it. */
+.scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 42dvh;
+  margin: 16px 0 0;
+  overflow-y: auto;
+}
+
+.scroll > .group {
+  margin: 0;
+}

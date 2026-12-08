@@ -1,6 +1,6 @@
 /* Lednice, the fridge list (board P-Fridge), the same on a desktop. Colours
-   only through tokens. The scanner, the item editor and the remove dialog keep
-   their own look until they move. */
+   only through tokens. The scanner and the item editor have their own modules;
+   the remove dialog's waste question uses ConfirmDialog's classes. */
 
 .screen {
   max-width: 640px;

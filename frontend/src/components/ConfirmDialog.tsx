@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { useI18n } from "../i18n";
+import ui from "../theme/ui.module.css";
+import { DialogError } from "./DialogError";
+import styles from "./ConfirmDialog.module.css";
 
 interface ConfirmDialogProps {
   title: string;
@@ -132,54 +135,27 @@ export function ConfirmDialog({
         alignItems: "center",
         justifyContent: "center",
         zIndex: 1100,
+        padding: "1rem",
+        boxSizing: "border-box",
       }}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !loading) onCancel();
       }}
     >
-      <div
-        style={{
-          backgroundColor: "white",
-          color: "#111",
-          borderRadius: "10px",
-          padding: "1.5rem",
-          width: "min(92vw, 380px)",
-          boxShadow: "0 4px 24px rgba(0,0,0,0.2)",
-          border: "1px solid #e0e0e0",
-        }}
-      >
-        <h3 id={titleId} style={{ margin: "0 0 0.5rem 0", fontSize: "1.05rem" }}>
+      {/* The shared panel (token surface, anchored at the top). Busy buttons
+          take their look from the shared :disabled rule. */}
+      <div className={ui.dialog}>
+        <h3 id={titleId} className={ui.dialogTitle}>
           {title}
         </h3>
-        <p id={messageId} style={{ margin: "0 0 1rem 0", color: "#374151", fontSize: "0.92rem" }}>
+        <p id={messageId} className={styles.message}>
           {message}
         </p>
 
         {children}
 
-        {error && (
-          <div role="alert" style={{ color: "#b91c1c", fontSize: "0.85rem", marginBottom: "0.75rem" }}>
-            {error}
-          </div>
-        )}
-
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>
-          <button
-            ref={cancelRef}
-            type="button"
-            onClick={onCancel}
-            disabled={loading}
-            style={{
-              padding: "0.4rem 1rem",
-              fontSize: "0.9rem",
-              backgroundColor: "#e5e7eb",
-              color: "#333",
-              border: "none",
-              borderRadius: "4px",
-              cursor: loading ? "default" : "pointer",
-              opacity: loading ? 0.6 : 1,
-            }}
-          >
+        <div className={ui.dialogActions}>
+          <button ref={cancelRef} type="button" onClick={onCancel} disabled={loading} className={ui.secondary}>
             {cancelText}
           </button>
           <button
@@ -187,20 +163,15 @@ export function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={loading}
-            style={{
-              padding: "0.4rem 1rem",
-              fontSize: "0.9rem",
-              backgroundColor: destructive ? "#dc2626" : "#2563eb",
-              color: "white",
-              border: "none",
-              borderRadius: "4px",
-              cursor: loading ? "default" : "pointer",
-              opacity: loading ? 0.7 : 1,
-            }}
+            className={destructive ? ui.danger : ui.primary}
           >
             {loading ? loadingText : confirmText}
           </button>
         </div>
+
+        {/* Under the buttons, so a failed confirm moves nothing the user is
+            about to click again. */}
+        <DialogError message={error} />
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ConfirmDialog } from "./ConfirmDialog";
+import ui from "../theme/ui.module.css";
 
 describe("ConfirmDialog", () => {
   it("hands the focus back to what opened it when it closes", async () => {
@@ -297,5 +298,27 @@ describe("ConfirmDialog", () => {
 
     expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Stay" })).toBeInTheDocument();
+  });
+
+  it("draws the shared panel, with the accent outline for a destructive confirm", () => {
+    const { rerender } = render(
+      <ConfirmDialog title="Delete?" message="Sure?" onConfirm={vi.fn()} onCancel={vi.fn()} />,
+    );
+    expect(screen.getByRole("dialog").firstElementChild).toHaveClass(ui.dialog);
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveClass(ui.secondary);
+    expect(screen.getByRole("button", { name: "Delete" })).toHaveClass(ui.danger);
+
+    rerender(
+      <ConfirmDialog title="Apply?" message="Sure?" confirmLabel="Apply" destructive={false} onConfirm={vi.fn()} onCancel={vi.fn()} />,
+    );
+    expect(screen.getByRole("button", { name: "Apply" })).toHaveClass(ui.primary);
+  });
+
+  it("puts the error under the buttons, where it moves none of them", () => {
+    render(
+      <ConfirmDialog title="Delete?" message="Sure?" onConfirm={vi.fn()} onCancel={vi.fn()} error="Server unreachable" />,
+    );
+    const confirm = screen.getByRole("button", { name: "Delete" });
+    expect(confirm.compareDocumentPosition(screen.getByRole("alert")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

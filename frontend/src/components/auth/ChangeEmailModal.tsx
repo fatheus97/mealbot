@@ -3,7 +3,7 @@ import { ModalShell } from "../ModalShell";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import ui from "../../theme/ui.module.css";
 import styles from "./AccountDialog.module.css";
-import { DialogError } from "./DialogError";
+import { DialogError } from "../DialogError";
 import { useAuth } from "../../contexts/AuthContext";
 import { changeEmail } from "../../api";
 import { useI18n } from "../../i18n";
@@ -86,7 +86,7 @@ export function ChangeEmailModal({ onClose }: { onClose: () => void }) {
             <p className={styles.text}>
               <Trans k="auth.changeEmail.doneBody" nodes={{ email: <strong>{done}</strong> }} />
             </p>
-            <div className={styles.actions}>
+            <div className={ui.dialogActions}>
               <button type="button" onClick={onClose} className={ui.primary}>
                 {t("auth.changeEmail.done")}
               </button>
@@ -131,7 +131,7 @@ export function ChangeEmailModal({ onClose }: { onClose: () => void }) {
             <p className={styles.note}>{t("auth.changeEmail.why")}</p>
 
             {/* Disabled buttons take their look from the shared :disabled rule. */}
-            <div className={styles.actions}>
+            <div className={ui.dialogActions}>
               <button type="button" onClick={onClose} disabled={busy} className={ui.secondary}>
                 {t("auth.changeEmail.cancel")}
               </button>

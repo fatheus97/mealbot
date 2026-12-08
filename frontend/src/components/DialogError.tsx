@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
-import ui from "../../theme/ui.module.css";
-import styles from "./AccountDialog.module.css";
+import ui from "../theme/ui.module.css";
 
 /**
- * The server's error under an account dialog's buttons.
+ * A request's error under a dialog's buttons (the account dialogs,
+ * ConfirmDialog).
  *
  * ui.dialog is anchored at the top, so the alert appearing moves nothing the
  * user is about to click. On a short window (a phone in landscape gets the
@@ -18,7 +18,7 @@ export function DialogError({ message }: { message: string | null }) {
     if (message) ref.current?.scrollIntoView({ block: "nearest" });
   }, [message]);
   return (
-    <div className={styles.errorSlot}>
+    <div className={ui.dialogError}>
       {message && (
         <div ref={ref} role="alert" className={ui.alert}>
           {message}
