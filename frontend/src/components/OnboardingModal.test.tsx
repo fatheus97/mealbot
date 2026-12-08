@@ -252,11 +252,12 @@ describe('OnboardingModal', () => {
     mockedUpdateProfile.mockRejectedValueOnce(new Error('Network error'));
 
     render(<OnboardingModal onStartRestock={() => {}} />, { wrapper: createWrapper() });
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
 
     await user.click(await screen.findByRole('button', { name: /get started/i }));
 
-    // Inline <p role="alert">, not window.alert — the latter blocks screen
-    // readers and interrupts flow, the former stays attached to the form.
+    // An inline alert, not window.alert: the latter blocks screen readers and
+    // interrupts flow, the former stays attached to the form.
     const alerts = await screen.findAllByRole('alert');
     const savedErrors = alerts.filter(
       (el) => el.textContent === 'Failed to save preferences. Please try again.',
@@ -265,13 +266,18 @@ describe('OnboardingModal', () => {
     // Under the button that sent it, so it appears where the eye already is.
     const button = screen.getByRole('button', { name: /get started/i });
     expect(button.compareDocumentPosition(savedErrors[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The form is taller than a phone screen: the error brings itself into view.
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
   });
 
   it('fills a phone screen, and floats a panel on a computer', async () => {
     loginUser();
     setMobileViewport(true);
     const { unmount } = render(<OnboardingModal onStartRestock={() => {}} />, { wrapper: createWrapper() });
-    expect(await screen.findByRole('dialog')).toHaveClass(ui.dialog, ui.dialogFull);
+    const full = await screen.findByRole('dialog');
+    expect(full).toHaveClass(ui.dialog, ui.dialogFull);
+    // No scrim border around a panel that fills the screen.
+    expect(full.parentElement).toHaveStyle({ padding: '0px' });
     unmount();
 
     setMobileViewport(false);
