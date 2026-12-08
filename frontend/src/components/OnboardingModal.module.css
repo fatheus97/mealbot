@@ -1,0 +1,22 @@
+/* The first-run dialog's text, inside the ui.dialog panel. Colours only
+   through the brand tokens: src/test/cssModules.test.ts fails anything else. */
+
+.text {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+/* For an unconfirmed email: what to do before a scan can work. In the full
+   ink colour, as it was: it is the step's instruction, not a side note. */
+.pointer {
+  margin: 12px 0 0;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+/* The preferences form, or its load error and retry, under the subtitle. */
+.body {
+  margin-top: 20px;
+}
