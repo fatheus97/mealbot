@@ -88,10 +88,6 @@ export function currentView(): View {
   return viewFromPath(window.location.pathname);
 }
 
-/** The cookbook opens over the Plans list, which keeps its scroll. The
- *  calendar is a screen of its own and opens at the top like the rest. */
-const OVERLAYS: View[] = ["cookbook"];
-
 /** Go to a screen. Query strings are dropped: the one-shot links
  *  (`?verify_token=` and the rest) are read and stripped on load. */
 export function navigate(view: View, { replace = false }: { replace?: boolean } = {}): void {
@@ -100,7 +96,7 @@ export function navigate(view: View, { replace = false }: { replace?: boolean } 
   const path = pathFor(view);
   if (replace) window.history.replaceState(null, "", path);
   else window.history.pushState({ from }, "", path);
-  if (!OVERLAYS.includes(view)) window.scrollTo(0, 0);
+  window.scrollTo(0, 0);
   for (const listener of listeners) listener();
 }
 

@@ -1,7 +1,6 @@
 {
   "components/AuthBar.tsx": 7,
   "components/ConfirmDialog.tsx": 8,
-  "components/CookbookModal.tsx": 53,
   "components/DayLayoutEditor.tsx": 13,
   "components/DemoBanner.tsx": 1,
   "components/DietarySelector.tsx": 4,

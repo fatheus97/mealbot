@@ -1217,10 +1217,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // ─── Cookbook ─────────────────────────────────────────────────────────────
   "cookbook.title": "Kuchařka",
   "cookbook.loading": "Načítání…",
-  "cookbook.back": "Zpět",
-  "cookbook.backToIndex": "Zpět na obsah",
-  "cookbook.close": "Zavřít kuchařku",
-  "cookbook.search": "Hledat recepty…",
+  "cookbook.search": "Hledat recepty",
+  "cookbook.back": "Zpět do kuchařky",
   "cookbook.loadFailed": "Kuchařku se nepodařilo načíst.",
   "cookbook.noMatches": "Vašemu hledání neodpovídá žádný recept.",
   "cookbook.empty": "Vaše kuchařka je prázdná.",
@@ -1236,6 +1234,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cookbook.remove": "Odebrat",
   "cookbook.removing": "Odebírám…",
   "cookbook.removeFromCookbook": "Odebrat z kuchařky",
+  "cookbook.removeFailed": "Recept se nepodařilo odebrat. Zkuste to znovu.",
   "cookbook.removeNamed": "Odebrat {name} z kuchařky",
   "cookbook.removeLabel": "Odebrat z kuchařky",
   "cookbook.addLabel": "Přidat do kuchařky",
@@ -1354,6 +1353,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "time.minutes_few": "{count} minuty",
   "time.minutes_many": "{count} minuty",
   "time.minutes_other": "{count} minut",
+  "cookbook.count_one": "{count} uložený recept",
+  "cookbook.count_few": "{count} uložené recepty",
+  "cookbook.count_many": "{count} uloženého receptu",
+  "cookbook.count_other": "{count} uložených receptů",
 
   // Nominative forms — see the note in en.ts. Identical to the strings in
   // `frontend/cs/index.html`'s footer, so the two surfaces name the same

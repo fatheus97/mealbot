@@ -1,0 +1,203 @@
+/* The cookbook (boards P-Cookbook and D-Cookbook), a section of Plans. The
+   recipe wears MealCard's article (MealCard.module.css), so a saved recipe
+   reads like the one on Today. Colours only through tokens. */
+
+.cookbook {
+  max-width: 1100px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.title {
+  margin: 2px 0 0;
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+/* Desktop: the list beside the recipe, the recipe under it in a narrow panel. */
+.split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 28px;
+}
+
+.list {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.split .list {
+  flex: 1 1 260px;
+  max-width: 340px;
+}
+
+.phone .list {
+  gap: 10px;
+}
+
+/* Beside the list the recipe stays in view while a long list scrolls, so a
+   pick never changes a recipe off screen; a recipe taller than the screen
+   scrolls inside. Below the demo banner, which is fixed over the page top. */
+.recipe {
+  flex: 999 1 420px;
+  position: sticky;
+  top: calc(var(--demo-banner-h, 0px) + 16px);
+  align-self: flex-start;
+  max-height: calc(100vh - var(--demo-banner-h, 0px) - 32px);
+  /* The cap is the whole pane, padding included, or it overruns the screen. */
+  box-sizing: border-box;
+  overflow-y: auto;
+  scroll-margin-top: calc(var(--demo-banner-h, 0px) + 16px);
+}
+
+.search {
+  position: relative;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 12px;
+  top: 13px;
+  color: var(--fg-muted);
+  pointer-events: none;
+}
+
+.searchInput {
+  width: 100%;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 12px 0 40px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+}
+
+.muted {
+  margin: 0;
+  color: var(--fg-muted);
+}
+
+.empty p {
+  margin: 0 0 4px;
+}
+
+.groupLabel {
+  margin-bottom: 4px;
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.phone .rows {
+  gap: 0;
+}
+
+.phone .row {
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* A desktop row is a toggle: the picked one on the surface with an ink edge. */
+.open {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.open:hover {
+  border-color: var(--line);
+}
+
+.open[aria-pressed="true"] {
+  border-color: var(--line-strong);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.phone .open {
+  min-height: 44px;
+  padding: 6px 0;
+  border: none;
+}
+
+.name {
+  display: block;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.phone .name {
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  display: block;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--fg-muted);
+}
+
+.heart {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--primary-text);
+  cursor: pointer;
+}
+
+.heart:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.actions {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.removeButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

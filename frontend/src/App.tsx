@@ -25,7 +25,7 @@ import { VerifyEmailHandler } from "./components/auth/VerifyEmailHandler";
 import { InviteRegisterModal } from "./components/InviteRegisterModal";
 import { PlanCalendar } from "./components/PlanCalendar";
 import { Settings } from "./components/Settings";
-import { CookbookModal } from "./components/CookbookModal";
+import { Cookbook } from "./components/Cookbook";
 import {
   LAYOUT_MAX_WIDTH,
   PHONE_BOTTOM_CLEARANCE,
@@ -38,7 +38,7 @@ import {
 } from "./components/nav/Navigation";
 import { SidebarPlans } from "./components/nav/SidebarPlans";
 import { notePlanOpened } from "./hooks/useOpenPlan";
-import { cameFrom, currentView, navigate, useView, type View } from "./navigation/view";
+import { navigate, useView, type View } from "./navigation/view";
 import { T } from "./theme/tokens";
 import ui from "./theme/ui.module.css";
 import { useI18n } from "./i18n";
@@ -110,18 +110,6 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
     setOpenedPlan((prev) => ({ plan, summary, seq: (prev?.seq ?? 0) + 1 }));
     navigate("today");
   };
-  // The cookbook is still a modal (its own screen comes with step 9b). Opened
-  // from Plans or the calendar, close steps BACK to it, so the section leaves no second Plans entry
-  // for Back to land on; a deep link has nothing in-app to step back to, so it
-  // is replaced. Anywhere else (a plan it opened is on Today) it does nothing.
-  const closePlansSection = () => {
-    const current = currentView();
-    if (current !== "cookbook") return;
-    const from = cameFrom();
-    if (from === "plans" || from === "calendar") window.history.back();
-    else navigate("plans", { replace: true });
-  };
-
   const banners = (
     <>
       <DemoBanner />
@@ -157,8 +145,9 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
 
   // Every screen stays MOUNTED and is only hidden, as on the single page they
   // replace: a generation in flight, a half-filled form or an open fridge
-  // editor survives a tab switch. The calendar is a section of Plans in the
-  // list's place; the cookbook is still the modal it was (step 9b).
+  // editor survives a tab switch. The calendar and the cookbook are sections
+  // of Plans in the list's place, mounted only while shown (each fetches its
+  // own data).
   const screens = (
     <>
       {banners}
@@ -175,16 +164,16 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       </div>
       <div hidden={!PLANS_VIEWS.includes(view)}>
         {isMobile && <PlanSections view={view} />}
-        <div hidden={view === "calendar"}>
+        <div hidden={view !== "plans"}>
           <PlanCatalog onOpenPlan={openPlan} />
         </div>
         {view === "calendar" && <PlanCalendar onOpenPlan={openPlan} />}
+        {view === "cookbook" && <Cookbook />}
       </div>
       <div hidden={view !== "fridge" && view !== "fridgeItem" && view !== "scan"}>
         <Fridge onStartRestock={() => setRestockOpen(true)} />
       </div>
       <div hidden={view !== "account"}>{settingsMounted && <Settings />}</div>
-      {view === "cookbook" && <CookbookModal onClose={closePlansSection} />}
       {/* Legal footer on every screen (the consent checkbox at registration was
           the only other route to these documents). */}
       <AppFooter />
