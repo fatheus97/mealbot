@@ -1,0 +1,52 @@
+/* An alert floated over the top of the screen (a fridge save that failed, an
+   allergen in an edit, a cookbook change that did not land), on the accent
+   banner skin (ui.bannerWarn). Colours only through the brand tokens:
+   src/test/cssModules.test.ts fails anything else. */
+
+/* Floated, so it can't shift the page (the CLS rule in
+   .claude/rules/frontend.md). Centred by the insets, not left: 50%: that
+   leaves half the screen as the width available, a tall narrow column on a
+   phone. No shadow: the look draws none; the skin's border sets it apart. */
+.alert {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  margin-inline: auto;
+  width: fit-content;
+  max-width: 560px;
+  box-sizing: border-box;
+  z-index: 1400;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 4px 4px 14px;
+  /* Width and style only: the shorthand would reset border-color and, as
+     this sheet can load after ui's, beat the skin's colour. */
+  border-width: 1px;
+  border-style: solid;
+  border-radius: var(--radius);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* The message, its first line level with the middle of the x. */
+.body {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 12px 0;
+}
+
+/* The x: a 44px target in the skin's own colour. */
+.close {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}

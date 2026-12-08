@@ -1,0 +1,47 @@
+/* The "i" that explains a control, and the bubble it opens. Size and placement
+   are measured per viewport and per open, so they stay inline in InfoHint.tsx.
+   Colours only through the brand tokens: src/test/cssModules.test.ts fails
+   anything else. */
+.root {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+/* A control drawn only by its outline, so the outline takes lineStrong (the
+   3:1 a component boundary needs), not the decorative line. */
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 700;
+  font-style: italic;
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* The ink fill, so the bubble stands apart from whatever it opens over
+   without a shadow (the look draws none). */
+.bubble {
+  position: absolute;
+  z-index: 20;
+  box-sizing: border-box; /* so maxWidth bounds the painted box, padding included */
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1.45;
+  text-align: left;
+  pointer-events: none; /* purely informational: never intercepts a click */
+}

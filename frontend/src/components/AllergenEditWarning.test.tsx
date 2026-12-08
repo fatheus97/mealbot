@@ -3,6 +3,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AllergenEditWarning } from './AllergenEditWarning';
 import type { AllergenWarning } from '../types';
+import ui from '../theme/ui.module.css';
+import floating from './FloatingAlert.module.css';
 
 const milk: AllergenWarning = {
   allergen: 'milk',
@@ -92,20 +94,13 @@ describe('AllergenEditWarning', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it('floats out of document flow so it cannot shift content', () => {
-    // .claude/rules/frontend.md — a banner rendered IN flow above the editor
+  it('floats on the warning skin, so it cannot shift content', () => {
+    // .claude/rules/frontend.md: a banner rendered IN flow above the editor
     // pushes the control the user is reaching for out from under the cursor.
-    render(<AllergenEditWarning warnings={[milk]} onDismiss={vi.fn()} />);
-    expect(screen.getByRole('alert')).toHaveStyle({ position: 'fixed' });
-  });
-
-  it('sets an explicit background AND colour so it survives dark mode', () => {
-    // Inline styles cannot reach @media (prefers-color-scheme), so a surface
-    // that sets only a background inherits the adaptive text colour and goes
-    // white-on-white. Both must be present together.
+    // FloatingAlert.test.tsx reads the rule that floats it.
     render(<AllergenEditWarning warnings={[milk]} onDismiss={vi.fn()} />);
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveStyle({ backgroundColor: '#fee2e2' });
-    expect(alert).toHaveStyle({ color: '#7f1d1d' });
+    expect(alert).toHaveClass(floating.alert);
+    expect(alert).toHaveClass(ui.bannerWarn);
   });
 });
