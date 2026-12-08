@@ -257,6 +257,27 @@ describe("InfoHint", () => {
       expect(tip.style.maxWidth).toBe("474px");
     });
 
+    it("ignores overflow on the page root, which scrolls the window, not a panel", async () => {
+      // ModalShell sets body overflow hidden, and a common html { overflow-x:
+      // hidden } would put html in the walk. Neither is a panel: measured as one,
+      // the box collapses (html's clientHeight is the window's, its rect moves
+      // with the scroll; jsdom's are 0) and a hint near the top opens upward.
+      document.documentElement.style.overflowX = "hidden";
+      document.body.style.overflow = "hidden";
+      try {
+        const user = userEvent.setup();
+        render(<InfoHint text="Root explanation" />);
+        const trigger = screen.getByRole("button", { name: "More information" });
+        placeTrigger(trigger, 900, 100);
+
+        await user.click(trigger);
+        expect(screen.getByRole("tooltip").style.top).toBe("calc(100% + 8px)");
+      } finally {
+        document.documentElement.style.overflowX = "";
+        document.body.style.overflow = "";
+      }
+    });
+
     /** Open a hint whose trigger sits at x=`left` on a screen `width` px wide. */
     async function openAt(left: number, width: number) {
       const user = userEvent.setup();

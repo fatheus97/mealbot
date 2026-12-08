@@ -59,12 +59,15 @@ function placeFor(trigger: HTMLElement): Placement {
  * scroll reaches the part outside, while the window still had room for it.
  * Measured at its scrollport (inside the border and the scrollbar), which is
  * where it clips; its outer box would let a bubble run under the scrollbar.
+ * The walk stops below <body>: overflow on body or html scrolls the window,
+ * which the screen box already is (and html's clientHeight is the window's
+ * while its rect moves with the scroll, which would shrink the box).
  */
 // ponytail: the NEAREST clipping ancestor only; intersect every one up the
 // chain if a hint ever sits in a scroller inside another, smaller scroller.
 function visibleBox(trigger: HTMLElement) {
   const box = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
-  for (let el = trigger.parentElement; el; el = el.parentElement) {
+  for (let el = trigger.parentElement; el && el !== document.body; el = el.parentElement) {
     const { overflowX, overflowY } = getComputedStyle(el);
     if (!/auto|scroll|hidden|clip/.test(`${overflowX} ${overflowY}`)) continue;
     const r = el.getBoundingClientRect();
