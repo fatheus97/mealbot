@@ -350,8 +350,9 @@
   scroll-margin-bottom: 28px;
 }
 
-/* A banner over the screens (subscription, email confirmation, terms update):
-   one bordered row on a token surface that wraps on a phone. Pick one skin. */
+/* A banner over the screens (subscription, email confirmation): one bordered
+   row on a token surface that wraps on a phone. Pick one skin. The terms
+   banner and the verify toast wear a skin without this row. */
 .banner {
   display: flex;
   align-items: center;

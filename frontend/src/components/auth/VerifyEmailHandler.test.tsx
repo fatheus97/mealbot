@@ -195,6 +195,10 @@ describe("VerifyEmailHandler", () => {
       "utf8",
     );
     expect(css).toMatch(/\.toast\s*\{[^}]*position:\s*fixed;/);
+    // A border shorthand resets border-color and, when this sheet loads after
+    // ui's, beats the skin's colour (an ink border, seen in the browser).
+    expect(css).toMatch(/\.toast\s*\{[^}]*border-style:\s*solid;/);
+    expect(css).not.toMatch(/\.toast\s*\{[^}]*\bborder:/);
   });
 
   it("wears the good banner skin for a confirmed address", async () => {
