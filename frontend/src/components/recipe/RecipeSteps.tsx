@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { tokenizeStepTimers } from "./cookMode.utils";
 import { useOptionalCookTimerActions } from "../../contexts/CookTimerContext";
+import { useI18n } from "../../i18n";
 import styles from "./Recipe.module.css";
 
 interface Props {
@@ -36,6 +37,7 @@ const inlineTimer: React.CSSProperties = {
 
 // The new look's steps: "01", "02" in the brand green beside each one.
 export function RecipeSteps({ steps, timerLabel, reopenKey }: Props) {
+  const { t } = useI18n();
   // Actions-only: this must not re-render once a second while a timer counts
   // down, or every step in every open recipe re-tokenizes on every tick.
   const actions = useOptionalCookTimerActions();
@@ -58,7 +60,7 @@ export function RecipeSteps({ steps, timerLabel, reopenKey }: Props) {
               key={j}
               type="button"
               style={inlineTimer}
-              title={`Start a ${seg.text} timer`}
+              title={t("cook.startTimer")}
               onClick={() => actions?.start(secs, timerLabel!, reopenKey)}
             >
               {seg.text}

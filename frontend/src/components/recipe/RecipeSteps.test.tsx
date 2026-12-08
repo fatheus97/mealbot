@@ -3,10 +3,14 @@ import { render, screen, act, fireEvent } from '@testing-library/react';
 import { RecipeSteps } from './RecipeSteps';
 import { FloatingTimers } from './FloatingTimers';
 import { CookTimerProvider } from '../../contexts/CookTimerContext';
+import { useLocaleStore, DEFAULT_LOCALE } from '../../store/useLocaleStore';
 
 const STEPS = ['Opékejte 5 minut, dokud se nezatáhnou.', 'Add 200 g flour and serve.'];
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
+});
 
 describe('RecipeSteps', () => {
   it('renders plain text with no timerLabel', () => {
@@ -50,6 +54,17 @@ describe('RecipeSteps', () => {
       vi.advanceTimersByTime(30 * 1000);
     });
     expect(screen.getByLabelText(/Timer 4:30 remaining/i)).toBeInTheDocument();
+  });
+
+  // The tooltip was a hard-coded English sentence on every recipe's durations.
+  it("titles a duration's button in the app's language", () => {
+    useLocaleStore.setState({ locale: 'cs', explicit: true });
+    render(
+      <CookTimerProvider>
+        <RecipeSteps steps={STEPS} timerLabel="Kuřecí nudličky" />
+      </CookTimerProvider>,
+    );
+    expect(screen.getByRole('button', { name: '5 minut' })).toHaveAttribute('title', 'Spustit časovač');
   });
 
   it('keeps the step text intact around the button', () => {
