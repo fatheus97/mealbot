@@ -58,13 +58,16 @@ export function OnboardingModal({ onStartRestock }: { onStartRestock: () => void
   // so closing lifts it before the next dialog's autoFocus (RestockDialog,
   // opened by Scan in the same commit) runs; a passive cleanup would come
   // after, and focus into an inert subtree goes nowhere.
+  // A message already up stays live: the email-confirmation toast can be on
+  // <body> before this opens (the link tapped signed out, then a sign-in), and
+  // an inert one keeps its place over the scrim with an x that does nothing.
   // ponytail: marks what is on <body> when it opens; a portal opened later
-  // stays live. None can open while the app behind it is inert.
+  // stays live, and none but such a toast can open while the app is inert.
   const backdrop = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const host = backdrop.current;
     const others = Array.from(document.body.children).filter(
-      (el) => el !== host && !el.hasAttribute("inert"),
+      (el) => el !== host && !el.hasAttribute("inert") && !el.matches('[role="status"], [role="alert"]'),
     );
     for (const el of others) el.setAttribute("inert", "");
     const release = lockPageScroll();

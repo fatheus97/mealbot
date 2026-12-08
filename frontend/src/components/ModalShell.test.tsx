@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { ModalShell } from "./ModalShell";
@@ -8,8 +8,11 @@ import { navigate, useView } from "../navigation/view";
 
 afterEach(() => {
   // A lockBodyScroll test could leave body.overflow set if an assertion threw
-  // before unmount; reset so tests stay independent. (matchMedia is reset by
+  // before unmount; reset so tests stay independent. Unmount first: this hook
+  // runs before RTL's own cleanup, and a modal still mounted would give its
+  // saved value back after the reset. (matchMedia is reset by
   // src/test/setup.ts.)
+  cleanup();
   document.body.style.overflow = "";
 });
 

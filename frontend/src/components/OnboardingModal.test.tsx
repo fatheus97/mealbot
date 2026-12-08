@@ -464,6 +464,21 @@ describe('OnboardingModal stock step', () => {
     expect(document.body.style.overflow).toBe('');
   });
 
+  // The email-confirmation toast is drawn on <body> and can be up before this
+  // opens: the link tapped while signed out, then a sign-in. It stays live.
+  it('leaves a message already on the page live', () => {
+    const toast = document.createElement('div');
+    toast.setAttribute('role', 'status');
+    document.body.appendChild(toast);
+    try {
+      const { container } = renderOnboarding();
+      expect(container).toHaveAttribute('inert');
+      expect(toast).not.toHaveAttribute('inert');
+    } finally {
+      toast.remove();
+    }
+  });
+
   // A registration through an invite closes its dialog (a ModalShell, which
   // stills the page too) and opens this one in a single commit. Each used to
   // save and restore the body's overflow by itself, so this one saved the

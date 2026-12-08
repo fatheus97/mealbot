@@ -37,8 +37,11 @@ describe("VerifyEmailHandler", () => {
   it("renders nothing when there is no verify_token", () => {
     mockAuth();
     const spy = vi.spyOn(api, "verifyEmail");
-    const { container } = renderWithProviders(<VerifyEmailHandler />);
-    expect(container).toBeEmptyDOMElement();
+    renderWithProviders(<VerifyEmailHandler />);
+    // The toast is drawn on <body>, so the render container would be empty
+    // even with one up: ask the page.
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(spy).not.toHaveBeenCalled();
   });
 
