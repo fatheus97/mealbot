@@ -1,8 +1,9 @@
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "../i18n";
 import type { FeedbackArea } from "../types";
 import { FEEDBACK_UI_ATTR, type Pick } from "./context";
+import styles from "./PickLayer.module.css";
 
 /** A drag shorter than this is a click on an element, not an area. */
 const DRAG_PX = 8;
@@ -179,24 +180,23 @@ export function PickLayer({
         <div
           aria-hidden="true"
           {...{ [FEEDBACK_UI_ATTR]: "" }}
+          className={drag ? `${styles.outline} ${styles.area}` : styles.outline}
           style={{
-            ...outline,
             left: box.left - 3,
             top: box.top - 3,
             width: box.width + 6,
             height: box.height + 6,
-            borderStyle: drag ? "dashed" : "solid",
           }}
         />
       )}
-      <div role="dialog" aria-label={t("feedback.bubbleLabel")} {...{ [FEEDBACK_UI_ATTR]: "" }} style={hint}>
-        <span style={{ flex: "1 1 14rem" }}>
+      <div role="dialog" aria-label={t("feedback.bubbleLabel")} {...{ [FEEDBACK_UI_ATTR]: "" }} className={styles.hint}>
+        <span className={styles.hintText}>
           {touch ? t("feedback.pickHintTouch") : t("feedback.pickHint")}
         </span>
-        <button ref={skipRef} type="button" onClick={onSkip} style={hintButton}>
+        <button ref={skipRef} type="button" onClick={onSkip} className={styles.hintButton}>
           {t("feedback.pickSkip")}
         </button>
-        <button type="button" onClick={onCancel} style={hintButton}>
+        <button type="button" onClick={onCancel} className={styles.hintButton}>
           {t("feedback.pickCancel")}
         </button>
       </div>
@@ -204,48 +204,3 @@ export function PickLayer({
     document.body,
   );
 }
-
-const ACCENT = "#4f46e5";
-
-const outline: CSSProperties = {
-  position: "fixed",
-  zIndex: 1150,
-  pointerEvents: "none",
-  border: `2px solid ${ACCENT}`,
-  borderRadius: 4,
-  background: "rgba(79, 70, 229, 0.08)",
-  boxSizing: "border-box",
-};
-
-const hint: CSSProperties = {
-  position: "fixed",
-  zIndex: 1150,
-  top: 12,
-  left: "50%",
-  transform: "translateX(-50%)",
-  width: "min(92vw, 34rem)",
-  boxSizing: "border-box",
-  display: "flex",
-  flexWrap: "wrap",
-  alignItems: "center",
-  gap: "0.5rem",
-  padding: "0.6rem 0.75rem",
-  borderRadius: 8,
-  background: "#111827",
-  color: "#ffffff",
-  fontSize: 14,
-  fontFamily: "sans-serif",
-  boxShadow: "0 4px 16px rgba(0,0,0,0.3)",
-  cursor: "default",
-};
-
-const hintButton: CSSProperties = {
-  padding: "0.35rem 0.7rem",
-  minHeight: 36,
-  border: "1px solid #9ca3af",
-  borderRadius: 6,
-  background: "#1f2937",
-  color: "#ffffff",
-  cursor: "pointer",
-  fontSize: 13,
-};

@@ -1,0 +1,125 @@
+/* The feedback form, inside the ui.dialog panel. Colours only through the
+   brand tokens: src/test/cssModules.test.ts fails anything else. */
+
+.text {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.intro {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--fg-muted);
+}
+
+/* What the user pointed at, and the way back to pointing. */
+.about {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.aboutText {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.repick {
+  flex: 0 0 auto;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--primary-text);
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* On top of ui.field, which is sized for one line. */
+.message {
+  min-height: 120px;
+  padding: 10px 12px;
+  font-family: inherit;
+  line-height: 22px;
+  resize: vertical;
+}
+
+.count {
+  margin-top: -6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--fg-muted);
+  text-align: right;
+}
+
+.picture {
+  margin-top: 8px;
+}
+
+.pictureButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The picture, small until a tap shows it full size: it can show diet and
+   allergy settings, so it has to be checkable before it is sent. */
+.preview {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  cursor: zoom-in;
+}
+
+.previewImage {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  border-radius: var(--radius);
+}
+
+.large {
+  cursor: zoom-out;
+}
+
+.large .previewImage {
+  max-height: none;
+}
+
+.note {
+  margin: 6px 0 8px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg-muted);
+}
+
+.hint {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg-muted);
+}
