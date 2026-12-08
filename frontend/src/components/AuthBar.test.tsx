@@ -799,7 +799,7 @@ describe('AuthBar layout', () => {
     expect(follows(register, alert)).toBe(true);
   });
 
-  it('shows what the demo is under its button, where a phone can read it', async () => {
+  it('shows what the demo is as text under its button, not in a title tooltip', async () => {
     mockedAuthFetch.mockImplementation((url: string) => {
       if (url === '/config') return Promise.resolve(config({ demo_mode: true }));
       if (url === '/users') return Promise.resolve(okEmpty());
@@ -811,7 +811,7 @@ describe('AuthBar layout', () => {
     // On screen, not in a title tooltip a touch screen never shows.
     expect(demo).not.toHaveAttribute('title');
     expect(demo).toHaveAccessibleDescription(/no signup needed/i);
-    expect(screen.getByText(/no signup needed/i)).toBeVisible();
+    expect(follows(demo, screen.getByText(/no signup needed/i))).toBe(true);
   });
 
   it('keeps the closed-alpha sentence one paragraph, not flex items of the block', async () => {
