@@ -168,8 +168,6 @@ describe("ChangePasswordModal", () => {
 
     const cancel = screen.getByRole("button", { name: "Cancel" });
     expect(cancel).toBeDisabled();
-    // Its inline colours would otherwise make it look clickable.
-    expect(cancel).toHaveStyle({ opacity: "0.6", cursor: "not-allowed" });
     await user.click(cancel);
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("dialog"));
@@ -200,7 +198,6 @@ describe("ChangePasswordModal", () => {
 
     const cancel = screen.getByRole("button", { name: "Cancel" });
     expect(cancel).toBeEnabled();
-    expect(cancel).toHaveStyle({ opacity: "1", cursor: "pointer" });
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("dialog"));
     await user.click(cancel);

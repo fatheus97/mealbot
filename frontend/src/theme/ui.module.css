@@ -28,9 +28,23 @@
   border-color: var(--fg);
 }
 
+/* A destructive action: the accent outline, the same shape as .secondary
+   (Settings, the account dialogs). */
+.danger {
+  min-height: 48px;
+  padding: 0 1.25rem;
+  border: 1px solid var(--accent-text);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--accent-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .primary:disabled,
 .primary[aria-disabled="true"],
-.secondary:disabled {
+.secondary:disabled,
+.danger:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -211,5 +225,54 @@
 .subTitle {
   margin: 0;
   font-size: 16px;
+  font-weight: 600;
+}
+
+/* A text field: 44px, lineStrong, on whatever is behind it (Settings, the
+   account dialogs). */
+.field {
+  min-width: 0;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font-size: 15px;
+}
+
+.field[aria-invalid="true"] {
+  border-color: var(--accent-text);
+}
+
+/* A dialog's panel over ModalShell's scrim (inventory: surface, 1px line, at
+   most 540 wide, padding 28 32). On a phone ModalShell is the whole screen,
+   and .dialogFull makes the panel fill it, as ModalShell asks of its child. */
+.dialog {
+  box-sizing: border-box;
+  width: min(92vw, 540px);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 28px 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.dialogFull {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  padding: 20px 16px;
+  border: 0;
+  border-radius: 0;
+}
+
+.dialogTitle {
+  margin: 0 0 8px;
+  font-size: 26px;
+  line-height: 32px;
   font-weight: 600;
 }

@@ -61,7 +61,7 @@ export function HealthConsentSettings() {
         <div className={styles.stack}>
           <p>{t("settings.healthConsent.confirm")}</p>
           <div className={styles.inline}>
-            <button type="button" onClick={() => void handleWithdraw()} disabled={busy} className={styles.danger}>
+            <button type="button" onClick={() => void handleWithdraw()} disabled={busy} className={ui.danger}>
               {busy ? t("settings.healthConsent.withdrawing") : t("settings.healthConsent.confirmButton")}
             </button>
             <button type="button" onClick={() => setConfirming(false)} disabled={busy} className={ui.secondary}>

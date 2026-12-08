@@ -162,7 +162,7 @@ export function PreferencesForm({ initialValues, onSubmit, onEdit, submitLabel, 
             onKeyDown={completeOnKey(countries, country, setCountry)}
             placeholder={t("prefs.countryPlaceholder")}
             aria-invalid={!countryValid}
-            className={styles.field}
+            className={ui.field}
           />
           <datalist id="country-list">
             {countries.map((c) => (
@@ -182,7 +182,7 @@ export function PreferencesForm({ initialValues, onSubmit, onEdit, submitLabel, 
             onKeyDown={completeOnKey(languages, language, setLanguage)}
             placeholder={t("prefs.languagePlaceholder")}
             aria-invalid={!languageValid}
-            className={styles.field}
+            className={ui.field}
           />
           <datalist id="language-list">
             {languages.map((l) => (

@@ -1,0 +1,66 @@
+/* The account dialogs (change email, change password, delete account) inside
+   the ui.dialog panel. Colours only through the brand tokens:
+   src/test/cssModules.test.ts fails anything else. */
+
+.text {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.note {
+  margin: -4px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg-muted);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding-left: 1.1rem;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* The password rule hint: a line reserved before the user types, so the hint
+   appearing moves nothing below it (CLS, .claude/rules/frontend.md). */
+.hint {
+  min-height: 18px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+/* Always in the layout, contents swap. ModalShell centres the panel, so a
+   panel growing downward moves the buttons up from under the cursor (CLS).
+   One line of error fits 56px (14 + a 40px ui.alert); delete's billing
+   message needs two (14 + 62). */
+.errorSlot {
+  min-height: 56px;
+}
+
+.errorSlotLong {
+  min-height: 76px;
+}
+
+.errorSlot > [role="alert"],
+.errorSlotLong > [role="alert"] {
+  margin: 14px 0 0;
+}

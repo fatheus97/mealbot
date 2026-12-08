@@ -142,7 +142,7 @@ export function HouseholdSettings() {
                 onChange={(e) => setInviteEmail(e.target.value)}
                 aria-label={t("household.inviteEmail")}
                 placeholder={t("household.inviteEmail")}
-                className={styles.field}
+                className={ui.field}
               />
               <button type="submit" disabled={createInvite.isPending} className={ui.secondary}>
                 {createInvite.isPending ? t("household.inviting") : t("household.inviteButton")}
@@ -159,7 +159,7 @@ export function HouseholdSettings() {
                   value={created.code}
                   aria-label={t("household.codeLabel")}
                   onFocus={(e) => e.currentTarget.select()}
-                  className={`${styles.field} ${styles.mono}`}
+                  className={`${ui.field} ${styles.mono}`}
                 />
                 <button type="button" onClick={() => void handleCopy()} className={ui.secondary}>
                   {copied ? t("household.copied") : t("household.copy")}
@@ -213,7 +213,7 @@ export function HouseholdSettings() {
                   placeholder={t("household.joinCode")}
                   {...FEEDBACK_PRIVATE}
                   autoComplete="off"
-                  className={`${styles.field} ${styles.mono}`}
+                  className={`${ui.field} ${styles.mono}`}
                 />
                 <button type="submit" disabled={joining} className={ui.secondary}>
                   {joining ? t("household.joining") : t("household.joinButton")}
@@ -225,7 +225,7 @@ export function HouseholdSettings() {
             // might click moves (CLS, .claude/rules/frontend.md).
             !confirmingLeave ? (
               <div>
-                <button type="button" onClick={() => setConfirmingLeave(true)} className={styles.danger}>
+                <button type="button" onClick={() => setConfirmingLeave(true)} className={ui.danger}>
                   {t("household.leave")}
                 </button>
               </div>
@@ -237,7 +237,7 @@ export function HouseholdSettings() {
                     type="button"
                     onClick={() => void handleLeave()}
                     disabled={leaving}
-                    className={styles.danger}
+                    className={ui.danger}
                   >
                     {leaving ? t("household.leaving") : t("household.leaveButton")}
                   </button>

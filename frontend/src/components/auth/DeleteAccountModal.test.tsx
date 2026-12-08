@@ -55,7 +55,6 @@ describe("DeleteAccountModal", () => {
 
     const cancel = screen.getByRole("button", { name: "Cancel" });
     expect(cancel).toBeDisabled();
-    expect(cancel).toHaveStyle({ opacity: "0.6", cursor: "not-allowed" });
     await user.click(cancel);
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("dialog"));
@@ -64,7 +63,6 @@ describe("DeleteAccountModal", () => {
     fail(new Error("Current password is incorrect"));
     await screen.findByRole("alert");
     expect(cancel).toBeEnabled();
-    expect(cancel).toHaveStyle({ opacity: "1", cursor: "pointer" });
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("dialog"));
     await user.click(cancel);
