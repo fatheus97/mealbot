@@ -1,5 +1,6 @@
-/* The account dialogs (change email, change password, delete account) inside
-   the ui.dialog panel. Colours only through the brand tokens:
+/* The account dialogs (change email, change password, delete account) and the
+   password dialogs reached from the login screen (forgot, reset) inside the
+   ui.dialog panel. Colours only through the brand tokens:
    src/test/cssModules.test.ts fails anything else. */
 
 /* overflow-wrap: the done screen names the new address, which can be one
@@ -41,4 +42,12 @@
    appearing moves nothing below it (CLS, .claude/rules/frontend.md). */
 .hint {
   min-height: 18px;
+}
+
+/* A field with no label around it (the forgot and reset dialogs name theirs by
+   placeholder): the full width, and the gap a .label would have given it. */
+.field {
+  display: block;
+  width: 100%;
+  margin-bottom: 12px;
 }

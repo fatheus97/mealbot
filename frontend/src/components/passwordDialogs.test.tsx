@@ -1,0 +1,105 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
+import { setMobileViewport } from "../test/media";
+import ui from "../theme/ui.module.css";
+import styles from "./auth/AccountDialog.module.css";
+import { ForgotPasswordModal } from "./ForgotPasswordModal";
+import { ResetPasswordModal } from "./ResetPasswordModal";
+
+vi.mock("../api", () => ({
+  requestPasswordReset: vi.fn(),
+  resetPassword: vi.fn(),
+}));
+
+import { requestPasswordReset, resetPassword } from "../api";
+const mockedRequest = requestPasswordReset as ReturnType<typeof vi.fn>;
+const mockedReset = resetPassword as ReturnType<typeof vi.fn>;
+
+// The two password dialogs reached from the login screen share the account
+// dialogs' panel: the whole screen on a phone, a floating panel on a computer.
+
+beforeEach(() => {
+  mockedRequest.mockReset();
+  mockedReset.mockReset();
+  setMobileViewport(false);
+  window.history.replaceState(null, "", "/?reset_token=tok");
+});
+
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+});
+
+const panel = () => screen.getByRole("dialog").firstElementChild;
+
+describe.each<[string, () => ReactElement]>([
+  ["ForgotPasswordModal", () => <ForgotPasswordModal onClose={vi.fn()} />],
+  ["ResetPasswordModal", () => <ResetPasswordModal />],
+])("%s", (_name, dialog) => {
+  it("fills a phone's screen", () => {
+    setMobileViewport(true);
+    render(dialog());
+    expect(panel()).toHaveClass(ui.dialog, ui.dialogFull);
+  });
+
+  it("floats as a panel on a computer", () => {
+    render(dialog());
+    expect(panel()).toHaveClass(ui.dialog);
+    expect(panel()).not.toHaveClass(ui.dialogFull);
+  });
+});
+
+/** True when `later` comes after `earlier` in the document. */
+const follows = (earlier: Element, later: Element) =>
+  (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+describe("a failed request's error", () => {
+  it("sits under the forgot dialog's buttons, where it moves none of them", async () => {
+    mockedRequest.mockRejectedValue(new Error("Too many attempts."));
+    const user = userEvent.setup();
+    render(<ForgotPasswordModal onClose={vi.fn()} initialEmail="x@y.com" />);
+    const send = screen.getByRole("button", { name: /send reset link/i });
+    await user.click(send);
+    expect(follows(send, await screen.findByRole("alert"))).toBe(true);
+  });
+
+  it("sits under the reset dialog's buttons, where it moves none of them", async () => {
+    mockedReset.mockRejectedValue(new Error("This reset link is invalid or has expired."));
+    const user = userEvent.setup();
+    render(<ResetPasswordModal />);
+    const [pw, confirm] = screen.getAllByPlaceholderText(/password/i);
+    await user.type(pw, "ValidPass123");
+    await user.type(confirm, "ValidPass123");
+    const submit = screen.getByRole("button", { name: /set new password/i });
+    await user.click(submit);
+    expect(follows(submit, await screen.findByRole("alert"))).toBe(true);
+  });
+});
+
+describe("the reset dialog's rule hint", () => {
+  it("has its line before anything is typed, so the hint appearing moves nothing", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<ResetPasswordModal />);
+    const line = container.ownerDocument.querySelector(`.${styles.hint}`);
+    expect(line).not.toBeNull();
+    expect(line).toBeEmptyDOMElement();
+    expect(follows(line!, screen.getByRole("button", { name: /set new password/i }))).toBe(true);
+
+    await user.type(screen.getAllByPlaceholderText(/password/i)[0], "short");
+    // The same element, now holding the rule: nothing was inserted above the buttons.
+    expect(line).toBeInTheDocument();
+    expect(line).toHaveTextContent(/at least 8 characters/i);
+  });
+
+  it("shows one line at a time: the first unmet rule before the mismatch", async () => {
+    const user = userEvent.setup();
+    render(<ResetPasswordModal />);
+    const [pw, confirm] = screen.getAllByPlaceholderText(/password/i);
+    await user.type(pw, "short");
+    await user.type(confirm, "other");
+    const line = document.querySelector(`.${styles.hint}`);
+    expect(line).toHaveTextContent(/at least 8 characters/i);
+    expect(screen.queryByText(/don't match/i)).not.toBeInTheDocument();
+  });
+});
