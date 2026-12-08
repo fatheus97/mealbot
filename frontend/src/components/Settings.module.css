@@ -191,8 +191,13 @@
   gap: 8px;
 }
 
-.field {
+/* The basis is for a row beside its button. In a column (a label over its
+   field) the same basis would become a 12rem-tall field. */
+.inline > .field {
   flex: 1 1 12rem;
+}
+
+.field {
   min-width: 0;
   min-height: 44px;
   box-sizing: border-box;
