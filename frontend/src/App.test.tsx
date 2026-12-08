@@ -349,11 +349,15 @@ describe("MainLayout screens", () => {
     cancel.textContent = "Cancel";
     dialog.appendChild(cancel);
     document.body.appendChild(dialog);
-    // Writes only a change, as React does: setting hidden to the value it
-    // already has still queues a record, and this observer would feed itself.
+    // As ConfirmDialog does: the observer sets state, and the hidden attribute
+    // lands with a later render, in a later task. Writes only a change, as
+    // React does: an unchanged write still queues a record, and this observer
+    // would feed itself.
     const observer = new MutationObserver(() => {
       const hide = settings.closest("[hidden]") !== null;
-      if (dialog.hidden !== hide) dialog.hidden = hide;
+      setTimeout(() => {
+        if (dialog.hidden !== hide) dialog.hidden = hide;
+      }, 0);
     });
     observer.observe(document.body, { attributes: true, attributeFilter: ["hidden"], subtree: true });
     cancel.focus();
