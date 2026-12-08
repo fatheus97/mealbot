@@ -66,7 +66,9 @@ export function ResetPasswordModal() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (problem || mismatch) return;
+    // An empty confirm is not a match: the second field is the only typo
+    // check on a password the user cannot see, as in ChangePasswordModal.
+    if (problem || confirm !== password) return;
     setPending(true);
     setError(null);
     try {
@@ -132,7 +134,7 @@ export function ResetPasswordModal() {
               </button>
               <button
                 type="submit"
-                disabled={pending || password.length === 0 || problem !== null || mismatch}
+                disabled={pending || password.length === 0 || problem !== null || confirm !== password}
                 className={ui.primary}
               >
                 {pending ? t("auth.reset.saving") : t("auth.reset.submit")}

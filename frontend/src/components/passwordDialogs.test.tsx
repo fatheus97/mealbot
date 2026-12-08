@@ -104,6 +104,20 @@ describe("the reset dialog's rule hint", () => {
   });
 });
 
+describe("the reset dialog's confirm field", () => {
+  it("must be filled in: a valid password alone does not enable the save", async () => {
+    const user = userEvent.setup();
+    render(<ResetPasswordModal />);
+    const [pw, confirm] = screen.getAllByPlaceholderText(/password/i);
+    await user.type(pw, "ValidPass123");
+    const submit = screen.getByRole("button", { name: /set new password/i });
+    expect(submit).toBeDisabled();
+
+    await user.type(confirm, "ValidPass123");
+    expect(submit).toBeEnabled();
+  });
+});
+
 describe("while a request is running", () => {
   it("the forgot dialog keeps Escape and the backdrop from closing it", async () => {
     let release: () => void = () => {};
