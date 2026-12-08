@@ -61,10 +61,10 @@ describe("FavoriteHeart", () => {
 });
 
 describe("FavoriteHeart conveys state by shape, not colour alone", () => {
-  // The two colours are 1.3:1 against EACH OTHER. If the heart looked the same
-  // in both states, "saved" would be carried by colour alone (WCAG 1.4.1).
-  // Ratios against the surfaces are pinned in test/contrast.test.ts; this pins
-  // the shape.
+  // The two colours are about 2:1 against EACH OTHER. If the heart looked the
+  // same in both states, "saved" would be carried by colour alone (WCAG
+  // 1.4.1). test/contrast.test.ts grades the two tokens against the surfaces;
+  // this pins the shape, and which token each state paints.
   const heart = () => screen.getByRole("switch").querySelector("svg");
 
   it("draws an outline heart when not saved and a filled one when saved", () => {
@@ -81,9 +81,10 @@ describe("FavoriteHeart conveys state by shape, not colour alone", () => {
   });
 
   it("still changes colour as well, so the cue is doubled not swapped", () => {
+    // The tokens contrast.test.ts grades in both states: ink saved, muted not.
     const { rerender } = render(<FavoriteHeart isFavorite={false} onToggle={() => {}} />);
-    const unsaved = screen.getByRole("switch").style.color;
+    expect(screen.getByRole("switch").style.color).toBe("var(--fg-muted)");
     rerender(<FavoriteHeart isFavorite={true} onToggle={() => {}} />);
-    expect(screen.getByRole("switch").style.color).not.toBe(unsaved);
+    expect(screen.getByRole("switch").style.color).toBe("var(--fg)");
   });
 });

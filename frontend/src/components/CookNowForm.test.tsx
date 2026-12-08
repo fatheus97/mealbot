@@ -13,6 +13,7 @@ import newForm from './NewForm.module.css';
 import card from './MealCard.module.css';
 import { setMobileViewport } from '../test/media';
 import ui from '../theme/ui.module.css';
+import floating from './FloatingAlert.module.css';
 
 vi.mock('../api', () => ({
   authFetch: vi.fn(),
@@ -808,7 +809,8 @@ describe('the Cook now result', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("Couldn't save to your cookbook");
     expect(article).not.toContainElement(alert);
-    expect(alert.style.position).toBe('fixed');
+    // FloatingAlert.test.tsx reads the rule that floats it.
+    expect(alert).toHaveClass(floating.alert);
     await user.click(within(alert).getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByRole('alert')).toBeNull();
   });

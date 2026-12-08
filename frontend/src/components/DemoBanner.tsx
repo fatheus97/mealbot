@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useI18n } from "../i18n";
+import styles from "./DemoBanner.module.css";
 
 /** The banner's height, published so the frame starts below it: on a phone
  *  the text wraps to two or three lines depending on the language, so no
@@ -30,22 +31,7 @@ export function DemoBanner() {
   if (!isDemo) return null;
 
   return (
-    <div
-      ref={ref}
-      style={{
-        position: "fixed",
-        top: 0,
-        left: 0,
-        right: 0,
-        boxSizing: "border-box",
-        background: "#1565c0",
-        color: "white",
-        padding: "0.5rem 1rem",
-        textAlign: "center",
-        zIndex: 1000,
-        fontSize: "0.875rem",
-      }}
-    >
+    <div ref={ref} className={styles.banner}>
       {t("demo.banner")}
     </div>
   );
