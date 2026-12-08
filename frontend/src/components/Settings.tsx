@@ -293,7 +293,7 @@ export function Settings() {
             )}
           </div>
           <div>
-            <button type="button" onClick={() => setShowDeleteAccount(true)} className={styles.danger}>
+            <button type="button" onClick={() => setShowDeleteAccount(true)} className={ui.danger}>
               {t("settings.deleteAccount")}
             </button>
           </div>

@@ -150,7 +150,7 @@ export function HouseholdProfile() {
       {profile?.updated_at &&
         (!confirmingRemove ? (
           <div>
-            <button type="button" onClick={() => setConfirmingRemove(true)} className={styles.danger}>
+            <button type="button" onClick={() => setConfirmingRemove(true)} className={ui.danger}>
               {t("household.profileRemove")}
             </button>
           </div>
@@ -162,7 +162,7 @@ export function HouseholdProfile() {
                 type="button"
                 onClick={() => void handleRemove()}
                 disabled={remove.isPending}
-                className={styles.danger}
+                className={ui.danger}
               >
                 {remove.isPending ? t("household.profileRemoving") : t("household.profileRemoveButton")}
               </button>

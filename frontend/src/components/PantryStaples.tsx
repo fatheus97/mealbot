@@ -197,7 +197,7 @@ export function PantryStaples({
           placeholder={t("staples.placeholder")}
           maxLength={100}
           aria-label={t("staples.newStapleLabel")}
-          className={styles.field}
+          className={ui.field}
         />
         <button type="button" onClick={addStaple} disabled={editsFrozen} className={ui.secondary}>
           {t("staples.add")}

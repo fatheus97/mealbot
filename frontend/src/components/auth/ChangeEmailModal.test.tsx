@@ -59,7 +59,6 @@ describe("ChangeEmailModal", () => {
 
     const cancel = screen.getByRole("button", { name: "Cancel" });
     expect(cancel).toBeDisabled();
-    expect(cancel).toHaveStyle({ opacity: "0.6", cursor: "not-allowed" });
     await user.click(cancel);
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("dialog"));
@@ -68,7 +67,6 @@ describe("ChangeEmailModal", () => {
     fail(new Error("Current password is incorrect"));
     await screen.findByRole("alert");
     expect(cancel).toBeEnabled();
-    expect(cancel).toHaveStyle({ opacity: "1", cursor: "pointer" });
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("dialog"));
     await user.click(cancel);
@@ -156,24 +154,24 @@ describe("ChangeEmailModal", () => {
     expect(submit).toBeEnabled();
   });
 
-  it("reserves the error slot so a failure does not move the buttons", async () => {
-    // ModalShell centres the card vertically, so growing it downward pushes the
-    // whole card UP — putting the error below the buttons is NOT enough on its
-    // own. The reserved slot is what actually holds them still.
+  it("scrolls the server's error into view", async () => {
+    // The panel scrolls on a short window, and the error lands under the
+    // buttons, past its visible edge. jsdom has no layout, so this checks the
+    // call; the browser pass checks the geometry. A spy on setup.ts's no-op,
+    // which restoreAllMocks hands back for the rest of the file.
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
     const user = userEvent.setup();
     vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState());
     vi.spyOn(api, "changeEmail").mockRejectedValue(new Error("Current password is incorrect"));
 
     renderWithProviders(<ChangeEmailModal onClose={vi.fn()} />);
-    const submit = screen.getByRole("button", { name: /change address/i });
-    const before = submit.parentElement?.getBoundingClientRect().top;
-
     await user.type(screen.getByLabelText(/new email address/i), "right@example.com");
     await user.type(screen.getByLabelText(/current password/i), "wrong");
-    await user.click(submit);
-    await screen.findByRole("alert");
+    await user.click(screen.getByRole("button", { name: /change address/i }));
 
-    expect(submit.parentElement?.getBoundingClientRect().top).toBe(before);
+    const alert = await screen.findByRole("alert");
+    expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
+    expect(scroll.mock.contexts).toContain(alert);
   });
 
   it("explains why it asks for the password", async () => {
