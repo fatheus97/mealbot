@@ -1,0 +1,61 @@
+/* Who eats, in a shared household (D-New "Kdo bude jíst"): a checkbox per
+   member at a 44px target, then the union of their saved diets in muted text.
+   Colours only through tokens. */
+
+.picker {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  margin: 4px 0;
+}
+
+.member {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.box {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+.summary {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg-muted);
+}
+
+.line {
+  margin: 2px 0;
+}
+
+.note {
+  margin: 2px 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg);
+}

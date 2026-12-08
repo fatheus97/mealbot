@@ -52,6 +52,24 @@ describe("CSS Modules colour only with brand tokens", () => {
     expect(problems(css)).toContain(problem);
   });
 
+  it.each([
+    ".a:focus { outline: none; }",
+    ".a { outline: 0; }",
+    ".a { outline: 0 solid var(--fg); }",
+    ".a { outline: 2px solid transparent; }",
+    ".a { outline-style: none; }",
+    ".a { outline-width: 0px; }",
+    ".a { outline-color: transparent; }",
+  ])("rejects switching the focus ring off: %s", (css) => {
+    expect(problems(css).filter((p) => /focus ring/.test(p))).toHaveLength(1);
+  });
+
+  it("leaves a visible outline and its offset alone", () => {
+    expect(
+      problems(".a { outline: 2px solid var(--fg); outline-offset: 0; outline-width: 2px; } .b { outline: 0.5px solid var(--fg); }"),
+    ).toEqual([]);
+  });
+
   it("sees a literal inside @media and a pseudo-class", () => {
     expect(problems("@media (max-width: 640px) { .a:hover { color: #fff; } }")).toEqual([
       "hex colour in color: use a token",

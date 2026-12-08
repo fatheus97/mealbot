@@ -1,6 +1,8 @@
 import { useId, useState } from "react";
 import { MEAL_TYPES, type MealType } from "../constants/mealTypes";
 import { useI18n } from "../i18n";
+import ui from "../theme/ui.module.css";
+import styles from "./DayLayoutEditor.module.css";
 
 // Cheap-enough stable ID. crypto.randomUUID is not always available in the
 // Node jsdom test environment without polyfills, so fall back to a random
@@ -9,22 +11,6 @@ const newId = (): string =>
   (globalThis.crypto && typeof globalThis.crypto.randomUUID === "function"
     ? globalThis.crypto.randomUUID()
     : `slot-${Math.random().toString(36).slice(2)}-${Date.now()}`);
-
-/**
- * Disabled-control text, and the fill the at-max button sits on.
- *
- * WCAG 1.4.3 EXEMPTS inactive controls, so the old #9ca3af (2.43:1) was not a
- * violation — this is a deliberate house standard above the floor, because the
- * ↑/↓ arrows are disabled at the ends of every list and the at-max button
- * carries real information ("8 slots max"). Kept at one grey for both: it still
- * reads clearly dimmer than the active #374151 (4.63:1 vs 9.88:1).
- *
- * Ratios on the surfaces its disabled controls sit on (its own #fafafa row,
- * the #fcfcfc day card in MealPlanner, the at-max fill) are asserted in
- * contrast.test.ts.
- */
-export const DISABLED_TEXT = "#6b7280";
-export const DISABLED_SURFACE = "#f9fafb";
 
 interface DayLayoutEditorProps {
   value: MealType[];
@@ -71,9 +57,6 @@ export function DayLayoutEditor({
   }
 
   const atMax = value.length >= maxSlots;
-  // What the "+ Add slot" button's STYLING keys off — deliberately the same
-  // condition as its `disabled` attribute, so the two cannot drift apart.
-  const inactive = disabled || atMax;
 
   const replaceAt = (idx: number, next: MealType) => {
     const arr = [...value];
@@ -119,41 +102,21 @@ export function DayLayoutEditor({
   };
 
   return (
-    <div aria-labelledby={labelId} style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-      <span id={labelId} style={{ position: "absolute", left: "-9999px" }}>
+    <div aria-labelledby={labelId} className={styles.editor}>
+      <span id={labelId} className={ui.srOnly}>
         {label}
       </span>
-      {value.length === 0 && (
-        // Sits straight on whatever surface holds the editor (a light day card
-        // in the planner, the token-coloured Settings pane), so it takes that
-        // surface's text colour: a fixed grey was 2.93:1 on the dark pane.
-        <p style={{ margin: 0, fontSize: "0.85rem", color: "inherit" }}>
-          {t("layout.empty")}
-        </p>
-      )}
-      <ol style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+      {value.length === 0 && <p className={styles.empty}>{t("layout.empty")}</p>}
+      <ol className={styles.slots}>
         {value.map((slot, idx) => (
-          <li
-            key={ids[idx] ?? idx}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "0.4rem",
-              padding: "0.3rem 0.5rem",
-              border: "1px solid #e0e0e0",
-              borderRadius: "6px",
-              backgroundColor: "#fafafa",
-            }}
-          >
-            <span style={{ minWidth: "1.5rem", color: "#666", fontSize: "0.9rem" }}>
-              {idx + 1}.
-            </span>
+          <li key={ids[idx] ?? idx} className={styles.slot}>
+            <span className={styles.number}>{idx + 1}.</span>
             <select
               aria-label={t("layout.slot", { n: idx + 1 })}
               value={slot}
               disabled={disabled}
               onChange={(e) => replaceAt(idx, e.target.value as MealType)}
-              style={{ flex: 1, padding: "0.3rem", fontSize: "0.95rem" }}
+              className={styles.select}
             >
               {MEAL_TYPES.map((mt) => (
                 <option key={mt} value={mt}>
@@ -166,7 +129,7 @@ export function DayLayoutEditor({
               aria-label={t("layout.moveUp", { n: idx + 1 })}
               onClick={() => moveUp(idx)}
               disabled={disabled || idx === 0}
-              style={slotButtonStyle(disabled || idx === 0)}
+              className={ui.iconButton}
             >
               ↑
             </button>
@@ -175,7 +138,7 @@ export function DayLayoutEditor({
               aria-label={t("layout.moveDown", { n: idx + 1 })}
               onClick={() => moveDown(idx)}
               disabled={disabled || idx === value.length - 1}
-              style={slotButtonStyle(disabled || idx === value.length - 1)}
+              className={ui.iconButton}
             >
               ↓
             </button>
@@ -184,55 +147,18 @@ export function DayLayoutEditor({
               aria-label={t("layout.remove", { n: idx + 1 })}
               onClick={() => removeAt(idx)}
               disabled={disabled}
-              // The red has to lose to the disabled grey, not override it —
-              // spreading slotButtonStyle and then unconditionally re-setting
-              // `color` painted a disabled ✕ in full active red.
-              style={{ ...slotButtonStyle(disabled), color: disabled ? DISABLED_TEXT : "#b91c1c" }}
+              className={`${ui.iconButton} ${styles.remove}`}
             >
               ✕
             </button>
           </li>
         ))}
       </ol>
-      <button
-        type="button"
-        onClick={addSlot}
-        disabled={inactive}
-        style={{
-          alignSelf: "flex-start",
-          padding: "0.35rem 0.8rem",
-          fontSize: "0.9rem",
-          // Follows the `disabled` ATTRIBUTE above, not just `atMax`. Branching
-          // the styling on the narrower condition rendered a full active blue
-          // button that could not be clicked while the parent form was saving.
-          // The at-max fill is a shade lighter than the obvious #f3f4f6 so the
-          // one DISABLED_TEXT grey clears AA here too (4.63:1 rather than 4.39).
-          backgroundColor: inactive ? DISABLED_SURFACE : "#eff6ff",
-          color: inactive ? DISABLED_TEXT : "#1d4ed8",
-          border: `1px solid ${inactive ? "#e5e7eb" : "#bfdbfe"}`,
-          borderRadius: "4px",
-          cursor: inactive ? "not-allowed" : "pointer",
-        }}
-      >
+      <button type="button" onClick={addSlot} disabled={disabled || atMax} className={styles.add}>
         {/* The LABEL still keys off atMax alone — "max 8" is only true at the
             cap, and would be a lie while merely saving. */}
         {atMax ? t("layout.addSlotMax", { max: maxSlots }) : t("layout.addSlot")}
       </button>
     </div>
   );
-}
-
-function slotButtonStyle(inactive: boolean): React.CSSProperties {
-  return {
-    background: "none",
-    border: "1px solid #d0d0d0",
-    borderRadius: "4px",
-    padding: "0.1rem 0.45rem",
-    fontSize: "0.9rem",
-    cursor: inactive ? "not-allowed" : "pointer",
-    // `background: "none"` exposes the ancestor surface, so this needs an
-    // explicit colour or the UA `buttontext` takes over (white under a dark OS
-    // theme). See .claude/rules/frontend.md.
-    color: inactive ? DISABLED_TEXT : "#374151",
-  };
 }

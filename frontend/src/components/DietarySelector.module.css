@@ -1,0 +1,57 @@
+/* Diets and allergens (boards P-Household, P-New-*, D-New): the ink-fill look
+   every choice shares, at a 44px target. Colours only through tokens. */
+
+.groups {
+  display: grid;
+  gap: 12px;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Both states carry the same 1px border, so a toggle shifts nothing. */
+.chip {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.withHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.disclaimer {
+  margin: 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--fg-muted);
+}

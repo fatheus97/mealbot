@@ -53,6 +53,7 @@ export function CookNowForm() {
   const { t, tn } = useI18n();
   // Fields whose label is not their parent bind by htmlFor.
   const avoidId = useId();
+  const featureId = useId();
   const mealTypeId = useId();
   const tastesId = useId();
   const noteId = useId();
@@ -306,16 +307,21 @@ export function CookNowForm() {
             </div>
 
             <div className={newForm.column}>
-              <label className={newForm.block}>
-                <span className={newForm.label}>{t("cookNow.feature")}</span>
+              <div className={newForm.block}>
+                {/* A label beside the field, not around it: wrapped, it addressed
+                    the first chip's x, so a click on these words removed it. */}
+                <label htmlFor={featureId} className={newForm.label}>
+                  {t("cookNow.feature")}
+                </label>
                 <IngredientChipInput
+                  id={featureId}
                   values={ingredientsToUse}
                   onChange={setIngredientsToUse}
                   suggestions={fridgeSuggestions}
                   placeholder={t("cookNow.featurePlaceholder")}
                   maxItems={FIELD_LIMITS.ingredientsToUse}
                 />
-              </label>
+              </div>
               <SwitchRow label={t("cookNow.stockOnly")} checked={stockOnly} onChange={setStockOnly} />
               <DietChoice
                 dietTypes={dietTypes}
