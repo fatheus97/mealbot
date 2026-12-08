@@ -225,6 +225,21 @@ describe("MainLayout on a wide computer", () => {
     expect(screen.getByText("PLANNER:plan:none")).toBeVisible();
   });
 
+  it("on a fridge or shopping URL a tab click replaces the URL with its own; elsewhere the URL stays", () => {
+    window.history.replaceState(null, "", "/app/shopping");
+    render(<App />);
+    fireEvent.click(within(panel()).getByRole("button", { name: "Fridge" }));
+    expect(window.location.pathname).toBe("/app/fridge");
+    expect(within(panel()).getByRole("button", { name: "Fridge" })).toHaveAttribute("aria-pressed", "true");
+    // Replaced, not pushed: Back still leaves the panel URLs.
+    expect(window.history.state).toBeNull();
+
+    act(() => navigate("calendar"));
+    fireEvent.click(within(panel()).getByRole("button", { name: "Shopping" }));
+    expect(window.location.pathname).toBe("/app/plans/calendar");
+    expect(within(panel()).getByRole("button", { name: "Shopping" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("scan is full screen: the panel hides, mounted, so the lists in it stay", () => {
     window.history.replaceState(null, "", "/app/fridge/scan");
     render(<App />);

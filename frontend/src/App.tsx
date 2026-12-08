@@ -39,7 +39,7 @@ import {
 import { SidebarPlans } from "./components/nav/SidebarPlans";
 import { PANEL_WIDTH, RightPanel, type PanelTab } from "./components/nav/RightPanel";
 import { notePlanOpened } from "./hooks/useOpenPlan";
-import { navigate, useMainView, useView, type View } from "./navigation/view";
+import { navigate, PANEL_VIEWS, useMainView, useView, type View } from "./navigation/view";
 import { T } from "./theme/tokens";
 import ui from "./theme/ui.module.css";
 import { useI18n } from "./i18n";
@@ -118,6 +118,13 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
     else if (FRIDGE_VIEWS.includes(view)) setPanelTab("fridge");
   }
   if (view === "account" && !settingsMounted) setSettingsMounted(true);
+  // On a panel URL the tab IS the URL: a click replaces it, so a way back
+  // to it (out of the fridge editor) keeps the tab the user chose. On any
+  // other screen the URL is the middle screen's and stays.
+  const choosePanelTab = (tab: PanelTab) => {
+    setPanelTab(tab);
+    if (PANEL_VIEWS.includes(view) && view !== tab) navigate(tab, { replace: true });
+  };
 
   const openPlan = (plan: MealPlanResponse, summary: MealPlanSummary) => {
     notePlanOpened();
@@ -255,7 +262,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       {isWide && (
         <RightPanel
           tab={panelTab}
-          onTab={setPanelTab}
+          onTab={choosePanelTab}
           hidden={fullScreen}
           inert={view === "fridgeItem"}
           fridgeSlot={setFridgeSlot}

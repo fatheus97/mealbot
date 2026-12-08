@@ -72,21 +72,29 @@ export function ConfirmDialog({
   // Closed, the dialog hands the focus back to what opened it: its own
   // buttons go with it, which would leave the keyboard on <body>. Not when
   // something else has taken the focus meanwhile, or the opener is gone (a
-  // deleted row). Taken once, at mount, before Cancel has it: a dialog that
-  // hid with its screen and came back must not hand it to whatever the user
-  // reached meanwhile.
-  useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    return () => {
+  // deleted row). Taken once, as it first shows and before Cancel has it: a
+  // dialog that hid with its screen and came back must not hand it to
+  // whatever the user reached meanwhile, and one that opened hidden (from
+  // an effect, on another screen) takes it from the screen it shows on.
+  // undefined until taken; null when nothing had the focus.
+  const opener = useRef<HTMLElement | null | undefined>(undefined);
+  useEffect(
+    () => () => {
+      const el = opener.current;
       const active = document.activeElement;
-      if (opener?.isConnected && (active === null || active === document.body)) opener.focus();
-    };
-  }, []);
+      if (el?.isConnected && (active === null || active === document.body)) el.focus();
+    },
+    [],
+  );
 
   // Cancel takes the focus whenever the dialog shows: the safer choice for a
   // destructive prompt.
   useEffect(() => {
-    if (shown) cancelRef.current?.focus();
+    if (!shown) return;
+    if (opener.current === undefined) {
+      opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+    cancelRef.current?.focus();
   }, [shown]);
 
   useEffect(() => {
