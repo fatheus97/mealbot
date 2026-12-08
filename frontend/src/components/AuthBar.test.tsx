@@ -762,6 +762,7 @@ describe('AuthBar layout', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/account created/i);
 
     await user.click(box);
+    expect(box).not.toBeChecked();
     expect(screen.getByRole('alert')).toHaveTextContent(/account created/i);
   });
 

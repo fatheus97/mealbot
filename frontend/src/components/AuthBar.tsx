@@ -40,8 +40,10 @@ type ErrorAt = "signIn" | "register" | "demo";
  * The board's layout (P-Login, D-Login) with today's controls: one column on
  * the ground, at most 380 wide. Sign in first; then creating an account (or,
  * while registration is closed, who to write to); then the demo. A failed
- * request's error sits under the button that sent it, so it moves only what is
- * below that button, never the button itself (CLS, .claude/rules/frontend.md).
+ * request's error sits under the button that sent it, so its appearing moves
+ * only what is below it (CLS, .claude/rules/frontend.md). One alert shows at a
+ * time, so pressing a lower button clears an error above it, and that button
+ * moves up as the old alert goes, after the click.
  */
 export function AuthBar() {
   const { email, login, loginDemo, demoEnabled, register, registrationEnabled } = useAuth();
@@ -182,7 +184,8 @@ export function AuthBar() {
             // sign-in error sits ABOVE this box: clearing it here would pull
             // Register and the demo up under the pointer mid-reach. And
             // "account created, please sign in" must survive an untick, or a
-            // user who loses it registers again and meets a 409.
+            // user who loses it can tick again, register a second time and
+            // meet a 409 on their own address.
             onChange={(next) => {
               setAcceptTerms(next);
               setAuthError((e) => (e?.key === "auth.error.acceptTerms" ? null : e));
