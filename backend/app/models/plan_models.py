@@ -1574,6 +1574,8 @@ class CookbookItem(BaseModel):
 class CookbookListResponse(BaseModel):
     total: int
     items: list[CookbookItem]
+    # Where the next page starts; None on the last page.
+    next_offset: int | None = None
 
 
 class CookbookCountResponse(BaseModel):

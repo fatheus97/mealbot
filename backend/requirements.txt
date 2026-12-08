@@ -37,7 +37,7 @@ sqlmodel[asyncio]==0.0.50
 # types as Any.
 SQLAlchemy[asyncio]~=2.1.9
 psycopg[binary,pool]~=3.3
-alembic~=1.19
+alembic~=1.20
 pydantic[email]~=2.14
 
 # For RAG features

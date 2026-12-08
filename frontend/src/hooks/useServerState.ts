@@ -1,4 +1,4 @@
-import { keepPreviousData, skipToken, useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, skipToken, useInfiniteQuery, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, PlanScheduleResponse, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
 import { acceptAdminFeedback, answerRestockPrompt, authFetch, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, PaywallError, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
@@ -614,24 +614,37 @@ export function useFavoriteRecipe() {
 interface UseCookbookParams {
   q?: string;
   mealType?: string;
-  limit?: number;
-  offset?: number;
   enabled?: boolean;
 }
 
-export function useCookbook({ q, mealType, limit = 50, offset = 0, enabled = true }: UseCookbookParams = {}) {
-  return useQuery({
-    queryKey: ['cookbook', { q, mealType, limit, offset }],
-    queryFn: async (): Promise<CookbookListResponse> => {
+const COOKBOOK_PAGE_SIZE = 50;
+
+/** The loaded pages as one list. The count comes from the newest page, the
+ *  last one loaded; an entry a later page repeats (a partner saved a recipe
+ *  between two loads, shifting the offsets) is kept once. */
+function flattenCookbook({ pages }: InfiniteData<CookbookListResponse, number>): Pick<CookbookListResponse, 'total' | 'items'> {
+  const byId = new Map(pages.flatMap((page) => page.items).map((item) => [item.meal_entry_id, item]));
+  return { total: pages[pages.length - 1]?.total ?? 0, items: [...byId.values()] };
+}
+
+// Pages of COOKBOOK_PAGE_SIZE, newest first; fetchNextPage loads the next one
+// from the offset the server hands back.
+export function useCookbook({ q, mealType, enabled = true }: UseCookbookParams = {}) {
+  return useInfiniteQuery({
+    queryKey: ['cookbook', { q, mealType }],
+    queryFn: async ({ pageParam }): Promise<CookbookListResponse> => {
       const params = new URLSearchParams();
       if (q) params.set('q', q);
       if (mealType) params.set('meal_type', mealType);
-      params.set('limit', String(limit));
-      params.set('offset', String(offset));
+      params.set('limit', String(COOKBOOK_PAGE_SIZE));
+      params.set('offset', String(pageParam));
       const res = await authFetch(`/cookbook?${params.toString()}`);
       if (!res.ok) throw new Error(`Cookbook fetch failed: ${res.status}`);
       return res.json();
     },
+    initialPageParam: 0,
+    getNextPageParam: (lastPage) => lastPage.next_offset ?? undefined,
+    select: flattenCookbook,
     // A new search keeps the last results on screen until its own arrive,
     // instead of blanking the list to "Loading" on every keystroke pause.
     placeholderData: keepPreviousData,

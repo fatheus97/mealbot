@@ -1283,6 +1283,8 @@ export const en = {
   // The phone's back bar over a saved recipe.
   "cookbook.back": "Back to the cookbook",
   "cookbook.loadFailed": "Failed to load cookbook.",
+  "cookbook.showMore": "Show more recipes",
+  "cookbook.moreFailed": "Couldn't load more recipes. Try again.",
   "cookbook.noMatches": "No recipes match your search.",
   "cookbook.empty": "Your cookbook is empty.",
   "cookbook.emptyHint": "Tap the heart on a recipe in the planner or Cook Now to keep it here.",

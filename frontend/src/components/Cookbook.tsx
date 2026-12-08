@@ -43,8 +43,13 @@ export function Cookbook() {
     return () => clearTimeout(id);
   }, [searchInput]);
 
-  const { data, isLoading, isError, isPlaceholderData } = useCookbook({ q: query || undefined });
+  const {
+    data, isLoading, isError, isPlaceholderData,
+    hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError,
+  } = useCookbook({ q: query || undefined });
   const removeMutation = useRemoveFromCookbook();
+  // The rows on screen when "Show more" was pressed, until that load ends.
+  const shownBefore = useRef<Set<number> | null>(null);
 
   const groups = useMemo(() => {
     const map = new Map<string, CookbookItem[]>();
@@ -104,6 +109,28 @@ export function Cookbook() {
     returnTo.current = picked?.meal_entry_id ?? null;
     setPicked(null);
   };
+
+  const showMore = () => {
+    if (isFetchingNextPage || !data) return;
+    const before = new Set(data.items.map((item) => item.meal_entry_id));
+    shownBefore.current = before;
+    // A failed load leaves focus on the button, still there to retry.
+    void fetchNextPage().then(({ isError }) => {
+      if (isError && shownBefore.current === before) shownBefore.current = null;
+    });
+  };
+
+  // A loaded page lands across the meal-type groups, and the last one takes
+  // "Show more" away with focus on it: focus goes to the first new row, in
+  // list order. Keyed on the data, as a quick answer can arrive in the same
+  // render as the fetch that asked for it.
+  useEffect(() => {
+    const before = shownBefore.current;
+    if (!before || isFetchingNextPage) return;
+    shownBefore.current = null;
+    const rows = listRef.current?.querySelectorAll<HTMLElement>("[data-entry]") ?? [];
+    Array.from(rows).find((row) => !before.has(Number(row.dataset.entry)))?.focus();
+  }, [data, isFetchingNextPage]);
 
   // Escape on a phone's recipe goes back to the list, like the back bar. Not
   // while any dialog is open (the confirm dialog, which lets Escape through
@@ -290,6 +317,15 @@ export function Cookbook() {
           </ul>
         </div>
       ))}
+      {/* False over a new search's placeholder: it reads the new query's own pages. */}
+      {hasNextPage && (
+        <>
+          {isFetchNextPageError && <p role="alert" className={ui.alert}>{t("cookbook.moreFailed")}</p>}
+          <button type="button" onClick={showMore} aria-busy={isFetchingNextPage} className={ui.secondary}>
+            {isFetchingNextPage ? t("cookbook.loading") : t("cookbook.showMore")}
+          </button>
+        </>
+      )}
     </div>
   );
 

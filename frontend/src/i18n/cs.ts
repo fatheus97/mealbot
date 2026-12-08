@@ -1225,6 +1225,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cookbook.search": "Hledat recepty",
   "cookbook.back": "Zpět do kuchařky",
   "cookbook.loadFailed": "Kuchařku se nepodařilo načíst.",
+  "cookbook.showMore": "Zobrazit další recepty",
+  "cookbook.moreFailed": "Další recepty se nepodařilo načíst. Zkuste to znovu.",
   "cookbook.noMatches": "Vašemu hledání neodpovídá žádný recept.",
   "cookbook.empty": "Vaše kuchařka je prázdná.",
   "cookbook.emptyHint": "Klepněte na srdíčko u receptu v plánovači nebo v Uvařit hned a recept zůstane tady.",

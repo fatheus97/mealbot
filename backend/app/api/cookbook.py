@@ -89,21 +89,22 @@ async def list_cookbook(
     count_stmt = select(func.count()).select_from(MealEntry).where(*filters)
     total = (await session.execute(count_stmt)).scalar() or 0
 
+    # The id breaks created_at ties, so consecutive pages neither repeat nor
+    # skip a row: Postgres orders tied rows arbitrarily per query.
     list_stmt = (
         select(MealEntry)
         .where(*filters)
-        .order_by(MealEntry.created_at.desc())  # type: ignore[attr-defined]
+        .order_by(MealEntry.created_at.desc(), col(MealEntry.id).desc())  # type: ignore[attr-defined]
         .limit(limit)
         .offset(offset)
     )
     result = await session.execute(list_stmt)
     entries = result.scalars().all()
 
-    # Track skipped (corrupt) entries so the reported total reflects what the
-    # client can actually paginate. Without this, a single bad meal_json row
-    # would leave `total > sum(items)` across pages and the client's
-    # "hasNextPage = offset + items.length < total" check would loop forever
-    # requesting pages that come back partially empty.
+    # The next page starts after every row this one read, skipped (corrupt)
+    # ones included, so the client follows next_offset rather than counting
+    # the items it got. The reported total drops this page's skipped rows.
+    consumed = offset + len(entries)
     items: list[CookbookItem] = []
     skipped = 0
     for entry in entries:
@@ -113,7 +114,11 @@ async def list_cookbook(
         else:
             skipped += 1
 
-    return CookbookListResponse(total=max(0, total - skipped), items=items)
+    return CookbookListResponse(
+        total=max(0, total - skipped),
+        items=items,
+        next_offset=consumed if consumed < total else None,
+    )
 
 
 @router.get("/count", response_model=CookbookCountResponse)

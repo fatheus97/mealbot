@@ -525,4 +525,89 @@ describe("Cookbook", () => {
     render(<Cookbook />, { wrapper: createWrapper() });
     expect(await screen.findByRole("alert")).toHaveTextContent(/failed to load cookbook/i);
   });
+
+  describe("past the first page", () => {
+    const OATS = {
+      meal_entry_id: 3,
+      name: "Overnight Oats",
+      meal_type: "sweet_breakfast",
+      meal_type_label: "Breakfast",
+      total_time_minutes: 5,
+      ingredients: [{ name: "oats", quantity_grams: 80, is_spice: false }],
+      steps: ["Soak overnight"],
+      created_at: "2026-03-01T10:00:00Z",
+      cooked_at: null,
+    };
+    const page = (items: unknown[], next_offset: number | null, total = 3) => ({
+      ok: true, status: 200, json: () => Promise.resolve({ total, items, next_offset }),
+    });
+    const fail = { ok: false, status: 500, json: async () => ({}) };
+    /** The first page holds the two recipes, the second answers `second`. */
+    const serve = (second: () => unknown) =>
+      mockedAuthFetch.mockImplementation((url: string) =>
+        Promise.resolve(url.includes("offset=2") ? second() : page(TWO_RECIPES.items, 2)),
+      );
+
+    it("reaches every recipe with Show more, then focuses the first new row and drops the button", async () => {
+      // The second page repeats the soup, as when a partner saves a recipe
+      // between two loads and the offsets shift: it shows once, and the count
+      // is the newer page's.
+      serve(() => page([TWO_RECIPES.items[1], OATS], null, 4));
+      render(<Cookbook />, { wrapper: createWrapper() });
+      const user = userEvent.setup();
+      await screen.findByRole("button", { name: /^Chicken Curry/ });
+      expect(mockedAuthFetch).toHaveBeenCalledWith("/cookbook?limit=50&offset=0");
+      expect(screen.getByText("3 saved recipes")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Overnight Oats/ })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Show more recipes" }));
+      // From the offset the server handed back, not from the items counted.
+      expect(mockedAuthFetch).toHaveBeenCalledWith("/cookbook?limit=50&offset=2");
+      const oats = await screen.findByRole("button", { name: /^Overnight Oats/ });
+      // Breakfast sorts first, so the new row lands above the old ones.
+      expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent).slice(0, 3)).toEqual([
+        "Breakfast",
+        "Main Course",
+        "Soup",
+      ]);
+      expect(oats).toHaveFocus();
+      expect(screen.getAllByRole("button", { name: /^Tomato Soup/ })).toHaveLength(1);
+      expect(screen.getByText("4 saved recipes")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Show more recipes" })).not.toBeInTheDocument();
+    });
+
+    it("says a failed load in Czech and keeps Show more, focused, to retry", async () => {
+      useLocaleStore.setState({ locale: "cs", explicit: true });
+      let second: unknown = fail;
+      serve(() => second);
+      const { container } = render(<Cookbook />, { wrapper: createWrapper() });
+      const user = userEvent.setup();
+      const more = await screen.findByRole("button", { name: "Zobrazit další recepty" });
+
+      await user.click(more);
+      expect(await screen.findByRole("alert")).toHaveTextContent("Další recepty se nepodařilo načíst. Zkuste to znovu.");
+      expect(untranslatedEnglishIn(container, 4, IGNORED_FIXTURE_KEYS)).toEqual([]);
+      expect(more).toHaveFocus();
+      // The list it had stays.
+      expect(screen.getByRole("button", { name: /^Chicken Curry/ })).toBeInTheDocument();
+
+      second = page([OATS], null);
+      await user.click(more);
+      expect(await screen.findByRole("button", { name: /^Overnight Oats/ })).toHaveFocus();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("offers no Show more over the last query's results while a new search runs", async () => {
+      serve(() => page([OATS], null));
+      render(<Cookbook />, { wrapper: createWrapper() });
+      const user = userEvent.setup();
+      await screen.findByRole("button", { name: "Show more recipes" });
+      mockedAuthFetch.mockImplementation(() => new Promise(() => {}));
+
+      await user.type(screen.getByRole("searchbox"), "curry");
+      await waitFor(() => expect(mockedAuthFetch).toHaveBeenCalledWith(expect.stringContaining("q=curry")));
+      expect(screen.getByRole("button", { name: /^Chicken Curry/ })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Show more recipes" })).not.toBeInTheDocument();
+    });
+  });
 });
