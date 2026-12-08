@@ -56,7 +56,8 @@ describe("ConfirmDialog", () => {
     await act(async () => {
       host.hidden = true;
     });
-    expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("dialog", { hidden: true })).not.toBeVisible();
     await user.keyboard("{Escape}");
 
     await act(async () => {
@@ -69,6 +70,33 @@ describe("ConfirmDialog", () => {
     // the dialog was away.
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("button", { name: "Remove" })).toHaveFocus();
+  });
+
+  // Hidden, not unmounted: Back and Forward must not reset what the
+  // caller put inside (the expired-food list's scroll, a future field).
+  it("keeps what is inside it while its screen is hidden", async () => {
+    function Host() {
+      return (
+        <div data-testid="screen">
+          <ConfirmDialog title="Note?" message="Sure?" onConfirm={vi.fn()} onCancel={vi.fn()}>
+            <input aria-label="Note" />
+          </ConfirmDialog>
+        </div>
+      );
+    }
+    const user = userEvent.setup();
+    render(<Host />);
+    await user.type(screen.getByRole("textbox", { name: "Note" }), "half a jar");
+
+    const host = screen.getByTestId("screen");
+    await act(async () => {
+      host.hidden = true;
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await act(async () => {
+      host.hidden = false;
+    });
+    expect(screen.getByRole("textbox", { name: "Note" })).toHaveValue("half a jar");
   });
 
   it("opened on a hidden screen, takes its opener as it first shows", async () => {
@@ -93,7 +121,8 @@ describe("ConfirmDialog", () => {
     const user = userEvent.setup();
     render(<Host />);
     await user.click(screen.getByRole("button", { name: "Fridge row" }));
-    expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("dialog", { hidden: true })).not.toBeVisible();
 
     // The user goes to the dialog's screen by the tab bar.
     screen.getByRole("button", { name: "Today tab" }).focus();

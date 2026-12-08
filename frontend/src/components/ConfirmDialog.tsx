@@ -58,7 +58,9 @@ export function ConfirmDialog({
   // screen Back went to would act on the one the user left, so it hides
   // with its screen, Escape included, and comes back with it. Watched, not
   // re-checked on a view change: the right panel's tabs and a window
-  // crossing its breakpoint hide a screen with the view unchanged.
+  // crossing its breakpoint hide a screen with the view unchanged. Hidden,
+  // not unmounted: what a caller put inside keeps its state while away (a
+  // long list's scroll, a field).
   const anchor = useRef<HTMLSpanElement | null>(null);
   const [shown, setShown] = useState(false);
   useLayoutEffect(() => {
@@ -160,9 +162,10 @@ export function ConfirmDialog({
   return (
     <>
       <span ref={anchor} hidden />
-      {shown && createPortal(
+      {createPortal(
         <div
           role="dialog"
+          hidden={!shown}
           aria-modal="true"
           aria-labelledby={titleId}
           aria-describedby={message ? messageId : undefined}
@@ -171,7 +174,8 @@ export function ConfirmDialog({
             position: "fixed",
             inset: 0,
             backgroundColor: "rgba(0, 0, 0, 0.45)",
-            display: "flex",
+            // An inline display would beat the hidden attribute's own.
+            display: shown ? "flex" : "none",
             alignItems: "center",
             justifyContent: "center",
             zIndex: 1100,
