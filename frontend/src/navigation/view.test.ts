@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { isActive, navigate, pathFor, useView, viewFromPath, type View } from "./view";
 
 afterEach(() => window.history.replaceState(null, "", "/"));
@@ -63,5 +63,16 @@ describe("useView", () => {
     window.history.replaceState(null, "", "/app?billing=success");
     navigate("shopping");
     expect(window.location.search).toBe("");
+  });
+
+  it("opens the calendar at the top, and only the cookbook over the list's scroll", () => {
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    window.history.replaceState(null, "", "/app/plans");
+    navigate("calendar");
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    scrollTo.mockClear();
+    navigate("cookbook");
+    expect(scrollTo).not.toHaveBeenCalled();
+    scrollTo.mockRestore();
   });
 });

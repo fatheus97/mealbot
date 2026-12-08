@@ -66,8 +66,9 @@ export function currentView(): View {
   return viewFromPath(window.location.pathname);
 }
 
-/** Calendar and cookbook open over the Plans list, which keeps its scroll. */
-const OVERLAYS: View[] = ["calendar", "cookbook"];
+/** The cookbook opens over the Plans list, which keeps its scroll. The
+ *  calendar is a screen of its own and opens at the top like the rest. */
+const OVERLAYS: View[] = ["cookbook"];
 
 /** Go to a screen. Query strings are dropped: the one-shot links
  *  (`?verify_token=` and the rest) are read and stripped on load. */

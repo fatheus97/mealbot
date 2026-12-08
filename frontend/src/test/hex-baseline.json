@@ -22,7 +22,6 @@
   "components/MealPlanner.tsx": 5,
   "components/OnboardingModal.tsx": 12,
   "components/PantryStaples.tsx": 14,
-  "components/PlanCalendar.tsx": 32,
   "components/PreferencesForm.tsx": 22,
   "components/ResetPasswordModal.tsx": 13,
   "components/SettingsPopup.tsx": 34,

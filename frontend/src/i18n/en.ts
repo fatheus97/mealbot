@@ -1200,17 +1200,18 @@ export const en = {
   "plans.menu": "Options for {title}",
 
   // ─── Plan calendar ────────────────────────────────────────────────────────
-  "calendar.title": "Plan calendar",
   "calendar.previousMonth": "Previous month",
   "calendar.nextMonth": "Next month",
   "calendar.today": "Today",
-  "calendar.close": "Close calendar",
+  "calendar.legend": "Plan status",
+  "calendar.start": "Start",
+  "calendar.reschedulePlan": "Start of plan {id}",
   "calendar.plan": "Plan",
   "calendar.planNumbered": "Plan #{id}",
   "calendar.emptyMonth": "No scheduled plans in {month}. Give a plan a start date to see it here.",
   "calendar.loading": "Loading…",
   "calendar.scheduled": "Scheduled plans",
-  "calendar.openPlan": "Open →",
+  "calendar.openPlan": "Open",
   "calendar.openingPlan": "Opening…",
   "calendar.rescheduleFailed": "Couldn't reschedule that plan. Please try again.",
 

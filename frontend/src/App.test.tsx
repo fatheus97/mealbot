@@ -66,19 +66,10 @@ vi.mock("./components/nav/SidebarPlans", async () => {
   };
 });
 vi.mock("./components/PlanCalendar", () => ({
-  PlanCalendar: (p: { onClose: () => void; onOpenPlan: (plan: unknown, summary: unknown) => void }) => (
-    <div role="dialog" aria-label="calendar stub">
-      <button onClick={p.onClose}>CLOSE_CALENDAR</button>
-      <button
-        onClick={() => {
-          // The real calendar opens the plan, THEN closes itself.
-          p.onOpenPlan({ plan_id: 9 }, { plan_id: 9 });
-          p.onClose();
-        }}
-      >
-        CALENDAR_OPEN_9
-      </button>
-    </div>
+  PlanCalendar: (p: { onOpenPlan: (plan: unknown, summary: unknown) => void }) => (
+    <section aria-label="calendar stub">
+      <button onClick={() => p.onOpenPlan({ plan_id: 9 }, { plan_id: 9 })}>CALENDAR_OPEN_9</button>
+    </section>
   ),
 }));
 vi.mock("./components/CookbookModal", () => ({
@@ -250,23 +241,32 @@ describe("MainLayout screens", () => {
     expect(visible("PLANNER:plan:7")).toBeVisible();
   });
 
-  it("the calendar is a section of Plans: it opens there and closes back to the list", () => {
+  it("the calendar is a section of Plans: it takes the list's place, not a dialog over it", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Calendar" }));
     expect(window.location.pathname).toBe("/app/plans/calendar");
-    expect(screen.getByRole("dialog", { name: "calendar stub" })).toBeInTheDocument();
-    fireEvent.click(screen.getByText("CLOSE_CALENDAR"));
-    expect(window.location.pathname).toBe("/app/plans");
-    expect(screen.queryByRole("dialog", { name: "calendar stub" })).not.toBeInTheDocument();
-    expect(screen.getByText("OPEN_PLAN_7")).toBeVisible();
+    expect(screen.getByRole("region", { name: "calendar stub" })).toBeVisible();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    // The list stays mounted (hidden), like every screen.
+    expect(screen.getByText("OPEN_PLAN_7")).not.toBeVisible();
   });
 
-  it("a plan opened from the calendar stays on Today after the calendar closes itself", () => {
+  it("a plan opened from the calendar shows on Today", () => {
     window.history.replaceState(null, "", "/app/plans/calendar");
     render(<App />);
     fireEvent.click(screen.getByText("CALENDAR_OPEN_9"));
     expect(window.location.pathname).toBe("/app");
     expect(visible("PLANNER:plan:9")).toBeVisible();
+  });
+
+  it("the cookbook opened from the calendar closes back to the calendar", async () => {
+    window.history.replaceState(null, "", "/app/plans/calendar");
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Cookbook" }));
+    expect(window.location.pathname).toBe("/app/plans/cookbook");
+    fireEvent.click(screen.getByText("CLOSE_COOKBOOK"));
+    await waitFor(() => expect(window.location.pathname).toBe("/app/plans/calendar"));
+    expect(screen.getByRole("region", { name: "calendar stub" })).toBeVisible();
   });
 
   it("the cookbook opens from its URL and closes back to the plan list", () => {
@@ -392,16 +392,16 @@ describe("MainLayout screens", () => {
     expect(screen.getByText(/^PLANNER:/)).toBe(planner);
   });
 
-  it("a calendar opened from Plans closes with one step back, leaving no second Plans entry", async () => {
+  it("Back from the calendar returns to the plan list it was opened from", async () => {
     window.history.replaceState(null, "", "/app/fridge");
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "All plans" }));
     fireEvent.click(screen.getByRole("button", { name: "Calendar" }));
-    fireEvent.click(screen.getByText("CLOSE_CALENDAR"));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "calendar stub" })).not.toBeInTheDocument());
-    expect(window.location.pathname).toBe("/app/plans");
+    expect(screen.getByRole("region", { name: "calendar stub" })).toBeVisible();
+    window.history.back();
+    await waitFor(() => expect(window.location.pathname).toBe("/app/plans"));
+    expect(screen.queryByRole("region", { name: "calendar stub" })).not.toBeInTheDocument();
     expect(screen.getByText("OPEN_PLAN_7")).toBeVisible();
-    // One Back now leaves Plans: there is no duplicate Plans entry under it.
     window.history.back();
     await waitFor(() => expect(window.location.pathname).toBe("/app/fridge"));
     expect(screen.getByText("FRIDGE")).toBeVisible();

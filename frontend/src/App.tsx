@@ -104,14 +104,15 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
     setOpenedPlan((prev) => ({ plan, summary, seq: (prev?.seq ?? 0) + 1 }));
     navigate("today");
   };
-  // The calendar calls onOpenPlan and THEN onClose: by then the screen is
-  // Today, and closing must not send it back to Plans. Opened from Plans, close
-  // steps BACK, so the section leaves no second Plans entry for Back to land
-  // on; a deep link has nothing in-app to step back to, so it is replaced.
+  // The cookbook is still a modal (its own screen comes with step 9b). Opened
+  // from Plans or the calendar, close steps BACK to it, so the section leaves no second Plans entry
+  // for Back to land on; a deep link has nothing in-app to step back to, so it
+  // is replaced. Anywhere else (a plan it opened is on Today) it does nothing.
   const closePlansSection = () => {
     const current = currentView();
-    if (current !== "calendar" && current !== "cookbook") return;
-    if (cameFrom() === "plans") window.history.back();
+    if (current !== "cookbook") return;
+    const from = cameFrom();
+    if (from === "plans" || from === "calendar") window.history.back();
     else navigate("plans", { replace: true });
   };
 
@@ -150,8 +151,8 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
 
   // Every screen stays MOUNTED and is only hidden, as on the single page they
   // replace: a generation in flight, a half-filled form or an open fridge
-  // editor survives a tab switch. Calendar and cookbook are still the modals
-  // they were (their own screens come with step 9).
+  // editor survives a tab switch. The calendar is a section of Plans in the
+  // list's place; the cookbook is still the modal it was (step 9b).
   const screens = (
     <>
       {banners}
@@ -168,7 +169,10 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       </div>
       <div hidden={!PLANS_VIEWS.includes(view)}>
         {isMobile && <PlanSections view={view} />}
-        <PlanCatalog onOpenPlan={openPlan} />
+        <div hidden={view === "calendar"}>
+          <PlanCatalog onOpenPlan={openPlan} />
+        </div>
+        {view === "calendar" && <PlanCalendar onOpenPlan={openPlan} />}
       </div>
       <div hidden={view !== "fridge" && view !== "fridgeItem" && view !== "scan"}>
         <Fridge onStartRestock={() => setRestockOpen(true)} />
@@ -176,7 +180,6 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       <div hidden={view !== "account"}>
         <AuthBar />
       </div>
-      {view === "calendar" && <PlanCalendar onClose={closePlansSection} onOpenPlan={openPlan} />}
       {view === "cookbook" && <CookbookModal onClose={closePlansSection} />}
       {/* Legal footer on every screen (the consent checkbox at registration was
           the only other route to these documents). */}

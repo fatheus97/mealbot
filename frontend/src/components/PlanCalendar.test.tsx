@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -8,6 +8,17 @@ import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
 import { AuthProvider } from "../contexts/AuthContext";
 import { setMobileViewport } from "../test/test-utils";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import styles from "./PlanCalendar.module.css";
+import { notePlanOpened } from "../hooks/useOpenPlan";
+
+// vitest runs with css: false, so the rules are read as text.
+const sheet = readFileSync(resolve(__dirname, "PlanCalendar.module.css"), "utf8").replace(/\r\n/g, "\n");
+const moduleRule = (selector: string) => {
+  const at = sheet.indexOf(`${selector} {`);
+  return at < 0 ? "" : sheet.slice(at, sheet.indexOf("}", at));
+};
 
 vi.mock("../api", () => ({
   authFetch: vi.fn(),
@@ -194,7 +205,7 @@ describe("PlanCalendar", () => {
     loginUser();
     routeDefault();
     useLocaleStore.setState({ locale: "cs", explicit: true });
-    const populated = render(<PlanCalendar onClose={vi.fn()} onOpenPlan={vi.fn()} />, {
+    const populated = render(<PlanCalendar onOpenPlan={vi.fn()} />, {
       wrapper: createWrapper(),
     });
     await waitFor(() => expect(screen.getByText(/Chicken Curry/)).toBeInTheDocument());
@@ -203,7 +214,7 @@ describe("PlanCalendar", () => {
 
     // …and the empty-month sentence, which the populated render hides.
     routeDefault({ plans: [] });
-    const empty = render(<PlanCalendar onClose={vi.fn()} onOpenPlan={vi.fn()} />, {
+    const empty = render(<PlanCalendar onOpenPlan={vi.fn()} />, {
       wrapper: createWrapper(),
     });
     await waitFor(() => expect(screen.getByText(/nejsou naplánované/)).toBeInTheDocument());
@@ -219,7 +230,7 @@ describe("PlanCalendar", () => {
     loginUser();
     routeDefault({ plans: [] });
     useLocaleStore.setState({ locale: "cs", explicit: true });
-    render(<PlanCalendar onClose={vi.fn()} onOpenPlan={vi.fn()} />, {
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, {
       wrapper: createWrapper(),
     });
 
@@ -246,7 +257,7 @@ describe("PlanCalendar", () => {
   it("lists scheduled plans with their meals", async () => {
     loginUser();
     routeDefault();
-    render(<PlanCalendar onClose={vi.fn()} onOpenPlan={vi.fn()} />, {
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, {
       wrapper: createWrapper(),
     });
     await waitFor(() =>
@@ -260,7 +271,7 @@ describe("PlanCalendar", () => {
   it("shows an empty state when nothing is scheduled", async () => {
     loginUser();
     routeDefault({ plans: [] });
-    render(<PlanCalendar onClose={vi.fn()} onOpenPlan={vi.fn()} />, {
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, {
       wrapper: createWrapper(),
     });
     await waitFor(() =>
@@ -268,7 +279,7 @@ describe("PlanCalendar", () => {
     );
   });
 
-  it("opens a plan (fetch + onOpenPlan + onClose) when its entry is clicked", async () => {
+  it("opens a plan (fetch + onOpenPlan) when its entry is clicked", async () => {
     loginUser();
     routeDefault();
     mockedFetchPlan.mockResolvedValue({
@@ -278,31 +289,50 @@ describe("PlanCalendar", () => {
       shopping_list: [],
     });
     const onOpenPlan = vi.fn();
-    const onClose = vi.fn();
     const user = userEvent.setup();
-    render(<PlanCalendar onClose={onClose} onOpenPlan={onOpenPlan} />, {
+    render(<PlanCalendar onOpenPlan={onOpenPlan} />, {
       wrapper: createWrapper(),
     });
 
     await screen.findByText(/Chicken Curry/);
-    await user.click(screen.getByRole("button", { name: /^open/i }));
+    const open = screen.getByRole("button", { name: /^open$/i });
+    // The ink button of D-Calendar.
+    expect(open).toHaveClass(styles.open);
+    await user.click(open);
 
     await waitFor(() => expect(mockedFetchPlan).toHaveBeenCalledWith(5));
     expect(onOpenPlan).toHaveBeenCalledWith(
       expect.objectContaining({ plan_id: 5 }),
       expect.objectContaining({ id: 5 }),
     );
-    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("drops its open when a newer one starts elsewhere (the sidebar sits beside it)", async () => {
+    loginUser();
+    routeDefault();
+    let resolve: (plan: unknown) => void = () => {};
+    mockedFetchPlan.mockReturnValue(new Promise((r) => { resolve = r; }));
+    const onOpenPlan = vi.fn();
+    const user = userEvent.setup();
+    render(<PlanCalendar onOpenPlan={onOpenPlan} />, { wrapper: createWrapper() });
+    await screen.findByText(/Chicken Curry/);
+    await user.click(screen.getByRole("button", { name: /^open$/i }));
+    await waitFor(() => expect(mockedFetchPlan).toHaveBeenCalledWith(5));
+    act(() => notePlanOpened());
+    await act(async () => {
+      resolve({ plan_id: 5, start_date: PLAN_START, days: [], shopping_list: [] });
+    });
+    expect(onOpenPlan).not.toHaveBeenCalled();
   });
 
   it("reschedules a plan via the date input (PATCH)", async () => {
     loginUser();
     routeDefault();
-    render(<PlanCalendar onClose={vi.fn()} onOpenPlan={vi.fn()} />, {
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, {
       wrapper: createWrapper(),
     });
 
-    const input = await screen.findByLabelText(/reschedule plan 5/i);
+    const input = await screen.findByLabelText(/start of plan 5/i);
     fireEvent.change(input, { target: { value: "2026-08-20" } });
 
     await waitFor(() =>
@@ -323,23 +353,27 @@ describe("PlanCalendar", () => {
         return Promise.resolve({ ok: false, status: 429, json: () => Promise.resolve({}) });
       return Promise.resolve(okJson({}));
     });
-    render(<PlanCalendar onClose={vi.fn()} onOpenPlan={vi.fn()} />, {
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, {
       wrapper: createWrapper(),
     });
 
-    const input = await screen.findByLabelText(/reschedule plan 5/i);
+    const input = await screen.findByLabelText(/start of plan 5/i);
     fireEvent.change(input, { target: { value: "2026-08-20" } });
 
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(/Couldn't reschedule/i),
     );
+    // After the card, never above it: the card and its Open button stay put.
+    // (Re-queried: the failed input remounts on the server's date.)
+    const card = screen.getByLabelText(/start of plan 5/i).closest(`.${styles.plan}`)!;
+    expect(card.compareDocumentPosition(screen.getByRole("alert")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("hides the weekday grid on mobile (agenda fallback) but keeps the list", async () => {
     setMobileViewport(true);
     loginUser();
     routeDefault();
-    render(<PlanCalendar onClose={vi.fn()} onOpenPlan={vi.fn()} />, {
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, {
       wrapper: createWrapper(),
     });
     await waitFor(() =>
@@ -352,18 +386,98 @@ describe("PlanCalendar", () => {
   it("navigates months (the label changes on Next)", async () => {
     loginUser();
     routeDefault();
-    render(<PlanCalendar onClose={vi.fn()} onOpenPlan={vi.fn()} />, {
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, {
       wrapper: createWrapper(),
     });
     await screen.findByText(/Chicken Curry/);
 
-    // Capture the current month label, click Next, assert it changed.
-    const nextBtn = screen.getByRole("button", { name: /next month/i });
-    const before = nextBtn.parentElement?.querySelector("strong")?.textContent;
+    // The month is the screen's heading, and it changes on Next.
+    const heading = screen.getByRole("heading", { level: 2 });
+    const before = heading.textContent;
     const user = userEvent.setup();
-    await user.click(nextBtn);
-    const after = nextBtn.parentElement?.querySelector("strong")?.textContent;
-    expect(after).not.toBe(before);
+    await user.click(screen.getByRole("button", { name: /next month/i }));
+    expect(heading.textContent).not.toBe(before);
+    expect(screen.getByRole("region", { name: heading.textContent! })).toBeInTheDocument();
+  });
+
+  it("draws the month as a grid of cells: the ground outside it, an ink pill today", async () => {
+    loginUser();
+    routeDefault();
+    const { container } = render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    await screen.findByText(/Chicken Curry/);
+    const cells = container.querySelectorAll(`.${styles.cell}`);
+    expect(cells).toHaveLength(42);
+    expect(container.querySelectorAll(`.${styles.today}`)).toHaveLength(1);
+    // A 6x7 grid always shows days of the months either side.
+    expect(container.querySelectorAll(`.${styles.outside}`).length).toBeGreaterThan(0);
+    expect(moduleRule(".outside")).toMatch(/background: var\(--bg\);/);
+    // Never dimmed: an opacity on the cell dims the chip buttons inside it too
+    // (2.33:1 shipped that way), and no guard but the browser sees it.
+    expect(sheet).not.toMatch(/opacity\s*:/);
+    expect(moduleRule(".today .date")).toMatch(/background: var\(--fg\);\s+color: var\(--bg\);/);
+    // 1px lines between cells: the grid's colour through its gaps.
+    expect(moduleRule(".grid")).toMatch(/gap: 1px;[\s\S]*background: var\(--line\);/);
+  });
+
+  it("names every status in a legend, so a chip's colour is never all it says", async () => {
+    loginUser();
+    routeDefault();
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const legend = screen.getByRole("list", { name: "Stav jídelníčku" });
+    const items = within(legend).getAllByRole("listitem");
+    expect(items).toHaveLength(4);
+    expect(items[0].querySelector(`.${styles.planned}`)).not.toBeNull();
+    expect(items[3].querySelector(`.${styles.finished}`)).not.toBeNull();
+    await screen.findAllByText(/Chicken Curry/);
+  });
+
+  it("gives a chip its plan's status look, and the plan card the same tag", async () => {
+    loginUser();
+    routeDefault();
+    const user = userEvent.setup();
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    await screen.findByText(/Chicken Curry/);
+    // The fixture sits next month: page there so the grid shows its chips.
+    await user.click(screen.getByRole("button", { name: /next month/i }));
+    const chip = (await screen.findAllByRole("button", { name: /Chicken Curry/ }))[0];
+    expect(chip).toHaveClass(styles.chip, styles.planned);
+    const tag = screen.getByText("planned", { selector: `.${styles.status}` });
+    expect(tag).toHaveClass(styles.planned);
+    // jsdom applies no cascade, so the order is checked in the sheet: a base
+    // rule after the status looks wins the tie and erases their borders.
+    const firstLook = sheet.indexOf(".planned {");
+    for (const base of [".swatch {", ".chip {", ".status {"]) {
+      expect(sheet.indexOf(base), base).toBeGreaterThan(-1);
+      // lastIndexOf: a second copy further down would win the tie too.
+      expect(sheet.lastIndexOf(base), base).toBeLessThan(firstLook);
+    }
+    // Finished is a dashed edge you can see (board: 1px dashed fgMuted).
+    expect(moduleRule(".finished")).toMatch(/border-color: var\(--fg-muted\);[\s\S]*border-style: dashed;/);
+  });
+
+  it("keeps the start field at 44px and names it in Czech", async () => {
+    loginUser();
+    routeDefault();
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    // The name starts with the visible label (WCAG 2.5.3): "Začátek" by voice works.
+    const input = await screen.findByLabelText("Začátek jídelníčku 5");
+    expect(input).toHaveClass(styles.startInput);
+    expect(input.closest("label")).toHaveTextContent(/^Začátek/);
+    // index.css floors phone fields at min-height 40px !important; a height wins.
+    expect(moduleRule(".startInput")).toMatch(/^\s+height: 44px;/m);
+  });
+
+  it("has no legend and no grid on a phone, where the list is the whole calendar", async () => {
+    setMobileViewport(true);
+    loginUser();
+    routeDefault();
+    const { container } = render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    await screen.findByText(/Chicken Curry/);
+    expect(screen.queryByRole("list", { name: "Plan status" })).not.toBeInTheDocument();
+    expect(container.querySelector(`.${styles.grid}`)).toBeNull();
+    expect(container.firstElementChild).toHaveClass(styles.phone);
   });
 });
 
