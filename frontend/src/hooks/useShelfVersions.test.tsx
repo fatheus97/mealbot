@@ -48,7 +48,9 @@ function mockServer(initial: StockItem[], version = 3) {
     log: [] as string[],
   };
   mockedAuthFetch.mockImplementation(
-    async (_url: string, opts?: { method?: string; body?: string; headers?: Record<string, string> }) => {
+    async (url: string, opts?: { method?: string; body?: string; headers?: Record<string, string> }) => {
+      // The cookbook's pages are read through `select`, which needs their shape.
+      if (url.startsWith('/cookbook?')) return reply({ total: 0, items: [], next_offset: null });
       if (opts?.method !== 'PUT') return reply(server.items, { token: `7:${server.version}` });
       await server.gates.shift()?.open;
       if (server.failNext) {
