@@ -55,6 +55,7 @@ describe("CSS Modules colour only with brand tokens", () => {
   it.each([
     ".a:focus { outline: none; }",
     ".a { outline: 0; }",
+    ".a { outline: 0 solid var(--fg); }",
     ".a { outline: 2px solid transparent; }",
     ".a { outline-style: none; }",
     ".a { outline-width: 0px; }",
@@ -64,7 +65,9 @@ describe("CSS Modules colour only with brand tokens", () => {
   });
 
   it("leaves a visible outline and its offset alone", () => {
-    expect(problems(".a { outline: 2px solid var(--fg); outline-offset: -4px; outline-width: 2px; }")).toEqual([]);
+    expect(
+      problems(".a { outline: 2px solid var(--fg); outline-offset: 0; outline-width: 2px; } .b { outline: 0.5px solid var(--fg); }"),
+    ).toEqual([]);
   });
 
   it("sees a literal inside @media and a pseudo-class", () => {

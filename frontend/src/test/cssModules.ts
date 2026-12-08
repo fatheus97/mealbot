@@ -128,7 +128,9 @@ function colorProblems(decl: Declaration): string[] {
 function focusRingProblem(decl: Declaration): string | null {
   const prop = decl.prop.toLowerCase();
   const words = decl.value.trim().toLowerCase().split(/\s+/);
-  const zero = words.length === 1 && /^0[a-z%]*$/.test(words[0]);
+  // A zero length is a width wherever it stands: no outline style or colour
+  // can be written 0, so "outline: 0 solid" is as off as "outline: 0".
+  const zero = words.some((word) => /^0[a-z%]*$/.test(word));
   const off =
     (prop === "outline" && (zero || words.includes("none") || words.includes("transparent"))) ||
     (prop === "outline-style" && words.includes("none")) ||
