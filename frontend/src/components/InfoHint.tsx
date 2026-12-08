@@ -57,6 +57,8 @@ function placeFor(trigger: HTMLElement): Placement {
  * ancestor that clips its overflow. A dialog panel that scrolls (ui.dialog) is
  * one: a bubble sticking out past its top or left edge is cut off, and no
  * scroll reaches the part outside, while the window still had room for it.
+ * Measured at its scrollport (inside the border and the scrollbar), which is
+ * where it clips; its outer box would let a bubble run under the scrollbar.
  */
 // ponytail: the NEAREST clipping ancestor only; intersect every one up the
 // chain if a hint ever sits in a scroller inside another, smaller scroller.
@@ -66,11 +68,13 @@ function visibleBox(trigger: HTMLElement) {
     const { overflowX, overflowY } = getComputedStyle(el);
     if (!/auto|scroll|hidden|clip/.test(`${overflowX} ${overflowY}`)) continue;
     const r = el.getBoundingClientRect();
+    const left = r.left + el.clientLeft;
+    const top = r.top + el.clientTop;
     return {
-      left: Math.max(box.left, r.left),
-      top: Math.max(box.top, r.top),
-      right: Math.min(box.right, r.right),
-      bottom: Math.min(box.bottom, r.bottom),
+      left: Math.max(box.left, left),
+      top: Math.max(box.top, top),
+      right: Math.min(box.right, left + el.clientWidth),
+      bottom: Math.min(box.bottom, top + el.clientHeight),
     };
   }
   return box;
