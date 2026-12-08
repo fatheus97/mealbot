@@ -1,0 +1,86 @@
+/* The login panel (inventory P-Login, D-Login): one column on the ground, at
+   most 380 wide. Colours only through the brand tokens:
+   src/test/cssModules.test.ts fails anything else. */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto 1.5rem;
+  color: var(--fg);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Login fields are 48 high on a surface (inventory: Inputs). */
+.input {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  background: var(--surface);
+  color: var(--fg);
+}
+
+/* A text link button: primaryText 600, a 44px target, its text at the end. */
+.link {
+  align-self: flex-end;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary-text);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* Creating an account, or the demo: under a hairline, as the boards draw them. */
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.text {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.mail {
+  color: var(--primary-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--fg-muted);
+}

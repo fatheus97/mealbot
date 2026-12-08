@@ -1,8 +1,12 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ModalShell } from "./ModalShell";
+import { DialogError } from "./DialogError";
 import { useAuth } from "../contexts/AuthContext";
 import { AutoLoginAfterRegisterError } from "../contexts/authErrors";
 import { TermsConsent } from "./auth/TermsConsent";
+import { useIsMobile } from "../hooks/useIsMobile";
+import ui from "../theme/ui.module.css";
+import styles from "./auth/AccountDialog.module.css";
 import { useI18n } from "../i18n";
 import { passwordProblem } from "../utils/passwordRules";
 
@@ -20,8 +24,8 @@ import { passwordProblem } from "../utils/passwordRules";
  * is auto-logged-in, so the modal just closes and the app renders the
  * authenticated UI.
  *
- * Self-contained light surface (explicit background + dark text) so it reads in
- * both OS colour schemes (.claude/rules/frontend.md).
+ * The ui.dialog panel, as the password dialogs: token surface and text, so it
+ * follows light and dark.
  */
 export function InviteRegisterModal() {
   const { registerViaInvite } = useAuth();
@@ -52,12 +56,14 @@ export function InviteRegisterModal() {
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [acceptTerms, setAcceptTerms] = useState(false);
-  const titleId = useId();
+  const isMobile = useIsMobile();
   const { t } = useI18n();
 
-  const problem = useMemo(() => passwordProblem(password), [password]);
+  const problem = passwordProblem(password);
   const mismatch = confirm.length > 0 && confirm !== password;
   const emailOk = /.+@.+\..+/.test(email);
+  // One line of guidance at a time: the first unmet rule, else the mismatch.
+  const hint = password.length > 0 && problem ? problem : mismatch ? "auth.password.mismatch" : null;
 
   if (token === null) return null;
 
@@ -87,25 +93,21 @@ export function InviteRegisterModal() {
 
   return (
     <ModalShell onClose={close} ariaLabel={t("auth.invite.title")} zIndex={1300}>
-      <div style={cardStyle}>
-        <h3 id={titleId} style={{ margin: "0 0 0.75rem 0", fontSize: "1.15rem" }}>
-          {t("auth.invite.title")}
-        </h3>
+      <div className={isMobile ? `${ui.dialog} ${ui.dialogFull}` : ui.dialog}>
+        <h3 className={ui.dialogTitle}>{t("auth.invite.title")}</h3>
 
         {needsSignIn ? (
           <>
-            <p style={bodyText}>{t("auth.invite.needsSignIn")}</p>
-            <div style={{ display: "flex", justifyContent: "flex-end" }}>
-              <button type="button" onClick={close} style={primaryBtn}>
+            <p className={styles.text}>{t("auth.invite.needsSignIn")}</p>
+            <div className={ui.dialogActions}>
+              <button type="button" onClick={close} className={ui.primary}>
                 {t("auth.invite.signIn")}
               </button>
             </div>
           </>
         ) : (
           <form onSubmit={handleSubmit}>
-            <p style={{ ...bodyText, marginBottom: "0.75rem" }}>
-              {t("auth.invite.body")}
-            </p>
+            <p className={styles.text}>{t("auth.invite.body")}</p>
             <input
               type="email"
               value={email}
@@ -113,7 +115,7 @@ export function InviteRegisterModal() {
               placeholder={t("auth.invite.email")}
               autoFocus
               autoComplete="email"
-              style={inputStyle}
+              className={`${ui.field} ${styles.field}`}
             />
             <input
               type="password"
@@ -121,7 +123,7 @@ export function InviteRegisterModal() {
               onChange={(e) => { setPassword(e.target.value); setError(null); }}
               placeholder={t("auth.invite.password")}
               autoComplete="new-password"
-              style={inputStyle}
+              className={`${ui.field} ${styles.field}`}
             />
             <input
               type="password"
@@ -129,9 +131,17 @@ export function InviteRegisterModal() {
               onChange={(e) => { setConfirm(e.target.value); setError(null); }}
               placeholder={t("auth.invite.confirmPassword")}
               autoComplete="new-password"
-              style={inputStyle}
+              className={`${ui.field} ${styles.field}`}
             />
-            <div style={{ margin: "0 0 0.75rem 0" }}>
+            {/* Reserved: a rule hint that appears as the user types must not
+                push the terms box and the buttons down (CLS,
+                .claude/rules/frontend.md). Each rule is a complete sentence of
+                its own; see utils/passwordRules for why it cannot be a
+                fragment. */}
+            <p aria-live="polite" className={`${styles.note} ${styles.hint}`}>
+              {hint ? t(hint) : null}
+            </p>
+            <div className={styles.consent}>
               <TermsConsent
                 id="invite-accept-terms"
                 checked={acceptTerms}
@@ -139,84 +149,23 @@ export function InviteRegisterModal() {
                 disabled={pending}
               />
             </div>
-            {password.length > 0 && problem && <p style={hintStyle}>{t(problem)}</p>}
-            {mismatch && <p style={hintStyle}>{t("auth.password.mismatch")}</p>}
-            {error && (
-              <div role="alert" style={{ color: "#b91c1c", fontSize: "0.85rem", margin: "0 0 0.75rem 0" }}>
-                {error}
-              </div>
-            )}
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem", marginTop: "0.25rem" }}>
-              <button type="button" onClick={close} disabled={pending} style={secondaryBtn(pending)}>
+            {/* Disabled buttons take their look from the shared :disabled rule. */}
+            <div className={ui.dialogActions}>
+              <button type="button" onClick={close} disabled={pending} className={ui.secondary}>
                 {t("auth.invite.cancel")}
               </button>
               <button
                 type="submit"
                 disabled={pending || !emailOk || password.length === 0 || problem !== null || mismatch || !acceptTerms}
-                style={{ ...primaryBtn, opacity: pending ? 0.7 : 1 }}
+                className={ui.primary}
               >
                 {pending ? t("auth.invite.creating") : t("auth.invite.submit")}
               </button>
             </div>
+            <DialogError message={error} />
           </form>
         )}
       </div>
     </ModalShell>
   );
 }
-
-const cardStyle: React.CSSProperties = {
-  backgroundColor: "#fff",
-  color: "#1f2937",
-  borderRadius: 12,
-  padding: "1.5rem",
-  width: "min(92vw, 420px)",
-  boxShadow: "0 4px 24px rgba(0,0,0,0.25)",
-  border: "1px solid #e5e7eb",
-};
-
-const bodyText: React.CSSProperties = {
-  margin: "0 0 1rem 0",
-  color: "#374151",
-  fontSize: "0.95rem",
-  lineHeight: 1.5,
-};
-
-const inputStyle: React.CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  padding: "0.5rem",
-  marginBottom: "0.6rem",
-  borderRadius: 6,
-  border: "1px solid #d1d5db",
-  fontSize: "0.95rem",
-  backgroundColor: "#fff",
-  color: "#111",
-};
-
-const hintStyle: React.CSSProperties = {
-  margin: "0 0 0.6rem 0",
-  color: "#6b7280",
-  fontSize: "0.82rem",
-};
-
-const primaryBtn: React.CSSProperties = {
-  padding: "0.45rem 1rem",
-  fontSize: "0.9rem",
-  backgroundColor: "#2563eb",
-  color: "#fff",
-  border: "none",
-  borderRadius: 6,
-  cursor: "pointer",
-};
-
-const secondaryBtn = (disabled: boolean): React.CSSProperties => ({
-  padding: "0.45rem 1rem",
-  fontSize: "0.9rem",
-  backgroundColor: "#e5e7eb",
-  color: "#333",
-  border: "none",
-  borderRadius: 6,
-  cursor: disabled ? "default" : "pointer",
-  opacity: disabled ? 0.6 : 1,
-});

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { captureAttribution, __resetAttributionForTests } from '../utils/attribution';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -7,6 +7,8 @@ import { AuthBar } from './AuthBar';
 import { AuthProvider } from '../contexts/AuthContext';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import type { ReactNode } from 'react';
+import { setMobileViewport } from '../test/media';
+import ui from '../theme/ui.module.css';
 
 vi.mock('../api', () => ({
   authFetch: vi.fn(),
@@ -674,5 +676,113 @@ describe('AuthBar', () => {
     expect(screen.getByPlaceholderText('Heslo')).toBeInTheDocument();
     // No English survivor anywhere in the panel.
     expect(screen.queryByText(/forgot your password/i)).toBeNull();
+  });
+});
+
+// The new look (step 11b): one column, and each request's error under the
+// button that sent it, so it moves only what is below that button.
+describe('AuthBar layout', () => {
+  /** True when `later` comes after `earlier` in the document. */
+  const follows = (earlier: Element, later: Element) =>
+    (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+  const config = (body: Record<string, unknown>) => ({
+    ok: true,
+    status: 200,
+    json: () => Promise.resolve(body),
+  }) as unknown as Response;
+
+  afterEach(() => setMobileViewport(false));
+
+  it('puts a sign-in error under Sign In, above creating an account', async () => {
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return Promise.resolve(config({ registration_enabled: true }));
+      if (url === '/users') return Promise.resolve(okEmpty());
+      if (url === '/auth/login') {
+        return Promise.resolve({ ok: false, status: 401, json: () => Promise.resolve({}) } as unknown as Response);
+      }
+      return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
+    });
+    const user = userEvent.setup();
+    render(<AuthBar />, { wrapper: createWrapper() });
+    const register = await screen.findByRole('button', { name: /^register$/i });
+
+    await user.type(screen.getByPlaceholderText('Email'), 'bad@x.com');
+    await user.type(screen.getByPlaceholderText('Password'), 'wrong');
+    const signIn = screen.getByRole('button', { name: /sign in/i });
+    await user.click(signIn);
+
+    const alert = await screen.findByRole('alert');
+    expect(follows(signIn, alert)).toBe(true);
+    expect(follows(alert, register)).toBe(true);
+  });
+
+  it('puts a register error under Register, not under Sign In', async () => {
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return Promise.resolve(config({ registration_enabled: true }));
+      if (url === '/users') return Promise.resolve(okEmpty());
+      return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
+    });
+    const user = userEvent.setup();
+    render(<AuthBar />, { wrapper: createWrapper() });
+    const register = await screen.findByRole('button', { name: /^register$/i });
+
+    await user.type(screen.getByPlaceholderText('Email'), 'new@x.com');
+    await user.type(screen.getByPlaceholderText('Password'), 'correct-horse');
+    // Terms left unticked: the client-side guard answers at once.
+    await user.click(register);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/accept the terms/i);
+    expect(follows(register, alert)).toBe(true);
+    expect(screen.getByRole('button', { name: /sign in/i }).closest('form')).not.toContainElement(alert);
+  });
+
+  it('puts a demo error under the demo button', async () => {
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return Promise.resolve(config({ registration_enabled: true, demo_mode: true }));
+      if (url === '/users') return Promise.resolve(okEmpty());
+      if (url === '/auth/demo') {
+        return Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve({}) } as unknown as Response);
+      }
+      return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
+    });
+    const user = userEvent.setup();
+    render(<AuthBar />, { wrapper: createWrapper() });
+    const demo = await screen.findByRole('button', { name: /try demo/i });
+    const register = screen.getByRole('button', { name: /^register$/i });
+
+    await user.click(demo);
+
+    const alert = await screen.findByRole('alert');
+    expect(follows(demo, alert)).toBe(true);
+    expect(follows(register, alert)).toBe(true);
+  });
+
+  it('shows what the demo is under its button, where a phone can read it', async () => {
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return Promise.resolve(config({ demo_mode: true }));
+      if (url === '/users') return Promise.resolve(okEmpty());
+      return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
+    });
+    render(<AuthBar />, { wrapper: createWrapper() });
+    const demo = await screen.findByRole('button', { name: /try demo/i });
+
+    // On screen, not in a title tooltip a touch screen never shows.
+    expect(demo).not.toHaveAttribute('title');
+    expect(demo).toHaveAccessibleDescription(/no signup needed/i);
+    expect(screen.getByText(/no signup needed/i)).toBeVisible();
+  });
+
+  it('gives the buttons the taller phone size on a phone only', async () => {
+    setMobileViewport(true);
+    const { unmount } = render(<AuthBar />, { wrapper: createWrapper() });
+    expect(screen.getByRole('button', { name: /sign in/i })).toHaveClass(ui.primary, ui.tall);
+    unmount();
+
+    setMobileViewport(false);
+    render(<AuthBar />, { wrapper: createWrapper() });
+    expect(screen.getByRole('button', { name: /sign in/i })).toHaveClass(ui.primary);
+    expect(screen.getByRole('button', { name: /sign in/i })).not.toHaveClass(ui.tall);
   });
 });

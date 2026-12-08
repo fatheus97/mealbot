@@ -1,6 +1,6 @@
 /* The account dialogs (change email, change password, delete account) and the
-   password dialogs reached from the login screen (forgot, reset) inside the
-   ui.dialog panel. Colours only through the brand tokens:
+   password dialogs reached from the login screen (forgot, reset) and the
+   invite dialog, inside the ui.dialog panel. Colours only through the brand tokens:
    src/test/cssModules.test.ts fails anything else. */
 
 /* overflow-wrap: the done screen names the new address, which can be one
@@ -50,4 +50,9 @@
   display: block;
   width: 100%;
   margin-bottom: 12px;
+}
+
+/* The terms box in the invite dialog: clear of the hint line above it. */
+.consent {
+  margin-top: 8px;
 }

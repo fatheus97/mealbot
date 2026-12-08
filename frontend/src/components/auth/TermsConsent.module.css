@@ -1,0 +1,26 @@
+/* The terms checkbox, on the login screen and in the invite dialog. Colours
+   only through tokens, so it follows the scheme on the ground or on a panel;
+   the same shape as the health-data consent box. */
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.box {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+.link {
+  color: var(--primary-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

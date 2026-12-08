@@ -1,7 +1,7 @@
-import type { CSSProperties } from "react";
 import { useI18n } from "../../i18n";
 import { Trans } from "../../i18n/Trans";
 import { legalHref } from "../../i18n/localeFormat";
+import styles from "./TermsConsent.module.css";
 
 /**
  * The "I accept the Terms and Privacy Policy" checkbox shown at account creation.
@@ -21,11 +21,8 @@ import { legalHref } from "../../i18n/localeFormat";
  * form to read the terms — and losing the form — is the reason nobody reads
  * them.
  *
- * THEME: intended for an explicit LIGHT surface (the auth panel, the invite
- * modal), both of which set their own background AND colour. The link colour is
- * pinned for contrast against that surface; the label text deliberately
- * inherits, so it follows whatever the parent pinned. Do not drop this onto the
- * adaptive page background — see .claude/rules/frontend.md.
+ * THEME: colours only through the brand tokens, so it reads on the login
+ * screen's ground and inside the invite dialog's panel in both schemes.
  */
 export function TermsConsent({
   checked,
@@ -42,14 +39,14 @@ export function TermsConsent({
   const { t, locale } = useI18n();
 
   return (
-    <label htmlFor={id} style={wrap}>
+    <label htmlFor={id} className={styles.row}>
       <input
         id={id}
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
         disabled={disabled}
-        style={{ marginTop: 2, flexShrink: 0 }}
+        className={styles.box}
       />
       {/* One sentence, two link-shaped holes — NOT "I accept the" + link + "and"
           + link. Fragments would pin English word order, and the Czech labels
@@ -60,12 +57,12 @@ export function TermsConsent({
           k="auth.acceptTerms"
           nodes={{
             terms: (
-              <a href={legalHref(locale, "terms")} target="_blank" rel="noopener noreferrer" style={link}>
+              <a href={legalHref(locale, "terms")} target="_blank" rel="noopener noreferrer" className={styles.link}>
                 {t("auth.acceptTerms.termsLink")}
               </a>
             ),
             privacy: (
-              <a href={legalHref(locale, "privacy")} target="_blank" rel="noopener noreferrer" style={link}>
+              <a href={legalHref(locale, "privacy")} target="_blank" rel="noopener noreferrer" className={styles.link}>
                 {t("auth.acceptTerms.privacyLink")}
               </a>
             ),
@@ -75,14 +72,3 @@ export function TermsConsent({
     </label>
   );
 }
-
-const wrap: CSSProperties = {
-  display: "flex",
-  alignItems: "flex-start",
-  gap: "0.5rem",
-  fontSize: 13,
-  lineHeight: 1.4,
-  cursor: "pointer",
-};
-
-const link: CSSProperties = { color: "#1d4ed8", textDecoration: "underline" };
