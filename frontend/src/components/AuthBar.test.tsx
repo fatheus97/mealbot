@@ -9,6 +9,7 @@ import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import type { ReactNode } from 'react';
 import { setMobileViewport } from '../test/media';
 import ui from '../theme/ui.module.css';
+import styles from './AuthBar.module.css';
 
 vi.mock('../api', () => ({
   authFetch: vi.fn(),
@@ -772,6 +773,20 @@ describe('AuthBar layout', () => {
     expect(demo).not.toHaveAttribute('title');
     expect(demo).toHaveAccessibleDescription(/no signup needed/i);
     expect(screen.getByText(/no signup needed/i)).toBeVisible();
+  });
+
+  it('keeps the closed-alpha sentence one paragraph, not flex items of the block', async () => {
+    // .block is a flex column, and <Trans> returns bare text runs around the
+    // link: as direct children of the block, the sentence broke into three
+    // lines (the text, the address, a lone full stop). jsdom does no layout,
+    // so this pins the structure that prevents it. The default /config here
+    // leaves registration closed, as it is in production.
+    render(<AuthBar />, { wrapper: createWrapper() });
+    const mail = await screen.findByRole('link', { name: 'info@trymealbot.com' });
+    const sentence = mail.parentElement!;
+    expect(sentence.tagName).toBe('P');
+    expect(sentence).not.toHaveClass(styles.block);
+    expect(sentence.parentElement).toHaveClass(styles.block);
   });
 
   it('gives the buttons the taller phone size on a phone only', async () => {

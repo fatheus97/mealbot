@@ -193,18 +193,24 @@ export function AuthBar() {
         </div>
       )}
       {registrationEnabled === false && (
-        <p className={`${styles.block} ${styles.text}`}>
-          <Trans
-            k="auth.closedAlpha"
-            nodes={{
-              supportEmail: (
-                <a href={`mailto:${SUPPORT_EMAIL}`} className={styles.mail}>
-                  {SUPPORT_EMAIL}
-                </a>
-              ),
-            }}
-          />
-        </p>
+        // The sentence is a paragraph INSIDE the block, never the block
+        // itself: .block is a flex column, and <Trans> returns bare text runs
+        // around the link, so each run would become a flex item of its own,
+        // on its own line.
+        <div className={styles.block}>
+          <p className={styles.text}>
+            <Trans
+              k="auth.closedAlpha"
+              nodes={{
+                supportEmail: (
+                  <a href={`mailto:${SUPPORT_EMAIL}`} className={styles.mail}>
+                    {SUPPORT_EMAIL}
+                  </a>
+                ),
+              }}
+            />
+          </p>
+        </div>
       )}
 
       {demoEnabled && (
