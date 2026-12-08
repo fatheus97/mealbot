@@ -268,6 +268,7 @@ describe('OnboardingModal', () => {
     expect(button.compareDocumentPosition(savedErrors[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The form is taller than a phone screen: the error brings itself into view.
     expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+    expect(scroll.mock.contexts).toContain(savedErrors[0]);
   });
 
   it('fills a phone screen, and floats a panel on a computer', async () => {
@@ -277,7 +278,7 @@ describe('OnboardingModal', () => {
     const full = await screen.findByRole('dialog');
     expect(full).toHaveClass(ui.dialog, ui.dialogFull);
     // No scrim border around a panel that fills the screen.
-    expect(full.parentElement).toHaveStyle({ padding: '0px' });
+    expect(full.parentElement?.style.padding).toBe('0px');
     unmount();
 
     setMobileViewport(false);
@@ -285,6 +286,7 @@ describe('OnboardingModal', () => {
     const panel = await screen.findByRole('dialog');
     expect(panel).toHaveClass(ui.dialog);
     expect(panel).not.toHaveClass(ui.dialogFull);
+    expect(panel.parentElement?.style.padding).toBe('1rem');
   });
 
   it('gives a brand-new user exactly the default preferences', async () => {
