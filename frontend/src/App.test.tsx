@@ -21,14 +21,32 @@ vi.mock("./contexts/AuthContext", () => ({
 vi.mock("./components/AuthBar", () => ({ AuthBar: () => <div>AUTHBAR</div> }));
 // Settings stays mounted and hidden when left, so the button it focused on
 // the way in keeps the focus: the mock has one, to test that hand-back.
-vi.mock("./components/Settings", () => ({
-  Settings: () => (
-    <div>
-      SETTINGS
-      <button type="button">Settings back</button>
-    </div>
-  ),
-}));
+// A question left open on Settings, the real one (log out with unsaved
+// changes), when a test sets this.
+let mockSettingsQuestion = false;
+vi.mock("./components/Settings", async () => {
+  const { ConfirmDialog } = await vi.importActual<typeof import("./components/ConfirmDialog")>(
+    "./components/ConfirmDialog",
+  );
+  return {
+    Settings: () => (
+      <div>
+        SETTINGS
+        <button type="button">Settings back</button>
+        {mockSettingsQuestion && (
+          <ConfirmDialog
+            title="Log out without saving?"
+            message="You have unsaved changes."
+            confirmLabel="Discard and log out"
+            cancelLabel="Keep editing"
+            onConfirm={() => {}}
+            onCancel={() => {}}
+          />
+        )}
+      </div>
+    ),
+  };
+});
 vi.mock("./components/DemoBanner", () => ({ DemoBanner: () => null, DEMO_BANNER_HEIGHT: "0px" }));
 // Into the right panel's slot when given one, as the real one does.
 vi.mock("./components/Fridge", async () => {
@@ -365,6 +383,25 @@ describe("MainLayout screens", () => {
     } finally {
       observer.disconnect();
       dialog.remove();
+    }
+  });
+
+  // The same with the real ConfirmDialog: the fix relies on it marking itself
+  // `hidden` when its screen goes (an inline display alone would leave its
+  // Cancel looking shown).
+  it("gives the focus back from the real question left open on Settings", async () => {
+    setMobileViewport(true);
+    mockSettingsQuestion = true;
+    try {
+      render(<App />);
+      fireEvent.click(screen.getByRole("button", { name: "Account and settings" }));
+      const keep = await screen.findByRole("button", { name: "Keep editing" });
+      keep.focus();
+      act(() => navigate("today"));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Account and settings" })).toHaveFocus());
+      expect(keep.closest("[hidden]")).not.toBeNull();
+    } finally {
+      mockSettingsQuestion = false;
     }
   });
 
