@@ -237,18 +237,24 @@ describe('PreferencesForm', () => {
     );
   });
 
-  it('shows "Saving..." when loading', () => {
+  it('shows "Saving..." when loading, and ignores another submit', async () => {
+    const onSubmit = vi.fn();
     render(
       <PreferencesForm
         initialValues={defaultValues}
-        onSubmit={vi.fn()}
+        onSubmit={onSubmit}
         submitLabel="Save"
         loading={true}
       />,
     );
 
     const button = screen.getByRole('button', { name: /saving/i });
-    expect(button).toBeDisabled();
+    // Not `disabled`: a browser drops the focus from a control that becomes
+    // disabled, and the person who pressed Save would land on the page.
+    expect(button).toBeEnabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.setup().click(button);
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it('button is enabled when not loading', () => {

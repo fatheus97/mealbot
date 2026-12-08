@@ -280,7 +280,15 @@ export function PreferencesForm({ initialValues, onSubmit, onEdit, submitLabel, 
         />
       </fieldset>
 
-      <button type="submit" disabled={!canSubmit} className={`${ui.primary} ${styles.submit}`}>
+      {/* Disabled only for input it cannot send. While a save runs it stays
+          focusable (aria-disabled, and handleSubmit ignores it): a disabled
+          button loses the focus, which then falls to the page. */}
+      <button
+        type="submit"
+        disabled={!countryValid || !languageValid}
+        aria-disabled={loading || undefined}
+        className={`${ui.primary} ${styles.submit}`}
+      >
         {loading ? t("prefs.saving") : submitLabel}
       </button>
     </form>
