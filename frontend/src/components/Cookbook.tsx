@@ -30,9 +30,13 @@ export function Cookbook() {
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
+  const recipeRef = useRef<HTMLElement>(null);
   // Where focus lands when a phone comes back to the list: the row of the
   // recipe it read, or the search field when that recipe was just removed.
   const returnTo = useRef<number | "search" | null>(null);
+  // The pick the focus effect last acted on, so a resize across 640px (which
+  // re-runs it) moves neither focus nor scroll.
+  const lastPicked = useRef<CookbookItem | null>(null);
 
   // 250ms debounce keeps the API quiet while the user types.
   useEffect(() => {
@@ -40,7 +44,7 @@ export function Cookbook() {
     return () => clearTimeout(id);
   }, [searchInput]);
 
-  const { data, isLoading, isError } = useCookbook({ q: query || undefined });
+  const { data, isLoading, isError, isPlaceholderData } = useCookbook({ q: query || undefined });
   const removeMutation = useRemoveFromCookbook();
 
   const groups = useMemo(() => {
@@ -52,12 +56,22 @@ export function Cookbook() {
     return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b));
   }, [data]);
 
-  const shown = picked ?? (isMobile ? null : (groups[0]?.[1][0] ?? null));
+  // The pick as the latest list has it. A search that leaves it out shows a
+  // desktop its first match rather than a recipe the list no longer holds.
+  const fresh = picked && data?.items.find((item) => item.meal_entry_id === picked.meal_entry_id);
+  const shown = isMobile ? (fresh ?? picked) : (fresh ?? groups[0]?.[1][0] ?? null);
 
-  // A phone swaps the list for the recipe and back, so focus moves with it:
-  // otherwise it falls to the page with the control that held it (WCAG 2.4.3).
+  // Acts on a new pick only. A desktop brings the recipe into view (between
+  // 641px and about 1010px it wraps below the list). A phone swaps the list
+  // for the recipe and back, so focus moves with it: otherwise it falls to
+  // the page with the control that held it (WCAG 2.4.3).
   useEffect(() => {
-    if (!isMobile) return;
+    if (lastPicked.current === picked) return;
+    lastPicked.current = picked;
+    if (!isMobile) {
+      if (picked) recipeRef.current?.scrollIntoView({ block: "nearest" });
+      return;
+    }
     if (picked) {
       window.scrollTo(0, 0);
       backRef.current?.focus({ preventScroll: true });
@@ -74,6 +88,20 @@ export function Cookbook() {
     setPicked(null);
   };
 
+  // Escape on a phone's recipe goes back to the list, like the back bar. Not
+  // with the confirm dialog open: Escape is the dialog's, and while a removal
+  // runs the dialog lets it through.
+  useEffect(() => {
+    if (!isMobile || !picked || pendingRemoval) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      returnTo.current = picked.meal_entry_id;
+      setPicked(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isMobile, picked, pendingRemoval]);
+
   const cancelRemove = () => {
     if (removeMutation.isPending) return;
     setPendingRemoval(null);
@@ -89,7 +117,7 @@ export function Cookbook() {
         // The recipe on screen is gone: a phone returns to the list, a
         // desktop to the first recipe. The list refetches on its own.
         if (picked?.meal_entry_id === target.meal_entry_id) {
-          returnTo.current = "search";
+          if (isMobile) returnTo.current = "search";
           setPicked(null);
         }
       },
@@ -114,6 +142,7 @@ export function Cookbook() {
 
   const recipe = shown && (
     <article
+      ref={recipeRef}
       aria-labelledby={titleId}
       className={isMobile ? card.article : `${card.article} ${card.wide} ${styles.recipe}`}
     >
@@ -196,10 +225,12 @@ export function Cookbook() {
       {isLoading && <p className={styles.muted}>{t("cookbook.loading")}</p>}
       {/* Only with no list to show: a failed background refresh keeps it. */}
       {isError && !data && <p role="alert" className={ui.alert}>{t("cookbook.loadFailed")}</p>}
-      {data && data.items.length === 0 && (
+      {/* While a new search runs the last results stay (placeholder data), so
+          "empty" is only said of results that belong to the current query. */}
+      {data && data.items.length === 0 && !isPlaceholderData && (
         <div className={styles.empty}>
-          <p>{searchInput ? t("cookbook.noMatches") : t("cookbook.empty")}</p>
-          {!searchInput && <p className={styles.muted}>{t("cookbook.emptyHint")}</p>}
+          <p>{query ? t("cookbook.noMatches") : t("cookbook.empty")}</p>
+          {!query && <p className={styles.muted}>{t("cookbook.emptyHint")}</p>}
         </div>
       )}
       {groups.map(([label, recipes]) => (

@@ -234,14 +234,115 @@ describe("Cookbook", () => {
     expect(deletes()).toEqual([]);
   });
 
-  it("Escape inside the confirm dialog cancels the dialog only", async () => {
+  it("on a phone, Escape in the confirm dialog closes the dialog only; the next one goes back to the list", async () => {
+    setMobileViewport(true);
     render(<Cookbook />, { wrapper: createWrapper() });
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Remove Chicken Curry from cookbook" }));
+    await user.click(await screen.findByRole("button", { name: /^Tomato Soup/ }));
+    await user.click(screen.getByRole("button", { name: "Remove from cookbook" }));
     await screen.findByRole("dialog", { name: /Remove from cookbook/i });
+
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "Tomato Soup" })).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Tomato Soup/ })).toHaveFocus();
+  });
+
+  it("on a phone, Escape while a removal runs leaves the recipe and its dialog open", async () => {
+    setMobileViewport(true);
+    mockedAuthFetch.mockImplementation((_url: string, init?: RequestInit) =>
+      init?.method === "DELETE" ? new Promise(() => {}) : Promise.resolve(listOk),
+    );
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^Tomato Soup/ }));
+    await user.click(screen.getByRole("button", { name: "Remove from cookbook" }));
+    const confirmDialog = await screen.findByRole("dialog", { name: /Remove from cookbook/i });
+    await user.click(within(confirmDialog).getByRole("button", { name: "Remove" }));
+    await within(confirmDialog).findByText("Removing…");
+
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("article", { name: "Tomato Soup" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("on a desktop, a search that leaves out the picked recipe shows its first match instead", async () => {
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^Tomato Soup/ }));
+    expect(screen.getByRole("article", { name: "Tomato Soup" })).toBeInTheDocument();
+
+    mockedAuthFetch.mockResolvedValue({
+      ok: true, status: 200, json: () => Promise.resolve({ total: 1, items: [TWO_RECIPES.items[0]] }),
+    });
+    await user.type(screen.getByRole("searchbox"), "curry");
+    expect(await screen.findByRole("article", { name: "Chicken Curry" })).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: "Tomato Soup" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Chicken Curry/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("keeps the last results on screen while a new search runs, and claims nothing about it until it answers", async () => {
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await screen.findByRole("button", { name: /^Chicken Curry/ });
+    let answer: (value: unknown) => void = () => {};
+    mockedAuthFetch.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+
+    await user.type(screen.getByRole("searchbox"), "zzz");
+    await waitFor(() => expect(mockedAuthFetch).toHaveBeenCalledWith(expect.stringContaining("q=zzz")));
+    expect(screen.getByRole("button", { name: /^Chicken Curry/ })).toBeInTheDocument();
     expect(screen.getByRole("article", { name: "Chicken Curry" })).toBeInTheDocument();
+    expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
+
+    await act(async () => answer({ ok: true, status: 200, json: () => Promise.resolve({ total: 0, items: [] }) }));
+    expect(await screen.findByText("No recipes match your search.")).toBeInTheDocument();
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+
+    // A longer search on top of an empty answer: "no matches" belongs to the
+    // last query, so it waits for this one.
+    await user.type(screen.getByRole("searchbox"), "q");
+    await waitFor(() => expect(mockedAuthFetch).toHaveBeenCalledWith(expect.stringContaining("q=zzzq")));
+    expect(screen.queryByText("No recipes match your search.")).not.toBeInTheDocument();
+  });
+
+  it("keeps the recipe beside the list in view, under the demo banner, scrolling inside when tall", () => {
+    const recipe = rule(".recipe");
+    expect(recipe).toMatch(/position: sticky/);
+    expect(recipe).toMatch(/top: calc\(var\(--demo-banner-h, 0px\) \+ 16px\)/);
+    expect(recipe).toMatch(/align-self: flex-start/);
+    expect(recipe).toMatch(/overflow-y: auto/);
+  });
+
+  it("on a desktop brings a picked recipe into view, and not on the first paint", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await screen.findByRole("article", { name: "Chicken Curry" });
+    expect(scroll).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: /^Tomato Soup/ }));
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
+    expect(scroll.mock.contexts[0]).toBe(screen.getByRole("article", { name: "Tomato Soup" }));
+  });
+
+  it("crossing to a phone after a desktop removal moves no focus", async () => {
+    const { rerender } = render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^Tomato Soup/ }));
+    await user.click(screen.getByRole("button", { name: "Remove from cookbook" }));
+    const confirmDialog = await screen.findByRole("dialog", { name: /Remove from cookbook/i });
+    await user.click(within(confirmDialog).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("article", { name: "Chicken Curry" })).toBeInTheDocument();
+
+    setMobileViewport(true);
+    rerender(<Cookbook />);
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+    expect(screen.getByRole("searchbox")).not.toHaveFocus();
   });
 
   it("removes the recipe it shows from its own button; a phone then lands on the search", async () => {

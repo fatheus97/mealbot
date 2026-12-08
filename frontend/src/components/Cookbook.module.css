@@ -41,8 +41,17 @@
   gap: 10px;
 }
 
+/* Beside the list the recipe stays in view while a long list scrolls, so a
+   pick never changes a recipe off screen; a recipe taller than the screen
+   scrolls inside. Below the demo banner, which is fixed over the page top. */
 .recipe {
   flex: 999 1 420px;
+  position: sticky;
+  top: calc(var(--demo-banner-h, 0px) + 16px);
+  align-self: flex-start;
+  max-height: calc(100vh - var(--demo-banner-h, 0px) - 32px);
+  overflow-y: auto;
+  scroll-margin-top: calc(var(--demo-banner-h, 0px) + 16px);
 }
 
 .search {
