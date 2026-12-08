@@ -11,10 +11,8 @@ import {
   fontSizePx,
   findKeywordColors,
   blend,
-  adaptiveText,
   THEME,
 } from './contrast';
-import { PAGE_TEXT, MUTED_PAGE_OPACITY, type ThemeName } from '../constants/theme';
 import tokens from '../../public/brand/tokens.json';
 import { colors as adminColors } from '../components/admin/theme';
 import { colorValue } from '../theme/tokens';
@@ -78,53 +76,24 @@ describe('theme surfaces', () => {
       expect(THEME[scheme]).toEqual({
         bg: tokens.color[scheme].bg.value.toLowerCase(),
         fg: tokens.color[scheme].fg.value.toLowerCase(),
-        fgAlpha: 1,
       });
     }
   });
 
   it('composites a translucent foreground before measuring it', () => {
-    // Pins `blend` itself — without this, every adaptiveText() assertion below
-    // could be measuring the wrong colour and still "pass".
+    // Pins `blend` itself: the opacity controls below measure through it, and
+    // a wrong blend would let them "pass" on the wrong colour.
     expect(blend('#ffffff', 1, '#000000')).toBe('#ffffff');
     expect(blend('#ffffff', 0, '#000000')).toBe('#000000');
     expect(blend('#ffffff', 0.5, '#000000')).toBe('#808080');
-    // A dimmed foreground flattens onto the ground; the full-strength ink is
-    // opaque in both schemes, so it flattens to itself.
     expect(blend('#ffffff', 0.87, '#242424')).toBe('#e3e3e3');
-    expect(adaptiveText('dark')).toBe(THEME.dark.fg);
-    expect(adaptiveText('light')).toBe(THEME.light.fg);
   });
 });
 
 describe('colours on the adaptive page background', () => {
-  // These sit on the page background rather than on a card or modal, so the
-  // surface under them CHANGES with the OS theme while the inline style does
-  // not. Each one is therefore checked against BOTH surfaces — the single-
-  // surface check that covers PantryStaples above would pass every one of these
-  // on white and miss the entire bug.
-  const schemes: ThemeName[] = ['light', 'dark'];
-
-  for (const [name, pair] of Object.entries(PAGE_TEXT)) {
-    for (const scheme of schemes) {
-      it(`${name} meets WCAG AA in ${scheme} mode`, () => {
-        // 16px tab labels / 16px error body — normal text, so the 4.5:1 floor.
-        expect(checkText(pair[scheme], THEME[scheme].bg, 16)).toMatchObject({ passes: true });
-      });
-    }
-  }
-
-  for (const scheme of schemes) {
-    it(`muted "inherit" text meets WCAG AA in ${scheme} mode`, () => {
-      // color: inherit + opacity — the adaptive default, dimmed. Checked
-      // composited, because 0.75 alpha is a real contrast cost.
-      const px = 12.8; // the smallest site using it: 0.8rem
-      expect(
-        checkText(adaptiveText(scheme, MUTED_PAGE_OPACITY), THEME[scheme].bg, px),
-      ).toMatchObject({ passes: true });
-    });
-  }
-
+  // Text on the page sits on a ground that CHANGES with the OS theme. Token
+  // colours switch with it (the pairs are graded in brand/render.test.ts);
+  // these pin the measurements that once settled real and phantom bugs.
   it('rejects the colours that shipped this bug', () => {
     // Negative controls: the three measured failures, plus the `red` that is
     // below AA on the light ground. If any of these starts passing, the surfaces
@@ -141,10 +110,10 @@ describe('colours on the adaptive page background', () => {
   it('rejects each mode-tab colour on the OPPOSITE surface', () => {
     // The mirror of the control above, and the reason it earns its own test: a
     // browser sweep that flips `prefers-color-scheme` WITHOUT reloading measures
-    // the previous scheme's inline colours against the new scheme's background,
+    // the previous scheme's colours against the new scheme's background,
     // because `resize_window` changes what `matchMedia().matches` returns but
-    // dispatches no `change` event — so `usePrefersDark` keeps its mount-time
-    // value and React never re-renders (.claude/rules/frontend.md).
+    // dispatches no `change` event, so installTheme never swaps the token
+    // variables (.claude/rules/frontend.md).
     //
     // Both directions of that artifact were once reported as live bugs, with the
     // old blue tabs. Neither was real. Once the app actually BOOTS under the
@@ -153,16 +122,12 @@ describe('colours on the adaptive page background', () => {
     // the arithmetic so the next such report can be settled without a browser:
     // if the numbers a sweep quotes are THESE, it measured a stale render.
     const light = THEME.light.bg;
-    expect(checkText(PAGE_TEXT.tabActive.dark, light, 16).passes).toBe(false); // dark ink, 1.00:1
-    expect(checkText(PAGE_TEXT.tabInactive.dark, light, 16).passes).toBe(false); // dark muted, 2.07:1
-    // ...and the same pair the right way round is exactly what the loop above
-    // asserts passes, so this cannot be satisfied by a colour change.
-  });
-
-  it('rejects a muted opacity that is too low to read', () => {
-    // The opacity is the whole guard for `color: inherit` text — pin that a
-    // slacker value would be caught.
-    expect(checkText(adaptiveText('light', 0.5), THEME.light.bg, 12.8).passes).toBe(false);
+    expect(checkText(colorValue('dark', 'fg'), light, 16).passes).toBe(false); // dark ink, 1.00:1
+    expect(checkText(colorValue('dark', 'fgMuted'), light, 16).passes).toBe(false); // dark muted, 2.07:1
+    // ...and the same pairs the right way round pass, so this cannot be
+    // satisfied by a colour change.
+    expect(checkText(colorValue('dark', 'fg'), THEME.dark.bg, 16).passes).toBe(true);
+    expect(checkText(colorValue('dark', 'fgMuted'), THEME.dark.bg, 16).passes).toBe(true);
   });
 });
 
