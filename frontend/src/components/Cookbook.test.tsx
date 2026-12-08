@@ -399,13 +399,17 @@ describe("Cookbook", () => {
 
   it("on a phone, Escape still goes back to the list while a dialog waits on a hidden screen", async () => {
     setMobileViewport(true);
-    // A remove question left open on the fridge, then Back: it stays mounted,
-    // hidden with its screen.
+    // Both ways a dialog waits hidden: a ModalShell inside its hidden screen,
+    // and a ConfirmDialog, drawn on <body>, carrying hidden itself (a remove
+    // question left open on the fridge, then Back).
     render(
       <>
         <Cookbook />
         <div hidden>
-          <div role="dialog" aria-modal="true" aria-label="Remove ingredient?">pending</div>
+          <div role="dialog" aria-modal="true" aria-label="Feedback">pending</div>
+        </div>
+        <div role="dialog" aria-modal="true" aria-label="Remove ingredient?" hidden>
+          pending
         </div>
       </>,
       { wrapper: createWrapper() },
