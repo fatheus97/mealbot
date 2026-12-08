@@ -354,6 +354,24 @@ describe('MealPlanner', () => {
     expect(screen.queryByText(/past (its|their) date (was|were) left out/)).not.toBeInTheDocument();
   });
 
+  it("keeps the use-up chips when the field's label is clicked", async () => {
+    // The label used to wrap the chip field, so it addressed the first chip's
+    // x button: a click on the words, or on a chip's name, removed that chip.
+    loginUser();
+    mockedAuthFetch.mockImplementation(() => Promise.resolve(okEmpty()));
+    const user = userEvent.setup();
+    render(<MealPlanner />, { wrapper: createWrapper() });
+    await user.type(screen.getByPlaceholderText(/fridge items auto-suggest/), 'pumpkin{Enter}');
+    expect(screen.getByRole('button', { name: 'Remove pumpkin' })).toBeInTheDocument();
+
+    await user.click(screen.getByText('Ingredients to use up (this run only)'));
+    await user.click(screen.getByText('pumpkin'));
+
+    expect(screen.getByRole('button', { name: 'Remove pumpkin' })).toBeInTheDocument();
+    // And the field keeps its name once the placeholder is gone.
+    expect(screen.getByRole('textbox', { name: 'Ingredients to use up (this run only)' })).toBeInTheDocument();
+  });
+
   it('does not offer past-dated fridge food as a "use up" suggestion', async () => {
     loginUser();
     mockedAuthFetch.mockImplementation((url: string) =>

@@ -148,6 +148,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   // wrapping label could not hold an InfoHint as well (see the planForm).
   const tastesId = useId();
   const avoidId = useId();
+  const useUpId = useId();
 
   // Scroll the rendered plan into view when the component mounts with an
   // opened plan (via App.tsx's key-based remount on Open). We only scroll
@@ -830,16 +831,21 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
         </div>
 
         <div className={newForm.column}>
-          <label className={newForm.block}>
-            <span className={newForm.label}>{t("planner.useUp")}</span>
+          <div className={newForm.block}>
+            {/* A label beside the field, not around it: wrapped, it addressed the
+                first chip's x, so a click on these words removed that chip. */}
+            <label htmlFor={useUpId} className={newForm.label}>
+              {t("planner.useUp")}
+            </label>
             <IngredientChipInput
+              id={useUpId}
               values={ingredientsToUse}
               onChange={setIngredientsToUse}
               suggestions={fridgeSuggestions}
               placeholder={t("planner.useUpPlaceholder")}
               maxItems={FIELD_LIMITS.ingredientsToUse}
             />
-          </label>
+          </div>
           <SwitchRow
             label={t("planner.stockOnly")}
             hint={<InfoHint text={t("planner.stockOnlyHint")} label={t("planner.stockOnlyHintLabel")} />}

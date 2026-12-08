@@ -139,6 +139,24 @@ describe('CookNowForm', () => {
     expect(screen.queryByText(line)).not.toBeInTheDocument();
   });
 
+  it("keeps the featured chips when the field's label is clicked", async () => {
+    // The label used to wrap the chip field, so it addressed the first chip's
+    // x button: a click on the words, or on a chip's name, removed that chip.
+    loginUser();
+    mockedAuthFetch.mockImplementation(() => Promise.resolve(okEmpty()));
+    const user = userEvent.setup();
+    render(<CookNowForm />, { wrapper: createWrapper() });
+    await user.type(screen.getByPlaceholderText('Type an ingredient and press Enter'), 'pumpkin{Enter}');
+    expect(screen.getByRole('button', { name: 'Remove pumpkin' })).toBeInTheDocument();
+
+    await user.click(screen.getByText('Ingredients to feature'));
+    await user.click(screen.getByText('pumpkin'));
+
+    expect(screen.getByRole('button', { name: 'Remove pumpkin' })).toBeInTheDocument();
+    // And the field keeps its name once the placeholder is gone.
+    expect(screen.getByRole('textbox', { name: 'Ingredients to feature' })).toBeInTheDocument();
+  });
+
   it('does not offer past-dated fridge food as a "use up" suggestion', async () => {
     loginUser();
     mockedAuthFetch.mockImplementation((url: string) =>
