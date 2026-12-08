@@ -349,3 +349,49 @@
   margin: 14px 0 0;
   scroll-margin-bottom: 28px;
 }
+
+/* A banner over the screens (subscription, email confirmation, terms update):
+   one bordered row on a token surface that wraps on a phone. Pick one skin. */
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid;
+  border-radius: var(--radius);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* Good news: a trial, an active plan, a confirmed address. */
+.bannerGood {
+  border-color: var(--primary-text);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+/* Needs the user: a failed card, a canceled plan, an unconfirmed address, a
+   link that did not work. */
+.bannerWarn {
+  border-color: var(--accent-text);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+/* Neutral: the nudge to subscribe, the changed terms. */
+.bannerPlain {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+/* A banner's button at the compact control height (tokens.json
+   control.buttonHeight.compact), so the banner stays one line. Two classes,
+   so it outranks the shared button's 48px whatever order the sheets load in. */
+.banner .bannerAction {
+  min-height: 44px;
+  white-space: nowrap;
+}

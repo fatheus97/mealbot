@@ -1,0 +1,44 @@
+/* The answer to a confirmation link: a toast floated over the top of the
+   screen, on the good or the accent banner skin (ui.bannerGood,
+   ui.bannerWarn). Colours only through the brand tokens:
+   src/test/cssModules.test.ts fails anything else. */
+
+/* Floated, so it can't shift the page (the CLS rule in
+   .claude/rules/frontend.md). No shadow: the look draws none; the skin's
+   border sets it apart. */
+.toast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1400;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(520px, calc(100vw - 32px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 14px;
+  border: 1px solid;
+  border-radius: var(--radius);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.message {
+  padding: 8px 0;
+}
+
+/* The x: a 44px target in the skin's own colour. */
+.close {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}

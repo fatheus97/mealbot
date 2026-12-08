@@ -12,10 +12,10 @@ type Variant = "trialing" | "active" | "past_due" | "subscribe";
 // primarySoft, the ones that need the user (a failed card, a canceled
 // subscription) on accentSoft, and the plain nudge to subscribe on the surface.
 const SURFACE: Record<Variant, string> = {
-  trialing: styles.good,
-  active: styles.good,
-  past_due: styles.warn,
-  subscribe: styles.plain,
+  trialing: ui.bannerGood,
+  active: ui.bannerGood,
+  past_due: ui.bannerWarn,
+  subscribe: ui.bannerPlain,
 };
 
 export function SubscriptionBanner() {
@@ -50,7 +50,7 @@ export function SubscriptionBanner() {
     (variant === "trialing" || variant === "active" || variant === "past_due");
   // A "canceled — ends {date}" message shouldn't sit on the positive green
   // surface; it takes the cautionary one, so colour matches the copy.
-  const surface = canceling ? styles.warn : SURFACE[variant];
+  const surface = canceling ? ui.bannerWarn : SURFACE[variant];
 
   // A WHOLE sentence per state, picked here and interpolated once. This used to
   // build the message from a stem plus a shared " — renews {date}" suffix,
@@ -98,7 +98,7 @@ export function SubscriptionBanner() {
   const primary = !canceling && (variant === "subscribe" || variant === "past_due");
 
   return (
-    <div role="status" className={`${styles.banner} ${surface}`}>
+    <div role="status" className={`${ui.banner} ${surface}`}>
       <span>
         {message}
         {/* "Renews" on a trial is the FIRST charge, which the label does not
@@ -122,7 +122,7 @@ export function SubscriptionBanner() {
         type="button"
         onClick={onClick}
         disabled={pending}
-        className={`${primary ? ui.primary : ui.secondary} ${styles.action}`}
+        className={`${primary ? ui.primary : ui.secondary} ${ui.bannerAction}`}
       >
         {pending ? "…" : label}
       </button>

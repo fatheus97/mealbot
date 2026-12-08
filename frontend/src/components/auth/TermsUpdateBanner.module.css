@@ -1,0 +1,37 @@
+/* The changed-terms banner: a block of text on the neutral banner skin
+   (ui.bannerPlain), not the one-line ui.banner row. Colours only through the
+   brand tokens: src/test/cssModules.test.ts fails anything else. */
+
+.banner {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid;
+  border-radius: var(--radius);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.title {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.para {
+  margin: 0 0 8px;
+}
+
+.link {
+  color: var(--primary-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The answer to a failed agree, under the button. */
+.error {
+  display: block;
+  margin-top: 8px;
+  font-weight: 600;
+  color: var(--accent-text);
+}

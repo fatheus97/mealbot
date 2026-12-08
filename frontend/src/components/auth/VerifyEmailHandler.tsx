@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { verifyEmail } from "../../api";
 import { useI18n } from "../../i18n";
+import ui from "../../theme/ui.module.css";
+import styles from "./VerifyEmailHandler.module.css";
 
 type Phase = "idle" | "working" | "done" | "failed";
 
@@ -80,9 +82,9 @@ export function VerifyEmailHandler() {
       // Failures are announced assertively: this is the only thing telling the
       // user their confirmation didn't work.
       role={success ? "status" : "alert"}
-      style={{ ...toast, ...(success ? successSkin : errorSkin) }}
+      className={`${styles.toast} ${success ? ui.bannerGood : ui.bannerWarn}`}
     >
-      <span>
+      <span className={styles.message}>
         {ok
           ? t("verifyToast.confirmed")
           : alreadyDone
@@ -97,50 +99,10 @@ export function VerifyEmailHandler() {
         type="button"
         onClick={() => setDismissed(true)}
         aria-label={t("verifyToast.dismiss")}
-        style={close}
+        className={styles.close}
       >
         &times;
       </button>
     </div>
   );
 }
-
-// Floated, so it can't shift the page; self-contained opaque surface with an
-// explicit background AND colour, so it reads in both OS colour schemes.
-const toast: CSSProperties = {
-  position: "fixed",
-  top: "1rem",
-  left: "50%",
-  transform: "translateX(-50%)",
-  zIndex: 1400,
-  maxWidth: "min(520px, calc(100vw - 2rem))",
-  display: "flex",
-  alignItems: "flex-start",
-  gap: "0.75rem",
-  borderRadius: 8,
-  padding: "0.7rem 0.9rem",
-  fontSize: "0.9rem",
-  boxShadow: "0 2px 12px rgba(0, 0, 0, 0.25)",
-};
-
-const successSkin: CSSProperties = {
-  backgroundColor: "#dcfce7",
-  color: "#166534",
-  border: "1px solid #86efac",
-};
-
-const errorSkin: CSSProperties = {
-  backgroundColor: "#fee2e2",
-  color: "#991b1b",
-  border: "1px solid #fecaca",
-};
-
-const close: CSSProperties = {
-  background: "none",
-  border: "none",
-  color: "inherit",
-  fontSize: "1.2rem",
-  lineHeight: 1,
-  cursor: "pointer",
-  padding: "0 0.2rem",
-};

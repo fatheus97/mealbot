@@ -8,10 +8,7 @@
   "components/InfoHint.tsx": 5,
   "components/InviteRegisterModal.tsx": 13,
   "components/LanguageSwitcher.tsx": 3,
-  "components/auth/EmailVerificationBanner.tsx": 7,
   "components/auth/TermsConsent.tsx": 1,
-  "components/auth/TermsUpdateBanner.tsx": 6,
-  "components/auth/VerifyEmailHandler.tsx": 6,
   "constants/theme.ts": 4,
   "feedback/FeedbackWidget.tsx": 3,
   "feedback/PickLayer.tsx": 6
