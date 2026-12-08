@@ -52,12 +52,16 @@ variables: without a reload the ground and every token stay the mount-time
 scheme. (Before the new look the same artifact hit the old `usePrefersDark`
 hook, and reported the mode tabs at 2.54:1 "in light" while they were still
 painting their dark `#60a5fa`/`#9ca3af` on a white page.) After the reload, check `document.documentElement.dataset.theme` and a known value
-(the active mode tab is the `fg` token, `#1C1B1B` light / `#EFECE8` dark) to
-prove the boot took.
+(the active mode tab's `backgroundColor` is the `fg` token, `#1C1B1B` light /
+`#EFECE8` dark; its `color` is `--bg`, the other way round) to prove the boot
+took.
 
-This one lies in the **false-failure** direction, so it burns time rather than
-shipping a bug — but the same stale render would hide a real failure just as
-easily, and an agent that "fixes" the phantom makes the live scheme worse.
+Since the tokens, this lies in the **false-pass** direction. Ground and ink
+both stay in the old scheme, so the page looks consistent, and a sweep
+reports the old scheme's ratios under the new scheme's name. A real failure in
+the scheme you meant to check stays hidden. (Under `usePrefersDark` it was the
+other way round: the ground followed `@media` but the text did not, which
+produced phantom failures.)
 
 **You are not the only guardrail — `frontend/src/test/contrast.ts` is.** That suite
 does WCAG AA maths on **every inline background/foreground pair in the app source**,

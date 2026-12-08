@@ -93,7 +93,7 @@ describe('theme surfaces', () => {
 describe('colours on the adaptive page background', () => {
   // Text on the page sits on a ground that CHANGES with the OS theme. Token
   // colours switch with it (the pairs are graded in brand/render.test.ts);
-  // these pin the measurements that once settled real and phantom bugs.
+  // this pins the old colours that shipped as real failures.
   it('rejects the colours that shipped this bug', () => {
     // Negative controls: the three measured failures, plus the `red` that is
     // below AA on the light ground. If any of these starts passing, the surfaces
@@ -105,29 +105,6 @@ describe('colours on the adaptive page background', () => {
     expect(checkText('#2563eb', dark, 16).passes).toBe(false); // active tab, 3.56:1
     expect(checkText('#666666', dark, 12.8).passes).toBe(false); // muted hint, 3.20:1
     expect(checkText('#ff0000', THEME.light.bg, 16).passes).toBe(false); // plain `red`, 3.40:1
-  });
-
-  it('rejects each mode-tab colour on the OPPOSITE surface', () => {
-    // The mirror of the control above, and the reason it earns its own test: a
-    // browser sweep that flips `prefers-color-scheme` WITHOUT reloading measures
-    // the previous scheme's colours against the new scheme's background,
-    // because `resize_window` changes what `matchMedia().matches` returns but
-    // dispatches no `change` event, so installTheme never swaps the token
-    // variables (.claude/rules/frontend.md).
-    //
-    // Both directions of that artifact were once reported as live bugs, with the
-    // old blue tabs. Neither was real. Once the app actually BOOTS under the
-    // scheme, today's ink tabs measure 14.59/6.48 in light and 15.62/7.54 in
-    // dark; a stale dark render on the light ground reads 1.00/2.07. These pin
-    // the arithmetic so the next such report can be settled without a browser:
-    // if the numbers a sweep quotes are THESE, it measured a stale render.
-    const light = THEME.light.bg;
-    expect(checkText(colorValue('dark', 'fg'), light, 16).passes).toBe(false); // dark ink, 1.00:1
-    expect(checkText(colorValue('dark', 'fgMuted'), light, 16).passes).toBe(false); // dark muted, 2.07:1
-    // ...and the same pairs the right way round pass, so this cannot be
-    // satisfied by a colour change.
-    expect(checkText(colorValue('dark', 'fg'), THEME.dark.bg, 16).passes).toBe(true);
-    expect(checkText(colorValue('dark', 'fgMuted'), THEME.dark.bg, 16).passes).toBe(true);
   });
 });
 

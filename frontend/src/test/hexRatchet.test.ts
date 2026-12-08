@@ -65,6 +65,13 @@ describe("hex colour ratchet", () => {
     // them.
     const everything = hexLiterals(src, /(?!)/);
     expect(everything["components/admin/theme.ts"]?.length ?? 0).toBeGreaterThan(5);
+    // ...and an exemption that swallows everything (a stray `|` in EXEMPT)
+    // would pass too, so the app itself must still be in the walk.
+    const walked = sources(src)
+      .map((file) => relative(src, file).replace(/\\/g, "/"))
+      .filter((rel) => !EXEMPT.test(rel));
+    expect(walked).toContain("components/MealPlanner.tsx");
+    expect(walked.length).toBeGreaterThan(50);
   });
 
   it("matches the baseline exactly (lower it when a screen migrates)", () => {
