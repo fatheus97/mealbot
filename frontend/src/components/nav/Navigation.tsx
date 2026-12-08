@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { useI18n } from "../../i18n";
 import type { TranslationKey } from "../../i18n";
 import { isActive, navigate, type View } from "../../navigation/view";
@@ -124,8 +124,21 @@ function AdminButton({ onOpenAdmin }: { onOpenAdmin: () => void }) {
 }
 
 /** Phone: wordmark, and the way to the account screen. */
-export function TopBar({ view, onOpenAdmin }: { view: View; onOpenAdmin?: () => void }) {
+export function TopBar({
+  view,
+  onOpenAdmin,
+  focusAccount = false,
+}: {
+  view: View;
+  onOpenAdmin?: () => void;
+  /** Back from Settings, which hid this bar: the focus returns to its opener. */
+  focusAccount?: boolean;
+}) {
   const { t } = useI18n();
+  const accountButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (focusAccount) accountButton.current?.focus({ preventScroll: true });
+  }, [focusAccount]);
   return (
     <header
       style={{
@@ -142,6 +155,7 @@ export function TopBar({ view, onOpenAdmin }: { view: View; onOpenAdmin?: () => 
       <div style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
         {onOpenAdmin && <AdminButton onOpenAdmin={onOpenAdmin} />}
         <button
+          ref={accountButton}
           type="button"
           aria-label={t("nav.account")}
           aria-current={view === "account" ? "page" : undefined}

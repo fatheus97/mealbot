@@ -97,6 +97,13 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   // the profile, staples, household and the country and language lists.
   // Then it stays mounted like every screen, so unsaved edits survive.
   const [settingsMounted, setSettingsMounted] = useState(view === "account");
+  // The screen just left, for focus on the way back from a sub-screen.
+  const [shownView, setShownView] = useState(view);
+  const [leftView, setLeftView] = useState<View | null>(null);
+  if (view !== shownView) {
+    setLeftView(shownView);
+    setShownView(view);
+  }
   if (view === "account" && !settingsMounted) setSettingsMounted(true);
 
   const openPlan = (plan: MealPlanResponse, summary: MealPlanSummary) => {
@@ -202,7 +209,9 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       }
     >
       {isMobile ? (
-        !SUB_SCREENS.includes(view) && <TopBar view={view} onOpenAdmin={onOpenAdmin} />
+        !SUB_SCREENS.includes(view) && (
+          <TopBar view={view} onOpenAdmin={onOpenAdmin} focusAccount={leftView === "account"} />
+        )
       ) : (
         !fullScreen && (
           <Sidebar

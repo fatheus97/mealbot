@@ -92,9 +92,14 @@ export function Settings() {
   // later language switch.
   const [saveError, setSaveError] = useState<TranslationKey | null>(null);
   const [saved, setSaved] = useState(false);
-  // The values this screen last sent. Their own refetch must not restart the
-  // form: that would drop the focus on Save and reload the country list.
+  // The values this screen last sent, until the profile next changes. Their
+  // own refetch must not restart the form: that would reload the country list
+  // and wipe an edit made while the save ran.
   const [ownSave, setOwnSave] = useState<string | null>(null);
+  // Edited since the form last started or saved. Logout asks first, as it
+  // does for unsaved staples: leaving Settings keeps both, a logout does not.
+  const [prefsDirty, setPrefsDirty] = useState(false);
+  const editedDuringSave = useRef(false);
   const [staplesDirty, setStaplesDirty] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   // Where the form was opened from, taken once at that moment.
@@ -120,10 +125,17 @@ export function Settings() {
     }
   };
 
+  const handleEdit = () => {
+    editedDuringSave.current = true;
+    setSaved(false);
+    setPrefsDirty(true);
+  };
+
   const handleSubmit = async (values: PreferencesFormValues) => {
     setSaveError(null);
     setSaved(false);
     setOwnSave(canonical(values));
+    editedDuringSave.current = false;
     try {
       await mutation.mutateAsync({
         country: values.country || null,
@@ -140,8 +152,13 @@ export function Settings() {
         // and a populated list as the new stored layout.
         default_day_layout: values.default_day_layout,
       });
-      setSaved(true);
+      // An edit made while it ran is not in this save: "Saved" would be false.
+      if (!editedDuringSave.current) {
+        setSaved(true);
+        setPrefsDirty(false);
+      }
     } catch {
+      setOwnSave(null);
       setSaveError("settings.saveFailed");
     }
   };
@@ -154,7 +171,10 @@ export function Settings() {
   const initialText = initial ? canonical(initial) : null;
   const [form, setForm] = useState({ base: initialText, version: 0 });
   if (initialText !== form.base) {
-    setForm({ base: initialText, version: initialText === ownSave ? form.version : form.version + 1 });
+    const own = initialText === ownSave;
+    setForm({ base: initialText, version: own ? form.version : form.version + 1 });
+    setOwnSave(null);
+    if (!own) setPrefsDirty(false);
   }
 
   const all: (Section & { shown: boolean })[] = [
@@ -175,7 +195,7 @@ export function Settings() {
               key={form.version}
               initialValues={initial}
               onSubmit={handleSubmit}
-              onEdit={() => setSaved(false)}
+              onEdit={handleEdit}
               submitLabel={t("settings.save")}
               loading={mutation.isPending}
             />
@@ -337,7 +357,8 @@ export function Settings() {
   // Phone focus, as in the cookbook: a section opens on its Back, and the
   // index returns to the row it left. Coming in from another screen, the
   // control that opened Settings is gone with the top bar, so focus goes to
-  // Back too; not on a page opened at this address, which starts at the top.
+  // Back too. A page opened at this address in a new tab starts at the top;
+  // a reload keeps history.state, so it counts as coming in and focuses Back.
   const visible = useView() === "account";
   const backRef = useRef<HTMLButtonElement>(null);
   const indexRef = useRef<HTMLDivElement>(null);
@@ -365,8 +386,8 @@ export function Settings() {
   const logoutButton = (
     <button
       type="button"
-      // Unsaved staples survive leaving Settings, but not a logout.
-      onClick={() => (staplesDirty ? setConfirmLogout(true) : void logout())}
+      // Unsaved edits survive leaving Settings, but not a logout.
+      onClick={() => (staplesDirty || prefsDirty ? setConfirmLogout(true) : void logout())}
       className={`${ui.secondary} ${styles.logout}`}
     >
       {t("auth.logout")}

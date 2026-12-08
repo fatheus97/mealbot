@@ -256,22 +256,66 @@ describe('Settings on a desktop', () => {
 
   it('keeps the form, and the focus on Save, through its own save', async () => {
     mockedUpdateProfile.mockResolvedValueOnce({ ...mockProfile, show_pieces: true });
+    // The server holds the new value only once the save has reached it.
+    mockedFetchProfile.mockImplementation(() =>
+      Promise.resolve(mockedUpdateProfile.mock.calls.length ? { ...mockProfile, show_pieces: true } : mockProfile),
+    );
+    const countryLoads = () => mockedAuthFetch.mock.calls.filter(([url]) => url === '/countries').length;
     const user = userEvent.setup();
     renderSettings();
     await formReady();
-    mockedFetchProfile.mockResolvedValue({ ...mockProfile, show_pieces: true });
 
     await user.click(screen.getByRole('checkbox', { name: /show pieces instead of grams/i }));
     const save = screen.getByRole('button', { name: /save preferences/i });
+    const before = { profileLoads: mockedFetchProfile.mock.calls.length, countryLoads: countryLoads() };
     await user.click(save);
     expect(await screen.findByText('Preferences saved.')).toBeInTheDocument();
-    // The refetch the save sets off brings back the values just sent.
-    await waitFor(() => expect(mockedFetchProfile).toHaveBeenCalledTimes(2));
 
-    await waitFor(() => expect(save).toBeEnabled());
+    // The save waits for its refetch, which brought back the values just sent.
+    expect(mockedFetchProfile.mock.calls.length).toBeGreaterThan(before.profileLoads);
+    expect(screen.getByRole('checkbox', { name: /show pieces instead of grams/i })).toBeChecked();
     expect(screen.getByRole('button', { name: /save preferences/i })).toBe(save);
     expect(save).toHaveFocus();
-    expect(mockedAuthFetch.mock.calls.filter(([url]) => url === '/countries')).toHaveLength(1);
+    expect(countryLoads()).toBe(before.countryLoads);
+  });
+
+  // Its own save is recognised once. After that, the same values arriving
+  // from elsewhere are an outside change like any other.
+  it('starts again from an outside change back to what it last saved', async () => {
+    mockedUpdateProfile.mockResolvedValueOnce({ ...mockProfile, show_pieces: true });
+    mockedFetchProfile.mockImplementation(() =>
+      Promise.resolve(mockedUpdateProfile.mock.calls.length ? { ...mockProfile, show_pieces: true } : mockProfile),
+    );
+    const user = userEvent.setup();
+    const { client } = renderSettings();
+    await formReady();
+    const pieces = () => screen.getByRole('checkbox', { name: /show pieces instead of grams/i });
+
+    await user.click(pieces());
+    await user.click(screen.getByRole('button', { name: /save preferences/i }));
+    expect(await screen.findByText('Preferences saved.')).toBeInTheDocument();
+
+    act(() => client.setQueryData(['userProfile', 1], { ...mockProfile, show_pieces: false }));
+    await waitFor(() => expect(pieces()).not.toBeChecked());
+    act(() => client.setQueryData(['userProfile', 1], { ...mockProfile, show_pieces: true }));
+    await waitFor(() => expect(pieces()).toBeChecked());
+  });
+
+  it('does not say "Saved" over an edit made while the save ran', async () => {
+    let finish: (value: unknown) => void = () => {};
+    mockedUpdateProfile.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const user = userEvent.setup();
+    renderSettings();
+    await formReady();
+
+    await user.click(screen.getByRole('button', { name: /save preferences/i }));
+    const nutrition = screen.getByRole('checkbox', { name: /show approximate nutrition/i });
+    await user.click(nutrition);
+    await act(async () => finish(mockProfile));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: /save preferences/i })).not.toHaveAttribute('aria-disabled'));
+    expect(screen.queryByText('Preferences saved.')).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /show approximate nutrition/i })).toBeChecked();
   });
 
   it('clears "Saved" on a day-layout edit, which fires no change event', async () => {
@@ -496,6 +540,18 @@ describe('Settings: logout', () => {
       }),
     );
     await waitFor(() => expect(logoutCalls()).toHaveLength(1));
+  });
+
+  it('asks before a logout drops unsaved preferences', async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    await formReady();
+
+    await user.click(screen.getByRole('radio', { name: /experimental/i }));
+    await user.click(screen.getByRole('button', { name: 'Logout' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Log out without saving?' })).toBeInTheDocument();
+    expect(mockedAuthFetch.mock.calls.filter(([url]) => url === '/auth/logout')).toHaveLength(0);
   });
 
   it('still clears this browser when the server call fails', async () => {

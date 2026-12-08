@@ -282,7 +282,7 @@ export const en = {
   // Settings screen (boards P-Settings, D-Settings).
   "settings.saved": "Preferences saved.",
   "settings.logoutDiscardTitle": "Log out without saving?",
-  "settings.logoutDiscardBody": "You have unsaved pantry staples. Logging out discards them.",
+  "settings.logoutDiscardBody": "You have unsaved changes in Settings. Logging out discards them.",
   "settings.logoutDiscardConfirm": "Discard and log out",
   "settings.logoutDiscardCancel": "Keep editing",
   "settings.back": "Back",

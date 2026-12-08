@@ -240,7 +240,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // Settings screen (boards P-Settings, D-Settings).
   "settings.saved": "Předvolby jsou uložené.",
   "settings.logoutDiscardTitle": "Odhlásit se bez uložení?",
-  "settings.logoutDiscardBody": "Máte neuložené zásoby spíže. Odhlášením je zahodíte.",
+  "settings.logoutDiscardBody": "V nastavení máte neuložené změny. Odhlášením je zahodíte.",
   "settings.logoutDiscardConfirm": "Zahodit a odhlásit",
   "settings.logoutDiscardCancel": "Pokračovat v úpravách",
   "settings.back": "Zpět",

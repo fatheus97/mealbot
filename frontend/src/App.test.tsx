@@ -201,6 +201,23 @@ describe("MainLayout screens", () => {
     expect(screen.queryByRole("button", { name: "Account and settings" })).not.toBeInTheDocument();
   });
 
+  // Settings hid the top bar, and the account button with it.
+  it("gives the focus back to the account button on the way out of Settings", () => {
+    setMobileViewport(true);
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Account and settings" }));
+    expect(screen.queryByRole("button", { name: "Account and settings" })).not.toBeInTheDocument();
+
+    act(() => navigate("today"));
+
+    expect(screen.getByRole("button", { name: "Account and settings" })).toHaveFocus();
+    // Only a way back from Settings moves it.
+    screen.getByRole("button", { name: "Account and settings" }).blur();
+    act(() => navigate("fridge"));
+    act(() => navigate("today"));
+    expect(screen.getByRole("button", { name: "Account and settings" })).not.toHaveFocus();
+  });
+
   it("moves between screens from the desktop sidebar and keeps the URL", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Fridge" }));
