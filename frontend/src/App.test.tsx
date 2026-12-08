@@ -205,6 +205,8 @@ describe("MainLayout screens", () => {
   it("gives the focus back to the account button on the way out of Settings", () => {
     setMobileViewport(true);
     render(<App />);
+    // Not on load: nothing was left yet.
+    expect(screen.getByRole("button", { name: "Account and settings" })).not.toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Account and settings" }));
     expect(screen.queryByRole("button", { name: "Account and settings" })).not.toBeInTheDocument();
 
