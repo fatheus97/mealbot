@@ -449,7 +449,8 @@ describe("PlanCalendar", () => {
     const firstLook = sheet.indexOf(".planned {");
     for (const base of [".swatch {", ".chip {", ".status {"]) {
       expect(sheet.indexOf(base), base).toBeGreaterThan(-1);
-      expect(sheet.indexOf(base), base).toBeLessThan(firstLook);
+      // lastIndexOf: a second copy further down would win the tie too.
+      expect(sheet.lastIndexOf(base), base).toBeLessThan(firstLook);
     }
     // Finished is a dashed edge you can see (board: 1px dashed fgMuted).
     expect(moduleRule(".finished")).toMatch(/border-color: var\(--fg-muted\);[\s\S]*border-style: dashed;/);
