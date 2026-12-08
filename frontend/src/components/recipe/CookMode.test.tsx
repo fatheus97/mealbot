@@ -388,10 +388,12 @@ describe('CookMode', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(aside!.textContent).toMatch(/tomato/i);
     expect(moduleRule('.sheet')).toMatch(/position: fixed;\s+inset: 0;/);
-    // The button sits at the foot of the column, where late content cannot move it.
-    expect(toggle.parentElement).toHaveClass(styles.side);
-    expect(moduleRule('.phone .side')).toMatch(/flex: 1 0 auto;/);
-    expect(moduleRule('.phone .ingredientsToggle')).toMatch(/margin-top: auto;/);
+    // The button comes first under the step: the temperatures, the awake line
+    // and the timers all arrive after it, so none of them can move it.
+    const side = toggle.parentElement!;
+    expect(side).toHaveClass(styles.side);
+    expect(side.firstElementChild).toBe(toggle);
+    expect(moduleRule('.phone .ingredientsToggle')).not.toMatch(/margin-top: auto;/);
     await user.click(screen.getByRole('button', { name: /hide ingredients/i }));
     expect(document.querySelector('aside')).toBeNull();
   });
@@ -449,9 +451,25 @@ describe('CookMode', () => {
   it('scrolls the whole screen when it is too short, so Next stays reachable', () => {
     // jsdom has no layout; the rules are what keeps a phone on its side usable.
     expect(moduleRule('.overlay')).toMatch(/overflow-y: auto;/);
-    expect(moduleRule('.body')).toMatch(/min-height: 40vh;/);
+    // A fixed floor on the whole box: 40vh on the content box pushed Next off
+    // a 360x640 phone once two timers ran.
+    expect(moduleRule('.body')).toMatch(/box-sizing: border-box;\s+min-height: 180px;/);
     // The sheet is pinned to the screen, not to the scrolled overlay.
     expect(moduleRule('.sheet')).toMatch(/position: fixed;/);
+  });
+
+  it('drops the line, room and all, when the browser refuses the lock', async () => {
+    const request = vi.fn(() => Promise.reject(new Error('NotAllowedError')));
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } });
+    try {
+      renderCookMode();
+      await waitFor(() => expect(request).toHaveBeenCalled());
+      await waitFor(() =>
+        expect(screen.queryByText('The screen stays on while you cook.')).not.toBeInTheDocument(),
+      );
+    } finally {
+      Reflect.deleteProperty(navigator, 'wakeLock');
+    }
   });
 
   it('claims nothing about the screen where the browser cannot keep it on', () => {
