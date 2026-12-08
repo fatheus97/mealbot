@@ -1,6 +1,3 @@
 {
-  "components/FeedbackModal.tsx": 13,
-  "constants/theme.ts": 4,
-  "feedback/FeedbackWidget.tsx": 3,
-  "feedback/PickLayer.tsx": 6
+  "constants/theme.ts": 4
 }

@@ -1,9 +1,13 @@
-import { type CSSProperties, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ModalShell } from "./ModalShell";
+import { DialogError } from "./DialogError";
+import { useIsMobile } from "../hooks/useIsMobile";
 import { useSubmitFeedback } from "../hooks/useServerState";
 import type { FeedbackContext, FeedbackKind, FeedbackScreenshotContentType } from "../types";
 import { useI18n, type TranslationKey } from "../i18n";
 import { captureScreen } from "../feedback/capture";
+import ui from "../theme/ui.module.css";
+import styles from "./FeedbackModal.module.css";
 
 // Mirror the backend bounds (core.feedback_gate): the client gates the MIN so the
 // user isn't bounced by a server 422, and caps the textarea at the MAX.
@@ -26,10 +30,7 @@ interface Screenshot {
 
 /**
  * "Send feedback" modal — a logged-in user reports a bug or requests a feature.
- *
- * Self-contained light surface with an explicit dark text colour (per
- * .claude/rules/frontend.md: the app is dark-by-default via the Vite template, so a
- * white card must pin its own text colour to stay legible in OS dark mode).
+ * The ui.dialog panel in the token colours, like the account dialogs.
  */
 export function FeedbackModal({
   onClose,
@@ -49,6 +50,7 @@ export function FeedbackModal({
   onRepick?: () => void;
 }) {
   const { t } = useI18n();
+  const isMobile = useIsMobile();
   const submit = useSubmitFeedback();
   const [kind, setKind] = useState<FeedbackKind>("bug");
   const [message, setMessage] = useState("");
@@ -186,39 +188,33 @@ export function FeedbackModal({
 
   return (
     <ModalShell onClose={onClose} ariaLabel={t("feedback.title")} zIndex={1200}>
-      <div ref={cardRef} style={card}>
+      <div ref={cardRef} className={isMobile ? `${ui.dialog} ${ui.dialogFull}` : ui.dialog}>
         {done ? (
           <>
-            <h3 style={heading}>{t("feedback.thanksTitle")}</h3>
-            <p style={{ margin: "0 0 1.25rem", fontSize: 14, color: bodyColor }}>
-              {t("feedback.thanksBody")}
-            </p>
-            <div style={{ display: "flex", justifyContent: "flex-end" }}>
-              <button type="button" onClick={onClose} style={primaryBtn}>
+            <h3 className={ui.dialogTitle}>{t("feedback.thanksTitle")}</h3>
+            <p className={styles.text}>{t("feedback.thanksBody")}</p>
+            <div className={ui.dialogActions}>
+              <button type="button" onClick={onClose} className={ui.primary}>
                 {t("feedback.done")}
               </button>
             </div>
           </>
         ) : (
           <form onSubmit={onSubmit}>
-            <h3 style={heading}>{t("feedback.title")}</h3>
-            <p style={{ margin: "0 0 1rem", fontSize: 13, color: mutedColor }}>
-              {t("feedback.intro")}
-            </p>
+            <h3 className={ui.dialogTitle}>{t("feedback.title")}</h3>
+            <p className={styles.intro}>{t("feedback.intro")}</p>
 
             {about && (
-              <div style={aboutRow}>
-                <span style={{ flex: "1 1 auto", minWidth: 0, overflowWrap: "anywhere" }}>
-                  {about}
-                </span>
+              <div className={styles.about}>
+                <span className={styles.aboutText}>{about}</span>
                 {/* Hidden, not removed, once there is something to lose: the
                     row keeps its height, so nothing shifts under the cursor. */}
                 {onRepick && (
                   <button
                     type="button"
                     onClick={onRepick}
+                    className={styles.repick}
                     style={{
-                      ...linkBtn,
                       visibility: message.length === 0 && !screenshot ? "visible" : "hidden",
                     }}
                   >
@@ -228,12 +224,12 @@ export function FeedbackModal({
               </div>
             )}
 
-            <label style={labelStyle}>
+            <label className={styles.label}>
               {t("feedback.type")}
               <select
                 value={kind}
                 onChange={(e) => setKind(e.target.value as FeedbackKind)}
-                style={inputStyle}
+                className={ui.field}
               >
                 {KIND_OPTIONS.map((value) => (
                   <option key={value} value={value}>
@@ -243,7 +239,7 @@ export function FeedbackModal({
               </select>
             </label>
 
-            <label style={labelStyle}>
+            <label className={styles.label}>
               {t("feedback.details")}
               <textarea
                 value={message}
@@ -255,14 +251,14 @@ export function FeedbackModal({
                 placeholder={t("feedback.detailsPlaceholder")}
                 rows={6}
                 maxLength={MESSAGE_MAX_LEN}
-                style={{ ...inputStyle, resize: "vertical", minHeight: 120 }}
+                className={`${ui.field} ${styles.message}`}
               />
             </label>
-            <div style={{ fontSize: 12, color: mutedColor, textAlign: "right", marginTop: -4 }}>
+            <div className={styles.count}>
               {message.length}/{MESSAGE_MAX_LEN}
             </div>
 
-            <div style={{ marginTop: "0.5rem" }}>
+            <div className={styles.picture}>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -283,44 +279,27 @@ export function FeedbackModal({
                     onClick={() => setPictureLarge((v) => !v)}
                     aria-expanded={pictureLarge}
                     title={pictureLarge ? t("feedback.pictureSmaller") : t("feedback.pictureLarger")}
-                    style={{
-                      display: "block",
-                      width: "100%",
-                      padding: 0,
-                      border: `1px solid ${border}`,
-                      borderRadius: 6,
-                      background: "transparent",
-                      color: textColor,
-                      cursor: pictureLarge ? "zoom-out" : "zoom-in",
-                    }}
+                    className={pictureLarge ? `${styles.preview} ${styles.large}` : styles.preview}
                   >
                     <img
                       src={screenshot.previewUrl}
                       alt={t("feedback.screenshotAlt")}
-                      style={{
-                        display: "block",
-                        width: "100%",
-                        maxHeight: pictureLarge ? "none" : 180,
-                        objectFit: "contain",
-                        borderRadius: 6,
-                      }}
+                      className={styles.previewImage}
                     />
                   </button>
-                  <p style={{ margin: "0.4rem 0", fontSize: 12, color: mutedColor }}>
-                    {t("feedback.pictureNotice")}
-                  </p>
-                  <button type="button" onClick={removeScreenshot} style={secondaryBtn}>
+                  <p className={styles.note}>{t("feedback.pictureNotice")}</p>
+                  <button type="button" onClick={removeScreenshot} className={ui.secondary}>
                     {t("feedback.removeScreenshot")}
                   </button>
                 </div>
               ) : (
                 <>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+                  <div className={styles.pictureButtons}>
                     <button
                       type="button"
                       onClick={() => void takePicture()}
                       disabled={capturing}
-                      style={{ ...secondaryBtn, opacity: capturing ? 0.6 : 1 }}
+                      className={ui.secondary}
                     >
                       {capturing ? t("feedback.pictureBusy") : t("feedback.addPicture")}
                     </button>
@@ -328,34 +307,25 @@ export function FeedbackModal({
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={capturing}
-                      style={secondaryBtn}
+                      className={ui.secondary}
                     >
                       {t("feedback.attachScreenshot")}
                     </button>
                   </div>
-                  <p style={{ margin: "0.4rem 0 0", fontSize: 12, color: mutedColor }}>
-                    {t("feedback.pasteHint")}
-                  </p>
+                  <p className={styles.hint}>{t("feedback.pasteHint")}</p>
                 </>
               )}
             </div>
 
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "flex-end",
-                gap: "0.5rem",
-                marginTop: "1.25rem",
-              }}
-            >
-              <button type="button" onClick={onClose} style={secondaryBtn}>
+            <div className={ui.dialogActions}>
+              <button type="button" onClick={onClose} className={ui.secondary}>
                 {t("feedback.cancel")}
               </button>
               <button
                 type="submit"
                 disabled={submit.isPending || tooShort || capturing}
                 title={tooShort ? t("feedback.tooShort") : undefined}
-                style={{ ...primaryBtn, opacity: submit.isPending || tooShort || capturing ? 0.6 : 1 }}
+                className={ui.primary}
               >
                 {submit.isPending ? t("feedback.sending") : t("feedback.send")}
               </button>
@@ -363,114 +333,10 @@ export function FeedbackModal({
 
             {/* Below the buttons so a failed submit grows the modal downward instead
                 of shifting Send/Cancel under the cursor (CLS — see frontend.md). */}
-            {error && (
-              <div role="alert" style={bannerStyle}>
-                {error}
-              </div>
-            )}
+            <DialogError message={error} />
           </form>
         )}
       </div>
     </ModalShell>
   );
 }
-
-// --- Styles (explicit light surface + dark text; see the component docstring) ---
-
-const surface = "#ffffff";
-const textColor = "#111827";
-const bodyColor = "#374151";
-const mutedColor = "#6b7280";
-const border = "#d1d5db";
-const accent = "#4f46e5";
-const danger = "#b91c1c";
-
-const card: CSSProperties = {
-  background: surface,
-  color: textColor,
-  borderRadius: 12,
-  padding: "1.5rem",
-  width: "min(92vw, 460px)",
-  maxHeight: "90vh",
-  overflowY: "auto",
-  boxShadow: "0 4px 24px rgba(0,0,0,0.25)",
-  border: `1px solid ${border}`,
-  boxSizing: "border-box",
-};
-
-const heading: CSSProperties = { margin: "0 0 0.5rem", fontSize: "1.2rem", color: textColor };
-
-const labelStyle: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: "0.3rem",
-  fontSize: 13,
-  color: bodyColor,
-  marginBottom: "0.75rem",
-};
-
-const inputStyle: CSSProperties = {
-  padding: "0.5rem 0.6rem",
-  border: `1px solid ${border}`,
-  borderRadius: 6,
-  fontSize: 14,
-  background: surface,
-  color: textColor,
-  width: "100%",
-  boxSizing: "border-box",
-  fontFamily: "inherit",
-};
-
-const primaryBtn: CSSProperties = {
-  padding: "0.45rem 0.9rem",
-  border: "none",
-  borderRadius: 6,
-  background: accent,
-  color: "#ffffff",
-  cursor: "pointer",
-  fontSize: 14,
-  fontWeight: 600,
-};
-
-const secondaryBtn: CSSProperties = {
-  padding: "0.4rem 0.85rem",
-  border: `1px solid ${border}`,
-  borderRadius: 6,
-  background: surface,
-  color: textColor,
-  cursor: "pointer",
-  fontSize: 14,
-};
-
-const aboutRow: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: "0.5rem",
-  margin: "0 0 0.9rem",
-  padding: "0.45rem 0.6rem",
-  borderRadius: 6,
-  background: "#eef2ff",
-  color: "#3730a3",
-  fontSize: 13,
-};
-
-const linkBtn: CSSProperties = {
-  flex: "0 0 auto",
-  padding: "0.2rem 0.4rem",
-  border: "none",
-  background: "transparent",
-  color: "#3730a3",
-  textDecoration: "underline",
-  cursor: "pointer",
-  fontSize: 13,
-};
-
-const bannerStyle: CSSProperties = {
-  padding: "0.5rem 0.75rem",
-  borderRadius: 8,
-  background: "#fef2f2",
-  color: danger,
-  border: "1px solid #fecaca",
-  fontSize: 13,
-  marginTop: "0.75rem",
-};
