@@ -538,8 +538,8 @@ describe("Cookbook", () => {
       created_at: "2026-03-01T10:00:00Z",
       cooked_at: null,
     };
-    const page = (items: unknown[], next_offset: number | null) => ({
-      ok: true, status: 200, json: () => Promise.resolve({ total: 3, items, next_offset }),
+    const page = (items: unknown[], next_offset: number | null, total = 3) => ({
+      ok: true, status: 200, json: () => Promise.resolve({ total, items, next_offset }),
     });
     const fail = { ok: false, status: 500, json: async () => ({}) };
     /** The first page holds the two recipes, the second answers `second`. */
@@ -550,8 +550,9 @@ describe("Cookbook", () => {
 
     it("reaches every recipe with Show more, then focuses the first new row and drops the button", async () => {
       // The second page repeats the soup, as when a partner saves a recipe
-      // between two loads and the offsets shift: it shows once.
-      serve(() => page([TWO_RECIPES.items[1], OATS], null));
+      // between two loads and the offsets shift: it shows once, and the count
+      // is the newer page's.
+      serve(() => page([TWO_RECIPES.items[1], OATS], null, 4));
       render(<Cookbook />, { wrapper: createWrapper() });
       const user = userEvent.setup();
       await screen.findByRole("button", { name: /^Chicken Curry/ });
@@ -571,6 +572,7 @@ describe("Cookbook", () => {
       ]);
       expect(oats).toHaveFocus();
       expect(screen.getAllByRole("button", { name: /^Tomato Soup/ })).toHaveLength(1);
+      expect(screen.getByText("4 saved recipes")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Show more recipes" })).not.toBeInTheDocument();
     });
 

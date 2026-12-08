@@ -619,12 +619,12 @@ interface UseCookbookParams {
 
 const COOKBOOK_PAGE_SIZE = 50;
 
-/** The loaded pages as one list. The count comes from the first page; an
- *  entry a later page repeats (a partner saved a recipe between two loads,
- *  shifting the offsets) is kept once. */
+/** The loaded pages as one list. The count comes from the newest page, the
+ *  last one loaded; an entry a later page repeats (a partner saved a recipe
+ *  between two loads, shifting the offsets) is kept once. */
 function flattenCookbook({ pages }: InfiniteData<CookbookListResponse, number>): Pick<CookbookListResponse, 'total' | 'items'> {
   const byId = new Map(pages.flatMap((page) => page.items).map((item) => [item.meal_entry_id, item]));
-  return { total: pages[0]?.total ?? 0, items: [...byId.values()] };
+  return { total: pages[pages.length - 1]?.total ?? 0, items: [...byId.values()] };
 }
 
 // Pages of COOKBOOK_PAGE_SIZE, newest first; fetchNextPage loads the next one
