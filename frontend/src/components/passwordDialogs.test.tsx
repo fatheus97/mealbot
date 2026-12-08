@@ -169,5 +169,8 @@ describe("while a request is running", () => {
 
     release();
     expect(await screen.findByText(/your password has been updated/i)).toBeInTheDocument();
+    // Answered: Escape closes it again.
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
