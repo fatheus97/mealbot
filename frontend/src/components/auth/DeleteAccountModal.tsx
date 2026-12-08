@@ -122,11 +122,9 @@ export function DeleteAccountModal({ onClose }: { onClose: () => void }) {
             </button>
           </div>
 
-          {/* Always in the layout, contents swap. ModalShell centres the panel,
-              so growing it downward moves the buttons out from under the
-              cursor; reserving the space is what holds them still (CLS,
-              .claude/rules/frontend.md). Two lines' worth (AccountDialog.module.css),
-              because the 503 billing message is long by necessity. */}
+          {/* Below the buttons on a top-anchored panel, so even the long 503
+              billing message (several lines) moves nothing the user is about to
+              click (CLS, .claude/rules/frontend.md). */}
           <div className={styles.errorSlot}>
             {error && (
               <div role="alert" className={ui.alert}>

@@ -2,10 +2,13 @@
    the ui.dialog panel. Colours only through the brand tokens:
    src/test/cssModules.test.ts fails anything else. */
 
+/* overflow-wrap: the done screen names the new address, which can be one
+   long unbroken word. */
 .text {
   margin: 0 0 12px;
   font-size: 15px;
   line-height: 22px;
+  overflow-wrap: anywhere;
 }
 
 .note {
@@ -48,14 +51,10 @@
   margin-top: 20px;
 }
 
-/* Always in the layout, contents swap. ModalShell centres the panel, so a
-   panel growing downward moves the buttons up from under the cursor (CLS).
-   Two lines of error fit: 14 + a 62px two-line ui.alert. Padding, not the
-   alert's margin: a child's top margin collapses through the slot and makes
-   it 14px taller, which moved the buttons 7px. */
+/* The server's error, under the buttons. ui.dialog is anchored at the top,
+   so the panel growing here moves nothing above it. The gap is padding: a
+   child's top margin would collapse through the wrapper. */
 .errorSlot {
-  box-sizing: border-box;
-  min-height: 76px;
   padding-top: 14px;
 }
 

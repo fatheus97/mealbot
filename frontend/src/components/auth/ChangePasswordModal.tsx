@@ -156,8 +156,7 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
               </button>
             </div>
 
-            {/* Always in the layout, contents swap: ModalShell centres the
-                panel, so growing it would move the buttons (see ChangeEmailModal). */}
+            {/* Below the buttons on a top-anchored panel (see ChangeEmailModal). */}
             <div className={styles.errorSlot}>
               {error && (
                 <div role="alert" className={ui.alert}>

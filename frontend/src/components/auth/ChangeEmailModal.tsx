@@ -144,12 +144,9 @@ export function ChangeEmailModal({ onClose }: { onClose: () => void }) {
               </button>
             </div>
 
-            {/* The slot is ALWAYS in the layout; only its contents appear. Being
-                below the buttons is not enough on its own here: ModalShell
-                centres the panel vertically, so growing it downward pushes the
-                whole panel UP by half the added height and the buttons move out
-                from under the cursor anyway. Reserving the space is what
-                actually holds them still (.claude/rules/frontend.md, CLS). */}
+            {/* Below the buttons, and ui.dialog is anchored at the top, so an
+                error of any length moves nothing the user is about to click
+                (.claude/rules/frontend.md, CLS). */}
             <div className={styles.errorSlot}>
               {error && (
                 <div role="alert" className={ui.alert}>
