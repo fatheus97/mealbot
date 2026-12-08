@@ -103,3 +103,41 @@ describe("the reset dialog's rule hint", () => {
     expect(screen.queryByText(/don't match/i)).not.toBeInTheDocument();
   });
 });
+
+describe("while a request is running", () => {
+  it("the forgot dialog keeps Escape and the backdrop from closing it", async () => {
+    let release: () => void = () => {};
+    mockedRequest.mockReturnValue(new Promise<void>((res) => { release = res; }));
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    render(<ForgotPasswordModal onClose={onClose} initialEmail="x@y.com" />);
+    await user.click(screen.getByRole("button", { name: /send reset link/i }));
+
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("dialog"));
+    expect(onClose).not.toHaveBeenCalled();
+
+    release();
+    expect(await screen.findByText(/if an account exists/i)).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("the reset dialog stays open until the answer, then shows it", async () => {
+    let release: () => void = () => {};
+    mockedReset.mockReturnValue(new Promise<void>((res) => { release = res; }));
+    const user = userEvent.setup();
+    render(<ResetPasswordModal />);
+    const [pw, confirm] = screen.getAllByPlaceholderText(/password/i);
+    await user.type(pw, "ValidPass123");
+    await user.type(confirm, "ValidPass123");
+    await user.click(screen.getByRole("button", { name: /set new password/i }));
+
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("dialog"));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    release();
+    expect(await screen.findByText(/your password has been updated/i)).toBeInTheDocument();
+  });
+});

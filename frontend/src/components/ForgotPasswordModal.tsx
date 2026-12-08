@@ -50,7 +50,9 @@ export function ForgotPasswordModal({
   };
 
   return (
-    <ModalShell onClose={onClose} ariaLabel={t("auth.forgot.title")} zIndex={1200}>
+    // busy: Escape and the backdrop wait for the answer, as Cancel already
+    // does, so an error never lands on a dialog the user has just closed.
+    <ModalShell onClose={onClose} busy={pending} ariaLabel={t("auth.forgot.title")} zIndex={1200}>
       <div className={isMobile ? `${ui.dialog} ${ui.dialogFull}` : ui.dialog}>
         <h3 className={ui.dialogTitle}>{t("auth.forgot.title")}</h3>
 

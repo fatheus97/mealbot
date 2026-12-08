@@ -82,7 +82,11 @@ export function ResetPasswordModal() {
   };
 
   return (
-    <ModalShell onClose={close} ariaLabel={t("auth.reset.title")} zIndex={1300}>
+    // busy: a reset cannot be called back once sent. Closing mid-request
+    // hid the outcome: the password changed and every session ended with no
+    // word, or the error landed on a closed dialog whose token was already
+    // scrubbed from the URL. Escape and the backdrop wait, as Cancel does.
+    <ModalShell onClose={close} busy={pending} ariaLabel={t("auth.reset.title")} zIndex={1300}>
       <div className={isMobile ? `${ui.dialog} ${ui.dialogFull}` : ui.dialog}>
         <h3 className={ui.dialogTitle}>{t("auth.reset.title")}</h3>
 
