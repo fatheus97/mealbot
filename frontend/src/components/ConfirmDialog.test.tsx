@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { useState } from "react";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ConfirmDialog } from "./ConfirmDialog";
 import ui from "../theme/ui.module.css";
@@ -58,6 +58,13 @@ describe("ConfirmDialog", () => {
     });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("dialog", { hidden: true })).not.toBeVisible();
+    // Its own attribute, not only display: code that asks whether focus was
+    // left on a hidden element reads closest("[hidden]").
+    expect(screen.getByRole("dialog", { hidden: true })).toHaveAttribute("hidden");
+    // The browser takes focus off a hidden Cancel, a moment later (jsdom on a
+    // timer, as Chrome does): wait for it, so the check after the dialog comes
+    // back proves the dialog puts it back.
+    await waitFor(() => expect(document.body).toHaveFocus());
     await user.keyboard("{Escape}");
 
     await act(async () => {
@@ -100,6 +107,36 @@ describe("ConfirmDialog", () => {
       host.hidden = false;
     });
     expect(screen.getByRole("textbox", { name: "Note" })).toHaveValue("half a jar");
+  });
+
+  // Back during a removal, and the request fails while the dialog is away.
+  it("brings an error that came while hidden into view, and anew, as it shows", async () => {
+    function Host({ error }: { error: string | null }) {
+      return (
+        <div data-testid="screen">
+          <ConfirmDialog title="Remove?" message="Sure?" onConfirm={vi.fn()} onCancel={vi.fn()} error={error} />
+        </div>
+      );
+    }
+    const { rerender } = render(<Host error={null} />);
+    const host = screen.getByTestId("screen");
+    await act(async () => {
+      host.hidden = true;
+    });
+    const visibleAtScroll: boolean[] = [];
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+      visibleAtScroll.push(this.closest("[hidden]") === null);
+    });
+    rerender(<Host error="Could not remove it." />);
+    const whileHidden = screen.getByRole("alert", { hidden: true });
+
+    await act(async () => {
+      host.hidden = false;
+    });
+    expect(visibleAtScroll).toContain(true);
+    // A new element, inserted while shown: a live region filled while hidden
+    // is never read out.
+    expect(screen.getByRole("alert")).not.toBe(whileHidden);
   });
 
   it("opened on a hidden screen, takes its opener as it first shows", async () => {

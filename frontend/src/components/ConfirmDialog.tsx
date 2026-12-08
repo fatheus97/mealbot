@@ -215,8 +215,11 @@ export function ConfirmDialog({
             </div>
 
             {/* Under the buttons, so a failed confirm moves nothing the user is
-                about to click again. */}
-            <DialogError message={error} />
+                about to click again. Keyed on `shown`: an error that lands while
+                the dialog is hidden (Back during a removal) is inserted again as
+                it shows, so it is announced and scrolled into view then; on a
+                hidden element both go nowhere. */}
+            <DialogError key={shown ? "shown" : "hidden"} message={error} />
           </div>
         </div>,
         document.body,

@@ -397,6 +397,27 @@ describe("Cookbook", () => {
     expect(screen.queryByRole("article")).not.toBeInTheDocument();
   });
 
+  it("on a phone, Escape still goes back to the list while a dialog waits on a hidden screen", async () => {
+    setMobileViewport(true);
+    // A remove question left open on the fridge, then Back: it stays mounted,
+    // hidden with its screen.
+    render(
+      <>
+        <Cookbook />
+        <div hidden>
+          <div role="dialog" aria-modal="true" aria-label="Remove ingredient?">pending</div>
+        </div>
+      </>,
+      { wrapper: createWrapper() },
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^Tomato Soup/ }));
+    (document.activeElement as HTMLElement).blur();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+  });
+
   it("on a phone, Escape leaves the recipe open while another dialog is open, wherever focus fell", async () => {
     setMobileViewport(true);
     render(<><Cookbook /><div role="dialog" aria-modal="true" aria-label="feedback">form</div></>, { wrapper: createWrapper() });
