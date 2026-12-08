@@ -1259,10 +1259,9 @@ export const en = {
   // ─── Cookbook ─────────────────────────────────────────────────────────────
   "cookbook.title": "Cookbook",
   "cookbook.loading": "Loading…",
-  "cookbook.close": "Close cookbook",
-  "cookbook.back": "Back",
-  "cookbook.backToIndex": "Back to index",
-  "cookbook.search": "Search recipes…",
+  "cookbook.search": "Search recipes",
+  // The phone's back bar over a saved recipe.
+  "cookbook.back": "Back to the cookbook",
   "cookbook.loadFailed": "Failed to load cookbook.",
   "cookbook.noMatches": "No recipes match your search.",
   "cookbook.empty": "Your cookbook is empty.",
@@ -1280,7 +1279,8 @@ export const en = {
     "Remove \"{name}\" from your cookbook? You can re-add it later from a meal plan.",
   "cookbook.remove": "Remove",
   "cookbook.removing": "Removing…",
-  "cookbook.removeFromCookbook": "Remove from Cookbook",
+  "cookbook.removeFromCookbook": "Remove from cookbook",
+  "cookbook.removeFailed": "Couldn't remove the recipe. Try again.",
   "cookbook.removeNamed": "Remove {name} from cookbook",
   "cookbook.removeLabel": "Remove from cookbook",
   "cookbook.addLabel": "Add to cookbook",
@@ -1413,6 +1413,9 @@ export const en = {
   // a real user of it rather than being proven only by a test fixture.
   "time.minutes_one": "{count} minute",
   "time.minutes_other": "{count} minutes",
+  // Over the cookbook. Counts the recipes the search matches.
+  "cookbook.count_one": "{count} saved recipe",
+  "cookbook.count_other": "{count} saved recipes",
 
   // ─── Persistent legal footer (AppFooter) ──────────────────────────────────
   // Separate keys from `auth.acceptTerms.*Link`, not a reuse: those are

@@ -463,11 +463,11 @@ export function CookNowForm() {
             <div className={isMobile ? undefined : card.columns}>
               <section>
                 <h4 className={card.sectionLabel}>{t("editor.ingredients")}</h4>
-                <IngredientsList ingredients={recipe.ingredients} rows />
+                <IngredientsList ingredients={recipe.ingredients} />
               </section>
               <section>
                 <h4 className={card.sectionLabel}>{t("editor.steps")}</h4>
-                <RecipeSteps steps={recipe.steps} timerLabel={recipe.name} reopenKey={COOKNOW_COOK_KEY} numbered />
+                <RecipeSteps steps={recipe.steps} timerLabel={recipe.name} reopenKey={COOKNOW_COOK_KEY} />
               </section>
             </div>
           )}

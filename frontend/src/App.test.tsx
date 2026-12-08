@@ -72,8 +72,8 @@ vi.mock("./components/PlanCalendar", () => ({
     </section>
   ),
 }));
-vi.mock("./components/CookbookModal", () => ({
-  CookbookModal: (p: { onClose: () => void }) => <button onClick={p.onClose}>CLOSE_COOKBOOK</button>,
+vi.mock("./components/Cookbook", () => ({
+  Cookbook: () => <section aria-label="cookbook stub" />,
 }));
 vi.mock("./components/OnboardingModal", () => ({
   OnboardingModal: (p: { onStartRestock: () => void }) => (
@@ -259,21 +259,32 @@ describe("MainLayout screens", () => {
     expect(visible("PLANNER:plan:9")).toBeVisible();
   });
 
-  it("the cookbook opened from the calendar closes back to the calendar", async () => {
-    window.history.replaceState(null, "", "/app/plans/calendar");
+  it("the cookbook is a section of Plans too: the list's place, not a dialog over it", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Cookbook" }));
     expect(window.location.pathname).toBe("/app/plans/cookbook");
-    fireEvent.click(screen.getByText("CLOSE_COOKBOOK"));
+    expect(screen.getByRole("region", { name: "cookbook stub" })).toBeVisible();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("OPEN_PLAN_7")).not.toBeVisible();
+    expect(screen.queryByRole("region", { name: "calendar stub" })).not.toBeInTheDocument();
+  });
+
+  it("Back from the cookbook returns to the calendar it was opened from", async () => {
+    window.history.replaceState(null, "", "/app/plans/calendar");
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Cookbook" }));
+    expect(screen.getByRole("region", { name: "cookbook stub" })).toBeVisible();
+    window.history.back();
     await waitFor(() => expect(window.location.pathname).toBe("/app/plans/calendar"));
+    expect(screen.queryByRole("region", { name: "cookbook stub" })).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "calendar stub" })).toBeVisible();
   });
 
-  it("the cookbook opens from its URL and closes back to the plan list", () => {
+  it("the cookbook opens from its URL", () => {
     window.history.replaceState(null, "", "/app/plans/cookbook");
     render(<App />);
-    fireEvent.click(screen.getByText("CLOSE_COOKBOOK"));
-    expect(window.location.pathname).toBe("/app/plans");
+    expect(screen.getByRole("region", { name: "cookbook stub" })).toBeVisible();
+    expect(screen.getByText("OPEN_PLAN_7")).not.toBeVisible();
   });
 
   it("on a phone: five tabs at the bottom, Plans sections on top, account in the top bar", () => {

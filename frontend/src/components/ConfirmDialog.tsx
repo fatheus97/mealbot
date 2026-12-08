@@ -64,7 +64,7 @@ export function ConfirmDialog({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !loading) {
-        // Stop other window-level Escape listeners (e.g. CookbookModal,
+        // Stop other window-level Escape listeners (e.g. ModalShell,
         // which also closes on Escape) from firing in the same tick. The
         // confirm dialog must consume the Escape so the parent surface
         // stays open.

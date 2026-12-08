@@ -1,0 +1,286 @@
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCookbook, useRemoveFromCookbook } from "../hooks/useServerState";
+import { IngredientsList } from "./recipe/IngredientsList";
+import { RecipeSteps } from "./recipe/RecipeSteps";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { HEART_PATH } from "./FavoriteHeart";
+import { mealTypeLabel } from "../constants/mealTypes";
+import { useIsMobile } from "../hooks/useIsMobile";
+import type { CookbookItem } from "../types";
+import { useI18n } from "../i18n";
+import ui from "../theme/ui.module.css";
+import card from "./MealCard.module.css";
+import styles from "./Cookbook.module.css";
+
+/**
+ * The cookbook (boards P-Cookbook and D-Cookbook), a section of Plans: the
+ * saved recipes by meal type, searchable. A desktop reads the picked recipe
+ * beside the list, the first one until another is picked; a phone opens it in
+ * the list's place under a back bar. Cooking from here is behaviour B5, later.
+ */
+export function Cookbook() {
+  const { t, tn } = useI18n();
+  const isMobile = useIsMobile();
+  const headingId = useId();
+  const titleId = useId();
+  const [picked, setPicked] = useState<CookbookItem | null>(null);
+  const [pendingRemoval, setPendingRemoval] = useState<CookbookItem | null>(null);
+  const [searchInput, setSearchInput] = useState("");
+  const [query, setQuery] = useState("");
+  const listRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
+  // Where focus lands when a phone comes back to the list: the row of the
+  // recipe it read, or the search field when that recipe was just removed.
+  const returnTo = useRef<number | "search" | null>(null);
+
+  // 250ms debounce keeps the API quiet while the user types.
+  useEffect(() => {
+    const id = setTimeout(() => setQuery(searchInput.trim()), 250);
+    return () => clearTimeout(id);
+  }, [searchInput]);
+
+  const { data, isLoading, isError } = useCookbook({ q: query || undefined });
+  const removeMutation = useRemoveFromCookbook();
+
+  const groups = useMemo(() => {
+    const map = new Map<string, CookbookItem[]>();
+    for (const item of data?.items ?? []) {
+      const label = mealTypeLabel(item.meal_type, item.meal_type_label);
+      map.set(label, [...(map.get(label) ?? []), item]);
+    }
+    return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b));
+  }, [data]);
+
+  const shown = picked ?? (isMobile ? null : (groups[0]?.[1][0] ?? null));
+
+  // A phone swaps the list for the recipe and back, so focus moves with it:
+  // otherwise it falls to the page with the control that held it (WCAG 2.4.3).
+  useEffect(() => {
+    if (!isMobile) return;
+    if (picked) {
+      window.scrollTo(0, 0);
+      backRef.current?.focus({ preventScroll: true });
+    } else if (returnTo.current != null) {
+      const id = returnTo.current;
+      returnTo.current = null;
+      const row = id === "search" ? null : listRef.current?.querySelector<HTMLElement>(`[data-entry="${id}"]`);
+      (row ?? searchRef.current)?.focus();
+    }
+  }, [picked, isMobile]);
+
+  const back = () => {
+    returnTo.current = picked?.meal_entry_id ?? null;
+    setPicked(null);
+  };
+
+  const cancelRemove = () => {
+    if (removeMutation.isPending) return;
+    setPendingRemoval(null);
+    removeMutation.reset();
+  };
+
+  const confirmRemove = () => {
+    if (!pendingRemoval) return;
+    const target = pendingRemoval;
+    removeMutation.mutate(target.meal_entry_id, {
+      onSuccess: () => {
+        setPendingRemoval(null);
+        // The recipe on screen is gone: a phone returns to the list, a
+        // desktop to the first recipe. The list refetches on its own.
+        if (picked?.meal_entry_id === target.meal_entry_id) {
+          returnTo.current = "search";
+          setPicked(null);
+        }
+      },
+    });
+  };
+
+  const removing = (item: CookbookItem) =>
+    removeMutation.isPending && removeMutation.variables === item.meal_entry_id;
+
+  const confirm = pendingRemoval && (
+    <ConfirmDialog
+      title={t("cookbook.removeTitle")}
+      message={t("cookbook.removeBody", { name: pendingRemoval.name })}
+      confirmLabel={t("cookbook.remove")}
+      loadingLabel={t("cookbook.removing")}
+      loading={removeMutation.isPending}
+      error={removeMutation.isError ? t("cookbook.removeFailed") : null}
+      onConfirm={confirmRemove}
+      onCancel={cancelRemove}
+    />
+  );
+
+  const recipe = shown && (
+    <article
+      aria-labelledby={titleId}
+      className={isMobile ? card.article : `${card.article} ${card.wide} ${styles.recipe}`}
+    >
+      <p className={card.meta}>
+        <span>{mealTypeLabel(shown.meal_type, shown.meal_type_label)}</span>
+        {shown.total_time_minutes != null && <span>· {shown.total_time_minutes} min</span>}
+      </p>
+      <h3 id={titleId} className={isMobile ? card.title : `${card.title} ${card.titleWide}`}>
+        {shown.name}
+      </h3>
+      <div className={isMobile ? undefined : card.columns}>
+        <section>
+          <h4 className={card.sectionLabel}>{t("cookbook.ingredients")}</h4>
+          <IngredientsList ingredients={shown.ingredients} />
+        </section>
+        <section>
+          <h4 className={card.sectionLabel}>{t("cookbook.steps")}</h4>
+          <RecipeSteps steps={shown.steps} timerLabel={shown.name} />
+        </section>
+      </div>
+      <div className={`${card.actions} ${styles.actions}`}>
+        <button
+          type="button"
+          onClick={() => setPendingRemoval(shown)}
+          disabled={removing(shown)}
+          className={`${ui.secondary} ${styles.removeButton}`}
+        >
+          <Heart off />
+          {removing(shown) ? t("cookbook.removing") : t("cookbook.removeFromCookbook")}
+        </button>
+      </div>
+    </article>
+  );
+
+  if (isMobile && recipe) {
+    return (
+      <section aria-labelledby={headingId} className={styles.cookbook}>
+        <div className={ui.subBar}>
+          <button ref={backRef} type="button" onClick={back} aria-label={t("cookbook.back")} className={ui.iconButton}>
+            <span aria-hidden="true">‹</span>
+          </button>
+          <h2 id={headingId} className={ui.subTitle}>{t("cookbook.title")}</h2>
+        </div>
+        {recipe}
+        {confirm}
+      </section>
+    );
+  }
+
+  const count = data && data.items.length > 0 && <p className={ui.eyebrow}>{tn("cookbook.count", data.total)}</p>;
+
+  const list = (
+    <div ref={listRef} className={styles.list}>
+      <div className={styles.search}>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          className={styles.searchIcon}
+        >
+          <circle cx="10.5" cy="10.5" r="6" />
+          <path d="M15 15l5 5" />
+        </svg>
+        <input
+          ref={searchRef}
+          type="search"
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          aria-label={t("cookbook.search")}
+          placeholder={t("cookbook.search")}
+          className={styles.searchInput}
+        />
+      </div>
+      {isMobile && count}
+      {isLoading && <p className={styles.muted}>{t("cookbook.loading")}</p>}
+      {/* Only with no list to show: a failed background refresh keeps it. */}
+      {isError && !data && <p role="alert" className={ui.alert}>{t("cookbook.loadFailed")}</p>}
+      {data && data.items.length === 0 && (
+        <div className={styles.empty}>
+          <p>{searchInput ? t("cookbook.noMatches") : t("cookbook.empty")}</p>
+          {!searchInput && <p className={styles.muted}>{t("cookbook.emptyHint")}</p>}
+        </div>
+      )}
+      {groups.map(([label, recipes]) => (
+        <div key={label}>
+          <h3 className={`${ui.eyebrow} ${styles.groupLabel}`}>
+            {isMobile ? `${label} · ${recipes.length}` : label}
+          </h3>
+          <ul className={styles.rows}>
+            {recipes.map((item) => (
+              <li key={item.meal_entry_id} className={styles.row}>
+                <button
+                  type="button"
+                  data-entry={item.meal_entry_id}
+                  // A desktop row picks the recipe beside it; a phone's opens it.
+                  aria-pressed={isMobile ? undefined : shown?.meal_entry_id === item.meal_entry_id}
+                  onClick={() => setPicked(item)}
+                  className={styles.open}
+                >
+                  <span className={styles.name}>{item.name}</span>
+                  {item.total_time_minutes != null && (
+                    <span className={styles.meta}>{item.total_time_minutes} min</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  aria-label={t("cookbook.removeNamed", { name: item.name })}
+                  title={t("cookbook.removeLabel")}
+                  onClick={() => setPendingRemoval(item)}
+                  disabled={removing(item)}
+                  className={styles.heart}
+                >
+                  <Heart />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+
+  return (
+    <section aria-labelledby={headingId} className={isMobile ? `${styles.cookbook} ${styles.phone}` : styles.cookbook}>
+      {isMobile ? (
+        <h2 id={headingId} className={ui.srOnly}>{t("cookbook.title")}</h2>
+      ) : (
+        <header>
+          {count}
+          <h2 id={headingId} className={styles.title}>{t("cookbook.title")}</h2>
+        </header>
+      )}
+      {isMobile ? (
+        list
+      ) : (
+        <div className={styles.split}>
+          {list}
+          {recipe}
+        </div>
+      )}
+      {confirm}
+    </section>
+  );
+}
+
+/** The saved heart (filled), or "unsave" (outlined and struck through). */
+function Heart({ off = false }: { off?: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 24 24"
+      width="18"
+      height="18"
+      fill={off ? "none" : "currentColor"}
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={HEART_PATH} />
+      {off && <path d="M4 4l16 16" />}
+    </svg>
+  );
+}
