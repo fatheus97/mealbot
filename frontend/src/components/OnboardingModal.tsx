@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../contexts/AuthContext";
 import {
@@ -47,6 +48,31 @@ export function OnboardingModal({ onStartRestock }: { onStartRestock: () => void
   const pointerId = useId();
   const answerRestock = useAnswerRestock();
   const isMobile = useIsMobile();
+
+  // First run has no way out but its own buttons, and nothing behind it may
+  // be reached meanwhile: everything else on <body> goes inert (no Tab, no
+  // click, no screen reader), the browser's own focus trap, and the page
+  // under the scrim stops scrolling. That is why the dialog is drawn on
+  // <body>: the app beside it is then a sibling it can mark. A layout effect,
+  // so closing lifts it before the next dialog's autoFocus (RestockDialog,
+  // opened by Scan in the same commit) runs; a passive cleanup would come
+  // after, and focus into an inert subtree goes nowhere.
+  // ponytail: marks what is on <body> when it opens; a portal opened later
+  // stays live. None can open while the app behind it is inert.
+  const backdrop = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const host = backdrop.current;
+    const others = Array.from(document.body.children).filter(
+      (el) => el !== host && !el.hasAttribute("inert"),
+    );
+    for (const el of others) el.setAttribute("inert", "");
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      for (const el of others) el.removeAttribute("inert");
+      document.body.style.overflow = overflow;
+    };
+  }, []);
 
   // The stock step IS the restock question, asked at first run: any of its
   // buttons answers it, so RestockPrompt does not ask "Start fresh?" right
@@ -101,12 +127,13 @@ export function OnboardingModal({ onStartRestock }: { onStartRestock: () => void
     }
   };
 
-  return (
+  return createPortal(
     // The scrim stays inline until step 12 gives it a token. On a phone the
     // backdrop is the whole screen (100dvh, as ModalShell: vh is taller than
     // the screen while the toolbar shows) and the panel fills it. No Escape,
     // no click outside: first run has no way out but its own buttons.
     <div
+      ref={backdrop}
       style={{
         position: "fixed",
         ...(isMobile ? { top: 0, left: 0, right: 0, height: "100dvh" } : { inset: 0 }),
@@ -203,6 +230,7 @@ export function OnboardingModal({ onStartRestock }: { onStartRestock: () => void
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -9,7 +9,7 @@ import { untranslatedEnglishIn } from '../test/i18nAssertions';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
 import { setMobileViewport } from '../test/media';
 import ui from '../theme/ui.module.css';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 vi.mock('../api', () => ({
   authFetch: vi.fn(),
@@ -174,7 +174,7 @@ describe('OnboardingModal', () => {
     // spot-checking the heading.
     loginUser();
     useLocaleStore.setState({ locale: 'cs', explicit: true });
-    const { container } = render(<OnboardingModal onStartRestock={() => {}} />, { wrapper: createWrapper() });
+    render(<OnboardingModal onStartRestock={() => {}} />, { wrapper: createWrapper() });
 
     // Awaited first, so the sweep below runs over the form and not over the
     // loading line that precedes it.
@@ -188,7 +188,8 @@ describe('OnboardingModal', () => {
     // DIFFERENT Czech value for — still in the DOM? A "looks English" regex
     // cannot do this; it flags "Jednotky v postupu" and misses anything with a
     // diacritic. See test/i18nAssertions.ts.
-    expect(untranslatedEnglishIn(container)).toEqual([]);
+    // The body, not the render container: the dialog is drawn on <body>.
+    expect(untranslatedEnglishIn(document.body)).toEqual([]);
   });
 
   it('renders country input and variability options', async () => {
@@ -442,6 +443,63 @@ describe('OnboardingModal stock step', () => {
     await user.click(await screen.findByRole('button', { name: label }));
   }
 
+  // No way out but its own buttons, and nothing behind it reachable: the
+  // rest of <body> is inert (Tab, clicks, screen readers) and still.
+  it('makes the page behind it inert and still while open, and gives both back', async () => {
+    const user = userEvent.setup();
+    const { container } = renderOnboarding();
+    await submit(user);
+    await screen.findByRole('heading', { name: 'Stock your fridge now?' });
+
+    const backdrop = screen.getByRole('dialog').parentElement as HTMLElement;
+    expect(backdrop.parentElement).toBe(document.body);
+    expect(backdrop).not.toHaveAttribute('inert');
+    expect(container).toHaveAttribute('inert');
+    expect(document.body.style.overflow).toBe('hidden');
+
+    await user.click(screen.getByRole('button', { name: 'Later' }));
+    expect(screen.getByText('ONBOARDING_DONE')).toBeInTheDocument();
+    expect(container).not.toHaveAttribute('inert');
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  // Scan closes this dialog and opens Start fresh in one commit, and
+  // RestockDialog takes focus with autoFocus, at commit time. Focus into an
+  // inert subtree goes nowhere, so the page must be live again by then.
+  it('lifts inert before the dialog Scan opens takes the focus', async () => {
+    const seen: boolean[] = [];
+    function Probe() {
+      const ref = useRef<HTMLButtonElement>(null);
+      // A layout effect runs where autoFocus does, in the same commit.
+      useLayoutEffect(() => {
+        seen.push(ref.current?.closest('[inert]') != null);
+      }, []);
+      return (
+        <button type="button" ref={ref}>
+          Start fresh
+        </button>
+      );
+    }
+    function Harness() {
+      const { onboardingCompleted } = useAuth();
+      const [restock, setRestock] = useState(false);
+      return (
+        <>
+          {!onboardingCompleted && <OnboardingModal onStartRestock={() => setRestock(true)} />}
+          {restock && <Probe />}
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    render(<Harness />, { wrapper: createWrapper(queryClient) });
+    await submit(user);
+    await user.click(await screen.findByRole('button', { name: 'Scan my food' }));
+
+    expect(screen.getByRole('button', { name: 'Start fresh' })).toBeInTheDocument();
+    expect(seen).toEqual([false]);
+  });
+
   it('offers to stock an empty fridge; Scan completes onboarding and opens Start fresh', async () => {
     const user = userEvent.setup();
     const { onStartRestock } = renderOnboarding();
@@ -564,19 +622,19 @@ describe('OnboardingModal stock step', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Naskenovat jídlo' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Později' })).toBeInTheDocument();
-    expect(untranslatedEnglishIn(verified.container)).toEqual([]);
+    expect(untranslatedEnglishIn(document.body)).toEqual([]);
     verified.unmount();
 
     // A second fresh account: the first one's stock step wrote the onboarding hint.
     localStorage.removeItem('mealbot_onboarding');
     localStorage.setItem('mealbot_email_verified', 'false');
-    const unverified = renderOnboarding();
+    renderOnboarding();
     await submit(user, 'Začít');
     expect(
       await screen.findByText(
         'Nejdřív si potvrďte e-mail. Potom jídlo naskenujete v sekci Lednice tlačítkem „Začít nanovo“.',
       ),
     ).toBeInTheDocument();
-    expect(untranslatedEnglishIn(unverified.container)).toEqual([]);
+    expect(untranslatedEnglishIn(document.body)).toEqual([]);
   });
 });
