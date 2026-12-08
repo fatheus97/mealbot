@@ -157,26 +157,21 @@ describe("ChangeEmailModal", () => {
   it("scrolls the server's error into view", async () => {
     // The panel scrolls on a short window, and the error lands under the
     // buttons, past its visible edge. jsdom has no layout, so this checks the
-    // call; the browser pass checks the geometry.
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
-    try {
-      const user = userEvent.setup();
-      vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState());
-      vi.spyOn(api, "changeEmail").mockRejectedValue(new Error("Current password is incorrect"));
+    // call; the browser pass checks the geometry. A spy on setup.ts's no-op,
+    // which restoreAllMocks hands back for the rest of the file.
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    const user = userEvent.setup();
+    vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState());
+    vi.spyOn(api, "changeEmail").mockRejectedValue(new Error("Current password is incorrect"));
 
-      renderWithProviders(<ChangeEmailModal onClose={vi.fn()} />);
-      await user.type(screen.getByLabelText(/new email address/i), "right@example.com");
-      await user.type(screen.getByLabelText(/current password/i), "wrong");
-      await user.click(screen.getByRole("button", { name: /change address/i }));
+    renderWithProviders(<ChangeEmailModal onClose={vi.fn()} />);
+    await user.type(screen.getByLabelText(/new email address/i), "right@example.com");
+    await user.type(screen.getByLabelText(/current password/i), "wrong");
+    await user.click(screen.getByRole("button", { name: /change address/i }));
 
-      const alert = await screen.findByRole("alert");
-      expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
-      expect(scroll.mock.contexts).toContain(alert);
-    } finally {
-      // jsdom has none of its own; leave it as found.
-      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
-    }
+    const alert = await screen.findByRole("alert");
+    expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
+    expect(scroll.mock.contexts).toContain(alert);
   });
 
   it("explains why it asks for the password", async () => {

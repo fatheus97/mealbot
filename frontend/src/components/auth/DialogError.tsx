@@ -15,8 +15,7 @@ import styles from "./AccountDialog.module.css";
 export function DialogError({ message }: { message: string | null }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    // jsdom has no scrollIntoView.
-    if (message) ref.current?.scrollIntoView?.({ block: "nearest" });
+    if (message) ref.current?.scrollIntoView({ block: "nearest" });
   }, [message]);
   return (
     <div className={styles.errorSlot}>
