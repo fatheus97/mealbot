@@ -314,6 +314,7 @@ describe("Cookbook", () => {
     expect(recipe).toMatch(/top: calc\(var\(--demo-banner-h, 0px\) \+ 16px\)/);
     expect(recipe).toMatch(/align-self: flex-start/);
     expect(recipe).toMatch(/max-height: calc\(100vh - var\(--demo-banner-h, 0px\) - 32px\)/);
+    expect(recipe).toMatch(/box-sizing: border-box/);
     expect(recipe).toMatch(/overflow-y: auto/);
   });
 

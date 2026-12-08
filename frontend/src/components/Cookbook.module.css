@@ -50,6 +50,8 @@
   top: calc(var(--demo-banner-h, 0px) + 16px);
   align-self: flex-start;
   max-height: calc(100vh - var(--demo-banner-h, 0px) - 32px);
+  /* The cap is the whole pane, padding included, or it overruns the screen. */
+  box-sizing: border-box;
   overflow-y: auto;
   scroll-margin-top: calc(var(--demo-banner-h, 0px) + 16px);
 }
