@@ -1,11 +1,3 @@
 {
-  "components/DemoBanner.tsx": 1,
-  "components/ErrorBoundary.tsx": 2,
-  "components/FavoriteHeart.tsx": 2,
-  "components/FeedbackModal.tsx": 13,
-  "components/FloatingAlert.tsx": 3,
-  "components/InfoHint.tsx": 5,
-  "constants/theme.ts": 4,
-  "feedback/FeedbackWidget.tsx": 3,
-  "feedback/PickLayer.tsx": 6
+  "constants/theme.ts": 4
 }

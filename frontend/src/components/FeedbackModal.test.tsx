@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../test/test-utils";
@@ -8,6 +10,7 @@ import { untranslatedEnglishIn } from "../test/i18nAssertions";
 import * as api from "../api";
 import { captureScreen } from "../feedback/capture";
 import type { FeedbackContext } from "../types";
+import styles from "./FeedbackModal.module.css";
 
 vi.mock("../api", () => ({
   // AuthProvider calls authFetch on mount — stub it.
@@ -314,7 +317,14 @@ describe("FeedbackModal", () => {
         expect(picture).toHaveAttribute("aria-expanded", "false");
         await user.click(picture);
         expect(picture).toHaveAttribute("aria-expanded", "true");
-        expect(screen.getByAltText(/screenshot preview/i)).toHaveStyle({ maxHeight: "none" });
+        // jsdom applies no module CSS (vitest css: false): the class is what
+        // lifts the size cap, and the sheet is read for the rule itself.
+        expect(picture).toHaveClass(styles.large);
+        const css = readFileSync(
+          resolve(process.cwd(), "src/components/FeedbackModal.module.css"),
+          "utf8",
+        );
+        expect(css).toMatch(/\.large \.previewImage \{\s*max-height: none;/);
 
         await user.click(screen.getByRole("button", { name: "Send" }));
         await waitFor(() => {
