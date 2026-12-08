@@ -143,14 +143,30 @@ export function TopBar({
   // as lost. The prop stays true while the screen does, and a remount (a
   // rotation across the phone breakpoint) must not pull the focus out of a
   // field being typed in.
+  // Checked now, and again whenever something hides soon after: a question
+  // left open on Settings (ConfirmDialog, drawn on <body>) hides only in a
+  // later render, once its own MutationObserver has seen the screen go, so
+  // its Cancel still looks focused and shown at first. Waiting for its
+  // `hidden` instead of a set delay: no frame or timer is sure to come after
+  // that render.
+  // ponytail: watches for a second; a dialog that hides later than that
+  // leaves the focus on <body>, as before.
   useEffect(() => {
-    const active = document.activeElement;
-    if (
-      focusAccount &&
-      (active === null || active === document.body || active.closest("[hidden]") !== null)
-    ) {
-      accountButton.current?.focus({ preventScroll: true });
-    }
+    if (!focusAccount) return;
+    const rescue = (): void => {
+      const active = document.activeElement;
+      if (active === null || active === document.body || active.closest("[hidden]") !== null) {
+        accountButton.current?.focus({ preventScroll: true });
+      }
+    };
+    rescue();
+    const observer = new MutationObserver(rescue);
+    observer.observe(document.body, { attributes: true, attributeFilter: ["hidden"], subtree: true });
+    const stop = window.setTimeout(() => observer.disconnect(), 1000);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(stop);
+    };
   }, [focusAccount]);
   return (
     <header
