@@ -228,8 +228,11 @@ describe("MainLayout on a wide computer", () => {
   it("on a fridge or shopping URL a tab click replaces the URL with its own; elsewhere the URL stays", () => {
     window.history.replaceState(null, "", "/app/shopping");
     render(<App />);
+    const scrollTo = vi.spyOn(window, "scrollTo");
     fireEvent.click(within(panel()).getByRole("button", { name: "Fridge" }));
     expect(window.location.pathname).toBe("/app/fridge");
+    // Today stays in the middle: the page keeps its scroll.
+    expect(scrollTo).not.toHaveBeenCalled();
     expect(within(panel()).getByRole("button", { name: "Fridge" })).toHaveAttribute("aria-pressed", "true");
     // Replaced, not pushed: Back still leaves the panel URLs.
     expect(window.history.state).toBeNull();

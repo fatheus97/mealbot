@@ -120,10 +120,11 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   if (view === "account" && !settingsMounted) setSettingsMounted(true);
   // On a panel URL the tab IS the URL: a click replaces it, so a way back
   // to it (out of the fridge editor) keeps the tab the user chose. On any
-  // other screen the URL is the middle screen's and stays.
+  // other screen the URL is the middle screen's and stays. Today stays in
+  // the middle either way, so the page keeps its scroll.
   const choosePanelTab = (tab: PanelTab) => {
     setPanelTab(tab);
-    if (PANEL_VIEWS.includes(view) && view !== tab) navigate(tab, { replace: true });
+    if (PANEL_VIEWS.includes(view) && view !== tab) navigate(tab, { replace: true, scroll: false });
   };
 
   const openPlan = (plan: MealPlanResponse, summary: MealPlanSummary) => {

@@ -108,14 +108,19 @@ export function currentView(): View {
 }
 
 /** Go to a screen. Query strings are dropped: the one-shot links
- *  (`?verify_token=` and the rest) are read and stripped on load. */
-export function navigate(view: View, { replace = false }: { replace?: boolean } = {}): void {
+ *  (`?verify_token=` and the rest) are read and stripped on load. A new
+ *  screen starts at the top; `scroll: false` keeps the page where it is, for
+ *  a URL change that leaves the middle screen as it was (a right panel tab). */
+export function navigate(
+  view: View,
+  { replace = false, scroll = true }: { replace?: boolean; scroll?: boolean } = {},
+): void {
   const from = currentView();
   if (from === view && !replace) return;
   const path = pathFor(view);
   if (replace) window.history.replaceState(null, "", path);
   else window.history.pushState({ from }, "", path);
-  window.scrollTo(0, 0);
+  if (scroll) window.scrollTo(0, 0);
   traversed = false;
   notify();
 }
