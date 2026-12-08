@@ -1297,6 +1297,51 @@ describe('MealPlanner', () => {
     expect(shown).toHaveBeenLastCalledWith(99);
   });
 
+  it('on a wide computer puts the shopping list in the right panel, not under the plan, on every screen', async () => {
+    loginUser();
+    mockedAuthFetch.mockImplementation((url: string) =>
+      Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(url === '/config' ? {} : []) } as unknown as Response),
+    );
+    const node = document.createElement('div');
+    document.body.appendChild(node);
+    const plan = {
+      plan_id: 65,
+      start_date: '2026-12-14',
+      confirmed: false,
+      days: [{ meals: [{ name: 'Egg Scramble', meal_type: 'breakfast', ingredients: [], steps: [] }] }],
+      shopping_list: [{ name: 'Eggs', quantity_grams: 200 }],
+    };
+    const panel = { node, empty: <p>NO LIST</p> };
+    const user = userEvent.setup();
+    const { container, rerender } = render(<MealPlanner initialPlan={plan} panel={panel} />, { wrapper: createWrapper() });
+    // New: the draft in the middle, its list in the panel only.
+    expect(within(container).getByText('Egg Scramble')).toBeInTheDocument();
+    expect(within(container).queryByRole('checkbox', { name: /eggs/i })).toBeNull();
+    await user.click(within(node).getByRole('checkbox', { name: /eggs/i }));
+
+    // Today: the day in the middle; the panel keeps the list and its tick.
+    rerender(<MealPlanner initialPlan={plan} panel={panel} show="plan" />);
+    expect(within(node).getByRole('checkbox', { name: /eggs/i })).toBeChecked();
+    expect(within(node).queryByText('NO LIST')).toBeNull();
+    node.remove();
+  });
+
+  it('on a wide computer shows the panel its empty state when the plan has no list', () => {
+    loginUser();
+    const node = document.createElement('div');
+    document.body.appendChild(node);
+    const plan = {
+      plan_id: 66,
+      start_date: null,
+      confirmed: true,
+      days: [{ meals: [{ name: 'Egg Scramble', meal_type: 'breakfast', ingredients: [], steps: [] }] }],
+      shopping_list: [],
+    };
+    render(<MealPlanner initialPlan={plan} show="plan" panel={{ node, empty: <p>NO LIST</p> }} />, { wrapper: createWrapper() });
+    expect(within(node).getByText('NO LIST')).toBeInTheDocument();
+    node.remove();
+  });
+
   it('opens a repeated copy as a draft to confirm, not as a confirmed plan', async () => {
     // Repeat hands the planner a copy the server has not confirmed. Seeded as
     // confirmed, it showed Un-confirm for a plan with no meals to cook, and

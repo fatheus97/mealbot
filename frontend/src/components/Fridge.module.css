@@ -48,16 +48,18 @@
   gap: 4px;
 }
 
+/* Tighter than the other labels: "MNOŽSTVÍ" fits a third of the right
+   panel's 232px column only at this padding and spacing. */
 .sortOption {
   min-height: 44px;
-  padding: 0 8px;
+  padding: 0 4px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   background: transparent;
   color: var(--fg);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   cursor: pointer;
 }
@@ -178,8 +180,11 @@
   gap: 10px;
 }
 
+/* Wraps in the right panel's column, where the Czech labels do not fit
+   side by side. */
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 

@@ -7,6 +7,7 @@ import { notePlanOpened } from "../../hooks/useOpenPlan";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { useLocaleStore, DEFAULT_LOCALE } from "../../store/useLocaleStore";
 import { untranslatedEnglishIn } from "../../test/i18nAssertions";
+import { setWideViewport } from "../../test/media";
 import type { MealPlanSummary } from "../../types";
 
 vi.mock("../../api", () => ({
@@ -130,6 +131,14 @@ describe("SidebarPlans", () => {
     window.history.replaceState(null, "", "/app/fridge");
     rerender(<SidebarPlans onOpenPlan={vi.fn()} shownPlanId={2} />);
     expect(week).not.toHaveAttribute("aria-current");
+  });
+
+  it("on a wide computer still marks it under a fridge or shopping URL, which shows Today in the middle", async () => {
+    setWideViewport(true);
+    window.history.replaceState(null, "", "/app/shopping");
+    listPlans([WEEK, DONE]);
+    render(<SidebarPlans onOpenPlan={vi.fn()} shownPlanId={2} />, { wrapper: createWrapper() });
+    expect(await screen.findByRole("button", { name: /^From Dec 3/ })).toHaveAttribute("aria-current", "page");
   });
 
   it("opens a plan once, saying so on its row while it loads", async () => {

@@ -4,7 +4,7 @@ import { usePlanList } from "../../hooks/useServerState";
 import { useOpenPlan, type OnOpenPlan } from "../../hooks/useOpenPlan";
 import { usePlanNames } from "../../hooks/usePlanNames";
 import { useI18n } from "../../i18n";
-import { isActive, useView } from "../../navigation/view";
+import { isActive, useMainView } from "../../navigation/view";
 import ui from "../../theme/ui.module.css";
 import { SidebarLink } from "./Navigation";
 import styles from "./SidebarPlans.module.css";
@@ -21,7 +21,8 @@ const SHOWN = 5;
 export function SidebarPlans({ onOpenPlan, shownPlanId }: { onOpenPlan: OnOpenPlan; shownPlanId: number | null }) {
   const { t } = useI18n();
   const { userId } = useAuth();
-  const view = useView();
+  // The middle screen: on a wide computer /app/shopping shows Today there.
+  const view = useMainView();
   const headingId = useId();
   const { data: plans = [] } = usePlanList(userId);
   const names = usePlanNames();

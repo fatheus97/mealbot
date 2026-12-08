@@ -148,12 +148,14 @@
   line-height: 20px;
 }
 
+/* Equal halves, each at least its label ("Zkopírováno" in the right
+   panel), wrapping when two labels do not fit. */
 .footer {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
 .footer > button {
   flex: 1 1 0;
-  min-width: 0;
 }

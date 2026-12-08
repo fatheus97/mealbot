@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo, useCallback, useRef, useId } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef, useId, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useIsMutating, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../contexts/AuthContext.tsx";
 import { useIsMobile } from "../hooks/useIsMobile";
@@ -12,7 +13,7 @@ import { InfoHint } from "./InfoHint";
 import { Menu } from "./Menu";
 import { DateKindHint } from "./DateKindHint";
 import { useI18n } from "../i18n";
-import { cameFrom, currentView, navigate, useView } from "../navigation/view";
+import { arrivedByHistory, cameFrom, currentView, navigate, useView, type View } from "../navigation/view";
 import { isExpired } from "../utils/expiry";
 import ui from "../theme/ui.module.css";
 import styles from "./Fridge.module.css";
@@ -54,7 +55,15 @@ function formatDate(iso: string | null | undefined, fallback = "\u2014"): string
   return localeDateFormatter.format(date);
 }
 
-export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
+export function Fridge({
+  onStartRestock,
+  panel = null,
+}: {
+  onStartRestock?: () => void;
+  /** The right panel's slot on a wide computer: the list lives there, in
+   *  view beside every screen, while the editor and scan stay screens. */
+  panel?: HTMLElement | null;
+}) {
   const { t, tn } = useI18n();
   const { userId, isDemo } = useAuth();
   const isMobile = useIsMobile();
@@ -99,6 +108,9 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
   const leavingEditor = useRef(false);
   // What had the focus when the editor opened, to have it again on return.
   const editorOpener = useRef<HTMLElement | null>(null);
+  // The screen it opened from: on a wide computer the list is in the right
+  // panel, beside every screen, so the way back is not always the list's.
+  const editorFrom = useRef<View | null>(null);
   // Scan is a screen of its own too (/app/fridge/scan). The scanner stays
   // mounted under it, so a review list of paid scans survives leaving it.
   const scanning = view === "scan";
@@ -349,6 +361,7 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
 
   const openEditor = (state: { mode: "add" | "edit"; editIndex: number | null }) => {
     editorOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    editorFrom.current = view;
     leavingEditor.current = false;
     setModalState(state);
     navigate("fridgeItem");
@@ -472,18 +485,26 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
     else navigate("fridge", { replace: true });
   }, [view, modalState]);
 
-  // Back on the list, the focus goes where it was: the row or Add that opened
-  // the editor. Not under a remove dialog, which places it itself.
+  // Back on the screen the editor opened from, the focus goes where it was:
+  // the row or Add that opened it. Not under a remove dialog, which places it
+  // itself, and not on a screen the user went to instead (a sidebar link
+  // keeps the focus it was given).
   // ponytail: a save's answer reseeds the list with new row keys, which
   // remounts the rows and drops this focus to the page; keep _editId across
   // a reseed of the same rows if keyboard users need it after Save too.
-  const onList = view === "fridge";
+  // The editor closes by a step back (closeEditor, the system Back); a link
+  // out of it, even to that same screen, is a push.
   useEffect(() => {
-    if (!onList) return;
+    if (view === "fridgeItem") return;
     const opener = editorOpener.current;
     editorOpener.current = null;
-    if (opener?.isConnected && pendingRemoval === null) opener.focus();
-  }, [onList, pendingRemoval]);
+    const back = view === editorFrom.current && arrivedByHistory();
+    if (opener?.isConnected && back && pendingRemoval === null) opener.focus();
+  }, [view, pendingRemoval]);
+
+  // On a wide computer the list and its remove dialog live in the right
+  // panel's fridge slot.
+  const inPanel = (node: ReactNode) => (panel ? createPortal(node, panel) : node);
 
   // Into the scan screen, the focus goes to its way back; out of it, to Scan,
   // else it would stay on a hidden control. Never on a first mount. A way out
@@ -643,7 +664,7 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
   })();
 
   const list = (
-    <section className={styles.screen} hidden={view !== "fridge"}>
+    <section className={styles.screen} hidden={!panel && view !== "fridge"}>
       <div className={styles.head}>
         <div>
           {fridge.length > 0 && <p className={ui.eyebrow}>{tn("fridge.count", sortedGroups.length)}</p>}
@@ -746,7 +767,7 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
           needToUseEnabled={needToUseEnabled}
         />
       )}
-      {list}
+      {inPanel(list)}
       <section className={styles.scanScreen} hidden={!scanning} aria-labelledby={`${scanTitleId}`}>
         <div className={ui.subBar}>
           {isMobile && (
@@ -776,7 +797,9 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
         </FloatingAlert>
       )}
 
-      {pendingRemoval && (
+      {/* With the panel, the dialog belongs to it, not to this screen (hidden
+          then), so it shows wherever the panel does. */}
+      {pendingRemoval && inPanel(
         <ConfirmDialog
           title={pendingRemoval.kind === "group" ? t("fridge.removeGroupTitle") : t("fridge.removeItemTitle")}
           message={
@@ -817,7 +840,7 @@ export function Fridge({ onStartRestock }: { onStartRestock?: () => void }) {
               <p className={confirm.meta}>{t("fridge.wasteOptionalHint")}</p>
             </fieldset>
           )}
-        </ConfirmDialog>
+        </ConfirmDialog>,
       )}
     </>
   );

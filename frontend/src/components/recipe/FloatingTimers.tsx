@@ -1,9 +1,10 @@
 import { createPortal } from "react-dom";
 import { useCookTimers } from "../../contexts/CookTimerContext";
 import { formatClock } from "./cookMode.utils";
-import { useIsMobile } from "../../hooks/useIsMobile";
+import { useIsMobile, useIsWide } from "../../hooks/useIsMobile";
 import { useI18n } from "../../i18n";
 import { LAYOUT_MAX_WIDTH, SIDEBAR_WIDTH, TAB_BAR_HEIGHT } from "../nav/Navigation";
+import { PANEL_WIDTH } from "../nav/RightPanel";
 import styles from "./FloatingTimers.module.css";
 
 // The floating bubble: what a running timer looks like once you've left cook
@@ -57,15 +58,17 @@ function ReopenTarget({
 export function FloatingTimers() {
   const { timers, bubbleVisible, toggle, dismiss, getReopen } = useCookTimers();
   const isMobile = useIsMobile();
+  const isWide = useIsWide();
   const { t } = useI18n();
 
   if (!bubbleVisible) return null;
 
-  // The frame is centred at LAYOUT_MAX_WIDTH, so on a wide screen the sidebar
-  // starts at the side margin, not at the window edge.
+  // The frame is centred at its max width (plus the right panel on a wide
+  // computer), so the sidebar starts at the side margin, not the window edge.
+  const frame = LAYOUT_MAX_WIDTH + (isWide ? PANEL_WIDTH : 0);
   const left = isMobile
     ? "0.75rem"
-    : `calc(max(0px, (100vw - ${LAYOUT_MAX_WIDTH}px) / 2) + ${SIDEBAR_WIDTH}px + 1.5rem)`;
+    : `calc(max(0px, (100vw - ${frame}px) / 2) + ${SIDEBAR_WIDTH}px + 1.5rem)`;
 
   return createPortal(
     <div

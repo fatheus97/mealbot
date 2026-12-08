@@ -32,6 +32,32 @@ describe("isActive", () => {
 });
 
 describe("useView", () => {
+  it("listens to popstate once for all screens, so one Back renders them all in one commit", () => {
+    // A browser runs microtasks between event listeners: one listener per
+    // screen re-rendered each in a commit of its own (jsdom cannot show the
+    // timing itself, so the single listener is what is pinned here).
+    const add = vi.spyOn(window, "addEventListener");
+    const remove = vi.spyOn(window, "removeEventListener");
+    const popstate = (spy: typeof add) => spy.mock.calls.filter(([type]) => type === "popstate").length;
+    const a = renderHook(() => useView());
+    const b = renderHook(() => useView());
+    expect(popstate(add)).toBe(1);
+
+    act(() => {
+      window.history.replaceState(null, "", "/app/plans");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(a.result.current).toBe("plans");
+    expect(b.result.current).toBe("plans");
+
+    a.unmount();
+    expect(popstate(remove)).toBe(0);
+    b.unmount();
+    expect(popstate(remove)).toBe(1);
+    add.mockRestore();
+    remove.mockRestore();
+  });
+
   it("follows navigate, then the back button", () => {
     window.history.replaceState(null, "", "/app");
     const { result } = renderHook(() => useView());

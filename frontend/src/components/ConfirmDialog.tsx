@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useI18n } from "../i18n";
 import ui from "../theme/ui.module.css";
 import { DialogError } from "./DialogError";
@@ -51,20 +52,53 @@ export function ConfirmDialog({
   // question with the title, not the title alone.
   const messageId = useId();
 
-  // Focus Cancel by default — safer choice for a destructive prompt. Closed,
-  // the dialog hands the focus back to what opened it: its own buttons go
-  // with it, which would leave the keyboard on <body>. Not when something
-  // else has taken the focus meanwhile, or the opener is gone (a deleted row).
-  useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    cancelRef.current?.focus();
-    return () => {
-      const active = document.activeElement;
-      if (opener?.isConnected && (active === null || active === document.body)) opener.focus();
-    };
+  // The dialog is drawn on <body> (see the return), so it asks a marker
+  // left where the caller renders it whether the caller's screen shows.
+  // Screens stay mounted under `hidden` (App.tsx): a dialog left up over the
+  // screen Back went to would act on the one the user left, so it hides
+  // with its screen, Escape included, and comes back with it. Watched, not
+  // re-checked on a view change: the right panel's tabs and a window
+  // crossing its breakpoint hide a screen with the view unchanged.
+  const anchor = useRef<HTMLSpanElement | null>(null);
+  const [shown, setShown] = useState(false);
+  useLayoutEffect(() => {
+    const check = () => setShown(!anchor.current?.parentElement?.closest("[hidden]"));
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(document.body, { attributes: true, attributeFilter: ["hidden"], subtree: true });
+    return () => observer.disconnect();
   }, []);
 
+  // Closed, the dialog hands the focus back to what opened it: its own
+  // buttons go with it, which would leave the keyboard on <body>. Not when
+  // something else has taken the focus meanwhile, or the opener is gone (a
+  // deleted row). Taken once, as it first shows and before Cancel has it: a
+  // dialog that hid with its screen and came back must not hand it to
+  // whatever the user reached meanwhile, and one that opened hidden (from
+  // an effect, on another screen) takes it from the screen it shows on.
+  // undefined until taken; null when nothing had the focus.
+  const opener = useRef<HTMLElement | null | undefined>(undefined);
+  useEffect(
+    () => () => {
+      const el = opener.current;
+      const active = document.activeElement;
+      if (el?.isConnected && (active === null || active === document.body)) el.focus();
+    },
+    [],
+  );
+
+  // Cancel takes the focus whenever the dialog shows: the safer choice for a
+  // destructive prompt.
   useEffect(() => {
+    if (!shown) return;
+    if (opener.current === undefined) {
+      opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+    cancelRef.current?.focus();
+  }, [shown]);
+
+  useEffect(() => {
+    if (!shown) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !loading) {
         // Stop other window-level Escape listeners (e.g. ModalShell,
@@ -80,7 +114,7 @@ export function ConfirmDialog({
     // when both register on `window`, so capture is the safer guarantee.
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [onCancel, loading]);
+  }, [onCancel, loading, shown]);
 
   // Focus trap: cycle Tab/Shift+Tab within the dialog so keyboard users can't
   // reach the page underneath.
@@ -120,60 +154,69 @@ export function ConfirmDialog({
     }
   };
 
+  // On <body>, not in place: a caller may sit in an element that clips or
+  // stacks it (the right panel scrolls and is sticky). Where it shows is the
+  // marker's call, above.
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      aria-describedby={message ? messageId : undefined}
-      onKeyDown={handleDialogKeyDown}
-      style={{
-        position: "fixed",
-        inset: 0,
-        backgroundColor: "rgba(0, 0, 0, 0.45)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        zIndex: 1100,
-        padding: "1rem",
-        boxSizing: "border-box",
-      }}
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !loading) onCancel();
-      }}
-    >
-      {/* The shared panel (token surface, anchored at the top), as a column so
-          a caller's scrolling list can shrink. Busy buttons take their look
-          from the shared :disabled rule. */}
-      <div className={`${ui.dialog} ${styles.panel}`}>
-        <h3 id={titleId} className={ui.dialogTitle}>
-          {title}
-        </h3>
-        <p id={messageId} className={styles.message}>
-          {message}
-        </p>
+    <>
+      <span ref={anchor} hidden />
+      {shown && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          aria-describedby={message ? messageId : undefined}
+          onKeyDown={handleDialogKeyDown}
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(0, 0, 0, 0.45)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1100,
+            padding: "1rem",
+            boxSizing: "border-box",
+          }}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !loading) onCancel();
+          }}
+        >
+          {/* The shared panel (token surface, anchored at the top), as a column so
+              a caller's scrolling list can shrink. Busy buttons take their look
+              from the shared :disabled rule. */}
+          <div className={`${ui.dialog} ${styles.panel}`}>
+            <h3 id={titleId} className={ui.dialogTitle}>
+              {title}
+            </h3>
+            <p id={messageId} className={styles.message}>
+              {message}
+            </p>
 
-        {children}
+            {children}
 
-        <div className={ui.dialogActions}>
-          <button ref={cancelRef} type="button" onClick={onCancel} disabled={loading} className={ui.secondary}>
-            {cancelText}
-          </button>
-          <button
-            ref={confirmRef}
-            type="button"
-            onClick={onConfirm}
-            disabled={loading}
-            className={destructive ? ui.danger : ui.primary}
-          >
-            {loading ? loadingText : confirmText}
-          </button>
-        </div>
+            <div className={ui.dialogActions}>
+              <button ref={cancelRef} type="button" onClick={onCancel} disabled={loading} className={ui.secondary}>
+                {cancelText}
+              </button>
+              <button
+                ref={confirmRef}
+                type="button"
+                onClick={onConfirm}
+                disabled={loading}
+                className={destructive ? ui.danger : ui.primary}
+              >
+                {loading ? loadingText : confirmText}
+              </button>
+            </div>
 
-        {/* Under the buttons, so a failed confirm moves nothing the user is
-            about to click again. */}
-        <DialogError message={error} />
-      </div>
-    </div>
+            {/* Under the buttons, so a failed confirm moves nothing the user is
+                about to click again. */}
+            <DialogError message={error} />
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }
