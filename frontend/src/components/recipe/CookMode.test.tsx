@@ -393,7 +393,8 @@ describe('CookMode', () => {
     const side = toggle.parentElement!;
     expect(side).toHaveClass(styles.side);
     expect(side.firstElementChild).toBe(toggle);
-    expect(moduleRule('.phone .ingredientsToggle')).not.toMatch(/margin-top: auto;/);
+    // No rule may push it to the foot again, phone-scoped or not.
+    expect(sheet).not.toMatch(/ingredientsToggle \{[^}]*margin-top: auto/);
     await user.click(screen.getByRole('button', { name: /hide ingredients/i }));
     expect(document.querySelector('aside')).toBeNull();
   });
