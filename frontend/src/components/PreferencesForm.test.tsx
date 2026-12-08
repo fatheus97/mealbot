@@ -183,12 +183,7 @@ describe('PreferencesForm', () => {
       />,
     );
 
-    // Same pattern as the other boolean prefs above: nested hint text inside
-    // the label makes getByLabelText unreliable, so target by checkbox order
-    // (include_spices, show_pieces, show_nutrition, track_snacks,
-    // need_to_use_enabled).
-    const checkboxes = screen.getAllByRole('checkbox');
-    await user.click(checkboxes[4]);
+    await user.click(screen.getByRole('checkbox', { name: /enable "need to use" tracking/i }));
     await user.click(screen.getByRole('button', { name: /save/i }));
 
     expect(onSubmit).toHaveBeenCalledWith(
@@ -231,11 +226,10 @@ describe('PreferencesForm', () => {
       />,
     );
 
-    // Sixth checkbox, after include_spices / show_pieces / show_nutrition /
-    // track_snacks / need_to_use_enabled. Starts UNticked (opt-in).
-    const checkboxes = screen.getAllByRole('checkbox');
-    expect(checkboxes[5]).not.toBeChecked();
-    await user.click(checkboxes[5]);
+    // Starts UNticked (opt-in).
+    const waste = screen.getByRole('checkbox', { name: /ask where food went/i });
+    expect(waste).not.toBeChecked();
+    await user.click(waste);
     await user.click(screen.getByRole('button', { name: /save/i }));
 
     expect(onSubmit).toHaveBeenCalledWith(

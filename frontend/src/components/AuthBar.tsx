@@ -2,11 +2,9 @@ import { useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { AutoLoginAfterRegisterError, LoginFailedError } from "../contexts/authErrors";
-import { SettingsPopup } from "./SettingsPopup";
 import { ForgotPasswordModal } from "./ForgotPasswordModal";
 import { TermsConsent } from "./auth/TermsConsent";
 import { LanguageSwitcher } from "./LanguageSwitcher";
-import { InfoHint } from "./InfoHint";
 import { useI18n, type TranslationKey } from "../i18n";
 import { Trans } from "../i18n/Trans";
 
@@ -38,14 +36,14 @@ const loginStatus = (error: unknown): number =>
 export const AUTHBAR_SURFACE = "#f0f8ff";
 export const LINK_ON_AUTHBAR = "#1d4ed8"; // 6.25:1
 
+/** The login panel. Signed in, the account lives in Settings. */
 export function AuthBar() {
-  const { userId, email, login, logout, loginDemo, demoEnabled, register, registrationEnabled } = useAuth();
+  const { email, login, loginDemo, demoEnabled, register, registrationEnabled } = useAuth();
   const isMobile = useIsMobile();
   const { t } = useI18n();
   const [inputEmail, setInputEmail] = useState(email);
   const [inputPassword, setInputPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
   // The KEY, not the sentence. Storing `t(...)` output would freeze the message
   // in whatever language it was raised in: switching to Czech re-renders every
@@ -115,105 +113,72 @@ export function AuthBar() {
       {/* The switcher rides on the heading's own row rather than adding one, so
           it costs no vertical space and cannot shift the form below it. */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
-        <h2 style={{ margin: 0 }}>{userId ? t("auth.welcome") : t("auth.login")}</h2>
-        {/* The hint sits OUTSIDE LanguageSwitcher's <label>, which wraps its
-            <select>. Logged in only: it points at Settings, which a logged-out
-            visitor cannot reach yet. */}
-        {userId ? (
-          <span style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
-            <LanguageSwitcher />
-            <InfoHint label={t("lang.hintLabel")} text={t("lang.hint")} />
-          </span>
-        ) : (
-          <LanguageSwitcher />
-        )}
+        <h2 style={{ margin: 0 }}>{t("auth.login")}</h2>
+        <LanguageSwitcher />
       </div>
       <div style={{ display: "flex", gap: "0.5rem", alignItems: isMobile ? "stretch" : "center", flexDirection: isMobile ? "column" : "row", flexWrap: "wrap", marginTop: "0.75rem" }}>
-        {!userId && (
-          // A real <form> so pressing Enter in either field submits (implicit
-          // submission only works inside a form). display:contents keeps the
-          // inputs/buttons participating directly in the parent flex row, so the
-          // layout is unchanged. Sign In is the submit button; Register/Demo are
-          // type="button" so Enter (or an accidental submit) can't trigger them.
-          <form
-            onSubmit={e => { e.preventDefault(); handleLogin(); }}
-            style={{ display: "contents" }}
-          >
-            <input
-              value={inputEmail}
-              onChange={e => { setInputEmail(e.target.value); setAuthError(null); }}
-              placeholder={t("auth.email")}
-              style={{ padding: "0.5rem" }}
-            />
-            <input
-              type="password"
-              value={inputPassword}
-              onChange={e => { setInputPassword(e.target.value); setAuthError(null); }}
-              placeholder={t("auth.password")}
-              style={{ padding: "0.5rem" }}
-            />
-            <button type="submit" disabled={loading} style={{ padding: "0.5rem 1rem" }}>
-              {loading ? t("auth.busy") : t("auth.signIn")}
+        {/* A real <form> so pressing Enter in either field submits (implicit
+           submission only works inside a form). display:contents keeps the
+           inputs/buttons participating directly in the parent flex row, so the
+           layout is unchanged. Sign In is the submit button; Register/Demo are
+           type="button" so Enter (or an accidental submit) can't trigger them. */}
+        <form
+          onSubmit={e => { e.preventDefault(); handleLogin(); }}
+          style={{ display: "contents" }}
+        >
+          <input
+            value={inputEmail}
+            onChange={e => { setInputEmail(e.target.value); setAuthError(null); }}
+            placeholder={t("auth.email")}
+            style={{ padding: "0.5rem" }}
+          />
+          <input
+            type="password"
+            value={inputPassword}
+            onChange={e => { setInputPassword(e.target.value); setAuthError(null); }}
+            placeholder={t("auth.password")}
+            style={{ padding: "0.5rem" }}
+          />
+          <button type="submit" disabled={loading} style={{ padding: "0.5rem 1rem" }}>
+            {loading ? t("auth.busy") : t("auth.signIn")}
+          </button>
+          {registrationEnabled && (
+            <button
+              type="button"
+              onClick={handleRegister}
+              disabled={loading}
+              style={{ padding: "0.5rem 1rem", backgroundColor: "#2563eb", color: "white", border: "none", borderRadius: "4px" }}
+            >
+              {loading ? t("auth.busy") : t("auth.register")}
             </button>
-            {registrationEnabled && (
-              <button
-                type="button"
-                onClick={handleRegister}
-                disabled={loading}
-                style={{ padding: "0.5rem 1rem", backgroundColor: "#2563eb", color: "white", border: "none", borderRadius: "4px" }}
-              >
-                {loading ? t("auth.busy") : t("auth.register")}
-              </button>
-            )}
-            {demoEnabled && (
-              <button
-                type="button"
-                onClick={async () => {
-                  setLoading(true);
-                  setAuthError(null);
-                  try {
-                    await loginDemo();
-                  } catch {
-                    setAuthError("auth.error.demo");
-                  } finally {
-                    setLoading(false);
-                  }
-                }}
-                disabled={loading}
-                title={t("auth.demoTitle")}
-                style={{ padding: "0.5rem 1rem", backgroundColor: "#2e7d32", color: "white", border: "none", borderRadius: "4px" }}
-              >
-                {loading ? t("auth.busy") : t("auth.tryDemo")}
-              </button>
-            )}
-          </form>
-        )}
-        {userId && (
-          <div style={{ display: "flex", gap: "1rem", alignItems: "center", position: "relative", flexWrap: "wrap" }}>
-             <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>✅ {email}</span>
-             <button
-               onClick={() => setShowSettings(!showSettings)}
-               // `color: inherit` is load-bearing, not tidiness: a <button>
-               // does NOT inherit `color`, so with none set it takes the UA
-               // `buttontext` keyword — and `color-scheme: light dark` in
-               // index.css makes that WHITE under a dark OS theme. Overriding
-               // the background to `none` exposes this section's pinned #f0f8ff,
-               // so the glyph was rendering at 1.07:1.
-               style={{ background: "none", border: "none", fontSize: "1.3rem", cursor: "pointer", padding: "0.25rem", color: "inherit" }}
-               aria-label={t("auth.settings")}
-               title={t("auth.settings")}
-             >
-               ⚙️
-             </button>
-             <button onClick={logout} style={{ padding: "0.5rem 1rem", backgroundColor: "#dc2626", color: "white", border: "none", borderRadius: "4px" }}>{t("auth.logout")}</button>
-             {showSettings && <SettingsPopup onClose={() => setShowSettings(false)} />}
-          </div>
-        )}
+          )}
+          {demoEnabled && (
+            <button
+              type="button"
+              onClick={async () => {
+                setLoading(true);
+                setAuthError(null);
+                try {
+                  await loginDemo();
+                } catch {
+                  setAuthError("auth.error.demo");
+                } finally {
+                  setLoading(false);
+                }
+              }}
+              disabled={loading}
+              title={t("auth.demoTitle")}
+              style={{ padding: "0.5rem 1rem", backgroundColor: "#2e7d32", color: "white", border: "none", borderRadius: "4px" }}
+            >
+              {loading ? t("auth.busy") : t("auth.tryDemo")}
+            </button>
+          )}
+        </form>
       </div>
       {/* Only where an account can actually be created — the Register button is
           gated on the same flag, and a consent checkbox with nothing to consent
           to would just be clutter on a login form. */}
-      {!userId && registrationEnabled && (
+      {registrationEnabled && (
         <div style={{ marginTop: "0.75rem" }}>
           <TermsConsent
             checked={acceptTerms}
@@ -222,39 +187,37 @@ export function AuthBar() {
           />
         </div>
       )}
-      {!userId && authError && (
+      {authError && (
         <p role="alert" style={{ marginTop: "0.75rem", marginBottom: 0, color: "#b91c1c", fontSize: "0.85rem" }}>
           {/* supportEmail passed unconditionally — interpolate() leaves the
               messages that have no such placeholder untouched. */}
           {t(authError, { supportEmail: SUPPORT_EMAIL })}
         </p>
       )}
-      {!userId && (
-        <p style={{ marginTop: "0.75rem", marginBottom: 0, fontSize: "0.85rem" }}>
-          <button
-            type="button"
-            onClick={() => setShowForgot(true)}
-            style={{
-              background: "none",
-              border: "none",
-              padding: 0,
-              color: LINK_ON_AUTHBAR,
-              cursor: "pointer",
-              fontSize: "0.85rem",
-              textDecoration: "underline",
-            }}
-          >
-            {t("auth.forgotPassword")}
-          </button>
-        </p>
-      )}
+      <p style={{ marginTop: "0.75rem", marginBottom: 0, fontSize: "0.85rem" }}>
+        <button
+          type="button"
+          onClick={() => setShowForgot(true)}
+          style={{
+            background: "none",
+            border: "none",
+            padding: 0,
+            color: LINK_ON_AUTHBAR,
+            cursor: "pointer",
+            fontSize: "0.85rem",
+            textDecoration: "underline",
+          }}
+        >
+          {t("auth.forgotPassword")}
+        </button>
+      </p>
       {showForgot && (
         <ForgotPasswordModal
           onClose={() => setShowForgot(false)}
           initialEmail={inputEmail}
         />
       )}
-      {!userId && registrationEnabled === false && (
+      {registrationEnabled === false && (
         <p style={{ marginTop: "0.75rem", fontSize: "0.85rem", color: "#555" }}>
           <Trans
             k="auth.closedAlpha"

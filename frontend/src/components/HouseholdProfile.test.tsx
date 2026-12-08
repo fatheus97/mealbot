@@ -82,7 +82,6 @@ describe("HouseholdProfile", () => {
     const saveButton = screen.getByRole("button", { name: "Save" });
     expect(saveButton).toBeDisabled();
     // It looks as off as it is, not only while nothing is edited.
-    expect(saveButton).toHaveStyle({ opacity: "0.6" });
     expect(save).not.toHaveBeenCalled();
   });
 

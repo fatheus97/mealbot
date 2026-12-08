@@ -41,12 +41,34 @@ export function pathFor(view: View): string {
   return PATHS[view];
 }
 
+/** The sections of Settings, each at `/app/settings/<section>`, in the order
+ *  both devices list them (boards P-Settings and D-Settings). */
+export const SETTINGS_SECTIONS = [
+  "preferences",
+  "pantry",
+  "household",
+  "health",
+  "account",
+  "data",
+  "feedback",
+  "language",
+] as const;
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+
 /** Any path that is not a known screen (`/app`, `/app.html`, a stale link)
- *  is Today, so an old bookmark still opens the app. */
+ *  is Today, so an old bookmark still opens the app. Anything under
+ *  `/app/settings/` is Settings, an unknown section its index. */
 export function viewFromPath(pathname: string): View {
   const path = pathname.replace(/\/+$/, "");
+  if (path.startsWith(`${PATHS.account}/`)) return "account";
   const hit = (Object.keys(PATHS) as View[]).find((view) => PATHS[view] === path);
   return hit ?? "today";
+}
+
+function sectionFromPath(pathname: string): SettingsSection | null {
+  const path = pathname.replace(/\/+$/, "");
+  const rest = path.startsWith(`${PATHS.account}/`) ? path.slice(PATHS.account.length + 1) : "";
+  return (SETTINGS_SECTIONS as readonly string[]).includes(rest) ? (rest as SettingsSection) : null;
 }
 
 const listeners = new Set<() => void>();
@@ -80,6 +102,24 @@ export function navigate(view: View, { replace = false }: { replace?: boolean } 
   else window.history.pushState({ from }, "", path);
   if (!OVERLAYS.includes(view)) window.scrollTo(0, 0);
   for (const listener of listeners) listener();
+}
+
+/** Open a section of Settings, or its index with null. A phone pushes, so the
+ *  back button returns to the index; the desktop's section nav replaces, and
+ *  keeps the entry's state, so Back still leaves Settings for where it came
+ *  from instead of stepping through every section clicked. */
+export function openSettings(section: SettingsSection | null, { replace = false }: { replace?: boolean } = {}): void {
+  const path = section ? `${PATHS.account}/${section}` : PATHS.account;
+  if (window.location.pathname.replace(/\/+$/, "") === path) return;
+  if (replace) window.history.replaceState(window.history.state, "", path);
+  else window.history.pushState({ from: currentView() }, "", path);
+  window.scrollTo(0, 0);
+  for (const listener of listeners) listener();
+}
+
+/** The section of Settings in the URL, or null (its index, or not Settings). */
+export function useSettingsSection(): SettingsSection | null {
+  return useSyncExternalStore(subscribe, () => sectionFromPath(window.location.pathname), () => null);
 }
 
 /** The screen this history entry was pushed from, or null when the app did
