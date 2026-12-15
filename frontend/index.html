@@ -52,18 +52,28 @@
          /og.png is generated from ../og-card.svg — edit the SVG, never the PNG,
          then regenerate (from the repo root):
 
-           docker run --rm -v "$PWD/frontend:/w" -w /w node:26.4.0 bash -c \
-             "apt-get update -qq && apt-get install -y -qq fonts-dejavu-core \
-              && npm i --no-save sharp \
+           docker run --rm -v "$PWD/frontend:/w" node:26.4.0 bash -c \
+             "apt-get update -qq \
+              && apt-get install -y -qq fontconfig python3-fonttools python3-brotli \
+              && cd /tmp && npm i --no-save sharp @fontsource-variable/archivo@5.3.1 \
+              && mkdir -p /usr/share/fonts/archivo \
+              && python3 -m fontTools.ttLib.woff2 decompress \
+                   -o /usr/share/fonts/archivo/archivo.ttf \
+                   node_modules/@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2 \
+              && fc-cache -f \
               && node -e \"const s=require('sharp'),f=require('fs'); \
-                 s(f.readFileSync('og-card.svg'),{density:144}) \
+                 s(f.readFileSync('/w/og-card.svg'),{density:144}) \
                   .resize(1200,630).png({compressionLevel:9}) \
-                  .toFile('public/og.png')\""
+                  .toFile('/w/public/og.png')\""
 
-         The font package is not optional — without it libvips substitutes
-         whatever it can find and the card renders in the wrong typeface, or
-         with missing glyphs, and nothing errors. Read the PNG back after
-         regenerating.
+         The card is set in Archivo, the brand font, taken from the same
+         package the page loads (keep the version in step with package.json).
+         Two traps, both silent: sharp's own libvips cannot read WOFF2, so the
+         font is unpacked to TTF first; and the file names its family
+         "Archivo SemiBold" (a quirk of the package's subset), which is why the
+         SVG asks for "Archivo, Archivo SemiBold". Get either wrong and libvips
+         falls back to DejaVu, wider, so the headline runs off the card, and
+         nothing errors. Read the PNG back after regenerating.
 
          /cs uses this same image deliberately: one asset, English wordmark and
          claim. A Czech card is a cheap follow-up if the Czech page ever carries
