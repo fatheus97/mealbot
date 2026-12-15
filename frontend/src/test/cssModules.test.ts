@@ -213,14 +213,16 @@ describe("the global sheet never outranks a module class", () => {
       .x, input[type="number"] { background: var(--surface); color: var(--fg); }
       :focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; box-shadow: 0 0 0 2px var(--bg); }
       :focus-visible { outline: 2px solid var(--fg); color: var(--fg); }
+      :focus-visible { outline: 2px solid var(--fg); box-shadow: inset 0 0 0 99px var(--fg); }
       button:focus-visible { outline-color: var(--fg); }
     `;
-    // The bare ring is allowed; a ring that also colours text, or one scoped
-    // to an element, is not.
+    // The bare ring is allowed; a ring that also colours text, repaints the
+    // ground with an inset shadow, or is scoped to an element, is not.
     expect(globalRulesOutrankingClasses(css, "g.css").map((f) => f.replace(/^g\.css:\d+ /, ""))).toEqual([
       "button:hover",
       ".x",
       'input[type="number"]',
+      ":focus-visible",
       ":focus-visible",
       "button:focus-visible",
     ]);
@@ -247,7 +249,8 @@ describe("the focus ring", () => {
 
   it("draws the same two layers inside a control its parent clips", () => {
     expect(decls(readFileSync(resolve(src, "theme/ui.module.css"), "utf-8"), ".focusInside:focus-visible")).toEqual({
-      // Band at the edge (0 to 2px in), ring right inside it (2 to 4px in).
+      // On a borderless control: band at the edge (0 to 2px in), ring right
+      // inside it (2 to 4px in). A border narrows the band by its width.
       "outline-offset": "-4px",
       "box-shadow": "inset 0 0 0 2px var(--bg)",
     });

@@ -103,9 +103,10 @@ suite, the ratchet, the full Vitest run and a dark and light browser pass.
 12. **Clean-up**: remove `PAGE_TEXT` and `usePrefersDark`, the ratchet at zero,
     and a token focus ring again (two layers, e.g. `outline` in `--fg` over a
     `box-shadow` in `--bg`), which only works once no surface pins white. Until
-    then focus was the browser's ring (#679); step 12d drew the token ring. Skip links to the screen and to
-    the right panel too: on a wide computer the panel follows `<main>` in the
-    tab order, 10 to 30 stops in, and the sidebar has no Fridge link there.
+    then focus was the browser's ring (#679); step 12d drew the token ring.
+    Skip links to the screen and to the right panel too: on a wide computer
+    the panel follows `<main>` in the tab order, 10 to 30 stops in, and the
+    sidebar has no Fridge link there.
 
 Then the ten new behaviours, one PR each, in the Q58 order: drafts in the plans
 list and calendar, fridge units, saved shopping ticks, optional onboarding

@@ -322,8 +322,9 @@ const GLOBAL_COLOR_PROP = /^(color|background(-color)?|border(-[a-z]+)*|outline(
  * nothing, and `:root` styles <html>, which no module class sits on.
  *
  * One exception: the focus ring, a bare `:focus-visible` that sets only
- * outline and box-shadow. Both paint outside the control, so no checked pair
- * changes under it.
+ * outline and an outer box-shadow. Both paint outside the control, so no
+ * checked pair changes under it; an inset shadow could repaint the ground
+ * under the text, so it does not count.
  */
 export function globalRulesOutrankingClasses(css: string, file: string): string[] {
   const root = postcss.parse(css, { from: file });
@@ -333,7 +334,10 @@ export function globalRulesOutrankingClasses(css: string, file: string): string[
     const ring =
       rule.selectors.length === 1 &&
       rule.selectors[0] === ":focus-visible" &&
-      ownDecls(rule).every((d) => /^(outline(-[a-z]+)?|box-shadow)$/.test(d.prop.toLowerCase()));
+      ownDecls(rule).every((d) => {
+        const prop = d.prop.toLowerCase();
+        return /^outline(-[a-z]+)?$/.test(prop) || (prop === "box-shadow" && !/\binset\b/i.test(d.value));
+      });
     if (ring) continue;
     for (const selector of rule.selectors) {
       const rest = selector.replace(/:where\([^)]*\)/g, "").replace(/::[\w-]+/g, "").replace(/^:root$/, "");
