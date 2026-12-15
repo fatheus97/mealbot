@@ -130,6 +130,27 @@ class FunnelStatsResponse(BaseModel):
     by_source: list[FunnelBySource]
 
 
+class AdMoneyRow(BaseModel):
+    """One ad (its utm_content tag), judged on money (Q62). The money columns
+    cover only `judged` signups, those older than the window, and only what
+    happened inside their first `window_days`. EUR, payments as charged."""
+
+    ad: str
+    access_requests: int
+    signups: int
+    trials: int
+    judged: int
+    paid_eur: float
+    refunded_eur: float
+    ai_cost_eur: float
+    net_eur: float
+
+
+class AdMoneyResponse(BaseModel):
+    window_days: int
+    ads: list[AdMoneyRow]
+
+
 # --- Revenue & VAT (subscription sales ledger) ---
 
 

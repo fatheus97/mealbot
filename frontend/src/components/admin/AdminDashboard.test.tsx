@@ -22,6 +22,7 @@ vi.mock("../../api", () => ({
   fetchAdminActivity: vi.fn(),
   fetchAdminRevenue: vi.fn(),
   fetchAdminFunnel: vi.fn(),
+  fetchAdminAds: vi.fn(),
 }));
 
 const OVERVIEW: OverviewStats = {
@@ -110,6 +111,7 @@ beforeEach(() => {
   vi.mocked(api.fetchAdminActivity).mockResolvedValue(ACTIVITY);
   vi.mocked(api.fetchAdminRevenue).mockResolvedValue(REVENUE);
   vi.mocked(api.fetchAdminFunnel).mockResolvedValue(FUNNEL);
+  vi.mocked(api.fetchAdminAds).mockResolvedValue({ window_days: 60, ads: [] });
 });
 
 describe("AdminDashboard", () => {
