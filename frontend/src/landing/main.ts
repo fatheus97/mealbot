@@ -6,6 +6,8 @@
 // static HTML and works with JS disabled (landing on the SPA's own AuthBar).
 // Everything below only *intercepts* those clicks to offer the nicer in-page
 // flow — it never creates the only path to a feature.
+// The brand font, self-hosted like the app's (the page's --font names it).
+import "@fontsource-variable/archivo";
 import {
   applyConfig,
   applyRegistrationCopy,
