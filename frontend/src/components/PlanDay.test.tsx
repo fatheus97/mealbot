@@ -101,6 +101,8 @@ describe("PlanDay on a desktop", () => {
     expect(tabs.map((tab) => tab.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
     // The tick is decoration; the name says it.
     expect(tabs[1]).toHaveAccessibleName("Hot dinner, Cooked");
+    // The tab strip clips its corners, so the focus ring goes inside each tab.
+    for (const tab of tabs) expect(tab).toHaveClass(ui.focusInside);
 
     await user.click(tabs[1]);
     expect(recipe("Curry")).toBeVisible();

@@ -24,7 +24,7 @@
   cursor: text;
 }
 
-/* No outline override: the frame never shows focus, so the browser ring on
+/* No outline override: the frame never shows focus, so the focus ring on
    this field is the only keyboard focus indicator. */
 .input {
   flex: 1 1 8rem;

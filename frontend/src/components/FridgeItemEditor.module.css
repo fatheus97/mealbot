@@ -83,6 +83,7 @@
 .kind:has(:focus-visible) {
   outline: 2px solid var(--fg);
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--bg);
 }
 
 /* Two lines reserved, so the switch and Save never jump when it fills.

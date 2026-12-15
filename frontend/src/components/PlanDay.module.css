@@ -96,7 +96,9 @@
   color: var(--fg-muted);
 }
 
-/* Meal tabs: a segmented control, the selected one in ink. */
+/* Meal tabs: a segmented control, the selected one in ink. Its overflow
+   clips a focus ring drawn outside a tab, so the tabs draw it inside
+   (ui.focusInside). */
 .tabs {
   display: flex;
   border: 1px solid var(--line-strong);
@@ -118,12 +120,6 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   cursor: pointer;
-}
-
-/* .tabs clips its corners, which would clip the browser's focus ring too:
-   draw it inside the tab. */
-.tab:focus-visible {
-  outline-offset: -4px;
 }
 
 .tab + .tab {
