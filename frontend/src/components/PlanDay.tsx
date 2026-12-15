@@ -85,7 +85,7 @@ export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu
           type="button"
           aria-pressed={i === meal}
           onClick={() => setMeal(i)}
-          className={styles.tab}
+          className={`${styles.tab} ${ui.focusInside}`}
         >
           {mealTypeLabel(m.meal_type, m.meal_type_label)}
           {isCooked(day, i) && (

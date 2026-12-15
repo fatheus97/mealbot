@@ -11,6 +11,9 @@ import {
   scanModule,
   unreadModuleImports,
 } from "./cssModules";
+import postcss from "postcss";
+import { COLOR_KEYS, colorValue } from "../theme/tokens";
+import { contrastRatio } from "./contrast";
 
 const src = resolve(process.cwd(), "src");
 
@@ -208,12 +211,62 @@ describe("the global sheet never outranks a module class", () => {
       a:hover { text-decoration: underline; }
       button:hover { border-color: var(--line-strong); }
       .x, input[type="number"] { background: var(--surface); color: var(--fg); }
+      :focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; box-shadow: 0 0 0 2px var(--bg); }
+      :focus-visible { outline: 2px solid var(--fg); color: var(--fg); }
+      :focus-visible { outline: 2px solid var(--fg); box-shadow: inset 0 0 0 99px var(--fg); }
+      button:focus-visible { outline-color: var(--fg); }
     `;
+    // The bare ring is allowed; a ring that also colours text, repaints the
+    // ground with an inset shadow, or is scoped to an element, is not.
     expect(globalRulesOutrankingClasses(css, "g.css").map((f) => f.replace(/^g\.css:\d+ /, ""))).toEqual([
       "button:hover",
       ".x",
       'input[type="number"]',
+      ":focus-visible",
+      ":focus-visible",
+      "button:focus-visible",
     ]);
+  });
+});
+
+describe("the focus ring", () => {
+  const decls = (css: string, selector: string): Record<string, string> => {
+    const out: Record<string, string> = {};
+    postcss.parse(css).walkRules((rule) => {
+      if (rule.selector === selector) rule.walkDecls((d) => void (out[d.prop] = d.value));
+    });
+    return out;
+  };
+
+  it("is drawn in two layers: the ink ring, and the page colour in the gap under it", () => {
+    expect(decls(readFileSync(resolve(src, "index.css"), "utf-8"), ":focus-visible")).toEqual({
+      outline: "2px solid var(--fg)",
+      // The band's spread equals the offset, so it fills the gap exactly.
+      "outline-offset": "2px",
+      "box-shadow": "0 0 0 2px var(--bg)",
+    });
+  });
+
+  it("draws the same two layers inside a control its parent clips", () => {
+    expect(decls(readFileSync(resolve(src, "theme/ui.module.css"), "utf-8"), ".focusInside:focus-visible")).toEqual({
+      // On a borderless control: band at the edge (0 to 2px in), ring right
+      // inside it (2 to 4px in). A border narrows the band by its width.
+      "outline-offset": "-4px",
+      "box-shadow": "inset 0 0 0 2px var(--bg)",
+    });
+  });
+
+  it.each(["light", "dark"] as const)("shows on every token ground in %s", (scheme) => {
+    const ring = colorValue(scheme, "fg");
+    const band = colorValue(scheme, "bg");
+    // Ring against band, then one of the two against whatever is around it
+    // (WCAG 1.4.11, 3:1 for a focus indicator).
+    expect(contrastRatio(ring, band)).toBeGreaterThanOrEqual(3);
+    const lost = COLOR_KEYS.filter((key) => {
+      const ground = colorValue(scheme, key);
+      return Math.max(contrastRatio(ring, ground), contrastRatio(band, ground)) < 3;
+    });
+    expect(lost).toEqual([]);
   });
 });
 
