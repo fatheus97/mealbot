@@ -20,6 +20,8 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Mealbot reads nothing from Health. It only adds the meals you mark as cooked.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Mealbot adds the meals you mark as cooked to Health: energy, protein, fat and carbohydrate for one serving.</string>
 	<key>LSRequiresIPhoneOS</key>

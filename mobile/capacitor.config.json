@@ -6,6 +6,7 @@
     "url": "https://trymealbot.com/app"
   },
   "ios": {
+    "contentInset": "always",
     "webContentsDebuggingEnabled": true
   }
 }
