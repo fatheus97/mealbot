@@ -34,6 +34,8 @@ from app.models.admin_schemas import (
     AdminUserListResponse,
     AdminUserRead,
     AdminUserUpdate,
+    AdMoneyResponse,
+    AdMoneyRow,
     FunnelBySource,
     FunnelStage,
     FunnelStatsResponse,
@@ -84,6 +86,7 @@ from app.services import (
     stripe_service,
 )
 from app.services.access_request import count_pending, emails_with_accounts
+from app.services.ad_money import ad_money_report
 from app.services.admin_audit import record_admin_action
 from app.services.fridge_service import lock_kitchen
 from app.services.health_consent import forget_before_delete
@@ -391,6 +394,35 @@ async def stats_funnel(
     ]
     return FunnelStatsResponse(stages=stages, by_source=by_source)
 
+
+
+@router.get("/stats/ads", response_model=AdMoneyResponse)
+async def stats_ads(
+    window_days: int = Query(default=60, ge=1, le=365),
+    session: AsyncSession = Depends(get_session),
+) -> AdMoneyResponse:
+    """Per-ad money (owner, Q62): for each ad tag (``utm_content``), the access
+    requests and signups it brought, the trials they opened and, for signups
+    older than ``window_days``, payments minus refunds minus their AI cost
+    inside that window. See app.services.ad_money."""
+    rows = await ad_money_report(session, window_days=window_days)
+    return AdMoneyResponse(
+        window_days=window_days,
+        ads=[
+            AdMoneyRow(
+                ad=r.ad,
+                access_requests=r.access_requests,
+                signups=r.signups,
+                trials=r.trials,
+                judged=r.judged,
+                paid_eur=r.paid_cents / 100,
+                refunded_eur=r.refunded_cents / 100,
+                ai_cost_eur=round(r.ai_cost_eur, 4),
+                net_eur=round(r.net_eur, 4),
+            )
+            for r in rows
+        ],
+    )
 
 @router.get("/stats/usage", response_model=UsageStatsResponse)
 async def stats_usage(

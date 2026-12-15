@@ -10,6 +10,7 @@ import { InvitePanel } from "./InvitePanel";
 import { FeedbackPanel } from "./FeedbackPanel";
 import { NoticePanel } from "./NoticePanel";
 import { FunnelPanel } from "./FunnelPanel";
+import { AdMoneyPanel } from "./AdMoneyPanel";
 import { Tabs } from "./Tabs";
 import { tabButtonId, tabPanelId, type TabDef } from "./tabIds";
 import {
@@ -22,6 +23,7 @@ import {
 import {
   fetchAdminActivity,
   fetchAdminFunnel,
+  fetchAdminAds,
   fetchAdminOverview,
   fetchAdminRevenue,
   fetchAdminUsage,
@@ -170,6 +172,11 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
     queryFn: fetchAdminFunnel,
     enabled: isAdmin,
   });
+  const ads = useQuery({
+    queryKey: ["admin", "ads"],
+    queryFn: fetchAdminAds,
+    enabled: isAdmin,
+  });
 
   const backButton = (
     <button
@@ -304,6 +311,20 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
               >
                 <QueryState isLoading={funnel.isLoading} error={funnel.error}>
                   {funnel.data && <FunnelPanel stats={funnel.data} />}
+                </QueryState>
+              </Section>
+
+              <Section
+                title="Money per ad"
+                hint={
+                  <InfoHint
+                    label="About money per ad"
+                    text="One row per ad tag (utm_content). Requests, signups and trials count everyone the ad brought. Paid, refunded, AI cost and net cover only signups older than 60 days (Judged), and only their first 60 days, so a new ad is never read as a loss. Same users as the funnel. Divide by the ad's spend in Meta for money per euro."
+                  />
+                }
+              >
+                <QueryState isLoading={ads.isLoading} error={ads.error}>
+                  {ads.data && <AdMoneyPanel stats={ads.data} />}
                 </QueryState>
               </Section>
           </>

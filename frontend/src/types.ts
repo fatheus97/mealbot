@@ -754,6 +754,24 @@ export interface FunnelStatsResponse {
   by_source: FunnelBySource[];
 }
 
+// GET /admin/stats/ads (backend AdMoneyRow): one ad tag, judged on money.
+export interface AdMoneyRow {
+  ad: string;
+  access_requests: number;
+  signups: number;
+  trials: number;
+  judged: number;
+  paid_eur: number;
+  refunded_eur: number;
+  ai_cost_eur: number;
+  net_eur: number;
+}
+
+export interface AdMoneyResponse {
+  window_days: number;
+  ads: AdMoneyRow[];
+}
+
 // --- Revenue & VAT (mirror backend admin_schemas RevenueStats) ---
 
 export interface ThresholdProgress {

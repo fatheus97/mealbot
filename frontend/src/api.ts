@@ -25,6 +25,7 @@ import type {
   FeedbackStatusFilter,
   FeedbackSubmitResponse,
   FunnelStatsResponse,
+  AdMoneyResponse,
   FavoriteRecipeRequest,
   InviteCreateRequest,
   InviteCreateResponse,
@@ -520,6 +521,12 @@ export async function fetchAdminRevenue(): Promise<RevenueStats> {
 export async function fetchAdminFunnel(): Promise<FunnelStatsResponse> {
   const res = await authFetch("/admin/stats/funnel");
   if (!res.ok) throw new Error(`Admin funnel failed: ${res.status}`);
+  return res.json();
+}
+
+export async function fetchAdminAds(): Promise<AdMoneyResponse> {
+  const res = await authFetch("/admin/stats/ads");
+  if (!res.ok) throw new Error(`Admin ads failed: ${res.status}`);
   return res.json();
 }
 
