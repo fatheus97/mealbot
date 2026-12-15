@@ -57,10 +57,11 @@ describe("brand page rendering", () => {
     expect(cssVarName("bg")).toBe("--bg");
   });
 
-  it("sets one custom property per colour plus font and radius, from the theme asked for", () => {
+  it("sets one custom property per colour plus scrim, font and radius, from the theme asked for", () => {
     const vars = cssVars("dark");
-    expect(Object.keys(vars)).toHaveLength(COLOR_KEYS.length + 2);
+    expect(Object.keys(vars)).toHaveLength(COLOR_KEYS.length + 3);
     expect(vars["--primary"]).toBe(tokens.color.dark.primary.value);
+    expect(vars["--scrim"]).toBe(tokens.scrim.dark);
     expect(vars["--radius"]).toBe("4px");
     expect(vars["--font"]).toContain("'Archivo Variable'");
 

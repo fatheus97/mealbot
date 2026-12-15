@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import tokens from "../../public/brand/tokens.json";
-import { COLOR_KEYS, T, cssVarName, cssVars, installTheme } from "./tokens";
+import { COLOR_KEYS, SCRIM, T, cssVarName, cssVars, installTheme } from "./tokens";
 import { stripComments } from "../test/contrast";
 import { setColorScheme } from "../test/media";
 
@@ -27,7 +27,21 @@ describe("theme tokens", () => {
         expect(vars[cssVarName(key)]).toBe(tokens.color[scheme][key].value);
       }
       expect(vars["--radius"]).toBe(`${tokens.radius.value}px`);
+      expect(vars["--scrim"]).toBe(tokens.scrim[scheme]);
       expect(vars["--font"]).toContain(tokens.font.family);
+    }
+  });
+
+  it("dims behind a dialog with see-through ink, not a colour token", () => {
+    expect(SCRIM).toBe("var(--scrim)");
+    expect(COLOR_KEYS).not.toContain("scrim");
+    for (const scheme of ["light", "dark"] as const) {
+      const m = /^rgba\(\d+, \d+, \d+, (0\.\d+)\)$/.exec(tokens.scrim[scheme]);
+      expect(m, tokens.scrim[scheme]).not.toBeNull();
+      // Dark enough to set the dialog apart, light enough to show the
+      // screen it came from.
+      expect(Number(m?.[1])).toBeGreaterThanOrEqual(0.4);
+      expect(Number(m?.[1])).toBeLessThanOrEqual(0.7);
     }
   });
 

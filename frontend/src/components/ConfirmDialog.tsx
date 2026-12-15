@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "../i18n";
+import { SCRIM } from "../theme/tokens";
 import ui from "../theme/ui.module.css";
 import { DialogError } from "./DialogError";
 import styles from "./ConfirmDialog.module.css";
@@ -173,7 +174,7 @@ export function ConfirmDialog({
           style={{
             position: "fixed",
             inset: 0,
-            backgroundColor: "rgba(0, 0, 0, 0.45)",
+            backgroundColor: SCRIM,
             // An inline display would beat the hidden attribute's own.
             display: shown ? "flex" : "none",
             alignItems: "center",
