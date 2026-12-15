@@ -395,7 +395,6 @@ async def stats_funnel(
     return FunnelStatsResponse(stages=stages, by_source=by_source)
 
 
-
 @router.get("/stats/ads", response_model=AdMoneyResponse)
 async def stats_ads(
     window_days: int = Query(default=60, ge=1, le=365),
@@ -423,6 +422,7 @@ async def stats_ads(
             for r in rows
         ],
     )
+
 
 @router.get("/stats/usage", response_model=UsageStatsResponse)
 async def stats_usage(
