@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { navigate } from "./navigation/view";
 import { setMobileViewport, setWideViewport } from "./test/media";
 import type { ReactNode } from "react";
-import userEvent from "@testing-library/user-event";
 
 // Control the auth state directly (no full provider); reassigned per test.
 let mockAuth: {
