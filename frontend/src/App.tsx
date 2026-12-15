@@ -38,6 +38,7 @@ import {
 } from "./components/nav/Navigation";
 import { SidebarPlans } from "./components/nav/SidebarPlans";
 import { PANEL_WIDTH, RightPanel, type PanelTab } from "./components/nav/RightPanel";
+import { SCREEN_ID, SkipLinks } from "./components/nav/SkipLinks";
 import { notePlanOpened } from "./hooks/useOpenPlan";
 import { navigate, PANEL_VIEWS, useMainView, useView, type View } from "./navigation/view";
 import { T } from "./theme/tokens";
@@ -216,6 +217,9 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   // slot and remount every screen, losing a generation in flight. A full
   // screen leaves the sidebar's slot empty (false), so <main> keeps it too.
   const fullScreen = !isMobile && FULL_SCREENS.includes(view);
+  // The panel link only while the panel takes the focus: not hidden by a
+  // full screen, not inert under the fridge editor.
+  const panelReachable = isWide && !fullScreen && view !== "fridgeItem";
   return (
     <div
       style={
@@ -232,6 +236,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
             }
       }
     >
+      <SkipLinks panel={panelReachable} />
       {isMobile ? (
         !SUB_SCREENS.includes(view) && (
           <TopBar view={view} onOpenAdmin={onOpenAdmin} focusAccount={leftView === "account"} />
@@ -247,6 +252,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
         )
       )}
       <main
+        id={SCREEN_ID}
         style={
           isMobile
             ? undefined

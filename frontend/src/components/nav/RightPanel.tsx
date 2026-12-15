@@ -1,6 +1,7 @@
 import { useI18n } from "../../i18n";
 import type { TranslationKey } from "../../i18n";
 import styles from "./RightPanel.module.css";
+import { PANEL_ID } from "./SkipLinks";
 
 /** The right panel's column on a wide computer (board D, "right 280"). */
 export const PANEL_WIDTH = 280;
@@ -40,7 +41,7 @@ export function RightPanel({
 }) {
   const { t } = useI18n();
   return (
-    <aside aria-label={t("nav.panel")} className={styles.panel} hidden={hidden} inert={inert}>
+    <aside id={PANEL_ID} aria-label={t("nav.panel")} className={styles.panel} hidden={hidden} inert={inert}>
       <div className={styles.tabs}>
         {TABS.map((item) => (
           <button
