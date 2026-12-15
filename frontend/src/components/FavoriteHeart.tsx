@@ -10,22 +10,22 @@ interface FavoriteHeartProps {
   size?: number;
 }
 
-/**
- * Ink when saved, muted when not: both hold 3:1 on the token ground and card
- * in both schemes. This is an icon-only control, so its glyph IS the component
- * and WCAG 1.4.11 wants 3:1. The star it replaced first shipped at 1.41:1 and
- * 2.06:1, which is why test/contrast.test.ts grades both tokens, and
- * FavoriteHeart.test.tsx pins which state paints which.
- */
-
 // The heart, drawn rather than typed: "♥" renders as a colour emoji on some
 // platforms, which ignores CSS colour and would lose the filled/outline pair
 // that carries the state.
 export const HEART_PATH =
   "M12 20.5s-7.5-4.6-9.6-9.2C1 8.1 2.9 4.5 6.4 4.5c2.1 0 3.9 1.2 5.6 3.3 1.7-2.1 3.5-3.3 5.6-3.3 3.5 0 5.4 3.6 4 6.8-2.1 4.6-9.6 9.2-9.6 9.2z";
 
-// Cookbook membership toggle. Replaces the ★ star, which read as a rating (the
-// reason the legacy 1-5 star rating was dropped in favour of this single bit).
+/**
+ * Cookbook membership toggle. Replaces the ★ star, which read as a rating (the
+ * reason the legacy 1-5 star rating was dropped in favour of this single bit).
+ *
+ * Ink when saved, muted when not: both hold 3:1 on the token ground and card
+ * in both schemes. This is an icon-only control, so its glyph IS the component
+ * and WCAG 1.4.11 wants 3:1. The star it replaced first shipped at 1.41:1 and
+ * 2.06:1, which is why test/contrast.test.ts grades both tokens, and
+ * FavoriteHeart.test.tsx pins which state paints which.
+ */
 export function FavoriteHeart({
   isFavorite,
   onToggle,

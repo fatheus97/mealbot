@@ -33,14 +33,14 @@
  * own light background, where the colour is right. All of them would fail and
  * the guard would be switched off within a week.
  *
- * So the foreground-only colours that genuinely sit on the ADAPTIVE page
- * background are named as constants (constants/theme.ts) and checked against
- * both surfaces via {@link THEME}. Same trade as the section above: a constant
- * does not have to be on screen — or on a known parent — to be checked.
+ * The new look closes that gap by construction: a colour that sits on the
+ * page is a token (`T.key` inline, `var(--key)` in a CSS Module), which
+ * switches with the ground, and the hex ratchet (hexRatchet.test.ts) keeps
+ * a fixed colour from coming back. {@link THEME} is the ground those tokens
+ * are measured against.
  */
 
-import type { ThemeName } from "../constants/theme";
-import { COLOR_KEYS, colorValue, type ColorKey } from "../theme/tokens";
+import { COLOR_KEYS, colorValue, type ColorKey, type Scheme } from "../theme/tokens";
 
 /** `#rrggbb` → `[r, g, b]` (0-255). Throws on anything else, so a typo or an
  *  `rgba()`/named colour fails loudly instead of silently scoring as black. */
@@ -85,28 +85,14 @@ export function blend(fg: string, alpha: number, bg: string): string {
  * the `bg` and `fg` tokens, which `:root` reads as `var(--bg)` / `var(--fg)`
  * (pinned against the stylesheet by contrast.test.ts). Both are opaque.
  */
-const surface = (scheme: ThemeName) => ({
+const surface = (scheme: Scheme) => ({
   bg: colorValue(scheme, "bg").toLowerCase(),
   fg: colorValue(scheme, "fg").toLowerCase(),
-  fgAlpha: 1,
 });
 export const THEME = {
   light: surface("light"),
   dark: surface("dark"),
-} satisfies Record<ThemeName, { bg: string; fg: string; fgAlpha: number }>;
-
-/**
- * The colour that `color: "inherit"` resolves to on the page background, in the
- * given theme — optionally dimmed by an extra `opacity`.
- *
- * This is the theme-correct alternative to a hardcoded grey: it dims whatever
- * the adaptive default already is, so it cannot invert when the scheme flips.
- * The opacity still has to be checked, though — it is a real contrast lever.
- */
-export function adaptiveText(scheme: ThemeName, opacity = 1): string {
-  const t = THEME[scheme];
-  return blend(t.fg, t.fgAlpha * opacity, t.bg);
-}
+} satisfies Record<Scheme, { bg: string; fg: string }>;
 
 /** Contrast ratio between two hex colours. Symmetric — role does not matter. */
 export function contrastRatio(a: string, b: string): number {
@@ -163,7 +149,7 @@ export interface InlinePair {
   px: number;
   bold: boolean;
   /** Set when a side is a theme token: the pair as it renders in that scheme. */
-  scheme?: ThemeName;
+  scheme?: Scheme;
 }
 
 /** A colour value in a style block: a quoted literal, or a `T.key` token reference. */
@@ -180,7 +166,7 @@ function tokenKey(name: string): ColorKey | null {
 export function resolveColor(
   quoted: string | undefined,
   token: string | undefined,
-  scheme: ThemeName,
+  scheme: Scheme,
 ): string | null {
   if (token) {
     const key = tokenKey(token);
