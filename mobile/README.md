@@ -1,0 +1,81 @@
+# Mealbot on iPhone: the Apple Health spike
+
+One question to answer: does a meal marked cooked in Mealbot arrive in Apple Health on a real
+iPhone? It is a spike, so it is the smallest app that can answer that (owner's decision Q67,
+2026-12-15). Nothing here goes to the App Store.
+
+## How it works
+
+- `capacitor.config.json` makes a Capacitor shell that loads `https://trymealbot.com/app`, the
+  live site. You log in as on the web.
+- `meal-health/` is a local Capacitor plugin in Swift, `MealHealth.saveMeal`. It asks Health for
+  write access to energy, protein, fat and carbohydrate, then saves one food entry (an
+  `HKCorrelation` of type food) named after the meal. It reads nothing from Health.
+- `frontend/src/health/appleHealth.ts` calls it after a meal is marked cooked, from the Cook
+  button or from the end of cook mode. In a browser the plugin is missing and the call does
+  nothing.
+
+What gets written is one serving of the meal, the same figure as the meal's nutrition chip. Only
+a complete figure is written: a meal whose chip says "At least" is skipped, because Health would
+show it as an exact number and understate the day.
+
+## Running it on your iPhone
+
+The shell shows the live site, so the web half has to be deployed first: the pull request that
+added this folder has to be merged (merging deploys it). Before that, Cook on the phone writes
+nothing and says nothing, which looks exactly like a failed spike.
+
+You need a Mac with:
+- Xcode 26 or later, from the App Store, opened once so it finishes installing;
+- Node.js 24 or later (the installer from nodejs.org, or `brew install node`);
+- a copy of this repository (`git clone https://github.com/fatheus97/mealbot.git`), on main;
+- a cable for the iPhone, and your Apple ID.
+
+1. Get the code and the native parts:
+   ```sh
+   git pull
+   cd mobile
+   npm ci
+   npx cap sync ios
+   npx cap open ios
+   ```
+   `cap sync` must run before Xcode opens the project: it makes the link from
+   `ios/App/CapApp-SPM/symlinks` to Capacitor itself.
+2. In Xcode, click **App** in the left column, then the **App** target, then **Signing &
+   Capabilities**. Under Team, add your Apple ID and pick it ("Personal Team" if you have no paid
+   developer account).
+   - If Xcode says the team cannot use HealthKit, a free Apple ID is not enough, and the paid
+     Apple Developer Program (99 USD a year) is needed. That is your call; stop here and tell me.
+   - If it says the bundle ID `com.trymealbot.app` is taken, change it to something like
+     `com.yourname.mealbot` in the same screen.
+3. Plug the iPhone in and tap Trust on the phone. Pick the phone at the top of the Xcode window
+   and press Run. The first time it stops, because the switch it needs only appears now: on the
+   iPhone, Settings, Privacy & Security, Developer Mode, on. The phone restarts.
+4. Press Run again. iOS blocks an app from a personal team until you trust it: Settings,
+   General, VPN & Device Management, your Apple ID, Trust. Then open Mealbot.
+
+If signing fails with "provisioning profile doesn't include the
+com.apple.developer.healthkit.access entitlement", delete the two `healthkit.access` lines from
+`ios/App/App/App.entitlements` and press Run again.
+
+## Trying it
+
+1. Log in. In Settings, turn on "Show nutrition" (the figures come from it).
+2. Open a confirmed plan and press Cook on a meal whose chip shows a figure without "At least".
+3. The first time, iOS asks which data Mealbot may write to Health. Allow all four.
+4. Open the Health app: Browse, Nutrition, Energy (Dietary Energy). The meal is there with this
+   time, and Protein, Total Fat and Carbohydrates have it too.
+
+If nothing arrives, read the page's console. Once: on the iPhone, Settings, Apps, Safari,
+Advanced, Web Inspector, on; on the Mac, Safari, Settings, Advanced, "Show features for web
+developers". Then with the phone plugged in: Safari's Develop menu, your iPhone, the Mealbot
+page, and look for "Apple Health: meal not saved". The error says why (DENIED means a type was not
+allowed; open Health, your profile, Apps, Mealbot to change it).
+
+## Known limits of the spike
+
+- Unmarking a meal leaves its entry in Health, and cooking it again writes a second one.
+- A free Apple ID's app stops opening after 7 days; press Run in Xcode again.
+- The shell shows the live website, so the App Store would not take it as it is.
+- The Ultrahuman app reads no nutrition from Health today (checked 2026-12-15), so the ring will
+  not see these meals until Ultrahuman adds that.

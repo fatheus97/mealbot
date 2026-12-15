@@ -1,0 +1,15 @@
+{
+  "name": "@mealbot/meal-health",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Capacitor plugin: writes one serving of a cooked meal to Apple Health. iOS only; the web half is frontend/src/health/appleHealth.ts.",
+  "files": [
+    "ios/Sources",
+    "Package.swift"
+  ],
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    }
+  }
+}

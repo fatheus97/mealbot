@@ -30,6 +30,11 @@ updates:
       # gets proposed.
       - dependency-name: typescript
         versions: [">=7"]
+      # The page's @capacitor/core has to match the major of mobile/'s
+      # @capacitor/ios bridge, which Dependabot does not watch. Bump both
+      # together by hand.
+      - dependency-name: "@capacitor/core"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directory: /backend

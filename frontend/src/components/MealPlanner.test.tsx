@@ -35,6 +35,11 @@ vi.mock('../api', () => ({
   fetchPlanNutrition: vi.fn(),
 }));
 
+// The iPhone shell's Apple Health write; in jsdom there is no shell to reach.
+vi.mock('../health/appleHealth', () => ({ saveCookedMeal: vi.fn().mockResolvedValue(false) }));
+import { saveCookedMeal } from '../health/appleHealth';
+const mockedSaveCookedMeal = saveCookedMeal as ReturnType<typeof vi.fn>;
+
 import { authFetch, fetchHousehold, fetchPlanNutrition, fetchUserProfile, recordWaste, updateMeal } from '../api';
 import * as AuthCtx from '../contexts/AuthContext';
 import type { AuthState, PlanNutrition } from '../types';
@@ -2312,6 +2317,114 @@ describe('MealPlanner nutrition (opt-in)', () => {
     await user.hover(screen.getByRole('button', { name: 'Why this plan has none' }));
     expect(await screen.findByRole('tooltip')).toHaveTextContent(hint);
     expect(screen.queryByRole('button', { name: /kcal/ })).not.toBeInTheDocument();
+  });
+
+  it('hands a meal just marked cooked to Apple Health, with its own figure', async () => {
+    withProfile(true);
+    mockedFetchNutrition.mockResolvedValue(figure(540));
+    mockedSaveCookedMeal.mockClear();
+    const entry = {
+      id: 5, day_index: 1, meal_index: 1, name: 'Opened Meal',
+      meal_type: 'lunch', cooked_at: null, is_favorite: false,
+    };
+    const json = (body: unknown) =>
+      Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return Promise.resolve(okEmpty());
+      if (url === '/plan/99/meals/5/cook') return json({ ...entry, cooked_at: new Date().toISOString() });
+      if (url.includes('/meals')) return json([entry]);
+      return Promise.resolve(okEmpty());
+    });
+    const user = userEvent.setup();
+    render(<MealPlanner initialPlan={plan} />, { wrapper: createWrapper() });
+
+    await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
+    expect(mockedSaveCookedMeal).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole('button', { name: 'Cook', pressed: false }));
+    await waitFor(() => expect(mockedSaveCookedMeal).toHaveBeenCalledTimes(1));
+    expect(mockedSaveCookedMeal).toHaveBeenCalledWith('Opened Meal', figure(540).days[0].meals[0]);
+  });
+
+  // A refused cook must not leave a meal in Health that the app says is
+  // not cooked: the write belongs in the cook's onSuccess, not after mutate.
+  function failingCook() {
+    withProfile(true);
+    mockedFetchNutrition.mockResolvedValue(figure(540));
+    mockedSaveCookedMeal.mockClear();
+    const entry = {
+      id: 5, day_index: 1, meal_index: 1, name: 'Opened Meal',
+      meal_type: 'lunch', cooked_at: null, is_favorite: false,
+    };
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return Promise.resolve(okEmpty());
+      if (url === '/plan/99/meals/5/cook') return Promise.resolve({ ok: false, status: 500 } as Response);
+      if (url.includes('/meals')) {
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([entry]) } as unknown as Response);
+      }
+      return Promise.resolve(okEmpty());
+    });
+  }
+
+  it('hands nothing to Apple Health when the Cook button fails', async () => {
+    failingCook();
+    const user = userEvent.setup();
+    render(<MealPlanner initialPlan={plan} />, { wrapper: createWrapper() });
+
+    await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
+    await user.click(await screen.findByRole('button', { name: 'Cook', pressed: false }));
+    await waitFor(() => expect(mockedAuthFetch).toHaveBeenCalledWith('/plan/99/meals/5/cook', expect.anything()));
+    // Enabled again once the request has failed, and still not cooked.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cook', pressed: false })).toBeEnabled());
+    expect(mockedSaveCookedMeal).not.toHaveBeenCalled();
+  });
+
+  it('hands nothing to Apple Health when cook mode cannot mark the meal cooked', async () => {
+    failingCook();
+    const user = userEvent.setup();
+    render(
+      <CookTimerProvider>
+        <MealPlanner initialPlan={plan} />
+      </CookTimerProvider>,
+      { wrapper: createWrapper() },
+    );
+
+    await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
+    await user.click(await screen.findByRole('button', { name: 'Start cooking' }));
+    await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }));
+    expect(await screen.findByText(/Couldn't mark as cooked/)).toBeInTheDocument();
+    expect(mockedSaveCookedMeal).not.toHaveBeenCalled();
+  });
+
+  it('hands it over from the end of cook mode too', async () => {
+    withProfile(true);
+    mockedFetchNutrition.mockResolvedValue(figure(540));
+    mockedSaveCookedMeal.mockClear();
+    const entry = {
+      id: 5, day_index: 1, meal_index: 1, name: 'Opened Meal',
+      meal_type: 'lunch', cooked_at: null, is_favorite: false,
+    };
+    const json = (body: unknown) =>
+      Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return Promise.resolve(okEmpty());
+      if (url === '/plan/99/meals/5/cook') return json({ ...entry, cooked_at: new Date().toISOString() });
+      if (url.includes('/meals')) return json([entry]);
+      return Promise.resolve(okEmpty());
+    });
+    const user = userEvent.setup();
+    render(
+      <CookTimerProvider>
+        <MealPlanner initialPlan={plan} />
+      </CookTimerProvider>,
+      { wrapper: createWrapper() },
+    );
+
+    await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
+    await user.click(await screen.findByRole('button', { name: 'Start cooking' }));
+    // One step, so cook mode opens on its last step, where it finishes.
+    await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }));
+    await waitFor(() => expect(mockedSaveCookedMeal).toHaveBeenCalledTimes(1));
+    expect(mockedSaveCookedMeal).toHaveBeenCalledWith('Opened Meal', figure(540).days[0].meals[0]);
   });
 
   // Day totals (design decision 10): one serving of each meal, added up.
