@@ -9,6 +9,7 @@ import { describe, it, expect } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
+import tokens from "../../public/brand/tokens.json";
 
 // Reads the BUILT output (dist/index.html), not the source template — the
 // build is what a crawler/social-unfurl bot and nginx actually serve, and
@@ -110,7 +111,21 @@ describe("landing <head> (built dist/index.html)", () => {
         "og-card.svg changed. Regenerate public/og.png (see the og:image " +
           "comment in index.html), confirm the new card renders, then update " +
           "this hash.",
-      ).toBe("a0254af29f5d6d96a82c44fb9a56c35f636737541b9d810cd271af0395759877");
+      ).toBe("f4b70b18ffa1f2f90a2896740a757d3997f82a048e9959781c9053fa185dcd8a");
+    });
+
+    it("draws the card in the brand's light colours only", () => {
+      // The card is the first thing a shared link shows, so it wears the
+      // brand like the page does: every fill is a light-scheme token value.
+      const svg = readFileSync(resolve(process.cwd(), "og-card.svg"), "utf-8");
+      const brand = Object.values(tokens.color.light).map((c) => c.value.toLowerCase());
+      const fills = [...svg.matchAll(/(?:fill|stroke)="(#[0-9a-fA-F]{3,8})"/g)].map((m) => m[1].toLowerCase());
+      expect(fills.length).toBeGreaterThan(0);
+      expect(fills.filter((f) => !brand.includes(f))).toEqual([]);
+      // Every line, not just one: libvips falls back to DejaVu without a word.
+      const families = [...svg.matchAll(/font-family="([^"]+)"/g)].map((m) => m[1]);
+      expect(families.length).toBeGreaterThan(0);
+      expect(families.filter((f) => !f.startsWith("Archivo,"))).toEqual([]);
     });
 
     it("ships an og.png that is really a 1200x630 PNG", () => {

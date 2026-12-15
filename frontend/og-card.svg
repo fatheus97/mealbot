@@ -5,22 +5,22 @@
      both break the parse, and libvips reports that as "unsupported image
      format" rather than as a parse error. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-  <rect width="1200" height="630" fill="#242424"/>
+  <rect width="1200" height="630" fill="#EFECE8"/>
 
-  <rect x="96" y="150" width="120" height="8" rx="4" fill="#5b8def"/>
+  <text x="96" y="128"
+        font-family="Archivo, Archivo SemiBold" font-size="28" font-weight="700" letter-spacing="3.9"
+        fill="#1C1B1B">MEALBOT</text>
+  <rect x="96" y="170" width="1008" height="2" fill="#D6D1CA"/>
 
-  <text x="96" y="290"
-        font-family="DejaVu Sans, system-ui, sans-serif"
-        font-size="104" font-weight="700" fill="#ffffff" letter-spacing="-2">Mealbot</text>
+  <text x="96" y="296"
+        font-family="Archivo, Archivo SemiBold" font-size="68" font-weight="600" letter-spacing="-0.7"
+        fill="#1C1B1B">Meal plans screened against</text>
+  <text x="96" y="380"
+        font-family="Archivo, Archivo SemiBold" font-size="68" font-weight="600" letter-spacing="-0.7"
+        fill="#1C1B1B">the 14 EU-regulated allergens</text>
 
-  <text x="96" y="378"
-        font-family="DejaVu Sans, system-ui, sans-serif"
-        font-size="42" fill="#d4d4d4">Meal plans screened against</text>
-  <text x="96" y="434"
-        font-family="DejaVu Sans, system-ui, sans-serif"
-        font-size="42" fill="#d4d4d4">the 14 EU-regulated allergens</text>
-
+  <rect x="96" y="452" width="120" height="8" rx="2" fill="#2F7D3B"/>
   <text x="96" y="540"
-        font-family="DejaVu Sans, system-ui, sans-serif"
-        font-size="32" fill="#5b8def">trymealbot.com</text>
+        font-family="Archivo, Archivo SemiBold" font-size="34" font-weight="600"
+        fill="#24632F">trymealbot.com</text>
 </svg>
