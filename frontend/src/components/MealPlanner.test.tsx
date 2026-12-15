@@ -2345,6 +2345,38 @@ describe('MealPlanner nutrition (opt-in)', () => {
     expect(mockedSaveCookedMeal).toHaveBeenCalledWith('Opened Meal', figure(540).days[0].meals[0]);
   });
 
+  it('hands it over from the end of cook mode too', async () => {
+    withProfile(true);
+    mockedFetchNutrition.mockResolvedValue(figure(540));
+    mockedSaveCookedMeal.mockClear();
+    const entry = {
+      id: 5, day_index: 1, meal_index: 1, name: 'Opened Meal',
+      meal_type: 'lunch', cooked_at: null, is_favorite: false,
+    };
+    const json = (body: unknown) =>
+      Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return Promise.resolve(okEmpty());
+      if (url === '/plan/99/meals/5/cook') return json({ ...entry, cooked_at: new Date().toISOString() });
+      if (url.includes('/meals')) return json([entry]);
+      return Promise.resolve(okEmpty());
+    });
+    const user = userEvent.setup();
+    render(
+      <CookTimerProvider>
+        <MealPlanner initialPlan={plan} />
+      </CookTimerProvider>,
+      { wrapper: createWrapper() },
+    );
+
+    await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
+    await user.click(await screen.findByRole('button', { name: 'Start cooking' }));
+    // One step, so cook mode opens on its last step, where it finishes.
+    await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }));
+    await waitFor(() => expect(mockedSaveCookedMeal).toHaveBeenCalledTimes(1));
+    expect(mockedSaveCookedMeal).toHaveBeenCalledWith('Opened Meal', figure(540).days[0].meals[0]);
+  });
+
   // Day totals (design decision 10): one serving of each meal, added up.
   const dayFigure = (perPerson: { kcal: number; protein: number; fat: number; carbohydrate: number } | null,
     partial: boolean) => {
