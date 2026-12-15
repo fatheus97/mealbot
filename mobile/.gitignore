@@ -1,0 +1,3 @@
+node_modules/
+# Recreated by `npx cap sync ios`, pointing into node_modules.
+ios/App/CapApp-SPM/symlinks/

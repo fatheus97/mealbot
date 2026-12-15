@@ -34,6 +34,7 @@ import { useFocusAfterWait, usePendingFor } from "../hooks/useWait";
 import { ExpiredReviewDialog, type ExpiredDecision } from "./ExpiredReviewDialog";
 import { isExpired, plannableNames, STILL_FINE_EXTENSION_DAYS } from "../utils/expiry";
 import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, storageOf } from "../utils/leftovers";
+import { saveCookedMeal } from "../health/appleHealth";
 
 // Fallback seed for a single day when the user has no saved default layout.
 // main_course is the least opinionated single-meal day; the editor lets the
@@ -521,6 +522,13 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
     favoriteMutation.mutate({ planId, mealEntryId: entry.id, isFavorite: next });
   };
 
+  // In the iPhone shell a cooked serving goes to Apple Health; in a browser
+  // this does nothing (health/appleHealth.ts). Needs the nutrition setting
+  // on, since the figures come from its query.
+  const recordCooked = (dayIdx: number, mealIdx: number, name: string) => {
+    void saveCookedMeal(name, nutritionDays?.[dayIdx]?.meals[mealIdx] ?? null);
+  };
+
   const handleCookToggle = (dayIdx: number, mealIdx: number) => {
     if (!planId) return;
     const entry = findEntry(dayIdx, mealIdx);
@@ -529,7 +537,10 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
     if (entry.cooked_at) {
       uncookMutation.mutate({ planId, mealEntryId: entry.id });
     } else {
-      cookMutation.mutate({ planId, mealEntryId: entry.id });
+      cookMutation.mutate(
+        { planId, mealEntryId: entry.id },
+        { onSuccess: () => recordCooked(dayIdx, mealIdx, entry.name) },
+      );
     }
   };
 
@@ -592,7 +603,10 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
     if (entry.cooked_at) {
       finish();
     } else {
-      cookMutation.mutate({ planId, mealEntryId: entry.id }, { onSuccess: finish });
+      cookMutation.mutate(
+        { planId, mealEntryId: entry.id },
+        { onSuccess: () => { finish(); recordCooked(dayIdx, mealIdx, entry.name); } },
+      );
     }
   };
 

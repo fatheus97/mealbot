@@ -1,0 +1,11 @@
+{
+  "appId": "com.trymealbot.app",
+  "appName": "Mealbot",
+  "webDir": "www",
+  "server": {
+    "url": "https://trymealbot.com/app"
+  },
+  "ios": {
+    "webContentsDebuggingEnabled": true
+  }
+}
