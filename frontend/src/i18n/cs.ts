@@ -1183,6 +1183,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nav.fridge": "Lednice",
   "nav.shopping": "Nákup",
   "nav.panel": "Lednice a nákup",
+  "nav.skipToScreen": "Přeskočit na hlavní obsah",
+  "nav.skipToPanel": "Přeskočit na lednici a nákup",
   "nav.planSections": "Části plánů",
   "nav.mealPlans": "Jídelníčky",
   "nav.allPlans": "Všechny jídelníčky",

@@ -1244,6 +1244,8 @@ export const en = {
   "nav.fridge": "Fridge",
   "nav.shopping": "Shopping",
   "nav.panel": "Fridge and shopping",
+  "nav.skipToScreen": "Skip to main content",
+  "nav.skipToPanel": "Skip to fridge and shopping",
   "nav.planSections": "Plan sections",
   "nav.mealPlans": "Meal plans",
   "nav.allPlans": "All plans",
