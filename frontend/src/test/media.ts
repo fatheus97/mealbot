@@ -8,7 +8,7 @@
  * module scope (zustand's persist middleware, for one) captures `undefined`.
  *
  * Two independent axes — viewport (`useIsMobile`) and colour scheme
- * (`usePrefersDark`) — answer from ONE mock, because `window.matchMedia` is a
+ * (`installTheme`) — answer from ONE mock, because `window.matchMedia` is a
  * single global: two setters that each installed their own stub would clobber
  * each other, so `setMobileViewport(true)` after `setColorScheme('dark')` would
  * silently drop the theme.
@@ -59,7 +59,7 @@ export function setWideViewport(isWide: boolean) {
 }
 
 /**
- * Install a `matchMedia` mock so `usePrefersDark()` reports the given OS colour
+ * Install a `matchMedia` mock so `installTheme()` sees the given OS colour
  * scheme. Same deal as `setMobileViewport`: with no mock, jsdom renders the
  * light branch, so call this before rendering to exercise dark mode.
  */

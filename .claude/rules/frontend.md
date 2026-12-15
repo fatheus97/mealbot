@@ -31,8 +31,8 @@ repeatedly caused white-on-white / dark-on-dark bugs in OS dark mode. So:
   or leave text colour to the page default. The trap is mixing them —
   hardcoded dark text on the adaptive (transparent) page background.
 - Inline styles can't use `@media (prefers-color-scheme)` (same reason
-  `useIsMobile` exists for responsiveness). To be theme-aware, use `T` tokens;
-  old code uses a self-contained explicit surface or the `usePrefersDark` hook.
+  `useIsMobile` exists for responsiveness). To be theme-aware, use `T` tokens
+  inline or `var(--token)` in a CSS Module.
 
 ## Verify BOTH colour schemes before shipping ANY visible UI change (mandatory)
 Drive the browser preview and check **dark AND light**. For EACH scheme:
@@ -47,19 +47,21 @@ than once.
 `matchMedia("(prefers-color-scheme: dark)").matches` RETURNS, but does not
 dispatch `change` to listeners. Measured directly in #407: a listener armed
 before the flip stayed empty (`[]`) while `.matches` went `false → true`. So
-React never re-renders, `usePrefersDark` keeps its **mount-time** value, and
-every `PAGE_TEXT.x[scheme]` colour on screen belongs to the OTHER scheme. That
-reported the mode tabs at 2.54:1 "in light" — they were still painting their dark
-`#60a5fa`/`#9ca3af` on a white page. Since the new-look ground the PAGE itself
-is set the same way: `installTheme()` listens for that `change` too, so without
-a reload the ground and every token stay the mount-time scheme as well. After
-the reload, check `document.documentElement.dataset.theme` and a known value
-(the active mode tab is the `fg` token, `#1C1B1B` light / `#EFECE8` dark) to
-prove the boot took.
+`installTheme()`, which listens for that `change`, never swaps the token
+variables: without a reload the ground and every token stay the mount-time
+scheme. (Before the new look the same artifact hit the old `usePrefersDark`
+hook, and reported the mode tabs at 2.54:1 "in light" while they were still
+painting their dark `#60a5fa`/`#9ca3af` on a white page.) After the reload, check `document.documentElement.dataset.theme` and a known value
+(the active mode tab's `backgroundColor` is the `fg` token, `#1C1B1B` light /
+`#EFECE8` dark; its `color` is `--bg`, the other way round) to prove the boot
+took.
 
-This one lies in the **false-failure** direction, so it burns time rather than
-shipping a bug — but the same stale render would hide a real failure just as
-easily, and an agent that "fixes" the phantom makes the live scheme worse.
+Since the tokens, this lies in the **false-pass** direction. Ground and ink
+both stay in the old scheme, so the page looks consistent, and a sweep
+reports the old scheme's ratios under the new scheme's name. A real failure in
+the scheme you meant to check stays hidden. (Under `usePrefersDark` it was the
+other way round: the ground followed `@media` but the text did not, which
+produced phantom failures.)
 
 **You are not the only guardrail — `frontend/src/test/contrast.ts` is.** That suite
 does WCAG AA maths on **every inline background/foreground pair in the app source**,
