@@ -7,6 +7,7 @@ import { Trans } from "../../i18n/Trans";
 import { legalHref } from "../../i18n/localeFormat";
 import { InfoHint } from "../InfoHint";
 import { DialogError } from "../DialogError";
+import { SCRIM } from "../../theme/tokens";
 import ui from "../../theme/ui.module.css";
 import styles from "./PaywallModal.module.css";
 import type { BillingPlan } from "../../types";
@@ -136,7 +137,7 @@ export function PaywallModal() {
       style={{
         position: "fixed",
         inset: 0,
-        backgroundColor: "rgba(0, 0, 0, 0.45)",
+        backgroundColor: SCRIM,
         outline: "none",
         display: "flex",
         alignItems: "center",

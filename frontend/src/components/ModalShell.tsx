@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useView } from "../navigation/view";
+import { SCRIM } from "../theme/tokens";
 import { lockPageScroll } from "../utils/pageScrollLock";
 
 interface ModalShellProps {
@@ -122,7 +123,7 @@ export function ModalShell({
         ...(fullScreen
           ? { top: 0, left: 0, right: 0, height: "100dvh" }
           : { inset: 0 }),
-        backgroundColor: "rgba(0,0,0,0.55)",
+        backgroundColor: SCRIM,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",

@@ -42,7 +42,7 @@ export interface ModulePair {
   weight: number;
 }
 
-/** Custom properties a module may read: the colour tokens, the two
+/** Custom properties a module may read: the colour tokens, the three
  *  non-colour ones installTheme sets, and the optional ones below. Anything
  *  else is a typo or a value the theme does not define, which renders as
  *  nothing at all. */
@@ -50,7 +50,7 @@ const COLOR_VARS = new Map(COLOR_KEYS.map((key) => [cssVarName(key), key]));
 /** Set only while something is on screen (DemoBanner publishes its height),
  *  so these, and only these, need a fallback. */
 const OPTIONAL_VARS = new Set(["--demo-banner-h"]);
-const KNOWN_VARS = new Set([...COLOR_VARS.keys(), "--font", "--radius", ...OPTIONAL_VARS]);
+const KNOWN_VARS = new Set([...COLOR_VARS.keys(), "--font", "--radius", "--scrim", ...OPTIONAL_VARS]);
 
 /** Properties whose whole value is one colour. */
 const COLOR_ONLY = new Set([
