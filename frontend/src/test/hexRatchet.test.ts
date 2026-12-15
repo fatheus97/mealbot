@@ -6,7 +6,8 @@ import baseline from "./hex-baseline.json";
 
 /**
  * The new look's ratchet (docs/visual-remake-build.md). Colours come from theme
- * tokens (`T.fg`), so a hex literal in a component is old-look code. Each file's
+ * tokens (`T.fg`, `SCRIM`), so a hex literal or an `rgb()`/`hsl()` call in a
+ * component is old-look code. Each file's
  * count must EQUAL the baseline: more means new hardcoded colour, fewer means a
  * migration that has to lower its number here, so the baseline can only fall.
  * A file not listed must have none. The last remake PR leaves this file empty.
@@ -19,7 +20,7 @@ import baseline from "./hex-baseline.json";
  * on any page, light or dark. They are not the app's look.
  */
 const EXEMPT = /^(test|theme|brand|components\/admin)\/|^feedback\/capture\.ts$/;
-const HEX = /#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-zA-Z_-])/g;
+const HEX = /#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-zA-Z_-])|\b(?:rgba?|hsla?)\(/g;
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -91,5 +92,9 @@ describe("hex colour ratchet", () => {
     expect("#plan > li".match(HEX)).toBeNull();
     expect("#abc-def #12345".match(HEX)).toBeNull();
     expect('color: "#fff", bg: "#1C1B1B"'.match(HEX)).toEqual(["#fff", "#1C1B1B"]);
+    // A colour function counts too: the dialog backdrops were rgba() until
+    // the scrim token, and the hex pattern alone never saw them.
+    expect('bg: "rgba(0, 0, 0, 0.45)", c: "hsl(0 0% 0%)"'.match(HEX)).toEqual(["rgba(", "hsl("]);
+    expect("const hsla = 1; lightRgb(2);".match(HEX)).toBeNull();
   });
 });

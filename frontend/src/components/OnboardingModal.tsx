@@ -17,6 +17,7 @@ import type { RestockStatus, StockItem } from "../types";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { DialogError } from "./DialogError";
 import { lockPageScroll } from "../utils/pageScrollLock";
+import { SCRIM } from "../theme/tokens";
 import ui from "../theme/ui.module.css";
 import styles from "./OnboardingModal.module.css";
 
@@ -132,8 +133,7 @@ export function OnboardingModal({ onStartRestock }: { onStartRestock: () => void
   };
 
   return createPortal(
-    // The scrim stays inline until step 12 gives it a token. On a phone the
-    // backdrop is the whole screen (100dvh, as ModalShell: vh is taller than
+    // On a phone the backdrop is the whole screen (100dvh, as ModalShell: vh is taller than
     // the screen while the toolbar shows) and the panel fills it. No Escape,
     // no click outside: first run has no way out but its own buttons.
     <div
@@ -141,7 +141,7 @@ export function OnboardingModal({ onStartRestock }: { onStartRestock: () => void
       style={{
         position: "fixed",
         ...(isMobile ? { top: 0, left: 0, right: 0, height: "100dvh" } : { inset: 0 }),
-        backgroundColor: "rgba(0, 0, 0, 0.6)",
+        backgroundColor: SCRIM,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",

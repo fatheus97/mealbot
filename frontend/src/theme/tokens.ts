@@ -31,6 +31,10 @@ export const T = Object.fromEntries(
   COLOR_KEYS.map((key) => [key, `var(${cssVarName(key)})`]),
 ) as Record<ColorKey, string>;
 
+/** The dimmed layer behind a dialog, `backgroundColor: SCRIM`. Not a colour
+ *  token: it is see-through, so it never pairs with text. */
+export const SCRIM = "var(--scrim)";
+
 /** The web self-hosts the variable cut, whose family name differs from the
  *  static one Google Fonts serves to the ad renderer. */
 export const FONT_STACK = `'${tokens.font.family} Variable', ${tokens.font.stack}`;
@@ -41,6 +45,7 @@ export const RADIUS = tokens.radius.value;
 export function cssVars(scheme: Scheme): Record<string, string> {
   const vars: Record<string, string> = {};
   for (const key of COLOR_KEYS) vars[cssVarName(key)] = colorValue(scheme, key);
+  vars["--scrim"] = tokens.scrim[scheme];
   vars["--font"] = FONT_STACK;
   vars["--radius"] = `${RADIUS}px`;
   return vars;
