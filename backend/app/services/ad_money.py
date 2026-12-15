@@ -19,6 +19,7 @@ from sqlmodel import col
 
 from app.models.db_models import AccessRequest, LlmUsage, SaleRecord, SaleRefund, User
 from app.services.llm_cost import cost_of
+from app.services.revenue_service import refund_counts
 
 # utm_content is visitor-controlled, so a crafted link could mint any number
 # of "ads". Past this many, the smallest fold into one "other" row.
@@ -64,79 +65,72 @@ async def ad_money_report(
         row(str(tag)).access_requests = int(n)
 
     # Same population as the funnel: only accounts the paywall applies to.
+    tagged = (
+        col(User.signup_utm_content).is_not(None),
+        col(User.is_demo).is_(False),
+        col(User.is_admin).is_(False),
+        col(User.is_comped).is_(False),
+    )
     users = await session.execute(
         select(
-            col(User.id),
-            col(User.signup_utm_content),
-            col(User.created_at),
-            col(User.stripe_subscription_id),
-        ).where(
-            col(User.signup_utm_content).is_not(None),
-            col(User.is_demo).is_(False),
-            col(User.is_admin).is_(False),
-            col(User.is_comped).is_(False),
-        )
+            col(User.signup_utm_content), col(User.created_at), col(User.stripe_subscription_id)
+        ).where(*tagged)
     )
-    judged_ids: dict[int, str] = {}
-    for user_id, tag, created_at, subscription in users.all():
+    for tag, created_at, subscription in users.all():
         ad = row(str(tag))
         ad.signups += 1
         if subscription is not None:
             ad.trials += 1
         if created_at <= cutoff:
             ad.judged += 1
-            if user_id is not None:  # a primary key; mypy cannot know
-                judged_ids[user_id] = ad.ad
 
-    if judged_ids:
-        judged = col(User.id).in_(list(judged_ids))
-        paid = await session.execute(
-            select(col(SaleRecord.user_id), func.sum(col(SaleRecord.amount_cents)))
-            .join(User, col(User.id) == col(SaleRecord.user_id))
-            .where(
-                judged,
-                func.lower(col(SaleRecord.currency)) == "eur",
-                col(SaleRecord.occurred_at) < col(User.created_at) + window,
-            )
-            .group_by(col(SaleRecord.user_id))
-        )
-        for user_id, cents in paid.all():
-            if user_id is not None:  # the join on User rules it out
-                ads[judged_ids[user_id]].paid_cents += int(cents)
+    # Money: judged signups only, and only payments made in their first window.
+    # Grouped by tag in SQL, so the cohort never travels as an id list.
+    ad_tag = col(User.signup_utm_content)
+    judged = (*tagged, col(User.created_at) <= cutoff)
+    sale_in_window = col(SaleRecord.occurred_at) < col(User.created_at) + window
+    paid = await session.execute(
+        select(ad_tag, func.sum(col(SaleRecord.amount_cents)))
+        .join(User, col(User.id) == col(SaleRecord.user_id))
+        .where(*judged, func.lower(col(SaleRecord.currency)) == "eur", sale_in_window)
+        .group_by(ad_tag)
+    )
+    for tag, cents in paid.all():
+        row(str(tag)).paid_cents += int(cents)
 
-        refunded = await session.execute(
-            select(col(SaleRecord.user_id), func.sum(col(SaleRefund.amount_cents)))
-            .join(
-                SaleRecord, col(SaleRecord.stripe_invoice_id) == col(SaleRefund.stripe_invoice_id)
-            )
-            .join(User, col(User.id) == col(SaleRecord.user_id))
-            .where(
-                judged,
-                func.lower(col(SaleRefund.currency)) == "eur",
-                col(SaleRefund.occurred_at) < col(User.created_at) + window,
-            )
-            .group_by(col(SaleRecord.user_id))
+    # A refund nets out of the sale it reverses, whenever it happens: a payment
+    # inside the window refunded on day 70 is still money that went back. A
+    # failed or canceled refund returned nothing (the ledger's own rule).
+    refunded = await session.execute(
+        select(ad_tag, func.sum(col(SaleRefund.amount_cents)))
+        .join(SaleRecord, col(SaleRecord.stripe_invoice_id) == col(SaleRefund.stripe_invoice_id))
+        .join(User, col(User.id) == col(SaleRecord.user_id))
+        .where(
+            *judged,
+            func.lower(col(SaleRefund.currency)) == "eur",
+            sale_in_window,
+            refund_counts(),
         )
-        for user_id, cents in refunded.all():
-            if user_id is not None:
-                ads[judged_ids[user_id]].refunded_cents += int(cents)
+        .group_by(ad_tag)
+    )
+    for tag, cents in refunded.all():
+        row(str(tag)).refunded_cents += int(cents)
 
-        usage = await session.execute(
-            select(
-                col(LlmUsage.user_id),
-                col(LlmUsage.provider),
-                col(LlmUsage.model),
-                func.sum(col(LlmUsage.prompt_tokens)),
-                func.sum(col(LlmUsage.total_tokens)),
-            )
-            .join(User, col(User.id) == col(LlmUsage.user_id))
-            .where(judged, col(LlmUsage.created_at) < col(User.created_at) + window)
-            .group_by(col(LlmUsage.user_id), col(LlmUsage.provider), col(LlmUsage.model))
+    usage = await session.execute(
+        select(
+            ad_tag,
+            col(LlmUsage.provider),
+            col(LlmUsage.model),
+            func.sum(col(LlmUsage.prompt_tokens)),
+            func.sum(col(LlmUsage.total_tokens)),
         )
-        for user_id, provider, model, prompt, total in usage.all():
-            ads[judged_ids[int(user_id)]].ai_cost_eur += cost_of(
-                int(prompt), int(total), str(provider), str(model)
-            )
+        .join(User, col(User.id) == col(LlmUsage.user_id))
+        .where(*judged, col(LlmUsage.created_at) < col(User.created_at) + window)
+        .group_by(ad_tag, col(LlmUsage.provider), col(LlmUsage.model))
+    )
+    # cost_of is linear in tokens (per-token rates), so pricing the sums is exact.
+    for tag, provider, model, prompt, total in usage.all():
+        row(str(tag)).ai_cost_eur += cost_of(int(prompt), int(total), str(provider), str(model))
 
     ranked = sorted(ads.values(), key=lambda a: (-a.signups, -a.access_requests, a.ad))
     if len(ranked) <= MAX_ADS:

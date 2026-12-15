@@ -219,14 +219,14 @@ async def record_refund(session: AsyncSession, refund: dict[str, Any]) -> bool:
             update(SaleRefund)
             .where(
                 col(SaleRefund.stripe_refund_id) == refund_id,
-                _refund_counts(),
+                refund_counts(),
             )
             .values(status=status)
         )
     return True
 
 
-def _refund_counts() -> ColumnElement[bool]:
+def refund_counts() -> ColumnElement[bool]:
     """SQL condition: this refund row still nets out of revenue."""
     return or_(
         col(SaleRefund.status).is_(None),
@@ -266,7 +266,7 @@ def _ledger() -> Subquery:
             SaleRecord,
             col(SaleRecord.stripe_invoice_id) == col(SaleRefund.stripe_invoice_id),
         )
-        .where(_refund_counts())
+        .where(refund_counts())
     )
     return union_all(sales, refunds).subquery()
 

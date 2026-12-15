@@ -159,6 +159,52 @@ class TestAdsMoney:
         assert a2["signups"] == 0
         assert a2["net_eur"] == 0.0
 
+    async def test_refunds_follow_their_sale_and_only_count_money_that_went_back(
+        self,
+        client: AsyncClient,
+        auth_headers: dict[str, str],
+        db_session: AsyncSession,
+        test_user: User,
+    ) -> None:
+        await _admin(db_session, test_user)
+        uid = await _user(db_session, "u@x.com", ad="a1", days_ago=100)
+        signed = NOW - timedelta(days=100)
+        db_session.add_all(
+            [
+                _sale(uid, "inv_early", 1000, signed + timedelta(days=10)),
+                _sale(uid, "inv_failed", 1000, signed + timedelta(days=20)),
+                _sale(uid, "inv_late", 1000, signed + timedelta(days=70)),
+            ]
+        )
+        await db_session.flush()
+
+        def refund(rid: str, invoice: str, cents: int, day: int, status: str) -> SaleRefund:
+            return SaleRefund(
+                stripe_refund_id=rid,
+                stripe_invoice_id=invoice,
+                amount_cents=cents,
+                currency="eur",
+                status=status,
+                occurred_at=signed + timedelta(days=day),
+            )
+
+        db_session.add_all(
+            [
+                # An in-window payment refunded after the window: nets out.
+                refund("re_after", "inv_early", 300, 80, "succeeded"),
+                # No money went back: never nets out.
+                refund("re_failed", "inv_failed", 1000, 25, "failed"),
+                refund("re_canceled", "inv_failed", 1000, 26, "canceled"),
+                # Refund of a payment that never counted: stays out too.
+                refund("re_late", "inv_late", 1000, 75, "succeeded"),
+            ]
+        )
+        await db_session.flush()
+
+        resp = await client.get("/api/admin/stats/ads", headers=auth_headers)
+        (a1,) = resp.json()["ads"]
+        assert (a1["paid_eur"], a1["refunded_eur"], a1["net_eur"]) == (20.0, 3.0, 17.0)
+
     async def test_a_longer_window_waits_for_older_signups(
         self,
         client: AsyncClient,

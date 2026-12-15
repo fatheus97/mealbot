@@ -319,7 +319,7 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
                 hint={
                   <InfoHint
                     label="About money per ad"
-                    text="One row per ad tag (utm_content). Requests, signups and trials count everyone the ad brought. Paid, refunded, AI cost and net cover only signups older than 60 days (Judged), and only their first 60 days, so a new ad is never read as a loss. Same users as the funnel. Divide by the ad's spend in Meta for money per euro."
+                    text="One row per ad tag (utm_content). Requests, signups and trials count everyone the ad brought. Paid, refunded, AI cost and net cover only signups older than 60 days (Judged) and the payments they made in their first 60 days, less any refund of those payments, so a new ad is never read as a loss. Euro payments only. AI cost is what we record, a slight undercount, since a failed call records nothing. Same users as the funnel. Divide by the ad's spend in Meta for money per euro."
                   />
                 }
               >
