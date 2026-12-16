@@ -78,6 +78,14 @@ def _to_read(u: User) -> UserRead:
 
 # //api/users/register
 @router.post("/register", status_code=status.HTTP_201_CREATED, response_model=MessageResponse)
+# Per IP, like the 5/minute below. Resend's free plan sends 100 mails a day,
+# shared by confirmation and reset mail; 5/minute alone lets one IP spend the
+# whole day's quota in 20 minutes. Decorators apply bottom-up and slowapi
+# checks limits in that order, so an attempt the minute limit refuses does not
+# count here. The message is an ErrorKey: errors.rate_limit_exceeded_handler
+# renders it in the reader's language.
+# ponytail: in-memory limiter storage, so a deploy or restart resets the day.
+@limiter.limit("20/day", error_message="user_registration_daily_limit")
 @limiter.limit("5/minute")
 async def register_user(
         request: Request,

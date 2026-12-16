@@ -50,10 +50,12 @@ when a SECOND raise needs those things, not for one.
 
 from __future__ import annotations
 
-from typing import Final, get_args
+from typing import Final, TypeIs, get_args
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.responses import JSONResponse, Response
+from slowapi.errors import RateLimitExceeded
 
 from app.core.error_copy import ERROR_COPY, ErrorKey, PluralErrorKey
 from app.core.i18n import (
@@ -67,6 +69,11 @@ from app.core.i18n import (
 #: Derived, never hand-listed — a second copy of these names would be one more
 #: thing to keep in step with `PluralErrorKey`.
 PLURAL_KEYS: Final[frozenset[str]] = frozenset(get_args(PluralErrorKey))
+STATIC_KEYS: Final[frozenset[str]] = frozenset(get_args(ErrorKey))
+
+
+def _is_error_key(value: str) -> TypeIs[ErrorKey]:
+    return value in STATIC_KEYS
 
 
 class LocalizedHTTPException(HTTPException):
@@ -144,11 +151,30 @@ async def localized_exception_handler(
     )
 
 
+async def rate_limit_exceeded_handler(request: Request, exc: Exception) -> Response:
+    """Render a slowapi 429 whose ``error_message`` names an ``ErrorKey``.
+
+    slowapi raises ``RateLimitExceeded`` from its decorator with the limit's
+    ``error_message`` as ``detail``, and calls that message with no arguments,
+    so the limit cannot see the request or its language. Naming a key there
+    and rendering it here is the same split ``LocalizedHTTPException`` uses.
+    A limit without a key keeps the plain body it always had.
+    """
+    if not isinstance(exc, RateLimitExceeded):  # pragma: no cover
+        raise exc
+    if _is_error_key(exc.detail):
+        return await localized_exception_handler(
+            request, LocalizedHTTPException(exc.status_code, exc.detail)
+        )
+    return await http_exception_handler(request, exc)
+
+
 def register_error_handlers(app: FastAPI) -> None:
-    """Wire the handler up. Called once, from ``app.main``.
+    """Wire the handlers up. Called once, from ``app.main``.
 
     Starlette resolves handlers by walking ``type(exc).__mro__``, so registering
     the subclass takes precedence over the built-in ``HTTPException`` handler
     that every un-migrated raise in the codebase still goes through.
     """
     app.add_exception_handler(LocalizedHTTPException, localized_exception_handler)
+    app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
