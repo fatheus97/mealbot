@@ -326,6 +326,12 @@ class Settings(BaseSettings):
     # raise it only together with the Resend plan.
     campaign_daily_send_limit: int = Field(default=50, ge=0, le=10_000)
 
+    # --- Owner phone alerts (services/owner_alert) ---
+    # Bearer token for the owner's life-os notify service. With it set, a failed
+    # LLM chain or a failed user mail pings his phone, once per kind per hour.
+    # Unset = no pings, logged once. A secret: prod .env only, never committed.
+    lifeos_notify_token: str | None = None
+
     # --- Password reset ---
     # A reset link sits in an inbox, so its lifetime is the window in which
     # mailbox access converts into account access. 30 min is short enough to

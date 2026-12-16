@@ -188,6 +188,14 @@ def _billing_disabled_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _no_owner_phone_alerts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Never ping the owner's phone from a test run, whatever a local .env holds:
+    the suite fails LLM chains and user mail on purpose. test_owner_alert.py
+    sets a fake token and mocks the HTTP."""
+    monkeypatch.setattr(settings, "lifeos_notify_token", None)
+
+
+@pytest.fixture(autouse=True)
 def _fast_bcrypt_rounds(monkeypatch: pytest.MonkeyPatch) -> None:
     """Hash test passwords at bcrypt's minimum work factor.
 
