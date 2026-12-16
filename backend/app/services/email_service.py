@@ -19,11 +19,12 @@ password reset.
 """
 
 import logging
-from typing import Literal
+from typing import Literal, NamedTuple
 
 import httpx
 
 from app.core.config import settings
+from app.services.owner_alert import alert_owner
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +53,23 @@ def transactional_configured() -> bool:
 SendOutcome = Literal["sent", "rejected", "unknown"]
 
 
+class _Delivery(NamedTuple):
+    outcome: SendOutcome
+    #: What went wrong ("ConnectError", "HTTP 429"), empty when sent. Never the
+    #: recipient or Resend's body, so it is safe to put in an owner alert.
+    error: str
+    #: Resend's HTTP status; None when no response came back.
+    status: int | None
+
+
+#: Resend statuses that point at the key, the account or the quota rather than
+#: at one recipient. Only these (plus "unknown" and no response at all) page the
+#: owner. A 400 or 422 for an address a visitor typed at signup must not: anyone
+#: could page him at will, and that ping would use the hour's only slot, so a
+#: real Resend outage in the same hour would arrive silent.
+_SYSTEM_FAILURE_STATUSES = frozenset({401, 403, 429})
+
+
 async def _post(to: str, subject: str, html: str, *, log_response_body: bool) -> bool:
     """POST one email to Resend. Returns True on 2xx. Never raises.
 
@@ -69,8 +87,8 @@ async def _post(to: str, subject: str, html: str, *, log_response_body: bool) ->
     for debugging a misconfigured alert); user mail passes False and logs the
     status code alone.
     """
-    outcome = await _deliver(to, subject, html, log_response_body=log_response_body)
-    return outcome == "sent"
+    delivery = await _deliver(to, subject, html, log_response_body=log_response_body)
+    return delivery.outcome == "sent"
 
 
 async def _deliver(
@@ -80,7 +98,7 @@ async def _deliver(
     *,
     log_response_body: bool,
     idempotency_key: str | None = None,
-) -> SendOutcome:
+) -> _Delivery:
     """`_post` with the ambiguity kept: see SendOutcome. Never raises.
 
     "rejected" means Resend certainly did not take the message: the connection
@@ -106,12 +124,12 @@ async def _deliver(
                     "html": html,
                 },
             )
-    except (httpx.ConnectError, httpx.ConnectTimeout):
+    except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
         logger.exception("Resend unreachable for: %s", subject)
-        return "rejected"
-    except httpx.HTTPError:
+        return _Delivery("rejected", type(exc).__name__, None)
+    except httpx.HTTPError as exc:
         logger.exception("Resend request failed for: %s", subject)
-        return "unknown"
+        return _Delivery("unknown", type(exc).__name__, None)
 
     if resp.status_code >= 400:
         if log_response_body:
@@ -121,10 +139,11 @@ async def _deliver(
             )
         else:
             logger.error("Resend returned %s for '%s'", resp.status_code, subject)
+        error = f"HTTP {resp.status_code}"
         if resp.status_code >= 500 or resp.status_code == 409:
-            return "unknown"
-        return "rejected"
-    return "sent"
+            return _Delivery("unknown", error, resp.status_code)
+        return _Delivery("rejected", error, resp.status_code)
+    return _Delivery("sent", "", resp.status_code)
 
 
 async def send_email(subject: str, html: str) -> bool:
@@ -151,16 +170,42 @@ async def send_campaign_email(
         logger.warning("RESEND_API_KEY unset; skipping campaign email: %s", subject)
         return "rejected"
     # Same PII rule as send_transactional: never log Resend's error body.
-    return await _deliver(
+    delivery = await _deliver(
         to, subject, html, log_response_body=False, idempotency_key=idempotency_key
     )
+    return delivery.outcome
 
 
 async def send_transactional(to: str, subject: str, html: str) -> bool:
-    """Send one user-facing email. Returns True on a 2xx from Resend."""
+    """Send one user-facing email. Returns True on a 2xx from Resend.
+
+    A system failure pings the owner (services/owner_alert): its callers run
+    after the response and only log, so a confirmation or reset link that never
+    left would otherwise be noticed by nobody but the user who gave up waiting.
+    A failure about one recipient only logs; see _SYSTEM_FAILURE_STATUSES.
+    """
     if not transactional_configured():
         logger.warning("RESEND_API_KEY unset; skipping user email: %s", subject)
+        alert_user_mail_failed("RESEND_API_KEY unset")
         return False
     # `to` is an arbitrary user's real address; Resend's error body can echo it,
     # so keep it out of the logs and record only the status code.
-    return await _post(to, subject, html, log_response_body=False)
+    delivery = await _deliver(to, subject, html, log_response_body=False)
+    if delivery.outcome == "sent":
+        return True
+    if (
+        delivery.outcome == "unknown"
+        or delivery.status is None
+        or delivery.status in _SYSTEM_FAILURE_STATUSES
+    ):
+        alert_user_mail_failed(delivery.error)
+    return False
+
+
+def alert_user_mail_failed(error: str) -> None:
+    """Ping the owner that a user mail did not go out. Never raises."""
+    alert_owner(
+        "user-mail-failed",
+        "A user mail (confirmation, password reset or notice) did not send. "
+        f"Error: {error}. Resend's status is in the backend log.",
+    )

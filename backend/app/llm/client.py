@@ -34,6 +34,7 @@ from app.core.config import LLMProvider, ModelEntry, settings
 from app.core.error_copy import ErrorKey
 from app.core.errors import LocalizedHTTPException
 from app.llm.usage import LlmCallUsage, append_response_usage, record_call_usage, sum_usage
+from app.services.owner_alert import alert_owner
 
 logger = logging.getLogger(__name__)
 
@@ -444,6 +445,15 @@ class LLMClient:
             loop.time() - start,
             self._CHAIN_BUDGET_SECONDS,
             ", ".join(outcomes),
+        )
+        # Both raises below hand the user an error, so the owner hears of it.
+        failure = last_exc or missing_client
+        alert_owner(
+            "llm-chain-failed",
+            f"A {kind} call gave up after {len(outcomes)} chain step(s) and the user "
+            f"got an error. Last error: "
+            f"{type(failure).__name__ if failure else 'none, the chain is empty'}. "
+            "The steps are in the backend log ('LLM chain gave up').",
         )
         if last_exc is None and missing_client is not None:
             # Nothing was even attempted: every entry lacked a key. Keep the 500.

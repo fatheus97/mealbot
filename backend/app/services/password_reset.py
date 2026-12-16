@@ -23,7 +23,7 @@ from app.core.i18n import Locale, locale_for_language, render
 from app.core.security import create_refresh_token, hash_refresh_token
 from app.db import async_session_factory
 from app.models.db_models import PasswordResetToken, User
-from app.services.email_service import send_transactional
+from app.services.email_service import alert_user_mail_failed, send_transactional
 
 logger = logging.getLogger(__name__)
 
@@ -175,14 +175,15 @@ async def dispatch_reset_email(email: str) -> None:
                 return
 
             locale = locale_for_language(user.language)
-            await send_transactional(
+            if await send_transactional(
                 user.email,
                 COPY[locale]["reset_subject"],
                 reset_email_html(reset_link(token), locale),
-            )
-            logger.info("password_reset_sent user_id=%s", user.id)
-    except Exception:
+            ):
+                logger.info("password_reset_sent user_id=%s", user.id)
+    except Exception as exc:
         logger.exception("password_reset_dispatch_failed")
+        alert_user_mail_failed(type(exc).__name__)
 
 
 async def find_redeemable(
