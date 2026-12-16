@@ -1456,13 +1456,13 @@ async def list_feedback(
         )
     ).all()
 
-    return AdminFeedbackListResponse(
-        total=int(total),
-        limit=limit,
-        offset=offset,
-        items=[
+    items: list[AdminFeedbackListItem] = []
+    for r in rows:
+        report_id = r[0]
+        assert report_id is not None  # a primary key: every fetched report has one
+        items.append(
             AdminFeedbackListItem(
-                id=int(r[0]),
+                id=report_id,
                 user_id=int(r[1]),
                 user_email=r[2],
                 kind=str(r[3]),
@@ -1475,9 +1475,8 @@ async def list_feedback(
                 triage_severity=r[10],
                 triage_title=r[11],
             )
-            for r in rows
-        ],
-    )
+        )
+    return AdminFeedbackListResponse(total=int(total), limit=limit, offset=offset, items=items)
 
 
 @router.get("/feedback/{feedback_id}", response_model=AdminFeedbackDetail)

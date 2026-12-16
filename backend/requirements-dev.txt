@@ -7,7 +7,10 @@ pytest-asyncio>=1.4.0,<2.0
 pytest-xdist>=3.8.0,<4.0
 httpx>=0.28.1,<1.0
 pytest-cov>=7.1.0,<8.0
-mypy>=2.4.1,<3.0
+# One minor, like ruff below: mypy 2.5.0 landed mid-day on 2026-12-16 and
+# turned every open PR's `backend mypy` red with no code change. Dependabot
+# brings the next minor as its own PR.
+mypy>=2.5.0,<2.6
 # Narrow to one minor: ruff adds/renames rules and changes defaults across
 # minors, so a wide range makes lint results differ between CI and local /
 # across machines. Bump deliberately (matches the mypy/pytest pinning).
