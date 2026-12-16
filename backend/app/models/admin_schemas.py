@@ -151,6 +151,20 @@ class AdMoneyResponse(BaseModel):
     ads: list[AdMoneyRow]
 
 
+class AdCountRow(BaseModel):
+    """One ad tag in GET /api/feed/ads: counts only, never a person."""
+
+    ad: str
+    access_requests: int
+    signups: int
+
+
+class AdCountsResponse(BaseModel):
+    since: date  # UTC days, both ends included
+    until: date
+    ads: list[AdCountRow]
+
+
 # --- Revenue & VAT (subscription sales ledger) ---
 
 

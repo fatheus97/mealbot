@@ -10,10 +10,11 @@ where the spend is known (the marketing pipeline); this gives the numerator.
 Everything comes from our own tables. There is no pixel and no Meta callback.
 """
 
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
@@ -45,6 +46,17 @@ class AdMoney:
         return (self.paid_cents - self.refunded_cents) / 100 - self.ai_cost_eur
 
 
+def _tagged_users() -> tuple[ColumnElement[bool], ...]:
+    """Tagged signups, same population as the funnel: only accounts the
+    paywall applies to."""
+    return (
+        col(User.signup_utm_content).is_not(None),
+        col(User.is_demo).is_(False),
+        col(User.is_admin).is_(False),
+        col(User.is_comped).is_(False),
+    )
+
+
 async def ad_money_report(
     session: AsyncSession, *, window_days: int, now: datetime | None = None
 ) -> list[AdMoney]:
@@ -64,13 +76,7 @@ async def ad_money_report(
     for tag, n in requests.all():
         row(str(tag)).access_requests = int(n)
 
-    # Same population as the funnel: only accounts the paywall applies to.
-    tagged = (
-        col(User.signup_utm_content).is_not(None),
-        col(User.is_demo).is_(False),
-        col(User.is_admin).is_(False),
-        col(User.is_comped).is_(False),
-    )
+    tagged = _tagged_users()
     users = await session.execute(
         select(
             col(User.signup_utm_content), col(User.created_at), col(User.stripe_subscription_id)
@@ -146,3 +152,60 @@ async def ad_money_report(
         other.refunded_cents += a.refunded_cents
         other.ai_cost_eur += a.ai_cost_eur
     return [*head, other]
+
+
+# A Meta ad id is digits and a batch-pack tag is a slug. Anything else (an
+# email, a name with spaces) someone typed into a link folds into "other", so
+# the token-guarded feed can never carry a person's words out.
+_FEED_TAG = re.compile(r"[A-Za-z0-9_-]{1,64}")
+
+
+@dataclass
+class AdCount:
+    ad: str
+    access_requests: int = 0
+    signups: int = 0
+
+
+async def ad_counts(session: AsyncSession, *, start: datetime, end: datetime) -> list[AdCount]:
+    """Access requests and tagged signups per ad tag created in [start, end),
+    counts only, for the marketing repo's daily results (app/api/feed.py).
+
+    A handled or dismissed access request is deleted 30 days after it closed
+    (sweep_closed_access_requests), so a range further back counts fewer: the
+    marketing job keeps each day's reading for that reason."""
+    ads: dict[str, AdCount] = {}
+
+    def row(tag: object) -> AdCount:
+        name = str(tag) if _FEED_TAG.fullmatch(str(tag)) else OTHER
+        return ads.setdefault(name, AdCount(ad=name))
+
+    requests = await session.execute(
+        select(col(AccessRequest.utm_content), func.count())
+        .where(
+            col(AccessRequest.utm_content).is_not(None),
+            col(AccessRequest.created_at) >= start,
+            col(AccessRequest.created_at) < end,
+        )
+        .group_by(col(AccessRequest.utm_content))
+    )
+    for tag, n in requests.all():
+        row(tag).access_requests += int(n)
+
+    signups = await session.execute(
+        select(col(User.signup_utm_content), func.count())
+        .where(*_tagged_users(), col(User.created_at) >= start, col(User.created_at) < end)
+        .group_by(col(User.signup_utm_content))
+    )
+    for tag, n in signups.all():
+        row(tag).signups += int(n)
+
+    ranked = sorted(ads.values(), key=lambda a: (-a.access_requests, -a.signups, a.ad))
+    if len(ranked) <= MAX_ADS:
+        return ranked
+    other = ads.get(OTHER, AdCount(ad=OTHER))
+    rest = [a for a in ranked if a is not other]
+    for a in rest[MAX_ADS - 1 :]:
+        other.access_requests += a.access_requests
+        other.signups += a.signups
+    return [*rest[: MAX_ADS - 1], other]

@@ -78,8 +78,17 @@ class Settings(BaseSettings):
     deepseek_api_key: str | None = None
     anthropic_api_key: str | None = None
 
+    # Bearer token for GET /api/feed/ads, the marketing repo's daily read of
+    # requests per ad (app/api/feed.py). Unset: that route answers 404.
+    ad_results_token: str | None = None
+
     @field_validator(
-        "openai_api_key", "gemini_api_key", "deepseek_api_key", "anthropic_api_key", mode="after"
+        "openai_api_key",
+        "gemini_api_key",
+        "deepseek_api_key",
+        "anthropic_api_key",
+        "ad_results_token",
+        mode="after",
     )
     @classmethod
     def _blank_placeholder_keys(cls, v: str | None) -> str | None:

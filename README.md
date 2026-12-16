@@ -233,6 +233,7 @@ docs/               # dietary reference, landing-page plan
 | `HOUSEHOLDS_ENABLED` | No | Shared households (`docs/household-design.md`). Default `false`. No effect until the consent text covers households (`HOUSEHOLD_CONSENT_VERSION`); set before that, the backend logs an ERROR at startup |
 | `COOKIE_SECURE` / `CSRF_ENABLED` | No | Both default `true`; only relax for local HTTP |
 | `DOMAIN` / `ALLOWED_ORIGINS` | Prod | Caddy HTTPS domain and CORS origins |
+| `AD_RESULTS_TOKEN` | No | Bearer token for `GET /api/feed/ads` (requests and signups per ad tag, counts only) that the marketing repo reads daily. Unset, the route answers 404 |
 
 ---
 
