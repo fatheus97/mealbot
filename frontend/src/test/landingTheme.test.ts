@@ -12,6 +12,8 @@ import { contrastRatio } from "./contrast";
 import { landingCss, landingHtml, mediaBlock } from "./landingCss";
 
 const DARK = "@media (prefers-color-scheme: dark)";
+/** Every static marketing page: both landings and the two Czech ad landings. */
+const PAGES = ["index.html", "cs/index.html", "cs/lednice.html", "cs/spotrebovat.html"];
 const SCHEMES: Scheme[] = ["light", "dark"];
 
 /** `--name: value;` declarations of the first top-level `:root { }` in `css`. */
@@ -52,9 +54,10 @@ describe("landing page colours", () => {
   });
 
   it("writes no colour anywhere else in the sheet", () => {
-    const rest = css.replace(/(^|\})\s*:root\s*\{[^}]*\}/, "$1").replace(darkBlock, "");
-    expect(rest.match(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/gi)).toBeNull();
-    for (const file of ["index.html", "cs/index.html"]) {
+    for (const file of PAGES) {
+      const sheet = landingCss(file);
+      const rest = sheet.replace(/(^|\})\s*:root\s*\{[^}]*\}/, "$1").replace(mediaBlock(sheet, DARK), "");
+      expect(rest.match(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/gi), file).toBeNull();
       const body = landingHtml(file).split("<body")[1];
       expect(body.match(/(?:fill|stroke|color)="#[0-9a-f]{3,8}"/gi)).toBeNull();
     }
@@ -62,7 +65,7 @@ describe("landing page colours", () => {
 
   it("uses only custom properties it defines", () => {
     const defined = Object.keys(cssVars("light"));
-    for (const file of ["index.html", "cs/index.html"]) {
+    for (const file of PAGES) {
       const used = [...landingHtml(file).matchAll(/var\((--[a-z-]+)\)/g)].map((m) => m[1]);
       expect(used.filter((name) => !defined.includes(name))).toEqual([]);
     }
@@ -71,7 +74,11 @@ describe("landing page colours", () => {
   it("keeps every text colour AA on the ground it is painted on", () => {
     const failures: string[] = [];
     for (const scheme of SCHEMES) {
-      for (const [selector, body] of rules(css.replace(darkBlock, ""))) {
+      // Each page's own sheet: the ad landings add rules of their own.
+      for (const [selector, body] of PAGES.flatMap((file) => {
+        const sheet = landingCss(file);
+        return rules(sheet.replace(mediaBlock(sheet, DARK), ""));
+      })) {
         const fg = colourOf(body, FG);
         if (!fg) continue;
         // A rule that paints its own ground is read against it; one that does
@@ -87,8 +94,8 @@ describe("landing page colours", () => {
     expect(failures).toEqual([]);
   });
 
-  it("gives the browser chrome the ground colour of each scheme, on both pages", () => {
-    for (const file of ["index.html", "cs/index.html"]) {
+  it("gives the browser chrome the ground colour of each scheme, on every page", () => {
+    for (const file of PAGES) {
       const html = readFileSync(resolve(process.cwd(), file), "utf-8");
       for (const scheme of SCHEMES) {
         const meta = new RegExp(
@@ -100,7 +107,7 @@ describe("landing page colours", () => {
   });
 
   it("heads the page with the wordmark, not the icon", () => {
-    for (const file of ["index.html", "cs/index.html"]) {
+    for (const file of PAGES) {
       const html = landingHtml(file);
       expect(html).toMatch(/<p class="wordmark">Mealbot<\/p>/);
       expect(html).not.toMatch(/viewBox="0 0 96 96"/);
