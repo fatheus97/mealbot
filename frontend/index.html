@@ -427,7 +427,7 @@
            shorthand resets line-height to `normal`. A UA declaration beats
            inheritance, so without this the same class rendered 3.6px shorter on
            the buttons (42.8 vs 46.3px) — and the two shortest were the submit
-           buttons. Same UA-reset trap #auth-submit / #access-submit already
+           buttons. Same UA-reset trap .auth-submit / #access-submit already
            patch with `font-family: inherit`; this is the line-height half. */
         line-height: 1.55;
         border: 1px solid transparent;
@@ -535,9 +535,6 @@
         color: var(--fg);
         cursor: pointer;
       }
-      .auth-consent[hidden] {
-        display: none;
-      }
       .auth-consent input {
         margin-top: 0.15rem;
         flex-shrink: 0;
@@ -545,13 +542,13 @@
       .auth-consent a {
         color: var(--primary-text);
       }
-      #auth-submit {
+      .auth-submit {
         width: 100%;
         margin-top: 0.35rem;
         cursor: pointer;
         font-family: inherit;
       }
-      #auth-submit[disabled] {
+      .auth-submit[disabled] {
         opacity: 0.6;
         cursor: progress;
       }
@@ -1002,26 +999,48 @@
 
         <div id="auth-error" role="alert" hidden></div>
 
+        <!-- Two forms, one per flow, and authModal.ts shows one at a time.
+             Password managers classify a form when the page loads, so one
+             form whose autocomplete flips at runtime stays a "login" to them:
+             Chrome then offers saved passwords on sign-up instead of a new
+             strong one. Chromium's guidance: never combine registration and
+             login in one form. Names and autocomplete are fixed per form. -->
         <form id="auth-form" novalidate>
           <label class="auth-field" for="auth-email">
             <span>Email</span>
-            <input type="email" id="auth-email" name="email" autocomplete="email" required />
+            <input type="email" id="auth-email" name="email" autocomplete="username" required />
           </label>
           <label class="auth-field" for="auth-password">
             <span>Password</span>
             <input
               type="password"
               id="auth-password"
-              name="password"
+              name="current-password"
               autocomplete="current-password"
               required
             />
           </label>
-          <!-- Shown only in register mode (authModal.ts toggles `hidden`): the
-               affirmative consent the server records. Unticked by default — a
-               pre-ticked box is not consent — and both links open in a new tab
-               so reading them cannot cost a half-filled form. -->
-          <label class="auth-consent" id="auth-consent" for="auth-accept-terms" hidden>
+          <button type="submit" id="auth-submit" class="btn btn-primary auth-submit">Log in</button>
+        </form>
+        <form id="auth-register-form" novalidate hidden>
+          <label class="auth-field" for="auth-register-email">
+            <span>Email</span>
+            <input type="email" id="auth-register-email" name="email" autocomplete="username" required />
+          </label>
+          <label class="auth-field" for="auth-new-password">
+            <span>Password</span>
+            <input
+              type="password"
+              id="auth-new-password"
+              name="new-password"
+              autocomplete="new-password"
+              required
+            />
+          </label>
+          <!-- The affirmative consent the server records. Unticked by
+               default — a pre-ticked box is not consent — and both links open
+               in a new tab so reading them cannot cost a half-filled form. -->
+          <label class="auth-consent" for="auth-accept-terms">
             <input type="checkbox" id="auth-accept-terms" name="accept_terms" />
             <span>
               I accept the
@@ -1030,7 +1049,7 @@
               <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.
             </span>
           </label>
-          <button type="submit" id="auth-submit" class="btn btn-primary">Log in</button>
+          <button type="submit" id="auth-register-submit" class="btn btn-primary auth-submit">Create account</button>
         </form>
 
         <p class="auth-switch">

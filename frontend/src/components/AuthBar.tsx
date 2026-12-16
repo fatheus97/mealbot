@@ -155,12 +155,17 @@ export function AuthBar() {
       {/* A real <form> so pressing Enter in either field submits (implicit
           submission only works inside a form). Sign In is the only submit
           button; Register and the demo sit outside the form, so Enter (or an
-          accidental submit) can't trigger them. */}
+          accidental submit) can't trigger them. The fields say "username" and
+          "current-password", so password managers fill this as the login it
+          is. Register reuses them, so no manager suggests a new password
+          there; the landing page's own sign-up form is where that works. */}
       <form
         className={styles.form}
         onSubmit={e => { e.preventDefault(); void handleLogin(); }}
       >
         <input
+          name="email"
+          autoComplete="username"
           value={inputEmail}
           onChange={e => { setInputEmail(e.target.value); setAuthError(null); }}
           placeholder={t("auth.email")}
@@ -168,6 +173,8 @@ export function AuthBar() {
         />
         <input
           type="password"
+          name="current-password"
+          autoComplete="current-password"
           value={inputPassword}
           onChange={e => { setInputPassword(e.target.value); setAuthError(null); }}
           placeholder={t("auth.password")}

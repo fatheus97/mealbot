@@ -44,6 +44,18 @@ describe('ResetPasswordModal', () => {
     expect(window.location.search).toContain('other=keep');
   });
 
+  it('marks both fields as a new password in a real form, for password managers', () => {
+    setUrl('?reset_token=tok');
+    render(<ResetPasswordModal />);
+    const fields = screen.getAllByPlaceholderText(/password/i);
+    const form = fields[0].closest('form');
+    if (!form) throw new Error('the reset fields are not in a <form>');
+    expect(fields.map((f) => [f.closest('form') === form, f.getAttribute('name'), f.getAttribute('autocomplete')])).toEqual([
+      [true, 'new-password', 'new-password'],
+      [true, 'confirm-password', 'new-password'],
+    ]);
+  });
+
   it('gates submit on the backend complexity rules and confirmation match', async () => {
     setUrl('?reset_token=tok');
     const user = userEvent.setup();

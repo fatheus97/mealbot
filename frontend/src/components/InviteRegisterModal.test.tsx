@@ -62,6 +62,28 @@ describe("InviteRegisterModal", () => {
     expect(window.location.search).toContain("keep=1");
   });
 
+  it("reads as a sign-up form to password managers, not a login", () => {
+    // Chrome suggests a strong password on a new-password field of a real
+    // <form>; an account field marked "username" files the result under it.
+    setUrl("?invite=tok");
+    renderWithProviders(<InviteRegisterModal />);
+    const email = screen.getByPlaceholderText("Email");
+    const form = email.closest("form");
+    if (!form) throw new Error("the invite fields are not in a <form>");
+    expect(email).toHaveAttribute("autocomplete", "username");
+    expect(email).toHaveAttribute("name", "email");
+    const passwords = [...form.querySelectorAll('input[type="password"]')].map((i) => [
+      i.getAttribute("name"),
+      i.getAttribute("autocomplete"),
+    ]);
+    expect(passwords).toEqual([
+      ["new-password", "new-password"],
+      ["confirm-password", "new-password"],
+    ]);
+    expect(form.querySelector('button[type="submit"]')).not.toBeNull();
+    expect(form.querySelector('[autocomplete="off"], [autocomplete="current-password"]')).toBeNull();
+  });
+
   it("redeems the invite and closes on success", async () => {
     setUrl("?invite=tok-xyz");
     const user = userEvent.setup();

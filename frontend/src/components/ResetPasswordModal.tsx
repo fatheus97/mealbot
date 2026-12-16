@@ -105,6 +105,7 @@ export function ResetPasswordModal() {
           <form onSubmit={handleSubmit}>
             <input
               type="password"
+              name="new-password"
               value={password}
               onChange={(e) => { setPassword(e.target.value); setError(null); }}
               placeholder={t("auth.reset.newPassword")}
@@ -114,6 +115,7 @@ export function ResetPasswordModal() {
             />
             <input
               type="password"
+              name="confirm-password"
               value={confirm}
               onChange={(e) => { setConfirm(e.target.value); setError(null); }}
               placeholder={t("auth.reset.confirmPassword")}

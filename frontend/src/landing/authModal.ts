@@ -19,20 +19,61 @@ import { landingCopy } from "./copy";
 
 export type AuthMode = "login" | "register";
 
-export interface AuthModalElements {
-  root: HTMLElement;
+/**
+ * One mode's own <form>. Login and register never share one: a password
+ * manager classifies a form when the page loads, so a single form whose
+ * autocomplete flips at runtime still reads as a login, and Chrome offers
+ * saved passwords on sign-up instead of suggesting a new one (Chromium's
+ * "don't combine registration and login" guidance). index.html carries both,
+ * each with fixed names and autocomplete; only one is visible at a time.
+ */
+export interface AuthFormElements {
   form: HTMLFormElement;
-  title: HTMLElement;
   emailInput: HTMLInputElement;
   passwordInput: HTMLInputElement;
   submit: HTMLButtonElement;
+}
+
+export interface AuthModalElements {
+  root: HTMLElement;
+  title: HTMLElement;
   error: HTMLElement;
   closeButton: HTMLElement;
   switchButton: HTMLElement;
   switchPrompt: HTMLElement;
-  /** Consent row, revealed only in register mode. */
-  consent: HTMLElement;
+  login: AuthFormElements;
+  register: AuthFormElements;
+  /** The consent box, inside the register form. */
   acceptTermsInput: HTMLInputElement;
+}
+
+/** The dialog's elements, by their ids in index.html and cs/index.html. Null
+ *  on a page without the dialog. */
+export function authModalElements(doc: Document): AuthModalElements | null {
+  const root = doc.getElementById("auth-modal");
+  if (!root) return null;
+  const $ = <T extends HTMLElement>(id: string) => doc.getElementById(id) as T;
+  return {
+    root,
+    title: $("auth-modal-title"),
+    error: $("auth-error"),
+    closeButton: $("auth-close"),
+    switchButton: $("auth-switch"),
+    switchPrompt: $("auth-switch-prompt"),
+    login: {
+      form: $<HTMLFormElement>("auth-form"),
+      emailInput: $<HTMLInputElement>("auth-email"),
+      passwordInput: $<HTMLInputElement>("auth-password"),
+      submit: $<HTMLButtonElement>("auth-submit"),
+    },
+    register: {
+      form: $<HTMLFormElement>("auth-register-form"),
+      emailInput: $<HTMLInputElement>("auth-register-email"),
+      passwordInput: $<HTMLInputElement>("auth-new-password"),
+      submit: $<HTMLButtonElement>("auth-register-submit"),
+    },
+    acceptTermsInput: $<HTMLInputElement>("auth-accept-terms"),
+  };
 }
 
 // Built per call rather than at module load: `landingCopy()` reads
@@ -108,18 +149,24 @@ export function createAuthModal(
   }
 
   function applyMode(next: AuthMode): void {
+    const from = els[mode];
+    const to = els[next];
+    if (from !== to) {
+      // What was typed follows the visitor into the other form, as it did
+      // when one form served both modes: "account created, please sign in"
+      // must leave the credentials ready to submit.
+      to.emailInput.value = from.emailInput.value;
+      to.passwordInput.value = from.passwordInput.value;
+      from.passwordInput.value = "";
+    }
     mode = next;
     const copy = modeCopy()[next];
     els.title.textContent = copy.title;
-    els.submit.textContent = copy.submit;
+    to.submit.textContent = copy.submit;
     els.switchPrompt.textContent = copy.prompt;
     els.switchButton.textContent = copy.switchTo;
-    // Let password managers tell "sign in" from "create account".
-    els.passwordInput.setAttribute(
-      "autocomplete",
-      next === "register" ? "new-password" : "current-password",
-    );
-    els.consent.hidden = next !== "register";
+    els.login.form.hidden = next !== "login";
+    els.register.form.hidden = next !== "register";
     // Cleared on the way out so switching register -> login -> register can
     // never present an already-ticked box the user did not tick this time.
     if (next !== "register") els.acceptTermsInput.checked = false;
@@ -135,13 +182,14 @@ export function createAuthModal(
     // SPA's own dialogs.
     previousBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    els.emailInput.focus();
+    els[next].emailInput.focus();
   }
 
   function close(): void {
     if (busy) return; // don't abandon an in-flight request mid-submit
     els.root.hidden = true;
-    els.passwordInput.value = "";
+    els.login.passwordInput.value = "";
+    els.register.passwordInput.value = "";
     els.acceptTermsInput.checked = false;
     setError(null);
     document.body.style.overflow = previousBodyOverflow;
@@ -150,9 +198,10 @@ export function createAuthModal(
 
   function setBusy(next: boolean): void {
     busy = next;
-    els.submit.disabled = next;
+    const { submit } = els[mode];
+    submit.disabled = next;
     const copy = landingCopy();
-    els.submit.textContent = next
+    submit.textContent = next
       ? mode === "register"
         ? copy.authBusyRegister
         : copy.authBusyLogin
@@ -162,8 +211,8 @@ export function createAuthModal(
   async function submit(event: Event): Promise<void> {
     event.preventDefault();
     if (busy) return;
-    const email = els.emailInput.value;
-    const password = els.passwordInput.value;
+    const email = els[mode].emailInput.value;
+    const password = els[mode].passwordInput.value;
     const acceptTerms = els.acceptTermsInput.checked;
 
     const invalid = validate(mode, email, password, acceptTerms);
@@ -198,15 +247,16 @@ export function createAuthModal(
         applyMode("login");
       }
       setError(message);
-      els.passwordInput.focus();
+      els[mode].passwordInput.focus();
     }
   }
 
-  els.form.addEventListener("submit", (e) => void submit(e));
+  els.login.form.addEventListener("submit", (e) => void submit(e));
+  els.register.form.addEventListener("submit", (e) => void submit(e));
   els.closeButton.addEventListener("click", close);
   els.switchButton.addEventListener("click", () => {
     applyMode(mode === "login" ? "register" : "login");
-    els.emailInput.focus();
+    els[mode].emailInput.focus();
   });
   // Backdrop click closes; clicks inside the panel must not bubble out to it.
   els.root.addEventListener("click", (e) => {

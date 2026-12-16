@@ -1,5 +1,14 @@
+/// <reference types="node" />
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { createAuthModal, postAuthTarget, validate, type AuthModalElements } from "./authModal";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import {
+  authModalElements,
+  createAuthModal,
+  postAuthTarget,
+  validate,
+  type AuthModalElements,
+} from "./authModal";
 
 vi.mock("./authApi", async () => {
   const actual = await vi.importActual<typeof import("./authApi")>("./authApi");
@@ -13,38 +22,22 @@ const { landingLogin, landingRegister, AccountCreatedNeedsLoginError } = await i
   "./authApi"
 );
 
-function mountModal(): AuthModalElements {
-  document.body.innerHTML = `
-    <a id="opener" href="/app">Log in</a>
-    <div id="auth-modal" hidden>
-      <button id="auth-close"></button>
-      <h2 id="auth-modal-title">Log in</h2>
-      <div id="auth-error" hidden></div>
-      <form id="auth-form">
-        <input id="auth-email" />
-        <input id="auth-password" type="password" autocomplete="current-password" />
-        <label id="auth-consent" hidden><input type="checkbox" id="auth-accept-terms" /></label>
-        <button type="submit" id="auth-submit">Log in</button>
-      </form>
-      <span id="auth-switch-prompt"></span>
-      <button id="auth-switch"></button>
-    </div>`;
-  const $ = (id: string) => document.getElementById(id)!;
-  return {
-    root: $("auth-modal"),
-    form: $("auth-form") as HTMLFormElement,
-    title: $("auth-modal-title"),
-    emailInput: $("auth-email") as HTMLInputElement,
-    passwordInput: $("auth-password") as HTMLInputElement,
-    submit: $("auth-submit") as HTMLButtonElement,
-    error: $("auth-error"),
-    closeButton: $("auth-close"),
-    switchButton: $("auth-switch"),
-    switchPrompt: $("auth-switch-prompt"),
-    consent: $("auth-consent"),
-    acceptTermsInput: $("auth-accept-terms") as HTMLInputElement,
-  };
+const PAGES = ["index.html", "cs/index.html"] as const;
+
+/** The dialog exactly as the page ships it, so the attributes a password
+ *  manager reads are the real ones and not a copy kept in this file. */
+function mountModal(page: (typeof PAGES)[number] = "index.html"): AuthModalElements {
+  const html = readFileSync(resolve(process.cwd(), page), "utf-8");
+  const dialog = new DOMParser().parseFromString(html, "text/html").getElementById("auth-modal");
+  if (!dialog) throw new Error(`${page} has no #auth-modal`);
+  document.body.innerHTML = `<a id="opener" href="/app">Log in</a>${dialog.outerHTML}`;
+  const els = authModalElements(document);
+  if (!els) throw new Error("authModalElements found no dialog");
+  return els;
 }
+
+const submitForm = (form: HTMLFormElement) =>
+  form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
 
 describe("postAuthTarget", () => {
   it("preserves the query string so campaign params survive the hop to /app", () => {
@@ -93,25 +86,55 @@ describe("auth modal", () => {
     expect(els.root.hidden).toBe(true);
   });
 
-  it("opens in login mode with sign-in copy and autocomplete", () => {
+  it("opens in login mode with sign-in copy and only the login form shown", () => {
     document.getElementById("opener")!.click();
     els.root.hidden = false; // opener wiring lives in main.ts; open directly below
     expect(els.title.textContent).toBe("Log in");
-    expect(els.passwordInput.getAttribute("autocomplete")).toBe("current-password");
+    expect(els.login.form.hidden).toBe(false);
+    expect(els.register.form.hidden).toBe(true);
   });
 
-  it("switches to register mode, updating copy and autocomplete", () => {
+  it("switches to the register form and back, carrying what was typed", () => {
+    els.login.emailInput.value = "n@b.com";
+    els.login.passwordInput.value = "TestPassword123";
+
     els.switchButton.click();
     expect(els.title.textContent).toBe("Create your account");
-    expect(els.submit.textContent).toBe("Create account");
-    expect(els.passwordInput.getAttribute("autocomplete")).toBe("new-password");
+    expect(els.register.submit.textContent).toBe("Create account");
+    expect(els.register.form.hidden).toBe(false);
+    expect(els.login.form.hidden).toBe(true);
+    expect(els.register.emailInput.value).toBe("n@b.com");
+    expect(els.register.passwordInput.value).toBe("TestPassword123");
+    // The hidden form keeps no copy of the password.
+    expect(els.login.passwordInput.value).toBe("");
+
+    els.switchButton.click();
+    expect(els.title.textContent).toBe("Log in");
+    expect(els.login.form.hidden).toBe(false);
+    expect(els.register.form.hidden).toBe(true);
+    expect(els.login.passwordInput.value).toBe("TestPassword123");
+    expect(els.register.passwordInput.value).toBe("");
+  });
+
+  it("never changes a form's autocomplete or names when switching", () => {
+    // A password manager classified each form at page load. Flipping these at
+    // runtime is the bug this split fixes: Chrome kept the sign-up a "login".
+    const snapshot = () =>
+      [...document.querySelectorAll("#auth-modal input")].map(
+        (i) => `${i.id}|${i.getAttribute("name")}|${i.getAttribute("autocomplete")}`,
+      );
+    const before = snapshot();
+    els.switchButton.click();
+    expect(snapshot()).toEqual(before);
+    els.switchButton.click();
+    expect(snapshot()).toEqual(before);
   });
 
   it("blocks submit and shows a message when the password is too short to register", async () => {
     els.switchButton.click(); // -> register
-    els.emailInput.value = "a@b.com";
-    els.passwordInput.value = "short";
-    els.form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    els.register.emailInput.value = "a@b.com";
+    els.register.passwordInput.value = "short";
+    submitForm(els.register.form);
     await Promise.resolve();
 
     expect(landingRegister).not.toHaveBeenCalled();
@@ -121,9 +144,9 @@ describe("auth modal", () => {
 
   it("logs in and navigates to /app preserving the query string", async () => {
     vi.mocked(landingLogin).mockResolvedValue({ id: 1, email: "a@b.com" });
-    els.emailInput.value = "a@b.com";
-    els.passwordInput.value = "pw";
-    els.form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    els.login.emailInput.value = "a@b.com";
+    els.login.passwordInput.value = "pw";
+    submitForm(els.login.form);
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith("/app?utm_source=x"));
     expect(landingLogin).toHaveBeenCalledWith("a@b.com", "pw");
   });
@@ -131,10 +154,10 @@ describe("auth modal", () => {
   it("registers via landingRegister when in register mode", async () => {
     vi.mocked(landingRegister).mockResolvedValue({ id: 2, email: "n@b.com" });
     els.switchButton.click();
-    els.emailInput.value = "n@b.com";
-    els.passwordInput.value = "TestPassword123";
+    els.register.emailInput.value = "n@b.com";
+    els.register.passwordInput.value = "TestPassword123";
     els.acceptTermsInput.checked = true;
-    els.form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    submitForm(els.register.form);
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith("/app?utm_source=x"));
     // Consent is forwarded as the user actually left it, not hardcoded.
     expect(landingRegister).toHaveBeenCalledWith("n@b.com", "TestPassword123", true);
@@ -142,23 +165,25 @@ describe("auth modal", () => {
 
   it("surfaces the API error, re-enables the form, and does NOT navigate", async () => {
     vi.mocked(landingLogin).mockRejectedValue(new Error("Login failed. Check your credentials."));
-    els.emailInput.value = "a@b.com";
-    els.passwordInput.value = "bad";
-    els.form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    els.login.emailInput.value = "a@b.com";
+    els.login.passwordInput.value = "bad";
+    submitForm(els.login.form);
 
     await vi.waitFor(() => expect(els.error.hidden).toBe(false));
     expect(els.error.textContent).toMatch(/check your credentials/i);
     expect(navigate).not.toHaveBeenCalled();
-    expect(els.submit.disabled).toBe(false);
-    expect(els.submit.textContent).toBe("Log in");
+    expect(els.login.submit.disabled).toBe(false);
+    expect(els.login.submit.textContent).toBe("Log in");
   });
 
   it("closes on Escape and on backdrop click, clearing the password", () => {
     els.root.hidden = false;
-    els.passwordInput.value = "secret";
+    els.login.passwordInput.value = "secret";
+    els.register.passwordInput.value = "secret";
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     expect(els.root.hidden).toBe(true);
-    expect(els.passwordInput.value).toBe("");
+    expect(els.login.passwordInput.value).toBe("");
+    expect(els.register.passwordInput.value).toBe("");
 
     els.root.hidden = false;
     els.root.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -167,7 +192,7 @@ describe("auth modal", () => {
 
   it("does not close when the click originates inside the panel", () => {
     els.root.hidden = false;
-    els.emailInput.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    els.login.emailInput.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(els.root.hidden).toBe(false);
   });
 
@@ -179,14 +204,18 @@ describe("auth modal", () => {
       new AccountCreatedNeedsLoginError("Account created — please sign in to continue."),
     );
     els.switchButton.click(); // -> register
-    els.emailInput.value = "n@b.com";
-    els.passwordInput.value = "TestPassword123";
+    els.register.emailInput.value = "n@b.com";
+    els.register.passwordInput.value = "TestPassword123";
     els.acceptTermsInput.checked = true;
-    els.form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    submitForm(els.register.form);
 
     await vi.waitFor(() => expect(els.error.hidden).toBe(false));
     expect(els.title.textContent).toBe("Log in");
-    expect(els.submit.textContent).toBe("Log in");
+    expect(els.login.submit.textContent).toBe("Log in");
+    expect(els.login.form.hidden).toBe(false);
+    // The credentials that just made the account are ready to sign in with.
+    expect(els.login.emailInput.value).toBe("n@b.com");
+    expect(els.login.passwordInput.value).toBe("TestPassword123");
     // The message must SURVIVE the mode switch (applyMode clears the error).
     expect(els.error.textContent).toMatch(/account created/i);
     expect(navigate).not.toHaveBeenCalled();
@@ -195,10 +224,10 @@ describe("auth modal", () => {
   it("stays in register mode for an ordinary registration failure", async () => {
     vi.mocked(landingRegister).mockRejectedValue(new Error("Registration failed."));
     els.switchButton.click();
-    els.emailInput.value = "n@b.com";
-    els.passwordInput.value = "TestPassword123";
+    els.register.emailInput.value = "n@b.com";
+    els.register.passwordInput.value = "TestPassword123";
     els.acceptTermsInput.checked = true;
-    els.form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    submitForm(els.register.form);
 
     await vi.waitFor(() => expect(els.error.hidden).toBe(false));
     expect(els.title.textContent).toBe("Create your account");
@@ -237,5 +266,57 @@ describe("terms consent (landing)", () => {
     // Otherwise a user with both problems fixes the box, resubmits, and only
     // then learns about the password.
     expect(validate("register", "a@b.com", "short", false)).toMatch(/at least 8/i);
+  });
+});
+
+// What a password manager reads. Asserted on both shipped pages: the Czech one
+// is a separate file and drifts on its own.
+describe.each(PAGES)("password-manager attributes (%s)", (page) => {
+  let els: AuthModalElements;
+  beforeEach(() => {
+    els = mountModal(page);
+  });
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  const attrs = (input: HTMLInputElement) => ({
+    type: input.type,
+    name: input.getAttribute("name"),
+    autocomplete: input.getAttribute("autocomplete"),
+  });
+
+  it("login is its own form: username + current-password", () => {
+    expect(els.login.form.contains(els.login.passwordInput)).toBe(true);
+    expect(attrs(els.login.emailInput)).toEqual({ type: "email", name: "email", autocomplete: "username" });
+    expect(attrs(els.login.passwordInput)).toEqual({
+      type: "password",
+      name: "current-password",
+      autocomplete: "current-password",
+    });
+  });
+
+  it("register is a separate form: username + new-password, with the consent box", () => {
+    expect(els.register.form).not.toBe(els.login.form);
+    expect(els.register.form.contains(els.register.passwordInput)).toBe(true);
+    expect(els.register.form.contains(els.acceptTermsInput)).toBe(true);
+    expect(attrs(els.register.emailInput)).toEqual({ type: "email", name: "email", autocomplete: "username" });
+    expect(attrs(els.register.passwordInput)).toEqual({
+      type: "password",
+      name: "new-password",
+      autocomplete: "new-password",
+    });
+  });
+
+  it("each form holds exactly one password field, and none says autocomplete=off", () => {
+    // Two password fields in one form read as change-password; "off" hides it all.
+    expect(els.login.form.querySelectorAll('input[type="password"]')).toHaveLength(1);
+    expect(els.register.form.querySelectorAll('input[type="password"]')).toHaveLength(1);
+    expect(document.querySelectorAll('#auth-modal [autocomplete="off"]')).toHaveLength(0);
+  });
+
+  it("ships with the register form hidden, so a no-JS or first paint shows login", () => {
+    expect(els.login.form.hidden).toBe(false);
+    expect(els.register.form.hidden).toBe(true);
   });
 });
