@@ -467,6 +467,8 @@ def _materialise_leftover(
     slot_index: int,
     assignment: LeftoverAssignment,
     previous_days: list[SingleDayResponse],
+    *,
+    language: str,
 ) -> PlannedMeal | None:
     """Turn the generated meal at `slot_index` into a leftover of its source.
 
@@ -481,6 +483,9 @@ def _materialise_leftover(
 
     Ingredients MUST be emptied: they belong to the source meal (which was
     generated at a larger batch size), and PlannedMeal's validator enforces it.
+
+    `language` is the plan's (MealPlanRequest.language): the replacement's name
+    and step are server text, so they must match the model's text around them.
 
     No-ops if anything doesn't line up rather than raising — a generation that
     returned fewer meals than the layout asked for should still yield a usable
@@ -557,11 +562,11 @@ def _materialise_leftover(
     # two can't drift and so a later rename can tell generated text from a name
     # the user has since customised.
     day.meals[slot_index] = PlannedMeal(
-        name=leftover_display_name(source_meal.name),
+        name=leftover_display_name(source_meal.name, language),
         meal_type=original.meal_type,
         meal_type_label=original.meal_type_label,
         ingredients=[],
-        steps=leftover_steps(source_meal.name),
+        steps=leftover_steps(source_meal.name, language),
         total_time_minutes=15,
         leftover_of=src,
     )
@@ -717,7 +722,9 @@ async def generate_plan_days(
         # The model generated a normal dish there (it is never told about links);
         # we discard it and point at the source instead.
         for slot_i, assignment in leftovers_by_day.get(day_i0, {}).items():
-            replaced = _materialise_leftover(single_day, slot_i, assignment, meal_plan)
+            replaced = _materialise_leftover(
+                single_day, slot_i, assignment, meal_plan, language=payload.language
+            )
             if replaced is not None:
                 displaced[(day_i0, slot_i)] = replaced
 

@@ -674,7 +674,7 @@ class TestMaterialiseLeftover:
         today = self._day(self._dish("Some Lunch"))
         replaced = _materialise_leftover(
             today, 0, LeftoverAssignment(1, 0, LeftoverRef(day_index=0, meal_index=0), "hot_dinner", "hot_dinner"),
-            [source_day],
+            [source_day], language="English",
         )
         assert replaced is not None
         assert replaced.name == "Some Lunch"  # the caller can restore this
@@ -683,6 +683,20 @@ class TestMaterialiseLeftover:
         assert today.meals[0].leftover_of == LeftoverRef(day_index=0, meal_index=0)
         # The slot's identity is preserved — meal_type is not overwritten.
         assert today.meals[0].meal_type == MealType.HOT_DINNER
+
+    def test_writes_the_leftover_in_the_plan_language(self) -> None:
+        """The replacement is server text among the model's: on a Czech plan it
+        must be Czech, not "Leftovers: Těstoviny …" (seen 2026-12-16)."""
+        source_day = self._day(self._dish("Těstoviny se smetanovou omáčkou"))
+        today = self._day(self._dish("Polévka"))
+        _materialise_leftover(
+            today, 0, LeftoverAssignment(1, 0, LeftoverRef(day_index=0, meal_index=0), "hot_dinner", "hot_dinner"),
+            [source_day], language="Czech",
+        )
+        assert today.meals[0].name == "Zbytky: Těstoviny se smetanovou omáčkou"
+        assert today.meals[0].steps == [
+            "Ohřejte dříve uvařené jídlo „Těstoviny se smetanovou omáčkou“ a podávejte."
+        ]
 
     def test_refuses_to_chain_off_another_leftover(self) -> None:
         """model_construct is required here, not incidental: a VALID leftover
@@ -703,7 +717,7 @@ class TestMaterialiseLeftover:
         today = self._day(self._dish("Real Dish"))
         replaced = _materialise_leftover(
             today, 0, LeftoverAssignment(1, 0, LeftoverRef(day_index=0, meal_index=0), "hot_dinner", "hot_dinner"),
-            [source_day],
+            [source_day], language="English",
         )
         assert replaced is None
         assert today.meals[0].name == "Real Dish"  # untouched
@@ -723,7 +737,7 @@ class TestMaterialiseLeftover:
         today = self._day(self._dish("Real Dish"))
         assert _materialise_leftover(
             today, 0, LeftoverAssignment(1, 0, LeftoverRef(day_index=0, meal_index=0), "hot_dinner", "hot_dinner"),
-            [source_day],
+            [source_day], language="English",
         ) is None
         assert today.meals[0].name == "Real Dish"
 
@@ -734,7 +748,7 @@ class TestMaterialiseLeftover:
         today = self._day(self._dish("Real Dish"))
         replaced = _materialise_leftover(
             today, 0, LeftoverAssignment(1, 0, LeftoverRef(day_index=0, meal_index=0), "hot_dinner", "hot_dinner"),
-            [self._day(empty)],
+            [self._day(empty)], language="English",
         )
         assert replaced is None
         assert today.meals[0].name == "Real Dish"
@@ -743,7 +757,7 @@ class TestMaterialiseLeftover:
         today = self._day(self._dish())
         replaced = _materialise_leftover(
             today, 5, LeftoverAssignment(1, 5, LeftoverRef(day_index=0, meal_index=0), "hot_dinner", "hot_dinner"),
-            [self._day(self._dish())],
+            [self._day(self._dish())], language="English",
         )
         assert replaced is None
         assert len(today.meals) == 1
@@ -752,7 +766,7 @@ class TestMaterialiseLeftover:
         today = self._day(self._dish("Real Dish"))
         replaced = _materialise_leftover(
             today, 0, LeftoverAssignment(1, 0, LeftoverRef(day_index=9, meal_index=0), "hot_dinner", "hot_dinner"),
-            [self._day(self._dish())],
+            [self._day(self._dish())], language="English",
         )
         assert replaced is None
         assert today.meals[0].name == "Real Dish"
@@ -785,7 +799,7 @@ class TestMaterialiseLeftover:
                 "hot_dinner",  # what the layout asked for
                 "hot_dinner",
             ),
-            [self._day(snack_at_the_dinner_slot)],
+            [self._day(snack_at_the_dinner_slot)], language="English",
         )
         assert replaced is None
         assert today.meals[0].name == "Real Lunch"  # the real dish survives
@@ -807,7 +821,7 @@ class TestMaterialiseLeftover:
                 "hot_dinner",
                 "light_lunch",  # layout said lunch; the model put soup here
             ),
-            [self._day(self._dish("Sunday Roast"))],
+            [self._day(self._dish("Sunday Roast"))], language="English",
         )
         assert replaced is None
         assert today.meals[0].name == "Tomato soup"
@@ -834,7 +848,7 @@ class TestMaterialiseLeftover:
         today = self._day(self._dish("Lunch"))
         replaced = _materialise_leftover(
             today, 0, LeftoverAssignment(1, 0, LeftoverRef(day_index=0, meal_index=0), "hot_dinner", "hot_dinner"),
-            [source_day],
+            [source_day], language="English",
         )
         assert replaced is not None
         assert len(today.meals[0].name) <= 200
