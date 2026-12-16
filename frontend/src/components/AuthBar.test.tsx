@@ -408,6 +408,52 @@ describe('AuthBar', () => {
     expect(localStorage.getItem('mealbot_user_id')).toBeNull();
   });
 
+  it('tells a rate-limited registrant to come back later, in the language they switch to', async () => {
+    // Register's per-IP limits. "Please try again" walks straight back into
+    // them. The server's own sentence is NOT rendered: it is in the language of
+    // the request, and the switcher beside this panel must re-translate it.
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ registration_enabled: true }),
+        } as unknown as Response);
+      }
+      if (url === '/users') return Promise.resolve(okEmpty());
+      if (url === '/users/register') {
+        return Promise.resolve({
+          ok: false,
+          status: 429,
+          json: () =>
+            Promise.resolve({ detail: 'Too many sign-up attempts from your network today.' }),
+        } as unknown as Response);
+      }
+      return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
+    });
+
+    const user = userEvent.setup();
+    useLocaleStore.setState({ locale: 'en', explicit: false });
+    render(<AuthBar />, { wrapper: createWrapper() });
+
+    await user.type(screen.getByPlaceholderText('Email'), 'many@x.com');
+    await user.type(screen.getByPlaceholderText('Password'), 'correct-horse');
+    await user.click(screen.getByRole('checkbox', { name: /i accept the/i }));
+    await user.click(await screen.findByRole('button', { name: /^register$/i }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Too many sign-up attempts from your network. Please try again later.',
+    );
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'cs');
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Z vaší sítě přišlo příliš mnoho pokusů o registraci. Zkuste to prosím znovu později.',
+      );
+    });
+  });
+
   it('blocks short-password register client-side before hitting the backend', async () => {
     mockedAuthFetch.mockImplementation((url: string) => {
       if (url === '/config') {

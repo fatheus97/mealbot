@@ -190,6 +190,16 @@ export async function landingRegister(
         .catch(() => null);
       if (specific) throw new LandingAuthError(specific);
     }
+    // 429 = the per-IP limits (5 a minute, 20 a day). The server words it in
+    // the page's language (postJson's Accept-Language) and says when to come
+    // back, which "please try again" would get wrong. Discloses nothing.
+    if (resp.status === 429) {
+      const detail: unknown = await resp
+        .json()
+        .then((body: { detail?: unknown } | null) => body?.detail)
+        .catch(() => null);
+      if (typeof detail === "string" && detail) throw new LandingAuthError(detail);
+    }
     throw new LandingAuthError(REGISTER_FAILED());
   }
 
