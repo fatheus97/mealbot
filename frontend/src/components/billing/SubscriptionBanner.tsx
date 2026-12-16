@@ -6,7 +6,7 @@ import { InfoHint } from "../InfoHint";
 import ui from "../../theme/ui.module.css";
 import styles from "./SubscriptionBanner.module.css";
 
-type Variant = "trialing" | "active" | "past_due" | "subscribe";
+type Variant = "trialing" | "active" | "past_due" | "subscribe" | "trialRefused";
 
 // Token surfaces, so every variant follows light and dark: the paid states on
 // primarySoft, the ones that need the user (a failed card, a canceled
@@ -16,10 +16,12 @@ const SURFACE: Record<Variant, string> = {
   active: ui.bannerGood,
   past_due: ui.bannerWarn,
   subscribe: ui.bannerPlain,
+  trialRefused: ui.bannerWarn,
 };
 
 export function SubscriptionBanner() {
-  const { isDemo, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, isComped } = useAuth();
+  const { isDemo, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, isComped, trialRefused } =
+    useAuth();
   const { startCheckout, openPortal, checkoutPending, portalPending, error } = useBilling();
   const { t, locale } = useI18n();
 
@@ -31,7 +33,11 @@ export function SubscriptionBanner() {
   if (isDemo || isComped) return null;
 
   let variant: Variant | null = null;
-  if (subscriptionStatus === "past_due") variant = "past_due";
+  // First, whatever the status says: the server only sets it while the refused
+  // subscription is the current one, and a "trialing" read a moment before the
+  // refusal must not be what this person is left looking at.
+  if (trialRefused) variant = "trialRefused";
+  else if (subscriptionStatus === "past_due") variant = "past_due";
   else if (subscriptionStatus === "trialing") variant = "trialing";
   else if (subscriptionStatus === "active") variant = "active";
   else if (!isSubscribed) variant = "subscribe"; // canceled / none / incomplete while billing is ON
@@ -61,6 +67,8 @@ export function SubscriptionBanner() {
   let messageKey: TranslationKey;
   if (variant === "subscribe") {
     messageKey = "billing.banner.subscribe";
+  } else if (variant === "trialRefused") {
+    messageKey = "billing.banner.trialRefused";
   } else if (canceling) {
     // A canceled TRIAL says "trial"; a canceled subscription (active or
     // past_due) says "subscription" — past_due + canceling means access ends
@@ -95,7 +103,7 @@ export function SubscriptionBanner() {
       ? t("billing.banner.updatePayment")
       : t("billing.banner.manage")
     : t("billing.banner.subscribeAction");
-  const primary = !canceling && (variant === "subscribe" || variant === "past_due");
+  const primary = !canceling && (variant === "subscribe" || variant === "past_due" || variant === "trialRefused");
 
   return (
     <div role="status" className={`${ui.banner} ${surface}`}>

@@ -332,12 +332,18 @@ class User(SQLModel, table=True):
     subscription_price_id: str | None = Field(default=None)
 
     # One free trial per account, EVER (trial-abuse guard, Gate A). Set True once a
-    # user has started a trial (or been clawed back for reusing a card); a repeat
-    # checkout then OMITS the trial so Stripe charges at completion. Server-set only
-    # — see services.trial_guard + stripe_service.create_checkout_session.
+    # user has started a trial (or had one refused for reusing a card); a repeat
+    # checkout then OMITS the trial, so Checkout shows the full price and charges
+    # it at completion. Server-set only — see services.trial_guard +
+    # stripe_service.create_checkout_session.
     has_used_trial: bool = Field(
         default=False, sa_column_kwargs={"server_default": "false"}, nullable=False
     )
+    # The subscription Gate B cancelled, without charging, because its card had
+    # already had a trial on another account. Drives the in-app notice while it is
+    # the user's current subscription, keeps a late "trialing" webhook for it from
+    # being mirrored, and makes the notice email go out once. Server-set only.
+    trial_refused_subscription_id: str | None = Field(default=None)
 
     # --- Acquisition attribution (first-touch, captured once at signup) ---
     # UTM parameters + referrer from the URL that first brought this user to the

@@ -33,6 +33,7 @@ function authState(overrides: Record<string, unknown> = {}) {
     cancelAtPeriodEnd: false,
     isSubscribed: false,
     isComped: false,
+    trialRefused: false,
     ...overrides,
   };
 }
@@ -131,6 +132,34 @@ describe("SubscriptionBanner", () => {
     expect(openPortal).not.toHaveBeenCalled();
   });
 
+  it("says a refused trial charged nothing, and offers Subscribe → checkout", async () => {
+    mockedUseAuth.mockReturnValue(
+      authState({ trialRefused: true, subscriptionStatus: "canceled", isSubscribed: false }),
+    );
+    const { container } = render(<SubscriptionBanner />);
+    expect(screen.getByText(/already been used for a free trial/i)).toBeInTheDocument();
+    expect(screen.getByText(/nothing was charged/i)).toBeInTheDocument();
+    expect(container.firstElementChild).toHaveClass(ui.bannerWarn);
+    await userEvent.click(screen.getByRole("button", { name: /subscribe/i }));
+    expect(startCheckout).toHaveBeenCalledTimes(1);
+    expect(openPortal).not.toHaveBeenCalled();
+  });
+
+  it("never shows 'Free trial' over a refused one, even from a stale trialing read", () => {
+    mockedUseAuth.mockReturnValue(
+      authState({ trialRefused: true, subscriptionStatus: "trialing", isSubscribed: true }),
+    );
+    render(<SubscriptionBanner />);
+    expect(screen.queryByText(/🎉/)).not.toBeInTheDocument();
+    expect(screen.getByText(/nothing was charged/i)).toBeInTheDocument();
+  });
+
+  it("shows nothing about a refused trial to a comped account", () => {
+    mockedUseAuth.mockReturnValue(authState({ trialRefused: true, isComped: true }));
+    const { container } = render(<SubscriptionBanner />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("explains that a trial's 'renews' date is the first charge", async () => {
     mockedUseAuth.mockReturnValue(
       authState({ isSubscribed: true, subscriptionStatus: "trialing", currentPeriodEnd: "2026-08-01T00:00:00Z" }),
@@ -193,6 +222,7 @@ describe("SubscriptionBanner", () => {
       ["active", { subscriptionStatus: "active", isSubscribed: true }],
       ["past_due", { subscriptionStatus: "past_due", isSubscribed: true }],
       ["subscribe", { subscriptionStatus: "canceled", isSubscribed: false }],
+      ["trial refused", { subscriptionStatus: "canceled", isSubscribed: false, trialRefused: true }],
       [
         "trial canceled",
         { subscriptionStatus: "trialing", isSubscribed: true, cancelAtPeriodEnd: true },

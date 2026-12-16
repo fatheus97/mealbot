@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class CheckoutRequest(BaseModel):
@@ -11,6 +11,13 @@ class CheckoutRequest(BaseModel):
     when configured (the endpoint 400s otherwise)."""
 
     plan: Literal["monthly", "annual"] = "monthly"
+
+
+class CheckoutConfirmRequest(BaseModel):
+    """Body for POST /billing/checkout/confirm: the Checkout Session id Stripe put
+    in the success URL. Comes from the address bar, so its shape is checked."""
+
+    session_id: str = Field(pattern=r"^cs_[A-Za-z0-9_]{1,250}$")
 
 
 class BillingUrlResponse(BaseModel):

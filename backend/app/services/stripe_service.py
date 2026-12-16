@@ -16,7 +16,7 @@ import hashlib
 import hmac
 import logging
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any, Final, Literal
 
 import stripe
 from sqlalchemy import text
@@ -219,6 +219,15 @@ def apply_subscription(
         and event_created < user.subscription_event_ts
     ):
         return False
+    # A subscription Gate B cancelled stays cancelled here. Its "created" event
+    # can land after the cancel, even in the same second (so the watermark above
+    # lets it through), and would hand back the trial that was just refused.
+    if (
+        user.trial_refused_subscription_id is not None
+        and subscription.get("id") == user.trial_refused_subscription_id
+        and subscription.get("status") not in FINISHED_STATUSES
+    ):
+        return False
 
     user.stripe_subscription_id = str(subscription.get("id") or "") or None
     status = subscription.get("status")
@@ -294,6 +303,26 @@ async def sync_customer_email(customer_id: str, new_email: str) -> None:
         logger.exception("stripe_customer_email_sync_failed customer_id=%s", customer_id)
 
 
+def trial_available(user: User) -> bool:
+    """Whether this user's Checkout offers the free trial. Gate A of the
+    trial-abuse guard: one trial per account, ever."""
+    return not (settings.trial_abuse_guard_enabled and user.has_used_trial)
+
+
+#: Shown beside the button of a trial Checkout, in the session's locale.
+TRIAL_CARD_NOTICE: Final[dict[Locale, str]] = {
+    "en": (
+        "One free trial per payment card. If this card has already had one, "
+        "no trial starts and nothing is charged."
+    ),
+    "cs": (
+        "Zkušební období zdarma je jen jedno na platební kartu. Pokud už byla "
+        "tato karta pro zkušební období použita, žádné nezačne a nic vám "
+        "nenaúčtujeme."
+    ),
+}
+
+
 async def create_checkout_session(
     user: User,
     session: AsyncSession,
@@ -315,14 +344,18 @@ async def create_checkout_session(
     if not still_active:
         raise CheckoutBlocked(f"user {user.id} was deactivated or deleted while starting checkout")
     # Gate A of the trial-abuse guard: a repeat account (has_used_trial) gets NO
-    # trial — subscription-mode Checkout then charges the first invoice at
-    # completion instead of opening a free window. Gate B (cross-account card reuse)
-    # is handled post-completion on the webhook; see services.trial_guard.
+    # trial, so Checkout shows the full price due today and charges it at
+    # completion. Gate B (cross-account card reuse) runs after completion; see
+    # services.trial_guard.
     trial_kwargs: dict[str, Any] = {}
-    if not (settings.trial_abuse_guard_enabled and user.has_used_trial):
+    if trial_available(user):
         trial_kwargs["subscription_data"] = {
             "trial_period_days": settings.trial_period_days
         }
+        if settings.trial_abuse_guard_enabled:
+            # Next to the button, because Gate B can only see the card after
+            # this page: it may still refuse the trial, and then charges nothing.
+            trial_kwargs["custom_text"] = {"submit": {"message": TRIAL_CARD_NOTICE[locale]}}
     checkout = await asyncio.to_thread(
         stripe.checkout.Session.create,
         mode="subscription",
@@ -338,7 +371,12 @@ async def create_checkout_session(
         # /app, not the root — the SPA's namespace since the landing-page
         # split (docs/landing-page-plan.md); the root now hosts (or will
         # host) the marketing page, which has no billing-return handler.
-        success_url=f"{settings.frontend_base_url}/app?billing=success",
+        # Stripe fills in {CHECKOUT_SESSION_ID}; the SPA hands it to
+        # /billing/checkout/confirm so Gate B has run before it reads the profile.
+        success_url=(
+            f"{settings.frontend_base_url}/app?billing=success"
+            "&session_id={CHECKOUT_SESSION_ID}"
+        ),
         cancel_url=f"{settings.frontend_base_url}/app?billing=cancel",
         # Pinned, NOT Stripe's "auto". Auto resolves from the browser/IP, so the
         # page came up Czech for a Czech-based user no matter which language they
@@ -713,14 +751,51 @@ async def stop_billing(user: User, mode: BillingStopMode) -> str:
     return ",".join(done) or "none"
 
 
-async def end_trial_now(subscription_id: str) -> None:
-    """End a trial immediately (``Subscription.modify(trial_end='now')``), moving
-    the customer to paid billing now — used to claw back a cross-account trial
-    reuse. Idempotent: a no-op on an already-ended trial."""
+# Left on a subscription Gate B cancelled, so a later run can tell its own
+# unfinished refusal (cancelled, but never recorded) from any other cancel.
+TRIAL_REFUSED_COMMENT: Final = "Trial refused: card already had a free trial."
+
+
+async def cancel_refused_trial(subscription_id: str) -> dict[str, Any]:
+    """Cancel a trialing subscription now WITHOUT billing anything: Gate B's
+    answer to a card that already had a trial on another account.
+
+    ``invoice_now=False`` and ``prorate=False`` are Stripe's defaults, pinned
+    because they are the point: no final invoice and no proration item, and
+    with both false Stripe also drops pending prorations. A trial has paid
+    nothing, so it ends having paid nothing. Never ``trial_end="now"``: that
+    bills the first period on the spot, after Checkout told the customer
+    nothing was due today.
+
+    A subscription that is already cancelled (a second delivery racing this
+    one) counts as done. Anything else raises, so the caller can retry.
+    Returns the subscription as it now stands, as a native dict.
+    """
     _require_stripe()
-    await asyncio.to_thread(
-        stripe.Subscription.modify, subscription_id, trial_end="now"
-    )
+
+    def _cancel() -> dict[str, Any]:
+        try:
+            return stripe.Subscription.cancel(
+                subscription_id,
+                invoice_now=False,
+                prorate=False,
+                cancellation_details={"comment": TRIAL_REFUSED_COMMENT},
+            ).to_dict()
+        except stripe.InvalidRequestError:
+            current = stripe.Subscription.retrieve(subscription_id).to_dict()
+            if current.get("status") == "canceled":
+                return current
+            raise
+
+    return await asyncio.to_thread(_cancel)
+
+
+async def retrieve_checkout_session(session_id: str) -> dict[str, Any]:
+    """Retrieve a Checkout Session as a native dict (``customer`` and
+    ``subscription`` stay ids). Raises like every call here."""
+    _require_stripe()
+    checkout = await asyncio.to_thread(stripe.checkout.Session.retrieve, session_id)
+    return checkout.to_dict()
 
 
 # --- Feedback credit (6b): labeled credit line on the next invoice ---------------

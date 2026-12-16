@@ -9,7 +9,7 @@ user, so entitlement checks elsewhere stay a local read.
 import logging
 
 import stripe
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
@@ -21,6 +21,7 @@ from app.core.rate_limit import limiter, user_id_key_func
 from app.db import get_session
 from app.models.billing_schemas import (
     BillingUrlResponse,
+    CheckoutConfirmRequest,
     CheckoutRequest,
     WebhookAck,
 )
@@ -149,8 +150,13 @@ async def stripe_webhook(
         obj = event_dict["data"]["object"]
         customer_id = obj.get("customer")
         if customer_id:
+            # FOR UPDATE: Gate B's refusal writes this row too. Without the lock a
+            # "trialing" event read before the refusal committed could write the
+            # trial back over it. Nothing below waits on the network.
             result = await session.execute(
-                select(User).where(col(User.stripe_customer_id) == str(customer_id))
+                select(User)
+                .where(col(User.stripe_customer_id) == str(customer_id))
+                .with_for_update()
             )
             user = result.scalars().first()
             live = obj.get("status") not in stripe_service.FINISHED_STATUSES
@@ -183,8 +189,9 @@ async def stripe_webhook(
                         user.id, user.subscription_status, event_type,
                     )
                 else:
+                    # An older event than the last applied, or a refused trial.
                     logger.info(
-                        "billing_sync_skip_stale user_id=%s event=%s created=%s",
+                        "billing_sync_skip user_id=%s event=%s created=%s",
                         user.id, event_type, event_created,
                     )
     elif event_type == "invoice.paid":
@@ -221,10 +228,54 @@ async def stripe_webhook(
             )
     elif event_type == "checkout.session.completed":
         # Trial-abuse guard, Gate B: capture the card fingerprint now that Checkout
-        # has run and claw back a cross-account trial reuse. trial_guard owns its
-        # own transaction + error handling (never raises), so the webhook still ACKs.
-        await trial_guard.capture_and_enforce(
-            session, dict(event_dict["data"]["object"])
-        )
+        # has run and refuse (cancel, uncharged) a trial on a card another account
+        # already used. trial_guard owns its own transaction and raises only when
+        # the check did not finish, which a redelivery can complete.
+        try:
+            await trial_guard.capture_and_enforce(
+                session, dict(event_dict["data"]["object"])
+            )
+        except trial_guard.TrialRefusalFailed:
+            raise HTTPException(
+                status_code=503, detail="Trial check not finished, retry later."
+            ) from None
 
     return WebhookAck(received=True)
+
+
+@router.post("/checkout/confirm", status_code=204)
+@limiter.limit("10/minute", key_func=user_id_key_func)
+async def confirm_checkout(
+    request: Request,
+    body: CheckoutConfirmRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Run Gate B for the Checkout the browser has just come back from.
+
+    The success page can load before the checkout.session.completed webhook has
+    run, and until then a card that already had a trial reads as a trial in
+    progress. Running the same idempotent check here means the profile the SPA
+    reads next is the final answer. The webhook still covers a browser that
+    never comes back. Errors are English: the SPA ignores them and re-reads the
+    profile either way.
+    """
+    _require_billing_available()
+    try:
+        checkout = await stripe_service.retrieve_checkout_session(body.session_id)
+    except stripe.InvalidRequestError:
+        raise HTTPException(status_code=404, detail="Checkout session not found.") from None
+    except Exception:
+        logger.exception("checkout_confirm_lookup_failed user_id=%s", current_user.id)
+        raise HTTPException(status_code=502, detail="Could not reach Stripe.") from None
+    # Only the caller's own Checkout: the id comes from the URL, so it is untrusted.
+    if (
+        not current_user.stripe_customer_id
+        or checkout.get("customer") != current_user.stripe_customer_id
+    ):
+        raise HTTPException(status_code=404, detail="Checkout session not found.")
+    try:
+        await trial_guard.capture_and_enforce(session, checkout)
+    except trial_guard.TrialRefusalFailed:
+        raise HTTPException(status_code=502, detail="Could not reach Stripe.") from None
+    return Response(status_code=204)

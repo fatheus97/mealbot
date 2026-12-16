@@ -61,6 +61,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Not persisted: the widget simply appears once the profile loads (it is
   // fixed-position, so there is no layout shift to avoid).
   const [canSendFeedback, setCanSendFeedback] = useState(false);
+  // Not persisted either: the banner reads them, and its plain "subscribe"
+  // variant is what shows for the one round-trip before the profile loads.
+  const [trialRefused, setTrialRefused] = useState(false);
+  const [trialAvailable, setTrialAvailable] = useState(true);
   const [isComped, setIsComped] = useState<boolean>(
     () => window.localStorage.getItem("mealbot_is_comped") === "true"
   );
@@ -113,6 +117,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCancelAtPeriodEnd(Boolean(profile.cancel_at_period_end));
     setIsSubscribed(Boolean(profile.is_subscribed));
     setIsComped(Boolean(profile.is_comped));
+    setTrialRefused(Boolean(profile.trial_refused));
+    setTrialAvailable(profile.trial_available ?? true);
     setCanSendFeedback(Boolean(profile.can_send_feedback));
     // `?? true` so a payload predating this field (or a test mock without it)
     // reads as verified rather than nagging someone who has nothing to do.
@@ -142,6 +148,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCancelAtPeriodEnd(false);
     setIsSubscribed(false);
     setIsComped(false);
+    setTrialRefused(false);
+    setTrialAvailable(true);
     setCanSendFeedback(false);
     setEmailVerified(true);
     setTermsUpdate(null);
@@ -399,7 +407,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId, refreshProfile]);
 
   return (
-    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, isComped, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, setOnboardingCompleted, loginDemo, register, registerViaInvite, refreshProfile }}>
+    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, isComped, trialRefused, trialAvailable, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, setOnboardingCompleted, loginDemo, register, registerViaInvite, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

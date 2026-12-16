@@ -52,7 +52,7 @@ const PLAN_OPTIONS: {
 export function PaywallModal() {
   const [open, setOpen] = useState(false);
   const { startCheckout, checkoutPending, error, reset } = useBilling();
-  const { annualBillingAvailable } = useAuth();
+  const { annualBillingAvailable, trialAvailable } = useAuth();
   const { t, locale } = useI18n();
   const isMobile = useIsMobile();
   const [plan, setPlan] = useState<BillingPlan>("monthly");
@@ -163,7 +163,8 @@ export function PaywallModal() {
           </h3>
           <InfoHint label={t("billing.paywall.allowanceHintLabel")} text={t("billing.paywall.allowanceHint")} />
         </div>
-        <p className={styles.text}>{t("billing.paywall.body")}</p>
+        {/* Never promise a trial the checkout page will not show. */}
+        <p className={styles.text}>{t(trialAvailable ? "billing.paywall.body" : "billing.paywall.bodyNoTrial")}</p>
 
         {annualBillingAvailable && (
           <div role="group" aria-label={t("billing.paywall.planGroup")} className={styles.plans}>
@@ -203,10 +204,10 @@ export function PaywallModal() {
             disabled={checkoutPending}
             className={ui.primary}
           >
-            {checkoutPending ? t("billing.paywall.starting") : t("billing.paywall.start")}
+            {checkoutPending
+              ? t("billing.paywall.starting")
+              : t(trialAvailable ? "billing.paywall.start" : "billing.paywall.subscribe")}
           </button>
-          {/* has_used_trial never reaches the client, so the button cannot
-              relabel itself for a returning account; the hint says it instead. */}
           <InfoHint label={t("billing.paywall.trialHintLabel")} text={t("billing.paywall.trialHint")} />
         </div>
 

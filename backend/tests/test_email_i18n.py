@@ -172,13 +172,14 @@ class TestRendering:
         render(copy["change_notice_body"], new_email="E")
         render(copy["reset_body"], link="L", expiry="X")
         render(copy["credit_body"], credit_eur="1.00", max_eur="3.00")
+        render(copy["trial_refused_body"], app_link="A")
 
     @pytest.mark.parametrize("locale", UI_LOCALES)
     def test_subjects_carry_no_placeholders(self, locale: str) -> None:
         # Nothing fills them, so a `$` in a subject line would ship verbatim.
         copy = COPY[locale]  # type: ignore[index]
         for key in ("verify_subject", "reset_subject", "change_notice_subject",
-                    "credit_subject"):
+                    "credit_subject", "trial_refused_subject"):
             assert not Template(copy[key]).get_identifiers()
 
 

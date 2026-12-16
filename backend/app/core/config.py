@@ -214,9 +214,10 @@ class Settings(BaseSettings):
     trial_period_days: int = 10
 
     # --- Trial-abuse guard (one free trial per physical card) ---
-    # Gate A: a repeat card (user.has_used_trial) gets NO trial at checkout → Stripe
-    # charges immediately. Gate B: a cross-account card reuse is clawed back on the
-    # webhook (trial ended now). trial_abuse_guard_enabled is the kill switch
+    # Gate A: an account that has had a trial (user.has_used_trial) gets a Checkout
+    # with NO trial, where Stripe shows the price before they pay. Gate B: a card
+    # that already had a trial on another account gets its new trial cancelled on
+    # the webhook, uncharged (trial_guard.py). trial_abuse_guard_enabled is the kill switch
     # (mirrors leftovers_enabled); trial_fingerprint_hmac_secret domain-separates the
     # stored fingerprint HMAC (falls back to secret_key when unset).
     trial_abuse_guard_enabled: bool = True

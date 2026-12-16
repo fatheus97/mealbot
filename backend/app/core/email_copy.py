@@ -1,7 +1,8 @@
 """Transactional email copy, per locale.
 
-Five emails go to users: confirm-your-address, reset-your-password, your-address-
-was-changed, the feedback-credit thank-you, and the policy-change notice. Everything else Resend sends is
+Six emails go to users: confirm-your-address, reset-your-password, your-address-
+was-changed, the feedback-credit thank-you, the policy-change notice, and the
+trial-refused notice. Everything else Resend sends is
 an OPERATOR alert (``billing_alerts``, ``disk_alert``) and stays English —
 there is one operator and he reads English.
 
@@ -57,6 +58,10 @@ class EmailCopy(TypedDict):
     # (services/policy_notice). $summary is app.core.legal.CHANGE_SUMMARY.
     policy_notice_subject: str
     policy_notice_body: str  # $summary, $privacy_link, $terms_link
+
+    # Gate B refused a trial because the card already had one (services/trial_guard).
+    trial_refused_subject: str
+    trial_refused_body: str  # $app_link
 
 
 #: Hardcoded in the copy rather than derived, matching the pre-existing English.
@@ -124,6 +129,20 @@ _EN: Final[EmailCopy] = {
         "account at any time.</p>"
         "<p>You're getting this email because you have a Mealbot account. It is "
         "a notice about your account, not marketing.</p>"
+        "<p>The Mealbot team</p>"
+    ),
+    "trial_refused_subject": "Your Mealbot trial didn't start, and nothing was charged",
+    "trial_refused_body": (
+        "<p>Hi,</p>"
+        "<p>The payment card you just used has already been used for a Mealbot "
+        "free trial on another account, and there is one free trial per card. So "
+        "we didn't start a new trial and nothing was charged. We cancelled the "
+        "subscription you had just set up.</p>"
+        "<p>If you'd like to keep using Mealbot, you can subscribe now without a "
+        'trial: <a href="$app_link">open Mealbot</a> and choose Subscribe. The '
+        "checkout page shows the price before you pay.</p>"
+        "<p>If you think this is a mistake, reply to this email and we'll look "
+        "into it.</p>"
         "<p>The Mealbot team</p>"
     ),
 }
@@ -197,6 +216,21 @@ _CS: Final[EmailCopy] = {
         "nebo smazat svůj účet.</p>"
         "<p>Tento e-mail dostáváte, protože máte účet v Mealbotu. Jde o "
         "oznámení k vašemu účtu, ne o reklamu.</p>"
+        "<p>Tým Mealbot</p>"
+    ),
+    "trial_refused_subject": "Zkušební období v Mealbotu nezačalo a nic jsme vám neúčtovali",
+    "trial_refused_body": (
+        "<p>Dobrý den,</p>"
+        "<p>Platební karta, kterou jste právě zadali, už byla použita pro "
+        "zkušební období zdarma v Mealbotu na jiném účtu. Na jednu kartu je jen "
+        "jedno zkušební období, proto jsme nové nespustili a nic jsme vám "
+        "neúčtovali. Předplatné, které jste právě založili, jsme zrušili.</p>"
+        "<p>Pokud chcete Mealbot dál používat, můžete si předplatné aktivovat "
+        'hned, jen bez zkušebního období: <a href="$app_link">otevřete Mealbot</a> '
+        "a zvolte „Aktivovat“. Cenu uvidíte na platební stránce dřív, než "
+        "zaplatíte.</p>"
+        "<p>Pokud si myslíte, že jde o omyl, odpovězte na tento e-mail a "
+        "podíváme se na to.</p>"
         "<p>Tým Mealbot</p>"
     ),
 }
