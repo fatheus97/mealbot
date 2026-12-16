@@ -1,0 +1,83 @@
+name: uptime
+
+# Outside check that trymealbot.com answers. On failure it pings the owner's
+# phone through the life-os notify service and the run goes red. To silence it,
+# disable the workflow (README.md, "Uptime check").
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    name: trymealbot.com is up
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check /health and /api/config
+        shell: bash
+        env:
+          LIFEOS_NOTIFY_TOKEN: ${{ secrets.LIFEOS_NOTIFY_TOKEN }}
+          HEALTH_URL: https://trymealbot.com/health
+          CONFIG_URL: https://trymealbot.com/api/config
+          NOTIFY_URL: https://life-os-notify.fatheus97.workers.dev/send
+          # Cloudflare in front of the notify service 403s some default UAs.
+          UA: mealbot-uptime
+        run: |
+          out=$(mktemp)
+          err=$(mktemp)
+
+          # probe URL [JSON key]: prints why it failed and returns 1, or returns 0.
+          probe() {
+            local code rc=0
+            code=$(curl -sS -o "$out" -w '%{http_code}' --max-time 15 -A "$UA" "$1" 2>"$err") || rc=$?
+            if [ "$rc" -ne 0 ]; then
+              echo "$1: curl error $rc: $(tr -d '\r\n' < "$err" | head -c 200)"
+              return 1
+            fi
+            if [ "$code" != 200 ]; then
+              echo "$1: HTTP $code"
+              return 1
+            fi
+            if [ -n "${2:-}" ] && ! jq -e --arg k "$2" 'has($k)' "$out" >/dev/null 2>&1; then
+              echo "$1: HTTP 200 but no \"$2\" in the JSON"
+              return 1
+            fi
+          }
+
+          for attempt in 1 2 3; do
+            failures=""
+            r=$(probe "$HEALTH_URL") || failures+="$r"$'\n'
+            r=$(probe "$CONFIG_URL" registration_enabled) || failures+="$r"$'\n'
+            if [ -z "$failures" ]; then
+              echo "healthy on attempt $attempt"
+              exit 0
+            fi
+            printf 'attempt %s failed:\n%s' "$attempt" "$failures"
+            if [ "$attempt" -lt 3 ]; then sleep 30; fi
+          done
+
+          failures=${failures%$'\n'}
+          echo "::error::trymealbot.com is down: ${failures//$'\n'/; }"
+
+          token=$(printf '%s' "$LIFEOS_NOTIFY_TOKEN" | tr -d '\r\n')
+          if [ -z "$token" ]; then
+            echo "::warning::LIFEOS_NOTIFY_TOKEN secret is not set, no phone ping"
+            exit 1
+          fi
+
+          payload=$(jq -n --arg body "$failures" --arg key "site-down-$(date -u +%Y%m%d%H)" \
+            '{title: "Mealbot nejde", body: $body, dedupe_key: $key, priority: "high"}')
+          # The header comes in on stdin, so the token never sits in curl's argv.
+          code=$(printf 'Authorization: Bearer %s\n' "$token" | curl -sS -o /dev/null -w '%{http_code}' \
+            --max-time 15 -A "$UA" -H @- -H 'Content-Type: application/json' \
+            --data-binary "$payload" "$NOTIFY_URL") || code="curl error $?"
+          if [ "$code" = 200 ]; then
+            echo "phone pinged"
+          else
+            echo "::warning::notify service answered $code, no phone ping"
+          fi
+          exit 1
