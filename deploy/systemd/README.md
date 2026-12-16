@@ -456,10 +456,15 @@ ssh root@<your-server> 'sudo -u deploy gpg --import /tmp/mealbot-backup.pub && r
 **c) Create the B2 bucket and an application key.** In the Backblaze console:
 a **private** bucket (e.g. `mealbot-backups`), then an application key scoped to
 that bucket alone with `listFiles`, `readFiles`, `writeFiles`, `deleteFiles`.
-Do not use the master key.
+Do not use the master key. `deleteFiles` is not optional: the nightly prune
+hard-deletes copies past 13 days (`--b2-hard-delete`), and without it every run
+fails at the prune, so the privacy policy's 13 days stops being true.
 
 Turn on **Object Lock** if offered. Encryption stops an attacker *reading* the
-backups; object lock is what stops them *deleting* them.
+backups; object lock is what stops them *deleting* them. Set the bucket's
+default retention to **13 days or less**, or leave the lock off: a locked copy
+cannot be deleted until its retention ends, so a longer default makes the
+hard-delete prune fail and copies outlive the privacy policy's 13 days.
 
 **d) Install rclone and configure the remote as `deploy`.**
 
