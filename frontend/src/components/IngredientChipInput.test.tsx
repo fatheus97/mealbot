@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { act, render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { IngredientChipInput } from "./IngredientChipInput";
@@ -302,6 +302,45 @@ describe("IngredientChipInput", () => {
       await user.type(screen.getByPlaceholderText(""), "chick");
 
       expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    });
+  });
+
+  // A timer still pending when a test ends fires after jsdom is torn down,
+  // where react-dom's setState throws `window is not defined` (see #744).
+  describe("the blur's delayed hide", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    function typeChi() {
+      const view = render(<Harness suggestions={["chicken breast"]} />);
+      const input = screen.getByPlaceholderText("type here");
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: "chi" } });
+      expect(screen.getByRole("listbox")).toBeInTheDocument();
+      return { input, ...view };
+    }
+
+    it("hides the suggestions 120 ms after a blur", () => {
+      const { input } = typeChi();
+      fireEvent.blur(input);
+      expect(screen.getByRole("listbox")).toBeInTheDocument();
+      act(() => { vi.advanceTimersByTime(120); });
+      expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    });
+
+    it("keeps them when the field is focused again before the hide", () => {
+      const { input } = typeChi();
+      fireEvent.blur(input);
+      fireEvent.focus(input);
+      act(() => { vi.advanceTimersByTime(200); });
+      expect(screen.getByRole("listbox")).toBeInTheDocument();
+    });
+
+    it("unmounting after a blur leaves no pending timer", () => {
+      const { input, unmount } = typeChi();
+      fireEvent.blur(input);
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
     });
   });
 });
