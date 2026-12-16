@@ -49,6 +49,10 @@ export default defineConfig(({ mode }) => {
           cs: resolve(import.meta.dirname, 'cs/index.html'),
           csPrivacy: resolve(import.meta.dirname, 'cs/privacy.html'),
           csTerms: resolve(import.meta.dirname, 'cs/terms.html'),
+          // The Czech ad landings (noindex, not in the sitemap): one page per
+          // ad promise, so a paid click lands on what the ad said.
+          csLednice: resolve(import.meta.dirname, 'cs/lednice.html'),
+          csSpotrebovat: resolve(import.meta.dirname, 'cs/spotrebovat.html'),
           privacy: resolve(import.meta.dirname, 'privacy.html'),
           terms: resolve(import.meta.dirname, 'terms.html'),
           brand: resolve(import.meta.dirname, 'brand/index.html'),

@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- The page ground of each scheme (the bg token), as on /cs.
+         landingTheme.test.ts pins both. -->
+    <meta name="theme-color" content="#151413" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#EFECE8" media="(prefers-color-scheme: light)" />
+
+    <!-- An AD landing: the page a paid ad links to, so the click lands on the
+         promise the ad made (ads 1 and 2 of cs-test-1, "dinner from what is
+         already at home"). Not for search: noindex, a canonical to itself, no
+         hreflang (it has no English twin) and not in sitemap.xml.
+         adLandings.test.ts pins all four. -->
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href="https://trymealbot.com/cs/lednice" />
+
+    <title>Co bude k večeři? Jídla z toho, co máte v lednici | Mealbot</title>
+    <meta
+      name="description"
+      content="Vyfoťte lednici a Mealbot z toho, co už doma máte, naplánuje jídla až na týden dopředu. Ke každému jídlu dostanete recept."
+    />
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- BRAND-STYLE: byte-identical to the first style block of
+         cs/index.html (adLandings.test.ts). Edit that page, then copy. -->
+    <style>
+      /* Real CSS @media theming, deliberately NOT the app's inline-style
+         pattern (.claude/rules/frontend.md), which can't reach @media at all.
+         Every colour below is reassigned under the dark query, and every rule
+         that sets a background sets its text colour too, so nothing here pairs
+         a background with an inherited text colour (the white-on-white trap).
+         The brand palette, copied from public/brand/tokens.json because this
+         page must paint its colours before any script runs. landingTheme.test.ts
+         fails if a value here drifts from the tokens, or if any colour is written
+         anywhere else in this sheet. The names are the app's (cssVarName), so a
+         rule reads the same here as in a CSS module. */
+      :root {
+        color-scheme: light dark;
+        --bg: #EFECE8;
+        --surface: #F9F7F4;
+        --line: #D6D1CA;
+        --line-strong: #1C1B1B;
+        --fg: #1C1B1B;
+        --fg-muted: #57534E;
+        --primary: #2F7D3B;
+        --on-primary: #FFFFFF;
+        --primary-soft: #DDEBDD;
+        --primary-text: #24632F;
+        --accent-soft: #F3E2DB;
+        --accent-text: #8F3620;
+        --scrim: rgba(28, 27, 27, 0.55);
+        --font: 'Archivo Variable', 'Archivo', system-ui, sans-serif;
+        --radius: 4px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #151413;
+          --surface: #1E1D1B;
+          --line: #36332F;
+          --line-strong: #EFECE8;
+          --fg: #EFECE8;
+          --fg-muted: #ABA59D;
+          --primary: #76C08A;
+          --on-primary: #0E1A11;
+          --primary-soft: #1F3324;
+          --primary-text: #8FD3A1;
+          --accent-soft: #3A211A;
+          --accent-text: #F4A58F;
+          --scrim: rgba(0, 0, 0, 0.62);
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: var(--font);
+        letter-spacing: 0.01em;
+        line-height: 1.55;
+      }
+      /* Keyboard focus as in the app (src/index.css): an ink ring with a band
+         of the page colour between it and the control, so it shows on any ground. */
+      :focus-visible {
+        outline: 2px solid var(--fg);
+        outline-offset: 2px;
+        box-shadow: 0 0 0 2px var(--bg);
+      }
+      .wrap {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 0 1.25rem;
+      }
+      section {
+        padding: 3rem 0;
+      }
+      section + section {
+        border-top: 1px solid var(--line);
+      }
+      h1 {
+        font-size: 2.125rem;
+        line-height: 1.18;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        margin: 0 0 0.75rem;
+      }
+      h2 {
+        font-size: 1.5rem;
+        line-height: 1.25;
+        font-weight: 600;
+        letter-spacing: 0;
+        margin: 0 0 0.9rem;
+      }
+      /* The wordmark, as the brand manual sets it: the name in capitals,
+         widely tracked. It stands alone; the bowl mark is for icons only. */
+      .site-head {
+        padding-top: 1.5rem;
+      }
+      .wordmark {
+        margin: 0;
+        font-weight: 700;
+        font-size: 0.875rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      p {
+        margin: 0 0 1rem;
+      }
+      .muted {
+        color: var(--fg-muted);
+      }
+      .card {
+        background: var(--surface);
+        color: var(--fg);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 1.25rem 1.5rem;
+      }
+      .disclaimer {
+        background: var(--accent-soft);
+        color: var(--fg);
+        border-radius: var(--radius);
+        padding: 0.9rem 1.1rem;
+        font-size: 0.9rem;
+      }
+      .chip-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin: 0.75rem 0 1.25rem;
+      }
+      .chip {
+        display: inline-block;
+        padding: 0.3rem 0.7rem;
+        font-size: 0.8rem;
+        border-radius: var(--radius);
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--fg);
+      }
+      .steps {
+        display: grid;
+        gap: 1rem;
+        margin-top: 1rem;
+      }
+      .step {
+        display: flex;
+        gap: 1rem;
+        align-items: flex-start;
+      }
+      .step svg {
+        flex: none;
+        width: 40px;
+        height: 40px;
+      }
+      .pricing-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+        margin: 1.25rem 0;
+      }
+      .price-card {
+        text-align: center;
+        position: relative;
+      }
+      .price-amount {
+        font-size: 1.6rem;
+        font-weight: 700;
+        margin: 0.4rem 0 0.15rem;
+      }
+      .badge {
+        position: absolute;
+        top: -0.6rem;
+        right: 0.75rem;
+        background: var(--primary);
+        color: var(--on-primary);
+        font-size: 0.6875rem;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        padding: 0.15rem 0.55rem;
+        border-radius: var(--radius);
+      }
+      details.card {
+        padding: 0;
+        overflow: hidden;
+      }
+      details.card + details.card {
+        margin-top: 0.6rem;
+      }
+      details.card summary {
+        cursor: pointer;
+        padding: 1rem 1.25rem;
+        font-weight: 600;
+        list-style: none;
+      }
+      details.card summary::-webkit-details-marker {
+        display: none;
+      }
+      details.card summary::before {
+        content: "+";
+        display: inline-block;
+        width: 1.1rem;
+        color: var(--primary-text);
+        font-weight: 700;
+      }
+      details.card[open] summary::before {
+        content: "–";
+      }
+      details.card div.answer {
+        padding: 0 1.25rem 1.1rem 2.35rem;
+        color: var(--fg-muted);
+      }
+
+      /* CTA — a reserved container. min-height alone does NOT prevent CLS
+         here: flex-wrap still lays out however many boxes are actually IN
+         the flow, so removing a button (display:none / the `hidden`
+         attribute) changes wrapping and shrinks the container regardless of
+         min-height, which only floors how small it can get, not how large
+         content forces it to grow. The fix is to keep #cta-demo in the flow
+         AT ALL TIMES (via .cta-reserved: visibility:hidden, not display:none)
+         so the number of boxes flex-wrap lays out — and therefore the
+         container's height — never changes; the enhancement script only
+         ever flips that one class, never touching #cta-box itself. */
+      #cta-box {
+        display: flex;
+        align-items: center;
+      }
+      #cta-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        width: 100%;
+      }
+      .btn {
+        display: inline-block;
+        padding: 0.75rem 1.25rem;
+        border-radius: var(--radius);
+        font-weight: 600;
+        text-decoration: none;
+        font-size: 0.95rem;
+        /* Declared, not inherited: .btn is used on both <a> and <button>, and a
+           <button> gets the UA's `font: -webkit-small-control`, whose font
+           shorthand resets line-height to `normal`. A UA declaration beats
+           inheritance, so without this the same class rendered 3.6px shorter on
+           the buttons (42.8 vs 46.3px) — and the two shortest were the submit
+           buttons. Same UA-reset trap .auth-submit / #access-submit already
+           patch with `font-family: inherit`; this is the line-height half. */
+        line-height: 1.55;
+        border: 1px solid transparent;
+      }
+      .btn-primary {
+        background: var(--primary);
+        color: var(--on-primary);
+      }
+      .btn-secondary {
+        background: transparent;
+        color: var(--fg);
+        border-color: var(--line-strong);
+      }
+      /* The third choice reads as a link, so the row keeps one filled and
+         one outlined button, as every screen of the app does. */
+      .btn-tertiary {
+        background: transparent;
+        color: var(--primary-text);
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+      }
+      .cta-reserved {
+        visibility: hidden;
+        pointer-events: none;
+      }
+      /* `.btn` sets display:inline-block, and an author rule beats the UA
+         stylesheet's `[hidden] { display: none }` — so a .btn carrying the
+         hidden attribute would otherwise render anyway. (That exact bug
+         shipped: a no-JS-only fallback button was visible to everyone.)
+         Restore the expected behaviour rather than relying on every future
+         author remembering it. */
+      .btn[hidden] {
+        display: none;
+      }
+      footer {
+        padding: 2rem 0 3rem;
+      }
+      footer a {
+        color: var(--primary-text);
+      }
+
+      /* Auth dialog. position:fixed keeps it out of flow, so showing it can
+         never shift the page behind it (the CLS rule). Hidden via the
+         `hidden` attribute, which is safe here precisely BECAUSE it's out of
+         flow — unlike the in-flow CTA buttons, where display:none would
+         resize the reserved container. */
+      #auth-modal[hidden] {
+        display: none;
+      }
+      #auth-modal {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        background: var(--scrim);
+      }
+      .auth-panel {
+        background: var(--surface);
+        color: var(--fg);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 1.5rem;
+        width: 100%;
+        max-width: 380px;
+        position: relative;
+      }
+      .auth-panel h2 {
+        margin: 0 0 1rem;
+        font-size: 1.25rem;
+      }
+      .auth-field {
+        display: block;
+        margin-bottom: 0.85rem;
+      }
+      .auth-field span {
+        display: block;
+        font-size: 0.82rem;
+        font-weight: 600;
+        margin-bottom: 0.3rem;
+      }
+      .auth-field input {
+        width: 100%;
+        padding: 0.6rem 0.7rem;
+        border-radius: var(--radius);
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        color: var(--fg);
+        font-family: inherit;
+        /* 16px avoids iOS zooming the page on focus. */
+        font-size: 16px;
+      }
+      /* Uses the same matched-pair theme variables as everything else on this
+         page, so it follows dark/light rather than pinning one scheme's colour
+         onto the other's background. */
+      .auth-consent {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+        margin: 0 0 0.85rem;
+        font-size: 0.82rem;
+        line-height: 1.4;
+        color: var(--fg);
+        cursor: pointer;
+      }
+      .auth-consent input {
+        margin-top: 0.15rem;
+        flex-shrink: 0;
+      }
+      .auth-consent a {
+        color: var(--primary-text);
+      }
+      .auth-submit {
+        width: 100%;
+        margin-top: 0.35rem;
+        cursor: pointer;
+        font-family: inherit;
+      }
+      .auth-submit[disabled] {
+        opacity: 0.6;
+        cursor: progress;
+      }
+      #auth-error {
+        background: var(--accent-soft);
+        color: var(--accent-text);
+        border-radius: var(--radius);
+        padding: 0.55rem 0.7rem;
+        font-size: 0.85rem;
+        margin-bottom: 0.85rem;
+      }
+      #auth-error[hidden] {
+        display: none;
+      }
+      .auth-switch {
+        margin: 0.9rem 0 0;
+        font-size: 0.85rem;
+        color: var(--fg-muted);
+        text-align: center;
+      }
+      /* The modal's only login <-> register switch. `font: inherit` pulls in the
+         parent <p>'s 0.85rem and body's 1.55 line-height, and with no padding
+         that was the whole box: a 21px-tall thumb target for the registration
+         entry point. The padding grows the hit box to ~40px; the equal negative
+         margin keeps the margin box its original height, so the sentence it sits
+         in does not reflow. */
+      .auth-linkbtn {
+        background: none;
+        border: none;
+        padding: 0.6rem 0.3rem;
+        margin: -0.6rem -0.3rem;
+        color: var(--primary-text);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: underline;
+      }
+      /* Smooth-scroll the "Request access" CTA down to the form, but honour a
+         reduced-motion preference (a long jump-scroll is a vestibular trigger). */
+      html {
+        scroll-behavior: smooth;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+      /* Anchor target: don't tuck the heading under the top edge on jump. */
+      #access {
+        scroll-margin-top: 1.5rem;
+      }
+      .access-form {
+        max-width: 420px;
+      }
+      .access-form textarea {
+        width: 100%;
+        padding: 0.6rem 0.7rem;
+        border-radius: var(--radius);
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        color: var(--fg);
+        font-family: inherit;
+        /* 16px, same iOS anti-zoom reason as .auth-field input above. */
+        font-size: 16px;
+        resize: vertical;
+      }
+      #access-submit {
+        width: 100%;
+        cursor: pointer;
+        font-family: inherit;
+      }
+      #access-submit[disabled] {
+        opacity: 0.6;
+        cursor: progress;
+      }
+      .form-status {
+        border-radius: var(--radius);
+        padding: 0.7rem 0.9rem;
+        font-size: 0.9rem;
+        margin-bottom: 0.9rem;
+        max-width: 420px;
+      }
+      .form-status[hidden] {
+        display: none;
+      }
+      .form-status-error {
+        background: var(--accent-soft);
+        color: var(--accent-text);
+      }
+      .form-status-success {
+        background: var(--primary-soft);
+        color: var(--fg);
+      }
+
+      /* Sized in px rather than by padding around the glyph. This is the only
+         button on the page that never pins a font-family (its siblings all set
+         `font-family: inherit`), so its width was the advance of U+00D7 in
+         whatever font the UA picked — 25.9px on Arial, i.e. 1.9px over the WCAG
+         2.2 minimum, decided by a metric the page does not control. */
+      #auth-close {
+        position: absolute;
+        top: 0.5rem;
+        right: 0.6rem;
+        background: none;
+        border: none;
+        color: var(--fg-muted);
+        font-family: inherit;
+        font-size: 1.4rem;
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        cursor: pointer;
+      }
+
+      @media (max-width: 640px) {
+        h1 {
+          font-size: 1.65rem;
+        }
+        .pricing-grid {
+          grid-template-columns: 1fr;
+        }
+        section {
+          padding: 2.25rem 0;
+        }
+        /* Phone floor for form fields, mirroring src/index.css — iOS zooms the
+           whole viewport when a focused field renders below 16px and never
+           zooms back out. The two rules above that already pin 16px
+           (.auth-field input, .access-form textarea) are CONTAINER-scoped, so
+           they cover today's four fields only by markup coincidence: the access
+           form's email input is saved by sitting in a label classed for the
+           *modal*. A <select> anywhere, a <textarea> in .auth-field, or an
+           <input> in .access-form outside that label would match nothing and
+           fall to the UA default (~13.3px) — the exact shape of the bug #365
+           fixed in the SPA. This element-level rule is the backstop.
+
+           NO `!important` here, unlike src/index.css: that one exists only
+           because the React app is 100% inline `style={}` and had to outrank
+           it. Nothing on this page carries an inline style, and this selector
+           already outranks both container rules on specificity anyway. Keeping
+           index.css's the project's only one is deliberate. */
+        input:not([type="checkbox"]):not([type="radio"]),
+        select,
+        textarea {
+          font-size: 16px;
+          min-height: 40px;
+        }
+      }
+    </style>
+    <!-- What only the ad landings have: the hero with the app animation, the
+         steps, and the big CTA. Colours only through the brand's variables. -->
+    <style>
+      .hero-grid {
+        display: grid;
+        gap: 2rem;
+        align-items: center;
+      }
+      .lede {
+        font-size: 1.125rem;
+        margin-bottom: 1.5rem;
+      }
+      /* The one big call to action. Same element, same classes and same
+         wiring as /cs, only larger. */
+      .btn-big {
+        font-size: 1.125rem;
+        padding: 0.95rem 1.75rem;
+      }
+      .demo {
+        margin: 0 auto;
+        width: 100%;
+        max-width: 270px;
+      }
+      /* Frames of the real app stacked on each other and cross-faded by CSS
+         alone (the CSP allows no inline script, and this needs none). Each
+         frame shows for 3 s; the negative delays start the cycle mid-way so
+         every hand-over is a cross-fade, the first one included. */
+      .frames {
+        position: relative;
+        aspect-ratio: 390 / 760;
+        border: 1px solid var(--line-strong);
+        border-radius: var(--radius);
+        overflow: hidden;
+        background: var(--bg);
+      }
+      .frames img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        animation: frame 15s linear infinite;
+      }
+      .frames img:nth-child(1) {
+        animation-delay: -15s;
+      }
+      .frames img:nth-child(2) {
+        animation-delay: -12s;
+      }
+      .frames img:nth-child(3) {
+        animation-delay: -9s;
+      }
+      .frames img:nth-child(4) {
+        animation-delay: -6s;
+      }
+      .frames img:nth-child(5) {
+        animation-delay: -3s;
+      }
+      @keyframes frame {
+        0% {
+          opacity: 1;
+        }
+        16% {
+          opacity: 1;
+        }
+        20% {
+          opacity: 0;
+        }
+        96% {
+          opacity: 0;
+        }
+        100% {
+          opacity: 1;
+        }
+      }
+      /* No motion wanted: one still frame, the recipe the steps lead to. */
+      @media (prefers-reduced-motion: reduce) {
+        .frames img {
+          animation: none;
+        }
+        .frames img.still {
+          opacity: 1;
+        }
+      }
+      .demo figcaption {
+        margin-top: 0.6rem;
+        font-size: 0.85rem;
+        color: var(--fg-muted);
+        text-align: center;
+      }
+      .steps-list {
+        margin: 1rem 0 0;
+        padding-left: 1.4rem;
+      }
+      .steps-list li + li {
+        margin-top: 1rem;
+      }
+      .steps-list p {
+        margin: 0.2rem 0 0;
+      }
+      @media (min-width: 700px) {
+        .hero-grid {
+          grid-template-columns: 1fr 250px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="wrap site-head">
+      <p class="wordmark">Mealbot</p>
+    </header>
+    <main class="wrap">
+      <section id="hero" class="hero-grid">
+        <div>
+          <h1>Co bude k večeři? Podívejte se do lednice</h1>
+          <!-- The ad's own body text, word for word: the click lands on the
+               sentence that earned it. -->
+          <p class="lede muted">
+            Vyfoťte lednici a Mealbot z toho, co už doma máte, naplánuje jídla na celý týden.
+            Otázka večeře je vyřešená.
+          </p>
+          <!-- Same contract as #cta-primary on /cs: an in-page anchor to the
+               request form while registration is closed (works with no JS);
+               cta.ts makes it Začít and the register dialog once
+               /api/config says registration is open. -->
+          <a id="cta-primary" class="btn btn-primary btn-big" href="#access">Požádat o přístup</a>
+        </div>
+        <figure class="demo">
+          <div class="frames">
+            <img src="/src/landing/shots/scan.webp" width="600" height="1169" alt="Obrazovka Naskenovat do lednice: zvolená Fotka jídla a tlačítko Vyfotit" />
+            <img src="/src/landing/shots/scan-review.webp" width="600" height="1169" alt="Potraviny rozpoznané na fotce, s odhadem množství a data, ke kontrole před uložením do lednice" />
+            <img src="/src/landing/shots/generating.webp" width="600" height="1169" alt="Mealbot vytváří jídelníček na 7 dní pro 2 osoby: sladká snídaně, lehký oběd a teplá večeře" />
+            <img src="/src/landing/shots/plan-day.webp" width="600" height="1169" alt="První den ze sedmi: snídaně, oběd a večeře" />
+            <img class="still" src="/src/landing/shots/recipe.webp" width="600" height="1169" alt="Recept na večeři s kuřecím masem, žampiony a špenátem: suroviny a tlačítko Začít vařit" />
+          </div>
+          <figcaption>Ukázka z aplikace s vymyšlenými daty</figcaption>
+        </figure>
+      </section>
+
+      <section id="how-it-works">
+        <h2>Od fotky k receptu</h2>
+        <ol class="steps-list">
+          <li>
+            <strong>Vyfoťte, co máte doma.</strong>
+            <p class="muted">
+              Stačí polička v lednici, taška s nákupem nebo jedno balení. Mealbot na fotce rozpozná
+              potraviny a odhadne jejich množství. Místo fotky můžete naskenovat i účtenku.
+            </p>
+          </li>
+          <li>
+            <strong>Zkontrolujte seznam.</strong>
+            <p class="muted">
+              Než potraviny uložíte do lednice, projdete si je v seznamu. Množství i data jsou jen
+              odhad, takže je můžete opravit.
+            </p>
+          </li>
+          <li>
+            <strong>Nechte si naplánovat týden.</strong>
+            <p class="muted">
+              Zvolíte, na kolik dní (nejvýš sedm), kolik jídel denně a pro kolik lidí. Jídla Mealbot
+              staví na tom, co máte v lednici, a co chybí, dá na nákupní seznam. Když nechcete nic
+              dokupovat, zapněte volbu „Použít jen suroviny ze zásob“.
+            </p>
+          </li>
+          <li>
+            <strong>Vařte podle receptu.</strong>
+            <p class="muted">
+              Každé jídlo má seznam surovin a postup krok za krokem. Po potvrzení jídelníčku se
+              suroviny, které recepty spotřebují, z lednice odečtou.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="start">
+        <h2>Vyzkoušejte to na vlastní lednici</h2>
+        <p class="muted">
+          Předplatné stojí 4,99&nbsp;€ měsíčně, nebo 35,88&nbsp;€ za rok (2,99&nbsp;€ měsíčně).
+          Prvních 10 dní je zkušební verze.
+        </p>
+        <!-- The primary CTA, repeated once. main.ts wires it exactly like
+             #cta-primary. -->
+        <a id="cta-primary-end" class="btn btn-primary btn-big" href="#access">Požádat o přístup</a>
+      </section>
+
+      <section id="access">
+        <h2 id="access-heading">Soukromá alfa verze</h2>
+        <p id="access-intro">
+          Mealbot zatím není otevřený veřejné registraci. Nechte nám e-mail a ozveme se vám s pozvánkou.
+        </p>
+
+        <!-- No JS: hide the form entirely. Without this it would native-submit
+             to a dead end, and a GET submit would serialize the visitor's
+             email and the allergy/diet details we explicitly ask for into the
+             URL, the nginx access log and their browser history. The
+             always-visible "Prefer email?" line below the form is the no-JS
+             path — no separate fallback button needed. -->
+        <noscript>
+          <style>
+            #access-form { display: none; }
+          </style>
+        </noscript>
+
+        <!-- method=post so that even a JS *error* (rather than JS being off)
+             can't serialize these fields into the query string. -->
+        <form id="access-form" class="card access-form" method="post" action="#access">
+          <label class="auth-field" for="access-email">
+            <span>E-mail</span>
+            <input
+              type="email"
+              id="access-email"
+              name="email"
+              autocomplete="email"
+              required
+              maxlength="254"
+              placeholder="you@example.com"
+            />
+          </label>
+          <label class="auth-field" for="access-message">
+            <span>Chcete nám ještě něco sdělit? <span class="muted">(nepovinné)</span></span>
+            <textarea
+              id="access-message"
+              name="message"
+              rows="3"
+              maxlength="2000"
+              placeholder="Třeba kolik vás doma je nebo co rádi vaříte"
+            ></textarea>
+          </label>
+          <button type="submit" id="access-submit" class="btn btn-primary">Odeslat žádost</button>
+          <!-- BELOW the button on purpose: an error appearing above it would
+               shove the button out from under the cursor mid-click (the CLS
+               rule in .claude/rules/frontend.md). -->
+          <div id="access-error" class="form-status form-status-error" role="alert" hidden></div>
+        </form>
+
+        <div id="access-status" class="form-status form-status-success" role="status" tabindex="-1" hidden></div>
+
+        <p class="muted" style="font-size: 0.8rem; margin-top: 0.75rem;">
+          Vaši adresu použijeme jen k odpovědi ohledně přístupu. Raději e-mailem?
+          <a href="mailto:info@trymealbot.com">info@trymealbot.com</a>.
+        </p>
+      </section>
+    </main>
+
+    <footer class="wrap">
+      <p class="muted" style="font-size: 0.85rem;">
+        Kontakt: <a href="mailto:info@trymealbot.com">info@trymealbot.com</a>
+        &middot;
+        <a href="/cs/privacy">Zásady ochrany osobních údajů</a>
+        &middot;
+        <a href="/cs/terms">Obchodní podmínky</a>
+      </p>
+    </footer>
+
+    <!-- Login / register dialog. Inert without JS — the CTAs above are real
+         links to /app, where the SPA's own auth form lives — so this markup
+         being present costs a no-JS visitor nothing. -->
+    <div id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" hidden>
+      <div class="auth-panel">
+        <button type="button" id="auth-close" aria-label="Zavřít">&times;</button>
+        <h2 id="auth-modal-title">Přihlásit se</h2>
+
+        <div id="auth-error" role="alert" hidden></div>
+
+        <!-- Two forms, one per flow, and authModal.ts shows one at a time.
+             Password managers classify a form when the page loads, so one
+             form whose autocomplete flips at runtime stays a "login" to them:
+             Chrome then offers saved passwords on sign-up instead of a new
+             strong one. Chromium's guidance: never combine registration and
+             login in one form. Names and autocomplete are fixed per form. -->
+        <form id="auth-form" novalidate>
+          <label class="auth-field" for="auth-email">
+            <span>E-mail</span>
+            <input type="email" id="auth-email" name="email" autocomplete="username" required />
+          </label>
+          <label class="auth-field" for="auth-password">
+            <span>Heslo</span>
+            <input
+              type="password"
+              id="auth-password"
+              name="current-password"
+              autocomplete="current-password"
+              required
+            />
+          </label>
+          <button type="submit" id="auth-submit" class="btn btn-primary auth-submit">Přihlásit se</button>
+        </form>
+        <form id="auth-register-form" novalidate hidden>
+          <label class="auth-field" for="auth-register-email">
+            <span>E-mail</span>
+            <input type="email" id="auth-register-email" name="email" autocomplete="username" required />
+          </label>
+          <label class="auth-field" for="auth-new-password">
+            <span>Heslo</span>
+            <input
+              type="password"
+              id="auth-new-password"
+              name="new-password"
+              autocomplete="new-password"
+              required
+            />
+          </label>
+          <!-- The affirmative consent the server records. Unticked by
+               default — a pre-ticked box is not consent — and both links open
+               in a new tab so reading them cannot cost a half-filled form. -->
+          <label class="auth-consent" for="auth-accept-terms">
+            <input type="checkbox" id="auth-accept-terms" name="accept_terms" />
+            <span>
+              Souhlasím s
+              <a href="/cs/terms" target="_blank" rel="noopener">Obchodními podmínkami</a>
+              a
+              <a href="/cs/privacy" target="_blank" rel="noopener">Zásadami ochrany osobních údajů</a>.
+            </span>
+          </label>
+          <button type="submit" id="auth-register-submit" class="btn btn-primary auth-submit">Vytvořit účet</button>
+        </form>
+
+        <p class="auth-switch">
+          <span id="auth-switch-prompt">Nemáte účet?</span>
+          <button type="button" id="auth-switch" class="auth-linkbtn">Vytvořte si ho</button>
+        </p>
+      </div>
+    </div>
+
+    <script type="module" src="/src/landing/main.ts"></script>
+  </body>
+</html>

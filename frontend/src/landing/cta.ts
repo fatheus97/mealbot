@@ -76,16 +76,22 @@ const RESERVED_CLASS = "cta-reserved";
  * so this can never shift layout (CLS). Revealing the demo button flips
  * `.cta-reserved` off rather than toggling `hidden` (display:none), which
  * would change how many boxes flex-wrap lays out and resize the container.
+ *
+ * `primaries` is a list because the ad landings (cs/lednice.html,
+ * cs/spotrebovat.html) repeat the primary CTA at the end of the page, and both
+ * copies must say and do the same thing.
  */
 export function applyConfig(
   config: PublicConfig | null,
-  els: { primary: HTMLAnchorElement | null; demo: HTMLAnchorElement | null },
+  els: { primaries: readonly HTMLAnchorElement[]; demo: HTMLAnchorElement | null },
   search: string,
 ): void {
   if (config === null) return;
-  if (config.registration_enabled === true && els.primary) {
-    els.primary.textContent = landingCopy().ctaGetStarted;
-    els.primary.href = `/app${search}`;
+  if (config.registration_enabled === true) {
+    for (const primary of els.primaries) {
+      primary.textContent = landingCopy().ctaGetStarted;
+      primary.href = `/app${search}`;
+    }
   }
   if (config.demo_mode === true && els.demo) {
     els.demo.classList.remove(RESERVED_CLASS);

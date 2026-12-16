@@ -16,25 +16,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { cs } from "../i18n/cs";
 import { landingCss } from "./landingCss";
+import { FORBIDDEN_CS } from "./forbiddenCs";
 
 const distEn = resolve(process.cwd(), "dist/index.html");
 const distCs = resolve(process.cwd(), "dist/cs/index.html");
 const hasBuild = existsSync(distEn) && existsSync(distCs);
-
-/** Czech compound CLAIMS, mirroring FORBIDDEN_PHRASES in landingBody.test.ts.
- *  Compound, never bare words — a bare "bezpečn" would false-positive on the
- *  legitimate "bezpečnostní položka" ("safety field") the copy uses on purpose. */
-const FORBIDDEN_CS: RegExp[] = [
-  /bezpečné?\s+pro\s+(vaši|jakoukoli|vaše)/i,
-  /bez\s+alergenů/i,
-  /hypoalergenn/i,
-  /klinicky\s+(ověřen|testován|schválen)/i,
-  /doporučeno\s+lékař/i,
-  /lékařsky\s+schválen/i,
-  /\bzaručujeme\b/i,
-  /\bgarantujeme\b/i,
-  /\b(léčí|vyléčí|předchází nemocem)\b/i,
-];
 
 describe("Czech landing page", () => {
   it("dist/cs/index.html exists (run `npm run build` first)", () => {
