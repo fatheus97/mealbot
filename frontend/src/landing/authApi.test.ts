@@ -169,6 +169,23 @@ describe("landing authApi", () => {
       expect(localStorage.getItem("mealbot_user_id")).toBe("5");
     });
 
+    it("sends the page's language, which the backend stores as the new account's language", async () => {
+      // A sign-up on /cs must start a Czech account: the server reads this
+      // header for User.language, so Czech recipes and scans need no Settings.
+      vi.mocked(fetch)
+        .mockResolvedValueOnce(jsonResponse({ message: "created" }))
+        .mockResolvedValueOnce(jsonResponse(PROFILE));
+      document.documentElement.setAttribute("lang", "cs");
+      try {
+        await landingRegister("u@example.com", "Longenough1", true);
+      } finally {
+        document.documentElement.removeAttribute("lang");
+      }
+      const [url, init] = vi.mocked(fetch).mock.calls[0];
+      expect(url).toBe("/api/users/register");
+      expect(init!.headers).toMatchObject({ "Accept-Language": "cs" });
+    });
+
     it("uses neutral copy on a 409 so it never discloses that an email is taken", async () => {
       const resp = { ok: false, status: 409, json: () => Promise.resolve({ detail: "exists" }) };
       vi.mocked(fetch).mockResolvedValue(resp as unknown as Response);

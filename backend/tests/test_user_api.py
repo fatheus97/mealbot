@@ -4,6 +4,7 @@ from unittest.mock import patch
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import select
 
 from app.core.config import settings
 from app.models.db_models import User
@@ -18,6 +19,39 @@ class TestRegister:
                 json={"email": "new@example.com", "accept_terms": True, "password": TEST_PASSWORD},
             )
         assert resp.status_code == 201
+
+    @pytest.mark.parametrize(
+        ("accept_language", "language"),
+        [
+            # Every sign-up form sends its UI locale in this header, so a
+            # Czech sign-up starts with Czech recipes and scans.
+            ("cs", "Czech"),
+            ("en", "English"),
+            # The header is attacker-controlled: anything that is not a UI
+            # locale reads as English, never as a 4xx on a sign-up.
+            ("xx", "English"),
+            ("Klingon; DROP TABLE user", "English"),
+            ("", "English"),
+        ],
+    )
+    async def test_register_stores_the_ui_language_it_signed_up_in(
+        self,
+        unauthed_client: AsyncClient,
+        db_session: AsyncSession,
+        accept_language: str,
+        language: str,
+    ) -> None:
+        with patch.object(settings, "registration_enabled", True):
+            resp = await unauthed_client.post(
+                "/api/users/register",
+                json={"email": "lang@example.com", "accept_terms": True, "password": TEST_PASSWORD},
+                headers={"Accept-Language": accept_language},
+            )
+        assert resp.status_code == 201
+        user = (
+            await db_session.execute(select(User).where(User.email == "lang@example.com"))
+        ).scalars().one()
+        assert user.language == language
 
     async def test_register_duplicate_email(
         self, unauthed_client: AsyncClient, test_user: User
