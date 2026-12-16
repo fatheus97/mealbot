@@ -489,6 +489,31 @@ class TestNameNormalization:
         assert result[0].name == "chicken breast"
         assert result[1].name == "chicken thigh"
 
+    async def test_invented_name_is_dropped_keeping_the_scanned_one(self) -> None:
+        """The owner's 2026-12-16 food photo: a Czech account, an empty fridge,
+        and the normalizer turned all 8 Czech names into English ones. A rename
+        may only land on a name that already exists, in the fridge or the scan.
+        """
+        items = [
+            ScannedReceiptItem(name="arašídové máslo", quantity_grams=350, item_type="ingredient", shelf_life_days=180),
+            ScannedReceiptItem(name="med", quantity_grams=500, item_type="ingredient", shelf_life_days=730),
+            ScannedReceiptItem(name="mléko", quantity_grams=1000, item_type="ingredient", shelf_life_days=7),
+        ]
+        mock_response = NormalizationResponse(items=[
+            NormalizedName(original="arašídové máslo", normalized="peanut butter"),
+            NormalizedName(original="med", normalized="honey"),
+            # A fridge name in another language is still a legitimate match:
+            # mapping onto existing stock is what normalization is for.
+            NormalizedName(original="mléko", normalized="milk"),
+        ])
+        with patch("app.services.receipt_scanner.settings") as mock_settings, \
+             patch("app.services.receipt_scanner.llm_client") as mock_client:
+            mock_settings.llm_mock = False
+            mock_client.chat_json = AsyncMock(return_value=mock_response)
+            from app.services.receipt_scanner import normalize_item_names
+            result = await normalize_item_names(items, ["milk"])
+        assert [r.name for r in result] == ["arašídové máslo", "med", "milk"]
+
     async def test_missing_mapping_keeps_original(self) -> None:
         """If LLM drops an item from its response, original name is preserved."""
         items = [
