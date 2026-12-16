@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
+import { useBackdropDismiss } from "../hooks/useBackdropDismiss";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useView } from "../navigation/view";
 import { SCRIM } from "../theme/tokens";
@@ -53,11 +54,13 @@ interface ModalShellProps {
  *   own size (so `min(…, Npx)` widths resolve against the viewport as before).
  * - **Mobile:** edge-to-edge full screen (see {@link ModalShellProps.mobileFullScreen}).
  *
- * **Dismiss:** a click whose target is the backdrop *itself* closes; descendant
- * clicks (`target !== currentTarget`) bubble through harmlessly, so children
- * don't each need to `stopPropagation`. On mobile full-screen there is no
- * exposed backdrop, so dismissal is via the child's own close control — a
- * full-screen page has no "outside" to click, by design.
+ * **Dismiss:** a click pressed and let go on the backdrop *itself* closes (see
+ * {@link useBackdropDismiss}). Clicks, mousedowns and mouseups bubbling up from
+ * the child reach the same handlers and are filtered out there (their target
+ * is not the backdrop), so children don't each need to `stopPropagation`. On
+ * mobile full-screen there is no exposed backdrop, so dismissal is via the
+ * child's own close control — a full-screen page has no "outside" to click,
+ * by design.
  *
  * The app is 100% inline-styled (CSS `@media` can't reach inline styles), so the
  * responsive branch is JS-driven via {@link useIsMobile}, like the rest of the app.
@@ -80,6 +83,9 @@ export function ModalShell({
   // every screen change, so returning to the screen takes them back.
   const view = useView();
   const ref = useRef<HTMLDivElement>(null);
+  const backdrop = useBackdropDismiss(() => {
+    if (!busy) onClose();
+  });
 
   // ponytail: busy has no client timeout, and in prod nothing upstream has one
   // either. /api/* goes Caddy straight to the backend (Caddyfile:31-32, `handle
@@ -111,11 +117,7 @@ export function ModalShell({
       role="dialog"
       aria-modal="true"
       aria-label={ariaLabel}
-      onClick={(e) => {
-        // Only a click on the backdrop itself dismisses; clicks on the child
-        // (or its descendants) have a different target and are ignored.
-        if (e.target === e.currentTarget && !busy) onClose();
-      }}
+      {...backdrop}
       style={{
         position: "fixed",
         // Full-screen uses left/right:0 (not 100vw) to avoid a scrollbar-width

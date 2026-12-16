@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { ConfirmDialog } from "./ConfirmDialog";
 import ui from "../theme/ui.module.css";
 import styles from "./ConfirmDialog.module.css";
+import { pressAndRelease } from "../test/pointer";
 
 describe("ConfirmDialog", () => {
   it("hands the focus back to what opened it when it closes", async () => {
@@ -251,8 +252,28 @@ describe("ConfirmDialog", () => {
       />,
     );
 
-    await user.pointer({ keys: "[MouseLeft>]", target: screen.getByRole("dialog") });
+    await user.click(screen.getByRole("dialog"));
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  // A drag between the panel and the backdrop clicks their common ancestor, the
+  // backdrop. Closing on mousedown instead closed it on a press that only
+  // STARTED on the backdrop.
+  it.each([
+    ["starts and ends on the backdrop cancels", "backdrop", "backdrop", 1],
+    ["starts in a field and ends on the backdrop does not cancel", "field", "backdrop", 0],
+    ["starts on the backdrop and ends in a field does not cancel", "backdrop", "field", 0],
+  ] as const)("a press that %s", async (_, from, to, cancels) => {
+    const onCancel = vi.fn();
+    render(
+      <ConfirmDialog title="Delete?" message="Sure?" onConfirm={vi.fn()} onCancel={onCancel}>
+        <input aria-label="field" />
+      </ConfirmDialog>,
+    );
+    // findBy: the dialog's visibility observer settles after the render.
+    const at = { backdrop: await screen.findByRole("dialog"), field: screen.getByLabelText("field") };
+    pressAndRelease(at[from], at[to]);
+    expect(onCancel).toHaveBeenCalledTimes(cancels);
   });
 
   it("disables both buttons and swaps confirm label while loading", () => {
@@ -271,7 +292,7 @@ describe("ConfirmDialog", () => {
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
   });
 
-  it("ignores Escape while loading", async () => {
+  it("ignores Escape and a backdrop click while loading", async () => {
     const onCancel = vi.fn();
     const user = userEvent.setup();
     render(
@@ -285,6 +306,7 @@ describe("ConfirmDialog", () => {
     );
 
     await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("dialog"));
     expect(onCancel).not.toHaveBeenCalled();
   });
 

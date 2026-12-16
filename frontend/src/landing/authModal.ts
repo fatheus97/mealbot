@@ -263,9 +263,20 @@ export function createAuthModal(
     applyMode(mode === "login" ? "register" : "login");
     els[mode].emailInput.focus();
   });
-  // Backdrop click closes; clicks inside the panel must not bubble out to it.
+  // Backdrop click closes, but only one pressed AND let go on the backdrop
+  // itself. A drag between the panel and the backdrop clicks their common
+  // ancestor, the backdrop: selecting the password by dragging out of its
+  // field closed the dialog and lost what was typed. Same rule as the SPA's
+  // useBackdropDismiss.
+  let pressedOnBackdrop = false;
+  els.root.addEventListener("mousedown", (e) => {
+    pressedOnBackdrop = e.target === els.root;
+  });
+  els.root.addEventListener("mouseup", (e) => {
+    pressedOnBackdrop = pressedOnBackdrop && e.target === els.root;
+  });
   els.root.addEventListener("click", (e) => {
-    if (e.target === els.root) close();
+    if (pressedOnBackdrop && e.target === els.root) close();
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !els.root.hidden) close();
