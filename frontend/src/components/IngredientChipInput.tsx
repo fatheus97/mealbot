@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { useI18n } from "../i18n";
 import ui from "../theme/ui.module.css";
@@ -38,6 +38,11 @@ export function IngredientChipInput({
   const { t } = useI18n();
   const [draft, setDraft] = useState("");
   const [isFocused, setIsFocused] = useState(false);
+  // The blur's delayed hide. A refocus cancels it, and so does unmount: a
+  // timer left behind fires into a torn-down page (in CI, after jsdom is
+  // gone, as `window is not defined` from react-dom).
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(blurTimer.current), []);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const lowerValues = useMemo(
@@ -142,9 +147,15 @@ export function IngredientChipInput({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={handleKeyDown}
-          onFocus={() => setIsFocused(true)}
+          onFocus={() => {
+            clearTimeout(blurTimer.current);
+            setIsFocused(true);
+          }}
           // Delay blur so suggestion onMouseDown can fire first.
-          onBlur={() => setTimeout(() => setIsFocused(false), 120)}
+          onBlur={() => {
+            clearTimeout(blurTimer.current);
+            blurTimer.current = setTimeout(() => setIsFocused(false), 120);
+          }}
           placeholder={values.length === 0 ? placeholder : ""}
           className={styles.input}
         />

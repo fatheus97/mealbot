@@ -1952,4 +1952,113 @@ describe('the fridge in the new look', () => {
     expect(screen.getByText('2 balení', { exact: false })).toBeInTheDocument();
     expect(untranslatedEnglishIn(container)).toEqual([]);
   });
+
+  // A timer still pending when a test ends fires after jsdom is torn down:
+  // react-dom's setState then throws `window is not defined` and fails the CI
+  // job after every test has passed (the same leak #744 closed in the scanner).
+  describe('timers', () => {
+    const mockedScan = scanReceipt as ReturnType<typeof vi.fn>;
+    const mockedMerge = mergeFridgeItems as ReturnType<typeof vi.fn>;
+    const ADDED = 'Items added to fridge!';
+    const saidAdded = () => screen.getAllByRole('status').some((s) => s.textContent === ADDED);
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      mockedScan.mockReset();
+      mockedMerge.mockReset();
+      mockedScan.mockResolvedValue({
+        generation_id: 3,
+        items: [{ name: 'Butter', quantity_grams: 250, need_to_use: false, item_type: 'ingredient' }],
+      });
+      mockedMerge.mockResolvedValue([]);
+    });
+    afterEach(() => vi.useRealTimers());
+
+    // gcTime Infinity: react-query schedules no garbage-collection timers, so
+    // vi.getTimerCount() counts only what the fridge itself left behind.
+    async function showOnFakeTimers() {
+      serve(FOOD);
+      const queryClient = new QueryClient({
+        defaultOptions: {
+          queries: { retry: false, gcTime: Infinity },
+          mutations: { retry: false, gcTime: Infinity },
+        },
+      });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const view = render(
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <Fridge />
+          </AuthProvider>
+        </QueryClientProvider>,
+      );
+      await screen.findByText('Milk');
+      return { user, ...view };
+    }
+
+    // Lets react-query's 0 ms notify batch run, short of any real timer.
+    const flushZeroDelay = () => vi.advanceTimersByTime(1);
+
+    async function failASave(user: ReturnType<typeof userEvent.setup>) {
+      mockedAuthFetch.mockImplementation((_path: string, opts?: { method?: string }) =>
+        Promise.resolve(
+          opts?.method === 'PUT'
+            ? { ok: false, status: 500, headers: new Headers(), json: () => Promise.resolve({}) }
+            : { ok: true, status: 200, headers: new Headers({ 'X-Fridge-Version': '1:4' }), json: () => Promise.resolve(FOOD) },
+        ),
+      );
+      await user.click(screen.getByRole('button', { name: 'Edit Milk, 500 g' }));
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText(/failed to save/i)).toBeInTheDocument();
+    }
+
+    async function addAScan(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(screen.getByRole('button', { name: 'Scan shopping' }));
+      await user.upload(screen.getByLabelText('Select receipt image or PDF'), new File(['x'], 'r.jpg', { type: 'image/jpeg' }));
+      await screen.findByDisplayValue('Butter');
+      await user.click(screen.getByRole('button', { name: /add to fridge/i }));
+      await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
+    }
+
+    it('a failed save is said for 5 s', async () => {
+      const { user } = await showOnFakeTimers();
+      await failASave(user);
+      act(() => { vi.advanceTimersByTime(5000); });
+      expect(screen.queryByText(/failed to save/i)).not.toBeInTheDocument();
+    });
+
+    it('unmounting while a failed save is said leaves no pending timer', async () => {
+      const { user, unmount } = await showOnFakeTimers();
+      await failASave(user);
+      unmount();
+      flushZeroDelay();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('"Items added" is said for 3 s', async () => {
+      const { user } = await showOnFakeTimers();
+      await addAScan(user);
+      await waitFor(() => expect(saidAdded()).toBe(true));
+      act(() => { vi.advanceTimersByTime(3000); });
+      expect(saidAdded()).toBe(false);
+    });
+
+    it('unmounting while "Items added" is said leaves no pending timer', async () => {
+      const { user, unmount } = await showOnFakeTimers();
+      await addAScan(user);
+      await waitFor(() => expect(saidAdded()).toBe(true));
+      unmount();
+      flushZeroDelay();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('unmounting as the list comes back, before "Items added" is said, leaves no pending timer', async () => {
+      const { user, unmount } = await showOnFakeTimers();
+      await addAScan(user);
+      expect(saidAdded()).toBe(false);
+      unmount();
+      flushZeroDelay();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
 });
