@@ -249,6 +249,95 @@ async def test_cancel_failure_raises_for_redelivery_and_keeps_the_flag(
     assert rec.mails == []
 
 
+async def test_a_refusal_that_was_not_recorded_asks_for_a_retry(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Cancelled at Stripe, then the record failed. ACKing that would leave the
+    # person untold for good: every later run sees "canceled" and stops.
+    monkeypatch.setattr(settings, "trial_abuse_guard_enabled", True)
+    await _seed_card(db_session, "fp_lost", 555)
+    await _make_user(db_session, "lost@example.com", "cus_lost")
+    rec = _patch_stripe(monkeypatch, _sub(fingerprint="fp_lost"))
+
+    def _db_blip(*a: Any, **k: Any) -> bool:
+        raise RuntimeError("commit lost")
+
+    monkeypatch.setattr(stripe_service, "apply_subscription", _db_blip)
+    with pytest.raises(trial_guard.TrialRefusalFailed):  # so Stripe redelivers
+        await trial_guard.capture_and_enforce(
+            db_session, {"customer": "cus_lost", "subscription": "sub_lost"}
+        )
+    assert rec.cancels == ["sub_lost"]
+    assert rec.mails == []
+    # (The harness rolls the whole test transaction back here, so the state
+    # the retry finds is set up by the next test.)
+
+
+async def test_a_retry_finishes_a_refusal_that_was_cancelled_but_not_recorded(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "trial_abuse_guard_enabled", True)
+    user = await _make_user(db_session, "lost@example.com", "cus_lost")
+    user.has_used_trial = True
+    sub = _sub(status="canceled", fingerprint="fp_lost")
+    sub["id"] = "sub_lost"
+    sub["cancellation_details"] = {"comment": stripe_service.TRIAL_REFUSED_COMMENT}
+    rec = _patch_stripe(monkeypatch, sub)
+
+    for _ in range(2):  # the redelivery, then one more: one notice, one mail
+        await trial_guard.capture_and_enforce(
+            db_session, {"customer": "cus_lost", "subscription": "sub_lost"}
+        )
+    assert rec.cancels == []  # already cancelled: not again
+    assert user.trial_refused_subscription_id == "sub_lost"
+    assert user.subscription_status == "canceled"
+    assert user_to_read(user).trial_refused is True
+    assert len(rec.mails) == 1
+
+
+async def test_a_cancel_that_is_not_gate_bs_is_left_alone(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A subscription the person (or the owner) cancelled: no notice, no mail.
+    monkeypatch.setattr(settings, "trial_abuse_guard_enabled", True)
+    await _seed_card(db_session, "fp_own", 666)
+    user = await _make_user(db_session, "own@example.com", "cus_own")
+    sub = _sub(status="canceled", fingerprint="fp_own")
+    sub["cancellation_details"] = {"comment": None, "reason": "cancellation_requested"}
+    rec = _patch_stripe(monkeypatch, sub)
+    await trial_guard.capture_and_enforce(
+        db_session, {"customer": "cus_own", "subscription": "sub_x"}
+    )
+    assert rec.cancels == [] and rec.mails == []
+    assert user.trial_refused_subscription_id is None
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        stripe.APIConnectionError("network"),  # type: ignore[no-untyped-call]
+        stripe.RateLimitError("slow down"),
+        stripe.APIError("stripe 500"),
+    ],
+)
+async def test_a_transient_stripe_error_asks_for_a_retry(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    # Failing open would let a reused card keep the trial the Checkout page said
+    # it would not get, and an ACKed webhook is never redelivered.
+    monkeypatch.setattr(settings, "trial_abuse_guard_enabled", True)
+
+    async def _down(subscription_id: str) -> dict[str, Any]:
+        raise error
+
+    monkeypatch.setattr(stripe_service, "retrieve_subscription", _down)
+    await _make_user(db_session, "t@example.com", "cus_t")
+    with pytest.raises(trial_guard.TrialRefusalFailed):
+        await trial_guard.capture_and_enforce(
+            db_session, {"customer": "cus_t", "subscription": "sub_t"}
+        )
+
+
 async def test_late_trialing_event_cannot_revive_a_refused_trial(
     db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -398,7 +487,7 @@ async def test_guard_disabled_is_full_noop(
     assert user.has_used_trial is False
 
 
-async def test_stripe_error_does_not_raise(
+async def test_a_permanent_error_does_not_raise(
     db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(settings, "trial_abuse_guard_enabled", True)
@@ -409,7 +498,7 @@ async def test_stripe_error_does_not_raise(
     monkeypatch.setattr(stripe_service, "retrieve_subscription", _boom)
     await _make_user(db_session, "e@example.com", "cus_e")
 
-    # Must NOT raise — the webhook acks anyway and Stripe redelivers.
+    # Not transient, so a redelivery would fail the same way: log and ACK.
     await trial_guard.capture_and_enforce(
         db_session, {"customer": "cus_e", "subscription": "sub_e"}
     )

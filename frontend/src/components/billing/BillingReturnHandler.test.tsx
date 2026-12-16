@@ -47,11 +47,36 @@ describe("BillingReturnHandler", () => {
     expect(window.location.search).toBe("?keep=1");
   });
 
-  it("still refreshes when the confirm fails (the webhook runs the same check)", async () => {
-    confirmCheckout.mockRejectedValue(new Error("Could not confirm checkout"));
-    window.history.replaceState({}, "", "/?billing=success&session_id=cs_test_abc");
-    render(<BillingReturnHandler />);
-    await waitFor(() => expect(refreshProfile).toHaveBeenCalled());
+  it("retries a failed confirm, then reads the profile it decided", async () => {
+    // The server says 502 while Stripe is briefly down; giving up there would
+    // leave a refused trial showing as "Free trial" until a reload.
+    vi.useFakeTimers();
+    try {
+      confirmCheckout
+        .mockRejectedValueOnce(new Error("Could not confirm checkout"))
+        .mockResolvedValueOnce(undefined);
+      window.history.replaceState({}, "", "/?billing=success&session_id=cs_test_abc");
+      render(<BillingReturnHandler />);
+      await vi.advanceTimersByTimeAsync(2000); // past the first retry's wait
+      expect(confirmCheckout).toHaveBeenCalledTimes(2);
+      expect(refreshProfile).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("still refreshes when every confirm fails (the webhook runs the same check)", async () => {
+    vi.useFakeTimers();
+    try {
+      confirmCheckout.mockRejectedValue(new Error("Could not confirm checkout"));
+      window.history.replaceState({}, "", "/?billing=success&session_id=cs_test_abc");
+      render(<BillingReturnHandler />);
+      await vi.advanceTimersByTimeAsync(10_000); // past every retry
+      expect(confirmCheckout).toHaveBeenCalledTimes(3);
+      expect(refreshProfile).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("does not confirm a portal return", async () => {

@@ -150,8 +150,13 @@ async def stripe_webhook(
         obj = event_dict["data"]["object"]
         customer_id = obj.get("customer")
         if customer_id:
+            # FOR UPDATE: Gate B's refusal writes this row too. Without the lock a
+            # "trialing" event read before the refusal committed could write the
+            # trial back over it. Nothing below waits on the network.
             result = await session.execute(
-                select(User).where(col(User.stripe_customer_id) == str(customer_id))
+                select(User)
+                .where(col(User.stripe_customer_id) == str(customer_id))
+                .with_for_update()
             )
             user = result.scalars().first()
             live = obj.get("status") not in stripe_service.FINISHED_STATUSES
@@ -184,8 +189,9 @@ async def stripe_webhook(
                         user.id, user.subscription_status, event_type,
                     )
                 else:
+                    # An older event than the last applied, or a refused trial.
                     logger.info(
-                        "billing_sync_skip_stale user_id=%s event=%s created=%s",
+                        "billing_sync_skip user_id=%s event=%s created=%s",
                         user.id, event_type, event_created,
                     )
     elif event_type == "invoice.paid":
@@ -223,15 +229,15 @@ async def stripe_webhook(
     elif event_type == "checkout.session.completed":
         # Trial-abuse guard, Gate B: capture the card fingerprint now that Checkout
         # has run and refuse (cancel, uncharged) a trial on a card another account
-        # already used. trial_guard owns its own transaction and swallows every
-        # error but one: a cancel Stripe refused, which must be retried.
+        # already used. trial_guard owns its own transaction and raises only when
+        # the check did not finish, which a redelivery can complete.
         try:
             await trial_guard.capture_and_enforce(
                 session, dict(event_dict["data"]["object"])
             )
         except trial_guard.TrialRefusalFailed:
             raise HTTPException(
-                status_code=503, detail="Trial refusal not applied, retry later."
+                status_code=503, detail="Trial check not finished, retry later."
             ) from None
 
     return WebhookAck(received=True)

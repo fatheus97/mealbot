@@ -17,10 +17,12 @@ paywall (Gate A), where Stripe shows the price before they pay.
 
 Ordering: the durable fraud state (has_used_trial, then the fingerprint row) is
 COMMITTED BEFORE the Stripe cancel, so a cancel failure can never roll back "this
-account has used its trial". A failed cancel raises ``TrialRefusalFailed`` so
-the webhook answers non-2xx and Stripe redelivers; the retry finds the
-subscription still trialing and cancels again. Every other failure is logged and
-swallowed (the webhook still ACKs).
+account has used its trial". Anything that leaves the check unfinished (Stripe
+or the database briefly down, the cancel refused, the refusal not recorded)
+raises ``TrialRefusalFailed`` so the webhook answers non-2xx and Stripe
+redelivers. The retry finds the subscription either still trialing (cancel
+again) or cancelled with our marker but never recorded (record it and tell the
+person). Any other failure is logged and swallowed (the webhook still ACKs).
 
 Runs twice for most checkouts: from the webhook, and from /billing/checkout/confirm
 when the browser returns, so the app never shows a refused trial as running. The
@@ -39,8 +41,10 @@ rather than forcing card-only entry.
 import logging
 from typing import Any
 
+import stripe
 from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
@@ -54,8 +58,18 @@ logger = logging.getLogger(__name__)
 
 
 class TrialRefusalFailed(Exception):
-    """A card that already had a trial matched, but Stripe would not cancel the
-    new subscription. The caller should make Stripe redeliver (non-2xx)."""
+    """The check did not finish (a transient error, or a refusal that was not
+    cancelled or not recorded). The caller should make Stripe redeliver (non-2xx)."""
+
+
+# Worth a retry. Anything else (a 4xx from Stripe, a bug) would fail the same way
+# on every redelivery, so it is logged and the webhook ACKs.
+_TRANSIENT = (
+    stripe.APIConnectionError,
+    stripe.RateLimitError,
+    stripe.APIError,
+    OperationalError,
+)
 
 
 def _card_fingerprint(payment_method: object) -> str | None:
@@ -80,6 +94,12 @@ async def capture_and_enforce(
         return
     try:
         reuse = await _record_trial(session, checkout_session)
+    except _TRANSIENT as exc:
+        # Failing open here would let a reused card keep its trial, which the
+        # Checkout page told them would not happen. Every step is idempotent.
+        await session.rollback()
+        logger.exception("trial_guard_check_failed, asking for a retry")
+        raise TrialRefusalFailed(str(checkout_session.get("subscription"))) from exc
     except Exception:
         await session.rollback()
         logger.exception(
@@ -92,9 +112,9 @@ async def capture_and_enforce(
 
 async def _record_trial(
     session: AsyncSession, checkout_session: dict[str, Any]
-) -> tuple[User, str, int | None] | None:
-    """Steps (1) and (2). Returns ``(user, subscription_id, first_user_id)`` when
-    the card first opened a trial on a different account, else None."""
+) -> tuple[User, str, dict[str, Any], int | None] | None:
+    """Steps (1) and (2). Returns ``(user, subscription_id, subscription,
+    first_user_id)`` when the trial must be refused, else None."""
     customer_id = checkout_session.get("customer")
     subscription_id = checkout_session.get("subscription")
     if not isinstance(customer_id, str) or not isinstance(subscription_id, str):
@@ -113,6 +133,17 @@ async def _record_trial(
         return None
 
     sub = await stripe_service.retrieve_subscription(subscription_id)
+    details = sub.get("cancellation_details")
+    if (
+        sub.get("status") == "canceled"
+        and isinstance(details, dict)
+        and details.get("comment") == stripe_service.TRIAL_REFUSED_COMMENT
+        and user.trial_refused_subscription_id != subscription_id
+        and user.stripe_subscription_id in (None, subscription_id)
+    ):
+        # An earlier run cancelled it but never recorded it (its commit or its
+        # reply was lost): finish the refusal, or the person is never told.
+        return user, subscription_id, sub, None
     if sub.get("status") != "trialing":
         # No free trial was granted (Gate A denied it), or it is already
         # refused and cancelled (a redelivery): nothing to do.
@@ -171,20 +202,27 @@ async def _record_trial(
     # original — bare id, no FK) first used this card.
     if first_user_id == user.id:
         return None
-    return user, subscription_id, first_user_id
+    return user, subscription_id, sub, first_user_id
 
 
 async def _refuse_trial(
-    session: AsyncSession, user: User, subscription_id: str, first_user_id: int | None
+    session: AsyncSession,
+    user: User,
+    subscription_id: str,
+    sub: dict[str, Any],
+    first_user_id: int | None,
 ) -> None:
     """Step (3): cancel without charging, then record it and tell the person, once."""
-    try:
-        canceled = await stripe_service.cancel_refused_trial(subscription_id)
-    except Exception as exc:
-        logger.exception(
-            "trial_refusal_cancel_failed user_id=%s sub=%s", user.id, subscription_id
-        )
-        raise TrialRefusalFailed(subscription_id) from exc
+    user_id = user.id  # a rollback below expires `user`; logging must not reload it
+    canceled = sub
+    if sub.get("status") != "canceled":
+        try:
+            canceled = await stripe_service.cancel_refused_trial(subscription_id)
+        except Exception as exc:
+            logger.exception(
+                "trial_refusal_cancel_failed user_id=%s sub=%s", user.id, subscription_id
+            )
+            raise TrialRefusalFailed(subscription_id) from exc
     logger.info(
         "trial_refused user_id=%s first_user_id=%s sub=%s",
         user.id,
@@ -212,23 +250,25 @@ async def _refuse_trial(
         if claimed is None:
             await session.rollback()
             return
-        user.trial_refused_subscription_id = subscription_id
+        # The claim holds the row lock now; re-read it, so the mirror below sees
+        # what a webhook committed since this run loaded the user.
+        await session.refresh(user)
         # Mirror the cancel now, so the profile the app reads next already says
         # "cancelled". Only over this subscription or none: never over a newer one.
         if user.stripe_subscription_id in (None, subscription_id):
             stripe_service.apply_subscription(user, canceled)
         session.add(user)
         await session.commit()
-    except Exception:
-        # Nothing was charged and Stripe sends customer.subscription.deleted on
-        # its own; only the notice is lost.
+    except Exception as exc:
+        # Cancelled and not charged, but not recorded: without a retry the
+        # person is never told. The retry finds our marker and finishes this.
         await session.rollback()
         logger.exception(
             "trial_refusal_record_failed user_id=%s sub=%s (cancelled, not charged)",
-            user.id,
+            user_id,
             subscription_id,
         )
-        return
+        raise TrialRefusalFailed(subscription_id) from exc
 
     locale = locale_for_language(user.language)
     try:

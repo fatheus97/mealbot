@@ -751,6 +751,11 @@ async def stop_billing(user: User, mode: BillingStopMode) -> str:
     return ",".join(done) or "none"
 
 
+# Left on a subscription Gate B cancelled, so a later run can tell its own
+# unfinished refusal (cancelled, but never recorded) from any other cancel.
+TRIAL_REFUSED_COMMENT: Final = "Trial refused: card already had a free trial."
+
+
 async def cancel_refused_trial(subscription_id: str) -> dict[str, Any]:
     """Cancel a trialing subscription now WITHOUT billing anything: Gate B's
     answer to a card that already had a trial on another account.
@@ -774,7 +779,7 @@ async def cancel_refused_trial(subscription_id: str) -> dict[str, Any]:
                 subscription_id,
                 invoice_now=False,
                 prorate=False,
-                cancellation_details={"comment": "Trial refused: card already had a free trial."},
+                cancellation_details={"comment": TRIAL_REFUSED_COMMENT},
             ).to_dict()
         except stripe.InvalidRequestError:
             current = stripe.Subscription.retrieve(subscription_id).to_dict()

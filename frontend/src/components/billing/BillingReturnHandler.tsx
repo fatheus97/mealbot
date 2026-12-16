@@ -2,6 +2,10 @@ import { useEffect } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { confirmCheckout } from "../../api";
 
+// Waits before each confirm attempt. The server answers an error when its check
+// could not finish (Stripe or the database briefly down); a retry usually can.
+const CONFIRM_RETRY_DELAYS_MS = [0, 1500, 4000];
+
 /**
  * Handles the redirect back from Stripe Checkout/Portal. Checkout returns to
  * `/?billing=success&session_id=…`, the Customer Portal to `/?billing=managed`
@@ -39,14 +43,30 @@ export function BillingReturnHandler() {
     // No userId gate: refreshProfile self-guards (it calls /users, which 401s and
     // bails if there's somehow no session), so we can't lose the refresh when the
     // localStorage userId hint is momentarily absent.
-    // A failed confirm still refreshes: the webhook runs the same check.
-    const confirmed =
-      billing === "success" && sessionId ? confirmCheckout(sessionId).catch(() => undefined) : Promise.resolve();
-    void confirmed.then(() => refreshProfile());
+    let cancelled = false;
+    const confirm = async (id: string) => {
+      for (const delay of CONFIRM_RETRY_DELAYS_MS) {
+        if (delay) await new Promise((resolve) => window.setTimeout(resolve, delay));
+        if (cancelled) return;
+        try {
+          await confirmCheckout(id);
+          return;
+        } catch {
+          // try again; after the last one the webhook still runs the same check
+        }
+      }
+    };
+    const confirmed = billing === "success" && sessionId ? confirm(sessionId) : Promise.resolve();
+    void confirmed.then(() => {
+      if (!cancelled) void refreshProfile();
+    });
     const t = window.setTimeout(() => {
       void refreshProfile();
     }, 2500);
-    return () => window.clearTimeout(t);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
   }, [refreshProfile]);
 
   return null;
