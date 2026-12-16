@@ -81,7 +81,7 @@ describe.skipIf(!built)("privacy policy (built dist/privacy.html)", () => {
     });
 
     it("names every third party that receives data", () => {
-      for (const party of ["Google", "OpenAI", "Stripe", "Resend", "GitHub", "Hetzner", "Cloudflare"]) {
+      for (const party of ["Google", "OpenAI", "Stripe", "Resend", "GitHub", "Hetzner", "Backblaze", "Cloudflare"]) {
         expect(html).toContain(party);
       }
     });
