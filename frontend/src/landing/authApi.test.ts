@@ -192,6 +192,25 @@ describe("landing authApi", () => {
       );
     });
 
+    it("shows the server's own sentence on a 429, in the page's language", async () => {
+      // The per-IP limit. The backend words it from Accept-Language and says
+      // when to come back; the generic "please try again" would be wrong.
+      const sentence =
+        "Z vaší sítě dnes přišlo příliš mnoho pokusů o registraci. Zkuste to prosím znovu zítra.";
+      const resp = { ok: false, status: 429, json: () => Promise.resolve({ detail: sentence }) };
+      vi.mocked(fetch).mockResolvedValue(resp as unknown as Response);
+      await expect(landingRegister("u@example.com", "Longenough1", true)).rejects.toThrow(sentence);
+    });
+
+    it("keeps the generic copy on a 429 with no readable detail", async () => {
+      // E.g. a proxy's HTML error page: nothing to show, so nothing invented.
+      const resp = { ok: false, status: 429, json: () => Promise.reject(new SyntaxError("html")) };
+      vi.mocked(fetch).mockResolvedValue(resp as unknown as Response);
+      await expect(landingRegister("u@example.com", "Longenough1", true)).rejects.toThrow(
+        /registration failed/i,
+      );
+    });
+
     it("tells the user the account EXISTS when only the follow-up login fails", async () => {
       // Getting this wrong sends them back to re-register into a 409.
       vi.mocked(fetch)

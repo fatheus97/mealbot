@@ -65,6 +65,10 @@ export const en = {
   "auth.error.accountCreated": "Account created — please sign in to continue.",
   "auth.error.register":
     "Registration failed. Please try again or contact {supportEmail}.",
+  // Register's 429. "Later", not "a minute": the limits are 5 a minute and 20
+  // a day per network, and the panel cannot tell which one refused.
+  "auth.error.tooManyRegisterAttempts":
+    "Too many sign-up attempts from your network. Please try again later.",
   "auth.error.demo": "Demo unavailable. Please try again.",
 
   // Shared by every modal in the account flow.

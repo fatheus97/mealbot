@@ -42,3 +42,18 @@ export class LoginFailedError extends Error {
     this.status = status;
   }
 }
+
+/**
+ * A failed POST /users/register, carrying the status for the reason
+ * LoginFailedError does, and likewise not the server's sentence: AuthBar sits
+ * beside the language switcher, so it maps the status to a key.
+ */
+export class RegisterFailedError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`Registration failed: ${status}`);
+    this.name = "RegisterFailedError";
+    this.status = status;
+  }
+}

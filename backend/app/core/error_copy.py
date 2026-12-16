@@ -135,6 +135,7 @@ ErrorKey = Literal[
     # ── Accounts (app/api/user.py) ─────────────────────────────────────────
     "user_registration_closed",
     "user_registration_daily_limit",  # the register route's 20/day limiter message
+    "user_registration_rate_limit",  # the register route's 5/minute limiter message
     "user_invite_invalid",
     "user_country_unsupported",
     "user_language_length",  # $max
@@ -367,6 +368,10 @@ _EN: Final[dict[str, str]] = {
     "user_registration_daily_limit": (
         "Too many sign-up attempts from your network today. Please try again "
         "tomorrow."
+    ),
+    "user_registration_rate_limit": (
+        "Too many sign-up attempts from your network. Please wait a minute and "
+        "try again."
     ),
     "user_invite_invalid": "This invite link is invalid or has expired.",
     "user_country_unsupported": "Unsupported country. Pick one from the list.",
@@ -655,6 +660,10 @@ _CS: Final[dict[str, str]] = {
     "user_registration_daily_limit": (
         "Z vaší sítě dnes přišlo příliš mnoho pokusů o registraci. Zkuste to "
         "prosím znovu zítra."
+    ),
+    "user_registration_rate_limit": (
+        "Z vaší sítě přišlo příliš mnoho pokusů o registraci. Počkejte prosím "
+        "minutu a zkuste to znovu."
     ),
     "user_invite_invalid": "Tato pozvánka je neplatná nebo jí vypršela platnost.",
     "user_country_unsupported": "Nepodporovaná země. Vyberte prosím ze seznamu.",

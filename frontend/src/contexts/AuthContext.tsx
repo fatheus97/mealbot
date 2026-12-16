@@ -13,7 +13,7 @@ import {
 } from "../api.ts";
 import { HEALTH_CONSENT_VERSION } from "../legal";
 import { usePreferencesStore } from "../store/usePreferencesStore";
-import { AutoLoginAfterRegisterError, LoginFailedError } from "./authErrors";
+import { AutoLoginAfterRegisterError, LoginFailedError, RegisterFailedError } from "./authErrors";
 import { captureAttribution, getStoredAttribution } from "../utils/attribution";
 import { clearSessionHints, readTermsUpdateHint, storeSessionHints } from "../auth/sessionHints";
 
@@ -324,8 +324,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!resp.ok) {
       // 403 when registration_enabled flipped server-side between /config
       // and submit; 4xx for duplicate email / weak password (backend
-      // rejects per its own rules).
-      throw new Error(`Registration failed: ${resp.status}`);
+      // rejects per its own rules); 429 for the per-IP limits.
+      throw new RegisterFailedError(resp.status);
     }
     // Distinguish a login-phase failure from a register-phase failure so
     // the caller can tell the user "your account was created, just sign

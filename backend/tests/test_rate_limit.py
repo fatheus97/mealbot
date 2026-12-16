@@ -150,10 +150,11 @@ async def test_register_daily_cap_refuses_the_21st_attempt(
 
     for n in range(5):
         assert (await attempt())[0] == 403, f"attempt {n + 1}"
-    # The 6th inside one minute trips the minute limit, whose plain body is
-    # unchanged. It must not use up the day: only attempts the minute limit
-    # lets through are counted below.
-    assert await attempt() == (429, "5 per 1 minute")
+    # The 6th inside one minute trips the minute limit, also in the reader's
+    # language (slowapi's own "5 per 1 minute" would reach the landing form).
+    # It must not use up the day: only attempts the minute limit lets through
+    # are counted below.
+    assert await attempt("cs") == (429, ERROR_COPY["cs"]["user_registration_rate_limit"])
 
     for n in range(5, 20):
         if n % 5 == 0:

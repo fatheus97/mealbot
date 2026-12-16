@@ -82,11 +82,12 @@ def _to_read(u: User) -> UserRead:
 # shared by confirmation and reset mail; 5/minute alone lets one IP spend the
 # whole day's quota in 20 minutes. Decorators apply bottom-up and slowapi
 # checks limits in that order, so an attempt the minute limit refuses does not
-# count here. The message is an ErrorKey: errors.rate_limit_exceeded_handler
-# renders it in the reader's language.
+# count here. Both messages are ErrorKeys: errors.rate_limit_exceeded_handler
+# renders them in the reader's language, and the landing's register form shows
+# that sentence as is.
 # ponytail: in-memory limiter storage, so a deploy or restart resets the day.
 @limiter.limit("20/day", error_message="user_registration_daily_limit")
-@limiter.limit("5/minute")
+@limiter.limit("5/minute", error_message="user_registration_rate_limit")
 async def register_user(
         request: Request,
         background: BackgroundTasks,

@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { AutoLoginAfterRegisterError, LoginFailedError } from "../contexts/authErrors";
+import {
+  AutoLoginAfterRegisterError,
+  LoginFailedError,
+  RegisterFailedError,
+} from "../contexts/authErrors";
 import { ForgotPasswordModal } from "./ForgotPasswordModal";
 import { DialogError } from "./DialogError";
 import { TermsConsent } from "./auth/TermsConsent";
@@ -112,6 +116,11 @@ export function AuthBar() {
         // "registration failed" here would get them to submit again and
         // hit a 409 on the duplicate email.
         setAuthError({ key: "auth.error.accountCreated", at: "register" });
+      } else if (error instanceof RegisterFailedError && error.status === 429) {
+        // The per-IP limit: "try again" would walk straight back into it. The
+        // server words it per limit (a minute, or tomorrow), but this panel
+        // stores keys, not sentences (see authError), so this one says later.
+        setAuthError({ key: "auth.error.tooManyRegisterAttempts", at: "register" });
       } else {
         // Neutral copy covers 403 (flag flipped), 409 (duplicate), 422
         // (weak password that passed the client guard), 5xx, etc.
