@@ -83,6 +83,17 @@ describe('AuthBar', () => {
     expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
   });
 
+  it('marks its fields as a login for password managers: username + current-password', () => {
+    render(<AuthBar />, { wrapper: createWrapper() });
+    const email = screen.getByPlaceholderText('Email');
+    const password = screen.getByPlaceholderText('Password');
+    expect(email.closest('form')).toBe(password.closest('form'));
+    expect(email).toHaveAttribute('autocomplete', 'username');
+    expect(email).toHaveAttribute('name', 'email');
+    expect(password).toHaveAttribute('autocomplete', 'current-password');
+    expect(password).toHaveAttribute('name', 'current-password');
+  });
+
   it('calls login on sign in', async () => {
     mockedAuthFetch.mockImplementation((url: string) => {
       if (url === '/config') return Promise.resolve(okEmpty());

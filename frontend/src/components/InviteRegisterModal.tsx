@@ -112,19 +112,27 @@ export function InviteRegisterModal() {
             </div>
           </>
         ) : (
+          // A sign-up form as password managers read it (web.dev, Chromium's
+          // password-form guidance): the account field says "username", both
+          // password fields "new-password", and every field has a name, the
+          // key Chrome files its knowledge of a form under. Chrome may still
+          // list saved logins on the e-mail field, as it does on any account
+          // field; the strong-password suggestion sits on the password field.
           <form onSubmit={handleSubmit}>
             <p className={styles.text}>{t("auth.invite.body")}</p>
             <input
               type="email"
+              name="email"
               value={email}
               onChange={(e) => { setEmail(e.target.value); setError(null); }}
               placeholder={t("auth.invite.email")}
               autoFocus
-              autoComplete="email"
+              autoComplete="username"
               className={`${ui.field} ${styles.field}`}
             />
             <input
               type="password"
+              name="new-password"
               value={password}
               onChange={(e) => { setPassword(e.target.value); setError(null); }}
               placeholder={t("auth.invite.password")}
@@ -133,6 +141,7 @@ export function InviteRegisterModal() {
             />
             <input
               type="password"
+              name="confirm-password"
               value={confirm}
               onChange={(e) => { setConfirm(e.target.value); setError(null); }}
               placeholder={t("auth.invite.confirmPassword")}

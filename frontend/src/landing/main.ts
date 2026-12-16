@@ -19,7 +19,7 @@ import {
   LOGGED_IN_HINT_KEY,
   type PublicConfig,
 } from "./cta";
-import { createAuthModal, type AuthModalElements } from "./authModal";
+import { authModalElements, createAuthModal } from "./authModal";
 import { createAccessForm, type AccessFormElements } from "./accessRequest";
 import { landingDemo } from "./authApi";
 import { captureAttribution } from "../utils/attribution";
@@ -52,25 +52,12 @@ if (forwardTarget) {
 
     forwardSearchOnAppLinks({ login, demo }, search);
 
-    const modalRoot = document.getElementById("auth-modal");
-    const modal = modalRoot
-      ? createAuthModal(
-          {
-            root: modalRoot,
-            form: document.getElementById("auth-form") as HTMLFormElement,
-            title: document.getElementById("auth-modal-title") as HTMLElement,
-            emailInput: document.getElementById("auth-email") as HTMLInputElement,
-            passwordInput: document.getElementById("auth-password") as HTMLInputElement,
-            submit: document.getElementById("auth-submit") as HTMLButtonElement,
-            error: document.getElementById("auth-error") as HTMLElement,
-            closeButton: document.getElementById("auth-close") as HTMLElement,
-            switchButton: document.getElementById("auth-switch") as HTMLElement,
-            switchPrompt: document.getElementById("auth-switch-prompt") as HTMLElement,
-            consent: document.getElementById("auth-consent") as HTMLElement,
-            acceptTermsInput: document.getElementById("auth-accept-terms") as HTMLInputElement,
-          } satisfies AuthModalElements,
-          { navigate: (url) => window.location.assign(url), getSearch: () => search },
-        )
+    const modalEls = authModalElements(document);
+    const modal = modalEls
+      ? createAuthModal(modalEls, {
+          navigate: (url) => window.location.assign(url),
+          getSearch: () => search,
+        })
       : null;
 
     if (modal && login) {
