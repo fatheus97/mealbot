@@ -32,12 +32,13 @@ class _Resp:
 
 class _FakeHttp:
     """Stands in for httpx.AsyncClient. Records notify POSTs; Resend answers
-    `resend_status`; the notify service answers `notify_status` or raises
-    `notify_exc`."""
+    `resend_status` or raises `resend_exc`; the notify service answers
+    `notify_status` or raises `notify_exc`."""
 
     def __init__(self) -> None:
         self.notify_posts: list[dict[str, Any]] = []
         self.resend_status = 200
+        self.resend_exc: Exception | None = None
         self.notify_status = 200
         self.notify_exc: Exception | None = None
 
@@ -54,6 +55,8 @@ class _FakeHttp:
         self, url: str, headers: dict[str, str] | None = None, json: Any = None
     ) -> _Resp:
         if url != owner_alert._URL:
+            if self.resend_exc is not None:
+                raise self.resend_exc
             return _Resp(self.resend_status)
         self.notify_posts.append({"headers": headers, "json": json})
         if self.notify_exc is not None:
@@ -121,12 +124,27 @@ async def test_a_failed_llm_chain_pings_once(http: _FakeHttp) -> None:
     assert "text call" in payload["body"]
 
 
-async def test_a_failed_user_mail_pings_once_without_the_address(
+@pytest.mark.parametrize(
+    ("status", "exc", "error"),
+    [
+        (401, None, "HTTP 401"),  # key revoked
+        (403, None, "HTTP 403"),  # domain not verified
+        (429, None, "HTTP 429"),  # rate limit or daily quota
+        (500, None, "HTTP 500"),
+        (200, httpx.ConnectError("down"), "ConnectError"),
+        (200, httpx.ReadTimeout("slow"), "ReadTimeout"),
+    ],
+)
+async def test_a_system_mail_failure_pings_once_without_the_address(
     http: _FakeHttp,
     monkeypatch: pytest.MonkeyPatch,
+    status: int,
+    exc: Exception | None,
+    error: str,
 ) -> None:
     monkeypatch.setattr(settings, "resend_api_key", "re_test")
-    http.resend_status = 429
+    http.resend_status = status
+    http.resend_exc = exc
 
     assert await email_service.send_transactional(_VICTIM, "Reset", "<p>x</p>") is False
     assert await email_service.send_transactional(_VICTIM, "Reset", "<p>x</p>") is False
@@ -135,8 +153,45 @@ async def test_a_failed_user_mail_pings_once_without_the_address(
     assert len(http.notify_posts) == 1
     payload = http.notify_posts[0]["json"]
     assert payload["dedupe_key"].startswith("user-mail-failed-")
-    assert "HTTP 429" in payload["body"]
+    assert f"Error: {error}." in payload["body"]
     assert _VICTIM not in str(payload)
+
+
+async def test_an_unset_resend_key_pings(http: _FakeHttp, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "resend_api_key", None)
+
+    assert await email_service.send_transactional(_VICTIM, "Reset", "<p>x</p>") is False
+    await _drain()
+
+    assert len(http.notify_posts) == 1
+    assert "RESEND_API_KEY unset" in http.notify_posts[0]["json"]["body"]
+
+
+@pytest.mark.parametrize("status", [400, 422])
+async def test_a_per_recipient_rejection_only_logs_and_keeps_the_hour(
+    http: _FakeHttp,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    status: int,
+) -> None:
+    """A malformed address typed at signup is that visitor's problem: paging on
+    it would let anyone page the owner and spend the hour's slot, so a real
+    outage right after it would go unheard."""
+    monkeypatch.setattr(settings, "resend_api_key", "re_test")
+    http.resend_status = status
+
+    assert await email_service.send_transactional(_VICTIM, "Verify", "<p>x</p>") is False
+    await _drain()
+
+    assert http.notify_posts == []
+    assert any(f"Resend returned {status}" in r.getMessage() for r in caplog.records)
+
+    # The slot is still free: a real outage in the same hour still pages.
+    http.resend_status = 429
+    assert await email_service.send_transactional(_VICTIM, "Verify", "<p>x</p>") is False
+    await _drain()
+
+    assert len(http.notify_posts) == 1
 
 
 async def test_a_sent_user_mail_pings_nothing(

@@ -287,12 +287,12 @@ async def dispatch_verification_email(user_id: int) -> None:
             # Read AFTER the refresh above, so a language change committed
             # between the two also lands in the right locale.
             locale = locale_for_language(user.language)
-            await send_transactional(
+            if await send_transactional(
                 user.email,
                 COPY[locale]["verify_subject"],
                 verification_email_html(verification_link(token), locale),
-            )
-            logger.info("email_verification_sent user_id=%s", user_id)
+            ):
+                logger.info("email_verification_sent user_id=%s", user_id)
     except Exception as exc:
         logger.exception("email_verification_dispatch_failed")
         alert_user_mail_failed(type(exc).__name__)

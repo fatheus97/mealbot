@@ -175,12 +175,12 @@ async def dispatch_reset_email(email: str) -> None:
                 return
 
             locale = locale_for_language(user.language)
-            await send_transactional(
+            if await send_transactional(
                 user.email,
                 COPY[locale]["reset_subject"],
                 reset_email_html(reset_link(token), locale),
-            )
-            logger.info("password_reset_sent user_id=%s", user.id)
+            ):
+                logger.info("password_reset_sent user_id=%s", user.id)
     except Exception as exc:
         logger.exception("password_reset_dispatch_failed")
         alert_user_mail_failed(type(exc).__name__)
