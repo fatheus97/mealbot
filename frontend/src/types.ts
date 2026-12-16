@@ -462,6 +462,12 @@ export interface AuthLoginResponse {
   is_subscribed: boolean;
   // Complimentary ("friendlist") access — the SPA hides subscription billing UI.
   is_comped: boolean;
+  // The card already had a free trial on another account, so the server
+  // cancelled this trial uncharged. Optional: an older payload reads as false.
+  trial_refused?: boolean;
+  // Whether Checkout would offer a free trial (one per account). Optional: an
+  // older payload reads as true, the paywall's original copy.
+  trial_available?: boolean;
   // Whether the address has been confirmed. Drives the confirm-your-email
   // banner and the disabled generate controls; the server's 403 on
   // generation/checkout is only the backstop, exactly as is_subscribed relates
@@ -544,6 +550,10 @@ export interface AuthState {
   cancelAtPeriodEnd: boolean;
   isSubscribed: boolean;
   isComped: boolean;
+  /** The card already had a free trial, so this one was cancelled uncharged. */
+  trialRefused: boolean;
+  /** Whether Checkout would offer the free trial (one per account). */
+  trialAvailable: boolean;
   /** Show the feedback widget (server-computed, see UserRead.can_send_feedback). */
   canSendFeedback: boolean;
   // False only once the profile has resolved AND says unconfirmed — defaults

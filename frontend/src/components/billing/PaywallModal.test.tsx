@@ -12,7 +12,7 @@ const { startCheckout, reset, billingState, authState } = vi.hoisted(() => ({
   startCheckout: vi.fn(),
   reset: vi.fn(),
   billingState: { checkoutPending: false, error: null as string | null },
-  authState: { annualBillingAvailable: false },
+  authState: { annualBillingAvailable: false, trialAvailable: true },
 }));
 
 vi.mock("../../hooks/useBilling", () => ({
@@ -45,7 +45,21 @@ describe("PaywallModal", () => {
     billingState.checkoutPending = false;
     billingState.error = null;
     authState.annualBillingAvailable = false;
+    authState.trialAvailable = true;
     setMobileViewport(false);
+  });
+
+  it("promises no trial to an account that has had one", async () => {
+    // Its Checkout has no trial (Gate A), so "Start free trial" would be a
+    // promise the checkout page breaks with a price due today.
+    authState.trialAvailable = false;
+    render(<PaywallModal />);
+    firePaywall();
+    expect(screen.queryByRole("button", { name: /start free trial/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/no charge until it ends/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/shows the full price before you pay/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^subscribe$/i }));
+    expect(startCheckout).toHaveBeenCalledWith("monthly");
   });
 
   it("is closed until the paywall event fires", () => {
@@ -97,7 +111,9 @@ describe("PaywallModal", () => {
     await user.click(screen.getByRole("button", { name: "About the AI allowance" }));
     expect(screen.getByRole("tooltip")).toHaveTextContent(/one per calendar month/i);
     await user.click(screen.getByRole("button", { name: "About the free trial" }));
-    expect(screen.getByRole("tooltip")).toHaveTextContent(/charged straight away/i);
+    // The card rule charges nothing; only a repeat account pays, at a price it sees.
+    expect(screen.getByRole("tooltip")).toHaveTextContent(/no trial starts and nothing is charged/i);
+    expect(screen.getByRole("tooltip")).not.toHaveTextContent(/charged straight away/i);
   });
 
   it("Escape closes an open hint first, and only the next one closes the paywall", async () => {
@@ -236,6 +252,14 @@ describe("PaywallModal", () => {
       render(<PaywallModal />);
       firePaywall();
       expect(untranslatedEnglishIn(document.body)).toEqual([]);
+    });
+
+    it("renders no English without a trial to offer", () => {
+      authState.trialAvailable = false;
+      render(<PaywallModal />);
+      firePaywall();
+      expect(untranslatedEnglishIn(document.body)).toEqual([]);
+      expect(screen.getByRole("button", { name: "Aktivovat předplatné" })).toBeInTheDocument();
     });
 
     it("writes the price with a decimal comma", () => {

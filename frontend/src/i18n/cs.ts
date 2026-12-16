@@ -1314,6 +1314,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Generování jídelníčků a receptů vyžaduje aktivní předplatné. Začněte " +
     "10denní zkušební verzí zdarma: než skončí, nic vám nenaúčtujeme a " +
     "zrušit ji můžete kdykoli.",
+  "billing.paywall.bodyNoTrial":
+    "Generování jídelníčků a receptů vyžaduje aktivní předplatné. Zkušební verze zdarma už pro tento účet není, takže na platební stránce uvidíte plnou cenu dřív, než zaplatíte.",
   // "zkušební verze" as in the body right above, so the dialog uses one term.
   "billing.paywall.allowanceHintLabel": "O limitu využití AI",
   "billing.paywall.allowanceHint":
@@ -1330,10 +1332,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "billing.paywall.annualBadge": "Ušetříte 40 %",
   "billing.paywall.later": "Teď ne",
   "billing.paywall.start": "Vyzkoušet zdarma",
+  "billing.paywall.subscribe": "Aktivovat předplatné",
   "billing.paywall.starting": "Spouštím…",
   "billing.paywall.trialHintLabel": "O zkušební verzi zdarma",
   "billing.paywall.trialHint":
-    "Zkušební verze zdarma je jen jedna na účet a na platební kartu. Pokud jste ji už využili, platba proběhne ihned.",
+    "Zkušební verze zdarma je jen jedna na účet a na platební kartu. Pokud ji váš účet už měl, platební stránka vám před zaplacením ukáže plnou cenu. Pokud byla vaše karta použita pro zkušební verzi na jiném účtu, žádná nezačne a nic vám nenaúčtujeme.",
   // "souhlasit s" + instrumental, the same government as `auth.acceptTerms`,
   // which is why both share the two link labels.
   "billing.paywall.legal": "Předplatným souhlasíte s {terms} a {privacy}.",
@@ -1357,6 +1360,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "⚠️ Platba neproběhla. Aktualizujte prosím kartu, ať o přístup nepřijdete.",
   "billing.banner.subscribe":
     "Chcete-li dál generovat jídelníčky a recepty, aktivujte si předplatné.",
+  "billing.banner.trialRefused":
+    "Tato karta už byla použita pro zkušební období zdarma, proto nové nezačalo a nic jsme vám neúčtovali. Předplatné si můžete aktivovat hned, jen bez zkušebního období.",
   "billing.banner.manage": "Spravovat",
   "billing.banner.updatePayment": "Aktualizovat kartu",
   "billing.banner.subscribeAction": "Aktivovat",

@@ -1380,6 +1380,9 @@ export const en = {
   "billing.paywall.body":
     "Generating meal plans and recipes needs an active subscription. Start a " +
     "10-day free trial — no charge until it ends, cancel anytime.",
+  // For an account that has had its one trial (Gate A): its Checkout has none.
+  "billing.paywall.bodyNoTrial":
+    "Generating meal plans and recipes needs an active subscription. There is no free trial left for this account, so the checkout page shows the full price before you pay.",
   // No amounts on purpose: the cap is a server setting (usage_budget.py).
   "billing.paywall.allowanceHintLabel": "About the AI allowance",
   "billing.paywall.allowanceHint":
@@ -1399,10 +1402,11 @@ export const en = {
   "billing.paywall.annualBadge": "Save 40%",
   "billing.paywall.later": "Maybe later",
   "billing.paywall.start": "Start free trial",
+  "billing.paywall.subscribe": "Subscribe",
   "billing.paywall.starting": "Starting…",
   "billing.paywall.trialHintLabel": "About the free trial",
   "billing.paywall.trialHint":
-    "One free trial per account and per payment card. If you've had one, you're charged straight away instead.",
+    "One free trial per account and per payment card. If your account has had one, the checkout page shows the full price before you pay. If your card was used for a trial on another account, no trial starts and nothing is charged.",
   // Its own sentence, but it REUSES `auth.acceptTerms.{terms,privacy}Link` for
   // the two labels. The warning recorded on those keys — that their Czech
   // values are inflected to fit their carrier and so are not general-purpose —
@@ -1433,6 +1437,9 @@ export const en = {
   "billing.banner.canceledEnds": "🚫 Subscription canceled — ends {date}.",
   "billing.banner.pastDue": "⚠️ Payment failed — update your card to keep access.",
   "billing.banner.subscribe": "Subscribe to keep generating meal plans & recipes.",
+  // The server cancelled this trial, uncharged: the card had one on another account.
+  "billing.banner.trialRefused":
+    "This card has already been used for a free trial, so no new trial started and nothing was charged. You can subscribe now, without a trial.",
   "billing.banner.manage": "Manage",
   "billing.banner.updatePayment": "Update payment",
   "billing.banner.subscribeAction": "Subscribe",

@@ -233,6 +233,18 @@ export async function createCheckoutSession(plan: BillingPlan = "monthly"): Prom
   return data.url;
 }
 
+// Runs the server's one-trial-per-card check for the Checkout the browser has
+// just come back from, so the profile read next already shows its outcome.
+export async function confirmCheckout(sessionId: string): Promise<void> {
+  const res = await authFetch("/billing/checkout/confirm", {
+    method: "POST",
+    body: JSON.stringify({ session_id: sessionId }),
+  });
+  if (!res.ok) {
+    throw new Error(await extractErrorDetail(res, "Could not confirm checkout"));
+  }
+}
+
 export async function createPortalSession(): Promise<string> {
   const res = await authFetch("/billing/portal", { method: "POST" });
   if (!res.ok) {

@@ -267,7 +267,10 @@ async def test_create_checkout_forwards_configured_trial_period(
     # /app, not the root — the SPA's namespace since the landing-page split
     # (docs/landing-page-plan.md); the root now hosts a marketing page with
     # no billing-return handler.
-    assert captured["success_url"] == f"{settings.frontend_base_url}/app?billing=success"
+    # Stripe fills in the session id; the SPA hands it to /billing/checkout/confirm.
+    assert captured["success_url"] == (
+        f"{settings.frontend_base_url}/app?billing=success&session_id={{CHECKOUT_SESSION_ID}}"
+    )
     assert captured["cancel_url"] == f"{settings.frontend_base_url}/app?billing=cancel"
 
 

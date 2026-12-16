@@ -137,9 +137,12 @@ describe.skipIf(!built)("terms of service (built dist/terms.html)", () => {
     });
 
     it("states one trial per person AND per card", () => {
-      // Both gates exist in trial_guard.py; the card one can claw back a trial
-      // mid-flight, so it has to be a stated term.
+      // Both gates exist (stripe_service Gate A, trial_guard Gate B); the card
+      // one cancels a trial after checkout, so it has to be a stated term, and
+      // it must say that nothing is charged, never that the card is.
       expect(html).toMatch(/One free trial per person, and one per payment card/i);
+      expect(html).toMatch(/no trial starts and\s+nothing is charged/i);
+      expect(html).not.toMatch(/charged straight away/i);
     });
 
     it("discloses the fair-use generation cap", () => {

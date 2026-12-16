@@ -325,6 +325,13 @@ class UserRead(UserBase):
     # Complimentary ("friendlist") access — the SPA hides subscription billing UI
     # for these users (their entitlement comes from comp, not a subscription).
     is_comped: bool = False
+    # Gate B cancelled this user's trial, uncharged, because the card had already
+    # had one on another account, and that subscription is still their current one.
+    # Drives the SPA's "this card already had a free trial" banner.
+    trial_refused: bool = False
+    # Whether Checkout would offer them the free trial (Gate A), so the paywall
+    # never promises a trial the checkout page will not show.
+    trial_available: bool = True
     # Whether the address has been confirmed. Drives the SPA's "confirm your
     # email" banner and its disabling of generation, exactly as is_subscribed
     # drives the paywall UI — so the 403 from require_verified_email stays a
@@ -360,7 +367,7 @@ def user_to_read(
     from app.core.config import settings
     from app.services.feedback_intake import may_send_feedback
     from app.services.health_consent import has_health_consent
-    from app.services.stripe_service import is_entitled
+    from app.services.stripe_service import is_entitled, trial_available
 
     assert u.id is not None  # always populated post-flush
     return UserRead(
@@ -385,6 +392,11 @@ def user_to_read(
         cancel_at_period_end=u.cancel_at_period_end,
         is_subscribed=is_entitled(u),
         is_comped=u.is_comped,
+        trial_refused=(
+            u.trial_refused_subscription_id is not None
+            and u.stripe_subscription_id == u.trial_refused_subscription_id
+        ),
+        trial_available=trial_available(u),
         # Demo accounts have a server-generated address with no inbox to
         # confirm, so they read as verified rather than being nagged.
         email_verified=u.is_demo or u.email_verified_at is not None,
