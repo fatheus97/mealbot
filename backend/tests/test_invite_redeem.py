@@ -71,6 +71,23 @@ class TestRedeem:
         assert refreshed.used_at is not None
         assert refreshed.redeemed_by_user_id == user.id
 
+    async def test_stores_the_ui_language_it_signed_up_in(
+        self, unauthed_client: AsyncClient, db_session: AsyncSession,
+    ) -> None:
+        # The owner's 2026-12-16 test: a Czech invite dialog made an English
+        # account. The invite modal sends its UI locale as Accept-Language.
+        token, _ = await _mint(db_session)
+        resp = await unauthed_client.post(
+            REDEEM,
+            json={"token": token, "email": "cs@example.com", "accept_terms": True, "password": TEST_PASSWORD},
+            headers={"Accept-Language": "cs"},
+        )
+        assert resp.status_code == 201
+        user = (
+            await db_session.execute(select(User).where(User.email == "cs@example.com"))
+        ).scalars().one()
+        assert user.language == "Czech"
+
     async def test_can_log_in_after_redeem(
         self, unauthed_client: AsyncClient, db_session: AsyncSession,
     ) -> None:

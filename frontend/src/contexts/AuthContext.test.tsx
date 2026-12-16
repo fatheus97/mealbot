@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './AuthContext';
+import { DEFAULT_LOCALE, useLocaleStore } from '../store/useLocaleStore';
 import type { ReactNode } from 'react';
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -117,6 +118,30 @@ describe('AuthContext login', () => {
         await result.current.login('bad@test.com', 'wrong');
       }),
     ).rejects.toThrow('Login failed');
+  });
+});
+
+describe('AuthContext register', () => {
+  afterEach(() => {
+    useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
+  });
+
+  it('sends the UI locale, which the backend stores as the new account language', async () => {
+    // AuthBar's sign-up: a Czech UI must make a Czech account, and the server
+    // reads this header for User.language.
+    useLocaleStore.setState({ locale: 'cs', explicit: true });
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await act(async () => {
+      // The follow-up login gets the ok-empty default and fails; only the
+      // register request matters here.
+      await result.current.register('new@test.com', 'GoodPass123', true).catch(() => undefined);
+    });
+
+    const call = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.find(
+      ([url]) => String(url).endsWith('/users/register'),
+    );
+    expect(call).toBeDefined();
+    expect((call![1] as RequestInit & { headers: Record<string, string> }).headers['Accept-Language']).toBe('cs');
   });
 });
 

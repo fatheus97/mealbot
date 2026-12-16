@@ -61,6 +61,18 @@ def locale_for_language(language: str | None) -> Locale:
     return _LANGUAGE_TO_LOCALE.get(language.strip().lower(), DEFAULT_LOCALE)
 
 
+#: The other direction, in canonical whitelist spelling (tests pin both that and
+#: the round trip), because the value lands in ``User.language`` and the prompts.
+_LOCALE_TO_LANGUAGE: Final[dict[Locale, str]] = {"en": "English", "cs": "Czech"}
+
+
+def language_for_locale(locale: Locale) -> str:
+    """``User.language`` for a UI locale: what a new account starts with, so a
+    sign-up in the Czech UI gets Czech recipes and scans until Settings says
+    otherwise."""
+    return _LOCALE_TO_LANGUAGE[locale]
+
+
 #: Upper bounds on the Accept-Language header we are willing to parse. The header
 #: is attacker-controlled on every request, including unauthenticated ones, and
 #: the parse below is linear — but "linear in a 10 MB header" is still work we do

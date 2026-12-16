@@ -19,6 +19,8 @@ from app.core.email_copy import (
 from app.core.i18n import (
     DEFAULT_LOCALE,
     UI_LOCALES,
+    Locale,
+    language_for_locale,
     locale_for_language,
     plural_category,
     render,
@@ -64,6 +66,19 @@ class TestLocaleForLanguage:
         # that looks like support.
         canonical = {s.lower() for s in SUPPORTED_LANGUAGES}
         assert set(i18n._LANGUAGE_TO_LOCALE) <= canonical
+
+
+class TestLanguageForLocale:
+    @pytest.mark.parametrize("locale", UI_LOCALES)
+    def test_every_ui_locale_has_a_whitelisted_language_that_maps_back(
+        self, locale: Locale
+    ) -> None:
+        # A new account stores this in User.language, which is templated into
+        # the LLM prompts, so it must be an exact whitelist entry; and it must
+        # map back, or that account's email would come in another language.
+        language = language_for_locale(locale)
+        assert language in SUPPORTED_LANGUAGES
+        assert locale_for_language(language) == locale
 
 
 class TestPluralCategory:

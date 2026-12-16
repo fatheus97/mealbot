@@ -263,6 +263,17 @@ describe('redeemInvite', () => {
     await expect(redeemInvite('tok', 'a@b.com', 'GoodPass123', true)).resolves.toBeUndefined();
   });
 
+  it('sends the UI locale, which the backend stores as the new account language', async () => {
+    // The owner's 2026-12-16 test signed up in a Czech invite dialog and got an
+    // English account. The server reads this header for User.language.
+    useLocaleStore.setState({ locale: 'cs', explicit: true });
+    mockFetch(201);
+    await redeemInvite('tok', 'a@b.com', 'GoodPass123', true);
+    const call = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(call[0]).toBe(`${MOCK_BASE}/users/register-invite`);
+    expect(call[1].headers['Accept-Language']).toBe('cs');
+  });
+
   it('maps a 400 to the backend opaque detail', async () => {
     mockFetch(400, { detail: 'This invite link is invalid or has expired.' });
     await expect(redeemInvite('tok', 'a@b.com', 'GoodPass123', true)).rejects.toThrow(
