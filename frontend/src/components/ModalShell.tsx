@@ -55,10 +55,12 @@ interface ModalShellProps {
  * - **Mobile:** edge-to-edge full screen (see {@link ModalShellProps.mobileFullScreen}).
  *
  * **Dismiss:** a click pressed and let go on the backdrop *itself* closes (see
- * {@link useBackdropDismiss}); descendant clicks bubble through harmlessly, so
- * children don't each need to `stopPropagation`. On mobile full-screen there is no
- * exposed backdrop, so dismissal is via the child's own close control — a
- * full-screen page has no "outside" to click, by design.
+ * {@link useBackdropDismiss}). Clicks, mousedowns and mouseups bubbling up from
+ * the child reach the same handlers and are filtered out there (their target
+ * is not the backdrop), so children don't each need to `stopPropagation`. On
+ * mobile full-screen there is no exposed backdrop, so dismissal is via the
+ * child's own close control — a full-screen page has no "outside" to click,
+ * by design.
  *
  * The app is 100% inline-styled (CSS `@media` can't reach inline styles), so the
  * responsive branch is JS-driven via {@link useIsMobile}, like the rest of the app.
