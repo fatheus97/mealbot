@@ -190,16 +190,24 @@ async def normalize_item_names(
         mock=mock,
     )
 
-    # Build original → normalized lookup
+    # Build original → normalized lookup. A rename may only land on a name that
+    # already exists: a fridge name (dedupe against stock) or another scanned
+    # name (merge synonyms). Any other target is the model inventing a name, and
+    # the one it invents is English: with an empty fridge it turned all 8 Czech
+    # names of the owner's food photo into English ones (2026-12-16). The scan's
+    # own name, already in the user's language, stays instead.
+    allowed = {*fridge_item_names, *scanned_names}
     name_map: dict[str, str] = {
         entry.original: entry.normalized
         for entry in normalization.items
+        if entry.normalized in allowed
     }
 
     logger.info(
-        "Name normalization: %d items, %d renamed",
+        "Name normalization: %d items, %d renamed, %d invented names dropped",
         len(scanned_items),
         sum(1 for item in scanned_items if name_map.get(item.name, item.name) != item.name),
+        sum(1 for entry in normalization.items if entry.normalized not in allowed),
     )
 
     # Apply mapping; if LLM dropped an item, keep its original name. Re-validated

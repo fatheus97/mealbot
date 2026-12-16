@@ -21,6 +21,7 @@ from app.core.config import settings
 from app.core.country_whitelist import normalize_country
 from app.core.email_normalize import normalize_email
 from app.core.errors import LocalizedHTTPException
+from app.core.i18n import language_for_locale, locale_from_accept_language
 from app.core.language_whitelist import normalize_language
 from app.core.legal import MATERIAL_CHANGE_VERSION, TERMS_VERSION
 from app.core.meal_types import MealType
@@ -76,6 +77,17 @@ def _to_read(u: User) -> UserRead:
     return user_to_read(u, default_day_layout=_sanitize_layout(u.default_day_layout))
 
 
+def _signup_language(request: Request) -> str:
+    """A new account's recipe language: the UI language it signed up in.
+
+    Every sign-up form already sends its UI locale as Accept-Language (authFetch,
+    the landing's postJson) for the error sentences. The header is attacker-
+    controlled, so it goes through the same parser, which can only ever answer
+    with a UI locale, and anything else is English. Settings changes it later.
+    """
+    return language_for_locale(locale_from_accept_language(request.headers.get("accept-language")))
+
+
 # //api/users/register
 @router.post("/register", status_code=status.HTTP_201_CREATED, response_model=MessageResponse)
 # Per IP, like the 5/minute below. Resend's free plan sends 100 mails a day,
@@ -122,6 +134,7 @@ async def register_user(
         # accepted would make the record forgeable and therefore pointless.
         terms_accepted_at=datetime.now(UTC),
         terms_version=TERMS_VERSION,
+        language=_signup_language(request),
         # First-touch attribution (already trimmed/truncated by UserCreate).
         signup_utm_source=user.utm_source,
         signup_utm_medium=user.utm_medium,
@@ -192,6 +205,7 @@ async def register_via_invite(
         # already the request's own timestamp, taken before any I/O.
         terms_accepted_at=now,
         terms_version=TERMS_VERSION,
+        language=_signup_language(request),
     )
     session.add(db_user)
     try:
