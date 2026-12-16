@@ -94,9 +94,9 @@ describe("auth modal", () => {
     expect(els.register.form.hidden).toBe(true);
   });
 
-  it("switches to the register form and back, carrying what was typed", () => {
+  it("switches to the register form and back, carrying the e-mail but no password", () => {
     els.login.emailInput.value = "n@b.com";
-    els.login.passwordInput.value = "TestPassword123";
+    els.login.passwordInput.value = "OldPassword123";
 
     els.switchButton.click();
     expect(els.title.textContent).toBe("Create your account");
@@ -104,16 +104,38 @@ describe("auth modal", () => {
     expect(els.register.form.hidden).toBe(false);
     expect(els.login.form.hidden).toBe(true);
     expect(els.register.emailInput.value).toBe("n@b.com");
-    expect(els.register.passwordInput.value).toBe("TestPassword123");
-    // The hidden form keeps no copy of the password.
+    // Empty, so a password manager can still suggest a new one here; and the
+    // hidden form keeps no copy of the old one.
+    expect(els.register.passwordInput.value).toBe("");
     expect(els.login.passwordInput.value).toBe("");
 
+    els.register.passwordInput.value = "TestPassword123";
     els.switchButton.click();
     expect(els.title.textContent).toBe("Log in");
     expect(els.login.form.hidden).toBe(false);
     expect(els.register.form.hidden).toBe(true);
-    expect(els.login.passwordInput.value).toBe("TestPassword123");
+    expect(els.login.emailInput.value).toBe("n@b.com");
+    expect(els.login.passwordInput.value).toBe("");
     expect(els.register.passwordInput.value).toBe("");
+  });
+
+  it("ignores the switch while a request is in flight, so no button is left disabled", async () => {
+    let reject!: (e: Error) => void;
+    vi.mocked(landingLogin).mockReturnValue(new Promise((_, r) => { reject = r; }));
+    els.login.emailInput.value = "a@b.com";
+    els.login.passwordInput.value = "pw";
+    submitForm(els.login.form);
+    await vi.waitFor(() => expect(els.login.submit.disabled).toBe(true));
+
+    els.switchButton.click();
+    expect(els.title.textContent).toBe("Log in");
+    expect(els.login.form.hidden).toBe(false);
+
+    reject(new Error("Login failed. Check your credentials."));
+    await vi.waitFor(() => expect(els.error.hidden).toBe(false));
+    expect(els.login.submit.disabled).toBe(false);
+    expect(els.login.submit.textContent).toBe("Log in");
+    expect(els.register.submit.disabled).toBe(false);
   });
 
   it("never changes a form's autocomplete or names when switching", () => {

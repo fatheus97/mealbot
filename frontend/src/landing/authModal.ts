@@ -148,15 +148,16 @@ export function createAuthModal(
     els.error.hidden = !message;
   }
 
-  function applyMode(next: AuthMode): void {
+  function applyMode(next: AuthMode, keepPassword = false): void {
     const from = els[mode];
     const to = els[next];
     if (from !== to) {
-      // What was typed follows the visitor into the other form, as it did
-      // when one form served both modes: "account created, please sign in"
-      // must leave the credentials ready to submit.
+      // The e-mail follows the visitor into the other form. The password only
+      // when the account was just made and is ready to sign in with: carried
+      // on a manual switch it would prefill the sign-up field, and a password
+      // manager suggests a new password only on an empty one.
       to.emailInput.value = from.emailInput.value;
-      to.passwordInput.value = from.passwordInput.value;
+      to.passwordInput.value = keepPassword ? from.passwordInput.value : "";
       from.passwordInput.value = "";
     }
     mode = next;
@@ -244,7 +245,7 @@ export function createAuthModal(
         // register against the email that now exists and returns a generic
         // "registration failed" for something that actually succeeded.
         // applyMode clears the error, so set it afterwards.
-        applyMode("login");
+        applyMode("login", true);
       }
       setError(message);
       els[mode].passwordInput.focus();
@@ -255,6 +256,10 @@ export function createAuthModal(
   els.register.form.addEventListener("submit", (e) => void submit(e));
   els.closeButton.addEventListener("click", close);
   els.switchButton.addEventListener("click", () => {
+    // Not mid-request, as close() is not: setBusy acts on the current mode's
+    // button, so a switch now would leave the sending form's button disabled
+    // for good once the request settles.
+    if (busy) return;
     applyMode(mode === "login" ? "register" : "login");
     els[mode].emailInput.focus();
   });
