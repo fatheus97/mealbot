@@ -7,17 +7,22 @@ injection via the language field: without it, a user could set
 string would be templated verbatim into the system prompt.
 """
 
-# Canonical-cased English exonym is what we store and display. Matching is
-# case-insensitive so a client sending "english" round-trips to "English".
-SUPPORTED_LANGUAGES: frozenset[str] = frozenset({
-    "English", "Spanish", "French", "German", "Italian",
-    "Portuguese", "Dutch", "Swedish", "Norwegian", "Danish",
-    "Finnish", "Polish", "Czech", "Slovak", "Hungarian",
-    "Romanian", "Bulgarian", "Croatian", "Slovenian", "Serbian",
-    "Greek", "Turkish", "Russian", "Ukrainian",
-    "Japanese", "Korean", "Chinese", "Arabic", "Hebrew",
-    "Hindi", "Thai", "Vietnamese", "Indonesian",
-})
+# Canonical-cased English exonym is what we store and send to the prompt.
+# Matching is case-insensitive so a client sending "english" round-trips to
+# "English". Each maps to its ISO 639-1 code, which only the frontend uses: it
+# shows the name in the reader's language ("čeština" in a Czech UI) and still
+# sends the exonym. One table, so a language cannot arrive without its code.
+LANGUAGE_CODES: dict[str, str] = {
+    "English": "en", "Spanish": "es", "French": "fr", "German": "de", "Italian": "it",
+    "Portuguese": "pt", "Dutch": "nl", "Swedish": "sv", "Norwegian": "no", "Danish": "da",
+    "Finnish": "fi", "Polish": "pl", "Czech": "cs", "Slovak": "sk", "Hungarian": "hu",
+    "Romanian": "ro", "Bulgarian": "bg", "Croatian": "hr", "Slovenian": "sl", "Serbian": "sr",
+    "Greek": "el", "Turkish": "tr", "Russian": "ru", "Ukrainian": "uk",
+    "Japanese": "ja", "Korean": "ko", "Chinese": "zh", "Arabic": "ar", "Hebrew": "he",
+    "Hindi": "hi", "Thai": "th", "Vietnamese": "vi", "Indonesian": "id",
+}
+
+SUPPORTED_LANGUAGES: frozenset[str] = frozenset(LANGUAGE_CODES)
 
 _LOWER_TO_CANONICAL: dict[str, str] = {s.lower(): s for s in SUPPORTED_LANGUAGES}
 

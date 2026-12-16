@@ -382,15 +382,12 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // ─── Preferences form ─────────────────────────────────────────────────────
   "prefs.country": "Země",
   "prefs.countryHint": "Používá se pro dostupnost surovin a regionální recepty",
-  "prefs.countryPlaceholder": "Začněte psát pro vyhledávání...",
+  "prefs.countryNone": "Nevybráno",
   "prefs.countryInvalid": "Vyberte zemi ze seznamu.",
 
   "prefs.language": "Jazyk",
   "prefs.languageHint":
     "V tomto jazyce se budou generovat jídelníčky, recepty i názvy surovin",
-  // Příklady zůstávají anglicky schválně — pole ukládá anglický název jazyka,
-  // který přijímá seznam na serveru. Viz komentář v en.ts.
-  "prefs.languagePlaceholder": "např. English, Czech, Spanish...",
   "prefs.languageInvalid": "Vyberte jazyk ze seznamu.",
 
   "prefs.cuisineStyle": "Styl kuchyně",

@@ -64,10 +64,10 @@ function stubAuthFetch({
 } = {}) {
   mockedAuthFetch.mockImplementation((url: string) => {
     if (url === '/countries') {
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({ countries: ['Germany', 'France', 'Italy'] }) });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ entries: [{ code: 'DE', name: 'Germany' }, { code: 'FR', name: 'France' }, { code: 'IT', name: 'Italy' }] }) });
     }
     if (url === '/languages') {
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({ languages: ['English', 'Czech', 'Spanish'] }) });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ entries: [{ code: 'en', name: 'English' }, { code: 'cs', name: 'Czech' }, { code: 'es', name: 'Spanish' }] }) });
     }
     if (url === '/config') return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
     if (url === '/users') {
