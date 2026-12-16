@@ -26,11 +26,11 @@ from app.api.recipe import router as recipe_router
 from app.api.usage import router as usage_router
 from app.api.user import router as user_router
 from app.core.config import settings
-from app.core.country_whitelist import SUPPORTED_COUNTRIES
+from app.core.country_whitelist import COUNTRY_CODES
 from app.core.csrf import csrf_middleware
 from app.core.errors import register_error_handlers
 from app.core.executors import shutdown_parse_executor, start_parse_executor
-from app.core.language_whitelist import SUPPORTED_LANGUAGES
+from app.core.language_whitelist import LANGUAGE_CODES
 from app.core.log_config import configure_logging
 from app.core.rate_limit import limiter
 from app.core.request_context import RequestContextMiddleware, unhandled_error_response
@@ -114,18 +114,29 @@ class PublicConfig(BaseModel):
     households_enabled: bool
 
 
-class CountriesResponse(BaseModel):
-    countries: list[str]
+class WhitelistEntry(BaseModel):
+    # ISO code, for the frontend to name the entry in the UI language.
+    code: str
+    # Canonical English name: the value PATCH accepts and stores.
+    name: str
 
 
-class LanguagesResponse(BaseModel):
-    languages: list[str]
+class WhitelistResponse(BaseModel):
+    # Was `countries` / `languages`, a list of names. Renamed rather than
+    # reshaped in place: a tab still running the old bundle reads the old key as
+    # strings, and a missing key sends it down its "list failed to load" path
+    # (server-side validation) instead of rejecting every value.
+    entries: list[WhitelistEntry]
 
 
-# Cached sorted lists — the whitelists are frozensets, iteration order is not
-# stable. Sorting once at import keeps responses deterministic and cache-friendly.
-_SORTED_COUNTRIES: list[str] = sorted(SUPPORTED_COUNTRIES)
-_SORTED_LANGUAGES: list[str] = sorted(SUPPORTED_LANGUAGES)
+# Sorted by name once at import, so responses are deterministic. The frontend
+# re-sorts by the localized name anyway.
+_COUNTRY_ENTRIES = WhitelistResponse(
+    entries=[WhitelistEntry(code=c, name=n) for n, c in sorted(COUNTRY_CODES.items())]
+)
+_LANGUAGE_ENTRIES = WhitelistResponse(
+    entries=[WhitelistEntry(code=c, name=n) for n, c in sorted(LANGUAGE_CODES.items())]
+)
 
 
 @app.api_route("/health", methods=["GET", "HEAD"], response_model=HealthResponse)
@@ -156,19 +167,19 @@ async def public_config(request: Request) -> PublicConfig:
     )
 
 
-@app.get("/api/countries", response_model=CountriesResponse)
-async def list_countries() -> CountriesResponse:
-    """Canonical country list the frontend typeahead fetches on mount. Single
+@app.get("/api/countries", response_model=WhitelistResponse)
+async def list_countries() -> WhitelistResponse:
+    """Canonical country list the frontend picker fetches on mount. Single
     source of truth — keeps the picker in sync with the backend whitelist so
     a value the user sees is always a value PATCH will accept."""
-    return CountriesResponse(countries=_SORTED_COUNTRIES)
+    return _COUNTRY_ENTRIES
 
 
-@app.get("/api/languages", response_model=LanguagesResponse)
-async def list_languages() -> LanguagesResponse:
-    """Canonical language list for the frontend typeahead — same contract
+@app.get("/api/languages", response_model=WhitelistResponse)
+async def list_languages() -> WhitelistResponse:
+    """Canonical language list for the frontend picker — same contract
     and rationale as /api/countries."""
-    return LanguagesResponse(languages=_SORTED_LANGUAGES)
+    return _LANGUAGE_ENTRIES
 
 
 # Must run before the routers are exercised, not before they are registered —

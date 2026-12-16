@@ -3,15 +3,6 @@ import { cs } from '../i18n/cs';
 import type { TranslationKey } from '../i18n';
 
 /**
- * Keys whose English value is expected to survive into a Czech render.
- *
- * The language picker stores the English EXONYM the backend whitelist accepts,
- * so its examples and datalist options really are "Czech", not "Čeština" —
- * translating them would offer a value the form rejects.
- */
-const EXPECTED_IN_EVERY_LOCALE: readonly TranslationKey[] = ['prefs.languagePlaceholder'];
-
-/**
  * Proper names the Czech copy keeps in English, cut out of the rendered text
  * before matching. "Open Food Facts" is a database's name, and its "Open"
  * would match any key whose English is "Open" (`plans.open` was one until the
@@ -100,7 +91,6 @@ export function untranslatedEnglishIn(
   const haystacks = visibleStrings(root).map(withoutNames);
 
   for (const [key, english] of Object.entries(en) as [TranslationKey, string][]) {
-    if (EXPECTED_IN_EVERY_LOCALE.includes(key)) continue;
     if (ignore.includes(key)) continue;
     // Identical in both languages (loanwords, unit symbols) — its presence
     // proves nothing either way.

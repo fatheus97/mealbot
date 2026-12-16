@@ -1,4 +1,5 @@
 """Tests for POST /api/auth/demo — ephemeral user creation and expiry cleanup."""
+import re
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
@@ -7,8 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
 from app.core.cookies import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME
-from app.core.country_whitelist import normalize_country
-from app.core.language_whitelist import normalize_language
+from app.core.country_whitelist import COUNTRY_CODES, SUPPORTED_COUNTRIES, normalize_country
+from app.core.language_whitelist import LANGUAGE_CODES, SUPPORTED_LANGUAGES, normalize_language
 from app.models.db_models import PantryStaple, StockItem, User
 
 
@@ -64,38 +65,49 @@ class TestPublicConfig:
 
 
 class TestCountriesEndpoint:
-    async def test_countries_returns_sorted_canonical_list(
+    async def test_countries_returns_every_entry_with_its_code(
         self, unauthed_client: AsyncClient
     ) -> None:
         # Unauthenticated — the country list is public, same trust level as
         # /api/config. The frontend picker fetches this on mount so the
         # picker can never offer a value PATCH will reject.
-        from app.core.country_whitelist import SUPPORTED_COUNTRIES
-
         resp = await unauthed_client.get("/api/countries")
         assert resp.status_code == 200
-        body = resp.json()
-        countries = body["countries"]
-        assert isinstance(countries, list)
+        entries = resp.json()["entries"]
+        names = [e["name"] for e in entries]
         # Must contain every canonical entry — the set is the source of truth.
-        assert set(countries) == SUPPORTED_COUNTRIES
-        # Sorted for deterministic UI rendering / caching.
-        assert countries == sorted(countries)
+        assert set(names) == SUPPORTED_COUNTRIES
+        # Sorted for deterministic responses / caching.
+        assert names == sorted(names)
+        # The picker names each entry from its code: one without a code would
+        # show up blank.
+        assert {e["name"]: e["code"] for e in entries} == COUNTRY_CODES
+
+    def test_every_country_has_a_distinct_alpha2_code(self) -> None:
+        assert set(COUNTRY_CODES) == SUPPORTED_COUNTRIES
+        codes = list(COUNTRY_CODES.values())
+        assert [c for c in codes if not re.fullmatch(r"[A-Z]{2}", c)] == []
+        # Two names on one code would show the same label twice.
+        assert len(set(codes)) == len(codes)
 
 
 class TestLanguagesEndpoint:
-    async def test_languages_returns_sorted_canonical_list(
+    async def test_languages_returns_every_entry_with_its_code(
         self, unauthed_client: AsyncClient
     ) -> None:
-        from app.core.language_whitelist import SUPPORTED_LANGUAGES
-
         resp = await unauthed_client.get("/api/languages")
         assert resp.status_code == 200
-        body = resp.json()
-        languages = body["languages"]
-        assert isinstance(languages, list)
-        assert set(languages) == SUPPORTED_LANGUAGES
-        assert languages == sorted(languages)
+        entries = resp.json()["entries"]
+        names = [e["name"] for e in entries]
+        assert set(names) == SUPPORTED_LANGUAGES
+        assert names == sorted(names)
+        assert {e["name"]: e["code"] for e in entries} == LANGUAGE_CODES
+
+    def test_every_language_has_a_distinct_iso639_1_code(self) -> None:
+        assert set(LANGUAGE_CODES) == SUPPORTED_LANGUAGES
+        codes = list(LANGUAGE_CODES.values())
+        assert [c for c in codes if not re.fullmatch(r"[a-z]{2}", c)] == []
+        assert len(set(codes)) == len(codes)
 
 
 class TestDemoSession:
