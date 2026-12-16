@@ -1355,3 +1355,75 @@ describe('ReceiptScanner in the new look', () => {
     expect(screen.getAllByText('Nová položka')).toHaveLength(8);
   });
 });
+
+// A timer still pending when the test ends fires after jsdom is torn down:
+// react-dom's setState then throws `window is not defined` and fails the CI
+// job after every test has passed (run 49821717010).
+describe('ReceiptScanner timers', () => {
+  beforeEach(() => {
+    useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  // gcTime Infinity: react-query schedules no garbage-collection timers, so
+  // vi.getTimerCount() counts only what the scanner itself left behind.
+  function renderScanner() {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, gcTime: Infinity },
+        mutations: { retry: false, gcTime: Infinity },
+      },
+    });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <ReceiptScanner currentFridge={[]} />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+  }
+
+  async function addOneScan() {
+    mockedScanReceipt.mockResolvedValue({
+      generation_id: 7,
+      items: [{ name: 'olive oil', quantity_grams: 500, need_to_use: false, item_type: 'ingredient' as const }],
+    });
+    mockedMergeFridge.mockResolvedValue([]);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.upload(screen.getByLabelText(/select receipt image/i), createFile());
+    await user.click(await screen.findByRole('button', { name: /add to fridge/i }));
+    expect(await screen.findByText(/items added to fridge/i)).toBeInTheDocument();
+  }
+
+  // Lets react-query's 0 ms notify batch run, short of any real timer.
+  const flushZeroDelay = () => vi.advanceTimersByTime(1);
+
+  it('the "added" notice clears itself after 3 s', async () => {
+    renderScanner();
+    await addOneScan();
+
+    act(() => { vi.advanceTimersByTime(3000); });
+    expect(screen.queryByText(/items added to fridge/i)).not.toBeInTheDocument();
+  });
+
+  it('unmounting before the notice clears leaves no pending timer', async () => {
+    const { unmount } = renderScanner();
+    await addOneScan();
+
+    unmount();
+    flushZeroDelay();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('unmounting during the demo scan leaves no pending timer', async () => {
+    localStorage.setItem('mealbot_is_demo', 'true');
+    const { unmount } = renderScanner();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(screen.getByRole('button', { name: /scan demo receipt/i }));
+
+    unmount();
+    flushZeroDelay();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
