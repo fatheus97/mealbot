@@ -10,7 +10,6 @@ where the spend is known (the marketing pipeline); this gives the numerator.
 Everything comes from our own tables. There is no pixel and no Meta callback.
 """
 
-import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -18,6 +17,7 @@ from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
+from app.models.admin_schemas import AdCountRow
 from app.models.db_models import AccessRequest, LlmUsage, SaleRecord, SaleRefund, User
 from app.services.llm_cost import cost_of
 from app.services.revenue_service import refund_counts
@@ -154,58 +154,42 @@ async def ad_money_report(
     return [*head, other]
 
 
-# A Meta ad id is digits and a batch-pack tag is a slug. Anything else (an
-# email, a name with spaces) someone typed into a link folds into "other", so
-# the token-guarded feed can never carry a person's words out.
-_FEED_TAG = re.compile(r"[A-Za-z0-9_-]{1,64}")
+async def ad_counts(
+    session: AsyncSession, *, ads: list[str], start: datetime, end: datetime
+) -> list[AdCountRow]:
+    """Access requests and tagged signups created in [start, end) for each of
+    ``ads``, in that order, zeros included: counts only, for the marketing
+    repo's daily results (app/api/feed.py).
 
-
-@dataclass
-class AdCount:
-    ad: str
-    access_requests: int = 0
-    signups: int = 0
-
-
-async def ad_counts(session: AsyncSession, *, start: datetime, end: datetime) -> list[AdCount]:
-    """Access requests and tagged signups per ad tag created in [start, end),
-    counts only, for the marketing repo's daily results (app/api/feed.py).
+    Only tags the caller names come back. utm_content is whatever a visitor
+    typed into a link, so returning every tag could carry a name or a phone
+    number out; returning only the ad ids the caller already knows cannot.
 
     A handled or dismissed access request is deleted 30 days after it closed
     (sweep_closed_access_requests), so a range further back counts fewer: the
     marketing job keeps each day's reading for that reason."""
-    ads: dict[str, AdCount] = {}
-
-    def row(tag: object) -> AdCount:
-        name = str(tag) if _FEED_TAG.fullmatch(str(tag)) else OTHER
-        return ads.setdefault(name, AdCount(ad=name))
-
+    rows = {ad: AdCountRow(ad=ad, access_requests=0, signups=0) for ad in ads}
     requests = await session.execute(
         select(col(AccessRequest.utm_content), func.count())
         .where(
-            col(AccessRequest.utm_content).is_not(None),
+            col(AccessRequest.utm_content).in_(list(rows)),
             col(AccessRequest.created_at) >= start,
             col(AccessRequest.created_at) < end,
         )
         .group_by(col(AccessRequest.utm_content))
     )
     for tag, n in requests.all():
-        row(tag).access_requests += int(n)
-
+        rows[str(tag)].access_requests = int(n)
     signups = await session.execute(
         select(col(User.signup_utm_content), func.count())
-        .where(*_tagged_users(), col(User.created_at) >= start, col(User.created_at) < end)
+        .where(
+            *_tagged_users(),
+            col(User.signup_utm_content).in_(list(rows)),
+            col(User.created_at) >= start,
+            col(User.created_at) < end,
+        )
         .group_by(col(User.signup_utm_content))
     )
     for tag, n in signups.all():
-        row(tag).signups += int(n)
-
-    ranked = sorted(ads.values(), key=lambda a: (-a.access_requests, -a.signups, a.ad))
-    if len(ranked) <= MAX_ADS:
-        return ranked
-    other = ads.get(OTHER, AdCount(ad=OTHER))
-    rest = [a for a in ranked if a is not other]
-    for a in rest[MAX_ADS - 1 :]:
-        other.access_requests += a.access_requests
-        other.signups += a.signups
-    return [*rest[: MAX_ADS - 1], other]
+        rows[str(tag)].signups = int(n)
+    return list(rows.values())
