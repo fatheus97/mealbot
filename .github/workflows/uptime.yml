@@ -8,6 +8,11 @@ on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
+    inputs:
+      simulate_down:
+        description: Probe a path that 404s instead of /health, to prove the phone ping end to end
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -21,7 +26,8 @@ jobs:
         shell: bash
         env:
           LIFEOS_NOTIFY_TOKEN: ${{ secrets.LIFEOS_NOTIFY_TOKEN }}
-          HEALTH_URL: https://trymealbot.com/health
+          # Unrouted under /api, so FastAPI 404s it (outside /api the SPA answers 200).
+          HEALTH_URL: ${{ inputs.simulate_down && 'https://trymealbot.com/api/uptime-simulate-down' || 'https://trymealbot.com/health' }}
           CONFIG_URL: https://trymealbot.com/api/config
           NOTIFY_URL: https://life-os-notify.fatheus97.workers.dev/send
           # Cloudflare in front of the notify service 403s some default UAs.
