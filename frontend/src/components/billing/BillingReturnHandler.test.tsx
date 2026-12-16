@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { StrictMode } from "react";
 import { render, waitFor } from "@testing-library/react";
 import { BillingReturnHandler } from "./BillingReturnHandler";
 
@@ -63,6 +64,21 @@ describe("BillingReturnHandler", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("confirms once and still refreshes under StrictMode's effect re-run", async () => {
+    // Dev StrictMode runs the effect, its cleanup, then the effect again. The
+    // second run finds the markers gone, so a cleanup that cancelled the first
+    // run's work would leave no confirm and no refresh at all.
+    window.history.replaceState({}, "", "/?billing=success&session_id=cs_test_abc");
+    render(
+      <StrictMode>
+        <BillingReturnHandler />
+      </StrictMode>,
+    );
+    await waitFor(() => expect(refreshProfile).toHaveBeenCalled());
+    expect(confirmCheckout).toHaveBeenCalledTimes(1);
+    expect(confirmCheckout).toHaveBeenCalledWith("cs_test_abc");
   });
 
   it("still refreshes when every confirm fails (the webhook runs the same check)", async () => {

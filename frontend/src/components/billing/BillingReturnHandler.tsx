@@ -43,11 +43,15 @@ export function BillingReturnHandler() {
     // No userId gate: refreshProfile self-guards (it calls /users, which 401s and
     // bails if there's somehow no session), so we can't lose the refresh when the
     // localStorage userId hint is momentarily absent.
-    let cancelled = false;
+    //
+    // No cleanup cancels this work, on purpose. The markers are already gone, so
+    // a re-run of this effect (StrictMode in dev, a new refreshProfile) returns
+    // early above; cancelling here would leave nothing to confirm or refresh.
+    // This handler sits under the AuthProvider for the app's lifetime, so a late
+    // refreshProfile has somewhere to land.
     const confirm = async (id: string) => {
       for (const delay of CONFIRM_RETRY_DELAYS_MS) {
         if (delay) await new Promise((resolve) => window.setTimeout(resolve, delay));
-        if (cancelled) return;
         try {
           await confirmCheckout(id);
           return;
@@ -57,16 +61,10 @@ export function BillingReturnHandler() {
       }
     };
     const confirmed = billing === "success" && sessionId ? confirm(sessionId) : Promise.resolve();
-    void confirmed.then(() => {
-      if (!cancelled) void refreshProfile();
-    });
-    const t = window.setTimeout(() => {
+    void confirmed.then(() => refreshProfile());
+    window.setTimeout(() => {
       void refreshProfile();
     }, 2500);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(t);
-    };
   }, [refreshProfile]);
 
   return null;
