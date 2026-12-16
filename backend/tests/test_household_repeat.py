@@ -63,11 +63,25 @@ HONEY = PlannedMeal(
 BUTTER_CHICKEN = CHICKEN.model_copy(update={"name": "Butter chicken"})
 # Server-built: no ingredients, a step that names its source meal ("butter").
 LEFTOVER = PlannedMeal(
-    name=leftover_display_name("Butter chicken"),
+    name=leftover_display_name("Butter chicken", "English"),
     meal_type=MealType.HOT_DINNER,
     ingredients=[],
-    steps=leftover_steps("Butter chicken"),
+    steps=leftover_steps("Butter chicken", "English"),
     leftover_of=LeftoverRef(day_index=0, meal_index=0),
+)
+# The same pair on a Czech plan: a source the screen can read (name_en), and
+# the leftover the server writes in Czech.
+MASLOVE_KURE = PlannedMeal(
+    name="Máslové kuře",
+    meal_type=MealType.HOT_DINNER,
+    ingredients=[IngredientAmount(name="kuřecí prsa", name_en="chicken breast", quantity_grams=200)],
+    steps=["Opečte kuře."],
+)
+LEFTOVER_CS = LEFTOVER.model_copy(
+    update={
+        "name": leftover_display_name("Máslové kuře", "Czech"),
+        "steps": leftover_steps("Máslové kuře", "Czech"),
+    }
 )
 SULPHITES_ONLY: dict[str, list[str]] = {"diet_types": [], "allergens": ["sulphites"], "avoid_ingredients": []}
 
@@ -246,6 +260,28 @@ class TestSharedHousehold:
         assert resp.status_code == 409, resp.text
         assert resp.json()["detail"] == _unsafe(LEFTOVER.name)
         assert await _plans(db_session) == plans
+
+    async def test_a_czech_leftover_is_not_screened_again(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        # Screened, its Czech step with no ingredients would read as a meal the
+        # screen cannot check (non-English plan) and refuse the copy.
+        await _member(db_session, test_user.household_id, "partner", profile=PARTNER)
+        source = await _source(db_session, test_user, [MASLOVE_KURE, LEFTOVER_CS], [], language="Czech")
+        resp = await _repeat(client, db_session, source)
+        assert resp.status_code == 200, resp.text
+
+    async def test_a_copy_moves_old_english_leftover_text_into_the_plan_language(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        # A Czech plan saved before leftovers followed the plan language must
+        # not hand its English "Leftovers: …" on to a new week.
+        source = await _source(db_session, test_user, [BUTTER_CHICKEN, LEFTOVER], [], language="Czech")
+        resp = await _repeat(client, db_session, source)
+        assert resp.status_code == 200, resp.text
+        leftover = resp.json()["days"][0]["meals"][1]
+        assert leftover["name"] == "Zbytky: Butter chicken"
+        assert leftover["steps"] == ["Ohřejte dříve uvařené jídlo „Butter chicken“ a podávejte."]
 
     async def test_sulphites_the_source_was_not_made_to_avoid_refuse(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User

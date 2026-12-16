@@ -26,10 +26,16 @@ from __future__ import annotations
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Final
 
 from app.core.dietary import DietType
 from app.core.meal_types import MealType
-from app.models.plan_models import LeftoverRef, LeftoverStorage, MealPlanResponse
+from app.models.plan_models import (
+    LeftoverRef,
+    LeftoverStorage,
+    MealPlanResponse,
+    PlannedMeal,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -430,8 +436,39 @@ def validate_leftover_graph(
     return violations
 
 
-def leftover_display_name(source_name: str) -> str:
-    """The generated name for a leftover of `source_name`.
+#: The text the server itself writes into a leftover (name, step), per plan
+#: language. A plan's meals are written in ``MealPlanRequest.language``, so a
+#: leftover the server builds has to be too: a Czech plan used to show
+#: "Leftovers: Těstoviny …" and an English reheat step among Czech recipes.
+#:
+#: Keyed by the whitelist exonym, lowercased (app/core/language_whitelist.py).
+#: A language with no entry falls back to English, as server email does
+#: (app/core/i18n.locale_for_language): the model writes 33 languages, and
+#: nobody has written this copy in the other 30.
+#:
+#: Czech and Slovak quote the dish („…“) after a neuter noun instead of a
+#: relative clause, which would have to agree with the name's unknown gender and
+#: number ("Těstoviny" is plural); the quotes also stop a name ending in
+#: "… a špenátem" from running into "a podávejte".
+#:
+#: Every string here is an IDENTITY KEY once shipped: stored plans are compared
+#: against it to tell generated text from a user's own wording
+#: (refresh_leftover_text, plan_repeat._generated_leftover). Changing one
+#: orphans every stored plan carrying the old text: its rename fan-out stops
+#: updating it, and a repeat re-screens it as user text.
+_LEFTOVER_COPY: Final[dict[str, tuple[str, str]]] = {
+    "english": ("Leftovers: {name}", "Reheat the {name} you cooked earlier and serve."),
+    "czech": ("Zbytky: {name}", "Ohřejte dříve uvařené jídlo „{name}“ a podávejte."),
+    "slovak": ("Zvyšky: {name}", "Zohrejte skôr uvarené jedlo „{name}“ a podávajte."),
+}
+
+
+def _leftover_copy(language: str | None) -> tuple[str, str]:
+    return _LEFTOVER_COPY.get((language or "").strip().lower(), _LEFTOVER_COPY["english"])
+
+
+def leftover_display_name(source_name: str, language: str | None) -> str:
+    """The generated name for a leftover of `source_name`, in the plan's `language`.
 
     Defined once and shared by the code that CREATES a leftover and the code
     that renames one after its source is edited — so the two can never drift,
@@ -441,13 +478,36 @@ def leftover_display_name(source_name: str) -> str:
     Truncated to PlannedMeal.name's 200-char cap: a long source name would
     otherwise raise outside the guarded generation block and 500 the request.
     """
-    return f"Leftovers: {source_name}"[:200]
+    return _leftover_copy(language)[0].format(name=source_name)[:200]
 
 
-def leftover_steps(source_name: str) -> list[str]:
+def leftover_steps(source_name: str, language: str | None) -> list[str]:
     """The generated steps for a leftover of `source_name`. See
     leftover_display_name for why this is shared."""
-    return [f"Reheat the {source_name} you cooked earlier and serve."[:1000]]
+    return [_leftover_copy(language)[1].format(name=source_name)[:1000]]
+
+
+def is_generated_leftover_steps(steps: list[str], source_name: str) -> bool:
+    """True if `steps` are the generated steps for `source_name` in ANY language
+    with copy, not only the plan's: plans saved before leftovers followed the
+    plan language carry the English text whatever their language."""
+    return any(steps == leftover_steps(source_name, lang) for lang in _LEFTOVER_COPY)
+
+
+def refresh_leftover_text(
+    meal: PlannedMeal, was_source: str, source: str, language: str | None
+) -> None:
+    """Rewrite a leftover's name and steps for a source now called `source`, in
+    the plan's `language`.
+
+    Each field is rewritten only while it is still the generated text for
+    `was_source`, in any language with copy (see is_generated_leftover_steps).
+    Anything else is the user's own wording, and response_json is its only copy.
+    """
+    if any(meal.name == leftover_display_name(was_source, lang) for lang in _LEFTOVER_COPY):
+        meal.name = leftover_display_name(source, language)
+    if is_generated_leftover_steps(meal.steps, was_source):
+        meal.steps = leftover_steps(source, language)
 
 
 def expand_leftover_groups(

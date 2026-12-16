@@ -91,9 +91,8 @@ from app.services.kitchen import (
 from app.services.leftovers import (
     expand_leftover_groups,
     leftover_dependents,
-    leftover_display_name,
     leftover_source_names,
-    leftover_steps,
+    refresh_leftover_text,
     validate_leftover_graph,
 )
 from app.services.meal_planner import generate_partial_day
@@ -385,6 +384,20 @@ class _PlanLanguage(BaseModel):
     language: str | None = None
 
 
+def _plan_language(plan: MealPlan) -> str | None:
+    """The language a plan's meals are written in, normalised as generation
+    normalises it; None for a Cook Now plan (it records none) or a request that
+    no longer parses."""
+    if plan.kind == "cook_now":
+        return None
+    try:
+        stored = _PlanLanguage.model_validate_json(plan.request_json).language
+    except ValidationError:
+        logger.warning("Plan %d has an unreadable request; its language is unknown", plan.id)
+        return None
+    return normalize_language(stored or "")
+
+
 async def _recipe_language(session: AsyncSession, user: User, meal_entry_id: int | None) -> str:
     """The language a dish's ingredient names are written in: its plan's for a
     planned meal, which a household member or a later setting may not share,
@@ -398,14 +411,7 @@ async def _recipe_language(session: AsyncSession, user: User, meal_entry_id: int
     if entry is None or entry.household_id != kitchen.household_id:
         raise LocalizedHTTPException(404, "plan_meal_not_found")
     plan = await load_plan(session, kitchen, entry.meal_plan_id)
-    if plan.kind == "cook_now":  # a Cook Now plan records no language
-        return fallback
-    try:
-        stored = _PlanLanguage.model_validate_json(plan.request_json).language
-    except ValidationError:
-        logger.warning("Plan %d has an unreadable request; cook mode uses the user's language", plan.id)
-        return fallback
-    return normalize_language(stored or "") or fallback
+    return _plan_language(plan) or fallback
 
 
 def _cook_keys(storage: StorageReference) -> dict[tuple[str, str], CookCategory]:
@@ -1602,7 +1608,9 @@ async def edit_meal(
     # legitimate), and response_json is the only copy — clobbering a user's own
     # wording here would destroy it unrecoverably. Compare against what the
     # generator would have produced for the OLD source name; anything else is
-    # the user's and stays untouched.
+    # the user's and stays untouched. The new text is in the plan's language,
+    # so a rename also moves a plan saved before leftovers followed it off its
+    # English text.
     #
     # Ingredients never propagate: the shopping list is frozen at generation and
     # edit_meal deliberately does not recompute it (post-confirm that would
@@ -1613,14 +1621,11 @@ async def edit_meal(
     reembed: tuple[int, EmbedProbe] | None = None
     if existing.name != updated_meal.name:
         dependents = leftover_dependents(plan_obj, day_index, meal_index)
-        was_generated_name = leftover_display_name(existing.name)
-        was_generated_steps = leftover_steps(existing.name)
+        language = _plan_language(plan) if dependents else None
         for d_i, m_i in dependents:
-            dep = plan_obj.days[d_i].meals[m_i]
-            if dep.name == was_generated_name:
-                dep.name = leftover_display_name(updated_meal.name)
-            if dep.steps == was_generated_steps:
-                dep.steps = leftover_steps(updated_meal.name)
+            refresh_leftover_text(
+                plan_obj.days[d_i].meals[m_i], existing.name, updated_meal.name, language
+            )
         if dependents:
             logger.info(
                 "Renamed source day%d.meal%d — refreshed %d dependent leftover(s)",

@@ -101,36 +101,46 @@ describe("applyConfig", () => {
   });
 
   it("config null (pending or failed fetch) leaves the baseline untouched — no flash", () => {
-    applyConfig(null, { primary, demo }, "");
+    applyConfig(null, { primaries: [primary], demo }, "");
     expect(primary.textContent).toBe("Request access");
     expect(primary.getAttribute("href")).toBe("mailto:info@trymealbot.com");
     expect(demo.classList.contains("cta-reserved")).toBe(true);
   });
 
   it("registration_enabled === false leaves the mailto baseline as-is", () => {
-    applyConfig(CLOSED, { primary, demo }, "");
+    applyConfig(CLOSED, { primaries: [primary], demo }, "");
     expect(primary.textContent).toBe("Request access");
     expect(primary.getAttribute("href")).toBe("mailto:info@trymealbot.com");
   });
 
   it("registration_enabled === true swaps the primary CTA to Get started -> /app", () => {
-    applyConfig(OPEN, { primary, demo }, "?utm_source=google");
+    applyConfig(OPEN, { primaries: [primary], demo }, "?utm_source=google");
     expect(primary.textContent).toBe("Get started");
     expect(primary.getAttribute("href")).toBe("/app?utm_source=google");
   });
 
   it("demo_mode === true reveals the Try the demo button (drops the reserved class, never removed from the flow)", () => {
-    applyConfig(DEMO_ON, { primary, demo }, "");
+    applyConfig(DEMO_ON, { primaries: [primary], demo }, "");
     expect(demo.classList.contains("cta-reserved")).toBe(false);
   });
 
   it("demo_mode === false keeps the Try the demo button reserved (present, invisible)", () => {
-    applyConfig(CLOSED, { primary, demo }, "");
+    applyConfig(CLOSED, { primaries: [primary], demo }, "");
     expect(demo.classList.contains("cta-reserved")).toBe(true);
   });
 
+  it("swaps every primary CTA, so an ad landing's repeat at the end says the same", () => {
+    const end = link();
+    end.textContent = "Request access";
+    applyConfig(OPEN, { primaries: [primary, end], demo }, "?utm_content=42");
+    for (const cta of [primary, end]) {
+      expect(cta.textContent).toBe("Get started");
+      expect(cta.getAttribute("href")).toBe("/app?utm_content=42");
+    }
+  });
+
   it("tolerates missing elements (defensive)", () => {
-    expect(() => applyConfig(OPEN, { primary: null, demo: null }, "")).not.toThrow();
+    expect(() => applyConfig(OPEN, { primaries: [], demo: null }, "")).not.toThrow();
   });
 });
 
