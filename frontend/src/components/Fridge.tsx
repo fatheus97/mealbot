@@ -89,6 +89,14 @@ export function Fridge({
   const assignId = (): number => nextEditId.current++;
   const [fridge, setFridge] = useState<EditableStockItem[]>([]);
   const [notice, setNotice] = useState("");
+  // A failed save's notice goes after 5 s. The cleanup drops the pending clear
+  // on unmount: a timer left behind fires into a torn-down page (in CI, after
+  // jsdom is gone, as `window is not defined` from react-dom).
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   // A refused save. It stays until dismissed or the next edit: the edit has just
   // vanished from the list, and this is the only thing that says why.
   const [refusal, setRefusal] = useState<{ message: string } | null>(null);
@@ -125,6 +133,11 @@ export function Fridge({
   const leavingScan = useRef(false);
   // "Items added", said on the list the scan screen returns to.
   const [added, setAdded] = useState(false);
+  useEffect(() => {
+    if (!added) return;
+    const timer = setTimeout(() => setAdded(false), 3000);
+    return () => clearTimeout(timer);
+  }, [added]);
   const scanTitleId = useId();
   const tall = isMobile ? ` ${ui.tall}` : "";
   const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval | null>(null);
@@ -283,7 +296,6 @@ export function Fridge({
         }
         const msg = err instanceof Error ? err.message : t("fridge.unknownError");
         setNotice(t("fridge.saveFailed", { message: msg }));
-        setTimeout(() => setNotice(""), 5000);
       },
     );
   };
@@ -374,10 +386,7 @@ export function Fridge({
     if (cameFrom() !== null) window.history.back();
     else navigate("fridge", { replace: true });
   };
-  const sayAdded = useCallback(() => {
-    setAdded(true);
-    setTimeout(() => setAdded(false), 3000);
-  }, []);
+  const sayAdded = useCallback(() => setAdded(true), []);
   // The add can land after the user left the scan screen (Back while it was
   // on its way). It must not step history then: that would leave whatever
   // screen they went to. The callback dates from the tap, so ask the URL.
@@ -512,6 +521,7 @@ export function Fridge({
   // "Items added" waits until the list has shown: a live region changed
   // while hidden, or shown with its text in it, is not reliably read out.
   useEffect(() => {
+    let sayLater: ReturnType<typeof setTimeout> | undefined;
     if (scanning) scanBack.current?.focus();
     else if (wasScanning.current) {
       leavingScan.current = false;
@@ -520,10 +530,11 @@ export function Fridge({
         addedOnReturn.current = false;
         // ponytail: a fixed delay past a frame or two; screen readers pick up a
         // region shown with its text already in it unreliably.
-        setTimeout(sayAdded, 100);
+        sayLater = setTimeout(sayAdded, 100);
       }
     }
     wasScanning.current = scanning;
+    return () => clearTimeout(sayLater);
   }, [scanning, sayAdded]);
 
   if (!userId) {
