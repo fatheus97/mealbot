@@ -514,6 +514,24 @@ class TestNameNormalization:
             result = await normalize_item_names(items, ["milk"])
         assert [r.name for r in result] == ["arašídové máslo", "med", "milk"]
 
+    async def test_case_drift_still_matches_and_keeps_the_existing_spelling(self) -> None:
+        """The fridge merge keys on strip().lower(), so the guard must too: a
+        model answering "milk" for the fridge's "Milk" is a match, not an
+        invention, and the row takes the fridge's own spelling."""
+        items = [
+            ScannedReceiptItem(name="mléko", quantity_grams=1000, item_type="ingredient", shelf_life_days=7),
+        ]
+        mock_response = NormalizationResponse(items=[
+            NormalizedName(original="mléko", normalized=" milk"),
+        ])
+        with patch("app.services.receipt_scanner.settings") as mock_settings, \
+             patch("app.services.receipt_scanner.llm_client") as mock_client:
+            mock_settings.llm_mock = False
+            mock_client.chat_json = AsyncMock(return_value=mock_response)
+            from app.services.receipt_scanner import normalize_item_names
+            result = await normalize_item_names(items, ["Milk"])
+        assert [r.name for r in result] == ["Milk"]
+
     async def test_missing_mapping_keeps_original(self) -> None:
         """If LLM drops an item from its response, original name is preserved."""
         items = [

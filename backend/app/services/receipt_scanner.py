@@ -196,18 +196,21 @@ async def normalize_item_names(
     # the one it invents is English: with an empty fridge it turned all 8 Czech
     # names of the owner's food photo into English ones (2026-12-16). The scan's
     # own name, already in the user's language, stays instead.
-    allowed = {*fridge_item_names, *scanned_names}
+    # Matched on strip().lower(), the key the fridge merge itself uses, and
+    # mapped back to the existing spelling (a fridge name wins a tie), so case
+    # drift in the model's answer is still a match rather than an invention.
+    allowed = {n.strip().lower(): n for n in [*scanned_names, *fridge_item_names]}
     name_map: dict[str, str] = {
-        entry.original: entry.normalized
+        entry.original: allowed[entry.normalized.strip().lower()]
         for entry in normalization.items
-        if entry.normalized in allowed
+        if entry.normalized.strip().lower() in allowed
     }
 
     logger.info(
         "Name normalization: %d items, %d renamed, %d invented names dropped",
         len(scanned_items),
         sum(1 for item in scanned_items if name_map.get(item.name, item.name) != item.name),
-        sum(1 for entry in normalization.items if entry.normalized not in allowed),
+        sum(1 for entry in normalization.items if entry.normalized.strip().lower() not in allowed),
     )
 
     # Apply mapping; if LLM dropped an item, keep its original name. Re-validated
