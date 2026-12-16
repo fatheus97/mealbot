@@ -85,6 +85,19 @@ class Settings(BaseSettings):
     def _blank_placeholder_keys(cls, v: str | None) -> str | None:
         return normalize_optional_key(v)
 
+    # Bearer token for GET /api/feed/ads, the marketing repo's daily read of
+    # requests per ad (app/api/feed.py). Unset: that route answers 404. So does
+    # one shorter than 32 characters: the limiter is per IP, so the token's own
+    # length is the real guard, and refusing to start would take prod down over
+    # a marketing feed.
+    ad_results_token: str | None = None
+
+    @field_validator("ad_results_token", mode="after")
+    @classmethod
+    def _usable_feed_token(cls, v: str | None) -> str | None:
+        v = normalize_optional_key(v)
+        return v if v is not None and len(v) >= 32 else None
+
     # When True, LLMClient will return a deterministic fake JSON response
     llm_mock: bool = False
 

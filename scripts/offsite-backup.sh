@@ -181,8 +181,14 @@ fi
 # between that and someone else's data is the README saying "use a dedicated
 # bucket". A prune that can only ever remove files this script wrote does not
 # depend on that assumption holding a year from now.
+#
+# --b2-hard-delete is not decoration either. On B2, rclone's default delete only
+# HIDES a file: the version stays in the bucket, billed and restorable, for as
+# long as the bucket's lifecycle rules keep it (default: forever). The privacy
+# policy says each copy is deleted after 13 days, so it has to actually go.
+# Other backends ignore the flag.
 echo "offsite-backup: pruning remote copies older than ${OFFSITE_RETENTION_DAYS}d"
-rclone delete --min-age "${OFFSITE_RETENTION_DAYS}d" \
+rclone delete --b2-hard-delete --min-age "${OFFSITE_RETENTION_DAYS}d" \
   --include '/mealbot-*.dump.gpg' "${OFFSITE_RCLONE_REMOTE%/}/"
 
 remaining="$(rclone lsf "${OFFSITE_RCLONE_REMOTE%/}/" 2>/dev/null | grep -c '\.dump\.gpg$' || true)"
