@@ -24,6 +24,7 @@ from typing import Literal
 import httpx
 
 from app.core.config import settings
+from app.services.owner_alert import alert_owner
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +70,7 @@ async def _post(to: str, subject: str, html: str, *, log_response_body: bool) ->
     for debugging a misconfigured alert); user mail passes False and logs the
     status code alone.
     """
-    outcome = await _deliver(to, subject, html, log_response_body=log_response_body)
+    outcome, _ = await _deliver(to, subject, html, log_response_body=log_response_body)
     return outcome == "sent"
 
 
@@ -80,8 +81,12 @@ async def _deliver(
     *,
     log_response_body: bool,
     idempotency_key: str | None = None,
-) -> SendOutcome:
+) -> tuple[SendOutcome, str]:
     """`_post` with the ambiguity kept: see SendOutcome. Never raises.
+
+    The str names what went wrong ("ConnectError", "HTTP 429"), empty when
+    sent. It never carries the recipient or Resend's body, so it is safe to put
+    in an owner alert.
 
     "rejected" means Resend certainly did not take the message: the connection
     never opened, or it answered 4xx (bad request, auth, rate limit). Its 409 is
@@ -106,12 +111,12 @@ async def _deliver(
                     "html": html,
                 },
             )
-    except (httpx.ConnectError, httpx.ConnectTimeout):
+    except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
         logger.exception("Resend unreachable for: %s", subject)
-        return "rejected"
-    except httpx.HTTPError:
+        return "rejected", type(exc).__name__
+    except httpx.HTTPError as exc:
         logger.exception("Resend request failed for: %s", subject)
-        return "unknown"
+        return "unknown", type(exc).__name__
 
     if resp.status_code >= 400:
         if log_response_body:
@@ -121,10 +126,11 @@ async def _deliver(
             )
         else:
             logger.error("Resend returned %s for '%s'", resp.status_code, subject)
+        error = f"HTTP {resp.status_code}"
         if resp.status_code >= 500 or resp.status_code == 409:
-            return "unknown"
-        return "rejected"
-    return "sent"
+            return "unknown", error
+        return "rejected", error
+    return "sent", ""
 
 
 async def send_email(subject: str, html: str) -> bool:
@@ -151,16 +157,35 @@ async def send_campaign_email(
         logger.warning("RESEND_API_KEY unset; skipping campaign email: %s", subject)
         return "rejected"
     # Same PII rule as send_transactional: never log Resend's error body.
-    return await _deliver(
+    outcome, _ = await _deliver(
         to, subject, html, log_response_body=False, idempotency_key=idempotency_key
     )
+    return outcome
 
 
 async def send_transactional(to: str, subject: str, html: str) -> bool:
-    """Send one user-facing email. Returns True on a 2xx from Resend."""
+    """Send one user-facing email. Returns True on a 2xx from Resend.
+
+    A failure pings the owner (services/owner_alert): its callers run after the
+    response and only log, so a confirmation or reset link that never left
+    would otherwise be noticed by nobody but the user who gave up waiting.
+    """
     if not transactional_configured():
         logger.warning("RESEND_API_KEY unset; skipping user email: %s", subject)
+        alert_user_mail_failed("RESEND_API_KEY unset")
         return False
     # `to` is an arbitrary user's real address; Resend's error body can echo it,
     # so keep it out of the logs and record only the status code.
-    return await _post(to, subject, html, log_response_body=False)
+    outcome, error = await _deliver(to, subject, html, log_response_body=False)
+    if outcome != "sent":
+        alert_user_mail_failed(error)
+    return outcome == "sent"
+
+
+def alert_user_mail_failed(error: str) -> None:
+    """Ping the owner that a user mail did not go out. Never raises."""
+    alert_owner(
+        "user-mail-failed",
+        "A user mail (confirmation, password reset or notice) did not send. "
+        f"Error: {error}. Resend's status is in the backend log.",
+    )

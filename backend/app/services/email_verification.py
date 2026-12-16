@@ -27,7 +27,7 @@ from app.core.i18n import Locale, locale_for_language, render
 from app.core.security import create_refresh_token, hash_refresh_token
 from app.db import async_session_factory
 from app.models.db_models import EmailVerificationToken, User
-from app.services.email_service import send_transactional
+from app.services.email_service import alert_user_mail_failed, send_transactional
 
 logger = logging.getLogger(__name__)
 
@@ -293,5 +293,6 @@ async def dispatch_verification_email(user_id: int) -> None:
                 verification_email_html(verification_link(token), locale),
             )
             logger.info("email_verification_sent user_id=%s", user_id)
-    except Exception:
+    except Exception as exc:
         logger.exception("email_verification_dispatch_failed")
+        alert_user_mail_failed(type(exc).__name__)

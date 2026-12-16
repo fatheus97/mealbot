@@ -174,6 +174,8 @@ Merged the other way round, the revert's deploy stops at migrations with `Can't 
 
 Scheduled jobs are systemd units in [`deploy/systemd/`](deploy/systemd/) and must be installed on the machine once; `deploy.sh` only swaps containers.
 
+**Phone alerts:** with `LIFEOS_NOTIFY_TOKEN` in `/opt/mealbot/.env`, the backend pings the owner's phone through the life-os notify service when a whole LLM chain fails (the user got an error) or a user mail does not send (confirmation, password reset). One ping per kind per hour; the body names the kind and the error class, never a user. The token is a secret: it goes into the box's `.env` without being printed, followed by `up -d backend` (see the note above on `restart`). Without it the backend logs `owner_alert_unconfigured` once and sends nothing.
+
 **Build-time secret:** `HF_TOKEN` (optional) — a Hugging Face read token passed as a BuildKit secret to authenticate the one-time embedding-model download baked into the image. Anonymous access works too; the token just lifts the build-time rate limit.
 
 ---
@@ -227,6 +229,7 @@ docs/               # dietary reference, landing-page plan
 | `BILLING_ENABLED` | No | Stripe paygate. Default `false` — off means everyone is entitled |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_ID` | If billing | Subscription config |
 | `RESEND_API_KEY` / `ALERT_EMAIL_FROM` | For mail | Verification, password reset, operator alerts |
+| `LIFEOS_NOTIFY_TOKEN` | Prod | Owner phone alerts when an LLM chain or a user mail fails. Unset = no alerts |
 | `USE_RAG` | No | Retrieve favourited meals as prompt context. Default `false` |
 | `USAGE_CAP_ENABLED` | No | Per-user monthly LLM cost ceiling. Default `true` |
 | `LEFTOVERS_ENABLED` | No | Kill switch for leftover linking. Default `true` |
