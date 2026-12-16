@@ -44,11 +44,31 @@ describe("paramForwardTarget", () => {
 
 describe("loggedInRedirectTarget", () => {
   it("returns null when there is no logged-in hint", () => {
-    expect(loggedInRedirectTarget(false, "")).toBeNull();
+    expect(loggedInRedirectTarget(false, "/", "")).toBeNull();
   });
 
   it("redirects to /app, preserving the query string, when the hint is present", () => {
-    expect(loggedInRedirectTarget(true, "?utm_source=google")).toBe("/app?utm_source=google");
+    expect(loggedInRedirectTarget(true, "/", "?utm_source=google")).toBe("/app?utm_source=google");
+  });
+
+  // Every path nginx.conf serves a main landing at: `location = /`, `= /cs`,
+  // `= /cs/`, plus the real files the catch-all finds via `try_files $uri`.
+  it.each(["/", "/index.html", "/cs", "/cs/", "/cs/index.html"])(
+    "redirects a logged-in visitor on the main landing %s",
+    (pathname) => {
+      expect(loggedInRedirectTarget(true, pathname, "")).toBe("/app");
+    },
+  );
+
+  // The ad landings exist to be READ, by a logged-in owner checking them, by
+  // Meta's ad review and by an existing user who clicks an ad (#751).
+  it.each([
+    "/cs/lednice",
+    "/cs/lednice.html",
+    "/cs/spotrebovat",
+    "/cs/spotrebovat.html",
+  ])("never redirects on the ad landing %s", (pathname) => {
+    expect(loggedInRedirectTarget(true, pathname, "?utm_source=facebook")).toBeNull();
   });
 });
 

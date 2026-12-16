@@ -40,13 +40,32 @@ export function paramForwardTarget(search: string): string | null {
   return null;
 }
 
+/** Every path nginx.conf serves a MAIN landing at: `location = /`, `= /cs`,
+ *  `= /cs/`, plus the real files its catch-all finds via `try_files $uri`. */
+const MAIN_LANDING_PATHS: ReadonlySet<string> = new Set([
+  "/",
+  "/index.html",
+  "/cs",
+  "/cs/",
+  "/cs/index.html",
+]);
+
 /**
- * A logged-in-looking bookmark of `/` (the synchronous render-hint AuthContext
- * also uses) should land in the app, not re-see the marketing pitch on every
- * visit.
+ * A logged-in-looking bookmark of `/` or `/cs` (the synchronous render-hint
+ * AuthContext also uses) should land in the app, not re-see the marketing pitch
+ * on every visit.
+ *
+ * Only on the main landings: this script also runs on the ad landings
+ * (cs/lednice.html, cs/spotrebovat.html), which exist to be READ, by the owner
+ * checking them while logged in, by the ad network's review and by an existing
+ * user who clicks an ad. An allowlist, so a new page never redirects by default.
  */
-export function loggedInRedirectTarget(hasUserIdHint: boolean, search: string): string | null {
-  return hasUserIdHint ? `/app${search}` : null;
+export function loggedInRedirectTarget(
+  hasUserIdHint: boolean,
+  pathname: string,
+  search: string,
+): string | null {
+  return hasUserIdHint && MAIN_LANDING_PATHS.has(pathname) ? `/app${search}` : null;
 }
 
 /**
