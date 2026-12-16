@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useBilling } from "../../hooks/useBilling";
 import { useAuth } from "../../contexts/AuthContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { useBackdropDismiss } from "../../hooks/useBackdropDismiss";
 import { useI18n, type TranslationKey } from "../../i18n";
 import { Trans } from "../../i18n/Trans";
 import { legalHref } from "../../i18n/localeFormat";
@@ -58,6 +59,9 @@ export function PaywallModal() {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const laterRef = useRef<HTMLButtonElement | null>(null);
+  const backdrop = useBackdropDismiss(() => {
+    if (!checkoutPending) setOpen(false);
+  });
 
   useEffect(() => {
     // Clear any stale error from a previous attempt on (re)open — the modal is
@@ -147,9 +151,7 @@ export function PaywallModal() {
         padding: isMobile ? 0 : "1rem",
         boxSizing: "border-box",
       }}
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !checkoutPending) setOpen(false);
-      }}
+      {...backdrop}
     >
       <div className={isMobile ? `${ui.dialog} ${ui.dialogFull}` : ui.dialog}>
         {/* The hint sits BESIDE the h3, not in it: the h3 names the dialog

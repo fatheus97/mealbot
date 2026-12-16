@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useBackdropDismiss } from "../hooks/useBackdropDismiss";
 import { useI18n } from "../i18n";
 import { SCRIM } from "../theme/tokens";
 import ui from "../theme/ui.module.css";
@@ -48,6 +49,9 @@ export function ConfirmDialog({
   const loadingText = loadingLabel ?? t("confirm.deleting");
   const cancelRef = useRef<HTMLButtonElement | null>(null);
   const confirmRef = useRef<HTMLButtonElement | null>(null);
+  const backdrop = useBackdropDismiss(() => {
+    if (!loading) onCancel();
+  });
   const titleId = useId();
   // The message as the dialog's description, so a screen reader announces the
   // question with the title, not the title alone.
@@ -183,9 +187,7 @@ export function ConfirmDialog({
             padding: "1rem",
             boxSizing: "border-box",
           }}
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !loading) onCancel();
-          }}
+          {...backdrop}
         >
           {/* The shared panel (token surface, anchored at the top), as a column so
               a caller's scrolling list can shrink. Busy buttons take their look
