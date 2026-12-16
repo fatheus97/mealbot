@@ -91,13 +91,13 @@ function stubAuthFetch() {
     if (url === '/countries') {
       return Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ countries: ['Germany', 'France', 'Italy'] }),
+        json: () => Promise.resolve({ entries: [{ code: 'DE', name: 'Germany' }, { code: 'FR', name: 'France' }, { code: 'IT', name: 'Italy' }] }),
       });
     }
     if (url === '/languages') {
       return Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ languages: ['English', 'Czech', 'Spanish'] }),
+        json: () => Promise.resolve({ entries: [{ code: 'en', name: 'English' }, { code: 'cs', name: 'Czech' }, { code: 'es', name: 'Spanish' }] }),
       });
     }
     if (url === '/config') {
@@ -182,6 +182,9 @@ describe('OnboardingModal', () => {
     // Awaited first, so the sweep below runs over the form and not over the
     // loading line that precedes it.
     expect(await screen.findByRole('button', { name: 'Začít' })).toBeInTheDocument();
+    // And over the pickers' options, named in Czech, not the stored English.
+    expect(await screen.findByRole('option', { name: 'Německo' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'angličtina' })).toBeInTheDocument();
     expect(screen.getByText('Vítejte! Nastavte si své předvolby')).toBeInTheDocument();
     expect(
       screen.getByText('Pomohou nám vytvářet jídelníčky na míru právě vám.'),
@@ -199,7 +202,7 @@ describe('OnboardingModal', () => {
     loginUser();
     render(<OnboardingModal onStartRestock={() => {}} />, { wrapper: createWrapper() });
 
-    expect(await screen.findByPlaceholderText(/start typing to search/i)).toBeInTheDocument();
+    expect(await screen.findByRole('combobox', { name: /^country/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/traditional/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/experimental/i)).toBeInTheDocument();
   });
@@ -219,13 +222,11 @@ describe('OnboardingModal', () => {
 
     render(<OnboardingModal onStartRestock={() => {}} />, { wrapper: createWrapper() });
 
-    // Wait for /countries to populate so 'Germany' passes the whitelist gate.
-    await waitFor(() =>
-      expect(mockedAuthFetch).toHaveBeenCalledWith('/countries'),
+    // The options arrive with the /countries fetch.
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: /^country/i }),
+      await screen.findByRole('option', { name: 'Germany' }),
     );
-
-    const countryInput = await screen.findByPlaceholderText(/start typing to search/i);
-    await user.type(countryInput, 'Germany');
 
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /get started/i })).toBeEnabled(),

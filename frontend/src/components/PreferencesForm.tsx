@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { MeasurementSystem, Variability } from "../types";
 import type { MealType } from "../constants/mealTypes";
 import { authFetch } from "../api.ts";
@@ -33,51 +33,107 @@ interface PreferencesFormProps {
   loading?: boolean;
 }
 
-// Fetch a canonical whitelist from the backend. Returns [list, loaded]:
+/** A whitelist entry: `name` is the canonical English value PATCH stores and
+ *  the prompt reads; `code` (ISO 3166-1 / 639-1) only names it for the reader. */
+interface WhitelistEntry {
+  code: string;
+  name: string;
+}
+
+// Fetch a canonical whitelist from the backend. Returns [entries, loaded]:
 // `loaded` stays false on network failure so the form falls back to
 // server-side validation instead of locking the user out.
-function useWhitelist(path: string, key: string): [string[], boolean] {
-  const [list, setList] = useState<string[]>([]);
+function useWhitelist(path: string): [WhitelistEntry[], boolean] {
+  const [list, setList] = useState<WhitelistEntry[]>([]);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     Promise.resolve(authFetch(path))
       .then((r) => (r?.ok ? r.json() : null))
-      .then((data: Record<string, unknown> | null) => {
-        const entries = data?.[key];
-        if (Array.isArray(entries)) {
-          setList(entries as string[]);
+      .then((data: { entries?: unknown } | null) => {
+        if (Array.isArray(data?.entries)) {
+          setList(data.entries as WhitelistEntry[]);
           setLoaded(true);
         }
       })
       .catch(() => { /* keep loaded=false → skip client-side gate */ });
-  }, [path, key]);
+  }, [path]);
   return [list, loaded];
 }
 
-// Tab/Enter → complete the input to the first case-insensitive prefix match
-// from `list`. If the current value is already a canonical entry or nothing
-// matches, leave the default behaviour alone (Enter may submit, Tab may move
-// focus). Also canonicalizes case: typing "italy" + Tab → "Italy".
-function completeOnKey(
-  list: string[],
-  value: string,
-  setValue: (v: string) => void,
-): (e: KeyboardEvent<HTMLInputElement>) => void {
-  return (e) => {
-    if (e.key !== "Tab" && e.key !== "Enter") return;
-    const raw = value.trim();
-    if (!raw) return;
-    if (list.includes(raw)) return; // already canonical
-    const lower = raw.toLowerCase();
-    const match = list.find((item) => item.toLowerCase().startsWith(lower));
-    if (!match) return;
-    e.preventDefault();
-    setValue(match);
+interface Option {
+  value: string;
+  label: string;
+}
+
+/**
+ * The entries as options named in the UI language ("Česko", "čeština"),
+ * sorted the way that language sorts. The value stays the English name.
+ * Intl names nothing it has no data for, and throws on a malformed code: both
+ * fall back to the English name rather than an empty row.
+ */
+function localizedOptions(
+  entries: WhitelistEntry[],
+  type: "region" | "language",
+  locale: string,
+): Option[] {
+  const names = new Intl.DisplayNames([locale], { type, fallback: "none" });
+  const label = ({ code, name }: WhitelistEntry): string => {
+    try {
+      return names.of(code) ?? name;
+    } catch {
+      return name;
+    }
   };
+  const collator = new Intl.Collator(locale);
+  return entries
+    .map((entry) => ({ value: entry.name, label: label(entry) }))
+    .sort((a, b) => collator.compare(a.label, b.label));
+}
+
+interface WhitelistSelectProps {
+  label: string;
+  hint: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: Option[];
+  /** Label of a leading "" option, for a field that may stay blank. */
+  emptyLabel?: string;
+  /** Shown, and the field marked invalid, when set. */
+  error?: string;
+}
+
+function WhitelistSelect({ label, hint, value, onChange, options, emptyLabel, error }: WhitelistSelectProps) {
+  // A value the list lacks (it failed to load, or the value predates it) is
+  // still shown as itself: a select would otherwise show its first option
+  // while the form keeps, and sends, the other value, and picking that first
+  // option would fire no change.
+  const known =
+    options.some((o) => o.value === value) || (value === "" && emptyLabel !== undefined);
+  return (
+    <label className={styles.labelled}>
+      <span className={styles.strong}>{label}</span>
+      <span className={styles.note}>{hint}</span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error !== undefined}
+        className={ui.field}
+      >
+        {emptyLabel !== undefined && <option value="">{emptyLabel}</option>}
+        {!known && <option value={value}>{value}</option>}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      {error !== undefined && <span className={styles.error}>{error}</span>}
+    </label>
+  );
 }
 
 export function PreferencesForm({ initialValues, onSubmit, onEdit, submitLabel, loading }: PreferencesFormProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [country, setCountry] = useState(initialValues.country);
   const [language, setLanguage] = useState(initialValues.language);
   const [variability, setVariability] = useState<Variability>(initialValues.variability);
@@ -96,18 +152,24 @@ export function PreferencesForm({ initialValues, onSubmit, onEdit, submitLabel, 
     initialValues.default_day_layout,
   );
 
-  const [countries, countriesLoaded] = useWhitelist("/countries", "countries");
-  const [languages, languagesLoaded] = useWhitelist("/languages", "languages");
+  const [countries, countriesLoaded] = useWhitelist("/countries");
+  const [languages, languagesLoaded] = useWhitelist("/languages");
 
-  const countrySet = useMemo(() => new Set(countries), [countries]);
-  const languageSet = useMemo(() => new Set(languages), [languages]);
+  const countryOptions = useMemo(
+    () => localizedOptions(countries, "region", locale),
+    [countries, locale],
+  );
+  const languageOptions = useMemo(
+    () => localizedOptions(languages, "language", locale),
+    [languages, locale],
+  );
 
   // Country is optional (stored NULL when blank). Language is required — the
   // backend column is NOT NULL with a default, and the LLM needs a value.
   const countryValid =
-    !countriesLoaded || country.trim() === "" || countrySet.has(country.trim());
+    !countriesLoaded || country === "" || countries.some((c) => c.name === country);
   const languageValid =
-    !languagesLoaded || (language.trim() !== "" && languageSet.has(language.trim()));
+    !languagesLoaded || languages.some((l) => l.name === language);
 
   const canSubmit = !loading && countryValid && languageValid;
 
@@ -115,8 +177,8 @@ export function PreferencesForm({ initialValues, onSubmit, onEdit, submitLabel, 
     e.preventDefault();
     if (!canSubmit) return;
     onSubmit({
-      country: country.trim(),
-      language: language.trim(),
+      country,
+      language,
       variability,
       measurement_system: measurementSystem,
       include_spices: includeSpices,
@@ -152,45 +214,23 @@ export function PreferencesForm({ initialValues, onSubmit, onEdit, submitLabel, 
     <form onSubmit={handleSubmit} onChange={onEdit} className={styles.form}>
       <fieldset className={styles.fieldset}>
         <legend className={`${ui.eyebrow} ${styles.legend}`}>{t("prefs.groupRecipes")}</legend>
-        <label className={styles.labelled}>
-          <span className={styles.strong}>{t("prefs.country")}</span>
-          <span className={styles.note}>{t("prefs.countryHint")}</span>
-          <input
-            list="country-list"
-            value={country}
-            onChange={(e) => setCountry(e.target.value)}
-            onKeyDown={completeOnKey(countries, country, setCountry)}
-            placeholder={t("prefs.countryPlaceholder")}
-            aria-invalid={!countryValid}
-            className={ui.field}
-          />
-          <datalist id="country-list">
-            {countries.map((c) => (
-              <option key={c} value={c} />
-            ))}
-          </datalist>
-          {!countryValid && <span className={styles.error}>{t("prefs.countryInvalid")}</span>}
-        </label>
-
-        <label className={styles.labelled}>
-          <span className={styles.strong}>{t("prefs.language")}</span>
-          <span className={styles.note}>{t("prefs.languageHint")}</span>
-          <input
-            list="language-list"
-            value={language}
-            onChange={(e) => setLanguage(e.target.value)}
-            onKeyDown={completeOnKey(languages, language, setLanguage)}
-            placeholder={t("prefs.languagePlaceholder")}
-            aria-invalid={!languageValid}
-            className={ui.field}
-          />
-          <datalist id="language-list">
-            {languages.map((l) => (
-              <option key={l} value={l} />
-            ))}
-          </datalist>
-          {!languageValid && <span className={styles.error}>{t("prefs.languageInvalid")}</span>}
-        </label>
+        <WhitelistSelect
+          label={t("prefs.country")}
+          hint={t("prefs.countryHint")}
+          value={country}
+          onChange={setCountry}
+          options={countryOptions}
+          emptyLabel={t("prefs.countryNone")}
+          error={countryValid ? undefined : t("prefs.countryInvalid")}
+        />
+        <WhitelistSelect
+          label={t("prefs.language")}
+          hint={t("prefs.languageHint")}
+          value={language}
+          onChange={setLanguage}
+          options={languageOptions}
+          error={languageValid ? undefined : t("prefs.languageInvalid")}
+        />
       </fieldset>
 
       <fieldset className={styles.fieldset}>

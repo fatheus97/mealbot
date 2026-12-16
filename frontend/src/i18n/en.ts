@@ -422,18 +422,13 @@ export const en = {
   // ─── Preferences form ─────────────────────────────────────────────────────
   "prefs.country": "Country",
   "prefs.countryHint": "Used for local ingredient availability and regional recipes",
-  "prefs.countryPlaceholder": "Start typing to search...",
+  // The empty option of the country picker: the field may stay blank.
+  "prefs.countryNone": "Not set",
   "prefs.countryInvalid": "Pick a country from the list.",
 
   "prefs.language": "Language",
   "prefs.languageHint":
     "Meal plans, recipes, and ingredient names will be generated in this language",
-  // The EXAMPLES stay in English even in a Czech UI, and that is not an
-  // oversight: this field's stored value is the English exonym the backend
-  // whitelist accepts, so the datalist offers "Czech", not "Čeština". Showing a
-  // Czech reader "např. čeština" would be showing them a value the form
-  // rejects. Only the "e.g." wrapper is translated.
-  "prefs.languagePlaceholder": "e.g. English, Czech, Spanish...",
   "prefs.languageInvalid": "Pick a language from the list.",
 
   "prefs.cuisineStyle": "Cuisine Style",

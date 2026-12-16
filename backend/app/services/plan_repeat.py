@@ -56,7 +56,11 @@ from app.services.health_consent import (
 )
 from app.services.infant_screen import screen_meals_for_infant
 from app.services.kitchen import Kitchen
-from app.services.leftovers import leftover_steps
+from app.services.leftovers import (
+    is_generated_leftover_steps,
+    leftover_source_names,
+    refresh_leftover_text,
+)
 from app.services.pantry_service import load_staple_keys
 from app.utils import compute_shopping_list_from_plan
 
@@ -97,7 +101,7 @@ def _generated_leftover(original: MealPlanResponse, meal: PlannedMeal) -> bool:
         source = original.days[ref.day_index].meals[ref.meal_index]
     except IndexError:
         return False  # a dangling link: screen it
-    return meal.steps == leftover_steps(source.name)
+    return is_generated_leftover_steps(meal.steps, source.name)
 
 
 def _screen_for_eaters(
@@ -229,6 +233,15 @@ async def repeat_plan(
     # to carry that same value or a regenerate on the new plan would silently
     # disagree with the list it is shown beside.
     request.include_spices = user.include_spices
+
+    # The copy is a new plan in the source's language. Generated leftover text
+    # is rewritten in it, so a source saved before leftovers followed the plan
+    # language does not hand its English "Leftovers: …" on to a new week. A
+    # user's own wording is kept (refresh_leftover_text).
+    for (d_i, m_i), source_name in leftover_source_names(original).items():
+        refresh_leftover_text(
+            original.days[d_i].meals[m_i], source_name, source_name, request.language
+        )
 
     response = MealPlanResponse(
         plan_id=None,

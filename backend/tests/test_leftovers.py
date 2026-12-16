@@ -30,11 +30,15 @@ from app.services.leftovers import (
     DEFAULT_MAX_LEFTOVERS_PER_PLAN,
     LeftoverAssignment,
     expand_leftover_groups,
+    is_generated_leftover_steps,
     leftover_dependents,
+    leftover_display_name,
     leftover_policy_for,
     leftover_source_names,
+    leftover_steps,
     plan_leftover_links,
     portions_for_day,
+    refresh_leftover_text,
     validate_leftover_graph,
 )
 
@@ -901,3 +905,63 @@ class TestBabyFoodBatches:
             ]
 
         assert validate_leftover_graph(plan(*(day_for(d) for d in range(3)))) == []
+
+
+class TestLeftoverTextFollowsThePlanLanguage:
+    """The name and step the server writes into a leftover are in the plan's
+    language. A Czech plan used to show "Leftovers: Těstoviny …" and an English
+    reheat step among Czech recipes.
+
+    The strings are pinned exactly, not just "contains the source name": every
+    one is an identity key that stored plans are compared against, so changing
+    a shipped string silently orphans every plan that carries it."""
+
+    @pytest.mark.parametrize(
+        ("language", "name", "step"),
+        [
+            ("English", "Leftovers: Lentil stew", "Reheat the Lentil stew you cooked earlier and serve."),
+            ("Czech", "Zbytky: Čočka na kyselo", "Ohřejte dříve uvařené jídlo „Čočka na kyselo“ a podávejte."),
+            ("Slovak", "Zvyšky: Šošovicový prívarok", "Zohrejte skôr uvarené jedlo „Šošovicový prívarok“ a podávajte."),
+        ],
+    )
+    def test_name_and_step_are_in_the_plan_language(self, language: str, name: str, step: str) -> None:
+        source = name.split(": ", 1)[1]
+        assert leftover_display_name(source, language) == name
+        assert leftover_steps(source, language) == [step]
+
+    @pytest.mark.parametrize("language", ["German", "Japanese", "", None])
+    def test_a_language_without_copy_gets_english(self, language: str | None) -> None:
+        """As server email does: the model writes 33 languages, the copy
+        exists in three."""
+        assert leftover_display_name("Guláš", language) == "Leftovers: Guláš"
+
+    def test_generated_steps_are_recognised_in_any_language(self) -> None:
+        """Not only the plan's: plans saved before this carry English text
+        whatever their language, and repeat must still skip re-screening them."""
+        for language in ("English", "Czech", "Slovak"):
+            assert is_generated_leftover_steps(leftover_steps("Guláš", language), "Guláš")
+        assert not is_generated_leftover_steps(leftover_steps("Guláš", "Czech"), "Svíčková")
+        assert not is_generated_leftover_steps(["Ohřejte v mikrovlnce."], "Guláš")
+
+    def test_refresh_moves_legacy_english_text_into_the_plan_language(self) -> None:
+        legacy = meal(
+            name=leftover_display_name("Guláš", "English"), leftover_of=(0, 0)
+        )
+        legacy.steps = leftover_steps("Guláš", "English")
+        refresh_leftover_text(legacy, "Guláš", "Hovězí guláš", "Czech")
+        assert legacy.name == "Zbytky: Hovězí guláš"
+        assert legacy.steps == ["Ohřejte dříve uvařené jídlo „Hovězí guláš“ a podávejte."]
+
+    def test_refresh_keeps_the_users_own_wording(self) -> None:
+        """Each field on its own: response_json is the only copy of an edit."""
+        edited = meal(name="Guláš na středu", leftover_of=(0, 0))
+        edited.steps = leftover_steps("Guláš", "Czech")
+        refresh_leftover_text(edited, "Guláš", "Hovězí guláš", "Czech")
+        assert edited.name == "Guláš na středu"
+        assert edited.steps == leftover_steps("Hovězí guláš", "Czech")
+
+        edited.name = leftover_display_name("Hovězí guláš", "Czech")
+        edited.steps = ["Ohřejte v mikrovlnce a přidejte knedlík."]
+        refresh_leftover_text(edited, "Hovězí guláš", "Guláš", "Czech")
+        assert edited.name == "Zbytky: Guláš"
+        assert edited.steps == ["Ohřejte v mikrovlnce a přidejte knedlík."]

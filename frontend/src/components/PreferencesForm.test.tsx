@@ -1,8 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { PreferencesForm } from './PreferencesForm';
 import type { PreferencesFormValues } from './PreferencesForm';
+import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 
 vi.mock('../api.ts', () => ({
   authFetch: vi.fn(),
@@ -25,30 +26,51 @@ const defaultValues: PreferencesFormValues = {
   default_day_layout: [],
 };
 
-function mockWhitelists(
-  countries: string[] = ['France', 'Germany', 'Italy'],
-  languages: string[] = ['English', 'Czech', 'Spanish'],
-) {
+type Entry = { code: string; name: string };
+
+const COUNTRIES: Entry[] = [
+  { code: 'CZ', name: 'Czech Republic' },
+  { code: 'FR', name: 'France' },
+  { code: 'DE', name: 'Germany' },
+  { code: 'IT', name: 'Italy' },
+];
+const LANGUAGES: Entry[] = [
+  { code: 'en', name: 'English' },
+  { code: 'cs', name: 'Czech' },
+  { code: 'es', name: 'Spanish' },
+];
+
+function mockWhitelists(countries: Entry[] = COUNTRIES, languages: Entry[] = LANGUAGES) {
   mockedAuthFetch.mockImplementation((url: string) => {
     if (url === '/countries') {
       return Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ countries }),
+        json: () => Promise.resolve({ entries: countries }),
       });
     }
     if (url === '/languages') {
       return Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ languages }),
+        json: () => Promise.resolve({ entries: languages }),
       });
     }
     return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
   });
 }
 
+// Named by their label, in either UI language.
+const countrySelect = () => screen.getByRole('combobox', { name: /^(country|země)/i });
+const languageSelect = () => screen.getByRole('combobox', { name: /^(language|jazyk)/i });
+const optionLabels = (select: HTMLElement) =>
+  within(select).getAllByRole('option').map((o) => o.textContent);
+
 beforeEach(() => {
   mockedAuthFetch.mockReset();
   mockWhitelists();
+});
+
+afterEach(() => {
+  act(() => useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false }));
 });
 
 describe('PreferencesForm', () => {
@@ -61,7 +83,8 @@ describe('PreferencesForm', () => {
       />,
     );
 
-    expect(screen.getByPlaceholderText(/start typing to search/i)).toBeInTheDocument();
+    expect(countrySelect()).toBeInTheDocument();
+    expect(languageSelect()).toBeInTheDocument();
     expect(screen.getByLabelText(/traditional/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/experimental/i)).toBeInTheDocument();
     expect(screen.getByText(/include spices/i)).toBeInTheDocument();
@@ -92,15 +115,8 @@ describe('PreferencesForm', () => {
       />,
     );
 
-    // The component fetches /countries on mount — wait for it so the
-    // whitelist check passes when we type 'Germany' below.
-    await waitFor(() =>
-      expect(mockedAuthFetch).toHaveBeenCalledWith('/countries'),
-    );
-
-    // Type a country
-    const countryInput = screen.getByPlaceholderText(/start typing to search/i);
-    await user.type(countryInput, 'Germany');
+    // The options arrive with the /countries fetch on mount.
+    await user.selectOptions(countrySelect(), await screen.findByRole('option', { name: 'Germany' }));
 
     // Select experimental
     await user.click(screen.getByLabelText(/experimental/i));
@@ -297,30 +313,23 @@ describe('PreferencesForm', () => {
     expect(screen.getByText(/creative combinations/i)).toBeInTheDocument();
   });
 
-  it('disables submit when country is not in the whitelist', async () => {
-    // Backend's country list is the source of truth — the picker can offer
-    // free typing (datalist), but a non-matching value must not reach PATCH.
+  it('disables submit when the saved country is not in the whitelist', async () => {
+    // Backend's country list is the source of truth. The picker offers only
+    // its entries, but a stored value from before a list change must not
+    // reach PATCH either; it shows as itself, flagged, until replaced.
     const user = userEvent.setup();
     const onSubmit = vi.fn();
 
     render(
       <PreferencesForm
-        initialValues={defaultValues}
+        initialValues={{ ...defaultValues, country: 'Atlantis' }}
         onSubmit={onSubmit}
         submitLabel="Save"
       />,
     );
 
-    await waitFor(() =>
-      expect(mockedAuthFetch).toHaveBeenCalledWith('/countries'),
-    );
-
-    await user.type(
-      screen.getByPlaceholderText(/start typing to search/i),
-      'Atlantis',
-    );
-
-    expect(screen.getByRole('button', { name: /save/i })).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: /save/i })).toBeDisabled());
+    expect(countrySelect()).toHaveValue('Atlantis');
     expect(screen.getByText(/pick a country from the list/i)).toBeInTheDocument();
 
     // Submission is also blocked at the form level (button disabled is a UX
@@ -365,11 +374,12 @@ describe('PreferencesForm', () => {
 
     expect(screen.getByRole('button', { name: /save/i })).toBeEnabled();
     expect(screen.queryByText(/pick a country from the list/i)).not.toBeInTheDocument();
+    // The saved value still shows, and stays what the form sends.
+    expect(countrySelect()).toHaveValue('France');
+    expect(screen.getByRole('option', { name: 'France' })).toBeInTheDocument();
   });
 
-  it('populates the datalist from the fetched country list', async () => {
-    mockWhitelists(['Czech Republic', 'Slovakia']);
-
+  it('offers a blank country and every fetched one', async () => {
     render(
       <PreferencesForm
         initialValues={defaultValues}
@@ -378,15 +388,61 @@ describe('PreferencesForm', () => {
       />,
     );
 
-    await waitFor(() => {
-      // datalist options are not exposed via getByRole('option') in jsdom
-      // reliably, so check via the raw DOM.
-      const options = document.querySelectorAll('#country-list option');
-      expect(options).toHaveLength(2);
-    });
+    await screen.findByRole('option', { name: 'Germany' });
+    expect(optionLabels(countrySelect())).toEqual(['Not set', 'Czechia', 'France', 'Germany', 'Italy']);
+    expect(countrySelect()).toHaveValue('');
+    // Language is required: no blank choice.
+    expect(optionLabels(languageSelect())).toEqual(['Czech', 'English', 'Spanish']);
   });
 
-  it('disables submit when language is not in the whitelist', async () => {
+  it('names options in Czech for a Czech UI and still sends the English value', async () => {
+    useLocaleStore.setState({ locale: 'cs', explicit: true });
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+
+    render(
+      <PreferencesForm
+        initialValues={defaultValues}
+        onSubmit={onSubmit}
+        submitLabel="Uložit"
+      />,
+    );
+
+    await screen.findByRole('option', { name: 'Česko' });
+    // Czech collation: Č sorts right after C, not after Z as its code point would.
+    expect(optionLabels(countrySelect())).toEqual(['Nevybráno', 'Česko', 'Francie', 'Itálie', 'Německo']);
+    expect(optionLabels(languageSelect())).toEqual(['angličtina', 'čeština', 'španělština']);
+
+    await user.selectOptions(countrySelect(), screen.getByRole('option', { name: 'Česko' }));
+    await user.selectOptions(languageSelect(), screen.getByRole('option', { name: 'čeština' }));
+    await user.click(screen.getByRole('button', { name: 'Uložit' }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ country: 'Czech Republic', language: 'Czech' }),
+    );
+  });
+
+  it('falls back to the English name when Intl cannot name a code', async () => {
+    useLocaleStore.setState({ locale: 'cs', explicit: true });
+    // XX is well formed but unassigned (Intl returns nothing); "1" is malformed
+    // (Intl throws). Neither may leave a blank option.
+    mockWhitelists(
+      [{ code: 'XX', name: 'Atlantis' }, { code: '1', name: 'Lemuria' }, { code: 'FR', name: 'France' }],
+    );
+
+    render(
+      <PreferencesForm
+        initialValues={defaultValues}
+        onSubmit={vi.fn()}
+        submitLabel="Uložit"
+      />,
+    );
+
+    await screen.findByRole('option', { name: 'Francie' });
+    expect(optionLabels(countrySelect())).toEqual(['Nevybráno', 'Atlantis', 'Francie', 'Lemuria']);
+  });
+
+  it('disables submit when the saved language is not in the whitelist', async () => {
     // Same pattern as country — the language field is templated into the LLM
     // prompt, so a non-whitelist value must be blocked at the form level
     // instead of falling through to the opaque "failed to save" path.
@@ -395,97 +451,16 @@ describe('PreferencesForm', () => {
 
     render(
       <PreferencesForm
-        initialValues={defaultValues}
+        initialValues={{ ...defaultValues, language: 'Klingon' }}
         onSubmit={onSubmit}
         submitLabel="Save"
       />,
     );
 
-    await waitFor(() =>
-      expect(mockedAuthFetch).toHaveBeenCalledWith('/languages'),
-    );
-
-    const languageInput = screen.getByPlaceholderText(/e\.g\. english/i);
-    await user.clear(languageInput);
-    await user.type(languageInput, 'Klingon');
-
-    expect(screen.getByRole('button', { name: /save/i })).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: /save/i })).toBeDisabled());
+    expect(languageSelect()).toHaveValue('Klingon');
     expect(screen.getByText(/pick a language from the list/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /save/i }));
     expect(onSubmit).not.toHaveBeenCalled();
-  });
-
-  it('Tab completes country from a prefix match', async () => {
-    mockWhitelists(['Czech Republic', 'Slovakia', 'Italy']);
-    const user = userEvent.setup();
-
-    render(
-      <PreferencesForm
-        initialValues={defaultValues}
-        onSubmit={vi.fn()}
-        submitLabel="Save"
-      />,
-    );
-
-    await waitFor(() =>
-      expect(mockedAuthFetch).toHaveBeenCalledWith('/countries'),
-    );
-
-    const countryInput = screen.getByPlaceholderText(/start typing to search/i);
-    await user.click(countryInput);
-    await user.keyboard('cz');
-    await user.keyboard('{Tab}');
-
-    expect(countryInput).toHaveValue('Czech Republic');
-  });
-
-  it('Enter completes language from a prefix match without submitting', async () => {
-    mockWhitelists(['France'], ['English', 'Czech']);
-    const user = userEvent.setup();
-    const onSubmit = vi.fn();
-
-    render(
-      <PreferencesForm
-        initialValues={{ ...defaultValues, country: 'France' }}
-        onSubmit={onSubmit}
-        submitLabel="Save"
-      />,
-    );
-
-    await waitFor(() =>
-      expect(mockedAuthFetch).toHaveBeenCalledWith('/languages'),
-    );
-
-    const languageInput = screen.getByPlaceholderText(/e\.g\. english/i);
-    await user.clear(languageInput);
-    await user.type(languageInput, 'cz');
-    await user.keyboard('{Enter}');
-
-    expect(languageInput).toHaveValue('Czech');
-    // Enter must not have slipped through to submit the form.
-    expect(onSubmit).not.toHaveBeenCalled();
-  });
-
-  it('Tab canonicalizes case (italy → Italy)', async () => {
-    const user = userEvent.setup();
-
-    render(
-      <PreferencesForm
-        initialValues={defaultValues}
-        onSubmit={vi.fn()}
-        submitLabel="Save"
-      />,
-    );
-
-    await waitFor(() =>
-      expect(mockedAuthFetch).toHaveBeenCalledWith('/countries'),
-    );
-
-    const countryInput = screen.getByPlaceholderText(/start typing to search/i);
-    await user.click(countryInput);
-    await user.keyboard('italy');
-    await user.keyboard('{Tab}');
-
-    expect(countryInput).toHaveValue('Italy');
   });
 });

@@ -436,11 +436,13 @@ async def update_user(
         current_user.language = canonical
 
     # These two stay English, unlike `country` and `language` above, and the
-    # difference is where the value comes from: those two are free-text
-    # typeaheads a user can miss, while these are native <select>s whose only
-    # options are the allowed values. Reaching this branch means a hand-crafted
-    # request, which puts it in the same client-contract category as
-    # `day_index out of bounds` — debugging output, not copy.
+    # difference is where the value comes from: those two are selects now too,
+    # but a real user can still send an unlisted one (a tab on the older
+    # free-text bundle, or a stale saved value when the list failed to load),
+    # while these have only ever offered the allowed values. Reaching this
+    # branch means a hand-crafted request, which puts it in the same
+    # client-contract category as `day_index out of bounds` — debugging
+    # output, not copy.
     if patch.measurement_system is not None:
         ms = patch.measurement_system.strip().lower()
         if ms not in _ALLOWED_MEASUREMENT:

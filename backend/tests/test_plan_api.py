@@ -1,3 +1,4 @@
+import json
 import logging
 from typing import Any, TypedDict
 from unittest.mock import AsyncMock, patch
@@ -10,7 +11,7 @@ from sqlmodel import select
 from app.core.config import settings
 from app.core.dietary import Allergen
 from app.core.meal_types import MealType
-from app.models.db_models import MealEntry, User
+from app.models.db_models import MealEntry, MealPlan, User
 from app.models.plan_models import (
     IngredientAmount,
     MealPlanResponse,
@@ -1470,6 +1471,69 @@ class TestEditSourceFansOutToLeftovers:
         ).json()
         dep = next(e for e in entries if e["day_index"] == 2 and e["meal_index"] == 2)
         assert dep["name"] == "Leftovers: Renamed Roast"
+
+    async def _rename_source(
+        self, client: AsyncClient, auth_headers: dict[str, str], plan_id: int, name: str,
+    ) -> dict[str, Any]:
+        """Rename day 0 meal 0 and return the leftover pointing at it."""
+        resp = await client.patch(
+            f"/api/plan/{plan_id}/days/0/meals/0", headers=auth_headers,
+            json={
+                "name": name,
+                "ingredients": [{"name": "rice", "quantity_grams": 200}],
+                "steps": ["roast"],
+            },
+        )
+        assert resp.status_code == 200
+        plan_resp = await client.get(f"/api/plan/{plan_id}", headers=auth_headers)
+        leftover: dict[str, Any] = plan_resp.json()["days"][1]["meals"][1]
+        return leftover
+
+    @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
+    async def test_a_czech_plan_gets_czech_leftover_text(
+        self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str], leftovers_on: None,
+    ) -> None:
+        """The plan's language reaches the text the server writes into a
+        leftover, at generation and on the rename fan-out. Before, a Czech plan
+        showed "Leftovers: Těstoviny …" with an English reheat step."""
+        mock_gen.side_effect = lambda *a, **kw: _fake_two_slot_day()
+        resp = await client.patch("/api/users", headers=auth_headers, json={"language": "Czech"})
+        assert resp.status_code == 200
+        body = await self._confirmed_plan_with_link(client, auth_headers)
+        leftover = body["days"][1]["meals"][1]
+        assert leftover["leftover_of"] is not None
+        assert leftover["name"] == "Zbytky: Roast Dinner"
+        assert leftover["steps"] == ["Ohřejte dříve uvařené jídlo „Roast Dinner“ a podávejte."]
+
+        leftover = await self._rename_source(client, auth_headers, body["plan_id"], "Pečeně")
+        assert leftover["name"] == "Zbytky: Pečeně"
+        assert leftover["steps"] == ["Ohřejte dříve uvařené jídlo „Pečeně“ a podávejte."]
+        entries = (
+            await client.get(f"/api/plan/{body['plan_id']}/meals", headers=auth_headers)
+        ).json()
+        dep = next(e for e in entries if e["day_index"] == 2 and e["meal_index"] == 2)
+        assert dep["name"] == "Zbytky: Pečeně"
+
+    @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
+    async def test_a_rename_moves_english_text_on_an_older_czech_plan_into_czech(
+        self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
+        db_session: AsyncSession, leftovers_on: None,
+    ) -> None:
+        """Plans saved before leftovers followed the plan language hold English
+        text on a Czech plan. Nothing rewrites them in bulk; a rename still has
+        to recognise that text as generated, and writes the plan's language."""
+        mock_gen.side_effect = lambda *a, **kw: _fake_two_slot_day()
+        body = await self._confirmed_plan_with_link(client, auth_headers)
+        assert body["days"][1]["meals"][1]["name"] == "Leftovers: Roast Dinner"
+        plan = await db_session.get(MealPlan, body["plan_id"])
+        assert plan is not None
+        plan.request_json = json.dumps({**json.loads(plan.request_json), "language": "Czech"})
+        db_session.add(plan)
+        await db_session.commit()
+
+        leftover = await self._rename_source(client, auth_headers, body["plan_id"], "Pečeně")
+        assert leftover["name"] == "Zbytky: Pečeně"
+        assert leftover["steps"] == ["Ohřejte dříve uvařené jídlo „Pečeně“ a podávejte."]
 
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
     async def test_editing_only_steps_does_not_touch_dependents(
