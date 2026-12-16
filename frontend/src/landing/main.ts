@@ -36,7 +36,11 @@ if (forwardTarget) {
   } catch {
     // localStorage can throw (private mode / quota) — treat as "not logged in".
   }
-  const loggedInTarget = loggedInRedirectTarget(hasUserIdHint, search);
+  const loggedInTarget = loggedInRedirectTarget(
+    hasUserIdHint,
+    window.location.pathname,
+    search,
+  );
   if (loggedInTarget) {
     window.location.replace(loggedInTarget);
   } else {
