@@ -134,6 +134,7 @@ ErrorKey = Literal[
     "recipe_no_meals",
     # ── Accounts (app/api/user.py) ─────────────────────────────────────────
     "user_registration_closed",
+    "user_registration_daily_limit",  # the register route's 20/day limiter message
     "user_invite_invalid",
     "user_country_unsupported",
     "user_language_length",  # $max
@@ -362,6 +363,10 @@ _EN: Final[dict[str, str]] = {
     "user_registration_closed": (
         "Registration is closed. This is a private alpha — contact the admin "
         "for access."
+    ),
+    "user_registration_daily_limit": (
+        "Too many sign-up attempts from your network today. Please try again "
+        "tomorrow."
     ),
     "user_invite_invalid": "This invite link is invalid or has expired.",
     "user_country_unsupported": "Unsupported country. Pick one from the list.",
@@ -646,6 +651,10 @@ _CS: Final[dict[str, str]] = {
     "user_registration_closed": (
         "Registrace je uzavřená. Jde o soukromou alfa verzi — o přístup si "
         "napište správci."
+    ),
+    "user_registration_daily_limit": (
+        "Z vaší sítě dnes přišlo příliš mnoho pokusů o registraci. Zkuste to "
+        "prosím znovu zítra."
     ),
     "user_invite_invalid": "Tato pozvánka je neplatná nebo jí vypršela platnost.",
     "user_country_unsupported": "Nepodporovaná země. Vyberte prosím ze seznamu.",

@@ -7,13 +7,16 @@ dimension for brute-force / spam.
 """
 from collections.abc import AsyncGenerator
 
+import limits.storage.memory
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
+from app.core.config import settings
 from app.core.cookies import ACCESS_COOKIE_NAME
 from app.core.email_normalize import normalize_email
+from app.core.error_copy import ERROR_COPY
 from app.core.rate_limit import limiter, user_id_key_func
 from app.core.security import create_access_token, get_password_hash
 from app.db import get_session
@@ -112,6 +115,58 @@ async def test_unauth_login_still_buckets_per_ip(
         json={"email": "ghost99@test.com", "password": "x"},
     )
     assert resp.status_code == 429
+
+
+class _FakeClock:
+    """Stands in for the `time` module inside limits' in-memory storage, which
+    reads only `time.time()`. Lets a test walk past the 5/minute window without
+    sleeping, while the 20/day window keeps counting."""
+
+    def __init__(self) -> None:
+        self.now = 1_000_000.0
+
+    def time(self) -> float:
+        return self.now
+
+
+async def test_register_daily_cap_refuses_the_21st_attempt(
+    rate_limited_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Resend's free plan sends 100 mails a day, shared by confirmation and
+    reset mail. At 5/minute alone one IP could spend all of it in 20 minutes,
+    so /register also caps an IP at 20 attempts a day, and says so in the
+    reader's language."""
+    clock = _FakeClock()
+    monkeypatch.setattr(limits.storage.memory, "time", clock)
+    # Closed registration answers 403 after the limiter has counted the
+    # attempt, so the test creates no account and queues no mail.
+    monkeypatch.setattr(settings, "registration_enabled", False)
+
+    async def attempt(lang: str = "en") -> tuple[int, object]:
+        resp = await rate_limited_client.post(
+            "/api/users/register", json={}, headers={"Accept-Language": lang}
+        )
+        return resp.status_code, resp.json().get("detail")
+
+    for n in range(5):
+        assert (await attempt())[0] == 403, f"attempt {n + 1}"
+    # The 6th inside one minute trips the minute limit, whose plain body is
+    # unchanged. It must not use up the day: only attempts the minute limit
+    # lets through are counted below.
+    assert await attempt() == (429, "5 per 1 minute")
+
+    for n in range(5, 20):
+        if n % 5 == 0:
+            clock.now += 61  # a fresh minute window; the day window carries on
+        assert (await attempt())[0] == 403, f"attempt {n + 1}"
+
+    clock.now += 61
+    assert await attempt("cs") == (429, ERROR_COPY["cs"]["user_registration_daily_limit"])
+    assert await attempt() == (429, ERROR_COPY["en"]["user_registration_daily_limit"])
+
+    # A day after the first attempt the window has rolled over.
+    clock.now += 86_400
+    assert (await attempt())[0] == 403
 
 
 def _fake_request(*, cookie_token: str | None, client_ip: str = "1.2.3.4") -> Request:
