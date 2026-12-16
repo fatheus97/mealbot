@@ -461,7 +461,10 @@ hard-deletes copies past 13 days (`--b2-hard-delete`), and without it every run
 fails at the prune, so the privacy policy's 13 days stops being true.
 
 Turn on **Object Lock** if offered. Encryption stops an attacker *reading* the
-backups; object lock is what stops them *deleting* them.
+backups; object lock is what stops them *deleting* them. Set the bucket's
+default retention to **13 days or less**, or leave the lock off: a locked copy
+cannot be deleted until its retention ends, so a longer default makes the
+hard-delete prune fail and copies outlive the privacy policy's 13 days.
 
 **d) Install rclone and configure the remote as `deploy`.**
 
