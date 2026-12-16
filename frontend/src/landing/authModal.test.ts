@@ -9,6 +9,7 @@ import {
   validate,
   type AuthModalElements,
 } from "./authModal";
+import { pressAndRelease } from "../test/pointer";
 
 vi.mock("./authApi", async () => {
   const actual = await vi.importActual<typeof import("./authApi")>("./authApi");
@@ -208,8 +209,24 @@ describe("auth modal", () => {
     expect(els.register.passwordInput.value).toBe("");
 
     els.root.hidden = false;
-    els.root.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    pressAndRelease(els.root, els.root);
     expect(els.root.hidden).toBe(true);
+  });
+
+  // A drag between the panel and the backdrop clicks their common ancestor, the
+  // backdrop: selecting the password by dragging out of the field closed the
+  // dialog and lost what was typed (owner's new-user test, 2026-12-16).
+  it.each([
+    ["starts and ends on the backdrop closes it", "backdrop", "backdrop", true],
+    ["starts in the password field and ends on the backdrop leaves it open", "password", "backdrop", false],
+    ["starts on the backdrop and ends in the password field leaves it open", "backdrop", "password", false],
+  ] as const)("a press that %s", (_, from, to, closes) => {
+    els.root.hidden = false;
+    els.login.passwordInput.value = "secret";
+    const at = { backdrop: els.root, password: els.login.passwordInput };
+    pressAndRelease(at[from], at[to]);
+    expect(els.root.hidden).toBe(closes);
+    expect(els.login.passwordInput.value).toBe(closes ? "" : "secret");
   });
 
   it("does not close when the click originates inside the panel", () => {

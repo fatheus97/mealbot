@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 
 import { ModalShell } from "./ModalShell";
 import { setMobileViewport } from "../test/test-utils";
+import { pressAndRelease } from "../test/pointer";
 import { navigate, useView } from "../navigation/view";
 
 afterEach(() => {
@@ -43,6 +44,28 @@ describe("ModalShell", () => {
     // Click on the backdrop itself → close.
     await user.click(screen.getByRole("dialog", { name: "Test modal" }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  // A drag between the panel and the backdrop clicks their common ancestor, the
+  // backdrop: selecting the password by dragging out of the field closed the
+  // invite sign-up and lost what was typed (owner's new-user test, 2026-12-16).
+  it.each([
+    ["starts and ends on the backdrop closes it", "backdrop", "backdrop", 1],
+    ["starts in a field and ends on the backdrop leaves it open", "field", "backdrop", 0],
+    ["starts on the backdrop and ends in a field leaves it open", "backdrop", "field", 0],
+  ] as const)("a press that %s", (_, from, to, closes) => {
+    const onClose = vi.fn();
+    render(
+      <ModalShell onClose={onClose} ariaLabel="Test modal">
+        <input aria-label="field" />
+      </ModalShell>,
+    );
+    const at = {
+      backdrop: screen.getByRole("dialog", { name: "Test modal" }),
+      field: screen.getByLabelText("field"),
+    };
+    pressAndRelease(at[from], at[to]);
+    expect(onClose).toHaveBeenCalledTimes(closes);
   });
 
   it("closes on Escape by default, and not when closeOnEscape is false", async () => {

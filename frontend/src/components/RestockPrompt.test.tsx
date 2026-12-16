@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useEffect, useState } from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as AuthCtx from '../contexts/AuthContext';
@@ -133,7 +133,7 @@ describe('RestockPrompt', () => {
     first.unmount();
 
     const second = renderPrompt();
-    fireEvent.mouseDown(await screen.findByRole('dialog'));
+    await user.click(await screen.findByRole('dialog'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(mockedAnswer).toHaveBeenCalledTimes(2));
     expect(second.onStartRestock).not.toHaveBeenCalled();
