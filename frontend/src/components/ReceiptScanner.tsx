@@ -114,6 +114,16 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
   const [scanInfo, setScanInfo] = useState("");
   const [confirmError, setConfirmError] = useState("");
   const [notice, setNotice] = useState("");
+  // The notice clears itself after 3 s. The cleanup drops a pending clear on
+  // unmount: a timer left behind fires into a torn-down page (in CI, after
+  // jsdom is gone, as `window is not defined` from react-dom).
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 3000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  // The demo scan's fake wait, cleared on unmount for the same reason.
+  const demoTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Camera is being acquired (permission prompt open) — disables the file input
   // and the button so a competing action can't race the in-flight getUserMedia.
   const [cameraOpening, setCameraOpening] = useState(false);
@@ -192,6 +202,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      clearTimeout(demoTimerRef.current);
       const stream = streamRef.current;
       if (stream) stream.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
@@ -354,7 +365,8 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
   const handleDemoScan = () => {
     setState("scanning");
     setGenerationIds([]); // demo skips the real /scan, so no generation
-    setTimeout(() => {
+    clearTimeout(demoTimerRef.current);
+    demoTimerRef.current = setTimeout(() => {
       setReviewItems(buildDemoScanItems(t));
       setState("review");
     }, 1200);
@@ -421,7 +433,6 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
           },
         });
         setNotice(t("receipt.added"));
-        setTimeout(() => setNotice(""), 3000);
         onAdded?.();
       }
       clearList();
