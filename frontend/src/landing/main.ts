@@ -46,7 +46,11 @@ if (forwardTarget) {
     // ?utm_* data would be lost before the signup that it's meant to explain.
     captureAttribution();
 
-    const primary = document.getElementById("cta-primary") as HTMLAnchorElement | null;
+    // The ad landings (cs/lednice.html, cs/spotrebovat.html) repeat the
+    // primary CTA at the end of the page; the main landings have only the first.
+    const primaries = ["cta-primary", "cta-primary-end"]
+      .map((id) => document.getElementById(id) as HTMLAnchorElement | null)
+      .filter((el): el is HTMLAnchorElement => el !== null);
     const login = document.getElementById("cta-login") as HTMLAnchorElement | null;
     const demo = document.getElementById("cta-demo") as HTMLAnchorElement | null;
 
@@ -93,7 +97,7 @@ if (forwardTarget) {
     fetch("/api/config")
       .then((r) => (r.ok ? (r.json() as Promise<PublicConfig>) : null))
       .then((config) => {
-        applyConfig(config, { primary, demo }, search);
+        applyConfig(config, { primaries, demo }, search);
         // The button alone is not the claim — four blocks of prose and the
         // FAQPage JSON-LD also state that sign-ups are closed.
         applyRegistrationCopy(config, {
@@ -107,13 +111,15 @@ if (forwardTarget) {
         // "sign up". While it's closed it stays the in-page #access anchor
         // that scrolls to the request form — which must NOT be hijacked into
         // a register dialog, since registering would 403.
-        if (modal && primary && primaryOpensRegister(config)) {
-          primary.addEventListener("click", (e) => {
-            e.preventDefault();
-            modal.open("register");
-          });
+        if (modal && primaryOpensRegister(config)) {
+          for (const primary of primaries) {
+            primary.addEventListener("click", (e) => {
+              e.preventDefault();
+              modal.open("register");
+            });
+          }
         }
       })
-      .catch(() => applyConfig(null, { primary, demo }, search));
+      .catch(() => applyConfig(null, { primaries, demo }, search));
   }
 }

@@ -207,7 +207,7 @@ jobs:
           # re-matches into `location /`, which masks a broken
           # `location = /app` block if only the prefix form were tested —
           # confirmed by hand while building this job.
-          routes=("/" "/app" "/app/" "/privacy" "/terms" "/brand" "/brand/" "/brand/tokens.json")
+          routes=("/" "/app" "/app/" "/privacy" "/terms" "/brand" "/brand/" "/brand/tokens.json" "/cs/lednice" "/cs/spotrebovat")
           failed=0
           for route in "${routes[@]}"; do
             echo "--- ${route} ---"
@@ -251,6 +251,27 @@ jobs:
             headers="$(curl -sD - --connect-timeout 2 --max-time 5 -o /dev/null "http://localhost:8080${route}")"
             if grep -qi '^X-Robots-Tag:' <<<"$headers"; then
               echo "::error::${route} must stay indexable but sends X-Robots-Tag"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+      - name: Ad landings answer from their own file
+        # The paid ads link to /cs/lednice and /cs/spotrebovat. Without their
+        # exact locations in frontend/nginx.conf the catch-all answers them
+        # with app.html, still a 200, so the status alone proves nothing: the
+        # body must be the ad page (its end CTA and its noindex meta).
+        run: |
+          set -u
+          failed=0
+          for route in "/cs/lednice" "/cs/spotrebovat"; do
+            body="$(curl -sf --connect-timeout 2 --max-time 5 "http://localhost:8080${route}")" || {
+              echo "::error::${route} did not answer 200"
+              failed=1
+              continue
+            }
+            if ! grep -q 'id="cta-primary-end"' <<<"$body" || ! grep -q '<meta name="robots" content="noindex"' <<<"$body"; then
+              echo "::error::${route} is not served from its own ad landing page"
               failed=1
             fi
           done

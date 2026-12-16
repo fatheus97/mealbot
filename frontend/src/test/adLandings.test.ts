@@ -1,0 +1,203 @@
+/// <reference types="node" />
+// The Czech ad landings: /cs/lednice (ads 1 and 2 of the first paid test) and
+// /cs/spotrebovat (ads 3 and 4). Each is the page one ad promise lands on, so
+// what matters is that it stays off search, wears the same brand as /cs,
+// keeps the same registration-aware CTA, and hands the ad's utm_content to
+// the access request (or signup) like the main landing does.
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FORBIDDEN_CS } from "./forbiddenCs";
+
+const PAGES = [
+  { file: "cs/lednice.html", path: "/cs/lednice" },
+  { file: "cs/spotrebovat.html", path: "/cs/spotrebovat" },
+] as const;
+
+const read = (file: string): string => readFileSync(resolve(process.cwd(), file), "utf-8");
+const head = (html: string): string => html.match(/<head>([\s\S]*?)<\/head>/)?.[1] ?? "";
+const body = (html: string): string => html.match(/<body>([\s\S]*?)<\/body>/)?.[1] ?? "";
+const firstStyle = (html: string): string => html.match(/<style>[\s\S]*?<\/style>/)?.[0].replace(/\r\n/g, "\n") ?? "";
+
+/** What a visitor reads: the body without comments and tags, plus every alt
+ *  text (a screen reader reads those too). */
+function visibleText(html: string): string {
+  const b = body(html).replace(/<!--[\s\S]*?-->/g, "");
+  const alts = [...b.matchAll(/\balt="([^"]*)"/g)].map((m) => m[1]);
+  return [b.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " "), ...alts].join(" ").replace(/\s+/g, " ");
+}
+
+describe.each(PAGES)("ad landing $path (source)", ({ file, path }) => {
+  const html = read(file);
+
+  it("stays out of search: noindex, a canonical to itself, no hreflang", () => {
+    expect(head(html)).toContain('<meta name="robots" content="noindex" />');
+    expect(head(html)).toContain(`<link rel="canonical" href="https://trymealbot.com${path}" />`);
+    expect(html).not.toMatch(/hreflang=/);
+    expect(read("public/sitemap.xml")).not.toContain(path);
+  });
+
+  it("is a Czech page", () => {
+    expect(html).toMatch(/<html lang="cs">/);
+  });
+
+  it("carries the brand stylesheet of /cs byte for byte", () => {
+    const own = firstStyle(html);
+    expect(own.length).toBeGreaterThan(5000);
+    expect(own).toBe(firstStyle(read("cs/index.html")));
+  });
+
+  it("has the primary CTA at the top and once more at the end, both closed-state anchors", () => {
+    for (const id of ["cta-primary", "cta-primary-end"]) {
+      expect(html).toMatch(new RegExp(`<a id="${id}" class="btn btn-primary btn-big" href="#access">Požádat o přístup</a>`));
+    }
+    // The page has ONE call to action: no login, demo or other primary.
+    expect(html.match(/class="btn btn-primary btn-big"/g)).toHaveLength(2);
+    expect(html).not.toMatch(/id="cta-(login|demo)"/);
+  });
+
+  it("is served by nginx from its own file, not the app's catch-all", () => {
+    const conf = read("nginx.conf");
+    expect(conf).toMatch(new RegExp(`location = ${path} \\{\\s*try_files ${path}\\.html =404;\\s*\\}`));
+  });
+
+  it("animates real app frames: small WebP files, described, with a still frame for reduced motion", () => {
+    const imgs = [...html.matchAll(/<img ([^>]*)\/>/g)].map((m) => m[1]);
+    expect(imgs.length).toBeGreaterThanOrEqual(3);
+    expect(imgs.length).toBeLessThanOrEqual(5);
+    let bytes = 0;
+    for (const attrs of imgs) {
+      const src = /src="\/(src\/landing\/shots\/[a-z-]+\.webp)"/.exec(attrs)?.[1];
+      expect(src, attrs).toBeDefined();
+      const data = readFileSync(resolve(process.cwd(), src!));
+      expect(data.subarray(0, 4).toString("latin1")).toBe("RIFF");
+      expect(data.subarray(8, 12).toString("latin1")).toBe("WEBP");
+      bytes += data.length;
+      expect(attrs).toMatch(/width="\d+" height="\d+"/);
+      expect(/alt="([^"]+)"/.exec(attrs)?.[1].length ?? 0).toBeGreaterThan(20);
+    }
+    expect(bytes).toBeLessThan(400 * 1024);
+    expect(imgs.filter((a) => a.includes('class="still"'))).toHaveLength(1);
+    const css = html.replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{\s*\.frames img \{\s*animation: none;\s*\}\s*\.frames img\.still \{\s*opacity: 1;\s*\}/,
+    );
+  });
+
+  it("writes Czech typography and makes no claim the app does not back", () => {
+    const text = visibleText(html);
+    expect(text.length).toBeGreaterThan(800);
+    expect(text).not.toMatch(/[—–…]/);
+    // Czech quotes only: every „ closes with “, and no English pair appears.
+    expect(text.match(/„/g)?.length ?? 0).toBe(text.match(/“/g)?.length ?? 0);
+    expect(text).not.toMatch(/”/);
+    expect(text).not.toMatch(/"[^"]{2,}"/);
+    // No free/card promises: the trial is a paid subscription's first days.
+    expect(text).not.toMatch(/zdarma|bez karty|bez platební karty/i);
+    for (const pattern of FORBIDDEN_CS) expect(text).not.toMatch(pattern);
+    // Non-standard spoken forms (csRegister.test.ts bans these on /cs).
+    expect(text).not.toMatch(/(^|[^\p{L}])(mrkn|koukn)/iu);
+  });
+
+  it("states the price and the trial the app actually charges", () => {
+    // frontend/src/i18n/cs.ts billing.paywall: 4,99 € a month, 35,88 € a year
+    // (2,99 € a month); backend config trial_period_days = 10.
+    const text = visibleText(html).replace(/&nbsp;/g, " ");
+    expect(text).toContain("4,99 € měsíčně, nebo 35,88 € za rok (2,99 € měsíčně)");
+    expect(text).toContain("Prvních 10 dní je zkušební verze.");
+  });
+});
+
+// Built output: what nginx serves. ci.yml builds before it tests.
+describe("ad landings (built dist/)", () => {
+  const built = PAGES.map((p) => resolve(process.cwd(), "dist", p.file));
+  it("are built (run `npm run build` first)", () => {
+    for (const f of built) expect(existsSync(f), f).toBe(true);
+  });
+
+  describe.skipIf(!built.every((f) => existsSync(f)))("output", () => {
+    it.each(PAGES)("$path loads hashed assets, never a source path", ({ file }) => {
+      const html = read(`dist/${file}`);
+      expect(html).not.toContain("/src/");
+      expect(html).toMatch(/<script type="module" crossorigin src="\/assets\/[^"]+\.js"><\/script>/);
+      expect([...html.matchAll(/<img [^>]*src="\/assets\/[^"]+\.webp"/g)].length).toBeGreaterThanOrEqual(3);
+    });
+  });
+});
+
+// The page's own bundle, run against the page's own markup in jsdom: the ad's
+// utm_content must survive to the access request, and the CTA must switch
+// exactly as the main landing's does.
+describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
+  const markup = body(read(file));
+  let posted: unknown[] = [];
+
+  function stubFetch(config: object): void {
+    posted = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/config") return new Response(JSON.stringify(config), { status: 200 });
+        if (url === "/api/access-requests") {
+          posted.push(JSON.parse(String(init?.body)));
+          return new Response("{}", { status: 200 });
+        }
+        return new Response("{}", { status: 404 });
+      }),
+    );
+  }
+
+  async function load(config: object): Promise<HTMLAnchorElement[]> {
+    stubFetch(config);
+    document.documentElement.lang = "cs";
+    document.body.innerHTML = markup;
+    window.history.replaceState({}, "", `${path}?utm_source=facebook&utm_campaign=cs-test-1&utm_content=42`);
+    vi.resetModules();
+    await import("../landing/main");
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/config"));
+    await new Promise((r) => setTimeout(r, 0));
+    return ["cta-primary", "cta-primary-end"].map((id) => document.getElementById(id) as HTMLAnchorElement);
+  }
+
+  beforeEach(() => window.localStorage.clear());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+    document.body.style.overflow = "";
+    window.history.replaceState({}, "", "/");
+  });
+
+  it("closed registration: both CTAs stay anchors to the form, and the request carries the ad's utm_content", async () => {
+    const ctas = await load({ registration_enabled: false, demo_mode: true });
+    for (const cta of ctas) {
+      expect(cta.getAttribute("href")).toBe("#access");
+      expect(cta.textContent).toBe("Požádat o přístup");
+    }
+    (document.getElementById("access-email") as HTMLInputElement).value = "reader@example.com";
+    document.getElementById("access-form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await vi.waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({
+      email: "reader@example.com",
+      utm_source: "facebook",
+      utm_campaign: "cs-test-1",
+      utm_content: "42",
+    });
+  });
+
+  it("open registration: both CTAs become Začít and open the register dialog", async () => {
+    const ctas = await load({ registration_enabled: true, demo_mode: false });
+    const modal = document.getElementById("auth-modal")!;
+    for (const cta of ctas) {
+      expect(cta.textContent).toBe("Začít");
+      expect(cta.getAttribute("href")).toBe(
+        "/app?utm_source=facebook&utm_campaign=cs-test-1&utm_content=42",
+      );
+      modal.hidden = true;
+      cta.click();
+      expect(modal.hidden).toBe(false);
+      expect((document.getElementById("auth-register-form") as HTMLFormElement).hidden).toBe(false);
+    }
+    const { getStoredAttribution } = await import("../utils/attribution");
+    expect(getStoredAttribution().utm_content).toBe("42");
+  });
+});
