@@ -6,6 +6,7 @@ import { useLocaleStore, DEFAULT_LOCALE } from "../../store/useLocaleStore";
 import { PaywallModal } from "./PaywallModal";
 import { setMobileViewport } from "../../test/media";
 import ui from "../../theme/ui.module.css";
+import { pressAndRelease } from "../../test/pointer";
 
 const { startCheckout, reset, billingState, authState } = vi.hoisted(() => ({
   startCheckout: vi.fn(),
@@ -123,6 +124,30 @@ describe("PaywallModal", () => {
     await userEvent.click(screen.getByRole("button", { name: /maybe later/i }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(startCheckout).not.toHaveBeenCalled();
+  });
+
+  // A drag between the panel and the backdrop clicks their common ancestor, the
+  // backdrop. Closing on mousedown instead closed it on a press that only
+  // STARTED on the backdrop.
+  it.each([
+    ["starts and ends on the backdrop closes it", "backdrop", "backdrop", false],
+    ["starts in the panel and ends on the backdrop leaves it open", "panel", "backdrop", true],
+    ["starts on the backdrop and ends in the panel leaves it open", "backdrop", "panel", true],
+  ] as const)("a press that %s", (_, from, to, staysOpen) => {
+    render(<PaywallModal />);
+    firePaywall();
+    const at = { backdrop: screen.getByRole("dialog"), panel: screen.getByRole("heading", { name: /subscription required/i }) };
+    pressAndRelease(at[from], at[to]);
+    expect(screen.queryByRole("dialog") !== null).toBe(staysOpen);
+  });
+
+  it("ignores a backdrop click while checkout is pending", () => {
+    billingState.checkoutPending = true;
+    render(<PaywallModal />);
+    firePaywall();
+    const backdrop = screen.getByRole("dialog");
+    pressAndRelease(backdrop, backdrop);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("moves focus into the dialog on open (a11y)", () => {
