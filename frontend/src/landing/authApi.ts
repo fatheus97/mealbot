@@ -180,9 +180,13 @@ export async function landingRegister(
     throw new LandingAuthError(REGISTER_FAILED());
   }
   if (!resp.ok) {
+    // 403 = registration is closed (the endpoint is CSRF-exempt, so this is
+    // its only 403). The page ships open and stays open when /api/config
+    // fails, so this is reachable; "try again" would send them round again.
+    if (resp.status === 403) throw new LandingAuthError(landingCopy().authRegistrationClosed);
     // 422 = Pydantic rejected what they typed; echo the specific reason so
     // "must contain a digit" doesn't surface as a useless generic failure.
-    // 403 (registration closed) / 409 (duplicate) / 5xx stay neutral.
+    // 409 (duplicate) / 5xx stay neutral.
     if (resp.status === 422) {
       const specific = await resp
         .json()

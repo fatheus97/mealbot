@@ -278,10 +278,13 @@ describe("en/cs structural parity", () => {
       expect(alt(csHtml)).toMatch(/alergen/i);
     });
 
-    it("each page carries the ids applyRegistrationCopy rewrites", () => {
-      // Four blocks of prose state that sign-ups are closed. cta.ts swaps them
-      // once /api/config reports registration is open; without the ids it
-      // silently swaps nothing, and the page contradicts its own CTA.
+    it("each page ships open and carries the ids applyRegistrationCopy rewrites", () => {
+      // Four blocks of prose state that sign-ups are open. cta.ts swaps them
+      // to the closed wording when /api/config says registration is closed;
+      // without the ids it silently swaps nothing, and the page contradicts
+      // its own CTA.
+      expect(en).toContain('<a id="cta-primary" class="btn btn-primary" href="/app">Get started</a>');
+      expect(csHtml).toContain('<a id="cta-primary" class="btn btn-primary" href="/app">Začít</a>');
       for (const [name, html] of Object.entries({ en, cs: csHtml })) {
         for (const id of [
           "cta-note",

@@ -47,10 +47,11 @@ describe.each(PAGES)("ad landing $path (source)", ({ file, path }) => {
     expect(own).toBe(firstStyle(read("cs/index.html")));
   });
 
-  it("has the primary CTA at the top and once more at the end, both closed-state anchors", () => {
+  it("has the primary CTA at the top and once more at the end, both open-state links to /app", () => {
     for (const id of ["cta-primary", "cta-primary-end"]) {
-      expect(html).toMatch(new RegExp(`<a id="${id}" class="btn btn-primary btn-big" href="#access">Požádat o přístup</a>`));
+      expect(html).toMatch(new RegExp(`<a id="${id}" class="btn btn-primary btn-big" href="/app">Začít</a>`));
     }
+    expect(html).toMatch(/<h2 id="access-heading">Máte otázku, než začnete\?<\/h2>/);
     // The page has ONE call to action: no login, demo or other primary.
     expect(html.match(/class="btn btn-primary btn-big"/g)).toHaveLength(2);
     expect(html).not.toMatch(/id="cta-(login|demo)"/);
@@ -132,12 +133,17 @@ describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
   const markup = body(read(file));
   let posted: unknown[] = [];
 
-  function stubFetch(config: object): void {
+  /** `config` is the /api/config body, or how that call fails. */
+  function stubFetch(config: object | "network-error" | 503): void {
     posted = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init?: RequestInit) => {
-        if (url === "/api/config") return new Response(JSON.stringify(config), { status: 200 });
+        if (url === "/api/config") {
+          if (config === "network-error") throw new TypeError("Failed to fetch");
+          if (config === 503) return new Response("down", { status: 503 });
+          return new Response(JSON.stringify(config), { status: 200 });
+        }
         if (url === "/api/access-requests") {
           posted.push(JSON.parse(String(init?.body)));
           return new Response("{}", { status: 200 });
@@ -147,7 +153,7 @@ describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
     );
   }
 
-  async function load(config: object): Promise<HTMLAnchorElement[]> {
+  async function load(config: Parameters<typeof stubFetch>[0]): Promise<HTMLAnchorElement[]> {
     stubFetch(config);
     document.documentElement.lang = "cs";
     document.body.innerHTML = markup;
@@ -167,12 +173,20 @@ describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
     window.history.replaceState({}, "", "/");
   });
 
-  it("closed registration: both CTAs stay anchors to the form, and the request carries the ad's utm_content", async () => {
+  it("closed registration: both CTAs become anchors to the form, and the request carries the ad's utm_content", async () => {
     const ctas = await load({ registration_enabled: false, demo_mode: true });
+    const modal = document.getElementById("auth-modal")!;
     for (const cta of ctas) {
       expect(cta.getAttribute("href")).toBe("#access");
       expect(cta.textContent).toBe("Požádat o přístup");
+      // The anchor jump must happen: no register dialog that would 403.
+      const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+      cta.dispatchEvent(click);
+      expect(click.defaultPrevented).toBe(false);
+      expect(modal.hidden).toBe(true);
     }
+    expect(document.getElementById("access-heading")!.textContent).toBe("Soukromá alfa verze");
+    expect(document.getElementById("access-intro")!.textContent).toContain("ozveme se vám s pozvánkou");
     (document.getElementById("access-email") as HTMLInputElement).value = "reader@example.com";
     document.getElementById("access-form")!.dispatchEvent(new Event("submit", { cancelable: true }));
     await vi.waitFor(() => expect(posted).toHaveLength(1));
@@ -200,4 +214,25 @@ describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
     const { getStoredAttribution } = await import("../utils/attribution");
     expect(getStoredAttribution().utm_content).toBe("42");
   });
+
+  it.each(["network-error", 503] as const)(
+    "a failed /api/config (%s) keeps the open page: Začít opens the register dialog",
+    async (failure) => {
+      // The register endpoint enforces the flag on its own, so an unknown
+      // state shows the open page rather than turning signups away.
+      const ctas = await load(failure);
+      const modal = document.getElementById("auth-modal")!;
+      for (const cta of ctas) {
+        expect(cta.textContent).toBe("Začít");
+        expect(cta.getAttribute("href")).toBe(
+          "/app?utm_source=facebook&utm_campaign=cs-test-1&utm_content=42",
+        );
+        modal.hidden = true;
+        cta.click();
+        expect(modal.hidden).toBe(false);
+        expect((document.getElementById("auth-register-form") as HTMLFormElement).hidden).toBe(false);
+      }
+      expect(document.getElementById("access-heading")!.textContent).toBe("Máte otázku, než začnete?");
+    },
+  );
 });
