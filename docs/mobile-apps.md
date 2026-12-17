@@ -144,7 +144,8 @@ load, because review may test without a network.
 ## Build order after a go (one PR each)
 
 1. Store subscriptions in the paygate as a second source of entitlement, Apple first. Until this
-   lands, the shell must not show the Stripe paywall, or review fails on 3.1.1.
+   lands, the shell must not show the Stripe paywall, or review fails on 3.1.1. The step 2 PR
+   enforces that with a test (inside the shell the Stripe paywall is not rendered), not prose.
 2. iPhone shell ready for the store: icon and splash from the brand, offline screen, the Health
    write from the spike, privacy policy naming Apple Health and Apple as seller of in-app
    subscriptions.
@@ -153,5 +154,6 @@ load, because review may test without a network.
 5. Android: shell, Health Connect in Kotlin, Play Billing.
 6. Store listings and screenshots (made-up test accounts only), then submission.
 
-Running cost: 99 USD a year for Apple, 25 USD once for Google, and the store's cut of every
-subscription bought in the app.
+Running cost: 99 USD a year for Apple, 25 USD once for Google, the store's cut of every
+subscription bought in the app, and the fee for a P.O. box or virtual office if decision 4 picks
+one.
