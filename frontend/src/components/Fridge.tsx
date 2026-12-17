@@ -739,8 +739,10 @@ export function Fridge({
         {/* Not before the list has loaded: a save would replace the whole
             fridge with what was added, with no version to refuse it by. */}
         <div className={styles.actions}>
-          <button type="button" ref={scanButton} onClick={openScan} className={`${ui.primary} ${styles.scan}${tall}`}>
-            {t("fridge.scan")}
+          {/* The name stays the full label when a narrow row shows the short one. */}
+          <button type="button" ref={scanButton} onClick={openScan} aria-label={t("fridge.scan")} className={`${ui.primary} ${styles.scan}${tall}`}>
+            <span className={styles.scanFull}>{t("fridge.scan")}</span>
+            <span className={styles.scanShort}>{t("fridge.scanShort")}</span>
           </button>
           <button type="button" onClick={openAddModal} disabled={!serverFridge} className={`${ui.secondary}${tall}`}>
             {t("fridge.addIngredient")}
