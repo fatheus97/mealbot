@@ -30,7 +30,7 @@ import { EaterPicker } from "./EaterPicker";
 import { useEaterChoice } from "../hooks/useEaterChoice";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { Generating, type AskedRow } from "./Generating";
-import { useFocusAfterWait, usePendingFor } from "../hooks/useWait";
+import { useWaitScreen } from "../hooks/useWait";
 import { useI18n, useMealTypeLabel } from "../i18n";
 import { plannableNames } from "../utils/expiry";
 import type {
@@ -65,8 +65,7 @@ export function CookNowForm() {
   const { data: fridgeItems } = useFridge(userId);
   const generateMutation = useGenerateRecipe();
   const generateRef = useRef<HTMLButtonElement>(null);
-  useFocusAfterWait(generateMutation.isPending, generateRef);
-  const waiting = usePendingFor(generateMutation.isPending, generateMutation.submittedAt);
+  const wait = useWaitScreen(generateMutation, generateRef);
   const cookMutation = useCookRecipe();
   const favoriteRecipeMutation = useFavoriteRecipe();
   const removeFromCookbookMutation = useRemoveFromCookbook();
@@ -248,7 +247,7 @@ export function CookNowForm() {
   const favoritePending = favoriteRecipeMutation.isPending || removeFromCookbookMutation.isPending;
 
   // What was sent, read from the request itself rather than the form.
-  const sent = waiting ? generateMutation.variables : undefined;
+  const sent = wait.shown ? generateMutation.variables : undefined;
   const asked = (req: SingleRecipeRequest): AskedRow[] => {
     const diets = [
       ...(req.diet_types ?? []).map((d) => t(`diet.${d}` as const)),
@@ -416,12 +415,16 @@ export function CookNowForm() {
           explainer={t("generating.recipeExplainer")}
           rows={asked(sent)}
           note={t("generating.recipeNote")}
+          startedAt={generateMutation.submittedAt}
+          calls={1}
+          done={wait.done}
         />
       )}
 
-      {recipe && (
+      {recipe && !wait.done && (
         // The same article as a meal of the day (MealCard), so a recipe reads
-        // the same wherever it came from.
+        // the same wherever it came from. It waits while the wait's bar fills
+        // up (useWaitScreen).
         <article className={isMobile ? card.article : `${card.article} ${card.wide}`}>
           <p className={card.meta}>
             <span>{mealTypeLabel(recipe.meal_type, recipe.meal_type_label)}</span>

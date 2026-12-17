@@ -857,6 +857,37 @@ describe('MealPlanner', () => {
     }
   });
 
+  it('fills the bar when the plan lands, then shows the plan and gives Generate the focus back', async () => {
+    loginUser();
+    mockedAuthFetch.mockReset();
+    const planResponse = {
+      plan_id: 1,
+      days: [{ meals: [{ name: 'Porridge', meal_type: 'breakfast', ingredients: [{ name: 'oats', quantity_grams: 100 }], steps: ['Cook'] }] }],
+      shopping_list: [],
+    };
+    let answer: (res: Response) => void = () => {};
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url.startsWith('/plan?')) return new Promise<Response>((resolve) => { answer = resolve; });
+      return Promise.resolve(okEmpty());
+    });
+
+    render(<MealPlanner />, { wrapper: createWrapper() });
+    const generate = screen.getByRole('button', { name: /generate plan/i });
+    generate.focus();
+    fireEvent.click(generate);
+    const bar = await screen.findByRole('progressbar', { name: 'Making your meal plan' }, { timeout: 3000 });
+    const fill = bar.firstElementChild as HTMLElement;
+    expect(parseFloat(fill.style.width)).toBeLessThan(90);
+
+    answer({ ok: true, status: 200, json: () => Promise.resolve(planResponse) } as unknown as Response);
+    // Full first, the plan held back under it (useWaitScreen).
+    await waitFor(() => expect(fill.style.width).toBe('100%'));
+    expect(screen.getByText('Porridge')).not.toBeVisible();
+    await waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull());
+    expect(screen.getByText('Porridge')).toBeVisible();
+    await waitFor(() => expect(generate).toHaveFocus());
+  });
+
   it('answers a quick refusal on the form, without the wait screen', async () => {
     // A rate limit (POST /plan allows 3 a minute) or a paywall answers in one
     // round trip; the form must not collapse to the wait and jump back.

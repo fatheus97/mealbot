@@ -45,22 +45,54 @@
   color: var(--fg-muted);
 }
 
-/* A still mark on a track: nothing reports progress, so it never fills. */
+/* The fill follows the clock (useWaitFill) and glides between its ticks
+   (WAIT_TICK_MS). A soft band drifts side to side over the green part, so
+   the wait never looks stuck. */
 .track {
-  height: 4px;
-  border-radius: 2px;
+  height: 6px;
+  border-radius: 3px;
   overflow: hidden;
   background: var(--line);
   color: var(--fg);
 }
 
-.mark {
-  width: 34%;
+.fill {
   height: 100%;
-  margin-left: 24%;
-  border-radius: 2px;
-  background: var(--primary);
+  border-radius: 3px;
+  background-color: var(--primary);
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--on-primary) 35%, transparent),
+    transparent
+  );
+  background-size: 60% 100%;
+  background-repeat: no-repeat;
   color: var(--on-primary);
+  transition: width 500ms linear;
+  animation: sheen 2.8s ease-in-out infinite alternate;
+}
+
+/* The answer is in: the rest of the way, quickly (WAIT_DONE_HOLD_MS). */
+.done {
+  transition: width 300ms ease-out;
+}
+
+/* With a 60% band, -150% and 250% put it just off either end. */
+@keyframes sheen {
+  from {
+    background-position: -150% 0;
+  }
+  to {
+    background-position: 250% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fill {
+    animation: none;
+    background-image: none;
+  }
 }
 
 .card {

@@ -29,3 +29,63 @@ export function useFocusAfterWait(pending: boolean, button: RefObject<HTMLButton
     wasPending.current = pending;
   }, [pending, button]);
 }
+
+/** A typical model call, one plan day or one recipe. Prod's first model
+ *  answers a day in 4.3 s at the median (eval of 2026-11-26, 90 days), and a
+ *  6-day plan on prod took 23.9 s in all (2026-12-16 logs). */
+export const TYPICAL_CALL_MS = 4500;
+/** How often the bar moves on; its width glides for as long (the CSS). */
+export const WAIT_TICK_MS = 500;
+
+/** How full the wait's bar is, in percent, `elapsedMs` into a run that
+ *  typically takes `typicalMs`. A plan is one request that reports nothing
+ *  until it is done, so the bar follows the clock: 60 at the typical time,
+ *  then creeping toward 90. Only a finished run reaches 100. */
+export function waitFill(elapsedMs: number, typicalMs: number): number {
+  return 90 * (1 - 3 ** (-Math.max(0, elapsedMs) / typicalMs));
+}
+
+/** The bar of a run started at `startedAt` (Date.now()) that makes `calls`
+ *  model calls, ticking while it runs; 100 once `done`. Read off the clock,
+ *  so a wait remounted by a mode tab carries on where it was. */
+export function useWaitFill(startedAt: number, calls: number, done: boolean): number {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (done) return;
+    const id = window.setInterval(() => setNow(Date.now()), WAIT_TICK_MS);
+    return () => window.clearInterval(id);
+  }, [done]);
+  return done ? 100 : waitFill(now - startedAt, calls * TYPICAL_CALL_MS);
+}
+
+/** How long a finished wait stays up with its bar full, so the bar is seen to
+ *  complete before the result takes its place. */
+export const WAIT_DONE_HOLD_MS = 500;
+
+/** The wait screen of a generate mutation. It shows once the run has been
+ *  pending for WAIT_SCREEN_DELAY_MS. A run that succeeds keeps it up for
+ *  WAIT_DONE_HOLD_MS more with `done` set, so its bar fills; one that fails
+ *  or is reset drops it at once, back to the form and its error. The focus
+ *  goes back to `button` once the screen is gone (useFocusAfterWait). */
+export function useWaitScreen(
+  run: { isPending: boolean; isSuccess: boolean; submittedAt: number },
+  button: RefObject<HTMLButtonElement | null>,
+): { shown: boolean; done: boolean } {
+  const late = usePendingFor(run.isPending, run.submittedAt);
+  const [wasLate, setWasLate] = useState(late);
+  const [heldRun, setHeldRun] = useState<number | null>(null);
+  // Set while rendering, not in an effect: an effect would commit one frame
+  // without the screen and remount it, focus and all, for the hold.
+  if (late !== wasLate) {
+    setWasLate(late);
+    if (!late && run.isSuccess) setHeldRun(run.submittedAt);
+  }
+  useEffect(() => {
+    if (heldRun === null) return;
+    const id = window.setTimeout(() => setHeldRun(null), WAIT_DONE_HOLD_MS);
+    return () => window.clearTimeout(id);
+  }, [heldRun]);
+  const done = heldRun === run.submittedAt;
+  useFocusAfterWait(run.isPending || done, button);
+  return { shown: late || done, done };
+}
