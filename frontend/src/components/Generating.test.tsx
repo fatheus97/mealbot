@@ -70,12 +70,16 @@ describe('Generating', () => {
     }
   });
 
-  it('turns the sheen off for reduced motion, never the fill', () => {
+  it('draws the sheen only where motion is welcome, and moves the fill everywhere', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/components/Generating.module.css'), 'utf-8');
-    expect(css).toMatch(/\.fill \{[^}]*animation: sheen /);
-    const reduced = css.match(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
-    expect(reduced).toMatch(/\.fill \{\s*animation: none;\s*background-image: none;\s*\}/);
-    expect(reduced).not.toMatch(/width|transition/);
+    const motion = css.match(/@media \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
+    expect(motion).toMatch(/\.fill \{[^}]*animation: sheen /);
+    // Every band and every animation sits in that block, the dark band too.
+    expect(css.match(/animation:|background-image:/g)?.length).toBe(motion.match(/animation:|background-image:/g)?.length);
+    expect(motion).toMatch(/data-theme="dark"\]\) \.fill \{[^}]*background-image:/);
+    // The fill itself, outside it, glides with the clock for everyone.
+    const fill = css.match(/\n\.fill \{([^}]*)\}/)?.[1] ?? '';
+    expect(fill).toMatch(/transition: width /);
   });
 
   it('takes the focus from a hidden Generate button, never from a control in view', () => {
