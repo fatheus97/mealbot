@@ -129,7 +129,8 @@ load, because review may test without a network.
 1. Go or no go, after T42.
 2. Payment on iPhone.
    - A (recommended): Apple In-App Purchase at 15% through the Small Business Program. Apple
-     collects the VAT and handles refunds; our work is server side, App Store Server Notifications
+     collects the VAT (unconfirmed for every sales country; check before relying on it) and
+     handles refunds; our work is server side, App Store Server Notifications
      into the paygate, so a store subscription unlocks the same account as a Stripe one.
    - B: Stripe inside the app, EU only, at 10%. Five points cheaper, but it brings the disclosure
      sheet, the monthly reports to Apple, the 12-month lock, and still a third route for any
