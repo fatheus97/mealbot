@@ -15,7 +15,7 @@ import {
   forwardSearchOnAppLinks,
   loggedInRedirectTarget,
   paramForwardTarget,
-  primaryOpensRegister,
+  registrationClosed,
   LOGGED_IN_HINT_KEY,
   type PublicConfig,
 } from "./cta";
@@ -58,7 +58,7 @@ if (forwardTarget) {
     const login = document.getElementById("cta-login") as HTMLAnchorElement | null;
     const demo = document.getElementById("cta-demo") as HTMLAnchorElement | null;
 
-    forwardSearchOnAppLinks({ login, demo }, search);
+    forwardSearchOnAppLinks({ primaries, login, demo }, search);
 
     const modalEls = authModalElements(document);
     const modal = modalEls
@@ -73,6 +73,21 @@ if (forwardTarget) {
         e.preventDefault();
         modal.open("login");
       });
+    }
+
+    // The page ships open, so the primary CTA opens the register dialog from
+    // the first click, before /api/config answers. Once it answers closed,
+    // the CTA is the in-page #access anchor again and must NOT be hijacked
+    // into a dialog whose submit would 403.
+    let closed = false;
+    if (modal) {
+      for (const primary of primaries) {
+        primary.addEventListener("click", (e) => {
+          if (closed) return;
+          e.preventDefault();
+          modal.open("register");
+        });
+      }
     }
 
     if (demo) {
@@ -101,9 +116,10 @@ if (forwardTarget) {
     fetch("/api/config")
       .then((r) => (r.ok ? (r.json() as Promise<PublicConfig>) : null))
       .then((config) => {
-        applyConfig(config, { primaries, demo }, search);
+        closed = registrationClosed(config);
+        applyConfig(config, { primaries, demo });
         // The button alone is not the claim — four blocks of prose and the
-        // FAQPage JSON-LD also state that sign-ups are closed.
+        // FAQPage JSON-LD also state that sign-ups are open.
         applyRegistrationCopy(config, {
           note: document.getElementById("cta-note"),
           faqAnswer: document.getElementById("faq-availability"),
@@ -111,19 +127,8 @@ if (forwardTarget) {
           accessIntro: document.getElementById("access-intro"),
           faqSchema: document.getElementById("faq-schema") as HTMLScriptElement | null,
         });
-        // Only once registration is actually open does the primary CTA mean
-        // "sign up". While it's closed it stays the in-page #access anchor
-        // that scrolls to the request form — which must NOT be hijacked into
-        // a register dialog, since registering would 403.
-        if (modal && primaryOpensRegister(config)) {
-          for (const primary of primaries) {
-            primary.addEventListener("click", (e) => {
-              e.preventDefault();
-              modal.open("register");
-            });
-          }
-        }
       })
-      .catch(() => applyConfig(null, { primaries, demo }, search));
+      // A failed fetch keeps the open page (see registrationClosed in cta.ts).
+      .catch(() => applyConfig(null, { primaries, demo }));
   }
 }

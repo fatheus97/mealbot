@@ -228,6 +228,27 @@ describe("landing authApi", () => {
       );
     });
 
+    it("says plainly that sign-ups are closed on a 403, and points at the access form", async () => {
+      // The page ships open and stays open when /api/config fails, so a
+      // closed registration can reach this form. /users/register is
+      // CSRF-exempt, so its only 403 is the closed-registration guard; the
+      // generic "registration failed, try again" would send them round again.
+      const resp = { ok: false, status: 403, json: () => Promise.resolve({ detail: "closed" }) };
+      vi.mocked(fetch).mockResolvedValue(resp as unknown as Response);
+      await expect(landingRegister("u@example.com", "Longenough1", true)).rejects.toThrow(
+        "Sign-ups are closed at the moment. Leave your email in the access form at the end of this page and we'll get back to you.",
+      );
+
+      document.documentElement.setAttribute("lang", "cs");
+      try {
+        await expect(landingRegister("u@example.com", "Longenough1", true)).rejects.toThrow(
+          "Registrace je momentálně uzavřená. Nechte nám e-mail ve formuláři na konci stránky a ozveme se vám.",
+        );
+      } finally {
+        document.documentElement.removeAttribute("lang");
+      }
+    });
+
     it("tells the user the account EXISTS when only the follow-up login fails", async () => {
       // Getting this wrong sends them back to re-register into a 409.
       vi.mocked(fetch)

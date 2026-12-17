@@ -30,29 +30,31 @@ export function landingLocale(doc: Document = document): LandingLocale {
 }
 
 export interface LandingCopy {
-  /** cta.ts — the primary CTA once /api/config reports registration is open. */
-  ctaGetStarted: string;
+  /** cta.ts — the primary CTA once /api/config reports registration is closed. */
+  ctaRequestAccess: string;
   /** cta.ts — the demo button while a demo session is being minted. */
   ctaDemoStarting: string;
 
   /**
    * cta.ts — the four places the page states the ACCESS MODEL, replaced once
-   * /api/config reports registration is open.
+   * /api/config reports registration is closed.
    *
-   * The static HTML carries the closed wording ("private alpha", "leave your
-   * email and we'll get back to you with an invite"), which is both true today
-   * and the correct fail-safe: a visitor whose /api/config never resolves reads
-   * the more conservative claim, and is told to ask rather than wrongly told to
-   * sign up. Only the open variants live here, because only they are swapped in.
+   * The static HTML carries the open wording ("Get started", "10-day free
+   * trial"), because registration is open and a visitor should not watch the
+   * page flip from "request access" to "get started" on every load. A
+   * visitor whose /api/config never resolves keeps the open page: the
+   * register endpoint enforces the flag itself, and its 403 is worded by
+   * `authRegistrationClosed` below. Only the closed variants live here,
+   * because only they are swapped in.
    *
-   * Without these, flipping REGISTRATION_ENABLED leaves the primary CTA saying
-   * "Get started" on a page that still says four times over that sign-ups are
-   * closed — including in the FAQPage JSON-LD Google has indexed.
+   * Without these, turning REGISTRATION_ENABLED off would leave the CTA saying
+   * "Request access" on a page that still says four times over that sign-ups
+   * are open, including in the FAQPage JSON-LD Google has indexed.
    */
-  openCtaNote: string;
-  openFaqAvailability: string;
-  openAccessHeading: string;
-  openAccessIntro: string;
+  closedCtaNote: string;
+  closedFaqAvailability: string;
+  closedAccessHeading: string;
+  closedAccessIntro: string;
 
   /** authModal.ts — login mode. */
   authLoginTitle: string;
@@ -100,6 +102,8 @@ export interface LandingCopy {
    */
   authLoginFailed: string;
   authRegisterFailed: string;
+  /** authApi.ts — the register endpoint's 403: sign-ups are closed. */
+  authRegistrationClosed: string;
   authDemoFailed: string;
   authRegisteredNotSignedIn: string;
 
@@ -114,15 +118,15 @@ export interface LandingCopy {
 }
 
 const EN: LandingCopy = {
-  ctaGetStarted: 'Get started',
+  ctaRequestAccess: 'Request access',
   ctaDemoStarting: 'Starting…',
 
-  openCtaNote: '10-day free trial. Cancel any time.',
-  openFaqAvailability:
-    'Yes. Sign up above and start a 10-day free trial — no charge until it ends.',
-  openAccessHeading: 'Questions before you start?',
-  openAccessIntro:
-    "Sign-ups are open — use Get started above. If you'd rather ask something first, leave your email and we'll reply.",
+  closedCtaNote: 'Private alpha — see Access below.',
+  closedFaqAvailability:
+    'Mealbot is currently a private alpha. Request access below, or log in if you already have an account.',
+  closedAccessHeading: 'Private alpha',
+  closedAccessIntro:
+    "Mealbot isn't open to public sign-ups yet. Leave your email and we'll get back to you with an invite.",
 
   authLoginTitle: 'Log in',
   authLoginSubmit: 'Log in',
@@ -149,6 +153,8 @@ const EN: LandingCopy = {
   authLoginFailed: 'Login failed. Check your credentials.',
   authRegisterFailed:
     'Registration failed. Please try again or contact info@trymealbot.com.',
+  authRegistrationClosed:
+    "Sign-ups are closed at the moment. Leave your email in the access form at the end of this page and we'll get back to you.",
   authDemoFailed: 'Could not start the demo. Please try again.',
   authRegisteredNotSignedIn: 'Account created — please sign in to continue.',
 
@@ -163,15 +169,15 @@ const EN: LandingCopy = {
 };
 
 const CS: LandingCopy = {
-  ctaGetStarted: 'Začít',
+  ctaRequestAccess: 'Požádat o přístup',
   ctaDemoStarting: 'Spouštím…',
 
-  openCtaNote: '10denní zkušební verze zdarma. Zrušit můžete kdykoli.',
-  openFaqAvailability:
-    'Ano. Zaregistrujte se výše a začněte s 10denní zkušební verzí zdarma; platíte až po jejím skončení.',
-  openAccessHeading: 'Máte otázku, než začnete?',
-  openAccessIntro:
-    'Registrace je otevřená, použijte tlačítko Začít výše. Pokud se chcete nejdříve na něco zeptat, nechte nám e-mail a ozveme se.',
+  closedCtaNote: 'Soukromá alfa verze — viz Přístup níže.',
+  closedFaqAvailability:
+    'Mealbot je zatím v soukromé alfa verzi. Požádejte níže o přístup, nebo se přihlaste, pokud už účet máte.',
+  closedAccessHeading: 'Soukromá alfa verze',
+  closedAccessIntro:
+    'Mealbot zatím není otevřený veřejné registraci. Nechte nám e-mail a ozveme se vám s pozvánkou.',
 
   authLoginTitle: 'Přihlásit se',
   authLoginSubmit: 'Přihlásit se',
@@ -203,6 +209,8 @@ const CS: LandingCopy = {
   authLoginFailed: 'Přihlášení se nezdařilo. Zkontrolujte přihlašovací údaje.',
   authRegisterFailed:
     'Registrace se nezdařila. Zkuste to prosím znovu nebo napište na info@trymealbot.com.',
+  authRegistrationClosed:
+    'Registrace je momentálně uzavřená. Nechte nám e-mail ve formuláři na konci stránky a ozveme se vám.',
   authDemoFailed: 'Demo není dostupné. Zkuste to prosím znovu.',
   authRegisteredNotSignedIn: 'Účet byl vytvořen — pokračujte přihlášením.',
 

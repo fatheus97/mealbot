@@ -128,7 +128,7 @@
                 "name": "Je už dostupný?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Mealbot je zatím v soukromé alfa verzi. Požádejte níže o přístup, nebo se přihlaste, pokud už účet máte."
+                  "text": "Ano. Zaregistrujte se výše a začněte s 10denní zkušební verzí zdarma; platíte až po jejím skončení."
                 }
               }
             ]
@@ -674,22 +674,24 @@
 
         <div id="cta-box">
           <div id="cta-buttons">
-            <!-- While registration is closed this is an in-page anchor to the
-                 request form at the bottom (works with no JS — the browser
-                 handles the jump, and html{scroll-behavior} makes it smooth).
-                 The enhancement script rewrites it to "Get started" only once
-                 /api/config reports registration is actually open. -->
-            <a id="cta-primary" class="btn btn-primary" href="#access">Požádat o přístup</a>
+            <!-- Registration is open, so this is a real link to /app (works
+                 with no JS: the SPA has its own sign-up form there), and with
+                 JS it opens the register dialog below. Only when /api/config
+                 says registration is closed does cta.ts turn it into an
+                 in-page anchor to the request form at the bottom
+                 (html{scroll-behavior} makes that jump smooth). -->
+            <a id="cta-primary" class="btn btn-primary" href="/app">Začít</a>
             <a id="cta-login" class="btn btn-secondary" href="/app">Přihlásit se</a>
             <a id="cta-demo" class="btn btn-tertiary cta-reserved" href="/app">Vyzkoušet demo</a>
           </div>
         </div>
         <!-- This and the three other access-model claims below (the FAQ answer,
              the Access heading and its intro) are rewritten by
-             cta.ts applyRegistrationCopy once /api/config reports registration
-             is open. The wording here is the closed state, which is both true
-             today and the safe thing to show if that fetch never resolves. -->
-        <p id="cta-note" class="muted" style="font-size: 0.85rem;">Soukromá alfa verze — viz Přístup níže.</p>
+             cta.ts applyRegistrationCopy when /api/config reports registration
+             is closed. The wording here is the open state, which is true today
+             and stays up if that fetch never resolves: the register endpoint
+             enforces the flag itself, and the dialog words its 403. -->
+        <p id="cta-note" class="muted" style="font-size: 0.85rem;">10denní zkušební verze zdarma. Zrušit můžete kdykoli.</p>
       </section>
 
       <!-- THE DIFFERENTIATOR -->
@@ -859,17 +861,18 @@
         <details class="card">
           <summary>Je už dostupný?</summary>
           <div id="faq-availability" class="answer">
-            Mealbot je zatím v soukromé alfa verzi. Požádejte níže o přístup, nebo se přihlaste, pokud už
-            účet máte.
+            Ano. Zaregistrujte se výše a začněte s 10denní zkušební verzí zdarma; platíte až po jejím
+            skončení.
           </div>
         </details>
       </section>
 
       <!-- ACCESS -->
       <section id="access">
-        <h2 id="access-heading">Soukromá alfa verze</h2>
+        <h2 id="access-heading">Máte otázku, než začnete?</h2>
         <p id="access-intro">
-          Mealbot zatím není otevřený veřejné registraci. Nechte nám e-mail a ozveme se vám s pozvánkou.
+          Registrace je otevřená, použijte tlačítko Začít výše. Pokud se chcete nejdříve na něco zeptat,
+          nechte nám e-mail a ozveme se.
         </p>
 
         <!-- No JS: hide the form entirely. Without this it would native-submit
