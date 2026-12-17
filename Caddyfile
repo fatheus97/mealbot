@@ -28,6 +28,20 @@
 }
 
 {$DOMAIN:localhost} {
+	# HSTS is set HERE, not with the other security headers in
+	# frontend/nginx.conf: Caddy terminates TLS, so this one line covers every
+	# HTTPS response, the API's and Caddy's own errors (a 502 mid-swap) included.
+	# This block serves HTTPS only; Caddy's HTTP->HTTPS redirect is a separate
+	# server, so plain HTTP never carries the header.
+	#
+	# includeSubDomains: checked 2026-12-17 on 8.8.8.8 and 1.1.1.1, no
+	# subdomain has an A, AAAA or CNAME record (only MX/TXT for mail: send.,
+	# _dmarc., *._domainkey.), no wildcard, and CT logs name no other host. A web
+	# subdomain added later (an email click-tracking CNAME, say) MUST serve
+	# HTTPS, or browsers that saw this header refuse it for up to a year.
+	# No `preload`: getting off the browsers' preload list takes months.
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
 	handle /api/* {
 		reverse_proxy backend:8000 {
 			import ride_out_restarts

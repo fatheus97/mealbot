@@ -323,13 +323,75 @@ jobs:
         # app half, this checks the real production config.
         run: python3 .github/scripts/check-lang-routing.py http://localhost:8080
 
-      - name: Dump nginx logs on failure
-        if: failure()
-        run: docker logs frontend-headers-test
+      - name: Caddy sends HSTS once on every HTTPS response, never on HTTP
+        # HSTS is set in the Caddyfile (the TLS edge), not in nginx, so this
+        # puts the prod Caddy image and Caddyfile in front of the nginx
+        # container above. `/` is proxied to nginx. `/health` has no backend
+        # here, so Caddy answers it with its own 502, which an nginx header
+        # could never reach. Exactly one copy: a second would mean nginx sends
+        # it too. The HTTP request must get Caddy's redirect, or "no header
+        # there" would pass with nothing listening.
+        run: |
+          set -u
+          image="$(awk '$1=="image:" && $2 ~ /^caddy:/ {print $2}' docker-compose.prod.yml)"
+          echo "caddy image: ${image}"
+          docker network create hsts-test
+          docker network connect --alias frontend hsts-test frontend-headers-test
+          docker run -d --name caddy-headers-test --network hsts-test \
+            -e DOMAIN=localhost -p 8443:443 -p 8081:80 \
+            -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" "$image"
+          ready=0
+          for i in $(seq 1 30); do
+            curl -sk --connect-timeout 2 --max-time 5 -o /dev/null https://localhost:8443/ && { ready=1; break; }
+            sleep 1
+          done
+          if [ "$ready" != "1" ]; then
+            echo "::error::Caddy never answered on https://localhost:8443/"
+            exit 1
+          fi
+          expected="max-age=31536000; includeSubDomains"
+          failed=0
+          for pair in "/ 200" "/health 502"; do
+            route="${pair% *}"; want="${pair#* }"
+            # No --connect-timeout: with one, curl 8.7 gave up on /health
+            # (exit 28) while Caddy was still failing its upstream lookup,
+            # before the 502 arrived.
+            headers="$(curl -sk -D - -o /dev/null --max-time 10 "https://localhost:8443${route}" | tr -d '\r')"
+            echo "--- https ${route} ---"; echo "$headers"
+            status="$(awk 'NR==1{print $2}' <<<"$headers")"
+            hsts="$(awk -F': ' 'tolower($1)=="strict-transport-security"{print $2}' <<<"$headers")"
+            if [ "$status" != "$want" ]; then
+              echo "::error::https ${route} answered '${status}', expected ${want}"
+              failed=1
+            fi
+            if [ "$hsts" != "$expected" ]; then
+              echo "::error::https ${route} must send Strict-Transport-Security once as '${expected}', got '${hsts}'"
+              failed=1
+            fi
+          done
+          headers="$(curl -s -D - -o /dev/null --connect-timeout 2 --max-time 5 http://localhost:8081/ | tr -d '\r')"
+          echo "--- http / ---"; echo "$headers"
+          if ! awk 'NR==1{exit !($2 ~ /^30[178]$/)}' <<<"$headers"; then
+            echo "::error::plain HTTP did not get Caddy's redirect to HTTPS"
+            failed=1
+          fi
+          if grep -qi '^strict-transport-security:' <<<"$headers"; then
+            echo "::error::plain HTTP must not send Strict-Transport-Security"
+            failed=1
+          fi
+          exit "$failed"
 
-      - name: Clean up container
+      - name: Dump nginx and Caddy logs on failure
+        if: failure()
+        run: |
+          docker logs frontend-headers-test
+          docker logs caddy-headers-test || true
+
+      - name: Clean up containers
         if: always()
-        run: docker rm -f frontend-headers-test
+        run: |
+          docker rm -f frontend-headers-test caddy-headers-test || true
+          docker network rm hsts-test || true
 
   # Consent is recorded against app.core.legal.TERMS_VERSION. If a legal page is
   # edited and that constant is not, every consent stored afterwards is filed
