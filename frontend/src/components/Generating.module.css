@@ -57,13 +57,14 @@
 }
 
 .fill {
+  --glint: var(--on-primary);
   height: 100%;
   border-radius: 3px;
   background-color: var(--primary);
   background-image: linear-gradient(
     90deg,
     transparent,
-    color-mix(in srgb, var(--on-primary) 35%, transparent),
+    color-mix(in srgb, var(--glint) 40%, transparent),
     transparent
   );
   background-size: 60% 100%;
@@ -71,6 +72,12 @@
   color: var(--on-primary);
   transition: width 500ms linear;
   animation: sheen 2.8s ease-in-out infinite alternate;
+}
+
+/* In the dark scheme the ink on green is near black, which would make the
+   band a shadow; there it takes the light text colour instead. */
+:global(:root[data-theme="dark"]) .fill {
+  --glint: var(--fg);
 }
 
 /* The answer is in: the rest of the way, quickly (WAIT_DONE_HOLD_MS). */
