@@ -79,17 +79,13 @@ describe("landing body copy (built dist/index.html)", () => {
       }
     });
 
-    it("never renders a live Sign up CTA that would 403 while registration is closed", () => {
-      expect(body.toLowerCase()).not.toMatch(/>\s*sign up\s*</);
-    });
-
-    it("has the CTA baseline: mailto Request access + Log in to /app, in a reserved container", () => {
+    it("has the CTA baseline: Get started + Log in to /app, in a reserved container", () => {
       expect(body).toContain('id="cta-box"');
-      expect(body).toContain('id="cta-primary"');
-      // While registration is closed the primary CTA scrolls to the request
-      // form rather than opening a mail client — and it must be a real
-      // in-page anchor so it works with JS disabled.
-      expect(body).toMatch(/id="cta-primary"[^>]*href="#access"/);
+      // Registration is open, so the static page says so: a real link to /app
+      // (works with JS disabled) that cta.ts turns into the #access anchor
+      // only when /api/config says registration is closed.
+      expect(body).toMatch(/<a id="cta-primary" class="btn btn-primary" href="\/app">Get started<\/a>/);
+      expect(body).toMatch(/<h2 id="access-heading">Questions before you start\?<\/h2>/);
       expect(body).toContain('id="access-form"');
       expect(body).toContain('id="cta-login"');
       expect(body).toMatch(/id="cta-login"[^>]*href="\/app"/);

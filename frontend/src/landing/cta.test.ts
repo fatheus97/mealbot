@@ -6,6 +6,7 @@ import {
   forwardSearchOnAppLinks,
   loggedInRedirectTarget,
   paramForwardTarget,
+  registrationClosed,
   type PublicConfig,
   type RegistrationCopyElements,
 } from "./cta";
@@ -73,22 +74,41 @@ describe("loggedInRedirectTarget", () => {
 });
 
 describe("forwardSearchOnAppLinks", () => {
-  it("threads the current query string onto both the login and demo links", () => {
+  it("threads the current query string onto the primary, login and demo links", () => {
+    const primary = link();
+    const end = link();
     const login = link();
     const demo = link();
-    forwardSearchOnAppLinks({ login, demo }, "?utm_source=google");
-    expect(login.getAttribute("href")).toBe("/app?utm_source=google");
-    expect(demo.getAttribute("href")).toBe("/app?utm_source=google");
+    forwardSearchOnAppLinks({ primaries: [primary, end], login, demo }, "?utm_source=google");
+    for (const a of [primary, end, login, demo]) {
+      expect(a.getAttribute("href")).toBe("/app?utm_source=google");
+    }
   });
 
   it("tolerates a missing element (defensive — getElementById can return null)", () => {
-    expect(() => forwardSearchOnAppLinks({ login: null, demo: null }, "")).not.toThrow();
+    expect(() =>
+      forwardSearchOnAppLinks({ primaries: [], login: null, demo: null }, ""),
+    ).not.toThrow();
   });
 
   it("still sets /app (no query string) for a plain visit", () => {
     const login = link();
-    forwardSearchOnAppLinks({ login, demo: null }, "");
+    forwardSearchOnAppLinks({ primaries: [], login, demo: null }, "");
     expect(login.getAttribute("href")).toBe("/app");
+  });
+});
+
+describe("registrationClosed", () => {
+  // Only the server saying so closes the page. Anything else keeps the open
+  // baseline, because /users/register enforces the flag itself (403) and the
+  // register form words that answer (authApi.ts).
+  it.each([
+    ["an explicit false", { registration_enabled: false }, true],
+    ["an explicit true", { registration_enabled: true }, false],
+    ["a response without the flag", {}, false],
+    ["a pending or failed fetch", null, false],
+  ] as const)("%s -> %s", (_label, config, closed) => {
+    expect(registrationClosed(config)).toBe(closed);
   });
 });
 
@@ -104,7 +124,7 @@ describe("applyConfig", () => {
     annual_billing_available: true,
   };
   const DEMO_ON: PublicConfig = {
-    registration_enabled: false,
+    registration_enabled: true,
     demo_mode: true,
     annual_billing_available: true,
   };
@@ -113,54 +133,63 @@ describe("applyConfig", () => {
   let demo: HTMLAnchorElement;
 
   beforeEach(() => {
+    document.documentElement.setAttribute("lang", "en");
+    // The static baseline: registration open, the CTA a real link to /app.
     primary = link();
-    primary.textContent = "Request access";
-    primary.href = "mailto:info@trymealbot.com";
+    primary.textContent = "Get started";
+    primary.href = "/app?utm_source=google";
     demo = link();
     demo.classList.add("cta-reserved");
   });
 
-  it("config null (pending or failed fetch) leaves the baseline untouched — no flash", () => {
-    applyConfig(null, { primaries: [primary], demo }, "");
-    expect(primary.textContent).toBe("Request access");
-    expect(primary.getAttribute("href")).toBe("mailto:info@trymealbot.com");
+  it("config null (pending or failed fetch) leaves the open baseline untouched", () => {
+    applyConfig(null, { primaries: [primary], demo });
+    expect(primary.textContent).toBe("Get started");
+    expect(primary.getAttribute("href")).toBe("/app?utm_source=google");
     expect(demo.classList.contains("cta-reserved")).toBe(true);
   });
 
-  it("registration_enabled === false leaves the mailto baseline as-is", () => {
-    applyConfig(CLOSED, { primaries: [primary], demo }, "");
-    expect(primary.textContent).toBe("Request access");
-    expect(primary.getAttribute("href")).toBe("mailto:info@trymealbot.com");
-  });
-
-  it("registration_enabled === true swaps the primary CTA to Get started -> /app", () => {
-    applyConfig(OPEN, { primaries: [primary], demo }, "?utm_source=google");
+  it("registration_enabled === true leaves the open baseline as-is", () => {
+    applyConfig(OPEN, { primaries: [primary], demo });
     expect(primary.textContent).toBe("Get started");
     expect(primary.getAttribute("href")).toBe("/app?utm_source=google");
   });
 
+  it("registration_enabled === false swaps the primary CTA to Request access -> #access", () => {
+    applyConfig(CLOSED, { primaries: [primary], demo });
+    expect(primary.textContent).toBe("Request access");
+    expect(primary.getAttribute("href")).toBe("#access");
+  });
+
+  it("uses the Czech label on the Czech page", () => {
+    document.documentElement.setAttribute("lang", "cs");
+    applyConfig(CLOSED, { primaries: [primary], demo });
+    expect(primary.textContent).toBe("Požádat o přístup");
+  });
+
   it("demo_mode === true reveals the Try the demo button (drops the reserved class, never removed from the flow)", () => {
-    applyConfig(DEMO_ON, { primaries: [primary], demo }, "");
+    applyConfig(DEMO_ON, { primaries: [primary], demo });
     expect(demo.classList.contains("cta-reserved")).toBe(false);
   });
 
   it("demo_mode === false keeps the Try the demo button reserved (present, invisible)", () => {
-    applyConfig(CLOSED, { primaries: [primary], demo }, "");
+    applyConfig(CLOSED, { primaries: [primary], demo });
     expect(demo.classList.contains("cta-reserved")).toBe(true);
   });
 
   it("swaps every primary CTA, so an ad landing's repeat at the end says the same", () => {
     const end = link();
-    end.textContent = "Request access";
-    applyConfig(OPEN, { primaries: [primary, end], demo }, "?utm_content=42");
+    end.textContent = "Get started";
+    end.href = "/app?utm_content=42";
+    applyConfig(CLOSED, { primaries: [primary, end], demo });
     for (const cta of [primary, end]) {
-      expect(cta.textContent).toBe("Get started");
-      expect(cta.getAttribute("href")).toBe("/app?utm_content=42");
+      expect(cta.textContent).toBe("Request access");
+      expect(cta.getAttribute("href")).toBe("#access");
     }
   });
 
   it("tolerates missing elements (defensive)", () => {
-    expect(() => applyConfig(OPEN, { primaries: [], demo: null }, "")).not.toThrow();
+    expect(() => applyConfig(CLOSED, { primaries: [], demo: null })).not.toThrow();
   });
 });
 
@@ -225,6 +254,9 @@ describe("createDemoHandler", () => {
 });
 
 describe("applyRegistrationCopy", () => {
+  // The static wording every page ships: registration open.
+  const OPEN_ANSWER =
+    "Yes. Sign up above and start a 10-day free trial — no charge until it ends.";
   const CLOSED_ANSWER =
     "Mealbot is currently a private alpha. Request access below, or log in if you already have an account.";
 
@@ -237,23 +269,23 @@ describe("applyRegistrationCopy", () => {
     els: RegistrationCopyElements;
   }
 
-  function fixture(answerInMarkup = CLOSED_ANSWER): Fixture {
+  function fixture(answerInMarkup = OPEN_ANSWER): Fixture {
     const note = document.createElement("p");
-    note.textContent = "Private alpha — see Access below.";
+    note.textContent = "10-day free trial. Cancel any time.";
 
     const faqAnswer = document.createElement("div");
     // Wrapped across lines exactly as the markup wraps it, so the test also
     // covers the whitespace normalization the JSON-LD match depends on.
     faqAnswer.textContent = `\n            ${answerInMarkup.replace(
-      "or log in",
-      "or log in\n            ",
+      "start a",
+      "start a\n            ",
     )}\n          `;
 
     const accessHeading = document.createElement("h2");
-    accessHeading.textContent = "Private alpha";
+    accessHeading.textContent = "Questions before you start?";
 
     const accessIntro = document.createElement("p");
-    accessIntro.textContent = "Mealbot isn't open to public sign-ups yet.";
+    accessIntro.textContent = "Sign-ups are open — use Get started above.";
 
     const faqSchema = document.createElement("script");
     faqSchema.type = "application/ld+json";
@@ -272,7 +304,7 @@ describe("applyRegistrationCopy", () => {
             {
               "@type": "Question",
               name: "Is it available now?",
-              acceptedAnswer: { "@type": "Answer", text: CLOSED_ANSWER },
+              acceptedAnswer: { "@type": "Answer", text: OPEN_ANSWER },
             },
           ],
         },
@@ -301,55 +333,60 @@ describe("applyRegistrationCopy", () => {
     document.documentElement.setAttribute("lang", "en");
   });
 
-  it("rewrites all four access-model claims once registration is open", () => {
+  it("rewrites all four access-model claims once the server says registration is closed", () => {
     const f = fixture();
-    applyRegistrationCopy({ registration_enabled: true }, f.els);
+    applyRegistrationCopy({ registration_enabled: false }, f.els);
 
-    expect(f.note.textContent).toBe("10-day free trial. Cancel any time.");
-    expect(f.faqAnswer.textContent).toContain("Sign up above");
-    expect(f.accessHeading.textContent).toBe("Questions before you start?");
-    expect(f.accessIntro.textContent).toContain("Sign-ups are open");
+    expect(f.note.textContent).toBe("Private alpha — see Access below.");
+    expect(f.faqAnswer.textContent).toBe(CLOSED_ANSWER);
+    expect(f.accessHeading.textContent).toBe("Private alpha");
+    expect(f.accessIntro.textContent).toBe(
+      "Mealbot isn't open to public sign-ups yet. Leave your email and we'll get back to you with an invite.",
+    );
 
     for (const el of [f.note, f.faqAnswer, f.accessHeading, f.accessIntro]) {
-      expect(el.textContent).not.toMatch(/private alpha/i);
+      expect(el.textContent).not.toMatch(/sign up above|sign-ups are open|free trial/i);
     }
   });
 
   it("rewrites the matching FAQPage answer and leaves the others alone", () => {
     const f = fixture();
-    applyRegistrationCopy({ registration_enabled: true }, f.els);
+    applyRegistrationCopy({ registration_enabled: false }, f.els);
 
     const answers = schemaAnswers(f.faqSchema);
     expect(answers[0]).toBe("€4.99 per month.");
-    expect(answers[1]).not.toMatch(/private alpha/i);
+    expect(answers[1]).toBe(CLOSED_ANSWER);
     expect(answers[1]).toBe(f.faqAnswer.textContent);
   });
 
-  it("leaves everything alone while registration is closed", () => {
+  it("leaves everything alone while registration is open", () => {
     const f = fixture();
-    applyRegistrationCopy({ registration_enabled: false }, f.els);
+    applyRegistrationCopy({ registration_enabled: true }, f.els);
 
-    expect(f.note.textContent).toContain("Private alpha");
-    expect(f.accessHeading.textContent).toBe("Private alpha");
-    expect(schemaAnswers(f.faqSchema)[1]).toBe(CLOSED_ANSWER);
+    expect(f.note.textContent).toBe("10-day free trial. Cancel any time.");
+    expect(f.accessHeading.textContent).toBe("Questions before you start?");
+    expect(schemaAnswers(f.faqSchema)[1]).toBe(OPEN_ANSWER);
   });
 
   it("leaves everything alone when the config never resolved", () => {
-    // Same fail-safe as applyConfig: an unreachable /api/config must not be
-    // read as "registration is open" and invite people to sign up into a 403.
+    // A failed /api/config keeps the open page: the register endpoint enforces
+    // the flag itself, and its 403 is worded on the register form.
     const f = fixture();
     applyRegistrationCopy(null, f.els);
-    expect(f.accessHeading.textContent).toBe("Private alpha");
-    expect(schemaAnswers(f.faqSchema)[1]).toBe(CLOSED_ANSWER);
+    expect(f.accessHeading.textContent).toBe("Questions before you start?");
+    expect(schemaAnswers(f.faqSchema)[1]).toBe(OPEN_ANSWER);
   });
 
   it("uses the Czech table on the Czech page", () => {
     document.documentElement.setAttribute("lang", "cs");
     const f = fixture();
-    applyRegistrationCopy({ registration_enabled: true }, f.els);
+    applyRegistrationCopy({ registration_enabled: false }, f.els);
 
-    expect(f.accessHeading.textContent).toBe("Máte otázku, než začnete?");
-    expect(f.note.textContent).toContain("zkušební verze zdarma");
+    expect(f.accessHeading.textContent).toBe("Soukromá alfa verze");
+    expect(f.note.textContent).toBe("Soukromá alfa verze — viz Přístup níže.");
+    expect(f.accessIntro.textContent).toBe(
+      "Mealbot zatím není otevřený veřejné registraci. Nechte nám e-mail a ozveme se vám s pozvánkou.",
+    );
   });
 
   it("leaves the JSON-LD untouched when it has drifted from the visible answer", () => {
@@ -357,17 +394,17 @@ describe("applyRegistrationCopy", () => {
     // have diverged, replacing the wrong entry is worse than replacing none —
     // so a miss is a no-op, and landingCs.test.ts fails the build if they ever
     // do diverge in the shipped HTML.
-    const f = fixture("Mealbot is currently invite-only. Ask below.");
-    applyRegistrationCopy({ registration_enabled: true }, f.els);
+    const f = fixture("Yes. Sign up whenever you like.");
+    applyRegistrationCopy({ registration_enabled: false }, f.els);
 
-    expect(schemaAnswers(f.faqSchema)[1]).toBe(CLOSED_ANSWER);
-    expect(f.faqAnswer.textContent).toContain("Sign up above");
+    expect(schemaAnswers(f.faqSchema)[1]).toBe(OPEN_ANSWER);
+    expect(f.faqAnswer.textContent).toBe(CLOSED_ANSWER);
   });
 
   it("survives a page that is missing every element", () => {
     expect(() =>
       applyRegistrationCopy(
-        { registration_enabled: true },
+        { registration_enabled: false },
         { note: null, faqAnswer: null, accessHeading: null, accessIntro: null, faqSchema: null },
       ),
     ).not.toThrow();
@@ -376,7 +413,7 @@ describe("applyRegistrationCopy", () => {
   it("survives a JSON-LD block that is not valid JSON", () => {
     const f = fixture();
     f.faqSchema.textContent = "{ not json";
-    expect(() => applyRegistrationCopy({ registration_enabled: true }, f.els)).not.toThrow();
+    expect(() => applyRegistrationCopy({ registration_enabled: false }, f.els)).not.toThrow();
     expect(f.faqSchema.textContent).toBe("{ not json");
   });
 });

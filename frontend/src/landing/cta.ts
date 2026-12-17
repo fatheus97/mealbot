@@ -1,13 +1,15 @@
 import { landingCopy } from "./copy";
 
 // Registration-aware CTA enhancement for the static marketing landing (`/`).
-// Progressively enhances a safe static baseline — never the other way around:
-// the HTML already renders a working "Request access" (an in-page #access
-// anchor to the request form, with a noscript mailto fallback) + "Log in"
-// CTA with no JS at all, and this module only ever mutates it IN PLACE once
-// `GET /api/config` resolves. A fetch failure or a slow network leaves the
-// baseline exactly as authored (fail-safe), mirroring AuthContext's own
-// fail-to-false pattern for the same flags.
+// Progressively enhances a static baseline — never the other way around: the
+// HTML already renders the OPEN page, a working "Get started" (a real link to
+// /app, where the SPA has its own sign-up form) + "Log in" CTA with no JS at
+// all, and this module only ever mutates it IN PLACE once `GET /api/config`
+// resolves and says registration is closed. A fetch failure or a slow network
+// leaves the open baseline exactly as authored: the register endpoint
+// enforces the flag itself (403), and authApi.ts words that answer. The page
+// ships open because registration is open; a closed baseline made every
+// visitor watch "Request access" turn into "Get started" on load.
 //
 // Pure logic lives here so it's testable without a real DOM; main.ts (the
 // Vite entry) does the getElementById wiring and calls into these.
@@ -75,9 +77,14 @@ export function loggedInRedirectTarget(
  * reaches the SPA) isn't silently dropped by the `/` -> `/app` hop.
  */
 export function forwardSearchOnAppLinks(
-  els: { login: HTMLAnchorElement | null; demo: HTMLAnchorElement | null },
+  els: {
+    primaries: readonly HTMLAnchorElement[];
+    login: HTMLAnchorElement | null;
+    demo: HTMLAnchorElement | null;
+  },
   search: string,
 ): void {
+  for (const primary of els.primaries) primary.href = `/app${search}`;
   if (els.login) els.login.href = `/app${search}`;
   if (els.demo) els.demo.href = `/app${search}`;
 }
@@ -87,9 +94,22 @@ export function forwardSearchOnAppLinks(
 const RESERVED_CLASS = "cta-reserved";
 
 /**
- * Apply the fetched config to the CTA. `config === null` (fetch pending or
- * failed) is a deliberate no-op — the static baseline stays exactly as
- * authored, so there is never a flash between "unknown" and "closed" states.
+ * True only when /api/config explicitly says registration is closed. A
+ * pending or failed fetch, or a response without the flag, keeps the open
+ * page: /users/register enforces the flag on its own, so the worst an unknown
+ * state costs is one visitor reading the 403 sentence on the register form,
+ * where treating it as closed would turn every visitor of a flaky moment away
+ * from an open registration.
+ */
+export function registrationClosed(config: PublicConfig | null): boolean {
+  return config?.registration_enabled === false;
+}
+
+/**
+ * Apply the fetched config to the CTA. Only a closed registration changes the
+ * primary: it becomes the in-page #access anchor to the request form. Every
+ * other answer, `null` (fetch pending or failed) included, leaves the open
+ * baseline exactly as authored.
  * Only ever mutates the BUTTONS (text/href/the reserved class) — never the
  * #cta-box container itself, and never removes/adds a button to the flow —
  * so this can never shift layout (CLS). Revealing the demo button flips
@@ -103,24 +123,17 @@ const RESERVED_CLASS = "cta-reserved";
 export function applyConfig(
   config: PublicConfig | null,
   els: { primaries: readonly HTMLAnchorElement[]; demo: HTMLAnchorElement | null },
-  search: string,
 ): void {
   if (config === null) return;
-  if (config.registration_enabled === true) {
+  if (registrationClosed(config)) {
     for (const primary of els.primaries) {
-      primary.textContent = landingCopy().ctaGetStarted;
-      primary.href = `/app${search}`;
+      primary.textContent = landingCopy().ctaRequestAccess;
+      primary.href = "#access";
     }
   }
   if (config.demo_mode === true && els.demo) {
     els.demo.classList.remove(RESERVED_CLASS);
   }
-}
-
-/** True once /api/config says registration is open — the primary CTA then
- *  means "create an account" rather than "jump to the request-access form". */
-export function primaryOpensRegister(config: PublicConfig | null): boolean {
-  return config?.registration_enabled === true;
 }
 
 /** Collapse HTML source whitespace so an answer wrapped across three lines in
@@ -139,11 +152,11 @@ function normalizeText(value: string): string {
  * comment says the JSON-LD "mirrors the on-page FAQ verbatim", and
  * `landingHead.test.ts` now fails if they diverge — so the text IS the key.
  *
- * A parse failure or a miss leaves the block untouched, which is the same
- * fail-safe direction as the rest of this module: the structured data keeps
- * the (currently true) closed-registration answer.
+ * A parse failure or a miss leaves the block untouched: the structured data
+ * keeps the answer it shipped with, which is never worse than replacing the
+ * wrong entry.
  */
-function rewriteFaqAnswer(script: HTMLScriptElement, closed: string, open: string): void {
+function rewriteFaqAnswer(script: HTMLScriptElement, from: string, to: string): void {
   let data: unknown;
   try {
     data = JSON.parse(script.textContent ?? "") as unknown;
@@ -159,8 +172,8 @@ function rewriteFaqAnswer(script: HTMLScriptElement, closed: string, open: strin
     }
     if (typeof node !== "object" || node === null) return;
     const record = node as Record<string, unknown>;
-    if (typeof record.text === "string" && normalizeText(record.text) === closed) {
-      record.text = open;
+    if (typeof record.text === "string" && normalizeText(record.text) === from) {
+      record.text = to;
       replaced = true;
       return;
     }
@@ -184,10 +197,10 @@ export interface RegistrationCopyElements {
 
 /**
  * Bring the rest of the page in line with the primary CTA once registration is
- * open. `applyConfig` above rewrites the BUTTON; without this, the button said
- * "Get started" on a page that still said "private alpha" in four other places
- * — the hero note, the visible FAQ answer, the Access heading and its intro —
- * one of which is mirrored into the FAQPage JSON-LD that Google has indexed.
+ * closed. `applyConfig` above rewrites the BUTTON; without this, the button
+ * would say "Request access" on a page that still says "sign up above" in four
+ * other places — the hero note, the visible FAQ answer, the Access heading and
+ * its intro — one of which is mirrored into the FAQPage JSON-LD.
  *
  * Deliberately a separate function from `applyConfig`, whose contract is that
  * it "only ever mutates the BUTTONS … so this can never shift layout". These
@@ -195,26 +208,26 @@ export interface RegistrationCopyElements {
  * are still CLS-safe by construction: every swap is text-for-text inside an
  * element that already exists, nothing is hidden, added or removed, and the
  * replacement sentences are of comparable length. Nothing is swapped while
- * registration is closed — including on a failed or pending fetch, where the
- * static (closed) wording is both correct today and the safer thing to show.
+ * registration is open, nor on a failed or pending fetch (see
+ * `registrationClosed`).
  */
 export function applyRegistrationCopy(
   config: PublicConfig | null,
   els: RegistrationCopyElements,
 ): void {
-  if (config?.registration_enabled !== true) return;
+  if (!registrationClosed(config)) return;
   const copy = landingCopy();
 
-  // Read the closed answer BEFORE overwriting it — it is the key the JSON-LD
+  // Read the open answer BEFORE overwriting it — it is the key the JSON-LD
   // block is matched on.
-  const closedAnswer = normalizeText(els.faqAnswer?.textContent ?? "");
+  const openAnswer = normalizeText(els.faqAnswer?.textContent ?? "");
 
-  if (els.note) els.note.textContent = copy.openCtaNote;
-  if (els.faqAnswer) els.faqAnswer.textContent = copy.openFaqAvailability;
-  if (els.accessHeading) els.accessHeading.textContent = copy.openAccessHeading;
-  if (els.accessIntro) els.accessIntro.textContent = copy.openAccessIntro;
-  if (els.faqSchema && closedAnswer) {
-    rewriteFaqAnswer(els.faqSchema, closedAnswer, copy.openFaqAvailability);
+  if (els.note) els.note.textContent = copy.closedCtaNote;
+  if (els.faqAnswer) els.faqAnswer.textContent = copy.closedFaqAvailability;
+  if (els.accessHeading) els.accessHeading.textContent = copy.closedAccessHeading;
+  if (els.accessIntro) els.accessIntro.textContent = copy.closedAccessIntro;
+  if (els.faqSchema && openAnswer) {
+    rewriteFaqAnswer(els.faqSchema, openAnswer, copy.closedFaqAvailability);
   }
 }
 

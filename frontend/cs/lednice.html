@@ -661,11 +661,11 @@
             Vyfoťte lednici a Mealbot z toho, co už doma máte, naplánuje jídla na celý týden.
             Otázka večeře je vyřešená.
           </p>
-          <!-- Same contract as #cta-primary on /cs: an in-page anchor to the
-               request form while registration is closed (works with no JS);
-               cta.ts makes it Začít and the register dialog once
-               /api/config says registration is open. -->
-          <a id="cta-primary" class="btn btn-primary btn-big" href="#access">Požádat o přístup</a>
+          <!-- Same contract as #cta-primary on /cs: a real link to /app while
+               registration is open (works with no JS) that opens the register
+               dialog; cta.ts makes it an in-page anchor to the request form
+               only when /api/config says registration is closed. -->
+          <a id="cta-primary" class="btn btn-primary btn-big" href="/app">Začít</a>
         </div>
         <figure class="demo">
           <div class="frames">
@@ -722,13 +722,14 @@
         </p>
         <!-- The primary CTA, repeated once. main.ts wires it exactly like
              #cta-primary. -->
-        <a id="cta-primary-end" class="btn btn-primary btn-big" href="#access">Požádat o přístup</a>
+        <a id="cta-primary-end" class="btn btn-primary btn-big" href="/app">Začít</a>
       </section>
 
       <section id="access">
-        <h2 id="access-heading">Soukromá alfa verze</h2>
+        <h2 id="access-heading">Máte otázku, než začnete?</h2>
         <p id="access-intro">
-          Mealbot zatím není otevřený veřejné registraci. Nechte nám e-mail a ozveme se vám s pozvánkou.
+          Registrace je otevřená, použijte tlačítko Začít výše. Pokud se chcete nejdříve na něco zeptat,
+          nechte nám e-mail a ozveme se.
         </p>
 
         <!-- No JS: hide the form entirely. Without this it would native-submit
