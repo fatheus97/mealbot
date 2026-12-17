@@ -62,7 +62,12 @@ const SPOKEN: { pattern: RegExp; instead: string; anywhere?: true }[] = [
   { pattern: /(^|[^\p{L}])fakt([^\p{L}]|$)/iu, instead: "skutečně / opravdu", anywhere: true },
   { pattern: /(^|[^\p{L}])moc([^\p{L}]|$)/iu, instead: "příliš / velmi" },
   { pattern: /(^|[^\p{L}])dost([^\p{L}]|$)/iu, instead: "dostatečně" },
-  { pattern: /(^|[^\p{L}])mrkn|koukn/iu, instead: "podívejte se / viz", anywhere: true },
+  // „mrknout“ is standard, expressive Czech: a register choice, so it stays
+  // out of legal text but is fine in marketing (owner, 2026-12-17; the
+  // /cs/lednice ad headline says „Mrkněte do lednice“). „kouknout“ was not
+  // cleared and stays banned everywhere.
+  { pattern: /(^|[^\p{L}])mrkn/iu, instead: "podívejte se / viz" },
+  { pattern: /(^|[^\p{L}])koukn/iu, instead: "podívejte se / viz", anywhere: true },
 
   // ─── Reported by the owner, a native speaker, reading the shipped text ───
   // Each of these survived three machine passes and a meaning-focused review,
@@ -86,7 +91,7 @@ const SPOKEN: { pattern: RegExp; instead: string; anywhere?: true }[] = [
  *
  * Flagged on the entry itself. The previous version derived this set by
  * testing whether a word appeared in `pattern.source`, which silently missed
- * `mrkni/koukni`: the pattern is /mrkn|koukn/, so `source.includes("mrkni")`
+ * `mrkni/koukni`: the pattern was /mrkn|koukn/, so `source.includes("mrkni")`
  * is false and that rule was never enforced on the marketing page at all.
  * A flag cannot drift from the pattern it sits on.
  */
