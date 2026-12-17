@@ -9,9 +9,21 @@ import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FORBIDDEN_CS } from "./forbiddenCs";
 
+// h1 and lede: the headline and primary text of the page's ads, word for
+// word (cs-test-1 v2, mealbot-ads/cs-test-1/BUILD-SHEET.md).
 const PAGES = [
-  { file: "cs/lednice.html", path: "/cs/lednice" },
-  { file: "cs/spotrebovat.html", path: "/cs/spotrebovat" },
+  {
+    file: "cs/lednice.html",
+    path: "/cs/lednice",
+    h1: "Co bude k večeři? Mrkněte do lednice",
+    lede: "Stačí vyfotit lednici. Mealbot naplánuje jídla na celý týden z toho, co doma máte.",
+  },
+  {
+    file: "cs/spotrebovat.html",
+    path: "/cs/spotrebovat",
+    h1: "Nejdřív to, co je potřeba sníst",
+    lede: "Mealbot sestaví týdenní plán z toho, co už máte v lednici, a se zbytky počítá dopředu. Méně vyhozeného jídla.",
+  },
 ] as const;
 
 const read = (file: string): string => readFileSync(resolve(process.cwd(), file), "utf-8");
@@ -27,8 +39,14 @@ function visibleText(html: string): string {
   return [b.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " "), ...alts].join(" ").replace(/\s+/g, " ");
 }
 
-describe.each(PAGES)("ad landing $path (source)", ({ file, path }) => {
+describe.each(PAGES)("ad landing $path (source)", ({ file, path, h1, lede }) => {
   const html = read(file);
+
+  it("opens with its ad's headline and text, word for word", () => {
+    expect(html.match(/<h1>([^<]*)<\/h1>/g)).toEqual([`<h1>${h1}</h1>`]);
+    const shown = /<p class="lede muted">([^<]*)<\/p>/.exec(body(html))?.[1].replace(/\s+/g, " ").trim();
+    expect(shown).toBe(lede);
+  });
 
   it("stays out of search: noindex, a canonical to itself, no hreflang", () => {
     expect(head(html)).toContain('<meta name="robots" content="noindex" />');
@@ -97,7 +115,9 @@ describe.each(PAGES)("ad landing $path (source)", ({ file, path }) => {
     expect(text).not.toMatch(/zdarma|bez karty|bez platební karty/i);
     for (const pattern of FORBIDDEN_CS) expect(text).not.toMatch(pattern);
     // Non-standard spoken forms (csRegister.test.ts bans these on /cs).
-    expect(text).not.toMatch(/(^|[^\p{L}])(mrkn|koukn)/iu);
+    // „mrkněte“ is standard, expressive Czech: the owner cleared it for
+    // marketing on 2026-12-17, and the /cs/lednice ad headline uses it.
+    expect(text).not.toMatch(/(^|[^\p{L}])koukn/iu);
   });
 
   it("states the price and the trial the app actually charges", () => {
