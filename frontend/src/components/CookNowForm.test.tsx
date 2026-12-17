@@ -501,10 +501,15 @@ describe('CookNowForm', () => {
     ]));
     expect(screen.getByText('Nothing is taken from the fridge until you mark the recipe as cooked.')).toBeVisible();
 
+    const fill = screen.getByRole('progressbar', { name: 'Making your recipe' }).firstElementChild as HTMLElement;
+    expect(parseFloat(fill.style.width)).toBeLessThan(90);
     finish({
       recipe: { name: 'Bowl', meal_type: 'main_course', meal_type_label: 'Main course', ingredients: [], steps: ['Toss'] },
       generation_id: null,
     });
+    // The bar fills up first, the recipe held back under it (useWaitScreen).
+    await waitFor(() => expect(fill.style.width).toBe('100%'));
+    expect(screen.queryByText('Bowl')).toBeNull();
     expect(await screen.findByText('Bowl')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Making your recipe' })).toBeNull();
     expect(generate).toBeVisible();

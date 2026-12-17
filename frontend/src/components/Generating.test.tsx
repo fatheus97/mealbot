@@ -1,9 +1,21 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { useRef, useState } from 'react';
 import { Generating } from './Generating';
-import { useFocusAfterWait, usePendingFor, WAIT_SCREEN_DELAY_MS } from '../hooks/useWait';
+import {
+  TYPICAL_CALL_MS,
+  WAIT_DONE_HOLD_MS,
+  WAIT_SCREEN_DELAY_MS,
+  WAIT_TICK_MS,
+  useFocusAfterWait,
+  usePendingFor,
+  useWaitFill,
+  useWaitScreen,
+  waitFill,
+} from '../hooks/useWait';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { setMobileViewport } from '../test/media';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
@@ -18,27 +30,63 @@ const rows = [
   { label: 'People', value: '2' },
 ];
 
+/** A run that has just started. */
+const running = () => ({ startedAt: Date.now(), calls: 1, done: false });
+
 describe('Generating', () => {
   it('says what is happening, takes the focus, and lists what was asked', () => {
-    render(<Generating title="Making your meal plan" explainer="A minute or two." rows={rows} note="Nothing leaves the fridge." />);
+    render(<Generating title="Making your meal plan" explainer="A minute or two." rows={rows} note="Nothing leaves the fridge." {...running()} />);
     const title = screen.getByRole('heading', { name: 'Making your meal plan' });
     expect(title).toHaveFocus();
     expect(screen.getByRole('status')).toHaveTextContent('Generating');
-    // A still mark: no value is claimed, only that it is under way.
-    const bar = screen.getByRole('progressbar', { name: 'Making your meal plan' });
-    expect(bar).toHaveAttribute('aria-valuetext', 'In progress');
-    expect(bar).not.toHaveAttribute('aria-valuenow');
     const asked = screen.getByRole('region', { name: 'Your request' });
     expect(asked.querySelectorAll('dt')).toHaveLength(2);
     expect(screen.getByText('3 days').tagName).toBe('DD');
     expect(screen.getByText('Nothing leaves the fridge.')).toHaveClass(styles.note);
   });
 
+  it('fills its bar with the clock but claims no value, since nothing reports real progress', () => {
+    vi.useFakeTimers();
+    try {
+      const run = running();
+      const { rerender } = render(<Generating title="Making your meal plan" explainer="E" rows={rows} note="N" {...run} />);
+      const bar = screen.getByRole('progressbar', { name: 'Making your meal plan' });
+      // Indeterminate: a value read off the clock would be a guess.
+      expect(bar).toHaveAttribute('aria-valuetext', 'In progress');
+      expect(bar).not.toHaveAttribute('aria-valuenow');
+      const fill = bar.firstElementChild as HTMLElement;
+      expect(parseFloat(fill.style.width)).toBe(0);
+
+      act(() => vi.advanceTimersByTime(TYPICAL_CALL_MS));
+      expect(parseFloat(fill.style.width)).toBeCloseTo(60, 5);
+      expect(fill).not.toHaveClass(styles.done);
+
+      rerender(<Generating title="Making your meal plan" explainer="E" rows={rows} note="N" {...run} done />);
+      expect(fill.style.width).toBe('100%');
+      expect(fill).toHaveClass(styles.done);
+      expect(bar).not.toHaveAttribute('aria-valuenow');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('draws the sheen only where motion is welcome, and moves the fill everywhere', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/components/Generating.module.css'), 'utf-8');
+    const motion = css.match(/@media \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
+    expect(motion).toMatch(/\.fill \{[^}]*animation: sheen /);
+    // Every band and every animation sits in that block, the dark band too.
+    expect(css.match(/animation:|background-image:/g)?.length).toBe(motion.match(/animation:|background-image:/g)?.length);
+    expect(motion).toMatch(/data-theme="dark"\]\) \.fill \{[^}]*background-image:/);
+    // The fill itself, outside it, glides with the clock for everyone.
+    const fill = css.match(/\n\.fill \{([^}]*)\}/)?.[1] ?? '';
+    expect(fill).toMatch(/transition: width /);
+  });
+
   it('takes the focus from a hidden Generate button, never from a control in view', () => {
     // A mode tab the user just pressed to come back to the wait keeps it.
     const tab = render(<button type="button">Plan ahead</button>);
     screen.getByRole('button', { name: 'Plan ahead' }).focus();
-    const wait = render(<Generating title="Making your meal plan" explainer="E" rows={rows} note="N" />);
+    const wait = render(<Generating title="Making your meal plan" explainer="E" rows={rows} note="N" {...running()} />);
     expect(screen.getByRole('button', { name: 'Plan ahead' })).toHaveFocus();
     wait.unmount();
     tab.unmount();
@@ -46,25 +94,84 @@ describe('Generating', () => {
     // The Generate button that started it sits in the hidden form.
     render(<div hidden><button type="button">Generate</button></div>);
     screen.getByRole('button', { name: 'Generate', hidden: true }).focus();
-    render(<Generating title="Making your meal plan" explainer="E" rows={rows} note="N" />);
+    render(<Generating title="Making your meal plan" explainer="E" rows={rows} note="N" {...running()} />);
     expect(screen.getByRole('heading', { name: 'Making your meal plan' })).toHaveFocus();
   });
 
   it('lays the rows side by side on a desktop only', () => {
-    const { container, unmount } = render(<Generating title="T" explainer="E" rows={rows} note="N" />);
+    const { container, unmount } = render(<Generating title="T" explainer="E" rows={rows} note="N" {...running()} />);
     expect(container.firstChild).toHaveClass(styles.wide);
     unmount();
     setMobileViewport(true);
-    const phone = render(<Generating title="T" explainer="E" rows={rows} note="N" />);
+    const phone = render(<Generating title="T" explainer="E" rows={rows} note="N" {...running()} />);
     expect(phone.container.firstChild).not.toHaveClass(styles.wide);
   });
 
   it('speaks Czech', () => {
     useLocaleStore.setState({ locale: 'cs', explicit: true });
-    const { container } = render(<Generating title="Vytváříme recept" explainer="Chvíli to potrvá." rows={[]} note="Nic." />);
+    const { container } = render(<Generating title="Vytváříme recept" explainer="Chvíli to potrvá." rows={[]} note="Nic." {...running()} />);
     expect(screen.getByText('Generuje se')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Vaše zadání' })).toBeInTheDocument();
+    const bar = screen.getByRole('progressbar', { name: 'Vytváříme recept' });
+    expect(bar).toHaveAttribute('aria-valuetext', 'Probíhá');
     expect(untranslatedEnglishIn(container)).toEqual([]);
+  });
+});
+
+describe('waitFill', () => {
+  it('is 60 at the typical time and creeps toward 90, never reaching 100', () => {
+    expect(waitFill(0, 10_000)).toBe(0);
+    expect(waitFill(10_000, 10_000)).toBeCloseTo(60, 10);
+    expect(waitFill(20_000, 10_000)).toBeCloseTo(80, 10);
+    // The LLM chain gives up at 150 s: even a one-call run is still short of 90 there.
+    expect(waitFill(150_000, TYPICAL_CALL_MS)).toBeLessThanOrEqual(90);
+    expect(waitFill(150_000, TYPICAL_CALL_MS)).toBeGreaterThan(89);
+    // A clock that reads before the start does not run the bar backwards.
+    expect(waitFill(-5_000, 10_000)).toBe(0);
+  });
+});
+
+describe('useWaitFill', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('moves on every tick, only forward, and fills up only when done', () => {
+    vi.useFakeTimers();
+    const start = Date.now();
+    const { result, rerender } = renderHook(
+      ({ startedAt, done }: { startedAt: number; done: boolean }) => useWaitFill(startedAt, 3, done),
+      { initialProps: { startedAt: start, done: false } },
+    );
+    const seen = [result.current];
+    // Past the 150 s chain budget.
+    for (let ms = 0; ms < 160_000; ms += WAIT_TICK_MS) {
+      act(() => vi.advanceTimersByTime(WAIT_TICK_MS));
+      seen.push(result.current);
+    }
+    expect(seen[1]).toBeGreaterThan(seen[0]);
+    expect(seen.every((v, i) => i === 0 || v >= seen[i - 1])).toBe(true);
+    expect(Math.max(...seen)).toBeLessThan(100);
+    // Three calls: 60 at three typical calls.
+    expect(seen[(3 * TYPICAL_CALL_MS) / WAIT_TICK_MS]).toBeCloseTo(60, 5);
+
+    rerender({ startedAt: start, done: true });
+    expect(result.current).toBe(100);
+    // Done stops the clock: no more ticks.
+    expect(vi.getTimerCount()).toBe(0);
+
+    // The next run starts from empty, not from the last one's bar.
+    rerender({ startedAt: Date.now(), done: false });
+    expect(result.current).toBe(0);
+  });
+
+  it('carries on where it was when the wait is remounted, e.g. by a mode tab', () => {
+    vi.useFakeTimers();
+    const start = Date.now();
+    const first = renderHook(() => useWaitFill(start, 1, false));
+    act(() => vi.advanceTimersByTime(TYPICAL_CALL_MS));
+    const before = first.result.current;
+    first.unmount();
+    const again = renderHook(() => useWaitFill(start, 1, false));
+    expect(again.result.current).toBeCloseTo(before, 5);
   });
 });
 
@@ -92,6 +199,89 @@ describe('usePendingFor', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('useWaitScreen', () => {
+  afterEach(() => vi.useRealTimers());
+
+  type Run = { isPending: boolean; isSuccess: boolean; submittedAt: number };
+  const pending = (submittedAt: number): Run => ({ isPending: true, isSuccess: false, submittedAt });
+
+  /** The form and its wait as MealPlanner and CookNowForm lay them out. */
+  function Screen({ run }: { run: Run }) {
+    const button = useRef<HTMLButtonElement>(null);
+    const wait = useWaitScreen(run, button);
+    return (
+      <>
+        <div hidden={wait.shown}><button ref={button} type="button">Generate</button></div>
+        {wait.shown && (
+          <Generating title="Making your meal plan" explainer="E" rows={[]} note="N" startedAt={run.submittedAt} calls={1} done={wait.done} />
+        )}
+      </>
+    );
+  }
+
+  it('holds a successful wait with its bar full, then gives the focus back to Generate', () => {
+    vi.useFakeTimers();
+    const at = Date.now();
+    const { rerender } = render(<Screen run={pending(at)} />);
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    act(() => vi.advanceTimersByTime(WAIT_SCREEN_DELAY_MS));
+    const bar = screen.getByRole('progressbar');
+    const fill = bar.firstElementChild as HTMLElement;
+    expect(parseFloat(fill.style.width)).toBeLessThan(90);
+    expect(screen.getByRole('heading', { name: 'Making your meal plan' })).toHaveFocus();
+
+    rerender(<Screen run={{ isPending: false, isSuccess: true, submittedAt: at }} />);
+    // The same bar, not a remount: it fills up where it is.
+    expect(screen.getByRole('progressbar')).toBe(bar);
+    expect(fill.style.width).toBe('100%');
+    expect(screen.getByRole('heading', { name: 'Making your meal plan' })).toHaveFocus();
+
+    act(() => vi.advanceTimersByTime(WAIT_DONE_HOLD_MS - 1));
+    expect(screen.getByRole('progressbar')).toBe(bar);
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Generate' })).toHaveFocus();
+  });
+
+  it('drops a failed or reset run at once, with no full bar', () => {
+    vi.useFakeTimers();
+    const { result, rerender } = renderHook(({ run }: { run: Run }) => useWaitScreen(run, { current: null }), {
+      initialProps: { run: pending(1) },
+    });
+    act(() => vi.advanceTimersByTime(WAIT_SCREEN_DELAY_MS));
+    expect(result.current).toEqual({ shown: true, done: false });
+    // An error and mutation.reset() look the same here: not pending, no success.
+    rerender({ run: { isPending: false, isSuccess: false, submittedAt: 1 } });
+    expect(result.current).toEqual({ shown: false, done: false });
+    act(() => vi.advanceTimersByTime(WAIT_DONE_HOLD_MS));
+    expect(result.current).toEqual({ shown: false, done: false });
+  });
+
+  it('never flashes the wait for a quick answer, a success included', () => {
+    vi.useFakeTimers();
+    const { result, rerender } = renderHook(({ run }: { run: Run }) => useWaitScreen(run, { current: null }), {
+      initialProps: { run: pending(1) },
+    });
+    act(() => vi.advanceTimersByTime(WAIT_SCREEN_DELAY_MS - 100));
+    rerender({ run: { isPending: false, isSuccess: true, submittedAt: 1 } });
+    expect(result.current).toEqual({ shown: false, done: false });
+  });
+
+  it('lets a new run wait afresh after a held one', () => {
+    vi.useFakeTimers();
+    const { result, rerender } = renderHook(({ run }: { run: Run }) => useWaitScreen(run, { current: null }), {
+      initialProps: { run: pending(1) },
+    });
+    act(() => vi.advanceTimersByTime(WAIT_SCREEN_DELAY_MS));
+    rerender({ run: { isPending: false, isSuccess: true, submittedAt: 1 } });
+    expect(result.current).toEqual({ shown: true, done: true });
+    rerender({ run: pending(2) });
+    expect(result.current).toEqual({ shown: false, done: false });
+    act(() => vi.advanceTimersByTime(WAIT_SCREEN_DELAY_MS));
+    expect(result.current).toEqual({ shown: true, done: false });
   });
 });
 
