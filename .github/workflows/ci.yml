@@ -340,10 +340,15 @@ jobs:
           docker run -d --name caddy-headers-test --network hsts-test \
             -e DOMAIN=localhost -p 8443:443 -p 8081:80 \
             -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" "$image"
+          ready=0
           for i in $(seq 1 30); do
-            curl -sk --connect-timeout 2 --max-time 5 -o /dev/null https://localhost:8443/ && break
+            curl -sk --connect-timeout 2 --max-time 5 -o /dev/null https://localhost:8443/ && { ready=1; break; }
             sleep 1
           done
+          if [ "$ready" != "1" ]; then
+            echo "::error::Caddy never answered on https://localhost:8443/"
+            exit 1
+          fi
           expected="max-age=31536000; includeSubDomains"
           failed=0
           for pair in "/ 200" "/health 502"; do
