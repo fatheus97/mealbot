@@ -180,9 +180,10 @@
   gap: 10px;
 }
 
-/* Wraps in the right panel's column, where the Czech labels do not fit
-   side by side. */
+/* Wraps in the right panel's column, where the labels do not fit side by
+   side. */
 .actions {
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -190,6 +191,36 @@
 
 .scan {
   flex: 1 1 auto;
+}
+
+/* A phone row too narrow for the full scan label beside Add ingredient shows
+   the short one, so the pair stays on one row. Measured in Archivo 600 16px:
+   the full row needs 370px in Czech and 315px in English, the short row 291px
+   and 238px. From 292px up (18.25em) the short row fits in both languages; the
+   right panel (232px) stays on its two full-label rows. Re-measure after
+   changing either label. */
+.scanShort {
+  display: none;
+}
+
+@container (18.25em <= width < 23.2em) {
+  :lang(cs) .scanFull {
+    display: none;
+  }
+
+  :lang(cs) .scanShort {
+    display: inline;
+  }
+}
+
+@container (18.25em <= width < 19.7em) {
+  :lang(en) .scanFull {
+    display: none;
+  }
+
+  :lang(en) .scanShort {
+    display: inline;
+  }
 }
 
 /* The scan screen: its bar, then the scanner. */

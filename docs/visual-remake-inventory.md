@@ -20,7 +20,7 @@ B10 per-meal calendar chips.
 | Dnes | Running plan's day: day nav, 3 meal cards, "tomorrow" summary line. Meal opens Recipe, which opens Cook. With no plan, a big "Nové jídlo" (Map note). First run shows Welcome. |
 | Plány | Section switch Jídelníčky / Kalendář / Kuchařka. Jídelníčky groups Probíhá / Návrh / Dokončené; per-card ⋯ menu: Opakovat, Přeplánovat, Dokončit, Smazat, Otevřít znovu. |
 | + Nové (centre) | 36px green box icon. Form with mode switch Uvařit hned / Naplánovat, then Generuje se, then Result recipe or Draft. |
-| Lednice | List by date (or name), pack groups, Naskenovat nákup, add manually, ⋯ Začít nanovo. |
+| Lednice | List by date (or name), pack groups, Naskenovat do lednice (the board says Naskenovat nákup; renamed to match the scan screen), add manually, ⋯ Začít nanovo. |
 | Nákup | Shopping list of the active plan, ticks, Kopírovat / Sdílet. |
 
 - Top-level top bar: wordmark left, account icon right (Map note: running cook timers also sit right of the wordmark).
@@ -63,7 +63,7 @@ B10 per-meal calendar chips.
 | P-Plans | P | PlanCatalog | Section switch; group labels; plan cards (active: surface + primary border); inline ⋯ menus, Smazat in accent | B1, B7 entry |
 | P-Calendar | P | PlanCalendar (FAB modal) | Section switch; H1 month + Dnes + prev/next; list of day cards (today: primary border + ink "Dnes" tag); per-meal rows: type / name / status word | B10 (phone form) |
 | P-Cookbook | P | CookbookModal (FAB) | Section switch; search input with icon; "8 receptů · podle typu jídla"; grouped rows (name, meta) + heart remove; row opens P-Recipe | B5 via P-Recipe |
-| P-Fridge | P | Fridge section | Eyebrow count, H1, ⋯ popover "Začít nanovo"; sort segmented Podle data / Podle názvu; accent notice; rows with date line + tag (po datu / spotřebovat brzy) + qty; pack groups indented; footer Naskenovat nákup + add 52; tab bar | B2 (qty in ks/ml) |
+| P-Fridge | P | Fridge section | Eyebrow count, H1, ⋯ popover "Začít nanovo"; sort segmented Podle data / Podle názvu; accent notice; rows with date line + tag (po datu / spotřebovat brzy) + qty; pack groups indented; footer Naskenovat do lednice + add 52; tab bar | B2 (qty in ks/ml) |
 | P-FridgeItem | P | FridgeItemModal | Eyebrow "balení 2 ze 2"; Název; Množství + unit radio g/ml/ks; Datum btn + Odhad tag; "Datum z obalu?" Ne / Spotřebovat do / Min. trvanlivost + FoodKeeper note; Spotřebovat brzy switch; Odebrat (danger) / Uložit | B2, B6 note |
 | P-Scan | P | ReceiptScanner | Source segmented Účtenka / Fotka potravin; Vyfotit / Vybrat soubor; "Našli jsme 5 položek"; rows name, date + soon tag, 70px qty input, unit, ×; opened-pack fraction radio; footer "Přidat další fotku" + "Přidat 5 položek" | B2 |
 | P-Finish | P | Finish Plan + ExpiredReviewDialog | H1 "Co se stane"; 3 icon effect lines; "Něco po datu?" items with Nechat · +1 týden (dashed-disabled for use-by) / Vyhodili jsme; Přeskočit / Dokončit | B7 |

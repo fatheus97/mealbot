@@ -1714,7 +1714,7 @@ describe('the fridge in the new look', () => {
   it('ends with Scan first, in green, and Add, both tall on a phone', async () => {
     setMobileViewport(true);
     await show();
-    const scan = screen.getByRole('button', { name: 'Scan shopping' });
+    const scan = screen.getByRole('button', { name: 'Scan into fridge' });
     const add = screen.getByRole('button', { name: 'Add ingredient' });
     expect(scan).toHaveClass(ui.primary, styles.scan, ui.tall);
     expect(add).toHaveClass(ui.secondary, ui.tall);
@@ -1728,7 +1728,21 @@ describe('the fridge in the new look', () => {
   it('is not tall on a desktop', async () => {
     await show();
     expect(screen.getByRole('button', { name: 'Add ingredient' })).not.toHaveClass(ui.tall);
-    expect(screen.getByRole('button', { name: 'Scan shopping' })).not.toHaveClass(ui.tall);
+    expect(screen.getByRole('button', { name: 'Scan into fridge' })).not.toHaveClass(ui.tall);
+  });
+
+  // Scan says what its screen is titled. CSS swaps in the short label only on
+  // a row too narrow for the full one beside Add, so the name stays the full one.
+  it.each([
+    ['en', 'Scan into fridge', 'Scan'],
+    ['cs', 'Naskenovat do lednice', 'Naskenovat'],
+  ] as const)('names Scan after its screen in %s, the short label kept for a narrow row', async (locale, full, short) => {
+    useLocaleStore.setState({ locale, explicit: true });
+    await show();
+    const scan = screen.getByRole('button', { name: full });
+    expect(screen.getByRole('heading', { name: full, hidden: true })).toBeInTheDocument();
+    expect(within(scan).getByText(full)).toHaveClass(styles.scanFull);
+    expect(within(scan).getByText(short)).toHaveClass(styles.scanShort);
   });
 
   describe('the scan screen', () => {
@@ -1751,7 +1765,7 @@ describe('the fridge in the new look', () => {
 
     it('opens as its own screen, the focus on its way back, and closes back onto Scan', async () => {
       const { user } = await show();
-      const scan = screen.getByRole('button', { name: 'Scan shopping' });
+      const scan = screen.getByRole('button', { name: 'Scan into fridge' });
       await user.click(scan);
       expect(window.location.pathname).toBe('/app/fridge/scan');
       const title = screen.getByRole('heading', { name: 'Scan into fridge' });
@@ -1774,7 +1788,7 @@ describe('the fridge in the new look', () => {
     it('on a phone, goes back with the arrow before the title', async () => {
       setMobileViewport(true);
       const { user } = await show();
-      await user.click(screen.getByRole('button', { name: 'Scan shopping' }));
+      await user.click(screen.getByRole('button', { name: 'Scan into fridge' }));
       const back = screen.getByRole('button', { name: 'Back to the fridge' });
       expect(back).toHaveTextContent('‹');
       const title = screen.getByRole('heading', { name: 'Scan into fridge' });
@@ -1783,11 +1797,11 @@ describe('the fridge in the new look', () => {
 
     it('keeps a review of paid scans when the screen is left and opened again', async () => {
       const { user } = await show();
-      await user.click(screen.getByRole('button', { name: 'Scan shopping' }));
+      await user.click(screen.getByRole('button', { name: 'Scan into fridge' }));
       await upload(user);
       act(() => window.history.back());
       await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
-      await user.click(screen.getByRole('button', { name: 'Scan shopping' }));
+      await user.click(screen.getByRole('button', { name: 'Scan into fridge' }));
       expect(screen.getByDisplayValue('Butter')).toBeVisible();
       expect(mockedScan).toHaveBeenCalledTimes(1);
     });
@@ -1807,7 +1821,7 @@ describe('the fridge in the new look', () => {
       new MutationObserver(() => {
         if (!listOf().hidden) saidWhenShown.push(status.textContent ?? '');
       }).observe(listOf(), { attributes: true, attributeFilter: ['hidden'] });
-      await user.click(screen.getByRole('button', { name: 'Scan shopping' }));
+      await user.click(screen.getByRole('button', { name: 'Scan into fridge' }));
       await upload(user);
       await user.click(screen.getByRole('button', { name: /add to fridge/i }));
       await waitFor(() => expect(status).toHaveTextContent('Items added to fridge!'));
@@ -1822,7 +1836,7 @@ describe('the fridge in the new look', () => {
       let land = () => {};
       mockedMerge.mockImplementation(() => new Promise((resolve) => { land = () => resolve([]); }));
       const { user } = await show();
-      await user.click(screen.getByRole('button', { name: 'Scan shopping' }));
+      await user.click(screen.getByRole('button', { name: 'Scan into fridge' }));
       await upload(user);
       await user.click(screen.getByRole('button', { name: /add to fridge/i }));
       // A step back that has not landed yet: the URL still reads the scan.
@@ -1847,7 +1861,7 @@ describe('the fridge in the new look', () => {
       // The list was reached from another screen, so a stray step back would leave it.
       act(() => navigate('today'));
       act(() => navigate('fridge'));
-      await user.click(screen.getByRole('button', { name: 'Scan shopping' }));
+      await user.click(screen.getByRole('button', { name: 'Scan into fridge' }));
       await upload(user);
       await user.click(screen.getByRole('button', { name: /add to fridge/i }));
       fireEvent.click(screen.getByRole('button', { name: 'Back to the fridge' }));
@@ -1868,7 +1882,7 @@ describe('the fridge in the new look', () => {
       });
       try {
         const { user } = await show();
-        await user.click(screen.getByRole('button', { name: 'Scan shopping' }));
+        await user.click(screen.getByRole('button', { name: 'Scan into fridge' }));
         await user.click(screen.getByRole('button', { name: 'Take photo' }));
         await screen.findByLabelText(/camera preview/i);
         fireEvent.click(screen.getByRole('button', { name: 'Back to the fridge' }));
@@ -1887,12 +1901,12 @@ describe('the fridge in the new look', () => {
       // Nothing was clicked to open it, yet the way out still lands on Scan.
       fireEvent.click(screen.getByRole('button', { name: 'Back to the fridge' }));
       await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
-      expect(screen.getByRole('button', { name: 'Scan shopping' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Scan into fridge' })).toHaveFocus();
     });
 
     it('takes no focus while the list loads', async () => {
       await show();
-      expect(screen.getByRole('button', { name: 'Scan shopping' })).not.toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Scan into fridge' })).not.toHaveFocus();
     });
   });
 
@@ -2013,7 +2027,7 @@ describe('the fridge in the new look', () => {
     }
 
     async function addAScan(user: ReturnType<typeof userEvent.setup>) {
-      await user.click(screen.getByRole('button', { name: 'Scan shopping' }));
+      await user.click(screen.getByRole('button', { name: 'Scan into fridge' }));
       await user.upload(screen.getByLabelText('Select receipt image or PDF'), new File(['x'], 'r.jpg', { type: 'image/jpeg' }));
       await screen.findByDisplayValue('Butter');
       await user.click(screen.getByRole('button', { name: /add to fridge/i }));

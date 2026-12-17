@@ -888,7 +888,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridge.connecting": "Připojování k serveru…",
   "fridge.empty": "Lednice je prázdná.",
   "fridge.addIngredient": "Přidat surovinu",
-  "fridge.scan": "Naskenovat nákup",
+  "fridge.scan": "Naskenovat do lednice",
+  "fridge.scanShort": "Naskenovat",
   "fridge.startFresh": "Začít nanovo",
   "fridge.startFreshHintLabel": "O tlačítku „Začít nanovo“",
   "fridge.startFreshHint":
