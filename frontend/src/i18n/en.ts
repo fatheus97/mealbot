@@ -973,7 +973,10 @@ export const en = {
   "fridge.connecting": "Connecting to server…",
   "fridge.empty": "Fridge is empty.",
   "fridge.addIngredient": "Add ingredient",
-  "fridge.scan": "Scan shopping",
+  "fridge.scan": "Scan into fridge",
+  // Only where the full label would push Add ingredient to a second row
+  // (Fridge.module.css); the button's name stays fridge.scan.
+  "fridge.scanShort": "Scan",
   "fridge.startFresh": "Start fresh",
   "fridge.startFreshHintLabel": "About Start fresh",
   "fridge.startFreshHint":
