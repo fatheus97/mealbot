@@ -250,7 +250,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.backToIndex": "Zpět na nastavení",
   "settings.sections": "Oddíly nastavení",
   "settings.group.cooking": "Vaření a domácnost",
-  "settings.group.account": "Účet",
+  "settings.group.account": "Účet a\u00a0předplatné",
   "settings.group.app": "Aplikace",
   "settings.section.preferences": "Předvolby",
   "settings.section.health": "Zdravotní údaje",
@@ -278,6 +278,29 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.summary.unitsMetric": "metrické jednotky",
   "settings.summary.unitsImperial": "imperiální jednotky",
   "settings.summary.unitsNone": "jednotky podle jazyka",
+  "settings.section.subscription": "Předplatné",
+  "settings.subscription.summary.trial": "Zkušební období",
+  "settings.subscription.summary.trialDaysLeft_one": "Zkušební období, zbývá {count} den",
+  "settings.subscription.summary.trialDaysLeft_few": "Zkušební období, zbývají {count} dny",
+  "settings.subscription.summary.trialDaysLeft_many": "Zkušební období, zbývá {count} dne",
+  "settings.subscription.summary.trialDaysLeft_other": "Zkušební období, zbývá {count} dní",
+  "settings.subscription.summary.monthlyRenews": "Měsíčně, obnovuje se {date}",
+  "settings.subscription.summary.annualRenews": "Ročně, obnovuje se {date}",
+  "settings.subscription.summary.activeRenews": "Aktivní, obnovuje se {date}",
+  "settings.subscription.summary.active": "Aktivní",
+  "settings.subscription.summary.endsOn": "Zrušeno, končí {date}",
+  "settings.subscription.summary.canceled": "Zrušeno",
+  "settings.subscription.summary.pastDue": "Platba neproběhla, aktualizujte kartu",
+  "settings.subscription.summary.trialRefused": "Karta už zkušební období využila",
+  "settings.subscription.summary.none": "Bez předplatného",
+  "settings.subscription.summary.comped": "Přístup zdarma",
+  "settings.subscription.summary.demo": "Ukázkový účet",
+  "settings.subscription.summary.notNeeded": "Předplatné není potřeba",
+  "settings.subscription.demo": "Ukázkový účet předplatné nepotřebuje.",
+  "settings.subscription.comped": "Přístup máte zdarma, nic neplatíte.",
+  "settings.subscription.notNeeded": "Váš účet má plný přístup i\u00a0bez předplatného.",
+  "settings.subscription.portalNote":
+    "Předplatné, faktury a\u00a0platební kartu spravujete na zabezpečené stránce Stripe.",
   "settings.summary.feedback": "Sleva 1 € za přijaté hlášení, až 3 € měsíčně",
   "staples.remove": "Odebrat {name}",
   "staples.loadFailed": "Zásoby spíže se nepodařilo načíst: {message}",
@@ -633,9 +656,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.finishEditFirst": "Nejdřív uložte nebo zrušte úpravu receptu.",
   "planner.confirmHint":
     "Uloží jídelníček do sekce „Moje jídelníčky“ a hned odečte z lednice suroviny, které už máte. Koření se neodečítá.",
-  "planner.finishHintLabel": "O dokončení jídelníčku",
-  "planner.finishHint":
-    "Vrátí do lednice suroviny odečtené pro jídla, která nejsou označená jako uvařená. Potom už nelze nic upravovat ani označovat jako uvařené, dokud jídelníček znovu neotevřete.",
   "planner.saveFailed": "Uložení se nezdařilo",
 
   "planner.shoppingList": "Nákupní seznam",
@@ -978,33 +998,44 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridge.removeGroupBody_other":
     "Odebrat z lednice všech {count} balení „{name}“?",
 
-  // ─── Expired-item review (after finishing a plan) ─────────────────────────
-  // "po uvedeném datu" — past the STATED date, deliberately not naming which
-  // kind. Czech distinguishes "datum spotřeby" (use-by) from "datum minimální
-  // trvanlivosti" (best-before) and the app stores one undifferentiated date,
-  // so picking either would assert something we do not know. Nothing here
-  // claims the food is safe; the user is telling us, not the other way round.
-  "expired.title": "Je něco po datu?",
+  // ─── Finish screen (B7) ───────────────────────────────────────────────────
+  "finish.whatHappens": "Co se stane",
+  // Accusative after "na": 1 neuvařené jídlo / 2–4 neuvařená jídla / 5+ neuvařených jídel.
+  "finish.returns_one": "Co se z lednice vzalo na {count} neuvařené jídlo, se do ní vrátí.",
+  "finish.returns_few": "Co se z lednice vzalo na {count} neuvařená jídla, se do ní vrátí.",
+  "finish.returns_many": "Co se z lednice vzalo na {count} neuvařeného jídla, se do ní vrátí.",
+  "finish.returns_other": "Co se z lednice vzalo na {count} neuvařených jídel, se do ní vrátí.",
+  "finish.returnsNothing": "Do lednice se nic nevrátí, protože žádné neuvařené jídlo z ní nic nevzalo.",
+  "finish.returnsUnknown": "Co se z lednice vzalo na neuvařená jídla, se do ní vrátí.",
+  "finish.locks": "Jídla pak už nepůjde upravit ani označit jako uvařená.",
+  "finish.reopen": "Později ho můžete znovu otevřít. Suroviny na neuvařená jídla se tím z lednice znovu odečtou, takže to půjde, jen dokud jich tam bude dost.",
+  "finish.back": "Zpět bez dokončení",
+  "finish.previewFailed": "Nepodařilo se zjistit, jestli je v lednici něco po datu. Dokončit jde i bez toho.",
+  "finish.failed": "Jídelníček se nepodařilo dokončit. Nic se nezměnilo. Zkuste to znovu.",
+
+  // ─── Food past its date, on the finish screen ─────────────────────────────
+  // "po uvedeném datu": past the STATED date, deliberately not naming which
+  // kind. Only the per-row notes name the kind the user picked from the pack.
+  // Nothing here claims the food is safe; the user is telling us, not the other
+  // way round.
+  "expired.title": "Něco po datu?",
   // "položka" declines after the numeral: 1 položka / 2–4 položky / 5+ položek,
-  // and the verb agrees with it — "je" for singular, "jsou" for the 2–4 form.
+  // and the verb agrees with it: "je" for singular, "jsou" for the 2–4 form.
   "expired.body_one": "V lednici je 1 položka po uvedeném datu.",
   "expired.body_few": "V lednici jsou {count} položky po uvedeném datu.",
   "expired.body_many": "V lednici je {count} položky po uvedeném datu.",
   "expired.body_other": "V lednici je {count} položek po uvedeném datu.",
-  "expired.itemMeta": "{amount} · datum {date}",
-  "expired.stillFine": "Ponechat",
-  "expired.thrownOut": "Vyhodili jsme to",
-  "expired.apply": "Uložit",
-  "expired.applying": "Ukládám…",
+  "expired.whyAsked": "Ptáme se, protože máte v Nastavení zapnuté „Ptát se, kam potravina zmizela“.",
+  "expired.dated": "Datum {date}",
+  "expired.stillFine": "Nechat · +1 týden",
+  "expired.thrownOut": "Vyhodili jsme",
   "expired.skip": "Přeskočit",
   "expired.bestBeforeHint":
-    "Datum minimální trvanlivosti se týká kvality (EFSA): potravina skladovaná podle pokynů na obalu může po něm ztratit na chuti nebo struktuře. Můžete ji ověřit smysly: zrakem, čichem nebo chutí. „Ponechat“ nastaví datum na týden ode dneška.",
-  "expired.optionalHint":
-    "Nepovinné: co si nejste jistí, přeskočte. Ponechat lze jen potraviny s datem minimální trvanlivosti z obalu. To nastavíte při úpravě položky v sekci Lednice.",
-  "expired.saveFailed":
-    "Lednici se nepodařilo upravit — nic se nezměnilo. Zkuste to znovu v sekci Lednice.",
-  "expired.changedElsewhere":
-    "Lednice se mezitím změnila, takže se nic neupravilo. Odeberte tyto položky nebo jim změňte datum v sekci Lednice.",
+    "„Nechat“ posune datum na {date}. Datum minimální trvanlivosti se týká kvality (EFSA), potravinu ověřte zrakem, čichem nebo chutí.",
+  "expired.useByNote": "„Nechat“ jde jen u data minimální trvanlivosti. Datum „spotřebujte do“ se neposouvá.",
+  "expired.notFromPackNote":
+    "„Nechat“ jde jen u data minimální trvanlivosti z obalu. To nastavíte při úpravě položky v Lednici.",
+  "expired.skipNote": "Nepovinné. „Přeskočit“ jídelníček dokončí a položky nechá v lednici, jak jsou.",
   // Accusative after "vynechali jsme": 1 položku / 2–4 položky / 5+ položek.
   "expired.leftOut_one": "Vynechali jsme 1 položku po uvedeném datu. Zkontrolujte ji v sekci Lednice.",
   "expired.leftOut_few": "Vynechali jsme {count} položky po uvedeném datu. Zkontrolujte je v sekci Lednice.",
@@ -1165,6 +1196,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "plans.delete": "Smazat",
   "plans.deleting": "Mažu…",
   "plans.repeat": "Zopakovat",
+  "plans.finish": "Dokončit",
   "plans.repeating": "Kopíruji…",
   "plans.repeatFailed": "Jídelníček se nepodařilo zopakovat. Zkuste to prosím znovu.",
   "plans.deleteTitle": "Smazat tento jídelníček?",

@@ -150,7 +150,7 @@ export function RestockDialog({ onClose }: { onClose: () => void }) {
     holding(async () => {
       setMessage("");
       try {
-        await finishPlan.mutateAsync(planId);
+        await finishPlan.mutateAsync({ planId });
       } catch {
         setMessage(t("restock.finishFailed"));
       }

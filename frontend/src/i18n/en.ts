@@ -296,7 +296,7 @@ export const en = {
   "settings.backToIndex": "Back to settings",
   "settings.sections": "Settings sections",
   "settings.group.cooking": "Cooking and household",
-  "settings.group.account": "Account",
+  "settings.group.account": "Account and subscription",
   "settings.group.app": "App",
   "settings.section.preferences": "Preferences",
   "settings.section.health": "Health data",
@@ -324,6 +324,30 @@ export const en = {
   "settings.summary.unitsMetric": "metric units",
   "settings.summary.unitsImperial": "imperial units",
   "settings.summary.unitsNone": "units to match the language",
+  // Subscription (subscriptionView.ts): the banner's states. The index row says
+  // each in short; the section shows the banner's own sentence and button.
+  "settings.section.subscription": "Subscription",
+  "settings.subscription.summary.trial": "Free trial",
+  "settings.subscription.summary.trialDaysLeft_one": "Free trial, {count} day left",
+  "settings.subscription.summary.trialDaysLeft_other": "Free trial, {count} days left",
+  "settings.subscription.summary.monthlyRenews": "Monthly, renews {date}",
+  "settings.subscription.summary.annualRenews": "Annual, renews {date}",
+  "settings.subscription.summary.activeRenews": "Active, renews {date}",
+  "settings.subscription.summary.active": "Active",
+  "settings.subscription.summary.endsOn": "Canceled, ends {date}",
+  "settings.subscription.summary.canceled": "Canceled",
+  "settings.subscription.summary.pastDue": "Payment failed, update your card",
+  "settings.subscription.summary.trialRefused": "This card already had a free trial",
+  "settings.subscription.summary.none": "No subscription",
+  "settings.subscription.summary.comped": "Free access",
+  "settings.subscription.summary.demo": "Demo account",
+  "settings.subscription.summary.notNeeded": "No subscription needed",
+  "settings.subscription.demo": "This demo account needs no subscription.",
+  "settings.subscription.comped": "Your access is free, so there is nothing to pay.",
+  // Billing off, or an admin: entitled without a subscription.
+  "settings.subscription.notNeeded": "Your account has full access without a subscription.",
+  "settings.subscription.portalNote":
+    "You manage your subscription, invoices and payment card on Stripe's secure page.",
   "staples.remove": "Remove {name}",
   "staples.loadFailed": "Couldn't load your staples: {message}",
   "prefs.groupRecipes": "Recipes",
@@ -699,9 +723,6 @@ export const en = {
   "planner.finishEditFirst": "Save or cancel the recipe you are editing first.",
   "planner.confirmHint":
     "Saves the plan to My Plans and takes the ingredients you already have, except spices, out of your fridge right away.",
-  "planner.finishHintLabel": "About finishing",
-  "planner.finishHint":
-    "Puts the food taken for meals not marked Cooked back in your fridge. After that, no edits or cooked marks until you reopen the plan.",
   "planner.saveFailed": "Save failed",
 
   "planner.shoppingList": "Shopping List",
@@ -1064,33 +1085,50 @@ export const en = {
   "fridge.removeGroupBody_other":
     "Remove all {count} batches of \"{name}\" from your fridge?",
 
-  // ─── Expired-item review (after finishing a plan) ─────────────────────────
-  // Deliberately never says "safe" or "still good to eat" — the app is not
+  // ─── Finish screen (B7): what finishing does, said before it happens ──────
+  // Each line states what POST /plan/{id}/finish really does
+  // (plan_service.finish_plan_fridge): the food taken for meals not marked
+  // cooked goes back, cook marks and edits stop, reopening takes the food again
+  // and is refused when the fridge no longer has it. Nothing more.
+  "finish.whatHappens": "What happens",
+  "finish.returns_one": "What was taken from the fridge for {count} uncooked meal goes back into it.",
+  "finish.returns_other": "What was taken from the fridge for {count} uncooked meals goes back into it.",
+  "finish.returnsNothing": "Nothing goes back to the fridge: no uncooked meal took food from it.",
+  // Until the preview arrives, or when it fails: the same line without a count.
+  "finish.returnsUnknown": "What was taken from the fridge for uncooked meals goes back into it.",
+  "finish.locks": "After that, meals can't be edited or marked cooked.",
+  "finish.reopen": "You can reopen it later. That takes the food for the uncooked meals out of the fridge again, so it works only while the fridge still has enough of each ingredient.",
+  "finish.back": "Back without finishing",
+  "finish.previewFailed": "Couldn't check the fridge for food past its date. You can finish without it.",
+  "finish.failed": "Couldn't finish the plan. Nothing changed. Try again.",
+
+  // ─── Food past its date, on the finish screen ─────────────────────────────
+  // Deliberately never says "safe" or "still good to eat": the app is not
   // judging edibility and must not imply it has. The user is telling US.
   "expired.title": "Anything past its date?",
   "expired.body_one": "1 item in your fridge is past the date on it.",
   "expired.body_other": "{count} items in your fridge are past the date on them.",
-  "expired.itemMeta": "{amount} · dated {date}",
-  // Only for a best-before date (allowsStillFine). Says what the user decides,
-  // never that the food is fine: the app cannot see it.
-  "expired.stillFine": "Keep it",
+  // Names the setting as Settings names it, so it can be found and turned off.
+  "expired.whyAsked": "We ask because \"Ask where food went\" is on in Settings.",
+  // A row's date when its kind is unknown (typed by hand, or legacy).
+  "expired.dated": "Dated {date}",
+  // Only for a best-before date. Says what the user decides, never that the
+  // food is fine: the app cannot see it.
+  "expired.stillFine": "Keep · +1 week",
   "expired.thrownOut": "Threw it out",
-  "expired.apply": "Save",
-  "expired.applying": "Saving…",
   "expired.skip": "Skip",
-  // Shown when a row offers "Keep it". EFSA's Safe2Eat food date labelling
-  // page: the date is about quality, so check by look, smell OR taste (EFSA
-  // gives alternatives, never "taste it" as a step). Says
-  // what "Keep it" DOES, because moving the date is a real edit to their
-  // fridge and a silent one would read as a bug.
+  // Under a best-before row. EFSA's Safe2Eat food date labelling page: the
+  // date is about quality, so check by look, smell OR taste (EFSA gives
+  // alternatives, never "taste it" as a step). Says what Keep DOES, because
+  // moving the date is a real edit to their fridge.
   "expired.bestBeforeHint":
-    "A best-before date is about quality (EFSA): food stored as the pack says may have lost some taste or texture after it. You can check it with your senses: look, smell or taste. \"Keep it\" sets its date to a week from today.",
-  "expired.optionalHint":
-    "Optional: skip anything you're not sure about. Only food with a best-before date from the pack can be kept here; you can set that when you edit it in the Fridge panel.",
-  // The dialog closes as soon as it is answered, so a failed fridge write has
-  // nowhere else to be reported.
-  "expired.saveFailed": "Could not update your fridge — nothing was changed. Try again from the Fridge panel.",
-  "expired.changedElsewhere": "The fridge changed in the meantime, so nothing was updated. Remove or re-date these items in the Fridge panel.",
+    "Keep moves its date to {date}. A best-before date is about quality (EFSA): check the food by look, smell or taste.",
+  // Under a use-by row, whose Keep is drawn disabled.
+  "expired.useByNote": "Only a best-before date can be kept. A use-by date does not move.",
+  // Under a row whose date is an estimate or of unknown kind.
+  "expired.notFromPackNote":
+    "Only a best-before date from the pack can be kept. You can set one when you edit the item in the Fridge.",
+  "expired.skipNote": "Optional. Skip finishes the plan and leaves these items in the fridge as they are.",
   // Under a generated plan or Cook Now recipe: food past its date never
   // reaches the model (backend fridge_service.stock_for_generation).
   "expired.leftOut_one": "1 item past its date was left out. Check it in the Fridge panel.",
@@ -1250,6 +1288,7 @@ export const en = {
   "plans.delete": "Delete",
   "plans.deleting": "Deleting…",
   "plans.repeat": "Repeat",
+  "plans.finish": "Finish",
   "plans.repeating": "Copying…",
   "plans.repeatFailed": "Couldn't repeat that plan. Please try again.",
   "plans.deleteTitle": "Delete this plan?",

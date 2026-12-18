@@ -5,6 +5,7 @@ import { useI18n } from "../i18n";
 import { SCRIM } from "../theme/tokens";
 import ui from "../theme/ui.module.css";
 import { DialogError } from "./DialogError";
+import { trapTab } from "../utils/focusTrap";
 import styles from "./ConfirmDialog.module.css";
 
 interface ConfirmDialogProps {
@@ -123,44 +124,6 @@ export function ConfirmDialog({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [onCancel, loading, shown]);
 
-  // Focus trap: cycle Tab/Shift+Tab within the dialog so keyboard users can't
-  // reach the page underneath.
-  //
-  // This QUERIES the live DOM instead of cycling the Cancel/Confirm refs, and
-  // that is load-bearing now that `children` exists. The ref-pair version was
-  // documented as "exhaustive" because the dialog only ever had two tabbable
-  // controls — the moment a caller renders a focusable child, Shift+Tab off
-  // that child matched none of its cases and fell through to the browser
-  // default, escaping the dialog entirely. A trap that silently stops trapping
-  // when the markup grows is worse than no trap, because nothing looks broken.
-  const handleDialogKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== "Tab") return;
-    const tabbable = Array.from(
-      e.currentTarget.querySelectorAll<HTMLElement>(
-        'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])',
-      ),
-      // A disabled control is not tabbable, and neither is a non-checked radio
-      // in a group that has a checked member — but the browser handles the
-      // latter's arrow-key roving itself, and treating the group as one stop
-      // here would fight it. Filtering on `disabled` alone is enough to keep
-      // the first/last ends correct, which is all the cycle needs.
-    ).filter((el) => !el.hasAttribute("disabled"));
-    if (tabbable.length === 0) return;
-    const first = tabbable[0];
-    const last = tabbable[tabbable.length - 1];
-    const active = document.activeElement;
-    const inside = active instanceof HTMLElement && e.currentTarget.contains(active);
-    if (e.shiftKey) {
-      if (!inside || active === first) {
-        e.preventDefault();
-        last.focus();
-      }
-    } else if (!inside || active === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  };
-
   // On <body>, not in place: a caller may sit in an element that clips or
   // stacks it (the right panel scrolls and is sticky). Where it shows is the
   // marker's call, above.
@@ -174,7 +137,9 @@ export function ConfirmDialog({
           aria-modal="true"
           aria-labelledby={titleId}
           aria-describedby={message ? messageId : undefined}
-          onKeyDown={handleDialogKeyDown}
+          // Tab stays inside (utils/focusTrap: it queries the live DOM, so a
+          // caller's focusable children are inside the cycle too).
+          onKeyDown={trapTab}
           style={{
             position: "fixed",
             inset: 0,

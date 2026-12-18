@@ -26,6 +26,7 @@ from app.core.language_whitelist import normalize_language
 from app.core.nutrition_reference import NutritionReference, nutrition_reference, sorted_form
 from app.core.rate_limit import limiter, user_id_key_func
 from app.core.storage_reference import CookCategory, StorageReference, storage_reference
+from app.core.user_today import users_today
 from app.db import get_session
 from app.llm.client import first_choice
 from app.llm.experiment import pick_arm
@@ -42,7 +43,9 @@ from app.models.plan_models import (
     CookTemperatures,
     CookTemperaturesRequest,
     FavoriteToggleRequest,
+    FinishPlanRequest,
     FinishPlanResponse,
+    FinishPreview,
     IngredientAmount,
     MealEditRequest,
     MealEditResponse,
@@ -69,8 +72,10 @@ from app.services.allergen_screen import (
     screen_meals_for_allergens,
 )
 from app.services.fridge_service import (
+    MAX_FRIDGE_ITEMS,
     get_fridge_items,
     lock_kitchen,
+    record_waste_entries,
     stock_for_generation,
 )
 from app.services.health_consent import (
@@ -117,6 +122,7 @@ from app.services.plan_service import (
     draft_calendar_meals,
     finish_plan_fridge,
     generate_plan_days,
+    preview_finish,
     reopen_plan_fridge,
     unconfirm_plan_fridge,
 )
@@ -1904,16 +1910,55 @@ async def list_meal_entries(
     return [MealEntrySummary.from_entry(entry) for entry in entries]
 
 
+# GET /api/plan/{plan_id}/finish/preview
+@router.get("/{plan_id}/finish/preview", response_model=FinishPreview)
+@limiter.limit("30/minute", key_func=user_id_key_func)
+async def preview_finish_plan(
+    request: Request,
+    plan_id: int,
+    today: date | None = None,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> FinishPreview:
+    """What finishing would do, for the finish screen: how many meals give
+    their food back, and which fridge rows are past their date, on the user's
+    ``today``, once it is back. Read-only, so no kitchen lock: the finish takes
+    it, and refuses answers about a fridge that changed in between (the
+    preview's fridge_version, and the rows themselves)."""
+    kitchen = Kitchen.of(current_user)
+    plan = await load_plan(session, kitchen, plan_id)
+    if not plan.confirmed_at:
+        raise LocalizedHTTPException(409, "plan_not_confirmed")
+    if plan.finished_at is not None:
+        raise LocalizedHTTPException(409, "plan_finished")
+    return await preview_finish(session, kitchen.household_id, plan, users_today(today))
+
+
 # POST /api/plan/{plan_id}/finish
 @router.post("/{plan_id}/finish", response_model=FinishPlanResponse)
 @limiter.limit("10/minute", key_func=user_id_key_func)
 async def finish_plan(
     request: Request,
     plan_id: int,
+    payload: FinishPlanRequest | None = None,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> FinishPlanResponse:
-    """Finish a plan: return ingredients for uncooked meals to fridge."""
+    """Finish a plan: return ingredients for uncooked meals to fridge, and
+    apply the finish screen's answers about food past its date (optional).
+    Answers sent to a plan finished meanwhile still apply, under the same
+    checks; never a success that left one unapplied."""
+    body = payload or FinishPlanRequest()
+    # Same list cap as the fridge: an answer names a fridge row.
+    if len(body.past_date) > MAX_FRIDGE_ITEMS:
+        raise LocalizedHTTPException(
+            422,
+            "fridge_too_many_items",
+            count_given=str(len(body.past_date)),
+            maximum=str(MAX_FRIDGE_ITEMS),
+        )
+    if current_user.id is None:
+        raise HTTPException(status_code=500, detail="Invalid user state")
     # Before any read: concurrent writers for this household serialize here (see lock_kitchen).
     kitchen = Kitchen.of(current_user)
     await lock_kitchen(session, kitchen)
@@ -1923,7 +1968,7 @@ async def finish_plan(
         raise LocalizedHTTPException(409, "plan_not_confirmed")
 
     # Idempotence: if already finished, return existing state
-    if plan.finished_at is not None:
+    if plan.finished_at is not None and not body.past_date:
         uncooked_result = await session.execute(
             select(func.count()).where(
                 MealEntry.meal_plan_id == plan_id,
@@ -1937,8 +1982,17 @@ async def finish_plan(
             returned_meals=uncooked_count,
         )
 
-    # Restore uncooked meals' ingredients + mark finished (staged; atomic).
-    returned_meals = await finish_plan_fridge(session, kitchen.household_id, plan)
+    # Restore uncooked meals' ingredients, apply the answers, mark finished, and
+    # log the answers as waste by the user's preference (staged; atomic).
+    returned_meals, waste = await finish_plan_fridge(
+        session, kitchen.household_id, plan, body
+    )
+    record_waste_entries(
+        session,
+        current_user.id,
+        waste,
+        waste_tracking_enabled=current_user.waste_tracking_enabled,
+    )
     await session.commit()
 
     assert plan.finished_at is not None  # set by finish_plan_fridge

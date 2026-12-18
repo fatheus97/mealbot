@@ -31,7 +31,7 @@ from app.core.security import get_password_hash
 from app.db import get_session
 from app.models.db_models import MealEntry, MealPlan, PantryStaple, StockItem, User
 from app.models.plan_models import PantryStapleDTO
-from app.services import fridge_service
+from app.services import fridge_service, plan_service
 from app.services.fridge_service import lock_kitchen
 from app.services.kitchen import Kitchen
 from app.services.pantry_service import replace_staples
@@ -125,6 +125,7 @@ _BODIES: dict[tuple[str, str], dict[str, object] | None] = {
         "name": "x", "ingredients": [], "steps": []
     },
     ("GET", "/api/plan/{plan_id}/meals"): None,
+    ("GET", "/api/plan/{plan_id}/finish/preview"): None,
     ("POST", "/api/plan/{plan_id}/finish"): None,
     ("POST", "/api/plan/{plan_id}/reopen"): None,
     ("DELETE", "/api/cookbook/{meal_entry_id}"): None,
@@ -463,6 +464,10 @@ async def shared_kitchen(
         monkeypatch.setattr(
             "app.services.plan_service.restore_consumed_batches",
             _held(rv, fridge_service.restore_consumed_batches),
+        )
+        monkeypatch.setattr(
+            "app.services.plan_service._fridge_after_finish",
+            _held(rv, plan_service._fridge_after_finish),
         )
         monkeypatch.setattr(
             "app.api.fridge.get_fridge_items", _held(rv, fridge_service.get_fridge_items)

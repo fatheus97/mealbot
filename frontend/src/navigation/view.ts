@@ -50,6 +50,7 @@ export const SETTINGS_SECTIONS = [
   "household",
   "health",
   "account",
+  "subscription",
   "data",
   "feedback",
   "language",
