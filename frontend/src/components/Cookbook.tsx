@@ -1,22 +1,58 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useCookbook, useRemoveFromCookbook } from "../hooks/useServerState";
+import { flushSync } from "react-dom";
+import { useCookbook, useCookRecipe, useRemoveFromCookbook } from "../hooks/useServerState";
 import { IngredientsList } from "./recipe/IngredientsList";
 import { RecipeSteps } from "./recipe/RecipeSteps";
+import { CookMode } from "./recipe/CookMode";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { InfoHint } from "./InfoHint";
 import { HEART_PATH } from "./FavoriteHeart";
-import { mealTypeLabel } from "../constants/mealTypes";
+import { mealTypeLabel, toMealType } from "../constants/mealTypes";
+import { useReopenTarget } from "../contexts/CookTimerContext";
 import { useIsMobile } from "../hooks/useIsMobile";
-import type { CookbookItem } from "../types";
+import { usePreferencesStore } from "../store/usePreferencesStore";
+import type { CookbookItem, CookRecipeRequest } from "../types";
 import { useI18n } from "../i18n";
 import ui from "../theme/ui.module.css";
 import card from "./MealCard.module.css";
 import styles from "./Cookbook.module.css";
 
+/** Cook mode's saved step for one saved recipe. */
+const cookKey = (item: CookbookItem) => `cookmode:cookbook:${item.meal_entry_id}`;
+
+/**
+ * Cooking a saved recipe is Cook Now with the recipe already written: the same
+ * POST /recipe/cook records it as a cooked one-meal plan and takes its
+ * ingredients, spices aside, off the fridge. Nothing asked for the request's
+ * fields here, so they stay empty and the eaters are every member, as an
+ * untouched Cook Now form sends; the people count is the planner's.
+ */
+function cookRequest(item: CookbookItem, peopleCount: number): CookRecipeRequest {
+  return {
+    meal_type: toMealType(item.meal_type),
+    people_count: peopleCount,
+    taste_preferences: [],
+    avoid_ingredients: [],
+    ingredients_to_use: [],
+    stock_only: false,
+    note: null,
+    recipe: {
+      name: item.name,
+      meal_type: item.meal_type,
+      meal_type_label: item.meal_type_label,
+      total_time_minutes: item.total_time_minutes,
+      ingredients: item.ingredients,
+      steps: item.steps,
+    },
+    generation_id: null,
+  };
+}
+
 /**
  * The cookbook (boards P-Cookbook and D-Cookbook), a section of Plans: the
  * saved recipes by meal type, searchable. A desktop reads the picked recipe
  * beside the list, the first one until another is picked; a phone opens it in
- * the list's place under a back bar. Cooking from here is behaviour B5, later.
+ * the list's place under a back bar. Either one cooks it in cook mode (B5).
  */
 export function Cookbook() {
   const { t, tn } = useI18n();
@@ -48,6 +84,13 @@ export function Cookbook() {
     hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError,
   } = useCookbook({ q: query || undefined });
   const removeMutation = useRemoveFromCookbook();
+  const cookMutation = useCookRecipe();
+  const peopleCount = usePreferencesStore((s) => s.peopleCount);
+  // The recipe open in cook mode, and the one last marked cooked here.
+  const [cooking, setCooking] = useState<CookbookItem | null>(null);
+  const [cookedId, setCookedId] = useState<number | null>(null);
+  const startRef = useRef<HTMLButtonElement>(null);
+  const cookedRef = useRef<HTMLParagraphElement>(null);
   // The rows on screen when "Show more" was pressed, until that load ends.
   const shownBefore = useRef<Set<number> | null>(null);
 
@@ -64,6 +107,43 @@ export function Cookbook() {
   // desktop its first match rather than a recipe the list no longer holds.
   const fresh = picked && data?.items.find((item) => item.meal_entry_id === picked.meal_entry_id);
   const shown = isMobile ? (fresh ?? picked) : (fresh ?? groups[0]?.[1][0] ?? null);
+  const canCook = shown != null && shown.steps.length > 0;
+
+  const startCooking = (item: CookbookItem) => {
+    cookMutation.reset(); // the last attempt's error belongs to that one
+    setCooking(item);
+  };
+  // A timer started from this recipe's steps leads the bubble back into its
+  // cook mode, while it is the recipe on screen.
+  useReopenTarget(shown ? cookKey(shown) : "", () => shown && startCooking(shown), canCook);
+
+  // Focus goes back to where cook mode was opened from, as the overlay that
+  // held it leaves.
+  const closeCooking = () => {
+    setCooking(null);
+    startRef.current?.focus({ preventScroll: true });
+  };
+
+  // A failed cook keeps the overlay and its saved step for a retry. Closed
+  // while the request ran, the focus stays where the user has put it.
+  const finishCooking = () => {
+    const item = cooking;
+    if (!item) return;
+    cookMutation.mutate(cookRequest(item, peopleCount), {
+      onSuccess: () => {
+        try {
+          localStorage.removeItem(cookKey(item));
+        } catch {
+          // storage unavailable: nothing was saved either
+        }
+        flushSync(() => {
+          setCooking(null);
+          setCookedId(item.meal_entry_id);
+        });
+        if (document.activeElement === document.body) cookedRef.current?.focus({ preventScroll: true });
+      },
+    });
+  };
 
   // A new recipe opens at its top: the desktop pane scrolls inside, and React
   // keeps the same element (and its scrollTop) from one recipe to the next.
@@ -211,10 +291,26 @@ export function Cookbook() {
         </section>
         <section>
           <h4 className={card.sectionLabel}>{t("cookbook.steps")}</h4>
-          <RecipeSteps steps={shown.steps} timerLabel={shown.name} />
+          <RecipeSteps steps={shown.steps} timerLabel={shown.name} reopenKey={cookKey(shown)} />
         </section>
       </div>
       <div className={`${card.actions} ${styles.actions}`}>
+        {canCook && (
+          // The hint says what "Mark as cooked" at the end of cook mode does,
+          // the same endpoint and words as on a Cook Now recipe.
+          <span className={`${card.group} ${card.grow}`}>
+            <button
+              ref={startRef}
+              type="button"
+              onClick={() => startCooking(shown)}
+              title={t("meal.startCookingTitle")}
+              className={isMobile ? `${ui.primary} ${ui.tall} ${card.grow}` : `${ui.primary} ${card.grow}`}
+            >
+              {t("meal.startCooking")}
+            </button>
+            <InfoHint text={t("cookNow.markCookedHint")} label={t("cookNow.markCookedHintLabel")} />
+          </span>
+        )}
         <button
           type="button"
           onClick={() => setPendingRemoval(shown)}
@@ -224,8 +320,27 @@ export function Cookbook() {
           <Heart off />
           {removing(shown) ? t("cookbook.removing") : t("cookbook.removeFromCookbook")}
         </button>
+        {cookedId === shown.meal_entry_id && (
+          <p ref={cookedRef} tabIndex={-1} className={card.state}>
+            ✓ {t("meal.cooked")}
+          </p>
+        )}
       </div>
     </article>
+  );
+
+  // Full screen over either device's layout (it portals to <body>).
+  const cookMode = cooking && (
+    <CookMode
+      meal={cooking}
+      storageKey={cookKey(cooking)}
+      mealEntryId={cooking.meal_entry_id}
+      onDone={finishCooking}
+      onClose={closeCooking}
+      doneLabel={t("meal.markCooked")}
+      donePending={cookMutation.isPending}
+      doneError={cookMutation.isError ? t("meal.cookFailed") : null}
+    />
   );
 
   if (isMobile && recipe) {
@@ -239,6 +354,7 @@ export function Cookbook() {
         </div>
         {recipe}
         {confirm}
+        {cookMode}
       </section>
     );
   }
@@ -351,6 +467,7 @@ export function Cookbook() {
         </div>
       )}
       {confirm}
+      {cookMode}
     </section>
   );
 }

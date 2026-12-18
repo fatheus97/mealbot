@@ -11,8 +11,8 @@ interface Props {
   // behaviour, and the right one where a timer would make no sense.
   timerLabel?: string;
   // Cook-mode storage key, so the bubble can offer a way back into cooking.
-  // Omit where there is no cook mode for this recipe (the cookbook): the timer
-  // still runs, the bubble just isn't a link.
+  // Omit where there is no cook mode for this recipe: the timer still runs,
+  // the bubble just isn't a link.
   reopenKey?: string;
 }
 
