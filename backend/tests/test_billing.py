@@ -844,6 +844,25 @@ def test_user_to_read_exposes_is_comped(monkeypatch: pytest.MonkeyPatch) -> None
     assert read.is_comped is True
 
 
+def test_user_to_read_exposes_subscription_plan(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Settings' state line names the plan by the same is_annual() the
+    monthly-only feedback credit uses, a retired annual Price included."""
+    from app.models.user_schemas import user_to_read
+
+    monkeypatch.setattr(settings, "stripe_price_id_annual", "price_annual")
+    monkeypatch.setattr(settings, "stripe_price_ids_annual_legacy", "price_annual_old")
+    cases = {
+        None: None,
+        "price_monthly": "monthly",
+        "price_annual": "annual",
+        "price_annual_old": "annual",
+    }
+    for i, (price_id, plan) in enumerate(cases.items(), start=1):
+        u = _user(subscription_status="active", subscription_price_id=price_id)
+        u.id = i
+        assert user_to_read(u).subscription_plan == plan, price_id
+
+
 # --------------------------------------------------------------------------- #
 # Regression guard: the webhook must stay CSRF-exempt (Stripe can't send our token)
 # --------------------------------------------------------------------------- #
