@@ -23,7 +23,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "lang.label": "Jazyk",
   // Info hints (ROADMAP U-9). Vykání, termíny z UI aplikace; viz en.ts.
   "lang.hint":
-    "Mění jen texty aplikace, a to jen v tomto prohlížeči. Jídelníčky a recepty se vytvářejí v jazyce, který máte zvolený v Nastavení.",
+    "Mění jen texty aplikace, a\u00a0to jen v\u00a0tomto prohlížeči. Jídelníčky a\u00a0recepty vznikají v\u00a0jazyce z\u00a0{preferences}.",
+  // Genitiv po „z“.
+  "lang.hint.preferencesLink": "Předvoleb",
 
   // ─── Auth panel ───────────────────────────────────────────────────────────
   "auth.login": "Přihlášení",
@@ -384,7 +386,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "prefs.countryNone": "Nevybráno",
   "prefs.countryInvalid": "Vyberte zemi ze seznamu.",
 
-  "prefs.language": "Jazyk",
+  "prefs.language": "Jazyk receptů",
   "prefs.languageHint":
     "V tomto jazyce se budou generovat jídelníčky, recepty i názvy surovin",
   "prefs.languageInvalid": "Vyberte jazyk ze seznamu.",
