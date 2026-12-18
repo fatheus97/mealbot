@@ -81,8 +81,17 @@ async def _seed_kitchen(session: AsyncSession, owner: User) -> tuple[int, int]:
         # Valid, or the cookbook skips it as corrupt and the list checks pass
         # for the wrong reason.
         meal_json=json.dumps(
-            {"name": f"{_SECRET}-meal", "meal_type": "lunch", "ingredients": [], "steps": []}
+            {
+                "name": f"{_SECRET}-meal",
+                "meal_type": "lunch",
+                # On the shopping list: the fridge has none of it.
+                "ingredients": [{"name": f"{_SECRET}-food", "quantity_grams": 100}],
+                "steps": [],
+            }
         ),
+        # Confirmed with none of it in the fridge. A NULL snapshot reads as the
+        # whole recipe taken (batches_from_entry), which would cover the line.
+        consumed_snapshot_json="[]",
         is_favorite=True,
     )
     session.add_all([
@@ -128,6 +137,7 @@ _LISTS = (
     "/api/cookbook/count",
     "/api/fridge",
     "/api/staples",
+    "/api/shopping",
 )
 
 
@@ -197,6 +207,7 @@ class TestNoRouteCrossesHouseholds:
         assert [p["id"] for p in (await client.get("/api/plan")).json()] == [plan_id]
         assert _SECRET in (await client.get("/api/fridge")).text
         assert _SECRET in (await client.get("/api/staples")).text
+        assert _SECRET in (await client.get("/api/shopping")).text
         assert _SECRET in (await client.get("/api/cookbook")).text
         assert (await client.get("/api/cookbook/count")).json() == {"count": 1}
 

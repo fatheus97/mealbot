@@ -23,6 +23,7 @@ from app.api.pantry import VERSION_HEADER as STAPLES_VERSION_HEADER
 from app.api.pantry import router as pantry_router
 from app.api.plan import router as plan_router
 from app.api.recipe import router as recipe_router
+from app.api.shopping import router as shopping_router
 from app.api.usage import router as usage_router
 from app.api.user import router as user_router
 from app.core.config import settings
@@ -191,6 +192,7 @@ register_error_handlers(app)
 app.include_router(plan_router, prefix="/api")
 app.include_router(fridge_router, prefix="/api")
 app.include_router(pantry_router, prefix="/api")
+app.include_router(shopping_router, prefix="/api")
 app.include_router(household_router, prefix="/api")
 app.include_router(history_router, prefix="/api")
 app.include_router(user_router, prefix="/api")

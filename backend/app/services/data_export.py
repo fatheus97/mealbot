@@ -39,6 +39,7 @@ from app.models.export_schemas import (
     ExportedMeal,
     ExportedPlan,
     ExportedRefund,
+    ExportedShoppingTick,
     ExportedSignupAttribution,
     ExportedWasteRecord,
     UserDataExport,
@@ -47,6 +48,7 @@ from app.models.feedback_schemas import parse_context
 from app.models.user_schemas import UserRead
 from app.services.health_consent import merged_request_json, plan_health_rows, profile_read
 from app.services.kitchen import Kitchen, household_members
+from app.services.shopping import stored_ticks
 
 logger = logging.getLogger(__name__)
 
@@ -84,8 +86,8 @@ _EXCLUDED = [
 #: Named in the payload when someone else is in the household, so the person
 #: holding the file can tell these sections are not theirs alone.
 _SHARED_KITCHEN = (
-    "You share a household: the plans, meals, fridge and staples here belong to all "
-    "its members, and any of them can change them."
+    "You share a household: the plans, meals, fridge, staples and shopping ticks here "
+    "belong to all its members, and any of them can change them."
 )
 
 
@@ -263,6 +265,12 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
             for f in fridge
         ],
         pantry_staples=[s.name for s in staples],
+        shopping_ticks=[
+            ExportedShoppingTick(name=key, quantity_grams=tick.missing_grams)
+            for key, tick in sorted(
+                (await stored_ticks(session, kitchen.household_id)).items()
+            )
+        ],
         feedback_reports=[
             ExportedFeedback(
                 kind=r.kind,
