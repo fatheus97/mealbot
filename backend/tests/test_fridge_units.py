@@ -212,6 +212,22 @@ class TestRestore:
         )
         assert [(o.unit, o.piece_grams) for o in out] == [("ks", 60)]
 
+    @pytest.mark.parametrize(
+        "fields",
+        [{"unit": "ks"}, {"unit": "ks", "piece_grams": 0}, {"unit": "ks", "piece_grams": -5},
+         {"unit": "ks", "piece_grams": 99_999}],
+    )
+    def test_a_damaged_snapshot_restores_as_grams_instead_of_failing(
+        self, fields: dict[str, Any]
+    ) -> None:
+        batch = ConsumedBatch.model_validate({"name": "eggs", "quantity_grams": 120, **fields})
+        out = merge_into_fridge_buckets([], [batch])
+        assert [(o.quantity_grams, o.unit, o.piece_grams) for o in out] == [(120, "g", None)]
+
+    def test_a_grams_snapshot_drops_a_stray_weight(self) -> None:
+        batch = ConsumedBatch(name="milk", quantity_grams=900, unit="ml", piece_grams=50)
+        assert (batch.unit, batch.piece_grams) == ("ml", None)
+
     def test_a_snapshot_stored_before_the_fields_still_parses(self) -> None:
         batch = ConsumedBatch.model_validate({"name": "eggs", "quantity_grams": 100})
         assert (batch.unit, batch.piece_grams) == ("g", None)
@@ -298,6 +314,15 @@ class TestScan:
 
     def test_a_piece_over_the_cap_is_grams(self) -> None:
         assert _scan_unit(_scanned(quantity_grams=12_000, unit="ks", count=2)) == ("g", None)
+
+    @pytest.mark.parametrize(
+        ("grams", "count"), [(0, 3), (-120, 3), (600, 1_000_000_000)]
+    )
+    def test_a_zero_negative_or_absurd_piece_is_grams(self, grams: float, count: int) -> None:
+        # A piece weight <= 0 would pass the scan and then fail the whole
+        # fridge save at the DTO's gt=0; a tiny one is a misread count.
+        item = _scanned(unit="ks", count=count).model_copy(update={"quantity_grams": grams})
+        assert _scan_unit(item) == ("g", None)
 
     def test_the_schema_adds_two_optional_fields_and_no_bounds(self) -> None:
         props = ScannedReceiptItem.model_json_schema()["properties"]

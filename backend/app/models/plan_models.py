@@ -237,6 +237,9 @@ DateKind = Literal["use_by", "best_before", "estimated_table", "estimated_ai"]
 FridgeUnit = Literal["g", "ml", "ks"]
 # A piece heavier than this is a misread, not a piece (a whole ham is ~5 kg).
 MAX_PIECE_GRAMS: Final = 5000.0
+# A piece lighter than this is a misread count (a peppercorn is ~0.05 g, but
+# nobody counts those): a scan under it falls back to grams.
+MIN_PIECE_GRAMS: Final = 0.1
 
 
 class StockItemDTO(BaseModel):
@@ -721,6 +724,18 @@ class ConsumedBatch(BaseModel):
     # was shown. Defaults so snapshots stored before the fields still parse.
     unit: FridgeUnit = "g"
     piece_grams: float | None = None
+
+    @model_validator(mode="after")
+    def _a_doubtful_unit_restores_as_grams(self) -> ConsumedBatch:
+        """A snapshot is stored JSON, so a damaged one must not fail the restore
+        (merge rebuilds a StockItemDTO, which rejects ks without a weight).
+        Grams are the amount either way; only the shown unit falls back."""
+        if self.unit != "ks":
+            self.piece_grams = None
+        elif self.piece_grams is None or not 0 < self.piece_grams <= MAX_PIECE_GRAMS:
+            self.unit = "g"
+            self.piece_grams = None
+        return self
 
 
 LeftoverStorage = Literal["fridge", "freezer"]

@@ -28,6 +28,7 @@ from app.llm.usage import LlmCallUsage
 from app.models.db_models import Household, MachineGeneration, User
 from app.models.plan_models import (
     MAX_PIECE_GRAMS,
+    MIN_PIECE_GRAMS,
     FoodPhotoItem,
     FoodPhotoScanResponse,
     FridgeUnit,
@@ -343,12 +344,13 @@ def _scan_unit(item: ScannedReceiptItem) -> tuple[FridgeUnit, float | None]:
     """The unit a scanned row is shown in, and for pieces the grams of one.
     The model only says how it counts the item; the weight is derived here
     from its grams, which stay the amount. Anything doubtful is grams: pieces
-    with no count, or a "piece" heavier than MAX_PIECE_GRAMS."""
+    with no count, or a "piece" outside MIN_PIECE_GRAMS..MAX_PIECE_GRAMS
+    (a zero or negative amount, or an absurd count)."""
     if item.unit == "ml":
         return "ml", None
     if item.unit == "ks" and item.count is not None:
         piece = item.quantity_grams / item.count
-        if piece <= MAX_PIECE_GRAMS:
+        if MIN_PIECE_GRAMS <= piece <= MAX_PIECE_GRAMS:
             return "ks", piece
     return "g", None
 
