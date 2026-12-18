@@ -27,9 +27,18 @@ vi.mock('../api', () => ({
   revokeHouseholdInvite: vi.fn(),
   joinHousehold: vi.fn(),
   leaveHousehold: vi.fn(),
+  createCheckoutSession: vi.fn(),
+  createPortalSession: vi.fn(),
 }));
 
-import { authFetch, fetchUserProfile, updateUserProfile, downloadMyData } from '../api';
+import {
+  authFetch,
+  createCheckoutSession,
+  createPortalSession,
+  fetchUserProfile,
+  updateUserProfile,
+  downloadMyData,
+} from '../api';
 
 const mockedFetchProfile = fetchUserProfile as ReturnType<typeof vi.fn>;
 const mockedUpdateProfile = updateUserProfile as ReturnType<typeof vi.fn>;
@@ -147,6 +156,7 @@ describe('Settings on a desktop', () => {
       'Pantry',
       'Health data',
       'Account',
+      'Subscription',
       'Your data',
       'App language',
     ]);
@@ -565,6 +575,68 @@ describe('Settings: account section', () => {
   });
 });
 
+describe('Settings: subscription section', () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/app/settings/subscription');
+    // A same-page URL: following it moves nothing in jsdom.
+    vi.mocked(createPortalSession).mockReset().mockResolvedValue('#portal');
+    vi.mocked(createCheckoutSession).mockReset().mockResolvedValue('#checkout');
+  });
+
+  const active = {
+    subscription_status: 'active',
+    is_subscribed: true,
+    current_period_end: '2027-01-03T10:00:00Z',
+  };
+
+  it("opens the Customer Portal from Manage, as the banner does", async () => {
+    stubAuthFetch({ user: active });
+    mockedFetchProfile.mockResolvedValue({ ...mockProfile, subscription_plan: 'annual' });
+    const user = userEvent.setup();
+    renderSettings();
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Subscription' })).toBeInTheDocument();
+    expect(await screen.findByText('Annual')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Manage' }));
+
+    expect(createPortalSession).toHaveBeenCalledTimes(1);
+    expect(createCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('starts a monthly Checkout without a subscription, as the banner does', async () => {
+    const user = userEvent.setup();
+    renderSettings();
+
+    await user.click(await screen.findByRole('button', { name: 'Subscribe' }));
+
+    expect(createCheckoutSession).toHaveBeenCalledTimes(1);
+    expect(createCheckoutSession).toHaveBeenCalledWith('monthly');
+    expect(createPortalSession).not.toHaveBeenCalled();
+  });
+
+  it('shows a demo session its state, with nothing to click', async () => {
+    await asDemo();
+    renderSettings();
+
+    const nav = screen.getByRole('navigation', { name: 'Settings sections' });
+    expect(within(nav).getByRole('button', { name: 'Subscription' })).toBeInTheDocument();
+    expect(screen.getByText('This demo account needs no subscription.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /manage|subscribe|update payment/i })).not.toBeInTheDocument();
+  });
+
+  it('puts the state in the phone row', async () => {
+    setMobileViewport(true);
+    window.history.replaceState(null, '', '/app/settings');
+    stubAuthFetch({ user: active });
+    mockedFetchProfile.mockResolvedValue({ ...mockProfile, subscription_plan: 'monthly' });
+    renderSettings();
+
+    expect(
+      await screen.findByRole('button', { name: /^Subscription Monthly, renews .*2027$/ }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('Settings: your data section', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/app/settings/data');
@@ -730,7 +802,7 @@ describe('Settings on a phone', () => {
 
     expect(screen.getByRole('heading', { name: 'Account and settings' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Cooking and household' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Account' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Account and subscription' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'App' })).toBeInTheDocument();
     expect(
       await screen.findByRole('button', { name: 'Preferences Germany, recipes in English, metric units' }),
@@ -739,6 +811,8 @@ describe('Settings on a phone', () => {
       await screen.findByRole('button', { name: 'Pantry 0 items, never on the shopping list' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Account test@test.com, password' })).toBeInTheDocument();
+    // The stubbed profile has no subscription, and billing is on for it.
+    expect(screen.getByRole('button', { name: 'Subscription No subscription' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'App language English' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Logout' })).toBeInTheDocument();
     // No section is open on the index.
@@ -784,6 +858,8 @@ describe('Settings on a phone', () => {
       await screen.findByRole('button', { name: /^Předvolby Německo, recepty v\sangličtině, metrické jednotky$/ }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Účet test@test.com, heslo' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^Účet a\spředplatné$/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Předplatné Bez předplatného' })).toBeInTheDocument();
     expect(untranslatedEnglishIn(container)).toEqual([]);
   });
 

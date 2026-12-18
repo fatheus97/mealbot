@@ -1,0 +1,190 @@
+import { useAuth } from "../../contexts/AuthContext";
+import { useI18n, type TranslationKey } from "../../i18n";
+import { formatDate } from "../../i18n/localeFormat";
+import { useTodayISO } from "../../hooks/useTodayISO";
+import type { BillingPlan } from "../../types";
+import { parseISODateLocal, toISODate } from "../../utils/planDates";
+
+/**
+ * What the subscription banner and Settings' Subscription section both show,
+ * worked out ONCE from the profile's billing fields. Both screens offer the
+ * same button for the same state, so which billing endpoint a state calls
+ * lives here and nowhere else.
+ */
+
+export type Variant = "trialing" | "active" | "past_due" | "subscribe" | "trialRefused";
+
+/** The profile's billing fields, as AuthContext mirrors them. */
+export interface BillingFields {
+  isDemo: boolean;
+  isComped: boolean;
+  trialRefused: boolean;
+  subscriptionStatus: string;
+  isSubscribed: boolean;
+  cancelAtPeriodEnd: boolean;
+}
+
+/** Why an account gets no subscription action (subscriptionView returned
+ *  null). The Settings section and its summary row both read this, so the
+ *  two cannot disagree on which sentence an account sees. */
+export type NoAction = "demo" | "comped" | "notNeeded";
+export function noAction(f: Pick<BillingFields, "isDemo" | "isComped">): NoAction {
+  return f.isDemo ? "demo" : f.isComped ? "comped" : "notNeeded";
+}
+
+const NO_ACTION_SUMMARY: Record<NoAction, TranslationKey> = {
+  demo: "settings.subscription.summary.demo",
+  comped: "settings.subscription.summary.comped",
+  notNeeded: "settings.subscription.summary.notNeeded",
+};
+
+export interface SubscriptionView {
+  variant: Variant;
+  /** Canceled but running until the period ends: that date ENDS access. */
+  canceling: boolean;
+  /** The whole sentence for this state; `{date}` is the period end. */
+  messageKey: TranslationKey;
+  /** The button: the Stripe Customer Portal, or Checkout (monthly). */
+  action: "portal" | "checkout";
+  labelKey: TranslationKey;
+  /** The button needs the user (subscribe, fix a card): primary look. */
+  primary: boolean;
+  /** good: paid states; warn: needs the user; plain: the nudge to subscribe. */
+  tone: "good" | "warn" | "plain";
+}
+
+const TONE: Record<Variant, SubscriptionView["tone"]> = {
+  trialing: "good",
+  active: "good",
+  past_due: "warn",
+  subscribe: "plain",
+  trialRefused: "warn",
+};
+
+/**
+ * null when there is no subscription to show: demo and comped ("friendlist")
+ * accounts get their access without one, and an entitled user with status
+ * "none" is billing-off or an admin bypass. `hasDate`: the period end is known.
+ */
+export function subscriptionView(f: BillingFields, hasDate: boolean): SubscriptionView | null {
+  // Subscription billing UI is noise for demo and comped accounts, and can be
+  // misleading: a comped user with a stray past_due sub would otherwise see a
+  // false "update your card" warning.
+  if (f.isDemo || f.isComped) return null;
+
+  let variant: Variant | null = null;
+  // First, whatever the status says: the server only sets it while the refused
+  // subscription is the current one, and a "trialing" read a moment before the
+  // refusal must not be what this person is left looking at.
+  if (f.trialRefused) variant = "trialRefused";
+  else if (f.subscriptionStatus === "past_due") variant = "past_due";
+  else if (f.subscriptionStatus === "trialing") variant = "trialing";
+  else if (f.subscriptionStatus === "active") variant = "active";
+  else if (!f.isSubscribed) variant = "subscribe"; // canceled / none / incomplete while billing is ON
+  // isSubscribed === true && status "none" → billing off or admin/demo bypass.
+  if (!variant) return null;
+
+  // When canceled-but-still-active (cancel_at_period_end), the period end is when
+  // access ENDS, not when it renews. A subscription can be past_due AND canceled
+  // at once (card fails, then the user cancels), in which case "update your card
+  // to keep access" is wrong — access ends anyway.
+  const canceling =
+    f.cancelAtPeriodEnd && (variant === "trialing" || variant === "active" || variant === "past_due");
+
+  // A WHOLE sentence per state, interpolated once: Czech joins the clause with a
+  // comma rather than a dash, and "obnovuje se" / "končí" govern the date
+  // differently, so no shared suffix is correct for both. An absent date is a
+  // different key, not an empty suffix, for the same reason.
+  let messageKey: TranslationKey;
+  if (variant === "subscribe") {
+    messageKey = "billing.banner.subscribe";
+  } else if (variant === "trialRefused") {
+    messageKey = "billing.banner.trialRefused";
+  } else if (canceling) {
+    // A canceled TRIAL says "trial"; a canceled subscription (active or
+    // past_due) says "subscription".
+    messageKey =
+      variant === "trialing"
+        ? hasDate
+          ? "billing.banner.trialCanceledEnds"
+          : "billing.banner.trialCanceled"
+        : hasDate
+          ? "billing.banner.canceledEnds"
+          : "billing.banner.canceled";
+  } else if (variant === "past_due") {
+    messageKey = "billing.banner.pastDue";
+  } else if (variant === "trialing") {
+    messageKey = hasDate ? "billing.banner.trialRenews" : "billing.banner.trial";
+  } else {
+    messageKey = hasDate ? "billing.banner.activeRenews" : "billing.banner.active";
+  }
+
+  // past_due goes to the Portal to fix the card; the rest either subscribe (no
+  // customer yet) or manage an existing subscription. Checkout defaults to
+  // monthly: the monthly/annual choice lives in the paywall modal.
+  const isManage = variant === "active" || variant === "trialing" || variant === "past_due";
+  return {
+    variant,
+    canceling,
+    messageKey,
+    action: isManage ? "portal" : "checkout",
+    labelKey: isManage
+      ? !canceling && variant === "past_due"
+        ? "billing.banner.updatePayment"
+        : "billing.banner.manage"
+      : "billing.banner.subscribeAction",
+    primary: !canceling && (variant === "subscribe" || variant === "past_due" || variant === "trialRefused"),
+    // A "canceled, ends {date}" message takes the cautionary surface, so the
+    // colour matches the copy.
+    tone: canceling ? "warn" : TONE[variant],
+  };
+}
+
+const DAY_MS = 86_400_000;
+
+/** Calendar days from `todayISO` to the day `endIso` falls on, both local.
+ *  Rounded, so a DST change in between cannot shift it by one. */
+function daysUntil(endIso: string, todayISO: string): number {
+  const end = parseISODateLocal(toISODate(new Date(endIso)));
+  return Math.round((end.getTime() - parseISODateLocal(todayISO).getTime()) / DAY_MS);
+}
+
+/**
+ * The state in one line, for Settings' index row: the same state as
+ * `subscriptionView`, in short. `plan` is the server's (UserRead.subscription_plan).
+ */
+export function useSubscriptionSummary(plan: BillingPlan | null | undefined): string {
+  const auth = useAuth();
+  const { t, tn, locale } = useI18n();
+  const today = useTodayISO();
+  const date = formatDate(auth.currentPeriodEnd, locale);
+  const view = subscriptionView(auth, Boolean(date));
+  if (!view) return t(NO_ACTION_SUMMARY[noAction(auth)]);
+  if (view.canceling) {
+    return date ? t("settings.subscription.summary.endsOn", { date }) : t("settings.subscription.summary.canceled");
+  }
+  switch (view.variant) {
+    case "subscribe":
+      return t("settings.subscription.summary.none");
+    case "trialRefused":
+      return t("settings.subscription.summary.trialRefused");
+    case "past_due":
+      return t("settings.subscription.summary.pastDue");
+    case "trialing": {
+      // Calendar days: a trial ending tomorrow has 1 day left, one ending
+      // today (or already past, on a stale profile) just says "Free trial".
+      const left = date && auth.currentPeriodEnd ? daysUntil(auth.currentPeriodEnd, today) : 0;
+      return left > 0 ? tn("settings.subscription.summary.trialDaysLeft", left) : t("settings.subscription.summary.trial");
+    }
+    case "active":
+      if (!date) return t("settings.subscription.summary.active");
+      return t(
+        plan === "annual"
+          ? "settings.subscription.summary.annualRenews"
+          : plan === "monthly"
+            ? "settings.subscription.summary.monthlyRenews"
+            : "settings.subscription.summary.activeRenews",
+        { date },
+      );
+  }
+}

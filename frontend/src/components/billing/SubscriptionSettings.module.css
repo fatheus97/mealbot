@@ -1,0 +1,65 @@
+/* Settings' Subscription section (board D-Settings, pane "Předplatné"): the
+   state in a status box, then the button the banner offers for that state.
+   Colours only through the brand tokens (src/test/cssModules.test.ts). */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.box {
+  max-width: 620px;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+}
+
+/* The banner's three tones: paid, needs the user, the nudge to subscribe. */
+.good {
+  background: var(--primary-soft);
+  color: var(--fg);
+}
+
+.warn {
+  background: var(--accent-soft);
+  color: var(--fg);
+}
+
+.plain {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.message {
+  margin: 0;
+  font-weight: 600;
+}
+
+.plan {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.note {
+  max-width: 620px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--fg-muted);
+}
+
+/* A reserved line, so a failure appearing moves nothing (CLS). */
+.status {
+  min-height: 18px;
+}
+
+.error {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--accent-text);
+}

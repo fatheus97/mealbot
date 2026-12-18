@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, EmailStr, Field, ValidationInfo, field_validator
@@ -321,6 +321,10 @@ class UserRead(UserBase):
     subscription_status: str = "none"
     current_period_end: datetime | None = None
     cancel_at_period_end: bool = False
+    # The plan of the subscription on record, for the state line in Settings
+    # ("Monthly, renews ..."); None before there is one. Display only: read by
+    # is_annual(), the same test the monthly-only feedback credit applies.
+    subscription_plan: Literal["monthly", "annual"] | None = None
     is_subscribed: bool = False
     # Complimentary ("friendlist") access — the SPA hides subscription billing UI
     # for these users (their entitlement comes from comp, not a subscription).
@@ -367,7 +371,7 @@ def user_to_read(
     from app.core.config import settings
     from app.services.feedback_intake import may_send_feedback
     from app.services.health_consent import has_health_consent
-    from app.services.stripe_service import is_entitled, trial_available
+    from app.services.stripe_service import is_annual, is_entitled, trial_available
 
     assert u.id is not None  # always populated post-flush
     return UserRead(
@@ -390,6 +394,9 @@ def user_to_read(
         subscription_status=u.subscription_status,
         current_period_end=u.current_period_end,
         cancel_at_period_end=u.cancel_at_period_end,
+        subscription_plan=(
+            None if u.subscription_price_id is None else "annual" if is_annual(u) else "monthly"
+        ),
         is_subscribed=is_entitled(u),
         is_comped=u.is_comped,
         trial_refused=(
