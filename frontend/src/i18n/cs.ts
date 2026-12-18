@@ -663,6 +663,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "shopping.toFridgeYes": "Ano",
   "shopping.toFridgeNo": "Ne",
   "shopping.toFridgeTicked": "Přidat odškrtnuté do lednice",
+  "shopping.toFridgeOpening": "Zjišťuji trvanlivost...",
   "shopping.toFridgeIntro": "Než nákup přidáte do lednice, zkontrolujte ho.",
   "shopping.toFridgeHintLabel": "O těchto množstvích",
   "shopping.toFridgeHint":

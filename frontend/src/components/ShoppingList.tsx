@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
+import { lookupKeepTime } from "../api";
 import { useI18n } from "../i18n";
 import { useAuth, useShowPieces } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
@@ -14,7 +15,7 @@ import {
 } from "../hooks/useServerState";
 import { formatAmount, pieceCount } from "../utils/pieces";
 import { knownPieceGrams } from "../utils/fridgeUnits";
-import { formatISODate } from "../utils/planDates";
+import { addDaysISO, formatISODate } from "../utils/planDates";
 import type { IngredientAmount, StockItem } from "../types";
 import { InfoHint } from "./InfoHint";
 import { ReceiptScanner } from "./ReceiptScanner";
@@ -187,6 +188,31 @@ function toFridgeRow(item: IngredientAmount, showPieces: boolean): StockItem {
   };
 }
 
+/** How long the review waits for the fridge times before it opens without them. */
+const KEEP_TIME_WAIT_MS = 5000;
+
+// Each row dated as a manual add suggests it (FridgeItemEditor): today plus the
+// short end of its USDA FoodKeeper time, marked an estimate, so the review tags
+// it and says the pack's date wins. One lookup per line, all at once: the
+// endpoint takes one name. A failed, empty or late lookup leaves the date empty.
+async function withKeepDates(rows: StockItem[], today: string): Promise<StockItem[]> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), KEEP_TIME_WAIT_MS);
+  try {
+    return await Promise.all(
+      rows.map((row) =>
+        lookupKeepTime(row.name, controller.signal).then(
+          (keeps): StockItem =>
+            keeps ? { ...row, expiration_date: addDaysISO(today, keeps.low_days), date_kind: "estimated_table" } : row,
+          () => row,
+        ),
+      ),
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** The household's one list (Q86): what the meals still to cook in every
  *  confirmed plan need, worked out by the server on each read. */
 export function SharedShoppingList() {
@@ -208,6 +234,8 @@ export function SharedShoppingList() {
   const [ask, setAsk] = useState(false);
   // The ticked lines in the scan review, as they were when it opened.
   const [review, setReview] = useState<StockItem[] | null>(null);
+  // Its rows' fridge times are being looked up.
+  const [opening, setOpening] = useState(false);
   const [added, setAdded] = useState(false);
 
   useEffect(() => {
@@ -316,10 +344,16 @@ export function SharedShoppingList() {
 
   // Every ticked line, whoever ticked it: what is in the basket.
   const toFridge = () => {
-    setAsk(false);
     setAdded(false);
-    setReview(items.filter((item) => ticked.has(item.name)).map((item) => toFridgeRow(item, showPieces)));
+    setOpening(true);
+    const rows = items.filter((item) => ticked.has(item.name)).map((item) => toFridgeRow(item, showPieces));
+    void withKeepDates(rows, today).then((dated) => {
+      setOpening(false);
+      setAsk(false);
+      setReview(dated);
+    });
   };
+  const toFridgeLabel = (label: string) => (opening ? t("shopping.toFridgeOpening") : label);
 
   return (
     <ListScreen eyebrow={eyebrow} hint={hint} count={t("shopping.inBasket", { done, total: items.length })}>
@@ -344,12 +378,18 @@ export function SharedShoppingList() {
       {ask ? (
         <div role="group" aria-labelledby={askId} className={styles.status}>
           <p id={askId} className={styles.ask}>{t("shopping.toFridgeAsk")}</p>
-          <button type="button" className={ui.primary} onClick={toFridge}>{t("shopping.toFridgeYes")}</button>
-          <button type="button" className={ui.secondary} onClick={() => setAsk(false)}>{t("shopping.toFridgeNo")}</button>
+          <button type="button" className={ui.primary} onClick={toFridge} disabled={opening}>
+            {toFridgeLabel(t("shopping.toFridgeYes"))}
+          </button>
+          <button type="button" className={ui.secondary} onClick={() => setAsk(false)} disabled={opening}>
+            {t("shopping.toFridgeNo")}
+          </button>
         </div>
       ) : (
         done > 0 && (
-          <button type="button" className={ui.secondary} onClick={toFridge}>{t("shopping.toFridgeTicked")}</button>
+          <button type="button" className={ui.secondary} onClick={toFridge} disabled={opening}>
+            {toFridgeLabel(t("shopping.toFridgeTicked"))}
+          </button>
         )
       )}
       <p role="note" className={styles.note}>{t("shopping.staplesLeftOff")}</p>

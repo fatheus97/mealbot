@@ -731,6 +731,7 @@ export const en = {
   "shopping.toFridgeYes": "Yes",
   "shopping.toFridgeNo": "No",
   "shopping.toFridgeTicked": "Add ticked to the fridge",
+  "shopping.toFridgeOpening": "Looking up dates...",
   "shopping.toFridgeIntro": "Check what you bought before adding it to the fridge.",
   "shopping.toFridgeHintLabel": "About these amounts",
   "shopping.toFridgeHint":
