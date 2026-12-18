@@ -195,6 +195,15 @@ describe("FridgeItemEditor", () => {
     });
   });
 
+  it("says under the need-to-use switch that New meal puts the item first (B6)", () => {
+    render(
+      <FridgeItemEditor mode="edit" initialValues={defaultValues} onOk={vi.fn()} onCancel={vi.fn()} />,
+    );
+    expect(screen.getByRole("switch", { name: "Need to use" })).toHaveAccessibleDescription(
+      "New meal adds it to the ingredients to use.",
+    );
+  });
+
   it("hides the need-to-use switch when needToUseEnabled is false", () => {
     render(
       <FridgeItemEditor

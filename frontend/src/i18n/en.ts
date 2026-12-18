@@ -601,6 +601,8 @@ export const en = {
   "form.dietEditLabel": "Edit diets and allergies",
   "form.more": "More wishes",
   "form.moreCook": "tastes, foods to avoid, note",
+  // Under the use-up chips, only where the right panel stands beside the form (B6).
+  "form.useUpPanelHint": "Add “use soon” items from the fridge on the right with the + button.",
   "form.morePlan": "tastes, foods to avoid",
   // The wait while a plan or a recipe is generated (boards P-Generating,
   // D-Generating). Generating writes nothing to the fridge: only confirming a
@@ -1008,6 +1010,10 @@ export const en = {
   "fridge.sortQty": "Qty",
   "fridge.sortExpires": "Date",
   "fridge.useSoon": "use soon",
+  // The right panel's + on a use-soon row while a New form is on screen (B6);
+  // a toggle, so the label stays and aria-pressed says it is in.
+  "fridge.addToPlan": "Add {name} to the ingredients to use up",
+  "fridge.addToCook": "Add {name} to the ingredients to feature",
   "fridge.expires": "until {date}",
   "fridge.earliest": "earliest {date}",
   "fridge.removeGroupTitle": "Remove all batches?",
@@ -1088,6 +1094,7 @@ export const en = {
   // field is empty: a picked pack kind takes the table's suggestion away.
   "fridgeItem.typePackDate": "Type the date printed on the pack.",
   "fridgeItem.needToUse": "Need to use",
+  "fridgeItem.needToUseNote": "New meal adds it to the ingredients to use.",
   "fridgeItem.save": "Save",
   "fridgeItem.name": "Name",
   // A fridge item's unit, after its amount ("250 g", "6 pcs").

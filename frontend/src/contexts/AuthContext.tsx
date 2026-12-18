@@ -15,6 +15,7 @@ import {
 import { HEALTH_CONSENT_VERSION } from "../legal";
 import { useUserProfile } from "../hooks/useServerState";
 import { usePreferencesStore } from "../store/usePreferencesStore";
+import { useUseUpStore } from "../store/useUseUpStore";
 import { AutoLoginAfterRegisterError, LoginFailedError, RegisterFailedError } from "./authErrors";
 import { captureAttribution, getStoredAttribution } from "../utils/attribution";
 import { clearSessionHints, readTermsUpdateHint, storeSessionHints } from "../auth/sessionHints";
@@ -180,6 +181,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // middleware's reset write doesn't immediately re-populate the entry.
     usePreferencesStore.getState().reset();
     void usePreferencesStore.persist.clearStorage();
+    // The New forms' use-up chips name this account's fridge food.
+    useUseUpStore.getState().reset();
   }, [queryClient]);
 
   useEffect(() => {
