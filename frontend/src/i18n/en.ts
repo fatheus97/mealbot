@@ -303,6 +303,8 @@ export const en = {
   "settings.section.account": "Account",
   "settings.section.feedback": "Feedback",
   "settings.section.language": "App language",
+  // The nav and the phone row; the pane itself is headed staples.title.
+  "settings.section.pantry": "Pantry",
   "settings.preferencesText": "Mealbot uses these to make your meals and to show the fridge and the shopping list.",
   "settings.summary.pantry_one": "{count} item",
   "settings.summary.pantry_other": "{count} items",
@@ -314,6 +316,13 @@ export const en = {
   "settings.summary.healthRenew": "Consent needs renewing",
   "settings.summary.data": "Download your data, delete your account",
   "settings.summary.feedback": "€1 off for each accepted report, up to €3 a month",
+  "settings.summary.account": "{email}, password",
+  // Preferences in one line: "Germany, recipes in English, metric units".
+  // {language} is the recipe language as Intl names it in the UI language.
+  "settings.summary.recipesIn": "recipes in {language}",
+  "settings.summary.unitsMetric": "metric units",
+  "settings.summary.unitsImperial": "imperial units",
+  "settings.summary.unitsNone": "units to match the language",
   "staples.remove": "Remove {name}",
   "staples.loadFailed": "Couldn't load your staples: {message}",
   "prefs.groupRecipes": "Recipes",

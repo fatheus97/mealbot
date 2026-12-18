@@ -57,6 +57,53 @@ export function formatDate(iso: string | null, locale: Locale): string {
   });
 }
 
+export type NameType = "region" | "language";
+
+/** A country or recipe language as the whitelists give it (useWhitelist). */
+interface Named {
+  code: string;
+  name: string;
+}
+
+/**
+ * Names whitelist entries in the UI language ("Česko", "čeština"); `name` is
+ * the stored English one. Intl names nothing it has no data for, and throws on
+ * a malformed code: both fall back to the English name rather than an empty one.
+ */
+export function namer(type: NameType, locale: Locale): (entry: Named) => string {
+  const names = new Intl.DisplayNames([locale], { type, fallback: "none" });
+  return ({ code, name }) => {
+    try {
+      return names.of(code) ?? name;
+    } catch {
+      return name;
+    }
+  };
+}
+
+/** A stored value (the English name) as the UI language names it; the value
+ *  itself when the list lacks it or has not loaded. */
+export function localizedName(
+  entries: readonly Named[] | undefined,
+  value: string,
+  type: NameType,
+  locale: Locale,
+): string {
+  const entry = entries?.find((e) => e.name === value);
+  return entry ? namer(type, locale)(entry) : value;
+}
+
+/**
+ * A language's name as it follows "in" ("recepty v češtině", "recipes in
+ * Czech"). Czech wants the locative there, and names its languages with -ina
+ * nouns (Intl's name for every recipe language is one: čeština, angličtina,
+ * řečtina), whose locative ends in -ině. Any other name is left as it is.
+ */
+export function languageAfterIn(name: string, locale: Locale): string {
+  // ponytail: the -ina rule only; a table if a recipe language's Czech name is ever not an -ina noun.
+  return locale === "cs" && name.endsWith("ina") ? `${name.slice(0, -1)}ě` : name;
+}
+
 /**
  * Locales that actually HAVE translated legal pages built and served.
  *

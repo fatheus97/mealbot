@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactElement, ReactNode } from 'react';
 import { PreferencesForm } from './PreferencesForm';
 import type { PreferencesFormValues } from './PreferencesForm';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
@@ -56,6 +58,16 @@ function mockWhitelists(countries: Entry[] = COUNTRIES, languages: Entry[] = LAN
     }
     return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
   });
+}
+
+// A cache of its own per test: the app keeps the lists for the session, and a
+// test's whitelist must not reach the next one.
+function render(ui: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return rtlRender(ui, { wrapper });
 }
 
 // Named by their label, in either UI language.
