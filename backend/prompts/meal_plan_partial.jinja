@@ -18,7 +18,7 @@ User context:
 <user_content type="urgent_stock">
 {% if urgent_ings %}
     {% for ing in urgent_ings %}
-        — {{ ing.name }}: {{ ing.quantity_grams }} g
+        — {{ ing.name }}: {{ ing.quantity_grams }} g{% if ing.unit == "ks" and ing.piece_grams %} ({{ "%g" | format((ing.quantity_grams / ing.piece_grams) | round(1)) }} ks){% endif %}
     {% endfor %}
 {% else %}
     — none
@@ -29,7 +29,7 @@ User context:
 <user_content type="stock">
 {% if stock_ings %}
     {% for ing in stock_ings %}
-        — {{ ing.name }}: {{ ing.quantity_grams }} g
+        — {{ ing.name }}: {{ ing.quantity_grams }} g{% if ing.unit == "ks" and ing.piece_grams %} ({{ "%g" | format((ing.quantity_grams / ing.piece_grams) | round(1)) }} ks){% endif %}
     {% endfor %}
 {% else %}
   — none

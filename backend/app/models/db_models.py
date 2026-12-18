@@ -756,6 +756,13 @@ class StockItem(SQLModel, table=True):
     # NULL is legacy or unknown, and every check treats it as use_by. A loose str
     # like WasteRecord.reason; StockItemDTO's Literal stops anything else.
     date_kind: str | None = Field(default=None)
+    # The unit the user sees and types: "g", "ml" (the grams number, 1 ml = 1 g)
+    # or "ks" (quantity_grams / piece_grams pieces). Display only: quantity_grams
+    # stays the stored amount and the only thing any calculation reads. A loose
+    # str like date_kind; StockItemDTO's Literal stops anything else.
+    unit: str = Field(default="g", sa_column_kwargs={"server_default": "g"}, nullable=False)
+    # Grams of one piece, set only when unit is "ks" (StockItemDTO checks it).
+    piece_grams: float | None = Field(default=None)
 
 
 class WasteRecord(SQLModel, table=True):
