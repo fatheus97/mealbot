@@ -30,7 +30,7 @@ from app.core.security import get_password_hash
 from app.db import get_session
 from app.models.db_models import MealEntry, User
 from app.models.plan_models import StockItemDTO
-from app.services import fridge_service
+from app.services import fridge_service, plan_service
 from app.services.kitchen import Kitchen
 from tests.conftest import TEST_PASSWORD
 from tests.test_plan_catalog import _fake_day
@@ -104,11 +104,16 @@ async def kitchen(
 
     rv = Rendezvous()
     try:
-        # restore_consumed_batches is where Finish / Delete / Unconfirm read the
-        # fridge to rewrite it; get_fridge_items in the fridge router is Merge's read.
+        # _fridge_after_finish is where Finish and Delete read the fridge to
+        # rewrite it, restore_consumed_batches is Unconfirm's; get_fridge_items in
+        # the fridge router is Merge's read.
         monkeypatch.setattr(
             "app.services.plan_service.restore_consumed_batches",
             _held(rv, fridge_service.restore_consumed_batches),
+        )
+        monkeypatch.setattr(
+            "app.services.plan_service._fridge_after_finish",
+            _held(rv, plan_service._fridge_after_finish),
         )
         monkeypatch.setattr(
             "app.api.fridge.get_fridge_items", _held(rv, fridge_service.get_fridge_items)

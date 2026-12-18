@@ -1600,6 +1600,46 @@ class FinishPlanResponse(BaseModel):
     returned_meals: int
 
 
+class PastDateAnswer(BaseModel):
+    """One answer on the finish screen about food past its date.
+
+    Names a fridge bucket by its merge key (name, expiration_date), not by row
+    id: finishing rewrites the fridge, and the screen is answered before that
+    rewrite, so no id it saw survives it. After a finish the fridge is merged
+    by exactly that key (merge_into_fridge_buckets), so it names one bucket.
+    """
+
+    name: str = Field(..., min_length=1, max_length=100)
+    expiration_date: date
+    # "still_fine" moves a best-before date a week on; the server ignores it on
+    # any other kind (food past a use-by date must not be kept).
+    choice: Literal["thrown_out", "still_fine"]
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _strip_fence_tags(cls, v: object) -> object:
+        return _strip_prompt_fence_tags(v)
+
+
+class FinishPlanRequest(BaseModel):
+    """Optional body of POST /plan/{id}/finish: the finish screen's answers,
+    applied in the finish's own transaction. No body finishes with none."""
+
+    past_date: list[PastDateAnswer] = Field(default_factory=list)
+
+
+class FinishPreview(BaseModel):
+    """GET /plan/{id}/finish/preview: what finishing would do, for the finish
+    screen to say before anything happens."""
+
+    # As FinishPlanResponse.returned_meals: uncooked meals that are not leftovers.
+    returned_meals: int
+    # The fridge buckets past their date once the food is back, the returned
+    # food included: it keeps its own dates, so a week-long plan brings some
+    # back already past them.
+    past_date: list[StockItemDTO]
+
+
 class FavoriteToggleRequest(BaseModel):
     """Request body for toggling a meal's cookbook membership."""
     is_favorite: bool
