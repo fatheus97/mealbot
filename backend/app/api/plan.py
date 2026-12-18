@@ -1747,9 +1747,9 @@ async def edit_meal(
     # so a rename also moves a plan saved before leftovers followed it off its
     # English text.
     #
-    # Ingredients never propagate: the shopping list is frozen at generation and
-    # edit_meal deliberately does not recompute it (post-confirm that would
-    # disagree with the FIFO debit already executed).
+    # Ingredients never propagate: the plan's stored shopping list is frozen at
+    # generation and edit_meal does not recompute it (a confirmed plan's list
+    # is worked out live from its entries, app.services.shopping).
     dependents: list[tuple[int, int]] = []
     # (entry id, probe) of a favourite whose vector must follow this edit;
     # embedded only after the commit, see the end of this function.

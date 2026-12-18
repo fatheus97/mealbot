@@ -1037,8 +1037,10 @@ export function useUpdateMeal() {
       void queryClient.resetQueries({ queryKey: planNutritionKey(variables.planId) });
       queryClient.invalidateQueries({ queryKey: ['cookbook'] });
       queryClient.invalidateQueries({ queryKey: ['cookbookCount'] });
-      // A confirmed meal's new ingredients count on the shared list.
+      // A confirmed meal's new ingredients count on the shared list, and an
+      // uncooked one's food moves to or from the fridge to match them.
       refreshShopping(queryClient);
+      queryClient.invalidateQueries({ queryKey: ['fridge'] });
     },
   });
 }
