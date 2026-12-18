@@ -68,7 +68,8 @@ vi.mock("./components/PlanCatalog", () => ({
   ),
 }));
 // The planner's empty slot, for the tests that set this: the real planner
-// shows it on Today and Shopping ("plan", "shopping") while it holds no plan.
+// shows it on Today ("plan") while it holds no plan. Shopping always has a
+// list of its own.
 let mockPlannerEmpty = false;
 // MOUNT counts mounts, so a test can tell a remount from a re-render.
 vi.mock("./components/MealPlanner", async () => {
@@ -81,14 +82,17 @@ vi.mock("./components/MealPlanner", async () => {
       initialPlan: { plan_id: number } | null;
       onShownPlan: (planId: number | null) => void;
       spot?: { planId: number; day: number; meal: number } | null;
-      panel?: { node: HTMLElement } | null;
+      panel?: HTMLElement | null;
       empty?: ReactNode;
+      onDraftShopping?: (lines: number | null) => void;
     }) => {
       const [mount] = useState(() => ++mounts);
       return (
         <>
-          {mockPlannerEmpty && p.show !== "all" && <div data-testid="planner-empty">{p.empty}</div>}
-          {p.panel && createPortal(<div>SHOPPING_PANEL</div>, p.panel.node)}
+          {mockPlannerEmpty && p.show === "plan" && <div data-testid="planner-empty">{p.empty}</div>}
+          {p.panel && createPortal(<div>SHOPPING_PANEL</div>, p.panel)}
+          <button onClick={() => p.onDraftShopping?.(13)}>DRAFT_LINES_13</button>
+          <button onClick={() => p.onDraftShopping?.(null)}>NO_DRAFT</button>
           <div>{`PLANNER:${p.show}:${p.initialPlan?.plan_id ?? "none"}`}</div>
           <span>{`MOUNT:${mount}`}</span>
           <span>{`SPOT:${p.spot ? `${p.spot.planId}-${p.spot.day}-${p.spot.meal}` : "none"}`}</span>
@@ -266,14 +270,6 @@ describe("MainLayout first run", () => {
     expect(screen.queryByText("WELCOME")).not.toBeInTheDocument();
   });
 
-  it("keeps the shopping list's own empty text on a first run", () => {
-    setMobileViewport(true);
-    window.history.replaceState(null, "", "/app/shopping");
-    mockAuth = firstRun;
-    render(<App />);
-    expect(screen.queryByText("WELCOME")).not.toBeInTheDocument();
-    expect(within(screen.getByTestId("planner-empty")).queryByText(/No plan is open/)).not.toBeInTheDocument();
-  });
 });
 
 describe("MainLayout on a wide computer", () => {
@@ -298,6 +294,14 @@ describe("MainLayout on a wide computer", () => {
     expect(within(panel()).getByText("SHOPPING_PANEL")).toBeVisible();
     expect(within(panel()).getByText("FRIDGE")).not.toBeVisible();
     expect(screen.getByText("PLANNER:plan:none")).toBeVisible();
+  });
+
+  it("counts an open draft's lines on the panel's Shopping tab, and drops the count with the draft", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "DRAFT_LINES_13" }));
+    expect(within(panel()).getByRole("button", { name: "Shopping · 13" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "NO_DRAFT" }));
+    expect(within(panel()).getByRole("button", { name: "Shopping" })).toBeInTheDocument();
   });
 
   it("opens the tab order with skip links to the screen and to the panel", async () => {

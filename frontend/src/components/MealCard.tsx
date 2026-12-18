@@ -218,8 +218,8 @@ export function MealCard({
           saving={savePending}
           error={saveError}
           // Plan-only claim: an edit never redoes the confirm-time fridge
-          // debit. A draft's list is frozen at generation; a confirmed meal
-          // feeds the household's list, worked out on every read (Q86).
+          // debit. A draft's meals feed its own list (B9), a confirmed meal
+          // the household's (Q86), both worked out on every read.
           // Cook Now's editor gets no hint, since there the edited recipe IS
           // what "Mark as cooked" debits.
           ingredientsHint={

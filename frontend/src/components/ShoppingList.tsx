@@ -5,11 +5,10 @@ import { useAuth, useShowPieces } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useTodayISO } from "../hooks/useTodayISO";
 import {
+  useDraftShopping,
   useFridge,
   useSharedShopping,
-  useShoppingTicks,
   useTickSharedShopping,
-  useTickShoppingItem,
   type ShoppingLine,
   type SharedTickResult,
 } from "../hooks/useServerState";
@@ -58,10 +57,10 @@ function ListScreen({ eyebrow, hint, count, children }: {
   );
 }
 
-function Lines({ items, ticked, onTick }: {
+/** The lines, each with a box when `tick` is given; a draft's have none. */
+function Lines({ items, tick }: {
   items: IngredientAmount[];
-  ticked: Set<string>;
-  onTick: (item: IngredientAmount, ticked: boolean) => void;
+  tick?: { ticked: Set<string>; onTick: (item: IngredientAmount, ticked: boolean) => void };
 }) {
   const showPieces = useShowPieces();
   return (
@@ -71,20 +70,29 @@ function Lines({ items, ticked, onTick }: {
         // list shows it; the exact grams stay in the title, since the count
         // comes from a typical piece weight.
         const a = formatAmount(item.quantity_grams, item.canonical_name, showPieces);
+        // The label names the box: "Eggs 200g". The space keeps the two apart
+        // there; flex layout drops it on screen.
+        const line = (
+          <>
+            <span className={styles.name}>{item.name}</span>{" "}
+            <span className={styles.qty} title={a.isPieces ? a.exactGrams : undefined}>{a.text}</span>
+          </>
+        );
         return (
           <li key={item.name}>
-            <label className={styles.row}>
-              <input
-                type="checkbox"
-                className={styles.box}
-                checked={ticked.has(item.name)}
-                onChange={(e) => onTick(item, e.target.checked)}
-              />
-              {/* The label names the box: "Eggs 200g". The space keeps the
-                  two apart there; flex layout drops it on screen. */}
-              <span className={styles.name}>{item.name}</span>{" "}
-              <span className={styles.qty} title={a.isPieces ? a.exactGrams : undefined}>{a.text}</span>
-            </label>
+            {tick ? (
+              <label className={styles.row}>
+                <input
+                  type="checkbox"
+                  className={styles.box}
+                  checked={tick.ticked.has(item.name)}
+                  onChange={(e) => tick.onTick(item, e.target.checked)}
+                />
+                {line}
+              </label>
+            ) : (
+              <span className={styles.row}>{line}</span>
+            )}
           </li>
         );
       })}
@@ -133,34 +141,59 @@ function CopyShare({ items }: { items: IngredientAmount[] }) {
   );
 }
 
-interface ShoppingListProps {
-  /** The plan the ticks are saved on (B3), so they outlive this screen. */
-  planId: number;
-  items: IngredientAmount[];
-  /** The plan's first day, for the line above the title. */
-  startDate: string | null;
+/** A failed load with its retry, or the loading line. */
+function NotLoaded({ failed, retry }: { failed: boolean; retry: () => void }) {
+  const { t } = useI18n();
+  return failed ? (
+    <div className={styles.status}>
+      <p role="alert" className={ui.alert}>{t("shopping.loadFailed")}</p>
+      <button type="button" className={ui.secondary} onClick={retry}>
+        {t("shopping.retry")}
+      </button>
+    </div>
+  ) : (
+    <p role="status" className={styles.muted}>{t("shopping.loading")}</p>
+  );
 }
 
-/** A draft's own shopping list, frozen at generation: the Shopping screen and
- *  the panel while the draft is open, and under it on New. */
-export function ShoppingList({ planId, items, startDate }: ShoppingListProps) {
+/** An open draft's own list (B9): what confirming it would add to the
+ *  household's list, on Shopping and in the panel while the draft is open.
+ *  No boxes: nothing of it is bought yet, and a tick here could not follow the
+ *  line onto the shared list, whose ticks hold the amount and the meals they
+ *  covered. Copy and Share are for taking it along anyway. */
+export function DraftShoppingList({ planId, startDate }: {
+  planId: number;
+  /** The form's date until Confirm saves it, as in PlanDraft. */
+  startDate: string | null;
+}) {
   const { t, locale } = useI18n();
-  // By name: the server names ticked lines as this list does.
-  const ticked = new Set(useShoppingTicks(planId).data?.ticked);
-  const tick = useTickShoppingItem(planId);
-  const done = items.filter((item) => ticked.has(item.name)).length;
+  const list = useDraftShopping(planId, useTodayISO());
+  const items = list.data ?? [];
+  const eyebrow = (
+    <span className={styles.draft}>
+      {startDate ? t("shopping.forDraftFrom", { date: formatISODate(startDate, locale) }) : t("shopping.forDraft")}
+    </span>
+  );
+  const hint = t("shopping.draftHint");
 
+  if (!list.data) {
+    return (
+      <ListScreen eyebrow={eyebrow} hint={hint}>
+        <NotLoaded failed={list.isError} retry={() => void list.refetch()} />
+      </ListScreen>
+    );
+  }
   return (
-    <ListScreen
-      eyebrow={startDate && t("today.planFrom", { date: formatISODate(startDate, locale) })}
-      hint={t("planner.shoppingListHint")}
-      count={t("shopping.inBasket", { done, total: items.length })}
-    >
-      <Lines items={items} ticked={ticked} onTick={(item, on) => tick.mutate({ name: item.name, ticked: on })} />
-      {/* The box has already sprung back; this says why. */}
-      {tick.isError && <p role="alert" className={ui.alert}>{t("shopping.tickFailed")}</p>}
-      <p role="note" className={styles.note}>{t("shopping.pantryLeftOff")}</p>
-      <CopyShare items={items} />
+    <ListScreen eyebrow={eyebrow} hint={hint}>
+      {items.length === 0 ? (
+        <p role="status" className={styles.note}>{t("shopping.draftNothingToBuy")}</p>
+      ) : (
+        <>
+          <Lines items={items} />
+          <p role="note" className={styles.note}>{t("shopping.staplesLeftOff")}</p>
+          <CopyShare items={items} />
+        </>
+      )}
     </ListScreen>
   );
 }
@@ -284,16 +317,7 @@ export function SharedShoppingList() {
   if (!list.data) {
     return (
       <ListScreen eyebrow={eyebrow} hint={hint}>
-        {list.isError ? (
-          <div className={styles.status}>
-            <p role="alert" className={ui.alert}>{t("shopping.loadFailed")}</p>
-            <button type="button" className={ui.secondary} onClick={() => void list.refetch()}>
-              {t("shopping.retry")}
-            </button>
-          </div>
-        ) : (
-          <p role="status" className={styles.muted}>{t("shopping.loading")}</p>
-        )}
+        <NotLoaded failed={list.isError} retry={() => void list.refetch()} />
       </ListScreen>
     );
   }
@@ -357,7 +381,7 @@ export function SharedShoppingList() {
 
   return (
     <ListScreen eyebrow={eyebrow} hint={hint} count={t("shopping.inBasket", { done, total: items.length })}>
-      <Lines items={items} ticked={ticked} onTick={(item, on) => void save(lines([item], on), "one")} />
+      <Lines items={items} tick={{ ticked, onTick: (item, on) => void save(lines([item], on), "one") }} />
       {/* The boxes have already sprung back; this says why. */}
       {failed && (
         <p role="alert" className={ui.alert}>{t(failed === "one" ? "shopping.tickFailed" : "shopping.ticksFailed")}</p>
