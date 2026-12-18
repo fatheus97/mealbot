@@ -99,6 +99,28 @@ function ticksRoute() {
   };
 }
 
+// The household's one list (Q86) as the server answers it: what the read
+// returns, and a PUT ticking lines on it. Any other URL gets an empty list
+// (/config an empty object), as a plan with no meal entries yet.
+function sharedServer(items: { name: string; quantity_grams: number }[]) {
+  let ticked: string[] = [];
+  return (url: string, init?: RequestInit): Promise<Response> => {
+    const path = url.split('?')[0];
+    if (path !== '/shopping' && path !== '/shopping/ticks') {
+      return Promise.resolve({
+        ok: true, status: 200, json: () => Promise.resolve(url === '/config' ? {} : []),
+      } as unknown as Response);
+    }
+    if (init?.method === 'PUT') {
+      const { lines } = JSON.parse(String(init.body)) as { lines: { name: string; ticked: boolean }[] };
+      for (const l of lines) ticked = l.ticked ? [...ticked.filter((n) => n !== l.name), l.name] : ticked.filter((n) => n !== l.name);
+    }
+    return Promise.resolve({
+      ok: true, status: 200, json: () => Promise.resolve({ items, ticked }),
+    } as unknown as Response);
+  };
+}
+
 // A draft lists its meals (PlanDraft); each opens its recipe as a screen of
 // its own, with Back to the review. The lock beside a meal is named "Lock: …"
 // and names the meal too, as does the note that opens a meal being edited:
@@ -1452,19 +1474,44 @@ describe('MealPlanner', () => {
     node.remove();
   });
 
-  it('on a wide computer shows the panel its empty state when the plan has no list', () => {
+  it('on a wide computer shows the panel its empty state only for a draft with no list', () => {
     loginUser();
     const node = document.createElement('div');
     document.body.appendChild(node);
     const plan = {
       plan_id: 66,
       start_date: null,
-      confirmed: true,
+      confirmed: false,
       days: [{ meals: [{ name: 'Egg Scramble', meal_type: 'breakfast', ingredients: [], steps: [] }] }],
       shopping_list: [],
     };
     render(<MealPlanner initialPlan={plan} show="plan" panel={{ node, empty: <p>NO LIST</p> }} />, { wrapper: createWrapper() });
     expect(within(node).getByText('NO LIST')).toBeInTheDocument();
+    node.remove();
+  });
+
+  it('on a wide computer shows the household list in the panel, with or without a confirmed plan', async () => {
+    loginUser();
+    mockedAuthFetch.mockImplementation(sharedServer([{ name: 'Chickpeas', quantity_grams: 100 }]));
+    const node = document.createElement('div');
+    document.body.appendChild(node);
+    // Its own stored list is the one frozen at generation: not shown.
+    const plan = {
+      plan_id: 67,
+      start_date: null,
+      confirmed: true,
+      days: [{ meals: [{ name: 'Egg Scramble', meal_type: 'breakfast', ingredients: [], steps: [] }] }],
+      shopping_list: [{ name: 'Leeks', quantity_grams: 300 }],
+    };
+    const panel = { node, empty: <p>NO LIST</p> };
+    const { rerender } = render(<MealPlanner initialPlan={plan} show="plan" panel={panel} />, { wrapper: createWrapper() });
+    expect(await within(node).findByRole('checkbox', { name: /chickpeas/i })).toBeInTheDocument();
+    expect(within(node).getByText('For all planned meals')).toBeInTheDocument();
+    expect(within(node).queryByText(/Leeks/)).toBeNull();
+    expect(within(node).queryByText('NO LIST')).toBeNull();
+
+    rerender(<MealPlanner show="all" panel={panel} />);
+    expect(within(node).getByRole('checkbox', { name: /chickpeas/i })).toBeInTheDocument();
     node.remove();
   });
 
@@ -2982,40 +3029,59 @@ describe('MealPlanner screens (the show prop)', () => {
     expect(screen.getByRole('button', { name: /generate plan/i, hidden: true })).not.toBeVisible();
   });
 
-  it('Shopping shows only the list of the open plan', () => {
+  it('Shopping shows the household list, not the open plan or its stored list', async () => {
     loginUser();
+    mockedAuthFetch.mockImplementation(sharedServer([{ name: 'Chickpeas', quantity_grams: 100 }]));
     render(<MealPlanner initialPlan={plan} show="shopping" />, { wrapper: createWrapper() });
-    expect(screen.getByText(/Leeks/)).toBeVisible();
+    expect(await screen.findByRole('checkbox', { name: /chickpeas/i })).toBeVisible();
+    expect(screen.getByText('For all planned meals')).toBeVisible();
+    expect(screen.queryByText(/Leeks/)).not.toBeInTheDocument();
     expect(screen.getByText('Screen Soup')).not.toBeVisible();
     expect(screen.getByRole('tab', { name: /plan ahead/i, hidden: true })).not.toBeVisible();
   });
 
-  it('keeps the ticks while the user is away on Today', async () => {
-    // The list unmounts on Today; the ticks are saved on the plan (B3).
+  it('Shopping shows an open draft its own list, as before (B9 changes it)', () => {
     loginUser();
-    const ticks = ticksRoute();
-    mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) =>
-      ticks(url, init) ??
-      Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(url === '/config' ? {} : []) } as unknown as Response),
-    );
-    const user = userEvent.setup();
-    const { rerender } = render(<MealPlanner initialPlan={plan} show="shopping" />, { wrapper: createWrapper() });
-    await user.click(screen.getByRole('checkbox', { name: /^leeks/i }));
-    rerender(<MealPlanner initialPlan={plan} show="plan" />);
-    expect(screen.queryByRole('checkbox', { name: /^leeks/i })).not.toBeInTheDocument();
-    rerender(<MealPlanner initialPlan={plan} show="shopping" />);
-    await waitFor(() => expect(screen.getByRole('checkbox', { name: /^leeks/i })).toBeChecked());
+    render(<MealPlanner initialPlan={{ ...plan, confirmed: false }} show="shopping" />, { wrapper: createWrapper() });
+    expect(screen.getByRole('checkbox', { name: /^leeks/i })).toBeVisible();
+    expect(screen.queryByText('For all planned meals')).not.toBeInTheDocument();
+    expect(screen.getByText('Screen Soup')).not.toBeVisible();
   });
 
-  it('with no plan, Today and Shopping show what they were given instead', () => {
+  it('keeps the ticks while the user is away on Today', async () => {
+    // The list unmounts on Today; the ticks are saved on the server.
     loginUser();
+    mockedAuthFetch.mockImplementation(sharedServer([{ name: 'Chickpeas', quantity_grams: 100 }]));
+    const user = userEvent.setup();
+    const { rerender } = render(<MealPlanner initialPlan={plan} show="shopping" />, { wrapper: createWrapper() });
+    await user.click(await screen.findByRole('checkbox', { name: /^chickpeas/i }));
+    rerender(<MealPlanner initialPlan={plan} show="plan" />);
+    expect(screen.queryByRole('checkbox', { name: /^chickpeas/i })).not.toBeInTheDocument();
+    rerender(<MealPlanner initialPlan={plan} show="shopping" />);
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /^chickpeas/i })).toBeChecked());
+  });
+
+  it('with no plan, Today shows what it was given and Shopping the household list', async () => {
+    loginUser();
+    mockedAuthFetch.mockImplementation(sharedServer([{ name: 'Chickpeas', quantity_grams: 100 }]));
     const { rerender } = render(<MealPlanner show="plan" empty={<p>NOTHING_OPEN</p>} />, { wrapper: createWrapper() });
     expect(screen.getByText('NOTHING_OPEN')).toBeVisible();
     rerender(<MealPlanner show="shopping" empty={<p>NO_LIST</p>} />);
-    expect(screen.getByText('NO_LIST')).toBeVisible();
+    expect(await screen.findByRole('checkbox', { name: /chickpeas/i })).toBeVisible();
+    expect(screen.queryByText('NO_LIST')).not.toBeInTheDocument();
     // New ("all") never shows it: the forms are the content there.
     rerender(<MealPlanner show="all" empty={<p>NO_LIST</p>} />);
     expect(screen.queryByText('NO_LIST')).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /chickpeas/i })).not.toBeInTheDocument();
+  });
+
+  it('Shopping with a draft that needs nothing shows what it was given', () => {
+    loginUser();
+    render(
+      <MealPlanner initialPlan={{ ...plan, confirmed: false, shopping_list: [] }} show="shopping" empty={<p>NO_LIST</p>} />,
+      { wrapper: createWrapper() },
+    );
+    expect(screen.getByText('NO_LIST')).toBeVisible();
   });
 
   it('Today shows the plan even while the planner is in Cook Now mode', () => {

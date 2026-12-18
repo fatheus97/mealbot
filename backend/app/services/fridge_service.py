@@ -19,6 +19,8 @@ from sqlmodel import col, delete, select
 
 from app.core.error_copy import ErrorKey
 from app.core.errors import LocalizedHTTPException
+from app.core.request_context import user_date_var
+from app.core.user_today import users_today
 from app.models.db_models import Household, StockItem, User, WasteRecord
 from app.models.plan_models import (
     ConsumedBatch,
@@ -397,6 +399,17 @@ async def stock_for_generation(
     return plannable_stock(items, date.today())
 
 
+async def _prune_shopping_ticks(session: AsyncSession, household_id: HouseholdId) -> None:
+    """After a fridge or staples write: the shopping ticks its food made moot
+    go (app.services.shopping.prune_ticks). Imported here, not at the top:
+    that module reads the fridge through this one. On the day of the user
+    whose request this is (X-User-Date), so a write halfway through the shop
+    judges the ticks on the list they are shopping from, not on UTC's."""
+    from app.services.shopping import prune_ticks
+
+    await prune_ticks(session, household_id, users_today(user_date_var.get()))
+
+
 async def replace_fridge_items(
     session: AsyncSession,
     household_id: HouseholdId,
@@ -539,6 +552,7 @@ async def replace_fridge_items(
             )
         )
 
+    await _prune_shopping_ticks(session, household_id)
     if commit:
         await session.commit()
     return Saved(

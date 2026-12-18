@@ -296,6 +296,12 @@ _LOCKING_HANDLERS: list[tuple[str, str, str, object]] = [
     ("plan", "patch", "/api/plan/999999/days/0/meals/0", _EDIT),
     ("plan", "post", "/api/plan/999999/repeat", {"start_date": None}),
     ("plan", "put", "/api/plan/999999/shopping-ticks", {"name": "x", "ticked": True}),
+    (
+        "shopping",
+        "put",
+        "/api/shopping/ticks",
+        {"lines": [{"name": "x", "quantity_grams": 1, "ticked": True}]},
+    ),
     ("fridge", "put", "/api/fridge", []),
     ("fridge", "post", "/api/fridge/merge", []),
     ("recipe", "post", "/api/recipe/cook", _COOK),

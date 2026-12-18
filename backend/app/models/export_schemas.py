@@ -66,6 +66,14 @@ class ExportedFridgeItem(BaseModel):
     piece_grams: float | None
 
 
+class ExportedShoppingTick(BaseModel):
+    """A line ticked off the household's shopping list: its name, lowercased, and
+    the amount it showed when ticked."""
+
+    name: str
+    quantity_grams: float
+
+
 class ExportedFeedback(BaseModel):
     """A bug report / feature request the user submitted.
 
@@ -156,6 +164,9 @@ class UserDataExport(BaseModel):
     meals: list[ExportedMeal]
     fridge: list[ExportedFridgeItem]
     pantry_staples: list[str]
+    # The household's one shopping list's ticks (Q86); the list itself is
+    # worked out from the plans, meals, fridge and staples above.
+    shopping_ticks: list[ExportedShoppingTick]
     feedback_reports: list[ExportedFeedback]
     invoices: list[ExportedInvoice]
     refunds: list[ExportedRefund]

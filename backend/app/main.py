@@ -23,6 +23,7 @@ from app.api.pantry import VERSION_HEADER as STAPLES_VERSION_HEADER
 from app.api.pantry import router as pantry_router
 from app.api.plan import router as plan_router
 from app.api.recipe import router as recipe_router
+from app.api.shopping import router as shopping_router
 from app.api.usage import router as usage_router
 from app.api.user import router as user_router
 from app.core.config import settings
@@ -33,7 +34,11 @@ from app.core.executors import shutdown_parse_executor, start_parse_executor
 from app.core.language_whitelist import LANGUAGE_CODES
 from app.core.log_config import configure_logging
 from app.core.rate_limit import limiter
-from app.core.request_context import RequestContextMiddleware, unhandled_error_response
+from app.core.request_context import (
+    USER_DATE_HEADER,
+    RequestContextMiddleware,
+    unhandled_error_response,
+)
 from app.core.security_headers import security_headers_middleware
 from app.llm.client import check_model_chain_keys
 from app.llm.experiment import check_experiment_arms
@@ -87,7 +92,13 @@ app.add_middleware(
     allow_origins=[o.strip() for o in settings.allowed_origins.split(",")],
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "X-CSRF-Token", FRIDGE_VERSION_HEADER, STAPLES_VERSION_HEADER],
+    allow_headers=[
+        "Content-Type",
+        "X-CSRF-Token",
+        FRIDGE_VERSION_HEADER,
+        STAPLES_VERSION_HEADER,
+        USER_DATE_HEADER,
+    ],
     # The version tokens ride on fridge/staples responses; a bundle served from
     # another origin (VITE_API_BASE) can only read a header listed here.
     expose_headers=[FRIDGE_VERSION_HEADER, STAPLES_VERSION_HEADER],
@@ -191,6 +202,7 @@ register_error_handlers(app)
 app.include_router(plan_router, prefix="/api")
 app.include_router(fridge_router, prefix="/api")
 app.include_router(pantry_router, prefix="/api")
+app.include_router(shopping_router, prefix="/api")
 app.include_router(household_router, prefix="/api")
 app.include_router(history_router, prefix="/api")
 app.include_router(user_router, prefix="/api")
