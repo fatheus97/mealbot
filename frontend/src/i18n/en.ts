@@ -306,8 +306,9 @@ export const en = {
   // The nav and the phone row; the pane itself is headed staples.title.
   "settings.section.pantry": "Pantry",
   "settings.preferencesText": "Mealbot uses these to make your meals and to show the fridge and the shopping list.",
-  "settings.summary.pantry_one": "{count} item",
-  "settings.summary.pantry_other": "{count} items",
+  // True at generation: staples are left off every new shopping list.
+  "settings.summary.pantry_one": "{count} item, never on the shopping list",
+  "settings.summary.pantry_other": "{count} items, never on the shopping list",
   "settings.summary.household_one": "{count} member",
   "settings.summary.household_other": "{count} members",
   "settings.summary.healthOn": "Consent given {date}",
@@ -459,7 +460,7 @@ export const en = {
 
   "prefs.includeSpices": "Include spices in shopping list",
   "prefs.includeSpicesHint":
-    "Seasonings only (salt, pepper, herbs). If off, they won't appear in stock/shopping lists (still in recipe steps). For groceries you always keep — oil, flour, rice — use Pantry staples below.",
+    "Seasonings only (salt, pepper, herbs). If off, they won't appear in stock/shopping lists (still in recipe steps). For groceries you always keep — oil, flour, rice — use the Pantry section.",
   "prefs.showPieces": "Show pieces instead of grams",
   "prefs.showPiecesHint":
     "For things you buy whole — \"2 eggs\" rather than \"120g\". Only where the amount matches whole pieces; everything else stays in grams, and the exact grams are always in the tooltip.",

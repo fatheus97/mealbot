@@ -223,6 +223,20 @@ describe('PreferencesForm', () => {
     expect(optionLabels(languageSelect())).toEqual(['Czech', 'English', 'Spanish']);
   });
 
+  // The pantry is a Settings section of its own, not a place further down
+  // this form: the hint names it as the nav does.
+  it.each([
+    ['en', /use the Pantry section\.$/, /below/i],
+    ['cs', /použijte oddíl Spíž\.$/, /níže/i],
+  ] as const)('points the spices hint at the pantry section by name (%s)', (locale, names, place) => {
+    useLocaleStore.setState({ locale, explicit: true });
+    render(<PreferencesForm initialValues={defaultValues} onChange={vi.fn()} />);
+
+    const hint = screen.getByText(/(sůl, pepř, bylinky|salt, pepper, herbs)/);
+    expect(hint).toHaveTextContent(names);
+    expect(hint).not.toHaveTextContent(place);
+  });
+
   it('names options in Czech for a Czech UI and still sends the English value', async () => {
     useLocaleStore.setState({ locale: 'cs', explicit: true });
     const user = userEvent.setup();

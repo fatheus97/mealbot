@@ -259,10 +259,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.section.language": "Jazyk aplikace",
   "settings.section.pantry": "Spíž",
   "settings.preferencesText": "Podle nich Mealbot vytváří jídla a ukazuje lednici a nákup.",
-  "settings.summary.pantry_one": "{count} položka",
-  "settings.summary.pantry_few": "{count} položky",
-  "settings.summary.pantry_many": "{count} položky",
-  "settings.summary.pantry_other": "{count} položek",
+  "settings.summary.pantry_one": "{count} položka, nikdy na nákupním seznamu",
+  "settings.summary.pantry_few": "{count} položky, nikdy na nákupním seznamu",
+  "settings.summary.pantry_many": "{count} položky, nikdy na nákupním seznamu",
+  "settings.summary.pantry_other": "{count} položek, nikdy na nákupním seznamu",
   "settings.summary.household_one": "{count} člen",
   "settings.summary.household_few": "{count} členové",
   "settings.summary.household_many": "{count} člena",
@@ -414,7 +414,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   "prefs.includeSpices": "Zahrnout koření do nákupního seznamu",
   "prefs.includeSpicesHint":
-    "Jen dochucovadla (sůl, pepř, bylinky). Když je volba vypnutá, nebudou se objevovat v zásobách ani v nákupním seznamu (v postupu zůstávají). Na potraviny, které máte doma vždy — olej, mouku, rýži — použijte Zásoby spíže níže.",
+    "Jen dochucovadla (sůl, pepř, bylinky). Když je volba vypnutá, nebudou se objevovat v zásobách ani v nákupním seznamu (v postupu zůstávají). Na potraviny, které máte doma vždy — olej, mouku, rýži — použijte oddíl Spíž.",
   "prefs.showPieces": "Zobrazovat kusy místo gramů",
   "prefs.showPiecesHint":
     "U věcí, které kupujete celé — „2 vejce“ místo „120 g“. Jen tam, kde množství odpovídá celým kusům; jinde zůstávají gramy a přesná gramáž je vždy v popisku.",

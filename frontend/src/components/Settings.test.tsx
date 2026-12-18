@@ -735,7 +735,9 @@ describe('Settings on a phone', () => {
     expect(
       await screen.findByRole('button', { name: 'Preferences Germany, recipes in English, metric units' }),
     ).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Pantry 0 items' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Pantry 0 items, never on the shopping list' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Account test@test.com, password' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'App language English' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Logout' })).toBeInTheDocument();
@@ -773,7 +775,9 @@ describe('Settings on a phone', () => {
     useLocaleStore.setState({ locale: 'cs', explicit: true });
     const { container } = renderSettings();
 
-    expect(await screen.findByRole('button', { name: 'Spíž 3 položky' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Spíž 3 položky, nikdy na nákupním seznamu' }),
+    ).toBeInTheDocument();
     // The stored values are English names; the row names them in Czech, the
     // language in the case "v" takes (board P-Settings).
     expect(
