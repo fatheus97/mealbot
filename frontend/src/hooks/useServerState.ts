@@ -239,6 +239,32 @@ export function useUserProfile(userId: number | null, { passive = false } = {}) 
   });
 }
 
+/** A whitelist entry: `name` is the canonical English value PATCH stores and
+ *  the prompt reads; `code` (ISO 3166-1 / 639-1) only names it for the reader. */
+export interface WhitelistEntry {
+  code: string;
+  name: string;
+}
+
+// The countries or recipe languages a preference may take. They change only
+// with a deploy, so they are read once and shared: the Preferences form offers
+// them, the Settings index names the stored ones with them. Fails on any
+// unusable answer, so `isSuccess` is the form's "list loaded" (without it, the
+// server's validation is all there is).
+export function useWhitelist(path: '/countries' | '/languages') {
+  return useQuery({
+    queryKey: ['whitelist', path],
+    queryFn: async (): Promise<WhitelistEntry[]> => {
+      const res = await authFetch(path);
+      if (!res.ok) throw new Error(`${path} fetch failed: ${res.status}`);
+      const data = (await res.json()) as { entries?: unknown };
+      if (!Array.isArray(data.entries)) throw new Error(`${path}: no entries`);
+      return data.entries as WhitelistEntry[];
+    },
+    staleTime: Infinity,
+  });
+}
+
 // Approximate energy and macros for one stored plan (docs/nutrition-design.md).
 // The figures are positional against the plan MealPlanner holds, so they must
 // never be older than it:

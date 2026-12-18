@@ -23,11 +23,14 @@ without ``register_error_handlers``), the behaviour degrades to precisely
 today's rather than to a 500 or an empty body.
 
 ─── Locale precedence ──────────────────────────────────────────────────────────
-1. ``request.state.locale`` — stamped by ``get_current_user`` from
-   ``User.language``. A logged-in user's chosen language always wins, because it
-   is a deliberate choice and the header is whatever their browser shipped with.
-2. ``Accept-Language`` — the only signal on the logged-out paths (failed login,
-   registration, password reset), which is most of what this module exists for.
+1. ``Accept-Language``, when it names a locale we have copy for. ``authFetch``
+   sends the SPA's UI language there on every request, so an error is written in
+   the language of the screen it appears on. It is also the only signal on the
+   logged-out paths (failed login, registration, password reset).
+2. ``request.state.locale`` — stamped by ``get_current_user`` from
+   ``User.language``, for a signed-in client that is not the SPA. Not first:
+   ``User.language`` is the RECIPE language, and someone with an English app and
+   Czech recipes reads English everywhere else on the screen.
 3. English.
 
 ─── Plurals are WHOLE SENTENCES, not a noun with an ending ─────────────────────
@@ -61,7 +64,7 @@ from app.core.error_copy import ERROR_COPY, ErrorKey, PluralErrorKey
 from app.core.i18n import (
     DEFAULT_LOCALE,
     Locale,
-    locale_from_accept_language,
+    match_accept_language,
     plural_category,
     render,
 )
@@ -128,9 +131,11 @@ def resolve_locale(request: Request) -> Locale:
     # every unauthenticated request, and on any error raised BEFORE
     # get_current_user finishes — which is most of what lands here.
     stamped: Locale | None = getattr(request.state, "locale", None)
-    if stamped is not None:
-        return stamped
-    return locale_from_accept_language(request.headers.get("accept-language"))
+    return (
+        match_accept_language(request.headers.get("accept-language"))
+        or stamped
+        or DEFAULT_LOCALE
+    )
 
 
 async def localized_exception_handler(

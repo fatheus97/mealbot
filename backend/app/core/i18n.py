@@ -83,35 +83,37 @@ _ACCEPT_LANGUAGE_MAX_TAGS: Final = 20
 
 
 def locale_from_accept_language(header: str | None) -> Locale:
-    """Locale from ``Accept-Language``.
+    """Locale from ``Accept-Language``, English when it names none we have.
 
-    Mainly for the LOGGED-OUT paths — a failed login, registration, a password
-    reset. For ERROR MESSAGES, once a request has a user, ``User.language`` wins
-    and this is not consulted: the language they picked in the app is a
-    deliberate choice, while the header is whatever their browser was installed
-    with. A Czech-speaking user on a borrowed English laptop should still get
-    Czech errors.
+    The UI language: ``authFetch`` puts the SPA's chosen UI locale in this
+    header on every request, so the backend can answer in the language the
+    screen is in. ``User.language`` is a different thing, the RECIPE language
+    (33 options, what the model writes meal plans in), and must not stand in
+    for this. ``billing``'s ``_checkout_locale`` reads this for Stripe's hosted
+    pages; do not "correct" it to ``request.state.locale``, which would make the
+    checkout follow the recipe language (before it read this header at all it
+    followed the browser's IP, the bug #423 exists to close).
+    """
+    return match_accept_language(header) or DEFAULT_LOCALE
 
-    ⚠️ ONE DELIBERATE EXCEPTION, on an authenticated path: ``billing``'s
-    ``_checkout_locale`` calls this to pick the language of Stripe's hosted
-    Checkout and Portal pages. That is not a contradiction — ``User.language`` is
-    the RECIPE language (33 options, what the model writes meal plans in), while
-    Stripe's pages are UI chrome, and ``authFetch`` puts the SPA's chosen UI
-    locale in this header precisely so the backend can read it. Do not "correct"
-    that call site to ``request.state.locale``: it would make the checkout follow
-    the recipe language, and before it read this header at all it followed the
-    browser's IP — the bug #423 exists to close.
+
+def match_accept_language(header: str | None) -> Locale | None:
+    """The best UI locale ``Accept-Language`` names, or None when it names none.
+
+    None is a different answer from English: error messages fall back to the
+    account's language on it (``core/errors.resolve_locale``), for a signed-in
+    client that is not the SPA.
 
     Quality values are honoured rather than taking the first tag, because
     ``en;q=0.5, cs`` genuinely means Czech, and a "first wins" reading gets that
     exactly backwards. Ties keep source order (``sorted`` is stable), which is
     what q-value equality is supposed to mean.
 
-    Unparseable input never raises — a malformed header is a reason to fall back
-    to English, not to 500 a login attempt.
+    Unparseable input never raises — a malformed header is a reason to fall back,
+    not to 500 a login attempt.
     """
     if not header:
-        return DEFAULT_LOCALE
+        return None
 
     ranked: list[tuple[float, int, str]] = []
     for index, part in enumerate(header[:_ACCEPT_LANGUAGE_MAX_CHARS].split(",")):
@@ -135,8 +137,8 @@ def locale_from_accept_language(header: str | None) -> Locale:
             ranked.append((-quality, index, tag))
 
     for _, _, tag in sorted(ranked):
-        # A bare `*` means "anything", so stop looking and take the default
-        # rather than letting a lower-ranked tag win a slot it did not earn.
+        # A bare `*` means "anything", so stop looking and name none rather
+        # than letting a lower-ranked tag win a slot it did not earn.
         if tag == "*":
             break
         primary = tag.split("-", 1)[0]
@@ -144,7 +146,7 @@ def locale_from_accept_language(header: str | None) -> Locale:
             # UI_LOCALES is a tuple of Locale literals, so this narrows on its
             # own — no cast needed.
             return primary
-    return DEFAULT_LOCALE
+    return None
 
 
 PluralCategory = Literal["one", "few", "many", "other"]

@@ -136,9 +136,9 @@ export async function authFetch(
     // The picked UI locale, so server-rendered error sentences match the rest
     // of the screen. Without it the backend falls back to the BROWSER's
     // Accept-Language, which is wrong for exactly the person this feature is
-    // for: someone running a Czech UI on an English-language machine. It is
-    // sent on every request rather than only the logged-out ones because the
-    // server ignores it once a request has a user — User.language wins there.
+    // for: someone running a Czech UI on an English-language machine. Sent on
+    // every request, signed in too: the server prefers it to User.language,
+    // which is the RECIPE language, not the language of this screen.
     "Accept-Language": useLocaleStore.getState().locale ?? DEFAULT_LOCALE,
     // The user's calendar day. The server's clock is UTC, and a write that
     // prunes shopping ticks must judge them on the list the user sees.
