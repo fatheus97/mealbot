@@ -12,6 +12,7 @@ let mockAuth: {
   isAdmin: boolean;
   onboardingCompleted: boolean;
   isDemo: boolean;
+  emailVerified?: boolean;
 };
 
 vi.mock("./contexts/AuthContext", () => ({
@@ -66,6 +67,9 @@ vi.mock("./components/PlanCatalog", () => ({
     <button onClick={() => p.onOpenPlan({ plan_id: 7 }, { plan_id: 7 })}>OPEN_PLAN_7</button>
   ),
 }));
+// The planner's empty slot, for the tests that set this: the real planner
+// shows it on Today and Shopping ("plan", "shopping") while it holds no plan.
+let mockPlannerEmpty = false;
 // MOUNT counts mounts, so a test can tell a remount from a re-render.
 vi.mock("./components/MealPlanner", async () => {
   const { useState } = await vi.importActual<typeof import("react")>("react");
@@ -77,10 +81,12 @@ vi.mock("./components/MealPlanner", async () => {
       initialPlan: { plan_id: number } | null;
       onShownPlan: (planId: number | null) => void;
       panel?: { node: HTMLElement } | null;
+      empty?: ReactNode;
     }) => {
       const [mount] = useState(() => ++mounts);
       return (
         <>
+          {mockPlannerEmpty && p.show !== "all" && <div data-testid="planner-empty">{p.empty}</div>}
           {p.panel && createPortal(<div>SHOPPING_PANEL</div>, p.panel.node)}
           <div>{`PLANNER:${p.show}:${p.initialPlan?.plan_id ?? "none"}`}</div>
           <span>{`MOUNT:${mount}`}</span>
@@ -116,11 +122,20 @@ vi.mock("./components/PlanCalendar", () => ({
 vi.mock("./components/Cookbook", () => ({
   Cookbook: () => <section aria-label="cookbook stub" />,
 }));
-vi.mock("./components/OnboardingModal", () => ({
-  OnboardingModal: (p: { onStartRestock: () => void }) => (
-    <button onClick={p.onStartRestock}>ONBOARDING_SCAN</button>
-  ),
-}));
+// Welcome reads react-query; the stub keeps its one contract with MainLayout:
+// it says when it is on screen, in a layout effect as the real one does.
+vi.mock("./components/Welcome", async () => {
+  const { useLayoutEffect } = await vi.importActual<typeof import("react")>("react");
+  return {
+    Welcome: ({ onShown }: { onShown: (shown: boolean) => void }) => {
+      useLayoutEffect(() => {
+        onShown(true);
+        return () => onShown(false);
+      }, [onShown]);
+      return <div>WELCOME</div>;
+    },
+  };
+});
 // RestockPrompt reads react-query; the stub shows what MainLayout hands it.
 vi.mock("./components/RestockPrompt", () => ({
   RestockPrompt: (p: { restockOpen: boolean; onStartRestock: () => void }) => (
@@ -145,6 +160,7 @@ import App from "./App";
 
 beforeEach(() => {
   mockAuth = { userId: 1, isAdmin: false, onboardingCompleted: true, isDemo: false };
+  mockPlannerEmpty = false;
 });
 
 describe("App admin gating (AuthRoot)", () => {
@@ -197,16 +213,59 @@ describe("MainLayout restock wiring", () => {
     expect(screen.queryByText("RESTOCK_DIALOG")).not.toBeInTheDocument();
     expect(screen.getByText("PROMPT_LIVE")).toBeInTheDocument();
   });
+});
 
-  it("onboarding's Scan opens the dialog here, outside the onboarding modal", () => {
-    // The modal unmounts on a profile re-read; the dialog must not go with it.
-    mockAuth = { userId: 1, isAdmin: false, onboardingCompleted: false, isDemo: false };
+// B4: no forced preferences step. A first run shows Welcome on Today where it
+// would say no plan is open; Welcome's own tests cover its choices.
+describe("MainLayout first run", () => {
+  const firstRun = { userId: 1, isAdmin: false, onboardingCompleted: false, isDemo: false, emailVerified: false };
+  const emailBanner = () => screen.queryByText("Confirm your email address");
+
+  beforeEach(() => {
+    window.history.replaceState(null, "", "/app");
+    mockPlannerEmpty = true;
+  });
+
+  it("shows Welcome in Today's empty slot, and no dialog in front of the app", () => {
+    mockAuth = firstRun;
     render(<App />);
-    expect(screen.queryByText("RESTOCK_DIALOG")).not.toBeInTheDocument();
+    expect(within(screen.getByTestId("planner-empty")).getByText("WELCOME")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 
-    fireEvent.click(screen.getByText("ONBOARDING_SCAN"));
-    expect(screen.getByText("RESTOCK_DIALOG")).toBeInTheDocument();
-    expect(screen.getByText("PROMPT_SUSPENDED")).toBeInTheDocument();
+  it("hides the email banner while Welcome's card stands in for it, and brings it back on another screen", () => {
+    setMobileViewport(true);
+    mockAuth = firstRun;
+    render(<App />);
+    expect(screen.getByText("WELCOME")).toBeInTheDocument();
+    expect(emailBanner()).not.toBeInTheDocument();
+
+    act(() => navigate("fridge"));
+    expect(screen.queryByText("WELCOME")).not.toBeInTheDocument();
+    expect(emailBanner()).toBeInTheDocument();
+  });
+
+  it("never shows Welcome to a returning user: Today says no plan is open", () => {
+    mockAuth = { ...firstRun, onboardingCompleted: true };
+    render(<App />);
+    expect(screen.queryByText("WELCOME")).not.toBeInTheDocument();
+    expect(within(screen.getByTestId("planner-empty")).getByText(/No plan is open/)).toBeInTheDocument();
+    expect(emailBanner()).toBeInTheDocument();
+  });
+
+  it("never shows Welcome to a demo", () => {
+    mockAuth = { ...firstRun, isDemo: true };
+    render(<App />);
+    expect(screen.queryByText("WELCOME")).not.toBeInTheDocument();
+  });
+
+  it("keeps the shopping list's own empty text on a first run", () => {
+    setMobileViewport(true);
+    window.history.replaceState(null, "", "/app/shopping");
+    mockAuth = firstRun;
+    render(<App />);
+    expect(screen.queryByText("WELCOME")).not.toBeInTheDocument();
+    expect(within(screen.getByTestId("planner-empty")).queryByText(/No plan is open/)).not.toBeInTheDocument();
   });
 });
 

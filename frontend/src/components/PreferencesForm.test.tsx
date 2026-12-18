@@ -74,271 +74,112 @@ afterEach(() => {
 });
 
 describe('PreferencesForm', () => {
-  it('renders all form fields', () => {
-    render(
-      <PreferencesForm
-        initialValues={defaultValues}
-        onSubmit={vi.fn()}
-        submitLabel="Save"
-      />,
-    );
+  it('renders all form fields, and no submit button: every change saves itself', () => {
+    render(<PreferencesForm initialValues={defaultValues} onChange={vi.fn()} />);
 
     expect(countrySelect()).toBeInTheDocument();
     expect(languageSelect()).toBeInTheDocument();
     expect(screen.getByLabelText(/traditional/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/experimental/i)).toBeInTheDocument();
     expect(screen.getByText(/include spices/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /save/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /save|get started/i })).not.toBeInTheDocument();
   });
 
-  it('renders with custom submit label', () => {
-    render(
-      <PreferencesForm
-        initialValues={defaultValues}
-        onSubmit={vi.fn()}
-        submitLabel="Get Started"
-      />,
-    );
-
-    expect(screen.getByRole('button', { name: /get started/i })).toBeInTheDocument();
-  });
-
-  it('calls onSubmit with form values', async () => {
+  it('reports every value the form shows after several changes', async () => {
     const user = userEvent.setup();
-    const onSubmit = vi.fn();
+    const onChange = vi.fn();
 
-    render(
-      <PreferencesForm
-        initialValues={defaultValues}
-        onSubmit={onSubmit}
-        submitLabel="Save"
-      />,
-    );
+    render(<PreferencesForm initialValues={defaultValues} onChange={onChange} />);
 
     // The options arrive with the /countries fetch on mount.
     await user.selectOptions(countrySelect(), await screen.findByRole('option', { name: 'Germany' }));
-
-    // Select experimental
     await user.click(screen.getByLabelText(/experimental/i));
+    await user.click(screen.getAllByRole('checkbox')[0]); // include_spices
 
-    // Uncheck spices (first checkbox)
-    const checkboxes = screen.getAllByRole('checkbox');
-    await user.click(checkboxes[0]); // include_spices
-
-    // Submit
-    await user.click(screen.getByRole('button', { name: /save/i }));
-
-    expect(onSubmit).toHaveBeenCalledWith({
-      country: 'Germany',
-      language: 'English',
-      variability: 'experimental',
-      measurement_system: 'metric',
-      include_spices: false,
-      show_pieces: false,
-      show_nutrition: false,
-      track_snacks: true,
-      need_to_use_enabled: true,
-      waste_tracking_enabled: false,
-      default_day_layout: [],
-    });
+    expect(onChange).toHaveBeenLastCalledWith(
+      { include_spices: false },
+      {
+        country: 'Germany',
+        language: 'English',
+        variability: 'experimental',
+        measurement_system: 'metric',
+        include_spices: false,
+        show_pieces: false,
+        show_nutrition: false,
+        track_snacks: true,
+        need_to_use_enabled: true,
+        waste_tracking_enabled: false,
+        default_day_layout: [],
+      },
+    );
   });
 
-  it('submits with initial values when nothing is changed', async () => {
+  it('toggles need_to_use_enabled off and reports the change', async () => {
     const user = userEvent.setup();
-    const onSubmit = vi.fn();
-
-    render(
-      <PreferencesForm
-        initialValues={{
-          country: 'France',
-          language: 'English',
-          variability: 'traditional',
-          measurement_system: 'metric',
-          include_spices: true,
-          show_pieces: false,
-          show_nutrition: false,
-          track_snacks: true,
-          need_to_use_enabled: true,
-          waste_tracking_enabled: false,
-          default_day_layout: [],
-        }}
-        onSubmit={onSubmit}
-        submitLabel="Save"
-      />,
-    );
-
-    // Wait for /countries fetch so 'France' passes the whitelist gate.
-    await waitFor(() => expect(screen.getByRole('button', { name: /save/i })).toBeEnabled());
-
-    await user.click(screen.getByRole('button', { name: /save/i }));
-
-    expect(onSubmit).toHaveBeenCalledWith({
-      country: 'France',
-      language: 'English',
-      variability: 'traditional',
-      measurement_system: 'metric',
-      include_spices: true,
-      show_pieces: false,
-      show_nutrition: false,
-      track_snacks: true,
-      need_to_use_enabled: true,
-      waste_tracking_enabled: false,
-      default_day_layout: [],
-    });
-  });
-
-  it('toggles need_to_use_enabled off and submits the change', async () => {
-    const user = userEvent.setup();
-    const onSubmit = vi.fn();
-
-    render(
-      <PreferencesForm
-        initialValues={defaultValues}
-        onSubmit={onSubmit}
-        submitLabel="Save"
-      />,
-    );
+    const onChange = vi.fn();
+    render(<PreferencesForm initialValues={defaultValues} onChange={onChange} />);
 
     await user.click(screen.getByRole('checkbox', { name: /enable "need to use" tracking/i }));
-    await user.click(screen.getByRole('button', { name: /save/i }));
 
-    expect(onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ need_to_use_enabled: false }),
-    );
+    expect(onChange).toHaveBeenCalledWith({ need_to_use_enabled: false }, expect.anything());
   });
 
-  it('toggles show_nutrition on and submits the change', async () => {
+  it('toggles show_nutrition on and reports the change', async () => {
     const user = userEvent.setup();
-    const onSubmit = vi.fn();
-
-    render(
-      <PreferencesForm
-        initialValues={defaultValues}
-        onSubmit={onSubmit}
-        submitLabel="Save"
-      />,
-    );
+    const onChange = vi.fn();
+    render(<PreferencesForm initialValues={defaultValues} onChange={onChange} />);
 
     // Opt-in (nutrition design, owner decision 3): starts unticked.
     const box = screen.getByRole('checkbox', { name: /show approximate nutrition/i });
     expect(box).not.toBeChecked();
     await user.click(box);
-    await user.click(screen.getByRole('button', { name: /save/i }));
 
-    expect(onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ show_nutrition: true }),
-    );
+    expect(onChange).toHaveBeenCalledWith({ show_nutrition: true }, expect.anything());
   });
 
-  it('toggles waste_tracking_enabled on and submits the change', async () => {
+  it('toggles waste_tracking_enabled on and reports the change', async () => {
     const user = userEvent.setup();
-    const onSubmit = vi.fn();
-
-    render(
-      <PreferencesForm
-        initialValues={defaultValues}
-        onSubmit={onSubmit}
-        submitLabel="Save"
-      />,
-    );
+    const onChange = vi.fn();
+    render(<PreferencesForm initialValues={defaultValues} onChange={onChange} />);
 
     // Starts UNticked (opt-in).
     const waste = screen.getByRole('checkbox', { name: /ask where food went/i });
     expect(waste).not.toBeChecked();
     await user.click(waste);
-    await user.click(screen.getByRole('button', { name: /save/i }));
 
-    expect(onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ waste_tracking_enabled: true }),
-    );
-  });
-
-  it('shows "Saving..." when loading, and ignores another submit', async () => {
-    const onSubmit = vi.fn();
-    render(
-      <PreferencesForm
-        initialValues={defaultValues}
-        onSubmit={onSubmit}
-        submitLabel="Save"
-        loading={true}
-      />,
-    );
-
-    const button = screen.getByRole('button', { name: /saving/i });
-    // Not `disabled`: a browser drops the focus from a control that becomes
-    // disabled, and the person who pressed Save would land on the page.
-    expect(button).toBeEnabled();
-    expect(button).toHaveAttribute('aria-disabled', 'true');
-    await userEvent.setup().click(button);
-    expect(onSubmit).not.toHaveBeenCalled();
-  });
-
-  it('button is enabled when not loading', () => {
-    render(
-      <PreferencesForm
-        initialValues={defaultValues}
-        onSubmit={vi.fn()}
-        submitLabel="Save"
-        loading={false}
-      />,
-    );
-
-    expect(screen.getByRole('button', { name: /save/i })).toBeEnabled();
+    expect(onChange).toHaveBeenCalledWith({ waste_tracking_enabled: true }, expect.anything());
   });
 
   it('shows correct description for traditional variability', () => {
-    render(
-      <PreferencesForm
-        initialValues={defaultValues}
-        onSubmit={vi.fn()}
-        submitLabel="Save"
-      />,
-    );
+    render(<PreferencesForm initialValues={defaultValues} onChange={vi.fn()} />);
 
     expect(screen.getByText(/classic dishes/i)).toBeInTheDocument();
   });
 
   it('shows correct description for experimental variability', async () => {
     const user = userEvent.setup();
-
-    render(
-      <PreferencesForm
-        initialValues={defaultValues}
-        onSubmit={vi.fn()}
-        submitLabel="Save"
-      />,
-    );
+    render(<PreferencesForm initialValues={defaultValues} onChange={vi.fn()} />);
 
     await user.click(screen.getByLabelText(/experimental/i));
     expect(screen.getByText(/creative combinations/i)).toBeInTheDocument();
   });
 
-  it('disables submit when the saved country is not in the whitelist', async () => {
+  it('flags a saved country the list no longer has, and never sends it with another change', async () => {
     // Backend's country list is the source of truth. The picker offers only
     // its entries, but a stored value from before a list change must not
     // reach PATCH either; it shows as itself, flagged, until replaced.
     const user = userEvent.setup();
-    const onSubmit = vi.fn();
+    const onChange = vi.fn();
+    render(<PreferencesForm initialValues={{ ...defaultValues, country: 'Atlantis' }} onChange={onChange} />);
 
-    render(
-      <PreferencesForm
-        initialValues={{ ...defaultValues, country: 'Atlantis' }}
-        onSubmit={onSubmit}
-        submitLabel="Save"
-      />,
-    );
-
-    await waitFor(() => expect(screen.getByRole('button', { name: /save/i })).toBeDisabled());
+    expect(await screen.findByText(/pick a country from the list/i)).toBeInTheDocument();
     expect(countrySelect()).toHaveValue('Atlantis');
-    expect(screen.getByText(/pick a country from the list/i)).toBeInTheDocument();
 
-    // Submission is also blocked at the form level (button disabled is a UX
-    // hint, not a guarantee — assert the click doesn't call onSubmit either).
-    await user.click(screen.getByRole('button', { name: /save/i }));
-    expect(onSubmit).not.toHaveBeenCalled();
+    await user.click(screen.getByLabelText(/experimental/i));
+    expect(onChange).toHaveBeenCalledWith({ variability: 'experimental' }, expect.anything());
   });
 
-  it('does not lock out a returning user when /countries fetch fails', async () => {
+  it('does not flag a returning user when /countries fetch fails', async () => {
     // Regression: if the whitelist fetch errors, the client used to leave
     // countrySet empty and reject every pre-populated country. The backend
     // still whitelists at PATCH — the client should fall back to server-side
@@ -348,45 +189,20 @@ describe('PreferencesForm', () => {
       return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
     });
 
-    render(
-      <PreferencesForm
-        initialValues={{
-          country: 'France',
-          language: 'English',
-          variability: 'traditional',
-          measurement_system: 'metric',
-          include_spices: true,
-          show_pieces: false,
-          show_nutrition: false,
-          track_snacks: true,
-          need_to_use_enabled: true,
-          waste_tracking_enabled: false,
-          default_day_layout: [],
-        }}
-        onSubmit={vi.fn()}
-        submitLabel="Save"
-      />,
-    );
+    render(<PreferencesForm initialValues={{ ...defaultValues, country: 'France' }} onChange={vi.fn()} />);
 
     await waitFor(() =>
       expect(mockedAuthFetch).toHaveBeenCalledWith('/countries'),
     );
 
-    expect(screen.getByRole('button', { name: /save/i })).toBeEnabled();
     expect(screen.queryByText(/pick a country from the list/i)).not.toBeInTheDocument();
-    // The saved value still shows, and stays what the form sends.
+    // The saved value still shows, and stays what the form holds.
     expect(countrySelect()).toHaveValue('France');
     expect(screen.getByRole('option', { name: 'France' })).toBeInTheDocument();
   });
 
   it('offers a blank country and every fetched one', async () => {
-    render(
-      <PreferencesForm
-        initialValues={defaultValues}
-        onSubmit={vi.fn()}
-        submitLabel="Save"
-      />,
-    );
+    render(<PreferencesForm initialValues={defaultValues} onChange={vi.fn()} />);
 
     await screen.findByRole('option', { name: 'Germany' });
     expect(optionLabels(countrySelect())).toEqual(['Not set', 'Czechia', 'France', 'Germany', 'Italy']);
@@ -398,15 +214,8 @@ describe('PreferencesForm', () => {
   it('names options in Czech for a Czech UI and still sends the English value', async () => {
     useLocaleStore.setState({ locale: 'cs', explicit: true });
     const user = userEvent.setup();
-    const onSubmit = vi.fn();
-
-    render(
-      <PreferencesForm
-        initialValues={defaultValues}
-        onSubmit={onSubmit}
-        submitLabel="Uložit"
-      />,
-    );
+    const onChange = vi.fn();
+    render(<PreferencesForm initialValues={defaultValues} onChange={onChange} />);
 
     await screen.findByRole('option', { name: 'Česko' });
     // Czech collation: Č sorts right after C, not after Z as its code point would.
@@ -415,11 +224,11 @@ describe('PreferencesForm', () => {
 
     await user.selectOptions(countrySelect(), screen.getByRole('option', { name: 'Česko' }));
     await user.selectOptions(languageSelect(), screen.getByRole('option', { name: 'čeština' }));
-    await user.click(screen.getByRole('button', { name: 'Uložit' }));
 
-    expect(onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ country: 'Czech Republic', language: 'Czech' }),
-    );
+    expect(onChange.mock.calls.map(([change]) => change)).toEqual([
+      { country: 'Czech Republic' },
+      { language: 'Czech' },
+    ]);
   });
 
   it('falls back to the English name when Intl cannot name a code', async () => {
@@ -430,47 +239,28 @@ describe('PreferencesForm', () => {
       [{ code: 'XX', name: 'Atlantis' }, { code: '1', name: 'Lemuria' }, { code: 'FR', name: 'France' }],
     );
 
-    render(
-      <PreferencesForm
-        initialValues={defaultValues}
-        onSubmit={vi.fn()}
-        submitLabel="Uložit"
-      />,
-    );
+    render(<PreferencesForm initialValues={defaultValues} onChange={vi.fn()} />);
 
     await screen.findByRole('option', { name: 'Francie' });
     expect(optionLabels(countrySelect())).toEqual(['Nevybráno', 'Atlantis', 'Francie', 'Lemuria']);
   });
 
-  it('disables submit when the saved language is not in the whitelist', async () => {
+  it('flags a saved language the list no longer has', async () => {
     // Same pattern as country — the language field is templated into the LLM
-    // prompt, so a non-whitelist value must be blocked at the form level
-    // instead of falling through to the opaque "failed to save" path.
-    const user = userEvent.setup();
-    const onSubmit = vi.fn();
+    // prompt, so a non-whitelist value is shown flagged instead of falling
+    // through to the opaque "failed to save" path.
+    render(<PreferencesForm initialValues={{ ...defaultValues, language: 'Klingon' }} onChange={vi.fn()} />);
 
-    render(
-      <PreferencesForm
-        initialValues={{ ...defaultValues, language: 'Klingon' }}
-        onSubmit={onSubmit}
-        submitLabel="Save"
-      />,
-    );
-
-    await waitFor(() => expect(screen.getByRole('button', { name: /save/i })).toBeDisabled());
+    expect(await screen.findByText(/pick a language from the list/i)).toBeInTheDocument();
     expect(languageSelect()).toHaveValue('Klingon');
-    expect(screen.getByText(/pick a language from the list/i)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /save/i }));
-    expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  // Settings: no button, each change reported on its own, as it is made.
-  it('reports each change as it is made, with no submit button, when it saves on change', async () => {
+  // Settings: each change reported on its own, as it is made.
+  it('reports each change as it is made', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     render(<PreferencesForm initialValues={defaultValues} onChange={onChange} />);
 
-    expect(screen.queryByRole('button', { name: /save/i })).not.toBeInTheDocument();
     await user.click(screen.getByLabelText(/experimental/i));
     await user.click(screen.getByRole('checkbox', { name: /ask where food went/i }));
 
