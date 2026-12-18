@@ -108,6 +108,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // render hint and what the last login or consent answer said.
   const { data: savedProfile } = useUserProfile(userId, { passive: true });
   const shownPieces = savedProfile?.show_pieces ?? showPieces;
+  // applyProfile writes the same key at login; once the query has the
+  // profile it is the source of truth, so this write follows it.
   useEffect(() => {
     if (savedProfile) window.localStorage.setItem("mealbot_show_pieces", String(savedProfile.show_pieces));
   }, [savedProfile]);
