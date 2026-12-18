@@ -3003,13 +3003,16 @@ describe('MealPlanner start date: a new plan proposes today', () => {
   it("proposes today, not the date of a confirmed plan opened here", async () => {
     mockedAuthFetch.mockImplementation((url: string) => ok(url === '/config' ? {} : []));
     const opened = { plan_id: 70, start_date: '2026-08-01', confirmed: true, days: [{ meals: [meal] }], shopping_list: [] };
-    render(<MealPlanner initialPlan={opened} />, { wrapper: createWrapper() });
+    const { rerender } = render(<MealPlanner initialPlan={opened} />, { wrapper: createWrapper() });
     expect(startField().value).toBe(todayISO());
 
-    // Un-confirmed, it is a draft again, and the form dates it by its own
-    // date: Confirm must not move it to today.
+    // Un-confirmed on Today, it is a draft again, and New's form dates it by
+    // its own date: Confirm must not move it to today. One instance serves
+    // both screens, as in App.
+    rerender(<MealPlanner initialPlan={opened} show="plan" />);
     await userEvent.click(await screen.findByRole('button', { name: /un-confirm$/i }));
     await screen.findByRole('button', { name: /confirm plan/i });
+    rerender(<MealPlanner initialPlan={opened} />);
     expect(startField().value).toBe('2026-08-01');
   });
 

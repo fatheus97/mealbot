@@ -445,141 +445,141 @@ export function CookNowForm() {
         // up (useWaitScreen). Hidden, not unmounted, behind the form: cook
         // mode inside it can still be reopened from a running timer.
         <div hidden={!showResult}>
-        <button type="button" onClick={backToForm} className={`${ui.secondary} ${newForm.back}`}>
-          <span aria-hidden="true">‹ </span>{t("cookNow.newRecipe")}
-        </button>
-        <article className={isMobile ? card.article : `${card.article} ${card.wide}`}>
-          <p className={card.meta}>
-            <span>{mealTypeLabel(recipe.meal_type, recipe.meal_type_label)}</span>
-            {recipe.total_time_minutes != null && <span>· {recipe.total_time_minutes} min</span>}
-          </p>
-          <div className={card.titleRow}>
-            <h3 ref={titleRef} tabIndex={-1} className={isMobile ? card.title : `${card.title} ${card.titleWide}`}>{recipe.name}</h3>
-            <FavoriteHeart
-              isFavorite={isFavorited}
-              onToggle={handleFavoriteToggle}
-              disabled={favoritePending}
-            />
-          </div>
-
-          {/* Floating, not in the flow: under the heart it would push the
-              actions at the end of the recipe down under the cursor (the CLS
-              rule), and at the end it would be out of view of the heart. */}
-          {(favoriteRecipeMutation.isError || removeFromCookbookMutation.isError) && (
-            <FloatingAlert
-              dismissLabel={t("cookNow.dismissError")}
-              onDismiss={() => {
-                favoriteRecipeMutation.reset();
-                removeFromCookbookMutation.reset();
-              }}
-            >
-              {favoriteRecipeMutation.isError
-                ? t("cookNow.favoriteFailed")
-                : t("cookNow.unfavoriteFailed")}
-            </FloatingAlert>
-          )}
-
-          {pastDatedLeftOut > 0 && <p className={card.notice}>{tn("expired.leftOut", pastDatedLeftOut)}</p>}
-
-          {editing ? (
-            <MealEditor
-              meal={recipe}
-              onSave={(updated) => {
-                setRecipe(updated);
-                setEditing(false);
-              }}
-              onCancel={() => setEditing(false)}
-            />
-          ) : (
-            <div className={isMobile ? undefined : card.columns}>
-              <section>
-                <h4 className={card.sectionLabel}>{t("editor.ingredients")}</h4>
-                <IngredientsList ingredients={recipe.ingredients} />
-              </section>
-              <section>
-                <h4 className={card.sectionLabel}>{t("editor.steps")}</h4>
-                <RecipeSteps steps={recipe.steps} timerLabel={recipe.name} reopenKey={COOKNOW_COOK_KEY} />
-              </section>
-            </div>
-          )}
-
-          {/* In the flow, not MealCard's sticky phone footer: that one sits at
-              the bottom of a recipe screen with no tab bar, and here the tab
-              bar and the feedback bubble would cover it. */}
-          {!editing && !cooking && !cookedEntry && (
-            <div className={card.actions}>
-              {recipe.steps.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    cookMutation.reset(); // clear any prior cook error so it can't bleed into this session
-                    setEditing(false);
-                    setCooking(true);
-                  }}
-                  className={isMobile ? `${ui.primary} ${ui.tall} ${card.grow}` : `${ui.primary} ${card.grow}`}
-                >
-                  {t("meal.startCooking")}
-                </button>
-              )}
-              {/* One group, so a wrapping row never leaves the hint beside Edit. */}
-              <span className={recipe.steps.length > 0 ? card.group : `${card.group} ${card.grow}`}>
-                <button
-                  type="button"
-                  onClick={handleCook}
-                  disabled={cookMutation.isPending}
-                  className={recipe.steps.length > 0 ? ui.secondary : `${ui.secondary} ${card.grow}`}
-                >
-                  {cookMutation.isPending ? t("cookNow.saving") : t("meal.markCooked")}
-                </button>
-                <InfoHint text={t("cookNow.markCookedHint")} label={t("cookNow.markCookedHintLabel")} />
-              </span>
-              {!savedEntry && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    // A failed cook is about the recipe before the edit; left
-                    // set, it would come back as a fresh alert on Save.
-                    cookMutation.reset();
-                    setEditing(true);
-                  }}
-                  className={ui.secondary}
-                >
-                  {t("meal.edit")}
-                </button>
-              )}
-              {/* Last in the row, on a line of its own: the buttons above it
-                  stay where the finger was. */}
-              {cookMutation.isError && (
-                <p role="alert" className={card.error}>
-                  {cookMutation.error?.message ?? t("cookNow.saveFailed")}
-                </p>
-              )}
-            </div>
-          )}
-          {/* Where the actions were, so it shows where the user clicked. */}
-          {!editing && !cooking && cookedEntry && (
-            <p ref={cookedRef} tabIndex={-1} className={card.state}>
-              ✓ {t("meal.cooked")}
+          <button type="button" onClick={backToForm} className={`${ui.secondary} ${newForm.back}`}>
+            <span aria-hidden="true">‹ </span>{t("cookNow.newRecipe")}
+          </button>
+          <article className={isMobile ? card.article : `${card.article} ${card.wide}`}>
+            <p className={card.meta}>
+              <span>{mealTypeLabel(recipe.meal_type, recipe.meal_type_label)}</span>
+              {recipe.total_time_minutes != null && <span>· {recipe.total_time_minutes} min</span>}
             </p>
-          )}
+            <div className={card.titleRow}>
+              <h3 ref={titleRef} tabIndex={-1} className={isMobile ? card.title : `${card.title} ${card.titleWide}`}>{recipe.name}</h3>
+              <FavoriteHeart
+                isFavorite={isFavorited}
+                onToggle={handleFavoriteToggle}
+                disabled={favoritePending}
+              />
+            </div>
 
-          {/* Fullscreen cooking overlay (portals to <body>). */}
-          {cooking && (
-            <CookMode
-              meal={recipe}
-              storageKey={COOKNOW_COOK_KEY}
-              onDone={handleCook}
-              onClose={() => setCooking(false)}
-              doneLabel={t("meal.markCooked")}
-              donePending={cookMutation.isPending}
-              doneError={
-                cookMutation.isError
-                  ? t("cookNow.cookFailed")
-                  : null
-              }
-            />
-          )}
-        </article>
+            {/* Floating, not in the flow: under the heart it would push the
+                actions at the end of the recipe down under the cursor (the CLS
+                rule), and at the end it would be out of view of the heart. */}
+            {(favoriteRecipeMutation.isError || removeFromCookbookMutation.isError) && (
+              <FloatingAlert
+                dismissLabel={t("cookNow.dismissError")}
+                onDismiss={() => {
+                  favoriteRecipeMutation.reset();
+                  removeFromCookbookMutation.reset();
+                }}
+              >
+                {favoriteRecipeMutation.isError
+                  ? t("cookNow.favoriteFailed")
+                  : t("cookNow.unfavoriteFailed")}
+              </FloatingAlert>
+            )}
+
+            {pastDatedLeftOut > 0 && <p className={card.notice}>{tn("expired.leftOut", pastDatedLeftOut)}</p>}
+
+            {editing ? (
+              <MealEditor
+                meal={recipe}
+                onSave={(updated) => {
+                  setRecipe(updated);
+                  setEditing(false);
+                }}
+                onCancel={() => setEditing(false)}
+              />
+            ) : (
+              <div className={isMobile ? undefined : card.columns}>
+                <section>
+                  <h4 className={card.sectionLabel}>{t("editor.ingredients")}</h4>
+                  <IngredientsList ingredients={recipe.ingredients} />
+                </section>
+                <section>
+                  <h4 className={card.sectionLabel}>{t("editor.steps")}</h4>
+                  <RecipeSteps steps={recipe.steps} timerLabel={recipe.name} reopenKey={COOKNOW_COOK_KEY} />
+                </section>
+              </div>
+            )}
+
+            {/* In the flow, not MealCard's sticky phone footer: that one sits at
+                the bottom of a recipe screen with no tab bar, and here the tab
+                bar and the feedback bubble would cover it. */}
+            {!editing && !cooking && !cookedEntry && (
+              <div className={card.actions}>
+                {recipe.steps.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      cookMutation.reset(); // clear any prior cook error so it can't bleed into this session
+                      setEditing(false);
+                      setCooking(true);
+                    }}
+                    className={isMobile ? `${ui.primary} ${ui.tall} ${card.grow}` : `${ui.primary} ${card.grow}`}
+                  >
+                    {t("meal.startCooking")}
+                  </button>
+                )}
+                {/* One group, so a wrapping row never leaves the hint beside Edit. */}
+                <span className={recipe.steps.length > 0 ? card.group : `${card.group} ${card.grow}`}>
+                  <button
+                    type="button"
+                    onClick={handleCook}
+                    disabled={cookMutation.isPending}
+                    className={recipe.steps.length > 0 ? ui.secondary : `${ui.secondary} ${card.grow}`}
+                  >
+                    {cookMutation.isPending ? t("cookNow.saving") : t("meal.markCooked")}
+                  </button>
+                  <InfoHint text={t("cookNow.markCookedHint")} label={t("cookNow.markCookedHintLabel")} />
+                </span>
+                {!savedEntry && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      // A failed cook is about the recipe before the edit; left
+                      // set, it would come back as a fresh alert on Save.
+                      cookMutation.reset();
+                      setEditing(true);
+                    }}
+                    className={ui.secondary}
+                  >
+                    {t("meal.edit")}
+                  </button>
+                )}
+                {/* Last in the row, on a line of its own: the buttons above it
+                    stay where the finger was. */}
+                {cookMutation.isError && (
+                  <p role="alert" className={card.error}>
+                    {cookMutation.error?.message ?? t("cookNow.saveFailed")}
+                  </p>
+                )}
+              </div>
+            )}
+            {/* Where the actions were, so it shows where the user clicked. */}
+            {!editing && !cooking && cookedEntry && (
+              <p ref={cookedRef} tabIndex={-1} className={card.state}>
+                ✓ {t("meal.cooked")}
+              </p>
+            )}
+
+            {/* Fullscreen cooking overlay (portals to <body>). */}
+            {cooking && (
+              <CookMode
+                meal={recipe}
+                storageKey={COOKNOW_COOK_KEY}
+                onDone={handleCook}
+                onClose={() => setCooking(false)}
+                doneLabel={t("meal.markCooked")}
+                donePending={cookMutation.isPending}
+                doneError={
+                  cookMutation.isError
+                    ? t("cookNow.cookFailed")
+                    : null
+                }
+              />
+            )}
+          </article>
         </div>
       )}
     </div>
