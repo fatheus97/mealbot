@@ -367,4 +367,37 @@ describe('PantryStaples — changed on another device', () => {
     expect(screen.getByText('Flour')).toBeInTheDocument();
     expect(screen.getByText('Rice')).toBeInTheDocument();
   });
+
+  // Every save bumps the server's version, and each later one was made from
+  // the list before it returned: each must carry the version the save before
+  // it got back, or the server refuses it and an edit is lost.
+  it('add, add, remove in quick succession: each carries the version the last returned', async () => {
+    const { wrapper } = setup();
+    const user = userEvent.setup();
+    const served = mockedAuthFetch.getMockImplementation() as (u: string, o?: unknown) => Promise<unknown>;
+    const answers: (() => void)[] = [];
+    mockedAuthFetch.mockImplementation(async (url: string, opts?: { method?: string }) => {
+      if (opts?.method === 'PUT') await new Promise<void>((r) => answers.push(r));
+      return served(url, opts);
+    });
+    render(<PantryStaples />, { wrapper });
+    await waitFor(() => expect(screen.getByText('Salt')).toBeInTheDocument());
+
+    await add(user, 'Flour');
+    await add(user, 'Rice');
+    await act(async () => answers[0]());
+    await waitFor(() => expect(sentTokens()).toEqual(['1:0', '1:1']));
+    // Made after the version moved to 1:1, while Rice's save is still out.
+    await user.click(screen.getByRole('button', { name: 'Remove Salt' }));
+    await act(async () => answers[1]());
+    await waitFor(() => expect(sentTokens()).toEqual(['1:0', '1:1', '1:2']));
+    await act(async () => answers[2]());
+
+    await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument());
+    expect(server).toEqual({ items: [{ name: 'Flour' }, { name: 'Rice' }], version: 3 });
+    expect(screen.queryByText(REFUSED)).not.toBeInTheDocument();
+    expect(screen.queryByText('Salt')).not.toBeInTheDocument();
+    expect(screen.getByText('Flour')).toBeInTheDocument();
+    expect(screen.getByText('Rice')).toBeInTheDocument();
+  });
 });

@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useHousehold, useStaples, useUpdateUserProfile, useUserProfile } from "../hooks/useServerState";
@@ -55,6 +56,35 @@ const UNIT_LABELS: Record<MeasurementSystem, TranslationKey> = {
   none: "prefs.unitsNone",
 };
 
+// The mutation scopes of the saves made here: preferences, pantry staples, the
+// household diets. Not every mutation: a plan still generating must not hold
+// up a logout.
+const SETTINGS_SAVES = ["userProfile", "staples", "dietaryProfile"];
+// The longest a logout waits for them: a save that hangs must not trap the
+// user in a session they asked to leave.
+const LOGOUT_WAIT_MS = 10_000;
+
+/** Resolves once no Settings save is out or queued, or after `ms`. */
+function settingsSaved(client: QueryClient, ms: number): Promise<void> {
+  const pending = () =>
+    client.isMutating({ predicate: (m) => SETTINGS_SAVES.includes(m.options.scope?.id ?? "") }) > 0;
+  return new Promise((resolve) => {
+    if (!pending()) {
+      resolve();
+      return;
+    }
+    const done = () => {
+      stop();
+      clearTimeout(timer);
+      resolve();
+    };
+    const stop = client.getMutationCache().subscribe(() => {
+      if (!pending()) done();
+    });
+    const timer = setTimeout(done, ms);
+  });
+}
+
 /**
  * Účet a nastavení (boards P-Settings, D-Settings). A phone shows an index of
  * the sections, each opening as its own screen; a desktop shows the section
@@ -64,7 +94,7 @@ const UNIT_LABELS: Record<MeasurementSystem, TranslationKey> = {
  * Every section stays mounted and is only hidden, as the screens around it
  * are. A setting saves the moment it changes (preferences, pantry staples,
  * the household's diets), with its state shown beside it: there is no Save
- * button to scroll to, and nothing unsaved to lose on a logout. Actions keep
+ * button to scroll to, and a logout waits for any save still out. Actions keep
  * their own buttons: email, password, export, delete, invites.
  */
 export function Settings() {
@@ -88,6 +118,8 @@ export function Settings() {
   const { data: staples } = useStaples(userId);
   const { data: household } = useHousehold(userId, householdShown);
   const mutation = useUpdateUserProfile();
+  const queryClient = useQueryClient();
+  const [leaving, setLeaving] = useState(false);
   const { saving, track } = useSaveTracker();
   // The last change's field and how its save went, shown in that field's
   // group. A KEY state, not a sentence: it follows a later language switch.
@@ -370,8 +402,13 @@ export function Settings() {
   const logoutButton = (
     <button
       type="button"
-      // Every change is saved as it is made, so there is nothing to lose.
-      onClick={() => void logout()}
+      // Every change saves as it is made, but a save still out, or queued
+      // behind one, would go with the session: the logout waits for it.
+      onClick={() => {
+        setLeaving(true);
+        void settingsSaved(queryClient, LOGOUT_WAIT_MS).then(logout);
+      }}
+      disabled={leaving}
       className={`${ui.secondary} ${styles.logout}`}
     >
       {t("auth.logout")}

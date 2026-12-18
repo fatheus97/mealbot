@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { ALLERGENS, DIET_TYPES, type Allergen, type DietType } from "../constants/dietary";
 import { FIELD_LIMITS } from "../constants/fieldLimits";
@@ -54,7 +54,8 @@ const carriesHealthData = (draft: Draft) =>
  * one that carries health data before the user has consented (GDPR Art. 9):
  * that one stays here, unsent, beside the consent box, and is sent the moment
  * consent is on record. Until a change, the editor shows the server's copy,
- * and once its saves are answered it shows that copy again.
+ * and once its saves are answered it shows that copy again, unless a change
+ * made meanwhile is still waiting for consent.
  */
 export function HouseholdProfile() {
   const { userId, healthConsent } = useAuth();
@@ -65,16 +66,20 @@ export function HouseholdProfile() {
   const { saving, track } = useSaveTracker();
   // The user's own lists, while their save runs or while they wait for consent.
   const [draft, setDraft] = useState<Draft | null>(null);
+  // The lists the last save sent, which the editor shows until it is answered.
+  const sent = useRef<Draft | null>(null);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const shown = draft ?? fromProfile(profile);
-  // Waiting for consent: changed, not being saved, so never sent.
-  const held = draft !== null && !saving;
+  // Waiting for consent: health data that may not be sent yet, whether or not
+  // an earlier change is still being saved.
+  const held = draft !== null && carriesHealthData(draft) && !healthConsent;
   const copy = { rateLimited: t("household.rateLimited"), fallback: t("household.profileFailed") };
 
   const persist = (next: Draft) => {
+    sent.current = next;
     setError(null);
     setSaved(false);
     track(
@@ -83,8 +88,10 @@ export function HouseholdProfile() {
         copy,
       }),
       (failure) => {
-        // The server's copy again: the lists just saved, or what a failure left.
-        setDraft(null);
+        // The server's copy again (the lists just saved, or what a failure
+        // left), unless the lists changed after this save left: that change
+        // waits for consent, and is the user's to keep or cancel.
+        setDraft((current) => (current === next ? null : current));
         if (failure) {
           const err = failure.error;
           setError(err instanceof Error ? err.message : t("household.profileFailed"));
@@ -101,14 +108,16 @@ export function HouseholdProfile() {
   };
 
   // Consent given (here, or in the Health data section, which stays mounted
-  // beside this one) over a held change: it is what the change waited for. A
-  // held draft is the only one not saving. Sending it is this effect's job, and
-  // the save's status comes with it.
+  // beside this one) over a held change: it is what the change waited for. It
+  // goes once no save is out, so consent given during one sends it when that
+  // one is answered. A draft still there with no save out was never sent (an
+  // answer clears the draft it sent). Sending it is this effect's job, and the
+  // save's status comes with it.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
     if (healthConsent && draft !== null && !saving) persist(draft);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only consent arriving sends it
-  }, [healthConsent]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only consent arriving or a save ending sends it
+  }, [healthConsent, saving]);
 
   const handleRemove = async () => {
     setError(null);
@@ -151,10 +160,15 @@ export function HouseholdProfile() {
         maxItems={FIELD_LIMITS.avoidIngredients}
       />
       <HealthConsentCheckbox active={held} id="health-consent-profile" />
-      {/* Dropping a change that waits for consent puts back what is saved. */}
+      {/* Dropping a change that waits for consent puts back what is saved, or
+          what the save still out is sending. */}
       {held && (
         <div>
-          <button type="button" onClick={() => setDraft(null)} className={ui.secondary}>
+          <button
+            type="button"
+            onClick={() => setDraft(saving ? sent.current : null)}
+            className={ui.secondary}
+          >
             {t("household.cancel")}
           </button>
         </div>
@@ -163,7 +177,7 @@ export function HouseholdProfile() {
       <p aria-live="polite" className={`${styles.note} ${styles.status}`}>
         {saving
           ? t("household.profileSaving")
-          : saved
+          : saved && !held
             ? t("household.profileSaved")
             : profile?.updated_at
               ? t("household.profileSavedOn", { date: formatDate(profile.updated_at, locale) })

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { stubLocationReload } from '../test/location';
 import { setMobileViewport } from '../test/media';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Settings } from './Settings';
@@ -604,7 +604,57 @@ describe('Settings: logout', () => {
     expect(client.getQueryData(['planList', 1])).toBeUndefined();
   });
 
-  // Every change is saved as it is made: there is nothing unsaved to ask about.
+  // A save still on its way, or queued behind one, would go with the session.
+  it('waits for every save still on its way before logging out', async () => {
+    const answers: (() => void)[] = [];
+    mockedUpdateProfile.mockImplementation((change: object) => new Promise((resolve) => {
+      answers.push(() => resolve({ ...mockProfile, ...change }));
+    }));
+    const user = userEvent.setup();
+    stubAuthFetch({ logout: () => Promise.resolve({ ok: true, status: 204 }) });
+    renderSettings();
+    await formReady();
+    const logouts = () => mockedAuthFetch.mock.calls.filter(([url]) => url === '/auth/logout');
+
+    await user.click(piecesSwitch());
+    await user.click(piecesSwitch());
+    await user.click(screen.getByRole('button', { name: 'Logout' }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(logouts()).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Logout' })).toBeDisabled();
+
+    await act(async () => answers[0]());
+    await waitFor(() => expect(patches()).toHaveLength(2));
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(logouts()).toHaveLength(0);
+
+    await act(async () => answers[1]());
+    await waitFor(() => expect(logouts()).toHaveLength(1));
+    expect(patches()).toEqual([{ show_pieces: true }, { show_pieces: false }]);
+  });
+
+  it('logs out anyway after 10 s when a save hangs', async () => {
+    mockedUpdateProfile.mockImplementation(() => new Promise(() => {}));
+    stubAuthFetch({ logout: () => Promise.resolve({ ok: true, status: 204 }) });
+    const user = userEvent.setup();
+    renderSettings();
+    await formReady();
+    const logouts = () => mockedAuthFetch.mock.calls.filter(([url]) => url === '/auth/logout');
+    await user.click(piecesSwitch());
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(9_900); });
+      expect(logouts()).toHaveLength(0);
+      await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+      expect(logouts()).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Every change is saved as it is made: there is no unsaved form to ask about.
   it('logs out at once after a change, with nothing to ask', async () => {
     mockedUpdateProfile.mockResolvedValueOnce({ ...mockProfile, variability: 'experimental' });
     const user = userEvent.setup();
