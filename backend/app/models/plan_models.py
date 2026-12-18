@@ -730,6 +730,37 @@ class ShoppingTicks(BaseModel):
     ticked: list[str]
 
 
+class SharedShoppingList(ShoppingTicks):
+    """The household's one shopping list (Q86, app.services.shopping): what the
+    uncooked meals of its confirmed, unfinished plans still need, and the lines
+    ticked off, named as `items` names them."""
+    items: list[ShoppingListItem]
+
+
+class SharedTickResult(SharedShoppingList):
+    """The list after a tick save, and the lines this save ticked or unticked
+    (`items` names), so "Nakoupeno vše" undoes only its own ticks and never
+    a partner's made meanwhile."""
+    changed: list[str]
+
+
+class SharedTickLine(BaseModel):
+    """One line of the shared list to tick or untick: the state wanted, never a
+    toggle, as ShoppingTickRequest. `quantity_grams` is the amount the reader's
+    list showed, so a tick covers what they saw and no more (a partner's new
+    plan raising the line meanwhile leaves it unticked)."""
+    name: str = Field(..., min_length=1, max_length=100)
+    quantity_grams: float = Field(..., gt=0, allow_inf_nan=False)
+    ticked: bool
+
+
+class SharedTickRequest(BaseModel):
+    """One line, or every unticked one at once ("Nakoupeno vše") and the same
+    lines back for its Undo. The cap only bounds the request: the list itself
+    has one line per ingredient name."""
+    lines: list[SharedTickLine] = Field(..., min_length=1, max_length=500)
+
+
 class ConsumedBatch(BaseModel):
     """A specific fridge batch (with its expiration + need_to_use) charged to a meal at confirm time."""
     name: str

@@ -221,6 +221,15 @@ describe("MealCard", () => {
       expect(screen.getByRole("group", { name: "Ingredients" })).toBeInTheDocument();
     });
 
+    it("says a confirmed meal's edit does reach the shopping list, now worked out live", async () => {
+      const user = userEvent.setup();
+      renderCard({ isEditing: true, isConfirmed: true, entry: ENTRY });
+      await user.click(screen.getByRole("button", { name: "About editing ingredients" }));
+      expect(screen.getByRole("tooltip")).toHaveTextContent(
+        /^Changes here update the shopping list, but not what was already taken from your fridge\./,
+      );
+    });
+
     it("fires onStartEdit from the Edit button", async () => {
       const { props } = renderCard();
       await userEvent.click(screen.getByRole("button", { name: /^Edit$/ }));

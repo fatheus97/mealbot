@@ -152,3 +152,24 @@
 .footer > button {
   flex: 1 1 0;
 }
+
+/* A line with its button: "Everything is ticked off" with Undo, or a
+   failed load with Try again. The button drops under the text when both do
+   not fit. */
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.status > p {
+  flex: 1 1 12em;
+}
+
+.muted {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 14px;
+  line-height: 20px;
+}

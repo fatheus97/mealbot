@@ -18,7 +18,13 @@ from sqlmodel import col, delete, select
 
 from app.models.db_models import PantryStaple
 from app.models.plan_models import PantryStapleDTO
-from app.services.fridge_service import _KITCHEN_LOCKED, Saved, _count_write, version_token
+from app.services.fridge_service import (
+    _KITCHEN_LOCKED,
+    Saved,
+    _count_write,
+    _prune_shopping_ticks,
+    version_token,
+)
 from app.services.kitchen import HouseholdId
 
 #: Per-item bounds live on PantryStapleDTO; this caps the LIST so a single PUT
@@ -103,6 +109,7 @@ async def replace_staples(
                 ]
             )
         )
+    await _prune_shopping_ticks(session, household_id)
     if commit:
         await session.commit()
     return Saved(await get_staples(session, household_id), version_token(household_id, version))
