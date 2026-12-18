@@ -197,6 +197,9 @@ export function useDietaryProfile(userId: number | null) {
 export function useSaveDietaryProfile() {
   const queryClient = useQueryClient();
   return useMutation({
+    // Settings saves on every chip: one PUT at a time, in order, so the last
+    // one sent is the one that stays.
+    scope: { id: 'dietaryProfile' },
     mutationFn: ({ body, copy }: { body: DietaryProfileBody; copy: RequestCopy }) =>
       saveDietaryProfile(body, copy),
     onSuccess: (saved) => {
@@ -278,9 +281,14 @@ export function useUpdateUserProfile() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    // Settings saves on every switch: one PATCH at a time, in the order they
+    // were made, so two quick taps on one switch cannot land the wrong way round.
+    scope: { id: 'userProfile' },
     mutationFn: (data: Partial<Pick<UserProfile, "country" | "language" | "measurement_system" | "variability" | "include_spices" | "track_snacks" | "show_pieces" | "show_nutrition" | "need_to_use_enabled" | "waste_tracking_enabled" | "onboarding_completed" | "default_day_layout">>) =>
       updateUserProfile(data),
-    onSuccess: () => {
+    // Settled, not success: Settings puts a failed change back to what the
+    // server holds, and a request that failed on the way back may have landed.
+    onSettled: () => {
       // ['fridge'] too: need_to_use_enabled changes what GET /fridge masks, and
       // with a 30 s staleTime (SHARED) the cached fridge would otherwise keep
       // serving the PRE-toggle masking until the next focus refetch. That's not just cosmetic — Fridge.tsx's persistFridge PUTs
