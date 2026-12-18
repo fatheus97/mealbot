@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { stubLocationReload } from '../test/location';
 import { setMobileViewport } from '../test/media';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Settings } from './Settings';
@@ -100,11 +100,16 @@ function loginUser() {
   localStorage.setItem('mealbot_user_email', 'test@test.com');
 }
 
-/** The form only enables Save once the whitelist has confirmed 'Germany'. */
+/** The form has its saved values and the country list. */
 async function formReady() {
   await waitFor(() => expect(screen.getByDisplayValue('Germany')).toBeInTheDocument());
-  await waitFor(() => expect(screen.getByRole('button', { name: /save preferences/i })).toBeEnabled());
+  await screen.findByRole('option', { name: 'France' });
 }
+
+/** The save state, as the live region announces it. */
+const saveStatus = () => screen.getByRole('status');
+const piecesSwitch = () => screen.getByRole('checkbox', { name: /show pieces instead of grams/i });
+const patches = () => mockedUpdateProfile.mock.calls.map(([change]) => change);
 
 /** Pretend to be a demo session (the account and data sections go). */
 async function asDemo({ householdsEnabled = false } = {}) {
@@ -189,37 +194,74 @@ describe('Settings on a desktop', () => {
     expect(screen.getByRole('radio', { name: /traditional/i })).toBeChecked();
   });
 
-  // The PATCH body is rebuilt field by field, and `Partial<Pick<…>>` type-checks
-  // a dropped field: show_pieces once saved as if it worked and silently
-  // reverted. Only an assertion on what reaches the API catches it.
-  it('sends every preference, changed ones included', async () => {
-    mockedUpdateProfile.mockResolvedValueOnce(mockProfile);
+  it('has no Save button: a setting saves the moment it changes', async () => {
+    mockedUpdateProfile.mockResolvedValue(mockProfile);
     const user = userEvent.setup();
     renderSettings();
     await formReady();
 
+    expect(screen.queryByRole('button', { name: /save/i })).not.toBeInTheDocument();
+    await user.click(piecesSwitch());
+
+    expect(mockedUpdateProfile).toHaveBeenCalledTimes(1);
+    expect(mockedUpdateProfile).toHaveBeenCalledWith({ show_pieces: true });
+    await waitFor(() => expect(saveStatus()).toHaveTextContent('Saved'));
+  });
+
+  // Each change sends its own field, so every control has to reach the API on
+  // its own: a field the form shows but never forwards saves nothing, and
+  // `Partial<Pick<…>>` type-checks that omission.
+  it('sends each control type as the field it changed, and only that field', async () => {
+    mockedUpdateProfile.mockResolvedValue(mockProfile);
+    const user = userEvent.setup();
+    renderSettings();
+    await formReady();
+
+    await user.selectOptions(screen.getByRole('combobox', { name: /^country/i }), 'France');
+    await user.selectOptions(screen.getByRole('combobox', { name: /^country/i }), '');
+    await user.selectOptions(screen.getByRole('combobox', { name: /^language/i }), 'Czech');
     await user.click(screen.getByRole('radio', { name: /experimental/i }));
     await user.click(screen.getByRole('radio', { name: /imperial/i }));
-    await user.click(screen.getByRole('checkbox', { name: /show pieces instead of grams/i }));
-    await user.click(screen.getByRole('checkbox', { name: /show approximate nutrition/i }));
+    await user.click(screen.getByRole('checkbox', { name: /include spices/i }));
+    await user.click(piecesSwitch());
+    await user.click(screen.getByRole('checkbox', { name: /track snacks/i }));
     await user.click(screen.getByRole('checkbox', { name: /enable "need to use" tracking/i }));
-    await user.click(screen.getByRole('button', { name: /save preferences/i }));
+    await user.click(screen.getByRole('checkbox', { name: /ask where food went/i }));
+    await user.click(screen.getByRole('checkbox', { name: /show approximate nutrition/i }));
+    // The day layout's buttons fire no change event of their own.
+    await user.click(screen.getByRole('button', { name: /add slot/i }));
 
-    await waitFor(() =>
-      expect(mockedUpdateProfile).toHaveBeenCalledWith({
-        country: 'Germany',
-        language: 'English',
-        variability: 'experimental',
-        measurement_system: 'imperial',
-        include_spices: true,
-        show_pieces: true,
-        show_nutrition: true,
-        track_snacks: true,
-        need_to_use_enabled: false,
-        waste_tracking_enabled: false,
-        default_day_layout: [],
-      }),
-    );
+    await waitFor(() => expect(mockedUpdateProfile).toHaveBeenCalledTimes(12));
+    expect(patches()).toEqual([
+      { country: 'France' },
+      // Blank is "no country", stored NULL.
+      { country: null },
+      { language: 'Czech' },
+      { variability: 'experimental' },
+      { measurement_system: 'imperial' },
+      { include_spices: false },
+      { show_pieces: true },
+      { track_snacks: false },
+      { need_to_use_enabled: false },
+      { waste_tracking_enabled: true },
+      { show_nutrition: true },
+      { default_day_layout: ['main_course'] },
+    ]);
+  });
+
+  // A stored value the whitelist no longer has stays flagged and is never
+  // sent: a switch beside it saves on its own.
+  it('never sends a stored value the list no longer has, and still saves a switch', async () => {
+    mockedFetchProfile.mockResolvedValue({ ...mockProfile, language: 'Klingon' });
+    mockedUpdateProfile.mockResolvedValue(mockProfile);
+    const user = userEvent.setup();
+    renderSettings();
+    await formReady();
+
+    expect(screen.getByText('Pick a language from the list.')).toBeInTheDocument();
+    await user.click(piecesSwitch());
+
+    expect(patches()).toEqual([{ show_pieces: true }]);
   });
 
   // need_to_use_enabled changes what GET /fridge masks, and a cached fridge
@@ -235,26 +277,31 @@ describe('Settings on a desktop', () => {
     expect(client.getQueryState(['fridge', 1])?.isInvalidated).toBe(false);
 
     await user.click(screen.getByRole('checkbox', { name: /enable "need to use" tracking/i }));
-    await user.click(screen.getByRole('button', { name: /save preferences/i }));
 
     await waitFor(() => expect(client.getQueryState(['fridge', 1])?.isInvalidated).toBe(true));
   });
 
-  it('says it saved and stays, until the next edit', async () => {
-    mockedUpdateProfile.mockResolvedValueOnce(mockProfile);
+  it('says it is saving, then saved, beside the group of the changed setting', async () => {
+    let finish: (value: unknown) => void = () => {};
+    mockedUpdateProfile.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
     const user = userEvent.setup();
     renderSettings();
     await formReady();
 
-    await user.click(screen.getByRole('button', { name: /save preferences/i }));
-    expect(await screen.findByText('Preferences saved.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Preferences' })).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: /show approximate nutrition/i }));
+    expect(saveStatus()).toHaveTextContent('Saving...');
+    const group = screen.getByRole('group', { name: 'Meal plan' });
+    expect(within(group).getByText('Saving...')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('radio', { name: /experimental/i }));
-    expect(screen.queryByText('Preferences saved.')).not.toBeInTheDocument();
+    await act(async () => finish(mockProfile));
+    await waitFor(() => expect(saveStatus()).toHaveTextContent('Saved'));
+    expect(within(group).getByText('Saved')).toBeInTheDocument();
+    // In the group's heading, but not in its name.
+    expect(screen.getByRole('group', { name: 'Meal plan' })).toBe(group);
+    expect(within(screen.getByRole('group', { name: /recipes/i })).queryByText('Saved')).not.toBeInTheDocument();
   });
 
-  it('keeps the form, and the focus on Save, through its own save', async () => {
+  it('keeps the form, and the focus on the switch, through its own save', async () => {
     mockedUpdateProfile.mockResolvedValueOnce({ ...mockProfile, show_pieces: true });
     // The server holds the new value only once the save has reached it.
     mockedFetchProfile.mockImplementation(() =>
@@ -264,24 +311,124 @@ describe('Settings on a desktop', () => {
     const user = userEvent.setup();
     renderSettings();
     await formReady();
-
-    await user.click(screen.getByRole('checkbox', { name: /show pieces instead of grams/i }));
-    const save = screen.getByRole('button', { name: /save preferences/i });
     const before = { profileLoads: mockedFetchProfile.mock.calls.length, countryLoads: countryLoads() };
-    await user.click(save);
-    expect(await screen.findByText('Preferences saved.')).toBeInTheDocument();
 
-    // The save waits for its refetch, which brought back the values just sent.
+    const pieces = piecesSwitch();
+    await user.click(pieces);
+    await waitFor(() => expect(saveStatus()).toHaveTextContent('Saved'));
+
+    // The save waits for its refetch, which brought back the value just sent.
     expect(mockedFetchProfile.mock.calls.length).toBeGreaterThan(before.profileLoads);
-    expect(screen.getByRole('checkbox', { name: /show pieces instead of grams/i })).toBeChecked();
-    expect(screen.getByRole('button', { name: /save preferences/i })).toBe(save);
-    expect(save).toHaveFocus();
+    expect(piecesSwitch()).toBe(pieces);
+    expect(pieces).toBeChecked();
+    expect(pieces).toHaveFocus();
     expect(countryLoads()).toBe(before.countryLoads);
   });
 
-  // Its own save is recognised once. After that, the same values arriving
+  // The refetch between two saves lacks the second change: restarting the
+  // form on it would show the switch off until the second save came back.
+  it('keeps a change made while an earlier one is saving', async () => {
+    let server = { ...mockProfile, show_pieces: false, show_nutrition: false };
+    // Each PATCH lands when the test answers it.
+    const answers: (() => void)[] = [];
+    mockedUpdateProfile.mockImplementation((change: object) => new Promise((resolve) => {
+      answers.push(() => { server = { ...server, ...change }; resolve(server); });
+    }));
+    mockedFetchProfile.mockImplementation(() => Promise.resolve(server));
+    const user = userEvent.setup();
+    renderSettings();
+    await formReady();
+    const nutrition = () => screen.getByRole('checkbox', { name: /show approximate nutrition/i });
+
+    await user.click(piecesSwitch());
+    await user.click(nutrition());
+    // One at a time: the second waits for the first.
+    expect(patches()).toEqual([{ show_pieces: true }]);
+
+    await act(async () => answers[0]());
+    await waitFor(() => expect(patches()).toHaveLength(2));
+    // The first save's refetch (nutrition still off) has rendered by now.
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(nutrition()).toBeChecked();
+
+    await act(async () => answers[1]());
+    await waitFor(() => expect(saveStatus()).toHaveTextContent('Saved'));
+    expect(patches()).toEqual([{ show_pieces: true }, { show_nutrition: true }]);
+    expect(piecesSwitch()).toBeChecked();
+    expect(nutrition()).toBeChecked();
+    expect(server).toMatchObject({ show_pieces: true, show_nutrition: true });
+  });
+
+  // Two quick taps on one switch, against a server that applies a PATCH when
+  // it answers it and answers the first one LATER: sent side by side, the
+  // first would land last and leave the server on while the switch shows
+  // off. The mutation's scope sends the second only after the first.
+  it('two quick taps on one switch end where the switch does, on the server too', async () => {
+    let server = { ...mockProfile, show_pieces: false };
+    const delays = [80, 0];
+    mockedUpdateProfile.mockImplementation((change: object) => new Promise((resolve) => {
+      setTimeout(() => {
+        server = { ...server, ...change };
+        resolve(server);
+      }, delays.shift() ?? 0);
+    }));
+    mockedFetchProfile.mockImplementation(() => Promise.resolve(server));
+    const user = userEvent.setup();
+    renderSettings();
+    await formReady();
+
+    await user.click(piecesSwitch());
+    await user.click(piecesSwitch());
+
+    await waitFor(() => expect(saveStatus()).toHaveTextContent('Saved'), { timeout: 2000 });
+    expect(patches()).toEqual([{ show_pieces: true }, { show_pieces: false }]);
+    expect(piecesSwitch()).not.toBeChecked();
+    expect(server.show_pieces).toBe(false);
+  });
+
+  it('puts a switch back, and says why, when its save fails', async () => {
+    mockedUpdateProfile.mockRejectedValueOnce(new Error('Server error'));
+    const user = userEvent.setup();
+    renderSettings();
+    await formReady();
+
+    await user.click(piecesSwitch());
+
+    await waitFor(() => expect(saveStatus()).toHaveTextContent('Failed to save preferences. Please try again.'));
+    expect(piecesSwitch()).not.toBeChecked();
+    const group = screen.getByRole('group', { name: /fridge/i });
+    expect(within(group).getByText('Failed to save preferences. Please try again.')).toBeInTheDocument();
+  });
+
+  // The changes are separate PATCHes: one that failed is not in a later one,
+  // so "Saved" after the last would be false, and the switch must go back.
+  it('says it failed, and puts back only what failed, when a later save succeeds', async () => {
+    let server = { ...mockProfile, show_pieces: false, show_nutrition: false };
+    let failFirst: () => void = () => {};
+    mockedUpdateProfile
+      .mockImplementationOnce(() => new Promise((_, reject) => (failFirst = () => reject(new Error('down')))))
+      .mockImplementation((change: object) => {
+        server = { ...server, ...change };
+        return Promise.resolve(server);
+      });
+    mockedFetchProfile.mockImplementation(() => Promise.resolve(server));
+    const user = userEvent.setup();
+    renderSettings();
+    await formReady();
+    const nutrition = () => screen.getByRole('checkbox', { name: /show approximate nutrition/i });
+
+    await user.click(piecesSwitch());
+    await user.click(nutrition());
+    await act(async () => failFirst());
+
+    await waitFor(() => expect(saveStatus()).toHaveTextContent('Failed to save preferences. Please try again.'));
+    expect(piecesSwitch()).not.toBeChecked();
+    expect(nutrition()).toBeChecked();
+  });
+
+  // Its own saves are recognised while they run. After that, values arriving
   // from elsewhere are an outside change like any other.
-  it('starts again from an outside change back to what it last saved', async () => {
+  it('starts again from an outside change after its own save', async () => {
     mockedUpdateProfile.mockResolvedValueOnce({ ...mockProfile, show_pieces: true });
     mockedFetchProfile.mockImplementation(() =>
       Promise.resolve(mockedUpdateProfile.mock.calls.length ? { ...mockProfile, show_pieces: true } : mockProfile),
@@ -289,64 +436,18 @@ describe('Settings on a desktop', () => {
     const user = userEvent.setup();
     const { client } = renderSettings();
     await formReady();
-    const pieces = () => screen.getByRole('checkbox', { name: /show pieces instead of grams/i });
 
-    await user.click(pieces());
-    await user.click(screen.getByRole('button', { name: /save preferences/i }));
-    expect(await screen.findByText('Preferences saved.')).toBeInTheDocument();
+    await user.click(piecesSwitch());
+    await waitFor(() => expect(saveStatus()).toHaveTextContent('Saved'));
 
     act(() => client.setQueryData(['userProfile', 1], { ...mockProfile, show_pieces: false }));
-    await waitFor(() => expect(pieces()).not.toBeChecked());
+    await waitFor(() => expect(piecesSwitch()).not.toBeChecked());
     act(() => client.setQueryData(['userProfile', 1], { ...mockProfile, show_pieces: true }));
-    await waitFor(() => expect(pieces()).toBeChecked());
-  });
-
-  it('does not say "Saved" over an edit made while the save ran', async () => {
-    let finish: (value: unknown) => void = () => {};
-    mockedUpdateProfile.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
-    const user = userEvent.setup();
-    renderSettings();
-    await formReady();
-
-    await user.click(screen.getByRole('button', { name: /save preferences/i }));
-    const nutrition = screen.getByRole('checkbox', { name: /show approximate nutrition/i });
-    await user.click(nutrition);
-    await act(async () => finish(mockProfile));
-
-    await waitFor(() => expect(screen.getByRole('button', { name: /save preferences/i })).not.toHaveAttribute('aria-disabled'));
-    expect(screen.queryByText('Preferences saved.')).not.toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: /show approximate nutrition/i })).toBeChecked();
-    // And it still counts as unsaved.
-    await user.click(screen.getByRole('button', { name: 'Logout' }));
-    expect(await screen.findByRole('dialog', { name: 'Log out without saving?' })).toBeInTheDocument();
-  });
-
-  it('clears "Saved" on a day-layout edit, which fires no change event', async () => {
-    mockedUpdateProfile.mockResolvedValueOnce(mockProfile);
-    const user = userEvent.setup();
-    renderSettings();
-    await formReady();
-
-    await user.click(screen.getByRole('button', { name: /save preferences/i }));
-    expect(await screen.findByText('Preferences saved.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /add slot/i }));
-
-    expect(screen.queryByText('Preferences saved.')).not.toBeInTheDocument();
-  });
-
-  it('shows an inline error when the save fails', async () => {
-    mockedUpdateProfile.mockRejectedValueOnce(new Error('Server error'));
-    const user = userEvent.setup();
-    renderSettings();
-    await formReady();
-
-    await user.click(screen.getByRole('button', { name: /save preferences/i }));
-
-    expect(await screen.findByText('Failed to save preferences. Please try again.')).toBeInTheDocument();
+    await waitFor(() => expect(piecesSwitch()).toBeChecked());
   });
 
   // Settings stays mounted, and the form reads its values once: without the
-  // restart, a profile changed meanwhile would show, and save, the old values.
+  // restart, a profile changed meanwhile would show the old values.
   it('starts the form again from new saved values', async () => {
     const { client } = renderSettings();
     await formReady();
@@ -354,22 +455,6 @@ describe('Settings on a desktop', () => {
     act(() => client.setQueryData(['userProfile', 1], { ...mockProfile, country: 'France' }));
 
     expect(await screen.findByDisplayValue('France')).toBeInTheDocument();
-  });
-
-  // The old popup asked before dropping unsaved staples on close. The screen
-  // keeps every section mounted instead, so nothing is dropped.
-  it('keeps unsaved staples while another section is open', async () => {
-    const user = userEvent.setup();
-    renderSettings();
-
-    await user.click(screen.getByRole('button', { name: 'Pantry staples' }));
-    await user.type(await screen.findByLabelText('New staple name'), 'flour');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
-    await user.click(screen.getByRole('button', { name: 'Preferences' }));
-    await user.click(screen.getByRole('button', { name: 'Pantry staples' }));
-
-    expect(screen.getByRole('button', { name: 'Remove flour' })).toBeInTheDocument();
-    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
   });
 
   it('leaves no English string anywhere when switched to Czech', async () => {
@@ -519,45 +604,58 @@ describe('Settings: logout', () => {
     expect(client.getQueryData(['planList', 1])).toBeUndefined();
   });
 
-  it('asks before a logout drops unsaved pantry staples', async () => {
+  // A save still on its way, or queued behind one, would go with the session.
+  it('waits for every save still on its way before logging out', async () => {
+    const answers: (() => void)[] = [];
+    mockedUpdateProfile.mockImplementation((change: object) => new Promise((resolve) => {
+      answers.push(() => resolve({ ...mockProfile, ...change }));
+    }));
     const user = userEvent.setup();
     stubAuthFetch({ logout: () => Promise.resolve({ ok: true, status: 204 }) });
     renderSettings();
-    const logoutCalls = () => mockedAuthFetch.mock.calls.filter(([url]) => url === '/auth/logout');
+    await formReady();
+    const logouts = () => mockedAuthFetch.mock.calls.filter(([url]) => url === '/auth/logout');
 
-    await user.click(screen.getByRole('button', { name: 'Pantry staples' }));
-    await user.type(await screen.findByLabelText('New staple name'), 'flour');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(piecesSwitch());
+    await user.click(piecesSwitch());
     await user.click(screen.getByRole('button', { name: 'Logout' }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(logouts()).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Logout' })).toBeDisabled();
 
-    const dialog = await screen.findByRole('dialog', { name: 'Log out without saving?' });
-    await user.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(logoutCalls()).toHaveLength(0);
-    expect(screen.getByRole('button', { name: 'Remove flour' })).toBeInTheDocument();
+    await act(async () => answers[0]());
+    await waitFor(() => expect(patches()).toHaveLength(2));
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(logouts()).toHaveLength(0);
 
-    await user.click(screen.getByRole('button', { name: 'Logout' }));
-    await user.click(
-      within(await screen.findByRole('dialog', { name: 'Log out without saving?' })).getByRole('button', {
-        name: 'Discard and log out',
-      }),
-    );
-    await waitFor(() => expect(logoutCalls()).toHaveLength(1));
+    await act(async () => answers[1]());
+    await waitFor(() => expect(logouts()).toHaveLength(1));
+    expect(patches()).toEqual([{ show_pieces: true }, { show_pieces: false }]);
   });
 
-  it('asks before a logout drops unsaved preferences', async () => {
+  it('logs out anyway after 10 s when a save hangs', async () => {
+    mockedUpdateProfile.mockImplementation(() => new Promise(() => {}));
+    stubAuthFetch({ logout: () => Promise.resolve({ ok: true, status: 204 }) });
     const user = userEvent.setup();
     renderSettings();
     await formReady();
+    const logouts = () => mockedAuthFetch.mock.calls.filter(([url]) => url === '/auth/logout');
+    await user.click(piecesSwitch());
 
-    await user.click(screen.getByRole('radio', { name: /experimental/i }));
-    await user.click(screen.getByRole('button', { name: 'Logout' }));
-
-    expect(await screen.findByRole('dialog', { name: 'Log out without saving?' })).toBeInTheDocument();
-    expect(mockedAuthFetch.mock.calls.filter(([url]) => url === '/auth/logout')).toHaveLength(0);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(9_900); });
+      expect(logouts()).toHaveLength(0);
+      await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+      expect(logouts()).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it('logs out without asking once the edits are saved', async () => {
+  // Every change is saved as it is made: there is no unsaved form to ask about.
+  it('logs out at once after a change, with nothing to ask', async () => {
     mockedUpdateProfile.mockResolvedValueOnce({ ...mockProfile, variability: 'experimental' });
     const user = userEvent.setup();
     stubAuthFetch({ logout: () => Promise.resolve({ ok: true, status: 204 }) });
@@ -565,8 +663,7 @@ describe('Settings: logout', () => {
     await formReady();
 
     await user.click(screen.getByRole('radio', { name: /experimental/i }));
-    await user.click(screen.getByRole('button', { name: /save preferences/i }));
-    expect(await screen.findByText('Preferences saved.')).toBeInTheDocument();
+    await waitFor(() => expect(saveStatus()).toHaveTextContent('Saved'));
     await user.click(screen.getByRole('button', { name: 'Logout' }));
 
     await waitFor(() => expect(mockedAuthFetch.mock.calls.filter(([url]) => url === '/auth/logout')).toHaveLength(1));
@@ -600,7 +697,7 @@ describe('Settings on a phone', () => {
     expect(screen.getByRole('button', { name: 'App language English' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Logout' })).toBeInTheDocument();
     // No section is open on the index.
-    expect(screen.queryByRole('button', { name: /save preferences/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: /traditional/i })).not.toBeInTheDocument();
   });
 
   // The top bar's account button that opened Settings is gone on a phone.

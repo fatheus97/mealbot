@@ -38,16 +38,16 @@ beforeEach(() => vi.restoreAllMocks());
 afterEach(() => act(() => useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false })));
 
 describe("HouseholdProfile", () => {
-  it("shows what is saved, and nothing to save until something changes", async () => {
+  it("shows what is saved, with no Save button", async () => {
     setUp();
     renderWithProviders(<HouseholdProfile />);
     await screen.findByText(/^Last saved /);
     expect(pressed("Vegetarian")).toBe(true);
     expect(screen.getByText("coriander")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 
-  it("saves the edited lists, leaving out a value the app no longer knows", async () => {
+  it("saves a change at once, leaving out a value the app no longer knows", async () => {
     setUp();
     const save = vi.spyOn(api, "saveDietaryProfile").mockResolvedValue({
       ...SAVED,
@@ -59,7 +59,6 @@ describe("HouseholdProfile", () => {
     await screen.findByText(/^Last saved /);
 
     await user.click(screen.getByRole("button", { name: "Eggs" }));
-    await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(save).toHaveBeenCalledWith(
       { diet_types: ["vegetarian"], allergens: ["milk", "eggs"], avoid_ingredients: ["coriander"] },
@@ -67,46 +66,197 @@ describe("HouseholdProfile", () => {
     );
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
     expect(pressed("Eggs")).toBe(true);
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
-  it("asks for consent before saving health data, and waits for it", async () => {
-    setUp(null, authState({ healthConsent: false, healthConsentAt: null }));
-    const save = vi.spyOn(api, "saveDietaryProfile");
+  it("saves an ingredient to avoid once it is added", async () => {
+    setUp();
+    const save = vi.spyOn(api, "saveDietaryProfile").mockResolvedValue(SAVED);
     renderWithProviders(<HouseholdProfile />);
+    const user = userEvent.setup();
+    await screen.findByText(/^Last saved /);
+
+    await user.type(screen.getByLabelText("Ingredients to avoid"), "cel");
+    expect(save).not.toHaveBeenCalled();
+    await user.keyboard("ery{Enter}");
+
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({ avoid_ingredients: ["coriander", "celery"] }),
+      expect.anything(),
+    );
+  });
+
+  // GDPR Art. 9: health data is never sent before an explicit consent. The
+  // change waits beside the consent box, and goes the moment consent is on
+  // record, whichever section it was given in.
+  it("holds a health-data change until consent, then sends it", async () => {
+    const state = authState({ healthConsent: false, healthConsentAt: null });
+    setUp(null, state);
+    const save = vi.spyOn(api, "saveDietaryProfile").mockResolvedValue({
+      ...SAVED,
+      diet_types: [],
+      allergens: ["milk"],
+      avoid_ingredients: [],
+    });
+    const { rerender } = renderWithProviders(<HouseholdProfile />);
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole("button", { name: "Milk / dairy" }));
 
     expect(screen.getByRole("checkbox")).toBeInTheDocument();
-    const saveButton = screen.getByRole("button", { name: "Save" });
-    expect(saveButton).toBeDisabled();
-    // It looks as off as it is, not only while nothing is edited.
+    expect(pressed("Milk / dairy")).toBe(true);
     expect(save).not.toHaveBeenCalled();
+
+    // Consent recorded (the AuthContext flips healthConsent).
+    vi.spyOn(AuthCtx, "useAuth").mockReturnValue({ ...state, healthConsent: true } as AuthState);
+    rerender(<HouseholdProfile />);
+
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith(
+        { diet_types: [], allergens: ["milk"], avoid_ingredients: [] },
+        expect.anything(),
+      ),
+    );
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
   });
 
-  it("cancel puts back what is saved", async () => {
-    setUp();
+  it("without consent, still saves a change that leaves no health data", async () => {
+    setUp(SAVED, authState({ healthConsent: false, healthConsentAt: null }));
+    const save = vi.spyOn(api, "saveDietaryProfile").mockResolvedValue({
+      ...SAVED,
+      diet_types: [],
+      allergens: [],
+      avoid_ingredients: [],
+    });
     renderWithProviders(<HouseholdProfile />);
     const user = userEvent.setup();
     await screen.findByText(/^Last saved /);
+
+    // Each removal but the last still carries health data, so it waits.
     await user.click(screen.getByRole("button", { name: "Vegetarian" }));
-    expect(pressed("Vegetarian")).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Milk / dairy" }));
+    expect(save).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Remove coriander" }));
+
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith(
+      { diet_types: [], allergens: [], avoid_ingredients: [] },
+      expect.anything(),
+    );
+  });
+
+  describe("a health-data change made while a save is out", () => {
+    const ONE_DIET: DietaryProfile = {
+      diet_types: ["vegetarian"],
+      allergens: [],
+      avoid_ingredients: [],
+      updated_at: "2026-11-05T10:00:00Z",
+    };
+    const state = authState({ healthConsent: false, healthConsentAt: null });
+
+    /** Each PUT lands when the test answers it. */
+    function heldSaves() {
+      const answers: (() => void)[] = [];
+      const save = vi.spyOn(api, "saveDietaryProfile").mockImplementation(
+        (body) =>
+          new Promise((resolve) => {
+            answers.push(() => resolve({ ...body, updated_at: "2026-11-06T10:00:00Z" }));
+          }),
+      );
+      return { save, answers };
+    }
+
+    // Removing the last diet leaves no health data, so it is sent; ticking one
+    // before that save returns carries health data again, so it must wait.
+    async function untickThenTick(user: ReturnType<typeof userEvent.setup>) {
+      await screen.findByText(/^Last saved /);
+      await user.click(screen.getByRole("button", { name: "Vegetarian" }));
+      await user.click(screen.getByRole("button", { name: "Vegan" }));
+    }
+
+    it("is held beside the consent box, and that save's return keeps it", async () => {
+      setUp(ONE_DIET, state);
+      const { save, answers } = heldSaves();
+      renderWithProviders(<HouseholdProfile />);
+      const user = userEvent.setup();
+      await untickThenTick(user);
+
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("checkbox")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+
+      await act(async () => answers[0]());
+      await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+      expect(pressed("Vegan")).toBe(true);
+      expect(screen.getByRole("checkbox")).toBeInTheDocument();
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+
+    it("cancel puts back the list that save sent, not the one before it", async () => {
+      setUp(ONE_DIET, state);
+      const { answers } = heldSaves();
+      renderWithProviders(<HouseholdProfile />);
+      const user = userEvent.setup();
+      await untickThenTick(user);
+
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(pressed("Vegan")).toBe(false);
+      expect(pressed("Vegetarian")).toBe(false);
+
+      await act(async () => answers[0]());
+      await waitFor(() => expect(screen.getByText("Saved.")).toBeInTheDocument());
+      expect(pressed("Vegetarian")).toBe(false);
+    });
+
+    it("is sent once that save is answered when consent comes meanwhile", async () => {
+      setUp(ONE_DIET, state);
+      const { save, answers } = heldSaves();
+      const { rerender } = renderWithProviders(<HouseholdProfile />);
+      const user = userEvent.setup();
+      await untickThenTick(user);
+
+      vi.spyOn(AuthCtx, "useAuth").mockReturnValue({ ...state, healthConsent: true } as AuthState);
+      rerender(<HouseholdProfile />);
+      expect(save).toHaveBeenCalledTimes(1);
+
+      await act(async () => answers[0]());
+      await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+      expect(save).toHaveBeenLastCalledWith(
+        { diet_types: ["vegan"], allergens: [], avoid_ingredients: [] },
+        expect.anything(),
+      );
+      await act(async () => answers[1]());
+      expect(await screen.findByText("Saved.")).toBeInTheDocument();
+      expect(pressed("Vegan")).toBe(true);
+    });
+  });
+
+  it("cancel drops a change waiting for consent and puts back what is saved", async () => {
+    setUp(SAVED, authState({ healthConsent: false, healthConsentAt: null }));
+    const save = vi.spyOn(api, "saveDietaryProfile");
+    renderWithProviders(<HouseholdProfile />);
+    const user = userEvent.setup();
+    await screen.findByText(/^Last saved /);
+    await user.click(screen.getByRole("button", { name: "Eggs" }));
+    expect(pressed("Eggs")).toBe(true);
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(pressed("Vegetarian")).toBe(true);
+    expect(pressed("Eggs")).toBe(false);
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
   });
 
-  it("says why a save was refused", async () => {
+  it("puts back what is saved, and says why, when a save is refused", async () => {
     setUp();
     vi.spyOn(api, "saveDietaryProfile").mockRejectedValue(new Error("Consent for this is missing."));
     renderWithProviders(<HouseholdProfile />);
     const user = userEvent.setup();
     await screen.findByText(/^Last saved /);
     await user.click(screen.getByRole("button", { name: "Eggs" }));
-    await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Consent for this is missing.");
+    expect(pressed("Eggs")).toBe(false);
   });
 
   it("removes the saved profile only after the confirm", async () => {
@@ -128,7 +278,7 @@ describe("HouseholdProfile", () => {
   it("offers no removal when nothing is saved", async () => {
     setUp(null);
     renderWithProviders(<HouseholdProfile />);
-    await screen.findByRole("button", { name: "Save" });
+    await screen.findByRole("button", { name: "Vegetarian" });
     expect(screen.queryByRole("button", { name: "Remove saved diets and allergies" })).toBeNull();
   });
 

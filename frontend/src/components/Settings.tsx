@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useHousehold, useStaples, useUpdateUserProfile, useUserProfile } from "../hooks/useServerState";
@@ -19,14 +20,14 @@ import type { FeedbackContext, MeasurementSystem } from "../types";
 import { preferencesFromProfile } from "../utils/preferences";
 import { ChangeEmailModal } from "./auth/ChangeEmailModal";
 import { ChangePasswordModal } from "./auth/ChangePasswordModal";
-import { ConfirmDialog } from "./ConfirmDialog";
 import { DeleteAccountModal } from "./auth/DeleteAccountModal";
 import { FeedbackModal } from "./FeedbackModal";
 import { HealthConsentSettings } from "./HealthConsentSettings";
 import { HouseholdSettings } from "./HouseholdSettings";
 import { InfoHint } from "./InfoHint";
 import { PantryStaples } from "./PantryStaples";
-import { PreferencesForm, type PreferencesFormValues } from "./PreferencesForm";
+import { PreferencesForm, type PreferenceField, type PreferencesFormValues } from "./PreferencesForm";
+import { useSaveTracker } from "../hooks/useSaveTracker";
 import ui from "../theme/ui.module.css";
 import styles from "./Settings.module.css";
 import { comparableText } from "../utils/comparableText";
@@ -55,6 +56,35 @@ const UNIT_LABELS: Record<MeasurementSystem, TranslationKey> = {
   none: "prefs.unitsNone",
 };
 
+// The mutation scopes of the saves made here: preferences, pantry staples, the
+// household diets. Not every mutation: a plan still generating must not hold
+// up a logout.
+const SETTINGS_SAVES = ["userProfile", "staples", "dietaryProfile"];
+// The longest a logout waits for them: a save that hangs must not trap the
+// user in a session they asked to leave.
+const LOGOUT_WAIT_MS = 10_000;
+
+/** Resolves once no Settings save is out or queued, or after `ms`. */
+function settingsSaved(client: QueryClient, ms: number): Promise<void> {
+  const pending = () =>
+    client.isMutating({ predicate: (m) => SETTINGS_SAVES.includes(m.options.scope?.id ?? "") }) > 0;
+  return new Promise((resolve) => {
+    if (!pending()) {
+      resolve();
+      return;
+    }
+    const done = () => {
+      stop();
+      clearTimeout(timer);
+      resolve();
+    };
+    const stop = client.getMutationCache().subscribe(() => {
+      if (!pending()) done();
+    });
+    const timer = setTimeout(done, ms);
+  });
+}
+
 /**
  * Účet a nastavení (boards P-Settings, D-Settings). A phone shows an index of
  * the sections, each opening as its own screen; a desktop shows the section
@@ -62,8 +92,10 @@ const UNIT_LABELS: Record<MeasurementSystem, TranslationKey> = {
  * (`/app/settings/<section>`), so a phone's back button returns to the index.
  *
  * Every section stays mounted and is only hidden, as the screens around it
- * are: unsaved pantry staples or preferences survive a trip to another
- * section, which is why the old popup's discard dialog is gone.
+ * are. A setting saves the moment it changes (preferences, pantry staples,
+ * the household's diets), with its state shown beside it: there is no Save
+ * button to scroll to, and a logout waits for any save still out. Actions keep
+ * their own buttons: email, password, export, delete, invites.
  */
 export function Settings() {
   const {
@@ -86,20 +118,15 @@ export function Settings() {
   const { data: staples } = useStaples(userId);
   const { data: household } = useHousehold(userId, householdShown);
   const mutation = useUpdateUserProfile();
-  // The KEY, not the sentence: an error already translated cannot follow a
-  // later language switch.
-  const [saveError, setSaveError] = useState<TranslationKey | null>(null);
-  const [saved, setSaved] = useState(false);
-  // The values this screen last sent, until the profile next changes. Their
-  // own refetch must not restart the form: that would reload the country list
-  // and wipe an edit made while the save ran.
-  const [ownSave, setOwnSave] = useState<string | null>(null);
-  // Edited since the form last started or saved. Logout asks first, as it
-  // does for unsaved staples: leaving Settings keeps both, a logout does not.
-  const [prefsDirty, setPrefsDirty] = useState(false);
-  const editedDuringSave = useRef(false);
-  const [staplesDirty, setStaplesDirty] = useState(false);
-  const [confirmLogout, setConfirmLogout] = useState(false);
+  const queryClient = useQueryClient();
+  const [leaving, setLeaving] = useState(false);
+  const { saving, track } = useSaveTracker();
+  // The last change's field and how its save went, shown in that field's
+  // group. A KEY state, not a sentence: it follows a later language switch.
+  const [prefsStatus, setPrefsStatus] = useState<{
+    at: PreferenceField;
+    state: "saving" | "saved" | "failed";
+  } | null>(null);
   // Where the form was opened from, taken once at that moment.
   const [feedbackContext, setFeedbackContext] = useState<FeedbackContext | null>(null);
   const [showChangeEmail, setShowChangeEmail] = useState(false);
@@ -123,57 +150,43 @@ export function Settings() {
     }
   };
 
-  const handleEdit = () => {
-    editedDuringSave.current = true;
-    setSaved(false);
-    setPrefsDirty(true);
-  };
-
-  const handleSubmit = async (values: PreferencesFormValues) => {
-    setSaveError(null);
-    setSaved(false);
-    setOwnSave(comparableText(values));
-    editedDuringSave.current = false;
-    try {
-      await mutation.mutateAsync({
-        country: values.country || null,
-        language: values.language,
-        variability: values.variability,
-        measurement_system: values.measurement_system,
-        include_spices: values.include_spices,
-        show_pieces: values.show_pieces,
-        show_nutrition: values.show_nutrition,
-        track_snacks: values.track_snacks,
-        need_to_use_enabled: values.need_to_use_enabled,
-        waste_tracking_enabled: values.waste_tracking_enabled,
-        // Send the raw array (possibly []). The backend treats [] as "clear"
-        // and a populated list as the new stored layout.
-        default_day_layout: values.default_day_layout,
-      });
-      // An edit made while it ran is not in this save: "Saved" would be false.
-      if (!editedDuringSave.current) {
-        setSaved(true);
-        setPrefsDirty(false);
-      }
-    } catch {
-      setOwnSave(null);
-      setSaveError("settings.saveFailed");
-    }
-  };
-
   const initial = profile ? preferencesFromProfile(profile) : null;
   // The form reads its values once, on mount. It starts again from the
   // server's values whenever they change from elsewhere (another device, a
-  // refetch on focus), so an untouched copy never saves stale values over
-  // them. Its own save coming back is not such a change.
+  // refetch on focus), so an untouched copy never shows stale values. Not for
+  // its own saves: while they run, each refetch lacks the changes still on
+  // their way, and the last one brings back what the form already shows (it
+  // can render after the save has settled). A restart would wipe a change, and
+  // the focus with the control.
   const initialText = initial ? comparableText(initial) : null;
   const [form, setForm] = useState({ base: initialText, version: 0 });
+  // What the form shows since its last change, null since it last started.
+  const [formShows, setFormShows] = useState<string | null>(null);
   if (initialText !== form.base) {
-    const own = initialText === ownSave;
+    const own = saving || initialText === formShows;
     setForm({ base: initialText, version: own ? form.version : form.version + 1 });
-    setOwnSave(null);
-    if (!own) setPrefsDirty(false);
+    if (!own) setFormShows(null);
   }
+
+  // Every change saves at once, and only the fields it changed: a stored
+  // value the whitelist no longer has (the form flags it) is never sent along
+  // with a switch. The PATCHes run one at a time (the mutation's scope).
+  const handleChange = (change: Partial<PreferencesFormValues>, values: PreferencesFormValues) => {
+    const at = Object.keys(change)[0] as PreferenceField;
+    setPrefsStatus({ at, state: "saving" });
+    setFormShows(comparableText(values));
+    const { country, ...rest } = change;
+    // The backend treats default_day_layout [] as "clear", country "" as none.
+    track(mutation.mutateAsync(country === undefined ? rest : { ...rest, country: country || null }), (failure) => {
+      setPrefsStatus((status) => status && { ...status, state: failure ? "failed" : "saved" });
+      // A change that did not save is not stored: show what is. The profile
+      // has been refetched by then (the mutation's onSettled).
+      if (failure) {
+        setForm((current) => ({ ...current, version: current.version + 1 }));
+        setFormShows(null);
+      }
+    });
+  };
 
   const all: (Section & { shown: boolean })[] = [
     {
@@ -192,15 +205,20 @@ export function Settings() {
             <PreferencesForm
               key={form.version}
               initialValues={initial}
-              onSubmit={handleSubmit}
-              onEdit={handleEdit}
-              submitLabel={t("settings.save")}
-              loading={mutation.isPending}
+              onChange={handleChange}
+              statusAt={prefsStatus?.at}
+              status={
+                prefsStatus &&
+                (prefsStatus.state === "failed" ? (
+                  <span className={styles.error}>{t("settings.saveFailed")}</span>
+                ) : (
+                  <span className={prefsStatus.state === "saved" ? styles.ok : undefined}>
+                    {t(prefsStatus.state === "saved" ? "settings.saved" : "prefs.saving")}
+                  </span>
+                ))
+              }
             />
           )}
-          <p aria-live="polite" className={`${saveError ? styles.error : `${styles.note} ${styles.ok}`} ${styles.status}`}>
-            {saveError ? t(saveError) : saved ? t("settings.saved") : ""}
-          </p>
         </>
       ),
     },
@@ -210,7 +228,7 @@ export function Settings() {
       shown: true,
       title: t("staples.title"),
       summary: staples ? tn("settings.summary.pantry", staples.length) : "",
-      body: <PantryStaples onDirtyChange={setStaplesDirty} />,
+      body: <PantryStaples />,
     },
     {
       key: "household",
@@ -384,8 +402,13 @@ export function Settings() {
   const logoutButton = (
     <button
       type="button"
-      // Unsaved edits survive leaving Settings, but not a logout.
-      onClick={() => (staplesDirty || prefsDirty ? setConfirmLogout(true) : void logout())}
+      // Every change saves as it is made, but a save still out, or queued
+      // behind one, would go with the session: the logout waits for it.
+      onClick={() => {
+        setLeaving(true);
+        void settingsSaved(queryClient, LOGOUT_WAIT_MS).then(logout);
+      }}
+      disabled={leaving}
       className={`${ui.secondary} ${styles.logout}`}
     >
       {t("auth.logout")}
@@ -492,19 +515,6 @@ export function Settings() {
       {showChangeEmail && <ChangeEmailModal onClose={() => setShowChangeEmail(false)} />}
       {showChangePassword && <ChangePasswordModal onClose={() => setShowChangePassword(false)} />}
       {showDeleteAccount && <DeleteAccountModal onClose={() => setShowDeleteAccount(false)} />}
-      {confirmLogout && (
-        <ConfirmDialog
-          title={t("settings.logoutDiscardTitle")}
-          message={t("settings.logoutDiscardBody")}
-          confirmLabel={t("settings.logoutDiscardConfirm")}
-          cancelLabel={t("settings.logoutDiscardCancel")}
-          onConfirm={() => {
-            setConfirmLogout(false);
-            void logout();
-          }}
-          onCancel={() => setConfirmLogout(false)}
-        />
-      )}
     </section>
   );
 }

@@ -2394,6 +2394,36 @@ describe('MealPlanner nutrition (opt-in)', () => {
     expect(mockedFetchNutrition).toHaveBeenCalledWith(99);
   });
 
+  // Owner, 2026-12-18: switched on in a desktop browser, the figures never
+  // reached the iPhone app, a page that stays open for days. The app's own
+  // query defaults (main.tsx), since those are what kept the old copy.
+  it('shows the figures once the page comes back into view after another device switched the setting on', async () => {
+    withProfile(false);
+    mockedFetchProfile.mockClear();
+    mockedFetchNutrition.mockResolvedValue(figure(540));
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: 5 * 60_000 } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <MealPlanner initialPlan={plan} />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findByText('Opened Meal');
+    await waitFor(() => expect(mockedFetchProfile).toHaveBeenCalledTimes(1));
+
+    withProfile(true);
+    // Away for a minute, then back.
+    const later = Date.now() + 60_000;
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+    act(() => { window.dispatchEvent(new Event('visibilitychange')); });
+
+    expect(await screen.findByRole('button', { name: '≈ 540 kcal per serving' })).toBeInTheDocument();
+    expect(mockedFetchProfile).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     ['infant', /includes baby food/],
     ['health_data_removed', /were removed/],
@@ -3035,6 +3065,28 @@ describe('MealPlanner start date: a new plan proposes today', () => {
       expect.objectContaining({ body: JSON.stringify({ start_date: other }) }),
     );
     expect(startField().value).toBe(todayISO());
+  });
+
+  it('keeps a cleared date through Generate: the new draft confirms unscheduled', async () => {
+    // Generate is the only way the held plan changes on this screen (opening
+    // another plan remounts it, App.tsx), and it sends the form's date, so
+    // the pick is already the new draft's. Dropping the pick when the plan id
+    // changes would show today here, and Confirm would schedule the draft.
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return ok({});
+      if (url.endsWith('/confirm') || url.includes('/meals')) return ok([]);
+      return ok({ plan_id: 72, start_date: null, days: [{ meals: [meal] }], shopping_list: [] });
+    });
+    render(<MealPlanner />, { wrapper: createWrapper() });
+    fireEvent.change(startField(), { target: { value: '' } });
+    await userEvent.click(screen.getByRole('button', { name: /generate plan/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /confirm plan/i }));
+    await screen.findByRole('button', { name: /un-confirm$/i });
+
+    expect(mockedAuthFetch).toHaveBeenCalledWith(
+      '/plan/72/confirm',
+      expect.objectContaining({ body: JSON.stringify({ start_date: null }) }),
+    );
   });
 
   it('follows the clock: a page left open overnight proposes the new day when it comes back', () => {
