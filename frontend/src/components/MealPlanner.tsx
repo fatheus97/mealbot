@@ -1,12 +1,12 @@
 import { useState, useCallback, useMemo, useRef, useEffect, useId, type CSSProperties, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutationState } from "@tanstack/react-query";
 import type { AllergenWarning } from "../types";
 import { AllergenEditWarning } from "./AllergenEditWarning";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useTodayISO } from "../hooks/useTodayISO";
-import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useFinishPlan, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUpdateFridge, useRecordWaste, useUserProfile, usePlanNutrition, cachedShelf, ShelfChangedError, type ShelfData } from "../hooks/useServerState";
+import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUserProfile, usePlanNutrition, FINISH_PLAN_KEY } from "../hooks/useServerState";
 import { MealCard } from "./MealCard";
 import { PlanDay } from "./PlanDay";
 import { PlanDraft } from "./PlanDraft";
@@ -28,12 +28,12 @@ import { InfoHint } from "./InfoHint";
 import { ShoppingList } from "./ShoppingList";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import { type MealType } from "../constants/mealTypes";
-import type { MealPlanRequest, MealPlanResponse, MealPlanSummary, FrozenMeal, PlannedMeal, StockItem, WasteEntry } from "../types";
-import { todayISO, dayDateLabel, dayTitleLabel, addDaysISO } from "../utils/planDates";
+import type { MealPlanRequest, MealPlanResponse, MealPlanSummary, FrozenMeal, PlannedMeal } from "../types";
+import { dayDateLabel, dayTitleLabel } from "../utils/planDates";
 import { Generating, type AskedRow } from "./Generating";
 import { focusIfLost, useWaitScreen } from "../hooks/useWait";
-import { ExpiredReviewDialog, type ExpiredDecision } from "./ExpiredReviewDialog";
-import { isExpired, plannableNames, STILL_FINE_EXTENSION_DAYS } from "../utils/expiry";
+import { FinishPlan } from "./FinishPlan";
+import { plannableNames } from "../utils/expiry";
 import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, storageOf } from "../utils/leftovers";
 import { saveCookedMeal } from "../health/appleHealth";
 
@@ -113,7 +113,6 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   const unconfirmMutation = useUnconfirmPlan();
   const cookMutation = useCookMeal();
   const uncookMutation = useUncookMeal();
-  const finishMutation = useFinishPlan();
   const reopenMutation = useReopenPlan();
   const favoriteMutation = useFavoriteMeal();
   const updateMealMutation = useUpdateMeal();
@@ -178,20 +177,8 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
     }
   }, [initialPlan]);
 
-  const { data: fridgeItems, refetch: refetchFridge } = useFridge(userId);
+  const { data: fridgeItems } = useFridge(userId);
   const { data: profile } = useUserProfile(userId);
-  // Opt-in, so the fallback is false: an unloaded profile prompts nothing.
-  const wasteTrackingEnabled = profile?.waste_tracking_enabled ?? false;
-  const updateFridgeMutation = useUpdateFridge();
-  const queryClient = useQueryClient();
-  // The list and token the expired-items dialog was built from. Rows renumber on
-  // every write, so its answers' ids mean nothing against any later list.
-  const expiredBase = useRef<ShelfData<StockItem> | null>(null);
-  const recordWasteMutation = useRecordWaste();
-  // Expired items to review after a finish. Snapshotted (not derived from the
-  // live fridge query) so the list the user is answering about can't shift
-  // underneath them mid-dialog.
-  const [expiredReview, setExpiredReview] = useState<StockItem[] | null>(null);
   const fridgeSuggestions = useMemo(() => plannableNames(fridgeItems), [fridgeItems]);
   const userDefaultLayout: MealType[] = useMemo(
     () => (profile?.default_day_layout && profile.default_day_layout.length > 0
@@ -209,6 +196,24 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   const [expandedDays, setExpandedDays] = useState<Set<number>>(new Set([0]));
 
   const planId = currentPlan?.plan_id ?? null;
+  // The finish screen (FinishPlan), open from Today's ⋯ menu.
+  const [finishOpen, setFinishOpen] = useState(false);
+  // A finish made anywhere finishes the plan shown here: the one screen, the
+  // plan list and Start fresh all finish through the same mutation, and every
+  // screen stays mounted. Counted, so a finish after a Reopen is news again;
+  // a count that drops (the cache forgets old finishes) changes nothing.
+  const finishes = useMutationState({
+    filters: { mutationKey: FINISH_PLAN_KEY, status: "success" },
+    select: (m) => (m.state.variables as { planId?: number } | undefined)?.planId,
+  }).filter((id) => id != null && id === planId).length;
+  const [seenFinishes, setSeenFinishes] = useState(finishes);
+  if (finishes !== seenFinishes) {
+    setSeenFinishes(finishes);
+    if (finishes > seenFinishes) {
+      setIsFinished(true);
+      setFinishOpen(false);
+    }
+  }
   // A draft too: the sidebar lists your drafts, and opening the one held here
   // must show it as it is, unsaved locks included, not reload it.
   useEffect(() => {
@@ -422,95 +427,6 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
         focusIfLost(dayTitleRef.current, true);
       },
     });
-  };
-
-  const handleFinish = () => {
-    if (!planId) return;
-    finishMutation.mutate(planId, {
-      onSuccess: async () => {
-        setIsFinished(true);
-        if (!wasteTrackingEnabled) return;
-        // Refetch rather than reading `fridgeItems`: finishing RESTORES the
-        // uncooked meals' ingredients, and those restored batches carry their
-        // original expiry dates — so items that are past their date can appear
-        // only after the finish lands. Reading the pre-finish snapshot would
-        // miss exactly the ones this dialog exists for.
-        //
-        // Awaited inside onSuccess, never in front of setIsFinished: a failed
-        // refetch must leave the plan finished (it is, server-side) and simply
-        // skip the prompt.
-        try {
-          const { data } = await refetchFridge();
-          const expired = (data ?? []).filter(isExpired);
-          if (expired.length > 0 && userId) {
-            expiredBase.current = cachedShelf<StockItem>(queryClient, "fridge", userId) ?? null;
-            setExpiredReview(expired);
-          }
-        } catch {
-          // Prompting is best-effort; the finish already succeeded.
-        }
-      },
-    });
-  };
-
-  /**
-   * Apply the user's answers: bin some items, push the dates of the rest.
-   *
-   * Both halves are ONE fridge write. PUT /fridge replaces the whole list, so
-   * issuing two writes would make the second clobber the first. It is made from
-   * the list the dialog was built from and carries that list's token, so if the
-   * fridge moved on meanwhile the server refuses it and nothing is reverted.
-   */
-  const handleExpiredApply = (decisions: ExpiredDecision[]) => {
-    setExpiredReview(null);
-    const base = expiredBase.current;
-    if (!userId || !base || decisions.length === 0) return;
-
-    // Rows are matched by server id. An item with no id never round-tripped
-    // through the API and cannot be identified against the list, so it
-    // is dropped up front rather than matched by name — two batches of the same
-    // ingredient share a name, and binning the wrong one destroys real data.
-    // Filtering here (rather than tolerating a stray null inside the Sets) is
-    // what makes that rule readable in one place instead of three.
-    const identified = decisions.filter(
-      (d): d is ExpiredDecision & { item: { id: number } } => d.item.id != null,
-    );
-    const binnedIds = new Set(
-      identified.filter((d) => d.choice === "thrown_out").map((d) => d.item.id),
-    );
-    const stillFineIds = new Set(
-      identified.filter((d) => d.choice === "still_fine").map((d) => d.item.id),
-    );
-    const next = base.items
-      .filter((it) => it.id == null || !binnedIds.has(it.id))
-      .map((it) =>
-        it.id != null && stillFineIds.has(it.id) && it.expiration_date
-          ? { ...it, expiration_date: addDaysISO(todayISO(), STILL_FINE_EXTENSION_DAYS) }
-          : it,
-      );
-
-    // Both dispositions are recorded, and still_fine is not an afterthought:
-    // it is the denominator. A count of binned items has no base rate to be
-    // read against without it.
-    const entries: WasteEntry[] = decisions
-      .filter((d) => d.item.id != null)
-      .map((d) => ({
-        name: d.item.name,
-        quantity_grams: d.item.quantity_grams,
-        expiration_date: d.item.expiration_date ?? null,
-        date_kind: d.item.date_kind ?? null,
-        reason: d.choice,
-        source: "finish_plan",
-      }));
-    // Recorded only once the save is accepted: a refused one changed nothing, and
-    // its alert sends the user to the Fridge panel, which asks and records again.
-    // A failure shows through updateFridgeMutation.isError below.
-    updateFridgeMutation.mutateAsync({ userId, items: next, token: base.token }).then(
-      () => {
-        if (entries.length > 0) recordWasteMutation.mutate(entries);
-      },
-      () => {},
-    );
   };
 
   const handleUnconfirm = () => {
@@ -741,10 +657,11 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
       )}
       {!isFinished && (
         <div className={ui.menuRow}>
-          <button type="button" onClick={handleFinish} disabled={finishMutation.isPending} className={ui.menuItem}>
-            {finishMutation.isPending ? t("planner.finishing") : t("planner.finish")}
+          {/* Opens the finish screen, which says what finishing does before
+              anything happens: no hint needed beside it. */}
+          <button type="button" onClick={() => setFinishOpen(true)} className={ui.menuItem}>
+            {t("planner.finish")}
           </button>
-          <InfoHint text={t("planner.finishHint")} label={t("planner.finishHintLabel")} />
         </div>
       )}
       {isFinished && (
@@ -1088,22 +1005,6 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
               {(regenerateMutation.error ?? unconfirmMutation.error ?? reopenMutation.error)?.message}
             </div>
           )}
-          {/* The expired-review dialog closes the moment the user answers, so a
-              failed fridge write would otherwise be invisible: the item is not
-              binned, the date is not pushed, and the surface that would have
-              said so is gone. Self-healing (the item stays past its date and is
-              re-offered next finish) is not the same as visible. The waste POST
-              is deliberately NOT surfaced here — it is optional metadata whose
-              failure changes nothing the user asked for. */}
-          {updateFridgeMutation.isError && (
-            <div role="alert" className={ui.alert}>
-              {/* Not the server's sentence for a refusal ("make your change
-                  again"): the dialog that made the change has closed for good. */}
-              {updateFridgeMutation.error instanceof ShelfChangedError
-                ? t("expired.changedElsewhere")
-                : t("expired.saveFailed")}
-            </div>
-          )}
           {(currentPlan.past_dated_left_out ?? 0) > 0 && (
             <p style={{ fontSize: "0.85em", color: T.fgMuted, margin: "0 0 1rem 0" }}>
               {tn("expired.leftOut", currentPlan.past_dated_left_out ?? 0)}
@@ -1169,13 +1070,9 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
           New's Cook now form included, where that block is not rendered. */}
       {panel && createPortal(shoppingList ?? panel.empty, panel.node)}
 
-      {expiredReview && (
-        <ExpiredReviewDialog
-          items={expiredReview}
-          onApply={handleExpiredApply}
-          onSkip={() => setExpiredReview(null)}
-          applying={updateFridgeMutation.isPending}
-        />
+      {/* Today's: it goes with Today and comes back with it. */}
+      {finishOpen && planId != null && show === "plan" && (
+        <FinishPlan planId={planId} onClose={() => setFinishOpen(false)} />
       )}
     </section>
   );

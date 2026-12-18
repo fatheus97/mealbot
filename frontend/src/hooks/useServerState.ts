@@ -1,6 +1,6 @@
 import { keepPreviousData, skipToken, useInfiniteQuery, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
-import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, PlanScheduleResponse, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
+import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastDateAnswer, PlanScheduleResponse, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
 import { acceptAdminFeedback, answerRestockPrompt, authFetch, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, PaywallError, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
 import { extractErrorDetail } from '../utils/httpError';
 
@@ -798,18 +798,59 @@ export function useReopenPlan() {
   });
 }
 
+// What finishing a plan would do, for the finish screen. Read once per open and
+// kept still while it is up (no focus refetch): the user answers about the
+// list on screen, so it must not shift under them. gcTime 0, so the next open
+// reads the fridge as it is then.
+export function useFinishPreview(planId: number) {
+  return useQuery({
+    queryKey: ['finishPreview', planId],
+    queryFn: async (): Promise<FinishPreview> => {
+      const res = await authFetch(`/plan/${planId}/finish/preview`);
+      if (!res.ok) throw new Error(await extractErrorDetail(res, "Finish preview failed"));
+      return res.json();
+    },
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** Finishes a plan. `pastDate` carries the finish screen's answers, which the
+ *  server applies in the finish's own transaction; none finishes as before.
+ *  Keyed, so the open plan's screen hears of a finish made elsewhere (the plan
+ *  list, Start fresh): every screen stays mounted. */
+export const FINISH_PLAN_KEY = ['finishPlan'] as const;
+
 export function useFinishPlan() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (planId: number): Promise<FinishPlanResponse> => {
-      const res = await authFetch(`/plan/${planId}/finish`, { method: "POST" });
+    mutationKey: FINISH_PLAN_KEY,
+    mutationFn: async ({
+      planId,
+      pastDate = [],
+    }: {
+      planId: number;
+      pastDate?: PastDateAnswer[];
+    }): Promise<FinishPlanResponse> => {
+      const res = await authFetch(`/plan/${planId}/finish`, {
+        method: "POST",
+        body: JSON.stringify({ past_date: pastDate }),
+      });
+      // A refusal (a draft, a plan a partner deleted) is the server's own
+      // localized sentence, safe to show as is.
+      if (res.status === 404 || res.status === 409) {
+        throw new PlanActionRefusedError(await extractErrorDetail(res, "Finish plan failed"));
+      }
       if (!res.ok) throw new Error(`Finish plan failed: ${res.status}`);
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
+      // The calendar colours a plan by its status.
+      queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
     },
   });
 }

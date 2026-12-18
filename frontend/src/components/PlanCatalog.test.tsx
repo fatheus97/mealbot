@@ -828,3 +828,79 @@ describe("PlanCatalog — repeating an unscheduled plan", () => {
     );
   });
 });
+
+describe("PlanCatalog — finishing a plan (B7)", () => {
+  beforeEach(() => {
+    useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
+  });
+
+  type Init = { method?: string; body?: string };
+  const json = (body: unknown) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+
+  /** The list, then the list as a finish of WEEK leaves it. */
+  function serve() {
+    let plans: MealPlanSummary[] = [WEEK, SAMPLE_PLAN, DRAFT, DONE];
+    mockedAuthFetch.mockImplementation((url: string, opts?: Init) => {
+      if (url === "/plan") return json(plans);
+      if (url === `/plan/${WEEK.id}/finish/preview`) return json({ returned_meals: 16, past_date: [] });
+      if (url === `/plan/${WEEK.id}/finish` && opts?.method === "POST") {
+        plans = plans.map((p) => (p.id === WEEK.id ? { ...p, status: "finished", finished_at: "2026-12-18T10:00:00Z" } : p));
+        return json({ status: "finished", finished_at: "2026-12-18T10:00:00Z", returned_meals: 16 });
+      }
+      return json({});
+    });
+  }
+  const finishCalls = () => mockedAuthFetch.mock.calls.filter(([url]) => url === `/plan/${WEEK.id}/finish`);
+
+  it("offers Finish on plans in progress only", async () => {
+    loginUser();
+    serve();
+    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const menuOf = async (label: RegExp) => (await screen.findByLabelText(label)).closest("details")!;
+
+    expect(within(await menuOf(/^Options for From Dec 3/)).getByRole("button", { name: "Finish" })).toHaveClass(ui.menuItem);
+    expect(within(await menuOf(/^Options for Made Mar 10, 2026/)).getByRole("button", { name: "Finish" })).toBeInTheDocument();
+    // A draft is not confirmed and a finished plan is done: neither offers it.
+    expect(within(await menuOf(/^Options for From Dec 10/)).queryByRole("button", { name: "Finish" })).not.toBeInTheDocument();
+    expect(within(await menuOf(/^Options for From Nov 21/)).queryByRole("button", { name: "Finish" })).not.toBeInTheDocument();
+  });
+
+  it("opens the finish screen, which finishes nothing until asked", async () => {
+    loginUser();
+    serve();
+    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    const summary = await screen.findByLabelText(/^Options for From Dec 3/);
+    await user.click(summary);
+    await user.click(within(summary.closest("details")!).getByRole("button", { name: "Finish" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Finish Plan" });
+    expect(await within(dialog).findByText(/for 16 uncooked meals goes back/)).toBeInTheDocument();
+    expect(finishCalls()).toEqual([]);
+
+    // Back finishes nothing and hands the focus back to the ⋯ button.
+    await user.click(within(dialog).getByRole("button", { name: "Back without finishing" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(finishCalls()).toEqual([]);
+    expect(summary).toHaveFocus();
+  });
+
+  it("finishing moves the plan to Finished", async () => {
+    loginUser();
+    serve();
+    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    const summary = await screen.findByLabelText(/^Options for From Dec 3/);
+    await user.click(summary);
+    await user.click(within(summary.closest("details")!).getByRole("button", { name: "Finish" }));
+    const dialog = await screen.findByRole("dialog", { name: "Finish Plan" });
+    await within(dialog).findByText(/for 16 uncooked meals/);
+
+    await user.click(within(dialog).getByRole("button", { name: "Finish Plan" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(finishCalls()).toHaveLength(1);
+    const finished = screen.getByRole("region", { name: "Finished" });
+    await waitFor(() => expect(within(finished).getByRole("button", { name: /^From Dec 3/ })).toBeInTheDocument());
+  });
+});

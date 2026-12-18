@@ -178,7 +178,9 @@ describe('Czech date labels', () => {
       'fridgeItem.dateKindUseBy',
       'fridgeItem.dateKindBestBefore',
       'expired.bestBeforeHint',
-      'expired.optionalHint',
+      // The finish screen's notes under a use-by row and an estimated one (B7).
+      'expired.useByNote',
+      'expired.notFromPackNote',
       // A fridge row whose kind the user picked from the pack (slice 6b).
       'storage.rowUseBy',
       'storage.rowBestBefore',

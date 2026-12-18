@@ -287,6 +287,23 @@ export interface FinishPlanResponse {
   returned_meals: number;
 }
 
+/** GET /plan/{id}/finish/preview (backend FinishPreview): what finishing would
+ *  do, for the finish screen to say before anything happens. */
+export interface FinishPreview {
+  /** Uncooked meals that are not leftovers: theirs is the food that goes back. */
+  returned_meals: number;
+  /** Fridge buckets past their date once that food is back. No ids: the finish
+   *  rewrites the fridge, so an answer names a bucket by name and date. */
+  past_date: StockItem[];
+}
+
+/** One finish-screen answer about food past its date (backend PastDateAnswer). */
+export interface PastDateAnswer {
+  name: string;
+  expiration_date: string;
+  choice: "thrown_out" | "still_fine";
+}
+
 export interface MealEntrySummary {
   id: number;
   day_index: number;

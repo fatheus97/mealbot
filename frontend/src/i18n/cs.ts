@@ -623,9 +623,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.finishEditFirst": "Nejdřív uložte nebo zrušte úpravu receptu.",
   "planner.confirmHint":
     "Uloží jídelníček do sekce „Moje jídelníčky“ a hned odečte z lednice suroviny, které už máte. Koření se neodečítá.",
-  "planner.finishHintLabel": "O dokončení jídelníčku",
-  "planner.finishHint":
-    "Vrátí do lednice suroviny odečtené pro jídla, která nejsou označená jako uvařená. Potom už nelze nic upravovat ani označovat jako uvařené, dokud jídelníček znovu neotevřete.",
   "planner.saveFailed": "Uložení se nezdařilo",
 
   "planner.shoppingList": "Nákupní seznam",
@@ -942,33 +939,44 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridge.removeGroupBody_other":
     "Odebrat z lednice všech {count} balení „{name}“?",
 
-  // ─── Expired-item review (after finishing a plan) ─────────────────────────
-  // "po uvedeném datu" — past the STATED date, deliberately not naming which
-  // kind. Czech distinguishes "datum spotřeby" (use-by) from "datum minimální
-  // trvanlivosti" (best-before) and the app stores one undifferentiated date,
-  // so picking either would assert something we do not know. Nothing here
-  // claims the food is safe; the user is telling us, not the other way round.
-  "expired.title": "Je něco po datu?",
+  // ─── Finish screen (B7) ───────────────────────────────────────────────────
+  "finish.whatHappens": "Co se stane",
+  // Accusative after "na": 1 neuvařené jídlo / 2–4 neuvařená jídla / 5+ neuvařených jídel.
+  "finish.returns_one": "Co se z lednice vzalo na {count} neuvařené jídlo, se do ní vrátí.",
+  "finish.returns_few": "Co se z lednice vzalo na {count} neuvařená jídla, se do ní vrátí.",
+  "finish.returns_many": "Co se z lednice vzalo na {count} neuvařeného jídla, se do ní vrátí.",
+  "finish.returns_other": "Co se z lednice vzalo na {count} neuvařených jídel, se do ní vrátí.",
+  "finish.returnsNothing": "Do lednice se nic nevrátí, protože žádné neuvařené jídlo z ní nic nevzalo.",
+  "finish.returnsUnknown": "Co se z lednice vzalo na neuvařená jídla, se do ní vrátí.",
+  "finish.locks": "Jídla pak už nepůjde upravit ani označit jako uvařená.",
+  "finish.reopen": "Později ho můžete znovu otevřít. Suroviny na neuvařená jídla se pak z lednice znovu odečtou, pokud tam ještě budou.",
+  "finish.back": "Zpět bez dokončení",
+  "finish.previewFailed": "Nepodařilo se zjistit, jestli je v lednici něco po datu. Dokončit jde i bez toho.",
+  "finish.failed": "Jídelníček se nepodařilo dokončit. Nic se nezměnilo. Zkuste to znovu.",
+
+  // ─── Food past its date, on the finish screen ─────────────────────────────
+  // "po uvedeném datu": past the STATED date, deliberately not naming which
+  // kind. Only the per-row notes name the kind the user picked from the pack.
+  // Nothing here claims the food is safe; the user is telling us, not the other
+  // way round.
+  "expired.title": "Něco po datu?",
   // "položka" declines after the numeral: 1 položka / 2–4 položky / 5+ položek,
-  // and the verb agrees with it — "je" for singular, "jsou" for the 2–4 form.
+  // and the verb agrees with it: "je" for singular, "jsou" for the 2–4 form.
   "expired.body_one": "V lednici je 1 položka po uvedeném datu.",
   "expired.body_few": "V lednici jsou {count} položky po uvedeném datu.",
   "expired.body_many": "V lednici je {count} položky po uvedeném datu.",
   "expired.body_other": "V lednici je {count} položek po uvedeném datu.",
-  "expired.itemMeta": "{amount} · datum {date}",
-  "expired.stillFine": "Ponechat",
-  "expired.thrownOut": "Vyhodili jsme to",
-  "expired.apply": "Uložit",
-  "expired.applying": "Ukládám…",
+  "expired.whyAsked": "Ptáme se, protože máte v Nastavení zapnuté „Ptát se, kam potravina zmizela“.",
+  "expired.dated": "Datum {date}",
+  "expired.stillFine": "Nechat · +1 týden",
+  "expired.thrownOut": "Vyhodili jsme",
   "expired.skip": "Přeskočit",
   "expired.bestBeforeHint":
-    "Datum minimální trvanlivosti se týká kvality (EFSA): potravina skladovaná podle pokynů na obalu může po něm ztratit na chuti nebo struktuře. Můžete ji ověřit smysly: zrakem, čichem nebo chutí. „Ponechat“ nastaví datum na týden ode dneška.",
-  "expired.optionalHint":
-    "Nepovinné: co si nejste jistí, přeskočte. Ponechat lze jen potraviny s datem minimální trvanlivosti z obalu. To nastavíte při úpravě položky v sekci Lednice.",
-  "expired.saveFailed":
-    "Lednici se nepodařilo upravit — nic se nezměnilo. Zkuste to znovu v sekci Lednice.",
-  "expired.changedElsewhere":
-    "Lednice se mezitím změnila, takže se nic neupravilo. Odeberte tyto položky nebo jim změňte datum v sekci Lednice.",
+    "„Nechat“ posune datum na {date}. Datum minimální trvanlivosti se týká kvality (EFSA), potravinu ověřte zrakem, čichem nebo chutí.",
+  "expired.useByNote": "„Nechat“ jde jen u data minimální trvanlivosti. Datum „spotřebujte do“ se neposouvá.",
+  "expired.notFromPackNote":
+    "„Nechat“ jde jen u data minimální trvanlivosti z obalu. To nastavíte při úpravě položky v Lednici.",
+  "expired.skipNote": "Nepovinné. „Přeskočit“ jídelníček dokončí a položky nechá v lednici, jak jsou.",
   // Accusative after "vynechali jsme": 1 položku / 2–4 položky / 5+ položek.
   "expired.leftOut_one": "Vynechali jsme 1 položku po uvedeném datu. Zkontrolujte ji v sekci Lednice.",
   "expired.leftOut_few": "Vynechali jsme {count} položky po uvedeném datu. Zkontrolujte je v sekci Lednice.",
@@ -1128,6 +1136,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "plans.delete": "Smazat",
   "plans.deleting": "Mažu…",
   "plans.repeat": "Zopakovat",
+  "plans.finish": "Dokončit",
   "plans.repeating": "Kopíruji…",
   "plans.repeatFailed": "Jídelníček se nepodařilo zopakovat. Zkuste to prosím znovu.",
   "plans.deleteTitle": "Smazat tento jídelníček?",

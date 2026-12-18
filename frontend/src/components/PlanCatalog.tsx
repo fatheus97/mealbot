@@ -9,6 +9,7 @@ import {
   useRepeatPlan,
 } from "../hooks/useServerState";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { FinishPlan } from "./FinishPlan";
 import { EaterPicker } from "./EaterPicker";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { useEaterChoice } from "../hooks/useEaterChoice";
@@ -82,6 +83,8 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
   const { open, openingId, error: openError } = useOpenPlan(onOpenPlan);
   const names = usePlanNames();
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  // The plan whose finish screen is open (FinishPlan).
+  const [finishingId, setFinishingId] = useState<number | null>(null);
   const [rescheduleError, setRescheduleError] = useState<string | null>(null);
   // Bumped on a failed reschedule to remount the (uncontrolled) date inputs
   // back onto the server value.
@@ -238,6 +241,13 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
               saved={plan.start_date ?? ""}
               onMove={(startDate) => reschedule(plan.id, startDate)}
             />
+            {/* Opens the finish screen, which says what finishing does
+                before anything happens (board P-Plans). */}
+            {inProgress && (
+              <button type="button" onClick={() => setFinishingId(plan.id)} className={ui.menuItem}>
+                {t("plans.finish")}
+              </button>
+            )}
             <button type="button" onClick={() => setConfirmDeleteId(plan.id)} className={`${ui.menuItem} ${styles.danger}`}>
               {t("plans.delete")}
             </button>
@@ -289,6 +299,8 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
       {group("inProgress", plans?.filter((p) => p.status !== "finished" && p.status !== "draft") ?? [])}
       {group("drafts", plans?.filter((p) => p.status === "draft") ?? [])}
       {group("finished", plans?.filter((p) => p.status === "finished") ?? [])}
+
+      {finishingId !== null && <FinishPlan planId={finishingId} onClose={() => setFinishingId(null)} />}
 
       {planPendingDelete && (
         <ConfirmDialog
