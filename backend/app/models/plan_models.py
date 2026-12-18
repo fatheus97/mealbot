@@ -712,28 +712,12 @@ class ShoppingListItem(BaseModel):
         return _normalize_canonical_key(v)
 
 
-class ShoppingTickRequest(BaseModel):
-    """Tick or untick one line of a plan's shopping list (B3).
-
-    The state wanted, never a toggle: a retried request, or two people ticking
-    the same line, lands on what was asked instead of flipping it back. `name`
-    is the line as listed, capped like ShoppingListItem.name; the server keys
-    it with app.utils.shopping_item_key and refuses a line the list lacks.
-    """
-    name: str = Field(..., min_length=1, max_length=100)
-    ticked: bool
-
-
-class ShoppingTicks(BaseModel):
-    """A plan's ticked shopping-list lines, each named as the list names it now,
-    so the client matches them to its rows without normalising anything."""
-    ticked: list[str]
-
-
-class SharedShoppingList(ShoppingTicks):
+class SharedShoppingList(BaseModel):
     """The household's one shopping list (Q86, app.services.shopping): what the
     uncooked meals of its confirmed, unfinished plans still need, and the lines
-    ticked off, named as `items` names them."""
+    ticked off, named as `items` names them, so the client matches them to its
+    rows without normalising anything."""
+    ticked: list[str]
     items: list[ShoppingListItem]
 
 
@@ -746,7 +730,9 @@ class SharedTickResult(SharedShoppingList):
 
 class SharedTickLine(BaseModel):
     """One line of the shared list to tick or untick: the state wanted, never a
-    toggle, as ShoppingTickRequest. `quantity_grams` is the amount the reader's
+    toggle, so a retried request, or two people ticking the same line, lands on
+    what was asked instead of flipping it back. `name` is the line as listed,
+    capped like ShoppingListItem.name. `quantity_grams` is the amount the reader's
     list showed, so a tick covers what they saw and no more (a partner's new
     plan raising the line meanwhile leaves it unticked)."""
     name: str = Field(..., min_length=1, max_length=100)

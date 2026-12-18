@@ -19,6 +19,7 @@ from pathlib import Path
 from sqlalchemy import URL, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
+from app.models.db_models import RETIRED_COLUMNS
 from tests.conftest import _ensure_database
 
 _BACKEND_ROOT = Path(__file__).resolve().parents[1]
@@ -90,6 +91,14 @@ async def test_create_all_schema_matches_migrations(test_engine: AsyncEngine) ->
         await migrated_engine.dispose()
     async with test_engine.connect() as conn:
         created = await _snapshot(conn)
+
+    # A retired column is unmapped first and dropped by a later migration, so
+    # for one deploy only prod has it. The exemption ends with that migration:
+    # a retired column the migrations no longer make fails here.
+    for table, column in RETIRED_COLUMNS:
+        retired = {r for r in migrated if r[:3] == ("column", table, column)}
+        assert retired, f"{table}.{column} is dropped now: take it out of RETIRED_COLUMNS"
+        migrated -= retired
 
     only_prod = sorted(migrated - created)
     only_tests = sorted(created - migrated)

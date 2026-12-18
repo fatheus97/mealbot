@@ -865,6 +865,24 @@ class PantryStaple(SQLModel, table=True):
     )
 
 
+# Columns the database still has and no model maps any more. Dropping a column
+# takes two deploys: while a deploy starts the new backend the old one keeps
+# serving, and SQLModel selects every mapped column, so a column dropped in the
+# same deploy that unmaps it 500s the old backend's queries. So a column is
+# unmapped and listed here first, and a migration in a later PR drops it and
+# takes it out of here. alembic/env.py keeps autogenerate from dropping it early,
+# and tests/test_schema_matches_migrations.py from reading it as drift. Each must
+# be NOT NULL with a server default, or nullable: the new code's INSERTs leave
+# it out.
+RETIRED_COLUMNS: frozenset[tuple[str, str]] = frozenset(
+    {
+        # Per-plan shopping ticks (B3): the household's list holds them since
+        # Q86 (#782), and a draft's own list has none since B9 (#788).
+        ("mealplan", "shopping_ticked"),
+    }
+)
+
+
 class MealPlan(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     household_id: int = Field(foreign_key="household.id", index=True, ondelete="CASCADE")
@@ -906,16 +924,6 @@ class MealPlan(SQLModel, table=True):
     confirmed_at: datetime | None = Field(default=None)
     finished_at: datetime | None = Field(default=None)
     stock_after_json: str | None = Field(default=None)
-    # The shopping list's ticked lines (B3), as app.utils.shopping_item_key
-    # keys, so the household sees one basket on every device. Bounded by the
-    # list: a tick is accepted only for a line the stored list holds, and every
-    # write and read drops keys it no longer holds (a regenerate). A repeat
-    # starts empty. Reassign, never mutate in place: a JSONB list is not
-    # change-tracked.
-    shopping_ticked: list[str] = Field(
-        default_factory=list,
-        sa_column=Column(JSONB, nullable=False, server_default=text("'[]'::jsonb")),
-    )
 
     __table_args__ = (
         # Partial composite index matching the plan-catalog query (list_plans):

@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Literal, cast
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import ColumnElement, delete, func, or_
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -61,8 +61,6 @@ from app.models.plan_models import (
     PlanScheduleUpdate,
     RegeneratePlanRequest,
     ShoppingListItem,
-    ShoppingTickRequest,
-    ShoppingTicks,
     SingleDayResponse,
     StockItemDTO,
     validate_plan_start_date,
@@ -138,7 +136,6 @@ from app.services.telemetry import (
 from app.services.token_usage import record_llm_usage
 from app.utils import (
     compute_shopping_list_from_plan,
-    shopping_item_key,
     subtract_used_from_fridge,
 )
 
@@ -167,32 +164,6 @@ async def _load_visible_plan(session: AsyncSession, kitchen: Kitchen, plan_id: i
     if plan.confirmed_at is None and plan.created_by_user_id != kitchen.user_id:
         raise LocalizedHTTPException(404, "plan_not_found")
     return plan
-
-
-class _StoredShoppingList(BaseModel):
-    """The one part of a stored plan the shopping ticks read."""
-
-    shopping_list: list[ShoppingListItem] = Field(default_factory=list)
-
-
-def _stored_shopping_list(plan: MealPlan) -> list[ShoppingListItem]:
-    try:
-        return _StoredShoppingList.model_validate_json(plan.response_json).shopping_list
-    except ValidationError as exc:
-        logger.exception("Failed to parse the shopping list of plan %s", plan.id)
-        raise LocalizedHTTPException(500, "plan_data_unreadable") from exc
-
-
-def _live_ticks(ticked: list[str], items: list[ShoppingListItem]) -> list[str]:
-    """The ticks the list still has a line for. The rest are dropped, so a line
-    a regenerate removed is not ticked again when a later list brings it back."""
-    keys = {shopping_item_key(i.name) for i in items}
-    return [key for key in ticked if key in keys]
-
-
-def _ticked_names(ticked: list[str], items: list[ShoppingListItem]) -> ShoppingTicks:
-    keys = set(ticked)
-    return ShoppingTicks(ticked=[i.name for i in items if shopping_item_key(i.name) in keys])
 
 
 # GET /api/plan — List user's plans
@@ -462,18 +433,6 @@ async def get_plan_nutrition(
     return plan_nutrition(request, plan_obj.days, people_count=plan.people_count, ref=ref)
 
 
-@router.get("/{plan_id}/shopping-ticks", response_model=ShoppingTicks)
-async def get_shopping_ticks(
-    plan_id: int,
-    current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_session),
-) -> ShoppingTicks:
-    """The shopping list's ticked lines (B3). The household shares a confirmed
-    plan's ticks; a draft's are its creator's, as the draft is."""
-    plan = await _load_visible_plan(session, Kitchen.of(current_user), plan_id)
-    return _ticked_names(plan.shopping_ticked, _stored_shopping_list(plan))
-
-
 @router.get("/{plan_id}/shopping", response_model=list[ShoppingListItem])
 async def get_draft_shopping_list(
     plan_id: int,
@@ -504,38 +463,6 @@ async def get_draft_shopping_list(
         request_json=plan.request_json,
         days=days,
     )
-
-
-@router.put("/{plan_id}/shopping-ticks", response_model=ShoppingTicks)
-@limiter.limit("120/minute", key_func=user_id_key_func)
-async def tick_shopping_item(
-    request: Request,
-    plan_id: int,
-    body: ShoppingTickRequest,
-    current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_session),
-) -> ShoppingTicks:
-    """Tick or untick one line of the shopping list. Idempotent: the body is the
-    state wanted, so a retry or a partner ticking the same line cannot flip it.
-    The limit leaves room for a whole list ticked off in an aisle."""
-    kitchen = Kitchen.of(current_user)
-    # Before any read: concurrent writers for this household serialize here (see
-    # lock_kitchen). Without it two people ticking at once would each write back
-    # the list they read, and one tick would vanish.
-    await lock_kitchen(session, kitchen)
-    plan = await _load_visible_plan(session, kitchen, plan_id)
-    items = _stored_shopping_list(plan)
-    key = shopping_item_key(body.name)
-    if key not in {shopping_item_key(i.name) for i in items}:
-        # Our client sends only its own rows, so this is a stale list (a
-        # regenerate on another device) or a forged name.
-        raise LocalizedHTTPException(422, "shopping_tick_not_on_list")
-    others = [k for k in _live_ticks(plan.shopping_ticked, items) if k != key]
-    ticked = [*others, key] if body.ticked else others
-    plan.shopping_ticked = ticked
-    session.add(plan)
-    await session.commit()
-    return _ticked_names(ticked, items)
 
 
 class _PlanLanguage(BaseModel):
@@ -1225,11 +1152,9 @@ async def regenerate_plan(
     await lock_kitchen(session, kitchen)
     current = (
         await session.execute(
-            select(
-                col(MealPlan.confirmed_at),
-                col(MealPlan.response_json),
-                col(MealPlan.shopping_ticked),
-            ).where(col(MealPlan.id) == plan_id)
+            select(col(MealPlan.confirmed_at), col(MealPlan.response_json)).where(
+                col(MealPlan.id) == plan_id
+            )
         )
     ).one_or_none()
     if current is None:
@@ -1239,11 +1164,8 @@ async def regenerate_plan(
     if current[1] != response_json_read:
         raise LocalizedHTTPException(409, "plan_regenerate_stale")
 
-    # 8) Persist updated response (no MealEntry rows pre-confirm). Ticks read
-    # under the lock, not from the plan loaded before the LLM call: a tick made
-    # meanwhile stays. A tick on a line the new list lacks goes.
+    # 8) Persist updated response (no MealEntry rows pre-confirm).
     plan.response_json = response_obj.model_dump_json()
-    plan.shopping_ticked = _live_ticks(current[2], shopping_items)
     session.add(plan)
 
     # Stamp the schedule date from the column (like plan_id) AFTER serializing
