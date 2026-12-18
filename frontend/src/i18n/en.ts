@@ -33,8 +33,11 @@ export const en = {
   // visible from the control: each one below is checked against the code it
   // describes. Labels never repeat the control's own name, so a hint and its
   // control never share an accessible name (see planner.mealsPerDayHintLabel).
+  // The App language section's text. The link opens Preferences, where
+  // `User.language` is set; the two are kept apart on purpose.
   "lang.hint":
-    "Changes the app's own text, in this browser only. Plans and recipes are written in the Language chosen in Settings.",
+    "Changes only the app's own text, and only in this browser. Plans and recipes are written in the language set in {preferences}.",
+  "lang.hint.preferencesLink": "Preferences",
 
   // ─── Auth panel ───────────────────────────────────────────────────────────
   "auth.login": "Login",
@@ -426,7 +429,7 @@ export const en = {
   "prefs.countryNone": "Not set",
   "prefs.countryInvalid": "Pick a country from the list.",
 
-  "prefs.language": "Language",
+  "prefs.language": "Recipe language",
   "prefs.languageHint":
     "Meal plans, recipes, and ingredient names will be generated in this language",
   "prefs.languageInvalid": "Pick a language from the list.",

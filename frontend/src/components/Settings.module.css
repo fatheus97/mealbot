@@ -330,3 +330,24 @@
 .stack > p {
   margin: 0;
 }
+
+/* App language: two compact choices side by side (board D-Settings). */
+.languages {
+  grid-template-columns: repeat(2, minmax(0, 200px));
+}
+
+.language {
+  min-height: 44px;
+  box-sizing: border-box;
+  justify-content: center;
+  align-items: center;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+/* A link inside a sentence of muted text: underlined, so colour is not the
+   only thing setting it apart. */
+.link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
