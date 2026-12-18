@@ -230,6 +230,7 @@ const TAB: CSSProperties = {
   color: T.fgMuted,
   fontSize: 12,
   fontWeight: 500,
+  lineHeight: 1.2,
   cursor: "pointer",
 };
 
@@ -279,18 +280,21 @@ export function TabBar({ view }: { view: View }) {
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  width: 36,
-                  height: 36,
+                  width: 28,
+                  height: 28,
                   borderRadius: "var(--radius)",
                   background: T.primary,
                   color: T.onPrimary,
                 }}
               >
-                {ICONS.new}
+                {/* A shorter cross than ICONS.new, in proportion to the smaller square. */}
+                <Icon>
+                  <path d="M12 7v10M7 12h10" />
+                </Icon>
               </span>
             ) : (
               // Same box as the + square, so every label sits on one line.
-              <span style={{ display: "inline-flex", alignItems: "center", height: 36 }}>{ICONS[tab.icon]}</span>
+              <span style={{ display: "inline-flex", alignItems: "center", height: 28 }}>{ICONS[tab.icon]}</span>
             )}
             {t(tab.label)}
           </button>
