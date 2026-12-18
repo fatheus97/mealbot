@@ -106,7 +106,8 @@ class TestThePrompt:
         before_fence = prompt[: prompt.index(_FENCE)]
         assert "never add an item that is not on the receipt" in before_fence
         assert "amounts come from the receipt only" in before_fence
-        assert "as if there were no list" in before_fence
+        assert "exactly as you would with no list" in before_fence
+        assert "Every other line keeps the name from the first step, word for word" in before_fence
         assert "`name_en` stays the item's plain English name" in before_fence
 
     @pytest.mark.parametrize("names", [[], ["", "   ", "<>"]])
