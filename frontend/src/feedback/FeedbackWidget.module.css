@@ -1,6 +1,6 @@
 /* The feedback bubble. Colours only through the brand tokens:
    src/test/cssModules.test.ts fails anything else. On a phone the component
-   lifts it above the tab bar inline, from TAB_BAR_HEIGHT. */
+   lifts it above the tab bar inline, from TAB_BAR_TOP_EDGE. */
 
 /* Primary, so the dot reads on the ground in both schemes; the ring in the
    ground colour keeps it apart from whatever it floats over. No shadow: the
