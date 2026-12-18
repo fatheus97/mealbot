@@ -11,9 +11,9 @@ from app.models.plan_models import (
 
 def shopping_item_key(name: str) -> str:
     """A shopping-list line's identity: the key compute_shopping_list_from_plan
-    sums under, so no two lines of one list share it. A saved tick (B3) is
-    stored under it, which keeps the tick when a regenerate changes the amount
-    or the casing ("Eggs" from the fridge, "eggs" without it). The unit is not
+    sums under, so no two lines of one list share it. The household list's
+    ticks are stored under it, which keeps a tick when the casing changes
+    ("Eggs" from the fridge, "eggs" without it). The unit is not
     part of it: every line is grams, and pieces are only how a reader's
     setting shows them."""
     return name.lower()

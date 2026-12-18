@@ -1,15 +1,18 @@
 import asyncio
 from logging.config import fileConfig
 
-from sqlalchemy import pool
+from alembic.runtime.environment import NameFilterType
+from sqlalchemy import Column, pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
+from sqlalchemy.schema import SchemaItem
 from sqlmodel import SQLModel
 
 import app.models.db_models  # noqa: F401  registers every table on SQLModel.metadata
 from alembic import context
 from app.core.config import settings
 from app.db import SESSION_UTC
+from app.models.db_models import RETIRED_COLUMNS
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -30,6 +33,20 @@ target_metadata = SQLModel.metadata
 # can be acquired:
 # my_important_option = config.get_main_option("my_important_option")
 # ... etc.
+
+
+def include_object(
+    obj: SchemaItem,
+    name: str | None,
+    type_: NameFilterType,
+    reflected: bool,
+    compare_to: SchemaItem | None,
+) -> bool:
+    """Hide a retired column (see RETIRED_COLUMNS) from autogenerate: unmapped
+    a deploy before the migration that drops it, never dropped with it."""
+    if type_ == "column" and reflected and isinstance(obj, Column):
+        return (obj.table.name, name) not in RETIRED_COLUMNS
+    return True
 
 
 def run_migrations_offline() -> None:
@@ -63,6 +80,7 @@ def do_run_migrations(connection: Connection) -> None:
         connection=connection,
         target_metadata=target_metadata,
         compare_server_default=True,
+        include_object=include_object,
     )
 
     with context.begin_transaction():

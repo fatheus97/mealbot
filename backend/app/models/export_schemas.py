@@ -36,9 +36,6 @@ class ExportedPlan(BaseModel):
     finished_at: datetime | None
     request: JsonValue
     response: JsonValue
-    # The shopping-list lines ticked off (B3), by their lowercased names.
-    # Empty where the response is withheld (another member's draft).
-    shopping_ticked: list[str]
 
 
 class ExportedMeal(BaseModel):

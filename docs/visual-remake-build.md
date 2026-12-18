@@ -143,7 +143,8 @@ Where boards disagree or miss a screen, the look PRs use (Q64 defaults):
   phone layout, in the main panel.
 - Phone scan: keeps today's per-scan groups, duplicate warning and the
   "V lednici bude ..." preview, which the phone board leaves out.
-- Shopping ticks: saved on the plan since B3, so its "Odškrtnutí se neukládá" line is gone.
+- Shopping ticks: saved since B3, on the household's one list since Q86 (#782), and a
+  draft's own list has none (B9), so its "Odškrtnutí se neukládá" line is gone.
 
 ## Risks
 

@@ -50,7 +50,6 @@ async def _seed(db_session: AsyncSession, user: User) -> None:
         request_json=json.dumps({"days": 2, "note": "my request"}),
         response_json=json.dumps({"plan": [{"name": "Goulash"}]}),
         confirmed_at=datetime.now(UTC),
-        shopping_ticked=["eggs"],
     )
     db_session.add(plan)
     await db_session.flush()
@@ -163,7 +162,8 @@ class TestExportContents:
         # Blobs are re-parsed, not handed back as escaped strings.
         assert plan["request"]["note"] == "my request"
         assert plan["response"]["plan"][0]["name"] == "Goulash"
-        assert plan["shopping_ticked"] == ["eggs"]
+        # Per-plan ticks went with B9; the household's are in shopping_ticks.
+        assert "shopping_ticked" not in plan
 
         assert len(body["meals"]) == 1
         meal = body["meals"][0]

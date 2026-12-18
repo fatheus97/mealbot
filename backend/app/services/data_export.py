@@ -231,11 +231,6 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
                     if p.confirmed_at is not None or p.created_by_user_id == user_id
                     else None
                 ),
-                shopping_ticked=(
-                    list(p.shopping_ticked)
-                    if p.confirmed_at is not None or p.created_by_user_id == user_id
-                    else []
-                ),
             )
             for p in plans
         ],
