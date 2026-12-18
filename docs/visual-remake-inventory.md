@@ -151,4 +151,4 @@ Changes and inconsistencies to settle before building:
 - Running timers in the phone header (Map note) are not drawn on any phone board.
 - Not drawn on desktop: Finish (B7), fridge item edit, Welcome, plan actions (repeat / delete / finish / reopen menus).
 - Not drawn on phone: per-scan grouping, duplicate warning and "V lednici bude ..." preview (today's scanner has them).
-- B3: both Shopping boards still say "Odškrtnutí se neukládá" (today's behaviour), so the look PR keeps that line.
+- B3: both Shopping boards still say "Odškrtnutí se neukládá" (today's behaviour), so the look PR keeps that line. B3 saves the ticks and drops it.
