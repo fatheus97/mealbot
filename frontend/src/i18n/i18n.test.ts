@@ -314,7 +314,7 @@ describe('enum-backed label sets', () => {
   // backend enum. Declared here because a TS union has no runtime value to
   // iterate — the test below pins the two together so this cannot drift into
   // a comfortable lie.
-  const PLAN_STATUSES = ['planned', 'active', 'cooked', 'finished'] as const;
+  const PLAN_STATUSES = ['draft', 'planned', 'active', 'cooked', 'finished'] as const;
   const FEEDBACK_KINDS = ['bug', 'feature', 'other'] as const;
   // Mirrors NotCountedReason in types.ts (backend plan_models.py).
   const NOT_COUNTED_REASONS = ['not_recognised', 'not_in_table', 'amount_not_given', 'frying_fat'] as const;
@@ -392,10 +392,11 @@ describe('enum-backed label sets', () => {
     // literal to the union makes tsc fail if the union loses a member, and the
     // exhaustive switch fails if it GAINS one.
     const statuses: readonly PlanStatus[] = PLAN_STATUSES;
-    expect(statuses).toHaveLength(4);
+    expect(statuses).toHaveLength(5);
     for (const s of statuses) {
       const covered: boolean = ((): boolean => {
         switch (s) {
+          case 'draft':
           case 'planned':
           case 'active':
           case 'cooked':

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { stubLocationReload } from '../test/location';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useFridge, useUserProfile, useUpdateFridge, useGeneratePlan, useRegeneratePlan, useConfirmPlan, useDeletePlan, usePlanCalendar, useReschedulePlan, useSaveDietaryProfile, useDeleteDietaryProfile, useHousehold, useRestockStatus, useAnswerRestock } from './useServerState';
+import { useFridge, useUserProfile, useUpdateFridge, useGeneratePlan, useRegeneratePlan, useConfirmPlan, useDeletePlan, useRepeatPlan, useUnconfirmPlan, usePlanCalendar, useReschedulePlan, useSaveDietaryProfile, useDeleteDietaryProfile, useHousehold, useRestockStatus, useAnswerRestock } from './useServerState';
 import type { ReactNode } from 'react';
 
 // Mock the api module
@@ -348,6 +348,41 @@ describe('useConfirmPlan', () => {
       method: 'POST',
       body: JSON.stringify({ start_date: null }),
     });
+  });
+});
+
+// Drafts are in the plan list and on the calendar (B1), so every way a draft
+// appears, changes into a plan or goes refreshes both.
+describe('plan writes refresh both the plan list and the calendar', () => {
+  const ok = (body: unknown) => ({ ok: true, status: 200, json: () => Promise.resolve(body) });
+  const request = {
+    ingredients: [],
+    taste_preferences: [],
+    avoid_ingredients: [],
+    ingredients_to_use: [],
+    diet_type: null,
+    meals_per_day: 1,
+    people_count: 2,
+    past_meals: [],
+  };
+  const cases: [string, () => { mutate: (v: never) => void; isSuccess: boolean }, unknown, unknown][] = [
+    ['generate (a new draft, the old ones swept)', useGeneratePlan, { userId: 1, days: 1, request }, { plan_id: 1, days: [], shopping_list: [] }],
+    ['repeat (a copy, as a draft)', useRepeatPlan, { planId: 3, startDate: null }, { plan_id: 9, days: [], shopping_list: [] }],
+    ['unconfirm (back to a draft)', useUnconfirmPlan, 3, []],
+    ['delete (a draft or a plan)', useDeletePlan, 3, null],
+  ];
+
+  it.each(cases)('%s', async (_name, hook, variables, body) => {
+    mockedAuthFetch.mockResolvedValueOnce(ok(body));
+    const { wrapper, queryClient } = createWrapper();
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+
+    const { result } = renderHook(() => hook(), { wrapper });
+    act(() => result.current.mutate(variables as never));
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['planList'] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['planCalendar'] });
   });
 });
 

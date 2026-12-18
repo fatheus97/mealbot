@@ -60,3 +60,9 @@
   line-height: 18px;
   color: var(--fg-muted);
 }
+
+/* "Draft to approve" (inventory: draft meta in primaryText). After .meta,
+   which it recolours at the same specificity. */
+.draftMeta {
+  color: var(--primary-text);
+}

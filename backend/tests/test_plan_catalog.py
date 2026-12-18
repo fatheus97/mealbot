@@ -148,13 +148,28 @@ class TestConfirmPlan:
         fridge_resp = await client.get("/api/fridge", headers=auth_headers)
         assert _get_chicken_grams(fridge_resp.json()) == 400.0
 
-    async def test_unconfirmed_plan_not_in_list(
+    async def test_own_draft_listed_with_status_draft(
         self, client: AsyncClient, auth_headers: dict[str, str]
     ) -> None:
-        await _create_plan(client, auth_headers, meals_per_day=3)
+        # Was test_unconfirmed_plan_not_in_list: drafts joined the list in B1.
+        body = await _create_plan(client, auth_headers, meals_per_day=3)
 
         resp = await client.get("/api/plan", headers=auth_headers)
-        assert resp.json() == []
+        [draft] = resp.json()
+        assert draft["id"] == body["plan_id"]
+        assert draft["status"] == "draft"
+        # Meal entries are made on confirm, so a draft counts none yet.
+        assert (draft["total_meals"], draft["cooked_meals"]) == (0, 0)
+
+    async def test_confirm_turns_the_draft_into_a_plan(
+        self, client: AsyncClient, auth_headers: dict[str, str]
+    ) -> None:
+        body = await _create_and_confirm_plan(client, auth_headers, meals_per_day=3)
+
+        resp = await client.get("/api/plan", headers=auth_headers)
+        assert [(p["id"], p["status"], p["total_meals"]) for p in resp.json()] == [
+            (body["plan_id"], "planned", 3)
+        ]
 
 
 class TestListPlans:

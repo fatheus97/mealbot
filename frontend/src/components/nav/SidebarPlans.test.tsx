@@ -9,6 +9,7 @@ import { useLocaleStore, DEFAULT_LOCALE } from "../../store/useLocaleStore";
 import { untranslatedEnglishIn } from "../../test/i18nAssertions";
 import { setWideViewport } from "../../test/media";
 import type { MealPlanSummary } from "../../types";
+import styles from "./SidebarPlans.module.css";
 
 vi.mock("../../api", () => ({
   authFetch: vi.fn(),
@@ -68,6 +69,17 @@ const DONE: MealPlanSummary = {
   finished_at: "2026-11-23T10:00:00Z",
 };
 
+// Your own draft of a week from 10 December: no meals counted before confirm.
+const DRAFT: MealPlanSummary = {
+  ...UNDATED,
+  id: 4,
+  days: 7,
+  start_date: "2026-12-10",
+  status: "draft",
+  total_meals: 0,
+  cooked_meals: 0,
+};
+
 function listPlans(plans: MealPlanSummary[]) {
   mockedAuthFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve(plans) });
 }
@@ -95,6 +107,36 @@ describe("SidebarPlans", () => {
       "Made Mar 10, 2026In progress · 0 of 6 cooked",
       "From Nov 21, 2026Finished",
     ]);
+  });
+
+  it("lists your drafts to approve between in progress and finished, in the draft colour", async () => {
+    listPlans([DONE, DRAFT, WEEK]);
+    render(<SidebarPlans onOpenPlan={vi.fn()} shownPlanId={null} />, { wrapper: createWrapper() });
+    await screen.findByRole("list");
+    expect(rows().map((row) => row.textContent)).toEqual([
+      "From Dec 3In progress · 5 of 21 cooked",
+      "From Dec 10Draft to approve",
+      "From Nov 21, 2026Finished",
+    ]);
+    const meta = (name: RegExp) => screen.getByRole("button", { name }).lastElementChild;
+    expect(meta(/^From Dec 10/)).toHaveClass(styles.meta, styles.draftMeta);
+    expect(meta(/^From Dec 3/)).not.toHaveClass(styles.draftMeta);
+    expect(meta(/^From Nov 21/)).not.toHaveClass(styles.draftMeta);
+  });
+
+  it("marks a draft Today shows, like any plan, and opens a draft through the shared open", async () => {
+    listPlans([WEEK, DRAFT]);
+    const onOpenPlan = vi.fn();
+    const full = { plan_id: 4, start_date: "2026-12-10", confirmed: false, days: [], shopping_list: [] };
+    mockedFetchPlan.mockResolvedValue(full);
+    const { rerender } = render(<SidebarPlans onOpenPlan={onOpenPlan} shownPlanId={4} />, { wrapper: createWrapper() });
+    const draft = await screen.findByRole("button", { name: /^From Dec 10/ });
+    expect(draft).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: /^From Dec 3/ })).not.toHaveAttribute("aria-current");
+
+    rerender(<SidebarPlans onOpenPlan={onOpenPlan} shownPlanId={null} />);
+    fireEvent.click(draft);
+    await waitFor(() => expect(onOpenPlan).toHaveBeenCalledWith(full, DRAFT));
   });
 
   it("lists five plans at most, with All plans for the rest", async () => {
@@ -239,13 +281,14 @@ describe("SidebarPlans", () => {
 
   it("leaves no untranslated English in Czech", async () => {
     useLocaleStore.setState({ locale: "cs", explicit: true });
-    listPlans([WEEK, DONE]);
+    listPlans([WEEK, DRAFT, DONE]);
     const { container } = render(<SidebarPlans onOpenPlan={vi.fn()} shownPlanId={null} />, {
       wrapper: createWrapper(),
     });
     await screen.findByRole("list");
     expect(rows().map((row) => row.textContent)).toEqual([
       "Od 3. 12.Probíhá · 5 z 21 uvařeno",
+      "Od 10. 12.Návrh ke schválení",
       "Od 21. 11. 2026Dokončeno",
     ]);
     expect(screen.getByRole("button", { name: "Všechny jídelníčky" })).toBeInTheDocument();

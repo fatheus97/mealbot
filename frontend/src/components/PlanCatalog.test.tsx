@@ -79,6 +79,17 @@ const DONE: MealPlanSummary = {
   finished_at: "2026-11-23T10:00:00Z",
 };
 
+// Your own draft of a week from 10 December: no meals counted before confirm.
+const DRAFT: MealPlanSummary = {
+  ...SAMPLE_PLAN,
+  id: 4,
+  days: 7,
+  start_date: "2026-12-10",
+  status: "draft",
+  total_meals: 0,
+  cooked_meals: 0,
+};
+
 function listPlans(plans: MealPlanSummary[]) {
   mockedAuthFetch.mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(plans) });
 }
@@ -113,10 +124,13 @@ describe("PlanCatalog", () => {
     expect(untranslatedEnglishIn(empty.container)).toEqual([]);
     empty.unmount();
 
-    listPlans([WEEK, DONE, SAMPLE_PLAN]);
+    listPlans([WEEK, DRAFT, DONE, SAMPLE_PLAN]);
     const populated = render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
     await waitFor(() => expect(screen.getByText("5 z 21 uvařeno")).toBeInTheDocument());
     expect(untranslatedEnglishIn(populated.container)).toEqual([]);
+    // The draft group and card (inventory: "Návrh", "Návrh · 7 dní").
+    expect(screen.getByRole("region", { name: "Návrh" })).toBeInTheDocument();
+    expect(card(/^Od 10\. 12\./)).toHaveTextContent(/^Od 10\. 12\.Návrh · 7 dní$/);
 
     // …and the delete dialog, whose BODY only exists once it is open.
     await userEvent.click(within(card(/^Od 3\. 12\./).closest("li")!).getByRole("button", { name: "Smazat" }));
@@ -164,6 +178,54 @@ describe("PlanCatalog", () => {
     // A plan still in progress is the green card; a finished one is not.
     expect(week.closest("li")).toHaveClass(styles.current);
     expect(within(finished).getByRole("listitem")).not.toHaveClass(styles.current);
+  });
+
+  it("puts your drafts between in progress and finished, each saying it is a draft and how long", async () => {
+    loginUser();
+    // Newest first from the server, whatever the group.
+    listPlans([DONE, DRAFT, WEEK]);
+    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+
+    const draft = await screen.findByRole("button", { name: /^From Dec 10/ });
+    const [inProgress, drafts, finished] = ["In progress", "Drafts", "Finished"].map((name) =>
+      screen.getByRole("region", { name }),
+    );
+    expect(inProgress.compareDocumentPosition(drafts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(drafts.compareDocumentPosition(finished) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(drafts).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(drafts).getByRole("button", { name: /^From Dec 10/ })).toBe(draft);
+    // No "0 meals" and no "0 of 0 cooked": a draft counts no meals until confirmed.
+    expect(draft).toHaveTextContent(/^From Dec 10Draft · 7 days$/);
+    expect(within(draft).getByText("Draft · 7 days")).toHaveClass(styles.meta, styles.draftMeta);
+    // Not the green card of a plan under way.
+    expect(draft.closest("li")).not.toHaveClass(styles.current);
+  });
+
+  it("opens a draft through the same open as any plan, into its review", async () => {
+    loginUser();
+    const onOpenPlan = vi.fn();
+    listPlans([DRAFT]);
+    render(<PlanCatalog onOpenPlan={onOpenPlan} />, { wrapper: createWrapper() });
+    const detail = { plan_id: 4, start_date: "2026-12-10", confirmed: false, days: [], shopping_list: [] };
+    mockedFetchPlan.mockResolvedValueOnce(detail);
+
+    await userEvent.click(await screen.findByRole("button", { name: /^From Dec 10/ }));
+
+    await waitFor(() => expect(onOpenPlan).toHaveBeenCalledWith(detail, DRAFT));
+    expect(mockedFetchPlan).toHaveBeenCalledWith(4);
+  });
+
+  it("deletes a draft without promising food back: a draft took none", async () => {
+    loginUser();
+    listPlans([DRAFT]);
+    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const item = (await screen.findByRole("button", { name: /^From Dec 10/ })).closest("li")!;
+    await userEvent.click(within(item).getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent(
+      "This will permanently delete the plan for Dec 10 to Dec 16 (7 days). This cannot be undone.",
+    );
+    expect(dialog).not.toHaveTextContent(/fridge/);
   });
 
   it("writes Czech dates and counts the Czech way", async () => {
@@ -665,9 +727,9 @@ describe("PlanCatalog — repeat this week", () => {
   });
 
   it("hands the COPY to the planner, not the source", async () => {
-    // The copy is created unconfirmed and this catalog is confirmed-only, so
-    // it would be invisible here. Handing it to the planner is the whole point;
-    // handing back the SOURCE would silently reopen last week's plan instead.
+    // The copy is a draft, reviewed and confirmed in the planner. Handing it
+    // there is the whole point; handing back the SOURCE would silently reopen
+    // last week's plan instead.
     loginUser();
     const onOpenPlan = vi.fn();
     mockedAuthFetch.mockImplementation((url: string, opts?: { method?: string }) => {
@@ -691,7 +753,8 @@ describe("PlanCatalog — repeat this week", () => {
     // A copy has cooked nothing and finished nothing, however far the source got.
     expect(summary.cooked_meals).toBe(0);
     expect(summary.finished_at).toBeNull();
-    expect(summary.status).toBe("planned");
+    // Was "planned": the copy is a draft, which the server now says (B1).
+    expect(summary.status).toBe("draft");
   });
 
   it("surfaces a failure instead of silently doing nothing", async () => {

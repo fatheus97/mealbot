@@ -1182,6 +1182,7 @@ export const en = {
   "plans.title": "My Plans",
   // The status enum, mirrored from the backend's PlanStatus. Same rule as
   // mealType/diet/allergen — a value with no key renders raw.
+  "planStatus.draft": "draft",
   "planStatus.planned": "planned",
   "planStatus.active": "active",
   "planStatus.cooked": "cooked",
@@ -1208,7 +1209,10 @@ export const en = {
   "plans.loadFailed": "Couldn't load your plans.",
   "plans.retry": "Try again",
   "plans.inProgress": "In progress",
+  "plans.drafts": "Drafts",
   "plans.finished": "Finished",
+  // A draft card's meta line, before its length: "Draft · 7 days".
+  "plans.draft": "Draft",
   "plans.cardFrom": "From {date}",
   "plans.cardMade": "Made {date}",
   "plans.range": "{from} to {to}",
@@ -1230,6 +1234,8 @@ export const en = {
   "calendar.reschedulePlan": "Start of plan {id}",
   "calendar.plan": "Plan",
   "calendar.planNumbered": "Plan #{id}",
+  // A draft's chip says so to a screen reader too: its dashed border cannot.
+  "calendar.draftChip": "Draft: {meals}",
   "calendar.emptyMonth": "No scheduled plans in {month}. Give a plan a start date to see it here.",
   "calendar.loading": "Loading…",
   "calendar.scheduled": "Scheduled plans",

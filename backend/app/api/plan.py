@@ -7,7 +7,7 @@ from typing import Literal, cast
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import delete, func
+from sqlalchemy import ColumnElement, delete, func, or_
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
@@ -111,6 +111,7 @@ from app.services.plan_service import (
     clear_unconfirmed_plans,
     confirm_plan_fridge,
     derive_plan_status,
+    draft_calendar_meals,
     finish_plan_fridge,
     generate_plan_days,
     reopen_plan_fridge,
@@ -132,6 +133,17 @@ MeasurementSystem = Literal["none", "metric", "imperial"]
 Variability = Literal["traditional", "experimental"]
 
 
+def _visible_to(kitchen: Kitchen) -> ColumnElement[bool]:
+    """Which plans the list and the calendar show: every confirmed plan of the
+    household, and only the user's own drafts. A draft belongs to its creator,
+    the same owner clear_unconfirmed_plans sweeps, so a partner's never shows
+    (also not one made by unconfirming a plan the partner created)."""
+    return or_(
+        col(MealPlan.confirmed_at).is_not(None),
+        col(MealPlan.created_by_user_id) == kitchen.user_id,
+    )
+
+
 # GET /api/plan — List user's plans
 @router.get("", response_model=list[MealPlanSummary])
 async def list_plans(
@@ -144,7 +156,8 @@ async def list_plans(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> list[MealPlanSummary]:
-    """List the household's confirmed plans with cooking status (single query).
+    """List the household's confirmed plans, and the current user's own drafts,
+    with cooking status (single query).
 
     Newest first. limit/offset are optional and default to returning everything
     (backward-compatible); pass them to page as plan history grows.
@@ -162,7 +175,7 @@ async def list_plans(
         .outerjoin(MealEntry, MealEntry.meal_plan_id == MealPlan.id)  # type: ignore[arg-type]
         .where(
             col(MealPlan.household_id) == kitchen.household_id,
-            MealPlan.confirmed_at.is_not(None),  # type: ignore[union-attr]
+            _visible_to(kitchen),
             # Cook Now plans are auto-confirmed on creation but shouldn't
             # appear in the multi-day plan catalog — their UX contract (1-day,
             # 1-meal, already cooked) doesn't match the "open this plan" flow.
@@ -193,7 +206,12 @@ async def list_plans(
             meals_per_day=plan.meals_per_day,
             people_count=plan.people_count,
             start_date=plan.start_date,
-            status=derive_plan_status(total_meals, cooked_meals, plan.finished_at),
+            status=derive_plan_status(
+                total_meals,
+                cooked_meals,
+                plan.finished_at,
+                confirmed=plan.confirmed_at is not None,
+            ),
             total_meals=total_meals,
             cooked_meals=cooked_meals,
             finished_at=plan.finished_at,
@@ -218,9 +236,10 @@ async def plan_calendar(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> CalendarResponse:
-    """The household's confirmed, scheduled ('planned') plans whose date span
-    overlaps [from, to], each expanded into per-day cells (with meal names) the
-    frontend places on the grid. Bounded to a 92-day window."""
+    """The household's confirmed, scheduled ('planned') plans, and the current
+    user's own dated drafts, whose date span overlaps [from, to], each expanded
+    into per-day cells (with meal names) the frontend places on the grid.
+    Bounded to a 92-day window."""
     kitchen = Kitchen.of(current_user)
     if to_date < from_date:
         raise HTTPException(status_code=422, detail="`to` must be on or after `from`.")
@@ -245,7 +264,7 @@ async def plan_calendar(
         .outerjoin(MealEntry, col(MealEntry.meal_plan_id) == col(MealPlan.id))
         .where(
             col(MealPlan.household_id) == kitchen.household_id,
-            col(MealPlan.confirmed_at).is_not(None),
+            _visible_to(kitchen),
             col(MealPlan.kind) == "planned",
             col(MealPlan.start_date).is_not(None),
             col(MealPlan.start_date) >= lower_bound,
@@ -275,6 +294,11 @@ async def plan_calendar(
             ).append(
                 (entry.name, entry.leftover_of_day_index, entry.leftover_source_name)
             )
+    # A draft has no entries yet: its meals come from its stored plan. Only
+    # the user's own dated drafts reach here, so this parses a handful at most.
+    for plan, _t, _c in rows:
+        if plan.confirmed_at is None and plan.id is not None:
+            meals_by_plan[plan.id] = draft_calendar_meals(plan)
 
     plans: list[CalendarPlanEntry] = []
     for plan, total_meals, cooked_meals in rows:
@@ -317,7 +341,10 @@ async def plan_calendar(
                 plan_id=plan.id,
                 start_date=plan.start_date,
                 status=derive_plan_status(
-                    total_meals, cooked_meals, plan.finished_at
+                    total_meals,
+                    cooked_meals,
+                    plan.finished_at,
+                    confirmed=plan.confirmed_at is not None,
                 ),
                 days=cells,
             )

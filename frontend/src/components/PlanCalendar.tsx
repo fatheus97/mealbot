@@ -34,11 +34,12 @@ function shortDayLabel(iso: string, locale: Locale): string {
   });
 }
 
-const STATUSES: PlanStatus[] = ["planned", "active", "cooked", "finished"];
+const STATUSES: PlanStatus[] = ["draft", "planned", "active", "cooked", "finished"];
 
 // Each class named, never looked up by a computed key: the CSS Modules guard
 // checks every class a component reads exists, which needs a literal name.
 const STATUS_CLASS: Record<PlanStatus, string> = {
+  draft: styles.draft,
   planned: styles.planned,
   active: styles.active,
   cooked: styles.cooked,
@@ -80,8 +81,9 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
   const to = weeks[5][6];
 
   const { data: calendar, isLoading } = usePlanCalendar(userId, from, to);
-  // Shares the ['planList'] cache with PlanCatalog — the summary a click needs to
-  // open a plan comes from here (calendar plans are always confirmed → listed).
+  // Shares the ['planList'] cache with PlanCatalog: the summary a click needs to
+  // open a plan comes from here. Every calendar plan is listed too: the list
+  // holds the household's confirmed plans and your own drafts, as this does.
   const { data: planList } = usePlanList(userId);
   const rescheduleMutation = useReschedulePlan();
 
@@ -191,6 +193,14 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
                         c.meals
                           .map((m) => (m.is_leftover ? `${m.name} (${lowerFirst(leftoverTitle(m))})` : m.name))
                           .join(", ") || t("calendar.planNumbered", { id: c.plan_id })
+                      }
+                      // A draft's dashed border says "draft" to the eye only.
+                      aria-label={
+                        c.status === "draft"
+                          ? t("calendar.draftChip", {
+                              meals: c.meals.map((m) => m.name).join(", ") || t("calendar.plan"),
+                            })
+                          : undefined
                       }
                     >
                       {c.meals.length > 0 ? (

@@ -1111,6 +1111,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   // ─── Plan catalog ─────────────────────────────────────────────────────────
   "plans.title": "Moje jídelníčky",
+  "planStatus.draft": "návrh",
   "planStatus.planned": "naplánováno",
   "planStatus.active": "probíhá",
   "planStatus.cooked": "uvařeno",
@@ -1136,7 +1137,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "plans.loadFailed": "Jídelníčky se nepodařilo načíst.",
   "plans.retry": "Zkusit znovu",
   "plans.inProgress": "Probíhá",
+  "plans.drafts": "Návrh",
   "plans.finished": "Dokončené",
+  "plans.draft": "Návrh",
   "plans.cardFrom": "Od {date}",
   "plans.cardMade": "Vytvořeno {date}",
   "plans.range": "{from} až {to}",
@@ -1164,6 +1167,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "calendar.reschedulePlan": "Začátek jídelníčku {id}",
   "calendar.plan": "Jídelníček",
   "calendar.planNumbered": "Jídelníček č. {id}",
+  "calendar.draftChip": "Návrh: {meals}",
   // {month} arrives in the LOCATIVE from monthLabelIn ("srpnu 2026"), so this
   // reads "V srpnu 2026 …". It used to say "V měsíci {month}", which dodges the
   // declension by apposition — grammatical, but it reads like a form letter.

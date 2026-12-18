@@ -229,7 +229,8 @@ export interface MealHistoryItem {
   created_at: string;
 }
 
-export type PlanStatus = "planned" | "active" | "cooked" | "finished";
+// "draft": not confirmed yet. The list and the calendar show only your own.
+export type PlanStatus = "draft" | "planned" | "active" | "cooked" | "finished";
 
 export interface MealPlanSummary {
   id: number;
@@ -240,6 +241,7 @@ export interface MealPlanSummary {
   // Scheduled real-world date of Day 1 as "YYYY-MM-DD" (null = unscheduled).
   start_date: string | null;
   status: PlanStatus;
+  // Meal entries exist from confirm on: a draft reads 0 here.
   total_meals: number;
   cooked_meals: number;
   finished_at: string | null;

@@ -332,6 +332,70 @@ class TestDraftsArePerMember:
         )
         assert left == {theirs.id}
 
+    async def test_lists_show_my_drafts_never_the_partners(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        partner = _user("partner@example.com", household_id=test_user.household_id)
+        db_session.add(partner)
+        await db_session.flush()
+        assert test_user.household_id is not None and partner.id is not None
+        # Confirmed plans stay the household's, whoever made them.
+        partners_plan, _ = await _seed_kitchen(db_session, partner)
+
+        def draft(creator: int | None) -> MealPlan:
+            assert test_user.household_id is not None
+            return MealPlan(
+                household_id=test_user.household_id,
+                created_by_user_id=creator,
+                days=1,
+                meals_per_day=1,
+                people_count=1,
+                start_date=date.today(),
+                request_json="{}",
+                response_json="{}",
+            )
+
+        mine, theirs, orphan = draft(test_user.id), draft(partner.id), draft(None)
+        db_session.add_all([mine, theirs, orphan])
+        await db_session.flush()
+
+        listed = {(p["id"], p["status"]) for p in (await client.get("/api/plan")).json()}
+        assert listed == {(mine.id, "draft"), (partners_plan, "planned")}
+        today = date.today().isoformat()
+        cal = await client.get(f"/api/plan/calendar?from={today}&to={today}")
+        on_calendar = {(p["plan_id"], p["status"]) for p in cal.json()["plans"]}
+        assert on_calendar == {(mine.id, "draft"), (partners_plan, "planned")}
+
+    async def test_unconfirming_the_partners_plan_leaves_the_partners_draft(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        # Edge case, by design: a draft belongs to the plan's CREATOR, not to
+        # whoever unconfirmed it. Unconfirming a partner's plan takes it off my
+        # list; it waits on the partner's list as their draft.
+        partner = _user("partner@example.com", household_id=test_user.household_id)
+        db_session.add(partner)
+        await db_session.flush()
+        assert test_user.household_id is not None and partner.id is not None
+        plan = MealPlan(
+            household_id=test_user.household_id,
+            created_by_user_id=partner.id,
+            days=1,
+            meals_per_day=1,
+            people_count=1,
+            request_json="{}",
+            response_json='{"plan_id": null, "days": [], "shopping_list": []}',
+            confirmed_at=datetime.now(UTC),
+        )
+        db_session.add(plan)
+        await db_session.flush()
+        assert [p["id"] for p in (await client.get("/api/plan")).json()] == [plan.id]
+
+        assert (await client.post(f"/api/plan/{plan.id}/unconfirm")).status_code == 200
+
+        assert (await client.get("/api/plan")).json() == []
+        await db_session.refresh(plan)
+        assert plan.confirmed_at is None and plan.created_by_user_id == partner.id
+
 
 def test_only_kitchen_of_makes_a_household_id() -> None:
     """A household id comes from the authenticated user, never from a request

@@ -426,9 +426,12 @@ describe("PlanCalendar", () => {
     render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
     const legend = screen.getByRole("list", { name: "Stav jídelníčku" });
     const items = within(legend).getAllByRole("listitem");
-    expect(items).toHaveLength(4);
-    expect(items[0].querySelector(`.${styles.planned}`)).not.toBeNull();
-    expect(items[3].querySelector(`.${styles.finished}`)).not.toBeNull();
+    // Five since drafts joined the calendar (B1), the draft first.
+    expect(items).toHaveLength(5);
+    expect(items[0].querySelector(`.${styles.draft}`)).not.toBeNull();
+    expect(items[0]).toHaveTextContent("návrh");
+    expect(items[1].querySelector(`.${styles.planned}`)).not.toBeNull();
+    expect(items[4].querySelector(`.${styles.finished}`)).not.toBeNull();
     await screen.findAllByText(/Chicken Curry/);
   });
 
@@ -446,7 +449,8 @@ describe("PlanCalendar", () => {
     expect(tag).toHaveClass(styles.planned);
     // jsdom applies no cascade, so the order is checked in the sheet: a base
     // rule after the status looks wins the tie and erases their borders.
-    const firstLook = sheet.indexOf(".planned {");
+    const firstLook = sheet.indexOf(".draft {");
+    expect(firstLook).toBeLessThan(sheet.indexOf(".planned {"));
     for (const base of [".swatch {", ".chip {", ".status {"]) {
       expect(sheet.indexOf(base), base).toBeGreaterThan(-1);
       // lastIndexOf: a second copy further down would win the tie too.
@@ -454,6 +458,47 @@ describe("PlanCalendar", () => {
     }
     // Finished is a dashed edge you can see (board: 1px dashed fgMuted).
     expect(moduleRule(".finished")).toMatch(/border-color: var\(--fg-muted\);[\s\S]*border-style: dashed;/);
+  });
+
+  it("draws your draft's chip dashed, and names it a draft to a screen reader, which the border cannot", async () => {
+    loginUser();
+    routeDefault({ plans: [{ ...CALENDAR.plans[0], status: "draft" }] });
+    const user = userEvent.setup();
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    await screen.findByText(/Chicken Curry/);
+    await user.click(screen.getByRole("button", { name: /next month/i }));
+
+    const chip = await screen.findByRole("button", { name: "Draft: Chicken Curry" });
+    expect(chip).toHaveClass(styles.chip, styles.draft);
+    expect(screen.getByRole("button", { name: "Draft: Tomato Soup, Leftovers: Tomato Soup" })).toHaveClass(styles.draft);
+    // The plan card below says it in words, in the same look.
+    expect(screen.getByText("draft", { selector: `.${styles.status}` })).toHaveClass(styles.draft);
+    // Board: transparent, 1px dashed fgMuted (jsdom applies no CSS: read the sheet).
+    expect(moduleRule(".draft")).toMatch(
+      /border-color: var\(--fg-muted\);\s+border-style: dashed;\s+background: transparent;\s+color: var\(--fg\);/,
+    );
+  });
+
+  it("names a plan's chip by its meals only: the label is for drafts", async () => {
+    loginUser();
+    routeDefault();
+    const user = userEvent.setup();
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    await screen.findByText(/Chicken Curry/);
+    await user.click(screen.getByRole("button", { name: /next month/i }));
+    const chip = (await screen.findAllByRole("button", { name: /Chicken Curry/ }))[0];
+    expect(chip).not.toHaveAttribute("aria-label");
+  });
+
+  it("names a draft's chip in Czech", async () => {
+    loginUser();
+    routeDefault({ plans: [{ ...CALENDAR.plans[0], status: "draft" }] });
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    const user = userEvent.setup();
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    await screen.findByText(/Chicken Curry/);
+    await user.click(screen.getByRole("button", { name: /další měsíc/i }));
+    expect(await screen.findByRole("button", { name: "Návrh: Chicken Curry" })).toHaveClass(styles.draft);
   });
 
   it("keeps the start field at 44px and names it in Czech", async () => {

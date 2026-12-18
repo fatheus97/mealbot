@@ -14,9 +14,10 @@ const SHOWN = 5;
 
 /**
  * Desktop: the plans in the sidebar (boards Ux-D-*), each one click from
- * Today. In progress before finished, newest first within each (the list
- * comes newest first). The plan Today shows is marked. The plan menus
- * (repeat, date, delete) stay on the Plans screen, which "All plans" opens.
+ * Today. In progress, then your drafts to approve, then finished, newest
+ * first within each (the list comes newest first). The plan Today shows is
+ * marked, a draft too. The plan menus (repeat, date, delete) stay on the
+ * Plans screen, which "All plans" opens.
  */
 export function SidebarPlans({ onOpenPlan, shownPlanId }: { onOpenPlan: OnOpenPlan; shownPlanId: number | null }) {
   const { t } = useI18n();
@@ -29,7 +30,8 @@ export function SidebarPlans({ onOpenPlan, shownPlanId }: { onOpenPlan: OnOpenPl
   const { open, openingId, error } = useOpenPlan(onOpenPlan);
   const currentId = isActive("today", view) ? shownPlanId : null;
   const listed = [
-    ...plans.filter((p) => p.status !== "finished"),
+    ...plans.filter((p) => p.status !== "finished" && p.status !== "draft"),
+    ...plans.filter((p) => p.status === "draft"),
     ...plans.filter((p) => p.status === "finished"),
   ].slice(0, SHOWN);
 
@@ -54,12 +56,14 @@ export function SidebarPlans({ onOpenPlan, shownPlanId }: { onOpenPlan: OnOpenPl
                   className={current ? `${styles.row} ${styles.current}` : styles.row}
                 >
                   <span className={styles.title}>{names.title(plan)}</span>
-                  <span className={styles.meta}>
+                  <span className={plan.status === "draft" ? `${styles.meta} ${styles.draftMeta}` : styles.meta}>
                     {opening
                       ? t("plans.opening")
-                      : plan.status === "finished"
-                        ? t("nav.planFinished")
-                        : t("nav.planInProgress", { cooked: plan.cooked_meals, total: plan.total_meals })}
+                      : plan.status === "draft"
+                        ? t("draft.toApprove")
+                        : plan.status === "finished"
+                          ? t("nav.planFinished")
+                          : t("nav.planInProgress", { cooked: plan.cooked_meals, total: plan.total_meals })}
                   </span>
                 </button>
               </li>
