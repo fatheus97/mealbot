@@ -476,6 +476,62 @@ export function useMealEntries(planId: number | null) {
   });
 }
 
+// Saved shopping ticks (B3): the names of the plan's ticked lines, as its list
+// names them. Shared like the fridge, so a partner's ticks show on focus.
+export const shoppingTicksKey = (planId: number) => ['shoppingTicks', planId] as const;
+interface ShoppingTicks { ticked: string[] }
+
+export function useShoppingTicks(planId: number) {
+  return useQuery({
+    queryKey: shoppingTicksKey(planId),
+    queryFn: async (): Promise<ShoppingTicks> => {
+      const res = await authFetch(`/plan/${planId}/shopping-ticks`);
+      if (!res.ok) throw new Error(`Shopping ticks fetch failed: ${res.status}`);
+      return res.json();
+    },
+    ...SHARED,
+  });
+}
+
+/** Ticks or unticks one line at once on screen, and puts it back if the save
+ *  fails. Sends the state wanted, never a toggle, so a retry cannot flip it. */
+export function useTickShoppingItem(planId: number) {
+  const queryClient = useQueryClient();
+  const key = shoppingTicksKey(planId);
+  const set = (name: string, ticked: boolean) =>
+    queryClient.setQueryData<ShoppingTicks>(key, (old) => {
+      const rest = (old?.ticked ?? []).filter((n) => n !== name);
+      return { ticked: ticked ? [...rest, name] : rest };
+    });
+  return useMutation({
+    mutationKey: key,
+    mutationFn: async ({ name, ticked }: { name: string; ticked: boolean }): Promise<void> => {
+      const res = await authFetch(`/plan/${planId}/shopping-ticks`, {
+        method: 'PUT',
+        body: JSON.stringify({ name, ticked }),
+      });
+      if (!res.ok) throw new Error(`Shopping tick failed: ${res.status}`);
+    },
+    onMutate: async ({ name, ticked }) => {
+      // A read that left before this tick must not land after it and undo it.
+      await queryClient.cancelQueries({ queryKey: key });
+      const was = queryClient.getQueryData<ShoppingTicks>(key)?.ticked.includes(name) ?? false;
+      set(name, ticked);
+      return { was };
+    },
+    // Only this line goes back: a snapshot of the whole list would also undo
+    // ticks made while this one was in flight.
+    onError: (_err, { name }, context) => set(name, context?.was ?? false),
+    // The last tick in flight reads the truth back; an earlier one would
+    // overwrite the later ticks still on their way.
+    onSettled: () => {
+      if (queryClient.isMutating({ mutationKey: key }) === 1) {
+        void queryClient.invalidateQueries({ queryKey: key });
+      }
+    },
+  });
+}
+
 export function useDeletePlan() {
   const queryClient = useQueryClient();
 
@@ -822,6 +878,9 @@ export function useRegeneratePlan() {
       // invalidated query keeps showing the OLD figures on them until the
       // refetch lands. Not awaited, so the new plan appears without waiting.
       void queryClient.resetQueries({ queryKey: planNutritionKey(variables.planId) });
+      // The server dropped the ticks of lines the new list lacks, and a kept
+      // line can be named differently now ("Eggs" without the fridge's casing).
+      void queryClient.invalidateQueries({ queryKey: shoppingTicksKey(variables.planId) });
     },
   });
 }

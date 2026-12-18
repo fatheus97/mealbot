@@ -80,7 +80,7 @@ interface MealPlannerProps {
    * Which part this screen shows (docs/visual-remake-build.md, step 3). ONE
    * instance serves New ("all": the forms with the result under them, as
    * before), Today ("plan": the open plan) and Shopping ("shopping": its
-   * list), so a running generation, ticks and form input survive moving
+   * list), so a running generation and form input survive moving
    * between them; two instances would also fight over the persisted form store.
    */
   show?: "all" | "plan" | "shopping";
@@ -199,11 +199,6 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   const [customizeDays, setCustomizeDays] = useState(false);
   const [dayLayouts, setDayLayouts] = useState<MealType[][]>([]);
   const [expandedDays, setExpandedDays] = useState<Set<number>>(new Set([0]));
-
-  // Shopping-list ticks: never saved, index-keyed, reset whenever a new list
-  // replaces the old. Here rather than in ShoppingList, so they survive the
-  // Today and Shopping tabs unmounting it.
-  const [checkedItems, setCheckedItems] = useState<Set<number>>(new Set());
 
   const planId = currentPlan?.plan_id ?? null;
   // A draft too: the sidebar lists your drafts, and opening the one held here
@@ -341,7 +336,6 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
 
     setCurrentPlan(null);
     setFrozenMeals(new Set());
-    setCheckedItems(new Set());
     // An editor left open on the old plan would hold the new draft's Confirm
     // and Regenerate with nothing on screen to close it.
     setEditingMeal(null);
@@ -371,22 +365,9 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
           setCurrentPlan(data);
           setAllergenWarnings([]);
           setEditUnchecked(false);
-          // A regenerated plan is a new shopping list, so drop stale ticks —
-          // an index must never point at a different item than the user
-          // checked off.
-          setCheckedItems(new Set());
         },
       },
     );
-  };
-
-  const toggleShoppingItem = (i: number) => {
-    setCheckedItems((prev) => {
-      const next = new Set(prev);
-      if (next.has(i)) next.delete(i);
-      else next.add(i);
-      return next;
-    });
   };
 
   const handleConfirm = () => {
@@ -759,12 +740,11 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   const nothingToShow = show === "plan" ? !currentPlan : show === "shopping" && !currentPlan?.shopping_list.length;
   const shoppingList = currentPlan && currentPlan.shopping_list.length > 0 ? (
     <ShoppingList
+      planId={currentPlan.plan_id}
       items={currentPlan.shopping_list}
       // A draft's dates are the form's until Confirm saves them,
       // as in PlanDraft.
       startDate={isConfirmed ? currentPlan.start_date : startDate || null}
-      checked={checkedItems}
-      onToggle={toggleShoppingItem}
     />
   ) : null;
 

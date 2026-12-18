@@ -696,11 +696,11 @@ export const en = {
   "planner.share": "Share",
   "planner.shareLabel": "Share shopping list",
   "shopping.inBasket": "{done} of {total} in the basket",
-  "shopping.ticksNotSaved": "Ticks aren't saved.",
+  "shopping.tickFailed": "Couldn't save that tick. Check your connection and try again.",
   "shopping.pantryLeftOff": "Pantry staples saved when this list was made are left off.",
   "planner.shoppingListHintLabel": "About the shopping list",
   "planner.shoppingListHint":
-    "Worked out when the plan was generated, minus what your fridge held then that wasn't past its date, and your pantry staples. Later edits don't update it, and ticks aren't saved.",
+    "Worked out when the plan was generated, minus what your fridge held then that wasn't past its date, and your pantry staples. Later edits don't update it. Ticks are saved with the plan, so everyone who can open it sees them, on every device.",
 
   "chips.remove": "Remove {chip}",
   "chips.count": "{count} of {max}",

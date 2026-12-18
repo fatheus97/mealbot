@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useI18n } from "../i18n";
 import { useShowPieces } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { useShoppingTicks, useTickShoppingItem } from "../hooks/useServerState";
 import { formatAmount } from "../utils/pieces";
 import { formatISODate } from "../utils/planDates";
 import type { IngredientAmount } from "../types";
@@ -19,20 +20,21 @@ function listToText(items: IngredientAmount[], showPieces: boolean): string {
 }
 
 interface ShoppingListProps {
+  /** The plan the ticks are saved on (B3), so they outlive this screen. */
+  planId: number;
   items: IngredientAmount[];
   /** The plan's first day, for the line above the title. */
   startDate: string | null;
-  /** Ticked rows by index. Kept by the planner, so they survive a tab switch
-   *  and reset when a new list replaces this one. Never saved (B3). */
-  checked: ReadonlySet<number>;
-  onToggle: (index: number) => void;
 }
 
 /** A plan's shopping list: the Shopping screen, and under a draft on New. */
-export function ShoppingList({ items, startDate, checked, onToggle }: ShoppingListProps) {
+export function ShoppingList({ planId, items, startDate }: ShoppingListProps) {
   const { t, locale } = useI18n();
   const showPieces = useShowPieces();
   const isMobile = useIsMobile();
+  // By name: the server names ticked lines as this list does.
+  const ticked = new Set(useShoppingTicks(planId).data?.ticked);
+  const tick = useTickShoppingItem(planId);
   const [copied, setCopied] = useState(false);
   // Feature-detected, not gated on the phone: a desktop browser that can
   // share gets the button too, and Copy is always there.
@@ -57,7 +59,7 @@ export function ShoppingList({ items, startDate, checked, onToggle }: ShoppingLi
     void navigator.share({ title: t("planner.shoppingList"), text: listToText(items, showPieces) }).catch(() => undefined);
   };
 
-  const done = items.reduce((n, _, i) => n + (checked.has(i) ? 1 : 0), 0);
+  const done = items.filter((item) => ticked.has(item.name)).length;
 
   return (
     <section className={`${styles.screen}${isMobile ? ` ${styles.phone}` : ""}`}>
@@ -73,15 +75,20 @@ export function ShoppingList({ items, startDate, checked, onToggle }: ShoppingLi
       </div>
 
       <ul className={styles.list}>
-        {items.map((item, i) => {
+        {items.map((item) => {
           // A piece count is what you count into the trolley ("8 eggs"), so the
           // list shows it; the exact grams stay in the title, since the count
           // comes from a typical piece weight.
           const a = formatAmount(item.quantity_grams, item.canonical_name, showPieces);
           return (
-            <li key={i}>
+            <li key={item.name}>
               <label className={styles.row}>
-                <input type="checkbox" className={styles.box} checked={checked.has(i)} onChange={() => onToggle(i)} />
+                <input
+                  type="checkbox"
+                  className={styles.box}
+                  checked={ticked.has(item.name)}
+                  onChange={(e) => tick.mutate({ name: item.name, ticked: e.target.checked })}
+                />
                 {/* The label names the box: "Eggs 200g". The space keeps the
                     two apart there; flex layout drops it on screen. */}
                 <span className={styles.name}>{item.name}</span>{" "}
@@ -92,7 +99,8 @@ export function ShoppingList({ items, startDate, checked, onToggle }: ShoppingLi
         })}
       </ul>
 
-      <p className={styles.muted}>{t("shopping.ticksNotSaved")}</p>
+      {/* The box has already sprung back; this says why. */}
+      {tick.isError && <p role="alert" className={ui.alert}>{t("shopping.tickFailed")}</p>}
       <p role="note" className={styles.note}>{t("shopping.pantryLeftOff")}</p>
 
       <div className={styles.footer}>

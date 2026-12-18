@@ -637,11 +637,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.share": "Sdílet",
   "planner.shareLabel": "Sdílet nákupní seznam",
   "shopping.inBasket": "V košíku {done} z {total}",
-  "shopping.ticksNotSaved": "Odškrtnutí se neukládá.",
+  "shopping.tickFailed": "Odškrtnutí se nepodařilo uložit. Zkontrolujte připojení a zkuste to znovu.",
   "shopping.pantryLeftOff": "Zásoby spíže uložené při sestavení seznamu v něm nejsou.",
   "planner.shoppingListHintLabel": "O nákupním seznamu",
   "planner.shoppingListHint":
-    "Seznam se sestaví při vytvoření jídelníčku a nezahrnuje to, co tehdy bylo v lednici a nebylo po datu, ani zásoby spíže. Pozdější úpravy ho nezmění a odškrtnuté položky se neukládají.",
+    "Seznam se sestaví při vytvoření jídelníčku a nezahrnuje to, co tehdy bylo v lednici a nebylo po datu, ani zásoby spíže. Pozdější úpravy ho nezmění. Odškrtnuté položky se ukládají k jídelníčku, takže je na všech zařízeních uvidí každý, kdo jídelníček může otevřít.",
 
   "chips.remove": "Odebrat {chip}",
   "chips.count": "{count} z {max}",
