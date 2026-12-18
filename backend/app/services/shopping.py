@@ -2,8 +2,9 @@
 
 What the meals still to cook need and the kitchen lacks: the uncooked meals of
 every confirmed, unfinished plan of the household, from today on (a plan with
-no date: all of them). A draft is not in it (its own list shows while it is
-open), nor a finished plan or a past day. Worked out on every read, so a meal
+no date: all of them). A draft is not in it (while it is open, Nákup shows
+what confirming it would add: ``draft_shopping_list``), nor a finished plan or
+a past day. Worked out on every read, so a meal
 marked cooked leaves it, food added to the fridge comes off it, and a new plan
 adds to it at once.
 
@@ -110,10 +111,23 @@ def _held(entry: MealEntry, today: date) -> list[ConsumedBatch]:
     return [b for b in batches if b.expiration_date is None or b.expiration_date >= today]
 
 
-async def shared_shopping_list(
-    session: AsyncSession, household_id: HouseholdId, today: date
-) -> SharedList:
-    """The list as it stands. Reads only."""
+@dataclass(frozen=True)
+class _Planned:
+    """What the shared list is worked out from: the meals still to cook, the
+    food they took at confirm, and what each lacks (SharedList.meals)."""
+
+    meals: list[PlannedMeal]
+    held: list[StockItemDTO]
+    lacking: dict[str, dict[int, float]]
+
+
+def _without_spices(meal: PlannedMeal) -> PlannedMeal:
+    # compute_shopping_list_from_plan's spice rule, per plan: one list holds
+    # plans made under either setting.
+    return meal.model_copy(update={"ingredients": [i for i in meal.ingredients if not i.is_spice]})
+
+
+async def _planned(session: AsyncSession, household_id: HouseholdId, today: date) -> _Planned:
     rows = (
         await session.execute(
             select(MealEntry, col(MealPlan.request_json))
@@ -155,11 +169,7 @@ async def shared_shopping_list(
             logger.exception("Meal entry %s has unreadable meal_json; left off the list", entry.id)
             continue
         if not plan.include_spices:
-            # compute_shopping_list_from_plan's spice rule, per plan: one list
-            # holds plans made under either setting.
-            meal = meal.model_copy(
-                update={"ingredients": [i for i in meal.ingredients if not i.is_spice]}
-            )
+            meal = _without_spices(meal)
         meals.append(meal)
         batches = _held(entry, today)
         held.extend(
@@ -181,14 +191,66 @@ async def shared_shopping_list(
             # line, so it does not end a tick on it either.
             if grams > _EPSILON:
                 lacking.setdefault(key, {})[entry.id] = grams
+    return _Planned(meals=meals, held=held, lacking=lacking)
 
+
+async def _kitchen_stock(
+    session: AsyncSession, household_id: HouseholdId, today: date
+) -> tuple[list[StockItemDTO], frozenset[str]]:
+    """The fridge food a meal can count on today, and the staples."""
     fridge, _left_out = plannable_stock(await get_fridge_items(session, household_id), today)
+    return fridge, await load_staple_keys(session, household_id)
+
+
+async def shared_shopping_list(
+    session: AsyncSession, household_id: HouseholdId, today: date
+) -> SharedList:
+    """The list as it stands. Reads only."""
+    planned = await _planned(session, household_id, today)
+    fridge, staples = await _kitchen_stock(session, household_id, today)
     items = compute_shopping_list_from_plan(
-        [SingleDayResponse(meals=meals)],
-        fridge + held,
-        staples=await load_staple_keys(session, household_id),
+        [SingleDayResponse(meals=planned.meals)], fridge + planned.held, staples=staples
     )
-    return SharedList(items=items, meals=lacking)
+    return SharedList(items=items, meals=planned.lacking)
+
+
+async def draft_shopping_list(
+    session: AsyncSession,
+    household_id: HouseholdId,
+    today: date,
+    *,
+    plan_id: int,
+    request_json: str,
+    days: list[SingleDayResponse],
+) -> list[ShoppingListItem]:
+    """What confirming a draft would add to the shared list (B9): the list
+    worked out with the draft's meals in it, less the list without them. Fridge
+    food the confirmed plans need is not the draft's: confirm would take it,
+    and their need would come back on the list. Spices and stock-only as the
+    draft was made. Reads only."""
+    options = _options(plan_id, request_json)
+    if options.stock_only:
+        return []
+    meals = [meal for day in days for meal in day.meals]
+    if not options.include_spices:
+        meals = [_without_spices(meal) for meal in meals]
+    planned = await _planned(session, household_id, today)
+    fridge, staples = await _kitchen_stock(session, household_id, today)
+    stock = fridge + planned.held
+    without = {
+        shopping_item_key(i.name): i.quantity_grams
+        for i in compute_shopping_list_from_plan(
+            [SingleDayResponse(meals=planned.meals)], stock, staples=staples
+        )
+    }
+    added: list[ShoppingListItem] = []
+    for item in compute_shopping_list_from_plan(
+        [SingleDayResponse(meals=planned.meals + meals)], stock, staples=staples
+    ):
+        grams = item.quantity_grams - without.get(shopping_item_key(item.name), 0.0)
+        if grams > _EPSILON:
+            added.append(item.model_copy(update={"quantity_grams": grams}))
+    return added
 
 
 async def stored_ticks(session: AsyncSession, household_id: HouseholdId) -> dict[str, StoredTick]:

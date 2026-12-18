@@ -7,12 +7,6 @@
   gap: 14px;
 }
 
-/* Under a draft on New: clear of its Confirm row. On Shopping the draft
-   before it is hidden, and the list starts the screen. */
-:not([hidden]) + .screen {
-  margin-top: 24px;
-}
-
 /* The count drops under the title rather than off the edge (large text). */
 .head {
   display: flex;
@@ -36,6 +30,12 @@
   color: var(--fg);
 }
 
+/* Whose list: a draft's eyebrow is green, as the draft's own context line
+   ("Draft to approve") and its place in the plan list are. */
+.draft {
+  color: var(--primary-text);
+}
+
 .count {
   flex: 0 0 auto;
   margin: 0;
@@ -52,7 +52,6 @@
   border-top: 1px solid var(--line);
 }
 
-/* The whole row is the label, so the whole row ticks. */
 .row {
   display: flex;
   align-items: center;
@@ -61,6 +60,10 @@
   padding: 4px 0;
   border-bottom: 1px solid var(--line);
   color: var(--fg);
+}
+
+/* A row with a box is its label, so the whole row ticks. */
+label.row {
   cursor: pointer;
 }
 

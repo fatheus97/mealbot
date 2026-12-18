@@ -524,62 +524,6 @@ export function useMealEntries(planId: number | null) {
   });
 }
 
-// Saved shopping ticks (B3): the names of the plan's ticked lines, as its list
-// names them. Shared like the fridge, so a partner's ticks show on focus.
-export const shoppingTicksKey = (planId: number) => ['shoppingTicks', planId] as const;
-interface ShoppingTicks { ticked: string[] }
-
-export function useShoppingTicks(planId: number) {
-  return useQuery({
-    queryKey: shoppingTicksKey(planId),
-    queryFn: async (): Promise<ShoppingTicks> => {
-      const res = await authFetch(`/plan/${planId}/shopping-ticks`);
-      if (!res.ok) throw new Error(`Shopping ticks fetch failed: ${res.status}`);
-      return res.json();
-    },
-    ...SHARED,
-  });
-}
-
-/** Ticks or unticks one line at once on screen, and puts it back if the save
- *  fails. Sends the state wanted, never a toggle, so a retry cannot flip it. */
-export function useTickShoppingItem(planId: number) {
-  const queryClient = useQueryClient();
-  const key = shoppingTicksKey(planId);
-  const set = (name: string, ticked: boolean) =>
-    queryClient.setQueryData<ShoppingTicks>(key, (old) => {
-      const rest = (old?.ticked ?? []).filter((n) => n !== name);
-      return { ticked: ticked ? [...rest, name] : rest };
-    });
-  return useMutation({
-    mutationKey: key,
-    mutationFn: async ({ name, ticked }: { name: string; ticked: boolean }): Promise<void> => {
-      const res = await authFetch(`/plan/${planId}/shopping-ticks`, {
-        method: 'PUT',
-        body: JSON.stringify({ name, ticked }),
-      });
-      if (!res.ok) throw new Error(`Shopping tick failed: ${res.status}`);
-    },
-    onMutate: async ({ name, ticked }) => {
-      // A read that left before this tick must not land after it and undo it.
-      await queryClient.cancelQueries({ queryKey: key });
-      const was = queryClient.getQueryData<ShoppingTicks>(key)?.ticked.includes(name) ?? false;
-      set(name, ticked);
-      return { was };
-    },
-    // Only this line goes back: a snapshot of the whole list would also undo
-    // ticks made while this one was in flight.
-    onError: (_err, { name }, context) => set(name, context?.was ?? false),
-    // The last tick in flight reads the truth back; an earlier one would
-    // overwrite the later ticks still on their way.
-    onSettled: () => {
-      if (queryClient.isMutating({ mutationKey: key }) === 1) {
-        void queryClient.invalidateQueries({ queryKey: key });
-      }
-    },
-  });
-}
-
 // The household's one shopping list (Q86): what the meals still to cook need,
 // worked out by the server on every read, and its ticked lines. Shared like
 // the fridge. Every mutation that changes the meals, the fridge or the staples
@@ -596,8 +540,28 @@ export interface SharedTickResult extends SharedShopping { changed: string[] }
  *  keeps a tick only while the line needs no more than that. */
 export interface ShoppingLine { name: string; quantity_grams: number; ticked: boolean }
 
+// A draft's own list (B9): what confirming it would add to the household's
+// list, worked out by the server on every read. The writes that change the
+// shared list change it too, so refreshShopping refreshes both.
+export const draftShoppingKey = (planId: number) => ['draftShopping', planId] as const;
+
 function refreshShopping(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: sharedShoppingKey });
+  void queryClient.invalidateQueries({ queryKey: ['draftShopping'] });
+}
+
+/** Null asks for nothing: no draft is open. */
+export function useDraftShopping(planId: number | null, today: string) {
+  return useQuery({
+    queryKey: [...draftShoppingKey(planId ?? 0), today],
+    queryFn: async (): Promise<IngredientAmount[]> => {
+      const res = await authFetch(`/plan/${planId}/shopping?today=${today}`);
+      if (!res.ok) throw new Error(`Draft shopping list fetch failed: ${res.status}`);
+      return res.json();
+    },
+    enabled: planId !== null,
+    ...SHARED,
+  });
 }
 
 export function useSharedShopping(today: string) {
@@ -645,11 +609,13 @@ export function useTickSharedShopping(today: string) {
       set(lines);
       return { was: lines.map((l) => ({ ...l, ticked: ticked.has(l.name) })) };
     },
-    // Only these lines go back, as useTickShoppingItem does.
+    // Only these lines go back: a snapshot of the whole list would also undo
+    // ticks made while this save was in flight.
     onError: (_err, _lines, context) => {
       if (context) set(context.was);
     },
-    // The last save in flight reads the truth back (useTickShoppingItem).
+    // The last save in flight reads the truth back; an earlier one would
+    // overwrite the later ticks still on their way.
     onSettled: () => {
       if (queryClient.isMutating({ mutationKey: sharedShoppingKey }) === 1) refreshShopping(queryClient);
     },
@@ -1075,9 +1041,9 @@ export function useRegeneratePlan() {
       // invalidated query keeps showing the OLD figures on them until the
       // refetch lands. Not awaited, so the new plan appears without waiting.
       void queryClient.resetQueries({ queryKey: planNutritionKey(variables.planId) });
-      // The server dropped the ticks of lines the new list lacks, and a kept
-      // line can be named differently now ("Eggs" without the fridge's casing).
-      void queryClient.invalidateQueries({ queryKey: shoppingTicksKey(variables.planId) });
+      // The draft's list too, for the same reason: the old list under the
+      // new meals would read as theirs, and stay if the refetch failed.
+      void queryClient.resetQueries({ queryKey: draftShoppingKey(variables.planId) });
     },
   });
 }

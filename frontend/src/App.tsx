@@ -101,6 +101,8 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   // The panel's slots, set by RightPanel's refs; null while it is not there.
   const [fridgeSlot, setFridgeSlot] = useState<HTMLElement | null>(null);
   const [shoppingSlot, setShoppingSlot] = useState<HTMLElement | null>(null);
+  // The open draft's line count for the panel's Shopping tab (B9).
+  const [draftLines, setDraftLines] = useState<number | null>(null);
   // openedPlan and other component-local state in this subtree are scoped to a
   // single user session — see AuthRoot below for the userId-keyed remount that
   // discards them on logout/login transitions.
@@ -194,18 +196,11 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
           initialSummary={openedPlan?.summary}
           onExitPlan={() => setOpenedPlan(null)}
           onShownPlan={setShownPlanId}
+          onDraftShopping={setDraftLines}
           spot={spot}
           show={mainView === "today" || mainView === "recipe" ? "plan" : mainView === "shopping" ? "shopping" : "all"}
-          empty={
-            mainView === "shopping" ? (
-              <EmptyScreen text={t("nav.shoppingEmpty")} />
-            ) : firstRun ? (
-              <Welcome onShown={setWelcomeShown} />
-            ) : (
-              <EmptyScreen text={t("nav.todayEmpty")} />
-            )
-          }
-          panel={shoppingSlot && { node: shoppingSlot, empty: <EmptyScreen text={t("nav.shoppingEmpty")} /> }}
+          empty={firstRun ? <Welcome onShown={setWelcomeShown} /> : <EmptyScreen text={t("nav.todayEmpty")} />}
+          panel={shoppingSlot}
         />
       </div>
       <div hidden={!PLANS_VIEWS.includes(view)}>
@@ -290,6 +285,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
           inert={view === "fridgeItem"}
           fridgeSlot={setFridgeSlot}
           shoppingSlot={setShoppingSlot}
+          shoppingCount={draftLines}
         />
       )}
       {isMobile && !SUB_SCREENS.includes(view) && <TabBar view={view} />}

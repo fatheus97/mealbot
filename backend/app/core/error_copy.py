@@ -111,6 +111,7 @@ ErrorKey = Literal[
     "plan_data_unreadable",
     "plan_data_inconsistent",
     "shopping_tick_not_on_list",
+    "plan_shopping_confirmed",
     "plan_repeat_not_repeatable",
     "plan_repeat_health_data_removed",
     "plan_repeat_unsafe_for_eaters",  # $meal
@@ -302,6 +303,7 @@ _EN: Final[dict[str, str]] = {
     "plan_not_found": "Plan not found",
     "plan_data_unreadable": "Stored plan data could not be loaded.",
     "shopping_tick_not_on_list": "This item is no longer on the plan's shopping list. Reload the page.",
+    "plan_shopping_confirmed": "This plan is confirmed, so its shopping is on the shared list.",
     "plan_data_inconsistent": "Stored plan data is inconsistent; edit aborted.",
     "plan_repeat_not_repeatable": (
         "Only meal plans can be repeated, not a single Cook Now recipe."
@@ -576,6 +578,7 @@ _CS: Final[dict[str, str]] = {
     "plan_not_found": "Jídelníček nenalezen",
     "plan_data_unreadable": "Uložená data jídelníčku se nepodařilo načíst.",
     "shopping_tick_not_on_list": "Tato položka už v nákupním seznamu jídelníčku není. Načtěte stránku znovu.",
+    "plan_shopping_confirmed": "Tento jídelníček je potvrzený, jeho nákup je ve společném seznamu.",
     "plan_data_inconsistent": (
         "Uložená data jídelníčku nejsou konzistentní, úprava byla zrušena."
     ),

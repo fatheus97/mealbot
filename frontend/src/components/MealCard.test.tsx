@@ -214,7 +214,7 @@ describe("MealCard", () => {
       renderCard({ isEditing: true });
       await user.click(screen.getByRole("button", { name: "About editing ingredients" }));
       expect(screen.getByRole("tooltip")).toHaveTextContent(
-        /don't update the shopping list or what was already taken from your fridge/i,
+        /^Changes here update the draft's shopping list\./,
       );
       // The hint sits inside the <legend>, but must not join the group's name:
       // the fieldset is labelled by the legend text alone, open bubble or not.

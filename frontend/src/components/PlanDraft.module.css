@@ -8,15 +8,35 @@
   gap: 16px;
 }
 
+/* The heading, and beside it the Shopping button where there is no panel. */
 .header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.heading {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
 /* The context eyebrow ("Draft to approve") is green, as on the boards. */
-.header > .context {
+.heading > .context {
   color: var(--primary-text);
+}
+
+/* Board P-Result-Draft's compact outline button: 44px, 14px, the bag first. */
+.shopping {
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
 }
 
 .title {

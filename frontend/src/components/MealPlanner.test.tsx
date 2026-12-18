@@ -83,30 +83,33 @@ const okEmpty = () =>
     json: () => Promise.resolve({}),
   }) as unknown as Response;
 
-// The saved-ticks endpoint (B3) as the server keeps it, per plan: a PUT sets
-// one line, a GET reads them. Answers null for any other URL.
-function ticksRoute() {
-  const ticks = new Map<string, string[]>();
-  return (url: string, init?: RequestInit): Promise<Response> | null => {
-    if (!url.endsWith('/shopping-ticks')) return null;
-    if (init?.method === 'PUT') {
-      const { name, ticked } = JSON.parse(String(init.body)) as { name: string; ticked: boolean };
-      const rest = (ticks.get(url) ?? []).filter((n) => n !== name);
-      ticks.set(url, ticked ? [...rest, name] : rest);
-    }
+type Line = { name: string; quantity_grams: number };
+
+// A draft's own list (B9) as the server works it out on each read, per plan:
+// `lists` maps a plan id to its lines, and a test may change them between
+// reads. `asked` records the plan id of every read. Null for any other URL.
+function draftListRoute(lists: Record<number, Line[]> = {}) {
+  const asked: number[] = [];
+  const route = (url: string): Promise<Response> | null => {
+    const m = /^\/plan\/(\d+)\/shopping\?today=\d{4}-\d{2}-\d{2}$/.exec(url);
+    if (!m) return null;
+    asked.push(Number(m[1]));
     return Promise.resolve({
-      ok: true, status: 200, json: () => Promise.resolve({ ticked: ticks.get(url) ?? [] }),
+      ok: true, status: 200, json: () => Promise.resolve(lists[Number(m[1])] ?? []),
     } as unknown as Response);
   };
+  return { route, asked, lists };
 }
 
 // The household's one list (Q86) as the server answers it: what the read
 // returns, and a PUT ticking lines on it. Any other URL gets an empty list
 // (/config an empty object), as a plan with no meal entries yet.
-function sharedServer(items: { name: string; quantity_grams: number }[]) {
+function sharedServer(items: Line[], drafts = draftListRoute()) {
   let ticked: string[] = [];
   return (url: string, init?: RequestInit): Promise<Response> => {
     const path = url.split('?')[0];
+    const draft = drafts.route(url);
+    if (draft) return draft;
     if (path !== '/shopping' && path !== '/shopping/ticks') {
       return Promise.resolve({
         ok: true, status: 200, json: () => Promise.resolve(url === '/config' ? {} : []),
@@ -1444,13 +1447,10 @@ describe('MealPlanner', () => {
     expect(shown).toHaveBeenLastCalledWith(99);
   });
 
-  it('on a wide computer puts the shopping list in the right panel, not under the plan, on every screen', async () => {
+  it("on a wide computer puts a draft's own list in the right panel, never in the middle, on every screen", async () => {
     loginUser();
-    const ticks = ticksRoute();
-    mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) =>
-      ticks(url, init) ??
-      Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(url === '/config' ? {} : []) } as unknown as Response),
-    );
+    const drafts = draftListRoute({ 65: [{ name: 'Kohlrabi', quantity_grams: 200 }] });
+    mockedAuthFetch.mockImplementation(sharedServer([{ name: 'Chickpeas', quantity_grams: 100 }], drafts));
     const node = document.createElement('div');
     document.body.appendChild(node);
     const plan = {
@@ -1458,25 +1458,36 @@ describe('MealPlanner', () => {
       start_date: '2026-12-14',
       confirmed: false,
       days: [{ meals: [{ name: 'Egg Scramble', meal_type: 'breakfast', ingredients: [], steps: [] }] }],
-      shopping_list: [{ name: 'Eggs', quantity_grams: 200 }],
+      // Stored at generation, and no longer shown anywhere.
+      shopping_list: [{ name: 'Leeks', quantity_grams: 300 }],
     };
-    const panel = { node, empty: <p>NO LIST</p> };
-    const user = userEvent.setup();
-    const { container, rerender } = render(<MealPlanner initialPlan={plan} panel={panel} />, { wrapper: createWrapper() });
+    const lines = vi.fn();
+    const { container, rerender } = render(
+      <MealPlanner initialPlan={plan} panel={node} onDraftShopping={lines} />, { wrapper: createWrapper() },
+    );
     // New: the draft in the middle, its list in the panel only.
     expect(within(container).getByText('Egg Scramble')).toBeInTheDocument();
-    expect(within(container).queryByRole('checkbox', { name: /eggs/i })).toBeNull();
-    await user.click(within(node).getByRole('checkbox', { name: /eggs/i }));
+    expect(await within(node).findByText('Kohlrabi')).toBeInTheDocument();
+    expect(within(node).getByText('For the draft from Dec 14, 2026')).toBeInTheDocument();
+    expect(within(container).queryByText('Kohlrabi')).toBeNull();
+    expect(within(node).queryByText(/Leeks|Chickpeas/)).toBeNull();
+    // Its line count goes to the panel's tab.
+    await waitFor(() => expect(lines).toHaveBeenLastCalledWith(1));
 
-    // Today: the day in the middle; the panel keeps the list and its tick.
-    rerender(<MealPlanner initialPlan={plan} panel={panel} show="plan" />);
-    await waitFor(() => expect(within(node).getByRole('checkbox', { name: /eggs/i })).toBeChecked());
-    expect(within(node).queryByText('NO LIST')).toBeNull();
+    // Today: the panel keeps the list.
+    rerender(<MealPlanner initialPlan={plan} panel={node} show="plan" onDraftShopping={lines} />);
+    expect(within(node).getByText('Kohlrabi')).toBeInTheDocument();
+    // The review is in view, and needs no Shopping button with the list beside it.
+    expect(within(container).getByRole('button', { name: /confirm plan/i })).toBeVisible();
+    expect(within(container).queryByRole('button', { name: 'Shopping' })).toBeNull();
+    // One read between the list and the count.
+    expect(drafts.asked).toEqual([65]);
     node.remove();
   });
 
-  it('on a wide computer shows the panel its empty state only for a draft with no list', () => {
+  it('on a wide computer says in the panel when a draft needs nothing, and counts 0', async () => {
     loginUser();
+    mockedAuthFetch.mockImplementation(sharedServer([], draftListRoute({ 66: [] })));
     const node = document.createElement('div');
     document.body.appendChild(node);
     const plan = {
@@ -1486,9 +1497,31 @@ describe('MealPlanner', () => {
       days: [{ meals: [{ name: 'Egg Scramble', meal_type: 'breakfast', ingredients: [], steps: [] }] }],
       shopping_list: [],
     };
-    render(<MealPlanner initialPlan={plan} show="plan" panel={{ node, empty: <p>NO LIST</p> }} />, { wrapper: createWrapper() });
-    expect(within(node).getByText('NO LIST')).toBeInTheDocument();
+    const lines = vi.fn();
+    render(<MealPlanner initialPlan={plan} show="plan" panel={node} onDraftShopping={lines} />, { wrapper: createWrapper() });
+    expect(await within(node).findByText('This draft needs nothing from the shop.')).toBeInTheDocument();
+    await waitFor(() => expect(lines).toHaveBeenLastCalledWith(0));
     node.remove();
+  });
+
+  it('counts no draft lines without a panel: the phone has no tab to show them', async () => {
+    loginUser();
+    const drafts = draftListRoute({ 68: [{ name: 'Eggs', quantity_grams: 200 }] });
+    mockedAuthFetch.mockImplementation(sharedServer([], drafts));
+    const plan = {
+      plan_id: 68,
+      start_date: null,
+      confirmed: false,
+      days: [{ meals: [{ name: 'Egg Scramble', meal_type: 'breakfast', ingredients: [], steps: [] }] }],
+      shopping_list: [],
+    };
+    const lines = vi.fn();
+    render(<MealPlanner initialPlan={plan} show="plan" onDraftShopping={lines} />, { wrapper: createWrapper() });
+    expect(screen.getByText('Egg Scramble')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(lines).toHaveBeenLastCalledWith(null);
+    expect(lines).not.toHaveBeenCalledWith(1);
+    expect(drafts.asked).toEqual([]);
   });
 
   it('on a wide computer shows the household list in the panel, with or without a confirmed plan', async () => {
@@ -1504,14 +1537,17 @@ describe('MealPlanner', () => {
       days: [{ meals: [{ name: 'Egg Scramble', meal_type: 'breakfast', ingredients: [], steps: [] }] }],
       shopping_list: [{ name: 'Leeks', quantity_grams: 300 }],
     };
-    const panel = { node, empty: <p>NO LIST</p> };
-    const { rerender } = render(<MealPlanner initialPlan={plan} show="plan" panel={panel} />, { wrapper: createWrapper() });
+    const lines = vi.fn();
+    const { rerender } = render(
+      <MealPlanner initialPlan={plan} show="plan" panel={node} onDraftShopping={lines} />, { wrapper: createWrapper() },
+    );
     expect(await within(node).findByRole('checkbox', { name: /chickpeas/i })).toBeInTheDocument();
     expect(within(node).getByText('For all planned meals')).toBeInTheDocument();
     expect(within(node).queryByText(/Leeks/)).toBeNull();
-    expect(within(node).queryByText('NO LIST')).toBeNull();
+    // No draft: the tab keeps its plain name.
+    expect(lines).toHaveBeenLastCalledWith(null);
 
-    rerender(<MealPlanner show="all" panel={panel} />);
+    rerender(<MealPlanner show="all" panel={node} onDraftShopping={lines} />);
     expect(within(node).getByRole('checkbox', { name: /chickpeas/i })).toBeInTheDocument();
     node.remove();
   });
@@ -1822,79 +1858,84 @@ describe('MealPlanner', () => {
     expect(screen.getByText('Finished')).toBeInTheDocument();
   });
 
-  // --- Shopping list: copy / share / check-off (ticks saved per plan, B3) ---
+  // --- A draft's own shopping list (B9) ---
 
   const shoppingPlan = {
     plan_id: 123,
+    start_date: null,
     days: [
       { meals: [{ name: 'Omelette', meal_type: 'breakfast', ingredients: [], steps: [] }] },
     ],
-    shopping_list: [
-      { name: 'Eggs', quantity_grams: 200 },
-      { name: 'Milk', quantity_grams: 500 },
-    ],
+    // Stored at generation, and no longer shown anywhere.
+    shopping_list: [{ name: 'Stale', quantity_grams: 1 }],
   };
 
-  // Log in, generate a plan whose response carries a 2-item shopping list, and
-  // wait for the shopping list to render. Returns the userEvent instance. Each
-  // generate answers a new plan id (123, 124, ...), and the server keeps the
-  // ticks per plan, as the backend does.
-  async function renderWithShoppingList() {
+  // Log in, generate a draft on New, and open its list with the draft's
+  // Shopping button, as on a phone. Each generate answers a new plan id
+  // (123, 124, ...); the server works out each one's list from `lists`.
+  async function openDraftList() {
     loginUser();
+    usePreferencesStore.setState({ mode: 'plan_ahead' });
     let nextId = 123;
-    const ticks = ticksRoute();
+    const drafts = draftListRoute({
+      123: [{ name: 'Kohlrabi', quantity_grams: 200 }, { name: 'Bulgur', quantity_grams: 500 }],
+      124: [{ name: 'Quinoa', quantity_grams: 80 }],
+    });
+    const shared = sharedServer([{ name: 'Chickpeas', quantity_grams: 100 }], drafts);
     const ok = (body: unknown) =>
       Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
     mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) => {
-      if (url === '/config') return Promise.resolve(okEmpty());
-      const tick = ticks(url, init);
-      if (tick) return tick;
-      if (url.startsWith('/plan?')) return ok({ ...shoppingPlan, plan_id: nextId++ });
-      return ok(shoppingPlan);
+      if (url.startsWith('/plan?')) return ok({ ...shoppingPlan, plan_id: nextId++, confirmed: false });
+      const regenerate = /^\/plan\/(\d+)\/regenerate$/.exec(url);
+      if (regenerate) return ok({ ...shoppingPlan, plan_id: Number(regenerate[1]), confirmed: false });
+      if (url.endsWith('/confirm')) return Promise.resolve(okEmpty());
+      return shared(url, init);
     });
+    window.history.replaceState(null, '', '/app/new');
     const user = userEvent.setup();
-    render(<MealPlanner />, { wrapper: createWrapper() });
-    // Force Plan Ahead — zustand's persisted mode is cleared between tests but
-    // its default isn't guaranteed to be plan_ahead (mirrors the un-confirm test).
-    await user.click(screen.getByRole('tab', { name: /plan ahead/i }));
+    render(<AppPlanner />, { wrapper: createWrapper() });
     await user.click(screen.getByRole('button', { name: /generate plan/i }));
-    await screen.findByRole('heading', { name: 'Shopping' });
-    return user;
+    await screen.findByRole('button', { name: /confirm plan/i });
+    await user.click(screen.getByRole('button', { name: 'Shopping' }));
+    await screen.findByText('Kohlrabi');
+    return { user, drafts };
   }
 
+  it("opens a draft's own list from its Shopping button: what confirming it would add", async () => {
+    const { drafts } = await openDraftList();
+    expect(window.location.pathname).toBe('/app/shopping');
+    expect(drafts.asked).toEqual([123]);
+    expect(screen.getByText('Bulgur')).toBeVisible();
+    // Nothing of it is bought yet: no boxes, no basket.
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByText(/in the basket/)).not.toBeInTheDocument();
+    // Neither the list stored at generation nor the household's.
+    expect(screen.queryByText('Stale')).not.toBeInTheDocument();
+    expect(screen.queryByText('Chickpeas')).not.toBeInTheDocument();
+    // The list has the screen to itself.
+    expect(screen.getByText('Omelette')).not.toBeVisible();
+  });
+
   it('Copy writes the shopping list to the clipboard and confirms', async () => {
-    const user = await renderWithShoppingList();
+    const { user } = await openDraftList();
 
     // userEvent.setup() installs its OWN navigator.clipboard stub, so our spy
-    // must be defined AFTER render (inside renderWithShoppingList) to win.
+    // must be defined AFTER render (inside openDraftList) to win.
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
 
     const copyBtn = screen.getByRole('button', { name: /copy shopping list/i });
     expect(copyBtn).toHaveTextContent(/^Copy$/);
-
     await user.click(copyBtn);
-
     expect(writeText).toHaveBeenCalledTimes(1);
-    // Newline-joined "name — grams" lines, quantities rounded. Assert structure
-    // (not the exact dash glyph) so the test isn't brittle to punctuation.
-    const text = writeText.mock.calls[0][0] as string;
-    const lines = text.split('\n');
-    expect(lines).toHaveLength(2);
-    expect(lines[0]).toContain('Eggs');
-    expect(lines[0]).toContain('200g');
-    expect(lines[1]).toContain('Milk');
-    expect(lines[1]).toContain('500g');
-
+    expect(writeText.mock.calls[0][0]).toBe('Kohlrabi — 200g\nBulgur — 500g');
     // Label flips to the copied affordance once the clipboard promise resolves.
     await waitFor(() => expect(copyBtn).toHaveTextContent(/Copied/));
   });
 
   it('does not render Share when the Web Share API is unavailable', async () => {
     Reflect.deleteProperty(navigator, 'share');
-
-    await renderWithShoppingList();
-
+    await openDraftList();
     expect(screen.getByRole('button', { name: /copy shopping list/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /share shopping list/i })).not.toBeInTheDocument();
   });
@@ -1902,63 +1943,67 @@ describe('MealPlanner', () => {
   it('renders Share and invokes navigator.share when supported', async () => {
     const share = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'share', { configurable: true, value: share });
-
-    const user = await renderWithShoppingList();
+    const { user } = await openDraftList();
     await user.click(screen.getByRole('button', { name: /share shopping list/i }));
-
     expect(share).toHaveBeenCalledTimes(1);
-    const arg = share.mock.calls[0][0] as { title: string; text: string };
-    expect(arg.title).toBe('Shopping List');
-    expect(arg.text).toContain('Eggs');
-    expect(arg.text).toContain('Milk');
+    expect(share.mock.calls[0][0]).toEqual({ title: 'Shopping List', text: 'Kohlrabi — 200g\nBulgur — 500g' });
   });
 
-  it('ticks a shopping-list item and unticks it', async () => {
-    const user = await renderWithShoppingList();
-
-    const checkbox = screen.getByRole('checkbox', { name: /^eggs/i });
-    expect(checkbox).not.toBeChecked();
-    expect(screen.getByText('0 of 2 in the basket')).toBeInTheDocument();
-
-    await user.click(checkbox);
-    expect(checkbox).toBeChecked();
-    expect(screen.getByText('1 of 2 in the basket')).toBeInTheDocument();
-
-    await user.click(checkbox);
-    expect(checkbox).not.toBeChecked();
-  });
-
-  it("dates a draft's list by the form, as the draft above it is", async () => {
+  it("dates a draft's list by the form, as the draft is", async () => {
     // The server echoes the date the draft was generated with; until Confirm
     // saves a new one, the form's date is the draft's.
-    await renderWithShoppingList();
+    await openDraftList();
     const date = screen.getByLabelText('Start date');
     fireEvent.change(date, { target: { value: '2026-12-24' } });
-    expect(screen.getByText('Plan from Dec 24, 2026')).toBeInTheDocument();
+    expect(screen.getByText('For the draft from Dec 24, 2026')).toBeInTheDocument();
     fireEvent.change(date, { target: { value: '' } });
-    expect(screen.queryByText(/^Plan from/)).not.toBeInTheDocument();
+    expect(screen.getByText('For this draft')).toBeInTheDocument();
   });
 
-  it('shows a new plan with its own ticks, none yet', async () => {
-    const user = await renderWithShoppingList();
+  it("reads a regenerated draft's list again, never the old one under the new meals", async () => {
+    const { user, drafts } = await openDraftList();
+    act(() => navigate('new'));
+    // The new meals need other food: the server's answer changes with them.
+    drafts.lists[123] = [{ name: 'Tahini', quantity_grams: 30 }];
+    await user.click(screen.getByRole('button', { name: LOCK }));
+    await user.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
+    await waitFor(() => expect(mockedAuthFetch).toHaveBeenCalledWith('/plan/123/regenerate', expect.anything()));
 
-    await user.click(screen.getByRole('checkbox', { name: /^eggs/i }));
-    expect(screen.getByRole('checkbox', { name: /^eggs/i })).toBeChecked();
+    await user.click(await screen.findByRole('button', { name: 'Shopping' }));
+    // Within the list's 30 s freshness: only the reset makes it read again.
+    expect(await screen.findByText('Tahini')).toBeInTheDocument();
+    expect(screen.queryByText('Kohlrabi')).not.toBeInTheDocument();
+  });
 
-    // Ticks belong to the plan they were made on: the next plan's list starts
-    // empty, even with the same lines on it.
+  it("shows a new draft its own list", async () => {
+    const { user, drafts } = await openDraftList();
+    act(() => navigate('new'));
     await user.click(screen.getByRole('button', { name: 'New plan' }));
     await user.click(screen.getByRole('button', { name: /generate plan/i }));
-    await waitFor(() =>
-      expect(screen.getByRole('checkbox', { name: /^eggs/i })).not.toBeChecked(),
-    );
-    expect(mockedAuthFetch).toHaveBeenCalledWith('/plan/124/shopping-ticks');
+    await user.click(await screen.findByRole('button', { name: 'Shopping' }));
+    expect(await screen.findByText('Quinoa')).toBeInTheDocument();
+    expect(screen.queryByText('Kohlrabi')).not.toBeInTheDocument();
+    expect(drafts.asked).toEqual([123, 124]);
   });
 
-  it('explains when the shopping list was worked out, beside its heading', async () => {
-    const user = await renderWithShoppingList();
+  it("swaps the draft's list for the household's once it is confirmed", async () => {
+    const { user } = await openDraftList();
+    act(() => navigate('new'));
+    await user.click(screen.getByRole('button', { name: /confirm plan/i }));
+    await waitFor(() => expect(window.location.pathname).toBe('/app'));
+    // A confirmed plan's day has no Shopping button: the tab bar has one.
+    expect(screen.queryByRole('button', { name: 'Shopping' })).not.toBeInTheDocument();
+
+    act(() => navigate('shopping'));
+    expect(await screen.findByRole('checkbox', { name: /chickpeas/i })).toBeVisible();
+    expect(screen.getByText('For all planned meals')).toBeVisible();
+    expect(screen.queryByText('Kohlrabi')).not.toBeInTheDocument();
+  });
+
+  it("explains what a draft's list is, beside its heading", async () => {
+    const { user } = await openDraftList();
     await user.click(screen.getByRole('button', { name: 'About the shopping list' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent(/Ticks are saved with the plan/);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/What confirming this draft would add to the shared shopping list/);
     // The heading keeps its own text: the hint sits beside it, not inside it.
     expect(screen.getByRole('heading', { name: 'Shopping' })).toBeInTheDocument();
   });
@@ -2836,10 +2881,14 @@ describe('MealPlanner screens (the show prop)', () => {
     expect(screen.getByRole('tab', { name: /plan ahead/i, hidden: true })).not.toBeVisible();
   });
 
-  it('Shopping shows an open draft its own list, as before (B9 changes it)', () => {
+  it('Shopping shows an open draft what confirming it would add, not its stored list', async () => {
     loginUser();
+    mockedAuthFetch.mockImplementation(
+      sharedServer([{ name: 'Chickpeas', quantity_grams: 100 }], draftListRoute({ 81: [{ name: 'Butter', quantity_grams: 30 }] })),
+    );
     render(<MealPlanner initialPlan={{ ...plan, confirmed: false }} show="shopping" />, { wrapper: createWrapper() });
-    expect(screen.getByRole('checkbox', { name: /^leeks/i })).toBeVisible();
+    expect(await screen.findByText('Butter')).toBeVisible();
+    expect(screen.queryByText(/Leeks|Chickpeas/)).not.toBeInTheDocument();
     expect(screen.queryByText('For all planned meals')).not.toBeInTheDocument();
     expect(screen.getByText('Screen Soup')).not.toBeVisible();
   });
@@ -2871,13 +2920,16 @@ describe('MealPlanner screens (the show prop)', () => {
     expect(screen.queryByRole('checkbox', { name: /chickpeas/i })).not.toBeInTheDocument();
   });
 
-  it('Shopping with a draft that needs nothing shows what it was given', () => {
+  it('Shopping with a draft that needs nothing says so in its own list', async () => {
     loginUser();
+    mockedAuthFetch.mockImplementation(sharedServer([], draftListRoute({ 81: [] })));
     render(
-      <MealPlanner initialPlan={{ ...plan, confirmed: false, shopping_list: [] }} show="shopping" empty={<p>NO_LIST</p>} />,
+      <MealPlanner initialPlan={{ ...plan, confirmed: false }} show="shopping" empty={<p>NO_LIST</p>} />,
       { wrapper: createWrapper() },
     );
-    expect(screen.getByText('NO_LIST')).toBeVisible();
+    expect(await screen.findByText('This draft needs nothing from the shop.')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Shopping' })).toBeVisible();
+    expect(screen.queryByText('NO_LIST')).not.toBeInTheDocument();
   });
 
   it('Today shows the plan even while the planner is in Cook Now mode', () => {
@@ -2929,12 +2981,11 @@ describe('MealPlanner screens (the show prop)', () => {
 
   /** Generate answers a draft of `plan`; Confirm answers as `confirm` does. */
   const draftRoutes = (planId: number, confirm: () => Promise<Response> = () => Promise.resolve(okEmpty())) => {
-    const ticks = ticksRoute();
     const ok = (body: unknown) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
-    return (url: string, init?: RequestInit) => {
+    return (url: string) => {
       if (url.startsWith('/plan?')) return ok({ ...plan, plan_id: planId, confirmed: false });
       if (url.endsWith('/confirm')) return confirm();
-      return ticks(url, init) ?? ok(url === '/config' ? {} : []);
+      return ok(url === '/config' ? {} : []);
     };
   };
 

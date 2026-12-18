@@ -520,7 +520,7 @@ export const en = {
   "staples.hintIncludeSpices": "Include spices",
   "staples.matchHintLabel": "How staples are matched",
   "staples.matchHint":
-    "Only hides an ingredient whose name matches exactly (capital letters aside), and only on shopping lists made after you save.",
+    "Only hides an ingredient whose name matches exactly (capital letters aside).",
   "staples.loading": "Loading staples…",
   "staples.connecting": "Connecting to server…",
   "staples.placeholder": "Add a staple (e.g. olive oil)",
@@ -734,7 +734,12 @@ export const en = {
   "planner.shareLabel": "Share shopping list",
   "shopping.inBasket": "{done} of {total} in the basket",
   "shopping.tickFailed": "Couldn't save that tick. Check your connection and try again.",
-  "shopping.pantryLeftOff": "Pantry staples saved when this list was made are left off.",
+  // An open draft's own list (B9), on Shopping and in the right panel.
+  "shopping.forDraftFrom": "For the draft from {date}",
+  "shopping.forDraft": "For this draft",
+  "shopping.draftHint":
+    "What confirming this draft would add to the shared shopping list: what its meals need that your fridge and pantry staples don't cover. Fridge food your confirmed plans count on stays theirs. Nothing can be ticked here, since nothing is bought yet. Once you confirm, these items move to the shared list, where you can tick them.",
+  "shopping.draftNothingToBuy": "This draft needs nothing from the shop.",
   // The household's one list (Q86), on Shopping and in the right panel.
   "shopping.forAllPlanned": "For all planned meals",
   "shopping.sharedHint":
@@ -760,8 +765,6 @@ export const en = {
     "The amounts start as the shopping list has them. Change each to what you bought, say 500 g when the list asked for 100 g and the pack was bigger.",
   "shopping.toFridgeAdded": "Added to the fridge.",
   "planner.shoppingListHintLabel": "About the shopping list",
-  "planner.shoppingListHint":
-    "Worked out when the plan was generated, minus what your fridge held then that wasn't past its date, and your pantry staples. Later edits don't update it. Ticks are saved with the plan, so everyone who can open it sees them, on every device.",
 
   "chips.remove": "Remove {chip}",
   "chips.count": "{count} of {max}",
@@ -791,7 +794,7 @@ export const en = {
   // Plan view only. In Cook Now the edited recipe IS what gets debited.
   "meal.editIngredientsHintLabel": "About editing ingredients",
   "meal.editIngredientsHint":
-    "Changes here don't update the shopping list or what was already taken from your fridge. Items marked as spice are never taken from the fridge.",
+    "Changes here update the draft's shopping list. Items marked as spice are never taken from the fridge.",
   // A confirmed plan's meals feed the household's live list (Q86), and an
   // uncooked one's food follows its recipe (plan_service.rehold_edited_meal).
   "meal.editIngredientsHintConfirmed":
@@ -1357,6 +1360,7 @@ export const en = {
   "nav.newMeal": "New meal",
   "nav.fridge": "Fridge",
   "nav.shopping": "Shopping",
+  "nav.shoppingCount": "Shopping · {count}",
   "nav.panel": "Fridge and shopping",
   "nav.skipToScreen": "Skip to main content",
   "nav.skipToPanel": "Skip to fridge and shopping",
@@ -1393,7 +1397,6 @@ export const en = {
   "draft.openEditing": "Open {meal}",
   // Only a draft open with nothing to buy: otherwise Shopping shows the
   // household's list, which has its own empty line.
-  "nav.shoppingEmpty": "This draft needs nothing from the shop.",
 
   // ─── Cookbook ─────────────────────────────────────────────────────────────
   "cookbook.title": "Cookbook",

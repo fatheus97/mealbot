@@ -468,7 +468,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "staples.hintIncludeSpices": "Zahrnout koření",
   "staples.matchHintLabel": "Jak se zásoby spíže porovnávají",
   "staples.matchHint":
-    "Položka ze zásob skryje jen surovinu s přesně stejným názvem (na velikosti písmen nezáleží), a to jen v nákupních seznamech vytvořených po uložení.",
+    "Položka ze zásob skryje jen surovinu s\u00a0přesně stejným názvem (na velikosti písmen nezáleží).",
   "staples.loading": "Načítání zásob…",
   "staples.connecting": "Připojování k serveru…",
   "staples.placeholder": "Přidat položku (např. olivový olej)",
@@ -667,7 +667,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.shareLabel": "Sdílet nákupní seznam",
   "shopping.inBasket": "V košíku {done} z {total}",
   "shopping.tickFailed": "Odškrtnutí se nepodařilo uložit. Zkontrolujte připojení a zkuste to znovu.",
-  "shopping.pantryLeftOff": "Zásoby spíže uložené při sestavení seznamu v něm nejsou.",
+  "shopping.forDraftFrom": "K\u00a0návrhu od {date}",
+  "shopping.forDraft": "K\u00a0tomuto návrhu",
+  "shopping.draftHint":
+    "Co by potvrzení tohoto návrhu přidalo do společného nákupního seznamu: co jeho jídla potřebují a\u00a0nepokryje to lednice ani zásoby spíže. Potraviny v\u00a0lednici, se kterými počítají potvrzené jídelníčky, zůstávají jim. Odškrtávat tu nic nejde, protože se zatím nenakupuje. Po potvrzení se tyto položky přesunou do společného seznamu a\u00a0tam je můžete odškrtávat.",
+  "shopping.draftNothingToBuy": "K\u00a0tomuto návrhu není potřeba nic nakupovat.",
   "shopping.forAllPlanned": "Ke všem naplánovaným jídlům",
   "shopping.sharedHint":
     "Seznam sčítá, co ještě potřebují neuvařená jídla ze všech potvrzených jídelníčků od dneška dál, a odečítá, co na ně máte v lednici, i zásoby spíže. Uvařené jídlo ze seznamu zmizí. Odškrtnutí vidí celá domácnost. Pokud nový jídelníček potřebuje odškrtnuté položky víc, odškrtnutí se zruší.",
@@ -691,8 +695,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Množství se přebírají z nákupního seznamu. Upravte je podle toho, co jste koupili, třeba na 500 g, když seznam chtěl 100 g a balení bylo větší.",
   "shopping.toFridgeAdded": "Přidáno do lednice.",
   "planner.shoppingListHintLabel": "O nákupním seznamu",
-  "planner.shoppingListHint":
-    "Seznam se sestaví při vytvoření jídelníčku a nezahrnuje to, co tehdy bylo v lednici a nebylo po datu, ani zásoby spíže. Pozdější úpravy ho nezmění. Odškrtnuté položky se ukládají k jídelníčku, takže je na všech zařízeních uvidí každý, kdo jídelníček může otevřít.",
 
   "chips.remove": "Odebrat {chip}",
   "chips.count": "{count} z {max}",
@@ -718,7 +720,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "meal.editTitle": "Upravit tento recept",
   "meal.editIngredientsHintLabel": "O úpravách surovin",
   "meal.editIngredientsHint":
-    "Úpravy zde nezmění nákupní seznam ani to, co už bylo z lednice odečteno. Položky označené jako koření se z lednice nikdy neodečítají.",
+    "Úpravy zde se promítnou do nákupního seznamu návrhu. Položky označené jako koření se z\u00a0lednice nikdy neodečítají.",
   "meal.editIngredientsHintConfirmed":
     "Úpravy zde se promítnou do nákupního seznamu. Dokud jídlo není uvařené, uložení vrátí do lednice, co už jídlo nepotřebuje, a odečte z ní, co jste přidali, pokud to v lednici je. Položky označené jako koření se z lednice nikdy neodečítají.",
   "meal.startCooking": "Začít vařit",
@@ -1267,6 +1269,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nav.newMeal": "Nové jídlo",
   "nav.fridge": "Lednice",
   "nav.shopping": "Nákup",
+  "nav.shoppingCount": "Nákup · {count}",
   "nav.panel": "Lednice a nákup",
   "nav.skipToScreen": "Přeskočit na hlavní obsah",
   "nav.skipToPanel": "Přeskočit na lednici a nákup",
@@ -1305,7 +1308,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "draft.back": "Zpět na návrh",
   "draft.editing": "Upravuje se",
   "draft.openEditing": "Otevřít recept {meal}",
-  "nav.shoppingEmpty": "K tomuto návrhu není potřeba nic nakupovat.",
 
   // ─── Cookbook ─────────────────────────────────────────────────────────────
   "cookbook.title": "Kuchařka",

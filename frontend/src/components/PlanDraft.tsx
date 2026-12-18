@@ -32,6 +32,18 @@ interface PlanDraftProps {
   /** The review's heading, which takes the focus when a draft just made
    *  replaces the form (useWaitScreen). */
   titleRef?: Ref<HTMLHeadingElement>;
+  /** Opens the draft's shopping list (B9). Left out where the right panel
+   *  shows it beside the review. */
+  onShopping?: () => void;
+}
+
+// The bag of board P-Result-Draft's "Nákup" button.
+function BagIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 9h16l-1.6 9.2a2 2 0 0 1-2 1.8H7.6a2 2 0 0 1-2-1.8zM8.5 9l3.5-5 3.5 5" />
+    </svg>
+  );
 }
 
 function LockIcon({ open }: { open: boolean }) {
@@ -50,7 +62,7 @@ function LockIcon({ open }: { open: boolean }) {
  * be edited, so Back returns to the review.
  */
 export function PlanDraft({
-  plan, startDate, locked, onToggleLock, onRegenerate, regenerating, onConfirm, confirming, editing, spot = null, renderMeal, dayExtra, titleRef,
+  plan, startDate, locked, onToggleLock, onRegenerate, regenerating, onConfirm, confirming, editing, spot = null, renderMeal, dayExtra, titleRef, onShopping,
 }: PlanDraftProps) {
   const { t, tn, locale } = useI18n();
   const mealTypeLabel = useMealTypeLabel();
@@ -311,12 +323,20 @@ export function PlanDraft({
       <div ref={reviewRef} hidden={onRecipe}>
         <div className={styles.review}>
           <header className={styles.header}>
-            <p className={`${ui.eyebrow} ${styles.context}`}>
-              {`${t("draft.toApprove")} · ${tn("draft.days", plan.days.length)} · ${tn("draft.meals", mealCount)}`}
-            </p>
-            <h2 ref={titleRef} tabIndex={-1} className={styles.title}>
-              {startParts ? t("draft.from", { date: startParts.date }) : t("draft.title")}
-            </h2>
+            <div className={styles.heading}>
+              <p className={`${ui.eyebrow} ${styles.context}`}>
+                {`${t("draft.toApprove")} · ${tn("draft.days", plan.days.length)} · ${tn("draft.meals", mealCount)}`}
+              </p>
+              <h2 ref={titleRef} tabIndex={-1} className={styles.title}>
+                {startParts ? t("draft.from", { date: startParts.date }) : t("draft.title")}
+              </h2>
+            </div>
+            {onShopping && (
+              <button type="button" onClick={onShopping} className={`${ui.secondary} ${styles.shopping}`}>
+                <BagIcon />
+                {t("nav.shopping")}
+              </button>
+            )}
           </header>
           {isMobile ? (
             <>
