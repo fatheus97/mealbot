@@ -335,6 +335,7 @@ async def plan_calendar(
             ).append(
                 CalendarMealRow(
                     name=entry.name,
+                    meal_index=entry.meal_index,
                     meal_type=entry.meal_type,
                     cooked=entry.cooked_at is not None,
                     leftover_of_day=entry.leftover_of_day_index,
@@ -359,16 +360,19 @@ async def plan_calendar(
         by_day = meals_by_plan.get(plan.id, {})
 
         def _to_calendar_meal(raw: CalendarMealRow, start: date) -> CalendarMeal:
-            meal = CalendarMeal(name=raw.name, meal_type=raw.meal_type, cooked=raw.cooked)
-            if raw.leftover_of_day is None:
-                return meal
             # leftover_of_day is 1-based (MealEntry convention), so day N sits
             # on start_date + (N - 1). Resolve here: the source day can fall
             # outside the requested window, so the client can't work it out.
-            meal.is_leftover = True
-            meal.source_date = start + timedelta(days=raw.leftover_of_day - 1)
-            meal.source_name = raw.leftover_source_name
-            return meal
+            src = raw.leftover_of_day
+            return CalendarMeal(
+                name=raw.name,
+                meal_index=raw.meal_index,
+                meal_type=raw.meal_type,
+                cooked=raw.cooked,
+                is_leftover=src is not None,
+                source_date=None if src is None else start + timedelta(days=src - 1),
+                source_name=None if src is None else raw.leftover_source_name,
+            )
 
         cells = [
             CalendarDay(

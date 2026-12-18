@@ -172,6 +172,7 @@ class CalendarMealRow(NamedTuple):
     stored plan: the same shape for both, so the endpoint builds one way."""
 
     name: str
+    meal_index: int  # 1-based place in the day, as on MealEntry
     meal_type: str
     cooked: bool
     leftover_of_day: int | None  # 1-based, as on MealEntry
@@ -195,12 +196,13 @@ def draft_calendar_meals(plan: MealPlan) -> dict[int, list[CalendarMealRow]]:
         day_index: [
             CalendarMealRow(
                 name=meal.name,
+                meal_index=meal_index,
                 meal_type=str(meal.meal_type),
                 cooked=False,
                 leftover_of_day=_ref_to_entry_coords(meal.leftover_of)[0],
                 leftover_source_name=_leftover_source_name(plan_obj, meal.leftover_of),
             )
-            for meal in day.meals
+            for meal_index, meal in enumerate(day.meals, start=1)
         ]
         for day_index, day in enumerate(plan_obj.days, start=1)
     }

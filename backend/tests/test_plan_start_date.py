@@ -605,6 +605,34 @@ class TestCalendarMealShape:
             ("light_lunch", False),
         ]
 
+    async def test_each_meal_names_its_own_slot_index_across_a_gap(
+        self, client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession,
+    ) -> None:
+        """A chip opens plan.days[d].meals[meal_index - 1], so it must carry the
+        entry's own meal_index, not its position in the day: with meal 2 gone,
+        the third meal is still meal 3."""
+        resp = await _create_plan(client, days=1, start_date="2026-08-01", meals_per_day=3)
+        plan_id = resp.json()["plan_id"]
+        await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)
+        middle = (
+            await db_session.execute(
+                select(MealEntry).where(
+                    MealEntry.meal_plan_id == plan_id,
+                    MealEntry.day_index == 1,
+                    MealEntry.meal_index == 2,
+                )
+            )
+        ).scalars().one()
+        await db_session.delete(middle)
+        await db_session.commit()
+
+        cal = await client.get(
+            "/api/plan/calendar?from=2026-08-01&to=2026-08-07", headers=auth_headers,
+        )
+        assert cal.status_code == 200
+        meals = cal.json()["plans"][0]["days"][0]["meals"]
+        assert [m["meal_index"] for m in meals] == [1, 3]
+
     async def test_draft_meals_carry_their_type_and_are_never_cooked(
         self, client: AsyncClient,
     ) -> None:
@@ -613,7 +641,9 @@ class TestCalendarMealShape:
         cal = await client.get("/api/plan/calendar?from=2026-08-01&to=2026-08-07")
         [p] = cal.json()["plans"]
         assert p["status"] == "draft"
-        assert [(m["meal_type"], m["cooked"]) for m in p["days"][0]["meals"]] == [
-            ("savory_breakfast", False),
-            ("light_lunch", False),
+        assert [
+            (m["meal_index"], m["meal_type"], m["cooked"]) for m in p["days"][0]["meals"]
+        ] == [
+            (1, "savory_breakfast", False),
+            (2, "light_lunch", False),
         ]
