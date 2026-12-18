@@ -795,9 +795,10 @@ export const en = {
   "meal.editIngredientsHintLabel": "About editing ingredients",
   "meal.editIngredientsHint":
     "Changes here update the draft's shopping list. Items marked as spice are never taken from the fridge.",
-  // A confirmed plan's meals feed the household's live list (Q86).
+  // A confirmed plan's meals feed the household's live list (Q86), and an
+  // uncooked one's food follows its recipe (plan_service.rehold_edited_meal).
   "meal.editIngredientsHintConfirmed":
-    "Changes here update the shopping list, but not what was already taken from your fridge. Items marked as spice are never taken from the fridge.",
+    "Changes here update the shopping list. Until the meal is cooked, saving puts back in your fridge what the meal no longer needs and takes out what you added, as far as the fridge has it. Items marked as spice are never taken from the fridge.",
   "meal.startCooking": "Start cooking",
   "meal.startCookingTitle": "Cook this recipe step by step",
   "meal.leftovers": "Leftovers",

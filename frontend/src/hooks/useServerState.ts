@@ -718,6 +718,9 @@ export function useUncookMeal() {
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['mealEntries', variables.planId] });
       refreshShopping(queryClient);
+      // An uncooked meal gives back what it holds beyond its recipe (an edit
+      // made while it was cooked).
+      queryClient.invalidateQueries({ queryKey: ['fridge'] });
     },
   });
 }
@@ -1003,8 +1006,10 @@ export function useUpdateMeal() {
       void queryClient.resetQueries({ queryKey: planNutritionKey(variables.planId) });
       queryClient.invalidateQueries({ queryKey: ['cookbook'] });
       queryClient.invalidateQueries({ queryKey: ['cookbookCount'] });
-      // A confirmed meal's new ingredients count on the shared list.
+      // A confirmed meal's new ingredients count on the shared list, and an
+      // uncooked one's food moves to or from the fridge to match them.
       refreshShopping(queryClient);
+      queryClient.invalidateQueries({ queryKey: ['fridge'] });
     },
   });
 }
