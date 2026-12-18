@@ -12,6 +12,7 @@ import {
   withdrawHealthConsentRequest,
 } from "../api.ts";
 import { HEALTH_CONSENT_VERSION } from "../legal";
+import { useUserProfile } from "../hooks/useServerState";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import { AutoLoginAfterRegisterError, LoginFailedError, RegisterFailedError } from "./authErrors";
 import { captureAttribution, getStoredAttribution } from "../utils/attribution";
@@ -100,6 +101,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [annualBillingAvailable, setAnnualBillingAvailable] = useState<boolean>(false);
   const [householdsEnabled, setHouseholdsEnabled] = useState<boolean>(false);
   const queryClient = useQueryClient();
+
+  // The profile the screens read, read again after a save and when the page is
+  // back in view (useUserProfile), so a change made on another device reaches
+  // a page left open. Its show_pieces wins over the copy above, which is the
+  // render hint and what the last login or consent answer said.
+  const { data: savedProfile } = useUserProfile(userId, { passive: true });
+  const shownPieces = savedProfile?.show_pieces ?? showPieces;
+  useEffect(() => {
+    if (savedProfile) window.localStorage.setItem("mealbot_show_pieces", String(savedProfile.show_pieces));
+  }, [savedProfile]);
 
   const applyProfile = useCallback((profile: AuthLoginResponse, demoFlag: boolean) => {
     setUserId(profile.id);
@@ -407,7 +418,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId, refreshProfile]);
 
   return (
-    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, isComped, trialRefused, trialAvailable, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, setOnboardingCompleted, loginDemo, register, registerViaInvite, refreshProfile }}>
+    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, isComped, trialRefused, trialAvailable, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, setOnboardingCompleted, loginDemo, register, registerViaInvite, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AuthProvider, useAuth } from './AuthContext';
+import { AuthProvider, useAuth, useShowPieces } from './AuthContext';
+import { useUserProfile } from '../hooks/useServerState';
 import { DEFAULT_LOCALE, useLocaleStore } from '../store/useLocaleStore';
 import type { ReactNode } from 'react';
 
@@ -344,5 +345,78 @@ describe('AuthContext misc', () => {
       expect(result.current.userId).toBeNull();
     });
     expect(localStorage.getItem('mealbot_user_id')).toBeNull();
+  });
+});
+
+// Owner, 2026-12-18: a setting switched on another device never reached the
+// iPhone app, a page that stays open for days. Run with the app's own query
+// defaults (main.tsx), since those are what kept the old copy.
+describe('preferences saved on another device', () => {
+  let showPieces = false;
+  let profileReads = 0;
+
+  function appClient() {
+    return new QueryClient({
+      defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: 5 * 60_000 } },
+    });
+  }
+
+  beforeEach(() => {
+    showPieces = false;
+    profileReads = 0;
+    localStorage.setItem('mealbot_user_id', '1');
+    localStorage.setItem('mealbot_user_email', 'test@test.com');
+    (globalThis.fetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
+      if (!url.endsWith('/users')) return Promise.resolve(okEmpty());
+      profileReads += 1;
+      const profile = { id: 1, email: 'test@test.com', show_pieces: showPieces, show_nutrition: false };
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(profile) } as unknown as Response);
+    });
+  });
+
+  // A screen reading the profile, as MealPlanner and Settings do, and a
+  // recipe reading the pieces preference from the context.
+  function renderScreen(queryClient: QueryClient) {
+    return renderHook(
+      () => {
+        useUserProfile(useAuth().userId);
+        return useShowPieces();
+      },
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={queryClient}>
+            <AuthProvider>{children}</AuthProvider>
+          </QueryClientProvider>
+        ),
+      },
+    );
+  }
+
+  it('shows pieces once the page comes back into view after another device switched them on', async () => {
+    const queryClient = appClient();
+    const { result } = renderScreen(queryClient);
+    await waitFor(() => expect(queryClient.getQueryState(['userProfile', 1])?.status).toBe('success'));
+    expect(result.current).toBe(false);
+
+    showPieces = true;
+    // Away for a minute, then back.
+    const later = Date.now() + 60_000;
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+    act(() => { window.dispatchEvent(new Event('visibilitychange')); });
+
+    await waitFor(() => expect(result.current).toBe(true));
+    expect(localStorage.getItem('mealbot_show_pieces')).toBe('true');
+  });
+
+  it('does not read the profile again for a return within half a minute', async () => {
+    const queryClient = appClient();
+    renderScreen(queryClient);
+    await waitFor(() => expect(queryClient.getQueryState(['userProfile', 1])?.status).toBe('success'));
+    const before = profileReads;
+
+    act(() => { window.dispatchEvent(new Event('visibilitychange')); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+
+    expect(profileReads).toBe(before);
   });
 });

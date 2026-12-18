@@ -218,11 +218,19 @@ export function useDeleteDietaryProfile() {
   });
 }
 
-export function useUserProfile(userId: number | null) {
+// The account's settings. SHARED, because the user changes them from their
+// other devices too, and a page that stays open (the iPhone app, a background
+// tab) kept the copy it loaded until a reload: nutrition switched on in a
+// desktop browser never reached the phone. `passive` never fetches, only reads
+// the cache: AuthProvider follows what the screens' reads bring. The arrow
+// keeps it from touching fetchUserProfile at all, so a test mocking the api
+// without it can still render AuthProvider.
+export function useUserProfile(userId: number | null, { passive = false } = {}) {
   return useQuery({
     queryKey: ['userProfile', userId],
-    queryFn: fetchUserProfile,
-    enabled: userId !== null,
+    queryFn: () => fetchUserProfile(),
+    enabled: !passive && userId !== null,
+    ...SHARED,
   });
 }
 
