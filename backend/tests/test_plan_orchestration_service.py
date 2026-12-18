@@ -175,7 +175,7 @@ class TestFinishPlanFridge:
         await db_session.commit()
 
         await lock_kitchen(db_session, kitchen)
-        returned = await finish_plan_fridge(db_session, kitchen.household_id, plan)
+        returned, _ = await finish_plan_fridge(db_session, kitchen.household_id, plan)
         await db_session.commit()
 
         assert returned == 1  # only the uncooked pasta meal
@@ -386,7 +386,7 @@ class TestLeftoverFridgeAccounting:
         await db_session.commit()
 
         await lock_kitchen(db_session, kitchen)
-        returned = await finish_plan_fridge(db_session, kitchen.household_id, plan)
+        returned, _ = await finish_plan_fridge(db_session, kitchen.household_id, plan)
         await db_session.commit()
 
         fridge = await _fridge(db_session, kitchen.household_id)
@@ -413,7 +413,7 @@ class TestLeftoverFridgeAccounting:
         await db_session.commit()
 
         await lock_kitchen(db_session, kitchen)
-        returned = await finish_plan_fridge(db_session, kitchen.household_id, plan)
+        returned, _ = await finish_plan_fridge(db_session, kitchen.household_id, plan)
         await db_session.commit()
 
         fridge = await _fridge(db_session, kitchen.household_id)
