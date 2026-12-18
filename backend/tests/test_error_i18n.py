@@ -3,8 +3,8 @@
 The end-to-end tests below are the ones that matter, and they are written to
 fail for the RIGHT reason. Asserting `response.json()["detail"] == <czech>` also
 passes if the endpoint 500s into a different Czech string, so each one pins the
-status code too, and the precedence test asserts the English is ABSENT rather
-than only that the Czech is present — an assertion that both languages could
+status code too, and the precedence tests assert the losing language is ABSENT
+rather than only that the winner is present — an assertion that both languages could
 satisfy proves nothing about which one won.
 """
 
@@ -29,6 +29,7 @@ from app.core.i18n import (
     format_date,
     format_eur,
     locale_from_accept_language,
+    match_accept_language,
     plural_category,
 )
 from app.core.security import get_password_hash
@@ -382,6 +383,25 @@ def test_locale_from_accept_language(header: str | None, expected: str) -> None:
     assert locale_from_accept_language(header) == expected
 
 
+@pytest.mark.parametrize(
+    ("header", "expected"),
+    [
+        ("cs-CZ,cs;q=0.9", "cs"),
+        ("en", "en"),
+        # "Says English" and "says nothing we have" are different answers: the
+        # second lets a signed-in request fall back to the account's language.
+        (None, None),
+        ("", None),
+        ("de,fr;q=0.9", None),
+        ("*", None),
+        ("cs;q=0", None),
+        ("cs;q=banana", None),
+    ],
+)
+def test_match_accept_language(header: str | None, expected: str | None) -> None:
+    assert match_accept_language(header) == expected
+
+
 def test_accept_language_is_bounded() -> None:
     """The header is attacker-controlled on every unauthenticated request."""
     assert locale_from_accept_language("de," * 10_000 + "cs") == "en"
@@ -498,19 +518,34 @@ async def _login_as(
 
 
 @pytest.mark.asyncio
-async def test_user_language_beats_accept_language(
+async def test_ui_language_beats_recipe_language(
     unauthed_client: AsyncClient, db_session: AsyncSession
 ) -> None:
-    """A Czech-speaking user on a borrowed English laptop still gets Czech.
+    """An English app with Czech recipes answers in English.
 
-    The header says English and the account says Czech; only one of them can
-    win, so this asserts the English sentence is ABSENT as well as that the
-    Czech one is present — an assertion that merely finds the Czech string
-    would also pass if both were somehow rendered.
+    `User.language` is the RECIPE language; the SPA sends the language its
+    screen is in as Accept-Language (authFetch), and an error belongs to the
+    screen. Only one of the two can win, so this asserts the Czech sentence is
+    ABSENT as well as that the English one is present.
     """
     await _login_as(unauthed_client, db_session, "Czech")
     res = await unauthed_client.post(
-        "/api/billing/checkout", json={}, headers={"Accept-Language": "en-US,en;q=0.9"}
+        "/api/billing/checkout", json={}, headers={"Accept-Language": "en"}
+    )
+    assert res.status_code == 403
+    assert res.json()["detail"] == ERROR_COPY["en"]["gate_confirm_email"]
+    assert ERROR_COPY["cs"]["gate_confirm_email"] not in res.text
+
+
+@pytest.mark.asyncio
+async def test_ui_language_beats_recipe_language_the_other_way(
+    unauthed_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """The mirror. Without it, a bug that just always answered in English for
+    a logged-in user would pass the test above."""
+    await _login_as(unauthed_client, db_session, "English")
+    res = await unauthed_client.post(
+        "/api/billing/checkout", json={}, headers={"Accept-Language": "cs"}
     )
     assert res.status_code == 403
     assert res.json()["detail"] == ERROR_COPY["cs"]["gate_confirm_email"]
@@ -518,18 +553,20 @@ async def test_user_language_beats_accept_language(
 
 
 @pytest.mark.asyncio
-async def test_user_language_beats_accept_language_the_other_way(
-    unauthed_client: AsyncClient, db_session: AsyncSession
+@pytest.mark.parametrize("header", [None, "ja,de;q=0.8"])
+async def test_recipe_language_answers_when_the_header_names_no_ui_language(
+    unauthed_client: AsyncClient, db_session: AsyncSession, header: str | None
 ) -> None:
-    """The mirror. Without it, a bug that just always returned Czech for a
-    logged-in user would pass the test above."""
-    await _login_as(unauthed_client, db_session, "English")
+    """A client that is not the SPA (no header, or one naming nothing we have
+    copy for) still gets the account's language rather than English."""
+    await _login_as(unauthed_client, db_session, "Czech")
     res = await unauthed_client.post(
-        "/api/billing/checkout", json={}, headers={"Accept-Language": "cs-CZ,cs;q=0.9"}
+        "/api/billing/checkout",
+        json={},
+        headers={} if header is None else {"Accept-Language": header},
     )
     assert res.status_code == 403
-    assert res.json()["detail"] == ERROR_COPY["en"]["gate_confirm_email"]
-    assert ERROR_COPY["cs"]["gate_confirm_email"] not in res.text
+    assert res.json()["detail"] == ERROR_COPY["cs"]["gate_confirm_email"]
 
 
 @pytest.mark.asyncio

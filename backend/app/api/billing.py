@@ -44,12 +44,12 @@ def _checkout_locale(request: Request) -> Locale:
     Read from Accept-Language — which ``authFetch`` sets to the SPA's chosen UI
     locale — and deliberately NOT from ``request.state.locale``.
 
-    That differs from the error-message precedence in ``core/errors.py``, which
-    prefers ``User.language``. The two are answering different questions:
-    ``User.language`` is the RECIPE language (33 options — the language the model
-    writes meal plans in), while Stripe's pages are UI chrome. Someone reading
-    Czech recipes inside an English app should get an English checkout, and they
-    already said which they wanted by picking the UI language.
+    Error messages (``core/errors.py``) lead with this header too, but fall back
+    to ``User.language`` when it names nothing; the checkout does not. That is
+    the RECIPE language (33 options — the language the model writes meal plans
+    in), while Stripe's pages are UI chrome. Someone reading Czech recipes inside
+    an English app should get an English checkout, and they already said which
+    they wanted by picking the UI language.
     """
     return locale_from_accept_language(request.headers.get("accept-language"))
 
