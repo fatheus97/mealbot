@@ -244,8 +244,23 @@
 }
 
 .legend {
+  width: 100%;
   padding: 0;
   margin-bottom: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0 12px;
+}
+
+/* A save's state beside a group's heading: in the heading's line, so it
+   appearing moves nothing (CLS). Only a failure, which wraps, takes a line. */
+.legendStatus {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .labelled {

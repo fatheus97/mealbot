@@ -230,7 +230,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   // ─── Settings modal ───────────────────────────────────────────────────────
   "settings.loading": "Načítání...",
-  "settings.save": "Uložit nastavení",
   "settings.saveFailed": "Nastavení se nepodařilo uložit. Zkuste to prosím znovu.",
   "settings.emailAddress": "E-mailová adresa",
   "settings.changeEmail": "Změnit",
@@ -240,11 +239,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.changePassword": "Změnit heslo",
   "settings.yourData": "Vaše data",
   // Settings screen (boards P-Settings, D-Settings).
-  "settings.saved": "Předvolby jsou uložené.",
-  "settings.logoutDiscardTitle": "Odhlásit se bez uložení?",
-  "settings.logoutDiscardBody": "V nastavení máte neuložené změny. Odhlášením je zahodíte.",
-  "settings.logoutDiscardConfirm": "Zahodit a odhlásit",
-  "settings.logoutDiscardCancel": "Pokračovat v úpravách",
+  "settings.saved": "Uloženo",
   "settings.back": "Zpět",
   "settings.backToIndex": "Zpět na nastavení",
   "settings.sections": "Oddíly nastavení",
@@ -331,7 +326,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "household.profileHintLabel": "K čemu slouží uložené diety a alergie",
   "household.profileHint":
     "Plány pro sdílenou domácnost se vaří pro všechny, kdo jedí, s uloženými dietami, alergiemi a surovinami k vynechání každého z nich. Ostatní v domácnosti vidí, co si tu uložíte. Dokud jste v domácnosti sami, počítá se jen to, co zadáte před generováním.",
-  "household.profileSave": "Uložit",
   "household.profileSaving": "Ukládám…",
   "household.profileSaved": "Uloženo.",
   "household.profileSavedOn": "Naposledy uloženo {date}.",
@@ -442,12 +436,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "staples.placeholder": "Přidat položku (např. olivový olej)",
   "staples.newStapleLabel": "Název nové položky",
   "staples.add": "Přidat",
-  "staples.save": "Uložit zásoby",
   "staples.saving": "Ukládání…",
   "staples.saved": "Uloženo",
   "staples.saveFailed": "Uložení se nezdařilo",
   "staples.empty": "Zatím žádné položky — přidejte věci, které nikdy nemusíte kupovat.",
-  "staples.unsaved": "Neuložené změny",
   // 1 položku / 2-4 položky / 5+ položek
   "staples.max_one": "Můžete mít nejvýše {count} položku.",
   "staples.max_few": "Můžete mít nejvýše {count} položky.",
