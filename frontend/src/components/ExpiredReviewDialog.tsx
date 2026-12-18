@@ -4,6 +4,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { useI18n } from "../i18n";
 import { formatISODate } from "../utils/planDates";
 import { allowsStillFine } from "../utils/expiry";
+import { formatStockAmount } from "../utils/fridgeUnits";
 import confirm from "./ConfirmDialog.module.css";
 
 export type ExpiredChoice = "thrown_out" | "still_fine";
@@ -70,7 +71,7 @@ export function ExpiredReviewDialog({
             <legend className={confirm.legend}>{item.name}</legend>
             <p className={confirm.meta}>
               {t("expired.itemMeta", {
-                grams: Math.round(item.quantity_grams),
+                amount: formatStockAmount(item.quantity_grams, item.unit, item.piece_grams, { t, locale }),
                 date: item.expiration_date
                   ? formatISODate(item.expiration_date, locale)
                   : "—",

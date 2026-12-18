@@ -10,6 +10,15 @@ Rules:
     "1x Rice 1kg" → name: "rice", quantity_grams: 1000
     "Milk 1L" → name: "milk", quantity_grams: 1000
     "3x Banana" → name: "banana", quantity_grams: 360
+- Also give `unit`, how a person counts the item at home. It never changes quantity_grams, which stays in grams.
+  - "ks" (pieces) for items bought and used as whole pieces: eggs, bananas, apples, lemons, yogurt cups, cans, bottles, bread rolls. Then also give `count`, the number of pieces.
+  - "ml" for liquids: milk, cream, juice, oil, stock.
+  - "g" for everything else: meat, cheese, flour, rice, pasta, produce sold by weight.
+  Examples:
+    "3x Banana" → quantity_grams: 360, unit: "ks", count: 3
+    "Eggs M 10 pcs" → quantity_grams: 600, unit: "ks", count: 10
+    "Milk 1L" → quantity_grams: 1000, unit: "ml"
+    "1x Rice 1kg" → quantity_grams: 1000, unit: "g"
 
 Name generalization (IMPORTANT):
 - Drop brand names, marketing descriptions, farming/origin labels, and package sizes. Keep the type/variety/cut/preparation when it changes what the product actually is.
@@ -54,7 +63,7 @@ Other rules:
 - Use canonical, lowercase ingredient names.
 - Ignore non-food items (bags, cleaning products, discounts, totals, tax lines, loyalty points).
 - If a quantity or weight is unclear, make a reasonable estimate based on typical grocery sizes.
-- All quantities MUST be in grams.
+- All quantities (quantity_grams) MUST be in grams.
 - If the image is not a receipt or contains no food items, return an empty items list.
 
 Expiration estimation:

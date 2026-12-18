@@ -2,7 +2,16 @@ import { useEffect, useId, useState } from "react";
 import { lookupKeepTime } from "../api";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useI18n, type TranslationKey } from "../i18n";
-import type { DateKind, KeepTime } from "../types";
+import { Trans } from "../i18n/Trans";
+import type { DateKind, FridgeUnit, KeepTime } from "../types";
+import {
+  FRIDGE_UNITS,
+  MAX_PIECE_GRAMS,
+  UNIT_LABEL,
+  inputValue,
+  knownPieceGrams,
+  toGrams,
+} from "../utils/fridgeUnits";
 import { addDaysISO, todayISO } from "../utils/planDates";
 import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
@@ -15,6 +24,9 @@ export interface FridgeItemValues {
   expiration_date: string | null;
   need_to_use: boolean;
   date_kind: DateKind | null;
+  unit: FridgeUnit;
+  // Grams of one piece, set only for "ks".
+  piece_grams: number | null;
 }
 
 // What the picker can say: a pack prints a use-by or a best-before date, and
@@ -65,7 +77,16 @@ export function FridgeItemEditor({
   const isMobile = useIsMobile();
   const id = useId();
   const [name, setName] = useState(initialValues.name);
-  const [quantity, setQuantity] = useState(String(initialValues.quantity_grams));
+  // The amount is typed in the item's unit; Save turns it into grams.
+  const initialQuantity = inputValue(initialValues.quantity_grams, initialValues.unit, initialValues.piece_grams);
+  const initialWeight =
+    initialValues.piece_grams === null ? "" : String(Math.round(initialValues.piece_grams * 10) / 10);
+  const [unit, setUnit] = useState<FridgeUnit>(initialValues.unit);
+  const [quantity, setQuantity] = useState(initialQuantity);
+  const [pieceWeight, setPieceWeight] = useState(initialWeight);
+  // What g or ml held when pieces were picked, for a way back with no count typed.
+  const [gramsBeforePieces, setGramsBeforePieces] = useState("");
+  const [pieceWeightError, setPieceWeightError] = useState("");
   const [expiration, setExpiration] = useState(initialValues.expiration_date ?? "");
   // The user has typed or cleared the date themselves: no suggestion after that.
   const [dateTouched, setDateTouched] = useState(false);
@@ -123,6 +144,39 @@ export function FridgeItemEditor({
       : tn("storage.keepsWeeksRange", k.high, { low: k.low });
   };
 
+  // Untouched, the amount is the stored grams exactly: the field shows pieces
+  // to one decimal, and neither saving another field nor a unit switch may
+  // round the grams with it.
+  const amountUntouched =
+    unit === initialValues.unit && quantity === initialQuantity && pieceWeight === initialWeight;
+
+  // A unit switch never changes the grams silently. g and ml are the same
+  // number. Pieces ask for the count (a count guessed from the grams would
+  // change them on Save) and for the weight of one, prefilled only from the
+  // item's own weight or an exact PIECE_WEIGHTS_G name, never a default.
+  // Back from pieces, the field shows their grams.
+  const switchUnit = (next: FridgeUnit) => {
+    setQuantityError("");
+    setPieceWeightError("");
+    if (next === "ks") {
+      setGramsBeforePieces(quantity);
+      setQuantity("");
+      const known = knownPieceGrams(name);
+      if (!pieceWeight && known !== null) setPieceWeight(String(known));
+    } else if (unit === "ks") {
+      const count = Number(quantity);
+      const weight = Number(pieceWeight);
+      setQuantity(
+        amountUntouched
+          ? String(initialValues.quantity_grams)
+          : count > 0 && weight > 0
+            ? String(Math.round(count * weight * 100) / 100)
+            : gramsBeforePieces,
+      );
+    }
+    setUnit(next);
+  };
+
   const handleOk = () => {
     if (!name.trim()) {
       setError(t("fridgeItem.nameRequired"));
@@ -133,13 +187,34 @@ export function FridgeItemEditor({
       setQuantityError(t("fridgeItem.quantityPositive"));
       return;
     }
+    let pieceGrams: number | null = null;
+    if (unit === "ks") {
+      pieceGrams =
+        pieceWeight === initialWeight && initialValues.piece_grams !== null
+          ? initialValues.piece_grams
+          : Number(pieceWeight);
+      if (!Number.isFinite(pieceGrams) || pieceGrams <= 0 || pieceGrams > MAX_PIECE_GRAMS) {
+        setPieceWeightError(t("fridgeItem.pieceWeightRequired"));
+        return;
+      }
+    }
     onOk({
       name: name.trim(),
-      quantity_grams: parsedQuantity,
+      quantity_grams: amountUntouched ? initialValues.quantity_grams : toGrams(parsedQuantity, unit, pieceGrams),
       expiration_date: date,
       need_to_use: needToUse,
       date_kind: kind,
+      unit,
+      piece_grams: pieceGrams,
     });
+  };
+
+  // Digits and one dot, as the quantity field has always taken.
+  const decimal = (set: (v: string) => void, clear: (v: string) => void) => (v: string) => {
+    if (v === "" || /^\d*\.?\d*$/.test(v)) {
+      set(v);
+      clear("");
+    }
   };
 
   const tall = isMobile ? ` ${ui.tall}` : "";
@@ -175,24 +250,61 @@ export function FridgeItemEditor({
 
       <div className={styles.field}>
         <label htmlFor={`${id}-qty`} className={ui.eyebrow}>{t("fridgeItem.quantity")}</label>
-        <input
-          id={`${id}-qty`}
-          type="text"
-          inputMode="decimal"
-          className={`${newForm.field} ${styles.qty}`}
-          value={quantity}
-          onChange={(e) => {
-            const v = e.target.value;
-            if (v === "" || /^\d*\.?\d*$/.test(v)) {
-              setQuantity(v);
-              setQuantityError("");
-            }
-          }}
-          aria-invalid={quantityError ? true : undefined}
-          aria-describedby={quantityError ? `${id}-qty-error` : undefined}
-        />
+        <div className={styles.amount}>
+          <input
+            id={`${id}-qty`}
+            type="text"
+            inputMode="decimal"
+            className={`${newForm.field} ${styles.qty}`}
+            value={quantity}
+            onChange={(e) => decimal(setQuantity, setQuantityError)(e.target.value)}
+            aria-invalid={quantityError ? true : undefined}
+            aria-describedby={quantityError ? `${id}-qty-error` : undefined}
+          />
+          {/* Native radios under the labels, as the pack kinds below. */}
+          <div role="radiogroup" aria-label={t("fridgeItem.unit")} className={styles.units}>
+            {FRIDGE_UNITS.map((value) => (
+              <label key={value} className={`${styles.kind} ${styles.unit}`}>
+                <input
+                  type="radio"
+                  name={`${id}-unit`}
+                  value={value}
+                  checked={unit === value}
+                  onChange={() => switchUnit(value)}
+                  className={ui.srOnly}
+                />
+                {t(UNIT_LABEL[value])}
+              </label>
+            ))}
+          </div>
+        </div>
         {quantityError && <p id={`${id}-qty-error`} className={styles.error}>{quantityError}</p>}
       </div>
+
+      {unit === "ks" && (
+        <div className={styles.field}>
+          <p className={styles.piece}>
+            <Trans
+              k="fridgeItem.pieceWeight"
+              nodes={{
+                weight: (
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    className={`${newForm.field} ${styles.weight}`}
+                    value={pieceWeight}
+                    onChange={(e) => decimal(setPieceWeight, setPieceWeightError)(e.target.value)}
+                    aria-label={t("fridgeItem.pieceWeightLabel")}
+                    aria-invalid={pieceWeightError ? true : undefined}
+                    aria-describedby={pieceWeightError ? `${id}-piece-error` : undefined}
+                  />
+                ),
+              }}
+            />
+          </p>
+          {pieceWeightError && <p id={`${id}-piece-error`} className={styles.error}>{pieceWeightError}</p>}
+        </div>
+      )}
 
       <div className={styles.field}>
         <label htmlFor={`${id}-date`} className={ui.eyebrow}>{t("fridgeItem.expiration")}</label>

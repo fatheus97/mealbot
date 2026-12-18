@@ -850,10 +850,14 @@ class LLMClient:
         return response_model.model_validate({
             "purchase_date": "2026-03-10",
             "items": [
-                {"name": "chicken breast", "quantity_grams": 500, "item_type": "ingredient", "shelf_life_days": 3},
-                {"name": "rice", "quantity_grams": 1000, "item_type": "ingredient", "shelf_life_days": 365},
-                {"name": "olive oil", "quantity_grams": 500, "item_type": "ingredient", "shelf_life_days": 540},
-                {"name": "chocolate bar", "quantity_grams": 100, "item_type": "ready_to_eat", "shelf_life_days": 180},
+                {"name": "chicken breast", "quantity_grams": 500, "item_type": "ingredient", "shelf_life_days": 3,
+                 "unit": "g"},
+                {"name": "rice", "quantity_grams": 1000, "item_type": "ingredient", "shelf_life_days": 365,
+                 "unit": "g"},
+                {"name": "olive oil", "quantity_grams": 500, "item_type": "ingredient", "shelf_life_days": 540,
+                 "unit": "ml"},
+                {"name": "chocolate bar", "quantity_grams": 100, "item_type": "ready_to_eat", "shelf_life_days": 180,
+                 "unit": "ks", "count": 1},
             ]
         })
 

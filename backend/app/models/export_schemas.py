@@ -59,6 +59,8 @@ class ExportedFridgeItem(BaseModel):
     need_to_use: bool
     expiration_date: date | None
     date_kind: str | None
+    unit: str
+    piece_grams: float | None
 
 
 class ExportedFeedback(BaseModel):

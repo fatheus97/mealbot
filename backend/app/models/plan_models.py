@@ -231,6 +231,16 @@ def _reconcile_diet_fields(
 # estimate. None is legacy or unknown, and counts as use_by everywhere.
 DateKind = Literal["use_by", "best_before", "estimated_table", "estimated_ai"]
 
+# The unit a fridge item is shown and typed in (StockItem.unit): grams, ml (the
+# grams number, 1 ml = 1 g) or pieces of piece_grams each. Display only: every
+# calculation reads quantity_grams.
+FridgeUnit = Literal["g", "ml", "ks"]
+# A piece heavier than this is a misread, not a piece (a whole ham is ~5 kg).
+MAX_PIECE_GRAMS: Final = 5000.0
+# A piece lighter than this is a misread count (a peppercorn is ~0.05 g, but
+# nobody counts those): a scan under it falls back to grams.
+MIN_PIECE_GRAMS: Final = 0.1
+
 
 class StockItemDTO(BaseModel):
     # Client-controlled on PUT /fridge and POST /fridge/merge, and each name is
@@ -248,6 +258,13 @@ class StockItemDTO(BaseModel):
     # PUT, an explicit null clears it: see replace_fridge_items. With no date
     # there is nothing for a kind to describe, so it is dropped.
     date_kind: DateKind | None = None
+    # A missing `unit` key (a client from before the field) keeps the stored
+    # unit and piece weight on PUT, like date_kind: see replace_fridge_items.
+    unit: FridgeUnit = "g"
+    # Grams of one piece: required for "ks", dropped for "g" and "ml".
+    piece_grams: float | None = Field(
+        default=None, gt=0, le=MAX_PIECE_GRAMS, allow_inf_nan=False
+    )
     # StockItem.id, round-tripped GET -> edit -> PUT so fridge_service can match
     # an incoming item back to the row it came from even if name/expiration_date
     # (its only other identity) changed in the same edit — see
@@ -268,6 +285,16 @@ class StockItemDTO(BaseModel):
         # field an older client never sent must stay unsent (replace_fridge_items).
         if self.expiration_date is None and self.date_kind is not None:
             self.date_kind = None
+        return self
+
+    @model_validator(mode="after")
+    def _piece_weight_only_for_pieces(self) -> StockItemDTO:
+        # Pieces are shown as quantity_grams / piece_grams, so "ks" without a
+        # weight has nothing to count by. A weight on g or ml means nothing.
+        if self.unit == "ks" and self.piece_grams is None:
+            raise ValueError("unit 'ks' needs piece_grams")
+        if self.unit != "ks" and self.piece_grams is not None:
+            self.piece_grams = None
         return self
 
 
@@ -693,6 +720,22 @@ class ConsumedBatch(BaseModel):
     need_to_use: bool = False
     # Defaults to None so snapshots stored before the field still parse.
     date_kind: DateKind | None = None
+    # The batch's unit, so a batch restored into an empty slot comes back as it
+    # was shown. Defaults so snapshots stored before the fields still parse.
+    unit: FridgeUnit = "g"
+    piece_grams: float | None = None
+
+    @model_validator(mode="after")
+    def _a_doubtful_unit_restores_as_grams(self) -> ConsumedBatch:
+        """A snapshot is stored JSON, so a damaged one must not fail the restore
+        (merge rebuilds a StockItemDTO, which rejects ks without a weight).
+        Grams are the amount either way; only the shown unit falls back."""
+        if self.unit != "ks":
+            self.piece_grams = None
+        elif self.piece_grams is None or not 0 < self.piece_grams <= MAX_PIECE_GRAMS:
+            self.unit = "g"
+            self.piece_grams = None
+        return self
 
 
 LeftoverStorage = Literal["fridge", "freezer"]
@@ -1276,6 +1319,29 @@ class ScannedReceiptItem(BaseModel):
             "(e.g. name='kuřecí prsa' -> name_en='chicken breast'). Never shown to the user."
         ),
     )
+    # How the user counts the item, for display only (fridge units): quantity_grams
+    # stays the amount. Two optional fields and no bounds in the schema (the
+    # Gemini state limit); a bad value becomes None below, so the item lands in
+    # grams instead of instructor re-asking and a scan failing over a hint.
+    unit: FridgeUnit | None = Field(
+        default=None,
+        description="'ks' for items counted in pieces (with count), 'ml' for liquids, else 'g'",
+    )
+    count: int | None = Field(default=None, description="Number of pieces, only with unit 'ks'")
+
+    @field_validator("unit", mode="before")
+    @classmethod
+    def _lenient_unit(cls, v: object) -> object:
+        unit = v.strip().lower() if isinstance(v, str) else v
+        return unit if unit in ("g", "ml", "ks") else None
+
+    @field_validator("count", mode="before")
+    @classmethod
+    def _lenient_count(cls, v: object) -> object:
+        # bool is an int in Python; a float like 6.0 is a fine count.
+        if isinstance(v, bool) or not isinstance(v, int | float):
+            return None
+        return int(v) if v >= 1 and float(v).is_integer() else None
 
     @field_validator("name", mode="before")
     @classmethod
@@ -1340,6 +1406,10 @@ class ScannedItemDTO(BaseModel):
     # which gets no date (fridge.py, design check 4). Defaults to None so
     # stored scan output still parses.
     date_kind: DateKind | None = None
+    # The unit the review shows the row in (fridge.py _scan_unit): "ks" with the
+    # grams of one piece, "ml", or "g". Defaults so stored scan output parses.
+    unit: FridgeUnit = "g"
+    piece_grams: float | None = None
 
 
 class KeepTimeRequest(BaseModel):
