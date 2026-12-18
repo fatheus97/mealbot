@@ -294,6 +294,31 @@ export interface FinishPlanResponse {
   returned_meals: number;
 }
 
+/** GET /plan/{id}/finish/preview (backend FinishPreview): what finishing would
+ *  do, for the finish screen to say before anything happens. */
+export interface FinishPreview {
+  /** Uncooked meals that are not leftovers: theirs is the food that goes back. */
+  returned_meals: number;
+  /** Fridge rows past their date once that food is back, all of them dated. */
+  past_date: (StockItem & { expiration_date: string })[];
+  /** The fridge's version token when this was read: the finish applies the
+   *  answers only while it is still current. */
+  fridge_version: string;
+}
+
+/** The finish screen's answer for ONE row of the preview's past_date list,
+ *  sent one per row in its order, with the row as shown: two rows can share a
+ *  name and a date, and the server refuses the lot if any row has changed
+ *  (backend PastDateAnswer). */
+export interface PastDateAnswer {
+  name: string;
+  expiration_date: string;
+  quantity_grams: number;
+  date_kind: DateKind | null;
+  /** null leaves the row as it is. */
+  choice: "thrown_out" | "still_fine" | null;
+}
+
 export interface MealEntrySummary {
   id: number;
   day_index: number;
