@@ -2339,6 +2339,36 @@ describe('MealPlanner nutrition (opt-in)', () => {
     expect(mockedFetchNutrition).toHaveBeenCalledWith(99);
   });
 
+  // Owner, 2026-12-18: switched on in a desktop browser, the figures never
+  // reached the iPhone app, a page that stays open for days. The app's own
+  // query defaults (main.tsx), since those are what kept the old copy.
+  it('shows the figures once the page comes back into view after another device switched the setting on', async () => {
+    withProfile(false);
+    mockedFetchProfile.mockClear();
+    mockedFetchNutrition.mockResolvedValue(figure(540));
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: 5 * 60_000 } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <MealPlanner initialPlan={plan} />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findByText('Opened Meal');
+    await waitFor(() => expect(mockedFetchProfile).toHaveBeenCalledTimes(1));
+
+    withProfile(true);
+    // Away for a minute, then back.
+    const later = Date.now() + 60_000;
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+    act(() => { window.dispatchEvent(new Event('visibilitychange')); });
+
+    expect(await screen.findByRole('button', { name: '≈ 540 kcal per serving' })).toBeInTheDocument();
+    expect(mockedFetchProfile).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     ['infant', /includes baby food/],
     ['health_data_removed', /were removed/],
