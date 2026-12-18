@@ -1,7 +1,7 @@
 import { type CSSProperties, useCallback, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { TAB_BAR_HEIGHT } from "../components/nav/Navigation";
+import { TAB_BAR_TOP_EDGE } from "../components/nav/Navigation";
 import { useI18n } from "../i18n";
 import { FeedbackModal } from "../components/FeedbackModal";
 import type { FeedbackContext } from "../types";
@@ -106,5 +106,5 @@ function BugIcon() {
 // Same offsets as the timer bubble on the left (FloatingTimers).
 const onPhone: CSSProperties = {
   right: "0.75rem",
-  bottom: `calc(${TAB_BAR_HEIGHT}px + env(safe-area-inset-bottom) + 0.75rem)`,
+  bottom: `calc(${TAB_BAR_TOP_EDGE} + 0.75rem)`,
 };
