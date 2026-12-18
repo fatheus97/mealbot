@@ -60,7 +60,7 @@ function mockWhitelists(countries: Entry[] = COUNTRIES, languages: Entry[] = LAN
 
 // Named by their label, in either UI language.
 const countrySelect = () => screen.getByRole('combobox', { name: /^(country|země)/i });
-const languageSelect = () => screen.getByRole('combobox', { name: /^(language|jazyk)/i });
+const languageSelect = () => screen.getByRole('combobox', { name: /^(recipe language|jazyk receptů)/i });
 const optionLabels = (select: HTMLElement) =>
   within(select).getAllByRole('option').map((o) => o.textContent);
 
