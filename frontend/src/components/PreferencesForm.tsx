@@ -28,13 +28,9 @@ export type PreferenceField = keyof PreferencesFormValues;
 
 interface PreferencesFormProps {
   initialValues: PreferencesFormValues;
-  /** First run: every value at once, from a submit button labelled `submitLabel`. */
-  onSubmit?: (values: PreferencesFormValues) => void;
-  submitLabel?: string;
-  loading?: boolean;
-  /** Settings: each change as it is made (the changed fields only, and every
-   *  value the form now shows). No button. */
-  onChange?: (change: Partial<PreferencesFormValues>, values: PreferencesFormValues) => void;
+  /** Each change as it is made (the changed fields only, and every value the
+   *  form now shows). No button: Settings saves every change. */
+  onChange: (change: Partial<PreferencesFormValues>, values: PreferencesFormValues) => void;
   /** A save's state, shown beside the heading of the group holding `statusAt`. */
   status?: ReactNode;
   statusAt?: PreferenceField | null;
@@ -156,9 +152,6 @@ type SwitchField =
 
 export function PreferencesForm({
   initialValues,
-  onSubmit,
-  submitLabel,
-  loading,
   onChange,
   status,
   statusAt,
@@ -168,7 +161,7 @@ export function PreferencesForm({
   const update = (change: Partial<PreferencesFormValues>) => {
     const next = { ...values, ...change };
     setValues(next);
-    onChange?.(change, next);
+    onChange(change, next);
   };
 
   const [countries, countriesLoaded] = useWhitelist("/countries");
@@ -193,14 +186,6 @@ export function PreferencesForm({
     !countriesLoaded || values.country === "" || countries.some((c) => c.name === values.country);
   const languageValid =
     !languagesLoaded || languages.some((l) => l.name === values.language);
-
-  const canSubmit = !loading && countryValid && languageValid;
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!canSubmit) return;
-    onSubmit?.(values);
-  };
 
   // A group's heading. The save state sits beside it while the last change was
   // one of the group's own fields, so it shows next to the control, wherever
@@ -235,12 +220,10 @@ export function PreferencesForm({
     ));
 
   return (
-    <form onSubmit={handleSubmit} className={styles.form}>
-      {onChange && (
-        <p role="status" className={ui.srOnly}>
-          {status}
-        </p>
-      )}
+    <form onSubmit={(e) => e.preventDefault()} className={styles.form}>
+      <p role="status" className={ui.srOnly}>
+        {status}
+      </p>
       <fieldset className={styles.fieldset}>
         {legend("prefs.groupRecipes", ["country", "language"])}
         <WhitelistSelect
@@ -343,24 +326,9 @@ export function PreferencesForm({
         <DayLayoutEditor
           value={values.default_day_layout}
           onChange={(default_day_layout) => update({ default_day_layout })}
-          disabled={loading}
           ariaLabel={t("prefs.dayLayout")}
         />
       </fieldset>
-
-      {/* Disabled only for input it cannot send. While a save runs it stays
-          focusable (aria-disabled, and handleSubmit ignores it): a disabled
-          button loses the focus, which then falls to the page. */}
-      {onSubmit && (
-        <button
-          type="submit"
-          disabled={!countryValid || !languageValid}
-          aria-disabled={loading || undefined}
-          className={`${ui.primary} ${styles.submit}`}
-        >
-          {loading ? t("prefs.saving") : submitLabel}
-        </button>
-      )}
     </form>
   );
 }

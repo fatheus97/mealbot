@@ -80,6 +80,8 @@ A Start fresh button sits beside Add ingredient in the Fridge section. It is hid
 
 ### First run
 
+> Replaced in December 2026 by behaviour B4 (`frontend/src/components/Welcome.tsx`): first run is a Welcome screen on Today with no preferences step. Its Scan card opens the ordinary scan screen, not Start fresh, and does not answer the restock question. The steps below are the original design.
+
 1. `OnboardingModal` saves the preferences exactly as today, so `track_snacks` is stored before any scan.
 2. If the fridge has loaded and is empty, the same card shows a second screen instead of closing: "Stock your fridge now? Take photos of your food and your latest receipts, check the list, save." The buttons are Scan my food and Later.
 3. Invitees start with an unconfirmed email, and every scan returns 403 until they confirm it. For them, Scan is replaced by "Confirm your email first. Then Start fresh in the Fridge section scans your food." and a single OK button.
