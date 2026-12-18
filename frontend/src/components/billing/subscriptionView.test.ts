@@ -1,0 +1,64 @@
+import { describe, it, expect } from "vitest";
+import { noAction, subscriptionView, type BillingFields } from "./subscriptionView";
+
+// A comped account whose Stripe subscription still bills: free access was
+// granted, but Stripe keeps charging until the subscription is canceled.
+const COMPED_BILLED: BillingFields = {
+  isDemo: false,
+  isComped: true,
+  trialRefused: false,
+  subscriptionStatus: "active",
+  isSubscribed: true,
+  cancelAtPeriodEnd: false,
+  hasStripeCustomer: true,
+};
+
+describe("a comped account with a subscription that still bills", () => {
+  it.each(["trialing", "active", "past_due"])("%s: one Portal button on the warning surface", (status) => {
+    for (const hasDate of [true, false]) {
+      expect(subscriptionView({ ...COMPED_BILLED, subscriptionStatus: status }, hasDate)).toEqual({
+        variant: "comped",
+        canceling: false,
+        messageKey: "billing.banner.compedBilled",
+        action: "portal",
+        labelKey: "billing.banner.manage",
+        primary: true,
+        tone: "warn",
+      });
+    }
+  });
+
+  it.each<[string, Partial<BillingFields>]>([
+    ["already canceling", { cancelAtPeriodEnd: true }],
+    ["already canceling, card failed", { subscriptionStatus: "past_due", cancelAtPeriodEnd: true }],
+    ["ended", { subscriptionStatus: "canceled" }],
+    ["never subscribed", { subscriptionStatus: "none" }],
+    ["checkout never finished", { subscriptionStatus: "incomplete" }],
+    // Stripe stopped retrying: no automatic charge is coming.
+    ["unpaid", { subscriptionStatus: "unpaid" }],
+    // A status with no Stripe customer behind it: nothing Stripe could charge,
+    // and the Portal would refuse to open (billing_no_account).
+    ["a stray failed payment with no Stripe customer", { subscriptionStatus: "past_due", hasStripeCustomer: false }],
+    ["a stray active status with no Stripe customer", { hasStripeCustomer: false }],
+    // A payload from before the field existed reads as no customer.
+    ["an older profile without the field", { hasStripeCustomer: undefined }],
+    // The refused trial was canceled server-side; a stale "trialing" must not
+    // read as a live one.
+    ["a refused trial", { subscriptionStatus: "trialing", trialRefused: true }],
+    ["a demo account", { isDemo: true }],
+  ])("%s: no subscription UI, as before", (_name, over) => {
+    const fields = { ...COMPED_BILLED, ...over } as BillingFields;
+    expect(subscriptionView(fields, true)).toBeNull();
+    // The no-button sentence is the one for this account's kind.
+    expect(noAction(fields)).toBe(fields.isDemo ? "demo" : "comped");
+  });
+
+  it("leaves a paying account that is not comped exactly as it was", () => {
+    const paying = { ...COMPED_BILLED, isComped: false };
+    expect(subscriptionView(paying, true)).toMatchObject({ variant: "active", tone: "good", primary: false });
+    expect(subscriptionView({ ...paying, subscriptionStatus: "past_due" }, true)).toMatchObject({
+      variant: "past_due",
+      labelKey: "billing.banner.updatePayment",
+    });
+  });
+});

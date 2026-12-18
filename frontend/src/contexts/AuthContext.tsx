@@ -71,6 +71,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isComped, setIsComped] = useState<boolean>(
     () => window.localStorage.getItem("mealbot_is_comped") === "true"
   );
+  // Hinted like isComped: a comped account Stripe still bills gets a banner,
+  // which must paint on first render rather than push the page down later.
+  const [hasStripeCustomer, setHasStripeCustomer] = useState<boolean>(
+    () => window.localStorage.getItem("mealbot_has_stripe_customer") === "true"
+  );
   // Seeded from the hint, defaulting TRUE when absent (unlike the flags above,
   // which default false). Two reasons: an optimistic default merely delays the
   // nag by one round-trip whereas a pessimistic one would flash "confirm your
@@ -132,6 +137,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCancelAtPeriodEnd(Boolean(profile.cancel_at_period_end));
     setIsSubscribed(Boolean(profile.is_subscribed));
     setIsComped(Boolean(profile.is_comped));
+    setHasStripeCustomer(Boolean(profile.has_stripe_customer));
     setTrialRefused(Boolean(profile.trial_refused));
     setTrialAvailable(profile.trial_available ?? true);
     setCanSendFeedback(Boolean(profile.can_send_feedback));
@@ -163,6 +169,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCancelAtPeriodEnd(false);
     setIsSubscribed(false);
     setIsComped(false);
+    setHasStripeCustomer(false);
     setTrialRefused(false);
     setTrialAvailable(true);
     setCanSendFeedback(false);
@@ -437,7 +444,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId, refreshProfile]);
 
   return (
-    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, isComped, trialRefused, trialAvailable, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, loginDemo, register, registerViaInvite, refreshProfile }}>
+    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, isComped, hasStripeCustomer, trialRefused, trialAvailable, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, loginDemo, register, registerViaInvite, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

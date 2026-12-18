@@ -340,6 +340,7 @@ export const en = {
   "settings.subscription.summary.trialRefused": "This card already had a free trial",
   "settings.subscription.summary.none": "No subscription",
   "settings.subscription.summary.comped": "Free access",
+  "settings.subscription.summary.compedBilled": "Free, subscription still running",
   "settings.subscription.summary.demo": "Demo account",
   "settings.subscription.summary.notNeeded": "No subscription needed",
   "settings.subscription.demo": "This demo account needs no subscription.",
@@ -1550,6 +1551,9 @@ export const en = {
   // The server cancelled this trial, uncharged: the card had one on another account.
   "billing.banner.trialRefused":
     "This card has already been used for a free trial, so no new trial started and nothing was charged. You can subscribe now, without a trial.",
+  // Free access was granted, but a subscription of theirs still bills.
+  "billing.banner.compedBilled":
+    "⚠️ Your access is free, but your subscription is still running and will be charged. You can cancel it on Stripe's page.",
   "billing.banner.manage": "Manage",
   "billing.banner.updatePayment": "Update payment",
   "billing.banner.subscribeAction": "Subscribe",

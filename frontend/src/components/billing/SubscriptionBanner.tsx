@@ -23,7 +23,8 @@ export function SubscriptionBanner() {
 
   const periodDate = formatDate(auth.currentPeriodEnd, locale);
   // The state, its sentence and its button, shared with Settings' Subscription
-  // section (subscriptionView.ts). null: demo, comped, billing off or bypass.
+  // section (subscriptionView.ts). null: demo, comped with nothing still
+  // billing, billing off or bypass.
   const view = subscriptionView(auth, Boolean(periodDate));
   if (!view) return null;
 
