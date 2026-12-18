@@ -1,5 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { mealTypeLabel } from './mealTypes';
+import { mealTypeLabel, toMealType } from './mealTypes';
+
+describe('toMealType', () => {
+  it('keeps an enum value, maps legacy ones as the server does, and falls back to a main course', () => {
+    expect(toMealType('soup')).toBe('soup');
+    expect(toMealType('snack')).toBe('snack');
+    expect(toMealType('breakfast')).toBe('savory_breakfast');
+    expect(toMealType('lunch')).toBe('light_lunch');
+    expect(toMealType('dinner')).toBe('hot_dinner');
+    expect(toMealType('mystery_meal')).toBe('main_course');
+    // An inherited property is not a legacy value.
+    expect(toMealType('constructor')).toBe('main_course');
+  });
+});
 
 describe('mealTypeLabel', () => {
   it('prefers a non-blank server-provided label', () => {

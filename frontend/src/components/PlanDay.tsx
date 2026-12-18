@@ -5,6 +5,7 @@ import { cameFrom, navigate, useView } from "../navigation/view";
 import { Menu } from "./Menu";
 import { dayTitleLabel, formatISODate, planDayIndex, todayISO } from "../utils/planDates";
 import type { MealPlanResponse } from "../types";
+import type { PlanSpot } from "../hooks/useOpenPlan";
 import ui from "../theme/ui.module.css";
 import styles from "./PlanDay.module.css";
 
@@ -12,6 +13,9 @@ interface PlanDayProps {
   plan: MealPlanResponse;
   isFinished: boolean;
   isCooked: (day: number, meal: number) => boolean;
+  /** A meal to show (a calendar chip opened it): its day and, on a desktop,
+   *  its recipe. Only for this plan; a new spot moves an open day too. */
+  spot?: PlanSpot | null;
   /** The recipe of one meal (MealCard). Every meal is rendered and only the
    *  selected one is shown: a card registers itself as the way back into cook
    *  mode for its running timers, and keeps an open editor, so unmounting the
@@ -26,21 +30,40 @@ interface PlanDayProps {
   titleRef?: Ref<HTMLHeadingElement>;
 }
 
+/** The spot as indices into this plan, or null when it names another plan
+ *  or a meal the plan does not have (a stale calendar). */
+function spotIn(plan: MealPlanResponse, spot: PlanSpot | null): { day: number; meal: number } | null {
+  if (spot === null || spot.planId !== plan.plan_id) return null;
+  return plan.days[spot.day]?.meals[spot.meal] ? { day: spot.day, meal: spot.meal } : null;
+}
+
 /**
  * Today: a confirmed plan one day at a time (boards P-Today, P-Recipe,
  * D-Today). A phone lists the day's meals and opens one as its own screen
  * (`/app/recipe`, so Back returns to the day); a desktop shows the day's meals
  * as tabs over the open recipe.
  */
-export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu, titleRef }: PlanDayProps) {
+export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, dayExtra, menu, titleRef }: PlanDayProps) {
   const { t, locale } = useI18n();
   const mealTypeLabel = useMealTypeLabel();
   const isMobile = useIsMobile();
   const view = useView();
   const total = plan.days.length;
-  // Opens on the calendar's today when the plan covers it, else on day 1.
-  const [day, setDay] = useState(() => planDayIndex(plan.start_date, todayISO(), total) ?? 0);
-  const [meal, setMeal] = useState(0);
+  // Opens on the spot a calendar chip names, else on the calendar's today
+  // when the plan covers it, else on day 1.
+  const target = spotIn(plan, spot);
+  const [day, setDay] = useState(() => target?.day ?? planDayIndex(plan.start_date, todayISO(), total) ?? 0);
+  const [meal, setMeal] = useState(target?.meal ?? 0);
+  // A chip opened the plan this already shows: turn to its meal, no remount
+  // (that would drop an edit or a cook mode in progress).
+  const [seenSpot, setSeenSpot] = useState(spot);
+  if (spot !== seenSpot) {
+    setSeenSpot(spot);
+    if (target) {
+      setDay(target.day);
+      setMeal(target.meal);
+    }
+  }
   const meals = plan.days[day]?.meals ?? [];
   const recipeOpen = !isMobile || view === "recipe";
   const listRef = useRef<HTMLUListElement>(null);

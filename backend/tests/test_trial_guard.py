@@ -91,6 +91,11 @@ async def _rows(session: AsyncSession) -> list[TrialFingerprint]:
 
 
 async def _seed_card(session: AsyncSession, raw: str, first_user_id: int | None) -> None:
+    # A card first used by ANOTHER account is seeded with a negative id. A positive
+    # constant can equal the id the database hands the test's own user (ids come
+    # from a sequence shared by the whole suite), and then the guard rightly sees
+    # the same account and keeps the trial: the test failed only when the counts
+    # lined up. The guard compares ids for equality only, so any other id will do.
     session.add(
         TrialFingerprint(
             fingerprint_hash=stripe_service.hmac_fingerprint(raw),
@@ -160,7 +165,7 @@ async def test_refusal_email_is_in_the_users_language(
 ) -> None:
     monkeypatch.setattr(settings, "trial_abuse_guard_enabled", True)
     monkeypatch.setattr(settings, "frontend_base_url", "https://app.test")
-    await _seed_card(db_session, "fp_cs", 424242)
+    await _seed_card(db_session, "fp_cs", -424242)
     await _make_user(db_session, "cs@example.com", "cus_cs", language="Czech")
     rec = _patch_stripe(monkeypatch, _sub(fingerprint="fp_cs"))
 
@@ -179,7 +184,7 @@ async def test_orphaned_first_user_still_refuses(
     # Original account hard-deleted → stale first_user_id (no live user); a reuse on
     # a brand-new account must still be caught (bare-id, no-FK decoupling).
     monkeypatch.setattr(settings, "trial_abuse_guard_enabled", True)
-    await _seed_card(db_session, "fp_orphan", 999999)
+    await _seed_card(db_session, "fp_orphan", -999999)
     await _make_user(db_session, "new@example.com", "cus_new")
     rec = _patch_stripe(monkeypatch, _sub(fingerprint="fp_orphan"))
 
@@ -194,7 +199,7 @@ async def test_redelivery_after_refusal_does_nothing_more(
 ) -> None:
     # Stripe redelivers checkout.session.completed; the sub is now cancelled.
     monkeypatch.setattr(settings, "trial_abuse_guard_enabled", True)
-    await _seed_card(db_session, "fp_rc", 111)
+    await _seed_card(db_session, "fp_rc", -111)
     user = await _make_user(db_session, "rc@example.com", "cus_rc")
     payload = {"customer": "cus_rc", "subscription": "sub_rc"}
 
@@ -215,7 +220,7 @@ async def test_two_runs_that_both_see_trialing_mail_once(
     # The webhook and the success-page confirm can both read "trialing" before
     # either cancels. Both cancel (Stripe treats the second as done); one mails.
     monkeypatch.setattr(settings, "trial_abuse_guard_enabled", True)
-    await _seed_card(db_session, "fp_race", 222)
+    await _seed_card(db_session, "fp_race", -222)
     await _make_user(db_session, "race@example.com", "cus_race")
     rec = _patch_stripe(monkeypatch, _sub(status="trialing", fingerprint="fp_race"))
     payload = {"customer": "cus_race", "subscription": "sub_race"}
@@ -231,7 +236,7 @@ async def test_cancel_failure_raises_for_redelivery_and_keeps_the_flag(
     db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(settings, "trial_abuse_guard_enabled", True)
-    await _seed_card(db_session, "fp_down", 333)
+    await _seed_card(db_session, "fp_down", -333)
     user = await _make_user(db_session, "down@example.com", "cus_down")
     rec = _patch_stripe(monkeypatch, _sub(fingerprint="fp_down"))
 
@@ -255,7 +260,7 @@ async def test_a_refusal_that_was_not_recorded_asks_for_a_retry(
     # Cancelled at Stripe, then the record failed. ACKing that would leave the
     # person untold for good: every later run sees "canceled" and stops.
     monkeypatch.setattr(settings, "trial_abuse_guard_enabled", True)
-    await _seed_card(db_session, "fp_lost", 555)
+    await _seed_card(db_session, "fp_lost", -555)
     await _make_user(db_session, "lost@example.com", "cus_lost")
     rec = _patch_stripe(monkeypatch, _sub(fingerprint="fp_lost"))
 
@@ -300,7 +305,7 @@ async def test_a_cancel_that_is_not_gate_bs_is_left_alone(
 ) -> None:
     # A subscription the person (or the owner) cancelled: no notice, no mail.
     monkeypatch.setattr(settings, "trial_abuse_guard_enabled", True)
-    await _seed_card(db_session, "fp_own", 666)
+    await _seed_card(db_session, "fp_own", -666)
     user = await _make_user(db_session, "own@example.com", "cus_own")
     sub = _sub(status="canceled", fingerprint="fp_own")
     sub["cancellation_details"] = {"comment": None, "reason": "cancellation_requested"}
@@ -344,7 +349,7 @@ async def test_late_trialing_event_cannot_revive_a_refused_trial(
     # customer.subscription.created (trialing) delivered after the refusal, even
     # with a newer timestamp than the watermark: still cancelled.
     monkeypatch.setattr(settings, "trial_abuse_guard_enabled", True)
-    await _seed_card(db_session, "fp_late", 444)
+    await _seed_card(db_session, "fp_late", -444)
     user = await _make_user(db_session, "late@example.com", "cus_late")
     _patch_stripe(monkeypatch, _sub(fingerprint="fp_late"))
     await trial_guard.capture_and_enforce(

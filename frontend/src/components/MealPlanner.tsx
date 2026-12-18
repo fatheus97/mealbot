@@ -23,6 +23,7 @@ import { useI18n } from "../i18n";
 import { CookNowForm } from "./CookNowForm";
 import { EaterPicker } from "./EaterPicker";
 import { useEaterChoice } from "../hooks/useEaterChoice";
+import type { PlanSpot } from "../hooks/useOpenPlan";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { InfoHint } from "./InfoHint";
 import { SharedShoppingList, ShoppingList } from "./ShoppingList";
@@ -76,6 +77,9 @@ interface MealPlannerProps {
   /** Told the confirmed plan this planner holds (null: none, or a draft), so
    *  the desktop sidebar can mark it among the plans. */
   onShownPlan?: (planId: number | null) => void;
+  /** The meal an open landed on (a calendar chip): Today and the draft
+   *  review turn to its day. Ignored for any other plan. */
+  spot?: PlanSpot | null;
   /**
    * Which part this screen shows (docs/visual-remake-build.md, step 3). ONE
    * instance serves New ("all": the forms, their wait, then the result in
@@ -91,7 +95,7 @@ interface MealPlannerProps {
   panel?: { node: HTMLElement; empty: ReactNode } | null;
 }
 
-export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPlan, show = "all", empty, panel = null }: MealPlannerProps) {
+export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPlan, spot = null, show = "all", empty, panel = null }: MealPlannerProps) {
   const { userId, healthConsent } = useAuth();
   // Shared households: who this plan is for (EaterPicker).
   const eaterChoice = useEaterChoice();
@@ -1125,6 +1129,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
               plan={currentPlan}
               isFinished={isFinished}
               isCooked={(d, m) => findEntry(d, m)?.cooked_at != null}
+              spot={spot}
               renderMeal={renderMeal}
               dayExtra={dayExtra}
               menu={planMenu}
@@ -1141,6 +1146,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
               onConfirm={handleConfirm}
               confirming={confirmMutation.isPending}
               editing={editingMeal}
+              spot={spot}
               renderMeal={renderMeal}
               dayExtra={dayExtra}
             />

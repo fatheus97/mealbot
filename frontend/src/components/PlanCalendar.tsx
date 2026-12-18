@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { usePlanList, usePlanCalendar, useReschedulePlan } from "../hooks/useServerState";
-import { useOpenPlan } from "../hooks/useOpenPlan";
+import { useOpenPlan, type OnOpenPlan, type PlanSpot } from "../hooks/useOpenPlan";
 import {
   todayISO,
   startOfMonthISO,
@@ -12,29 +12,28 @@ import {
   monthMatrix,
   isSameMonthISO,
   dayOfMonth,
-  parseISODateLocal,
+  dayTitleLabel,
   formatISODate,
   firstDayOfWeek,
   weekdayLabels,
 } from "../utils/planDates";
 import { calendarLeftoverTitle, lowerFirst } from "../utils/leftovers";
-import type { CalendarMeal, MealPlanResponse, MealPlanSummary, PlanStatus } from "../types";
-import { useI18n } from "../i18n";
-import { localeTags } from "../i18n/localeFormat";
-import type { Locale } from "../store/useLocaleStore";
+import type { CalendarMeal, PlanStatus } from "../types";
+import { useI18n, useMealTypeLabel, type TranslationKey } from "../i18n";
 import ui from "../theme/ui.module.css";
 import styles from "./PlanCalendar.module.css";
 
-/** "Sat Aug 1" — a short weekday+date label for the plan cards' day rows. */
-function shortDayLabel(iso: string, locale: Locale): string {
-  return parseISODateLocal(iso).toLocaleDateString(localeTags(locale), {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
-}
+/** A meal's own status, from its plan's and its cooked flag. Not a stored
+ *  state: a draft's meals are drafts, a cooked meal is cooked whatever its
+ *  plan, and an uncooked meal of a finished plan can no longer be cooked
+ *  (finishing returned its food to the fridge). */
+type MealState = "draft" | "planned" | "cooked" | "notCooked";
 
-const STATUSES: PlanStatus[] = ["draft", "planned", "active", "cooked", "finished"];
+function mealState(plan: PlanStatus, cooked: boolean): MealState {
+  if (plan === "draft") return "draft";
+  if (cooked) return "cooked";
+  return plan === "finished" ? "notCooked" : "planned";
+}
 
 // Each class named, never looked up by a computed key: the CSS Modules guard
 // checks every class a component reads exists, which needs a literal name.
@@ -46,23 +45,43 @@ const STATUS_CLASS: Record<PlanStatus, string> = {
   finished: styles.finished,
 };
 
+const STATE_CLASS: Record<MealState, string> = {
+  draft: styles.draft,
+  planned: styles.planned,
+  cooked: styles.cooked,
+  notCooked: styles.notCooked,
+};
+
+/** The legend's words, in the board's order, and a chip's status in its name. */
+const STATE_WORD: Record<MealState, TranslationKey> = {
+  cooked: "calendar.mealCooked",
+  planned: "calendar.mealPlanned",
+  draft: "calendar.mealDraft",
+  notCooked: "calendar.mealNotCooked",
+};
+const LEGEND = Object.keys(STATE_WORD) as MealState[];
+
 interface PlanCalendarProps {
-  onOpenPlan: (plan: MealPlanResponse, summary: MealPlanSummary) => void;
+  onOpenPlan: OnOpenPlan;
 }
 
-interface DayChip {
+/** One plan's day, as the grid cell and the phone's day card place it. */
+interface PlanDayCell {
   plan_id: number;
   status: PlanStatus;
-  // Objects, not names: a leftover needs a marker and its provenance. Kept in
-  // lockstep with CalendarDay.meals — widening one without the other renders
-  // "[object Object]" with no type error at the join site.
+  day_index: number; // 1-based, as the API sends it
+  // Objects, not names: a chip needs the meal's type, status and leftover
+  // provenance. Kept in lockstep with CalendarDay.meals.
   meals: CalendarMeal[];
 }
 
-/** The calendar section of Plans: a month grid on a desktop, and on both the
- *  list of that month's scheduled plans, where one opens or moves its start. */
+/** The calendar section of Plans: a chip per meal in a month grid on a
+ *  desktop, a card per day on a phone, and on both the month's scheduled
+ *  plans, where one opens or moves its start. A chip or a row opens its plan
+ *  on that meal's day. */
 export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
   const { t, locale } = useI18n();
+  const mealTypeLabel = useMealTypeLabel();
   const weekdays = weekdayLabels(locale);
   const { userId } = useAuth();
   const isMobile = useIsMobile();
@@ -89,12 +108,12 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
 
   const plans = calendar?.plans ?? [];
 
-  // date → chips, built from every plan's per-day cells.
-  const byDate = new Map<string, DayChip[]>();
+  // date → each plan's day on it, built from every plan's per-day cells.
+  const byDate = new Map<string, PlanDayCell[]>();
   for (const p of plans) {
     for (const day of p.days) {
       const arr = byDate.get(day.date) ?? [];
-      arr.push({ plan_id: p.plan_id, status: p.status, meals: day.meals });
+      arr.push({ plan_id: p.plan_id, status: p.status, day_index: day.day_index, meals: day.meals });
       byDate.set(day.date, arr);
     }
   }
@@ -103,17 +122,53 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
   // calendar: the newest click from any of them wins, an older fetch that
   // lands later is dropped.
   const { open, openingId, error } = useOpenPlan(onOpenPlan);
-  const handleOpen = (planId: number) => {
+  const handleOpen = (planId: number, at?: PlanSpot) => {
     const summary = planList?.find((s) => s.id === planId);
     setNotListed(!summary);
-    if (summary) void open(summary);
+    if (summary) void open(summary, at);
   };
   const openError = notListed ? t("plans.openFailed") : error;
 
-  const leftoverTitle = (m: CalendarMeal) =>
-    calendarLeftoverTitle(m.source_date, m.source_name, (iso) => formatISODate(iso, locale), t);
-
   const today = todayISO();
+  const dayLabel = (iso: string) => dayTitleLabel(iso, 0, locale) ?? iso;
+
+  /** What a meal is called in full: its name, and where a leftover came from. */
+  const fullName = (m: CalendarMeal) =>
+    m.is_leftover
+      ? `${m.name} (${lowerFirst(calendarLeftoverTitle(m.source_date, m.source_name, (iso) => formatISODate(iso, locale), t))})`
+      : m.name;
+
+  /** Everything a chip or a row shows, for one meal of a plan's day. */
+  const describe = (date: string, cell: PlanDayCell, m: CalendarMeal) => {
+    const state = mealState(cell.status, m.cooked);
+    const type = mealTypeLabel(m.meal_type);
+    return {
+      state,
+      type,
+      title: fullName(m),
+      // The chip says its status in colour and dashes, the row in a word that a
+      // plain planned meal leaves out: the name says all of it, every time.
+      label: t("calendar.mealLabel", {
+        date: dayLabel(date),
+        type: lowerFirst(type),
+        status: lowerFirst(t(STATE_WORD[state])),
+        name: fullName(m),
+      }),
+      open: () => handleOpen(cell.plan_id, { planId: cell.plan_id, day: cell.day_index - 1, meal: m.meal_index - 1 }),
+    };
+  };
+
+  /** A phone row's status word. A plain planned meal has none (board
+   *  P-Calendar), so the exceptions stand out. */
+  const rowWord = (state: MealState, m: CalendarMeal): string | null => {
+    if (state === "cooked") return t("calendar.mealCooked");
+    if (state === "draft") return t("calendar.mealDraftShort");
+    if (state === "notCooked") return t("calendar.mealNotCooked");
+    return m.is_leftover ? t("calendar.fromLeftovers") : null;
+  };
+
+  // A phone lists the month's days that have meals, in date order.
+  const monthDays = [...byDate.keys()].filter((d) => isSameMonthISO(d, monthCursor)).sort();
 
   return (
     <section
@@ -151,17 +206,78 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
         </div>
       </div>
 
-      {/* Desktop: the month grid, a chip per plan and day that opens the plan.
-          A phone has only the list below: seven columns do not fit 375px. */}
-      {!isMobile && (
+      {isMobile ? (
+        /* Phone (P-Calendar): a card per day with meals, a row per meal. Seven
+           columns do not fit 375px. */
+        <ol className={styles.dayCards}>
+          {monthDays.map((date) => (
+            <li
+              key={date}
+              className={`${styles.dayCard}${date === today ? ` ${styles.todayCard}` : ""}`}
+              aria-current={date === today ? "date" : undefined}
+            >
+              <h3 className={styles.dayHead}>
+                <span className={styles.dayName}>{dayLabel(date)}</span>
+                {date === today && <span className={styles.todayTag}>{t("calendar.today")}</span>}
+              </h3>
+              <ul className={styles.rows}>
+                {(byDate.get(date) ?? []).flatMap((cell) =>
+                  cell.meals.length > 0
+                    ? cell.meals.map((m) => {
+                        const meal = describe(date, cell, m);
+                        const word = rowWord(meal.state, m);
+                        return (
+                          <li key={`${cell.plan_id}-${m.meal_index}`}>
+                            <button
+                              type="button"
+                              className={`${styles.row} ${ui.focusInside}`}
+                              onClick={meal.open}
+                              disabled={openingId === cell.plan_id}
+                              aria-label={meal.label}
+                            >
+                              <span className={styles.rowType}>{meal.type}</span>
+                              <span className={`${styles.rowName}${meal.state === "cooked" ? ` ${styles.rowDone}` : ""}`}>
+                                {m.is_leftover && <span aria-hidden="true">↻ </span>}
+                                {m.name}
+                              </span>
+                              {word && <span className={`${styles.rowWord} ${STATE_CLASS[meal.state]}`}>{word}</span>}
+                            </button>
+                          </li>
+                        );
+                      })
+                    : [
+                        <li key={`${cell.plan_id}-plan`}>
+                          <button
+                            type="button"
+                            className={`${styles.row} ${ui.focusInside}`}
+                            onClick={() => handleOpen(cell.plan_id)}
+                            disabled={openingId === cell.plan_id}
+                          >
+                            <span className={styles.rowName}>{t("calendar.plan")}</span>
+                          </button>
+                        </li>,
+                      ],
+                )}
+              </ul>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        /* Desktop (D-Calendar): the month grid, a chip per meal. */
         <>
           <ul className={styles.legend} aria-label={t("calendar.legend")}>
-            {STATUSES.map((status) => (
-              <li key={status}>
-                <span className={`${styles.swatch} ${STATUS_CLASS[status]}`} aria-hidden />
-                {t(`planStatus.${status}` as const)}
+            {LEGEND.map((state) => (
+              <li key={state}>
+                <span className={`${styles.swatch} ${STATE_CLASS[state]}`} aria-hidden />
+                {t(STATE_WORD[state])}
               </li>
             ))}
+            <li>
+              <span className={styles.glyph} aria-hidden>
+                ↻
+              </span>
+              {t("calendar.fromLeftovers")}
+            </li>
           </ul>
           <div className={styles.weekdays} aria-hidden>
             {weekdays.map((w) => (
@@ -173,7 +289,6 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
           <div className={styles.grid}>
             {weeks.flat().map((date) => {
               const inMonth = isSameMonthISO(date, monthCursor);
-              const chips = byDate.get(date) ?? [];
               const cellClass = [
                 styles.cell,
                 inMonth ? "" : styles.outside,
@@ -182,38 +297,48 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
               return (
                 <div key={date} className={cellClass}>
                   <span className={styles.date}>{dayOfMonth(date)}</span>
-                  {chips.map((c, i) => (
-                    <button
-                      key={`${c.plan_id}-${i}`}
-                      type="button"
-                      className={`${styles.chip} ${STATUS_CLASS[c.status]}`}
-                      onClick={() => handleOpen(c.plan_id)}
-                      disabled={openingId === c.plan_id}
-                      title={
-                        c.meals
-                          .map((m) => (m.is_leftover ? `${m.name} (${lowerFirst(leftoverTitle(m))})` : m.name))
-                          .join(", ") || t("calendar.planNumbered", { id: c.plan_id })
-                      }
-                      // A draft's dashed border says "draft" to the eye only.
-                      aria-label={
-                        c.status === "draft"
-                          ? t("calendar.draftChip", {
-                              meals: c.meals.map((m) => m.name).join(", ") || t("calendar.plan"),
-                            })
-                          : undefined
-                      }
-                    >
-                      {c.meals.length > 0 ? (
-                        c.meals.map((m, j) => (
-                          <span key={j} className={`${styles.meal}${m.is_leftover ? ` ${styles.leftover}` : ""}`}>
-                            {m.is_leftover ? `↻ ${m.name}` : m.name}
-                          </span>
-                        ))
-                      ) : (
-                        <span>{t("calendar.plan")}</span>
-                      )}
-                    </button>
-                  ))}
+                  {(byDate.get(date) ?? []).flatMap((cell) =>
+                    cell.meals.length > 0
+                      ? cell.meals.map((m) => {
+                          const meal = describe(date, cell, m);
+                          return (
+                            <button
+                              key={`${cell.plan_id}-${m.meal_index}`}
+                              type="button"
+                              className={`${styles.chip} ${STATE_CLASS[meal.state]}`}
+                              onClick={meal.open}
+                              disabled={openingId === cell.plan_id}
+                              title={meal.title}
+                              aria-label={meal.label}
+                            >
+                              {meal.state === "cooked" && (
+                                <span className={styles.glyph} aria-hidden>
+                                  ✓
+                                </span>
+                              )}
+                              {m.is_leftover && (
+                                <span className={styles.glyph} aria-hidden>
+                                  ↻
+                                </span>
+                              )}
+                              <span className={styles.chipName}>{m.name}</span>
+                            </button>
+                          );
+                        })
+                      : [
+                          // A day the plan holds no meals for (an unreadable
+                          // draft): the plan itself, so it still opens.
+                          <button
+                            key={`${cell.plan_id}-plan`}
+                            type="button"
+                            className={`${styles.chip} ${STATE_CLASS[mealState(cell.status, false)]}`}
+                            onClick={() => handleOpen(cell.plan_id)}
+                            disabled={openingId === cell.plan_id}
+                          >
+                            <span className={styles.chipName}>{t("calendar.plan")}</span>
+                          </button>,
+                        ],
+                  )}
                 </div>
               );
             })}
@@ -225,7 +350,7 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
           loading line and the errors come after the grid and the cards, so
           neither pushes down what the user is about to click. */}
       <div className={styles.plans}>
-        {!isMobile && <h3 className={ui.eyebrow}>{t("calendar.scheduled")}</h3>}
+        <h3 className={ui.eyebrow}>{t("calendar.scheduled")}</h3>
         {isLoading && <p className={styles.muted}>{t("calendar.loading")}</p>}
         {!isLoading && plans.length === 0 && (
           <p className={styles.muted}>
@@ -237,70 +362,45 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
         )}
         {plans.map((p) => (
           <div key={p.plan_id} className={styles.plan}>
-            <div className={styles.planHead}>
-              <span className={`${styles.status} ${STATUS_CLASS[p.status]}`}>
-                {t(`planStatus.${p.status}` as const)}
-              </span>
-              <label className={styles.start}>
-                {t("calendar.start")}
-                {/* Uncontrolled + keyed on the server value: picking a new
-                    date fires reschedule; when the refetch lands, the key
-                    flips and the input remounts on the new date — no
-                    snap-back flicker. */}
-                <input
-                  key={`${p.start_date}-${inputNonce}`}
-                  type="date"
-                  className={styles.startInput}
-                  aria-label={t("calendar.reschedulePlan", { id: p.plan_id })}
-                  defaultValue={p.start_date}
-                  onChange={(e) =>
-                    rescheduleMutation.mutate(
-                      { planId: p.plan_id, startDate: e.target.value || null },
-                      {
-                        onSuccess: () => setRescheduleError(null),
-                        onError: () => {
-                          setRescheduleError(t("calendar.rescheduleFailed"));
-                          // Remount the inputs so the failed one snaps back
-                          // to the server date instead of an unsaved value.
-                          setInputNonce((n) => n + 1);
-                        },
+            <span className={`${styles.status} ${STATUS_CLASS[p.status]}`}>
+              {t(`planStatus.${p.status}` as const)}
+            </span>
+            <label className={styles.start}>
+              {t("calendar.start")}
+              {/* Uncontrolled + keyed on the server value: picking a new
+                  date fires reschedule; when the refetch lands, the key
+                  flips and the input remounts on the new date — no
+                  snap-back flicker. */}
+              <input
+                key={`${p.start_date}-${inputNonce}`}
+                type="date"
+                className={styles.startInput}
+                aria-label={t("calendar.reschedulePlan", { id: p.plan_id })}
+                defaultValue={p.start_date}
+                onChange={(e) =>
+                  rescheduleMutation.mutate(
+                    { planId: p.plan_id, startDate: e.target.value || null },
+                    {
+                      onSuccess: () => setRescheduleError(null),
+                      onError: () => {
+                        setRescheduleError(t("calendar.rescheduleFailed"));
+                        // Remount the inputs so the failed one snaps back
+                        // to the server date instead of an unsaved value.
+                        setInputNonce((n) => n + 1);
                       },
-                    )
-                  }
-                />
-              </label>
-              <button
-                type="button"
-                className={styles.open}
-                onClick={() => handleOpen(p.plan_id)}
-                disabled={openingId === p.plan_id}
-              >
-                {openingId === p.plan_id ? t("calendar.openingPlan") : t("calendar.openPlan")}
-              </button>
-            </div>
-            {/* Every day's meals, in day-layout order (breakfast → dinner). On a
-                phone this list is the whole calendar, so it carries the
-                leftover marker too. */}
-            <ul className={styles.days}>
-              {p.days.map((d) => (
-                <li key={d.day_index}>
-                  <span className={styles.dayLabel}>{shortDayLabel(d.date, locale)}</span>
-                  {d.meals.length
-                    ? d.meals.map((m, j) => (
-                        <span key={j}>
-                          {j > 0 && " · "}
-                          <span
-                            className={m.is_leftover ? styles.leftover : undefined}
-                            title={m.is_leftover ? leftoverTitle(m) : undefined}
-                          >
-                            {m.is_leftover ? `↻ ${m.name}` : m.name}
-                          </span>
-                        </span>
-                      ))
-                    : "—"}
-                </li>
-              ))}
-            </ul>
+                    },
+                  )
+                }
+              />
+            </label>
+            <button
+              type="button"
+              className={styles.open}
+              onClick={() => handleOpen(p.plan_id)}
+              disabled={openingId === p.plan_id}
+            >
+              {openingId === p.plan_id ? t("calendar.openingPlan") : t("calendar.openPlan")}
+            </button>
           </div>
         ))}
         {openError && (
