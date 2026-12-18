@@ -80,6 +80,32 @@ describe('authFetch', () => {
     expect(call[1].headers['Accept-Language']).toBe('en');
   });
 
+  it("sends the user's local date as X-User-Date, not the UTC one", async () => {
+    // The server's clock is UTC; a write that prunes shopping ticks must judge
+    // them on the user's day. 12:00 UTC is already tomorrow at UTC+14.
+    const tz = process.env.TZ;
+    process.env.TZ = 'Pacific/Kiritimati';
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-18T12:00:00Z'));
+    try {
+      mockFetch(200);
+      await authFetch('/test', { method: 'PUT' });
+      const call = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0];
+      expect(call[1].headers['X-User-Date']).toBe('2026-12-19');
+    } finally {
+      vi.useRealTimers();
+      if (tz === undefined) delete process.env.TZ;
+      else process.env.TZ = tz;
+    }
+  });
+
+  it('lets an explicit per-call X-User-Date win', async () => {
+    mockFetch(200);
+    await authFetch('/test', { headers: { 'X-User-Date': '2026-01-02' } });
+    const call = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(call[1].headers['X-User-Date']).toBe('2026-01-02');
+  });
+
   it('attaches X-CSRF-Token from cookie on POST', async () => {
     document.cookie = 'mealbot_csrf=tok-abc; Path=/';
     mockFetch(200);

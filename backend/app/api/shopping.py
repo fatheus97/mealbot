@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
 from app.core.rate_limit import limiter, user_id_key_func
+from app.core.request_context import user_date_var
 from app.core.user_today import users_today
 from app.db import get_session
 from app.models.db_models import User
@@ -24,7 +25,8 @@ from app.utils import shopping_item_key
 router = APIRouter(prefix="/shopping", tags=["shopping"])
 
 # The user's day, sent by the app: "from today on" is theirs, and the server's
-# clock is UTC (just after midnight in Prague it still says yesterday).
+# clock is UTC (just after midnight in Prague it still says yesterday). Without
+# ?today= the X-User-Date header every app request carries stands in.
 _TODAY = Query(default=None, description="The user's local date, YYYY-MM-DD.")
 
 
@@ -41,7 +43,7 @@ async def get_shopping_list(
     kitchen = Kitchen.of(current_user)
     # ponytail: no lock on a read, so a confirm landing between its queries can
     # skew one answer; the next read (focus, or the confirm's refetch) is right.
-    shared = await shared_shopping_list(session, kitchen.household_id, users_today(today))
+    shared = await shared_shopping_list(session, kitchen.household_id, users_today(today or user_date_var.get()))
     ticks = await stored_ticks(session, kitchen.household_id)
     return shared_response(shared, live_ticks(shared, ticks))
 
@@ -64,7 +66,7 @@ async def tick_shopping_list(
     # Before any read: two people ticking at once would each write back the
     # ticks they read, and one tick would vanish (see lock_kitchen).
     await lock_kitchen(session, kitchen)
-    shared = await shared_shopping_list(session, kitchen.household_id, users_today(today))
+    shared = await shared_shopping_list(session, kitchen.household_id, users_today(today or user_date_var.get()))
     before = live_ticks(shared, await stored_ticks(session, kitchen.household_id))
     ticks = live_ticks(shared, apply_lines(shared, before, body.lines))
     await save_ticks(session, kitchen.household_id, ticks)

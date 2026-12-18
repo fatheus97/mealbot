@@ -13,6 +13,7 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
+from app.core.config import settings
 from app.core.meal_types import MealType
 from app.core.user_today import users_today
 from app.models.db_models import Household, MealEntry, MealPlan, PantryStaple, StockItem, User
@@ -618,6 +619,55 @@ class TestTheUsersDay:
             json={"lines": [{"name": "x", "quantity_grams": 1, "ticked": True}]},
         )
         assert resp.status_code == 422
+
+    async def test_a_fridge_write_keeps_a_tick_on_the_users_day(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        # Behind UTC, "yesterday" is still the user's today and still to buy.
+        # Every request carries the user's day (X-User-Date), so a fridge write
+        # halfway through the shop prunes against the user's list, not UTC's.
+        await self._three_days(db_session, test_user)
+        behind = TODAY - timedelta(days=1)
+        line = {"lines": [{"name": "yesterday", "quantity_grams": 1, "ticked": True}]}
+        resp = await client.put(f"/api/shopping/ticks?today={behind}", json=line)
+        assert resp.json()["ticked"] == ["yesterday"]
+        rice = [{"name": "rice", "quantity_grams": 100}]
+        put = await client.put("/api/fridge", json=rice, headers={"X-User-Date": str(behind)})
+        assert put.status_code == 200, put.text
+        # And the list falls back to that header when no ?today= is sent.
+        resp = await client.get("/api/shopping", headers={"X-User-Date": str(behind)})
+        assert resp.json()["ticked"] == ["yesterday"]
+
+    async def test_a_bundle_from_another_origin_may_send_the_day(self, client: AsyncClient) -> None:
+        # Every app request carries it, so a refused preflight would stop them all.
+        resp = await client.options(
+            "/api/fridge",
+            headers={
+                "Origin": settings.allowed_origins.split(",")[0].strip(),
+                "Access-Control-Request-Method": "PUT",
+                "Access-Control-Request-Headers": "x-user-date",
+            },
+        )
+        assert resp.status_code == 200, resp.text
+        assert "x-user-date" in resp.headers["access-control-allow-headers"].lower()
+
+    async def test_a_day_header_that_is_no_day_means_utc(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        await self._three_days(db_session, test_user)
+        behind = TODAY - timedelta(days=1)
+        line = {"lines": [{"name": "yesterday", "quantity_grams": 1, "ticked": True}]}
+        await client.put(f"/api/shopping/ticks?today={behind}", json=line)
+        # The compact ISO form is a day to date.fromisoformat, not to the app.
+        for bad in ("yesterday", "2026-13-40", f"{behind:%Y%m%d}", f" {behind}", str(TODAY - timedelta(days=5))):
+            resp = await client.get("/api/shopping", headers={"X-User-Date": bad})
+            assert resp.status_code == 200, (bad, resp.text)
+            assert [i["name"] for i in resp.json()["items"]] == ["today", "tomorrow"], bad
+        put = await client.put("/api/fridge", json=[], headers={"X-User-Date": "garbage"})
+        assert put.status_code == 200, put.text
+        # Pruned on the UTC day, where the line is not on the list.
+        resp = await client.get(f"/api/shopping?today={behind}")
+        assert resp.json()["ticked"] == []
 
     async def test_a_tick_works_on_the_users_list(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession

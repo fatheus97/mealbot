@@ -17,6 +17,8 @@ from sqlalchemy import or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
+from app.core.request_context import user_date_var
+from app.core.user_today import users_today
 from app.models.db_models import (
     DietaryProfile,
     FeedbackReport,
@@ -273,7 +275,7 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
             for key, tick in sorted(
                 live_ticks(
                     await shared_shopping_list(
-                        session, kitchen.household_id, datetime.now(UTC).date()
+                        session, kitchen.household_id, users_today(user_date_var.get())
                     ),
                     await stored_ticks(session, kitchen.household_id),
                 ).items()

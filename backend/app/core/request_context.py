@@ -6,13 +6,21 @@ It is returned as the ``X-Request-ID`` response header, so a user reporting an
 error can quote it, and every log line the request causes carries it (see
 ``app.core.log_config``).
 
+The app also sends the user's calendar day on every request (``X-User-Date``,
+``YYYY-MM-DD``); ``user_date_var`` holds it for code with no request at hand,
+such as a fridge write pruning shopping ticks. Absent or malformed: None.
+Untrusted: read it through ``app.core.user_today.users_today``.
+
 A pure ASGI middleware rather than ``@app.middleware("http")``: it must be the
 outermost layer so the CORS, CSRF and rate-limit responses carry an id too.
 """
 
 import logging
+import re
 import time
 import uuid
+from contextvars import ContextVar
+from datetime import date
 
 from starlette.datastructures import MutableHeaders
 from starlette.requests import Request
@@ -24,6 +32,24 @@ from app.core.log_config import request_id_var
 logger = logging.getLogger(__name__)
 
 REQUEST_ID_HEADER = "X-Request-ID"
+USER_DATE_HEADER = "X-User-Date"
+
+user_date_var: ContextVar[date | None] = ContextVar("user_date", default=None)
+
+_ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _user_date(scope: Scope) -> date | None:
+    for name, value in scope["headers"]:
+        if name == b"x-user-date":
+            text = value.decode("latin-1")
+            if not _ISO_DAY.fullmatch(text):
+                return None
+            try:
+                return date.fromisoformat(text)
+            except ValueError:
+                return None
+    return None
 
 
 class RequestContextMiddleware:
@@ -41,6 +67,8 @@ class RequestContextMiddleware:
         # "Exception in ASGI application" traceback, logged after this
         # middleware has unwound, still names the request it belongs to.
         request_id_var.set(request_id)
+        # Set on every request, never left from an earlier one in this context.
+        user_date_var.set(_user_date(scope))
         status = 500  # what the client gets if the app raises before responding
         started = time.perf_counter()
         logged = False

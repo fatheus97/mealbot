@@ -56,6 +56,7 @@ import type {
 } from "./types";
 import { extractErrorDetail } from "./utils/httpError";
 import { DEFAULT_LOCALE, useLocaleStore } from "./store/useLocaleStore";
+import { todayISO } from "./utils/planDates";
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? "/api";
 
@@ -139,6 +140,9 @@ export async function authFetch(
     // sent on every request rather than only the logged-out ones because the
     // server ignores it once a request has a user — User.language wins there.
     "Accept-Language": useLocaleStore.getState().locale ?? DEFAULT_LOCALE,
+    // The user's calendar day. The server's clock is UTC, and a write that
+    // prunes shopping ticks must judge them on the list the user sees.
+    "X-User-Date": todayISO(),
     ...(options.headers as Record<string, string>) || {},
   };
 

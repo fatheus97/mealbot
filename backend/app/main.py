@@ -34,7 +34,11 @@ from app.core.executors import shutdown_parse_executor, start_parse_executor
 from app.core.language_whitelist import LANGUAGE_CODES
 from app.core.log_config import configure_logging
 from app.core.rate_limit import limiter
-from app.core.request_context import RequestContextMiddleware, unhandled_error_response
+from app.core.request_context import (
+    USER_DATE_HEADER,
+    RequestContextMiddleware,
+    unhandled_error_response,
+)
 from app.core.security_headers import security_headers_middleware
 from app.llm.client import check_model_chain_keys
 from app.llm.experiment import check_experiment_arms
@@ -88,7 +92,13 @@ app.add_middleware(
     allow_origins=[o.strip() for o in settings.allowed_origins.split(",")],
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "X-CSRF-Token", FRIDGE_VERSION_HEADER, STAPLES_VERSION_HEADER],
+    allow_headers=[
+        "Content-Type",
+        "X-CSRF-Token",
+        FRIDGE_VERSION_HEADER,
+        STAPLES_VERSION_HEADER,
+        USER_DATE_HEADER,
+    ],
     # The version tokens ride on fridge/staples responses; a bundle served from
     # another origin (VITE_API_BASE) can only read a header listed here.
     expose_headers=[FRIDGE_VERSION_HEADER, STAPLES_VERSION_HEADER],
