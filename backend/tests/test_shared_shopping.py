@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
 from app.core.meal_types import MealType
+from app.core.user_today import users_today
 from app.models.db_models import Household, MealEntry, MealPlan, PantryStaple, StockItem, User
 from app.models.plan_models import (
     ConsumedBatch,
@@ -453,6 +454,13 @@ class TestTheUsersDay:
         for query in ("", f"?today={TODAY + timedelta(days=2)}", f"?today={TODAY - timedelta(days=2)}"):
             resp = await client.get(f"/api/shopping{query}")
             assert [i["name"] for i in resp.json()["items"]] == ["today", "tomorrow"], query
+
+    def test_the_shared_rule_takes_a_day_either_side_of_utc_and_no_more(self) -> None:
+        # app.core.user_today, which the list's endpoints call.
+        for days in (-1, 0, 1):
+            assert users_today(TODAY + timedelta(days=days)) == TODAY + timedelta(days=days)
+        for sent in (None, TODAY + timedelta(days=2), TODAY - timedelta(days=2)):
+            assert users_today(sent) == TODAY, sent
 
     async def test_a_malformed_day_is_refused(self, client: AsyncClient) -> None:
         assert (await client.get("/api/shopping?today=tomorrow")).status_code == 422

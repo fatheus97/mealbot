@@ -1,10 +1,11 @@
-from datetime import UTC, date, datetime
+from datetime import date
 
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
 from app.core.rate_limit import limiter, user_id_key_func
+from app.core.user_today import users_today
 from app.db import get_session
 from app.models.db_models import User
 from app.models.plan_models import SharedShoppingList, SharedTickRequest
@@ -26,14 +27,6 @@ router = APIRouter(prefix="/shopping", tags=["shopping"])
 _TODAY = Query(default=None, description="The user's local date, YYYY-MM-DD.")
 
 
-def _users_today(sent: date | None) -> date:
-    """The sent day when a real clock could show it (every time zone is within
-    a day of UTC), else the server's: a wrong clock or a forged request then
-    gets the UTC list, not some other week's."""
-    utc = datetime.now(UTC).date()
-    return sent if sent is not None and abs((sent - utc).days) <= 1 else utc
-
-
 # GET /api/shopping
 @router.get("", response_model=SharedShoppingList)
 async def get_shopping_list(
@@ -47,7 +40,7 @@ async def get_shopping_list(
     kitchen = Kitchen.of(current_user)
     # ponytail: no lock on a read, so a confirm landing between its queries can
     # skew one answer; the next read (focus, or the confirm's refetch) is right.
-    shared = await shared_shopping_list(session, kitchen.household_id, _users_today(today))
+    shared = await shared_shopping_list(session, kitchen.household_id, users_today(today))
     ticks = await stored_ticks(session, kitchen.household_id)
     return shared_response(shared, live_ticks(shared, ticks))
 
@@ -70,7 +63,7 @@ async def tick_shopping_list(
     # Before any read: two people ticking at once would each write back the
     # ticks they read, and one tick would vanish (see lock_kitchen).
     await lock_kitchen(session, kitchen)
-    shared = await shared_shopping_list(session, kitchen.household_id, _users_today(today))
+    shared = await shared_shopping_list(session, kitchen.household_id, users_today(today))
     ticks = apply_lines(
         shared,
         live_ticks(shared, await stored_ticks(session, kitchen.household_id)),
