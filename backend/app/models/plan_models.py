@@ -712,6 +712,24 @@ class ShoppingListItem(BaseModel):
         return _normalize_canonical_key(v)
 
 
+class ShoppingTickRequest(BaseModel):
+    """Tick or untick one line of a plan's shopping list (B3).
+
+    The state wanted, never a toggle: a retried request, or two people ticking
+    the same line, lands on what was asked instead of flipping it back. `name`
+    is the line as listed, capped like ShoppingListItem.name; the server keys
+    it with app.utils.shopping_item_key and refuses a line the list lacks.
+    """
+    name: str = Field(..., min_length=1, max_length=100)
+    ticked: bool
+
+
+class ShoppingTicks(BaseModel):
+    """A plan's ticked shopping-list lines, each named as the list names it now,
+    so the client matches them to its rows without normalising anything."""
+    ticked: list[str]
+
+
 class ConsumedBatch(BaseModel):
     """A specific fridge batch (with its expiration + need_to_use) charged to a meal at confirm time."""
     name: str

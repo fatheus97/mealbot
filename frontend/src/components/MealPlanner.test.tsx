@@ -80,6 +80,23 @@ const okEmpty = () =>
     json: () => Promise.resolve({}),
   }) as unknown as Response;
 
+// The saved-ticks endpoint (B3) as the server keeps it, per plan: a PUT sets
+// one line, a GET reads them. Answers null for any other URL.
+function ticksRoute() {
+  const ticks = new Map<string, string[]>();
+  return (url: string, init?: RequestInit): Promise<Response> | null => {
+    if (!url.endsWith('/shopping-ticks')) return null;
+    if (init?.method === 'PUT') {
+      const { name, ticked } = JSON.parse(String(init.body)) as { name: string; ticked: boolean };
+      const rest = (ticks.get(url) ?? []).filter((n) => n !== name);
+      ticks.set(url, ticked ? [...rest, name] : rest);
+    }
+    return Promise.resolve({
+      ok: true, status: 200, json: () => Promise.resolve({ ticked: ticks.get(url) ?? [] }),
+    } as unknown as Response);
+  };
+}
+
 // A draft lists its meals (PlanDraft); each opens its recipe as a screen of
 // its own, with Back to the review. The lock beside a meal is named "Lock: …"
 // and names the meal too, as does the note that opens a meal being edited:
@@ -342,7 +359,7 @@ describe('MealPlanner', () => {
     // Cook mode's timers live in the app shell's provider.
     render(
       <CookTimerProvider>
-        <MealPlanner initialPlan={initialPlan} initialSummary={initialSummary} />
+        <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />
       </CookTimerProvider>,
       { wrapper: createWrapper() },
     );
@@ -620,6 +637,7 @@ describe('MealPlanner', () => {
       await waitFor(() => expect(bodies()).toHaveLength(1));
       expect(bodies()[0]).not.toHaveProperty('eaters');
 
+      await user.click(screen.getByRole('button', { name: 'New plan' }));
       await user.click(await screen.findByLabelText('partner@example.com'));
       await user.click(screen.getByRole('button', { name: /generate plan/i }));
       await waitFor(() => expect(bodies()).toHaveLength(2));
@@ -857,7 +875,7 @@ describe('MealPlanner', () => {
     }
   });
 
-  it('fills the bar when the plan lands, then shows the plan and gives Generate the focus back', async () => {
+  it('fills the bar when the plan lands, then shows the draft in place of the form, from its top', async () => {
     loginUser();
     mockedAuthFetch.mockReset();
     const planResponse = {
@@ -879,13 +897,62 @@ describe('MealPlanner', () => {
     const fill = bar.firstElementChild as HTMLElement;
     expect(parseFloat(fill.style.width)).toBeLessThan(90);
 
+    const scrollTo = vi.spyOn(window, 'scrollTo');
     answer({ ok: true, status: 200, json: () => Promise.resolve(planResponse) } as unknown as Response);
     // Full first, the plan held back under it (useWaitScreen).
     await waitFor(() => expect(fill.style.width).toBe('100%'));
     expect(screen.getByText('Porridge')).not.toBeVisible();
     await waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull());
     expect(screen.getByText('Porridge')).toBeVisible();
-    await waitFor(() => expect(generate).toHaveFocus());
+    // The draft takes the form's place (Nové: form, wait, then the draft). Left
+    // under the form, it sat below the fold of a phone scrolled to Generate,
+    // and the plan looked as if it had never come.
+    expect(generate).not.toBeVisible();
+    const title = screen.getByRole('heading', { level: 2, name: /^From / });
+    await waitFor(() => expect(title).toHaveFocus());
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+  });
+
+  it('goes back from a generated draft to the form as it was left, for the next plan', async () => {
+    loginUser();
+    const plan = {
+      plan_id: 42,
+      start_date: null,
+      days: [{ meals: [{ name: 'Fresh Meal', meal_type: 'lunch', ingredients: [], steps: [] }] }],
+      shopping_list: [],
+    };
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return Promise.resolve(okEmpty());
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(plan) });
+    });
+    const shown = vi.fn();
+    const user = userEvent.setup();
+    render(<MealPlanner onShownPlan={shown} />, { wrapper: createWrapper() });
+    // Kept only in the form's own state, so it shows the form was not remounted.
+    await user.type(screen.getByLabelText(/ingredients to use up/i), 'oats{Enter}');
+    const generate = screen.getByRole('button', { name: /generate plan/i });
+    await user.click(generate);
+
+    const title = await screen.findByRole('heading', { level: 2, name: /^From / });
+    expect(screen.getByText('Fresh Meal')).toBeVisible();
+    expect(generate).not.toBeVisible();
+    // No wait screen for an instant answer: the focus was on Generate, hidden
+    // with the form, and moves to the draft.
+    await waitFor(() => expect(title).toHaveFocus());
+    // The sidebar still hears of the draft (B1).
+    expect(shown).toHaveBeenLastCalledWith(42);
+
+    await user.click(screen.getByRole('button', { name: 'New plan' }));
+    expect(generate).toBeVisible();
+    expect(screen.getByText('Fresh Meal')).not.toBeVisible();
+    expect(screen.getByRole('button', { name: /remove oats/i })).toBeVisible();
+    expect(screen.getByText('Meals for several days and the shopping list for them.')).toHaveFocus();
+    // The draft is still the one held (Today shows it), not dropped.
+    expect(shown).toHaveBeenLastCalledWith(42);
+
+    await user.click(generate);
+    await waitFor(() => expect(screen.getByText('Fresh Meal')).toBeVisible());
+    expect(generate).not.toBeVisible();
   });
 
   it('answers a quick refusal on the form, without the wait screen', async () => {
@@ -939,7 +1006,7 @@ describe('MealPlanner', () => {
       shopping_list: [],
     };
 
-    render(<MealPlanner initialPlan={initialPlan} />, { wrapper: createWrapper() });
+    render(<MealPlanner show="plan" initialPlan={initialPlan} />, { wrapper: createWrapper() });
 
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
@@ -961,7 +1028,7 @@ describe('MealPlanner', () => {
     mockedUpdateMeal.mockResolvedValue({ ...meal, allergen_warnings: [], health_data_removed: removed });
     const initialPlan = { plan_id: 99, start_date: null, confirmed: true, days: [{ meals: [meal] }], shopping_list: [] };
 
-    render(<MealPlanner initialPlan={initialPlan} />, { wrapper: createWrapper() });
+    render(<MealPlanner show="plan" initialPlan={initialPlan} />, { wrapper: createWrapper() });
     await userEvent.click(screen.getByRole('button', { name: /^Edit$/ }));
     await userEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
@@ -1008,15 +1075,17 @@ describe('MealPlanner', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
 
     await editAndSave();
+    await userEvent.click(screen.getByRole('button', { name: 'New plan' }));
     await userEvent.click(screen.getByRole('button', { name: /generate plan/i }));
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
   });
 
-  it('does not scroll when a plan is generated on the same mount', async () => {
-    // The scroll is for a plan opened from elsewhere. A plan generated here
-    // lands under the form the user is already looking at. Asserting on a bare
-    // mount instead proved nothing: with no plan the container isn't rendered,
-    // so there is nothing to scroll even if the component tried.
+  it("does not use the opened plan's scroll when a plan is generated on the same mount", async () => {
+    // That smooth scroll is for a plan opened from elsewhere. A plan generated
+    // here takes the form's place, and the page goes to its top instead
+    // (useWaitScreen). Asserting on a bare mount instead proved nothing: with
+    // no plan the container isn't rendered, so there is nothing to scroll even
+    // if the component tried.
     loginUser();
     const plan = {
       plan_id: 42,
@@ -1065,7 +1134,7 @@ describe('MealPlanner', () => {
     };
 
     render(
-      <MealPlanner initialPlan={initialPlan} initialSummary={initialSummary} />,
+      <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />,
       { wrapper: createWrapper() },
     );
 
@@ -1329,13 +1398,15 @@ describe('MealPlanner', () => {
     loginUser();
     const shown = vi.fn();
     const initialPlan = { plan_id: 99, start_date: null, confirmed: true, days: [], shopping_list: [] };
-    render(<MealPlanner initialPlan={initialPlan} onShownPlan={shown} />, { wrapper: createWrapper() });
+    render(<MealPlanner show="plan" initialPlan={initialPlan} onShownPlan={shown} />, { wrapper: createWrapper() });
     expect(shown).toHaveBeenLastCalledWith(99);
   });
 
   it('on a wide computer puts the shopping list in the right panel, not under the plan, on every screen', async () => {
     loginUser();
-    mockedAuthFetch.mockImplementation((url: string) =>
+    const ticks = ticksRoute();
+    mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) =>
+      ticks(url, init) ??
       Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(url === '/config' ? {} : []) } as unknown as Response),
     );
     const node = document.createElement('div');
@@ -1357,7 +1428,7 @@ describe('MealPlanner', () => {
 
     // Today: the day in the middle; the panel keeps the list and its tick.
     rerender(<MealPlanner initialPlan={plan} panel={panel} show="plan" />);
-    expect(within(node).getByRole('checkbox', { name: /eggs/i })).toBeChecked();
+    await waitFor(() => expect(within(node).getByRole('checkbox', { name: /eggs/i })).toBeChecked());
     expect(within(node).queryByText('NO LIST')).toBeNull();
     node.remove();
   });
@@ -1492,6 +1563,7 @@ describe('MealPlanner', () => {
     await backToDraft();
     expect(screen.getByRole('button', { name: /confirm plan/i })).toBeDisabled();
 
+    await user.click(screen.getByRole('button', { name: 'New plan' }));
     await user.click(screen.getByRole('button', { name: /generate plan/i }));
     await screen.findByText('Second Meal');
     expect(screen.getByRole('button', { name: /confirm plan/i })).toBeEnabled();
@@ -1548,7 +1620,7 @@ describe('MealPlanner', () => {
     });
 
     render(
-      <MealPlanner initialPlan={initialPlan} initialSummary={initialSummary} />,
+      <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />,
       { wrapper: createWrapper() },
     );
 
@@ -1606,7 +1678,7 @@ describe('MealPlanner', () => {
 
     const user = userEvent.setup();
     render(
-      <MealPlanner initialPlan={initialPlan} initialSummary={initialSummary} />,
+      <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />,
       { wrapper: createWrapper() },
     );
 
@@ -1665,7 +1737,7 @@ describe('MealPlanner', () => {
 
     const user = userEvent.setup();
     render(
-      <MealPlanner initialPlan={initialPlan} initialSummary={initialSummary} />,
+      <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />,
       { wrapper: createWrapper() },
     );
 
@@ -1681,7 +1753,7 @@ describe('MealPlanner', () => {
     expect(screen.getByText('Finished')).toBeInTheDocument();
   });
 
-  // --- Shopping list: copy / share / check-off (frontend-only, no backend) ---
+  // --- Shopping list: copy / share / check-off (ticks saved per plan, B3) ---
 
   const shoppingPlan = {
     plan_id: 123,
@@ -1695,16 +1767,21 @@ describe('MealPlanner', () => {
   };
 
   // Log in, generate a plan whose response carries a 2-item shopping list, and
-  // wait for the shopping list to render. Returns the userEvent instance.
+  // wait for the shopping list to render. Returns the userEvent instance. Each
+  // generate answers a new plan id (123, 124, ...), and the server keeps the
+  // ticks per plan, as the backend does.
   async function renderWithShoppingList() {
     loginUser();
-    mockedAuthFetch.mockImplementation((url: string) => {
+    let nextId = 123;
+    const ticks = ticksRoute();
+    const ok = (body: unknown) =>
+      Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
+    mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) => {
       if (url === '/config') return Promise.resolve(okEmpty());
-      return Promise.resolve({
-        ok: true,
-        status: 200,
-        json: () => Promise.resolve(shoppingPlan),
-      } as unknown as Response);
+      const tick = ticks(url, init);
+      if (tick) return tick;
+      if (url.startsWith('/plan?')) return ok({ ...shoppingPlan, plan_id: nextId++ });
+      return ok(shoppingPlan);
     });
     const user = userEvent.setup();
     render(<MealPlanner />, { wrapper: createWrapper() });
@@ -1793,24 +1870,26 @@ describe('MealPlanner', () => {
     expect(screen.queryByText(/^Plan from/)).not.toBeInTheDocument();
   });
 
-  it('clears ticks when a new plan is generated (no stale indices)', async () => {
+  it('shows a new plan with its own ticks, none yet', async () => {
     const user = await renderWithShoppingList();
 
     await user.click(screen.getByRole('checkbox', { name: /^eggs/i }));
     expect(screen.getByRole('checkbox', { name: /^eggs/i })).toBeChecked();
 
-    // Regenerating via a fresh generate replaces the list — ticks must reset so
-    // a checked index never maps onto a different item.
+    // Ticks belong to the plan they were made on: the next plan's list starts
+    // empty, even with the same lines on it.
+    await user.click(screen.getByRole('button', { name: 'New plan' }));
     await user.click(screen.getByRole('button', { name: /generate plan/i }));
     await waitFor(() =>
       expect(screen.getByRole('checkbox', { name: /^eggs/i })).not.toBeChecked(),
     );
+    expect(mockedAuthFetch).toHaveBeenCalledWith('/plan/124/shopping-ticks');
   });
 
   it('explains when the shopping list was worked out, beside its heading', async () => {
     const user = await renderWithShoppingList();
     await user.click(screen.getByRole('button', { name: 'About the shopping list' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent(/ticks aren't saved/i);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/Ticks are saved with the plan/);
     // The heading keeps its own text: the hint sits beside it, not inside it.
     expect(screen.getByRole('heading', { name: 'Shopping' })).toBeInTheDocument();
   });
@@ -1868,6 +1947,7 @@ describe('MealPlanner info hints (U-9)', () => {
     mockPlanEndpoints({});
     render(
       <MealPlanner
+        show="plan"
         initialPlan={{ plan_id: 92, start_date: null, confirmed: true, days: [{ meals: [meal] }], shopping_list: [] }}
         initialSummary={{
           id: 92, start_date: null, created_at: new Date().toISOString(), days: 1,
@@ -1985,7 +2065,7 @@ describe('MealPlanner — expired-item review after finishing', () => {
 
     const user = userEvent.setup();
     render(
-      <MealPlanner initialPlan={initialPlan} initialSummary={initialSummary} />,
+      <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />,
       { wrapper: createWrapper() },
     );
     const finishBtn = await screen.findByRole('button', { name: /finish plan/i });
@@ -2121,7 +2201,7 @@ describe('MealPlanner — expired-item review after finishing', () => {
 
     const user = userEvent.setup();
     render(
-      <MealPlanner initialPlan={initialPlan} initialSummary={initialSummary} />,
+      <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />,
       { wrapper: createWrapper() },
     );
     await user.click(await screen.findByRole('button', { name: /finish plan/i }));
@@ -2164,7 +2244,7 @@ describe('MealPlanner — expired-item review after finishing', () => {
 
     const user = userEvent.setup();
     render(
-      <MealPlanner initialPlan={initialPlan} initialSummary={initialSummary} />,
+      <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />,
       { wrapper: createWrapper() },
     );
     await user.click(await screen.findByRole('button', { name: /finish plan/i }));
@@ -2221,7 +2301,7 @@ describe('MealPlanner — expired-item review after finishing', () => {
 
     const user = userEvent.setup();
     render(
-      <MealPlanner initialPlan={initialPlan} initialSummary={initialSummary} />,
+      <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />,
       {
         wrapper: ({ children }: { children: ReactNode }) => (
           <QueryClientProvider client={queryClient}>
@@ -2320,7 +2400,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
 
   it('never asks for figures while the setting is off', async () => {
     withProfile(false);
-    render(<MealPlanner initialPlan={plan} />, { wrapper: createWrapper() });
+    render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
 
     await screen.findByText('Opened Meal');
     await waitFor(() => expect(mockedFetchProfile).toHaveBeenCalled());
@@ -2333,7 +2413,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
   it('shows the chip for the opened plan once the setting is on', async () => {
     withProfile(true);
     mockedFetchNutrition.mockResolvedValue(figure(540));
-    render(<MealPlanner initialPlan={plan} />, { wrapper: createWrapper() });
+    render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
 
     expect(await screen.findByRole('button', { name: '≈ 540 kcal per serving' })).toBeInTheDocument();
     expect(mockedFetchNutrition).toHaveBeenCalledWith(99);
@@ -2352,7 +2432,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
     render(
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <MealPlanner initialPlan={plan} />
+          <MealPlanner initialPlan={plan} show="plan" />
         </AuthProvider>
       </QueryClientProvider>,
     );
@@ -2376,7 +2456,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
     withProfile(true);
     mockedFetchNutrition.mockResolvedValue({ available: false, unavailable_reason: reason, days: [], source: SOURCE });
     const user = userEvent.setup();
-    render(<MealPlanner initialPlan={plan} />, { wrapper: createWrapper() });
+    render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
 
     expect(await screen.findByText('Nutrition figures are not shown for this plan.')).toBeInTheDocument();
     await user.hover(screen.getByRole('button', { name: 'Why this plan has none' }));
@@ -2401,7 +2481,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
       return Promise.resolve(okEmpty());
     });
     const user = userEvent.setup();
-    render(<MealPlanner initialPlan={plan} />, { wrapper: createWrapper() });
+    render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
 
     await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
     expect(mockedSaveCookedMeal).not.toHaveBeenCalled();
@@ -2433,7 +2513,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
   it('hands nothing to Apple Health when the Cook button fails', async () => {
     failingCook();
     const user = userEvent.setup();
-    render(<MealPlanner initialPlan={plan} />, { wrapper: createWrapper() });
+    render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
 
     await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
     await user.click(await screen.findByRole('button', { name: 'Cook', pressed: false }));
@@ -2448,7 +2528,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
     const user = userEvent.setup();
     render(
       <CookTimerProvider>
-        <MealPlanner initialPlan={plan} />
+        <MealPlanner show="plan" initialPlan={plan} />
       </CookTimerProvider>,
       { wrapper: createWrapper() },
     );
@@ -2479,7 +2559,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
     const user = userEvent.setup();
     render(
       <CookTimerProvider>
-        <MealPlanner initialPlan={plan} />
+        <MealPlanner show="plan" initialPlan={plan} />
       </CookTimerProvider>,
       { wrapper: createWrapper() },
     );
@@ -2510,7 +2590,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
   it('shows the per-person day total in the day header', async () => {
     withProfile(true);
     mockedFetchNutrition.mockResolvedValue(dayFigure(DAY, false));
-    render(<MealPlanner initialPlan={plan} />, { wrapper: createWrapper() });
+    render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
 
     const line = await screen.findByText(
       '≈ 1,850 kcal · 95 g protein · 71 g fat · 190 g carbohydrate per person');
@@ -2520,7 +2600,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
   it('rounds a partial day down and says "at least"', async () => {
     withProfile(true);
     mockedFetchNutrition.mockResolvedValue(dayFigure(DAY, true));
-    render(<MealPlanner initialPlan={plan} />, { wrapper: createWrapper() });
+    render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
 
     expect(await screen.findByText(
       'At least 1,840 kcal · 95 g protein · 70 g fat · 190 g carbohydrate per person')).toBeInTheDocument();
@@ -2529,7 +2609,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
   it('shows no day total for a day the server withheld', async () => {
     withProfile(true);
     mockedFetchNutrition.mockResolvedValue(dayFigure(null, false));
-    render(<MealPlanner initialPlan={plan} />, { wrapper: createWrapper() });
+    render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
 
     // The meal's own chip lands, so the figures have arrived.
     expect(await screen.findByRole('button', { name: '≈ 540 kcal per serving' })).toBeInTheDocument();
@@ -2540,7 +2620,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
     setMobileViewport(true);
     withProfile(true);
     mockedFetchNutrition.mockResolvedValue(dayFigure(DAY, false));
-    render(<MealPlanner initialPlan={plan} />, { wrapper: createWrapper() });
+    render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
 
     expect(await screen.findByText('≈ 1,850 kcal per person')).toBeInTheDocument();
     expect(screen.queryByText(/g protein/)).not.toBeInTheDocument();
@@ -2549,7 +2629,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
   it("holds the day line's place, unseen, while the figures load", async () => {
     withProfile(true);
     mockedFetchNutrition.mockReturnValue(new Promise(() => {}));
-    render(<MealPlanner initialPlan={plan} />, { wrapper: createWrapper() });
+    render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
 
     await waitFor(() => expect(mockedFetchNutrition).toHaveBeenCalledWith(99));
     const holder = await screen.findByText(/per person/);
@@ -2561,7 +2641,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
   it('shows nothing for a Cook Now plan', async () => {
     withProfile(true);
     mockedFetchNutrition.mockResolvedValue({ available: false, unavailable_reason: 'cook_now', days: [], source: SOURCE });
-    render(<MealPlanner initialPlan={plan} />, { wrapper: createWrapper() });
+    render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
 
     await waitFor(() => expect(mockedFetchNutrition).toHaveBeenCalledWith(99));
     await act(async () => { await Promise.resolve(); });
@@ -2574,7 +2654,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
   it('names the source and says it is not advice at the end of the plan once a meal has a figure', async () => {
     withProfile(true);
     mockedFetchNutrition.mockResolvedValue(dayFigure(DAY, false));
-    render(<MealPlanner initialPlan={plan} />, { wrapper: createWrapper() });
+    render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
 
     // Every panel is closed, so the plan-end box is the only place these show.
     expect(await screen.findByText(NOT_ADVICE)).toBeInTheDocument();
@@ -2593,7 +2673,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
       ...base,
       days: [{ ...base.days[0], meals: [{ ...base.days[0].meals[0], sources: ['ciqual', 'off'] }] }],
     });
-    render(<MealPlanner initialPlan={plan} />, { wrapper: createWrapper() });
+    render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
 
     expect(await screen.findByText(NOT_ADVICE)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Food Facts' }))
@@ -2615,7 +2695,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
         meals: [{ ...base.days[0].meals[0], per_serving: null, withheld_reason: 'coverage' }],
       }],
     });
-    render(<MealPlanner initialPlan={plan} />, { wrapper: createWrapper() });
+    render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
 
     // The withheld meal's chip lands, so the figures have arrived.
     expect(await screen.findByRole('button', { name: /Not enough data/ })).toBeInTheDocument();
@@ -2626,7 +2706,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
   it('shows no source box while the setting is off', async () => {
     withProfile(false);
     mockedFetchNutrition.mockResolvedValue(dayFigure(DAY, false));
-    render(<MealPlanner initialPlan={plan} />, { wrapper: createWrapper() });
+    render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
 
     await screen.findByText('Opened Meal');
     await waitFor(() => expect(mockedFetchProfile).toHaveBeenCalled());
@@ -2638,7 +2718,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
     withProfile(true);
     mockedFetchNutrition.mockResolvedValueOnce(figure(540)).mockResolvedValueOnce(figure(720));
     mockedUpdateMeal.mockResolvedValue({ ...meal, allergen_warnings: [], health_data_removed: false });
-    render(<MealPlanner initialPlan={plan} />, { wrapper: createWrapper() });
+    render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
     await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
 
     await userEvent.click(screen.getByRole('button', { name: /^Edit$/ }));
@@ -2655,7 +2735,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
       .mockResolvedValueOnce(figure(540))
       .mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
     mockedUpdateMeal.mockResolvedValue({ ...meal, allergen_warnings: [], health_data_removed: false });
-    const { container } = render(<MealPlanner initialPlan={plan} />, { wrapper: createWrapper() });
+    const { container } = render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
     await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
 
     await userEvent.click(screen.getByRole('button', { name: /^Edit$/ }));
@@ -2678,7 +2758,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
       .mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
     // One QueryClient across both mounts, as in the app.
     const wrapper = createWrapper();
-    const first = render(<MealPlanner initialPlan={plan} />, { wrapper });
+    const first = render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper });
     await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
     first.unmount();
     // gcTime 0 collects on a zero-delay timer; reopening takes user clicks.
@@ -2686,7 +2766,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
 
     // Any change to the plan while it was closed would make a cached 540
     // wrong, so a closed view keeps no figure.
-    render(<MealPlanner initialPlan={plan} />, { wrapper });
+    render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper });
     await waitFor(() => expect(mockedFetchNutrition).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole('button', { name: /540 kcal/ })).not.toBeInTheDocument();
     await act(async () => { release(figure(610)); });
@@ -2888,15 +2968,20 @@ describe('MealPlanner screens (the show prop)', () => {
   });
 
   it('keeps the ticks while the user is away on Today', async () => {
-    // The list unmounts on Today, so the ticks live in the planner.
+    // The list unmounts on Today; the ticks are saved on the plan (B3).
     loginUser();
+    const ticks = ticksRoute();
+    mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) =>
+      ticks(url, init) ??
+      Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(url === '/config' ? {} : []) } as unknown as Response),
+    );
     const user = userEvent.setup();
     const { rerender } = render(<MealPlanner initialPlan={plan} show="shopping" />, { wrapper: createWrapper() });
     await user.click(screen.getByRole('checkbox', { name: /^leeks/i }));
     rerender(<MealPlanner initialPlan={plan} show="plan" />);
     expect(screen.queryByRole('checkbox', { name: /^leeks/i })).not.toBeInTheDocument();
     rerender(<MealPlanner initialPlan={plan} show="shopping" />);
-    expect(screen.getByRole('checkbox', { name: /^leeks/i })).toBeChecked();
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /^leeks/i })).toBeChecked());
   });
 
   it('with no plan, Today and Shopping show what they were given instead', () => {
@@ -2978,13 +3063,16 @@ describe('MealPlanner start date: a new plan proposes today', () => {
   it("proposes today, not the date of a confirmed plan opened here", async () => {
     mockedAuthFetch.mockImplementation((url: string) => ok(url === '/config' ? {} : []));
     const opened = { plan_id: 70, start_date: '2026-08-01', confirmed: true, days: [{ meals: [meal] }], shopping_list: [] };
-    render(<MealPlanner initialPlan={opened} />, { wrapper: createWrapper() });
+    const { rerender } = render(<MealPlanner initialPlan={opened} />, { wrapper: createWrapper() });
     expect(startField().value).toBe(todayISO());
 
-    // Un-confirmed, it is a draft again, and the form dates it by its own
-    // date: Confirm must not move it to today.
+    // Un-confirmed on Today, it is a draft again, and New's form dates it by
+    // its own date: Confirm must not move it to today. One instance serves
+    // both screens, as in App.
+    rerender(<MealPlanner initialPlan={opened} show="plan" />);
     await userEvent.click(await screen.findByRole('button', { name: /un-confirm$/i }));
     await screen.findByRole('button', { name: /confirm plan/i });
+    rerender(<MealPlanner initialPlan={opened} />);
     expect(startField().value).toBe('2026-08-01');
   });
 
