@@ -151,7 +151,6 @@ describe('translation parity', () => {
       'diet.halal', // loanword; Czech uses "halal" (cf. diet.kosher → "Košer")
       'cook.minutesAbbrev', // "min" — SI-style unit abbreviation
       'editor.grams', // "g" — SI unit symbol, identical in every language
-      'onboarding.stockOk', // "OK" — international
       'nutrition.chipShort', // "≈ {kcal} kcal" — symbol, placeholder and unit only
       'nutrition.kcalUnit', // "kcal" — unit symbol, identical in every language
       'nutrition.kjUnit', // "kJ" — SI unit symbol

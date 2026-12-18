@@ -9,6 +9,7 @@ import {
   redeemInvite,
   resendVerificationEmail,
   TermsVersionStaleError,
+  updateUserProfile,
   withdrawHealthConsentRequest,
 } from "../api.ts";
 import { HEALTH_CONSENT_VERSION } from "../legal";
@@ -308,6 +309,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  // First run ends when the person picks a way in on Welcome. Here at once, so
+  // Welcome goes as its choice opens; the server's copy follows. A save that
+  // fails takes the flag back: the server still says first run, so Welcome
+  // shows again the next time Today has nothing to show, a retry for free.
+  const completeOnboarding = useCallback(() => {
+    setOnboardingCompleted(true);
+    updateUserProfile({ onboarding_completed: true }).catch((err: unknown) => {
+      // Welcome comes back on the next empty Today; the warning explains why.
+      console.warn("Saving onboarding_completed failed:", err);
+      setOnboardingCompleted(false);
+    });
+  }, []);
+
   const login = useCallback(async (newEmail: string, password: string): Promise<void> => {
     const resp = await authFetch("/auth/login", {
       method: "POST",
@@ -420,7 +434,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId, refreshProfile]);
 
   return (
-    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, isComped, trialRefused, trialAvailable, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, setOnboardingCompleted, loginDemo, register, registerViaInvite, refreshProfile }}>
+    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, isComped, trialRefused, trialAvailable, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, loginDemo, register, registerViaInvite, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

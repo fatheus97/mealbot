@@ -363,7 +363,7 @@ export function UserManagementPanel() {
           >
             <InfoHint
               label="About Reset onboarding"
-              text="After Reset onboarding they must redo setup on their next visit. The form opens with their saved preferences, so saving it unchanged keeps them. If their fridge list is empty, setup then also offers to stock it."
+              text="After Reset onboarding, Today shows them the first-run Welcome screen whenever no plan is open, until they pick one of its ways in. Their saved preferences, fridge and plans stay as they are."
             />
           </span>
         </span>

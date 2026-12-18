@@ -235,6 +235,11 @@ export const en = {
   "verify.resendHint": "Each resend cancels the earlier links, so only the newest email works.",
   "verify.wrongAddress": "Wrong address?",
   "verify.resendFailed": "Couldn't resend just now — please try again in a minute.",
+  // The same prompt as a card on the first-run Welcome screen (board P-Welcome).
+  "verify.cardTitle": "Confirm your email before you create your first meal plan",
+  "verify.cardSentTo": "We sent the link to {email}.",
+  "verify.cardSpam": "Check your spam folder too.",
+  "verify.cardResend": "Send again",
 
   // ─── Policy-change banner (TermsUpdateBanner) ─────────────────────────────
   // The summary itself comes from the server (app.core.legal.CHANGE_SUMMARY),
@@ -399,19 +404,20 @@ export const en = {
   "settings.feedbackHintText":
     "Earn €1 off for every accepted bug report or feature request — up to €3/month. It shows up as a “Feedback reward” credit on your next invoice, so you'll need to be on the monthly plan (subscribed or on a free trial) to receive it — annual plans are already discounted.",
 
-  // ─── Onboarding ───────────────────────────────────────────────────────────
-  "onboarding.title": "Welcome! Set up your preferences",
-  "onboarding.subtitle": "These help us generate meal plans tailored to you.",
-  "onboarding.submit": "Get Started",
-  "onboarding.loadFailed": "Could not load your preferences.",
-  "onboarding.retry": "Try again",
-  "onboarding.stockTitle": "Stock your fridge now?",
-  "onboarding.stockText": "Take photos of your food and your latest receipts, check the list, save.",
-  "onboarding.stockScan": "Scan my food",
-  "onboarding.stockLater": "Later",
-  "onboarding.stockVerifyFirst":
-    "Confirm your email first. Then Start fresh in the Fridge section scans your food.",
-  "onboarding.stockOk": "OK",
+  // ─── First run: Welcome (board P-Welcome) ─────────────────────────────────
+  "welcome.eyebrow": "Welcome to Mealbot",
+  "welcome.title": "Where shall we start?",
+  "welcome.fridgeEmpty": "Your fridge is empty so far.",
+  "welcome.cooksFromHome": "Mealbot cooks from what you have at home, so starting with your shopping helps most.",
+  "welcome.recommended": "Recommended",
+  "welcome.scanTitle": "Scan your shopping",
+  "welcome.scanPhoto": "Take a photo of a receipt or of your food.",
+  "welcome.scanReview": "You check the items and add them to the fridge.",
+  "welcome.cookTitle": "Come up with a meal right away",
+  "welcome.cookOne": "One recipe for now, for whatever you fancy.",
+  "welcome.cookLater": "You can fill the fridge in later.",
+  "welcome.prefsWhat": "Country, recipe language, units",
+  "welcome.prefsAction": "Set preferences",
 
   // ─── Preferences form ─────────────────────────────────────────────────────
   "prefs.country": "Country",

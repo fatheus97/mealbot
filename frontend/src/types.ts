@@ -593,7 +593,9 @@ export interface AuthState {
   resendVerification: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
-  setOnboardingCompleted: (value: boolean) => void;
+  // Ends first run (Welcome): the flag now, the server's copy in the
+  // background, taken back if that save fails.
+  completeOnboarding: () => void;
   loginDemo: () => Promise<void>;
   register: (email: string, password: string, acceptTerms: boolean) => Promise<void>;
   // Redeem an admin invite token: create the account (bypassing the closed

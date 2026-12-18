@@ -4,14 +4,13 @@ import type { UserProfile } from "../types";
 /**
  * The preferences form's starting values: the user's SAVED profile.
  *
- * Shared by Settings and onboarding. Onboarding is not only a first run: admin
- * "Reset onboarding" clears just the onboarding_completed flag, so a returning
- * user lands there with every preference still stored. Seeding that form from
- * hard-coded defaults saved the defaults over all of them on "Get Started".
+ * Seeding the form from hard-coded defaults once saved the defaults over every
+ * stored preference: the old first-run form opened for a returning user too,
+ * after an admin "Reset onboarding", and saved on "Get Started".
  *
  * Each fallback is the column default in db_models.User, so a brand-new
- * account (whose profile holds exactly those defaults) sees what onboarding
- * always showed.
+ * account (whose profile holds exactly those defaults) sees the defaults the
+ * server generates with.
  */
 export function preferencesFromProfile(profile: UserProfile): PreferencesFormValues {
   return {

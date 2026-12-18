@@ -10,7 +10,7 @@ import { DEMO_BANNER_HEIGHT, DemoBanner } from "./components/DemoBanner";
 import { Fridge } from "./components/Fridge";
 import { PlanCatalog } from "./components/PlanCatalog";
 import { MealPlanner } from "./components/MealPlanner";
-import { OnboardingModal } from "./components/OnboardingModal";
+import { Welcome } from "./components/Welcome";
 import { RestockDialog } from "./components/RestockDialog";
 import { RestockPrompt } from "./components/RestockPrompt";
 import { FeedbackWidget } from "./feedback/FeedbackWidget";
@@ -83,6 +83,13 @@ const FRIDGE_VIEWS: View[] = ["fridge", "fridgeItem", "scan"];
 
 function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   const { userId, onboardingCompleted, isDemo } = useAuth();
+  // First run: the server has not recorded onboarding_completed (a new
+  // account, or one an admin sent back) and this is not a demo. Today then
+  // shows Welcome where it would say no plan is open; any choice on it
+  // completes onboarding (AuthContext.completeOnboarding).
+  const firstRun = !onboardingCompleted && !isDemo;
+  // Welcome carries the email card in the banner's place: one at a time.
+  const [welcomeShown, setWelcomeShown] = useState(false);
   const isMobile = useIsMobile();
   const isWide = useIsWide();
   const view = useView();
@@ -102,7 +109,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   // sidebar marks it while Today shows it.
   const [shownPlanId, setShownPlanId] = useState<number | null>(null);
   // Start fresh lives here, not in Fridge, so every entry point (the Fridge
-  // button, RestockPrompt, and onboarding) opens the same dialog.
+  // button and RestockPrompt) opens the same dialog.
   const [restockOpen, setRestockOpen] = useState(false);
   // Settings mounts on its first visit, not with the app: its sections fetch
   // the profile, staples, household and the country and language lists.
@@ -142,7 +149,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   const banners = (
     <>
       <DemoBanner />
-      <EmailVerificationBanner />
+      {!welcomeShown && <EmailVerificationBanner />}
       <TermsUpdateBanner />
       {userId && <SubscriptionBanner />}
     </>
@@ -150,9 +157,6 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
 
   const dialogs = (
     <>
-      {userId && !onboardingCompleted && !isDemo && (
-        <OnboardingModal onStartRestock={() => setRestockOpen(true)} />
-      )}
       {restockOpen && <RestockDialog onClose={() => setRestockOpen(false)} />}
       <RestockPrompt restockOpen={restockOpen} onStartRestock={() => setRestockOpen(true)} />
     </>
@@ -188,7 +192,15 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
           onExitPlan={() => setOpenedPlan(null)}
           onShownPlan={setShownPlanId}
           show={mainView === "today" || mainView === "recipe" ? "plan" : mainView === "shopping" ? "shopping" : "all"}
-          empty={<EmptyScreen text={t(mainView === "shopping" ? "nav.shoppingEmpty" : "nav.todayEmpty")} />}
+          empty={
+            mainView === "shopping" ? (
+              <EmptyScreen text={t("nav.shoppingEmpty")} />
+            ) : firstRun ? (
+              <Welcome onShown={setWelcomeShown} />
+            ) : (
+              <EmptyScreen text={t("nav.todayEmpty")} />
+            )
+          }
           panel={shoppingSlot && { node: shoppingSlot, empty: <EmptyScreen text={t("nav.shoppingEmpty")} /> }}
         />
       </div>

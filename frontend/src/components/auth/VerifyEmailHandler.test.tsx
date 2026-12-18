@@ -204,11 +204,10 @@ describe("VerifyEmailHandler", () => {
     expect(css).not.toMatch(/\.toast\s*\{[^}]*\bborder:/);
   });
 
-  // The first-run dialog marks the app root inert while it is open, and a
-  // confirmation link opened in a new tab before onboarding is done lands
-  // right under it. Inert, the toast's x would do nothing and no screen
-  // reader would hear it.
-  it("stays usable while the first-run dialog makes the app inert", async () => {
+  // A dialog that marks the app root inert (the first-run dialog did, before
+  // Welcome) must not take the toast along: its x would do nothing and no
+  // screen reader would hear it.
+  it("stays usable while a dialog makes the app inert", async () => {
     mockAuth();
     vi.spyOn(api, "verifyEmail").mockResolvedValue(undefined);
     setUrl("?verify_token=abc");
