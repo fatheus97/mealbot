@@ -135,6 +135,60 @@ describe("Settings' Subscription section calls exactly what the banner calls", (
   });
 });
 
+// Free access granted to someone Stripe still charges (ledger Q87): the one
+// way out is the Portal, so both screens must offer it.
+const COMPED_BILLED = { isComped: true, isSubscribed: true, hasStripeCustomer: true, currentPeriodEnd: PERIOD_END };
+const COMPED_BILLED_EN =
+  "⚠️ Your access is free, but your subscription is still running and will be charged. You can cancel it on Stripe's page.";
+
+describe("a comped account whose subscription still bills", () => {
+  it.each(["trialing", "active", "past_due"])(
+    "%s: the banner and the section both open the Portal, with exactly one request",
+    async (status) => {
+      mockedUseAuth.mockReturnValue(authState({ ...COMPED_BILLED, subscriptionStatus: status }));
+
+      const banner = await clickAndRecord(<SubscriptionBanner />, "Manage");
+      const pane = await clickAndRecord(<SubscriptionSettings plan="monthly" />, "Manage");
+
+      expect(banner.sent).toEqual([PORTAL]);
+      expect(pane.sent).toEqual([PORTAL]);
+      expect(pane.went).toBe(STRIPE_URL);
+    },
+  );
+
+  it("says the subscription still runs, and not that there is nothing to pay", () => {
+    vi.stubGlobal("fetch", vi.fn());
+    mockedUseAuth.mockReturnValue(authState({ ...COMPED_BILLED, subscriptionStatus: "active" }));
+    render(<SubscriptionSettings plan="monthly" />);
+
+    expect(screen.getByText(COMPED_BILLED_EN)).toBeInTheDocument();
+    expect(screen.queryByText("Your access is free, so there is nothing to pay.")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("keeps the no-button sentence once the subscription is canceled", () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    mockedUseAuth.mockReturnValue(authState({ ...COMPED_BILLED, subscriptionStatus: "active", cancelAtPeriodEnd: true }));
+    render(<SubscriptionSettings plan="monthly" />);
+
+    expect(screen.getByText("Your access is free, so there is nothing to pay.")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("leaves no English in Czech", () => {
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    mockedUseAuth.mockReturnValue(authState({ ...COMPED_BILLED, subscriptionStatus: "past_due" }));
+    for (const ui of [<SubscriptionSettings plan="monthly" />, <SubscriptionBanner />]) {
+      const { container, unmount } = render(ui);
+      expect(untranslatedEnglishIn(container)).toEqual([]);
+      expect(container.textContent).toContain("Přístup máte zdarma");
+      unmount();
+    }
+  });
+});
+
 describe("SubscriptionSettings", () => {
   it("shows the banner's sentence, the plan and where it is managed", () => {
     mockedUseAuth.mockReturnValue(
@@ -255,5 +309,20 @@ describe("the Subscription row's one-line state", () => {
     expect(at("2026-12-31T09:00:00Z")).toBe("Zkušební období, zbývá 1 den");
     expect(at("2027-01-02T09:00:00Z")).toBe("Zkušební období, zbývají 3 dny");
     expect(at("2027-01-08T09:00:00Z")).toBe("Zkušební období, zbývá 9 dní");
+  });
+
+  it("says a comped account's subscription still runs, until it is canceled", () => {
+    const line = (state: Record<string, unknown>) => {
+      mockedUseAuth.mockReturnValue(authState({ ...COMPED_BILLED, ...state }));
+      const { container, unmount } = render(<Summary plan="monthly" />);
+      const text = container.textContent;
+      unmount();
+      return text;
+    };
+    expect(line({ subscriptionStatus: "trialing" })).toBe("Free, subscription still running");
+    expect(line({ subscriptionStatus: "active", cancelAtPeriodEnd: true })).toBe("Free access");
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    expect(line({ subscriptionStatus: "past_due" })).toBe("Zdarma, předplatné stále běží");
+    expect(line({ subscriptionStatus: "canceled" })).toBe("Přístup zdarma");
   });
 });

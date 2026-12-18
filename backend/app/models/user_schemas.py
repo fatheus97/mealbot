@@ -327,8 +327,14 @@ class UserRead(UserBase):
     subscription_plan: Literal["monthly", "annual"] | None = None
     is_subscribed: bool = False
     # Complimentary ("friendlist") access — the SPA hides subscription billing UI
-    # for these users (their entitlement comes from comp, not a subscription).
+    # for these users (their entitlement comes from comp, not a subscription),
+    # unless a subscription of theirs still bills (see has_stripe_customer).
     is_comped: bool = False
+    # A Stripe customer is on record, so POST /billing/portal can open (it 400s
+    # without one). With a live subscription_status it tells a comped account
+    # Stripe still charges, which gets a Portal button to cancel, from a status
+    # with nothing behind it. A local read; the profile never calls Stripe.
+    has_stripe_customer: bool = False
     # Gate B cancelled this user's trial, uncharged, because the card had already
     # had one on another account, and that subscription is still their current one.
     # Drives the SPA's "this card already had a free trial" banner.
@@ -399,6 +405,8 @@ def user_to_read(
         ),
         is_subscribed=is_entitled(u),
         is_comped=u.is_comped,
+        # The portal endpoint's own test, so the button never offers a 400.
+        has_stripe_customer=bool(u.stripe_customer_id),
         trial_refused=(
             u.trial_refused_subscription_id is not None
             and u.stripe_subscription_id == u.trial_refused_subscription_id

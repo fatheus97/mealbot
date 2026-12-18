@@ -65,6 +65,23 @@ describe("SubscriptionBanner", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it("warns a comped user whose subscription still bills, with Manage → portal", async () => {
+    // Free access does not stop Stripe; the Portal is where they cancel.
+    mockedUseAuth.mockReturnValue(
+      authState({ isComped: true, isSubscribed: true, hasStripeCustomer: true, subscriptionStatus: "past_due" }),
+    );
+    render(<SubscriptionBanner />);
+    const banner = screen.getByRole("status");
+    expect(banner).toHaveTextContent(/your access is free, but your subscription is still running/i);
+    // Not the paying user's card warning: there is nothing to keep access for.
+    expect(banner).not.toHaveTextContent(/update your card/i);
+    expect(banner).toHaveClass(ui.banner, ui.bannerWarn);
+    expect(banner.lastElementChild).toHaveClass(ui.primary, ui.bannerAction);
+    await userEvent.click(screen.getByRole("button", { name: "Manage" }));
+    expect(openPortal).toHaveBeenCalledTimes(1);
+    expect(startCheckout).not.toHaveBeenCalled();
+  });
+
   it("shows the trial banner and Manage → portal", async () => {
     mockedUseAuth.mockReturnValue(
       authState({ isSubscribed: true, subscriptionStatus: "trialing", currentPeriodEnd: "2026-08-01T00:00:00Z" }),

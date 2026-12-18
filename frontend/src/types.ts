@@ -503,8 +503,12 @@ export interface AuthLoginResponse {
   // trialing/active) — drives "ends" vs "renews" wording.
   cancel_at_period_end: boolean;
   is_subscribed: boolean;
-  // Complimentary ("friendlist") access — the SPA hides subscription billing UI.
+  // Complimentary ("friendlist") access — the SPA hides subscription billing UI,
+  // unless a subscription of theirs still bills (subscriptionView.ts).
   is_comped: boolean;
+  // A Stripe customer is on record, so the Customer Portal can open. Optional:
+  // an older payload reads as false, which keeps a comped account's billing UI hidden.
+  has_stripe_customer?: boolean;
   // The card already had a free trial on another account, so the server
   // cancelled this trial uncharged. Optional: an older payload reads as false.
   trial_refused?: boolean;
@@ -593,6 +597,8 @@ export interface AuthState {
   cancelAtPeriodEnd: boolean;
   isSubscribed: boolean;
   isComped: boolean;
+  /** A Stripe customer is on record (UserRead.has_stripe_customer): the Portal can open. */
+  hasStripeCustomer: boolean;
   /** The card already had a free trial, so this one was cancelled uncharged. */
   trialRefused: boolean;
   /** Whether Checkout would offer the free trial (one per account). */

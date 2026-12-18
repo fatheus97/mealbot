@@ -294,6 +294,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.subscription.summary.trialRefused": "Karta už zkušební období využila",
   "settings.subscription.summary.none": "Bez předplatného",
   "settings.subscription.summary.comped": "Přístup zdarma",
+  "settings.subscription.summary.compedBilled": "Zdarma, předplatné stále běží",
   "settings.subscription.summary.demo": "Ukázkový účet",
   "settings.subscription.summary.notNeeded": "Předplatné není potřeba",
   "settings.subscription.demo": "Ukázkový účet předplatné nepotřebuje.",
@@ -1446,6 +1447,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Chcete-li dál generovat jídelníčky a recepty, aktivujte si předplatné.",
   "billing.banner.trialRefused":
     "Tato karta už byla použita pro zkušební období zdarma, proto nové nezačalo a nic jsme vám neúčtovali. Předplatné si můžete aktivovat hned, jen bez zkušebního období.",
+  "billing.banner.compedBilled":
+    "⚠️ Přístup máte zdarma, ale předplatné pořád běží a\u00a0budeme vám ho účtovat. Zrušit ho můžete na stránce Stripe.",
   "billing.banner.manage": "Spravovat",
   "billing.banner.updatePayment": "Aktualizovat kartu",
   "billing.banner.subscribeAction": "Aktivovat",

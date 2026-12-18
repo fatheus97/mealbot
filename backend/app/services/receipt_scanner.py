@@ -40,16 +40,33 @@ SYSTEM_PROMPT = (
     "Return ONLY valid JSON."
 )
 
+# The shopping-list naming hint (_shopping_list_hint.jinja): enough names for a
+# week's list, none long enough to carry a paragraph.
+MAX_HINT_NAMES = 80
+MAX_HINT_NAME_CHARS = 60
+
+
+def _hint_names(names: Sequence[str]) -> list[str]:
+    """The list's names as the prompt may show them. They are user text (an
+    edited meal names its own ingredients), rendered inside a <user_content>
+    fence: no angle brackets, which could forge its end, and one line each, so
+    a newline cannot add an entry of its own. A name over the cap is dropped,
+    not cut: the model may copy a hint name as it stands."""
+    cleaned = (" ".join(n.replace("<", "").replace(">", "").split()) for n in names)
+    return [n for n in cleaned if 0 < len(n) <= MAX_HINT_NAME_CHARS][:MAX_HINT_NAMES]
+
 
 async def extract_items_from_receipt(
     image_base64: str,
     image_media_type: str,
     language: str = "English",
     mock: bool = False,
+    shopping_names: Sequence[str] = (),
 ) -> ReceiptScanResponse:
-    """Send a receipt image to the LLM and return structured grocery items."""
+    """Send a receipt image to the LLM and return structured grocery items.
+    ``shopping_names`` (the household's shopping list) only helps name lines."""
     template = _prompts_env.get_template("receipt_scan.jinja")
-    user_prompt = template.render(language=language)
+    user_prompt = template.render(language=language, shopping_names=_hint_names(shopping_names))
 
     return await llm_client.chat_vision_json(
         system_prompt=SYSTEM_PROMPT,
@@ -130,8 +147,14 @@ PDF_SYSTEM_PROMPT = (
 )
 
 
-async def extract_items_from_pdf(pdf_bytes: bytes, language: str = "English", mock: bool = False) -> ReceiptScanResponse:
-    """Extract grocery items from a PDF receipt using text extraction + LLM."""
+async def extract_items_from_pdf(
+    pdf_bytes: bytes,
+    language: str = "English",
+    mock: bool = False,
+    shopping_names: Sequence[str] = (),
+) -> ReceiptScanResponse:
+    """Extract grocery items from a PDF receipt using text extraction + LLM.
+    ``shopping_names`` as for extract_items_from_receipt."""
     try:
         receipt_text = await asyncio.wait_for(
             run_in_parse_executor(_extract_pdf_text, pdf_bytes),
@@ -147,7 +170,9 @@ async def extract_items_from_pdf(pdf_bytes: bytes, language: str = "English", mo
     # PDF text, so a literal </user_content> in it could forge a break-out of the
     # prompt fence. No angle bracket matters for grocery extraction.
     safe_text = receipt_text.replace("<", "").replace(">", "")
-    user_prompt = template.render(receipt_text=safe_text, language=language)
+    user_prompt = template.render(
+        receipt_text=safe_text, language=language, shopping_names=_hint_names(shopping_names)
+    )
 
     return await llm_client.chat_json(
         system_prompt=PDF_SYSTEM_PROMPT,
