@@ -1403,8 +1403,12 @@ describe('MealPlanner', () => {
     expect(shown).toHaveBeenLastCalledWith(64);
 
     await user.click(screen.getByRole('button', { name: /confirm plan/i }));
+    // On the copy's own date, not today: the planner dates a draft by its own.
     await waitFor(() =>
-      expect(mockedAuthFetch).toHaveBeenCalledWith('/plan/64/confirm', expect.objectContaining({ method: 'POST' })),
+      expect(mockedAuthFetch).toHaveBeenCalledWith(
+        '/plan/64/confirm',
+        expect.objectContaining({ method: 'POST', body: JSON.stringify({ start_date: '2026-12-14' }) }),
+      ),
     );
     expect(await screen.findByRole('button', { name: /un-confirm$/i })).toBeInTheDocument();
     expect(shown).toHaveBeenLastCalledWith(64);
@@ -2951,5 +2955,93 @@ describe('MealPlanner screens (the show prop)', () => {
     await userEvent.click(screen.getByRole('button', { name: LOCK }));
     await userEvent.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
     expect(await screen.findByText(/Regeneration broke/)).toBeVisible();
+  });
+});
+
+describe('MealPlanner start date: a new plan proposes today', () => {
+  // Owner feedback: the form proposed the date of the last plan, not today.
+  // An opened plan seeded it, a confirmed plan left its date in it, and the
+  // field was read once, on the day the screen mounted.
+  const meal = { name: 'Date Soup', meal_type: 'lunch', ingredients: [], steps: [] };
+  const startField = () => screen.getByLabelText('Start date') as HTMLInputElement;
+  const ok = (body: unknown) =>
+    Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
+
+  beforeEach(() => {
+    loginUser();
+    usePreferencesStore.setState({ mode: 'plan_ahead' });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("proposes today, not the date of a confirmed plan opened here", async () => {
+    mockedAuthFetch.mockImplementation((url: string) => ok(url === '/config' ? {} : []));
+    const opened = { plan_id: 70, start_date: '2026-08-01', confirmed: true, days: [{ meals: [meal] }], shopping_list: [] };
+    render(<MealPlanner initialPlan={opened} />, { wrapper: createWrapper() });
+    expect(startField().value).toBe(todayISO());
+
+    // Un-confirmed, it is a draft again, and the form dates it by its own
+    // date: Confirm must not move it to today.
+    await userEvent.click(await screen.findByRole('button', { name: /un-confirm$/i }));
+    await screen.findByRole('button', { name: /confirm plan/i });
+    expect(startField().value).toBe('2026-08-01');
+  });
+
+  it('proposes today again once a plan made for another date is confirmed', async () => {
+    const other = addDaysISO(todayISO(), 9);
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return ok({});
+      if (url.endsWith('/confirm') || url.includes('/meals')) return ok([]);
+      return ok({ plan_id: 71, start_date: other, days: [{ meals: [meal] }], shopping_list: [] });
+    });
+    render(<MealPlanner />, { wrapper: createWrapper() });
+    fireEvent.change(startField(), { target: { value: other } });
+    await userEvent.click(screen.getByRole('button', { name: /generate plan/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /confirm plan/i }));
+    await screen.findByRole('button', { name: /un-confirm$/i });
+
+    // The plan keeps the date it was made for; the next one starts today.
+    expect(mockedAuthFetch).toHaveBeenCalledWith(
+      '/plan/71/confirm',
+      expect.objectContaining({ body: JSON.stringify({ start_date: other }) }),
+    );
+    expect(startField().value).toBe(todayISO());
+  });
+
+  it('keeps a cleared date through Generate: the new draft confirms unscheduled', async () => {
+    // Generate is the only way the held plan changes on this screen (opening
+    // another plan remounts it, App.tsx), and it sends the form's date, so
+    // the pick is already the new draft's. Dropping the pick when the plan id
+    // changes would show today here, and Confirm would schedule the draft.
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return ok({});
+      if (url.endsWith('/confirm') || url.includes('/meals')) return ok([]);
+      return ok({ plan_id: 72, start_date: null, days: [{ meals: [meal] }], shopping_list: [] });
+    });
+    render(<MealPlanner />, { wrapper: createWrapper() });
+    fireEvent.change(startField(), { target: { value: '' } });
+    await userEvent.click(screen.getByRole('button', { name: /generate plan/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /confirm plan/i }));
+    await screen.findByRole('button', { name: /un-confirm$/i });
+
+    expect(mockedAuthFetch).toHaveBeenCalledWith(
+      '/plan/72/confirm',
+      expect.objectContaining({ body: JSON.stringify({ start_date: null }) }),
+    );
+  });
+
+  it('follows the clock: a page left open overnight proposes the new day when it comes back', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 18, 23, 50));
+    render(<MealPlanner />, { wrapper: createWrapper() });
+    expect(startField().value).toBe('2026-12-18');
+
+    // A phone resumes the page without rendering it again.
+    vi.setSystemTime(new Date(2026, 11, 19, 7, 30));
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(startField().value).toBe('2026-12-19');
   });
 });

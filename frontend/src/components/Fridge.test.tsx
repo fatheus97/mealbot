@@ -389,7 +389,10 @@ describe('Fridge', () => {
     await waitFor(() => {
       expect(mockedAuthFetch).toHaveBeenCalledWith('/fridge', {
         method: 'PUT',
-        body: JSON.stringify([{ name: 'Butter', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null }]),
+        body: JSON.stringify([{
+          name: 'Butter', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null,
+          unit: 'g', piece_grams: null,
+        }]),
       });
     });
   });
@@ -517,7 +520,7 @@ describe('Fridge', () => {
     await waitFor(() => {
       expect(mockedAuthFetch).toHaveBeenCalledWith('/fridge', {
         method: 'PUT',
-        body: JSON.stringify([{ ...pasta, quantity_grams: 250 }]),
+        body: JSON.stringify([{ ...pasta, quantity_grams: 250, unit: 'g', piece_grams: null }]),
       });
     });
   });
@@ -542,7 +545,10 @@ describe('Fridge', () => {
       expect(mockedAuthFetch).toHaveBeenCalledWith('/fridge', {
         method: 'PUT',
         body: JSON.stringify([
-          { name: 'Rice', quantity_grams: 100, need_to_use: false, expiration_date: '2099-05-01', date_kind: 'best_before' },
+          {
+            name: 'Rice', quantity_grams: 100, need_to_use: false, expiration_date: '2099-05-01', date_kind: 'best_before',
+            unit: 'g', piece_grams: null,
+          },
         ]),
       });
     });
@@ -586,7 +592,10 @@ describe('Fridge', () => {
     await waitFor(() => {
       expect(mockedAuthFetch).toHaveBeenCalledWith('/fridge', {
         method: 'PUT',
-        body: JSON.stringify([{ name: 'Cream', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null }]),
+        body: JSON.stringify([{
+          name: 'Cream', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null,
+          unit: 'g', piece_grams: null,
+        }]),
       });
     });
   });
@@ -1660,7 +1669,7 @@ describe('the fridge in the new look', () => {
     const { user } = await show();
     echoSaves();
     await user.click(screen.getByRole('button', { name: 'Edit Milk, 500 g' }));
-    const qty = screen.getByLabelText('Quantity (g)');
+    const qty = screen.getByLabelText('Quantity');
     await user.clear(qty);
     await user.type(qty, '250');
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -1669,6 +1678,71 @@ describe('the fridge in the new look', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Milk, 250 g' })).toBeVisible());
     const put = mockedAuthFetch.mock.calls.find((c) => c[1]?.method === 'PUT')!;
     expect(JSON.parse(put[1]!.body as string)).toContainEqual(expect.objectContaining({ name: 'Milk', quantity_grams: 250 }));
+  });
+
+  // Units (Q85 A): each amount reads in its own unit; grams stay the stored amount.
+  const days = (n: number) => addDaysISO(todayISO(), n);
+  const UNITS: Omit<StockItem, 'id'>[] = [
+    ...FOOD,
+    { name: 'Eggs', quantity_grams: 360, need_to_use: false, expiration_date: days(20), unit: 'ks', piece_grams: 60 },
+    { name: 'Eggs', quantity_grams: 120, need_to_use: false, expiration_date: days(25), unit: 'ks', piece_grams: 60 },
+    { name: 'Juice', quantity_grams: 1000, need_to_use: false, expiration_date: days(5), unit: 'ml', piece_grams: null },
+    { name: 'Bananas', quantity_grams: 300, need_to_use: false, expiration_date: days(3), unit: 'ks', piece_grams: 120 },
+    { name: 'Bananas', quantity_grams: 200, need_to_use: false, expiration_date: days(4), unit: 'g', piece_grams: null },
+    { name: 'Lemons', quantity_grams: 200, need_to_use: false, expiration_date: days(6), unit: 'ks', piece_grams: 100 },
+    { name: 'Lemons', quantity_grams: 150, need_to_use: false, expiration_date: days(7), unit: 'ks', piece_grams: 75 },
+    { name: 'Limes', quantity_grams: 150, need_to_use: false, expiration_date: days(8), unit: 'ks', piece_grams: 60 },
+  ];
+
+  it('shows each amount in its unit, a group in the unit its batches share, a mixed group in grams', async () => {
+    await show(UNITS);
+    expect(screen.getByRole('button', { name: 'Edit Juice, 1000 ml' })).toBeInTheDocument();
+    expect(screen.getByText('1000 ml')).toHaveClass(styles.qty);
+    expect(screen.getByRole('button', { name: 'Edit Limes, 2.5 pcs' })).toBeInTheDocument();
+    // Pieces of one weight add up as pieces.
+    expect(screen.getByRole('button', { name: 'Eggs, 8 pcs' })).toBeInTheDocument();
+    // Pieces and grams, or pieces of two weights: only grams add up.
+    expect(screen.getByRole('button', { name: 'Bananas, 500 g' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lemons, 350 g' })).toBeInTheDocument();
+    // A row with no unit is grams, as before.
+    expect(screen.getByRole('button', { name: 'Edit Milk, 500 g' })).toBeInTheDocument();
+    // The batches of a group each read in their own unit.
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Bananas, 500 g' }));
+    expect(screen.getByRole('button', { name: 'Edit Batch 1, 2.5 pcs' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit Batch 2, 200 g' })).toBeInTheDocument();
+  });
+
+  it('counts pieces with a decimal comma in Czech', async () => {
+    useLocaleStore.setState({ locale: 'cs', explicit: true });
+    await show(UNITS);
+    expect(screen.getByRole('button', { name: 'Upravit Limes, 2,5 ks' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Eggs, 8 ks' })).toBeInTheDocument();
+  });
+
+  it('asks to remove an amount in its unit', async () => {
+    const { user } = await show(UNITS);
+    await user.click(screen.getByRole('button', { name: 'Edit Juice, 1000 ml' }));
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(within(screen.getByRole('dialog')).getByText('Remove "Juice" (1000 ml) from your fridge?')).toBeInTheDocument();
+  });
+
+  it('edits a piece item in pieces and saves its grams with the unit', async () => {
+    const { user } = await show(UNITS);
+    echoSaves();
+    await user.click(screen.getByRole('button', { name: 'Edit Limes, 2.5 pcs' }));
+    expect(screen.getByRole('radio', { name: 'pcs' })).toBeChecked();
+    expect(screen.getByLabelText('Weight of one piece in grams')).toHaveValue('60');
+    const qty = screen.getByLabelText('Quantity');
+    expect(qty).toHaveValue('2.5');
+    await user.clear(qty);
+    await user.type(qty, '3');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Limes, 3 pcs' })).toBeVisible());
+    const put = mockedAuthFetch.mock.calls.find((c) => c[1]?.method === 'PUT')!;
+    const saved = JSON.parse(put[1]!.body as string) as StockItem[];
+    expect(saved).toContainEqual(expect.objectContaining({ name: 'Limes', quantity_grams: 180, unit: 'ks', piece_grams: 60 }));
+    // The rows not edited go back with the units they came with.
+    expect(saved).toContainEqual(expect.objectContaining({ name: 'Juice', quantity_grams: 1000, unit: 'ml' }));
   });
 
   it('names the pack being edited over the form', async () => {

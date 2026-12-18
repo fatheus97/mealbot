@@ -5,6 +5,7 @@ import type { AllergenWarning } from "../types";
 import { AllergenEditWarning } from "./AllergenEditWarning";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { useTodayISO } from "../hooks/useTodayISO";
 import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useFinishPlan, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUpdateFridge, useRecordWaste, useUserProfile, usePlanNutrition, cachedShelf, ShelfChangedError, type ShelfData } from "../hooks/useServerState";
 import { MealCard } from "./MealCard";
 import { PlanDay } from "./PlanDay";
@@ -124,9 +125,6 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   // (unless this one already holds it), so prop→state sync via useEffect is
   // unnecessary and was flagged by react-hooks/set-state-in-effect.
   const [currentPlan, setCurrentPlan] = useState<MealPlanResponse | null>(initialPlan ?? null);
-  // Calendar start date (YYYY-MM-DD) sent at generation and confirm. A fresh
-  // plan defaults to today; an opened plan seeds from its own scheduled date.
-  const [startDate, setStartDate] = useState<string>(initialPlan?.start_date ?? todayISO());
   const [frozenMeals, setFrozenMeals] = useState<Set<string>>(new Set());
   // What a regenerate keeps, so the cards and the count match the server. The
   // request still sends only the clicked meals; the server expands them itself.
@@ -137,6 +135,13 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   // From the server: a repeated copy opens as a draft to confirm, not as a
   // plan that can never be confirmed.
   const [isConfirmed, setIsConfirmed] = useState(initialPlan?.confirmed ?? false);
+  // Calendar start date (YYYY-MM-DD) sent at generation and, for a draft, at
+  // confirm. Until the user picks one it is the held draft's own date (the form
+  // dates a draft until Confirm saves it), else today: never a confirmed plan's
+  // date, nor the day this screen mounted. "" is a cleared field: unscheduled.
+  const today = useTodayISO();
+  const [pickedStartDate, setStartDate] = useState<string | null>(null);
+  const startDate = pickedStartDate ?? (isConfirmed ? null : currentPlan?.start_date) ?? today;
   const [isFinished, setIsFinished] = useState(initialSummary?.finished_at != null);
   // /app/recipe is a meal of the open plan (PlanDay) or of the draft
   // (PlanDraft). With no plan to show (a reload drops the open plan) a phone
@@ -397,6 +402,8 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
         setCurrentPlan((prev) =>
           prev ? { ...prev, start_date: startDate || prev.start_date } : prev,
         );
+        // The plan has its date now; the form's next plan starts today.
+        setStartDate(null);
         // Freezing is only meaningful pre-confirm (as a regenerate hint).
         // Clear the set so the frozen-blue styling doesn't mask the
         // cooked-green styling on the same meal post-confirm.

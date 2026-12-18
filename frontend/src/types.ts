@@ -366,6 +366,11 @@ export type ScannedItemType = "ingredient" | "ready_to_eat";
  */
 export type DateKind = "use_by" | "best_before" | "estimated_table" | "estimated_ai";
 
+// The unit a fridge item is shown and typed in (StockItem.unit). Display only:
+// quantity_grams stays the stored amount. "ml" is the grams number (1 ml = 1 g),
+// "ks" is quantity_grams / piece_grams pieces. See utils/fridgeUnits.ts.
+export type FridgeUnit = "g" | "ml" | "ks";
+
 /**
  * How long an unopened food usually keeps in a fridge, from USDA FoodKeeper
  * (POST /fridge/keep-time). Only day-precise times come back; the client
@@ -391,6 +396,10 @@ export interface StockItem {
   expiration_date?: string | null;
   // Absent only from fixtures and pre-field caches; the server always sends it.
   date_kind?: DateKind | null;
+  // Absent only from fixtures and pre-field caches, like date_kind; a PUT
+  // without them keeps the stored unit. piece_grams is set only for "ks".
+  unit?: FridgeUnit;
+  piece_grams?: number | null;
 }
 
 // GET /fridge/restock (mirrors backend RestockStatus): whether to ask once to

@@ -23,6 +23,7 @@ from app.models.db_models import Household, StockItem, User, WasteRecord
 from app.models.plan_models import (
     ConsumedBatch,
     DateKind,
+    FridgeUnit,
     IngredientAmount,
     StockItemDTO,
     WasteEntryDTO,
@@ -286,9 +287,10 @@ def merge_into_fridge_buckets(
     """Merge ``incoming`` into ``existing`` fridge buckets keyed by
     (name.strip().lower(), expiration_date).
 
-    On a key match, quantities sum, need_to_use ORs and the stricter date kind
-    wins (``stricter_kind``); otherwise the incoming
-    item starts a fresh bucket. The single source of truth for the merge key,
+    On a key match, quantities sum, need_to_use ORs, the stricter date kind
+    wins (``stricter_kind``) and the bucket keeps its own unit and piece weight
+    (the existing row's, whatever unit the incoming one was shown in: grams are
+    summed either way); otherwise the incoming item starts a fresh bucket. The single source of truth for the merge key,
     shared by POST /fridge/merge (StockItemDTO input) and consumed-batch restore
     (ConsumedBatch input) so the two paths can never key the fridge differently.
     Returns a fresh list; callers persist via replace_fridge_items.
@@ -305,6 +307,8 @@ def merge_into_fridge_buckets(
                 need_to_use=merged[key].need_to_use or item.need_to_use,
                 expiration_date=merged[key].expiration_date,
                 date_kind=stricter_kind(merged[key].date_kind, item.date_kind),
+                unit=merged[key].unit,
+                piece_grams=merged[key].piece_grams,
             )
         else:
             merged[key] = StockItemDTO(
@@ -313,6 +317,8 @@ def merge_into_fridge_buckets(
                 need_to_use=item.need_to_use,
                 expiration_date=item.expiration_date,
                 date_kind=item.date_kind,
+                unit=item.unit,
+                piece_grams=item.piece_grams,
             )
     return list(merged.values())
 
@@ -359,8 +365,10 @@ async def get_fridge_items(
             quantity_grams=float(r.quantity_grams),
             need_to_use=need_to_use_enabled and (r.need_to_use or is_expiring),
             expiration_date=r.expiration_date,
-            # A loose str column; the DTO still validates it at runtime.
+            # Loose str columns; the DTO still validates them at runtime.
             date_kind=cast("DateKind | None", r.date_kind),
+            unit=cast("FridgeUnit", r.unit),
+            piece_grams=r.piece_grams,
         ))
     return items
 
@@ -430,6 +438,11 @@ async def replace_fridge_items(
     (name, expiration_date) among the rows no item claims by id, strictest
     first. An explicit null still clears it.
 
+    ``unit`` and ``piece_grams`` likewise: an item whose payload has no ``unit``
+    key keeps the stored unit and piece weight, matched by id (a new date keeps
+    them: the unit belongs to the food, not the date), else by
+    (name, expiration_date) among the unclaimed rows, else grams.
+
     The caller must hold ``lock_kitchen`` for this household in this transaction,
     taken before it read whatever ``items`` was computed from. Writing without
     it raises: an unlocked whole-fridge rewrite races every other writer.
@@ -469,18 +482,21 @@ async def replace_fridge_items(
 
         items = [it.model_copy(update={"need_to_use": _preserved(it)}) for it in items]
 
-    if any("date_kind" not in it.model_fields_set for it in items):
+    if any(not {"date_kind", "unit"} <= it.model_fields_set for it in items):
         stored = await get_fridge_items(session, household_id)
         stored_by_row = {s.id: s for s in stored if s.id is not None}
         # A row the payload already carries by id is not up for a key match: an
         # id-less item beside it is a new batch, and its kind is unknown.
         claimed = {it.id for it in items if it.id is not None}
         kind_by_key: dict[tuple[str, date | None], DateKind | None] = {}
-        for s in stored:
+        # The lowest-id unclaimed row of a key gives its unit.
+        unit_by_key: dict[tuple[str, date | None], StockItemDTO] = {}
+        for s in sorted(stored, key=lambda s: s.id or 0):
             if s.id in claimed:
                 continue
             k = (s.name.strip().lower(), s.expiration_date)
             kind_by_key[k] = stricter_kind(kind_by_key[k], s.date_kind) if k in kind_by_key else s.date_kind
+            unit_by_key.setdefault(k, s)
 
         def _stored_kind(it: StockItemDTO) -> DateKind | None:
             row = stored_by_row.get(it.id) if it.id is not None else None
@@ -488,11 +504,20 @@ async def replace_fridge_items(
                 return row.date_kind if row.expiration_date == it.expiration_date else None
             return kind_by_key.get((it.name.strip().lower(), it.expiration_date))
 
-        items = [
-            it if "date_kind" in it.model_fields_set
-            else it.model_copy(update={"date_kind": _stored_kind(it)})
-            for it in items
-        ]
+        def _stored_unit(it: StockItemDTO) -> dict[str, object]:
+            row = stored_by_row.get(it.id) if it.id is not None else None
+            row = row or unit_by_key.get((it.name.strip().lower(), it.expiration_date))
+            return {"unit": row.unit, "piece_grams": row.piece_grams} if row else {"unit": "g", "piece_grams": None}
+
+        def _kept(it: StockItemDTO) -> StockItemDTO:
+            update: dict[str, object] = {}
+            if "date_kind" not in it.model_fields_set:
+                update["date_kind"] = _stored_kind(it)
+            if "unit" not in it.model_fields_set:
+                update.update(_stored_unit(it))
+            return it.model_copy(update=update) if update else it
+
+        items = [_kept(it) for it in items]
 
     await session.execute(delete(StockItem).where(col(StockItem.household_id) == household_id))
 
@@ -509,6 +534,8 @@ async def replace_fridge_items(
                 need_to_use=it.need_to_use,
                 expiration_date=it.expiration_date,
                 date_kind=it.date_kind,
+                unit=it.unit,
+                piece_grams=it.piece_grams,
             )
         )
 
@@ -571,6 +598,8 @@ def allocate_fifo(
                 expiration_date=batch.expiration_date,
                 need_to_use=batch.need_to_use,
                 date_kind=batch.date_kind,
+                unit=batch.unit,
+                piece_grams=batch.piece_grams,
             ))
     return allocations
 

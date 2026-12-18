@@ -10,6 +10,12 @@ Quantity in grams:
 - Packages: the printed package size × number of packages; when no size is printed, a typical package size for that product.
 - Loose produce: count the pieces and estimate grams from typical sizes (1 apple ≈ 180 g, 1 carrot ≈ 80 g, 1 cucumber ≈ 300 g).
 
+Unit (`unit`, `count`): how a person counts the item at home. It never changes quantity_grams, which stays in grams.
+- "ks" (pieces) for things you count: loose produce you counted, eggs, yogurt cups, cans, bottles, bread rolls. Then also give `count`, the number of pieces (for an opened package, the pieces of the full package).
+- "ml" for liquids: milk, cream, juice, oil, stock.
+- "g" for everything else: flour, sugar, rice, pasta, meat, cheese, produce in a bag you did not count.
+  Examples: 4 apples → quantity_grams: 720, unit: "ks", count: 4; a 1 l carton of milk → quantity_grams: 1000, unit: "ml"; a 1 kg bag of flour → quantity_grams: 1000, unit: "g".
+
 Opened packages (`opened`):
 - Set `opened` to true when a package is visibly opened or partly used: torn open, rolled or folded down at the top, collapsed, clipped shut, an open jar, or a see-through package that is not full.
 - For an opened package, still give the FULL package size in quantity_grams. Do not guess how much is left; the user will say.
@@ -35,7 +41,7 @@ Language:
 
 Other rules:
 - Use canonical, lowercase names.
-- All quantities MUST be in grams.
+- All quantities (quantity_grams) MUST be in grams.
 - For each item estimate `shelf_life_days`: typical days until expiry when stored properly at home, as if bought today.
   Examples: apple → 30, carrot → 21, rice → 365, rolled oats → 365, canned beans → 730, yogurt → 14, fresh herbs → 7.
 - If no food is visible, return an empty items list.

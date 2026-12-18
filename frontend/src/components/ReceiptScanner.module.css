@@ -196,6 +196,18 @@
   text-align: right;
 }
 
+/* The amount and its unit ("6 ks"), one line. */
+.amount {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.unit {
+  font-size: 14px;
+  color: var(--fg);
+}
+
 /* The amount Add would refuse, marked where the eye is, not only in words. */
 .qty[aria-invalid="true"] {
   border-color: var(--accent-text);

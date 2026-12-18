@@ -73,6 +73,8 @@ async def _seed(db_session: AsyncSession, user: User) -> None:
                 need_to_use=True,
                 expiration_date=date(2026, 8, 10),
                 date_kind="best_before",
+                unit="ks",
+                piece_grams=125.0,
             ),
             PantryStaple(household_id=hid, name="salt"),
             FeedbackReport(
@@ -174,6 +176,8 @@ class TestExportContents:
                 "need_to_use": True,
                 "expiration_date": "2026-08-10",
                 "date_kind": "best_before",
+                "unit": "ks",
+                "piece_grams": 125.0,
             }
         ]
         assert body["pantry_staples"] == ["salt"]
