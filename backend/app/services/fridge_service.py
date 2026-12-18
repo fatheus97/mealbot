@@ -6,6 +6,7 @@ The HTTP handlers in `app.api.fridge` are thin wrappers over these
 functions; tests import the pure helpers directly.
 """
 import re
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -286,8 +287,9 @@ def stricter_kind(a: DateKind | None, b: DateKind | None) -> DateKind | None:
 def stock_key(name: str) -> str:
     """The one key a fridge batch and an ingredient match on: what
     group_and_sort_fridge groups by, allocate_fifo looks up, the merge folds
-    by and a meal's held food is compared with its recipe by."""
-    return name.strip().lower()
+    by and a meal's held food is compared with its recipe by. NFC first: some
+    keyboards send decomposed accents, and "mléko" typed either way is one food."""
+    return unicodedata.normalize("NFC", name).strip().lower()
 
 
 def merge_into_fridge_buckets(
