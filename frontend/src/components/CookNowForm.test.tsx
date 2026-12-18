@@ -990,9 +990,22 @@ describe('CookNowForm: use-soon prefill (B6)', () => {
     );
     await user.click(await screen.findByRole('button', { name: 'Remove chicken' }));
 
-    await act(() => queryClient.resetQueries({ queryKey: ['fridge'] }));
+    // The reload answers only when told to, so the form renders without a list.
+    let answer: () => void = () => {};
+    mockedAuthFetch.mockImplementation((url: string) =>
+      url === '/fridge'
+        ? new Promise<Response>((done) => {
+            answer = () => done({ ok: true, status: 200, json: () => Promise.resolve(fridge) } as unknown as Response);
+          })
+        : Promise.resolve(okEmpty()),
+    );
+    act(() => void queryClient.resetQueries({ queryKey: ['fridge'] }));
     await waitFor(() => expect(mockedAuthFetch.mock.calls.filter(([url]) => url === '/fridge')).toHaveLength(2));
-    expect(await screen.findByRole('button', { name: 'Remove cream' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove cream' })).toBeInTheDocument();
+
+    await act(async () => answer());
+    await waitFor(() => expect(queryClient.getQueryState(['fridge', 1])?.status).toBe('success'));
+    expect(screen.getByRole('button', { name: 'Remove cream' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove chicken' })).not.toBeInTheDocument();
   });
 
