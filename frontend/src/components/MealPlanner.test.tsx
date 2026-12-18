@@ -2979,6 +2979,28 @@ describe('MealPlanner start date: a new plan proposes today', () => {
     expect(startField().value).toBe(todayISO());
   });
 
+  it('keeps a cleared date through Generate: the new draft confirms unscheduled', async () => {
+    // Generate is the only way the held plan changes on this screen (opening
+    // another plan remounts it, App.tsx), and it sends the form's date, so
+    // the pick is already the new draft's. Dropping the pick when the plan id
+    // changes would show today here, and Confirm would schedule the draft.
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return ok({});
+      if (url.endsWith('/confirm') || url.includes('/meals')) return ok([]);
+      return ok({ plan_id: 72, start_date: null, days: [{ meals: [meal] }], shopping_list: [] });
+    });
+    render(<MealPlanner />, { wrapper: createWrapper() });
+    fireEvent.change(startField(), { target: { value: '' } });
+    await userEvent.click(screen.getByRole('button', { name: /generate plan/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /confirm plan/i }));
+    await screen.findByRole('button', { name: /un-confirm$/i });
+
+    expect(mockedAuthFetch).toHaveBeenCalledWith(
+      '/plan/72/confirm',
+      expect.objectContaining({ body: JSON.stringify({ start_date: null }) }),
+    );
+  });
+
   it('follows the clock: a page left open overnight proposes the new day when it comes back', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 18, 23, 50));
