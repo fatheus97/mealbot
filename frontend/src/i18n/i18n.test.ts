@@ -144,6 +144,7 @@ describe('translation parity', () => {
     // a rushed translator makes about a word they simply did not translate.
     const SAME_IN_BOTH: TranslationKey[] = [
       'auth.busy', // "..." — punctuation
+      'calendar.mealLabel', // "{date}, {type}, {status}: {name}" — placeholders and punctuation only
       'mealType.brunch', // loanword; Czech uses "brunch" too
       'diet.keto', // loanword
       'diet.paleo', // loanword

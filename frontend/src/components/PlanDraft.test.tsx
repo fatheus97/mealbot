@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { PlanDraft } from "./PlanDraft";
 import { setMobileViewport } from "../test/media";
 import type { MealPlanResponse, PlannedMeal } from "../types";
+import type { PlanSpot } from "../hooks/useOpenPlan";
 
 const meal = (name: string, meal_type: string, extra: Partial<PlannedMeal> = {}): PlannedMeal => ({
   name, meal_type, ingredients: [], steps: [], ...extra,
@@ -242,6 +243,34 @@ describe("PlanDraft on a desktop", () => {
 
 describe("PlanDraft on a phone", () => {
   beforeEach(() => setMobileViewport(true));
+
+  it("unfolds the day a calendar chip opened, now or on a later chip", () => {
+    const draft = (spot: PlanSpot | null) => (
+      <PlanDraft
+        plan={PLAN}
+        startDate={START}
+        locked={new Set()}
+        onToggleLock={vi.fn()}
+        onRegenerate={vi.fn()}
+        regenerating={false}
+        onConfirm={vi.fn()}
+        confirming={false}
+        editing={null}
+        spot={spot}
+        renderMeal={(d, m) => <p>{PLAN.days[d].meals[m].name} recipe</p>}
+      />
+    );
+    const day = (name: RegExp) => screen.getByRole("button", { name });
+    const { rerender } = render(draft({ planId: 1, day: 1, meal: 0 }));
+    expect(day(/^Friday/)).toHaveAttribute("aria-expanded", "true");
+    expect(day(/^Thursday/)).toHaveAttribute("aria-expanded", "false");
+    // Another plan's spot unfolds nothing; this draft's next one adds its day.
+    rerender(draft({ planId: 2, day: 0, meal: 0 }));
+    expect(day(/^Thursday/)).toHaveAttribute("aria-expanded", "false");
+    rerender(draft({ planId: 1, day: 0, meal: 0 }));
+    expect(day(/^Thursday/)).toHaveAttribute("aria-expanded", "true");
+    expect(day(/^Friday/)).toHaveAttribute("aria-expanded", "true");
+  });
 
   it("opens the first day and lists the others by their meals", async () => {
     const user = userEvent.setup();

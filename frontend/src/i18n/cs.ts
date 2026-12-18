@@ -23,7 +23,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "lang.label": "Jazyk",
   // Info hints (ROADMAP U-9). Vykání, termíny z UI aplikace; viz en.ts.
   "lang.hint":
-    "Mění jen texty aplikace, a to jen v tomto prohlížeči. Jídelníčky a recepty se vytvářejí v jazyce, který máte zvolený v Nastavení.",
+    "Mění jen texty aplikace, a\u00a0to jen v\u00a0tomto prohlížeči. Jídelníčky a\u00a0recepty vznikají v\u00a0jazyce z\u00a0{preferences}.",
+  // Genitiv po „z“.
+  "lang.hint.preferencesLink": "Předvoleb",
 
   // ─── Auth panel ───────────────────────────────────────────────────────────
   "auth.login": "Přihlášení",
@@ -255,11 +257,12 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.section.account": "Účet",
   "settings.section.feedback": "Zpětná vazba",
   "settings.section.language": "Jazyk aplikace",
+  "settings.section.pantry": "Spíž",
   "settings.preferencesText": "Podle nich Mealbot vytváří jídla a ukazuje lednici a nákup.",
-  "settings.summary.pantry_one": "{count} položka",
-  "settings.summary.pantry_few": "{count} položky",
-  "settings.summary.pantry_many": "{count} položky",
-  "settings.summary.pantry_other": "{count} položek",
+  "settings.summary.pantry_one": "{count} položka, nikdy na nákupním seznamu",
+  "settings.summary.pantry_few": "{count} položky, nikdy na nákupním seznamu",
+  "settings.summary.pantry_many": "{count} položky, nikdy na nákupním seznamu",
+  "settings.summary.pantry_other": "{count} položek, nikdy na nákupním seznamu",
   "settings.summary.household_one": "{count} člen",
   "settings.summary.household_few": "{count} členové",
   "settings.summary.household_many": "{count} člena",
@@ -269,6 +272,12 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.summary.healthNone": "Souhlas neudělen",
   "settings.summary.healthRenew": "Souhlas je třeba obnovit",
   "settings.summary.data": "Stáhnout data, smazat účet",
+  "settings.summary.account": "{email}, heslo",
+  // {language} v 6. pádě (languageAfterIn): „recepty v češtině“.
+  "settings.summary.recipesIn": "recepty v\u00a0{language}",
+  "settings.summary.unitsMetric": "metrické jednotky",
+  "settings.summary.unitsImperial": "imperiální jednotky",
+  "settings.summary.unitsNone": "jednotky podle jazyka",
   "settings.summary.feedback": "Sleva 1 € za přijaté hlášení, až 3 € měsíčně",
   "staples.remove": "Odebrat {name}",
   "staples.loadFailed": "Zásoby spíže se nepodařilo načíst: {message}",
@@ -384,7 +393,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "prefs.countryNone": "Nevybráno",
   "prefs.countryInvalid": "Vyberte zemi ze seznamu.",
 
-  "prefs.language": "Jazyk",
+  "prefs.language": "Jazyk receptů",
   "prefs.languageHint":
     "V tomto jazyce se budou generovat jídelníčky, recepty i názvy surovin",
   "prefs.languageInvalid": "Vyberte jazyk ze seznamu.",
@@ -405,7 +414,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   "prefs.includeSpices": "Zahrnout koření do nákupního seznamu",
   "prefs.includeSpicesHint":
-    "Jen dochucovadla (sůl, pepř, bylinky). Když je volba vypnutá, nebudou se objevovat v zásobách ani v nákupním seznamu (v postupu zůstávají). Na potraviny, které máte doma vždy — olej, mouku, rýži — použijte Zásoby spíže níže.",
+    "Jen dochucovadla (sůl, pepř, bylinky). Když je volba vypnutá, nebudou se objevovat v zásobách ani v nákupním seznamu (v postupu zůstávají). Na potraviny, které máte doma vždy — olej, mouku, rýži — použijte oddíl Spíž.",
   "prefs.showPieces": "Zobrazovat kusy místo gramů",
   "prefs.showPiecesHint":
     "U věcí, které kupujete celé — „2 vejce“ místo „120 g“. Jen tam, kde množství odpovídá celým kusům; jinde zůstávají gramy a přesná gramáž je vždy v popisku.",
@@ -431,7 +440,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // ─── Pantry staples ───────────────────────────────────────────────────────
   "staples.title": "Zásoby spíže",
   "staples.hint":
-    "Potraviny, které máte doma vždy — olej, mouku, rýži, cukr — vynecháme z generovaných nákupních seznamů, ať je nekupujete znovu. Dochucovadla (sůl, pepř, bylinky) řeší nastavení {includeSpices} výše.",
+    "Potraviny, které máte doma vždy — olej, mouku, rýži, cukr — vynecháme z generovaných nákupních seznamů, ať je nekupujete znovu. Dochucovadla (sůl, pepř, bylinky) řeší nastavení {includeSpices} v\u00a0Předvolbách.",
   "staples.hintIncludeSpices": "Zahrnout koření",
   "staples.matchHintLabel": "Jak se zásoby spíže porovnávají",
   "staples.matchHint":
@@ -533,6 +542,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "form.dietEditLabel": "Upravit dietu a alergeny",
   "form.more": "Další přání",
   "form.moreCook": "chutě, čemu se vyhnout, poznámka",
+  "form.useUpPanelHint": "Položky „spotřebovat brzy“ přidáte z lednice vpravo tlačítkem +.",
   "form.morePlan": "chutě, čemu se vyhnout",
   "generating.eyebrow": "Generuje se",
   "generating.inProgress": "Probíhá",
@@ -905,6 +915,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridge.sortQty": "Množství",
   "fridge.sortExpires": "Datum",
   "fridge.useSoon": "spotřebovat brzy",
+  "fridge.addToPlan": "Přidat {name} mezi suroviny ke spotřebování",
+  "fridge.addToCook": "Přidat {name} mezi suroviny, které použít",
   "fridge.expires": "do {date}",
   "fridge.earliest": "nejdříve {date}",
   "fridge.removeGroupTitle": "Odebrat všechna balení?",
@@ -1003,6 +1015,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridgeItem.dateKindBestBefore": "Ano, Minimální trvanlivost do",
   "fridgeItem.typePackDate": "Zadejte datum vytištěné na obalu.",
   "fridgeItem.needToUse": "Spotřebovat brzy",
+  "fridgeItem.needToUseNote": "Nové jídlo ji předvyplní mezi suroviny k použití.",
   "fridgeItem.save": "Uložit",
   "fridgeItem.name": "Název",
   "unit.g": "g",
@@ -1177,12 +1190,17 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "calendar.previousMonth": "Předchozí měsíc",
   "calendar.nextMonth": "Další měsíc",
   "calendar.today": "Dnes",
-  "calendar.legend": "Stav jídelníčku",
+  "calendar.legend": "Stav jídla",
   "calendar.start": "Začátek",
   "calendar.reschedulePlan": "Začátek jídelníčku {id}",
   "calendar.plan": "Jídelníček",
-  "calendar.planNumbered": "Jídelníček č. {id}",
-  "calendar.draftChip": "Návrh: {meals}",
+  "calendar.mealCooked": "Uvařeno",
+  "calendar.mealPlanned": "Naplánováno",
+  "calendar.mealDraft": "Návrh ke schválení",
+  "calendar.mealDraftShort": "Návrh",
+  "calendar.mealNotCooked": "Neuvařeno",
+  "calendar.fromLeftovers": "Ze zbytků",
+  "calendar.mealLabel": "{date}, {type}, {status}: {name}",
   // {month} arrives in the LOCATIVE from monthLabelIn ("srpnu 2026"), so this
   // reads "V srpnu 2026 …". It used to say "V měsíci {month}", which dodges the
   // declension by apposition — grammatical, but it reads like a form letter.

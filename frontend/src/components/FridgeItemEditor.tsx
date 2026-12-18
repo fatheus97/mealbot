@@ -353,7 +353,13 @@ export function FridgeItemEditor({
       )}
 
       {needToUseEnabled && (
-        <SwitchRow label={t("fridgeItem.needToUse")} checked={needToUse} onChange={setNeedToUse} />
+        // What the switch does beyond the tag (B6): New meal prefills the item.
+        <SwitchRow
+          label={t("fridgeItem.needToUse")}
+          note={t("fridgeItem.needToUseNote")}
+          checked={needToUse}
+          onChange={setNeedToUse}
+        />
       )}
 
       <div className={styles.footer}>

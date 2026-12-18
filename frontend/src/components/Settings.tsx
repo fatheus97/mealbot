@@ -2,15 +2,17 @@ import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "re
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { useHousehold, useStaples, useUpdateUserProfile, useUserProfile } from "../hooks/useServerState";
+import { useHousehold, useStaples, useUpdateUserProfile, useUserProfile, useWhitelist } from "../hooks/useServerState";
 import { downloadMyData } from "../api";
 import { buildContext } from "../feedback/context";
 import { useI18n, type TranslationKey } from "../i18n";
-import { formatDate } from "../i18n/localeFormat";
+import { formatDate, languageAfterIn, localizedName } from "../i18n/localeFormat";
+import { Trans } from "../i18n/Trans";
 import {
   cameFrom,
   navigate,
   openSettings,
+  pathFor,
   useSettingsSection,
   useView,
   type SettingsSection,
@@ -38,9 +40,11 @@ interface Section {
   key: SettingsSection;
   group: Group;
   title: string;
+  /** The desktop pane's heading, where the board words it apart from the nav. */
+  heading?: string;
   /** Its state in one line, under its row in the phone index. */
   summary: string;
-  description?: string;
+  description?: ReactNode;
   body: ReactNode;
 }
 
@@ -50,10 +54,10 @@ const GROUPS: [Group, TranslationKey][] = [
   ["app", "settings.group.app"],
 ];
 
-const UNIT_LABELS: Record<MeasurementSystem, TranslationKey> = {
-  metric: "prefs.unitsMetric",
-  imperial: "prefs.unitsImperial",
-  none: "prefs.unitsNone",
+const UNIT_SUMMARIES: Record<MeasurementSystem, TranslationKey> = {
+  metric: "settings.summary.unitsMetric",
+  imperial: "settings.summary.unitsImperial",
+  none: "settings.summary.unitsNone",
 };
 
 // The mutation scopes of the saves made here: preferences, pantry staples, the
@@ -117,6 +121,9 @@ export function Settings() {
   const { data: profile, isLoading } = useUserProfile(userId);
   const { data: staples } = useStaples(userId);
   const { data: household } = useHousehold(userId, householdShown);
+  // To name the stored country and language in the UI language.
+  const { data: countries } = useWhitelist("/countries");
+  const { data: languages } = useWhitelist("/languages");
   const mutation = useUpdateUserProfile();
   const queryClient = useQueryClient();
   const [leaving, setLeaving] = useState(false);
@@ -194,8 +201,18 @@ export function Settings() {
       group: "cooking",
       shown: true,
       title: t("settings.section.preferences"),
+      // The stored values are English names ("Czech"): the summary names them
+      // in the UI language ("Česko, recepty v češtině, metrické jednotky").
       summary: initial
-        ? [initial.country, initial.language, t(UNIT_LABELS[initial.measurement_system])].filter(Boolean).join(", ")
+        ? [
+            initial.country && localizedName(countries, initial.country, "region", locale),
+            t("settings.summary.recipesIn", {
+              language: languageAfterIn(localizedName(languages, initial.language, "language", locale), locale),
+            }),
+            t(UNIT_SUMMARIES[initial.measurement_system]),
+          ]
+            .filter(Boolean)
+            .join(", ")
         : "",
       description: t("settings.preferencesText"),
       body: (
@@ -226,7 +243,8 @@ export function Settings() {
       key: "pantry",
       group: "cooking",
       shown: true,
-      title: t("staples.title"),
+      title: t("settings.section.pantry"),
+      heading: t("staples.title"),
       summary: staples ? tn("settings.summary.pantry", staples.length) : "",
       body: <PantryStaples />,
     },
@@ -262,7 +280,7 @@ export function Settings() {
       group: "account",
       shown: !isDemo,
       title: t("settings.section.account"),
-      summary: email ?? "",
+      summary: email ? t("settings.summary.account", { email }) : "",
       body: (
         <div className={styles.stack}>
           <h3 className={ui.eyebrow}>{t("settings.emailAddress")}</h3>
@@ -341,13 +359,37 @@ export function Settings() {
       shown: true,
       title: t("settings.section.language"),
       summary: LOCALE_NAMES[locale],
-      description: t("lang.hint"),
+      // The app's text is this browser's (useLocaleStore, as the login
+      // screen's picker and the static pages read it); what plans are written
+      // in is the account's, under Preferences. Nothing ties the two after
+      // sign-up, so the text says where the other one is.
+      description: (
+        <Trans
+          k="lang.hint"
+          nodes={{
+            preferences: (
+              <a
+                href={`${pathFor("account")}/preferences`}
+                // A modified click is the browser's: a new tab or window.
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                  e.preventDefault();
+                  openSettings("preferences", { replace: !isMobile });
+                }}
+                className={styles.link}
+              >
+                {t("lang.hint.preferencesLink")}
+              </a>
+            ),
+          }}
+        />
+      ),
       body: (
-        <div role="radiogroup" aria-label={t("settings.section.language")} className={styles.choices}>
+        <div role="radiogroup" aria-label={t("settings.section.language")} className={`${styles.choices} ${styles.languages}`}>
           {/* Each language named in itself, as in the login screen's picker:
               whoever needs this control may not read the current one. */}
           {UI_LOCALES.map((code) => (
-            <label key={code} lang={code} className={styles.choice}>
+            <label key={code} lang={code} className={`${styles.choice} ${styles.language}`}>
               <input
                 type="radio"
                 name="app-language"
@@ -380,6 +422,7 @@ export function Settings() {
   const indexRef = useRef<HTMLDivElement>(null);
   const left = useRef<SettingsSection | null>(null);
   const openKey = open?.key ?? null;
+  const shownKey = shown?.key;
   useEffect(() => {
     if (isMobile && visible) {
       if (openKey) backRef.current?.focus({ preventScroll: true });
@@ -388,9 +431,17 @@ export function Settings() {
           ?.querySelector<HTMLElement>(`[data-section="${left.current}"]`)
           ?.focus({ preventScroll: true });
       } else if (cameFrom()) backRef.current?.focus({ preventScroll: true });
+    } else if (!isMobile && visible && left.current && left.current !== openKey) {
+      // A desktop keeps the nav button that switched sections focused. A link
+      // inside a section (App language's "Preferences") hides with it, and
+      // the focus would drop to the page: it goes to the section opened.
+      const active = document.activeElement;
+      if (!active || active === document.body || active.closest("[hidden]")) {
+        document.getElementById(`${titleId}-${shownKey}`)?.focus({ preventScroll: true });
+      }
     }
     left.current = openKey;
-  }, [openKey, isMobile, visible]);
+  }, [openKey, isMobile, visible, titleId, shownKey]);
 
   // Back from the index leaves Settings for where it came from; a deep link
   // has nowhere in the app to step back to, so it goes to Today.
@@ -501,7 +552,11 @@ export function Settings() {
           // would outrank the attribute.
           <div key={section.key} hidden={section.key !== shown?.key} className={isMobile ? undefined : styles.paneSlot}>
             <div className={isMobile ? styles.sheet : styles.pane}>
-              {!isMobile && <h2 className={styles.paneTitle}>{section.title}</h2>}
+              {!isMobile && (
+                <h2 id={`${titleId}-${section.key}`} tabIndex={-1} className={styles.paneTitle}>
+                  {section.heading ?? section.title}
+                </h2>
+              )}
               {section.description && <p className={styles.paneText}>{section.description}</p>}
               {section.body}
             </div>

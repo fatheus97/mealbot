@@ -79,9 +79,9 @@ async def get_current_user(
     if not user.is_active:
         raise credentials_exception
 
-    # Stamp the locale for the error handler. Every localized error raised from
-    # here on — in a downstream dependency or in the handler body — is written
-    # in the language this user picked, without any of them taking a parameter
+    # Stamp the locale for the error handler: the fallback for every localized
+    # error raised from here on when the request names no UI language (the SPA
+    # always does, in Accept-Language), without any of them taking a parameter
     # for it. See app/core/errors.py.
     request.state.locale = locale_for_language(user.language)
 
@@ -200,10 +200,9 @@ async def require_generation_budget(
                 # `detail`, so a capped user got the generic "Plan generation
                 # failed. Please try again." — advice that cannot work, on the
                 # one error where retrying never helps, for as long as a month.
-                # resolve_locale is the error handler's own precedence: the
-                # user's language, then Accept-Language, then English. Here
-                # get_current_user (upstream) has always stamped User.language,
-                # so the recipe language decides and the header never does.
+                # resolve_locale is the error handler's own precedence: the UI
+                # language in Accept-Language, then User.language (stamped by
+                # get_current_user upstream), then English.
                 "user_detail": usage_budget.cap_reached_message(
                     budget, resolve_locale(request)
                 ),

@@ -5,6 +5,7 @@ import { cameFrom, navigate, useView } from "../navigation/view";
 import { dayShortParts, dayTitleLabel } from "../utils/planDates";
 import { InfoHint } from "./InfoHint";
 import type { MealPlanResponse, PlannedMeal } from "../types";
+import type { PlanSpot } from "../hooks/useOpenPlan";
 import ui from "../theme/ui.module.css";
 import styles from "./PlanDraft.module.css";
 
@@ -21,6 +22,9 @@ interface PlanDraftProps {
   confirming: boolean;
   /** The meal open in the recipe editor ("day-meal"), if any. */
   editing: string | null;
+  /** A meal a calendar chip opened: a phone unfolds its day. Only for this
+   *  draft. */
+  spot?: PlanSpot | null;
   /** The recipe of one meal (MealCard). */
   renderMeal: (day: number, meal: number) => ReactNode;
   /** Under a day's name, e.g. the day's nutrition total. */
@@ -46,7 +50,7 @@ function LockIcon({ open }: { open: boolean }) {
  * be edited, so Back returns to the review.
  */
 export function PlanDraft({
-  plan, startDate, locked, onToggleLock, onRegenerate, regenerating, onConfirm, confirming, editing, renderMeal, dayExtra, titleRef,
+  plan, startDate, locked, onToggleLock, onRegenerate, regenerating, onConfirm, confirming, editing, spot = null, renderMeal, dayExtra, titleRef,
 }: PlanDraftProps) {
   const { t, tn, locale } = useI18n();
   const mealTypeLabel = useMealTypeLabel();
@@ -54,7 +58,14 @@ export function PlanDraft({
   const onRecipe = useView() === "recipe";
   const baseId = useId();
   const [selected, setSelected] = useState<string | null>(null);
-  const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set([0]));
+  const spotDay = spot !== null && spot.planId === plan.plan_id && plan.days[spot.day] ? spot.day : null;
+  const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set([spotDay ?? 0]));
+  // A chip opened the draft this already shows: unfold its day too.
+  const [seenSpot, setSeenSpot] = useState(spot);
+  if (spot !== seenSpot) {
+    setSeenSpot(spot);
+    if (spotDay !== null) setExpanded((prev) => new Set(prev).add(spotDay));
+  }
   const reviewRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const wasOnRecipe = useRef(false);

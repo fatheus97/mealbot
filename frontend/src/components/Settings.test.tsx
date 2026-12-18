@@ -144,7 +144,7 @@ describe('Settings on a desktop', () => {
     const nav = screen.getByRole('navigation', { name: 'Settings sections' });
     expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Preferences',
-      'Pantry staples',
+      'Pantry',
       'Health data',
       'Account',
       'Your data',
@@ -160,11 +160,12 @@ describe('Settings on a desktop', () => {
     renderSettings();
     const before = window.history.length;
 
-    await user.click(screen.getByRole('button', { name: 'Pantry staples' }));
+    await user.click(screen.getByRole('button', { name: 'Pantry' }));
 
     expect(window.location.pathname).toBe('/app/settings/pantry');
     expect(window.history.length).toBe(before);
-    expect(screen.getByRole('button', { name: 'Pantry staples' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: 'Pantry' })).toHaveAttribute('aria-current', 'page');
+    // The board's pane heading is longer than its nav label.
     expect(screen.getByRole('heading', { level: 2, name: 'Pantry staples' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 2, name: 'Preferences' })).not.toBeInTheDocument();
   });
@@ -219,7 +220,7 @@ describe('Settings on a desktop', () => {
 
     await user.selectOptions(screen.getByRole('combobox', { name: /^country/i }), 'France');
     await user.selectOptions(screen.getByRole('combobox', { name: /^country/i }), '');
-    await user.selectOptions(screen.getByRole('combobox', { name: /^language/i }), 'Czech');
+    await user.selectOptions(screen.getByRole('combobox', { name: /^recipe language/i }), 'Czech');
     await user.click(screen.getByRole('radio', { name: /experimental/i }));
     await user.click(screen.getByRole('radio', { name: /imperial/i }));
     await user.click(screen.getByRole('checkbox', { name: /include spices/i }));
@@ -461,7 +462,8 @@ describe('Settings on a desktop', () => {
     // Every section is mounted, hidden ones included, so this reads them all.
     useLocaleStore.setState({ locale: 'cs', explicit: true });
     const { container } = renderSettings();
-    await screen.findByDisplayValue('Germany');
+    // The saved country, named in Czech once the list is there.
+    await screen.findByDisplayValue('Německo');
 
     expect(untranslatedEnglishIn(container)).toEqual([]);
   });
@@ -475,6 +477,45 @@ describe('Settings on a desktop', () => {
 
     expect(useLocaleStore.getState()).toMatchObject({ locale: 'cs', explicit: true });
     expect(screen.getByRole('heading', { level: 2, name: 'Jazyk aplikace' })).toBeInTheDocument();
+  });
+
+  // Two languages, two places: the app's text here, what the plans are
+  // written in under Preferences. The hint links the other one.
+  it('links Preferences for the recipe language, and moves the focus there', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/app/settings/language');
+    renderSettings();
+    const before = window.history.length;
+
+    expect(screen.getByText(/plans and recipes are written in the language set in/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Preferences' }));
+
+    expect(window.location.pathname).toBe('/app/settings/preferences');
+    expect(window.history.length).toBe(before);
+    // The link hid with its section: the focus follows it, not to the page.
+    expect(screen.getByRole('heading', { level: 2, name: 'Preferences' })).toHaveFocus();
+    expect(await screen.findByRole('combobox', { name: /^recipe language/i })).toBeInTheDocument();
+  });
+
+  it('leaves a modified click on the Preferences link to the browser', () => {
+    window.history.replaceState(null, '', '/app/settings/language');
+    renderSettings();
+    const link = screen.getByRole('link', { name: 'Preferences' });
+
+    expect(link).toHaveAttribute('href', '/app/settings/preferences');
+    fireEvent.click(link, { ctrlKey: true });
+
+    expect(window.location.pathname).toBe('/app/settings/language');
+  });
+
+  it('names the recipe language apart from the app language in Czech', async () => {
+    useLocaleStore.setState({ locale: 'cs', explicit: true });
+    window.history.replaceState(null, '', '/app/settings/language');
+    renderSettings();
+
+    expect(screen.getByRole('link', { name: 'Předvoleb' })).toBeInTheDocument();
+    // Preferences is mounted but hidden behind the open section.
+    expect(await screen.findByRole('combobox', { name: /^jazyk receptů/i, hidden: true })).toBeInTheDocument();
   });
 });
 
@@ -691,9 +732,13 @@ describe('Settings on a phone', () => {
     expect(screen.getByRole('heading', { name: 'Cooking and household' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Account' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'App' })).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Preferences Germany, English, Metric' })).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Pantry staples 0 items' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Account test@test.com' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Preferences Germany, recipes in English, metric units' }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Pantry 0 items, never on the shopping list' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Account test@test.com, password' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'App language English' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Logout' })).toBeInTheDocument();
     // No section is open on the index.
@@ -730,26 +775,64 @@ describe('Settings on a phone', () => {
     useLocaleStore.setState({ locale: 'cs', explicit: true });
     const { container } = renderSettings();
 
-    expect(await screen.findByRole('button', { name: 'Zásoby spíže 3 položky' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Spíž 3 položky, nikdy na nákupním seznamu' }),
+    ).toBeInTheDocument();
+    // The stored values are English names; the row names them in Czech, the
+    // language in the case "v" takes (board P-Settings).
+    expect(
+      await screen.findByRole('button', { name: /^Předvolby Německo, recepty v\sangličtině, metrické jednotky$/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Účet test@test.com, heslo' })).toBeInTheDocument();
     expect(untranslatedEnglishIn(container)).toEqual([]);
+  });
+
+  it('names the stored values as they are while the lists are not there', async () => {
+    stubAuthFetch();
+    const stubbed = mockedAuthFetch.getMockImplementation() as (url: string) => Promise<unknown>;
+    mockedAuthFetch.mockImplementation((url: string) =>
+      url === '/countries' || url === '/languages' ? Promise.reject(new Error('network')) : stubbed(url),
+    );
+    useLocaleStore.setState({ locale: 'cs', explicit: true });
+    renderSettings();
+
+    expect(
+      await screen.findByRole('button', { name: /^Předvolby Germany, recepty v\sEnglish, metrické jednotky$/ }),
+    ).toBeInTheDocument();
   });
 
   it('opens a section as its own screen and goes back to its row', async () => {
     const user = userEvent.setup();
     renderSettings();
 
-    await user.click(screen.getByRole('button', { name: /^Pantry staples/ }));
+    await user.click(screen.getByRole('button', { name: /^Pantry/ }));
 
     expect(window.location.pathname).toBe('/app/settings/pantry');
     expect(window.history.state).toEqual({ from: 'account' });
-    expect(screen.getByRole('heading', { name: 'Pantry staples' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Pantry' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Back to settings' })).toHaveFocus();
     expect(screen.queryByRole('button', { name: 'Logout' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Back to settings' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/app/settings'));
-    expect(screen.getByRole('button', { name: /^Pantry staples/ })).toHaveFocus();
+    expect(screen.getByRole('button', { name: /^Pantry/ })).toHaveFocus();
+  });
+
+  it('opens Preferences from the App language hint, and Back returns to it', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState({ from: 'account' }, '', '/app/settings/language');
+    renderSettings();
+
+    await user.click(screen.getByRole('link', { name: 'Preferences' }));
+
+    expect(window.location.pathname).toBe('/app/settings/preferences');
+    expect(window.history.state).toEqual({ from: 'account' });
+    expect(screen.getByRole('button', { name: 'Back to settings' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Back to settings' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/app/settings/language'));
   });
 
   it('puts the index in place of a section reached by a link', async () => {

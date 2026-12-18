@@ -38,6 +38,22 @@ const LEGACY_MEAL_TYPE_LABELS: Record<string, string> = {
   dinner: "Dinner",
 };
 
+// The backend's LEGACY_MEAL_TYPE_MAP: the server translates these on a stored
+// meal, but a request's meal_type is the strict enum.
+const LEGACY_MEAL_TYPES: Record<string, MealType> = {
+  breakfast: "savory_breakfast",
+  lunch: "light_lunch",
+  dinner: "hot_dinner",
+};
+
+/** A stored meal_type (a pre-taxonomy row's included) as the enum a request
+ *  needs: legacy values as the server maps them, anything else unknown as a
+ *  main course. */
+export function toMealType(mealType: string): MealType {
+  if ((MEAL_TYPES as readonly string[]).includes(mealType)) return mealType as MealType;
+  return Object.hasOwn(LEGACY_MEAL_TYPES, mealType) ? LEGACY_MEAL_TYPES[mealType] : "main_course";
+}
+
 // Resolve a label for any meal_type string. Prefer the server-provided localized
 // label when present; fall back to the English enum label; last resort is a
 // titlecased version of whatever the string is (covers legacy rows).

@@ -372,10 +372,11 @@ async def _capped_detail(
     return exc.value.detail
 
 
-async def test_cap_detail_follows_the_users_language_over_the_header(
+async def test_cap_detail_follows_the_ui_language_over_the_users(
     test_user: User, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The error handler's precedence: User.language beats Accept-Language.
+    """The error handler's precedence: the SPA's UI language (Accept-Language)
+    beats User.language, which is the recipe language.
 
     Asserts the English is ABSENT, not only that the Czech is present, since
     an assertion both languages could satisfy proves nothing about which won.
@@ -383,7 +384,7 @@ async def test_cap_detail_follows_the_users_language_over_the_header(
     monkeypatch.setattr(settings, "usage_cap_enabled", True)
     monkeypatch.setattr(settings, "usage_cap_paid_eur", 2.0)
     detail = await _capped_detail(
-        test_user, db_session, _request(accept_language="en-US,en", user_locale="cs")
+        test_user, db_session, _request(accept_language="cs", user_locale="en")
     )
     text_ = detail["user_detail"]
     assert isinstance(text_, str)
@@ -403,6 +404,19 @@ async def test_cap_detail_falls_back_to_accept_language(
     monkeypatch.setattr(settings, "usage_cap_paid_eur", 2.0)
     detail = await _capped_detail(
         test_user, db_session, _request(accept_language="cs-CZ,cs;q=0.9")
+    )
+    assert ERROR_COPY["cs"]["usage_cap_paused"] in str(detail["user_detail"])
+
+
+async def test_cap_detail_falls_back_to_the_users_language(
+    test_user: User, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # No header naming a UI language (a client that is not the SPA): the
+    # account's language decides, not English.
+    monkeypatch.setattr(settings, "usage_cap_enabled", True)
+    monkeypatch.setattr(settings, "usage_cap_paid_eur", 2.0)
+    detail = await _capped_detail(
+        test_user, db_session, _request(accept_language="ja", user_locale="cs")
     )
     assert ERROR_COPY["cs"]["usage_cap_paused"] in str(detail["user_detail"])
 
@@ -622,8 +636,9 @@ async def test_capped_czech_user_reads_czech_over_http(
     the locale that this dependency, further down the chain, must read.
 
     `unauthed_client`, not `client`: the latter stubs get_current_user, so the
-    stamp would never happen and only the header path would be tested. The
-    browser says English and the account says Czech; Czech must win.
+    stamp would never happen and only the header path would be tested. No
+    Accept-Language (a client that is not the SPA), so the account's Czech is
+    all that can decide; the header-first order is pinned in test_error_i18n.
     """
     monkeypatch.setattr(settings, "usage_cap_enabled", True)
     monkeypatch.setattr(settings, "usage_cap_paid_eur", 2.0)
@@ -640,7 +655,6 @@ async def test_capped_czech_user_reads_czech_over_http(
     resp = await unauthed_client.post(
         "/api/plan?days=1",
         json={"days": 1, "meals_per_day": 1},
-        headers={"Accept-Language": "en-US,en;q=0.9"},
     )
     assert resp.status_code == 429, resp.text
     assert resp.headers["Retry-After"].isdigit()

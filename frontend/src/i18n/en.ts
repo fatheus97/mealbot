@@ -33,8 +33,11 @@ export const en = {
   // visible from the control: each one below is checked against the code it
   // describes. Labels never repeat the control's own name, so a hint and its
   // control never share an accessible name (see planner.mealsPerDayHintLabel).
+  // The App language section's text. The link opens Preferences, where
+  // `User.language` is set; the two are kept apart on purpose.
   "lang.hint":
-    "Changes the app's own text, in this browser only. Plans and recipes are written in the Language chosen in Settings.",
+    "Changes only the app's own text, and only in this browser. Plans and recipes are written in the language set in {preferences}.",
+  "lang.hint.preferencesLink": "Preferences",
 
   // ─── Auth panel ───────────────────────────────────────────────────────────
   "auth.login": "Login",
@@ -300,9 +303,12 @@ export const en = {
   "settings.section.account": "Account",
   "settings.section.feedback": "Feedback",
   "settings.section.language": "App language",
+  // The nav and the phone row; the pane itself is headed staples.title.
+  "settings.section.pantry": "Pantry",
   "settings.preferencesText": "Mealbot uses these to make your meals and to show the fridge and the shopping list.",
-  "settings.summary.pantry_one": "{count} item",
-  "settings.summary.pantry_other": "{count} items",
+  // True at generation: staples are left off every new shopping list.
+  "settings.summary.pantry_one": "{count} item, never on the shopping list",
+  "settings.summary.pantry_other": "{count} items, never on the shopping list",
   "settings.summary.household_one": "{count} member",
   "settings.summary.household_other": "{count} members",
   "settings.summary.healthOn": "Consent given {date}",
@@ -311,6 +317,13 @@ export const en = {
   "settings.summary.healthRenew": "Consent needs renewing",
   "settings.summary.data": "Download your data, delete your account",
   "settings.summary.feedback": "€1 off for each accepted report, up to €3 a month",
+  "settings.summary.account": "{email}, password",
+  // Preferences in one line: "Germany, recipes in English, metric units".
+  // {language} is the recipe language as Intl names it in the UI language.
+  "settings.summary.recipesIn": "recipes in {language}",
+  "settings.summary.unitsMetric": "metric units",
+  "settings.summary.unitsImperial": "imperial units",
+  "settings.summary.unitsNone": "units to match the language",
   "staples.remove": "Remove {name}",
   "staples.loadFailed": "Couldn't load your staples: {message}",
   "prefs.groupRecipes": "Recipes",
@@ -426,7 +439,7 @@ export const en = {
   "prefs.countryNone": "Not set",
   "prefs.countryInvalid": "Pick a country from the list.",
 
-  "prefs.language": "Language",
+  "prefs.language": "Recipe language",
   "prefs.languageHint":
     "Meal plans, recipes, and ingredient names will be generated in this language",
   "prefs.languageInvalid": "Pick a language from the list.",
@@ -447,7 +460,7 @@ export const en = {
 
   "prefs.includeSpices": "Include spices in shopping list",
   "prefs.includeSpicesHint":
-    "Seasonings only (salt, pepper, herbs). If off, they won't appear in stock/shopping lists (still in recipe steps). For groceries you always keep — oil, flour, rice — use Pantry staples below.",
+    "Seasonings only (salt, pepper, herbs). If off, they won't appear in stock/shopping lists (still in recipe steps). For groceries you always keep — oil, flour, rice — use the Pantry section.",
   "prefs.showPieces": "Show pieces instead of grams",
   "prefs.showPiecesHint":
     "For things you buy whole — \"2 eggs\" rather than \"120g\". Only where the amount matches whole pieces; everything else stays in grams, and the exact grams are always in the tooltip.",
@@ -476,7 +489,7 @@ export const en = {
   // ─── Pantry staples ───────────────────────────────────────────────────────
   "staples.title": "Pantry staples",
   "staples.hint":
-    "Groceries you always keep in — oil, flour, rice, sugar — left off your generated shopping lists so you don't re-buy them. Seasonings (salt, pepper, herbs) are handled by the {includeSpices} setting above.",
+    "Groceries you always keep in — oil, flour, rice, sugar — left off your generated shopping lists so you don't re-buy them. Seasonings (salt, pepper, herbs) are handled by the {includeSpices} setting in Preferences.",
   // The setting is referred to by its short name here, not its full label —
   // a quoted control name inside a sentence, scoped to this sentence.
   "staples.hintIncludeSpices": "Include spices",
@@ -588,6 +601,8 @@ export const en = {
   "form.dietEditLabel": "Edit diets and allergies",
   "form.more": "More wishes",
   "form.moreCook": "tastes, foods to avoid, note",
+  // Under the use-up chips, only where the right panel stands beside the form (B6).
+  "form.useUpPanelHint": "Add “use soon” items from the fridge on the right with the + button.",
   "form.morePlan": "tastes, foods to avoid",
   // The wait while a plan or a recipe is generated (boards P-Generating,
   // D-Generating). Generating writes nothing to the fridge: only confirming a
@@ -992,6 +1007,10 @@ export const en = {
   "fridge.sortQty": "Qty",
   "fridge.sortExpires": "Date",
   "fridge.useSoon": "use soon",
+  // The right panel's + on a use-soon row while a New form is on screen (B6);
+  // a toggle, so the label stays and aria-pressed says it is in.
+  "fridge.addToPlan": "Add {name} to the ingredients to use up",
+  "fridge.addToCook": "Add {name} to the ingredients to feature",
   "fridge.expires": "until {date}",
   "fridge.earliest": "earliest {date}",
   "fridge.removeGroupTitle": "Remove all batches?",
@@ -1089,6 +1108,7 @@ export const en = {
   // field is empty: a picked pack kind takes the table's suggestion away.
   "fridgeItem.typePackDate": "Type the date printed on the pack.",
   "fridgeItem.needToUse": "Need to use",
+  "fridgeItem.needToUseNote": "New meal adds it to the ingredients to use.",
   "fridgeItem.save": "Save",
   "fridgeItem.name": "Name",
   // A fridge item's unit, after its amount ("250 g", "6 pcs").
@@ -1254,13 +1274,21 @@ export const en = {
   "calendar.previousMonth": "Previous month",
   "calendar.nextMonth": "Next month",
   "calendar.today": "Today",
-  "calendar.legend": "Plan status",
+  "calendar.legend": "Meal status",
   "calendar.start": "Start",
   "calendar.reschedulePlan": "Start of plan {id}",
   "calendar.plan": "Plan",
-  "calendar.planNumbered": "Plan #{id}",
-  // A draft's chip says so to a screen reader too: its dashed border cannot.
-  "calendar.draftChip": "Draft: {meals}",
+  // A meal's status on its chip (desktop legend) and its row (phone). A
+  // planned meal's row carries no word, so the exceptions stand out.
+  "calendar.mealCooked": "Cooked",
+  "calendar.mealPlanned": "Planned",
+  "calendar.mealDraft": "Draft to approve",
+  "calendar.mealDraftShort": "Draft",
+  // A meal of a finished plan that was never cooked: it can't be any more.
+  "calendar.mealNotCooked": "Not cooked",
+  "calendar.fromLeftovers": "From leftovers",
+  // A chip's or row's name, which says what its colour and dashes cannot.
+  "calendar.mealLabel": "{date}, {type}, {status}: {name}",
   "calendar.emptyMonth": "No scheduled plans in {month}. Give a plan a start date to see it here.",
   "calendar.loading": "Loading…",
   "calendar.scheduled": "Scheduled plans",

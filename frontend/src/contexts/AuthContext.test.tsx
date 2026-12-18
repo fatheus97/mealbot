@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth, useShowPieces } from './AuthContext';
 import { useUserProfile } from '../hooks/useServerState';
 import { DEFAULT_LOCALE, useLocaleStore } from '../store/useLocaleStore';
+import { useUseUpStore } from '../store/useUseUpStore';
 import type { ReactNode } from 'react';
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -173,6 +174,19 @@ describe('AuthContext logout', () => {
     expect(localStorage.getItem('mealbot_user_id')).toBeNull();
     expect(localStorage.getItem('mealbot_user_email')).toBeNull();
     expect(localStorage.getItem('mealbot_onboarding')).toBeNull();
+  });
+
+  it("logout forgets the New forms' use-up chips, which name this account's food", async () => {
+    localStorage.setItem('mealbot_user_id', '1');
+    localStorage.setItem('mealbot_user_email', 'a@b.com');
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    useUseUpStore.getState().sync('plan_ahead', ['chicken']);
+
+    await act(async () => {
+      await result.current.logout();
+    });
+
+    expect(useUseUpStore.getState().lists.plan_ahead.chips).toEqual([]);
   });
 
   it('logout still clears local state when server call fails', async () => {

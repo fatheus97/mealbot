@@ -113,6 +113,7 @@ from app.services.plan_repeat import (
     repeat_plan,
 )
 from app.services.plan_service import (
+    CalendarMealRow,
     PlanGenerationError,
     PlanReopenShortageError,
     clear_unconfirmed_plans,
@@ -323,12 +324,11 @@ async def plan_calendar(
     rows = (await session.execute(stmt)).all()
 
     plan_ids = [plan.id for plan, _t, _c in rows if plan.id is not None]
-    # plan_id → day_index → [(name, leftover_of_day_index, source_name)]
-    # Leftover fields come straight off the projection columns — meal_json is an
-    # opaque str, and parsing every blob in a 92-day window would put a
-    # ValidationError 500 on a hot read path.
-    RawMeal = tuple[str, int | None, str | None]
-    meals_by_plan: dict[int, dict[int, list[RawMeal]]] = {}
+    # plan_id → day_index → meals. Every field comes straight off the entry's
+    # columns (leftover ones from the projection): meal_json is an opaque str,
+    # and parsing every blob in a 92-day window would put a ValidationError 500
+    # on a hot read path.
+    meals_by_plan: dict[int, dict[int, list[CalendarMealRow]]] = {}
     if plan_ids:
         e_stmt = (
             select(MealEntry)
@@ -339,7 +339,14 @@ async def plan_calendar(
             meals_by_plan.setdefault(entry.meal_plan_id, {}).setdefault(
                 entry.day_index, []
             ).append(
-                (entry.name, entry.leftover_of_day_index, entry.leftover_source_name)
+                CalendarMealRow(
+                    name=entry.name,
+                    meal_index=entry.meal_index,
+                    meal_type=entry.meal_type,
+                    cooked=entry.cooked_at is not None,
+                    leftover_of_day=entry.leftover_of_day_index,
+                    leftover_source_name=entry.leftover_source_name,
+                )
             )
     # A draft has no entries yet: its meals come from its stored plan. Only
     # the user's own dated drafts reach here, so this parses a handful at most.
@@ -358,18 +365,19 @@ async def plan_calendar(
             continue
         by_day = meals_by_plan.get(plan.id, {})
 
-        def _to_calendar_meal(raw: RawMeal, start: date) -> CalendarMeal:
-            name, src_day, src_name = raw
-            if src_day is None:
-                return CalendarMeal(name=name)
-            # src_day is 1-based (MealEntry convention), so day N sits on
-            # start_date + (N - 1). Resolve here: the source day can fall
+        def _to_calendar_meal(raw: CalendarMealRow, start: date) -> CalendarMeal:
+            # leftover_of_day is 1-based (MealEntry convention), so day N sits
+            # on start_date + (N - 1). Resolve here: the source day can fall
             # outside the requested window, so the client can't work it out.
+            src = raw.leftover_of_day
             return CalendarMeal(
-                name=name,
-                is_leftover=True,
-                source_date=start + timedelta(days=src_day - 1),
-                source_name=src_name,
+                name=raw.name,
+                meal_index=raw.meal_index,
+                meal_type=raw.meal_type,
+                cooked=raw.cooked,
+                is_leftover=src is not None,
+                source_date=None if src is None else start + timedelta(days=src - 1),
+                source_name=None if src is None else raw.leftover_source_name,
             )
 
         cells = [

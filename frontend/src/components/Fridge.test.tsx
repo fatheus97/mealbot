@@ -16,6 +16,7 @@ import { resolve } from 'node:path';
 import styles from './Fridge.module.css';
 import ui from '../theme/ui.module.css';
 import { navigate } from '../navigation/view';
+import { useUseUpStore } from '../store/useUseUpStore';
 
 // jsdom applies no module CSS, so a rule is read from the sheet itself.
 const sheet = readFileSync(resolve(process.cwd(), 'src/components/Fridge.module.css'), 'utf8');
@@ -2148,5 +2149,117 @@ describe('the fridge in the new look', () => {
       flushZeroDelay();
       expect(vi.getTimerCount()).toBe(0);
     });
+  });
+});
+
+describe('the right panel\'s "+" for use-soon food (B6)', () => {
+  beforeEach(() => {
+    useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
+    mockedAuthFetch.mockReset();
+    mockedFetchProfile.mockResolvedValue(profileFixture());
+    localStorage.clear();
+    loginUser();
+    setMobileViewport(false);
+    window.history.replaceState(null, '', '/app/new');
+  });
+
+  afterEach(() => {
+    mockedAuthFetch.mockReset();
+    mockedFetchProfile.mockReset();
+    document.querySelectorAll('[data-test-panel]').forEach((n) => n.remove());
+  });
+
+  const FOOD: Omit<StockItem, 'id'>[] = [
+    { name: 'Milk', quantity_grams: 500, need_to_use: false, expiration_date: addDaysISO(todayISO(), 9) },
+    { name: 'Apple', quantity_grams: 300, need_to_use: true, expiration_date: addDaysISO(todayISO(), 2) },
+    { name: 'Yoghurt', quantity_grams: 150, need_to_use: true, expiration_date: '2000-01-01' },
+    { name: 'Eggs', quantity_grams: 120, need_to_use: false, expiration_date: addDaysISO(todayISO(), 20) },
+    { name: 'Eggs', quantity_grams: 60, need_to_use: true, expiration_date: addDaysISO(todayISO(), 1) },
+  ];
+
+  async function show(panelled = true) {
+    mockedAuthFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'X-Fridge-Version': '1:3' }),
+      json: () => Promise.resolve(FOOD),
+    });
+    const panel = panelled ? document.createElement('div') : null;
+    if (panel) {
+      panel.dataset.testPanel = '';
+      document.body.appendChild(panel);
+    }
+    const user = userEvent.setup();
+    render(<Fridge panel={panel} />, { wrapper: createWrapper() });
+    await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
+    return { user, panel };
+  }
+
+  const ADD_APPLE = 'Add Apple to the ingredients to use up';
+
+  it('adds a use-soon row to the plan form on screen, shows it added, and takes it out again', async () => {
+    useUseUpStore.getState().claim('plan_ahead');
+    const { user, panel } = await show();
+    const add = within(panel!).getByRole('button', { name: ADD_APPLE });
+    expect(add).toHaveAttribute('aria-pressed', 'false');
+    expect(add).toHaveClass(styles.add);
+
+    await user.click(add);
+    expect(useUseUpStore.getState().lists.plan_ahead.chips).toEqual(['Apple']);
+    // The same button, so the keyboard focus stays where it was.
+    expect(add).toHaveAttribute('aria-pressed', 'true');
+    expect(add).toHaveFocus();
+
+    await user.click(add);
+    expect(useUseUpStore.getState().lists.plan_ahead.chips).toEqual([]);
+    expect(add).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('offers it only on use-soon food: not on other rows, nor on food past its date', async () => {
+    useUseUpStore.getState().claim('plan_ahead');
+    const { panel } = await show();
+    const adds = within(panel!).getAllByRole('button', { name: /^Add .* to the ingredients to use up$/ });
+    // Apple, and the Eggs group for its use-soon pack; not Milk, not Yoghurt.
+    expect(adds.map((b) => b.getAttribute('aria-label'))).toEqual(
+      expect.arrayContaining([ADD_APPLE, 'Add Eggs to the ingredients to use up']),
+    );
+    expect(adds).toHaveLength(2);
+  });
+
+  it('shows as added what the user already typed, whatever the case', async () => {
+    useUseUpStore.getState().claim('cook_now');
+    useUseUpStore.getState().edit('cook_now', ['apple']);
+    const { panel } = await show();
+    expect(within(panel!).getByRole('button', { name: 'Add Apple to the ingredients to feature' }))
+      .toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('is not there while use-soon tracking is off, even on a list fetched before it was', async () => {
+    mockedFetchProfile.mockResolvedValue(profileFixture({ need_to_use_enabled: false }));
+    useUseUpStore.getState().claim('plan_ahead');
+    const { panel } = await show();
+    // The tag shares the gate: once it has gone, the profile has been read.
+    await waitFor(() => expect(within(panel!).queryByText('use soon')).not.toBeInTheDocument());
+    expect(within(panel!).queryByRole('button', { name: ADD_APPLE })).not.toBeInTheDocument();
+  });
+
+  it('is not there while no New form is on screen', async () => {
+    const { panel } = await show();
+    expect(within(panel!).queryByRole('button', { name: ADD_APPLE })).not.toBeInTheDocument();
+  });
+
+  it('is not on the fridge screen of a narrower window (no panel beside the form)', async () => {
+    useUseUpStore.getState().claim('plan_ahead');
+    window.history.replaceState(null, '', '/app/fridge');
+    await show(false);
+    expect(screen.queryByRole('button', { name: ADD_APPLE })).not.toBeInTheDocument();
+  });
+
+  it('draws the + and the tick as the board does: 44px, ink outline, then the soft green', () => {
+    expect(moduleRule('.add')).toMatch(/width: 44px/);
+    expect(moduleRule('.add')).toMatch(/height: 44px/);
+    expect(moduleRule('.add')).toMatch(/border: 1px solid var\(--line-strong\)/);
+    expect(moduleRule('.add[aria-pressed="true"]')).toMatch(/background: var\(--primary-soft\)/);
+    expect(moduleRule('.add[aria-pressed="true"]')).toMatch(/color: var\(--primary-text\)/);
   });
 });
