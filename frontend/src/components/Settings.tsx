@@ -7,10 +7,12 @@ import { downloadMyData } from "../api";
 import { buildContext } from "../feedback/context";
 import { useI18n, type TranslationKey } from "../i18n";
 import { formatDate } from "../i18n/localeFormat";
+import { Trans } from "../i18n/Trans";
 import {
   cameFrom,
   navigate,
   openSettings,
+  pathFor,
   useSettingsSection,
   useView,
   type SettingsSection,
@@ -40,7 +42,7 @@ interface Section {
   title: string;
   /** Its state in one line, under its row in the phone index. */
   summary: string;
-  description?: string;
+  description?: ReactNode;
   body: ReactNode;
 }
 
@@ -341,13 +343,37 @@ export function Settings() {
       shown: true,
       title: t("settings.section.language"),
       summary: LOCALE_NAMES[locale],
-      description: t("lang.hint"),
+      // The app's text is this browser's (useLocaleStore, as the login
+      // screen's picker and the static pages read it); what plans are written
+      // in is the account's, under Preferences. Nothing ties the two after
+      // sign-up, so the text says where the other one is.
+      description: (
+        <Trans
+          k="lang.hint"
+          nodes={{
+            preferences: (
+              <a
+                href={`${pathFor("account")}/preferences`}
+                // A modified click is the browser's: a new tab or window.
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                  e.preventDefault();
+                  openSettings("preferences", { replace: !isMobile });
+                }}
+                className={styles.link}
+              >
+                {t("lang.hint.preferencesLink")}
+              </a>
+            ),
+          }}
+        />
+      ),
       body: (
-        <div role="radiogroup" aria-label={t("settings.section.language")} className={styles.choices}>
+        <div role="radiogroup" aria-label={t("settings.section.language")} className={`${styles.choices} ${styles.languages}`}>
           {/* Each language named in itself, as in the login screen's picker:
               whoever needs this control may not read the current one. */}
           {UI_LOCALES.map((code) => (
-            <label key={code} lang={code} className={styles.choice}>
+            <label key={code} lang={code} className={`${styles.choice} ${styles.language}`}>
               <input
                 type="radio"
                 name="app-language"
@@ -380,6 +406,7 @@ export function Settings() {
   const indexRef = useRef<HTMLDivElement>(null);
   const left = useRef<SettingsSection | null>(null);
   const openKey = open?.key ?? null;
+  const shownKey = shown?.key;
   useEffect(() => {
     if (isMobile && visible) {
       if (openKey) backRef.current?.focus({ preventScroll: true });
@@ -388,9 +415,17 @@ export function Settings() {
           ?.querySelector<HTMLElement>(`[data-section="${left.current}"]`)
           ?.focus({ preventScroll: true });
       } else if (cameFrom()) backRef.current?.focus({ preventScroll: true });
+    } else if (!isMobile && visible && left.current && left.current !== openKey) {
+      // A desktop keeps the nav button that switched sections focused. A link
+      // inside a section (App language's "Preferences") hides with it, and
+      // the focus would drop to the page: it goes to the section opened.
+      const active = document.activeElement;
+      if (!active || active === document.body || active.closest("[hidden]")) {
+        document.getElementById(`${titleId}-${shownKey}`)?.focus({ preventScroll: true });
+      }
     }
     left.current = openKey;
-  }, [openKey, isMobile, visible]);
+  }, [openKey, isMobile, visible, titleId, shownKey]);
 
   // Back from the index leaves Settings for where it came from; a deep link
   // has nowhere in the app to step back to, so it goes to Today.
@@ -501,7 +536,11 @@ export function Settings() {
           // would outrank the attribute.
           <div key={section.key} hidden={section.key !== shown?.key} className={isMobile ? undefined : styles.paneSlot}>
             <div className={isMobile ? styles.sheet : styles.pane}>
-              {!isMobile && <h2 className={styles.paneTitle}>{section.title}</h2>}
+              {!isMobile && (
+                <h2 id={`${titleId}-${section.key}`} tabIndex={-1} className={styles.paneTitle}>
+                  {section.title}
+                </h2>
+              )}
               {section.description && <p className={styles.paneText}>{section.description}</p>}
               {section.body}
             </div>
