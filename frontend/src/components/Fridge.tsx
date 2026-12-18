@@ -15,6 +15,8 @@ import { DateKindHint } from "./DateKindHint";
 import { useI18n } from "../i18n";
 import { arrivedByHistory, cameFrom, currentView, navigate, useView, type View } from "../navigation/view";
 import { isExpired } from "../utils/expiry";
+import { chipKey, useUseUpStore } from "../store/useUseUpStore";
+import { FIELD_LIMITS } from "../constants/fieldLimits";
 import { formatStockAmount, shownUnit } from "../utils/fridgeUnits";
 import ui from "../theme/ui.module.css";
 import styles from "./Fridge.module.css";
@@ -84,6 +86,10 @@ export function Fridge({
   // costs no extra request beyond the app's existing profile fetch.
   const { data: profile } = useUserProfile(userId);
   const needToUseEnabled = profile?.need_to_use_enabled ?? true;
+  // The New form on screen and its use-up chips: in the right panel, a
+  // use-soon row's "+" adds to them (B6, board D-New).
+  const useUpTarget = useUseUpStore((s) => s.target);
+  const useUpChips = useUseUpStore((s) => (s.target ? s.lists[s.target].chips : null));
   // Opt-in, so the fallback is false: until the profile has loaded, or for a
   // user who never enabled it, the remove dialog asks nothing extra.
   const wasteTrackingEnabled = profile?.waste_tracking_enabled ?? false;
@@ -604,15 +610,36 @@ export function Fridge({
       <span className={ui.tag}>{t("fridge.useSoon")}</span>
     ) : null;
 
+  // The panel's "+" on a use-soon row while a New form is on screen: one
+  // toggle, so the focus stays on it as it turns to the added tick.
+  const plusButton = (name: string, useSoon: boolean) => {
+    if (!panel || !useUpTarget || !useUpChips || !needToUseEnabled || !useSoon || !name.trim()) return null;
+    const added = useUpChips.some((c) => chipKey(c) === chipKey(name));
+    return (
+      <button
+        type="button"
+        aria-pressed={added}
+        aria-disabled={!added && useUpChips.length >= FIELD_LIMITS.ingredientsToUse}
+        aria-label={t(useUpTarget === "plan_ahead" ? "fridge.addToPlan" : "fridge.addToCook", { name })}
+        onClick={() => useUseUpStore.getState().toggle(useUpTarget, name)}
+        className={styles.add}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={added ? 2.4 : 2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d={added ? "M5 12.5l4.5 4.5L19 7.5" : "M12 5v14M5 12h14"} />
+        </svg>
+      </button>
+    );
+  };
+
   const groupAmount = (group: GroupedItem) =>
     formatStockAmount(group.totalQuantity, group.unit, group.pieceGrams, { t, locale });
 
   // One batch: its name and amount open the editor, the date line sits under
   // them, and × asks to remove it.
-  const itemRow = (flatIdx: number, label: string, key: string | number) => {
+  const itemRow = (flatIdx: number, label: string, key: string | number, add: ReactNode = null) => {
     const item = fridge[flatIdx];
     return (
-      <li key={key} className={styles.row}>
+      <li key={key} className={add ? `${styles.row} ${styles.withAdd}` : styles.row}>
         <button
           type="button"
           onClick={() => openEditModal(flatIdx)}
@@ -629,6 +656,7 @@ export function Fridge({
           </span>
           {tag(isExpired(item), item.need_to_use)}
         </p>
+        {add}
         <button type="button" onClick={() => requestRemoveItem(flatIdx)} aria-label={t("fridge.remove")} className={styles.remove}>
           ×
         </button>
@@ -642,9 +670,11 @@ export function Fridge({
   const groupRow = (group: GroupedItem) => {
     const open = expandedGroups.has(group.key);
     const batches = group.flatIndices.map((i) => fridge[i]);
+    const useSoon = batches.some((b) => !isExpired(b) && b.need_to_use);
+    const add = plusButton(group.displayName, useSoon);
     return (
       <li key={group.key}>
-        <div className={styles.row}>
+        <div className={add ? `${styles.row} ${styles.withAdd}` : styles.row}>
           <button
             type="button"
             onClick={() => toggleGroup(group.key)}
@@ -663,8 +693,9 @@ export function Fridge({
               {tn("fridge.batches", group.batchCount)}
               {group.earliestExpiration && ` · ${t("fridge.earliest", { date: formatDate(group.earliestExpiration) })}`}
             </span>
-            {tag(batches.some(isExpired), batches.some((b) => !isExpired(b) && b.need_to_use))}
+            {tag(batches.some(isExpired), useSoon)}
           </p>
+          {add}
           <button type="button" onClick={() => requestRemoveGroup(group)} aria-label={t("fridge.removeAll")} className={styles.remove}>
             ×
           </button>
@@ -679,6 +710,10 @@ export function Fridge({
       </li>
     );
   };
+
+  // A food with one pack: its row, with the panel's "+" when use soon.
+  const singleRow = (item: EditableStockItem, flatIdx: number) =>
+    itemRow(flatIdx, item.name || "—", item._editId, plusButton(item.name, !isExpired(item) && item.need_to_use));
 
   const sortLabels: Record<SortKey, string> = {
     expires: t("fridge.sortExpires"),
@@ -751,7 +786,7 @@ export function Fridge({
       {fridge.length > 0 && (
         <ul className={styles.list}>
           {sortedGroups.map((group) =>
-            group.batchCount === 1 ? itemRow(group.flatIndices[0], fridge[group.flatIndices[0]].name || "—", fridge[group.flatIndices[0]]._editId) : groupRow(group),
+            group.batchCount === 1 ? singleRow(fridge[group.flatIndices[0]], group.flatIndices[0]) : groupRow(group),
           )}
         </ul>
       )}

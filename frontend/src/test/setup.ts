@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, vi } from 'vitest';
 import { __resetAttributionForTests } from '../utils/attribution';
 import { __resetMediaForTests } from './media';
+import { useUseUpStore } from '../store/useUseUpStore';
 
 // Node 22+ ships native Web Storage globals (`localStorage`/`sessionStorage`) that
 // vitest's jsdom environment leaves unconfigured, so the bare globals resolve to
@@ -60,4 +61,7 @@ afterEach(() => {
   // The current screen lives in the URL (src/navigation/view.ts); a test that
   // moved to /app/fridge must not start the next one there.
   window.history.replaceState(null, '', '/');
+  // The New forms' use-up chips live in a module-level store (B6), outside
+  // any component a test unmounts.
+  useUseUpStore.getState().reset();
 });
