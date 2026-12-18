@@ -14,7 +14,8 @@ import { untranslatedEnglishIn } from '../test/i18nAssertions';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import newForm from './NewForm.module.css';
-import type { ReactNode } from 'react';
+import { navigate, useView } from '../navigation/view';
+import type { ComponentProps, ReactNode } from 'react';
 
 /** The fields' widths include their border and padding (#10: a full-width
  *  field ran past the container's right edge on a phone). jsdom applies no
@@ -105,6 +106,13 @@ const LOCK = /^Lock: /;
 const draftMeal = (name: string) =>
   screen.getByRole('button', { name: (n) => !/^(Lock: |Open )/.test(n) && new RegExp(name).test(n) });
 const openDraftMeal = (name: string) => userEvent.click(draftMeal(name));
+
+/** The one planner as App shows it: its screen follows the URL (App.tsx), so
+ *  a navigate() from inside it moves it, as Confirm on New does. */
+function AppPlanner(props: Omit<ComponentProps<typeof MealPlanner>, 'show'>) {
+  const view = useView();
+  return <MealPlanner {...props} show={view === 'today' || view === 'recipe' ? 'plan' : view === 'shopping' ? 'shopping' : 'all'} />;
+}
 const backToDraft = async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Back to the draft' }));
   await screen.findByRole('button', { name: /confirm plan/i });
@@ -521,7 +529,9 @@ describe('MealPlanner', () => {
     });
 
     const user = userEvent.setup();
-    render(<MealPlanner />, { wrapper: createWrapper() });
+    // Confirm goes on to Today, so the planner follows the URL as in App.
+    window.history.replaceState(null, '', '/app/new');
+    render(<AppPlanner />, { wrapper: createWrapper() });
 
     await user.click(screen.getByRole('button', { name: /generate plan/i }));
     await waitFor(() => expect(screen.getByText('Scrambled Eggs')).toBeInTheDocument());
@@ -842,6 +852,7 @@ describe('MealPlanner', () => {
     try {
       render(<MealPlanner />, { wrapper: createWrapper() });
       const generate = screen.getByRole('button', { name: /generate plan/i });
+      const scrollTo = vi.spyOn(window, 'scrollTo');
       // Synchronous, so no timer can run before the next line.
       generate.focus();
       fireEvent.click(generate);
@@ -854,6 +865,9 @@ describe('MealPlanner', () => {
       // that gap in the same test in CookNowForm, #695): wait for the focus.
       await waitFor(() => expect(title).toHaveFocus());
       expect(generate).not.toBeVisible();
+      // The wait takes the form's place from the top, not part way down where
+      // a phone was scrolled to Generate.
+      expect(scrollTo).toHaveBeenCalledWith(0, 0);
       const asked = screen.getByRole('region', { name: 'Your request' });
       const pairs = [...asked.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
       expect(pairs).toEqual(expect.arrayContaining([
@@ -896,6 +910,8 @@ describe('MealPlanner', () => {
     const bar = await screen.findByRole('progressbar', { name: 'Making your meal plan' }, { timeout: 3000 });
     const fill = bar.firstElementChild as HTMLElement;
     expect(parseFloat(fill.style.width)).toBeLessThan(90);
+    // The wait has started the page at its top by then; the spy is for the draft.
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Making your meal plan' })).toHaveFocus());
 
     const scrollTo = vi.spyOn(window, 'scrollTo');
     answer({ ok: true, status: 200, json: () => Promise.resolve(planResponse) } as unknown as Response);
@@ -1361,7 +1377,9 @@ describe('MealPlanner', () => {
     // The sidebar marks the plan the planner holds, a draft too: drafts are
     // listed (B1). Nothing is held before the first generation.
     const shown = vi.fn();
-    render(<MealPlanner onShownPlan={shown} />, { wrapper: createWrapper() });
+    // Confirm goes on to Today, so the planner follows the URL as in App.
+    window.history.replaceState(null, '', '/app/new');
+    render(<AppPlanner onShownPlan={shown} />, { wrapper: createWrapper() });
     expect(shown).toHaveBeenLastCalledWith(null);
 
     // Earlier tests in this file end with mode=cook_now (persisted in
@@ -1502,7 +1520,9 @@ describe('MealPlanner', () => {
       return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(planResponse) } as unknown as Response);
     });
     const user = userEvent.setup();
-    render(<MealPlanner />, { wrapper: createWrapper() });
+    // Confirm goes on to Today, so the planner follows the URL as in App.
+    window.history.replaceState(null, '', '/app/new');
+    render(<AppPlanner />, { wrapper: createWrapper() });
     await user.click(screen.getByRole('tab', { name: /plan ahead/i }));
     await user.click(screen.getByRole('button', { name: /generate plan/i }));
     await screen.findByText('Egg Scramble');
@@ -1919,7 +1939,9 @@ describe('MealPlanner info hints (U-9)', () => {
     loginUser();
     mockPlanEndpoints({ plan_id: 91, days: [{ meals: [meal] }], shopping_list: [] });
     const user = userEvent.setup();
-    render(<MealPlanner />, { wrapper: createWrapper() });
+    // Confirm goes on to Today, so the planner follows the URL as in App.
+    window.history.replaceState(null, '', '/app/new');
+    render(<AppPlanner />, { wrapper: createWrapper() });
     await user.click(screen.getByRole('tab', { name: /plan ahead/i }));
     await user.click(screen.getByRole('button', { name: /generate plan/i }));
     await screen.findByText('Egg Scramble');
@@ -3041,6 +3063,76 @@ describe('MealPlanner screens (the show prop)', () => {
     await userEvent.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
     expect(await screen.findByText(/Regeneration broke/)).toBeVisible();
   });
+
+  /** Generate answers a draft of `plan`; Confirm answers as `confirm` does. */
+  const draftRoutes = (planId: number, confirm: () => Promise<Response> = () => Promise.resolve(okEmpty())) => {
+    const ticks = ticksRoute();
+    const ok = (body: unknown) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
+    return (url: string, init?: RequestInit) => {
+      if (url.startsWith('/plan?')) return ok({ ...plan, plan_id: planId, confirmed: false });
+      if (url.endsWith('/confirm')) return confirm();
+      return ticks(url, init) ?? ok(url === '/config' ? {} : []);
+    };
+  };
+
+  it('Confirm on New goes on to Today with the plan, from its heading at the top, and New has the form again', async () => {
+    // "Potvrdit jídelníček, then Dnes" (docs/visual-remake-inventory.md): the
+    // confirmed plan stayed on New as its result.
+    loginUser();
+    usePreferencesStore.setState({ mode: 'plan_ahead' });
+    mockedAuthFetch.mockImplementation(draftRoutes(82));
+    window.history.replaceState(null, '', '/app/new');
+    const shown = vi.fn();
+    const user = userEvent.setup();
+    render(<AppPlanner onShownPlan={shown} />, { wrapper: createWrapper() });
+    await user.click(screen.getByRole('button', { name: /generate plan/i }));
+    const confirm = await screen.findByRole('button', { name: /confirm plan/i });
+    const scrollTo = vi.spyOn(window, 'scrollTo');
+    await user.click(confirm);
+
+    await waitFor(() => expect(window.location.pathname).toBe('/app'));
+    // The Confirm button went with the draft: Today's day takes the focus.
+    const day = screen.getByRole('heading', { level: 2, name: dayTitleLabel(todayISO(), 0, 'en') ?? '' });
+    expect(day).toHaveFocus();
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+    expect(await screen.findByRole('button', { name: /un-confirm$/i })).toBeInTheDocument();
+    // Still the plan the planner holds (B1).
+    expect(shown).toHaveBeenLastCalledWith(82);
+
+    // New is the form again, for the next plan.
+    act(() => navigate('new'));
+    expect(screen.getByRole('button', { name: /generate plan/i })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'New plan' })).toBeNull();
+    expect(screen.getByText('Screen Soup')).not.toBeVisible();
+    expect(shown).toHaveBeenLastCalledWith(82);
+  });
+
+  it('leaves a user who went elsewhere while Confirm ran where they are', async () => {
+    loginUser();
+    usePreferencesStore.setState({ mode: 'plan_ahead' });
+    let answer: (res: Response) => void = () => {};
+    mockedAuthFetch.mockImplementation(draftRoutes(83, () => new Promise<Response>((resolve) => { answer = resolve; })));
+    window.history.replaceState(null, '', '/app/new');
+    const user = userEvent.setup();
+    render(<AppPlanner />, { wrapper: createWrapper() });
+    await user.click(screen.getByRole('button', { name: /generate plan/i }));
+    await user.click(await screen.findByRole('button', { name: /confirm plan/i }));
+    act(() => navigate('plans'));
+    const elsewhere = document.createElement('button');
+    document.body.appendChild(elsewhere);
+    elsewhere.focus();
+
+    answer(okEmpty());
+    // Confirmed: New, behind Plans, has the form back.
+    await waitFor(() => expect(screen.getByRole('button', { name: /generate plan/i })).toBeVisible());
+    expect(window.location.pathname).toBe('/app/plans');
+    expect(elsewhere).toHaveFocus();
+    elsewhere.remove();
+
+    // Today has the plan, confirmed.
+    act(() => navigate('today'));
+    expect(await screen.findByRole('button', { name: /un-confirm$/i })).toBeInTheDocument();
+  });
 });
 
 describe('MealPlanner start date: a new plan proposes today', () => {
@@ -3083,7 +3175,9 @@ describe('MealPlanner start date: a new plan proposes today', () => {
       if (url.endsWith('/confirm') || url.includes('/meals')) return ok([]);
       return ok({ plan_id: 71, start_date: other, days: [{ meals: [meal] }], shopping_list: [] });
     });
-    render(<MealPlanner />, { wrapper: createWrapper() });
+    // Confirm goes on to Today, so the planner follows the URL as in App.
+    window.history.replaceState(null, '', '/app/new');
+    render(<AppPlanner />, { wrapper: createWrapper() });
     fireEvent.change(startField(), { target: { value: other } });
     await userEvent.click(screen.getByRole('button', { name: /generate plan/i }));
     await userEvent.click(await screen.findByRole('button', { name: /confirm plan/i }));
@@ -3094,6 +3188,8 @@ describe('MealPlanner start date: a new plan proposes today', () => {
       '/plan/71/confirm',
       expect.objectContaining({ body: JSON.stringify({ start_date: other }) }),
     );
+    act(() => navigate('new'));
+    expect(startField()).toBeVisible();
     expect(startField().value).toBe(todayISO());
   });
 
@@ -3107,7 +3203,9 @@ describe('MealPlanner start date: a new plan proposes today', () => {
       if (url.endsWith('/confirm') || url.includes('/meals')) return ok([]);
       return ok({ plan_id: 72, start_date: null, days: [{ meals: [meal] }], shopping_list: [] });
     });
-    render(<MealPlanner />, { wrapper: createWrapper() });
+    // Confirm goes on to Today, so the planner follows the URL as in App.
+    window.history.replaceState(null, '', '/app/new');
+    render(<AppPlanner />, { wrapper: createWrapper() });
     fireEvent.change(startField(), { target: { value: '' } });
     await userEvent.click(screen.getByRole('button', { name: /generate plan/i }));
     await userEvent.click(await screen.findByRole('button', { name: /confirm plan/i }));
