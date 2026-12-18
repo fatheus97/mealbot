@@ -31,7 +31,8 @@ const PLAN: Record<BillingPlan, TranslationKey> = {
  * Customer Portal, or Checkout on the monthly plan. No price: what this person
  * pays (an older Price, a feedback credit) is on the Portal, not in the app.
  * Demo, comped and billing-off accounts read their state with no button, since
- * Checkout refuses a demo account and the Portal needs a Stripe customer.
+ * Checkout refuses a demo account and the Portal needs a Stripe customer. The
+ * exception is a comped account Stripe still bills: it gets the Portal, to cancel.
  */
 export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | undefined }) {
   const auth = useAuth();
