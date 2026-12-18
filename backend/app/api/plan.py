@@ -1957,6 +1957,8 @@ async def finish_plan(
             count_given=str(len(body.past_date)),
             maximum=str(MAX_FRIDGE_ITEMS),
         )
+    if current_user.id is None:
+        raise HTTPException(status_code=500, detail="Invalid user state")
     # Before any read: concurrent writers for this household serialize here (see lock_kitchen).
     kitchen = Kitchen.of(current_user)
     await lock_kitchen(session, kitchen)
@@ -1982,8 +1984,6 @@ async def finish_plan(
 
     # Restore uncooked meals' ingredients, apply the answers, mark finished, and
     # log the answers as waste by the user's preference (staged; atomic).
-    if current_user.id is None:
-        raise HTTPException(status_code=500, detail="Invalid user state")
     returned_meals, waste = await finish_plan_fridge(
         session, kitchen.household_id, plan, body
     )

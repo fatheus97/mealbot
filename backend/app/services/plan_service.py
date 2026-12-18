@@ -447,7 +447,7 @@ def apply_past_date_answers(
             continue
         if choice == "still_fine" and item.date_kind != "best_before":
             # A client-contract violation: our screen never sends it.
-            raise HTTPException(422, "still_fine applies to a best_before date only")
+            raise LocalizedHTTPException(422, "finish_keep_best_before_only")
         waste.append(WasteEntryDTO(
             name=item.name,
             quantity_grams=item.quantity_grams,

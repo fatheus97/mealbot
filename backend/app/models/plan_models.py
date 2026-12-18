@@ -1626,7 +1626,7 @@ class PastDateAnswer(BaseModel):
 
     name: str = Field(..., min_length=1, max_length=100)
     expiration_date: date
-    quantity_grams: float = Field(..., ge=0)
+    quantity_grams: float = Field(..., ge=0, allow_inf_nan=False)
     date_kind: DateKind | None = None
     # None leaves the row as it is. "still_fine" moves a best-before date a
     # week on, and is refused on any other kind (food past a use-by date must

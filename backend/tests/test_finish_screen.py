@@ -403,6 +403,9 @@ class TestFinishWithAnswers:
         )
 
         assert resp.status_code == 422
+        assert resp.json()["detail"] == (
+            "Only food with a best-before date can be kept for another week."
+        )
         assert await _fridge(client, auth_headers) == before
         assert not await _finished(client, auth_headers, plan_id)
 

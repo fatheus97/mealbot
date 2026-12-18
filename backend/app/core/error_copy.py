@@ -131,6 +131,7 @@ ErrorKey = Literal[
     "plan_leftovers_no_ingredients",
     "plan_reopen_shortage",  # $ingredient, $needed, $have
     "finish_fridge_changed",
+    "finish_keep_best_before_only",
     # ── Recipes (app/api/recipe.py) ────────────────────────────────────────
     "recipe_generation_failed",
     "recipe_no_meals",
@@ -348,6 +349,9 @@ _EN: Final[dict[str, str]] = {
     "finish_fridge_changed": (
         "The fridge changed in the meantime, so nothing was updated. "
         "Check the list again before you finish."
+    ),
+    "finish_keep_best_before_only": (
+        "Only food with a best-before date can be kept for another week."
     ),
     "recipe_generation_failed": "Recipe generation failed. Please try again.",
     "recipe_no_meals": "LLM returned no meals — try again.",
@@ -633,6 +637,9 @@ _CS: Final[dict[str, str]] = {
     "finish_fridge_changed": (
         "Lednice se mezitím změnila, takže se nic neupravilo. "
         "Před dokončením seznam zkontrolujte znovu."
+    ),
+    "finish_keep_best_before_only": (
+        "O týden prodloužit jde jen potravina s datem minimální trvanlivosti."
     ),
     "recipe_generation_failed": "Vytvoření receptu se nezdařilo. Zkuste to prosím znovu.",
     "recipe_no_meals": "Model nevrátil žádná jídla — zkuste to prosím znovu.",
