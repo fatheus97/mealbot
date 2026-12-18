@@ -327,10 +327,6 @@
   gap: 2px;
 }
 
-.submit {
-  align-self: flex-start;
-}
-
 .stack > p {
   margin: 0;
 }

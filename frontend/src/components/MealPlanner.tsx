@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo, useRef, useEffect, useId, type CSSProperties, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import type { AllergenWarning } from "../types";
 import { AllergenEditWarning } from "./AllergenEditWarning";
@@ -10,7 +10,7 @@ import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, u
 import { MealCard } from "./MealCard";
 import { PlanDay } from "./PlanDay";
 import { PlanDraft } from "./PlanDraft";
-import { navigate, useView } from "../navigation/view";
+import { currentView, navigate, useView } from "../navigation/view";
 import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
 import { DietChoice, MoreWishes, Stepper, SwitchRow } from "./NewFormParts";
@@ -31,7 +31,7 @@ import { type MealType } from "../constants/mealTypes";
 import type { MealPlanRequest, MealPlanResponse, MealPlanSummary, FrozenMeal, PlannedMeal, StockItem, WasteEntry } from "../types";
 import { todayISO, dayDateLabel, dayTitleLabel, addDaysISO } from "../utils/planDates";
 import { Generating, type AskedRow } from "./Generating";
-import { useWaitScreen } from "../hooks/useWait";
+import { focusIfLost, useWaitScreen } from "../hooks/useWait";
 import { ExpiredReviewDialog, type ExpiredDecision } from "./ExpiredReviewDialog";
 import { isExpired, plannableNames, STILL_FINE_EXTENSION_DAYS } from "../utils/expiry";
 import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, storageOf } from "../utils/leftovers";
@@ -78,8 +78,8 @@ interface MealPlannerProps {
   onShownPlan?: (planId: number | null) => void;
   /**
    * Which part this screen shows (docs/visual-remake-build.md, step 3). ONE
-   * instance serves New ("all": the forms with the result under them, as
-   * before), Today ("plan": the open plan) and Shopping ("shopping": its
+   * instance serves New ("all": the forms, their wait, then the result in
+   * their place), Today ("plan": the open plan) and Shopping ("shopping": its
    * list), so a running generation and form input survive moving
    * between them; two instances would also fight over the persisted form store.
    */
@@ -99,7 +99,15 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   const isMobile = useIsMobile();
   const generatePlanMutation = useGeneratePlan();
   const generateRef = useRef<HTMLButtonElement>(null);
-  const wait = useWaitScreen(generatePlanMutation, generateRef);
+  const draftTitleRef = useRef<HTMLHeadingElement>(null);
+  const dayTitleRef = useRef<HTMLHeadingElement>(null);
+  const introRef = useRef<HTMLParagraphElement>(null);
+  const wait = useWaitScreen(generatePlanMutation, generateRef, draftTitleRef);
+  // New is the form, its wait, then the draft in the form's place
+  // (docs/visual-remake-inventory.md), not under it, below a phone's fold.
+  // A plan opened from elsewhere is Today's, and so is one confirmed: New
+  // shows the form for it.
+  const [showResult, setShowResult] = useState(false);
   const regenerateMutation = useRegeneratePlan();
   const confirmMutation = useConfirmPlan();
   const unconfirmMutation = useUnconfirmPlan();
@@ -160,9 +168,9 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   const useUpId = useId();
 
   // Scroll the rendered plan into view when the component mounts with an
-  // opened plan (via App.tsx's key-based remount on Open). We only scroll
-  // on mount — not when the user generates a new plan on the same mount —
-  // because that view is already at the form and a jump would be disorienting.
+  // opened plan (via App.tsx's key-based remount on Open). Only on mount: a
+  // plan generated here takes the form's place, and the page goes to its top
+  // instead (useWaitScreen).
   const planContainerRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (initialPlan != null) {
@@ -345,8 +353,20 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
     setAllergenWarnings([]);
     setEditUnchecked(false);
     generatePlanMutation.mutate({ userId, days, startDate, request }, {
-      onSuccess: (data) => setCurrentPlan(data),
+      onSuccess: (data) => {
+        setCurrentPlan(data);
+        setShowResult(true);
+      },
     });
+  };
+
+  // The form comes back as it was left, read from its top. The draft stays
+  // the one held, on Today and in the plans. Committed first, so the intro
+  // is on screen to take the focus.
+  const backToForm = () => {
+    flushSync(() => setShowResult(false));
+    introRef.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   };
 
   const handleRegenerate = () => {
@@ -374,21 +394,32 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
     if (!currentPlan?.plan_id) return;
     confirmMutation.mutate({ planId: currentPlan.plan_id, startDate }, {
       onSuccess: () => {
-        setIsConfirmed(true);
-        // Sync currentPlan.start_date with what confirm persisted, so the
-        // confirmed-plan day headers (which switch to reading currentPlan once
-        // isConfirmed) match the server: a real date overrides; a cleared date
-        // ("" -> null) is a no-op that keeps the existing date — mirroring the
-        // backend confirm semantics.
-        setCurrentPlan((prev) =>
-          prev ? { ...prev, start_date: startDate || prev.start_date } : prev,
-        );
-        // The plan has its date now; the form's next plan starts today.
-        setStartDate(null);
-        // Freezing is only meaningful pre-confirm (as a regenerate hint).
-        // Clear the set so the frozen-blue styling doesn't mask the
-        // cooked-green styling on the same meal post-confirm.
-        setFrozenMeals(new Set());
+        // A confirmed plan is Today's: Confirm on New goes on to Today with it
+        // ("Potvrdit jídelníček, then Dnes", docs/visual-remake-inventory.md),
+        // and New has the form for the next plan. A user who has left New
+        // meanwhile stays where they are. Committed at once, so Today's day is
+        // on screen to take the focus from Confirm, which went with the draft.
+        const onNew = currentView() === "new";
+        flushSync(() => {
+          setIsConfirmed(true);
+          // Sync currentPlan.start_date with what confirm persisted, so the
+          // confirmed-plan day headers (which switch to reading currentPlan once
+          // isConfirmed) match the server: a real date overrides; a cleared date
+          // ("" -> null) is a no-op that keeps the existing date — mirroring the
+          // backend confirm semantics.
+          setCurrentPlan((prev) =>
+            prev ? { ...prev, start_date: startDate || prev.start_date } : prev,
+          );
+          // The plan has its date now; the form's next plan starts today.
+          setStartDate(null);
+          // Freezing is only meaningful pre-confirm (as a regenerate hint).
+          // Clear the set so the frozen-blue styling doesn't mask the
+          // cooked-green styling on the same meal post-confirm.
+          setFrozenMeals(new Set());
+          setShowResult(false);
+          if (onNew) navigate("today");
+        });
+        focusIfLost(dayTitleRef.current, true);
       },
     });
   };
@@ -750,7 +781,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
 
   const planForm = (
     <>
-      <p className={newForm.intro}>{t("planner.intro")}</p>
+      <p ref={introRef} tabIndex={-1} className={newForm.intro}>{t("planner.intro")}</p>
       <div className={isMobile ? newForm.fields : `${newForm.fields} ${newForm.panel}`}>
         <div className={newForm.column}>
           {/* Day 1 is this real-world date. */}
@@ -1013,7 +1044,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
             <>
               {/* Hidden, not unmounted: a failed run comes back to the form
                   exactly as it was, folds and half-typed chips included. */}
-              <div hidden={sentPlan !== undefined}>
+              <div hidden={sentPlan !== undefined || showResult}>
                 <div className={newForm.screen}>{planForm}</div>
               </div>
               {sentPlan && (
@@ -1039,10 +1070,16 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
         <div
           ref={planContainerRef}
           // A new plan waits while the wait's bar fills up (useWaitScreen).
-          hidden={nothingToShow || wait.done}
-          style={{ marginTop: showForm ? "2rem" : 0 }}
+          // On New it is the result, in the form's place.
+          hidden={nothingToShow || wait.done || (showForm && !showResult)}
+          style={{ marginTop: showForm ? 14 : 0 }}
         >
           <div hidden={show === "shopping"}>
+          {showForm && (
+            <button type="button" onClick={backToForm} className={`${ui.secondary} ${newForm.back}`}>
+              <span aria-hidden="true">‹ </span>{t("planner.newPlan")}
+            </button>
+          )}
           {/* Regenerate lives in the draft review and un-confirm / reopen in
               Today's menu, so their failures show here: the generate error box
               sits in the form, hidden on Today. */}
@@ -1077,6 +1114,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
               // Another plan opened here starts on its own today, not on the
               // day the last one was showing (which it may not even have).
               key={currentPlan.plan_id}
+              titleRef={dayTitleRef}
               plan={currentPlan}
               isFinished={isFinished}
               isCooked={(d, m) => findEntry(d, m)?.cooked_at != null}
@@ -1086,6 +1124,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
             />
           ) : (
             <PlanDraft
+              titleRef={draftTitleRef}
               plan={currentPlan}
               startDate={startDate || null}
               locked={lockedMeals}

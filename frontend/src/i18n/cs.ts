@@ -198,6 +198,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Každé nové odeslání zruší předchozí odkazy, takže funguje jen odkaz z nejnovějšího e-mailu.",
   "verify.wrongAddress": "Špatná adresa?",
   "verify.resendFailed": "Odeslání se teď nepovedlo — zkuste to prosím za minutu.",
+  "verify.cardTitle": "Potvrďte e-mail, než vytvoříte první jídelníček",
+  "verify.cardSentTo": "Odkaz jsme poslali na {email}.",
+  "verify.cardSpam": "Podívejte se i\u00a0do spamu.",
+  "verify.cardResend": "Poslat znovu",
 
   // ─── Policy-change banner (TermsUpdateBanner) ─────────────────────────────
   "termsUpdate.title": "Změnili jsme zásady ochrany osobních údajů a obchodní podmínky",
@@ -359,19 +363,20 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.feedbackHintText":
     "Za každé přijaté hlášení chyby nebo návrh funkce získáte €1 slevy — až €3 měsíčně. Objeví se jako kredit „Feedback reward“ na vaší příští faktuře, takže ho můžete dostat jen na měsíčním tarifu (s předplatným nebo ve zkušební době) — roční tarify už jsou zlevněné.",
 
-  // ─── Onboarding ───────────────────────────────────────────────────────────
-  "onboarding.title": "Vítejte! Nastavte si své předvolby",
-  "onboarding.subtitle": "Pomohou nám vytvářet jídelníčky na míru právě vám.",
-  "onboarding.submit": "Začít",
-  "onboarding.loadFailed": "Vaše předvolby se nepodařilo načíst.",
-  "onboarding.retry": "Zkusit znovu",
-  "onboarding.stockTitle": "Chcete hned zapsat, co máte v lednici?",
-  "onboarding.stockText": "Vyfoťte jídlo a poslední účtenky, zkontrolujte seznam a uložte ho.",
-  "onboarding.stockScan": "Naskenovat jídlo",
-  "onboarding.stockLater": "Později",
-  "onboarding.stockVerifyFirst":
-    "Nejdřív si potvrďte e-mail. Potom jídlo naskenujete v sekci Lednice tlačítkem „Začít nanovo“.",
-  "onboarding.stockOk": "OK",
+  // ─── První spuštění: Welcome (board P-Welcome) ────────────────────────────
+  "welcome.eyebrow": "Vítejte v\u00a0Mealbotu",
+  "welcome.title": "Čím začneme?",
+  "welcome.fridgeEmpty": "Lednice je zatím prázdná.",
+  "welcome.cooksFromHome": "Mealbot vaří z\u00a0toho, co máte doma, takže nejvíc pomůže začít nákupem.",
+  "welcome.recommended": "Doporučujeme",
+  "welcome.scanTitle": "Naskenovat nákup",
+  "welcome.scanPhoto": "Vyfoťte účtenku nebo potraviny.",
+  "welcome.scanReview": "Položky zkontrolujete a\u00a0přidáte do lednice.",
+  "welcome.cookTitle": "Rovnou vymyslet jídlo",
+  "welcome.cookOne": "Jeden recept na teď podle toho, na co máte chuť.",
+  "welcome.cookLater": "Lednici doplníte později.",
+  "welcome.prefsWhat": "Země, jazyk receptů, jednotky",
+  "welcome.prefsAction": "Nastavit předvolby",
 
   // ─── Preferences form ─────────────────────────────────────────────────────
   "prefs.country": "Země",
@@ -586,6 +591,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.generate": "Vytvořit jídelníček",
   "planner.generating": "Vytváříme jídelníček (chvíli to potrvá)...",
   "planner.errorPrefix": "Chyba:",
+  "planner.newPlan": "Nový jídelníček",
   "planner.badgeFinished": "Dokončeno",
 
   "planner.regenerate": "Přegenerovat nezamčené",
@@ -809,6 +815,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cookNow.generate": "Vytvořit recept",
   "cookNow.generating": "Vytvářím…",
   "cookNow.generateFailed": "Recept se nepodařilo vytvořit.",
+  "cookNow.newRecipe": "Nový recept",
   "cookNow.saveFailed": "Recept se nepodařilo uložit.",
   "cookNow.dismissError": "Zavřít",
   "cookNow.favoriteFailed": "Nepodařilo se uložit do kuchařky — zkontrolujte připojení a zkuste to znovu.",

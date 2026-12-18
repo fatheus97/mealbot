@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { useI18n, useMealTypeLabel } from "../i18n";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { cameFrom, navigate, useView } from "../navigation/view";
@@ -21,6 +21,9 @@ interface PlanDayProps {
   dayExtra?: (day: number) => ReactNode;
   /** The plan's actions (finish, un-confirm, reopen), in the ⋯ menu. */
   menu?: ReactNode;
+  /** The day's heading, which takes the focus when Confirm brings the plan
+   *  here (MealPlanner). */
+  titleRef?: Ref<HTMLHeadingElement>;
 }
 
 /**
@@ -29,7 +32,7 @@ interface PlanDayProps {
  * (`/app/recipe`, so Back returns to the day); a desktop shows the day's meals
  * as tabs over the open recipe.
  */
-export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu }: PlanDayProps) {
+export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu, titleRef }: PlanDayProps) {
   const { t, locale } = useI18n();
   const mealTypeLabel = useMealTypeLabel();
   const isMobile = useIsMobile();
@@ -115,7 +118,7 @@ export function PlanDay({ plan, isFinished, isCooked, renderMeal, dayExtra, menu
               {eyebrow}
               {isFinished && <span className={`${ui.tag} ${styles.finished}`}>{t("planner.badgeFinished")}</span>}
             </p>
-            <h2 className={styles.title}>{dayTitleLabel(plan.start_date, day, locale) ?? t("planner.day", { n: day + 1 })}</h2>
+            <h2 ref={titleRef} tabIndex={-1} className={styles.title}>{dayTitleLabel(plan.start_date, day, locale) ?? t("planner.day", { n: day + 1 })}</h2>
             {dayExtra?.(day)}
           </div>
           <div className={styles.nav}>

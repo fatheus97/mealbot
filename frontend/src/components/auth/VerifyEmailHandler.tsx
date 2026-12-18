@@ -22,11 +22,10 @@ type Phase = "idle" | "working" | "done" | "failed";
  * an async message can't shove the page down under the user's cursor (the CLS
  * rule in .claude/rules/frontend.md).
  *
- * Drawn on <body>, not in the app root: the first-run dialog marks the app
- * root inert while it is open, and a link opened in a new tab before
- * onboarding is done lands exactly there. Inside the root the toast would sit
- * over the scrim with an x that does nothing and a message no screen reader
- * hears.
+ * Drawn on <body>, not in the app root, so a dialog that marks the root
+ * inert cannot take it along: the toast would sit over the scrim with an x
+ * that does nothing and a message no screen reader hears. The first-run
+ * dialog did that until Welcome replaced it (B4); the guard costs nothing.
  *
  * Works logged-OUT as well as logged-in — the backend endpoint is
  * unauthenticated because these links are routinely opened in a different

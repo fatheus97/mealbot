@@ -337,3 +337,11 @@
 .wide {
   align-self: stretch;
 }
+
+/* The way back from a result to its form (New plan, New recipe): on a line
+   of its own at the top (a block button keeps its own width), the result
+   14px under it as the form's rows are. */
+.back {
+  display: block;
+  margin-bottom: 14px;
+}

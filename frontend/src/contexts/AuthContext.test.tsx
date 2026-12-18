@@ -302,19 +302,45 @@ describe('AuthContext misc', () => {
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['household'] });
   });
 
-  it('setOnboardingCompleted persists flag', () => {
+  // Welcome's choices end first run: at once here, then on the server.
+  const onboardingPatch = (fetchMock: ReturnType<typeof vi.fn>) =>
+    fetchMock.mock.calls.filter(
+      ([url, init]) => String(url).endsWith('/users') && (init as RequestInit | undefined)?.method === 'PATCH',
+    );
+
+  it('completeOnboarding keeps the flag and saves it on the server', async () => {
+    const fetchMock = globalThis.fetch as ReturnType<typeof vi.fn>;
     const { result } = renderHook(() => useAuth(), { wrapper });
 
     act(() => {
-      result.current.setOnboardingCompleted(true);
+      result.current.completeOnboarding();
     });
     expect(result.current.onboardingCompleted).toBe(true);
     expect(localStorage.getItem('mealbot_onboarding')).toBe('true');
+    await waitFor(() => expect(onboardingPatch(fetchMock)).toHaveLength(1));
+    expect(JSON.parse(String((onboardingPatch(fetchMock)[0][1] as RequestInit).body))).toEqual({
+      onboarding_completed: true,
+    });
+    await act(async () => {});
+    expect(result.current.onboardingCompleted).toBe(true);
+  });
+
+  it('completeOnboarding takes the flag back when the server did not save it', async () => {
+    const fetchMock = globalThis.fetch as ReturnType<typeof vi.fn>;
+    fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      Promise.resolve(
+        String(url).endsWith('/users') && init?.method === 'PATCH'
+          ? ({ ...okEmpty(), ok: false, status: 500 } as Response)
+          : okEmpty(),
+      ),
+    );
+    const { result } = renderHook(() => useAuth(), { wrapper });
 
     act(() => {
-      result.current.setOnboardingCompleted(false);
+      result.current.completeOnboarding();
     });
-    expect(result.current.onboardingCompleted).toBe(false);
+    expect(result.current.onboardingCompleted).toBe(true);
+    await waitFor(() => expect(result.current.onboardingCompleted).toBe(false));
     expect(localStorage.getItem('mealbot_onboarding')).toBeNull();
   });
 

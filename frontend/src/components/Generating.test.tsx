@@ -98,6 +98,31 @@ describe('Generating', () => {
     expect(screen.getByRole('heading', { name: 'Making your meal plan' })).toHaveFocus();
   });
 
+  it("starts the page at its top when it takes the form's place", () => {
+    // A phone was scrolled down to Generate. The heading taking the focus
+    // scrolled only as far as it, and the wait sat part way down the page.
+    const scrollTo = vi.spyOn(window, 'scrollTo');
+    render(<div hidden><button type="button">Generate</button></div>);
+    screen.getByRole('button', { name: 'Generate', hidden: true }).focus();
+    render(<Generating title="Making your meal plan" explainer="E" rows={rows} note="N" {...running()} />);
+    expect(screen.getByRole('heading', { name: 'Making your meal plan' })).toHaveFocus();
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+  });
+
+  it('leaves the focus and the page alone on a screen the user has left, and beside a control in view', () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo');
+    // Left New before the wait came up: it comes up hidden.
+    const left = render(<div hidden><Generating title="Making your meal plan" explainer="E" rows={rows} note="N" {...running()} /></div>);
+    expect(document.body).toHaveFocus();
+    left.unmount();
+    // Back to the wait through a mode tab: the tab keeps the focus.
+    render(<button type="button">Plan ahead</button>);
+    screen.getByRole('button', { name: 'Plan ahead' }).focus();
+    render(<Generating title="Making your meal plan" explainer="E" rows={rows} note="N" {...running()} />);
+    expect(screen.getByRole('button', { name: 'Plan ahead' })).toHaveFocus();
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
   it('lays the rows side by side on a desktop only', () => {
     const { container, unmount } = render(<Generating title="T" explainer="E" rows={rows} note="N" {...running()} />);
     expect(container.firstChild).toHaveClass(styles.wide);
@@ -208,22 +233,27 @@ describe('useWaitScreen', () => {
   type Run = { isPending: boolean; isSuccess: boolean; submittedAt: number };
   const pending = (submittedAt: number): Run => ({ isPending: true, isSuccess: false, submittedAt });
 
-  /** The form and its wait as MealPlanner and CookNowForm lay them out. */
+  /** The form, its wait and the result in its place, as MealPlanner and
+   *  CookNowForm lay them out. */
   function Screen({ run }: { run: Run }) {
     const button = useRef<HTMLButtonElement>(null);
-    const wait = useWaitScreen(run, button);
+    const result = useRef<HTMLHeadingElement>(null);
+    const wait = useWaitScreen(run, button, result);
+    const landed = run.isSuccess && !wait.shown;
     return (
       <>
-        <div hidden={wait.shown}><button ref={button} type="button">Generate</button></div>
+        <div hidden={wait.shown || landed}><button ref={button} type="button">Generate</button></div>
         {wait.shown && (
           <Generating title="Making your meal plan" explainer="E" rows={[]} note="N" startedAt={run.submittedAt} calls={1} done={wait.done} />
         )}
+        {landed && <h2 ref={result} tabIndex={-1}>Your plan</h2>}
       </>
     );
   }
 
-  it('holds a successful wait with its bar full, then gives the focus back to Generate', () => {
+  it('holds a successful wait with its bar full, then hands the focus to the result, at the top', () => {
     vi.useFakeTimers();
+    const scrollTo = vi.spyOn(window, 'scrollTo');
     const at = Date.now();
     const { rerender } = render(<Screen run={pending(at)} />);
     expect(screen.queryByRole('progressbar')).toBeNull();
@@ -243,12 +273,35 @@ describe('useWaitScreen', () => {
     expect(screen.getByRole('progressbar')).toBe(bar);
     act(() => vi.advanceTimersByTime(1));
     expect(screen.queryByRole('progressbar')).toBeNull();
+    // Not back to Generate: the form is gone, the result has taken its place.
+    expect(screen.getByRole('heading', { name: 'Your plan' })).toHaveFocus();
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+  });
+
+  it('gives the focus back to Generate when the run fails, and leaves the scroll alone', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(<Screen run={pending(1)} />);
+    act(() => vi.advanceTimersByTime(WAIT_SCREEN_DELAY_MS));
+    expect(screen.getByRole('heading', { name: 'Making your meal plan' })).toHaveFocus();
+    // From here: the wait itself starts at the top (Generating).
+    const scrollTo = vi.spyOn(window, 'scrollTo');
+    rerender(<Screen run={{ isPending: false, isSuccess: false, submittedAt: 1 }} />);
     expect(screen.getByRole('button', { name: 'Generate' })).toHaveFocus();
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('leaves the focus and the scroll alone when the result lands on a screen the user has left', () => {
+    vi.useFakeTimers();
+    const scrollTo = vi.spyOn(window, 'scrollTo');
+    const { rerender } = render(<div hidden><Screen run={pending(1)} /></div>);
+    rerender(<div hidden><Screen run={{ isPending: false, isSuccess: true, submittedAt: 1 }} /></div>);
+    expect(document.body).toHaveFocus();
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 
   it('drops a failed or reset run at once, with no full bar', () => {
     vi.useFakeTimers();
-    const { result, rerender } = renderHook(({ run }: { run: Run }) => useWaitScreen(run, { current: null }), {
+    const { result, rerender } = renderHook(({ run }: { run: Run }) => useWaitScreen(run, { current: null }, { current: null }), {
       initialProps: { run: pending(1) },
     });
     act(() => vi.advanceTimersByTime(WAIT_SCREEN_DELAY_MS));
@@ -262,7 +315,7 @@ describe('useWaitScreen', () => {
 
   it('never flashes the wait for a quick answer, a success included', () => {
     vi.useFakeTimers();
-    const { result, rerender } = renderHook(({ run }: { run: Run }) => useWaitScreen(run, { current: null }), {
+    const { result, rerender } = renderHook(({ run }: { run: Run }) => useWaitScreen(run, { current: null }, { current: null }), {
       initialProps: { run: pending(1) },
     });
     act(() => vi.advanceTimersByTime(WAIT_SCREEN_DELAY_MS - 100));
@@ -272,7 +325,7 @@ describe('useWaitScreen', () => {
 
   it('lets a new run wait afresh after a held one', () => {
     vi.useFakeTimers();
-    const { result, rerender } = renderHook(({ run }: { run: Run }) => useWaitScreen(run, { current: null }), {
+    const { result, rerender } = renderHook(({ run }: { run: Run }) => useWaitScreen(run, { current: null }, { current: null }), {
       initialProps: { run: pending(1) },
     });
     act(() => vi.advanceTimersByTime(WAIT_SCREEN_DELAY_MS));
