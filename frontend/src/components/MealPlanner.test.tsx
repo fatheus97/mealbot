@@ -3300,12 +3300,14 @@ describe('MealPlanner: use-soon prefill (B6)', () => {
     await screen.findByRole('button', { name: 'Remove chicken' });
     expect(useUseUpStore.getState().target).toBe('plan_ahead');
 
-    await user.click(screen.getByRole('tab', { name: 'Cook Now' }));
-    await waitFor(() => expect(useUseUpStore.getState().target).toBe('cook_now'));
-
     // Today: the planner stays mounted, its form hidden.
     act(() => navigate('today'));
     expect(useUseUpStore.getState().target).toBeNull();
+    act(() => navigate('new'));
+    expect(useUseUpStore.getState().target).toBe('plan_ahead');
+
+    await user.click(screen.getByRole('tab', { name: 'Cook Now' }));
+    await waitFor(() => expect(useUseUpStore.getState().target).toBe('cook_now'));
   });
 
   it('prefills nothing while the user has use-soon tracking off', async () => {
