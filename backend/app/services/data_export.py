@@ -252,6 +252,8 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
                 need_to_use=f.need_to_use,
                 expiration_date=f.expiration_date,
                 date_kind=f.date_kind,
+                unit=f.unit,
+                piece_grams=f.piece_grams,
             )
             for f in fridge
         ],

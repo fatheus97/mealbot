@@ -3,12 +3,13 @@ import type { ChangeEvent } from "react";
 import { useScanReceipt, useMergeFridge } from "../hooks/useServerState";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
-import type { DateKind, ScanSource, ScannedItemType, StockItem } from "../types";
+import type { DateKind, FridgeUnit, ScanSource, ScannedItemType, StockItem } from "../types";
 import { InfoHint } from "./InfoHint";
 import { DateKindHint } from "./DateKindHint";
 import demoReceiptUrl from "../assets/demo-receipt.svg";
 import { useI18n, type TranslationKey } from "../i18n";
 import { isExpired } from "../utils/expiry";
+import { UNIT_LABEL, formatStockAmount, inputValue, shownUnit, toGrams } from "../utils/fridgeUnits";
 import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
 import styles from "./ReceiptScanner.module.css";
@@ -32,8 +33,18 @@ interface ReceiptScannerProps {
 
 interface ReviewItem {
   name: string;
+  // The amount as typed, in the row's unit; `grams` is what it adds (NaN
+  // while the field holds no amount). A scanned amount stays exact in grams
+  // until the field is edited.
   addedQty: string;
+  grams: number;
+  unit: FridgeUnit;
+  pieceGrams: number | null;
+  // The fridge row it merges into (0 g when none): the merge keeps that
+  // row's unit, so the total reads in the row's unit only when they agree.
   existingQty: number;
+  existingUnit: FridgeUnit;
+  existingPieceGrams: number | null;
   needToUse: boolean;
   itemType?: ScannedItemType;
   expirationDate: string | null;
@@ -64,14 +75,14 @@ const parseQty = (s: string): number => {
 // demo always shows dates relative to today — no stale "expired yesterday"
 // rows for recruiters who open the demo weeks after the build.
 const DEMO_SCAN_TEMPLATE: Array<
-  Omit<ReviewItem, "expirationDate" | "dateKind" | "name" | "scan" | "source"> & { nameKey: TranslationKey; shelfLifeDays: number }
+  Pick<ReviewItem, "grams" | "unit" | "pieceGrams" | "needToUse" | "itemType"> & { nameKey: TranslationKey; shelfLifeDays: number }
 > = [
-  { nameKey: "receipt.demo.milk",     addedQty: "1000", existingQty: 0, needToUse: false, itemType: "ingredient", shelfLifeDays: 7 },
-  { nameKey: "receipt.demo.eggs",     addedQty: "360",  existingQty: 0, needToUse: false, itemType: "ingredient", shelfLifeDays: 21 },
-  { nameKey: "receipt.demo.bananas",  addedQty: "300",  existingQty: 0, needToUse: false, itemType: "ingredient", shelfLifeDays: 5 },
-  { nameKey: "receipt.demo.butter",   addedQty: "250",  existingQty: 0, needToUse: false, itemType: "ingredient", shelfLifeDays: 30 },
-  { nameKey: "receipt.demo.tomatoes", addedQty: "500",  existingQty: 0, needToUse: true,  itemType: "ingredient", shelfLifeDays: 4 },
-  { nameKey: "receipt.demo.bread",    addedQty: "500",  existingQty: 0, needToUse: false, itemType: "ingredient", shelfLifeDays: 7 },
+  { nameKey: "receipt.demo.milk",     grams: 1000, unit: "ml", pieceGrams: null, needToUse: false, itemType: "ingredient", shelfLifeDays: 7 },
+  { nameKey: "receipt.demo.eggs",     grams: 360,  unit: "ks", pieceGrams: 60,   needToUse: false, itemType: "ingredient", shelfLifeDays: 21 },
+  { nameKey: "receipt.demo.bananas",  grams: 300,  unit: "g",  pieceGrams: null, needToUse: false, itemType: "ingredient", shelfLifeDays: 5 },
+  { nameKey: "receipt.demo.butter",   grams: 250,  unit: "g",  pieceGrams: null, needToUse: false, itemType: "ingredient", shelfLifeDays: 30 },
+  { nameKey: "receipt.demo.tomatoes", grams: 500,  unit: "g",  pieceGrams: null, needToUse: true,  itemType: "ingredient", shelfLifeDays: 4 },
+  { nameKey: "receipt.demo.bread",    grams: 500,  unit: "g",  pieceGrams: null, needToUse: false, itemType: "ingredient", shelfLifeDays: 7 },
 ];
 
 // Takes the translator rather than calling getI18n(): the names are resolved
@@ -87,12 +98,16 @@ const buildDemoScanItems = (t: (key: TranslationKey) => string): ReviewItem[] =>
     const y = exp.getFullYear();
     const m = String(exp.getMonth() + 1).padStart(2, "0");
     const d = String(exp.getDate()).padStart(2, "0");
-    return { ...item, name: t(nameKey), expirationDate: `${y}-${m}-${d}`, dateKind: "estimated_ai", scan: 1, source: "receipt" };
+    return {
+      ...item, name: t(nameKey), addedQty: inputValue(item.grams, item.unit, item.pieceGrams),
+      existingQty: 0, existingUnit: "g", existingPieceGrams: null,
+      expirationDate: `${y}-${m}-${d}`, dateKind: "estimated_ai", scan: 1, source: "receipt",
+    };
   });
 };
 
 export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = false, onAdded, active = true }: ReceiptScannerProps) {
-  const { t, tn } = useI18n();
+  const { t, tn, locale } = useI18n();
   const { isDemo } = useAuth();
   const isMobile = useIsMobile();
   const [state, setState] = useState<ScannerState>("idle");
@@ -331,10 +346,17 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
         const expDate = scanned.expiration_date ?? null;
         const compoundKey = `${scanned.name.trim().toLowerCase()}|${expDate ?? ""}`;
         const existing = fridgeLookup.get(compoundKey);
+        const unit = shownUnit(scanned.unit, scanned.piece_grams);
+        const pieceGrams = unit === "ks" ? (scanned.piece_grams ?? null) : null;
         return {
           name: scanned.name,
-          addedQty: scanned.opened ? "" : String(scanned.quantity_grams),
+          addedQty: scanned.opened ? "" : inputValue(scanned.quantity_grams, unit, pieceGrams),
+          grams: scanned.opened ? NaN : scanned.quantity_grams,
+          unit,
+          pieceGrams,
           existingQty: existing?.quantity_grams ?? 0,
+          existingUnit: shownUnit(existing?.unit, existing?.piece_grams),
+          existingPieceGrams: existing?.piece_grams ?? null,
           // The server marks an opened pack use soon instead of dating it
           // (design check 4); an existing row's flag still carries over.
           needToUse: scanned.need_to_use || (existing?.need_to_use ?? false),
@@ -394,7 +416,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
   };
 
   const handleConfirm = async () => {
-    const invalidIdx = reviewItems.findIndex((item) => Number.isNaN(parseQty(item.addedQty)));
+    const invalidIdx = reviewItems.findIndex((item) => Number.isNaN(item.grams));
     if (invalidIdx !== -1) {
       setConfirmError(
         t("receipt.rowNeedsQty", {
@@ -407,10 +429,12 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
 
     const itemsToMerge: StockItem[] = reviewItems.map((item) => ({
       name: item.name,
-      quantity_grams: parseQty(item.addedQty),
+      quantity_grams: item.grams,
       need_to_use: item.needToUse,
       expiration_date: item.expirationDate,
       date_kind: item.dateKind,
+      unit: item.unit,
+      piece_grams: item.pieceGrams,
     }));
 
     // The server compares the scans it can resolve with the WHOLE list, so one
@@ -568,14 +592,22 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
   );
 
   const derive = (item: ReviewItem) => {
-    const addedNum = parseQty(item.addedQty);
-    const isInvalid = Number.isNaN(addedNum);
+    const isInvalid = Number.isNaN(item.grams);
     const isNew = item.existingQty === 0;
+    // The merge sums grams and keeps the fridge row's unit: the row's unit
+    // when both agree (pieces of one weight), else grams, which always add up.
+    const sameUnit =
+      item.existingUnit === item.unit && (item.unit !== "ks" || item.existingPieceGrams === item.pieceGrams);
+    const total = item.existingQty + item.grams;
     const resultLabel = isInvalid
       ? ""
       : isNew
         ? t("receipt.resultNew")
-        : t("receipt.resultTotal", { grams: item.existingQty + addedNum });
+        : t("receipt.resultTotal", {
+            amount: sameUnit
+              ? formatStockAmount(total, item.unit, item.pieceGrams, { t, locale })
+              : formatStockAmount(total, "g", null, { t, locale }),
+          });
     return { isInvalid, isNew, resultLabel };
   };
   // The scans each name came from. Images are not normalized against each
@@ -596,10 +628,14 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
       </>
     );
   };
-  const setLeft = (index: number, grams: number) => {
-    updateReviewItem(index, "addedQty", String(Math.max(1, Math.round(grams))));
+  // The amount field and its grams change together; the field shows the row's unit.
+  const setAmount = (index: number, amount: (item: ReviewItem) => Pick<ReviewItem, "addedQty" | "grams">) => {
+    setReviewItems((prev) => prev.map((item, i) => (i === index ? { ...item, ...amount(item) } : item)));
     setConfirmError("");
   };
+  const leftGrams = (grams: number) => Math.max(1, Math.round(grams));
+  const setLeft = (index: number, grams: number) =>
+    setAmount(index, (item) => ({ grams: leftGrams(grams), addedQty: inputValue(leftGrams(grams), item.unit, item.pieceGrams) }));
   // "How much is left?" for an opened pack. The answer that gave today's
   // amount is shown chosen, in ink.
   const leftPrompt = (item: ReviewItem, index: number) => {
@@ -611,14 +647,16 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
     ];
     return (
       <div className={styles.left}>
-        <span>{t("receipt.openedAsk", { grams: packageGrams })}</span>
+        <span>
+          {t("receipt.openedAsk", { amount: formatStockAmount(packageGrams, item.unit, item.pieceGrams, { t, locale }) })}
+        </span>
         {choices.map(([fraction, label]) => (
           <button
             key={fraction}
             type="button"
             onClick={() => setLeft(index, packageGrams * fraction)}
             aria-label={t("receipt.itemLeft", { n: index + 1, amount: label })}
-            aria-pressed={item.addedQty === String(Math.max(1, Math.round(packageGrams * fraction)))}
+            aria-pressed={item.grams === leftGrams(packageGrams * fraction)}
             className={styles.leftChoice}
           >
             {label}
@@ -640,8 +678,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
   const onQtyChange = (index: number) => (e: ChangeEvent<HTMLInputElement>) => {
     const v = e.target.value;
     if (v === "" || /^\d*\.?\d*$/.test(v)) {
-      updateReviewItem(index, "addedQty", v);
-      setConfirmError("");
+      setAmount(index, (item) => ({ addedQty: v, grams: toGrams(parseQty(v), item.unit, item.pieceGrams) }));
     }
   };
   // One row markup. The scanner's own width picks the layout (a container
@@ -664,15 +701,18 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
         <div>
           <label className={styles.field}>
             <span className={styles.fieldLabel}>{t("receipt.qty")}</span>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={item.addedQty}
-              onChange={onQtyChange(index)}
-              aria-invalid={isInvalid}
-              aria-label={t("receipt.itemQty", { n: index + 1 })}
-              className={`${newForm.field} ${styles.qty}`}
-            />
+            <span className={styles.amount}>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={item.addedQty}
+                onChange={onQtyChange(index)}
+                aria-invalid={isInvalid}
+                aria-label={t("receipt.itemQty", { n: index + 1 })}
+                className={`${newForm.field} ${styles.qty}`}
+              />
+              <span className={styles.unit}>{t(UNIT_LABEL[item.unit])}</span>
+            </span>
           </label>
           <span className={isNew ? styles.resultNew : styles.result}>{resultLabel}</span>
         </div>

@@ -11,6 +11,7 @@ import { renderWithProviders, setMobileViewport } from '../test/test-utils';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import styles from './ReceiptScanner.module.css';
+import type { StockItem } from '../types';
 import ui from '../theme/ui.module.css';
 
 const sheet = readFileSync(resolve(process.cwd(), 'src/components/ReceiptScanner.module.css'), 'utf8');
@@ -299,7 +300,7 @@ describe('ReceiptScanner', () => {
     const name = screen.getByLabelText(/item 1 name/i);
     expect(name.closest('li')).toHaveClass(styles.row);
     // The field's own label, shown over it while the scanner is narrow.
-    expect(within(name.closest('li')!).getByText('Qty (g)')).toHaveClass(styles.fieldLabel);
+    expect(within(name.closest('li')!).getByText('Qty')).toHaveClass(styles.fieldLabel);
     const qty = screen.getByLabelText(/item 1 quantity/i);
     await user.clear(qty);
     expect(screen.getAllByText('New item')).toHaveLength(1);
@@ -356,7 +357,7 @@ describe('ReceiptScanner', () => {
 
     await waitFor(() => {
       expect(mockedMergeFridge).toHaveBeenCalledWith([
-        { name: 'olive oil', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null },
+        { name: 'olive oil', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
       ], [7], expect.anything());
       expect(screen.getByText(/items added to fridge/i)).toBeInTheDocument();
     });
@@ -381,7 +382,7 @@ describe('ReceiptScanner', () => {
 
     await waitFor(() => {
       expect(mockedMergeFridge).toHaveBeenCalledWith([
-        { name: 'olive oil', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null },
+        { name: 'olive oil', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
       ], [], expect.anything());
     });
   });
@@ -407,8 +408,8 @@ describe('ReceiptScanner', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave.mock.calls[0]).toEqual([
       [
-        { name: 'Eggs', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null },
-        { name: 'Milk', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null },
+        { name: 'Eggs', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
+        { name: 'Milk', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
       ],
       [],
     ]);
@@ -561,9 +562,77 @@ describe('ReceiptScanner', () => {
 
     await waitFor(() => {
       expect(mockedMergeFridge).toHaveBeenCalledWith([
-        { name: 'yeast', quantity_grams: 12.5, need_to_use: false, expiration_date: null, date_kind: null },
+        { name: 'yeast', quantity_grams: 12.5, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
       ], [7], expect.anything());
     });
+  });
+
+  // Units (Q85 A): a row's amount is typed in its unit, Add sends grams.
+  it('shows a scanned amount in its unit, and the fridge total in it only when the fridge row agrees', async () => {
+    mockedScanReceipt.mockResolvedValue({
+      generation_id: 7,
+      items: [
+        { name: 'eggs', quantity_grams: 600, need_to_use: false, item_type: 'ingredient' as const, unit: 'ks' as const, piece_grams: 60 },
+        { name: 'milk', quantity_grams: 1000, need_to_use: false, item_type: 'ingredient' as const, unit: 'ml' as const, piece_grams: null },
+        { name: 'kiwi', quantity_grams: 300, need_to_use: false, item_type: 'ingredient' as const, unit: 'ks' as const, piece_grams: 75 },
+      ],
+    });
+    mockedMergeFridge.mockResolvedValue([]);
+    const currentFridge = [
+      { name: 'eggs', quantity_grams: 120, need_to_use: false, unit: 'ks' as const, piece_grams: 60 },
+      { name: 'milk', quantity_grams: 500, need_to_use: false, unit: 'g' as const, piece_grams: null },
+      { name: 'kiwi', quantity_grams: 100, need_to_use: false, unit: 'ks' as const, piece_grams: 100 },
+    ];
+    const user = userEvent.setup();
+    renderWithProviders(<ReceiptScanner currentFridge={currentFridge} />);
+    await user.upload(screen.getByLabelText(/select receipt image/i), createFile());
+
+    const eggs = await screen.findByLabelText('Item 1 quantity');
+    expect(eggs).toHaveValue('10');
+    expect(within(eggs.closest('li')!).getByText('pcs')).toHaveClass(styles.unit);
+    expect(screen.getByLabelText('Item 2 quantity')).toHaveValue('1000');
+    expect(within(screen.getByLabelText('Item 2 quantity').closest('li')!).getByText('ml')).toBeInTheDocument();
+    // Same unit (and piece weight): pieces. Otherwise grams, which always add up.
+    expect(screen.getByText('Fridge will hold 12 pcs')).toBeInTheDocument();
+    expect(screen.getByText('Fridge will hold 1500 g')).toBeInTheDocument();
+    expect(screen.getByText('Fridge will hold 400 g')).toBeInTheDocument();
+
+    await user.clear(eggs);
+    await user.type(eggs, '12');
+    expect(screen.getByText('Fridge will hold 14 pcs')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /add to fridge/i }));
+    await waitFor(() => expect(mockedMergeFridge).toHaveBeenCalledTimes(1));
+    const merged = mockedMergeFridge.mock.calls[0][0] as StockItem[];
+    expect(merged.map((i) => [i.name, i.quantity_grams, i.unit, i.piece_grams])).toEqual([
+      ['eggs', 720, 'ks', 60],
+      ['milk', 1000, 'ml', null],
+      // Untouched, the scanned grams go back exact.
+      ['kiwi', 300, 'ks', 75],
+    ]);
+  });
+
+  it('asks what is left of an opened pack of pieces in pieces, and adds grams', async () => {
+    mockedScanReceipt.mockResolvedValue({
+      generation_id: 4,
+      items: [
+        { name: 'eggs', quantity_grams: 600, need_to_use: true, item_type: 'ingredient' as const, opened: true, unit: 'ks' as const, piece_grams: 60 },
+      ],
+    });
+    mockedMergeFridge.mockResolvedValue([]);
+    const user = userEvent.setup();
+    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    await user.click(screen.getByRole('radio', { name: /food photo/i }));
+    await user.upload(screen.getByLabelText(/select a photo of your food/i), createFile('food.jpg'));
+
+    expect(await screen.findByText('Opened package (10 pcs). How much is left?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Item 1: ½ left' }));
+    expect(screen.getByLabelText('Item 1 quantity')).toHaveValue('5');
+    expect(screen.getByRole('button', { name: 'Item 1: ½ left' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: /add to fridge/i }));
+    await waitFor(() => expect(mockedMergeFridge).toHaveBeenCalledTimes(1));
+    expect(mockedMergeFridge.mock.calls[0][0]).toEqual([
+      expect.objectContaining({ name: 'eggs', quantity_grams: 300, unit: 'ks', piece_grams: 60 }),
+    ]);
   });
 
   it('allows removing items from review', async () => {
@@ -616,8 +685,8 @@ describe('ReceiptScanner', () => {
 
     await waitFor(() => {
       expect(mockedMergeFridge).toHaveBeenCalledWith([
-        { name: 'milk', quantity_grams: 1000, need_to_use: false, expiration_date: '2099-01-10', date_kind: 'estimated_ai' },
-        { name: 'ham', quantity_grams: 200, need_to_use: false, expiration_date: '2099-01-08', date_kind: null },
+        { name: 'milk', quantity_grams: 1000, need_to_use: false, expiration_date: '2099-01-10', date_kind: 'estimated_ai', unit: 'g', piece_grams: null },
+        { name: 'ham', quantity_grams: 200, need_to_use: false, expiration_date: '2099-01-08', date_kind: null, unit: 'g', piece_grams: null },
       ], [7], expect.anything());
     });
   });
@@ -1223,8 +1292,8 @@ describe('ReceiptScanner in the new look', () => {
     // The column labels are for sight only; each field keeps its own label.
     const head = document.querySelector(`.${styles.head}`)!;
     expect(head).toHaveAttribute('aria-hidden', 'true');
-    expect(head).toHaveTextContent('IngredientQty (g)DateNeed to use?');
-    expect(within(row).getByText('Qty (g)')).toHaveClass(styles.fieldLabel);
+    expect(head).toHaveTextContent('IngredientQtyDateNeed to use?');
+    expect(within(row).getByText('Qty')).toHaveClass(styles.fieldLabel);
     // jsdom has no layout: the switch is the stylesheet's. Narrow by default,
     // a card with labels shown and no head row; the scanner is the container.
     expect(moduleRule('.scanner')).toMatch(/container: scanner \/ inline-size;/);

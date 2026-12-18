@@ -986,7 +986,7 @@ export const en = {
   "fridge.startFreshHint":
     "Start fresh replaces the whole fridge list with what you scan now. You can undo it right after. Old items are not counted as waste. If the list hasn't changed for 14 days, the app asks you once.",
   "fridge.actions": "Fridge actions",
-  "fridge.editItem": "Edit {name}, {grams} g",
+  "fridge.editItem": "Edit {name}, {amount}",
   "fridge.count_one": "{count} item",
   "fridge.count_other": "{count} items",
   "fridge.remove": "Remove",
@@ -1001,7 +1001,7 @@ export const en = {
   "fridge.earliest": "earliest {date}",
   "fridge.removeGroupTitle": "Remove all batches?",
   "fridge.removeItemTitle": "Remove ingredient?",
-  "fridge.removeItemBody": "Remove \"{name}\" ({grams} g) from your fridge?",
+  "fridge.removeItemBody": "Remove \"{name}\" ({amount}) from your fridge?",
   // Shown in the remove dialog only when the food-waste preference is on.
   "fridge.wasteQuestion": "Where did it go?",
   "fridge.wasteEaten": "Ate it",
@@ -1026,7 +1026,7 @@ export const en = {
   "expired.title": "Anything past its date?",
   "expired.body_one": "1 item in your fridge is past the date on it.",
   "expired.body_other": "{count} items in your fridge are past the date on them.",
-  "expired.itemMeta": "{grams} g · dated {date}",
+  "expired.itemMeta": "{amount} · dated {date}",
   // Only for a best-before date (allowsStillFine). Says what the user decides,
   // never that the food is fine: the app cannot see it.
   "expired.stillFine": "Keep it",
@@ -1061,7 +1061,11 @@ export const en = {
   "fridgeItem.nameRequired": "Name is required",
   "fridgeItem.quantityPositive": "Enter a quantity greater than 0",
   "fridgeItem.namePlaceholder": "e.g. Chicken breast",
-  "fridgeItem.quantity": "Quantity (g)",
+  "fridgeItem.quantity": "Quantity",
+  "fridgeItem.unit": "Unit",
+  "fridgeItem.pieceWeight": "1 pc ≈ {weight} g",
+  "fridgeItem.pieceWeightLabel": "Weight of one piece in grams",
+  "fridgeItem.pieceWeightRequired": "Enter how much one piece weighs, up to 5000 g",
   "fridgeItem.expiration": "Date",
   // The kind picker (docs/food-storage-design.md, manual add). "No" keeps a
   // scan's estimate while its date is untouched; see FridgeItemEditor.
@@ -1075,6 +1079,10 @@ export const en = {
   "fridgeItem.needToUse": "Need to use",
   "fridgeItem.save": "Save",
   "fridgeItem.name": "Name",
+  // A fridge item's unit, after its amount ("250 g", "6 pcs").
+  "unit.g": "g",
+  "unit.ml": "ml",
+  "unit.ks": "pcs",
 
   // ─── Receipt scanner ──────────────────────────────────────────────────────
   "receipt.demoAlt": "Demo grocery receipt",
@@ -1095,14 +1103,14 @@ export const en = {
   "receipt.expiresHint":
     "Dates are estimates, not read from the package. When Mealbot matches a food to USDA FoodKeeper (US) and the table gives a fridge time in days or weeks, the date is the short end of that time. Any other food, or a pack AI judges to keep far longer, such as a frozen one, gets an AI estimate. Both count from the receipt's date, or from today. An opened package gets no date and is marked use soon. Correct a date if the package says otherwise.",
   "receipt.noItems": "No food items found in receipt.",
-  "receipt.qty": "Qty (g)",
+  "receipt.qty": "Qty",
   "receipt.expires": "Date",
   "receipt.useSoon": "use soon",
   "receipt.add": "Add to Fridge",
   "receipt.adding": "Adding...",
   "receipt.added": "Items added to fridge!",
   "receipt.resultNew": "New item",
-  "receipt.resultTotal": "Fridge will hold {grams} g",
+  "receipt.resultTotal": "Fridge will hold {amount}",
   "receipt.itemRemove": "Remove item {n}",
   "receipt.groupReceipt_one": "Receipt · {count} item",
   "receipt.groupReceipt_other": "Receipt · {count} items",
@@ -1127,7 +1135,7 @@ export const en = {
   "receipt.colNeedToUse": "Need to use?",
   "receipt.takePhoto": "Take photo",
   "receipt.heading": "Scan into fridge",
-  "receipt.openedAsk": "Opened package ({grams} g). How much is left?",
+  "receipt.openedAsk": "Opened package ({amount}). How much is left?",
   "receipt.leftAlmostEmpty": "almost nothing",
   "receipt.itemLeft": "Item {n}: {amount} left",
   "receipt.rowNeedsQty": "Row {n} ({name}) needs a quantity greater than 0.",

@@ -25,6 +25,22 @@ describe("ExpiredReviewDialog", () => {
     useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
   });
 
+  it("shows each amount in its own unit", () => {
+    render(
+      <ExpiredReviewDialog
+        items={[
+          item({ id: 1, name: "Yogurt" }),
+          item({ id: 2, name: "Eggs", quantity_grams: 360, unit: "ks", piece_grams: 60 }),
+          item({ id: 3, name: "Milk", quantity_grams: 1000, unit: "ml", piece_grams: null }),
+        ]}
+        onApply={vi.fn()}
+        onSkip={vi.fn()}
+      />,
+    );
+    const metas = screen.getAllByRole("group").map((g) => g.querySelector("p")?.textContent ?? "");
+    expect(metas.map((m) => m.split(" · ")[0])).toEqual(["500 g", "6 pcs", "1000 ml"]);
+  });
+
   it("lists every expired item and starts every row unanswered", () => {
     render(
       <ExpiredReviewDialog

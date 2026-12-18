@@ -20,6 +20,43 @@
   max-width: 160px;
 }
 
+/* Množství + unit radio g / ml / ks (board P-FridgeItem): the amount, then its
+   unit in the pack kinds' choice look (.kind), 52 wide, 14px 600. */
+.amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.units {
+  display: grid;
+  grid-template-columns: repeat(3, 52px);
+  gap: 4px;
+}
+
+/* Two classes, so the unit's size outranks .kind's whatever the sheet order. */
+.units .unit {
+  min-height: 44px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* "1 ks ≈ __ g": the weight field sits inside the sentence. */
+.piece {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.weight {
+  max-width: 96px;
+}
+
 .date {
   display: flex;
   flex-wrap: wrap;

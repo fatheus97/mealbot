@@ -27,8 +27,11 @@ from app.db import get_session
 from app.llm.usage import LlmCallUsage
 from app.models.db_models import Household, MachineGeneration, User
 from app.models.plan_models import (
+    MAX_PIECE_GRAMS,
+    MIN_PIECE_GRAMS,
     FoodPhotoItem,
     FoodPhotoScanResponse,
+    FridgeUnit,
     KeepTimeRequest,
     KeepTimeResponse,
     ReceiptScanResponse,
@@ -337,6 +340,21 @@ async def record_waste(
     return WasteRecordedResponse(recorded=recorded)
 
 
+def _scan_unit(item: ScannedReceiptItem) -> tuple[FridgeUnit, float | None]:
+    """The unit a scanned row is shown in, and for pieces the grams of one.
+    The model only says how it counts the item; the weight is derived here
+    from its grams, which stay the amount. Anything doubtful is grams: pieces
+    with no count, or a "piece" outside MIN_PIECE_GRAMS..MAX_PIECE_GRAMS
+    (a zero or negative amount, or an absurd count)."""
+    if item.unit == "ml":
+        return "ml", None
+    if item.unit == "ks" and item.count is not None:
+        piece = item.quantity_grams / item.count
+        if MIN_PIECE_GRAMS <= piece <= MAX_PIECE_GRAMS:
+            return "ks", piece
+    return "g", None
+
+
 def _scanned_item(
     item: ScannedReceiptItem, base_date: date, language: str, dates: FridgeDates
 ) -> ScannedItemDTO:
@@ -351,6 +369,7 @@ def _scanned_item(
       (estimated_table, fridge_dates.scan_date), else the model's guess
       (estimated_ai).
     """
+    unit, piece_grams = _scan_unit(item)
     if isinstance(item, FoodPhotoItem) and item.opened:
         return ScannedItemDTO(
             name=item.name,
@@ -360,6 +379,8 @@ def _scanned_item(
             expiration_date=None,
             date_kind=None,
             opened=True,
+            unit=unit,
+            piece_grams=piece_grams,
         )
     table = scan_date(base_date, dates.keep_time(item.name, item.name_en, language), item.shelf_life_days)
     return ScannedItemDTO(
@@ -370,6 +391,8 @@ def _scanned_item(
         expiration_date=table if table is not None else base_date + timedelta(days=item.shelf_life_days),
         date_kind="estimated_table" if table is not None else "estimated_ai",
         opened=False,
+        unit=unit,
+        piece_grams=piece_grams,
     )
 
 
