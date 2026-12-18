@@ -3,7 +3,7 @@ import { useCookTimers } from "../../contexts/CookTimerContext";
 import { formatClock } from "./cookMode.utils";
 import { useIsMobile, useIsWide } from "../../hooks/useIsMobile";
 import { useI18n } from "../../i18n";
-import { LAYOUT_MAX_WIDTH, SIDEBAR_WIDTH, TAB_BAR_HEIGHT } from "../nav/Navigation";
+import { LAYOUT_MAX_WIDTH, SIDEBAR_WIDTH, TAB_BAR_TOP_EDGE } from "../nav/Navigation";
 import { PANEL_WIDTH } from "../nav/RightPanel";
 import styles from "./FloatingTimers.module.css";
 
@@ -75,7 +75,7 @@ export function FloatingTimers() {
       className={styles.stack}
       style={{
         // On a phone the tab bar owns the bottom edge; sit above it.
-        bottom: isMobile ? `calc(${TAB_BAR_HEIGHT}px + env(safe-area-inset-bottom) + 0.75rem)` : "1.5rem",
+        bottom: isMobile ? `calc(${TAB_BAR_TOP_EDGE} + 0.75rem)` : "1.5rem",
         left,
         // Never grow into the column on the right (the feedback button).
         maxWidth: `min(22rem, calc(100vw - ${left} - 5.5rem))`,

@@ -2,7 +2,7 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { useI18n } from "../../i18n";
 import type { TranslationKey } from "../../i18n";
 import { isActive, navigate, PANEL_VIEWS, type View } from "../../navigation/view";
-import { T } from "../../theme/tokens";
+import { SCRIM, T } from "../../theme/tokens";
 import ui from "../../theme/ui.module.css";
 import { useIsWide } from "../../hooks/useIsMobile";
 
@@ -12,14 +12,23 @@ import { useIsWide } from "../../hooks/useIsMobile";
  * only, so both schemes come from the brand pairs.
  */
 
-/** Height of the phone tab bar, without the device's safe area. Anything else
- *  pinned to the bottom of a phone screen sits above it. */
+/** Height of the phone tab bar. Anything else pinned to the bottom of a phone
+ *  screen sits above it. */
 export const TAB_BAR_HEIGHT = 64;
+
+/** The phone tab bar floats this far above the bottom edge, as iOS's own
+ *  floating tab bars do, so the page runs on under it to the rounded corners.
+ *  20px clears the home indicator; a page that reaches under the device's safe
+ *  area (viewport-fit=cover) gets that inset instead when it is larger. */
+export const TAB_BAR_BOTTOM = "max(20px, env(safe-area-inset-bottom))";
+
+/** From the bottom edge of a phone screen to the top of the tab bar. */
+export const TAB_BAR_TOP_EDGE = `calc(${TAB_BAR_HEIGHT}px + ${TAB_BAR_BOTTOM})`;
 
 /** Bottom padding of a phone screen: the tab bar, plus room for the timer
  *  bubble that floats 0.75rem above it (FloatingTimers), so the last line of a
  *  screen can always be scrolled clear of both. */
-export const PHONE_BOTTOM_CLEARANCE = `calc(${TAB_BAR_HEIGHT}px + env(safe-area-inset-bottom) + 4.5rem)`;
+export const PHONE_BOTTOM_CLEARANCE = `calc(${TAB_BAR_TOP_EDGE} + 4.5rem)`;
 
 /** Desktop: the sidebar column and the whole frame's width. Anything fixed in
  *  a bottom corner (the timer bubble) starts right of the sidebar. */
@@ -207,7 +216,27 @@ const TABS: { view: View; label: TranslationKey; icon: keyof typeof ICONS }[] = 
   { view: "shopping", label: "nav.shopping", icon: "shopping" },
 ];
 
-/** Phone: the five tabs, pinned to the bottom above the device's safe area. */
+const TAB: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 2,
+  padding: 0,
+  minHeight: 44,
+  border: "none",
+  borderRadius: TAB_BAR_HEIGHT / 2,
+  background: "transparent",
+  color: T.fgMuted,
+  fontSize: 12,
+  fontWeight: 500,
+  cursor: "pointer",
+};
+
+/** The open tab sits on a chip of the page ground, as in iOS's floating bars. */
+const OPEN_TAB: CSSProperties = { ...TAB, background: T.bg, color: T.fg, fontWeight: 600 };
+
+/** Phone: the five tabs in a bar that floats above the bottom edge. */
 export function TabBar({ view }: { view: View }) {
   const { t } = useI18n();
   return (
@@ -215,18 +244,22 @@ export function TabBar({ view }: { view: View }) {
       aria-label={t("nav.main")}
       style={{
         position: "fixed",
-        left: 0,
-        right: 0,
-        bottom: 0,
+        left: 16,
+        right: 16,
+        bottom: TAB_BAR_BOTTOM,
         zIndex: 60,
         display: "grid",
         gridTemplateColumns: "repeat(5, 1fr)",
         height: TAB_BAR_HEIGHT,
-        paddingBottom: "env(safe-area-inset-bottom)",
-        boxSizing: "content-box",
+        padding: 4,
+        boxSizing: "border-box",
+        borderRadius: TAB_BAR_HEIGHT / 2,
         background: T.surface,
         color: T.fg,
-        borderTop: `1px solid ${T.line}`,
+        // Stronger than T.line, so the edge still reads over a card of the same
+        // surface colour, in both schemes.
+        border: `1px solid color-mix(in srgb, ${T.fgMuted} 45%, ${T.surface})`,
+        boxShadow: `0 4px 20px color-mix(in srgb, ${SCRIM} 35%, transparent)`,
       }}
     >
       {TABS.map((tab) => {
@@ -238,22 +271,7 @@ export function TabBar({ view }: { view: View }) {
             type="button"
             aria-current={active ? "page" : undefined}
             onClick={() => navigate(tab.view)}
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 2,
-              padding: 0,
-              minHeight: 44,
-              border: "none",
-              borderRadius: 0,
-              background: "transparent",
-              color: active ? T.fg : T.fgMuted,
-              fontSize: 12,
-              fontWeight: active ? 600 : 500,
-              cursor: "pointer",
-            }}
+            style={active ? OPEN_TAB : TAB}
           >
             {isNew ? (
               <span
