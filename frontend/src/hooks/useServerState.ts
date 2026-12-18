@@ -563,6 +563,9 @@ export function useTickShoppingItem(planId: number) {
 export const sharedShoppingKey = ['sharedShopping'] as const;
 const sharedShoppingDayKey = (today: string) => [...sharedShoppingKey, today];
 export interface SharedShopping { items: IngredientAmount[]; ticked: string[] }
+/** A tick save's answer: the list, and the lines that save itself ticked or
+ *  unticked (a line a partner had ticked meanwhile is not among them). */
+export interface SharedTickResult extends SharedShopping { changed: string[] }
 /** A line to tick or untick, with the amount the list showed for it: the server
  *  keeps a tick only while the line needs no more than that. */
 export interface ShoppingLine { name: string; quantity_grams: number; ticked: boolean }
@@ -598,12 +601,16 @@ export function useTickSharedShopping(today: string) {
     });
   return useMutation({
     mutationKey: sharedShoppingKey,
-    mutationFn: async (lines: ShoppingLine[]): Promise<void> => {
+    // One save at a time, as useUpdateShelf: two quick ticks reach the server
+    // in the order they were made, and an Undo after the save it undoes.
+    scope: { id: 'sharedShopping' },
+    mutationFn: async (lines: ShoppingLine[]): Promise<SharedTickResult> => {
       const res = await authFetch(`/shopping/ticks?today=${today}`, {
         method: 'PUT',
         body: JSON.stringify({ lines }),
       });
       if (!res.ok) throw new Error(`Shopping tick failed: ${res.status}`);
+      return (await res.json()) as SharedTickResult;
     },
     onMutate: async (lines) => {
       // A read that left before this tick must not land after it and undo it.

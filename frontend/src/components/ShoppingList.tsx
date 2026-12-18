@@ -9,6 +9,7 @@ import {
   useTickSharedShopping,
   useTickShoppingItem,
   type ShoppingLine,
+  type SharedTickResult,
 } from "../hooks/useServerState";
 import { formatAmount } from "../utils/pieces";
 import { formatISODate } from "../utils/planDates";
@@ -172,9 +173,10 @@ export function SharedShoppingList() {
   const today = useTodayISO();
   const list = useSharedShopping(today);
   const tick = useTickSharedShopping(today);
-  // The lines "Bought everything" ticked, for its Undo: only those go back,
-  // so a line ticked by hand before stays ticked.
-  const [bought, setBought] = useState<IngredientAmount[] | null>(null);
+  // The lines "Bought everything" ticked, as the server answered, for its
+  // Undo: only those go back, so a line ticked before by hand or by a partner
+  // stays ticked. "saving" until that answer is in.
+  const [bought, setBought] = useState<IngredientAmount[] | "saving" | null>(null);
   // Which save failed: one box, or the whole list.
   const [failed, setFailed] = useState<"one" | "all" | null>(null);
 
@@ -209,35 +211,42 @@ export function SharedShoppingList() {
     );
   }
 
-  const save = (changed: ShoppingLine[], kind: "one" | "all", onError?: () => void) => {
+  // mutateAsync, not mutate's callbacks: those fire for the last call only,
+  // and a box ticked while "Bought everything" saves would swallow its answer.
+  const save = async (changed: ShoppingLine[], kind: "one" | "all"): Promise<SharedTickResult | null> => {
     setFailed(null);
-    tick.mutate(changed, {
-      onError: () => {
-        setFailed(kind);
-        onError?.();
-      },
-    });
+    try {
+      return await tick.mutateAsync(changed);
+    } catch {
+      setFailed(kind);
+      return null;
+    }
   };
 
   // One request ticks every line not ticked yet. It adds nothing to the
   // fridge; `bought` is what a later "add these to the fridge" step takes.
   const buyAll = () => {
     const unticked = items.filter((item) => !ticked.has(item.name));
-    setBought(unticked);
-    save(lines(unticked, true), "all", () => setBought(null));
+    setBought("saving");
+    void save(lines(unticked, true), "all").then((result) => {
+      const mine = result?.items.filter((item) => result.changed.includes(item.name)) ?? [];
+      setBought(mine.length > 0 ? mine : null);
+    });
   };
 
   const undo = () => {
-    if (!bought) return;
+    if (!Array.isArray(bought)) return;
     const was = bought;
     setBought(null);
     // The ticks are back on screen; so is the way to undo them.
-    save(lines(was, false), "all", () => setBought(was));
+    void save(lines(was, false), "all").then((result) => {
+      if (!result) setBought(was);
+    });
   };
 
   return (
     <ListScreen eyebrow={eyebrow} hint={hint} count={t("shopping.inBasket", { done, total: items.length })}>
-      <Lines items={items} ticked={ticked} onTick={(item, on) => save(lines([item], on), "one")} />
+      <Lines items={items} ticked={ticked} onTick={(item, on) => void save(lines([item], on), "one")} />
       {/* The boxes have already sprung back; this says why. */}
       {failed && (
         <p role="alert" className={ui.alert}>{t(failed === "one" ? "shopping.tickFailed" : "shopping.ticksFailed")}</p>
@@ -245,7 +254,9 @@ export function SharedShoppingList() {
       {bought ? (
         <div className={styles.status}>
           <p role="status" className={styles.muted}>{t("shopping.boughtAllDone")}</p>
-          <button type="button" className={ui.secondary} onClick={undo}>{t("shopping.undo")}</button>
+          <button type="button" className={ui.secondary} onClick={undo} disabled={bought === "saving"}>
+            {t("shopping.undo")}
+          </button>
         </div>
       ) : (
         done < items.length && (

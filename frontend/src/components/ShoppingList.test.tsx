@@ -234,7 +234,8 @@ function sharedServer(
 ) {
   const saved = { items: list, ticked: [...ticked] };
   const puts: Line[][] = [];
-  const net = { failPuts: false, failGets: false, drop: null as string | null };
+  // `gate`: PUTs answer only once it resolves (the save is "in flight").
+  const net = { failPuts: false, failGets: false, drop: null as string | null, gate: null as Promise<void> | null };
   const days: (string | null)[] = [];
   vi.mocked(authFetch).mockImplementation(async (full: string, init?: RequestInit) => {
     const [url, query = ''] = full.split('?');
@@ -247,12 +248,16 @@ function sharedServer(
     if (url !== '/shopping/ticks' || init?.method !== 'PUT') return reply(404, null);
     const { lines } = JSON.parse(String(init.body)) as { lines: Line[] };
     puts.push(lines);
+    if (net.gate) await net.gate;
     if (net.failPuts) throw new TypeError('Failed to fetch');
+    const before = new Set(saved.ticked);
     for (const l of lines) {
       const rest = saved.ticked.filter((n) => n !== l.name);
       saved.ticked = l.ticked ? [...rest, l.name] : rest;
     }
-    return reply(200, { items: saved.items, ticked: [...saved.ticked] });
+    // As the server: the lines this save ticked or unticked, in list order.
+    const changed = saved.items.map((i) => i.name).filter((n) => before.has(n) !== saved.ticked.includes(n));
+    return reply(200, { items: saved.items, ticked: [...saved.ticked], changed });
   });
   return { saved, puts, net, days };
 }
@@ -317,7 +322,7 @@ describe('SharedShoppingList', () => {
       { name: 'rice', quantity_grams: 100, ticked: true },
     ]]);
 
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(saved.ticked).toEqual(['leek']));
     expect(puts[1]).toEqual([
       { name: 'chicken', quantity_grams: 350, ticked: false },
@@ -326,6 +331,40 @@ describe('SharedShoppingList', () => {
     expect(screen.getByText('1 of 3 in the basket')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bought everything' })).toBeInTheDocument();
+  });
+
+  it("undoes only the lines its own save ticked, never a partner's from meanwhile", async () => {
+    const { puts, saved } = sharedServer();
+    const { user } = showShared();
+    await screen.findByText('0 of 3 in the basket');
+    // The partner ticks leek after this phone read the list.
+    saved.ticked = ['leek'];
+    await user.click(screen.getByRole('button', { name: 'Bought everything' }));
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(puts).toHaveLength(2));
+    expect(puts[1]).toEqual([
+      { name: 'chicken', quantity_grams: 350, ticked: false },
+      { name: 'rice', quantity_grams: 100, ticked: false },
+    ]);
+    await waitFor(() => expect(saved.ticked).toEqual(['leek']));
+  });
+
+  it('saves one tick at a time, so two quick ones reach the server in order', async () => {
+    const { puts, net } = sharedServer();
+    const { user } = showShared();
+    let open = () => {};
+    net.gate = new Promise((resolve) => { open = resolve; });
+    await user.click(await screen.findByRole('checkbox', { name: 'chicken 350g' }));
+    await user.click(screen.getByRole('checkbox', { name: 'rice 100g' }));
+    expect(screen.getByText('2 of 3 in the basket')).toBeInTheDocument();
+    // The second waits for the first to return.
+    await waitFor(() => expect(puts).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(puts).toHaveLength(1);
+    net.gate = null;
+    open();
+    await waitFor(() => expect(puts).toHaveLength(2));
+    expect(puts.map((p) => p[0].name)).toEqual(['chicken', 'rice']);
   });
 
   it('offers Bought everything only while a line is open', async () => {
