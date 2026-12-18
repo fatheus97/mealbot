@@ -4,7 +4,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { AllergenWarning } from "../types";
 import { AllergenEditWarning } from "./AllergenEditWarning";
 import { useAuth } from "../contexts/AuthContext";
-import { useIsMobile } from "../hooks/useIsMobile";
+import { useIsMobile, useIsWide } from "../hooks/useIsMobile";
+import { useUseUpChips } from "../hooks/useUseUpChips";
 import { useTodayISO } from "../hooks/useTodayISO";
 import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useFinishPlan, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUpdateFridge, useRecordWaste, useUserProfile, usePlanNutrition, cachedShelf, ShelfChangedError, type ShelfData } from "../hooks/useServerState";
 import { MealCard } from "./MealCard";
@@ -162,9 +163,6 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   useEffect(() => {
     if (view === "recipe" && !currentPlan) navigate("today", { replace: true });
   }, [view, currentPlan]);
-  // Per-run only: intentionally not persisted in the preferences store —
-  // "use these ingredients" is a one-shot hint for THIS plan generation.
-  const [ingredientsToUse, setIngredientsToUse] = useState<string[]>([]);
   // Stable ids so each hinted label can bind to its field with htmlFor: a
   // wrapping label could not hold an InfoHint as well (see the planForm).
   const tastesId = useId();
@@ -253,6 +251,15 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   // no-op — the tab semantically means "go to the plan form", and the user's
   // only way out of an opened plan via the bar is to click a tab.
   const effectiveMode = initialPlan != null ? "plan_ahead" : mode;
+  // "Use these first" for THIS generation, never saved: prefilled from the
+  // fridge's use-soon food (B6), kept outside this component, which remounts
+  // on every plan opened. The right panel's "+" adds here while the form is
+  // on screen.
+  const isWide = useIsWide();
+  const { chips: ingredientsToUse, setChips: setIngredientsToUse, soon } = useUseUpChips(
+    "plan_ahead",
+    view === "new" && effectiveMode === "plan_ahead" && !wait.shown && !showResult,
+  );
 
   // Keep dayLayouts aligned with (days, userDefaultLayout) while per-day
   // customization is on. Uses the "adjust state while rendering" pattern
@@ -902,6 +909,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
               placeholder={t("planner.useUpPlaceholder")}
               maxItems={FIELD_LIMITS.ingredientsToUse}
             />
+            {isWide && soon.length > 0 && <p className={newForm.note}>{t("form.useUpPanelHint")}</p>}
           </div>
           <SwitchRow
             label={t("planner.stockOnly")}

@@ -174,6 +174,45 @@
   color: var(--fg);
 }
 
+/* The right panel's "+" on a use-soon row while a New form is on screen
+   (B6, board D-New): 44px, ink outline; once added, the soft green tick. */
+.withAdd {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.withAdd .remove {
+  grid-column: 3;
+}
+
+.add {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+/* The chips are full: nothing more fits (useUseUpStore stops at the cap). */
+.add[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.add[aria-pressed="true"] {
+  border-color: var(--primary-soft);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
 .footer {
   display: flex;
   flex-direction: column;
