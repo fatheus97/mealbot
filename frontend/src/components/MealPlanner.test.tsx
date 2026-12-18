@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MealPlanner } from './MealPlanner';
+import { useFinishPlan } from '../hooks/useServerState';
 import { AuthProvider } from '../contexts/AuthContext';
 import { CookTimerProvider } from '../contexts/CookTimerContext';
 import { usePreferencesStore, DEFAULT_PREFERENCES } from '../store/usePreferencesStore';
@@ -1983,7 +1984,7 @@ describe('MealPlanner info hints (U-9)', () => {
     });
   }
 
-  it('explains Confirm and regeneration while unconfirmed, and Finish once confirmed', async () => {
+  it('explains Confirm and regeneration while unconfirmed, and neither once confirmed', async () => {
     loginUser();
     mockPlanEndpoints({ plan_id: 91, days: [{ meals: [meal] }], shopping_list: [] });
     const user = userEvent.setup();
@@ -1998,21 +1999,19 @@ describe('MealPlanner info hints (U-9)', () => {
     expect(screen.getByRole('tooltip')).toHaveTextContent(/except spices, out of your fridge right away/i);
     await user.click(screen.getByRole('button', { name: 'About locking and regenerating' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent(/original choices, not the form above/i);
-    expect(screen.queryByRole('button', { name: 'About finishing' })).not.toBeInTheDocument();
     // An empty shopping list renders no card, so no hint for it either.
     expect(screen.queryByRole('button', { name: 'About the shopping list' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /confirm plan/i }));
-    const finishHint = await screen.findByRole('button', { name: 'About finishing' });
+    // Finish no longer carries a hint: its screen says what it does (B7).
+    await screen.findByRole('button', { name: /finish plan/i });
     expect(screen.queryByRole('button', { name: 'About confirming' })).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'About locking and regenerating' }),
     ).not.toBeInTheDocument();
-    await user.click(finishHint);
-    expect(screen.getByRole('tooltip')).toHaveTextContent(/until you reopen the plan/i);
   });
 
-  it('shows neither the Confirm nor the Finish hint on a finished plan', async () => {
+  it('shows no Confirm hint on a finished plan', async () => {
     loginUser();
     mockPlanEndpoints({});
     render(
@@ -2028,7 +2027,6 @@ describe('MealPlanner info hints (U-9)', () => {
       { wrapper: createWrapper() },
     );
     await screen.findByRole('button', { name: /^reopen$/i });
-    expect(screen.queryByRole('button', { name: 'About finishing' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'About confirming' })).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'About locking and regenerating' }),
@@ -2050,7 +2048,20 @@ describe('MealPlanner info hints (U-9)', () => {
   });
 });
 
-describe('MealPlanner — expired-item review after finishing', () => {
+// B7 replaced the post-finish ExpiredReviewDialog with ONE finish screen
+// (FinishPlan). Its tests moved with the behaviour:
+// - what to ask, and when (waste pref off, nothing past date, only past-date
+//   items, Keep only for best-before) is FinishPlan.test.tsx against the
+//   server's preview; which items are past date is the server's call now
+//   (backend tests/test_finish_screen.py::TestPreview);
+// - binning, keeping (+7 days) and logging both reasons happen server-side in
+//   the finish's own transaction (test_finish_screen.py::TestFinishWithAnswers),
+//   so the client's fridge PUT, its version token and the renumbered-reload
+//   refusal no longer exist to test: answers name a bucket by name and date,
+//   which a renumbering cannot move. What stays here is the wiring: the menu
+//   opens the screen, only the screen finishes, the waste preference reaches
+//   it, and a finish made elsewhere reaches the open plan.
+describe('MealPlanner — the finish screen', () => {
   const PLAN_ID = 900;
 
   const initialPlan = {
@@ -2066,365 +2077,150 @@ describe('MealPlanner — expired-item review after finishing', () => {
     cooked_meals: 0, finished_at: null,
   };
 
-  /** An expired batch and a fresh one, so the filter has something to exclude. */
   const EXPIRED = {
-    id: 11, name: 'Yogurt', quantity_grams: 500,
+    name: 'Yogurt', quantity_grams: 500,
     need_to_use: true, expiration_date: addDaysISO(todayISO(), -4),
     date_kind: 'best_before' as const,
-  };
-  const FRESH = {
-    id: 12, name: 'Rice', quantity_grams: 900,
-    need_to_use: false, expiration_date: addDaysISO(todayISO(), 30),
   };
 
   beforeEach(() => {
     useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
     mockedRecordWaste.mockReset();
-    mockedRecordWaste.mockResolvedValue({ recorded: 1 });
     mockedFetchProfile.mockReset();
-    // `mock.calls` ACCUMULATES across tests — the file-level beforeEach only
-    // reinstalls the implementation. Without this, the "nothing was written"
-    // assertions below find the PREVIOUS test's fridge PUT and fail, and worse,
-    // a genuinely broken no-write path would pass here for the same reason.
+    // `mock.calls` accumulates across tests; the "nothing was sent" checks
+    // below must see only this test's calls.
     mockedAuthFetch.mockClear();
   });
 
-  function routeFetch(fridge: unknown[]) {
+  const json = (body: unknown) =>
+    Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
+
+  function routeFetch() {
     mockedAuthFetch.mockImplementation((url: string) => {
-      if (url === '/config') return Promise.resolve(okEmpty());
-      if (url === '/fridge') {
-        return Promise.resolve({
-          ok: true, status: 200, json: () => Promise.resolve(fridge),
-        } as unknown as Response);
+      if (url === '/plan') return json([initialSummary]);
+      if (url.startsWith(`/plan/${PLAN_ID}/finish/preview`)) return json({ returned_meals: 1, past_date: [EXPIRED], fridge_version: '1:5' });
+      if (url === `/plan/${PLAN_ID}/finish`) {
+        return json({ status: 'finished', finished_at: new Date().toISOString(), returned_meals: 1 });
       }
-      if (url.endsWith('/finish')) {
-        return Promise.resolve({
-          ok: true, status: 200,
-          json: () => Promise.resolve({
-            status: 'finished', finished_at: new Date().toISOString(), returned_meals: 0,
-          }),
-        } as unknown as Response);
-      }
-      if (url.includes('/meals')) {
-        return Promise.resolve({
-          ok: true, status: 200, json: () => Promise.resolve([]),
-        } as unknown as Response);
-      }
+      if (url.includes('/meals') || url === '/fridge') return json([]);
       return Promise.resolve(okEmpty());
     });
   }
 
-  /** The body of the PUT that persists the fridge, or undefined if none was issued. */
-  function fridgePutBody(): { id: number; expiration_date: string | null }[] | undefined {
-    const call = mockedAuthFetch.mock.calls.find(
-      (args) => args[0] === '/fridge' && args[1]?.method === 'PUT',
-    );
-    return call ? JSON.parse(call[1].body) : undefined;
-  }
-
-  async function finishPlan(profile: Record<string, unknown>, fridge: unknown[]) {
-    loginUser();
+  function setProfile(wasteTracking: boolean) {
     mockedFetchProfile.mockResolvedValue({
       id: 1, email: 'test@test.com', country: null, language: 'English',
       measurement_system: 'metric', variability: 'traditional', include_spices: true,
       track_snacks: true, show_pieces: false, need_to_use_enabled: true,
       onboarding_completed: true, is_admin: false, default_day_layout: null,
-      ...profile,
+      waste_tracking_enabled: wasteTracking,
     });
-    routeFetch(fridge);
+  }
 
+  const finishCalls = () =>
+    mockedAuthFetch.mock.calls.filter((args) => args[0] === `/plan/${PLAN_ID}/finish`);
+
+  it("Today's Finish opens the screen, and only the screen finishes", async () => {
+    loginUser();
+    setProfile(false);
+    routeFetch();
     const user = userEvent.setup();
     render(
       <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />,
       { wrapper: createWrapper() },
     );
-    const finishBtn = await screen.findByRole('button', { name: /finish plan/i });
-    await user.click(finishBtn);
-    return user;
-  }
 
-  it('does not prompt when the waste preference is off', async () => {
-    await finishPlan({ waste_tracking_enabled: false }, [EXPIRED, FRESH]);
+    await user.click(await screen.findByRole('button', { name: /finish plan/i }));
+    const dialog = await screen.findByRole('dialog', { name: 'Finish Plan' });
+    expect(within(dialog).getByRole('heading', { name: 'What happens' })).toBeInTheDocument();
+    // Opening it is not finishing: the old menu item finished on the spot.
+    expect(finishCalls()).toEqual([]);
 
-    await waitFor(() => expect(screen.getByText('Finished')).toBeInTheDocument());
-    expect(screen.queryByText(/anything past its date/i)).not.toBeInTheDocument();
-  });
+    await user.click(within(dialog).getByRole('button', { name: 'Finish Plan' }));
 
-  it('does not prompt when nothing is past its date', async () => {
-    await finishPlan({ waste_tracking_enabled: true }, [FRESH]);
-
-    await waitFor(() => expect(screen.getByText('Finished')).toBeInTheDocument());
-    expect(screen.queryByText(/anything past its date/i)).not.toBeInTheDocument();
-  });
-
-  it('lists only the expired items, and finishes the plan regardless', async () => {
-    await finishPlan({ waste_tracking_enabled: true }, [EXPIRED, FRESH]);
-
-    await screen.findByText(/anything past its date/i);
-    const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('Yogurt')).toBeInTheDocument();
-    // The in-date batch must not be dragged into a question about spoilage.
-    expect(within(dialog).queryByText('Rice')).not.toBeInTheDocument();
-    // The finish itself already landed server-side — the prompt is separate.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(finishCalls()).toHaveLength(1);
+    expect(JSON.parse(finishCalls()[0][1].body)).toEqual({ today: todayISO(), past_date: [] });
     expect(screen.getByText('Finished')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^reopen$/i })).toBeInTheDocument();
+    // The client writes neither the fridge nor the waste log of its own:
+    // answers ride on the finish.
+    expect(mockedAuthFetch.mock.calls.some((args) => args[0] === '/fridge' && args[1]?.method === 'PUT')).toBe(false);
+    expect(mockedRecordWaste).not.toHaveBeenCalled();
   });
 
-  it('bins an item: drops it from the fridge PUT and records it as waste', async () => {
-    const user = await finishPlan({ waste_tracking_enabled: true }, [EXPIRED, FRESH]);
-    await screen.findByText(/anything past its date/i);
-
-    await user.click(screen.getByRole('radio', { name: /threw it out/i }));
-    await user.click(screen.getByRole('button', { name: /^save$/i }));
-
-    await waitFor(() => {
-      const sent = fridgePutBody();
-      expect(sent).toBeDefined();
-      expect(sent!.map((i: { id: number }) => i.id)).toEqual([FRESH.id]);
-    });
-
-    await waitFor(() => expect(mockedRecordWaste).toHaveBeenCalledWith([
-      {
-        name: 'Yogurt',
-        quantity_grams: 500,
-        expiration_date: EXPIRED.expiration_date,
-        date_kind: 'best_before',
-        reason: 'thrown_out',
-        source: 'finish_plan',
-      },
-    ]));
-  });
-
-  it('keeps a still-fine item, pushes its date a week, and STILL records it', async () => {
-    const user = await finishPlan({ waste_tracking_enabled: true }, [EXPIRED, FRESH]);
-    await screen.findByText(/anything past its date/i);
-
-    await user.click(screen.getByRole('radio', { name: /keep it/i }));
-    await user.click(screen.getByRole('button', { name: /^save$/i }));
-
-    await waitFor(() => {
-      const sent = fridgePutBody();
-      expect(sent).toBeDefined();
-      // Item survives...
-      expect(sent!.map((i: { id: number }) => i.id)).toEqual([EXPIRED.id, FRESH.id]);
-      // ...with its date moved on a week from TODAY, not from the stale date.
-      expect(sent![0].expiration_date).toBe(addDaysISO(todayISO(), 7));
-      // The kind rides along: it describes the product, which has not changed.
-      expect((sent![0] as { date_kind?: string }).date_kind).toBe('best_before');
-      // The untouched batch is passed through unchanged.
-      expect(sent![1].expiration_date).toBe(FRESH.expiration_date);
-    });
-
-    // still_fine is NOT waste, but it IS recorded — it is the denominator a
-    // binned count has to be read against.
-    await waitFor(() => expect(mockedRecordWaste).toHaveBeenCalledWith([
-      expect.objectContaining({ reason: 'still_fine', source: 'finish_plan' }),
-    ]));
-  });
-
-  it('offers no "keep it" for an item whose date kind came back as use-by', async () => {
-    // The kind travels from GET /fridge to the dialog untouched; the dialog
-    // decides by it (ExpiredReviewDialog.test.tsx covers every kind).
-    await finishPlan({ waste_tracking_enabled: true }, [{ ...EXPIRED, date_kind: 'use_by' }, FRESH]);
-    await screen.findByText(/anything past its date/i);
-    expect(screen.getByRole('checkbox', { name: /threw it out/i })).toBeInTheDocument();
-    expect(screen.queryByRole('radio', { name: /keep it/i })).not.toBeInTheDocument();
-  });
-
-  it('surfaces a failed fridge write instead of closing silently', async () => {
-    // The dialog closes the moment it is answered, so without this the user
-    // who clicked "Threw it out" sees the prompt vanish while nothing happened:
-    // the item is not binned and the date is not pushed. Self-healing (it gets
-    // re-offered next finish) is not the same as visible.
+  it('asks about food past its date only with the waste preference on', async () => {
     loginUser();
-    mockedFetchProfile.mockResolvedValue({
-      id: 1, email: 'test@test.com', country: null, language: 'English',
-      measurement_system: 'metric', variability: 'traditional', include_spices: true,
-      track_snacks: true, show_pieces: false, need_to_use_enabled: true,
-      onboarding_completed: true, is_admin: false, default_day_layout: null,
-      waste_tracking_enabled: true,
-    });
-    mockedAuthFetch.mockImplementation((url: string, opts?: { method?: string }) => {
-      if (url === '/config') return Promise.resolve(okEmpty());
-      if (url === '/fridge' && opts?.method === 'PUT') {
-        return Promise.resolve({ ok: false, status: 500 } as unknown as Response);
-      }
-      if (url === '/fridge') {
-        return Promise.resolve({
-          ok: true, status: 200, json: () => Promise.resolve([EXPIRED, FRESH]),
-        } as unknown as Response);
-      }
-      if (url.endsWith('/finish')) {
-        return Promise.resolve({
-          ok: true, status: 200,
-          json: () => Promise.resolve({
-            status: 'finished', finished_at: new Date().toISOString(), returned_meals: 0,
-          }),
-        } as unknown as Response);
-      }
-      if (url.includes('/meals')) {
-        return Promise.resolve({
-          ok: true, status: 200, json: () => Promise.resolve([]),
-        } as unknown as Response);
-      }
-      return Promise.resolve(okEmpty());
-    });
-
+    setProfile(true);
+    routeFetch();
     const user = userEvent.setup();
     render(
       <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />,
       { wrapper: createWrapper() },
     );
     await user.click(await screen.findByRole('button', { name: /finish plan/i }));
-    await screen.findByText(/anything past its date/i);
-    await user.click(screen.getByRole('radio', { name: /threw it out/i }));
-    await user.click(screen.getByRole('button', { name: /^save$/i }));
+    const dialog = await screen.findByRole('dialog', { name: 'Finish Plan' });
+    expect(await within(dialog).findByText('Yogurt')).toBeInTheDocument();
 
-    await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent(/could not update your fridge/i),
-    );
+    await user.click(within(dialog).getByRole('button', { name: /^Keep/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Finish Plan' }));
+
+    await waitFor(() => expect(finishCalls()).toHaveLength(1));
+    expect(JSON.parse(finishCalls()[0][1].body)).toEqual({
+      today: todayISO(),
+      fridge_version: '1:5',
+      past_date: [{
+        name: 'Yogurt', expiration_date: EXPIRED.expiration_date, quantity_grams: EXPIRED.quantity_grams,
+        date_kind: EXPIRED.date_kind, choice: 'still_fine',
+      }],
+    });
   });
 
-  it('a refused fridge write says where to go, and carries the token of the list it read', async () => {
-    // 409 fridge_changed (household PR 4b). The dialog that made the change has
-    // closed, so the server's "make your change again" has nowhere to point.
+  it('does not ask with the waste preference off', async () => {
     loginUser();
-    mockedFetchProfile.mockResolvedValue({
-      id: 1, email: 'test@test.com', country: null, language: 'English',
-      measurement_system: 'metric', variability: 'traditional', include_spices: true,
-      track_snacks: true, show_pieces: false, need_to_use_enabled: true,
-      onboarding_completed: true, is_admin: false, default_day_layout: null,
-      waste_tracking_enabled: true,
-    });
-    routeFetch([EXPIRED, FRESH]);
-    const served = mockedAuthFetch.getMockImplementation() as (url: string, opts?: unknown) => Promise<Response>;
-    mockedAuthFetch.mockImplementation((url: string, opts?: { method?: string }) => {
-      if (url !== '/fridge') return served(url, opts);
-      if (opts?.method === 'PUT') {
-        return Promise.resolve({
-          ok: false, status: 409,
-          json: () => Promise.resolve({ detail: 'Please make your change again.' }),
-        } as unknown as Response);
-      }
-      return Promise.resolve({
-        ok: true, status: 200,
-        headers: new Headers({ 'X-Fridge-Version': '1:3' }),
-        json: () => Promise.resolve([EXPIRED, FRESH]),
-      } as unknown as Response);
-    });
-
+    setProfile(false);
+    routeFetch();
     const user = userEvent.setup();
     render(
       <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />,
       { wrapper: createWrapper() },
     );
     await user.click(await screen.findByRole('button', { name: /finish plan/i }));
-    await screen.findByText(/anything past its date/i);
-    await user.click(screen.getByRole('radio', { name: /threw it out/i }));
-    await user.click(screen.getByRole('button', { name: /^save$/i }));
-
-    await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent(/changed in the meantime.*in the Fridge panel/i),
-    );
-    expect(screen.getByRole('alert')).not.toHaveTextContent(/make your change again/i);
-    const put = mockedAuthFetch.mock.calls.find((c) => c[0] === '/fridge' && c[1]?.method === 'PUT');
-    expect(put?.[1].headers).toEqual({ 'X-Fridge-Version': '1:3' });
-    // Nothing changed, and the alert sends them to a panel that asks again.
-    expect(mockedRecordWaste).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole('dialog', { name: 'Finish Plan' });
+    await within(dialog).findByText(/for 1 uncooked meal goes back/);
+    expect(within(dialog).queryByText('Yogurt')).not.toBeInTheDocument();
   });
 
-  it('a reload that renumbers the rows under the dialog gets the save refused, not silently ignored', async () => {
-    // Every write gives every row a new id, so the answers' ids mean nothing
-    // against a later list: matched there they find no row, and the unchanged
-    // list would be accepted with its current token.
+  it('a finish made elsewhere (the plan list, Start fresh) finishes the open plan too', async () => {
+    // Every screen stays mounted, so the plan list can finish the plan Today
+    // shows. Without this Today kept offering Cook and Edit on a finished
+    // plan, each a 409.
     loginUser();
-    mockedFetchProfile.mockResolvedValue({
-      id: 1, email: 'test@test.com', country: null, language: 'English',
-      measurement_system: 'metric', variability: 'traditional', include_spices: true,
-      track_snacks: true, show_pieces: false, need_to_use_enabled: true,
-      onboarding_completed: true, is_admin: false, default_day_layout: null,
-      waste_tracking_enabled: true,
-    });
-    routeFetch([]);
-    const served = mockedAuthFetch.getMockImplementation() as (url: string, opts?: unknown) => Promise<Response>;
-    const server = { items: [EXPIRED, FRESH] as { id: number }[], version: 3 };
-    const puts: string[] = [];
-    mockedAuthFetch.mockImplementation(
-      (url: string, opts?: { method?: string; headers?: Record<string, string> }) => {
-        if (url !== '/fridge') return served(url, opts);
-        if (opts?.method === 'PUT') {
-          const sent = opts.headers?.['X-Fridge-Version'] ?? '';
-          puts.push(sent);
-          return Promise.resolve({
-            ok: false, status: 409, json: () => Promise.resolve({ detail: 'refused' }),
-          } as unknown as Response);
-        }
-        return Promise.resolve({
-          ok: true, status: 200,
-          headers: new Headers({ 'X-Fridge-Version': `1:${server.version}` }),
-          json: () => Promise.resolve(server.items),
-        } as unknown as Response);
-      },
-    );
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-    });
-
+    setProfile(false);
+    routeFetch();
+    function Elsewhere() {
+      const finish = useFinishPlan();
+      return (
+        <button type="button" onClick={() => finish.mutate({ planId: PLAN_ID })}>
+          finish elsewhere
+        </button>
+      );
+    }
     const user = userEvent.setup();
     render(
-      <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />,
-      {
-        wrapper: ({ children }: { children: ReactNode }) => (
-          <QueryClientProvider client={queryClient}>
-            <AuthProvider>{children}</AuthProvider>
-          </QueryClientProvider>
-        ),
-      },
+      <>
+        <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />
+        <Elsewhere />
+      </>,
+      { wrapper: createWrapper() },
     );
-    await user.click(await screen.findByRole('button', { name: /finish plan/i }));
-    await screen.findByText(/anything past its date/i);
+    await screen.findByRole('button', { name: /finish plan/i });
+    expect(screen.queryByText('Finished')).not.toBeInTheDocument();
 
-    server.items = server.items.map((item) => ({ ...item, id: item.id + 100 }));
-    server.version = 4;
-    await act(async () => {
-      await queryClient.invalidateQueries({ queryKey: ['fridge'] });
-      await new Promise((r) => setTimeout(r, 20));
-    });
+    await user.click(screen.getByRole('button', { name: 'finish elsewhere' }));
 
-    await user.click(screen.getByRole('radio', { name: /threw it out/i }));
-    await user.click(screen.getByRole('button', { name: /^save$/i }));
-
-    await waitFor(() => expect(puts).toEqual(['1:3']));
-    await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent(/changed in the meantime/i),
-    );
-    expect(mockedRecordWaste).not.toHaveBeenCalled();
-  });
-
-  it('writes nothing at all when the prompt is skipped', async () => {
-    const user = await finishPlan({ waste_tracking_enabled: true }, [EXPIRED, FRESH]);
-    await screen.findByText(/anything past its date/i);
-
-    await user.click(screen.getByRole('radio', { name: /threw it out/i }));
-    await user.click(screen.getByRole('button', { name: /^skip$/i }));
-
-    await waitFor(() =>
-      expect(screen.queryByText(/anything past its date/i)).not.toBeInTheDocument(),
-    );
-    expect(mockedRecordWaste).not.toHaveBeenCalled();
-    expect(fridgePutBody()).toBeUndefined();
-  });
-
-  it('confirming with nothing answered touches neither the fridge nor the waste log', async () => {
-    const user = await finishPlan({ waste_tracking_enabled: true }, [EXPIRED, FRESH]);
-    await screen.findByText(/anything past its date/i);
-
-    await user.click(screen.getByRole('button', { name: /^save$/i }));
-
-    await waitFor(() =>
-      expect(screen.queryByText(/anything past its date/i)).not.toBeInTheDocument(),
-    );
-    expect(mockedRecordWaste).not.toHaveBeenCalled();
-    expect(fridgePutBody()).toBeUndefined();
+    expect(await screen.findByText('Finished')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^reopen$/i })).toBeInTheDocument();
   });
 });
 
