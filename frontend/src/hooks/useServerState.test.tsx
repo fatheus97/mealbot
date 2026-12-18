@@ -418,6 +418,22 @@ describe('useUpdateMeal', () => {
   });
 });
 
+describe('useUncookMeal', () => {
+  it('refetches the fridge, since an uncooked meal gives back what it holds beyond its recipe', async () => {
+    // uncook goes through authFetch itself, which consumes this answer.
+    mockedAuthFetch.mockResolvedValueOnce({ ok: true, status: 200, json: () => Promise.resolve({}) });
+    const { wrapper, queryClient } = createWrapper();
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+
+    const { result } = renderHook(() => useUncookMeal(), { wrapper });
+    result.current.mutate({ planId: 3, mealEntryId: 4 });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(mockedAuthFetch).toHaveBeenCalledWith('/plan/3/meals/4/uncook', { method: 'POST' });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['fridge'] });
+  });
+});
+
 describe('useHousehold', () => {
   it('refreshes like the other shared queries: a partner changes their profile from their own phone', async () => {
     vi.mocked(fetchHousehold).mockResolvedValueOnce({ members: [], invites: [], max_members: 6, max_live_invites: 3 });

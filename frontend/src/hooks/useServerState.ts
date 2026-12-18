@@ -752,6 +752,9 @@ export function useUncookMeal() {
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['mealEntries', variables.planId] });
       refreshShopping(queryClient);
+      // An uncooked meal gives back what it holds beyond its recipe (an edit
+      // made while it was cooked).
+      queryClient.invalidateQueries({ queryKey: ['fridge'] });
     },
   });
 }
