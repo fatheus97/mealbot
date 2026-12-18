@@ -30,6 +30,7 @@ export interface SessionProfile {
   cancel_at_period_end?: boolean;
   is_subscribed?: boolean;
   is_comped?: boolean;
+  has_stripe_customer?: boolean;
   email_verified?: boolean;
   terms_update?: { version: string; summary: Record<string, string> } | null;
 }
@@ -47,6 +48,7 @@ export const SESSION_HINT_KEYS = [
   "mealbot_cancel_at_period_end",
   "mealbot_is_subscribed",
   "mealbot_is_comped",
+  "mealbot_has_stripe_customer",
   "mealbot_email_verified",
   "mealbot_terms_update",
 ] as const;
@@ -80,6 +82,7 @@ export function storeSessionHints(profile: SessionProfile, demoFlag: boolean): v
   setOrRemove("mealbot_cancel_at_period_end", profile.cancel_at_period_end ? "true" : null);
   setOrRemove("mealbot_is_subscribed", profile.is_subscribed ? "true" : null);
   setOrRemove("mealbot_is_comped", profile.is_comped ? "true" : null);
+  setOrRemove("mealbot_has_stripe_customer", profile.has_stripe_customer ? "true" : null);
   setOrRemove("mealbot_is_demo", demoFlag ? "true" : null);
   setOrRemove("mealbot_is_admin", profile.is_admin ? "true" : null);
   setOrRemove("mealbot_onboarding", profile.onboarding_completed ? "true" : null);

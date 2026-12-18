@@ -12,7 +12,8 @@ import { parseISODateLocal, toISODate } from "../../utils/planDates";
  * lives here and nowhere else.
  */
 
-export type Variant = "trialing" | "active" | "past_due" | "subscribe" | "trialRefused";
+/** "comped": free access, but a subscription of theirs still bills. */
+export type Variant = "trialing" | "active" | "past_due" | "subscribe" | "trialRefused" | "comped";
 
 /** The profile's billing fields, as AuthContext mirrors them. */
 export interface BillingFields {
@@ -22,11 +23,18 @@ export interface BillingFields {
   subscriptionStatus: string;
   isSubscribed: boolean;
   cancelAtPeriodEnd: boolean;
+  hasStripeCustomer: boolean;
 }
+
+/** Statuses Stripe still charges on: a renewal, a trial's first payment, or
+ *  the retries of a failed card. */
+const BILLING_STATUSES = new Set(["trialing", "active", "past_due"]);
 
 /** Why an account gets no subscription action (subscriptionView returned
  *  null). The Settings section and its summary row both read this, so the
- *  two cannot disagree on which sentence an account sees. */
+ *  two cannot disagree on which sentence an account sees. A comped account
+ *  only gets here with nothing left to charge (see subscriptionView), so its
+ *  "nothing to pay" holds. */
 export type NoAction = "demo" | "comped" | "notNeeded";
 export function noAction(f: Pick<BillingFields, "isDemo" | "isComped">): NoAction {
   return f.isDemo ? "demo" : f.isComped ? "comped" : "notNeeded";
@@ -59,6 +67,7 @@ const TONE: Record<Variant, SubscriptionView["tone"]> = {
   past_due: "warn",
   subscribe: "plain",
   trialRefused: "warn",
+  comped: "warn",
 };
 
 /**
@@ -67,10 +76,31 @@ const TONE: Record<Variant, SubscriptionView["tone"]> = {
  * "none" is billing-off or an admin bypass. `hasDate`: the period end is known.
  */
 export function subscriptionView(f: BillingFields, hasDate: boolean): SubscriptionView | null {
-  // Subscription billing UI is noise for demo and comped accounts, and can be
-  // misleading: a comped user with a stray past_due sub would otherwise see a
-  // false "update your card" warning.
-  if (f.isDemo || f.isComped) return null;
+  // Subscription billing UI is noise for demo accounts.
+  if (f.isDemo) return null;
+  if (f.isComped) {
+    // Free access does not stop Stripe: a subscription that still bills keeps
+    // charging, and the Portal is the only way to cancel it, so that one state
+    // gets a button. It is not the paying user's past_due "update your card"
+    // warning (false here, access is free): one sentence for every billing
+    // status. Anything else stays hidden: already canceling (nothing more to
+    // charge), a refused trial (canceled server-side), or a status with no
+    // Stripe customer behind it, which nothing can charge and the Portal
+    // would refuse.
+    const billed =
+      f.hasStripeCustomer && !f.trialRefused && !f.cancelAtPeriodEnd && BILLING_STATUSES.has(f.subscriptionStatus);
+    return billed
+      ? {
+          variant: "comped",
+          canceling: false,
+          messageKey: "billing.banner.compedBilled",
+          action: "portal",
+          labelKey: "billing.banner.manage",
+          primary: true,
+          tone: TONE.comped,
+        }
+      : null;
+  }
 
   let variant: Variant | null = null;
   // First, whatever the status says: the server only sets it while the refused
@@ -170,6 +200,8 @@ export function useSubscriptionSummary(plan: BillingPlan | null | undefined): st
       return t("settings.subscription.summary.trialRefused");
     case "past_due":
       return t("settings.subscription.summary.pastDue");
+    case "comped":
+      return t("settings.subscription.summary.compedBilled");
     case "trialing": {
       // Calendar days: a trial ending tomorrow has 1 day left, one ending
       // today (or already past, on a stale profile) just says "Free trial".

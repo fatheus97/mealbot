@@ -844,6 +844,21 @@ def test_user_to_read_exposes_is_comped(monkeypatch: pytest.MonkeyPatch) -> None
     assert read.is_comped is True
 
 
+@pytest.mark.parametrize(
+    ("customer_id", "expected"),
+    [(None, False), ("", False), ("cus_123", True)],
+)
+def test_user_to_read_exposes_has_stripe_customer(customer_id: str | None, expected: bool) -> None:
+    """A comped account still billed by Stripe gets a Portal button only when
+    the Portal can open: the same truthiness test POST /billing/portal applies."""
+    from app.models.user_schemas import user_to_read
+
+    u = _user(is_comped=True, subscription_status="active")
+    u.id = 3
+    u.stripe_customer_id = customer_id
+    assert user_to_read(u).has_stripe_customer is expected
+
+
 def test_user_to_read_exposes_subscription_plan(monkeypatch: pytest.MonkeyPatch) -> None:
     """Settings' state line names the plan by the same is_annual() the
     monthly-only feedback credit uses, a retired annual Price included."""

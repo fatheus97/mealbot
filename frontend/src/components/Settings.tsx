@@ -306,7 +306,8 @@ export function Settings() {
     },
     {
       // The banner's state and button (subscriptionView.ts). Shown to demo
-      // and comped accounts too, which read their state with no button.
+      // and comped accounts too, which read their state with no button
+      // (unless Stripe still bills a comped one: then the Portal, to cancel).
       key: "subscription",
       group: "account",
       shown: true,

@@ -66,6 +66,16 @@ describe("sessionHints", () => {
     expect(localStorage.getItem("mealbot_user_id")).toBe("2");
   });
 
+  it("hints a Stripe customer, so a comped account's billing banner paints at once", () => {
+    storeSessionHints({ ...FULL, has_stripe_customer: true }, false);
+    expect(localStorage.getItem("mealbot_has_stripe_customer")).toBe("true");
+    storeSessionHints({ ...FULL, has_stripe_customer: false }, false);
+    expect(localStorage.getItem("mealbot_has_stripe_customer")).toBeNull();
+    storeSessionHints({ ...FULL, has_stripe_customer: true }, false);
+    clearSessionHints();
+    expect(localStorage.getItem("mealbot_has_stripe_customer")).toBeNull();
+  });
+
   it("round-trips a due terms notice and drops it once none is due", () => {
     const update = { version: "2026-11-01", summary: { en: "E", cs: "C" } };
     storeSessionHints({ ...FULL, terms_update: update }, false);

@@ -290,6 +290,32 @@ describe('AuthContext admin flag', () => {
   });
 });
 
+describe('AuthContext Stripe customer flag', () => {
+  it('seeds hasStripeCustomer from its hint and reconciles it with the server', async () => {
+    localStorage.setItem('mealbot_user_id', '5');
+    localStorage.setItem('mealbot_user_email', 'x@y.com');
+    localStorage.setItem('mealbot_has_stripe_customer', 'true');
+    (globalThis.fetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) =>
+      Promise.resolve(
+        url.includes('/users')
+          ? ({
+              ok: true,
+              status: 200,
+              json: () => Promise.resolve({ id: 5, email: 'x@y.com', is_comped: true, has_stripe_customer: false }),
+            } as unknown as Response)
+          : okEmpty(),
+      ),
+    );
+
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    expect(result.current.hasStripeCustomer).toBe(true); // first paint, from the hint
+
+    // The server says otherwise: the state and the stale hint both follow it.
+    await waitFor(() => expect(result.current.hasStripeCustomer).toBe(false));
+    expect(localStorage.getItem('mealbot_has_stripe_customer')).toBeNull();
+  });
+});
+
 describe('AuthContext misc', () => {
   it('granting health consent refreshes the household, which shows a profile only with consent', async () => {
     const profile = { id: 7, email: 'user@test.com', is_demo: false, health_consent_at: '2026-11-08T08:00:00Z' };
