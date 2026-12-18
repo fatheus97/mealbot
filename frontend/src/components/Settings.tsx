@@ -2,11 +2,11 @@ import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "re
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { useHousehold, useStaples, useUpdateUserProfile, useUserProfile } from "../hooks/useServerState";
+import { useHousehold, useStaples, useUpdateUserProfile, useUserProfile, useWhitelist } from "../hooks/useServerState";
 import { downloadMyData } from "../api";
 import { buildContext } from "../feedback/context";
 import { useI18n, type TranslationKey } from "../i18n";
-import { formatDate } from "../i18n/localeFormat";
+import { formatDate, languageAfterIn, localizedName } from "../i18n/localeFormat";
 import { Trans } from "../i18n/Trans";
 import {
   cameFrom,
@@ -40,6 +40,8 @@ interface Section {
   key: SettingsSection;
   group: Group;
   title: string;
+  /** The desktop pane's heading, where the board words it apart from the nav. */
+  heading?: string;
   /** Its state in one line, under its row in the phone index. */
   summary: string;
   description?: ReactNode;
@@ -52,10 +54,10 @@ const GROUPS: [Group, TranslationKey][] = [
   ["app", "settings.group.app"],
 ];
 
-const UNIT_LABELS: Record<MeasurementSystem, TranslationKey> = {
-  metric: "prefs.unitsMetric",
-  imperial: "prefs.unitsImperial",
-  none: "prefs.unitsNone",
+const UNIT_SUMMARIES: Record<MeasurementSystem, TranslationKey> = {
+  metric: "settings.summary.unitsMetric",
+  imperial: "settings.summary.unitsImperial",
+  none: "settings.summary.unitsNone",
 };
 
 // The mutation scopes of the saves made here: preferences, pantry staples, the
@@ -119,6 +121,9 @@ export function Settings() {
   const { data: profile, isLoading } = useUserProfile(userId);
   const { data: staples } = useStaples(userId);
   const { data: household } = useHousehold(userId, householdShown);
+  // To name the stored country and language in the UI language.
+  const { data: countries } = useWhitelist("/countries");
+  const { data: languages } = useWhitelist("/languages");
   const mutation = useUpdateUserProfile();
   const queryClient = useQueryClient();
   const [leaving, setLeaving] = useState(false);
@@ -196,8 +201,18 @@ export function Settings() {
       group: "cooking",
       shown: true,
       title: t("settings.section.preferences"),
+      // The stored values are English names ("Czech"): the summary names them
+      // in the UI language ("Česko, recepty v češtině, metrické jednotky").
       summary: initial
-        ? [initial.country, initial.language, t(UNIT_LABELS[initial.measurement_system])].filter(Boolean).join(", ")
+        ? [
+            initial.country && localizedName(countries, initial.country, "region", locale),
+            t("settings.summary.recipesIn", {
+              language: languageAfterIn(localizedName(languages, initial.language, "language", locale), locale),
+            }),
+            t(UNIT_SUMMARIES[initial.measurement_system]),
+          ]
+            .filter(Boolean)
+            .join(", ")
         : "",
       description: t("settings.preferencesText"),
       body: (
@@ -228,7 +243,8 @@ export function Settings() {
       key: "pantry",
       group: "cooking",
       shown: true,
-      title: t("staples.title"),
+      title: t("settings.section.pantry"),
+      heading: t("staples.title"),
       summary: staples ? tn("settings.summary.pantry", staples.length) : "",
       body: <PantryStaples />,
     },
@@ -264,7 +280,7 @@ export function Settings() {
       group: "account",
       shown: !isDemo,
       title: t("settings.section.account"),
-      summary: email ?? "",
+      summary: email ? t("settings.summary.account", { email }) : "",
       body: (
         <div className={styles.stack}>
           <h3 className={ui.eyebrow}>{t("settings.emailAddress")}</h3>
@@ -538,7 +554,7 @@ export function Settings() {
             <div className={isMobile ? styles.sheet : styles.pane}>
               {!isMobile && (
                 <h2 id={`${titleId}-${section.key}`} tabIndex={-1} className={styles.paneTitle}>
-                  {section.title}
+                  {section.heading ?? section.title}
                 </h2>
               )}
               {section.description && <p className={styles.paneText}>{section.description}</p>}

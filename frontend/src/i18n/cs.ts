@@ -257,11 +257,12 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.section.account": "Účet",
   "settings.section.feedback": "Zpětná vazba",
   "settings.section.language": "Jazyk aplikace",
+  "settings.section.pantry": "Spíž",
   "settings.preferencesText": "Podle nich Mealbot vytváří jídla a ukazuje lednici a nákup.",
-  "settings.summary.pantry_one": "{count} položka",
-  "settings.summary.pantry_few": "{count} položky",
-  "settings.summary.pantry_many": "{count} položky",
-  "settings.summary.pantry_other": "{count} položek",
+  "settings.summary.pantry_one": "{count} položka, nikdy na nákupním seznamu",
+  "settings.summary.pantry_few": "{count} položky, nikdy na nákupním seznamu",
+  "settings.summary.pantry_many": "{count} položky, nikdy na nákupním seznamu",
+  "settings.summary.pantry_other": "{count} položek, nikdy na nákupním seznamu",
   "settings.summary.household_one": "{count} člen",
   "settings.summary.household_few": "{count} členové",
   "settings.summary.household_many": "{count} člena",
@@ -271,6 +272,12 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.summary.healthNone": "Souhlas neudělen",
   "settings.summary.healthRenew": "Souhlas je třeba obnovit",
   "settings.summary.data": "Stáhnout data, smazat účet",
+  "settings.summary.account": "{email}, heslo",
+  // {language} v 6. pádě (languageAfterIn): „recepty v češtině“.
+  "settings.summary.recipesIn": "recepty v\u00a0{language}",
+  "settings.summary.unitsMetric": "metrické jednotky",
+  "settings.summary.unitsImperial": "imperiální jednotky",
+  "settings.summary.unitsNone": "jednotky podle jazyka",
   "settings.summary.feedback": "Sleva 1 € za přijaté hlášení, až 3 € měsíčně",
   "staples.remove": "Odebrat {name}",
   "staples.loadFailed": "Zásoby spíže se nepodařilo načíst: {message}",
@@ -407,7 +414,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   "prefs.includeSpices": "Zahrnout koření do nákupního seznamu",
   "prefs.includeSpicesHint":
-    "Jen dochucovadla (sůl, pepř, bylinky). Když je volba vypnutá, nebudou se objevovat v zásobách ani v nákupním seznamu (v postupu zůstávají). Na potraviny, které máte doma vždy — olej, mouku, rýži — použijte Zásoby spíže níže.",
+    "Jen dochucovadla (sůl, pepř, bylinky). Když je volba vypnutá, nebudou se objevovat v zásobách ani v nákupním seznamu (v postupu zůstávají). Na potraviny, které máte doma vždy — olej, mouku, rýži — použijte oddíl Spíž.",
   "prefs.showPieces": "Zobrazovat kusy místo gramů",
   "prefs.showPiecesHint":
     "U věcí, které kupujete celé — „2 vejce“ místo „120 g“. Jen tam, kde množství odpovídá celým kusům; jinde zůstávají gramy a přesná gramáž je vždy v popisku.",
@@ -433,7 +440,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // ─── Pantry staples ───────────────────────────────────────────────────────
   "staples.title": "Zásoby spíže",
   "staples.hint":
-    "Potraviny, které máte doma vždy — olej, mouku, rýži, cukr — vynecháme z generovaných nákupních seznamů, ať je nekupujete znovu. Dochucovadla (sůl, pepř, bylinky) řeší nastavení {includeSpices} výše.",
+    "Potraviny, které máte doma vždy — olej, mouku, rýži, cukr — vynecháme z generovaných nákupních seznamů, ať je nekupujete znovu. Dochucovadla (sůl, pepř, bylinky) řeší nastavení {includeSpices} v\u00a0Předvolbách.",
   "staples.hintIncludeSpices": "Zahrnout koření",
   "staples.matchHintLabel": "Jak se zásoby spíže porovnávají",
   "staples.matchHint":

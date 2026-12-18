@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { MeasurementSystem, Variability } from "../types";
 import type { MealType } from "../constants/mealTypes";
-import { authFetch } from "../api.ts";
+import { useWhitelist, type WhitelistEntry } from "../hooks/useServerState";
 import { DayLayoutEditor } from "./DayLayoutEditor";
 import { useI18n, type TranslationKey } from "../i18n";
+import { namer, type NameType } from "../i18n/localeFormat";
+import type { Locale } from "../store/useLocaleStore";
 import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
 import styles from "./Settings.module.css";
@@ -36,57 +38,15 @@ interface PreferencesFormProps {
   statusAt?: PreferenceField | null;
 }
 
-/** A whitelist entry: `name` is the canonical English value PATCH stores and
- *  the prompt reads; `code` (ISO 3166-1 / 639-1) only names it for the reader. */
-interface WhitelistEntry {
-  code: string;
-  name: string;
-}
-
-// Fetch a canonical whitelist from the backend. Returns [entries, loaded]:
-// `loaded` stays false on network failure so the form falls back to
-// server-side validation instead of locking the user out.
-function useWhitelist(path: string): [WhitelistEntry[], boolean] {
-  const [list, setList] = useState<WhitelistEntry[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  useEffect(() => {
-    Promise.resolve(authFetch(path))
-      .then((r) => (r?.ok ? r.json() : null))
-      .then((data: { entries?: unknown } | null) => {
-        if (Array.isArray(data?.entries)) {
-          setList(data.entries as WhitelistEntry[]);
-          setLoaded(true);
-        }
-      })
-      .catch(() => { /* keep loaded=false → skip client-side gate */ });
-  }, [path]);
-  return [list, loaded];
-}
-
 interface Option {
   value: string;
   label: string;
 }
 
-/**
- * The entries as options named in the UI language ("Česko", "čeština"),
- * sorted the way that language sorts. The value stays the English name.
- * Intl names nothing it has no data for, and throws on a malformed code: both
- * fall back to the English name rather than an empty row.
- */
-function localizedOptions(
-  entries: WhitelistEntry[],
-  type: "region" | "language",
-  locale: string,
-): Option[] {
-  const names = new Intl.DisplayNames([locale], { type, fallback: "none" });
-  const label = ({ code, name }: WhitelistEntry): string => {
-    try {
-      return names.of(code) ?? name;
-    } catch {
-      return name;
-    }
-  };
+/** The entries as options named in the UI language, sorted the way that
+ *  language sorts. The value stays the English name. */
+function localizedOptions(entries: WhitelistEntry[], type: NameType, locale: Locale): Option[] {
+  const label = namer(type, locale);
   const collator = new Intl.Collator(locale);
   return entries
     .map((entry) => ({ value: entry.name, label: label(entry) }))
@@ -142,6 +102,9 @@ function changeOf<K extends PreferenceField>(field: K, value: PreferencesFormVal
   return change;
 }
 
+// One empty list, so the memos below see the same one until a list loads.
+const NONE: WhitelistEntry[] = [];
+
 type SwitchField =
   | "include_spices"
   | "show_pieces"
@@ -164,8 +127,10 @@ export function PreferencesForm({
     onChange(change, next);
   };
 
-  const [countries, countriesLoaded] = useWhitelist("/countries");
-  const [languages, languagesLoaded] = useWhitelist("/languages");
+  // Not loaded (or failed): no client-side check, the server's validation is
+  // all there is, so a failed list never locks the user out.
+  const { data: countries = NONE, isSuccess: countriesLoaded } = useWhitelist("/countries");
+  const { data: languages = NONE, isSuccess: languagesLoaded } = useWhitelist("/languages");
 
   const countryOptions = useMemo(
     () => localizedOptions(countries, "region", locale),

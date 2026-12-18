@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactElement, ReactNode } from 'react';
 import { PreferencesForm } from './PreferencesForm';
 import type { PreferencesFormValues } from './PreferencesForm';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
@@ -56,6 +58,16 @@ function mockWhitelists(countries: Entry[] = COUNTRIES, languages: Entry[] = LAN
     }
     return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
   });
+}
+
+// A cache of its own per test: the app keeps the lists for the session, and a
+// test's whitelist must not reach the next one.
+function render(ui: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return rtlRender(ui, { wrapper });
 }
 
 // Named by their label, in either UI language.
@@ -209,6 +221,20 @@ describe('PreferencesForm', () => {
     expect(countrySelect()).toHaveValue('');
     // Language is required: no blank choice.
     expect(optionLabels(languageSelect())).toEqual(['Czech', 'English', 'Spanish']);
+  });
+
+  // The pantry is a Settings section of its own, not a place further down
+  // this form: the hint names it as the nav does.
+  it.each([
+    ['en', /use the Pantry section\.$/, /below/i],
+    ['cs', /použijte oddíl Spíž\.$/, /níže/i],
+  ] as const)('points the spices hint at the pantry section by name (%s)', (locale, names, place) => {
+    useLocaleStore.setState({ locale, explicit: true });
+    render(<PreferencesForm initialValues={defaultValues} onChange={vi.fn()} />);
+
+    const hint = screen.getByText(/(sůl, pepř, bylinky|salt, pepper, herbs)/);
+    expect(hint).toHaveTextContent(names);
+    expect(hint).not.toHaveTextContent(place);
   });
 
   it('names options in Czech for a Czech UI and still sends the English value', async () => {

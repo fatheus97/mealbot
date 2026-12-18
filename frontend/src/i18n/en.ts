@@ -303,9 +303,12 @@ export const en = {
   "settings.section.account": "Account",
   "settings.section.feedback": "Feedback",
   "settings.section.language": "App language",
+  // The nav and the phone row; the pane itself is headed staples.title.
+  "settings.section.pantry": "Pantry",
   "settings.preferencesText": "Mealbot uses these to make your meals and to show the fridge and the shopping list.",
-  "settings.summary.pantry_one": "{count} item",
-  "settings.summary.pantry_other": "{count} items",
+  // True at generation: staples are left off every new shopping list.
+  "settings.summary.pantry_one": "{count} item, never on the shopping list",
+  "settings.summary.pantry_other": "{count} items, never on the shopping list",
   "settings.summary.household_one": "{count} member",
   "settings.summary.household_other": "{count} members",
   "settings.summary.healthOn": "Consent given {date}",
@@ -314,6 +317,13 @@ export const en = {
   "settings.summary.healthRenew": "Consent needs renewing",
   "settings.summary.data": "Download your data, delete your account",
   "settings.summary.feedback": "€1 off for each accepted report, up to €3 a month",
+  "settings.summary.account": "{email}, password",
+  // Preferences in one line: "Germany, recipes in English, metric units".
+  // {language} is the recipe language as Intl names it in the UI language.
+  "settings.summary.recipesIn": "recipes in {language}",
+  "settings.summary.unitsMetric": "metric units",
+  "settings.summary.unitsImperial": "imperial units",
+  "settings.summary.unitsNone": "units to match the language",
   "staples.remove": "Remove {name}",
   "staples.loadFailed": "Couldn't load your staples: {message}",
   "prefs.groupRecipes": "Recipes",
@@ -450,7 +460,7 @@ export const en = {
 
   "prefs.includeSpices": "Include spices in shopping list",
   "prefs.includeSpicesHint":
-    "Seasonings only (salt, pepper, herbs). If off, they won't appear in stock/shopping lists (still in recipe steps). For groceries you always keep — oil, flour, rice — use Pantry staples below.",
+    "Seasonings only (salt, pepper, herbs). If off, they won't appear in stock/shopping lists (still in recipe steps). For groceries you always keep — oil, flour, rice — use the Pantry section.",
   "prefs.showPieces": "Show pieces instead of grams",
   "prefs.showPiecesHint":
     "For things you buy whole — \"2 eggs\" rather than \"120g\". Only where the amount matches whole pieces; everything else stays in grams, and the exact grams are always in the tooltip.",
@@ -479,7 +489,7 @@ export const en = {
   // ─── Pantry staples ───────────────────────────────────────────────────────
   "staples.title": "Pantry staples",
   "staples.hint":
-    "Groceries you always keep in — oil, flour, rice, sugar — left off your generated shopping lists so you don't re-buy them. Seasonings (salt, pepper, herbs) are handled by the {includeSpices} setting above.",
+    "Groceries you always keep in — oil, flour, rice, sugar — left off your generated shopping lists so you don't re-buy them. Seasonings (salt, pepper, herbs) are handled by the {includeSpices} setting in Preferences.",
   // The setting is referred to by its short name here, not its full label —
   // a quoted control name inside a sentence, scoped to this sentence.
   "staples.hintIncludeSpices": "Include spices",
