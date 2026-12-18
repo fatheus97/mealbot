@@ -1210,11 +1210,16 @@ class CalendarDay(BaseModel):
     meals: list[CalendarMeal]  # meals on this day, in slot order (may be empty)
 
 
+# "draft" = not confirmed yet (confirmed_at NULL); the rest derive from the
+# meal entries confirm creates (plan_service.derive_plan_status).
+PlanStatus = Literal["draft", "planned", "active", "cooked", "finished"]
+
+
 class CalendarPlanEntry(BaseModel):
     """A scheduled plan expanded across its real-world dates for the calendar."""
     plan_id: int
     start_date: date
-    status: Literal["planned", "active", "cooked", "finished"]
+    status: PlanStatus
     days: list[CalendarDay]
 
 
@@ -1494,7 +1499,8 @@ class MealPlanSummary(BaseModel):
     # Real-world date of Day 1 (None = unscheduled). Powers date labels on the
     # catalog cards and the calendar view's plan placement.
     start_date: date | None = None
-    status: Literal["planned", "active", "cooked", "finished"]
+    status: PlanStatus
+    # Meal entries exist from confirm on, so a draft reads 0 here.
     total_meals: int
     cooked_meals: int
     finished_at: datetime | None = None

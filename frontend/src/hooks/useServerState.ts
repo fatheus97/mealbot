@@ -418,10 +418,8 @@ export function useReschedulePlan() {
 // so this returns immediately and costs nothing — but it DOES create a plan, so
 // the catalog and calendar both have to re-fetch, same as a reschedule.
 //
-// The copy comes back UNCONFIRMED, which means it will not appear in the plan
-// catalog (that list is confirmed-only) until the user confirms it. The caller
-// is responsible for saying so; a silent success on a screen where nothing
-// visibly changes reads as a no-op.
+// The copy comes back UNCONFIRMED: a draft, which the catalog lists and the
+// calendar shows (when dated) among your own drafts.
 /** A plan action the server refused for a reason the user can act on (a 403
  *  gate, such as missing consent for diet data, a 409, such as a plan whose
  *  diet data was removed, or a 422 that explains itself, such as too many
@@ -430,6 +428,7 @@ export function useReschedulePlan() {
 export class PlanActionRefusedError extends Error {}
 
 export function useRepeatPlan() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({
       planId,
@@ -457,13 +456,11 @@ export function useRepeatPlan() {
       if (!res.ok) throw new Error(`Repeat failed: ${res.status}`);
       return res.json();
     },
-    // No invalidation, deliberately. Both `planList` and `planCalendar` filter
-    // `confirmed_at IS NOT NULL` server-side (plan.py:130 and :211), and a
-    // repeat copy is ALWAYS created unconfirmed — so neither query's result can
-    // change, and invalidating them would fire two refetches that are
-    // guaranteed to return what they already had. The copy becomes visible in
-    // both the moment the user confirms it in the planner, and the confirm path
-    // already invalidates.
+    onSuccess: () => {
+      // The copy is a new draft, which both lists show.
+      queryClient.invalidateQueries({ queryKey: ['planList'] });
+      queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
+    },
   });
 }
 
@@ -492,8 +489,8 @@ export function useDeletePlan() {
       if (!res.ok) throw new Error(await extractErrorDetail(res, "Plan delete failed"));
     },
     onSuccess: () => {
-      // A delete removes the plan from calendar eligibility too — refresh it
-      // (belt-and-suspenders with usePlanCalendar's staleTime:0).
+      // A delete takes the plan (or the draft) off the calendar too — refresh
+      // it (belt-and-suspenders with usePlanCalendar's staleTime:0).
       queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
       // Deleting an unfinished plan returns its uncooked meals' food.
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
@@ -523,9 +520,10 @@ export function useConfirmPlan() {
     onSuccess: (_, { planId }) => {
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
-      // A confirm is what makes a scheduled plan appear on the calendar, so
-      // refresh it too (belt-and-suspenders alongside usePlanCalendar's
-      // staleTime:0 — covers the case where the calendar is already mounted).
+      // A confirm turns a draft on the calendar into a plan (and a partner's
+      // draft, never shown, into one everybody sees), so refresh it too
+      // (belt-and-suspenders alongside usePlanCalendar's staleTime:0 — covers
+      // the case where the calendar is already mounted).
       queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
       // Confirm creates the meal entry rows server-side. Without this,
       // an un-confirm → regenerate → re-confirm cycle leaves the cache
@@ -697,8 +695,9 @@ export function useUnconfirmPlan() {
     onSuccess: (_, planId) => {
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
-      // Un-confirm clears confirmed_at, which /plan/calendar filters on, so the
-      // plan drops off the calendar — refresh it (with usePlanCalendar's staleTime:0).
+      // Un-confirm turns the plan back into its creator's draft: it shows as a
+      // draft on the calendar, or leaves it when a partner made it — refresh
+      // it (with usePlanCalendar's staleTime:0).
       queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
       // Server deletes all meal entries; clear the cache so any reader
       // outside the isConfirmed gate doesn't see stale rows.
@@ -762,6 +761,9 @@ export function useGeneratePlan() {
       return res.json();
     },
     onSuccess: () => {
+      // A new draft, and the sweep of your previous drafts that generation
+      // does server-side (clear_unconfirmed_plans): both lists show drafts.
+      queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
       return queryClient.invalidateQueries({ queryKey: ['planList'] });
     },
   });

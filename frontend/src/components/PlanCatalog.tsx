@@ -21,7 +21,7 @@ import ui from "../theme/ui.module.css";
 import styles from "./PlanCatalog.module.css";
 
 // Literal keys, so the check that every key is used can see them.
-const GROUP_TITLE = { inProgress: "plans.inProgress", finished: "plans.finished" } as const;
+const GROUP_TITLE = { inProgress: "plans.inProgress", drafts: "plans.drafts", finished: "plans.finished" } as const;
 
 /**
  * The start date, picked in the menu and applied by its own button. Applied
@@ -92,11 +92,9 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
   if (!userId) return null;
 
   // Repeat copies the plan's meals onto a new date and hands the copy to the
-  // PLANNER, not back to this list. That is not a shortcut — the copy is
-  // created unconfirmed, and this catalog is confirmed-only, so leaving the
-  // user here would look like the button did nothing. The planner is where an
-  // unconfirmed plan already lives: it is exactly where a freshly generated one
-  // lands, and confirming it there is the same gesture.
+  // PLANNER, not back to this list. The copy is a draft: it also joins the
+  // Drafts group here, but the planner is where a draft is reviewed and
+  // confirmed, exactly where a freshly generated one lands.
   const handleRepeat = async (summary: MealPlanSummary, startDate: string | null) => {
     setRepeatingPlanId(summary.id);
     setRepeatError(null);
@@ -107,9 +105,9 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
         eaters: eaterChoice.eaters,
       });
       // Every field is DERIVED from the copy or the source, not invented: the
-      // shape/size fields are copied server-side, the copy is by construction
-      // uncooked and unfinished, and total_meals is what the plan will hold
-      // once confirmed. The one guess-free unknown is created_at, which is now.
+      // shape/size fields are copied server-side, and the copy is a draft, so
+      // it counts no meals yet, as the server's summary of a draft does. The
+      // one guess-free unknown is created_at, which is now.
       onOpenPlan(copy, {
         id: copy.plan_id ?? summary.id,
         created_at: new Date().toISOString(),
@@ -117,8 +115,8 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
         meals_per_day: summary.meals_per_day,
         people_count: summary.people_count,
         start_date: copy.start_date ?? null,
-        status: "planned",
-        total_meals: summary.days * summary.meals_per_day,
+        status: "draft",
+        total_meals: 0,
         cooked_meals: 0,
         finished_at: null,
       });
@@ -152,15 +150,23 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
         : t("plans.deleteFailed")
       : null;
 
+  // A draft counts no meals until it is confirmed, so it says what it is and
+  // how long ("Draft · 7 days") instead of "0 meals".
   const cardMeta = (plan: MealPlanSummary) =>
-    [names.range(plan), tn("plans.days", plan.days), tn("plans.meals", plan.total_meals), tn("plans.people", plan.people_count)]
+    (plan.status === "draft"
+      ? [t("plans.draft"), tn("plans.days", plan.days)]
+      : [names.range(plan), tn("plans.days", plan.days), tn("plans.meals", plan.total_meals), tn("plans.people", plan.people_count)]
+    )
       .filter(Boolean)
       .join(" · ");
 
   // The delete dialog names the plan the way its card does: by its dates, or
   // by the day it was made when it has none.
   const deleteBody = (plan: MealPlanSummary) => {
-    const size = `${tn("plans.days", plan.days)}, ${tn("plans.meals", plan.total_meals)}`;
+    const size =
+      plan.status === "draft"
+        ? tn("plans.days", plan.days)
+        : `${tn("plans.days", plan.days)}, ${tn("plans.meals", plan.total_meals)}`;
     const range = names.range(plan);
     return range
       ? t("plans.deleteBody", { range, size })
@@ -184,12 +190,24 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
 
   const card = (plan: MealPlanSummary) => {
     const title = names.title(plan);
-    const inProgress = plan.status !== "finished";
+    const draft = plan.status === "draft";
+    const inProgress = plan.status !== "finished" && !draft;
     const opening = openingId === plan.id;
     const repeating = repeatingPlanId === plan.id;
+    // The card says what is under way: the menu that started a copy has
+    // closed by then. A draft has cooked nothing to count.
+    const status = opening
+      ? t("plans.opening")
+      : repeating
+        ? t("plans.repeating")
+        : draft
+          ? null
+          : t("plans.cooked", { cooked: plan.cooked_meals, total: plan.total_meals });
     return (
       <li key={plan.id} className={inProgress ? `${styles.card} ${styles.current}` : styles.card}>
-        {/* Not `disabled` while opening: that would drop the focus to <body>. */}
+        {/* Not `disabled` while opening: that would drop the focus to <body>.
+            A draft opens into its review: the planner shows any plan that is
+            not confirmed yet as the draft. */}
         <button
           type="button"
           onClick={() => void open(plan)}
@@ -197,16 +215,8 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
           className={styles.open}
         >
           <span className={styles.title}>{title}</span>
-          <span className={styles.meta}>{cardMeta(plan)}</span>
-          {/* The card says what is under way: the menu that started a copy
-              has closed by then. */}
-          <span className={styles.status}>
-            {opening
-              ? t("plans.opening")
-              : repeating
-                ? t("plans.repeating")
-                : t("plans.cooked", { cooked: plan.cooked_meals, total: plan.total_meals })}
-          </span>
+          <span className={draft ? `${styles.meta} ${styles.draftMeta}` : styles.meta}>{cardMeta(plan)}</span>
+          {status && <span className={styles.status}>{status}</span>}
         </button>
         <div className={styles.menu}>
           <Menu label={t("plans.menu", { title })}>
@@ -276,7 +286,8 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
         </div>
       )}
 
-      {group("inProgress", plans?.filter((p) => p.status !== "finished") ?? [])}
+      {group("inProgress", plans?.filter((p) => p.status !== "finished" && p.status !== "draft") ?? [])}
+      {group("drafts", plans?.filter((p) => p.status === "draft") ?? [])}
       {group("finished", plans?.filter((p) => p.status === "finished") ?? [])}
 
       {planPendingDelete && (

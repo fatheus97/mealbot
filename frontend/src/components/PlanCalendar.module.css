@@ -48,7 +48,7 @@
   color: var(--fg-muted);
 }
 
-/* Legend: the four statuses, each a sample chip and its word. */
+/* Legend: the five statuses, each a sample chip and its word. */
 .legend {
   display: flex;
   flex-wrap: wrap;
@@ -186,6 +186,15 @@
 
 /* Status looks, shared by the chips, the legend swatches and the status tag.
    Keep them after every base rule they colour (.swatch, .chip, .status). */
+
+/* Not confirmed yet (inventory: transparent, 1px dashed fgMuted). Full ink
+   text, where finished's dashed look has muted text. */
+.draft {
+  border-color: var(--fg-muted);
+  border-style: dashed;
+  background: transparent;
+  color: var(--fg);
+}
 .planned {
   border-color: var(--line);
   background: var(--surface);

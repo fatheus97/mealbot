@@ -4,6 +4,7 @@ Day N (1-based) of a plan maps to start_date + (N - 1). start_date is nullable
 (NULL = unscheduled); it's a column stamped onto MealPlanResponse/MealPlanSummary
 on read, never persisted inside response_json.
 """
+from datetime import date
 from unittest.mock import AsyncMock, patch
 
 from httpx import AsyncClient, Response
@@ -15,6 +16,8 @@ from app.core.meal_types import MealType
 from app.models.db_models import MealEntry, MealPlan, User
 from app.models.plan_models import (
     IngredientAmount,
+    LeftoverRef,
+    MealPlanResponse,
     PlannedMeal,
     SingleDayResponse,
 )
@@ -278,8 +281,8 @@ class TestStartDateThroughRegenerate:
 
 
 class TestCalendar:
-    """GET /plan/calendar — confirmed, scheduled plans overlapping a window,
-    expanded into per-day cells."""
+    """GET /plan/calendar — confirmed, scheduled plans and the user's own dated
+    drafts overlapping a window, expanded into per-day cells."""
 
     async def _confirmed_scheduled(
         self, client: AsyncClient, *, start_date: str, days: int = 1, meals_per_day: int = 1
@@ -343,10 +346,102 @@ class TestCalendar:
         cal = await client.get("/api/plan/calendar?from=2026-01-01&to=2026-03-01")
         assert cal.json()["plans"] == []
 
-    async def test_excludes_unconfirmed_plan(self, client: AsyncClient) -> None:
-        await _create_plan(client, days=1, start_date="2026-08-10")  # not confirmed
-        resp = await client.get("/api/plan/calendar?from=2026-08-01&to=2026-08-31")
-        assert resp.json()["plans"] == []
+    async def test_includes_own_dated_draft(self, client: AsyncClient) -> None:
+        # Was test_excludes_unconfirmed_plan: drafts joined the calendar in B1.
+        resp = await _create_plan(client, days=2, start_date="2026-08-10")  # not confirmed
+        plan_id = resp.json()["plan_id"]
+        cal = await client.get("/api/plan/calendar?from=2026-08-01&to=2026-08-31")
+        [p] = cal.json()["plans"]
+        assert (p["plan_id"], p["status"]) == (plan_id, "draft")
+        assert [d["date"] for d in p["days"]] == ["2026-08-10", "2026-08-11"]
+        # No meal entries before confirm: the names come from the stored plan.
+        assert [[m["name"] for m in d["meals"]] for d in p["days"]] == [
+            ["Test Meal 1"],
+            ["Test Meal 1"],
+        ]
+
+    async def test_undated_draft_is_listed_but_not_on_the_calendar(
+        self, client: AsyncClient
+    ) -> None:
+        resp = await _create_plan(client, days=1)  # no start_date, not confirmed
+        plan_id = resp.json()["plan_id"]
+        listing = await client.get("/api/plan")
+        assert [(p["id"], p["status"]) for p in listing.json()] == [(plan_id, "draft")]
+        cal = await client.get("/api/plan/calendar?from=2026-01-01&to=2026-03-01")
+        assert cal.json()["plans"] == []
+
+    async def test_draft_leftover_carries_its_source(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        # The draft path reads LeftoverRef (0-based) off response_json, the
+        # confirmed path the 1-based entry columns: both must say day 1.
+        assert test_user.id is not None and test_user.household_id is not None
+        response = MealPlanResponse(
+            plan_id=None,
+            days=[
+                SingleDayResponse(meals=[
+                    PlannedMeal(
+                        name="Sunday Roast",
+                        meal_type=MealType.HOT_DINNER,
+                        ingredients=[IngredientAmount(name="beef", quantity_grams=500)],
+                        steps=["Roast it"],
+                    )
+                ]),
+                SingleDayResponse(meals=[
+                    PlannedMeal(
+                        name="Roast leftovers",
+                        meal_type=MealType.HOT_DINNER,
+                        ingredients=[],
+                        steps=["Reheat"],
+                        leftover_of=LeftoverRef(day_index=0, meal_index=0),
+                    )
+                ]),
+            ],
+            shopping_list=[],
+        )
+        plan = MealPlan(
+            household_id=test_user.household_id,
+            created_by_user_id=test_user.id,
+            days=2,
+            meals_per_day=1,
+            people_count=1,
+            start_date=date(2026, 8, 1),
+            request_json="{}",
+            response_json=response.model_dump_json(),
+        )
+        db_session.add(plan)
+        await db_session.flush()
+
+        cal = await client.get("/api/plan/calendar?from=2026-08-01&to=2026-08-07")
+        [p] = cal.json()["plans"]
+        leftover = p["days"][1]["meals"][0]
+        assert leftover["is_leftover"] is True
+        assert leftover["source_date"] == "2026-08-01"
+        assert leftover["source_name"] == "Sunday Roast"
+        assert p["days"][0]["meals"][0]["is_leftover"] is False
+
+    async def test_unreadable_draft_shows_without_meals(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        assert test_user.id is not None and test_user.household_id is not None
+        plan = MealPlan(
+            household_id=test_user.household_id,
+            created_by_user_id=test_user.id,
+            days=1,
+            meals_per_day=1,
+            people_count=1,
+            start_date=date(2026, 8, 1),
+            request_json="{}",
+            response_json="{}",
+        )
+        db_session.add(plan)
+        await db_session.flush()
+
+        cal = await client.get("/api/plan/calendar?from=2026-08-01&to=2026-08-07")
+        assert cal.status_code == 200
+        [p] = cal.json()["plans"]
+        assert p["status"] == "draft"
+        assert p["days"][0]["meals"] == []
 
     async def test_range_validation(self, client: AsyncClient) -> None:
         inverted = await client.get("/api/plan/calendar?from=2026-08-31&to=2026-08-01")

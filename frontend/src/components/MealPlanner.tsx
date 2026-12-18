@@ -201,9 +201,11 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   const [checkedItems, setCheckedItems] = useState<Set<number>>(new Set());
 
   const planId = currentPlan?.plan_id ?? null;
+  // A draft too: the sidebar lists your drafts, and opening the one held here
+  // must show it as it is, unsaved locks included, not reload it.
   useEffect(() => {
-    onShownPlan?.(isConfirmed ? planId : null);
-  }, [onShownPlan, isConfirmed, planId]);
+    onShownPlan?.(planId);
+  }, [onShownPlan, planId]);
   const { data: mealEntries } = useMealEntries(isConfirmed ? planId : null);
   // Opt-in (Settings): while off, the query never runs and nothing renders.
   // Read from the profile query, not an AuthContext mirror, so a Settings save

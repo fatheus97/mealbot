@@ -98,8 +98,8 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   // single user session — see AuthRoot below for the userId-keyed remount that
   // discards them on logout/login transitions.
   const [openedPlan, setOpenedPlan] = useState<OpenedPlan | null>(null);
-  // The confirmed plan the planner holds, opened or made here: the sidebar
-  // marks it while Today shows it.
+  // The plan the planner holds, a draft included, opened or made here: the
+  // sidebar marks it while Today shows it.
   const [shownPlanId, setShownPlanId] = useState<number | null>(null);
   // Start fresh lives here, not in Fridge, so every entry point (the Fridge
   // button, RestockPrompt, and onboarding) opens the same dialog.

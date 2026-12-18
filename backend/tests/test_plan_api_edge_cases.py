@@ -516,25 +516,29 @@ class TestRateLimiting:
 
 
 class TestDeriveStatus:
+    def test_draft_when_not_confirmed(self) -> None:
+        # A draft has no meal entries yet (confirm creates them).
+        assert derive_plan_status(total=0, cooked=0, confirmed=False) == "draft"
+
     def test_planned_when_no_meals_cooked(self) -> None:
-        assert derive_plan_status(total=3, cooked=0) == "planned"
+        assert derive_plan_status(total=3, cooked=0, confirmed=True) == "planned"
 
     def test_planned_when_total_is_zero(self) -> None:
-        assert derive_plan_status(total=0, cooked=0) == "planned"
+        assert derive_plan_status(total=0, cooked=0, confirmed=True) == "planned"
 
     def test_active_when_partially_cooked(self) -> None:
-        assert derive_plan_status(total=3, cooked=1) == "active"
+        assert derive_plan_status(total=3, cooked=1, confirmed=True) == "active"
 
     def test_cooked_when_all_cooked(self) -> None:
-        assert derive_plan_status(total=3, cooked=3) == "cooked"
+        assert derive_plan_status(total=3, cooked=3, confirmed=True) == "cooked"
 
     def test_finished_when_finished_at_set(self) -> None:
         now = datetime.now(UTC)
-        assert derive_plan_status(total=3, cooked=1, finished_at=now) == "finished"
+        assert derive_plan_status(total=3, cooked=1, finished_at=now, confirmed=True) == "finished"
 
     def test_finished_overrides_cooked(self) -> None:
         now = datetime.now(UTC)
-        assert derive_plan_status(total=3, cooked=3, finished_at=now) == "finished"
+        assert derive_plan_status(total=3, cooked=3, finished_at=now, confirmed=True) == "finished"
 
 
 # Far-future date keeps get_fridge_items' auto-need-to-use threshold inert.
@@ -817,9 +821,9 @@ class TestUnconfirmPlan:
         )
         assert meals_resp.json() == []
 
-        # Plan no longer in catalog (catalog filters confirmed_at IS NOT NULL)
+        # Back in the catalog as the user's own draft, no longer as a plan.
         list_resp = await client.get("/api/plan", headers=auth_headers)
-        assert plan_id not in [p["id"] for p in list_resp.json()]
+        assert [(p["id"], p["status"]) for p in list_resp.json()] == [(plan_id, "draft")]
 
     async def test_unconfirm_unconfirmed_plan_rejected(
         self, client: AsyncClient, auth_headers: dict[str, str],

@@ -15,7 +15,6 @@ import json
 import logging
 from collections.abc import Iterable
 from datetime import UTC, date, datetime
-from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import ValidationError
@@ -34,6 +33,7 @@ from app.models.plan_models import (
     MealPlanRequest,
     MealPlanResponse,
     PlannedMeal,
+    PlanStatus,
     ShoppingListItem,
     SingleDayResponse,
     StockItemDTO,
@@ -99,9 +99,15 @@ class PlanReopenShortageError(Exception):
 
 
 def derive_plan_status(
-    total: int, cooked: int, finished_at: datetime | None = None,
-) -> Literal["planned", "active", "cooked", "finished"]:
-    """Derive plan status from meal entry counts and finished_at."""
+    total: int, cooked: int, finished_at: datetime | None = None, *, confirmed: bool,
+) -> PlanStatus:
+    """Derive plan status from confirmation, meal entry counts and finished_at.
+
+    `confirmed` has no default: a caller that forgot it would report every
+    draft as "planned" with nothing failing.
+    """
+    if not confirmed:
+        return "draft"
     if finished_at is not None:
         return "finished"
     if total == 0 or cooked == 0:
@@ -158,6 +164,34 @@ def _leftover_source_name(
             ref.meal_index,
         )
         return None
+
+
+def draft_calendar_meals(
+    plan: MealPlan,
+) -> dict[int, list[tuple[str, int | None, str | None]]]:
+    """A draft's meals by 1-based day, in the shape the calendar reads off
+    MealEntry rows: (name, leftover source day, leftover source name).
+
+    A draft has no entries until confirm, so they come from response_json. An
+    unreadable one shows the draft without meals rather than failing the
+    whole calendar.
+    """
+    try:
+        plan_obj = MealPlanResponse.model_validate_json(plan.response_json)
+    except ValidationError:
+        logger.warning("Draft plan %s has unreadable response_json", plan.id)
+        return {}
+    return {
+        day_index: [
+            (
+                meal.name,
+                _ref_to_entry_coords(meal.leftover_of)[0],
+                _leftover_source_name(plan_obj, meal.leftover_of),
+            )
+            for meal in day.meals
+        ]
+        for day_index, day in enumerate(plan_obj.days, start=1)
+    }
 
 
 def batches_from_entry(entry: MealEntry) -> list[ConsumedBatch]:

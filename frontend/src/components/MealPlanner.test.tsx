@@ -1289,8 +1289,8 @@ describe('MealPlanner', () => {
     });
 
     const user = userEvent.setup();
-    // The sidebar marks the plan the planner holds once it is confirmed: a
-    // draft is not among the listed plans.
+    // The sidebar marks the plan the planner holds, a draft too: drafts are
+    // listed (B1). Nothing is held before the first generation.
     const shown = vi.fn();
     render(<MealPlanner onShownPlan={shown} />, { wrapper: createWrapper() });
     expect(shown).toHaveBeenLastCalledWith(null);
@@ -1302,7 +1302,7 @@ describe('MealPlanner', () => {
 
     await user.click(screen.getByRole('button', { name: /generate plan/i }));
     await waitFor(() => expect(screen.getByText('Egg Scramble')).toBeInTheDocument());
-    expect(shown).toHaveBeenLastCalledWith(null);
+    expect(shown).toHaveBeenLastCalledWith(55);
 
     // Pre-confirm: no Un-confirm button.
     expect(screen.queryByRole('button', { name: /un-confirm/i })).not.toBeInTheDocument();
@@ -1322,7 +1322,7 @@ describe('MealPlanner', () => {
     await waitFor(() => {
       expect(screen.getByText(/^Draft to approve/)).toBeInTheDocument();
     });
-    expect(shown).toHaveBeenLastCalledWith(null);
+    expect(shown).toHaveBeenLastCalledWith(55);
   });
 
   it('tells the sidebar the plan it was opened on', () => {
@@ -1399,8 +1399,8 @@ describe('MealPlanner', () => {
 
     expect(screen.getByText('Egg Scramble')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /un-confirm/i })).not.toBeInTheDocument();
-    // Not one of the listed plans yet, so the sidebar marks nothing.
-    expect(shown).toHaveBeenLastCalledWith(null);
+    // A draft is listed too (B1), so the sidebar marks it.
+    expect(shown).toHaveBeenLastCalledWith(64);
 
     await user.click(screen.getByRole('button', { name: /confirm plan/i }));
     await waitFor(() =>
