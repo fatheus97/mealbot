@@ -8,14 +8,12 @@ struct CapacitorApp: App {
     var body: some Scene {
         WindowGroup {
             CapacitorView()
-                // The web view stops above the home indicator: the site's tab bar sits at
-                // bottom: 0 and, without viewport-fit=cover, env(safe-area-inset-bottom) is 0
-                // there, so full-screen it ran under the indicator and the rounded corners.
-                // The top stays full-screen; "contentInset": "always" in capacitor.config.json keeps
-                // the page below the status bar. The keyboard stays the web view's to handle.
-                // shortcut: the strip under the indicator is the window's plain background, not
-                // the tab bar's colour; a real app would use viewport-fit=cover in the site.
-                .ignoresSafeArea(.container, edges: .top)
+                // The page starts below the status bar and runs to the bottom edge: the
+                // site's tab bar floats above that edge itself (TAB_BAR_BOTTOM in
+                // Navigation.tsx). "contentInset": "never" in capacitor.config.json keeps
+                // the scroll view from adding the home indicator's inset again at the end
+                // of a page. The keyboard stays the web view's to handle.
+                .ignoresSafeArea(.container, edges: .bottom)
                 .ignoresSafeArea(.keyboard)
                 .onOpenURL { url in
                     SceneDelegateProxy.shared.handle(openURL: url)
