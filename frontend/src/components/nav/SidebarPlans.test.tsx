@@ -136,7 +136,7 @@ describe("SidebarPlans", () => {
 
     rerender(<SidebarPlans onOpenPlan={onOpenPlan} shownPlanId={null} />);
     fireEvent.click(draft);
-    await waitFor(() => expect(onOpenPlan).toHaveBeenCalledWith(full, DRAFT));
+    await waitFor(() => expect(onOpenPlan).toHaveBeenCalledWith(full, DRAFT, undefined));
   });
 
   it("lists five plans at most, with All plans for the rest", async () => {
@@ -199,7 +199,7 @@ describe("SidebarPlans", () => {
     expect(mockedFetchPlan).toHaveBeenCalledTimes(1);
 
     resolve(full);
-    await waitFor(() => expect(onOpenPlan).toHaveBeenCalledWith(full, WEEK));
+    await waitFor(() => expect(onOpenPlan).toHaveBeenCalledWith(full, WEEK, undefined));
     expect(row).toHaveAttribute("aria-busy", "false");
   });
 
@@ -233,7 +233,7 @@ describe("SidebarPlans", () => {
     expect(done).toHaveTextContent("Loading...");
 
     pending[3]({ plan_id: 3 });
-    await waitFor(() => expect(onOpenPlan).toHaveBeenCalledWith({ plan_id: 3 }, DONE));
+    await waitFor(() => expect(onOpenPlan).toHaveBeenCalledWith({ plan_id: 3 }, DONE, undefined));
     pending[2]({ plan_id: 2 });
     await new Promise((r) => setTimeout(r, 20));
     expect(onOpenPlan).toHaveBeenCalledTimes(1);

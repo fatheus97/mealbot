@@ -80,6 +80,7 @@ vi.mock("./components/MealPlanner", async () => {
       show: string;
       initialPlan: { plan_id: number } | null;
       onShownPlan: (planId: number | null) => void;
+      spot?: { planId: number; day: number; meal: number } | null;
       panel?: { node: HTMLElement } | null;
       empty?: ReactNode;
     }) => {
@@ -90,6 +91,7 @@ vi.mock("./components/MealPlanner", async () => {
           {p.panel && createPortal(<div>SHOPPING_PANEL</div>, p.panel.node)}
           <div>{`PLANNER:${p.show}:${p.initialPlan?.plan_id ?? "none"}`}</div>
           <span>{`MOUNT:${mount}`}</span>
+          <span>{`SPOT:${p.spot ? `${p.spot.planId}-${p.spot.day}-${p.spot.meal}` : "none"}`}</span>
           <button onClick={() => p.onShownPlan(3)}>SHOW_PLAN_3</button>
           <button onClick={() => p.onShownPlan(p.initialPlan?.plan_id ?? null)}>SHOW_OPENED</button>
         </>
@@ -113,9 +115,14 @@ vi.mock("./components/nav/SidebarPlans", async () => {
   };
 });
 vi.mock("./components/PlanCalendar", () => ({
-  PlanCalendar: (p: { onOpenPlan: (plan: unknown, summary: unknown) => void }) => (
+  PlanCalendar: (p: {
+    onOpenPlan: (plan: unknown, summary: unknown, at?: { planId: number; day: number; meal: number }) => void;
+  }) => (
     <section aria-label="calendar stub">
       <button onClick={() => p.onOpenPlan({ plan_id: 9 }, { plan_id: 9 })}>CALENDAR_OPEN_9</button>
+      <button onClick={() => p.onOpenPlan({ plan_id: 9 }, { plan_id: 9 }, { planId: 9, day: 2, meal: 1 })}>
+        CALENDAR_CHIP_9
+      </button>
     </section>
   ),
 }));
@@ -594,6 +601,28 @@ describe("MainLayout screens", () => {
     fireEvent.click(screen.getByText("CALENDAR_OPEN_9"));
     expect(window.location.pathname).toBe("/app");
     expect(visible("PLANNER:plan:9")).toBeVisible();
+  });
+
+  it("a calendar chip's meal reaches the planner, also when it already shows that plan", () => {
+    window.history.replaceState(null, "", "/app/plans/calendar");
+    render(<App />);
+    fireEvent.click(screen.getByText("CALENDAR_CHIP_9"));
+    expect(visible("PLANNER:plan:9")).toBeVisible();
+    expect(screen.getByText("SPOT:9-2-1")).toBeInTheDocument();
+    // The planner now holds plan 9: a second chip turns it, no remount.
+    fireEvent.click(screen.getByText("SHOW_OPENED"));
+    const mount = screen.getByText(/^MOUNT:/).textContent;
+    act(() => navigate("calendar"));
+    fireEvent.click(screen.getByText("CALENDAR_OPEN_9"));
+    expect(screen.getByText("SPOT:none")).toBeInTheDocument();
+    act(() => navigate("calendar"));
+    fireEvent.click(screen.getByText("CALENDAR_CHIP_9"));
+    expect(screen.getByText("SPOT:9-2-1")).toBeInTheDocument();
+    expect(screen.getByText(/^MOUNT:/).textContent).toBe(mount);
+    // An open from a list lands on no meal.
+    act(() => navigate("plans"));
+    fireEvent.click(screen.getByText("OPEN_PLAN_7"));
+    expect(screen.getByText("SPOT:none")).toBeInTheDocument();
   });
 
   it("the cookbook is a section of Plans too: the list's place, not a dialog over it", () => {
