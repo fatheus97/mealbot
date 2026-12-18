@@ -17,24 +17,27 @@ export function usePendingFor(pending: boolean, submittedAt: number, ms = WAIT_S
   return pending && lateRun === submittedAt;
 }
 
-/** After the wait, puts the focus on `target`, unless the user has put it
- *  somewhere else meanwhile: only when it went with the wait screen or the
- *  form (it is on the body, or in a part now hidden), and only onto a target
- *  on screen, not one on a screen the user has left. `top`: the target took
- *  the form's place, so the page starts at the top as a new screen does
- *  (navigate()); a phone was scrolled down to Generate. */
+/** Puts the focus on `el`, unless the user has put it somewhere else: only
+ *  when it was lost with what `el` replaced (it is on the body, or in a part
+ *  now hidden), and only onto an `el` on screen, not one on a screen the user
+ *  has left. `top`: `el` took the place of what was there, so the page starts
+ *  at the top as a new screen does (navigate()); a phone was scrolled down to
+ *  Generate or Confirm. */
+export function focusIfLost(el: HTMLElement | null, top = false): void {
+  const active = document.activeElement;
+  const lost = active === null || active === document.body || active.closest("[hidden]") !== null;
+  if (lost && el && el.closest("[hidden]") === null) {
+    el.focus({ preventScroll: top });
+    if (top) window.scrollTo(0, 0);
+  }
+}
+
+/** After the wait, puts the focus on `target` if it went with the wait screen
+ *  or the form (focusIfLost). */
 export function useFocusAfterWait(pending: boolean, target: RefObject<HTMLElement | null>, top = false) {
   const wasPending = useRef(pending);
   useEffect(() => {
-    if (wasPending.current && !pending) {
-      const active = document.activeElement;
-      const lost = active === null || active === document.body || active.closest("[hidden]") !== null;
-      const el = target.current;
-      if (lost && el && el.closest("[hidden]") === null) {
-        el.focus({ preventScroll: top });
-        if (top) window.scrollTo(0, 0);
-      }
-    }
+    if (wasPending.current && !pending) focusIfLost(target.current, top);
     wasPending.current = pending;
   }, [pending, target, top]);
 }

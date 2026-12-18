@@ -500,6 +500,7 @@ describe('CookNowForm', () => {
 
     render(<CookNowForm />, { wrapper: createWrapper() });
     const generate = screen.getByRole('button', { name: /generate recipe/i });
+    const scrollTo = vi.spyOn(window, 'scrollTo');
     // Synchronous, so no timer can run before the next line.
     generate.focus();
     fireEvent.click(generate);
@@ -512,6 +513,9 @@ describe('CookNowForm', () => {
     // that gap once (#695): wait for the focus itself.
     await waitFor(() => expect(title).toHaveFocus());
     expect(generate).not.toBeVisible();
+    // The wait takes the form's place from the top, not part way down where
+    // a phone was scrolled to Generate.
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
     const asked = screen.getByRole('region', { name: 'Your request' });
     const pairs = [...asked.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
     expect(pairs).toEqual(expect.arrayContaining([
@@ -523,7 +527,7 @@ describe('CookNowForm', () => {
 
     const fill = screen.getByRole('progressbar', { name: 'Making your recipe' }).firstElementChild as HTMLElement;
     expect(parseFloat(fill.style.width)).toBeLessThan(90);
-    const scrollTo = vi.spyOn(window, 'scrollTo');
+    scrollTo.mockClear();
     finish({
       recipe: { name: 'Bowl', meal_type: 'main_course', meal_type_label: 'Main course', ingredients: [], steps: ['Toss'] },
       generation_id: null,

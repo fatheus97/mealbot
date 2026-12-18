@@ -98,6 +98,31 @@ describe('Generating', () => {
     expect(screen.getByRole('heading', { name: 'Making your meal plan' })).toHaveFocus();
   });
 
+  it("starts the page at its top when it takes the form's place", () => {
+    // A phone was scrolled down to Generate. The heading taking the focus
+    // scrolled only as far as it, and the wait sat part way down the page.
+    const scrollTo = vi.spyOn(window, 'scrollTo');
+    render(<div hidden><button type="button">Generate</button></div>);
+    screen.getByRole('button', { name: 'Generate', hidden: true }).focus();
+    render(<Generating title="Making your meal plan" explainer="E" rows={rows} note="N" {...running()} />);
+    expect(screen.getByRole('heading', { name: 'Making your meal plan' })).toHaveFocus();
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+  });
+
+  it('leaves the focus and the page alone on a screen the user has left, and beside a control in view', () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo');
+    // Left New before the wait came up: it comes up hidden.
+    const left = render(<div hidden><Generating title="Making your meal plan" explainer="E" rows={rows} note="N" {...running()} /></div>);
+    expect(document.body).toHaveFocus();
+    left.unmount();
+    // Back to the wait through a mode tab: the tab keeps the focus.
+    render(<button type="button">Plan ahead</button>);
+    screen.getByRole('button', { name: 'Plan ahead' }).focus();
+    render(<Generating title="Making your meal plan" explainer="E" rows={rows} note="N" {...running()} />);
+    expect(screen.getByRole('button', { name: 'Plan ahead' })).toHaveFocus();
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
   it('lays the rows side by side on a desktop only', () => {
     const { container, unmount } = render(<Generating title="T" explainer="E" rows={rows} note="N" {...running()} />);
     expect(container.firstChild).toHaveClass(styles.wide);
@@ -255,10 +280,11 @@ describe('useWaitScreen', () => {
 
   it('gives the focus back to Generate when the run fails, and leaves the scroll alone', () => {
     vi.useFakeTimers();
-    const scrollTo = vi.spyOn(window, 'scrollTo');
     const { rerender } = render(<Screen run={pending(1)} />);
     act(() => vi.advanceTimersByTime(WAIT_SCREEN_DELAY_MS));
     expect(screen.getByRole('heading', { name: 'Making your meal plan' })).toHaveFocus();
+    // From here: the wait itself starts at the top (Generating).
+    const scrollTo = vi.spyOn(window, 'scrollTo');
     rerender(<Screen run={{ isPending: false, isSuccess: false, submittedAt: 1 }} />);
     expect(screen.getByRole('button', { name: 'Generate' })).toHaveFocus();
     expect(scrollTo).not.toHaveBeenCalled();

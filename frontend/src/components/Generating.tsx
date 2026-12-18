@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from "react";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { useWaitFill } from "../hooks/useWait";
+import { focusIfLost, useWaitFill } from "../hooks/useWait";
 import { useI18n } from "../i18n";
 import styles from "./Generating.module.css";
 
@@ -35,15 +35,12 @@ export function Generating({ title, explainer, rows, note, startedAt, calls, don
   const titleRef = useRef<HTMLHeadingElement>(null);
   const fill = useWaitFill(startedAt, calls, done);
   // The Generate button that had the focus is hidden now; the heading takes
-  // it, so the keyboard stays on the screen and a screen reader reads it.
-  // Only from there: coming back to a wait through a mode tab keeps the focus
-  // on the tab.
-  useEffect(() => {
-    const active = document.activeElement;
-    if (active === null || active === document.body || active.closest("[hidden]") !== null) {
-      titleRef.current?.focus();
-    }
-  }, []);
+  // it, so the keyboard stays on the screen and a screen reader reads it, at
+  // the top of the page: left where the form was scrolled to Generate, a
+  // phone showed the wait part way down. Only from there: coming back to a
+  // wait through a mode tab keeps the focus on the tab, and a wait that comes
+  // up on a screen the user has left takes neither the focus nor the page.
+  useEffect(() => focusIfLost(titleRef.current, true), []);
 
   return (
     <div className={isMobile ? styles.wait : `${styles.wait} ${styles.wide}`}>

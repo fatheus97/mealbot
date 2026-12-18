@@ -10,7 +10,7 @@ import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, u
 import { MealCard } from "./MealCard";
 import { PlanDay } from "./PlanDay";
 import { PlanDraft } from "./PlanDraft";
-import { navigate, useView } from "../navigation/view";
+import { currentView, navigate, useView } from "../navigation/view";
 import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
 import { DietChoice, MoreWishes, Stepper, SwitchRow } from "./NewFormParts";
@@ -31,7 +31,7 @@ import { type MealType } from "../constants/mealTypes";
 import type { MealPlanRequest, MealPlanResponse, MealPlanSummary, FrozenMeal, PlannedMeal, StockItem, WasteEntry } from "../types";
 import { todayISO, dayDateLabel, dayTitleLabel, addDaysISO } from "../utils/planDates";
 import { Generating, type AskedRow } from "./Generating";
-import { useWaitScreen } from "../hooks/useWait";
+import { focusIfLost, useWaitScreen } from "../hooks/useWait";
 import { ExpiredReviewDialog, type ExpiredDecision } from "./ExpiredReviewDialog";
 import { isExpired, plannableNames, STILL_FINE_EXTENSION_DAYS } from "../utils/expiry";
 import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, storageOf } from "../utils/leftovers";
@@ -100,11 +100,13 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   const generatePlanMutation = useGeneratePlan();
   const generateRef = useRef<HTMLButtonElement>(null);
   const draftTitleRef = useRef<HTMLHeadingElement>(null);
+  const dayTitleRef = useRef<HTMLHeadingElement>(null);
   const introRef = useRef<HTMLParagraphElement>(null);
   const wait = useWaitScreen(generatePlanMutation, generateRef, draftTitleRef);
   // New is the form, its wait, then the draft in the form's place
   // (docs/visual-remake-inventory.md), not under it, below a phone's fold.
-  // A plan opened from elsewhere is Today's: New shows the form for it.
+  // A plan opened from elsewhere is Today's, and so is one confirmed: New
+  // shows the form for it.
   const [showResult, setShowResult] = useState(false);
   const regenerateMutation = useRegeneratePlan();
   const confirmMutation = useConfirmPlan();
@@ -392,21 +394,32 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
     if (!currentPlan?.plan_id) return;
     confirmMutation.mutate({ planId: currentPlan.plan_id, startDate }, {
       onSuccess: () => {
-        setIsConfirmed(true);
-        // Sync currentPlan.start_date with what confirm persisted, so the
-        // confirmed-plan day headers (which switch to reading currentPlan once
-        // isConfirmed) match the server: a real date overrides; a cleared date
-        // ("" -> null) is a no-op that keeps the existing date — mirroring the
-        // backend confirm semantics.
-        setCurrentPlan((prev) =>
-          prev ? { ...prev, start_date: startDate || prev.start_date } : prev,
-        );
-        // The plan has its date now; the form's next plan starts today.
-        setStartDate(null);
-        // Freezing is only meaningful pre-confirm (as a regenerate hint).
-        // Clear the set so the frozen-blue styling doesn't mask the
-        // cooked-green styling on the same meal post-confirm.
-        setFrozenMeals(new Set());
+        // A confirmed plan is Today's: Confirm on New goes on to Today with it
+        // ("Potvrdit jídelníček, then Dnes", docs/visual-remake-inventory.md),
+        // and New has the form for the next plan. A user who has left New
+        // meanwhile stays where they are. Committed at once, so Today's day is
+        // on screen to take the focus from Confirm, which went with the draft.
+        const onNew = currentView() === "new";
+        flushSync(() => {
+          setIsConfirmed(true);
+          // Sync currentPlan.start_date with what confirm persisted, so the
+          // confirmed-plan day headers (which switch to reading currentPlan once
+          // isConfirmed) match the server: a real date overrides; a cleared date
+          // ("" -> null) is a no-op that keeps the existing date — mirroring the
+          // backend confirm semantics.
+          setCurrentPlan((prev) =>
+            prev ? { ...prev, start_date: startDate || prev.start_date } : prev,
+          );
+          // The plan has its date now; the form's next plan starts today.
+          setStartDate(null);
+          // Freezing is only meaningful pre-confirm (as a regenerate hint).
+          // Clear the set so the frozen-blue styling doesn't mask the
+          // cooked-green styling on the same meal post-confirm.
+          setFrozenMeals(new Set());
+          setShowResult(false);
+          if (onNew) navigate("today");
+        });
+        focusIfLost(dayTitleRef.current, true);
       },
     });
   };
@@ -1101,6 +1114,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
               // Another plan opened here starts on its own today, not on the
               // day the last one was showing (which it may not even have).
               key={currentPlan.plan_id}
+              titleRef={dayTitleRef}
               plan={currentPlan}
               isFinished={isFinished}
               isCooked={(d, m) => findEntry(d, m)?.cooked_at != null}
