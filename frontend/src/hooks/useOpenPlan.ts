@@ -3,7 +3,16 @@ import { fetchPlan } from "../api";
 import { useI18n } from "../i18n";
 import type { MealPlanResponse, MealPlanSummary } from "../types";
 
-export type OnOpenPlan = (plan: MealPlanResponse, summary: MealPlanSummary) => void;
+/** Where an open lands: a meal of the plan (0-based day and meal), which
+ *  the calendar knows and the lists do not. `planId` keeps it from landing in
+ *  another plan the planner shows later. */
+export interface PlanSpot {
+  planId: number;
+  day: number;
+  meal: number;
+}
+
+export type OnOpenPlan = (plan: MealPlanResponse, summary: MealPlanSummary, at?: PlanSpot) => void;
 
 // The last open started from ANY list (the desktop shows the sidebar and the
 // plan list side by side). Only that one may land: an older fetch that
@@ -40,13 +49,13 @@ export function useOpenPlan(onOpenPlan: OnOpenPlan) {
   const [opening, setOpening] = useState<{ id: number; token: number } | null>(null);
   const [failed, setFailed] = useState<number | null>(null);
 
-  const open = async (summary: MealPlanSummary) => {
+  const open = async (summary: MealPlanSummary, at?: PlanSpot) => {
     if (opening !== null && opening.token === latest) return;
     const token = startOpen();
     setOpening({ id: summary.id, token });
     try {
       const plan = await fetchPlan(summary.id);
-      if (token === latest) onOpenPlan(plan, summary);
+      if (token === latest) onOpenPlan(plan, summary, at);
     } catch (err) {
       console.error("Failed to load plan:", err);
       setFailed(token);

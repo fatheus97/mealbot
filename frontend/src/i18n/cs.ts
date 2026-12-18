@@ -1177,12 +1177,17 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "calendar.previousMonth": "Předchozí měsíc",
   "calendar.nextMonth": "Další měsíc",
   "calendar.today": "Dnes",
-  "calendar.legend": "Stav jídelníčku",
+  "calendar.legend": "Stav jídla",
   "calendar.start": "Začátek",
   "calendar.reschedulePlan": "Začátek jídelníčku {id}",
   "calendar.plan": "Jídelníček",
-  "calendar.planNumbered": "Jídelníček č. {id}",
-  "calendar.draftChip": "Návrh: {meals}",
+  "calendar.mealCooked": "Uvařeno",
+  "calendar.mealPlanned": "Naplánováno",
+  "calendar.mealDraft": "Návrh ke schválení",
+  "calendar.mealDraftShort": "Návrh",
+  "calendar.mealNotCooked": "Neuvařeno",
+  "calendar.fromLeftovers": "Ze zbytků",
+  "calendar.mealLabel": "{date}, {type}, {status}: {name}",
   // {month} arrives in the LOCATIVE from monthLabelIn ("srpnu 2026"), so this
   // reads "V srpnu 2026 …". It used to say "V měsíci {month}", which dodges the
   // declension by apposition — grammatical, but it reads like a form letter.

@@ -1252,13 +1252,21 @@ export const en = {
   "calendar.previousMonth": "Previous month",
   "calendar.nextMonth": "Next month",
   "calendar.today": "Today",
-  "calendar.legend": "Plan status",
+  "calendar.legend": "Meal status",
   "calendar.start": "Start",
   "calendar.reschedulePlan": "Start of plan {id}",
   "calendar.plan": "Plan",
-  "calendar.planNumbered": "Plan #{id}",
-  // A draft's chip says so to a screen reader too: its dashed border cannot.
-  "calendar.draftChip": "Draft: {meals}",
+  // A meal's status on its chip (desktop legend) and its row (phone). A
+  // planned meal's row carries no word, so the exceptions stand out.
+  "calendar.mealCooked": "Cooked",
+  "calendar.mealPlanned": "Planned",
+  "calendar.mealDraft": "Draft to approve",
+  "calendar.mealDraftShort": "Draft",
+  // A meal of a finished plan that was never cooked: it can't be any more.
+  "calendar.mealNotCooked": "Not cooked",
+  "calendar.fromLeftovers": "From leftovers",
+  // A chip's or row's name, which says what its colour and dashes cannot.
+  "calendar.mealLabel": "{date}, {type}, {status}: {name}",
   "calendar.emptyMonth": "No scheduled plans in {month}. Give a plan a start date to see it here.",
   "calendar.loading": "Loading…",
   "calendar.scheduled": "Scheduled plans",

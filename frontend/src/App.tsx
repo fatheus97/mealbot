@@ -39,7 +39,7 @@ import {
 import { SidebarPlans } from "./components/nav/SidebarPlans";
 import { PANEL_WIDTH, RightPanel, type PanelTab } from "./components/nav/RightPanel";
 import { SCREEN_ID, SkipLinks } from "./components/nav/SkipLinks";
-import { notePlanOpened } from "./hooks/useOpenPlan";
+import { notePlanOpened, type PlanSpot } from "./hooks/useOpenPlan";
 import { navigate, PANEL_VIEWS, useMainView, useView, type View } from "./navigation/view";
 import { T } from "./theme/tokens";
 import ui from "./theme/ui.module.css";
@@ -108,6 +108,8 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   // The plan the planner holds, a draft included, opened or made here: the
   // sidebar marks it while Today shows it.
   const [shownPlanId, setShownPlanId] = useState<number | null>(null);
+  // The meal the last open landed on (a calendar chip), if any.
+  const [spot, setSpot] = useState<PlanSpot | null>(null);
   // Start fresh lives here, not in Fridge, so every entry point (the Fridge
   // button and RestockPrompt) opens the same dialog.
   const [restockOpen, setRestockOpen] = useState(false);
@@ -135,8 +137,9 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
     if (PANEL_VIEWS.includes(view) && view !== tab) navigate(tab, { replace: true, scroll: false });
   };
 
-  const openPlan = (plan: MealPlanResponse, summary: MealPlanSummary) => {
+  const openPlan = (plan: MealPlanResponse, summary: MealPlanSummary, at?: PlanSpot) => {
     notePlanOpened();
+    setSpot(at ?? null);
     // The planner already holds it (opened, or confirmed on New): just show
     // it. A remount would drop an edit or a cook mode in progress for nothing.
     if (plan.plan_id != null && plan.plan_id === shownPlanId) {
@@ -191,6 +194,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
           initialSummary={openedPlan?.summary}
           onExitPlan={() => setOpenedPlan(null)}
           onShownPlan={setShownPlanId}
+          spot={spot}
           show={mainView === "today" || mainView === "recipe" ? "plan" : mainView === "shopping" ? "shopping" : "all"}
           empty={
             mainView === "shopping" ? (
