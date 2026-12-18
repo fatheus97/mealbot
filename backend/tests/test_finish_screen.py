@@ -318,15 +318,25 @@ class TestFinishWithAnswers:
         db_session: AsyncSession,
     ) -> None:
         # Cooking writes no fridge, so the version stays; what goes back does
-        # not, and the rows the user answered are no longer the list.
-        plan_id = await _make_plan(client, auth_headers, mock_gen, db_session)
+        # not. With yogurt and milk already past their date in the fridge, the
+        # list keeps its rows, names and dates: only the amounts shrink, and
+        # "thrown out" would log 50 g of yogurt as the 150 g the user saw.
+        plan_id = await _make_plan(client, auth_headers, mock_gen, db_session, extra=[
+            {"name": "Yogurt", "quantity_grams": 50, "expiration_date": PAST, "date_kind": "best_before"},
+            {"name": "milk", "quantity_grams": 30, "expiration_date": PAST, "date_kind": "use_by"},
+        ])
         preview = await _preview(client, auth_headers, plan_id)
         await _cook_the_meal(client, auth_headers, plan_id)
+        after_cooking = await _preview(client, auth_headers, plan_id)
+        assert [(r["name"], r["expiration_date"]) for r in after_cooking["past_date"]] == [
+            (r["name"], r["expiration_date"]) for r in preview["past_date"]
+        ]
+        assert after_cooking["fridge_version"] == preview["fridge_version"]
         before = await _fridge(client, auth_headers)
 
         resp = await client.post(
             f"/api/plan/{plan_id}/finish", headers=auth_headers,
-            json=_answers(preview, _by_name(preview, cheese="thrown_out")),
+            json=_answers(preview, _by_name(preview, Yogurt="thrown_out")),
         )
 
         assert resp.status_code == 409
