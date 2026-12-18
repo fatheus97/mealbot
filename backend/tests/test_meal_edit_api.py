@@ -4,6 +4,7 @@ Covers the two edit regimes (pre- vs post-confirm), the food an edited
 confirmed meal holds following its new recipe, favorite re-embedding,
 validation, and addressing errors.
 """
+import unicodedata
 from collections.abc import Iterator
 from datetime import date, timedelta
 from unittest.mock import AsyncMock, patch
@@ -373,13 +374,16 @@ class TestEditMovesHeldFood:
         assert (await client.post(f"/api/plan/{plan_id}/confirm")).status_code == 200
         return plan_id
 
-    async def _patch(self, client: AsyncClient, plan_id: int, body: dict[str, object]) -> None:
-        resp = await client.patch(f"/api/plan/{plan_id}/days/0/meals/0", json=body)
+    async def _patch(
+        self, client: AsyncClient, plan_id: int, body: dict[str, object],
+        headers: dict[str, str] | None = None,
+    ) -> None:
+        resp = await client.patch(f"/api/plan/{plan_id}/days/0/meals/0", json=body, headers=headers)
         assert resp.status_code == 200, resp.text
 
-    async def _cook(self, client: AsyncClient, plan_id: int) -> None:
+    async def _cook(self, client: AsyncClient, plan_id: int, action: str = "cook") -> None:
         entry_id = (await client.get(f"/api/plan/{plan_id}/meals")).json()[0]["id"]
-        assert (await client.post(f"/api/plan/{plan_id}/meals/{entry_id}/cook")).status_code == 200
+        assert (await client.post(f"/api/plan/{plan_id}/meals/{entry_id}/{action}")).status_code == 200
 
     async def test_edit_down_returns_the_excess_with_its_date(self, client: AsyncClient) -> None:
         plan_id = await self._confirmed(
@@ -400,6 +404,81 @@ class TestEditMovesHeldFood:
             ("chicken breast", LATER.isoformat()): 400,
             ("rice", None): 200,
         }
+
+    async def test_edit_down_gives_back_food_past_its_date_first(
+        self, client: AsyncClient
+    ) -> None:
+        plan_id = await self._confirmed(
+            client, _stock("chicken breast", 200, TODAY), _stock("chicken breast", 400, LATER),
+            _stock("rice", 400),
+        )
+        # Confirm took 200 g dated today and 100 g of LATER. On the user's day,
+        # tomorrow, the 200 g are past their date.
+        tomorrow = {"X-User-Date": (TODAY + timedelta(days=1)).isoformat()}
+
+        await self._patch(client, plan_id, _edit(("chicken breast", 100), ("rice", 200)), tomorrow)
+
+        # The meal keeps fresh food; the past-dated batch goes back to the
+        # fridge, where the finish screen asks about it.
+        assert await self._fridge(client) == {
+            ("chicken breast", TODAY.isoformat()): 200,
+            ("chicken breast", LATER.isoformat()): 300,
+            ("rice", None): 200,
+        }
+
+    async def test_a_decomposed_name_still_matches_what_the_meal_holds(
+        self, client: AsyncClient
+    ) -> None:
+        nfc = "mléko"
+        nfd = unicodedata.normalize("NFD", nfc)
+        assert nfd != nfc
+        day = SingleDayResponse(meals=[_fake_day().meals[0].model_copy(
+            update={"ingredients": [IngredientAmount(name=nfc, quantity_grams=300)]}
+        )])
+        with patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock, return_value=day):
+            plan_id = await self._confirmed(client, _stock(nfc, 600))
+
+        # Retyped on a keyboard that sends "é" decomposed: the same milk.
+        await self._patch(client, plan_id, _edit((nfd, 300)))
+        assert await self._fridge(client) == {(nfc, None): 300}
+        await self._patch(client, plan_id, _edit((nfd, 100)))
+        assert await self._fridge(client) == {(nfc, None): 500}
+        # Stored composed, as confirm and the fridge spell it.
+        meal = (await client.get(f"/api/plan/{plan_id}")).json()["days"][0]["meals"][0]
+        assert [i["name"] for i in meal["ingredients"]] == [nfc]
+
+    async def test_uncooking_an_edited_meal_gives_back_what_it_holds_beyond_its_recipe(
+        self, client: AsyncClient
+    ) -> None:
+        plan_id = await self._confirmed(client, _stock("chicken breast", 600, LATER), _stock("rice", 400))
+        await self._cook(client, plan_id)
+        # Edited while cooked: nothing moves yet (a cooked meal used its food).
+        await self._patch(client, plan_id, _edit(("chicken breast", 100), ("rice", 200)))
+        assert await self._fridge(client) == {
+            ("chicken breast", LATER.isoformat()): 300, ("rice", None): 200,
+        }
+
+        await self._cook(client, plan_id, "uncook")
+
+        # Uncooked, it holds the 100 g its recipe needs; the rest is back with
+        # its date, and a finish returns only what it still holds.
+        assert await self._fridge(client) == {
+            ("chicken breast", LATER.isoformat()): 500, ("rice", None): 200,
+        }
+        assert (await client.post(f"/api/plan/{plan_id}/finish")).status_code == 200
+        assert await self._fridge(client) == {
+            ("chicken breast", LATER.isoformat()): 600, ("rice", None): 400,
+        }
+
+    async def test_uncooking_takes_nothing_new(self, client: AsyncClient) -> None:
+        plan_id = await self._confirmed(client, _stock("chicken breast", 600), _stock("rice", 400))
+        await self._cook(client, plan_id)
+        await self._patch(client, plan_id, _edit(("chicken breast", 450), ("rice", 200)))
+
+        await self._cook(client, plan_id, "uncook")
+
+        # Only an edit of an uncooked meal takes more; an uncook only gives back.
+        assert await self._fridge(client) == {("chicken breast", None): 300, ("rice", None): 200}
 
     async def test_edit_up_takes_more_as_confirm_would(self, client: AsyncClient) -> None:
         yesterday = TODAY - timedelta(days=1)
@@ -503,7 +582,7 @@ class TestEditMovesHeldFood:
         await self._cook(client, plan_id)
 
         # After the cook the food is gone; an edit is the recipe's, not the
-        # kitchen's. Uncook first to change what the meal used.
+        # kitchen's. An uncook later gives back what it holds beyond it.
         await self._patch(client, plan_id, _edit(("chicken breast", 100), ("rice", 400)))
 
         assert await self._fridge(client) == {("chicken breast", None): 300, ("rice", None): 200}
@@ -629,7 +708,9 @@ class TestEditKeepsEnglishKeys:
 
         stored = out["stored"]
         assert isinstance(stored, dict)
-        assert stored[nfd]["name_en"] == "milk"
+        # Stored composed: the fridge lookup compares code points.
+        assert nfd not in stored
+        assert stored[unicodedata.normalize("NFC", nfd)]["name_en"] == "milk"
 
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
     async def test_a_renamed_ingredient_does_not_keep_the_old_english_name(

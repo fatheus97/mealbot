@@ -26,6 +26,7 @@ from sqlmodel import col, select
 
 from app.core.config import settings
 from app.core.errors import LocalizedHTTPException
+from app.core.request_context import user_date_var
 from app.core.user_today import users_today
 from app.llm.client import first_choice
 from app.llm.experiment import pick_arm
@@ -57,6 +58,7 @@ from app.services.fridge_service import (
     restore_consumed_batches,
     shelf_version,
     stock_for_generation,
+    stock_key,
     version_token,
 )
 from app.services.kitchen import HouseholdId, Kitchen
@@ -604,14 +606,27 @@ _GRAMS_EPSILON: Final = 1e-6
 
 
 def _fridge_grams(meal: PlannedMeal) -> dict[str, float]:
-    """What a meal takes from the fridge, by allocate_fifo's key: its
-    non-spice ingredients, as confirm debits them."""
+    """What a meal takes from the fridge, by stock_key: its non-spice
+    ingredients, as confirm debits them."""
     grams: dict[str, float] = {}
     for ing in meal.ingredients:
         if not ing.is_spice:
-            key = ing.name.strip().lower()
+            key = stock_key(ing.name)
             grams[key] = grams.get(key, 0.0) + ing.quantity_grams
     return grams
+
+
+def _keep_first(batch: ConsumedBatch, today: date) -> tuple[bool, int]:
+    """Which held food a meal keeps when it holds too much: food in date,
+    soonest first, then undated, then food past its date, freshest first.
+    What is not kept goes back, so past-dated food goes back first (to the
+    fridge, where the finish screen asks about it), then the latest-dated."""
+    on = batch.expiration_date
+    if on is None:
+        return (False, date.max.toordinal())
+    if on < today:
+        return (True, -on.toordinal())
+    return (False, on.toordinal())
 
 
 async def rehold_edited_meal(
@@ -622,18 +637,18 @@ async def rehold_edited_meal(
     after: PlannedMeal,
 ) -> None:
     """Move food between the fridge and an uncooked meal of a confirmed plan
-    whose recipe an edit changed, so what the meal holds
-    (consumed_snapshot_json) follows the new recipe: cooking it then uses up
-    only that, and a finish or unconfirm gives back only that. Staged; the
-    caller holds lock_kitchen and commits.
+    whose recipe changed from ``before`` to ``after``, so what the meal holds
+    (consumed_snapshot_json) follows ``after``: cooking it then uses up only
+    that, and a finish or unconfirm gives back only that. Staged; the caller
+    holds lock_kitchen and commits. Uncook passes the recipe as both, which
+    only gives back.
 
-    Per ingredient: food held beyond the new recipe goes back with its own
-    date, the latest-dated first, so the meal keeps what goes off first, as
-    confirm's FIFO chose it. Food the edit ADDED is taken as confirm takes it:
-    FIFO, nothing past its date, short if the fridge is short. A shortfall left
-    at confirm is not swept up by an unrelated edit, since fixing a step must
-    not claim food; it stays on the shopping list as it was. One fridge write,
-    none when nothing moves.
+    Per ingredient: food held beyond ``after`` goes back with its own date
+    (which first: _keep_first). Food the edit ADDED is taken as confirm takes
+    it: FIFO, nothing past its date, short if the fridge is short. A shortfall
+    left at confirm is not swept up by an unrelated edit, since fixing a step
+    must not claim food; it stays on the shopping list as it was. One fridge
+    write, none when nothing moves. "Past" is on the user's day.
 
     An entry with no readable record of what it holds (legacy NULL, corrupt) is
     left alone: guessing would invent or lose food.
@@ -646,19 +661,17 @@ async def rehold_edited_meal(
         logger.exception("Meal entry %s has an unreadable consumed snapshot; edit moves no food", entry.id)
         return
 
+    today = users_today(user_date_var.get())
     held_by_key: dict[str, list[ConsumedBatch]] = {}
     for b in held:
-        held_by_key.setdefault(b.name.strip().lower(), []).append(b)
+        held_by_key.setdefault(stock_key(b.name), []).append(b)
     old, new = _fridge_grams(before), _fridge_grams(after)
 
     kept: list[ConsumedBatch] = []
     back: list[ConsumedBatch] = []
     wanted: list[IngredientAmount] = []
     for key in dict.fromkeys([*held_by_key, *new]):
-        batches = sorted(
-            held_by_key.get(key, []),
-            key=lambda b: (b.expiration_date is None, b.expiration_date or date.max),
-        )
+        batches = sorted(held_by_key.get(key, []), key=lambda b: _keep_first(b, today))
         has = sum(b.quantity_grams for b in batches)
         need = new.get(key, 0.0)
         target = min(need, has + max(0.0, need - old.get(key, 0.0)))
@@ -679,7 +692,7 @@ async def rehold_edited_meal(
     if not back and not wanted:
         return
     batches_by_name = group_and_sort_fridge(await get_fridge_items(session, household_id))
-    taken = allocate_fifo(batches_by_name, wanted, skip_dated_before=date.today())
+    taken = allocate_fifo(batches_by_name, wanted, skip_dated_before=today)
     if not back and not taken:
         return
     fridge = merge_into_fridge_buckets(flatten_fridge_batches(batches_by_name), back)
