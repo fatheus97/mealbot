@@ -2407,7 +2407,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
     render(
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <MealPlanner initialPlan={plan} />
+          <MealPlanner initialPlan={plan} show="plan" />
         </AuthProvider>
       </QueryClientProvider>,
     );
