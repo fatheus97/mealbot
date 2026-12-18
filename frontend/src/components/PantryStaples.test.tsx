@@ -337,11 +337,10 @@ describe('PantryStaples — changed on another device', () => {
     const { wrapper } = setup();
     const user = userEvent.setup();
     const served = mockedAuthFetch.getMockImplementation() as (u: string, o?: unknown) => Promise<unknown>;
-    let answer!: () => void;
-    const held = new Promise<void>((r) => { answer = r; });
-    let puts = 0;
+    // Each PUT is answered when the test says so.
+    const answers: (() => void)[] = [];
     mockedAuthFetch.mockImplementation(async (url: string, opts?: { method?: string }) => {
-      if (opts?.method === 'PUT' && puts++ === 0) await held;
+      if (opts?.method === 'PUT') await new Promise<void>((r) => answers.push(r));
       return served(url, opts);
     });
     render(<PantryStaples />, { wrapper });
@@ -356,9 +355,14 @@ describe('PantryStaples — changed on another device', () => {
     // One at a time: Rice's save waits for Flour's.
     expect(sentTokens()).toEqual(['1:0']);
 
-    await act(async () => { answer(); await held; });
+    await act(async () => answers[0]());
+    await waitFor(() => expect(sentTokens()).toEqual(['1:0', '1:1']));
+    // Flour's save has returned a list without Rice; Rice's is still out.
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(screen.getByText('Rice')).toBeInTheDocument();
+
+    await act(async () => answers[1]());
     await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument());
-    expect(sentTokens()).toEqual(['1:0', '1:1']);
     expect(server.items).toEqual([{ name: 'Salt' }, { name: 'Flour' }, { name: 'Rice' }]);
     expect(screen.getByText('Flour')).toBeInTheDocument();
     expect(screen.getByText('Rice')).toBeInTheDocument();

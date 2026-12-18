@@ -329,15 +329,11 @@ describe('Settings on a desktop', () => {
   // form on it would show the switch off until the second save came back.
   it('keeps a change made while an earlier one is saving', async () => {
     let server = { ...mockProfile, show_pieces: false, show_nutrition: false };
-    let finishFirst: () => void = () => {};
-    mockedUpdateProfile
-      .mockImplementationOnce((change: object) => new Promise((resolve) => {
-        finishFirst = () => { server = { ...server, ...change }; resolve(server); };
-      }))
-      .mockImplementation((change: object) => {
-        server = { ...server, ...change };
-        return Promise.resolve(server);
-      });
+    // Each PATCH lands when the test answers it.
+    const answers: (() => void)[] = [];
+    mockedUpdateProfile.mockImplementation((change: object) => new Promise((resolve) => {
+      answers.push(() => { server = { ...server, ...change }; resolve(server); });
+    }));
     mockedFetchProfile.mockImplementation(() => Promise.resolve(server));
     const user = userEvent.setup();
     renderSettings();
@@ -349,7 +345,13 @@ describe('Settings on a desktop', () => {
     // One at a time: the second waits for the first.
     expect(patches()).toEqual([{ show_pieces: true }]);
 
-    await act(async () => finishFirst());
+    await act(async () => answers[0]());
+    await waitFor(() => expect(patches()).toHaveLength(2));
+    // The first save's refetch (nutrition still off) has rendered by now.
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(nutrition()).toBeChecked();
+
+    await act(async () => answers[1]());
     await waitFor(() => expect(saveStatus()).toHaveTextContent('Saved'));
     expect(patches()).toEqual([{ show_pieces: true }, { show_nutrition: true }]);
     expect(piecesSwitch()).toBeChecked();
