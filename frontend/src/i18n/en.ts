@@ -726,6 +726,16 @@ export const en = {
   "shopping.boughtAllDone": "Everything is ticked off.",
   "shopping.undo": "Undo",
   "shopping.ticksFailed": "Couldn't save those ticks. Check your connection and try again.",
+  // Bought food to the fridge, through the scan's review.
+  "shopping.toFridgeAsk": "Add them to the fridge too?",
+  "shopping.toFridgeYes": "Yes",
+  "shopping.toFridgeNo": "No",
+  "shopping.toFridgeTicked": "Add ticked to the fridge",
+  "shopping.toFridgeIntro": "Check what you bought before adding it to the fridge.",
+  "shopping.toFridgeHintLabel": "About these amounts",
+  "shopping.toFridgeHint":
+    "The amounts start as the shopping list has them. Change each to what you bought, say 500 g when the list asked for 100 g and the pack was bigger.",
+  "shopping.toFridgeAdded": "Added to the fridge.",
   "planner.shoppingListHintLabel": "About the shopping list",
   "planner.shoppingListHint":
     "Worked out when the plan was generated, minus what your fridge held then that wasn't past its date, and your pantry staples. Later edits don't update it. Ticks are saved with the plan, so everyone who can open it sees them, on every device.",

@@ -1,9 +1,9 @@
 import { useState, useRef, useEffect, useId, useCallback } from "react";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 import { useScanReceipt, useMergeFridge } from "../hooks/useServerState";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
-import type { DateKind, FridgeUnit, ScanSource, ScannedItemType, StockItem } from "../types";
+import type { DateKind, FridgeUnit, ScanSource, ScannedItem, ScannedItemType, StockItem } from "../types";
 import { InfoHint } from "./InfoHint";
 import { DateKindHint } from "./DateKindHint";
 import demoReceiptUrl from "../assets/demo-receipt.svg";
@@ -29,6 +29,10 @@ interface ReceiptScannerProps {
   /** False while the host hides the scanner without unmounting it (the scan
    * screen keeps a review of paid scans). Hidden, it lets go of the camera. */
   active?: boolean;
+  /** Opens on a review of these rows instead of a scan (the shopping list's
+   *  ticked lines): no pickers, `intro` over the rows, and Cancel calls
+   *  `onCancel`. Add merges them as it does a scan's. */
+  listed?: { items: StockItem[]; intro: ReactNode; onCancel: () => void };
 }
 
 interface ReviewItem {
@@ -106,20 +110,63 @@ const buildDemoScanItems = (t: (key: TranslationKey) => string): ReviewItem[] =>
   });
 };
 
-export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = false, onAdded, active = true }: ReceiptScannerProps) {
+// Review rows for `scanned`, each with the fridge row it merges into, matched
+// by (name, expiration date) as the merge does.
+const toReviewItems = (
+  scanned: ScannedItem[],
+  fridge: StockItem[],
+  scan: number,
+  source: ScanSource,
+): ReviewItem[] => {
+  const fridgeLookup = new Map<string, StockItem>();
+  for (const item of fridge) {
+    fridgeLookup.set(`${item.name.trim().toLowerCase()}|${item.expiration_date ?? ""}`, item);
+  }
+  return scanned.map((item) => {
+    const expDate = item.expiration_date ?? null;
+    const existing = fridgeLookup.get(`${item.name.trim().toLowerCase()}|${expDate ?? ""}`);
+    const unit = shownUnit(item.unit, item.piece_grams);
+    const pieceGrams = unit === "ks" ? (item.piece_grams ?? null) : null;
+    return {
+      name: item.name,
+      addedQty: item.opened ? "" : inputValue(item.quantity_grams, unit, pieceGrams),
+      grams: item.opened ? NaN : item.quantity_grams,
+      unit,
+      pieceGrams,
+      existingQty: existing?.quantity_grams ?? 0,
+      existingUnit: shownUnit(existing?.unit, existing?.piece_grams),
+      existingPieceGrams: existing?.piece_grams ?? null,
+      // The server marks an opened pack use soon instead of dating it
+      // (design check 4); an existing row's flag still carries over.
+      needToUse: item.need_to_use || (existing?.need_to_use ?? false),
+      itemType: item.item_type,
+      expirationDate: expDate,
+      dateKind: item.date_kind ?? null,
+      packageGrams: item.opened ? item.quantity_grams : undefined,
+      scan,
+      source,
+    };
+  });
+};
+
+export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = false, onAdded, active = true, listed }: ReceiptScannerProps) {
   const { t, tn, locale } = useI18n();
   const { isDemo } = useAuth();
   const isMobile = useIsMobile();
-  const [state, setState] = useState<ScannerState>("idle");
+  // A listed review is a list from its first render, as after one scan. Its
+  // totals read the fridge as it is then; the merge itself sums on the server.
+  const [state, setState] = useState<ScannerState>(listed ? "review" : "idle");
   // Receipt or a photo of the food itself. Switchable between scans; one review
   // list can mix both.
   const [source, setSource] = useState<ScanSource>("receipt");
   const sourceGroupName = useId();
   const isFoodPhoto = source === "food_photo";
-  const [reviewItems, setReviewItems] = useState<ReviewItem[]>([]);
+  const [reviewItems, setReviewItems] = useState<ReviewItem[]>(() =>
+    listed ? toReviewItems(listed.items, currentFridge, 1, "receipt") : [],
+  );
   // Scans in the review list on screen; 0 means there is no list. Once it is
   // above 0, a new scan appends and any failure keeps the rows (paid scans).
-  const [scanCount, setScanCount] = useState(0);
+  const [scanCount, setScanCount] = useState(listed ? 1 : 0);
   // machine_generation id of each of those scans, echoed back on merge so the
   // server can capture edits made in the review table. null for a scan whose
   // telemetry write was skipped; the demo path (no real /scan call) adds none.
@@ -331,43 +378,8 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
         source,
         copy: { rateLimited: t("receipt.rateLimited"), fallback: t("receipt.scanFailed") },
       });
-      const scannedItems = scanResponse.items;
       const id = scanResponse.generation_id;
-
-      // Build lookup from current fridge by (name, expiration_date) compound key
-      const fridgeLookup = new Map<string, StockItem>();
-      for (const item of currentFridge) {
-        const compoundKey = `${item.name.trim().toLowerCase()}|${item.expiration_date ?? ""}`;
-        fridgeLookup.set(compoundKey, item);
-      }
-
-      // Build review items with delta info
-      const items: ReviewItem[] = scannedItems.map((scanned) => {
-        const expDate = scanned.expiration_date ?? null;
-        const compoundKey = `${scanned.name.trim().toLowerCase()}|${expDate ?? ""}`;
-        const existing = fridgeLookup.get(compoundKey);
-        const unit = shownUnit(scanned.unit, scanned.piece_grams);
-        const pieceGrams = unit === "ks" ? (scanned.piece_grams ?? null) : null;
-        return {
-          name: scanned.name,
-          addedQty: scanned.opened ? "" : inputValue(scanned.quantity_grams, unit, pieceGrams),
-          grams: scanned.opened ? NaN : scanned.quantity_grams,
-          unit,
-          pieceGrams,
-          existingQty: existing?.quantity_grams ?? 0,
-          existingUnit: shownUnit(existing?.unit, existing?.piece_grams),
-          existingPieceGrams: existing?.piece_grams ?? null,
-          // The server marks an opened pack use soon instead of dating it
-          // (design check 4); an existing row's flag still carries over.
-          needToUse: scanned.need_to_use || (existing?.need_to_use ?? false),
-          itemType: scanned.item_type,
-          expirationDate: expDate,
-          dateKind: scanned.date_kind ?? null,
-          packageGrams: scanned.opened ? scanned.quantity_grams : undefined,
-          scan: scanCount + 1,
-          source,
-        };
-      });
+      const items = toReviewItems(scanResponse.items, currentFridge, scanCount + 1, source);
 
       setReviewItems((prev) => (adding ? [...prev, ...items] : items));
       setGenerationIds((prev) => [...(adding ? prev : []), id]);
@@ -786,7 +798,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
             </button>
           </div>
         </div>
-      ) : isDemo ? (
+      ) : listed ? null : isDemo ? (
         state !== "review" && demoPicker
       ) : (
         scanPickers
@@ -809,11 +821,16 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
           {/* The expiry hint rides on the intro line, once, rather than on
               every row's date. */}
           <p className={styles.intro}>
-            {t("receipt.reviewIntro")}{" "}
-            <InfoHint label={t("receipt.expiresHintLabel")} text={t("receipt.expiresHint")} />
+            {listed ? listed.intro : (
+              <>
+                {t("receipt.reviewIntro")}{" "}
+                <InfoHint label={t("receipt.expiresHintLabel")} text={t("receipt.expiresHint")} />
+              </>
+            )}
           </p>
           {reviewItems.length === 0 ? (
-            <p>{isFoodPhoto ? t("receipt.noItemsFoodPhoto") : t("receipt.noItems")}</p>
+            // A listed review is empty only when every row was removed.
+            !listed && <p>{isFoodPhoto ? t("receipt.noItemsFoodPhoto") : t("receipt.noItems")}</p>
           ) : (
             <>
               <div aria-hidden="true" className={`${styles.row} ${styles.head}`}>
@@ -841,8 +858,9 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
                 list is gone and reopen a review of the discarded scan. */}
             <button
               type="button"
-              onClick={clearList}
-              disabled={scanMutation.isPending || cameraOpening}
+              onClick={listed ? listed.onCancel : clearList}
+              // A listed Cancel closes the review, which cannot stop a save in flight.
+              disabled={scanMutation.isPending || cameraOpening || (listed !== undefined && confirming)}
               className={`${ui.secondary}${tall}`}
             >
               {t("receipt.cancel")}
