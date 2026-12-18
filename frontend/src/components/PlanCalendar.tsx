@@ -139,7 +139,7 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
       : m.name;
 
   /** Everything a chip or a row shows, for one meal of a plan's day. */
-  const describe = (date: string, cell: PlanDayCell, m: CalendarMeal, index: number) => {
+  const describe = (date: string, cell: PlanDayCell, m: CalendarMeal) => {
     const state = mealState(cell.status, m.cooked);
     const type = mealTypeLabel(m.meal_type);
     return {
@@ -154,7 +154,7 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
         status: lowerFirst(t(STATE_WORD[state])),
         name: fullName(m),
       }),
-      open: () => handleOpen(cell.plan_id, { planId: cell.plan_id, day: cell.day_index - 1, meal: index }),
+      open: () => handleOpen(cell.plan_id, { planId: cell.plan_id, day: cell.day_index - 1, meal: m.meal_index - 1 }),
     };
   };
 
@@ -223,11 +223,11 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
               <ul className={styles.rows}>
                 {(byDate.get(date) ?? []).flatMap((cell) =>
                   cell.meals.length > 0
-                    ? cell.meals.map((m, j) => {
-                        const meal = describe(date, cell, m, j);
+                    ? cell.meals.map((m) => {
+                        const meal = describe(date, cell, m);
                         const word = rowWord(meal.state, m);
                         return (
-                          <li key={`${cell.plan_id}-${j}`}>
+                          <li key={`${cell.plan_id}-${m.meal_index}`}>
                             <button
                               type="button"
                               className={`${styles.row} ${ui.focusInside}`}
@@ -299,11 +299,11 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
                   <span className={styles.date}>{dayOfMonth(date)}</span>
                   {(byDate.get(date) ?? []).flatMap((cell) =>
                     cell.meals.length > 0
-                      ? cell.meals.map((m, j) => {
-                          const meal = describe(date, cell, m, j);
+                      ? cell.meals.map((m) => {
+                          const meal = describe(date, cell, m);
                           return (
                             <button
-                              key={`${cell.plan_id}-${j}`}
+                              key={`${cell.plan_id}-${m.meal_index}`}
                               type="button"
                               className={`${styles.chip} ${STATE_CLASS[meal.state]}`}
                               onClick={meal.open}

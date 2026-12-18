@@ -57,6 +57,7 @@ const PLAN_DAY2 = thisMonthDay(21);
 
 const meal = (name: string, meal_type: string, extra: Partial<CalendarMeal> = {}): CalendarMeal => ({
   name,
+  meal_index: 1,
   meal_type,
   cooked: false,
   is_leftover: false,
@@ -82,6 +83,7 @@ const CALENDAR: { plans: CalendarPlanEntry[] } = {
           meals: [
             meal("Tomato Soup", "soup"),
             meal("Leftovers: Tomato Soup", "hot_dinner", {
+              meal_index: 2,
               is_leftover: true,
               source_date: PLAN_DAY2,
               source_name: "Tomato Soup",
@@ -313,6 +315,33 @@ describe("PlanCalendar", () => {
       expect.objectContaining({ plan_id: 5 }),
       expect.objectContaining({ id: 5 }),
       { planId: 5, day: 1, meal: 1 },
+    );
+  });
+
+  it("opens a chip on its own meal_index, not its place in the list", async () => {
+    loginUser();
+    // Meal 2 of the day is gone: the second chip is meal 3 (index 2 here).
+    routeDefault({
+      plans: [{
+        ...CALENDAR.plans[0],
+        days: [{
+          date: PLAN_START,
+          day_index: 1,
+          meals: [meal("Porridge", "sweet_breakfast"), meal("Goulash", "hot_dinner", { meal_index: 3 })],
+        }],
+      }],
+    });
+    mockedFetchPlan.mockResolvedValue({ plan_id: 5, start_date: PLAN_START, days: [], shopping_list: [] });
+    const onOpenPlan = vi.fn();
+    const user = userEvent.setup();
+    render(<PlanCalendar onOpenPlan={onOpenPlan} />, { wrapper: createWrapper() });
+    await user.click(await screen.findByRole("button", { name: /: Goulash/ }));
+    await waitFor(() =>
+      expect(onOpenPlan).toHaveBeenCalledWith(
+        expect.objectContaining({ plan_id: 5 }),
+        expect.objectContaining({ id: 5 }),
+        { planId: 5, day: 0, meal: 2 },
+      ),
     );
   });
 
