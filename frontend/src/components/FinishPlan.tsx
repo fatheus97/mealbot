@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { useTodayISO } from "../hooks/useTodayISO";
 import { usePlanNames } from "../hooks/usePlanNames";
 import {
   PlanActionRefusedError,
@@ -15,12 +16,12 @@ import type { PastDateAnswer, StockItem } from "../types";
 import { allowsStillFine, STILL_FINE_EXTENSION_DAYS } from "../utils/expiry";
 import { trapTab } from "../utils/focusTrap";
 import { formatStockAmount } from "../utils/fridgeUnits";
-import { addDaysISO, formatISODate, todayISO } from "../utils/planDates";
+import { addDaysISO, formatISODate } from "../utils/planDates";
 import { DialogError } from "./DialogError";
 import { ModalShell } from "./ModalShell";
 import styles from "./FinishPlan.module.css";
 
-type Choice = PastDateAnswer["choice"];
+type Choice = NonNullable<PastDateAnswer["choice"]>;
 
 // Board P-Finish's icons, one per effect line.
 const FRIDGE = "M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM6 10h12M9 6.5v1.5M9 13v2";
@@ -42,6 +43,11 @@ function Icon({ d }: { d: string }) {
  * the answers in the finish's own transaction, so nothing is written until
  * the user presses Finish or Skip, and Back finishes nothing. Full screen on a
  * phone, the app's dialog panel on a computer (ModalShell).
+ *
+ * An answer belongs to the row it was given on: the answers are kept with the
+ * list they answer and dropped when a read brings another one, and the server
+ * refuses them if the fridge has changed since. A finish of this plan made
+ * elsewhere closes the screen: every screen stays mounted, hidden or not.
  */
 export function FinishPlan({
   planId,
@@ -59,17 +65,34 @@ export function FinishPlan({
   const names = usePlanNames();
   const { data: plans } = usePlanList(userId);
   const { data: profile } = useUserProfile(userId);
-  const preview = useFinishPreview(planId);
+  const today = useTodayISO();
+  const plan = plans?.find((p) => p.id === planId);
+  const finishedElsewhere = plan?.finished_at != null;
+  const preview = useFinishPreview(planId, today, !finishedElsewhere);
   const finish = useFinishPlan();
-  const [choices, setChoices] = useState<Record<number, Choice>>({});
   const pastId = useId();
   const busy = finish.isPending;
 
-  const plan = plans?.find((p) => p.id === planId);
   // Opt-in, so an unloaded profile asks nothing: without it this screen only
   // finishes, as the Settings hint promises ("you are never asked").
   const asking = profile?.waste_tracking_enabled ?? false;
-  const pastDate = asking ? (preview.data?.past_date ?? []) : [];
+  const rows = preview.data?.past_date;
+  const pastDate = asking ? (rows ?? []) : [];
+  // Answers by row position, kept with the list they answer: a read that
+  // brings another list (another finish, a refusal, a new day) drops them.
+  // The same list read again keeps its reference (TanStack shares it).
+  const [answered, setAnswered] = useState<{ rows: typeof rows; choices: Record<number, Choice> }>({
+    rows: undefined,
+    choices: {},
+  });
+  const choices = answered.rows === rows ? answered.choices : {};
+
+  // Finished elsewhere (Today, Start fresh, another phone): nothing is left
+  // to answer, so the screen goes, hidden or not. Not while this screen's own
+  // finish is on its way: that one closes it when it lands.
+  useEffect(() => {
+    if (finishedElsewhere && !busy) onClose();
+  }, [finishedElsewhere, busy, onClose]);
   // The question may still be on its way: Finish waits for it rather than
   // jump down the panel as the list lands above it.
   const settling = asking && preview.isPending;
@@ -97,26 +120,42 @@ export function FinishPlan({
   );
 
   const toggle = (i: number, choice: Choice) =>
-    setChoices((prev) => {
-      const next = { ...prev };
+    setAnswered(() => {
+      const next = { ...choices };
       if (next[i] === choice) delete next[i];
       else next[i] = choice;
-      return next;
+      return { rows, choices: next };
     });
 
-  const submit = (answered: boolean) => {
-    const pastDateAnswers: PastDateAnswer[] = answered
-      ? pastDate.flatMap((item, i) => {
-          const choice = choices[i];
-          return choice && item.expiration_date ? [{ name: item.name, expiration_date: item.expiration_date, choice }] : [];
-        })
-      : [];
+  const submit = (withAnswers: boolean) => {
+    // One answer per row, in order, or none at all: the server matches them
+    // to its own list by position.
+    const pastDateAnswers: PastDateAnswer[] =
+      withAnswers && Object.keys(choices).length > 0
+        ? pastDate.map((item, i) => ({
+            name: item.name,
+            expiration_date: item.expiration_date,
+            quantity_grams: item.quantity_grams,
+            date_kind: item.date_kind ?? null,
+            choice: choices[i] ?? null,
+          }))
+        : [];
     finish.mutate(
-      { planId, pastDate: pastDateAnswers },
+      {
+        planId,
+        today,
+        fridgeVersion: pastDateAnswers.length > 0 ? preview.data?.fridge_version : undefined,
+        pastDate: pastDateAnswers,
+      },
       {
         onSuccess: () => {
           onFinished?.();
           onClose();
+        },
+        // Refused (the fridge changed, the plan went): show the list as it is
+        // now. A new list drops the answers given on the old one.
+        onError: (err) => {
+          if (err instanceof PlanActionRefusedError) void preview.refetch();
         },
       },
     );
@@ -142,7 +181,7 @@ export function FinishPlan({
   const note = (item: StockItem) =>
     allowsStillFine(item)
       ? t("expired.bestBeforeHint", {
-          date: formatISODate(addDaysISO(todayISO(), STILL_FINE_EXTENSION_DAYS), locale),
+          date: formatISODate(addDaysISO(today, STILL_FINE_EXTENSION_DAYS), locale),
         })
       : item.date_kind === "use_by"
         ? t("expired.useByNote")

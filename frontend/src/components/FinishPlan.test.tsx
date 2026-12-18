@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, focusManager, onlineManager } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import * as AuthCtx from '../contexts/AuthContext';
 import { FinishPlan } from './FinishPlan';
+import { useFinishPlan } from '../hooks/useServerState';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { setMobileViewport } from '../test/media';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
@@ -26,7 +27,9 @@ const PLAN: MealPlanSummary = {
   id: PLAN_ID, status: 'active', created_at: '2026-12-01T10:00:00Z', days: 7, meals_per_day: 3,
   people_count: 2, start_date: '2026-12-03', total_meals: 21, cooked_meals: 5, finished_at: null,
 };
-const PAST = addDaysISO(todayISO(), -3);
+const TODAY = todayISO();
+const PAST = addDaysISO(TODAY, -3);
+const VERSION = '1:5';
 const YOGURT: StockItem = { name: 'Yogurt', quantity_grams: 500, need_to_use: false, expiration_date: PAST, date_kind: 'best_before' };
 const MILK: StockItem = { name: 'Milk', quantity_grams: 1000, need_to_use: false, expiration_date: PAST, date_kind: 'use_by' };
 const HAM: StockItem = { name: 'Ham', quantity_grams: 200, need_to_use: false, expiration_date: PAST, date_kind: 'estimated_ai' };
@@ -36,25 +39,39 @@ const reply = (body: unknown, status = 200) =>
 
 type Init = { method?: string; body?: string };
 
-/** GET /plan, the preview and the finish, as the server answers them. */
+/** GET /plan, the preview and the finish (of any plan), as the server answers them. */
 function mockServer({
   returned = 16,
   pastDate = [YOGURT, MILK, HAM],
   finish = () => reply({ status: 'finished', finished_at: '2026-12-18T10:00:00Z', returned_meals: returned }),
-  preview = () => reply({ returned_meals: returned, past_date: pastDate }),
+  preview = () => reply({ returned_meals: returned, past_date: pastDate, fridge_version: VERSION }),
+  plans = () => [PLAN],
 }: {
   returned?: number;
   pastDate?: StockItem[];
   finish?: () => Response | Promise<Response>;
   preview?: () => Response | Promise<Response>;
+  plans?: () => MealPlanSummary[];
 } = {}) {
   mockedAuthFetch.mockImplementation((async (url: string, opts?: Init) => {
-    if (url === '/plan') return reply([PLAN]);
-    if (url === `/plan/${PLAN_ID}/finish/preview`) return preview();
-    if (url === `/plan/${PLAN_ID}/finish` && opts?.method === 'POST') return finish();
+    if (url === '/plan') return reply(plans());
+    if (url.startsWith(`/plan/${PLAN_ID}/finish/preview`)) return preview();
+    if (/^\/plan\/\d+\/finish$/.test(url) && opts?.method === 'POST') return finish();
     throw new Error(`unexpected ${url}`);
   }) as typeof authFetch);
 }
+
+const previewCalls = () =>
+  mockedAuthFetch.mock.calls.filter(([url]) => String(url).startsWith(`/plan/${PLAN_ID}/finish/preview`));
+
+/** One answer as the screen sends it: the row as shown, and the choice. */
+const row = (item: StockItem, choice: string | null) => ({
+  name: item.name,
+  expiration_date: item.expiration_date,
+  quantity_grams: item.quantity_grams,
+  date_kind: item.date_kind,
+  choice,
+});
 
 /** The bodies of every finish POST sent. */
 const finishBodies = () =>
@@ -66,7 +83,7 @@ function setProfile(wasteTracking: boolean) {
   mockedProfile.mockResolvedValue({ id: 1, waste_tracking_enabled: wasteTracking } as Awaited<ReturnType<typeof fetchUserProfile>>);
 }
 
-function renderScreen(onClose = vi.fn()) {
+function renderScreen(onClose = vi.fn(), extra?: ReactNode) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -76,10 +93,11 @@ function renderScreen(onClose = vi.fn()) {
     <>
       <button type="button">opener</button>
       <FinishPlan planId={PLAN_ID} onClose={onClose} />
+      {extra}
     </>,
     { wrapper },
   );
-  return { user, onClose };
+  return { user, onClose, queryClient };
 }
 
 beforeEach(() => {
@@ -97,7 +115,8 @@ describe('FinishPlan — what finishing does', () => {
 
     expect(await screen.findByText(/for 16 uncooked meals goes back into it/)).toBeInTheDocument();
     expect(screen.getByText(/can't be edited or marked cooked/)).toBeInTheDocument();
-    expect(screen.getByText(/You can reopen it later\. The food for uncooked meals is then taken from the fridge again/)).toBeInTheDocument();
+    // Reopening is refused whole when any meal falls short (409): it says so.
+    expect(screen.getByText('You can reopen it later. That takes the food for the uncooked meals out of the fridge again, so it works only while the fridge still has enough of each ingredient.')).toBeInTheDocument();
     // The plan it is about, from the plan list.
     expect(await screen.findByText(/5 of 21 cooked/)).toBeInTheDocument();
     // Opening the screen wrote nothing.
@@ -124,7 +143,7 @@ describe('FinishPlan — what finishing does', () => {
     await user.click(screen.getByRole('button', { name: 'Finish Plan' }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(finishBodies()).toEqual([{ past_date: [] }]);
+    expect(finishBodies()).toEqual([{ today: TODAY, past_date: [] }]);
   });
 
   it('Back and Escape close it without finishing', async () => {
@@ -179,7 +198,7 @@ describe('FinishPlan — food past its date', () => {
     }
   });
 
-  it('sends the answers with the finish, by name and date, and only the answered ones', async () => {
+  it('sends one answer per row, in order, with the fridge they are about', async () => {
     setProfile(true);
     mockServer();
     const { user, onClose } = renderScreen();
@@ -201,10 +220,9 @@ describe('FinishPlan — food past its date', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(finishBodies()).toEqual([
       {
-        past_date: [
-          { name: 'Yogurt', expiration_date: PAST, choice: 'still_fine' },
-          { name: 'Milk', expiration_date: PAST, choice: 'thrown_out' },
-        ],
+        today: TODAY,
+        fridge_version: VERSION,
+        past_date: [row(YOGURT, 'still_fine'), row(MILK, 'thrown_out'), row(HAM, null)],
       },
     ]);
   });
@@ -219,7 +237,7 @@ describe('FinishPlan — food past its date', () => {
     await user.click(screen.getByRole('button', { name: 'Skip' }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(finishBodies()).toEqual([{ past_date: [] }]);
+    expect(finishBodies()).toEqual([{ today: TODAY, past_date: [] }]);
   });
 
   it('asks nothing when nothing is past its date', async () => {
@@ -257,6 +275,136 @@ describe('FinishPlan — food past its date', () => {
     expect(screen.getByText('What was taken from the fridge for uncooked meals goes back into it.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Finish Plan' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+});
+
+describe('FinishPlan — answers stay with the rows the user saw', () => {
+  const pressed = (group: HTMLElement) =>
+    within(group).queryAllByRole('button', { pressed: true }).map((b) => b.textContent);
+
+  it('answers two rows with one name and date one by one', async () => {
+    // PUT /fridge does not merge, so two such rows can stand side by side.
+    const small: StockItem = { ...YOGURT, name: 'Eggs', quantity_grams: 120 };
+    const big: StockItem = { ...YOGURT, name: 'Eggs', quantity_grams: 240 };
+    setProfile(true);
+    mockServer({ pastDate: [small, big] });
+    const { user, onClose } = renderScreen();
+    await screen.findAllByText('Eggs');
+
+    const [first, second] = screen.getAllByRole('group', { name: 'Eggs' });
+    await user.click(within(first).getByRole('button', { name: 'Threw it out' }));
+    expect(pressed(second)).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Finish Plan' }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(finishBodies()[0].past_date).toEqual([row(small, 'thrown_out'), row(big, null)]);
+  });
+
+  it("asks for the preview on the user's day", async () => {
+    setProfile(true);
+    mockServer();
+    renderScreen();
+    await screen.findByText('Yogurt');
+    expect(previewCalls().map(([url]) => url)).toEqual([`/plan/${PLAN_ID}/finish/preview?today=${TODAY}`]);
+  });
+
+  it('keeps the list still while it is open', async () => {
+    setProfile(true);
+    mockServer();
+    renderScreen();
+    await screen.findByText('Yogurt');
+
+    // Back online, back in focus: the list the user is answering stays put.
+    onlineManager.setOnline(false);
+    onlineManager.setOnline(true);
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    focusManager.setFocused(undefined);
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(previewCalls()).toHaveLength(1);
+  });
+
+  it('a list that changes under the answers clears them; the same list keeps them', async () => {
+    setProfile(true);
+    let pastDate = [YOGURT, MILK];
+    mockServer({ preview: () => reply({ returned_meals: 1, past_date: pastDate, fridge_version: VERSION }) });
+    const { user, queryClient } = renderScreen();
+    await screen.findByText('Yogurt');
+    await user.click(within(screen.getByRole('group', { name: 'Yogurt' })).getByRole('button', { name: /^Keep/ }));
+
+    await queryClient.invalidateQueries({ queryKey: ['finishPreview'] });
+    await waitFor(() => expect(previewCalls()).toHaveLength(2));
+    expect(pressed(screen.getByRole('group', { name: 'Yogurt' }))).toEqual(['Keep · +1 week']);
+
+    pastDate = [MILK, YOGURT];
+    await queryClient.invalidateQueries({ queryKey: ['finishPreview'] });
+    await waitFor(() => expect(previewCalls()).toHaveLength(3));
+    await waitFor(() => expect(pressed(screen.getByRole('group', { name: 'Yogurt' }))).toEqual([]));
+    expect(pressed(screen.getByRole('group', { name: 'Milk' }))).toEqual([]);
+  });
+
+  it('a refusal because the fridge changed says so, reloads the list and clears the answers', async () => {
+    setProfile(true);
+    const changed = 'The fridge changed in the meantime, so nothing was updated. Check the list again before you finish.';
+    const previews = [
+      reply({ returned_meals: 2, past_date: [YOGURT, MILK], fridge_version: VERSION }),
+      reply({ returned_meals: 2, past_date: [YOGURT, MILK, HAM], fridge_version: '1:6' }),
+    ];
+    mockServer({ preview: () => previews.shift()!, finish: () => reply({ detail: changed }, 409) });
+    const { user, onClose } = renderScreen();
+    await screen.findByText('Yogurt');
+    await user.click(within(screen.getByRole('group', { name: 'Yogurt' })).getByRole('button', { name: /^Keep/ }));
+
+    await user.click(screen.getByRole('button', { name: 'Finish Plan' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(changed);
+    expect(await screen.findByText('Ham')).toBeInTheDocument();
+    expect(pressed(screen.getByRole('group', { name: 'Yogurt' }))).toEqual([]);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("a finish of another plan reloads this one's list", async () => {
+    // That finish gave food back to the fridge this list was read from.
+    setProfile(true);
+    mockServer();
+    function Elsewhere() {
+      const finish = useFinishPlan();
+      return <button type="button" onClick={() => finish.mutate({ planId: PLAN_ID + 1 })}>finish another</button>;
+    }
+    const { user } = renderScreen(vi.fn(), <Elsewhere />);
+    await screen.findByText('Yogurt');
+
+    await user.click(screen.getByRole('button', { name: 'finish another' }));
+
+    await waitFor(() => expect(previewCalls()).toHaveLength(2));
+  });
+
+  it('closes when its plan is finished elsewhere, without asking the server again', async () => {
+    // The plan list keeps its screen mounted while hidden, and Today finishes
+    // the same plan: that finish drops this plan's preview, which a screen
+    // still asking would read again, only to be refused.
+    setProfile(true);
+    let finished = false;
+    mockServer({
+      plans: () => [{ ...PLAN, finished_at: finished ? '2026-12-18T10:00:00Z' : null }],
+      finish: () => {
+        finished = true;
+        return reply({ status: 'finished', finished_at: '2026-12-18T10:00:00Z', returned_meals: 16 });
+      },
+    });
+    function Elsewhere() {
+      const finish = useFinishPlan();
+      return <button type="button" onClick={() => finish.mutate({ planId: PLAN_ID })}>finish elsewhere</button>;
+    }
+    const { user, onClose } = renderScreen(vi.fn(), <Elsewhere />);
+    await screen.findByText('Yogurt');
+
+    await user.click(screen.getByRole('button', { name: 'finish elsewhere' }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(previewCalls()).toHaveLength(1);
   });
 });
 

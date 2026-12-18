@@ -949,7 +949,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "finish.returnsNothing": "Do lednice se nic nevrátí, protože žádné neuvařené jídlo z ní nic nevzalo.",
   "finish.returnsUnknown": "Co se z lednice vzalo na neuvařená jídla, se do ní vrátí.",
   "finish.locks": "Jídla pak už nepůjde upravit ani označit jako uvařená.",
-  "finish.reopen": "Později ho můžete znovu otevřít. Suroviny na neuvařená jídla se pak z lednice znovu odečtou, pokud tam ještě budou.",
+  "finish.reopen": "Později ho můžete znovu otevřít. Suroviny na neuvařená jídla se tím z lednice znovu odečtou, takže to půjde, jen dokud jich tam bude dost.",
   "finish.back": "Zpět bez dokončení",
   "finish.previewFailed": "Nepodařilo se zjistit, jestli je v lednici něco po datu. Dokončit jde i bez toho.",
   "finish.failed": "Jídelníček se nepodařilo dokončit. Nic se nezměnilo. Zkuste to znovu.",

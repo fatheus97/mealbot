@@ -1027,7 +1027,7 @@ export const en = {
   // Until the preview arrives, or when it fails: the same line without a count.
   "finish.returnsUnknown": "What was taken from the fridge for uncooked meals goes back into it.",
   "finish.locks": "After that, meals can't be edited or marked cooked.",
-  "finish.reopen": "You can reopen it later. The food for uncooked meals is then taken from the fridge again, if it is still there.",
+  "finish.reopen": "You can reopen it later. That takes the food for the uncooked meals out of the fridge again, so it works only while the fridge still has enough of each ingredient.",
   "finish.back": "Back without finishing",
   "finish.previewFailed": "Couldn't check the fridge for food past its date. You can finish without it.",
   "finish.failed": "Couldn't finish the plan. Nothing changed. Try again.",

@@ -798,26 +798,33 @@ export function useReopenPlan() {
   });
 }
 
-// What finishing a plan would do, for the finish screen. Read once per open and
-// kept still while it is up (no focus refetch): the user answers about the
-// list on screen, so it must not shift under them. gcTime 0, so the next open
-// reads the fridge as it is then.
-export function useFinishPreview(planId: number) {
+// What finishing a plan would do, for the finish screen, on the user's `today`.
+// Read once per open and kept still while it is up (never stale, no refetch on
+// focus, reconnect or mount): the user answers its rows by position. It is read
+// again only when asked: a finish anywhere (useFinishPlan) or a refused one.
+// gcTime 0, so the next open reads the fridge as it is then. `enabled` false
+// once the plan is finished: there is nothing left to preview.
+export function useFinishPreview(planId: number, today: string, enabled = true) {
   return useQuery({
-    queryKey: ['finishPreview', planId],
+    queryKey: ['finishPreview', planId, today],
     queryFn: async (): Promise<FinishPreview> => {
-      const res = await authFetch(`/plan/${planId}/finish/preview`);
+      const res = await authFetch(`/plan/${planId}/finish/preview?today=${today}`);
       if (!res.ok) throw new Error(await extractErrorDetail(res, "Finish preview failed"));
       return res.json();
     },
+    enabled,
     gcTime: 0,
+    staleTime: Infinity,
     retry: false,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchOnMount: false,
   });
 }
 
-/** Finishes a plan. `pastDate` carries the finish screen's answers, which the
- *  server applies in the finish's own transaction; none finishes as before.
+/** Finishes a plan. `pastDate` carries the finish screen's answers, one per
+ *  preview row, which the server applies in the finish's own transaction and
+ *  only to the fridge `fridgeVersion` names; none finishes as before.
  *  Keyed, so the open plan's screen hears of a finish made elsewhere (the plan
  *  list, Start fresh): every screen stays mounted. */
 export const FINISH_PLAN_KEY = ['finishPlan'] as const;
@@ -829,14 +836,19 @@ export function useFinishPlan() {
     mutationKey: FINISH_PLAN_KEY,
     mutationFn: async ({
       planId,
+      today,
+      fridgeVersion,
       pastDate = [],
     }: {
       planId: number;
+      /** The user's day, for "past its date" and Keep's week (useTodayISO). */
+      today?: string;
+      fridgeVersion?: string;
       pastDate?: PastDateAnswer[];
     }): Promise<FinishPlanResponse> => {
       const res = await authFetch(`/plan/${planId}/finish`, {
         method: "POST",
-        body: JSON.stringify({ past_date: pastDate }),
+        body: JSON.stringify({ today, fridge_version: fridgeVersion, past_date: pastDate }),
       });
       // A refusal (a draft, a plan a partner deleted) is the server's own
       // localized sentence, safe to show as is.
@@ -846,11 +858,15 @@ export function useFinishPlan() {
       if (!res.ok) throw new Error(`Finish plan failed: ${res.status}`);
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (_data, { planId }) => {
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
       // The calendar colours a plan by its status.
       queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
+      // This plan has nothing left to preview; any other open finish screen
+      // was read from a fridge this finish may have changed.
+      queryClient.removeQueries({ queryKey: ['finishPreview', planId] });
+      queryClient.invalidateQueries({ queryKey: ['finishPreview'] });
     },
   });
 }

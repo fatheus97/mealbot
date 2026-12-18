@@ -3,6 +3,7 @@ import { render, screen, waitFor, within, fireEvent } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PlanCatalog } from "./PlanCatalog";
+import { useFinishPlan } from "../hooks/useServerState";
 import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
 import { AuthProvider } from "../contexts/AuthContext";
@@ -842,7 +843,7 @@ describe("PlanCatalog — finishing a plan (B7)", () => {
     let plans: MealPlanSummary[] = [WEEK, SAMPLE_PLAN, DRAFT, DONE];
     mockedAuthFetch.mockImplementation((url: string, opts?: Init) => {
       if (url === "/plan") return json(plans);
-      if (url === `/plan/${WEEK.id}/finish/preview`) return json({ returned_meals: 16, past_date: [] });
+      if (url.startsWith(`/plan/${WEEK.id}/finish/preview`)) return json({ returned_meals: 16, past_date: [], fridge_version: "1:5" });
       if (url === `/plan/${WEEK.id}/finish` && opts?.method === "POST") {
         plans = plans.map((p) => (p.id === WEEK.id ? { ...p, status: "finished", finished_at: "2026-12-18T10:00:00Z" } : p));
         return json({ status: "finished", finished_at: "2026-12-18T10:00:00Z", returned_meals: 16 });
@@ -905,5 +906,29 @@ describe("PlanCatalog — finishing a plan (B7)", () => {
     // The card moved as a new element, taking the old ⋯ button with it: the
     // focus goes to the moved card's ⋯, not to <body>.
     await waitFor(() => expect(within(finished).getByLabelText(/^Options for From Dec 3/)).toHaveFocus());
+  });
+
+  it("a finish made elsewhere closes the screen it left open for that plan", async () => {
+    // Every screen stays mounted: the plan list keeps its finish screen while
+    // Today (or Start fresh) finishes the same plan. Left open, it would offer
+    // answers about a fridge that finish already changed.
+    loginUser();
+    serve();
+    function Elsewhere() {
+      const finish = useFinishPlan();
+      return <button type="button" onClick={() => finish.mutate({ planId: WEEK.id })}>finish elsewhere</button>;
+    }
+    render(<><PlanCatalog onOpenPlan={vi.fn()} /><Elsewhere /></>, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    const summary = await screen.findByLabelText(/^Options for From Dec 3/);
+    await user.click(summary);
+    await user.click(within(summary.closest("details")!).getByRole("button", { name: "Finish" }));
+    const dialog = await screen.findByRole("dialog", { name: "Finish Plan" });
+    await within(dialog).findByText(/for 16 uncooked meals/);
+
+    fireEvent.click(screen.getByRole("button", { name: "finish elsewhere" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(finishCalls()).toHaveLength(1);
   });
 });

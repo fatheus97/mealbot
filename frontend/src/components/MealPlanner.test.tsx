@@ -2050,7 +2050,7 @@ describe('MealPlanner — the finish screen', () => {
   function routeFetch() {
     mockedAuthFetch.mockImplementation((url: string) => {
       if (url === '/plan') return json([initialSummary]);
-      if (url === `/plan/${PLAN_ID}/finish/preview`) return json({ returned_meals: 1, past_date: [EXPIRED] });
+      if (url.startsWith(`/plan/${PLAN_ID}/finish/preview`)) return json({ returned_meals: 1, past_date: [EXPIRED], fridge_version: '1:5' });
       if (url === `/plan/${PLAN_ID}/finish`) {
         return json({ status: 'finished', finished_at: new Date().toISOString(), returned_meals: 1 });
       }
@@ -2092,7 +2092,7 @@ describe('MealPlanner — the finish screen', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(finishCalls()).toHaveLength(1);
-    expect(JSON.parse(finishCalls()[0][1].body)).toEqual({ past_date: [] });
+    expect(JSON.parse(finishCalls()[0][1].body)).toEqual({ today: todayISO(), past_date: [] });
     expect(screen.getByText('Finished')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: /^reopen$/i })).toBeInTheDocument();
     // The client writes neither the fridge nor the waste log of its own:
@@ -2119,7 +2119,12 @@ describe('MealPlanner — the finish screen', () => {
 
     await waitFor(() => expect(finishCalls()).toHaveLength(1));
     expect(JSON.parse(finishCalls()[0][1].body)).toEqual({
-      past_date: [{ name: 'Yogurt', expiration_date: EXPIRED.expiration_date, choice: 'still_fine' }],
+      today: todayISO(),
+      fridge_version: '1:5',
+      past_date: [{
+        name: 'Yogurt', expiration_date: EXPIRED.expiration_date, quantity_grams: EXPIRED.quantity_grams,
+        date_kind: EXPIRED.date_kind, choice: 'still_fine',
+      }],
     });
   });
 
