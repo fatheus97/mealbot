@@ -313,10 +313,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Welcome goes as its choice opens; the server's copy follows. A save that
   // fails takes the flag back: the server still says first run, so Welcome
   // shows again the next time Today has nothing to show, a retry for free.
-  const completeOnboarding = () => {
+  const completeOnboarding = useCallback(() => {
     setOnboardingCompleted(true);
-    updateUserProfile({ onboarding_completed: true }).catch(() => setOnboardingCompleted(false));
-  };
+    updateUserProfile({ onboarding_completed: true }).catch((err: unknown) => {
+      // Welcome comes back on the next empty Today; the warning explains why.
+      console.warn("Saving onboarding_completed failed:", err);
+      setOnboardingCompleted(false);
+    });
+  }, []);
 
   const login = useCallback(async (newEmail: string, password: string): Promise<void> => {
     const resp = await authFetch("/auth/login", {
