@@ -5,6 +5,7 @@ import { PlanDay } from "./PlanDay";
 import { setMobileViewport } from "../test/media";
 import { addDaysISO, dayTitleLabel, todayISO } from "../utils/planDates";
 import type { MealPlanResponse } from "../types";
+import type { PlanSpot } from "../hooks/useOpenPlan";
 import ui from "../theme/ui.module.css";
 
 const meal = (name: string, meal_type: string) => ({ name, meal_type, ingredients: [], steps: [] });
@@ -250,5 +251,47 @@ describe("PlanDay on a phone", () => {
     renderDay(plan);
     expect(screen.getByRole("button", { name: "Back to the day" })).toBeInTheDocument();
     expect(screen.getByText("Nothing is planned for this day.")).toBeVisible();
+  });
+});
+
+describe("PlanDay landing on a calendar chip's meal", () => {
+  const spotDay = (plan: MealPlanResponse, spot: PlanSpot | null) => (
+    <PlanDay
+      plan={plan}
+      isFinished={false}
+      isCooked={() => false}
+      spot={spot}
+      renderMeal={(d, m) => <p>{plan.days[d].meals[m].name} recipe</p>}
+    />
+  );
+
+  it("opens on the chip's day and meal, not on today", () => {
+    // The plan covers today (day 1), the chip names day 2's dinner.
+    render(spotDay(planFrom(todayISO()), { planId: 1, day: 1, meal: 1 }));
+    expect(screen.getByText(/Day 2 of 3/)).toBeInTheDocument();
+    expect(recipe("Soup")).toBeVisible();
+    expect(recipe("Toast")).not.toBeVisible();
+  });
+
+  it("turns an open plan to a new chip's meal without a remount", () => {
+    const plan = planFrom(null);
+    const { rerender } = render(spotDay(plan, null));
+    expect(recipe("Porridge")).toBeVisible();
+    rerender(spotDay(plan, { planId: 1, day: 2, meal: 0 }));
+    expect(screen.getByText(/Day 3 of 3/)).toBeInTheDocument();
+    expect(recipe("Eggs")).toBeVisible();
+    // The same chip again, after the user stepped away: a new spot each click.
+    rerender(spotDay(plan, { planId: 1, day: 0, meal: 1 }));
+    expect(recipe("Curry")).toBeVisible();
+  });
+
+  it.each([
+    ["another plan's spot", { planId: 2, day: 2, meal: 0 }],
+    ["a meal this plan does not have", { planId: 1, day: 2, meal: 1 }],
+    ["a day past the plan's end", { planId: 1, day: 9, meal: 0 }],
+  ])("ignores %s", (_, spot) => {
+    render(spotDay(planFrom(null), spot));
+    expect(screen.getByText(/Day 1 of 3/)).toBeInTheDocument();
+    expect(recipe("Porridge")).toBeVisible();
   });
 });

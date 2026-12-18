@@ -211,7 +211,7 @@ describe("PlanCatalog", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: /^From Dec 10/ }));
 
-    await waitFor(() => expect(onOpenPlan).toHaveBeenCalledWith(detail, DRAFT));
+    await waitFor(() => expect(onOpenPlan).toHaveBeenCalledWith(detail, DRAFT, undefined));
     expect(mockedFetchPlan).toHaveBeenCalledWith(4);
   });
 
@@ -443,7 +443,7 @@ describe("PlanCatalog", () => {
     await user.click(await screen.findByRole("button", { name: SAMPLE }));
 
     await waitFor(() => {
-      expect(onOpenPlan).toHaveBeenCalledWith(planDetail, SAMPLE_PLAN);
+      expect(onOpenPlan).toHaveBeenCalledWith(planDetail, SAMPLE_PLAN, undefined);
     });
   });
 
