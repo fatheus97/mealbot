@@ -167,6 +167,13 @@
   flex: 1 1 12em;
 }
 
+/* "Add them to the fridge too?": a question to answer, so in ink. */
+.ask {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
 .muted {
   margin: 0;
   color: var(--fg-muted);
