@@ -977,6 +977,17 @@ describe('CookNowForm: use-soon prefill (B6)', () => {
     expect(mockedGenerate.mock.calls[0][0].ingredients_to_use).toEqual(['chicken', 'cream']);
   });
 
+  it('prefills one recipe with the earliest 5 use-soon foods, not all of them', async () => {
+    loginUser();
+    fridge = ['f', 'b', 'e', 'a', 'd', 'c'].map((name, i) => ({
+      id: i + 1, name, quantity_grams: 100, need_to_use: true, expiration_date: soon('abcdef'.indexOf(name)),
+    }));
+    render(<CookNowForm />, { wrapper: createWrapper() });
+    expect(await screen.findByRole('button', { name: 'Remove e' })).toBeInTheDocument();
+    const shown = screen.getAllByRole('button', { name: /^Remove [a-f]$/ }).map((b) => b.getAttribute('aria-label'));
+    expect(shown).toEqual(['Remove a', 'Remove b', 'Remove c', 'Remove d', 'Remove e']);
+  });
+
   it('keeps a removed chip out while the fridge list reloads from scratch', async () => {
     // A list being reloaded is not "nothing is use soon": read as that, it
     // would forget what the user removed and offer it again when it lands.

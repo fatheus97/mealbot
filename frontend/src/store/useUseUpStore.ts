@@ -40,17 +40,24 @@ interface UseUpState {
 export const chipKey = (name: string) => name.trim().toLowerCase();
 
 const EMPTY: UseUpList = { chips: [], auto: [], offered: [] };
+/** How long prefill lets a list grow. Cook now makes ONE recipe, which cannot
+ *  feature twenty foods; a plan spreads them over days. Only prefill stops
+ *  here: the user and the panel's "+" go on to the request limit. */
+const PREFILL_LIMIT: Record<PlannerMode, number> = {
+  plan_ahead: FIELD_LIMITS.ingredientsToUse,
+  cook_now: 5,
+};
 const same = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((x, i) => x === b[i]);
 
 /**
  * Prefill without overwriting: a use-soon food not offered yet joins the end
- * (while there is room); a prefilled chip whose food is no longer use soon
+ * (while the list is under the mode's prefill limit); a prefilled chip whose food is no longer use soon
  * (cooked away, the switch turned off) leaves, as it came; a chip the user
  * added or kept by hand never does. A food that stops being use soon is
  * forgotten, so a new pack of it later is offered afresh.
  */
-function synced(list: UseUpList, soon: readonly string[]): UseUpList {
+function synced(list: UseUpList, soon: readonly string[], limit: number): UseUpList {
   const soonKeys = new Set(soon.map(chipKey));
   const chips = list.chips.filter((c) => !list.auto.includes(chipKey(c)) || soonKeys.has(chipKey(c)));
   const auto = list.auto.filter((k) => soonKeys.has(k));
@@ -61,7 +68,7 @@ function synced(list: UseUpList, soon: readonly string[]): UseUpList {
     if (offered.includes(key)) continue;
     // Offered even when it does not fit: a removal later must not let it in.
     offered.push(key);
-    if (present.has(key) || chips.length >= FIELD_LIMITS.ingredientsToUse) continue;
+    if (present.has(key) || chips.length >= limit) continue;
     chips.push(name.trim());
     present.add(key);
     auto.push(key);
@@ -88,7 +95,7 @@ export const useUseUpStore = create<UseUpState>()((set) => {
   return {
     lists: { plan_ahead: EMPTY, cook_now: EMPTY },
     target: null,
-    sync: (mode, soon) => update(mode, (list) => synced(list, soon)),
+    sync: (mode, soon) => update(mode, (list) => synced(list, soon, PREFILL_LIMIT[mode])),
     edit: (mode, chips) => update(mode, (list) => edited(list, chips)),
     toggle: (mode, name) =>
       update(mode, (list) => {

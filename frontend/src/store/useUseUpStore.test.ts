@@ -67,6 +67,17 @@ describe("useUseUpStore", () => {
     expect(chips()).toHaveLength(FIELD_LIMITS.ingredientsToUse - 1);
   });
 
+  it("prefills one Cook now recipe with the earliest 5 only; the plan takes all", () => {
+    const six = ["a", "b", "c", "d", "e", "f"];
+    store().sync("cook_now", six);
+    store().sync("plan_ahead", six);
+    expect(chips("cook_now")).toEqual(six.slice(0, 5));
+    expect(chips()).toEqual(six);
+    // Only prefill stops at 5: the panel's "+" adds on up to the request limit.
+    store().toggle("cook_now", "f");
+    expect(chips("cook_now")).toEqual(six);
+  });
+
   it("toggles a name in and out, and adds nothing to a full list", () => {
     store().toggle("cook_now", "eggs");
     expect(chips("cook_now")).toEqual(["eggs"]);
