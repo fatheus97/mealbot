@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "../i18n";
 import { useShowPieces } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { useTodayISO } from "../hooks/useTodayISO";
 import {
   useSharedShopping,
   useShoppingTicks,
@@ -168,8 +169,9 @@ const lines = (items: IngredientAmount[], ticked: boolean): ShoppingLine[] =>
  *  confirmed plan need, worked out by the server on each read. */
 export function SharedShoppingList() {
   const { t } = useI18n();
-  const list = useSharedShopping(true);
-  const tick = useTickSharedShopping();
+  const today = useTodayISO();
+  const list = useSharedShopping(today);
+  const tick = useTickSharedShopping(today);
   // The lines "Bought everything" ticked, for its Undo: only those go back,
   // so a line ticked by hand before stays ticked.
   const [bought, setBought] = useState<IngredientAmount[] | null>(null);

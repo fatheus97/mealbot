@@ -104,7 +104,8 @@ function ticksRoute() {
 function sharedServer(items: { name: string; quantity_grams: number }[]) {
   let ticked: string[] = [];
   return (url: string, init?: RequestInit): Promise<Response> => {
-    if (url !== '/shopping' && url !== '/shopping/ticks') {
+    const path = url.split('?')[0];
+    if (path !== '/shopping' && path !== '/shopping/ticks') {
       return Promise.resolve({
         ok: true, status: 200, json: () => Promise.resolve(url === '/config' ? {} : []),
       } as unknown as Response);

@@ -27,7 +27,8 @@ from app.services.kitchen import Kitchen
 from app.services.plan_service import persist_meal_entries
 from tests.test_household_kitchen import _user
 
-TODAY = date.today()
+# The server's day. Its clock is UTC, as the containers' are.
+TODAY = datetime.now(UTC).date()
 Meal = tuple[tuple[str, float], ...]
 
 
@@ -412,6 +413,68 @@ class TestTicks:
         await _tick(client, ("rice", 100, True))
         body = (await client.get("/api/users/export")).json()
         assert body["shopping_ticks"] == [{"name": "rice", "quantity_grams": 100.0}]
+
+
+class TestTheUsersDay:
+    """Today is the user's day, sent by the app, not the server's UTC one: in
+    Prague just after midnight UTC still says yesterday, and in New York in
+    the evening UTC already says tomorrow."""
+
+    async def _three_days(self, session: AsyncSession, user: User) -> None:
+        # Day 1 was yesterday (UTC), day 2 is today, day 3 tomorrow.
+        await _plan(
+            session,
+            user,
+            [[_meal(("yesterday", 1))], [_meal(("today", 1))], [_meal(("tomorrow", 1))]],
+            start=TODAY - timedelta(days=1),
+        )
+
+    async def test_ahead_of_utc_leaves_off_the_day_it_has_left(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        await self._three_days(db_session, test_user)
+        resp = await client.get(f"/api/shopping?today={TODAY + timedelta(days=1)}")
+        assert resp.status_code == 200, resp.text
+        assert [i["name"] for i in resp.json()["items"]] == ["tomorrow"]
+
+    async def test_behind_utc_keeps_the_day_it_is_still_in(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        await self._three_days(db_session, test_user)
+        resp = await client.get(f"/api/shopping?today={TODAY - timedelta(days=1)}")
+        assert [i["name"] for i in resp.json()["items"]] == ["yesterday", "today", "tomorrow"]
+
+    async def test_no_day_or_one_no_clock_can_show_means_utc(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        # Every time zone is within a day of UTC; a date further out is a
+        # wrong clock or a forged request, and gets the server's day.
+        await self._three_days(db_session, test_user)
+        for query in ("", f"?today={TODAY + timedelta(days=2)}", f"?today={TODAY - timedelta(days=2)}"):
+            resp = await client.get(f"/api/shopping{query}")
+            assert [i["name"] for i in resp.json()["items"]] == ["today", "tomorrow"], query
+
+    async def test_a_malformed_day_is_refused(self, client: AsyncClient) -> None:
+        assert (await client.get("/api/shopping?today=tomorrow")).status_code == 422
+        resp = await client.put(
+            "/api/shopping/ticks?today=2026-13-40",
+            json={"lines": [{"name": "x", "quantity_grams": 1, "ticked": True}]},
+        )
+        assert resp.status_code == 422
+
+    async def test_a_tick_works_on_the_users_list(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        # "yesterday" is on the list only for a user still in that day.
+        await self._three_days(db_session, test_user)
+        line = {"lines": [{"name": "yesterday", "quantity_grams": 1, "ticked": True}]}
+        behind = TODAY - timedelta(days=1)
+        resp = await client.put(f"/api/shopping/ticks?today={behind}", json=line)
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["ticked"] == ["yesterday"]
+        assert (await client.get(f"/api/shopping?today={behind}")).json()["ticked"] == ["yesterday"]
+        # On the server's day the line is not on the list, so nothing to tick.
+        assert (await client.put("/api/shopping/ticks", json=line)).json()["ticked"] == []
 
 
 def _day(*ingredients: tuple[str, float]) -> SingleDayResponse:

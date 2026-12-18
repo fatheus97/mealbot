@@ -8,6 +8,7 @@ import { authFetch } from '../api';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
 import { renderWithProviders, setMobileViewport } from '../test/test-utils';
+import { todayISO } from '../utils/planDates';
 import styles from './ShoppingList.module.css';
 import ui from '../theme/ui.module.css';
 
@@ -234,7 +235,10 @@ function sharedServer(
   const saved = { items: list, ticked: [...ticked] };
   const puts: Line[][] = [];
   const net = { failPuts: false, failGets: false, drop: null as string | null };
-  vi.mocked(authFetch).mockImplementation(async (url: string, init?: RequestInit) => {
+  const days: (string | null)[] = [];
+  vi.mocked(authFetch).mockImplementation(async (full: string, init?: RequestInit) => {
+    const [url, query = ''] = full.split('?');
+    if (url.startsWith('/shopping')) days.push(new URLSearchParams(query).get('today'));
     if (url === '/shopping' && init?.method !== 'PUT') {
       if (net.failGets) return reply(500, { detail: 'down' });
       saved.ticked = saved.ticked.filter((n) => n !== net.drop);
@@ -250,7 +254,7 @@ function sharedServer(
     }
     return reply(200, { items: saved.items, ticked: [...saved.ticked] });
   });
-  return { saved, puts, net };
+  return { saved, puts, net, days };
 }
 
 function showShared() {
@@ -269,6 +273,16 @@ describe('SharedShoppingList', () => {
     expect(screen.getByRole('note')).toHaveTextContent('Your pantry staples are left off.');
     await user.click(screen.getByRole('button', { name: 'About the shopping list' }));
     expect(await screen.findByText(/uncooked meals of all your confirmed plans/)).toBeInTheDocument();
+  });
+
+  it("asks for the list, and saves ticks, on the user's own day", async () => {
+    // The server's clock is UTC: just after midnight in Prague it still says
+    // yesterday, so the day comes from the browser.
+    const { days } = sharedServer();
+    const { user } = showShared();
+    await user.click(await screen.findByRole('checkbox', { name: 'chicken 350g' }));
+    await waitFor(() => expect(days.length).toBeGreaterThanOrEqual(3));
+    expect(new Set(days)).toEqual(new Set([todayISO()]));
   });
 
   it('saves a tick with the amount it was shown for', async () => {

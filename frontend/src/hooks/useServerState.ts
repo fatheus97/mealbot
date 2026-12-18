@@ -557,8 +557,11 @@ export function useTickShoppingItem(planId: number) {
 // The household's one shopping list (Q86): what the meals still to cook need,
 // worked out by the server on every read, and its ticked lines. Shared like
 // the fridge. Every mutation that changes the meals, the fridge or the staples
-// refreshes it (refreshShopping).
+// refreshes it (refreshShopping). Both calls send the user's local day
+// (useTodayISO): the server's clock is UTC, and "from today on" is the user's
+// today. The day is part of the key, so a new day reads a new list.
 export const sharedShoppingKey = ['sharedShopping'] as const;
+const sharedShoppingDayKey = (today: string) => [...sharedShoppingKey, today];
 export interface SharedShopping { items: IngredientAmount[]; ticked: string[] }
 /** A line to tick or untick, with the amount the list showed for it: the server
  *  keeps a tick only while the line needs no more than that. */
@@ -568,15 +571,14 @@ function refreshShopping(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: sharedShoppingKey });
 }
 
-export function useSharedShopping(enabled: boolean) {
+export function useSharedShopping(today: string) {
   return useQuery({
-    queryKey: sharedShoppingKey,
+    queryKey: sharedShoppingDayKey(today),
     queryFn: async (): Promise<SharedShopping> => {
-      const res = await authFetch('/shopping');
+      const res = await authFetch(`/shopping?today=${today}`);
       if (!res.ok) throw new Error(`Shopping list fetch failed: ${res.status}`);
       return res.json();
     },
-    enabled,
     ...SHARED,
   });
 }
@@ -584,10 +586,11 @@ export function useSharedShopping(enabled: boolean) {
 /** Ticks or unticks lines at once on screen, one or the whole list ("Bought
  *  everything" and its Undo), and puts them back if the save fails. Each line
  *  says the state wanted, never a toggle. */
-export function useTickSharedShopping() {
+export function useTickSharedShopping(today: string) {
   const queryClient = useQueryClient();
+  const key = sharedShoppingDayKey(today);
   const set = (lines: ShoppingLine[]) =>
-    queryClient.setQueryData<SharedShopping>(sharedShoppingKey, (old) => {
+    queryClient.setQueryData<SharedShopping>(key, (old) => {
       if (!old) return old;
       const names = new Set(lines.map((l) => l.name));
       const rest = old.ticked.filter((n) => !names.has(n));
@@ -596,7 +599,7 @@ export function useTickSharedShopping() {
   return useMutation({
     mutationKey: sharedShoppingKey,
     mutationFn: async (lines: ShoppingLine[]): Promise<void> => {
-      const res = await authFetch('/shopping/ticks', {
+      const res = await authFetch(`/shopping/ticks?today=${today}`, {
         method: 'PUT',
         body: JSON.stringify({ lines }),
       });
@@ -605,7 +608,7 @@ export function useTickSharedShopping() {
     onMutate: async (lines) => {
       // A read that left before this tick must not land after it and undo it.
       await queryClient.cancelQueries({ queryKey: sharedShoppingKey });
-      const ticked = new Set(queryClient.getQueryData<SharedShopping>(sharedShoppingKey)?.ticked);
+      const ticked = new Set(queryClient.getQueryData<SharedShopping>(key)?.ticked);
       set(lines);
       return { was: lines.map((l) => ({ ...l, ticked: ticked.has(l.name) })) };
     },
