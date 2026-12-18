@@ -463,4 +463,25 @@ describe('PreferencesForm', () => {
     await user.click(screen.getByRole('button', { name: /save/i }));
     expect(onSubmit).not.toHaveBeenCalled();
   });
+
+  // Settings: no button, each change reported on its own, as it is made.
+  it('reports each change as it is made, with no submit button, when it saves on change', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<PreferencesForm initialValues={defaultValues} onChange={onChange} />);
+
+    expect(screen.queryByRole('button', { name: /save/i })).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText(/experimental/i));
+    await user.click(screen.getByRole('checkbox', { name: /ask where food went/i }));
+
+    expect(onChange.mock.calls.map(([change]) => change)).toEqual([
+      { variability: 'experimental' },
+      { waste_tracking_enabled: true },
+    ]);
+    // With every value the form now shows, both changes in.
+    expect(onChange).toHaveBeenLastCalledWith(
+      { waste_tracking_enabled: true },
+      { ...defaultValues, variability: 'experimental', waste_tracking_enabled: true },
+    );
+  });
 });

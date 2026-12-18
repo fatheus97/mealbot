@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "../contexts/AuthContext.tsx";
 import { useQueryClient } from "@tanstack/react-query";
-import { cachedShelf, ShelfChangedError, useStaples, useUpdateStaples } from "../hooks/useServerState";
+import { cachedShelf, useStaples, useUpdateStaples } from "../hooks/useServerState";
+import { useSaveTracker } from "../hooks/useSaveTracker";
 import { useI18n, type PluralKey, type TranslationKey } from "../i18n";
 import { Trans } from "../i18n/Trans";
 import { InfoHint } from "./InfoHint";
@@ -29,26 +30,22 @@ type Notice = { ok: boolean } & (
 /**
  * The "always have" pantry-staples editor, the Pantry section of Settings. A staple's name
  * is excluded from the generated shopping list server-side, so salt/oil/flour
- * stop landing on every list. Local edit + explicit Save (its own useStaples
- * hook / PUT /api/staples, separate from the preferences form's combined save);
- * the PUT replaces the whole list, and the server normalizes + dedups.
+ * stop landing on every list. Each add or remove saves the whole list at once
+ * (its own useStaples hook / PUT /api/staples, one at a time per the shelf
+ * mutation's scope); the server normalizes + dedups.
  *
  * Complements the "Include spices" preference: that toggles the fuzzy seasoning
  * category (salt, pepper, herbs) the model classifies; this is a precise, named
  * list for real groceries you keep stocked (oil, flour, rice) that are never
  * "spices" and so can't be dropped by that toggle.
  */
-export function PantryStaples({
-  onDirtyChange,
-}: {
-  /** Settings asks before a logout would drop unsaved staples. */
-  onDirtyChange?: (dirty: boolean) => void;
-} = {}) {
+export function PantryStaples() {
   const { userId } = useAuth();
   const { t, tn } = useI18n();
   const queryClient = useQueryClient();
   const { data: serverStaples, dataUpdatedAt, isLoading, error: fetchError } = useStaples(userId);
   const updateStaples = useUpdateStaples();
+  const { saving, track } = useSaveTracker();
 
   // Resolve at RENDER, so a language switch reaches a notice already on screen.
   const noticeText = (n: Notice) =>
@@ -56,23 +53,18 @@ export function PantryStaples({
 
   const [items, setItems] = useState<string[]>([]);
   const [input, setInput] = useState("");
-  const [dirty, setDirty] = useState(false);
-  useEffect(() => {
-    onDirtyChange?.(dirty);
-  }, [dirty, onDirtyChange]);
   const [notice, setNotice] = useState<Notice | null>(null);
   const lastServerSig = useRef<string | null>(null);
-  // The version of the list the chips were seeded from. Save sends it, so a
+  // The version of the list the chips were seeded from. A save sends it, so a
   // change made on another device meanwhile is refused (409), not overwritten.
   const seededToken = useRef<string | null>(null);
 
   // Seed the working list from the server only when the server list actually
-  // changes (initial load + after our own save) — never on a no-op refetch, and
-  // never over unsaved chips: a focus refetch can bring a partner's change, and
-  // replacing an in-progress edit with it would lose the edit without a word.
-  // Save then sends the chips' own version and the server refuses it.
+  // changes (initial load + after our own saves) — never on a no-op refetch,
+  // and never while a save of these chips is on its way: the list it would
+  // bring lacks the chips still being sent.
   useEffect(() => {
-    if (!serverStaples || userId === null || dirty) return;
+    if (!serverStaples || userId === null || saving) return;
     // dataUpdatedAt re-runs this for a reload that moved only the token (a
     // partner saved the same names): the list stays the same reference.
     seededToken.current = cachedShelf(queryClient, "staples", userId)?.token ?? null;
@@ -81,16 +73,40 @@ export function PantryStaples({
       lastServerSig.current = sig;
       setItems(serverStaples.map((s) => s.name));
     }
-  }, [serverStaples, dataUpdatedAt, dirty, queryClient, userId]);
+  }, [serverStaples, dataUpdatedAt, saving, queryClient, userId]);
 
-  const editsFrozen = updateStaples.isPending || !serverStaples;
+  // Not before the list has loaded: the chip would block the seed, and its
+  // save would replace the whole list, with no version to refuse it by.
+  const editsFrozen = !serverStaples || userId === null;
+
+  // Each change saves the whole list it made. The saves run one at a time, and
+  // a save made from the same list as the one before it carries that one's
+  // returned version (useUpdateShelf), so quick edits never refuse each other.
+  const save = (next: string[]) => {
+    if (userId === null) return;
+    setItems(next);
+    setNotice(null);
+    track(
+      updateStaples.mutateAsync({ userId, items: next.map((name) => ({ name })), token: seededToken.current }),
+      (failure) => {
+        if (!failure) {
+          setNotice({ key: "staples.saved", ok: true });
+          return;
+        }
+        // Back to what is stored: the last list saved, or after a refusal the
+        // one the hook reloads.
+        lastServerSig.current = null;
+        const e = failure.error;
+        setNotice(
+          e instanceof Error ? { raw: e.message, ok: false } : { key: "staples.saveFailed", ok: false },
+        );
+      },
+    );
+  };
 
   const addStaple = () => {
     const name = input.trim();
-    // Not during a save: its success clears `dirty`, which would take this chip
-    // along. Not before the list has loaded: the chip would block the seed, and
-    // Save would replace the whole list with it, with no version to refuse it
-    // by. The button is disabled for the same reasons; Enter needs this.
+    // The button is disabled for the same reason; Enter needs this.
     if (!name || editsFrozen) return;
     // Client-side dedup mirrors the server's case-insensitive rule so the chip
     // list doesn't show a duplicate that the save would silently collapse.
@@ -102,44 +118,11 @@ export function PantryStaples({
       setNotice({ pluralKey: "staples.max", count: MAX_STAPLES, ok: false });
       return;
     }
-    setItems([...items, name]);
     setInput("");
-    setDirty(true);
-    setNotice(null);
+    save([...items, name]);
   };
 
-  const removeStaple = (index: number) => {
-    setItems(items.filter((_, i) => i !== index));
-    setDirty(true);
-    setNotice(null);
-  };
-
-  const save = () => {
-    if (userId === null) return;
-    updateStaples.mutate(
-      { userId, items: items.map((name) => ({ name })), token: seededToken.current },
-      {
-        onSuccess: () => {
-          setDirty(false);
-          setNotice({ key: "staples.saved", ok: true });
-        },
-        onError: (e) => {
-          if (e instanceof ShelfChangedError) {
-            // The hook has reloaded the list; show it, as the sentence says.
-            lastServerSig.current = null;
-            setDirty(false);
-          }
-          setNotice(
-            e instanceof Error
-              ? { raw: e.message, ok: false }
-              : { key: "staples.saveFailed", ok: false },
-          );
-        },
-      },
-    );
-  };
-
-  const saveDisabled = !dirty || updateStaples.isPending || userId === null;
+  const removeStaple = (index: number) => save(items.filter((_, i) => i !== index));
 
   return (
     <div className={styles.stack}>
@@ -170,7 +153,6 @@ export function PantryStaples({
               <button
                 type="button"
                 aria-label={t("staples.remove", { name })}
-                disabled={updateStaples.isPending}
                 onClick={() => removeStaple(i)}
                 className={ui.chipRemove}
               >
@@ -205,18 +187,15 @@ export function PantryStaples({
         <InfoHint label={t("staples.matchHintLabel")} text={t("staples.matchHint")} />
       </div>
 
-      <div className={styles.inline}>
-        <button type="button" onClick={save} disabled={saveDisabled} className={ui.primary}>
-          {updateStaples.isPending ? t("staples.saving") : t("staples.save")}
-        </button>
-        {notice && !notice.ok ? (
-          <span className={styles.error}>{noticeText(notice)}</span>
-        ) : dirty ? (
-          <span className={styles.note}>{t("staples.unsaved")}</span>
-        ) : notice && notice.ok ? (
-          <span className={`${styles.note} ${styles.ok}`}>{noticeText(notice)}</span>
-        ) : null}
-      </div>
+      {/* Reserved line, so a status appearing never moves anything (CLS). */}
+      <p
+        aria-live="polite"
+        className={`${styles.status} ${
+          saving || !notice ? styles.note : notice.ok ? `${styles.note} ${styles.ok}` : styles.error
+        }`}
+      >
+        {saving ? t("staples.saving") : notice ? noticeText(notice) : ""}
+      </p>
     </div>
   );
 }

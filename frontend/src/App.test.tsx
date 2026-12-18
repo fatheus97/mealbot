@@ -23,8 +23,9 @@ vi.mock("./contexts/AuthContext", () => ({
 vi.mock("./components/AuthBar", () => ({ AuthBar: () => <div>AUTHBAR</div> }));
 // Settings stays mounted and hidden when left, so the button it focused on
 // the way in keeps the focus: the mock has one, to test that hand-back.
-// A question left open on Settings, the real one (log out with unsaved
-// changes), when a test sets this.
+// A question left open on Settings, in the real ConfirmDialog, when a test
+// sets this. (Settings' own, log out with unsaved changes, went with the Save
+// button; the dialog's behaviour on a hidden screen is what is tested.)
 let mockSettingsQuestion = false;
 vi.mock("./components/Settings", async () => {
   const { ConfirmDialog } = await vi.importActual<typeof import("./components/ConfirmDialog")>(
