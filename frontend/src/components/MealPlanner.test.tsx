@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import newForm from './NewForm.module.css';
 import { navigate, useView } from '../navigation/view';
+import { useUseUpStore } from '../store/useUseUpStore';
 import type { ComponentProps, ReactNode } from 'react';
 
 /** The fields' widths include their border and padding (#10: a full-width
@@ -3229,5 +3230,93 @@ describe('MealPlanner start date: a new plan proposes today', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     expect(startField().value).toBe('2026-12-19');
+  });
+});
+
+describe('MealPlanner: use-soon prefill (B6)', () => {
+  const planResponse = {
+    plan_id: 9,
+    days: [{ meals: [{ name: 'Meal A', meal_type: 'dinner', ingredients: [], steps: [] }] }],
+    shopping_list: [],
+  };
+  let fridge: object[] = [];
+  beforeEach(() => {
+    usePreferencesStore.setState({ ...DEFAULT_PREFERENCES, mode: 'plan_ahead' });
+    useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
+    fridge = [
+      { id: 1, name: 'peppers', quantity_grams: 300, need_to_use: true, expiration_date: addDaysISO(todayISO(), 2) },
+      { id: 2, name: 'chicken', quantity_grams: 500, need_to_use: true, expiration_date: addDaysISO(todayISO(), 1) },
+      { id: 3, name: 'carrots', quantity_grams: 600, need_to_use: false, expiration_date: addDaysISO(todayISO(), 9) },
+    ];
+    mockedAuthFetch.mockImplementation((url: string) =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(url === '/fridge' ? fridge : url.startsWith('/plan?') ? planResponse : {}),
+      } as unknown as Response),
+    );
+  });
+
+  const sentPlan = () => {
+    const call = mockedAuthFetch.mock.calls.find(([url]) => String(url).startsWith('/plan?'));
+    return JSON.parse(String((call?.[1] as RequestInit).body)) as { ingredients_to_use: string[] };
+  };
+
+  it('prefills the use-up chips from the fridge, earliest date first, and sends them', async () => {
+    loginUser();
+    const user = userEvent.setup();
+    render(<MealPlanner />, { wrapper: createWrapper() });
+    expect(await screen.findByRole('button', { name: 'Remove chicken' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove peppers' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove carrots' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /generate plan/i }));
+    await waitFor(() => expect(screen.getByText('Meal A')).toBeInTheDocument());
+    expect(sentPlan().ingredients_to_use).toEqual(['chicken', 'peppers']);
+  });
+
+  it('keeps the chips as the user left them when the planner remounts on an opened plan', async () => {
+    // App remounts the planner (its key) for every plan opened from the
+    // sidebar; the form on New must come back as it was, not prefilled anew.
+    loginUser();
+    const user = userEvent.setup();
+    const wrapper = createWrapper();
+    const { unmount } = render(<MealPlanner />, { wrapper });
+    await user.click(await screen.findByRole('button', { name: 'Remove chicken' }));
+    await user.type(screen.getByLabelText('Ingredients to use up (this run only)'), 'pasta{Enter}');
+
+    unmount();
+    render(<MealPlanner />, { wrapper });
+    expect(await screen.findByRole('button', { name: 'Remove pasta' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove peppers' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove chicken' })).not.toBeInTheDocument();
+  });
+
+  it("hands the panel's + to the form on screen on New: Plan, then Cook now after the mode tab", async () => {
+    loginUser();
+    window.history.replaceState(null, '', '/app/new');
+    const user = userEvent.setup();
+    render(<AppPlanner />, { wrapper: createWrapper() });
+    await screen.findByRole('button', { name: 'Remove chicken' });
+    expect(useUseUpStore.getState().target).toBe('plan_ahead');
+
+    // Today: the planner stays mounted, its form hidden.
+    act(() => navigate('today'));
+    expect(useUseUpStore.getState().target).toBeNull();
+    act(() => navigate('new'));
+    expect(useUseUpStore.getState().target).toBe('plan_ahead');
+
+    await user.click(screen.getByRole('tab', { name: 'Cook Now' }));
+    await waitFor(() => expect(useUseUpStore.getState().target).toBe('cook_now'));
+  });
+
+  it('prefills nothing while the user has use-soon tracking off', async () => {
+    // The server masks need_to_use to false then, which is all this reads.
+    loginUser();
+    fridge = fridge.map((item) => ({ ...item, need_to_use: false }));
+    render(<MealPlanner />, { wrapper: createWrapper() });
+    await waitFor(() => expect(mockedAuthFetch).toHaveBeenCalledWith('/fridge'));
+    await screen.findByLabelText('Ingredients to use up (this run only)');
+    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
   });
 });

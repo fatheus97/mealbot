@@ -59,3 +59,27 @@ export function allowsStillFine(item: Pick<StockItem, "date_kind">): boolean {
 export function plannableNames(items: readonly StockItem[] | undefined): string[] {
   return Array.isArray(items) ? items.filter((i) => !isExpired(i)).map((i) => i.name) : [];
 }
+
+/**
+ * Fridge foods the New forms put forward to use first (B6): what the fridge
+ * tags "use soon". That is the server's `need_to_use`, which already folds in
+ * the item's own switch and a date within two days, and reads false while the
+ * user has the feature off. Food past its date is left out, as in
+ * {@link plannableNames}. Earliest date first, undated last; one name per
+ * food, however many packs.
+ */
+export function namesToUseSoon(items: readonly StockItem[] | undefined): string[] {
+  if (!Array.isArray(items)) return [];
+  // ISO dates order as plain strings (not localeCompare, whose collation puts
+  // symbols before digits); "~" is above every digit, so undated go last.
+  const date = (i: StockItem) => i.expiration_date ?? "~";
+  const soon = items
+    .filter((i) => i.need_to_use && !isExpired(i))
+    .sort((a, b) => (date(a) < date(b) ? -1 : date(a) > date(b) ? 1 : 0));
+  const names = new Map<string, string>();
+  for (const item of soon) {
+    const name = item.name.trim();
+    if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
+  }
+  return [...names.values()];
+}

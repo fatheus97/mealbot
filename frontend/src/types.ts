@@ -261,6 +261,13 @@ export interface PlanScheduleResponse {
 // to an unadorned marker rather than breaking.
 export interface CalendarMeal {
   name: string;
+  // 1-based place in its day, as on MealEntry: a chip opens meals[meal_index - 1],
+  // never its own position in the list (an entry can be gone from the middle).
+  meal_index: number;
+  // The raw slot value (legacy ones too): useMealTypeLabel names it.
+  meal_type: string;
+  // This meal's own cooked flag; a draft's are always false.
+  cooked: boolean;
   is_leftover: boolean;
   source_date: string | null; // "YYYY-MM-DD"
   source_name: string | null;
