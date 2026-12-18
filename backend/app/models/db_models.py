@@ -68,11 +68,11 @@ class Household(SQLModel, table=True):
         default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
     )
     # The ticks of the household's one shopping list (Q86), by
-    # app.utils.shopping_item_key: {key: {"missing_grams", "newest_meal"}}, read
+    # app.utils.shopping_item_key: {key: {"missing_grams", "meals"}}, read
     # and written only through app.services.shopping. A column on the household
     # rather than a table: one basket per household, gone with it, and the list
     # bounds it (every write drops the ticks the list no longer holds).
-    shopping_ticks: dict[str, dict[str, float]] = Field(
+    shopping_ticks: dict[str, dict[str, object]] = Field(
         default_factory=dict,
         sa_column=Column(JSONB, nullable=False, server_default=text("'{}'::jsonb")),
     )

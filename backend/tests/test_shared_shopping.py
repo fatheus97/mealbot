@@ -137,7 +137,7 @@ async def _tick(
     return {i["name"]: round(i["quantity_grams"], 6) for i in body["items"]}, body["ticked"]
 
 
-async def _stored(session: AsyncSession, user: User) -> dict[str, dict[str, float]]:
+async def _stored(session: AsyncSession, user: User) -> dict[str, dict[str, object]]:
     raw = (
         await session.execute(
             select(col(Household.shopping_ticks)).where(
@@ -145,7 +145,7 @@ async def _stored(session: AsyncSession, user: User) -> dict[str, dict[str, floa
             )
         )
     ).scalar_one()
-    stored: dict[str, dict[str, float]] = raw
+    stored: dict[str, dict[str, object]] = raw
     return stored
 
 
@@ -266,7 +266,7 @@ class TestTicks:
         assert await _read(client) == ({"chicken": 200, "rice": 100}, ["chicken"])
         # On the household row, so every member reads the same basket.
         assert await _stored(db_session, test_user) == {
-            "chicken": {"missing_grams": 200.0, "newest_meal": entries[0].id}
+            "chicken": {"missing_grams": 200.0, "meals": [entries[0].id]}
         }
         # The state wanted, never a toggle.
         assert (await _tick(client, ("chicken", 200, True)))[1] == ["chicken"]
@@ -308,6 +308,21 @@ class TestTicks:
         assert await _read(client) == ({}, [])
         await _plan(db_session, test_user, [[_meal(("chicken", 100))]], start=TODAY + timedelta(days=7))
         assert await _read(client) == ({"chicken": 100}, [])
+
+    async def test_a_meal_edited_to_need_a_ticked_line_unticks_it(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        # The ticked eggs went into the omelette; the soup, an older meal, is
+        # then edited to need eggs too. No new plan, a smaller amount: the
+        # basket still never held the soup's eggs.
+        soup, omelette = await _plan(
+            db_session, test_user, [[_meal(("leek", 100)), _meal(("eggs", 120))]]
+        )
+        await _tick(client, ("eggs", 120, True))
+        await _cook(db_session, omelette)
+        soup.meal_json = _meal(("leek", 100), ("eggs", 60)).model_dump_json()
+        await db_session.flush()
+        assert await _read(client) == ({"leek": 100, "eggs": 60}, [])
 
     async def test_a_tick_holds_while_the_line_shrinks(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession
@@ -385,7 +400,7 @@ class TestTicks:
         await _plan(db_session, test_user, [[_meal(("rice", 100))]])
         household = await db_session.get(Household, test_user.household_id)
         assert household is not None
-        household.shopping_ticks = {"rice": {"missing_grams": "lots"}}  # type: ignore[dict-item]
+        household.shopping_ticks = {"rice": {"missing_grams": "lots"}}
         await db_session.flush()
         assert await _read(client) == ({"rice": 100}, [])
         assert (await _tick(client, ("rice", 100, True)))[1] == ["rice"]

@@ -58,10 +58,11 @@ class StoredTick(BaseModel):
 
     # The line's amount when it was ticked, as the ticker's list showed it.
     missing_grams: float
-    # The newest meal (MealEntry.id) that needed the line then. Ids only grow
-    # and a confirm creates its plan's meals, so a meal confirmed after the
-    # tick has a higher one.
-    newest_meal: int
+    # The meals (MealEntry ids) that needed the line then. A meal needing it
+    # now that is not among them was not covered by what went in the basket:
+    # a plan confirmed since (its meals are new rows), or a meal edited since
+    # to need it.
+    meals: list[int]
 
 
 _TICKS = TypeAdapter(dict[str, StoredTick])
@@ -70,8 +71,8 @@ _TICKS = TypeAdapter(dict[str, StoredTick])
 @dataclass(frozen=True)
 class SharedList:
     items: list[ShoppingListItem]
-    # Per line key: the newest meal that needs it (StoredTick.newest_meal).
-    newest_meal: dict[str, int]
+    # Per line key: the meals that need it (StoredTick.meals).
+    meals: dict[str, set[int]]
 
 
 def _options(plan_id: int, request_json: str) -> _PlanOptions:
@@ -106,7 +107,7 @@ async def shared_shopping_list(
                     col(MealPlan.start_date) + col(MealEntry.day_index) > today,
                 ),
             )
-            # By id, so the last meal seen for a line is its newest.
+            # A stable order, so the lines keep theirs between reads.
             .order_by(col(MealEntry.id))
         )
     ).all()
@@ -114,7 +115,7 @@ async def shared_shopping_list(
     options: dict[int, _PlanOptions] = {}
     meals: list[PlannedMeal] = []
     held: list[StockItemDTO] = []
-    newest: dict[str, int] = {}
+    needed_by: dict[str, set[int]] = {}
     for entry, request_json in rows:
         assert entry.id is not None  # a loaded row has one
         plan = options.get(entry.meal_plan_id)
@@ -141,7 +142,7 @@ async def shared_shopping_list(
         )
         if not meal.is_leftover:
             for ingredient in meal.ingredients:
-                newest[shopping_item_key(ingredient.name)] = entry.id
+                needed_by.setdefault(shopping_item_key(ingredient.name), set()).add(entry.id)
 
     fridge, _left_out = plannable_stock(await get_fridge_items(session, household_id), today)
     items = compute_shopping_list_from_plan(
@@ -149,7 +150,7 @@ async def shared_shopping_list(
         fridge + held,
         staples=await load_staple_keys(session, household_id),
     )
-    return SharedList(items=items, newest_meal=newest)
+    return SharedList(items=items, meals=needed_by)
 
 
 async def stored_ticks(session: AsyncSession, household_id: HouseholdId) -> dict[str, StoredTick]:
@@ -169,19 +170,21 @@ async def stored_ticks(session: AsyncSession, household_id: HouseholdId) -> dict
 
 def live_ticks(shared: SharedList, ticks: dict[str, StoredTick]) -> dict[str, StoredTick]:
     """The ticks that still cover their line: it is on the list, needs no more
-    than the tick saw, and no meal confirmed since needs it. So a new plan
-    needing a ticked line shows it unticked, even when the line left the list
-    in between (cooked, or the fridge had it) and came back smaller."""
+    than the tick saw, and only meals that needed it then need it now. So a new
+    plan needing a ticked line shows it unticked, even when the line left the
+    list in between (cooked, or the fridge had it) and came back smaller."""
     live: dict[str, StoredTick] = {}
     for item in shared.items:
         key = shopping_item_key(item.name)
         tick = ticks.get(key)
+        # Every line has a meal; one without would be a bug, so its tick is
+        # not trusted.
+        needed_by = shared.meals.get(key)
         if (
             tick is not None
+            and needed_by
             and item.quantity_grams <= tick.missing_grams + _EPSILON
-            # Every line has a meal; a missing one would be a bug, so the
-            # tick is not trusted.
-            and shared.newest_meal.get(key, tick.newest_meal + 1) <= tick.newest_meal
+            and needed_by <= set(tick.meals)
         ):
             live[key] = tick
     return live
@@ -199,9 +202,9 @@ def apply_lines(
         key = shopping_item_key(line.name)
         if not line.ticked:
             out.pop(key, None)
-        elif key in on_list and key in shared.newest_meal:
+        elif key in on_list and key in shared.meals:
             out[key] = StoredTick(
-                missing_grams=line.quantity_grams, newest_meal=shared.newest_meal[key]
+                missing_grams=line.quantity_grams, meals=sorted(shared.meals[key])
             )
     return out
 
