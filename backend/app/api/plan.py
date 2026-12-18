@@ -480,7 +480,7 @@ async def tick_shopping_item(
     if key not in {shopping_item_key(i.name) for i in items}:
         # Our client sends only its own rows, so this is a stale list (a
         # regenerate on another device) or a forged name.
-        raise HTTPException(status_code=422, detail="Not a line of this plan's shopping list.")
+        raise LocalizedHTTPException(422, "shopping_tick_not_on_list")
     others = [k for k in _live_ticks(plan.shopping_ticked, items) if k != key]
     ticked = [*others, key] if body.ticked else others
     plan.shopping_ticked = ticked

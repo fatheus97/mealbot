@@ -143,6 +143,13 @@ class TestRefused:
             f"/api/plan/{plan_id}/shopping-ticks", json={"name": "Eggs", "ticked": True}
         )
         assert resp.status_code == 422
+        assert resp.json()["detail"] == "This item is no longer on the plan's shopping list. Reload the page."
+        resp = await client.put(
+            f"/api/plan/{plan_id}/shopping-ticks",
+            json={"name": "Eggs", "ticked": True},
+            headers={"Accept-Language": "cs"},
+        )
+        assert resp.json()["detail"].startswith("Tato položka už v nákupním seznamu")
         assert (await client.get(f"/api/plan/{plan_id}/shopping-ticks")).json() == {"ticked": []}
 
     async def test_a_missing_plan_is_404(self, client: AsyncClient) -> None:

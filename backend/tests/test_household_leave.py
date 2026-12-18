@@ -692,6 +692,7 @@ class TestExport:
     ) -> None:
         partner = await _member(db_session, test_user.household_id, "partner")
         plan = await _add_plan(db_session, _plan(partner, confirmed=False))
+        plan.shopping_ticked = ["eggs"]
         db_session.add(_row(plan, partner, test_user, MILK))
         await db_session.flush()
 
@@ -700,6 +701,7 @@ class TestExport:
         assert isinstance(plans, list) and len(plans) == 1
         assert plans[0]["request"]["allergens"] == ["milk"]
         assert plans[0]["response"] is None
+        assert plans[0]["shopping_ticked"] == []
 
     async def test_your_own_draft_is_in_it(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User
