@@ -9,6 +9,16 @@ from app.models.plan_models import (
 )
 
 
+def shopping_item_key(name: str) -> str:
+    """A shopping-list line's identity: the key compute_shopping_list_from_plan
+    sums under, so no two lines of one list share it. A saved tick (B3) is
+    stored under it, which keeps the tick when a regenerate changes the amount
+    or the casing ("Eggs" from the fridge, "eggs" without it). The unit is not
+    part of it: every line is grams, and pieces are only how a reader's
+    setting shows them."""
+    return name.lower()
+
+
 def compute_shopping_list_from_plan(
     days: list[SingleDayResponse],
     initial_fridge: list[StockItemDTO],
@@ -66,7 +76,7 @@ def compute_shopping_list_from_plan(
                 if ing.is_spice and not include_spices:
                     # Seasoning, and the user asked to keep spices OFF the list.
                     continue
-                key = ing.name.lower()
+                key = shopping_item_key(ing.name)
                 if key in staples:
                     # A user "always have" staple — never put it on the list.
                     continue
@@ -81,7 +91,7 @@ def compute_shopping_list_from_plan(
     available: dict[str, float] = {}
     pretty_name: dict[str, str] = {}
     for item in initial_fridge:
-        key = item.name.lower()
+        key = shopping_item_key(item.name)
         available[key] = available.get(key, 0.0) + item.quantity_grams
         # remember original casing
         pretty_name.setdefault(key, item.name)

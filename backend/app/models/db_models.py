@@ -897,6 +897,16 @@ class MealPlan(SQLModel, table=True):
     confirmed_at: datetime | None = Field(default=None)
     finished_at: datetime | None = Field(default=None)
     stock_after_json: str | None = Field(default=None)
+    # The shopping list's ticked lines (B3), as app.utils.shopping_item_key
+    # keys, so the household sees one basket on every device. Bounded by the
+    # list: a tick is accepted only for a line the stored list holds, and every
+    # write and read drops keys it no longer holds (a regenerate). A repeat
+    # starts empty. Reassign, never mutate in place: a JSONB list is not
+    # change-tracked.
+    shopping_ticked: list[str] = Field(
+        default_factory=list,
+        sa_column=Column(JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    )
 
     __table_args__ = (
         # Partial composite index matching the plan-catalog query (list_plans):

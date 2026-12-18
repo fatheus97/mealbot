@@ -131,13 +131,6 @@
   height: 22px;
 }
 
-.muted {
-  margin: 0;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--fg-muted);
-}
-
 .note {
   margin: 0;
   padding: 12px 14px;

@@ -80,6 +80,23 @@ const okEmpty = () =>
     json: () => Promise.resolve({}),
   }) as unknown as Response;
 
+// The saved-ticks endpoint (B3) as the server keeps it, per plan: a PUT sets
+// one line, a GET reads them. Answers null for any other URL.
+function ticksRoute() {
+  const ticks = new Map<string, string[]>();
+  return (url: string, init?: RequestInit): Promise<Response> | null => {
+    if (!url.endsWith('/shopping-ticks')) return null;
+    if (init?.method === 'PUT') {
+      const { name, ticked } = JSON.parse(String(init.body)) as { name: string; ticked: boolean };
+      const rest = (ticks.get(url) ?? []).filter((n) => n !== name);
+      ticks.set(url, ticked ? [...rest, name] : rest);
+    }
+    return Promise.resolve({
+      ok: true, status: 200, json: () => Promise.resolve({ ticked: ticks.get(url) ?? [] }),
+    } as unknown as Response);
+  };
+}
+
 // A draft lists its meals (PlanDraft); each opens its recipe as a screen of
 // its own, with Back to the review. The lock beside a meal is named "Lock: …"
 // and names the meal too, as does the note that opens a meal being edited:
@@ -1335,7 +1352,9 @@ describe('MealPlanner', () => {
 
   it('on a wide computer puts the shopping list in the right panel, not under the plan, on every screen', async () => {
     loginUser();
-    mockedAuthFetch.mockImplementation((url: string) =>
+    const ticks = ticksRoute();
+    mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) =>
+      ticks(url, init) ??
       Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(url === '/config' ? {} : []) } as unknown as Response),
     );
     const node = document.createElement('div');
@@ -1357,7 +1376,7 @@ describe('MealPlanner', () => {
 
     // Today: the day in the middle; the panel keeps the list and its tick.
     rerender(<MealPlanner initialPlan={plan} panel={panel} show="plan" />);
-    expect(within(node).getByRole('checkbox', { name: /eggs/i })).toBeChecked();
+    await waitFor(() => expect(within(node).getByRole('checkbox', { name: /eggs/i })).toBeChecked());
     expect(within(node).queryByText('NO LIST')).toBeNull();
     node.remove();
   });
@@ -1681,7 +1700,7 @@ describe('MealPlanner', () => {
     expect(screen.getByText('Finished')).toBeInTheDocument();
   });
 
-  // --- Shopping list: copy / share / check-off (frontend-only, no backend) ---
+  // --- Shopping list: copy / share / check-off (ticks saved per plan, B3) ---
 
   const shoppingPlan = {
     plan_id: 123,
@@ -1695,16 +1714,21 @@ describe('MealPlanner', () => {
   };
 
   // Log in, generate a plan whose response carries a 2-item shopping list, and
-  // wait for the shopping list to render. Returns the userEvent instance.
+  // wait for the shopping list to render. Returns the userEvent instance. Each
+  // generate answers a new plan id (123, 124, ...), and the server keeps the
+  // ticks per plan, as the backend does.
   async function renderWithShoppingList() {
     loginUser();
-    mockedAuthFetch.mockImplementation((url: string) => {
+    let nextId = 123;
+    const ticks = ticksRoute();
+    const ok = (body: unknown) =>
+      Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
+    mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) => {
       if (url === '/config') return Promise.resolve(okEmpty());
-      return Promise.resolve({
-        ok: true,
-        status: 200,
-        json: () => Promise.resolve(shoppingPlan),
-      } as unknown as Response);
+      const tick = ticks(url, init);
+      if (tick) return tick;
+      if (url.startsWith('/plan?')) return ok({ ...shoppingPlan, plan_id: nextId++ });
+      return ok(shoppingPlan);
     });
     const user = userEvent.setup();
     render(<MealPlanner />, { wrapper: createWrapper() });
@@ -1793,24 +1817,25 @@ describe('MealPlanner', () => {
     expect(screen.queryByText(/^Plan from/)).not.toBeInTheDocument();
   });
 
-  it('clears ticks when a new plan is generated (no stale indices)', async () => {
+  it('shows a new plan with its own ticks, none yet', async () => {
     const user = await renderWithShoppingList();
 
     await user.click(screen.getByRole('checkbox', { name: /^eggs/i }));
     expect(screen.getByRole('checkbox', { name: /^eggs/i })).toBeChecked();
 
-    // Regenerating via a fresh generate replaces the list — ticks must reset so
-    // a checked index never maps onto a different item.
+    // Ticks belong to the plan they were made on: the next plan's list starts
+    // empty, even with the same lines on it.
     await user.click(screen.getByRole('button', { name: /generate plan/i }));
     await waitFor(() =>
       expect(screen.getByRole('checkbox', { name: /^eggs/i })).not.toBeChecked(),
     );
+    expect(mockedAuthFetch).toHaveBeenCalledWith('/plan/124/shopping-ticks');
   });
 
   it('explains when the shopping list was worked out, beside its heading', async () => {
     const user = await renderWithShoppingList();
     await user.click(screen.getByRole('button', { name: 'About the shopping list' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent(/ticks aren't saved/i);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/Ticks are saved with the plan/);
     // The heading keeps its own text: the hint sits beside it, not inside it.
     expect(screen.getByRole('heading', { name: 'Shopping' })).toBeInTheDocument();
   });
@@ -2888,15 +2913,20 @@ describe('MealPlanner screens (the show prop)', () => {
   });
 
   it('keeps the ticks while the user is away on Today', async () => {
-    // The list unmounts on Today, so the ticks live in the planner.
+    // The list unmounts on Today; the ticks are saved on the plan (B3).
     loginUser();
+    const ticks = ticksRoute();
+    mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) =>
+      ticks(url, init) ??
+      Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(url === '/config' ? {} : []) } as unknown as Response),
+    );
     const user = userEvent.setup();
     const { rerender } = render(<MealPlanner initialPlan={plan} show="shopping" />, { wrapper: createWrapper() });
     await user.click(screen.getByRole('checkbox', { name: /^leeks/i }));
     rerender(<MealPlanner initialPlan={plan} show="plan" />);
     expect(screen.queryByRole('checkbox', { name: /^leeks/i })).not.toBeInTheDocument();
     rerender(<MealPlanner initialPlan={plan} show="shopping" />);
-    expect(screen.getByRole('checkbox', { name: /^leeks/i })).toBeChecked();
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /^leeks/i })).toBeChecked());
   });
 
   it('with no plan, Today and Shopping show what they were given instead', () => {
