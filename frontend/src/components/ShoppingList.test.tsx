@@ -35,24 +35,29 @@ const reply = (status: number, body: unknown) =>
   ({ ok: status < 400, status, json: () => Promise.resolve(body) }) as Response;
 
 /** The ticks endpoint as the server keeps them: a PUT sets one line, a GET
- *  reads them all. `fail` makes every PUT answer 500; `hold` keeps each PUT
- *  open until its release is called. */
-function server(ticked: string[] = [], opts: { fail?: boolean; hold?: boolean } = {}) {
+ *  reads them all. Once `offline` is set every call fails as a dead network
+ *  does, reads too, so nothing but the rollback can untick a box; `hold`
+ *  keeps each PUT open until its release is called. */
+function server(ticked: string[] = [], opts: { hold?: boolean } = {}) {
   const saved = { ticked: [...ticked] };
   const puts: { name: string; ticked: boolean }[] = [];
   const releases: (() => void)[] = [];
+  const net = { offline: false };
   vi.mocked(authFetch).mockImplementation(async (url: string, init?: RequestInit) => {
     if (url !== TICKS) return reply(404, null);
-    if (init?.method !== 'PUT') return reply(200, { ticked: [...saved.ticked] });
+    if (init?.method !== 'PUT') {
+      if (net.offline) throw new TypeError('Failed to fetch');
+      return reply(200, { ticked: [...saved.ticked] });
+    }
     const body = JSON.parse(String(init.body)) as { name: string; ticked: boolean };
     puts.push(body);
     if (opts.hold) await new Promise<void>((r) => releases.push(r));
-    if (opts.fail) return reply(500, { detail: 'boom' });
+    if (net.offline) throw new TypeError('Failed to fetch');
     const rest = saved.ticked.filter((n) => n !== body.name);
     saved.ticked = body.ticked ? [...rest, body.name] : rest;
     return reply(200, { ticked: saved.ticked });
   });
-  return { saved, puts, releases };
+  return { saved, puts, releases, net };
 }
 
 function show(props: Partial<Parameters<typeof ShoppingList>[0]> = {}) {
@@ -122,10 +127,12 @@ describe('ShoppingList', () => {
   });
 
   it('ticks at once, then puts the box back and says so when the save fails', async () => {
-    const { releases } = server([], { fail: true, hold: true });
+    const { releases, net } = server([], { hold: true });
     const { user } = show();
     await screen.findByText('0 of 3 in the basket');
     const eggs = screen.getByRole('checkbox', { name: 'Eggs 200g' });
+    // No signal in the aisle: the read-back after the failure fails as well.
+    net.offline = true;
 
     await user.click(eggs);
     // Before the server answers.
@@ -198,11 +205,12 @@ describe('ShoppingList', () => {
     useLocaleStore.setState({ locale: 'cs', explicit: true });
     // The rows are the plan's own words, Czech in a Czech plan.
     const cz = [{ name: 'Vejce', quantity_grams: 200 }, { name: 'Mléko', quantity_grams: 500 }, { name: 'Pórek', quantity_grams: 300 }];
-    server(['Vejce'], { fail: true });
+    const { net } = server(['Vejce']);
     const { container, user } = show({ items: cz });
     expect(screen.getByRole('heading', { name: 'Nákup' })).toBeInTheDocument();
     expect(await screen.findByText('V košíku 1 z 3')).toBeInTheDocument();
     expect(screen.getByText(/^Jídelníček od /)).toBeInTheDocument();
+    net.offline = true;
 
     await user.click(screen.getByRole('checkbox', { name: /^Mléko/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
