@@ -631,6 +631,9 @@ export interface UserProfile {
   // Preferred shape of a single day's meals. null = user hasn't set one;
   // plan generation falls back to the legacy meals_per_day counter.
   default_day_layout: MealType[] | null;
+  /** The plan of the subscription on record (server: UserRead.subscription_plan),
+   *  null without one. Optional: an older payload names no plan. */
+  subscription_plan?: BillingPlan | null;
 }
 
 // --- Food waste capture (mirror backend WasteEntryDTO / WasteRecordedResponse) ---

@@ -21,6 +21,8 @@ import { LOCALE_NAMES, UI_LOCALES, useLocaleStore } from "../store/useLocaleStor
 import type { FeedbackContext, MeasurementSystem } from "../types";
 import { preferencesFromProfile } from "../utils/preferences";
 import { ChangeEmailModal } from "./auth/ChangeEmailModal";
+import { SubscriptionSettings } from "./billing/SubscriptionSettings";
+import { useSubscriptionSummary } from "./billing/subscriptionView";
 import { ChangePasswordModal } from "./auth/ChangePasswordModal";
 import { DeleteAccountModal } from "./auth/DeleteAccountModal";
 import { FeedbackModal } from "./FeedbackModal";
@@ -141,6 +143,7 @@ export function Settings() {
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const subscriptionSummary = useSubscriptionSummary(profile?.subscription_plan);
 
   const handleExport = async () => {
     setExportError(null);
@@ -300,6 +303,16 @@ export function Settings() {
           </div>
         </div>
       ),
+    },
+    {
+      // The banner's state and button (subscriptionView.ts). Shown to demo
+      // and comped accounts too, which read their state with no button.
+      key: "subscription",
+      group: "account",
+      shown: true,
+      title: t("settings.section.subscription"),
+      summary: subscriptionSummary,
+      body: <SubscriptionSettings plan={profile?.subscription_plan} />,
     },
     {
       // Hidden for demo sessions like the account above: a demo account has

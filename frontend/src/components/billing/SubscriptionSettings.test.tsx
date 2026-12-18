@@ -1,0 +1,259 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
+import { SubscriptionBanner } from "./SubscriptionBanner";
+import { SubscriptionSettings } from "./SubscriptionSettings";
+import { useSubscriptionSummary } from "./subscriptionView";
+import { useLocaleStore, DEFAULT_LOCALE } from "../../store/useLocaleStore";
+import { untranslatedEnglishIn } from "../../test/i18nAssertions";
+import { formatDate } from "../../i18n/localeFormat";
+import type { BillingPlan } from "../../types";
+
+// Only the auth state is faked. useBilling, the api module and authFetch are
+// the real ones, so a click is followed down to the request it puts on the wire.
+vi.mock("../../contexts/AuthContext", () => ({ useAuth: vi.fn() }));
+import { useAuth } from "../../contexts/AuthContext";
+const mockedUseAuth = useAuth as unknown as ReturnType<typeof vi.fn>;
+
+const PERIOD_END = "2027-01-03T10:00:00Z";
+const STRIPE_URL = "https://checkout.stripe.test/session_x";
+
+function authState(overrides: Record<string, unknown> = {}) {
+  return {
+    isDemo: false,
+    subscriptionStatus: "none",
+    currentPeriodEnd: null,
+    cancelAtPeriodEnd: false,
+    isSubscribed: false,
+    isComped: false,
+    trialRefused: false,
+    ...overrides,
+  };
+}
+
+interface Sent {
+  url: string;
+  method: string | undefined;
+  body: unknown;
+}
+
+const realLocation = window.location;
+
+/** Click the button named `label` in `ui`; every request the click sent, and
+ *  where the tab was sent after it. */
+async function clickAndRecord(ui: ReactElement, label: string): Promise<{ sent: Sent[]; went: string }> {
+  const fetch = vi.fn().mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: () => Promise.resolve({ url: STRIPE_URL }),
+  });
+  vi.stubGlobal("fetch", fetch);
+  const location = { href: "http://localhost/app/settings/subscription" };
+  vi.stubGlobal("location", location);
+  const user = userEvent.setup();
+  const { unmount } = render(ui);
+
+  await user.click(screen.getByRole("button", { name: label }));
+  await waitFor(() => expect(location.href).toBe(STRIPE_URL));
+  unmount();
+  const sent = fetch.mock.calls.map((call) => {
+    const [url, init] = call as [string, RequestInit];
+    return { url, method: init.method, body: typeof init.body === "string" ? JSON.parse(init.body) : init.body };
+  });
+  return { sent, went: location.href };
+}
+
+const PORTAL: Sent = { url: "/api/billing/portal", method: "POST", body: undefined };
+const CHECKOUT_MONTHLY: Sent = { url: "/api/billing/checkout", method: "POST", body: { plan: "monthly" } };
+
+beforeEach(() => {
+  useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
+});
+
+afterEach(() => {
+  vi.stubGlobal("location", realLocation);
+  vi.useRealTimers();
+});
+
+describe("Settings' Subscription section calls exactly what the banner calls", () => {
+  // Every state the banner has a button for. Each row: the label both show,
+  // and the one request it may send.
+  it.each([
+    ["a trial", { subscriptionStatus: "trialing", isSubscribed: true, currentPeriodEnd: PERIOD_END }, "Manage", PORTAL],
+    ["an active subscription", { subscriptionStatus: "active", isSubscribed: true, currentPeriodEnd: PERIOD_END }, "Manage", PORTAL],
+    [
+      "a subscription that ends at the period end",
+      { subscriptionStatus: "active", isSubscribed: true, cancelAtPeriodEnd: true, currentPeriodEnd: PERIOD_END },
+      "Manage",
+      PORTAL,
+    ],
+    ["a failed payment", { subscriptionStatus: "past_due", isSubscribed: true }, "Update payment", PORTAL],
+    [
+      "a failed payment on a canceled subscription",
+      { subscriptionStatus: "past_due", isSubscribed: true, cancelAtPeriodEnd: true, currentPeriodEnd: PERIOD_END },
+      "Manage",
+      PORTAL,
+    ],
+    ["no subscription", { subscriptionStatus: "none" }, "Subscribe", CHECKOUT_MONTHLY],
+    ["an ended subscription", { subscriptionStatus: "canceled" }, "Subscribe", CHECKOUT_MONTHLY],
+    ["a refused trial", { subscriptionStatus: "canceled", trialRefused: true }, "Subscribe", CHECKOUT_MONTHLY],
+  ])("%s: %s", async (_name, state, label, expected) => {
+    mockedUseAuth.mockReturnValue(authState(state));
+
+    const banner = await clickAndRecord(<SubscriptionBanner />, label);
+    const pane = await clickAndRecord(<SubscriptionSettings plan="annual" />, label);
+
+    // The same one request, and the tab follows the URL the server sent back.
+    expect(banner.sent).toEqual([expected]);
+    expect(pane.sent).toEqual(banner.sent);
+    expect(pane.went).toBe(STRIPE_URL);
+  });
+
+  it.each([
+    ["a demo account", { isDemo: true, isSubscribed: true }, "This demo account needs no subscription."],
+    [
+      "a comped account, even with a stray failed payment",
+      { isComped: true, isSubscribed: true, subscriptionStatus: "past_due" },
+      "Your access is free, so there is nothing to pay.",
+    ],
+    [
+      "billing off or an admin",
+      { isSubscribed: true, subscriptionStatus: "none" },
+      "Your account has full access without a subscription.",
+    ],
+  ])("%s: says so, and offers nothing that could fail", (_name, state, sentence) => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    mockedUseAuth.mockReturnValue(authState(state));
+
+    render(<SubscriptionSettings plan={null} />);
+
+    expect(screen.getByText(sentence)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("SubscriptionSettings", () => {
+  it("shows the banner's sentence, the plan and where it is managed", () => {
+    mockedUseAuth.mockReturnValue(
+      authState({ subscriptionStatus: "active", isSubscribed: true, currentPeriodEnd: PERIOD_END }),
+    );
+    render(<SubscriptionSettings plan="annual" />);
+
+    expect(screen.getByText(/^✓ Subscribed · renews .*2027\.$/)).toBeInTheDocument();
+    expect(screen.getByText("Annual")).toBeInTheDocument();
+    expect(screen.getByText(/invoices and payment card on Stripe's secure page/)).toBeInTheDocument();
+  });
+
+  it("explains a trial's first payment, as the banner does", async () => {
+    const user = userEvent.setup();
+    mockedUseAuth.mockReturnValue(
+      authState({ subscriptionStatus: "trialing", isSubscribed: true, currentPeriodEnd: PERIOD_END }),
+    );
+    render(<SubscriptionSettings plan="monthly" />);
+
+    await user.click(screen.getByRole("button", { name: "About the first payment" }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent(/charged for your plan/);
+  });
+
+  it("names no plan and no Stripe page before there is a subscription", () => {
+    mockedUseAuth.mockReturnValue(authState({ subscriptionStatus: "none" }));
+    render(<SubscriptionSettings plan={null} />);
+
+    expect(screen.getByText(/^Subscribe to keep generating/)).toBeInTheDocument();
+    expect(screen.queryByText("Monthly")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Stripe's secure page/)).not.toBeInTheDocument();
+  });
+
+  it("shows the server's refusal and lets the button be tried again", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 502,
+        json: () => Promise.resolve({ detail: "The billing page could not be opened." }),
+      }),
+    );
+    const user = userEvent.setup();
+    mockedUseAuth.mockReturnValue(authState({ subscriptionStatus: "active", isSubscribed: true }));
+    render(<SubscriptionSettings plan="monthly" />);
+
+    await user.click(screen.getByRole("button", { name: "Manage" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The billing page could not be opened.");
+    expect(screen.getByRole("button", { name: "Manage" })).toBeEnabled();
+  });
+
+  it("leaves no English in Czech, in every state", () => {
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    const states = [
+      { subscriptionStatus: "trialing", isSubscribed: true, currentPeriodEnd: PERIOD_END },
+      { subscriptionStatus: "active", isSubscribed: true, currentPeriodEnd: PERIOD_END, cancelAtPeriodEnd: true },
+      { subscriptionStatus: "past_due", isSubscribed: true },
+      { subscriptionStatus: "none" },
+      { subscriptionStatus: "canceled", trialRefused: true },
+      { isDemo: true, isSubscribed: true },
+      { isComped: true, isSubscribed: true },
+      { isSubscribed: true },
+    ];
+    for (const state of states) {
+      mockedUseAuth.mockReturnValue(authState(state));
+      const { container, unmount } = render(<SubscriptionSettings plan="monthly" />);
+      expect(untranslatedEnglishIn(container)).toEqual([]);
+      unmount();
+    }
+  });
+});
+
+function Summary({ plan }: { plan: BillingPlan | null }) {
+  return <p>{useSubscriptionSummary(plan)}</p>;
+}
+
+describe("the Subscription row's one-line state", () => {
+  beforeEach(() => {
+    // Only Date: userEvent and waitFor keep their real timers.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-30T10:00:00Z"));
+  });
+
+  it.each<[string, Record<string, unknown>, BillingPlan | null, string]>([
+    ["a trial, in whole days left", { subscriptionStatus: "trialing", isSubscribed: true, currentPeriodEnd: "2027-01-02T09:00:00Z" }, "monthly", "Free trial, 3 days left"],
+    ["a trial ending tomorrow", { subscriptionStatus: "trialing", isSubscribed: true, currentPeriodEnd: "2026-12-31T09:00:00Z" }, "monthly", "Free trial, 1 day left"],
+    ["a trial ending later today", { subscriptionStatus: "trialing", isSubscribed: true, currentPeriodEnd: "2026-12-30T22:00:00Z" }, "monthly", "Free trial"],
+    ["a trial with no end on record", { subscriptionStatus: "trialing", isSubscribed: true }, null, "Free trial"],
+    ["a trial whose end has passed", { subscriptionStatus: "trialing", isSubscribed: true, currentPeriodEnd: "2026-12-29T10:00:00Z" }, null, "Free trial"],
+    ["monthly", { subscriptionStatus: "active", isSubscribed: true, currentPeriodEnd: PERIOD_END }, "monthly", "Monthly, renews {date}"],
+    ["annual", { subscriptionStatus: "active", isSubscribed: true, currentPeriodEnd: PERIOD_END }, "annual", "Annual, renews {date}"],
+    ["a plan the server did not name", { subscriptionStatus: "active", isSubscribed: true, currentPeriodEnd: PERIOD_END }, null, "Active, renews {date}"],
+    ["active with no date", { subscriptionStatus: "active", isSubscribed: true }, "annual", "Active"],
+    ["canceled, running to its end", { subscriptionStatus: "active", isSubscribed: true, cancelAtPeriodEnd: true, currentPeriodEnd: PERIOD_END }, "monthly", "Canceled, ends {date}"],
+    ["a canceled trial", { subscriptionStatus: "trialing", isSubscribed: true, cancelAtPeriodEnd: true, currentPeriodEnd: PERIOD_END }, "monthly", "Canceled, ends {date}"],
+    ["canceled with no date", { subscriptionStatus: "active", isSubscribed: true, cancelAtPeriodEnd: true }, "monthly", "Canceled"],
+    ["a failed payment", { subscriptionStatus: "past_due", isSubscribed: true }, "monthly", "Payment failed, update your card"],
+    ["a refused trial", { subscriptionStatus: "canceled", trialRefused: true }, "monthly", "This card already had a free trial"],
+    ["no subscription", { subscriptionStatus: "none" }, null, "No subscription"],
+    ["comped", { isComped: true, isSubscribed: true, subscriptionStatus: "active" }, "monthly", "Free access"],
+    ["demo", { isDemo: true, isSubscribed: true }, null, "Demo account"],
+    ["billing off or an admin", { isSubscribed: true }, null, "No subscription needed"],
+  ])("%s", (_name, state, plan, line) => {
+    mockedUseAuth.mockReturnValue(authState(state));
+    const { container } = render(<Summary plan={plan} />);
+    expect(container.textContent).toBe(line.replace("{date}", formatDate(PERIOD_END, "en")));
+  });
+
+  it("counts the days in Czech plural forms", () => {
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    const at = (end: string) => {
+      mockedUseAuth.mockReturnValue(authState({ subscriptionStatus: "trialing", isSubscribed: true, currentPeriodEnd: end }));
+      const { container, unmount } = render(<Summary plan="monthly" />);
+      const text = container.textContent;
+      unmount();
+      return text;
+    };
+    expect(at("2026-12-31T09:00:00Z")).toBe("Zkušební období, zbývá 1 den");
+    expect(at("2027-01-02T09:00:00Z")).toBe("Zkušební období, zbývají 3 dny");
+    expect(at("2027-01-08T09:00:00Z")).toBe("Zkušební období, zbývá 9 dní");
+  });
+});
