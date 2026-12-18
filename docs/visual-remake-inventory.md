@@ -21,7 +21,7 @@ B10 per-meal calendar chips.
 | Plány | Section switch Jídelníčky / Kalendář / Kuchařka. Jídelníčky groups Probíhá / Návrh / Dokončené; per-card ⋯ menu: Opakovat, Přeplánovat, Dokončit, Smazat, Otevřít znovu. |
 | + Nové (centre) | 36px green box icon. Form with mode switch Uvařit hned / Naplánovat, then Generuje se, then Result recipe or Draft. |
 | Lednice | List by date (or name), pack groups, Naskenovat do lednice (the board says Naskenovat nákup; renamed to match the scan screen), add manually, ⋯ Začít nanovo. |
-| Nákup | Shopping list of the active plan, ticks, Kopírovat / Sdílet. |
+| Nákup | One list for all planned meals (Q86): what the uncooked meals of every confirmed, unfinished plan still need from today on, ticks shared by the household, Nakoupeno vše with Undo, Kopírovat / Sdílet. While a draft is open, the draft's own list (B9). |
 
 - Top-level top bar: wordmark left, account icon right (Map note: running cook timers also sit right of the wordmark).
 - Sub-screens: back chevron + title bar, no tab bar (Recipe, New, Generating, Results, FridgeItem, Scan, Finish, Settings, Household).

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { stubLocationReload } from '../test/location';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useFridge, useUserProfile, useUpdateFridge, useGeneratePlan, useRegeneratePlan, useConfirmPlan, useDeletePlan, useRepeatPlan, useUnconfirmPlan, usePlanCalendar, useReschedulePlan, useSaveDietaryProfile, useDeleteDietaryProfile, useHousehold, useRestockStatus, useAnswerRestock } from './useServerState';
+import { useFridge, useUserProfile, useUpdateFridge, useGeneratePlan, useRegeneratePlan, useConfirmPlan, useDeletePlan, useRepeatPlan, useUnconfirmPlan, usePlanCalendar, useReschedulePlan, useSaveDietaryProfile, useDeleteDietaryProfile, useHousehold, useRestockStatus, useAnswerRestock, useUpdateStaples, useMergeFridge, useCookRecipe, useCookMeal, useUncookMeal, useReopenPlan, useFinishPlan, useUpdateMeal } from './useServerState';
 import type { ReactNode } from 'react';
 
 // Mock the api module
@@ -15,6 +15,9 @@ vi.mock('../api', () => ({
   fetchHousehold: vi.fn(),
   fetchRestockStatus: vi.fn(),
   answerRestockPrompt: vi.fn(),
+  mergeFridgeItems: vi.fn(),
+  cookRecipe: vi.fn(),
+  updateMeal: vi.fn(),
 }));
 
 import { authFetch, fetchUserProfile, saveDietaryProfile, deleteDietaryProfile, fetchHousehold, fetchRestockStatus, answerRestockPrompt } from '../api';
@@ -604,5 +607,40 @@ describe('useReschedulePlan', () => {
       method: 'PATCH',
       body: JSON.stringify({ start_date: null }),
     });
+  });
+});
+
+describe('the shared shopping list follows the meals, the fridge and the staples', () => {
+  // The list is worked out by the server on each read (Q86), so every write
+  // that changes what the meals still need, or what the fridge and the staples
+  // cover, must make it read again.
+  const ok = (body: unknown) => ({ ok: true, status: 200, json: () => Promise.resolve(body) });
+  const shelf = { userId: 1, items: [], token: null };
+  const cases: [string, () => { mutate: (v: never) => void; isSuccess: boolean }, unknown, unknown][] = [
+    ['a fridge save', useUpdateFridge, shelf, []],
+    ['a staples save', useUpdateStaples, shelf, []],
+    ['a scan merged into the fridge', useMergeFridge, { items: [], generationIds: [], copy: {} }, null],
+    ['a Cook Now recipe cooked', useCookRecipe, {}, null],
+    ['a plan moved to other dates', useReschedulePlan, { planId: 3, startDate: null }, {}],
+    ['a plan deleted', useDeletePlan, 3, null],
+    ['a plan confirmed', useConfirmPlan, { planId: 3 }, []],
+    ['a meal cooked', useCookMeal, { planId: 3, mealEntryId: 4 }, {}],
+    ['a meal uncooked', useUncookMeal, { planId: 3, mealEntryId: 4 }, {}],
+    ['a plan unconfirmed', useUnconfirmPlan, 3, []],
+    ['a plan reopened', useReopenPlan, 3, []],
+    ['a plan finished', useFinishPlan, 3, {}],
+    ['a confirmed meal edited', useUpdateMeal, { planId: 3, dayIndex: 0, mealIndex: 0, body: {} }, null],
+  ];
+
+  it.each(cases)('%s', async (_name, hook, variables, body) => {
+    mockedAuthFetch.mockResolvedValue(ok(body));
+    const { wrapper, queryClient } = createWrapper();
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+
+    const { result } = renderHook(() => hook(), { wrapper });
+    act(() => result.current.mutate(variables as never));
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['sharedShopping'] });
   });
 });

@@ -217,11 +217,16 @@ export function MealCard({
           onCancel={onCancelEdit}
           saving={savePending}
           error={saveError}
-          // Plan-only claim: an edit here never recomputes the shopping list or
-          // the confirm-time fridge debit. Cook Now's editor gets no hint, since
-          // there the edited recipe IS what "Mark as cooked" debits.
+          // Plan-only claim: an edit never redoes the confirm-time fridge
+          // debit. A draft's list is frozen at generation; a confirmed meal
+          // feeds the household's list, worked out on every read (Q86).
+          // Cook Now's editor gets no hint, since there the edited recipe IS
+          // what "Mark as cooked" debits.
           ingredientsHint={
-            <InfoHint text={t("meal.editIngredientsHint")} label={t("meal.editIngredientsHintLabel")} />
+            <InfoHint
+              text={t(isConfirmed ? "meal.editIngredientsHintConfirmed" : "meal.editIngredientsHint")}
+              label={t("meal.editIngredientsHintLabel")}
+            />
           }
         />
       ) : (

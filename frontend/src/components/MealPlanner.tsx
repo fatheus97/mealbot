@@ -25,7 +25,7 @@ import { EaterPicker } from "./EaterPicker";
 import { useEaterChoice } from "../hooks/useEaterChoice";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { InfoHint } from "./InfoHint";
-import { ShoppingList } from "./ShoppingList";
+import { SharedShoppingList, ShoppingList } from "./ShoppingList";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import { type MealType } from "../constants/mealTypes";
 import type { MealPlanRequest, MealPlanResponse, MealPlanSummary, FrozenMeal, PlannedMeal, StockItem, WasteEntry } from "../types";
@@ -768,16 +768,22 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   }
 
   const showForm = show === "all";
-  const nothingToShow = show === "plan" ? !currentPlan : show === "shopping" && !currentPlan?.shopping_list.length;
-  const shoppingList = currentPlan && currentPlan.shopping_list.length > 0 ? (
+  // While a draft is open, Shopping and the panel show its own list, frozen
+  // at generation (B9 reworks that); otherwise the household's one list for
+  // every confirmed plan (Q86), which has an empty line of its own.
+  const draftOpen = !!currentPlan && !isConfirmed;
+  const shoppingList = !draftOpen ? (
+    <SharedShoppingList />
+  ) : currentPlan.shopping_list.length > 0 ? (
     <ShoppingList
       planId={currentPlan.plan_id}
       items={currentPlan.shopping_list}
       // A draft's dates are the form's until Confirm saves them,
       // as in PlanDraft.
-      startDate={isConfirmed ? currentPlan.start_date : startDate || null}
+      startDate={startDate || null}
     />
   ) : null;
+  const nothingToShow = show === "plan" ? !currentPlan : show === "shopping" && !shoppingList;
 
   const planForm = (
     <>
@@ -1071,7 +1077,8 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
           ref={planContainerRef}
           // A new plan waits while the wait's bar fills up (useWaitScreen).
           // On New it is the result, in the form's place.
-          hidden={nothingToShow || wait.done || (showForm && !showResult)}
+          // On Shopping the block holds only a draft's list.
+          hidden={nothingToShow || wait.done || (showForm && !showResult) || (show === "shopping" && !draftOpen)}
           style={{ marginTop: showForm ? 14 : 0 }}
         >
           <div hidden={show === "shopping"}>
@@ -1140,8 +1147,9 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
           )}
           </div>
           {/* Shopping has its own screen now (or the right panel); Today
-              shows the day only. */}
-          {show !== "plan" && !panel && shoppingList}
+              shows the day only. A draft's list sits under it, the
+              household's has no plan to sit under (below). */}
+          {show !== "plan" && !panel && draftOpen && shoppingList}
           {/* Last in the plan block: it appears when the figures arrive, and
               anywhere above the cards or the shopping list it would shift
               controls the user may be reaching for. A Cook Now plan needs no
@@ -1165,6 +1173,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
       )}
       </>)}
 
+      {show === "shopping" && !panel && !draftOpen && shoppingList}
       {/* Outside the plan block: the panel shows the list on every screen,
           New's Cook now form included, where that block is not rendered. */}
       {panel && createPortal(shoppingList ?? panel.empty, panel.node)}

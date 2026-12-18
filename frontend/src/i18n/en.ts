@@ -698,6 +698,19 @@ export const en = {
   "shopping.inBasket": "{done} of {total} in the basket",
   "shopping.tickFailed": "Couldn't save that tick. Check your connection and try again.",
   "shopping.pantryLeftOff": "Pantry staples saved when this list was made are left off.",
+  // The household's one list (Q86), on Shopping and in the right panel.
+  "shopping.forAllPlanned": "For all planned meals",
+  "shopping.sharedHint":
+    "Adds up what the uncooked meals of all your confirmed plans still need from today on, minus what your fridge holds for them and your pantry staples. A cooked meal drops off. Everyone in your household sees the same ticks. When a new plan needs more of an item, its tick is cleared.",
+  "shopping.staplesLeftOff": "Your pantry staples are left off.",
+  "shopping.nothingToBuy": "Nothing to buy for your planned meals.",
+  "shopping.loading": "Loading the shopping list...",
+  "shopping.loadFailed": "Couldn't load the shopping list. Check your connection and try again.",
+  "shopping.retry": "Try again",
+  "shopping.boughtAll": "Bought everything",
+  "shopping.boughtAllDone": "Everything is ticked off.",
+  "shopping.undo": "Undo",
+  "shopping.ticksFailed": "Couldn't save those ticks. Check your connection and try again.",
   "planner.shoppingListHintLabel": "About the shopping list",
   "planner.shoppingListHint":
     "Worked out when the plan was generated, minus what your fridge held then that wasn't past its date, and your pantry staples. Later edits don't update it. Ticks are saved with the plan, so everyone who can open it sees them, on every device.",
@@ -731,6 +744,9 @@ export const en = {
   "meal.editIngredientsHintLabel": "About editing ingredients",
   "meal.editIngredientsHint":
     "Changes here don't update the shopping list or what was already taken from your fridge. Items marked as spice are never taken from the fridge.",
+  // A confirmed plan's meals feed the household's live list (Q86).
+  "meal.editIngredientsHintConfirmed":
+    "Changes here update the shopping list, but not what was already taken from your fridge. Items marked as spice are never taken from the fridge.",
   "meal.startCooking": "Start cooking",
   "meal.startCookingTitle": "Cook this recipe step by step",
   "meal.leftovers": "Leftovers",
@@ -1295,7 +1311,9 @@ export const en = {
   "draft.back": "Back to the draft",
   "draft.editing": "Editing",
   "draft.openEditing": "Open {meal}",
-  "nav.shoppingEmpty": "A shopping list belongs to a plan. Open or make one to see its list.",
+  // Only a draft open with nothing to buy: otherwise Shopping shows the
+  // household's list, which has its own empty line.
+  "nav.shoppingEmpty": "This draft needs nothing from the shop.",
 
   // ─── Cookbook ─────────────────────────────────────────────────────────────
   "cookbook.title": "Cookbook",

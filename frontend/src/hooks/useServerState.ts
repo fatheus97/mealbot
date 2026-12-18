@@ -110,6 +110,8 @@ function useUpdateShelf<T>(shelf: Shelf) {
     },
     onSuccess: async (data, { userId, token }) => {
       lastSave.current = { base: token, latest: data.token };
+      // The fridge and the staples are what the shared list subtracts.
+      refreshShopping(queryClient);
       const key = [shelf, userId];
       // A GET that left before this save must not land after it and roll it back.
       await queryClient.cancelQueries({ queryKey: key });
@@ -333,6 +335,7 @@ export function useCookRecipe() {
       // cache to invalidate here.
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
       queryClient.invalidateQueries({ queryKey: ['planList'] });
+      refreshShopping(queryClient);
     },
   });
 }
@@ -371,6 +374,7 @@ export function useMergeFridge() {
     // Settled, not success: after a dropped connection only a refetch shows
     // whether the merge landed.
     onSettled: () => {
+      refreshShopping(queryClient);
       return queryClient.invalidateQueries({ queryKey: ['fridge'] });
     },
   });
@@ -426,6 +430,8 @@ export function useReschedulePlan() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
+      // A new date moves meals onto past days or back off them.
+      refreshShopping(queryClient);
     },
   });
 }
@@ -548,6 +554,72 @@ export function useTickShoppingItem(planId: number) {
   });
 }
 
+// The household's one shopping list (Q86): what the meals still to cook need,
+// worked out by the server on every read, and its ticked lines. Shared like
+// the fridge. Every mutation that changes the meals, the fridge or the staples
+// refreshes it (refreshShopping).
+export const sharedShoppingKey = ['sharedShopping'] as const;
+export interface SharedShopping { items: IngredientAmount[]; ticked: string[] }
+/** A line to tick or untick, with the amount the list showed for it: the server
+ *  keeps a tick only while the line needs no more than that. */
+export interface ShoppingLine { name: string; quantity_grams: number; ticked: boolean }
+
+function refreshShopping(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: sharedShoppingKey });
+}
+
+export function useSharedShopping(enabled: boolean) {
+  return useQuery({
+    queryKey: sharedShoppingKey,
+    queryFn: async (): Promise<SharedShopping> => {
+      const res = await authFetch('/shopping');
+      if (!res.ok) throw new Error(`Shopping list fetch failed: ${res.status}`);
+      return res.json();
+    },
+    enabled,
+    ...SHARED,
+  });
+}
+
+/** Ticks or unticks lines at once on screen, one or the whole list ("Bought
+ *  everything" and its Undo), and puts them back if the save fails. Each line
+ *  says the state wanted, never a toggle. */
+export function useTickSharedShopping() {
+  const queryClient = useQueryClient();
+  const set = (lines: ShoppingLine[]) =>
+    queryClient.setQueryData<SharedShopping>(sharedShoppingKey, (old) => {
+      if (!old) return old;
+      const names = new Set(lines.map((l) => l.name));
+      const rest = old.ticked.filter((n) => !names.has(n));
+      return { ...old, ticked: [...rest, ...lines.filter((l) => l.ticked).map((l) => l.name)] };
+    });
+  return useMutation({
+    mutationKey: sharedShoppingKey,
+    mutationFn: async (lines: ShoppingLine[]): Promise<void> => {
+      const res = await authFetch('/shopping/ticks', {
+        method: 'PUT',
+        body: JSON.stringify({ lines }),
+      });
+      if (!res.ok) throw new Error(`Shopping tick failed: ${res.status}`);
+    },
+    onMutate: async (lines) => {
+      // A read that left before this tick must not land after it and undo it.
+      await queryClient.cancelQueries({ queryKey: sharedShoppingKey });
+      const ticked = new Set(queryClient.getQueryData<SharedShopping>(sharedShoppingKey)?.ticked);
+      set(lines);
+      return { was: lines.map((l) => ({ ...l, ticked: ticked.has(l.name) })) };
+    },
+    // Only these lines go back, as useTickShoppingItem does.
+    onError: (_err, _lines, context) => {
+      if (context) set(context.was);
+    },
+    // The last save in flight reads the truth back (useTickShoppingItem).
+    onSettled: () => {
+      if (queryClient.isMutating({ mutationKey: sharedShoppingKey }) === 1) refreshShopping(queryClient);
+    },
+  });
+}
+
 export function useDeletePlan() {
   const queryClient = useQueryClient();
 
@@ -566,6 +638,7 @@ export function useDeletePlan() {
       queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
       // Deleting an unfinished plan returns its uncooked meals' food.
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
+      refreshShopping(queryClient);
       return queryClient.invalidateQueries({ queryKey: ['planList'] });
     },
   });
@@ -602,6 +675,8 @@ export function useConfirmPlan() {
       // holding the empty array refetched during un-confirm, so per-meal
       // cook buttons and rating UI never appear.
       queryClient.invalidateQueries({ queryKey: ['mealEntries', planId] });
+      // Its meals join the shared list.
+      refreshShopping(queryClient);
     },
   });
 }
@@ -620,6 +695,8 @@ export function useCookMeal() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['mealEntries', variables.planId] });
+      // A cooked meal's lines leave the shared list.
+      refreshShopping(queryClient);
     },
   });
 }
@@ -638,6 +715,7 @@ export function useUncookMeal() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['mealEntries', variables.planId] });
+      refreshShopping(queryClient);
     },
   });
 }
@@ -774,6 +852,7 @@ export function useUnconfirmPlan() {
       // Server deletes all meal entries; clear the cache so any reader
       // outside the isConfirmed gate doesn't see stale rows.
       queryClient.invalidateQueries({ queryKey: ['mealEntries', planId] });
+      refreshShopping(queryClient);
     },
   });
 }
@@ -794,6 +873,7 @@ export function useReopenPlan() {
       // cached MealEntrySummary doesn't expose it, but invalidate for
       // consistency with other plan-state mutations.
       queryClient.invalidateQueries({ queryKey: ['mealEntries', planId] });
+      refreshShopping(queryClient);
     },
   });
 }
@@ -810,6 +890,7 @@ export function useFinishPlan() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
+      refreshShopping(queryClient);
     },
   });
 }
@@ -863,6 +944,8 @@ export function useUpdateMeal() {
       void queryClient.resetQueries({ queryKey: planNutritionKey(variables.planId) });
       queryClient.invalidateQueries({ queryKey: ['cookbook'] });
       queryClient.invalidateQueries({ queryKey: ['cookbookCount'] });
+      // A confirmed meal's new ingredients count on the shared list.
+      refreshShopping(queryClient);
     },
   });
 }
