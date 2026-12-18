@@ -722,7 +722,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "meal.editIngredientsHint":
     "Úpravy zde se promítnou do nákupního seznamu návrhu. Položky označené jako koření se z\u00a0lednice nikdy neodečítají.",
   "meal.editIngredientsHintConfirmed":
-    "Úpravy zde se promítnou do nákupního seznamu, ne však do toho, co už bylo z lednice odečteno. Položky označené jako koření se z lednice nikdy neodečítají.",
+    "Úpravy zde se promítnou do nákupního seznamu. Dokud jídlo není uvařené, uložení vrátí do lednice, co už jídlo nepotřebuje, a odečte z ní, co jste přidali, pokud to v lednici je. Položky označené jako koření se z lednice nikdy neodečítají.",
   "meal.startCooking": "Začít vařit",
   "meal.startCookingTitle": "Vařit tento recept krok za krokem",
   "meal.leftovers": "Zbytky",

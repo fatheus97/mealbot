@@ -6,6 +6,7 @@ The HTTP handlers in `app.api.fridge` are thin wrappers over these
 functions; tests import the pure helpers directly.
 """
 import re
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -45,6 +46,7 @@ __all__ = [
     "replace_fridge_items",
     "restore_consumed_batches",
     "shelf_version",
+    "stock_key",
     "subtract_ingredients_from_fridge",
     "version_token",
 ]
@@ -282,12 +284,20 @@ def stricter_kind(a: DateKind | None, b: DateKind | None) -> DateKind | None:
     return a if _KIND_RANK[a] <= _KIND_RANK[b] else b
 
 
+def stock_key(name: str) -> str:
+    """The one key a fridge batch and an ingredient match on: what
+    group_and_sort_fridge groups by, allocate_fifo looks up, the merge folds
+    by and a meal's held food is compared with its recipe by. NFC first: some
+    keyboards send decomposed accents, and "mléko" typed either way is one food."""
+    return unicodedata.normalize("NFC", name).strip().lower()
+
+
 def merge_into_fridge_buckets(
     existing: list[StockItemDTO],
     incoming: Iterable[StockItemDTO | ConsumedBatch],
 ) -> list[StockItemDTO]:
     """Merge ``incoming`` into ``existing`` fridge buckets keyed by
-    (name.strip().lower(), expiration_date).
+    (stock_key(name), expiration_date).
 
     On a key match, quantities sum, need_to_use ORs, the stricter date kind
     wins (``stricter_kind``) and the bucket keeps its own unit and piece weight
@@ -301,7 +311,7 @@ def merge_into_fridge_buckets(
     # Existing rows too: two can share a key (a join brings both sides' batches),
     # and a dict built from them directly kept only the last.
     for item in chain(existing, incoming):
-        key = (item.name.strip().lower(), item.expiration_date)
+        key = (stock_key(item.name), item.expiration_date)
         if key in merged:
             merged[key] = StockItemDTO(
                 name=merged[key].name,
@@ -587,8 +597,7 @@ def allocate_fifo(
     them in the Fridge. They stay in the dict, so the flattened write keeps them."""
     allocations: list[ConsumedBatch] = []
     for ing in ingredients:
-        key = ing.name.strip().lower()
-        batches = batches_by_name.get(key, [])
+        batches = batches_by_name.get(stock_key(ing.name), [])
         if not batches:
             continue
         remaining = ing.quantity_grams
@@ -624,7 +633,7 @@ def group_and_sort_fridge(items: list[StockItemDTO]) -> dict[str, list[StockItem
     by_name: dict[str, list[StockItemDTO]] = {}
     for item in items:
         # copy so callers can mutate quantity_grams without touching source DTOs
-        by_name.setdefault(item.name.strip().lower(), []).append(item.model_copy())
+        by_name.setdefault(stock_key(item.name), []).append(item.model_copy())
     for batches in by_name.values():
         batches.sort(key=lambda x: (
             x.expiration_date is None,

@@ -124,6 +124,7 @@ from app.services.plan_service import (
     finish_plan_fridge,
     generate_plan_days,
     preview_finish,
+    rehold_edited_meal,
     reopen_plan_fridge,
     unconfirm_plan_fridge,
 )
@@ -1522,7 +1523,13 @@ async def uncook_meal(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> MealEntrySummary:
-    """Unmark a meal as cooked (cosmetic only — no fridge changes). Idempotent."""
+    """Unmark a meal as cooked. Idempotent.
+
+    An edit leaves a cooked meal's food as the cook used it, so an uncooked
+    meal of a planned plan gives back what it holds beyond its recipe now
+    (rehold_edited_meal with the recipe as before and after: it only gives
+    back). Else an edit made while cooked, or before edits moved food, would
+    leave it holding the old recipe's food to use up at its next cook."""
     # Before any read: concurrent writers for this household serialize here (see lock_kitchen).
     kitchen = Kitchen.of(current_user)
     await lock_kitchen(session, kitchen)
@@ -1539,6 +1546,13 @@ async def uncook_meal(
     # silently reset the other. The user un-favorites explicitly via the star.
     if entry.cooked_at is not None:
         entry.cooked_at = None
+        if plan.kind == "planned":
+            try:
+                recipe = PlannedMeal.model_validate_json(entry.meal_json)
+            except ValidationError:
+                logger.exception("Meal entry %d has unreadable meal_json; uncook moves no food", entry.id)
+            else:
+                await rehold_edited_meal(session, kitchen.household_id, entry, recipe, recipe)
         session.add(entry)
         await session.commit()
         await session.refresh(entry)
@@ -1708,11 +1722,16 @@ async def edit_meal(
     would let the recipe text diverge from the debit it captured. Reopen first,
     matching the reopen-to-edit flow the cook/uncook endpoints already enforce.
 
-    Deliberately does NOT touch the fridge. The confirm-time FIFO debit lives
-    in each entry's consumed_snapshot_json, and unconfirm/finish/reopen restore
-    from that snapshot — never from meal_json — so editing a confirmed meal's
-    ingredients cannot desync fridge accounting. meal_type/meal_type_label are
-    preserved — changing a slot would desync the day layout and taxonomy.
+    On an uncooked meal of a confirmed plan the food it holds follows the new
+    recipe (rehold_edited_meal): confirm moved it out of the fridge into
+    consumed_snapshot_json, and finish/unconfirm/reopen give back or re-take
+    what that records. Only a NULL or unreadable snapshot falls back to the
+    recipe (batches_from_entry). Left as it was, an edited-down meal would use
+    up food that is still in the kitchen. A cooked meal keeps what it used
+    until it is uncooked, which gives back what it holds beyond the recipe; a
+    draft holds nothing yet; a Cook Now record never took any.
+    meal_type/meal_type_label are preserved — changing a slot would desync the
+    day layout and taxonomy.
     """
     # Before any read: concurrent writers for this household serialize here (see lock_kitchen).
     kitchen = Kitchen.of(current_user)
@@ -1754,7 +1773,16 @@ async def edit_meal(
         name=body.name,
         meal_type=existing.meal_type,
         meal_type_label=existing.meal_type_label,
-        ingredients=_keep_english_keys(body.ingredients, existing.ingredients),
+        # Composed (NFC) before anything keys on the names: the fridge lookup
+        # (stock_key) compares code points, and some keyboards send "é"
+        # decomposed, which would read as food the meal does not hold.
+        ingredients=_keep_english_keys(
+            [
+                ing.model_copy(update={"name": unicodedata.normalize("NFC", ing.name)})
+                for ing in body.ingredients
+            ],
+            existing.ingredients,
+        ),
         steps=body.steps,
         total_time_minutes=body.total_time_minutes,
         leftover_of=existing.leftover_of,
@@ -1777,9 +1805,9 @@ async def edit_meal(
     # so a rename also moves a plan saved before leftovers followed it off its
     # English text.
     #
-    # Ingredients never propagate: the shopping list is frozen at generation and
-    # edit_meal deliberately does not recompute it (post-confirm that would
-    # disagree with the FIFO debit already executed).
+    # Ingredients never propagate: the plan's stored shopping list is frozen at
+    # generation and edit_meal does not recompute it (a confirmed plan's list
+    # is worked out live from its entries, app.services.shopping).
     dependents: list[tuple[int, int]] = []
     # (entry id, probe) of a favourite whose vector must follow this edit;
     # embedded only after the commit, see the end of this function.
@@ -1813,6 +1841,10 @@ async def edit_meal(
             )
         ).scalar_one_or_none()
         if entry is not None:
+            if plan.kind == "planned" and entry.cooked_at is None:
+                await rehold_edited_meal(
+                    session, kitchen.household_id, entry, existing, updated_meal
+                )
             entry.name = updated_meal.name
             entry.meal_json = updated_meal.model_dump_json()
             if entry.is_favorite and entry.id is not None:
