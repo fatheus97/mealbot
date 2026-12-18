@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { MeasurementSystem, Variability } from "../types";
 import type { MealType } from "../constants/mealTypes";
 import { authFetch } from "../api.ts";
@@ -24,13 +24,20 @@ export interface PreferencesFormValues {
   default_day_layout: MealType[];
 }
 
+export type PreferenceField = keyof PreferencesFormValues;
+
 interface PreferencesFormProps {
   initialValues: PreferencesFormValues;
-  onSubmit: (values: PreferencesFormValues) => void;
-  /** Any edit, including the day layout's buttons, which fire no change event. */
-  onEdit?: () => void;
-  submitLabel: string;
+  /** First run: every value at once, from a submit button labelled `submitLabel`. */
+  onSubmit?: (values: PreferencesFormValues) => void;
+  submitLabel?: string;
   loading?: boolean;
+  /** Settings: each change as it is made (the changed fields only, and every
+   *  value the form now shows). No button. */
+  onChange?: (change: Partial<PreferencesFormValues>, values: PreferencesFormValues) => void;
+  /** A save's state, shown beside the heading of the group holding `statusAt`. */
+  status?: ReactNode;
+  statusAt?: PreferenceField | null;
 }
 
 /** A whitelist entry: `name` is the canonical English value PATCH stores and
@@ -132,25 +139,37 @@ function WhitelistSelect({ label, hint, value, onChange, options, emptyLabel, er
   );
 }
 
-export function PreferencesForm({ initialValues, onSubmit, onEdit, submitLabel, loading }: PreferencesFormProps) {
+/** One field's change, typed by its field. */
+function changeOf<K extends PreferenceField>(field: K, value: PreferencesFormValues[K]): Partial<PreferencesFormValues> {
+  const change: Partial<PreferencesFormValues> = {};
+  change[field] = value;
+  return change;
+}
+
+type SwitchField =
+  | "include_spices"
+  | "show_pieces"
+  | "track_snacks"
+  | "need_to_use_enabled"
+  | "waste_tracking_enabled"
+  | "show_nutrition";
+
+export function PreferencesForm({
+  initialValues,
+  onSubmit,
+  submitLabel,
+  loading,
+  onChange,
+  status,
+  statusAt,
+}: PreferencesFormProps) {
   const { t, locale } = useI18n();
-  const [country, setCountry] = useState(initialValues.country);
-  const [language, setLanguage] = useState(initialValues.language);
-  const [variability, setVariability] = useState<Variability>(initialValues.variability);
-  const [measurementSystem, setMeasurementSystem] = useState<MeasurementSystem>(
-    initialValues.measurement_system,
-  );
-  const [includeSpices, setIncludeSpices] = useState(initialValues.include_spices);
-  const [showPieces, setShowPieces] = useState(initialValues.show_pieces);
-  const [showNutrition, setShowNutrition] = useState(initialValues.show_nutrition);
-  const [trackSnacks, setTrackSnacks] = useState(initialValues.track_snacks);
-  const [needToUseEnabled, setNeedToUseEnabled] = useState(initialValues.need_to_use_enabled);
-  const [wasteTrackingEnabled, setWasteTrackingEnabled] = useState(
-    initialValues.waste_tracking_enabled,
-  );
-  const [defaultDayLayout, setDefaultDayLayout] = useState<MealType[]>(
-    initialValues.default_day_layout,
-  );
+  const [values, setValues] = useState(initialValues);
+  const update = (change: Partial<PreferencesFormValues>) => {
+    const next = { ...values, ...change };
+    setValues(next);
+    onChange?.(change, next);
+  };
 
   const [countries, countriesLoaded] = useWhitelist("/countries");
   const [languages, languagesLoaded] = useWhitelist("/languages");
@@ -166,59 +185,69 @@ export function PreferencesForm({ initialValues, onSubmit, onEdit, submitLabel, 
 
   // Country is optional (stored NULL when blank). Language is required — the
   // backend column is NOT NULL with a default, and the LLM needs a value.
+  // Both selects offer only whitelisted values, so a change can never be an
+  // invalid one; these flag a STORED value the list no longer has. Settings
+  // sends only the fields that changed, so such a value is never sent along
+  // with another change.
   const countryValid =
-    !countriesLoaded || country === "" || countries.some((c) => c.name === country);
+    !countriesLoaded || values.country === "" || countries.some((c) => c.name === values.country);
   const languageValid =
-    !languagesLoaded || languages.some((l) => l.name === language);
+    !languagesLoaded || languages.some((l) => l.name === values.language);
 
   const canSubmit = !loading && countryValid && languageValid;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
-    onSubmit({
-      country,
-      language,
-      variability,
-      measurement_system: measurementSystem,
-      include_spices: includeSpices,
-      show_pieces: showPieces,
-      show_nutrition: showNutrition,
-      track_snacks: trackSnacks,
-      need_to_use_enabled: needToUseEnabled,
-      waste_tracking_enabled: wasteTrackingEnabled,
-      default_day_layout: defaultDayLayout,
-    });
+    onSubmit?.(values);
   };
 
+  // A group's heading. The save state sits beside it while the last change was
+  // one of the group's own fields, so it shows next to the control, wherever
+  // the page is scrolled. Hidden from the group's name: the live region below
+  // announces it.
+  const legend = (label: TranslationKey, fields: PreferenceField[]) => (
+    <legend className={`${ui.eyebrow} ${styles.legend}`}>
+      {t(label)}
+      {statusAt && fields.includes(statusAt) && (
+        <span aria-hidden="true" className={styles.legendStatus}>
+          {status}
+        </span>
+      )}
+    </legend>
+  );
+
   // One switch per on/off preference, grouped as the board groups them.
-  const switches = (
-    rows: [string, boolean, (on: boolean) => void, TranslationKey, TranslationKey][],
-  ) =>
-    rows.map(([id, checked, set, label, hint]) => (
-      <label key={id} className={newForm.row}>
+  const switches = (rows: [SwitchField, TranslationKey, TranslationKey][]) =>
+    rows.map(([field, label, hint]) => (
+      <label key={field} className={newForm.row}>
         <span className={styles.switchText}>
           <span className={styles.strong}>{t(label)}</span>
           <span className={styles.note}>{t(hint)}</span>
         </span>
         <input
           type="checkbox"
-          checked={checked}
-          onChange={(e) => set(e.target.checked)}
+          checked={values[field]}
+          onChange={(e) => update(changeOf(field, e.target.checked))}
           className={newForm.switch}
         />
       </label>
     ));
 
   return (
-    <form onSubmit={handleSubmit} onChange={onEdit} className={styles.form}>
+    <form onSubmit={handleSubmit} className={styles.form}>
+      {onChange && (
+        <p role="status" className={ui.srOnly}>
+          {status}
+        </p>
+      )}
       <fieldset className={styles.fieldset}>
-        <legend className={`${ui.eyebrow} ${styles.legend}`}>{t("prefs.groupRecipes")}</legend>
+        {legend("prefs.groupRecipes", ["country", "language"])}
         <WhitelistSelect
           label={t("prefs.country")}
           hint={t("prefs.countryHint")}
-          value={country}
-          onChange={setCountry}
+          value={values.country}
+          onChange={(country) => update({ country })}
           options={countryOptions}
           emptyLabel={t("prefs.countryNone")}
           error={countryValid ? undefined : t("prefs.countryInvalid")}
@@ -226,15 +255,15 @@ export function PreferencesForm({ initialValues, onSubmit, onEdit, submitLabel, 
         <WhitelistSelect
           label={t("prefs.language")}
           hint={t("prefs.languageHint")}
-          value={language}
-          onChange={setLanguage}
+          value={values.language}
+          onChange={(language) => update({ language })}
           options={languageOptions}
           error={languageValid ? undefined : t("prefs.languageInvalid")}
         />
       </fieldset>
 
       <fieldset className={styles.fieldset}>
-        <legend className={`${ui.eyebrow} ${styles.legend}`}>{t("prefs.cuisineStyle")}</legend>
+        {legend("prefs.cuisineStyle", ["variability"])}
         <div className={styles.choices}>
           {([
             ["traditional", "prefs.traditional", "prefs.traditionalHint"],
@@ -245,8 +274,8 @@ export function PreferencesForm({ initialValues, onSubmit, onEdit, submitLabel, 
                 type="radio"
                 name="variability"
                 value={value}
-                checked={variability === value}
-                onChange={() => setVariability(value)}
+                checked={values.variability === value}
+                onChange={() => update({ variability: value })}
                 className={ui.srOnly}
               />
               <span className={styles.choiceTitle}>{t(label)}</span>
@@ -261,7 +290,7 @@ export function PreferencesForm({ initialValues, onSubmit, onEdit, submitLabel, 
           user sat on the "metric" default. Affects recipe STEPS only; the
           structured ingredient amounts are always grams. */}
       <fieldset className={styles.fieldset}>
-        <legend className={`${ui.eyebrow} ${styles.legend}`}>{t("prefs.units")}</legend>
+        {legend("prefs.units", ["measurement_system"])}
         <div className={styles.choices}>
           {([
             ["metric", "prefs.unitsMetric", "prefs.unitsMetricHint"],
@@ -273,8 +302,8 @@ export function PreferencesForm({ initialValues, onSubmit, onEdit, submitLabel, 
                 type="radio"
                 name="measurement_system"
                 value={value}
-                checked={measurementSystem === value}
-                onChange={() => setMeasurementSystem(value)}
+                checked={values.measurement_system === value}
+                onChange={() => update({ measurement_system: value })}
                 className={ui.srOnly}
               />
               <span className={styles.choiceTitle}>{t(label)}</span>
@@ -285,36 +314,35 @@ export function PreferencesForm({ initialValues, onSubmit, onEdit, submitLabel, 
       </fieldset>
 
       <fieldset className={styles.fieldset}>
-        <legend className={`${ui.eyebrow} ${styles.legend}`}>{t("prefs.groupFridge")}</legend>
+        {legend("prefs.groupFridge", [
+          "include_spices",
+          "show_pieces",
+          "track_snacks",
+          "need_to_use_enabled",
+          "waste_tracking_enabled",
+        ])}
         <div>
           {switches([
-            ["spices", includeSpices, setIncludeSpices, "prefs.includeSpices", "prefs.includeSpicesHint"],
-            ["pieces", showPieces, setShowPieces, "prefs.showPieces", "prefs.showPiecesHint"],
-            ["snacks", trackSnacks, setTrackSnacks, "prefs.trackSnacks", "prefs.trackSnacksHint"],
-            ["soon", needToUseEnabled, setNeedToUseEnabled, "prefs.needToUseEnabled", "prefs.needToUseEnabledHint"],
-            ["waste", wasteTrackingEnabled, setWasteTrackingEnabled, "prefs.wasteTracking", "prefs.wasteTrackingHint"],
+            ["include_spices", "prefs.includeSpices", "prefs.includeSpicesHint"],
+            ["show_pieces", "prefs.showPieces", "prefs.showPiecesHint"],
+            ["track_snacks", "prefs.trackSnacks", "prefs.trackSnacksHint"],
+            ["need_to_use_enabled", "prefs.needToUseEnabled", "prefs.needToUseEnabledHint"],
+            ["waste_tracking_enabled", "prefs.wasteTracking", "prefs.wasteTrackingHint"],
           ])}
         </div>
       </fieldset>
 
       <fieldset className={styles.fieldset}>
-        <legend className={`${ui.eyebrow} ${styles.legend}`}>{t("prefs.groupPlan")}</legend>
-        <div>
-          {switches([
-            ["nutrition", showNutrition, setShowNutrition, "prefs.showNutrition", "prefs.showNutritionHint"],
-          ])}
-        </div>
+        {legend("prefs.groupPlan", ["show_nutrition"])}
+        <div>{switches([["show_nutrition", "prefs.showNutrition", "prefs.showNutritionHint"]])}</div>
       </fieldset>
 
       <fieldset className={styles.fieldset}>
-        <legend className={`${ui.eyebrow} ${styles.legend}`}>{t("prefs.dayLayout")}</legend>
+        {legend("prefs.dayLayout", ["default_day_layout"])}
         <p className={styles.note}>{t("prefs.dayLayoutHint")}</p>
         <DayLayoutEditor
-          value={defaultDayLayout}
-          onChange={(next) => {
-            setDefaultDayLayout(next);
-            onEdit?.();
-          }}
+          value={values.default_day_layout}
+          onChange={(default_day_layout) => update({ default_day_layout })}
           disabled={loading}
           ariaLabel={t("prefs.dayLayout")}
         />
@@ -323,14 +351,16 @@ export function PreferencesForm({ initialValues, onSubmit, onEdit, submitLabel, 
       {/* Disabled only for input it cannot send. While a save runs it stays
           focusable (aria-disabled, and handleSubmit ignores it): a disabled
           button loses the focus, which then falls to the page. */}
-      <button
-        type="submit"
-        disabled={!countryValid || !languageValid}
-        aria-disabled={loading || undefined}
-        className={`${ui.primary} ${styles.submit}`}
-      >
-        {loading ? t("prefs.saving") : submitLabel}
-      </button>
+      {onSubmit && (
+        <button
+          type="submit"
+          disabled={!countryValid || !languageValid}
+          aria-disabled={loading || undefined}
+          className={`${ui.primary} ${styles.submit}`}
+        >
+          {loading ? t("prefs.saving") : submitLabel}
+        </button>
+      )}
     </form>
   );
 }

@@ -274,7 +274,6 @@ export const en = {
 
   // ─── Settings modal ───────────────────────────────────────────────────────
   "settings.loading": "Loading...",
-  "settings.save": "Save preferences",
   "settings.saveFailed": "Failed to save preferences. Please try again.",
   "settings.emailAddress": "Email address",
   "settings.changeEmail": "Change",
@@ -284,11 +283,7 @@ export const en = {
   "settings.changePassword": "Change password",
   "settings.yourData": "Your data",
   // Settings screen (boards P-Settings, D-Settings).
-  "settings.saved": "Preferences saved.",
-  "settings.logoutDiscardTitle": "Log out without saving?",
-  "settings.logoutDiscardBody": "You have unsaved changes in Settings. Logging out discards them.",
-  "settings.logoutDiscardConfirm": "Discard and log out",
-  "settings.logoutDiscardCancel": "Keep editing",
+  "settings.saved": "Saved",
   "settings.back": "Back",
   "settings.backToIndex": "Back to settings",
   "settings.sections": "Settings sections",
@@ -371,7 +366,6 @@ export const en = {
   "household.profileHintLabel": "How your saved diets and allergies are used",
   "household.profileHint":
     "Plans for a shared household are cooked for everyone eating, with each person's saved diets, allergies and ingredients to avoid. The others in your household see what you save here. While you are alone in a household, only what you type before Generate counts.",
-  "household.profileSave": "Save",
   "household.profileSaving": "Saving…",
   "household.profileSaved": "Saved.",
   "household.profileSavedOn": "Last saved {date}.",
@@ -488,12 +482,10 @@ export const en = {
   "staples.placeholder": "Add a staple (e.g. olive oil)",
   "staples.newStapleLabel": "New staple name",
   "staples.add": "Add",
-  "staples.save": "Save staples",
   "staples.saving": "Saving…",
   "staples.saved": "Saved",
   "staples.saveFailed": "Save failed",
   "staples.empty": "No staples yet — add the things you never need to buy.",
-  "staples.unsaved": "Unsaved changes",
   "staples.max_one": "You can have at most {count} staple.",
   "staples.max_other": "You can have at most {count} staples.",
 

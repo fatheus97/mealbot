@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { ALLERGENS, DIET_TYPES, type Allergen, type DietType } from "../constants/dietary";
 import { FIELD_LIMITS } from "../constants/fieldLimits";
@@ -7,6 +7,7 @@ import {
   useDietaryProfile,
   useSaveDietaryProfile,
 } from "../hooks/useServerState";
+import { useSaveTracker } from "../hooks/useSaveTracker";
 import { useI18n } from "../i18n";
 import { formatDate } from "../i18n/localeFormat";
 import type { DietaryProfile } from "../types";
@@ -40,14 +41,20 @@ function fromProfile(profile: DietaryProfile | null | undefined): Draft {
 const toggle = <T,>(list: T[], value: T): T[] =>
   list.includes(value) ? list.filter((x) => x !== value) : [...list, value];
 
+const carriesHealthData = (draft: Draft) =>
+  draft.dietTypes.length > 0 || draft.allergens.length > 0 || draft.avoid.length > 0;
+
 /**
  * A person's own saved diets, allergies and ingredients to avoid, which every
  * plan for a shared household is cooked with (docs/household-design.md,
  * "Diets, allergies and consent"). Shown inside the Household section, so only
  * while households are on.
  *
- * Nothing is edited until the user changes something: until then the editor
- * shows the server's copy, so there is no seeding effect to race a reload.
+ * Each change saves at once (one PUT at a time, the mutation's scope), except
+ * one that carries health data before the user has consented (GDPR Art. 9):
+ * that one stays here, unsent, beside the consent box, and is sent the moment
+ * consent is on record. Until a change, the editor shows the server's copy,
+ * and once its saves are answered it shows that copy again.
  */
 export function HouseholdProfile() {
   const { userId, healthConsent } = useAuth();
@@ -55,37 +62,53 @@ export function HouseholdProfile() {
   const { data: profile, isError } = useDietaryProfile(userId);
   const save = useSaveDietaryProfile();
   const remove = useDeleteDietaryProfile();
+  const { saving, track } = useSaveTracker();
+  // The user's own lists, while their save runs or while they wait for consent.
   const [draft, setDraft] = useState<Draft | null>(null);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const shown = draft ?? fromProfile(profile);
-  const carries = shown.dietTypes.length > 0 || shown.allergens.length > 0 || shown.avoid.length > 0;
-  const saveOff = draft === null || save.isPending || (carries && !healthConsent);
+  // Waiting for consent: changed, not being saved, so never sent.
+  const held = draft !== null && !saving;
   const copy = { rateLimited: t("household.rateLimited"), fallback: t("household.profileFailed") };
+
+  const persist = (next: Draft) => {
+    setError(null);
+    setSaved(false);
+    track(
+      save.mutateAsync({
+        body: { diet_types: next.dietTypes, allergens: next.allergens, avoid_ingredients: next.avoid },
+        copy,
+      }),
+      (failure) => {
+        // The server's copy again: the lists just saved, or what a failure left.
+        setDraft(null);
+        if (failure) {
+          const err = failure.error;
+          setError(err instanceof Error ? err.message : t("household.profileFailed"));
+        } else setSaved(true);
+      },
+    );
+  };
+
   const edit = (next: Draft) => {
     setDraft(next);
     setSaved(false);
+    if (carriesHealthData(next) && !healthConsent) return;
+    persist(next);
   };
 
-  const handleSave = async () => {
-    setError(null);
-    try {
-      await save.mutateAsync({
-        body: {
-          diet_types: shown.dietTypes,
-          allergens: shown.allergens,
-          avoid_ingredients: shown.avoid,
-        },
-        copy,
-      });
-      setDraft(null);
-      setSaved(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("household.profileFailed"));
-    }
-  };
+  // Consent given (here, or in the Health data section, which stays mounted
+  // beside this one) over a held change: it is what the change waited for. A
+  // held draft is the only one not saving. Sending it is this effect's job, and
+  // the save's status comes with it.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
+    if (healthConsent && draft !== null && !saving) persist(draft);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only consent arriving sends it
+  }, [healthConsent]);
 
   const handleRemove = async () => {
     setError(null);
@@ -115,7 +138,6 @@ export function HouseholdProfile() {
         allergens={shown.allergens}
         onToggleDiet={(d) => edit({ ...shown, dietTypes: toggle(shown.dietTypes, d) })}
         onToggleAllergen={(a) => edit({ ...shown, allergens: toggle(shown.allergens, a) })}
-        disabled={save.isPending}
       />
       <label htmlFor="household-profile-avoid" className={styles.strong}>
         {t("cookNow.avoid")}
@@ -128,24 +150,24 @@ export function HouseholdProfile() {
         placeholder={t("cookNow.avoidPlaceholder")}
         maxItems={FIELD_LIMITS.avoidIngredients}
       />
-      <HealthConsentCheckbox active={carries && draft !== null} id="health-consent-profile" />
-      <div className={styles.inline}>
-        <button type="button" onClick={() => void handleSave()} disabled={saveOff} className={ui.secondary}>
-          {save.isPending ? t("household.profileSaving") : t("household.profileSave")}
-        </button>
-        {draft !== null && (
-          <button type="button" onClick={() => setDraft(null)} disabled={save.isPending} className={ui.secondary}>
+      <HealthConsentCheckbox active={held} id="health-consent-profile" />
+      {/* Dropping a change that waits for consent puts back what is saved. */}
+      {held && (
+        <div>
+          <button type="button" onClick={() => setDraft(null)} className={ui.secondary}>
             {t("household.cancel")}
           </button>
-        )}
-      </div>
+        </div>
+      )}
       {/* Reserved line, so a status appearing never moves the buttons below. */}
       <p aria-live="polite" className={`${styles.note} ${styles.status}`}>
-        {saved
-          ? t("household.profileSaved")
-          : profile?.updated_at
-            ? t("household.profileSavedOn", { date: formatDate(profile.updated_at, locale) })
-            : ""}
+        {saving
+          ? t("household.profileSaving")
+          : saved
+            ? t("household.profileSaved")
+            : profile?.updated_at
+              ? t("household.profileSavedOn", { date: formatDate(profile.updated_at, locale) })
+              : ""}
       </p>
       {profile?.updated_at &&
         (!confirmingRemove ? (
