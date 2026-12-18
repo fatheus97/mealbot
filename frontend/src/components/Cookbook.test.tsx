@@ -11,14 +11,19 @@ import styles from "./Cookbook.module.css";
 import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
 import { setMobileViewport } from "../test/test-utils";
+import { CookTimerProvider } from "../contexts/CookTimerContext";
+import { usePreferencesStore } from "../store/usePreferencesStore";
 
 vi.mock("../api", () => ({
   authFetch: vi.fn(),
+  cookRecipe: vi.fn(),
+  fetchCookTemperatures: vi.fn(),
 }));
 
-import { authFetch } from "../api";
+import { authFetch, cookRecipe, fetchCookTemperatures } from "../api";
 
 const mockedAuthFetch = authFetch as ReturnType<typeof vi.fn>;
+const mockedCookRecipe = vi.mocked(cookRecipe);
 
 // vitest runs with css: false, so the look is checked in the sheet's text.
 const sheet = readFileSync(resolve(__dirname, "Cookbook.module.css"), "utf8").replace(/\r\n/g, "\n");
@@ -34,7 +39,9 @@ function createWrapper(queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 })) {
   return ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}>
+      <CookTimerProvider>{children}</CookTimerProvider>
+    </QueryClientProvider>
   );
 }
 
@@ -84,6 +91,9 @@ const deletes = () =>
 beforeEach(() => {
   mockedAuthFetch.mockReset();
   mockedAuthFetch.mockResolvedValue(listOk);
+  mockedCookRecipe.mockReset();
+  vi.mocked(fetchCookTemperatures).mockResolvedValue({ lines: [] });
+  localStorage.clear();
   useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
   setMobileViewport(false);
 });
@@ -549,6 +559,107 @@ describe("Cookbook", () => {
     mockedAuthFetch.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) });
     render(<Cookbook />, { wrapper: createWrapper() });
     expect(await screen.findByRole("alert")).toHaveTextContent(/failed to load cookbook/i);
+  });
+
+  describe("cooking a saved recipe (B5)", () => {
+    const SOUP_KEY = "cookmode:cookbook:2";
+    const COOKED = { id: 99, day_index: 1, meal_index: 1, name: "Tomato Soup", meal_type: "soup", cooked_at: "2026-12-18T12:00:00Z", is_favorite: false };
+
+    /** The soup open in cook mode, on its last step. */
+    async function cookTheSoup(mobile: boolean) {
+      setMobileViewport(mobile);
+      render(<Cookbook />, { wrapper: createWrapper() });
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: /^Tomato Soup/ }));
+      await user.click(within(screen.getByRole("article", { name: "Tomato Soup" })).getByRole("button", { name: "Start cooking" }));
+      const dialog = screen.getByRole("dialog", { name: "Tomato Soup" });
+      await user.click(within(dialog).getByRole("button", { name: /^Next/ }));
+      return { user, dialog };
+    }
+
+    it("offers Start cooking first and Remove after, as board D-Cookbook draws them", async () => {
+      render(<Cookbook />, { wrapper: createWrapper() });
+      const recipe = await screen.findByRole("article", { name: "Chicken Curry" });
+      const names = within(recipe).getAllByRole("button").map((b) => b.textContent);
+      expect(names.indexOf("Start cooking")).toBeGreaterThanOrEqual(0);
+      expect(names.indexOf("Start cooking")).toBeLessThan(names.indexOf("Remove from cookbook"));
+    });
+
+    it.each([false, true])("cooks it through Cook Now's endpoint, which debits the fridge (phone: %s)", async (mobile) => {
+      usePreferencesStore.setState({ peopleCount: 3 });
+      mockedCookRecipe.mockResolvedValue(COOKED);
+      const { user, dialog } = await cookTheSoup(mobile);
+      expect(localStorage.getItem(SOUP_KEY)).not.toBeNull();
+
+      await user.click(within(dialog).getByRole("button", { name: "Mark as cooked" }));
+      await waitFor(() => expect(mockedCookRecipe).toHaveBeenCalledTimes(1));
+      expect(mockedCookRecipe.mock.calls[0][0]).toEqual({
+        meal_type: "soup",
+        // The planner's people count: the recipe's grams are what is debited.
+        people_count: 3,
+        taste_preferences: [],
+        avoid_ingredients: [],
+        ingredients_to_use: [],
+        stock_only: false,
+        note: null,
+        recipe: {
+          name: "Tomato Soup",
+          meal_type: "soup",
+          meal_type_label: "Soup",
+          total_time_minutes: 20,
+          ingredients: [{ name: "tomato", quantity_grams: 400, is_spice: false }],
+          steps: ["Simmer", "Blend"],
+        },
+        generation_id: null,
+      });
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(screen.getByText("✓ Cooked")).toHaveFocus();
+      expect(localStorage.getItem(SOUP_KEY)).toBeNull();
+      // Still in the cookbook, to cook again.
+      expect(screen.getByRole("button", { name: "Start cooking" })).toBeInTheDocument();
+    });
+
+    it("sends a legacy meal type as the enum the server maps it to, the stored one on the recipe", async () => {
+      const legacy = { ...TWO_RECIPES.items[1], meal_type: "dinner", meal_type_label: "" };
+      mockedAuthFetch.mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve({ total: 1, items: [legacy] }) });
+      mockedCookRecipe.mockResolvedValue(COOKED);
+      const { user, dialog } = await cookTheSoup(false);
+      await user.click(within(dialog).getByRole("button", { name: "Mark as cooked" }));
+      await waitFor(() => expect(mockedCookRecipe).toHaveBeenCalledTimes(1));
+      expect(mockedCookRecipe.mock.calls[0][0]).toMatchObject({ meal_type: "hot_dinner", recipe: { meal_type: "dinner" } });
+    });
+
+    it("keeps cook mode and its step for a retry when marking it cooked fails", async () => {
+      mockedCookRecipe.mockRejectedValue(new Error("Recipe cook failed"));
+      const { user, dialog } = await cookTheSoup(false);
+      await user.click(within(dialog).getByRole("button", { name: "Mark as cooked" }));
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+        "Couldn't mark as cooked — check your connection and try again.",
+      );
+      expect(screen.getByRole("dialog", { name: "Tomato Soup" })).toBe(dialog);
+      expect(localStorage.getItem(SOUP_KEY)).not.toBeNull();
+      expect(screen.queryByText("✓ Cooked")).not.toBeInTheDocument();
+    });
+
+    it("closing cook mode records nothing, keeps the step and gives focus back to Start cooking", async () => {
+      const { user, dialog } = await cookTheSoup(true);
+      await user.click(within(dialog).getByRole("button", { name: "Close cooking mode" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(mockedCookRecipe).not.toHaveBeenCalled();
+      expect(localStorage.getItem(SOUP_KEY)).not.toBeNull();
+      expect(screen.getByRole("button", { name: "Start cooking" })).toHaveFocus();
+      // The phone is still on the recipe it cooked from.
+      expect(screen.getByRole("article", { name: "Tomato Soup" })).toBeInTheDocument();
+    });
+
+    it("offers no cook mode for a recipe without steps", async () => {
+      const stepless = { ...TWO_RECIPES.items[0], steps: [] };
+      mockedAuthFetch.mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve({ total: 1, items: [stepless] }) });
+      render(<Cookbook />, { wrapper: createWrapper() });
+      const recipe = await screen.findByRole("article", { name: "Chicken Curry" });
+      expect(within(recipe).queryByRole("button", { name: "Start cooking" })).not.toBeInTheDocument();
+      expect(within(recipe).getByRole("button", { name: "Remove from cookbook" })).toBeInTheDocument();
+    });
   });
 
   describe("past the first page", () => {
