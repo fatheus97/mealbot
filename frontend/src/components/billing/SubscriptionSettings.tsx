@@ -6,12 +6,18 @@ import type { BillingPlan } from "../../types";
 import { InfoHint } from "../InfoHint";
 import ui from "../../theme/ui.module.css";
 import styles from "./SubscriptionSettings.module.css";
-import { subscriptionView, type SubscriptionView } from "./subscriptionView";
+import { noAction, subscriptionView, type NoAction, type SubscriptionView } from "./subscriptionView";
 
 const TONE: Record<SubscriptionView["tone"], string> = {
   good: styles.good,
   warn: styles.warn,
   plain: styles.plain,
+};
+
+const NO_ACTION: Record<NoAction, TranslationKey> = {
+  demo: "settings.subscription.demo",
+  comped: "settings.subscription.comped",
+  notNeeded: "settings.subscription.notNeeded",
 };
 
 const PLAN: Record<BillingPlan, TranslationKey> = {
@@ -36,14 +42,9 @@ export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | unde
   const view = subscriptionView(auth, Boolean(periodDate));
 
   if (!view) {
-    const key: TranslationKey = auth.isDemo
-      ? "settings.subscription.demo"
-      : auth.isComped
-        ? "settings.subscription.comped"
-        : "settings.subscription.notNeeded";
     return (
       <div className={`${styles.box} ${styles.good}`}>
-        <p className={styles.message}>{t(key)}</p>
+        <p className={styles.message}>{t(NO_ACTION[noAction(auth)])}</p>
       </div>
     );
   }

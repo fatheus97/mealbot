@@ -24,6 +24,20 @@ export interface BillingFields {
   cancelAtPeriodEnd: boolean;
 }
 
+/** Why an account gets no subscription action (subscriptionView returned
+ *  null). The Settings section and its summary row both read this, so the
+ *  two cannot disagree on which sentence an account sees. */
+export type NoAction = "demo" | "comped" | "notNeeded";
+export function noAction(f: Pick<BillingFields, "isDemo" | "isComped">): NoAction {
+  return f.isDemo ? "demo" : f.isComped ? "comped" : "notNeeded";
+}
+
+const NO_ACTION_SUMMARY: Record<NoAction, TranslationKey> = {
+  demo: "settings.subscription.summary.demo",
+  comped: "settings.subscription.summary.comped",
+  notNeeded: "settings.subscription.summary.notNeeded",
+};
+
 export interface SubscriptionView {
   variant: Variant;
   /** Canceled but running until the period ends: that date ENDS access. */
@@ -143,11 +157,9 @@ export function useSubscriptionSummary(plan: BillingPlan | null | undefined): st
   const auth = useAuth();
   const { t, tn, locale } = useI18n();
   const today = useTodayISO();
-  if (auth.isDemo) return t("settings.subscription.summary.demo");
-  if (auth.isComped) return t("settings.subscription.summary.comped");
   const date = formatDate(auth.currentPeriodEnd, locale);
   const view = subscriptionView(auth, Boolean(date));
-  if (!view) return t("settings.subscription.summary.notNeeded");
+  if (!view) return t(NO_ACTION_SUMMARY[noAction(auth)]);
   if (view.canceling) {
     return date ? t("settings.subscription.summary.endsOn", { date }) : t("settings.subscription.summary.canceled");
   }
