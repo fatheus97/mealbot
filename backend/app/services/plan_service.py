@@ -15,6 +15,7 @@ import json
 import logging
 from collections.abc import Iterable
 from datetime import UTC, date, datetime
+from typing import NamedTuple
 
 from fastapi import HTTPException
 from pydantic import ValidationError
@@ -166,11 +167,20 @@ def _leftover_source_name(
         return None
 
 
-def draft_calendar_meals(
-    plan: MealPlan,
-) -> dict[int, list[tuple[str, int | None, str | None]]]:
+class CalendarMealRow(NamedTuple):
+    """One meal as the calendar reads it off a MealEntry row, or off a draft's
+    stored plan: the same shape for both, so the endpoint builds one way."""
+
+    name: str
+    meal_type: str
+    cooked: bool
+    leftover_of_day: int | None  # 1-based, as on MealEntry
+    leftover_source_name: str | None
+
+
+def draft_calendar_meals(plan: MealPlan) -> dict[int, list[CalendarMealRow]]:
     """A draft's meals by 1-based day, in the shape the calendar reads off
-    MealEntry rows: (name, leftover source day, leftover source name).
+    MealEntry rows. Nothing in a draft is cooked yet.
 
     A draft has no entries until confirm, so they come from response_json. An
     unreadable one shows the draft without meals rather than failing the
@@ -183,10 +193,12 @@ def draft_calendar_meals(
         return {}
     return {
         day_index: [
-            (
-                meal.name,
-                _ref_to_entry_coords(meal.leftover_of)[0],
-                _leftover_source_name(plan_obj, meal.leftover_of),
+            CalendarMealRow(
+                name=meal.name,
+                meal_type=str(meal.meal_type),
+                cooked=False,
+                leftover_of_day=_ref_to_entry_coords(meal.leftover_of)[0],
+                leftover_source_name=_leftover_source_name(plan_obj, meal.leftover_of),
             )
             for meal in day.meals
         ]

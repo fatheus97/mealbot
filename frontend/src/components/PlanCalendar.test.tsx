@@ -12,6 +12,10 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import styles from "./PlanCalendar.module.css";
 import { notePlanOpened } from "../hooks/useOpenPlan";
+import { dayTitleLabel, todayISO } from "../utils/planDates";
+import { checkText } from "../test/contrast";
+import { colorValue, type ColorKey } from "../theme/tokens";
+import type { CalendarMeal, CalendarPlanEntry, PlanStatus } from "../types";
 
 // vitest runs with css: false, so the rules are read as text.
 const sheet = readFileSync(resolve(__dirname, "PlanCalendar.module.css"), "utf8").replace(/\r\n/g, "\n");
@@ -39,99 +43,57 @@ const okJson = (body: unknown) => ({
 });
 
 
-/**
- * Fixture dates in the month AFTER today, as YYYY-MM-DD.
- *
- * These used to hardcode a fixed August-2026 start. The calendar opens on the
- * CURRENT month, so while today was earlier than that the plan rendered only in
- * the agenda list and the /Chicken Curry/ assertions matched exactly one node.
- * The moment the real clock reached that month the same plan ALSO rendered in
- * the month grid, two nodes matched, and three tests began failing in a file
- * nobody had touched — a time bomb that fires on a date, not on a change.
- *
- * Deriving from today keeps the plan outside the default grid, so the
- * assertions stay single-match whenever the suite runs. Chosen over
- * vi.setSystemTime, which needs fake timers and would fight userEvent/waitFor
- * in this file.
- *
- * ⚠️ THE DAY MUST BE 15 OR LATER. monthMatrix() always emits a 6x7 = 42-cell
- * grid rewound to THE LOCALE'S FIRST WEEKDAY — Sunday under `en`, Monday under
- * `cs` — and PlanCalendar renders a chip for EVERY cell; `inMonth` only changes
- * styling, not whether the meal name is in the DOM. So the current month's grid
- * spills into next month by
- *
- *     42 - offsetOfFirst - daysInMonth
- *
- * where offsetOfFirst is how far the 1st sits after the locale's first weekday.
- * That still peaks at 42 - 0 - 28 = 14 whichever weekday starts the week: the
- * worst case is a 28-day February whose 1st IS the first weekday, and one
- * exists for both conventions (Feb 2026 opens on a Sunday, Feb 2021 opened on a
- * Monday). So the margin below survived this file gaining a `cs` case.
- * Days 1-14 of next month can therefore land in a rendered cell and make the
- * /Chicken Curry/ assertions multi-match again — the same failure this helper
- * exists to prevent, re-triggered by calendar SHAPE instead of a literal.
- * Day 15+ is the only month-shape-independent safe zone; 20/21 leaves margin.
- */
-function nextMonthDay(day: number): string {
+/** Day N of the CURRENT month, as YYYY-MM-DD. The calendar opens on it, so the
+ *  grid (desktop) and the day cards (phone) show the fixture's meals without
+ *  paging; each meal renders once, since the plan rows below carry no names. */
+function thisMonthDay(day: number): string {
   const now = new Date();
-  // Day 1 of next month, then set the day — never overflows (no 31 Feb).
-  const d = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-  d.setDate(day);
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${mm}-${dd}`;
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  return `${now.getFullYear()}-${mm}-${String(day).padStart(2, "0")}`;
 }
 
-const PLAN_START = nextMonthDay(20);
-const PLAN_DAY2 = nextMonthDay(21);
+const PLAN_START = thisMonthDay(20);
+const PLAN_DAY2 = thisMonthDay(21);
 
-const CALENDAR = {
+const meal = (name: string, meal_type: string, extra: Partial<CalendarMeal> = {}): CalendarMeal => ({
+  name,
+  meal_type,
+  cooked: false,
+  is_leftover: false,
+  source_date: null,
+  source_name: null,
+  ...extra,
+});
+
+// An active plan: day 1's curry is cooked, day 2 is a soup and its same-day
+// leftover. Deliberately NOT "Leftovers: Chicken Curry", which would also
+// match the /Chicken Curry/ queries.
+const CALENDAR: { plans: CalendarPlanEntry[] } = {
   plans: [
     {
       plan_id: 5,
       start_date: PLAN_START,
-      status: "planned",
+      status: "active",
       days: [
-        // CalendarMeal objects, not name strings. Day 2 is leftovers of day 1
-        // so every render path (grid chip, agenda, title) is exercised.
-        {
-          date: PLAN_START,
-          day_index: 1,
-          meals: [
-            {
-              name: "Chicken Curry",
-              is_leftover: false,
-              source_date: null,
-              source_name: null,
-            },
-          ],
-        },
+        { date: PLAN_START, day_index: 1, meals: [meal("Chicken Curry", "hot_dinner", { cooked: true })] },
         {
           date: PLAN_DAY2,
           day_index: 2,
           meals: [
-            {
-              name: "Tomato Soup",
-              is_leftover: false,
-              source_date: null,
-              source_name: null,
-            },
-            // Same-day leftover of the soup (valid: an earlier slot the same
-            // day). Deliberately NOT "Leftovers: Chicken Curry" — that would
-            // also match the existing /Chicken Curry/ assertions and make them
-            // ambiguous, which is a fixture problem, not a real one.
-            {
-              name: "Leftovers: Tomato Soup",
+            meal("Tomato Soup", "soup"),
+            meal("Leftovers: Tomato Soup", "hot_dinner", {
               is_leftover: true,
               source_date: PLAN_DAY2,
               source_name: "Tomato Soup",
-            },
+            }),
           ],
         },
       ],
     },
   ],
 };
+
+const withStatus = (status: PlanStatus) => ({ plans: [{ ...CALENDAR.plans[0], status }] });
 
 const PLAN_LIST = [
   {
@@ -141,9 +103,9 @@ const PLAN_LIST = [
     meals_per_day: 1,
     people_count: 2,
     start_date: PLAN_START,
-    status: "planned",
-    total_meals: 2,
-    cooked_meals: 0,
+    status: "active",
+    total_meals: 3,
+    cooked_meals: 1,
     finished_at: null,
   },
 ];
@@ -183,9 +145,9 @@ beforeEach(() => {
 });
 
 // TEST DATA colliding with UI words, not missed translations: the fixture's
-// meals are named "Tomato Soup" and "Leftovers: Tomato Soup", and its
-// meal_type_label is the English "Soup" (the component correctly prefers the
-// server's label). See test/i18nAssertions.ts on why short values collide.
+// meals are named "Tomato Soup" and "Leftovers: Tomato Soup", which hold the
+// English words of these keys. See test/i18nAssertions.ts on why short values
+// collide.
 const IGNORED_FIXTURE_KEYS = [
   "mealType.soup",
   "meal.leftovers",
@@ -193,22 +155,56 @@ const IGNORED_FIXTURE_KEYS = [
   "meal.leftoversFromTitle",
 ] as const;
 
+/** The text colour of each meal state's chip against every ground it can sit
+ *  on, in both schemes. A transparent chip (or row word) takes its cell's
+ *  ground: the surface in the month, the page outside it and on the phone's
+ *  day cards. The module guard skips transparent backgrounds, so this is the
+ *  only check that sees those pairs. */
+function chipTextFailures(css: string): string[] {
+  const rule = (selector: string) => {
+    const at = css.indexOf(`${selector} {`);
+    return at < 0 ? "" : css.slice(at, css.indexOf("}", at));
+  };
+  const key = (cssVar: string) =>
+    cssVar.slice(2).replace(/-([a-z])/g, (_, c: string) => c.toUpperCase()) as ColorKey;
+  const failures: string[] = [];
+  for (const state of ["draft", "planned", "cooked", "notCooked"]) {
+    const body = rule(`.${state}`);
+    const fg = /(?<![-\w])color: var\((--[a-z-]+)\)/.exec(body)?.[1];
+    const bg = /background: (?:transparent|var\((--[a-z-]+)\))/.exec(body);
+    if (!fg || !bg) {
+      failures.push(`.${state}: no text colour and background`);
+      continue;
+    }
+    const grounds = bg[1] ? [bg[1]] : ["--surface", "--bg"];
+    for (const scheme of ["light", "dark"] as const) {
+      for (const ground of grounds) {
+        const r = checkText(colorValue(scheme, key(fg)), colorValue(scheme, key(ground)), 12);
+        if (!r.passes) failures.push(`.${state} [${scheme}] ${fg} on ${ground} = ${r.ratio}:1`);
+      }
+    }
+  }
+  return failures;
+}
+
+const chip = (name: RegExp) => screen.getByRole("button", { name });
+
 describe("PlanCalendar", () => {
   beforeEach(() => {
     useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
   });
 
   it("leaves no untranslated English when switched to Czech, populated AND empty", async () => {
-    // WITH plans: the status chip and the open button only exist in that
-    // branch, and both shipped untranslated because this test used to render
-    // the logged-out shell where `plans` stays [].
+    // WITH plans: the chips, the status tag and the open button only exist in
+    // that branch, and the tag and button shipped untranslated because this
+    // test used to render the logged-out shell where `plans` stays [].
     loginUser();
     routeDefault();
     useLocaleStore.setState({ locale: "cs", explicit: true });
     const populated = render(<PlanCalendar onOpenPlan={vi.fn()} />, {
       wrapper: createWrapper(),
     });
-    await waitFor(() => expect(screen.getByText(/Chicken Curry/)).toBeInTheDocument());
+    await screen.findByRole("button", { name: /Chicken Curry/ });
     expect(untranslatedEnglishIn(populated.container, 4, IGNORED_FIXTURE_KEYS)).toEqual([]);
     populated.unmount();
 
@@ -219,6 +215,16 @@ describe("PlanCalendar", () => {
     });
     await waitFor(() => expect(screen.getByText(/nejsou naplánované/)).toBeInTheDocument());
     expect(untranslatedEnglishIn(empty.container, 4, IGNORED_FIXTURE_KEYS)).toEqual([]);
+  });
+
+  it("leaves no untranslated English on a phone's day cards", async () => {
+    setMobileViewport(true);
+    loginUser();
+    routeDefault(withStatus("finished"));
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    const { container } = render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    await screen.findByRole("button", { name: /Chicken Curry/ });
+    expect(untranslatedEnglishIn(container, 4, IGNORED_FIXTURE_KEYS)).toEqual([]);
   });
 
   it("declines the month for the sentence but not for the heading", async () => {
@@ -254,20 +260,6 @@ describe("PlanCalendar", () => {
     ).toBeInTheDocument();
   });
 
-  it("lists scheduled plans with their meals", async () => {
-    loginUser();
-    routeDefault();
-    render(<PlanCalendar onOpenPlan={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
-    await waitFor(() =>
-      expect(screen.getByText(/Chicken Curry/)).toBeInTheDocument(),
-    );
-    // The window month nav is present.
-    expect(screen.getByRole("button", { name: /next month/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /previous month/i })).toBeInTheDocument();
-  });
-
   it("shows an empty state when nothing is scheduled", async () => {
     loginUser();
     routeDefault({ plans: [] });
@@ -279,7 +271,7 @@ describe("PlanCalendar", () => {
     );
   });
 
-  it("opens a plan (fetch + onOpenPlan) when its entry is clicked", async () => {
+  it("opens a plan (fetch + onOpenPlan) from its row's Open, on no meal in particular", async () => {
     loginUser();
     routeDefault();
     mockedFetchPlan.mockResolvedValue({
@@ -294,8 +286,7 @@ describe("PlanCalendar", () => {
       wrapper: createWrapper(),
     });
 
-    await screen.findByText(/Chicken Curry/);
-    const open = screen.getByRole("button", { name: /^open$/i });
+    const open = await screen.findByRole("button", { name: /^open$/i });
     // The ink button of D-Calendar.
     expect(open).toHaveClass(styles.open);
     await user.click(open);
@@ -304,6 +295,24 @@ describe("PlanCalendar", () => {
     expect(onOpenPlan).toHaveBeenCalledWith(
       expect.objectContaining({ plan_id: 5 }),
       expect.objectContaining({ id: 5 }),
+      undefined,
+    );
+  });
+
+  it("opens a chip's plan on that meal: its day and its place in the day", async () => {
+    loginUser();
+    routeDefault();
+    mockedFetchPlan.mockResolvedValue({ plan_id: 5, start_date: PLAN_START, days: [], shopping_list: [] });
+    const onOpenPlan = vi.fn();
+    const user = userEvent.setup();
+    render(<PlanCalendar onOpenPlan={onOpenPlan} />, { wrapper: createWrapper() });
+    await user.click(await screen.findByRole("button", { name: /: Leftovers: Tomato Soup/ }));
+    await waitFor(() => expect(mockedFetchPlan).toHaveBeenCalledWith(5));
+    // Day 2 of the plan (1-based on the wire), its second meal: both 0-based here.
+    expect(onOpenPlan).toHaveBeenCalledWith(
+      expect.objectContaining({ plan_id: 5 }),
+      expect.objectContaining({ id: 5 }),
+      { planId: 5, day: 1, meal: 1 },
     );
   });
 
@@ -315,8 +324,7 @@ describe("PlanCalendar", () => {
     const onOpenPlan = vi.fn();
     const user = userEvent.setup();
     render(<PlanCalendar onOpenPlan={onOpenPlan} />, { wrapper: createWrapper() });
-    await screen.findByText(/Chicken Curry/);
-    await user.click(screen.getByRole("button", { name: /^open$/i }));
+    await user.click(await screen.findByRole("button", { name: /^open$/i }));
     await waitFor(() => expect(mockedFetchPlan).toHaveBeenCalledWith(5));
     act(() => notePlanOpened());
     await act(async () => {
@@ -369,27 +377,13 @@ describe("PlanCalendar", () => {
     expect(card.compareDocumentPosition(screen.getByRole("alert")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("hides the weekday grid on mobile (agenda fallback) but keeps the list", async () => {
-    setMobileViewport(true);
-    loginUser();
-    routeDefault();
-    render(<PlanCalendar onOpenPlan={vi.fn()} />, {
-      wrapper: createWrapper(),
-    });
-    await waitFor(() =>
-      expect(screen.getByText(/Chicken Curry/)).toBeInTheDocument(),
-    );
-    // The desktop 7-column weekday header row is not rendered on mobile.
-    expect(screen.queryByText("Sun")).not.toBeInTheDocument();
-  });
-
   it("navigates months (the label changes on Next)", async () => {
     loginUser();
     routeDefault();
     render(<PlanCalendar onOpenPlan={vi.fn()} />, {
       wrapper: createWrapper(),
     });
-    await screen.findByText(/Chicken Curry/);
+    await screen.findByRole("button", { name: /Chicken Curry/ });
 
     // The month is the screen's heading, and it changes on Next.
     const heading = screen.getByRole("heading", { level: 2 });
@@ -404,7 +398,7 @@ describe("PlanCalendar", () => {
     loginUser();
     routeDefault();
     const { container } = render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
-    await screen.findByText(/Chicken Curry/);
+    await screen.findByRole("button", { name: /Chicken Curry/ });
     const cells = container.querySelectorAll(`.${styles.cell}`);
     expect(cells).toHaveLength(42);
     expect(container.querySelectorAll(`.${styles.today}`)).toHaveLength(1);
@@ -419,39 +413,48 @@ describe("PlanCalendar", () => {
     expect(moduleRule(".grid")).toMatch(/gap: 1px;[\s\S]*background: var\(--line\);/);
   });
 
-  it("names every status in a legend, so a chip's colour is never all it says", async () => {
+  it("names every meal status in a legend, so a chip's colour is never all it says", async () => {
     loginUser();
     routeDefault();
     useLocaleStore.setState({ locale: "cs", explicit: true });
     render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
-    const legend = screen.getByRole("list", { name: "Stav jídelníčku" });
+    const legend = screen.getByRole("list", { name: "Stav jídla" });
     const items = within(legend).getAllByRole("listitem");
-    // Five since drafts joined the calendar (B1), the draft first.
-    expect(items).toHaveLength(5);
-    expect(items[0].querySelector(`.${styles.draft}`)).not.toBeNull();
-    expect(items[0]).toHaveTextContent("návrh");
-    expect(items[1].querySelector(`.${styles.planned}`)).not.toBeNull();
-    expect(items[4].querySelector(`.${styles.finished}`)).not.toBeNull();
-    await screen.findAllByText(/Chicken Curry/);
+    expect(items.map((li) => li.textContent)).toEqual([
+      "Uvařeno",
+      "Naplánováno",
+      "Návrh ke schválení",
+      "Neuvařeno",
+      "↻Ze zbytků",
+    ]);
+    const looks = [styles.cooked, styles.planned, styles.draft, styles.notCooked];
+    looks.forEach((look, i) => expect(items[i].querySelector(`.${styles.swatch}`)).toHaveClass(look));
+    await screen.findByRole("button", { name: /Chicken Curry/ });
   });
 
-  it("gives a chip its plan's status look, and the plan card the same tag", async () => {
+  it("gives each meal its own chip and status: the cooked one ticked, the rest planned", async () => {
     loginUser();
     routeDefault();
-    const user = userEvent.setup();
     render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
-    await screen.findByText(/Chicken Curry/);
-    // The fixture sits next month: page there so the grid shows its chips.
-    await user.click(screen.getByRole("button", { name: /next month/i }));
-    const chip = (await screen.findAllByRole("button", { name: /Chicken Curry/ }))[0];
-    expect(chip).toHaveClass(styles.chip, styles.planned);
-    const tag = screen.getByText("planned", { selector: `.${styles.status}` });
-    expect(tag).toHaveClass(styles.planned);
+    const curry = await screen.findByRole("button", { name: /Chicken Curry/ });
+    // One chip per meal, not one per plan and day: day 2 has two.
+    const day2 = screen.getByRole("button", { name: /: Tomato Soup$/ }).parentElement!;
+    expect(within(day2).getAllByRole("button")).toHaveLength(2);
+
+    expect(curry).toHaveClass(styles.chip, styles.cooked);
+    expect(curry).toHaveTextContent(/^✓Chicken Curry$/);
+    // The name says what the colour and the tick do (D-Calendar's aria).
+    expect(curry).toHaveAccessibleName(`${dayTitleLabel(PLAN_START, 0, "en")}, hot dinner, cooked: Chicken Curry`);
+    expect(chip(/: Tomato Soup$/)).toHaveClass(styles.planned);
+    expect(chip(/: Tomato Soup$/)).toHaveAccessibleName(`${dayTitleLabel(PLAN_DAY2, 0, "en")}, soup, planned: Tomato Soup`);
+    // The plan's own status stays on its row below, as a word.
+    expect(screen.getByText("active", { selector: `.${styles.status}` })).toHaveClass(styles.active);
+
     // jsdom applies no cascade, so the order is checked in the sheet: a base
     // rule after the status looks wins the tie and erases their borders.
     const firstLook = sheet.indexOf(".draft {");
     expect(firstLook).toBeLessThan(sheet.indexOf(".planned {"));
-    for (const base of [".swatch {", ".chip {", ".status {"]) {
+    for (const base of [".swatch {", ".chip {", ".rowWord {", ".status {"]) {
       expect(sheet.indexOf(base), base).toBeGreaterThan(-1);
       // lastIndexOf: a second copy further down would win the tie too.
       expect(sheet.lastIndexOf(base), base).toBeLessThan(firstLook);
@@ -460,18 +463,39 @@ describe("PlanCalendar", () => {
     expect(moduleRule(".finished")).toMatch(/border-color: var\(--fg-muted\);[\s\S]*border-style: dashed;/);
   });
 
-  it("draws your draft's chip dashed, and names it a draft to a screen reader, which the border cannot", async () => {
+  it("marks a leftover with its arrow and keeps where it came from in the title and name", async () => {
     loginUser();
-    routeDefault({ plans: [{ ...CALENDAR.plans[0], status: "draft" }] });
-    const user = userEvent.setup();
+    routeDefault();
     render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
-    await screen.findByText(/Chicken Curry/);
-    await user.click(screen.getByRole("button", { name: /next month/i }));
+    const leftover = await screen.findByRole("button", { name: /: Leftovers: Tomato Soup/ });
+    expect(leftover).toHaveTextContent(/^↻Leftovers: Tomato Soup$/);
+    expect(leftover.title).toMatch(/^Leftovers: Tomato Soup \(leftovers from .+ Tomato Soup\)$/);
+    expect(leftover.getAttribute("aria-label")).toContain(leftover.title);
+  });
 
-    const chip = await screen.findByRole("button", { name: "Draft: Chicken Curry" });
-    expect(chip).toHaveClass(styles.chip, styles.draft);
-    expect(screen.getByRole("button", { name: "Draft: Tomato Soup, Leftovers: Tomato Soup" })).toHaveClass(styles.draft);
-    // The plan card below says it in words, in the same look.
+  it("cuts a long name with an ellipsis and keeps all of it in the title and the name", async () => {
+    const long = "Slow-roasted pork shoulder with caramelised onions, apple and a mustard gravy";
+    loginUser();
+    routeDefault({
+      plans: [{ ...CALENDAR.plans[0], days: [{ date: PLAN_START, day_index: 1, meals: [meal(long, "hot_dinner")] }] }],
+    });
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const button = await screen.findByRole("button", { name: new RegExp(`: ${long}$`) });
+    expect(button).toHaveAttribute("title", long);
+    expect(button.querySelector(`.${styles.chipName}`)).toHaveTextContent(long);
+    expect(moduleRule(".chipName")).toMatch(/overflow: hidden;\s+text-overflow: ellipsis;\s+white-space: nowrap;/);
+    expect(moduleRule(".chip")).toMatch(/height: 24px;/);
+  });
+
+  it("draws your draft's chips dashed, and names them a draft, which the dashes cannot", async () => {
+    loginUser();
+    routeDefault(withStatus("draft"));
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const curry = await screen.findByRole("button", { name: /draft to approve: Chicken Curry$/ });
+    // A draft has no entries, so nothing in it is cooked: no tick, whatever the flag.
+    expect(curry).toHaveClass(styles.chip, styles.draft);
+    expect(chip(/draft to approve: Tomato Soup$/)).toHaveClass(styles.draft);
+    // The plan row below says it in words, in the same look.
     expect(screen.getByText("draft", { selector: `.${styles.status}` })).toHaveClass(styles.draft);
     // Board: transparent, 1px dashed fgMuted (jsdom applies no CSS: read the sheet).
     expect(moduleRule(".draft")).toMatch(
@@ -479,26 +503,32 @@ describe("PlanCalendar", () => {
     );
   });
 
-  it("names a plan's chip by its meals only: the label is for drafts", async () => {
-    loginUser();
-    routeDefault();
-    const user = userEvent.setup();
-    render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
-    await screen.findByText(/Chicken Curry/);
-    await user.click(screen.getByRole("button", { name: /next month/i }));
-    const chip = (await screen.findAllByRole("button", { name: /Chicken Curry/ }))[0];
-    expect(chip).not.toHaveAttribute("aria-label");
-  });
-
   it("names a draft's chip in Czech", async () => {
     loginUser();
-    routeDefault({ plans: [{ ...CALENDAR.plans[0], status: "draft" }] });
+    routeDefault(withStatus("draft"));
     useLocaleStore.setState({ locale: "cs", explicit: true });
-    const user = userEvent.setup();
     render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
-    await screen.findByText(/Chicken Curry/);
-    await user.click(screen.getByRole("button", { name: /další měsíc/i }));
-    expect(await screen.findByRole("button", { name: "Návrh: Chicken Curry" })).toHaveClass(styles.draft);
+    const curry = await screen.findByRole("button", { name: /návrh ke schválení: Chicken Curry$/ });
+    expect(curry).toHaveAccessibleName(`${dayTitleLabel(PLAN_START, 0, "cs")}, teplá večeře, návrh ke schválení: Chicken Curry`);
+  });
+
+  it("marks a finished plan's uncooked meals not cooked, and keeps its cooked one cooked", async () => {
+    loginUser();
+    routeDefault(withStatus("finished"));
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    expect(await screen.findByRole("button", { name: /cooked: Chicken Curry$/ })).toHaveClass(styles.cooked);
+    expect(chip(/, not cooked: Tomato Soup$/)).toHaveClass(styles.notCooked);
+  });
+
+  it("keeps every chip's text readable on the cell and on the page, in both schemes", () => {
+    expect(chipTextFailures(sheet)).toEqual([]);
+    // Negative control: a muted line colour for the text fails on both grounds.
+    const broken = sheet.replace(
+      /(\.notCooked \{[^}]*?)color: var\(--fg-muted\);/,
+      "$1color: var(--line);",
+    );
+    expect(broken).not.toBe(sheet);
+    expect(chipTextFailures(broken)).toHaveLength(4);
   });
 
   it("keeps the start field at 44px and names it in Czech", async () => {
@@ -513,45 +543,105 @@ describe("PlanCalendar", () => {
     // index.css floors phone fields at min-height 40px !important; a height wins.
     expect(moduleRule(".startInput")).toMatch(/^\s+height: 44px;/m);
   });
+});
 
-  it("has no legend and no grid on a phone, where the list is the whole calendar", async () => {
+describe("PlanCalendar on a phone", () => {
+  beforeEach(() => {
+    useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
     setMobileViewport(true);
+  });
+
+  it("has no legend and no grid, but a card per day with meals and the plans below", async () => {
     loginUser();
     routeDefault();
     const { container } = render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
-    await screen.findByText(/Chicken Curry/);
-    expect(screen.queryByRole("list", { name: "Plan status" })).not.toBeInTheDocument();
+    await screen.findByRole("button", { name: /Chicken Curry/ });
+    expect(screen.queryByRole("list", { name: "Meal status" })).not.toBeInTheDocument();
     expect(container.querySelector(`.${styles.grid}`)).toBeNull();
     expect(container.firstElementChild).toHaveClass(styles.phone);
-  });
-});
-
-describe("fixture-date invariant", () => {
-  it("keeps the fixture past the grid's maximum spill into next month", () => {
-    // monthMatrix() emits a fixed 6x7 grid rewound to Sunday, and every cell
-    // renders its chips, so the current month can show up to
-    //   42 - weekday(1st) - daysInMonth
-    // days of the NEXT month — peaking at 42 - 0 - 28 = 14. A fixture on day
-    // 1..14 can therefore appear in the default grid AND the agenda list, which
-    // is exactly the multi-match failure this file was fixed for. Guard the
-    // invariant rather than trusting a comment.
-    const MAX_SPILL = 14;
-    for (const iso of [PLAN_START, PLAN_DAY2]) {
-      expect(Number(iso.slice(-2))).toBeGreaterThan(MAX_SPILL);
-    }
+    const cards = container.querySelectorAll(`.${styles.dayCard}`);
+    expect([...cards].map((c) => c.querySelector("h3")!.textContent)).toEqual([
+      dayTitleLabel(PLAN_START, 0, "en"),
+      dayTitleLabel(PLAN_DAY2, 0, "en"),
+    ]);
+    // The plan rows still move a start date and open a plan.
+    expect(screen.getByLabelText(/start of plan 5/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^open$/i })).toBeInTheDocument();
   });
 
-  it("worst-case month shape really does spill 14 days", () => {
-    // Proves MAX_SPILL above rather than asserting it from memory: February in
-    // a non-leap year starting on a Sunday is the extreme.
-    let worst = 0;
-    for (let year = 2026; year < 2046; year++) {
-      for (let month = 0; month < 12; month++) {
-        const first = new Date(year, month, 1);
-        const daysInMonth = new Date(year, month + 1, 0).getDate();
-        worst = Math.max(worst, 42 - first.getDay() - daysInMonth);
-      }
-    }
-    expect(worst).toBe(14);
+  it("shows a meal as type / name / status word, with no word for a plain planned meal", async () => {
+    loginUser();
+    routeDefault();
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const curry = await screen.findByRole("button", { name: /Chicken Curry/ });
+    expect(curry).toHaveTextContent(/^Hot dinnerChicken CurryCooked$/);
+    expect(curry.querySelector(`.${styles.rowName}`)).toHaveClass(styles.rowDone);
+    expect(curry.querySelector(`.${styles.rowWord}`)).toHaveClass(styles.cooked);
+    // 44px rows, though the board draws 20px lines: each one is a tap target.
+    expect(moduleRule(".row")).toMatch(/min-height: 44px;/);
+
+    expect(chip(/: Tomato Soup$/)).toHaveTextContent(/^SoupTomato Soup$/);
+    const leftover = chip(/: Leftovers: Tomato Soup/);
+    expect(leftover).toHaveTextContent(/^Hot dinner↻ Leftovers: Tomato SoupFrom leftovers$/);
+    expect(leftover).toHaveAccessibleName(/planned: Leftovers: Tomato Soup \(leftovers from/);
+  });
+
+  it("says Draft and Not cooked in words on the rows", async () => {
+    loginUser();
+    routeDefault(withStatus("draft"));
+    const draft = render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const word = (await screen.findByRole("button", { name: /Chicken Curry/ })).querySelector(`.${styles.rowWord}`);
+    expect(word).toHaveTextContent("Draft");
+    expect(word).toHaveClass(styles.draft);
+    draft.unmount();
+
+    routeDefault(withStatus("finished"));
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const soup = await screen.findByRole("button", { name: /: Tomato Soup$/ });
+    expect(soup.querySelector(`.${styles.rowWord}`)).toHaveTextContent("Not cooked");
+  });
+
+  it("marks today's card with the primary edge and an ink Today tag", async () => {
+    const today = todayISO();
+    loginUser();
+    routeDefault({
+      plans: [{ ...CALENDAR.plans[0], start_date: today, days: [{ date: today, day_index: 1, meals: [meal("Chicken Curry", "hot_dinner")] }] }],
+    });
+    const { container } = render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    await screen.findByRole("button", { name: /Chicken Curry/ });
+    const card = container.querySelector(`.${styles.dayCard}`)!;
+    expect(card).toHaveClass(styles.todayCard);
+    expect(card).toHaveAttribute("aria-current", "date");
+    expect(within(card as HTMLElement).getByText("Today")).toHaveClass(styles.todayTag);
+    expect(moduleRule(".todayCard")).toMatch(/border-color: var\(--primary\);\s+background: var\(--surface\);/);
+    expect(moduleRule(".todayTag")).toMatch(/background: var\(--fg\);\s+color: var\(--bg\);/);
+  });
+
+  it("lists only the shown month's days", async () => {
+    loginUser();
+    routeDefault();
+    const user = userEvent.setup();
+    const { container } = render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    await screen.findByRole("button", { name: /Chicken Curry/ });
+    // The same window answer, a month on: none of its days are in that month.
+    await user.click(screen.getByRole("button", { name: /next month/i }));
+    await waitFor(() => expect(container.querySelectorAll(`.${styles.dayCard}`)).toHaveLength(0));
+  });
+
+  it("opens a row's plan on that meal", async () => {
+    loginUser();
+    routeDefault();
+    mockedFetchPlan.mockResolvedValue({ plan_id: 5, start_date: PLAN_START, days: [], shopping_list: [] });
+    const onOpenPlan = vi.fn();
+    const user = userEvent.setup();
+    render(<PlanCalendar onOpenPlan={onOpenPlan} />, { wrapper: createWrapper() });
+    await user.click(await screen.findByRole("button", { name: /Chicken Curry/ }));
+    await waitFor(() =>
+      expect(onOpenPlan).toHaveBeenCalledWith(
+        expect.objectContaining({ plan_id: 5 }),
+        expect.objectContaining({ id: 5 }),
+        { planId: 5, day: 0, meal: 0 },
+      ),
+    );
   });
 });

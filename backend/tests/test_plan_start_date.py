@@ -578,3 +578,42 @@ class TestCalendarMealShape:
         assert leftover["is_leftover"] is True
         assert leftover["source_name"] is None
         assert leftover["source_date"] == "2026-08-01"
+
+    async def test_each_meal_carries_its_type_and_whether_it_was_cooked(
+        self, client: AsyncClient, auth_headers: dict[str, str],
+    ) -> None:
+        """B10: a chip per meal shows its slot and its own status, so both come
+        per meal. The plan's status alone cannot say WHICH meals are cooked."""
+        resp = await _create_plan(client, days=1, start_date="2026-08-01", meals_per_day=2)
+        plan_id = resp.json()["plan_id"]
+        await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)
+        entries = (await client.get(f"/api/plan/{plan_id}/meals", headers=auth_headers)).json()
+        first = next(e for e in entries if e["meal_index"] == 1)
+        cooked = await client.post(
+            f"/api/plan/{plan_id}/meals/{first['id']}/cook", headers=auth_headers,
+        )
+        assert cooked.status_code == 200
+
+        cal = await client.get(
+            "/api/plan/calendar?from=2026-08-01&to=2026-08-07", headers=auth_headers,
+        )
+        [p] = cal.json()["plans"]
+        assert p["status"] == "active"
+        meals = p["days"][0]["meals"]
+        assert [(m["meal_type"], m["cooked"]) for m in meals] == [
+            ("savory_breakfast", True),
+            ("light_lunch", False),
+        ]
+
+    async def test_draft_meals_carry_their_type_and_are_never_cooked(
+        self, client: AsyncClient,
+    ) -> None:
+        # A draft has no entries, so the type comes from the stored plan.
+        await _create_plan(client, days=1, start_date="2026-08-01", meals_per_day=2)
+        cal = await client.get("/api/plan/calendar?from=2026-08-01&to=2026-08-07")
+        [p] = cal.json()["plans"]
+        assert p["status"] == "draft"
+        assert [(m["meal_type"], m["cooked"]) for m in p["days"][0]["meals"]] == [
+            ("savory_breakfast", False),
+            ("light_lunch", False),
+        ]

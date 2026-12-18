@@ -1,7 +1,7 @@
 /* The plan calendar (boards P-Calendar and D-Calendar), a section of Plans.
-   Colours only through tokens. A chip's status shows in its colour AND in the
-   legend's words (desktop) or the plan card's status tag (both), so colour is
-   never the only carrier. */
+   Colours only through tokens. A meal's status shows in its chip's colour AND
+   in the legend's words and the chip's name (desktop), or in a word on its row
+   (phone), so colour is never the only carrier. */
 
 .calendar {
   max-width: 960px;
@@ -48,7 +48,8 @@
   color: var(--fg-muted);
 }
 
-/* Legend: the five statuses, each a sample chip and its word. */
+/* Legend: the meal statuses, each a sample chip and its word, and the
+   leftover glyph. */
 .legend {
   display: flex;
   flex-wrap: wrap;
@@ -121,12 +122,14 @@
 }
 
 .date {
-  align-self: flex-end;
+  align-self: flex-start;
   min-width: 22px;
+  height: 22px;
+  box-sizing: border-box;
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   font-size: 12px;
-  line-height: 18px;
+  line-height: 22px;
   font-weight: 500;
   text-align: center;
 }
@@ -137,19 +140,22 @@
   font-weight: 700;
 }
 
-/* One chip per plan and day, its meals stacked in day order. */
+/* One chip per meal, in day order (D-Calendar: 24px, 12/18, pad 0 6). A long
+   name ends in an ellipsis; the chip's title and name hold all of it. */
 .chip {
   width: 100%;
-  min-height: 24px;
+  height: 24px;
+  box-sizing: border-box;
   display: flex;
-  flex-direction: column;
-  padding: 2px 6px;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 6px;
   border: 1px solid transparent;
   border-radius: var(--radius);
   font: inherit;
   font-size: 12px;
   line-height: 18px;
-  font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
@@ -158,17 +164,133 @@
   cursor: progress;
 }
 
-.meal {
+.chipName {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* A leftover: a glyph and italics only. The chip's colour already says the
-   plan's status, so a second colour on it would collide. */
-.leftover {
-  font-style: italic;
-  font-weight: 400;
+/* The cooked tick and the leftover arrow: before the name, never squeezed. */
+.glyph {
+  flex: none;
+  font-weight: 700;
+}
+
+/* Phone (P-Calendar): a card per day with meals, a 44px row per meal. */
+.dayCards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dayCard {
+  padding: 8px 12px 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+/* Today: the surface and the primary edge of a highlighted card. */
+.todayCard {
+  border-color: var(--primary);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.dayHead {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.dayName {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The ink "Dnes" tag (inventory: fg + bg uppercase .12em). */
+.todayTag {
+  padding: 0 6px;
+  border-radius: var(--radius);
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.rows {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A meal: type / name / status word. Borderless, the card is its edge. */
+.row {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:disabled {
+  cursor: progress;
+}
+
+.rowType {
+  flex: none;
+  width: 62px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.rowName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Cooked: the name steps back, the word says why. */
+.rowDone {
+  color: var(--fg-muted);
+}
+
+/* The status word, in its chip's look (the state classes below). */
+.rowWord {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
 }
 
 /* The status tag on a plan card. Before the status looks below: same
@@ -184,8 +306,10 @@
   white-space: nowrap;
 }
 
-/* Status looks, shared by the chips, the legend swatches and the status tag.
-   Keep them after every base rule they colour (.swatch, .chip, .status). */
+/* Status looks, shared by the chips, the legend swatches, the row words and
+   the status tag: a meal's state (draft, planned, cooked, notCooked) and a
+   plan's (all but notCooked, plus active and finished). Keep them after every
+   base rule they colour (.swatch, .chip, .rowWord, .status). */
 
 /* Not confirmed yet (inventory: transparent, 1px dashed fgMuted). Full ink
    text, where finished's dashed look has muted text. */
@@ -220,34 +344,36 @@
   border-style: dashed;
 }
 
+/* A finished plan's meal that was never cooked: muted, a plain line edge. */
+.notCooked {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--fg-muted);
+}
+
 .alert {
   margin: 0;
 }
 
-/* The scheduled plans: open one, or move its start date. On a phone this list
-   is the whole calendar; a seven-column grid does not fit 375px. */
+/* The scheduled plans: open one, or move its start date. */
 .plans {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
+/* A scheduled plan: status, "Začátek <date>", ink "Otevřít". Its meals are
+   on the grid or the day cards above. */
 .plan {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--fg);
-}
-
-.planHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
 }
 
 .start {
@@ -289,21 +415,4 @@
 
 .open:disabled {
   cursor: progress;
-}
-
-.days {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.dayLabel {
-  margin-right: 8px;
-  font-weight: 600;
-  color: var(--fg-muted);
 }

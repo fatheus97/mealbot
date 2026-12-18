@@ -1257,8 +1257,15 @@ class CalendarMeal(BaseModel):
     payload only carries the days in the requested window. Nullable — a link
     whose source can't be resolved degrades to an unadorned "leftovers" marker
     rather than failing the whole calendar.
+
+    `meal_type` is the raw slot value (the MealEntry column, legacy values
+    included; the client labels it) and `cooked` the entry's own cooked_at,
+    so a chip per meal can say which meals are done. A draft's are never
+    cooked: it has no entries until confirm.
     """
     name: str
+    meal_type: str
+    cooked: bool = False
     is_leftover: bool = False
     source_date: date | None = None
     source_name: str | None = None
