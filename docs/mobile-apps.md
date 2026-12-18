@@ -1,8 +1,8 @@
 # Mealbot in the App Store and Google Play: plan
 
 Status: researched 2026-12-17, not built. The only native code is the Apple Health spike in
-`mobile/` (#733). The owner decides on the build after the spike runs on his iPhone (ledger T42)
-and after reading this (ledger Q83).
+`mobile/` (#733). It ran on the owner's iPhone on 2026-12-18 and answered its question (ledger
+T42, see "Spike result" below). The owner decides on the build after reading this (ledger Q83).
 
 Store rules move fast: Apple replaced its EU terms on 1 Oct 2026 and Google its fees on 30 Jun
 2026. Every rule below names its source; re-read the source before building on it. "Unconfirmed"
@@ -75,7 +75,9 @@ These are also what Apple's review needs to see (4.2 below).
   EU product page, and an app without trader status is removed from the EU store. Apple accepts a
   P.O. box with proof.
   https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/
-- Unconfirmed: whether HealthKit works on a free Personal Team. T42 answers it.
+- A free Personal Team can use HealthKit: Xcode made a development profile with the HealthKit
+  capability for one, and the spike wrote to Health with it (T42, 2026-12-18). A free profile
+  lasts 7 days, after which the app only opens again once it is run from Xcode.
 - Review time, per Apple: half of submissions in under 24 hours, 90% in under 48.
 
 ### Google Play
@@ -124,9 +126,25 @@ live site keeps one codebase, every merge reaches the app at once (merging is th
 agreement allows it (3.3.1(B) above). What it needs is a bundled screen for when the site cannot
 load, because review may test without a network.
 
+## Spike result (T42, 2026-12-18)
+
+Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
+
+- Setup: an iPhone 17 Pro on iOS 27.2.1, Xcode 27.3, signed with a free Personal Team, the shell
+  loading the live site.
+- Cook on a meal whose chip read ≈ 480 kcal called `MealHealth.saveMeal`. iOS asked for write
+  access, the plugin returned `{"saved":true}`, and the meal showed in the Health app under
+  Dietary Energy.
+- With "Show nutrition" off, Cook writes nothing and says nothing, because the page has no figure
+  to send. The first try on the phone failed that way. In a real app the write should not depend
+  on that setting.
+- The site's tab bar ran under the home indicator in the shell, because the site has no
+  `viewport-fit=cover`. The shell now stops its web view above the indicator (#771). A real app
+  should fix it in the site instead.
+
 ## Decisions for the owner
 
-1. Go or no go, after T42.
+1. Go or no go. T42 is done, see "Spike result" above.
 2. Payment on iPhone.
    - A (recommended): Apple In-App Purchase at 15% through the Small Business Program. Apple
      collects the VAT (unconfirmed for every sales country; check before relying on it) and
