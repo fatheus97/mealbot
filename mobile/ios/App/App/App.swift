@@ -15,6 +15,10 @@ struct CapacitorApp: App {
                 // of a page. The keyboard stays the web view's to handle.
                 .ignoresSafeArea(.container, edges: .bottom)
                 .ignoresSafeArea(.keyboard)
+                // Behind the status bar, the page's own ground instead of white or black.
+                // "Ground" copies bg from frontend/public/brand/tokens.json (light and
+                // dark): change the two together.
+                .background(Color("Ground"))
                 .onOpenURL { url in
                     SceneDelegateProxy.shared.handle(openURL: url)
                 }
