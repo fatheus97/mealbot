@@ -237,6 +237,29 @@ class TestConcurrentWritesSerialize:
         assert await _grams(c, "chicken breast") == 1000
         assert await _grams(c, "rice") == 500
 
+    async def test_merge_racing_a_meal_edit_keeps_both_changes(
+        self, kitchen: tuple[AsyncClient, Rendezvous], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """An edit gives food back to the fridge from its own read of it."""
+        c, rv = kitchen
+        await _stock(c, 1000)
+        plan_id = await _confirmed_plan(c)  # three meals of 200 g: 400 g left
+        monkeypatch.setattr(
+            "app.services.plan_service.get_fridge_items",
+            _held(rv, fridge_service.get_fridge_items),
+        )
+        less = {"name": "Less", "ingredients": [{"name": "chicken breast", "quantity_grams": 50}], "steps": ["Cook it"]}
+
+        statuses = await _race(
+            rv,
+            c.post("/api/fridge/merge", json=[{"name": "rice", "quantity_grams": 500}]),
+            c.patch(f"/api/plan/{plan_id}/days/0/meals/0", json=less),
+        )
+
+        assert statuses == [200, 200]
+        assert await _grams(c, "chicken breast") == 550
+        assert await _grams(c, "rice") == 500
+
 
 class TestRewriteNeedsTheLock:
     """The guard that makes a forgotten lock fail loudly instead of racing."""

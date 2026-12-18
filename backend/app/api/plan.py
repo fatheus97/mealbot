@@ -123,6 +123,7 @@ from app.services.plan_service import (
     finish_plan_fridge,
     generate_plan_days,
     preview_finish,
+    rehold_edited_meal,
     reopen_plan_fridge,
     unconfirm_plan_fridge,
 )
@@ -1674,11 +1675,14 @@ async def edit_meal(
     would let the recipe text diverge from the debit it captured. Reopen first,
     matching the reopen-to-edit flow the cook/uncook endpoints already enforce.
 
-    Deliberately does NOT touch the fridge. The confirm-time FIFO debit lives
-    in each entry's consumed_snapshot_json, and unconfirm/finish/reopen restore
-    from that snapshot — never from meal_json — so editing a confirmed meal's
-    ingredients cannot desync fridge accounting. meal_type/meal_type_label are
-    preserved — changing a slot would desync the day layout and taxonomy.
+    On an uncooked meal of a confirmed plan the food it holds follows the new
+    recipe (rehold_edited_meal): confirm moved it out of the fridge into
+    consumed_snapshot_json, which cook/finish/unconfirm/reopen read, never
+    meal_json. Left as it was, an edited-down meal would use up food that is
+    still in the kitchen. A cooked meal keeps what it used (uncook to change
+    it); a draft holds nothing yet; a Cook Now record never took any.
+    meal_type/meal_type_label are preserved — changing a slot would desync the
+    day layout and taxonomy.
     """
     # Before any read: concurrent writers for this household serialize here (see lock_kitchen).
     kitchen = Kitchen.of(current_user)
@@ -1779,6 +1783,10 @@ async def edit_meal(
             )
         ).scalar_one_or_none()
         if entry is not None:
+            if plan.kind == "planned" and entry.cooked_at is None:
+                await rehold_edited_meal(
+                    session, kitchen.household_id, entry, existing, updated_meal
+                )
             entry.name = updated_meal.name
             entry.meal_json = updated_meal.model_dump_json()
             if entry.is_favorite and entry.id is not None:
