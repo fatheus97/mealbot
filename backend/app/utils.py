@@ -141,7 +141,14 @@ def subtract_used_from_fridge(
         remaining = item.quantity_grams - used_grams.get(key, 0.0)
         if remaining > 0:
             new_fridge.append(
-                StockItemDTO(name=item.name, quantity_grams=remaining, need_to_use=item.need_to_use)
+                StockItemDTO(
+                    name=item.name,
+                    quantity_grams=remaining,
+                    need_to_use=item.need_to_use,
+                    # The prompt counts a "ks" item's pieces from these.
+                    unit=item.unit,
+                    piece_grams=item.piece_grams,
+                )
             )
 
     return new_fridge
