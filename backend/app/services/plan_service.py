@@ -13,9 +13,10 @@ raises one itself.
 """
 import json
 import logging
+import math
 from collections.abc import Iterable, Sequence
 from datetime import UTC, date, datetime, timedelta
-from typing import Final, Literal
+from typing import Final
 
 from fastapi import HTTPException
 from pydantic import ValidationError
@@ -24,11 +25,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
 from app.core.config import settings
+from app.core.errors import LocalizedHTTPException
+from app.core.user_today import users_today
 from app.llm.client import first_choice
 from app.llm.experiment import pick_arm
 from app.models.db_models import MealEntry, MealPlan, User
 from app.models.plan_models import (
     ConsumedBatch,
+    FinishPlanRequest,
     FinishPreview,
     IngredientAmount,
     LeftoverRef,
@@ -51,7 +55,9 @@ from app.services.fridge_service import (
     merge_into_fridge_buckets,
     replace_fridge_items,
     restore_consumed_batches,
+    shelf_version,
     stock_for_generation,
+    version_token,
 )
 from app.services.kitchen import HouseholdId, Kitchen
 from app.services.leftovers import (
@@ -388,36 +394,47 @@ def _past_date(item: StockItemDTO, today: date) -> bool:
     return item.expiration_date is not None and item.expiration_date < today
 
 
+def _same_row(item: StockItemDTO, answer: PastDateAnswer) -> bool:
+    return (
+        item.name == answer.name
+        and item.expiration_date == answer.expiration_date
+        and item.date_kind == answer.date_kind
+        and math.isclose(item.quantity_grams, answer.quantity_grams, abs_tol=1e-6)
+    )
+
+
 def apply_past_date_answers(
     items: list[StockItemDTO], answers: Sequence[PastDateAnswer], today: date,
 ) -> tuple[list[StockItemDTO], list[WasteEntryDTO]]:
-    """The finish screen's answers applied to ``items``: "thrown_out" drops a
-    bucket, "still_fine" moves its date ``STILL_FINE_EXTENSION_DAYS`` on.
-    Returns the new list and one waste entry per bucket answered.
+    """The finish screen's answers applied to ``items``: one answer per row of
+    its past-date list, in order. "thrown_out" drops the row, "still_fine"
+    moves its date ``STILL_FINE_EXTENSION_DAYS`` on from ``today``, None
+    leaves it. Returns the new list and one waste entry per row answered.
 
-    An answer touches only a bucket that is past its date under the same key
-    (name, case- and space-insensitive, and date), so one naming food that has
-    since gone or been re-dated changes nothing. "still_fine" applies to a
-    best-before date only: food past a use-by date must not be kept, and an
-    estimate or an unknown kind says nothing about the pack (the client offers
-    it on best-before alone; this keeps a crafted request to the same rule).
+    All or nothing. Unless ``items`` still has exactly the rows the user
+    answered, it refuses with 409 (an answer moved onto another row would bin
+    or log food the user never saw). "still_fine" on any date but best-before
+    is refused with 422: food past a use-by date must not be kept, an estimate
+    says nothing about the pack, and the screen offers it on best-before alone.
     """
-    choice_by_key: dict[tuple[str, date | None], Literal["thrown_out", "still_fine"]] = {
-        (a.name.strip().lower(), a.expiration_date): a.choice for a in answers
-    }
+    if not answers:
+        return items, []
+    rows = [i for i, item in enumerate(items) if _past_date(item, today)]
+    if len(rows) != len(answers) or not all(
+        _same_row(items[i], a) for i, a in zip(rows, answers, strict=True)
+    ):
+        raise LocalizedHTTPException(409, "finish_fridge_changed")
+    choice_at = {i: a.choice for i, a in zip(rows, answers, strict=True)}
     kept: list[StockItemDTO] = []
     waste: list[WasteEntryDTO] = []
-    for item in items:
-        choice = (
-            choice_by_key.get((item.name.strip().lower(), item.expiration_date))
-            if _past_date(item, today)
-            else None
-        )
-        if choice == "still_fine" and item.date_kind != "best_before":
-            choice = None
+    for i, item in enumerate(items):
+        choice = choice_at.get(i)
         if choice is None:
             kept.append(item)
             continue
+        if choice == "still_fine" and item.date_kind != "best_before":
+            # A client-contract violation: our screen never sends it.
+            raise HTTPException(422, "still_fine applies to a best_before date only")
         waste.append(WasteEntryDTO(
             name=item.name,
             quantity_grams=item.quantity_grams,
@@ -434,16 +451,20 @@ def apply_past_date_answers(
 
 
 async def preview_finish(
-    session: AsyncSession, household_id: HouseholdId, plan: MealPlan,
+    session: AsyncSession, household_id: HouseholdId, plan: MealPlan, today: date,
 ) -> FinishPreview:
-    """What finish_plan_fridge would do, without doing it (read-only)."""
+    """What finish_plan_fridge would do, without doing it (read-only). ``today``
+    is the user's day (users_today)."""
     assert plan.id is not None
+    # Version first, then the list (see shelf_version): a write in between
+    # makes the token too old, so the finish refuses rather than misapplies.
+    version = await shelf_version(session, household_id, "fridge")
     uncooked_entries = await _uncooked_entries(session, plan.id)
     fridge, _ = await _fridge_after_finish(session, household_id, uncooked_entries)
-    today = date.today()
     return FinishPreview(
         returned_meals=_returned_meals(uncooked_entries),
         past_date=[item for item in fridge if _past_date(item, today)],
+        fridge_version=version_token(household_id, version),
     )
 
 
@@ -451,27 +472,44 @@ async def finish_plan_fridge(
     session: AsyncSession,
     household_id: HouseholdId,
     plan: MealPlan,
-    answers: Sequence[PastDateAnswer] = (),
+    answers: FinishPlanRequest | None = None,
 ) -> tuple[int, list[WasteEntryDTO]]:
     """Return uncooked meals' ingredients to the fridge, apply the finish
     screen's past-date ``answers`` to the result, and mark the plan finished.
+    On a plan finished already (elsewhere, after the screen's preview) only the
+    answers apply: its food went back with that finish.
     Returns the count of returned (uncooked) meals for the response and the
     waste entries the answers make (the caller records them, by preference).
-    Staged; caller commits. Assumes confirmed + not-already-finished guards.
+    Staged; caller commits, holding lock_kitchen; assumes a confirmed plan.
+
+    Answers apply to the fridge they were given about or not at all: the
+    preview's version token must still be current, else 409
+    ``finish_fridge_changed`` before anything is written (a partner's write,
+    or a finish elsewhere that gave food back into the answered rows), and
+    apply_past_date_answers checks the rows themselves.
 
     ONE fridge write for both halves, and none when neither changes anything:
-    the answers name buckets as they stand after the restore, which a second
+    the answers name rows as they stand after the restore, which a second
     write could only race.
     """
     assert plan.id is not None
+    body = answers or FinishPlanRequest()
+    if body.past_date:
+        current = await shelf_version(session, household_id, "fridge")
+        if body.fridge_version != version_token(household_id, current):
+            raise LocalizedHTTPException(409, "finish_fridge_changed")
+    finishing = plan.finished_at is None
     uncooked_entries = await _uncooked_entries(session, plan.id)
-    fridge, returned = await _fridge_after_finish(session, household_id, uncooked_entries)
-    fridge, waste = apply_past_date_answers(fridge, answers, date.today())
+    fridge, returned = await _fridge_after_finish(
+        session, household_id, uncooked_entries if finishing else ()
+    )
+    fridge, waste = apply_past_date_answers(fridge, body.past_date, users_today(body.today))
     if returned or waste:
         await replace_fridge_items(session, household_id, fridge, commit=False)
 
-    plan.finished_at = datetime.now(UTC)
-    session.add(plan)
+    if finishing:
+        plan.finished_at = datetime.now(UTC)
+        session.add(plan)
     return _returned_meals(uncooked_entries), waste
 
 

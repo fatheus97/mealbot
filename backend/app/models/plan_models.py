@@ -1601,31 +1601,42 @@ class FinishPlanResponse(BaseModel):
 
 
 class PastDateAnswer(BaseModel):
-    """One answer on the finish screen about food past its date.
+    """The finish screen's answer for ONE row of the preview's past_date list.
 
-    Names a fridge bucket by its merge key (name, expiration_date), not by row
-    id: finishing rewrites the fridge, and the screen is answered before that
-    rewrite, so no id it saw survives it. After a finish the fridge is merged
-    by exactly that key (merge_into_fridge_buckets), so it names one bucket.
+    Answers go by position, one per row in the list's order: two rows can share
+    a name and a date (PUT /fridge and a household join do not merge), and the
+    user answers each. The row rides along as the user saw it (name, date,
+    amount, kind) because the version token alone cannot vouch for the list: a
+    meal cooked meanwhile changes what goes back without writing the fridge.
+    The server rebuilds the list and refuses the lot if any row differs.
     """
 
     name: str = Field(..., min_length=1, max_length=100)
     expiration_date: date
-    # "still_fine" moves a best-before date a week on; the server ignores it on
-    # any other kind (food past a use-by date must not be kept).
-    choice: Literal["thrown_out", "still_fine"]
-
-    @field_validator("name", mode="before")
-    @classmethod
-    def _strip_fence_tags(cls, v: object) -> object:
-        return _strip_prompt_fence_tags(v)
+    quantity_grams: float = Field(..., ge=0)
+    date_kind: DateKind | None = None
+    # None leaves the row as it is. "still_fine" moves a best-before date a
+    # week on, and is refused on any other kind (food past a use-by date must
+    # not be kept; the screen never offers it).
+    choice: Literal["thrown_out", "still_fine"] | None = None
 
 
 class FinishPlanRequest(BaseModel):
     """Optional body of POST /plan/{id}/finish: the finish screen's answers,
     applied in the finish's own transaction. No body finishes with none."""
 
+    # The user's calendar day, as the preview had it (users_today).
+    today: date | None = None
+    # The preview's fridge_version: the answers apply only to that fridge.
+    fridge_version: str | None = Field(default=None, max_length=32)
+    # One per row of the preview's past_date list, in its order, or none.
     past_date: list[PastDateAnswer] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _answers_name_their_fridge(self) -> FinishPlanRequest:
+        if self.past_date and self.fridge_version is None:
+            raise ValueError("past_date answers need the preview's fridge_version")
+        return self
 
 
 class FinishPreview(BaseModel):
@@ -1638,6 +1649,9 @@ class FinishPreview(BaseModel):
     # food included: it keeps its own dates, so a week-long plan brings some
     # back already past them.
     past_date: list[StockItemDTO]
+    # The fridge's version token (X-Fridge-Version) when this was read, for
+    # the finish to apply the answers only to the fridge they are about.
+    fridge_version: str
 
 
 class FavoriteToggleRequest(BaseModel):
