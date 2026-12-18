@@ -225,7 +225,9 @@ const TAB: CSSProperties = {
   padding: 0,
   minHeight: 44,
   border: "none",
-  borderRadius: TAB_BAR_HEIGHT / 2,
+  // Not a full capsule: its curve would cut into the label row, and a bold
+  // "Shopping" fills the whole column on a 360-375px phone.
+  borderRadius: 16,
   background: "transparent",
   color: T.fgMuted,
   fontSize: 12,

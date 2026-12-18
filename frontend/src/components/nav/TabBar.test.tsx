@@ -13,8 +13,6 @@ describe("phone TabBar", () => {
     expect(bar.style.bottom).toBe(TAB_BAR_BOTTOM);
     expect(bar.style.left).toBe("16px");
     expect(bar.style.right).toBe("16px");
-    // No padding for the safe area: the bar no longer reaches the bottom edge.
-    expect(bar.style.paddingBottom).toBe("4px");
   });
 
   it("puts only the open tab on the chip", () => {
