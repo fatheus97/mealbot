@@ -1,9 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { lookupKeepTime } from "../api";
 import { useI18n } from "../i18n";
-import { useShowPieces } from "../contexts/AuthContext";
+import { useAuth, useShowPieces } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useTodayISO } from "../hooks/useTodayISO";
 import {
+  useFridge,
   useSharedShopping,
   useShoppingTicks,
   useTickSharedShopping,
@@ -11,10 +13,12 @@ import {
   type ShoppingLine,
   type SharedTickResult,
 } from "../hooks/useServerState";
-import { formatAmount } from "../utils/pieces";
-import { formatISODate } from "../utils/planDates";
-import type { IngredientAmount } from "../types";
+import { formatAmount, pieceCount } from "../utils/pieces";
+import { knownPieceGrams } from "../utils/fridgeUnits";
+import { addDaysISO, formatISODate } from "../utils/planDates";
+import type { IngredientAmount, StockItem } from "../types";
 import { InfoHint } from "./InfoHint";
+import { ReceiptScanner } from "./ReceiptScanner";
 import ui from "../theme/ui.module.css";
 import styles from "./ShoppingList.module.css";
 
@@ -166,6 +170,49 @@ export function ShoppingList({ planId, items, startDate }: ShoppingListProps) {
 const lines = (items: IngredientAmount[], ticked: boolean): ShoppingLine[] =>
   items.map((item) => ({ name: item.name, quantity_grams: item.quantity_grams, ticked }));
 
+// A bought line as a fridge row to review, at the amount the list showed: in
+// pieces when the list counts it so ("8 pcs" starts at 8 pcs), else grams. No
+// date: a list knows none, where a scan estimates one.
+function toFridgeRow(item: IngredientAmount, showPieces: boolean): StockItem {
+  const count = showPieces ? pieceCount(item.canonical_name, item.quantity_grams) : null;
+  const pieceGrams = count === null ? null : knownPieceGrams(item.canonical_name ?? "");
+  const pieces = count !== null && pieceGrams !== null;
+  return {
+    name: item.name,
+    quantity_grams: pieces ? count * pieceGrams : item.quantity_grams,
+    need_to_use: false,
+    expiration_date: null,
+    date_kind: null,
+    unit: pieces ? "ks" : "g",
+    piece_grams: pieces ? pieceGrams : null,
+  };
+}
+
+/** How long the review waits for the fridge times before it opens without them. */
+const KEEP_TIME_WAIT_MS = 5000;
+
+// Each row dated as a manual add suggests it (FridgeItemEditor): today plus the
+// short end of its USDA FoodKeeper time, marked an estimate, so the review tags
+// it and says the pack's date wins. One lookup per line, all at once: the
+// endpoint takes one name. A failed, empty or late lookup leaves the date empty.
+async function withKeepDates(rows: StockItem[], today: string): Promise<StockItem[]> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), KEEP_TIME_WAIT_MS);
+  try {
+    return await Promise.all(
+      rows.map((row) =>
+        lookupKeepTime(row.name, controller.signal).then(
+          (keeps): StockItem =>
+            keeps ? { ...row, expiration_date: addDaysISO(today, keeps.low_days), date_kind: "estimated_table" } : row,
+          () => row,
+        ),
+      ),
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** The household's one list (Q86): what the meals still to cook in every
  *  confirmed plan need, worked out by the server on each read. */
 export function SharedShoppingList() {
@@ -173,18 +220,66 @@ export function SharedShoppingList() {
   const today = useTodayISO();
   const list = useSharedShopping(today);
   const tick = useTickSharedShopping(today);
+  const { userId } = useAuth();
+  const fridge = useFridge(userId);
+  const showPieces = useShowPieces();
+  const askId = useId();
   // The lines "Bought everything" ticked, as the server answered, for its
   // Undo: only those go back, so a line ticked before by hand or by a partner
   // stays ticked. "saving" until that answer is in.
   const [bought, setBought] = useState<IngredientAmount[] | "saving" | null>(null);
   // Which save failed: one box, or the whole list.
   const [failed, setFailed] = useState<"one" | "all" | null>(null);
+  // "Add them to the fridge too?", asked once after Bought everything.
+  const [ask, setAsk] = useState(false);
+  // The ticked lines in the scan review, as they were when it opened.
+  const [review, setReview] = useState<StockItem[] | null>(null);
+  // Its rows' fridge times are being looked up.
+  const [opening, setOpening] = useState(false);
+  const [added, setAdded] = useState(false);
+
+  useEffect(() => {
+    if (!added) return;
+    const timer = setTimeout(() => setAdded(false), 3000);
+    return () => clearTimeout(timer);
+  }, [added]);
 
   const items = list.data?.items ?? [];
   const ticked = new Set(list.data?.ticked);
   const done = items.filter((item) => ticked.has(item.name)).length;
   const eyebrow = t("shopping.forAllPlanned");
   const hint = t("shopping.sharedHint");
+  const addedNote = added && <p role="status" className={styles.muted}>{t("shopping.toFridgeAdded")}</p>;
+
+  // Before the list's own states: a reload that empties the list (a partner
+  // stocked the fridge) must not throw away amounts being typed here.
+  if (review) {
+    return (
+      <ListScreen eyebrow={eyebrow} hint={hint}>
+        <ReceiptScanner
+          currentFridge={fridge.data ?? []}
+          listed={{
+            items: review,
+            intro: (
+              <>
+                {t("shopping.toFridgeIntro")}{" "}
+                <InfoHint label={t("shopping.toFridgeHintLabel")} text={t("shopping.toFridgeHint")} />
+              </>
+            ),
+            onCancel: () => setReview(null),
+          }}
+          // The merge reloads the list: what reached the fridge leaves it, and
+          // its tick with it. Undo goes too, since unticking food already in
+          // the fridge would only put it back on the list.
+          onAdded={() => {
+            setReview(null);
+            setBought(null);
+            setAdded(true);
+          }}
+        />
+      </ListScreen>
+    );
+  }
 
   if (!list.data) {
     return (
@@ -206,6 +301,7 @@ export function SharedShoppingList() {
   if (items.length === 0) {
     return (
       <ListScreen eyebrow={eyebrow} hint={hint}>
+        {addedNote}
         <p role="status" className={styles.note}>{t("shopping.nothingToBuy")}</p>
       </ListScreen>
     );
@@ -224,13 +320,14 @@ export function SharedShoppingList() {
   };
 
   // One request ticks every line not ticked yet. It adds nothing to the
-  // fridge; `bought` is what a later "add these to the fridge" step takes.
+  // fridge; it asks whether to.
   const buyAll = () => {
     const unticked = items.filter((item) => !ticked.has(item.name));
     setBought("saving");
     void save(lines(unticked, true), "all").then((result) => {
       const mine = result?.items.filter((item) => result.changed.includes(item.name)) ?? [];
       setBought(mine.length > 0 ? mine : null);
+      setAsk(mine.length > 0);
     });
   };
 
@@ -238,11 +335,25 @@ export function SharedShoppingList() {
     if (!Array.isArray(bought)) return;
     const was = bought;
     setBought(null);
+    setAsk(false);
     // The ticks are back on screen; so is the way to undo them.
     void save(lines(was, false), "all").then((result) => {
       if (!result) setBought(was);
     });
   };
+
+  // Every ticked line, whoever ticked it: what is in the basket.
+  const toFridge = () => {
+    setAdded(false);
+    setOpening(true);
+    const rows = items.filter((item) => ticked.has(item.name)).map((item) => toFridgeRow(item, showPieces));
+    void withKeepDates(rows, today).then((dated) => {
+      setOpening(false);
+      setAsk(false);
+      setReview(dated);
+    });
+  };
+  const toFridgeLabel = (label: string) => (opening ? t("shopping.toFridgeOpening") : label);
 
   return (
     <ListScreen eyebrow={eyebrow} hint={hint} count={t("shopping.inBasket", { done, total: items.length })}>
@@ -251,6 +362,7 @@ export function SharedShoppingList() {
       {failed && (
         <p role="alert" className={ui.alert}>{t(failed === "one" ? "shopping.tickFailed" : "shopping.ticksFailed")}</p>
       )}
+      {addedNote}
       {bought ? (
         <div className={styles.status}>
           <p role="status" className={styles.muted}>{t("shopping.boughtAllDone")}</p>
@@ -261,6 +373,23 @@ export function SharedShoppingList() {
       ) : (
         done < items.length && (
           <button type="button" className={ui.secondary} onClick={buyAll}>{t("shopping.boughtAll")}</button>
+        )
+      )}
+      {ask ? (
+        <div role="group" aria-labelledby={askId} className={styles.status}>
+          <p id={askId} className={styles.ask}>{t("shopping.toFridgeAsk")}</p>
+          <button type="button" className={ui.primary} onClick={toFridge} disabled={opening}>
+            {toFridgeLabel(t("shopping.toFridgeYes"))}
+          </button>
+          <button type="button" className={ui.secondary} onClick={() => setAsk(false)} disabled={opening}>
+            {t("shopping.toFridgeNo")}
+          </button>
+        </div>
+      ) : (
+        done > 0 && (
+          <button type="button" className={ui.secondary} onClick={toFridge} disabled={opening}>
+            {toFridgeLabel(t("shopping.toFridgeTicked"))}
+          </button>
         )
       )}
       <p role="note" className={styles.note}>{t("shopping.staplesLeftOff")}</p>

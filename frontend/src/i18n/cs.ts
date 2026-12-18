@@ -679,6 +679,16 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "shopping.boughtAllDone": "Vše je odškrtnuté.",
   "shopping.undo": "Vrátit zpět",
   "shopping.ticksFailed": "Odškrtnutí se nepodařilo uložit. Zkontrolujte připojení a zkuste to znovu.",
+  "shopping.toFridgeAsk": "Přidat je i do lednice?",
+  "shopping.toFridgeYes": "Ano",
+  "shopping.toFridgeNo": "Ne",
+  "shopping.toFridgeTicked": "Přidat odškrtnuté do lednice",
+  "shopping.toFridgeOpening": "Zjišťuji trvanlivost...",
+  "shopping.toFridgeIntro": "Než nákup přidáte do lednice, zkontrolujte ho.",
+  "shopping.toFridgeHintLabel": "O těchto množstvích",
+  "shopping.toFridgeHint":
+    "Množství se přebírají z nákupního seznamu. Upravte je podle toho, co jste koupili, třeba na 500 g, když seznam chtěl 100 g a balení bylo větší.",
+  "shopping.toFridgeAdded": "Přidáno do lednice.",
   "planner.shoppingListHintLabel": "O nákupním seznamu",
   "planner.shoppingListHint":
     "Seznam se sestaví při vytvoření jídelníčku a nezahrnuje to, co tehdy bylo v lednici a nebylo po datu, ani zásoby spíže. Pozdější úpravy ho nezmění. Odškrtnuté položky se ukládají k jídelníčku, takže je na všech zařízeních uvidí každý, kdo jídelníček může otevřít.",
