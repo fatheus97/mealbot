@@ -6,6 +6,8 @@ import { CookNowForm } from './CookNowForm';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
 import { AuthProvider } from '../contexts/AuthContext';
+import { CookTimerProvider } from '../contexts/CookTimerContext';
+import { FloatingTimers } from './recipe/FloatingTimers';
 import type { ReactNode } from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -55,6 +57,17 @@ function loginUser() {
 
 const okEmpty = () =>
   ({ ok: true, status: 200, json: () => Promise.resolve({}) }) as unknown as Response;
+
+/** The form with the cooking timers' bubble, as the app has it. */
+function renderWithTimers() {
+  return render(
+    <CookTimerProvider>
+      <CookNowForm />
+      <FloatingTimers />
+    </CookTimerProvider>,
+    { wrapper: createWrapper() },
+  );
+}
 
 beforeEach(() => {
   localStorage.clear();
@@ -134,6 +147,7 @@ describe('CookNowForm', () => {
     await user.click(screen.getByRole('button', { name: 'Generate recipe' }));
     await waitFor(() => expect(screen.getByText(line)).toBeInTheDocument());
 
+    await user.click(screen.getByRole('button', { name: 'New recipe' }));
     await user.click(screen.getByRole('button', { name: 'Generate recipe' }));
     await waitFor(() => expect(mockedGenerate).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Porridge' })).toBeInTheDocument());
@@ -322,7 +336,7 @@ describe('CookNowForm', () => {
         meal_type: 'soup',
         meal_type_label: 'Soup',
         ingredients: [{ name: 'chicken', quantity_grams: 200, is_spice: false }],
-        steps: ['Simmer'],
+        steps: ['Simmer for 10 minutes'],
       },
       generation_id: 7,
     });
@@ -331,17 +345,22 @@ describe('CookNowForm', () => {
       meal_type: 'soup', cooked_at: null, is_favorite: true,
     });
 
-    render(<CookNowForm />, { wrapper: createWrapper() });
+    renderWithTimers();
     const user = userEvent.setup();
     await user.selectOptions(screen.getByLabelText('Meal type'), 'soup');
     await user.click(screen.getByRole('button', { name: /generate recipe/i }));
-    await waitFor(() => screen.getByRole('switch', { name: /add to cookbook/i }));
+    await user.click(await screen.findByRole('button', { name: '10 minutes' }));
 
-    // The user reconsiders the NEXT recipe while the soup is still on screen.
+    // The user starts on the NEXT recipe's form, and a running timer's bubble
+    // brings the soup back over it: the one way to the old recipe now that the
+    // recipe takes the form's place.
+    await user.click(screen.getByRole('button', { name: 'New recipe' }));
     await user.selectOptions(screen.getByLabelText('Meal type'), 'dessert');
     const people = screen.getByLabelText('People');
     await user.clear(people);
     await user.type(people, '5');
+    await user.click(screen.getByRole('button', { name: 'Back to cooking Quick Soup' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close cooking mode' }));
 
     await user.click(screen.getByRole('switch', { name: /add to cookbook/i }));
 
@@ -410,6 +429,7 @@ describe('CookNowForm', () => {
     await user.click(screen.getByRole('switch', { name: /add to cookbook/i }));
     await screen.findByRole('alert');
 
+    await user.click(screen.getByRole('button', { name: 'New recipe' }));
     await user.click(screen.getByRole('button', { name: /generate recipe/i }));
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: 'Slow Soup' })).toBeInTheDocument(),
@@ -503,6 +523,7 @@ describe('CookNowForm', () => {
 
     const fill = screen.getByRole('progressbar', { name: 'Making your recipe' }).firstElementChild as HTMLElement;
     expect(parseFloat(fill.style.width)).toBeLessThan(90);
+    const scrollTo = vi.spyOn(window, 'scrollTo');
     finish({
       recipe: { name: 'Bowl', meal_type: 'main_course', meal_type_label: 'Main course', ingredients: [], steps: ['Toss'] },
       generation_id: null,
@@ -510,11 +531,64 @@ describe('CookNowForm', () => {
     // The bar fills up first, the recipe held back under it (useWaitScreen).
     await waitFor(() => expect(fill.style.width).toBe('100%'));
     expect(screen.queryByText('Bowl')).toBeNull();
-    expect(await screen.findByText('Bowl')).toBeInTheDocument();
+    const recipeTitle = await screen.findByRole('heading', { name: 'Bowl' });
     expect(screen.queryByRole('heading', { name: 'Making your recipe' })).toBeNull();
+    // The recipe takes the form's place, from the top of the page: left under
+    // the form, it sat below the fold of a phone scrolled to Generate.
+    expect(generate).not.toBeVisible();
+    // Same gap on the way out (useFocusAfterWait is an effect too).
+    await waitFor(() => expect(recipeTitle).toHaveFocus());
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+  });
+
+  it('goes back from the recipe to the form as it was left, for the next one', async () => {
+    loginUser();
+    const bowl = { name: 'Bowl', meal_type: 'main_course', meal_type_label: 'Main course', ingredients: [], steps: ['Toss'] };
+    mockedGenerate.mockResolvedValue({ recipe: bowl, generation_id: null });
+    const user = userEvent.setup();
+    render(<CookNowForm />, { wrapper: createWrapper() });
+    await user.type(screen.getByLabelText('Ingredients to feature'), 'leek{Enter}');
+    const generate = screen.getByRole('button', { name: /generate recipe/i });
+    await user.click(generate);
+
+    const title = await screen.findByRole('heading', { name: 'Bowl' });
+    expect(generate).not.toBeVisible();
+    // No wait screen for an instant answer: the focus was on Generate, hidden
+    // with the form, and moves to the recipe.
+    await waitFor(() => expect(title).toHaveFocus());
+
+    await user.click(screen.getByRole('button', { name: 'New recipe' }));
     expect(generate).toBeVisible();
-    // Same gap on the way back (useFocusAfterWait is an effect too).
-    await waitFor(() => expect(generate).toHaveFocus());
+    expect(title).not.toBeVisible();
+    expect(screen.getByRole('button', { name: /remove leek/i })).toBeVisible();
+    expect(screen.getByText(/generate one recipe for what you're cooking/i)).toHaveFocus();
+
+    await user.click(generate);
+    await waitFor(() => expect(mockedGenerate).toHaveBeenCalledTimes(2));
+    expect(mockedGenerate.mock.calls[1][0].ingredients_to_use).toEqual(['leek']);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Bowl' })).toBeVisible());
+    expect(generate).not.toBeVisible();
+  });
+
+  it("brings the recipe back with cook mode when its timer's bubble is tapped from the form", async () => {
+    // Cook mode lives in the recipe card; behind the form it would open over a
+    // hidden card, without its scroll lock (ModalShell skips hidden screens).
+    loginUser();
+    mockedGenerate.mockResolvedValueOnce({
+      recipe: { name: 'Quick Soup', meal_type: 'soup', meal_type_label: 'Soup', ingredients: [], steps: ['Simmer for 10 minutes'] },
+      generation_id: 7,
+    });
+    renderWithTimers();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /generate recipe/i }));
+    await user.click(await screen.findByRole('button', { name: '10 minutes' }));
+    await user.click(screen.getByRole('button', { name: 'New recipe' }));
+    expect(screen.getByRole('heading', { name: 'Quick Soup', hidden: true })).not.toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Back to cooking Quick Soup' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Quick Soup' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /generate recipe/i, hidden: true })).not.toBeVisible();
   });
 
   it('cooks for the members ticked, and leaves eaters out while everyone is', async () => {
@@ -544,6 +618,7 @@ describe('CookNowForm', () => {
     await waitFor(() => expect(mockedGenerate).toHaveBeenCalledTimes(1));
     expect(mockedGenerate.mock.calls[0][0].eaters).toBeUndefined();
 
+    await user.click(screen.getByRole('button', { name: 'New recipe' }));
     await user.click(screen.getByLabelText('partner@example.com'));
     await user.click(screen.getByRole('button', { name: /generate recipe/i }));
     await waitFor(() => expect(mockedGenerate).toHaveBeenCalledTimes(2));

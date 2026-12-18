@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo, useRef, useEffect, useId, type CSSProperties, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import type { AllergenWarning } from "../types";
 import { AllergenEditWarning } from "./AllergenEditWarning";
@@ -77,8 +77,8 @@ interface MealPlannerProps {
   onShownPlan?: (planId: number | null) => void;
   /**
    * Which part this screen shows (docs/visual-remake-build.md, step 3). ONE
-   * instance serves New ("all": the forms with the result under them, as
-   * before), Today ("plan": the open plan) and Shopping ("shopping": its
+   * instance serves New ("all": the forms, their wait, then the result in
+   * their place), Today ("plan": the open plan) and Shopping ("shopping": its
    * list), so a running generation, ticks and form input survive moving
    * between them; two instances would also fight over the persisted form store.
    */
@@ -98,7 +98,13 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   const isMobile = useIsMobile();
   const generatePlanMutation = useGeneratePlan();
   const generateRef = useRef<HTMLButtonElement>(null);
-  const wait = useWaitScreen(generatePlanMutation, generateRef);
+  const draftTitleRef = useRef<HTMLHeadingElement>(null);
+  const introRef = useRef<HTMLParagraphElement>(null);
+  const wait = useWaitScreen(generatePlanMutation, generateRef, draftTitleRef);
+  // New is the form, its wait, then the draft in the form's place
+  // (docs/visual-remake-inventory.md), not under it, below a phone's fold.
+  // A plan opened from elsewhere is Today's: New shows the form for it.
+  const [showResult, setShowResult] = useState(false);
   const regenerateMutation = useRegeneratePlan();
   const confirmMutation = useConfirmPlan();
   const unconfirmMutation = useUnconfirmPlan();
@@ -155,9 +161,9 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   const useUpId = useId();
 
   // Scroll the rendered plan into view when the component mounts with an
-  // opened plan (via App.tsx's key-based remount on Open). We only scroll
-  // on mount — not when the user generates a new plan on the same mount —
-  // because that view is already at the form and a jump would be disorienting.
+  // opened plan (via App.tsx's key-based remount on Open). Only on mount: a
+  // plan generated here takes the form's place, and the page goes to its top
+  // instead (useWaitScreen).
   const planContainerRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (initialPlan != null) {
@@ -346,8 +352,20 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
     setAllergenWarnings([]);
     setEditUnchecked(false);
     generatePlanMutation.mutate({ userId, days, startDate, request }, {
-      onSuccess: (data) => setCurrentPlan(data),
+      onSuccess: (data) => {
+        setCurrentPlan(data);
+        setShowResult(true);
+      },
     });
+  };
+
+  // The form comes back as it was left, read from its top. The draft stays
+  // the one held, on Today and in the plans. Committed first, so the intro
+  // is on screen to take the focus.
+  const backToForm = () => {
+    flushSync(() => setShowResult(false));
+    introRef.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   };
 
   const handleRegenerate = () => {
@@ -763,7 +781,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
 
   const planForm = (
     <>
-      <p className={newForm.intro}>{t("planner.intro")}</p>
+      <p ref={introRef} tabIndex={-1} className={newForm.intro}>{t("planner.intro")}</p>
       <div className={isMobile ? newForm.fields : `${newForm.fields} ${newForm.panel}`}>
         <div className={newForm.column}>
           {/* Day 1 is this real-world date. */}
@@ -1026,7 +1044,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
             <>
               {/* Hidden, not unmounted: a failed run comes back to the form
                   exactly as it was, folds and half-typed chips included. */}
-              <div hidden={sentPlan !== undefined}>
+              <div hidden={sentPlan !== undefined || showResult}>
                 <div className={newForm.screen}>{planForm}</div>
               </div>
               {sentPlan && (
@@ -1052,10 +1070,16 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
         <div
           ref={planContainerRef}
           // A new plan waits while the wait's bar fills up (useWaitScreen).
-          hidden={nothingToShow || wait.done}
-          style={{ marginTop: showForm ? "2rem" : 0 }}
+          // On New it is the result, in the form's place.
+          hidden={nothingToShow || wait.done || (showForm && !showResult)}
+          style={{ marginTop: showForm ? 14 : 0 }}
         >
           <div hidden={show === "shopping"}>
+          {showForm && (
+            <button type="button" onClick={backToForm} className={`${ui.secondary} ${newForm.back}`}>
+              <span aria-hidden="true">‹ </span>{t("planner.newPlan")}
+            </button>
+          )}
           {/* Regenerate lives in the draft review and un-confirm / reopen in
               Today's menu, so their failures show here: the generate error box
               sits in the form, hidden on Today. */}
@@ -1099,6 +1123,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
             />
           ) : (
             <PlanDraft
+              titleRef={draftTitleRef}
               plan={currentPlan}
               startDate={startDate || null}
               locked={lockedMeals}
