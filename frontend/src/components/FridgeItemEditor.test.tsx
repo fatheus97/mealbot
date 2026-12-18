@@ -15,11 +15,16 @@ import styles from "./FridgeItemEditor.module.css";
 vi.mock("../api", () => ({ lookupKeepTime: vi.fn() }));
 const mockedLookup = vi.mocked(lookupKeepTime);
 
-const defaultValues = { name: "", quantity_grams: 100, expiration_date: null, need_to_use: false, date_kind: null };
+const defaultValues = {
+  name: "", quantity_grams: 100, expiration_date: null, need_to_use: false, date_kind: null,
+  unit: "g" as const, piece_grams: null,
+};
 
 // "Date from the pack?" is three radios; these read and set it by its labels.
 const KIND_NAMES = { "": "No", use_by: "Yes, Use by", best_before: "Yes, Best before" } as const;
-const picked = () => (screen.getAllByRole("radio") as HTMLInputElement[]).find((r) => r.checked)?.value;
+const picked = () =>
+  (within(screen.getByRole("group", { name: "Date from the pack?" })).getAllByRole("radio") as HTMLInputElement[])
+    .find((r) => r.checked)?.value;
 const pickKind = (user: ReturnType<typeof userEvent.setup>, kind: string) =>
   user.click(screen.getByRole("radio", { name: KIND_NAMES[kind as keyof typeof KIND_NAMES] }));
 
@@ -65,7 +70,7 @@ describe("FridgeItemEditor", () => {
     render(
       <FridgeItemEditor
         mode="edit"
-        initialValues={{ name: "Eggs", quantity_grams: 200, expiration_date: "2026-04-01", need_to_use: true, date_kind: null }}
+        initialValues={{ name: "Eggs", quantity_grams: 200, expiration_date: "2026-04-01", need_to_use: true, date_kind: null, unit: "g", piece_grams: null }}
         onOk={vi.fn()}
         onCancel={vi.fn()}
       />,
@@ -92,6 +97,8 @@ describe("FridgeItemEditor", () => {
       expiration_date: null,
       need_to_use: false,
       date_kind: null,
+      unit: "g",
+      piece_grams: null,
     });
   });
 
@@ -183,6 +190,8 @@ describe("FridgeItemEditor", () => {
       expiration_date: null,
       need_to_use: false,
       date_kind: null,
+      unit: "g",
+      piece_grams: null,
     });
   });
 
@@ -190,7 +199,7 @@ describe("FridgeItemEditor", () => {
     render(
       <FridgeItemEditor
         mode="edit"
-        initialValues={{ name: "Eggs", quantity_grams: 200, expiration_date: null, need_to_use: true, date_kind: null }}
+        initialValues={{ name: "Eggs", quantity_grams: 200, expiration_date: null, need_to_use: true, date_kind: null, unit: "g", piece_grams: null }}
         onOk={vi.fn()}
         onCancel={vi.fn()}
         needToUseEnabled={false}
@@ -208,7 +217,7 @@ describe("FridgeItemEditor", () => {
     render(
       <FridgeItemEditor
         mode="edit"
-        initialValues={{ name: "Eggs", quantity_grams: 200, expiration_date: null, need_to_use: true, date_kind: null }}
+        initialValues={{ name: "Eggs", quantity_grams: 200, expiration_date: null, need_to_use: true, date_kind: null, unit: "g", piece_grams: null }}
         onOk={onOk}
         onCancel={vi.fn()}
         needToUseEnabled={false}
@@ -223,6 +232,8 @@ describe("FridgeItemEditor", () => {
       expiration_date: null,
       need_to_use: true,
       date_kind: null,
+      unit: "g",
+      piece_grams: null,
     });
   });
 
@@ -249,7 +260,7 @@ describe("FridgeItemEditor date kind", () => {
     container.querySelector('input[type="date"]') as HTMLInputElement;
   const estimated = {
     name: "Carrot", quantity_grams: 300, expiration_date: "2026-12-01",
-    need_to_use: false, date_kind: "estimated_ai" as const,
+    need_to_use: false, date_kind: "estimated_ai" as const, unit: "g" as const, piece_grams: null,
   };
 
   it("asks on an edit only once there is a date", () => {
@@ -502,7 +513,7 @@ describe("FridgeItemEditor in the new look", () => {
   };
   const estimated = {
     name: "Carrot", quantity_grams: 300, expiration_date: "2026-12-01",
-    need_to_use: false, date_kind: "estimated_ai" as const,
+    need_to_use: false, date_kind: "estimated_ai" as const, unit: "g" as const, piece_grams: null,
   };
 
   it("is its own screen: a back arrow and the title in a bar, the pack it is over the form", () => {
@@ -518,7 +529,7 @@ describe("FridgeItemEditor in the new look", () => {
     expect(screen.getByRole("heading", { name: "Edit ingredient" })).toHaveClass(ui.subTitle);
     expect(screen.getByText("Carrot · batch 2 of 2")).toHaveClass(ui.eyebrow);
     // Each field keeps its label as its name, in the board's label style.
-    for (const label of ["Name", "Quantity (g)", "Date"]) {
+    for (const label of ["Name", "Quantity", "Date"]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
       expect(screen.getByText(label)).toHaveClass(ui.eyebrow);
     }
@@ -528,7 +539,7 @@ describe("FridgeItemEditor in the new look", () => {
     const { container } = render(<FridgeItemEditor mode="add" initialValues={defaultValues} onOk={vi.fn()} onCancel={vi.fn()} />);
     // The field labels share the eyebrow style; nothing else may.
     const eyebrows = Array.from(container.querySelectorAll(`.${ui.eyebrow}`)).map((e) => e.textContent);
-    expect(eyebrows).toEqual(["Name", "Quantity (g)", "Date", "Date from the pack?"]);
+    expect(eyebrows).toEqual(["Name", "Quantity", "Date", "Date from the pack?"]);
   });
 
   it("asks the date's source with three choices in one row, the chosen in ink", async () => {
@@ -633,6 +644,131 @@ describe("FridgeItemEditor in the new look", () => {
     expect(screen.getByRole("button", { name: "Odebrat" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Uložit" })).toBeInTheDocument();
     expect(screen.getByText("Odhad")).toBeInTheDocument();
+    expect(untranslatedEnglishIn(container)).toEqual([]);
+  });
+});
+
+// The unit (Q85 A): what the amount is typed in. Grams stay what is stored.
+describe("FridgeItemEditor unit", () => {
+  beforeEach(() => {
+    useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
+  });
+
+  const sheet = readFileSync(resolve(process.cwd(), "src/components/FridgeItemEditor.module.css"), "utf-8");
+  const eggs = { ...defaultValues, name: "Vejce", quantity_grams: 350, unit: "ks" as const, piece_grams: 60 };
+  const weightField = () => screen.getByLabelText("Weight of one piece in grams");
+  const save = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: "Save" }));
+
+  it("offers g, ml and pieces next to the amount, in the pack kinds' choice look", () => {
+    render(<FridgeItemEditor mode="add" initialValues={defaultValues} onOk={vi.fn()} onCancel={vi.fn()} />);
+    const units = within(screen.getByRole("radiogroup", { name: "Unit" })).getAllByRole("radio");
+    expect(units.map((r) => r.closest("label")?.textContent)).toEqual(["g", "ml", "pcs"]);
+    for (const radio of units) expect(radio.closest("label")).toHaveClass(styles.kind, styles.unit);
+    expect(screen.getByRole("radio", { name: "g" })).toBeChecked();
+    expect(sheet).toMatch(/\.units \{[^}]*grid-template-columns: repeat\(3, 52px\);/);
+    expect(sheet).toMatch(/\.units \.unit \{[^}]*font-size: 14px;[^}]*font-weight: 600;/);
+    // No piece weight until pieces are picked.
+    expect(screen.queryByLabelText("Weight of one piece in grams")).not.toBeInTheDocument();
+  });
+
+  it("keeps the number from g to ml: 1 ml is 1 g", async () => {
+    const onOk = vi.fn();
+    const user = userEvent.setup();
+    render(<FridgeItemEditor mode="add" initialValues={defaultValues} onOk={onOk} onCancel={vi.fn()} />);
+    await user.type(screen.getByLabelText("Name"), "Milk");
+    await user.click(screen.getByRole("radio", { name: "ml" }));
+    expect(screen.getByLabelText("Quantity")).toHaveValue("100");
+    await save(user);
+    expect(onOk).toHaveBeenCalledWith(expect.objectContaining({ quantity_grams: 100, unit: "ml", piece_grams: null }));
+  });
+
+  it("asks for the count on a switch to pieces, the weight prefilled for a known food, and saves grams", async () => {
+    const onOk = vi.fn();
+    const user = userEvent.setup();
+    render(<FridgeItemEditor mode="add" initialValues={defaultValues} onOk={onOk} onCancel={vi.fn()} />);
+    await user.type(screen.getByLabelText("Name"), "Egg");
+    await user.click(screen.getByRole("radio", { name: "pcs" }));
+    // The 100 g are not turned into a guessed count.
+    expect(screen.getByLabelText("Quantity")).toHaveValue("");
+    expect(weightField()).toHaveValue("50");
+    expect(screen.getByText(/1 pc ≈/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Quantity"), "6");
+    await save(user);
+    expect(onOk).toHaveBeenCalledWith(expect.objectContaining({ name: "Egg", quantity_grams: 300, unit: "ks", piece_grams: 50 }));
+  });
+
+  it("needs the weight of an unknown piece: a message, never a default", async () => {
+    const onOk = vi.fn();
+    const user = userEvent.setup();
+    render(<FridgeItemEditor mode="add" initialValues={defaultValues} onOk={onOk} onCancel={vi.fn()} />);
+    await user.type(screen.getByLabelText("Name"), "Vejce");
+    await user.click(screen.getByRole("radio", { name: "pcs" }));
+    expect(weightField()).toHaveValue("");
+    await user.type(screen.getByLabelText("Quantity"), "6");
+    await save(user);
+    expect(screen.getByText("Enter how much one piece weighs, up to 5000 g")).toBeInTheDocument();
+    expect(weightField()).toHaveAttribute("aria-invalid", "true");
+    expect(onOk).not.toHaveBeenCalled();
+
+    // Over the server's bound is refused too.
+    await user.type(weightField(), "5000.5");
+    await save(user);
+    expect(onOk).not.toHaveBeenCalled();
+
+    await user.clear(weightField());
+    await user.type(weightField(), "60");
+    expect(screen.queryByText("Enter how much one piece weighs, up to 5000 g")).not.toBeInTheDocument();
+    await save(user);
+    expect(onOk).toHaveBeenCalledWith(expect.objectContaining({ quantity_grams: 360, unit: "ks", piece_grams: 60 }));
+  });
+
+  it("shows a stored piece item as a count, and an untouched save keeps its exact grams", async () => {
+    const onOk = vi.fn();
+    const user = userEvent.setup();
+    render(<FridgeItemEditor mode="edit" initialValues={eggs} onOk={onOk} onCancel={vi.fn()} />);
+    expect(screen.getByRole("radio", { name: "pcs" })).toBeChecked();
+    // 350 / 60 = 5.83: shown to one decimal, but 5.8 × 60 would be 348 g.
+    expect(screen.getByLabelText("Quantity")).toHaveValue("5.8");
+    expect(weightField()).toHaveValue("60");
+    await user.click(screen.getByRole("switch", { name: "Need to use" }));
+    await save(user);
+    expect(onOk).toHaveBeenCalledWith(expect.objectContaining({ quantity_grams: 350, unit: "ks", piece_grams: 60 }));
+  });
+
+  it("converts a typed count with the typed weight", async () => {
+    const onOk = vi.fn();
+    const user = userEvent.setup();
+    render(<FridgeItemEditor mode="edit" initialValues={eggs} onOk={onOk} onCancel={vi.fn()} />);
+    await user.clear(screen.getByLabelText("Quantity"));
+    await user.type(screen.getByLabelText("Quantity"), "4");
+    await user.clear(weightField());
+    await user.type(weightField(), "55");
+    await save(user);
+    expect(onOk).toHaveBeenCalledWith(expect.objectContaining({ quantity_grams: 220, unit: "ks", piece_grams: 55 }));
+  });
+
+  it("goes back from pieces to the grams they hold, or to what grams held before", async () => {
+    const onOk = vi.fn();
+    const user = userEvent.setup();
+    const { unmount } = render(<FridgeItemEditor mode="edit" initialValues={eggs} onOk={onOk} onCancel={vi.fn()} />);
+    await user.click(screen.getByRole("radio", { name: "g" }));
+    expect(screen.getByLabelText("Quantity")).toHaveValue("350");
+    await save(user);
+    expect(onOk).toHaveBeenCalledWith(expect.objectContaining({ quantity_grams: 350, unit: "g", piece_grams: null }));
+    unmount();
+
+    render(<FridgeItemEditor mode="add" initialValues={defaultValues} onOk={vi.fn()} onCancel={vi.fn()} />);
+    await user.click(screen.getByRole("radio", { name: "pcs" }));
+    await user.click(screen.getByRole("radio", { name: "ml" }));
+    expect(screen.getByLabelText("Quantity")).toHaveValue("100");
+  });
+
+  it("asks for the piece weight in Czech, with nothing left in English", () => {
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    const { container } = render(<FridgeItemEditor mode="edit" initialValues={eggs} onOk={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByRole("radio", { name: "ks" })).toBeChecked();
+    expect(screen.getByText(/1 ks ≈/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Hmotnost jednoho kusu v gramech")).toHaveValue("60");
     expect(untranslatedEnglishIn(container)).toEqual([]);
   });
 });

@@ -887,7 +887,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridge.startFreshHint":
     "Tlačítko „Začít nanovo“ nahradí celý seznam v lednici tím, co teď naskenujete. Hned potom to můžete vrátit. Staré položky se nepočítají jako vyhozené jídlo. Pokud se seznam 14 dní nezmění, aplikace se vás jednou zeptá.",
   "fridge.actions": "Akce lednice",
-  "fridge.editItem": "Upravit {name}, {grams} g",
+  "fridge.editItem": "Upravit {name}, {amount}",
   // 1 položka / 2-4 položky / 5+ položek
   "fridge.count_one": "{count} položka",
   "fridge.count_few": "{count} položky",
@@ -905,7 +905,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridge.earliest": "nejdříve {date}",
   "fridge.removeGroupTitle": "Odebrat všechna balení?",
   "fridge.removeItemTitle": "Odebrat surovinu?",
-  "fridge.removeItemBody": "Odebrat z lednice „{name}“ ({grams} g)?",
+  "fridge.removeItemBody": "Odebrat z lednice „{name}“ ({amount})?",
   // V dialogu odebrání se zobrazí jen při zapnutém sledování plýtvání.
   // "Snědli / Vyhodili" je 1. os. mn. č. minulého času — stejné oslovení jako
   // ve zbytku aplikace, a bez rodu, takže nefunguje jen pro jedno pohlaví.
@@ -948,7 +948,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "expired.body_few": "V lednici jsou {count} položky po uvedeném datu.",
   "expired.body_many": "V lednici je {count} položky po uvedeném datu.",
   "expired.body_other": "V lednici je {count} položek po uvedeném datu.",
-  "expired.itemMeta": "{grams} g · datum {date}",
+  "expired.itemMeta": "{amount} · datum {date}",
   "expired.stillFine": "Ponechat",
   "expired.thrownOut": "Vyhodili jsme to",
   "expired.apply": "Uložit",
@@ -976,7 +976,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridgeItem.nameRequired": "Název je povinný",
   "fridgeItem.quantityPositive": "Zadejte množství větší než 0",
   "fridgeItem.namePlaceholder": "např. kuřecí prsa",
-  "fridgeItem.quantity": "Množství (g)",
+  "fridgeItem.quantity": "Množství",
+  "fridgeItem.unit": "Jednotka",
+  "fridgeItem.pieceWeight": "1 ks ≈ {weight} g",
+  "fridgeItem.pieceWeightLabel": "Hmotnost jednoho kusu v gramech",
+  "fridgeItem.pieceWeightRequired": "Zadejte, kolik váží jeden kus, nejvýš 5000 g",
   "fridgeItem.expiration": "Datum",
   "fridgeItem.dateKind": "Datum z obalu?",
   "fridgeItem.dateKindNone": "Ne",
@@ -986,6 +990,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridgeItem.needToUse": "Spotřebovat brzy",
   "fridgeItem.save": "Uložit",
   "fridgeItem.name": "Název",
+  "unit.g": "g",
+  "unit.ml": "ml",
+  "unit.ks": "ks",
 
   // ─── Receipt scanner ──────────────────────────────────────────────────────
   "receipt.demoAlt": "Ukázková účtenka z nákupu",
@@ -1001,14 +1008,14 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "receipt.expiresHint":
     "Data jsou odhad, nečtou se z obalu. Když Mealbot přiřadí potravinu k americké tabulce USDA FoodKeeper a ta uvádí dobu v lednici ve dnech nebo týdnech, datum vychází ze spodní hranice této doby. U ostatních potravin, nebo když AI usoudí, že balení vydrží mnohem déle (třeba mražené), datum odhadne AI. Obojí se počítá od data na účtence, nebo od dneška. Otevřené balení datum nedostane a označí se jako „spotřebovat brzy“. Pokud je na obalu jiné datum, opravte ho.",
   "receipt.noItems": "Na účtence nebyly nalezeny žádné potraviny.",
-  "receipt.qty": "Množství (g)",
+  "receipt.qty": "Množství",
   "receipt.expires": "Datum",
   "receipt.useSoon": "spotřebovat brzy",
   "receipt.add": "Přidat do lednice",
   "receipt.adding": "Přidávám...",
   "receipt.added": "Položky byly přidány do lednice!",
   "receipt.resultNew": "Nová položka",
-  "receipt.resultTotal": "V lednici bude {grams} g",
+  "receipt.resultTotal": "V lednici bude {amount}",
   "receipt.itemRemove": "Odebrat položku {n}",
   "receipt.groupReceipt_one": "Účtenka · {count} položka",
   "receipt.groupReceipt_few": "Účtenka · {count} položky",
@@ -1034,7 +1041,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "receipt.colNeedToUse": "Spotřebovat brzy?",
   "receipt.takePhoto": "Vyfotit",
   "receipt.heading": "Naskenovat do lednice",
-  "receipt.openedAsk": "Otevřené balení ({grams} g). Kolik zbývá?",
+  "receipt.openedAsk": "Otevřené balení ({amount}). Kolik zbývá?",
   "receipt.leftAlmostEmpty": "skoro nic",
   "receipt.itemLeft": "Položka {n}: zbývá {amount}",
   "receipt.rowNeedsQty": "Řádek {n} ({name}) potřebuje množství větší než 0.",
