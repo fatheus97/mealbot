@@ -2,7 +2,9 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useReopenTarget } from "../contexts/CookTimerContext";
-import { useIsMobile } from "../hooks/useIsMobile";
+import { useIsMobile, useIsWide } from "../hooks/useIsMobile";
+import { useUseUpChips } from "../hooks/useUseUpChips";
+import { useView } from "../navigation/view";
 import {
   useFridge,
   useGenerateRecipe,
@@ -63,6 +65,8 @@ export function CookNowForm() {
   // Shared households: who this recipe is for (EaterPicker).
   const eaterChoice = useEaterChoice();
   const isMobile = useIsMobile();
+  const isWide = useIsWide();
+  const view = useView();
   const { data: fridgeItems } = useFridge(userId);
   const generateMutation = useGenerateRecipe();
   const generateRef = useRef<HTMLButtonElement>(null);
@@ -81,7 +85,6 @@ export function CookNowForm() {
   const [peopleCount, setPeopleCount] = useState(2);
   const [tastePreferences, setTastePreferences] = useState("");
   const [avoidIngredients, setAvoidIngredients] = useState<string[]>([]);
-  const [ingredientsToUse, setIngredientsToUse] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [stockOnly, setStockOnly] = useState(false);
 
@@ -95,6 +98,12 @@ export function CookNowForm() {
   // Nové is the form, its wait, then the recipe in the form's place
   // (docs/visual-remake-inventory.md); New recipe goes back to the form.
   const [showResult, setShowResult] = useState(false);
+  // Prefilled from the fridge's use-soon food (B6); the right panel's "+"
+  // adds here while the form is on screen.
+  const { chips: ingredientsToUse, setChips: setIngredientsToUse, soon } = useUseUpChips(
+    "cook_now",
+    view === "new" && !wait.shown && !showResult,
+  );
   // Registered only while this form is mounted. It lives behind a tab
   // (`{effectiveMode === "cook_now" && <CookNowForm />}`), so switching to Plan
   // Ahead unmounts it — after which the bubble must stop offering a way back
@@ -338,6 +347,7 @@ export function CookNowForm() {
                   placeholder={t("cookNow.featurePlaceholder")}
                   maxItems={FIELD_LIMITS.ingredientsToUse}
                 />
+                {isWide && soon.length > 0 && <p className={newForm.note}>{t("form.useUpPanelHint")}</p>}
               </div>
               <SwitchRow label={t("cookNow.stockOnly")} checked={stockOnly} onChange={setStockOnly} />
               <DietChoice

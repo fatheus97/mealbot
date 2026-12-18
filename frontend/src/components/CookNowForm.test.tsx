@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CookNowForm } from './CookNowForm';
@@ -13,7 +13,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import newForm from './NewForm.module.css';
 import card from './MealCard.module.css';
-import { setMobileViewport } from '../test/media';
+import { setMobileViewport, setWideViewport } from '../test/media';
+import { addDaysISO, todayISO } from '../utils/planDates';
+import { useUseUpStore } from '../store/useUseUpStore';
 import ui from '../theme/ui.module.css';
 import floating from './FloatingAlert.module.css';
 
@@ -933,5 +935,122 @@ describe('CookNowForm colours come from the module', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveClass(ui.alert);
     expect(alert.getAttribute('style')).toBeNull();
+  });
+});
+
+describe('CookNowForm: use-soon prefill (B6)', () => {
+  const soon = (days: number) => addDaysISO(todayISO(), days);
+  // What GET /fridge answers; a test swaps it to stand for a later refetch.
+  let fridge: object[] = [];
+  beforeEach(() => {
+    useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
+    fridge = [
+      { id: 1, name: 'cream', quantity_grams: 200, need_to_use: true, expiration_date: soon(2) },
+      { id: 2, name: 'chicken', quantity_grams: 500, need_to_use: true, expiration_date: soon(0) },
+      { id: 3, name: 'old milk', quantity_grams: 500, need_to_use: true, expiration_date: '2000-01-01' },
+      { id: 4, name: 'oats', quantity_grams: 300, need_to_use: false, expiration_date: null },
+    ];
+    mockedAuthFetch.mockImplementation((url: string) =>
+      Promise.resolve(
+        url === '/fridge'
+          ? ({ ok: true, status: 200, json: () => Promise.resolve(fridge) } as unknown as Response)
+          : okEmpty(),
+      ),
+    );
+  });
+
+  it('prefills the chips with what the fridge says to use soon, earliest first, and sends them', async () => {
+    loginUser();
+    const bowl = { name: 'Bowl', meal_type: 'main_course', meal_type_label: 'Main course', ingredients: [], steps: ['Toss'] };
+    mockedGenerate.mockResolvedValue({ recipe: bowl, generation_id: null });
+    const user = userEvent.setup();
+    render(<CookNowForm />, { wrapper: createWrapper() });
+
+    expect(await screen.findByRole('button', { name: 'Remove chicken' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove cream' })).toBeInTheDocument();
+    // Past its date: no generation sees it, so it is not put forward.
+    expect(screen.queryByRole('button', { name: 'Remove old milk' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove oats' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /generate recipe/i }));
+    await waitFor(() => expect(mockedGenerate).toHaveBeenCalled());
+    expect(mockedGenerate.mock.calls[0][0].ingredients_to_use).toEqual(['chicken', 'cream']);
+  });
+
+  it('keeps a removed chip out while the fridge list reloads from scratch', async () => {
+    // A list being reloaded is not "nothing is use soon": read as that, it
+    // would forget what the user removed and offer it again when it lands.
+    loginUser();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider><CookNowForm /></AuthProvider>
+      </QueryClientProvider>,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Remove chicken' }));
+
+    await act(() => queryClient.resetQueries({ queryKey: ['fridge'] }));
+    await waitFor(() => expect(mockedAuthFetch.mock.calls.filter(([url]) => url === '/fridge')).toHaveLength(2));
+    expect(await screen.findByRole('button', { name: 'Remove cream' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove chicken' })).not.toBeInTheDocument();
+  });
+
+  it('keeps a removed chip out when the form remounts (a mode switch)', async () => {
+    loginUser();
+    const user = userEvent.setup();
+    const wrapper = createWrapper();
+    const { unmount } = render(<CookNowForm />, { wrapper });
+    await user.click(await screen.findByRole('button', { name: 'Remove chicken' }));
+    expect(screen.queryByRole('button', { name: 'Remove chicken' })).not.toBeInTheDocument();
+
+    // The Plan tab unmounts this form; coming back mounts a new one.
+    unmount();
+    render(<CookNowForm />, { wrapper });
+    expect(await screen.findByRole('button', { name: 'Remove cream' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove chicken' })).not.toBeInTheDocument();
+  });
+
+  it("is the list the panel's + adds to while it is on screen on New, and not once its recipe is", async () => {
+    loginUser();
+    window.history.replaceState(null, '', '/app/new');
+    const bowl = { name: 'Bowl', meal_type: 'main_course', meal_type_label: 'Main course', ingredients: [], steps: ['Toss'] };
+    mockedGenerate.mockResolvedValue({ recipe: bowl, generation_id: null });
+    const user = userEvent.setup();
+    const { unmount } = render(<CookNowForm />, { wrapper: createWrapper() });
+    await screen.findByRole('button', { name: 'Remove chicken' });
+    expect(useUseUpStore.getState().target).toBe('cook_now');
+
+    await user.click(screen.getByRole('button', { name: /generate recipe/i }));
+    await screen.findByRole('heading', { name: 'Bowl' });
+    expect(useUseUpStore.getState().target).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'New recipe' }));
+    expect(useUseUpStore.getState().target).toBe('cook_now');
+    // The Plan tab unmounts the form: its claim goes with it.
+    unmount();
+    expect(useUseUpStore.getState().target).toBeNull();
+  });
+
+  it('is not the panel\'s target on another screen, where it is hidden', async () => {
+    loginUser();
+    window.history.replaceState(null, '', '/app');
+    render(<CookNowForm />, { wrapper: createWrapper() });
+    await screen.findByRole('button', { name: 'Remove chicken' });
+    expect(useUseUpStore.getState().target).toBeNull();
+  });
+
+  it('tells a wide screen that the fridge beside it adds use-soon items with +', async () => {
+    loginUser();
+    setWideViewport(true);
+    render(<CookNowForm />, { wrapper: createWrapper() });
+    expect(await screen.findByText(/from the fridge on the right with the \+ button/i)).toBeInTheDocument();
+  });
+
+  it('does not mention the + without the panel', async () => {
+    loginUser();
+    render(<CookNowForm />, { wrapper: createWrapper() });
+    await screen.findByRole('button', { name: 'Remove chicken' });
+    expect(screen.queryByText(/from the fridge on the right/i)).not.toBeInTheDocument();
   });
 });

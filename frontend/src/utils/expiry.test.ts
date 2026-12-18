@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isExpired, plannableNames, STILL_FINE_EXTENSION_DAYS } from "./expiry";
+import { isExpired, namesToUseSoon, plannableNames, STILL_FINE_EXTENSION_DAYS } from "./expiry";
 import { todayISO, addDaysISO } from "./planDates";
 import type { StockItem } from "../types";
 
@@ -65,5 +65,36 @@ describe("plannableNames", () => {
 
   it("is empty while the fridge has not loaded", () => {
     expect(plannableNames(undefined)).toEqual([]);
+  });
+});
+
+describe("namesToUseSoon", () => {
+  it("is what the fridge tags use soon, earliest date first, undated last", () => {
+    const names = namesToUseSoon([
+      item({ name: "cream", need_to_use: true, expiration_date: addDaysISO(todayISO(), 2) }),
+      item({ name: "opened jar", need_to_use: true, expiration_date: null }),
+      item({ name: "carrots", need_to_use: false, expiration_date: addDaysISO(todayISO(), 1) }),
+      item({ name: "chicken", need_to_use: true, expiration_date: todayISO() }),
+    ]);
+    expect(names).toEqual(["chicken", "cream", "opened jar"]);
+  });
+
+  it("leaves out food past its date, which no generation sees", () => {
+    const names = namesToUseSoon([
+      item({ name: "old milk", need_to_use: true, expiration_date: addDaysISO(todayISO(), -1) }),
+    ]);
+    expect(names).toEqual([]);
+  });
+
+  it("names a food once, however many packs of it there are", () => {
+    const names = namesToUseSoon([
+      item({ name: "Eggs", need_to_use: true, expiration_date: addDaysISO(todayISO(), 2) }),
+      item({ name: " eggs ", need_to_use: true, expiration_date: addDaysISO(todayISO(), 1) }),
+    ]);
+    expect(names).toEqual(["eggs"]);
+  });
+
+  it("is empty while the fridge has not loaded", () => {
+    expect(namesToUseSoon(undefined)).toEqual([]);
   });
 });
