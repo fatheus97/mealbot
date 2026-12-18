@@ -66,12 +66,12 @@ async def _plan(
     finished: bool = False,
     kind: str = "planned",
     cooked: frozenset[tuple[int, int]] = frozenset(),
-    held: dict[tuple[int, int], list[tuple[str, float]]] | None = None,
+    held: dict[tuple[int, int], list[tuple[str, float, date | None]]] | None = None,
     request: dict[str, object] | None = None,
 ) -> list[MealEntry]:
     """A plan of ``days`` (meals per day), confirmed as confirm leaves it: one
-    entry per meal holding ``held[(day, meal)]`` (1-based) of the fridge, the
-    rest nothing. Returns the entries."""
+    entry per meal holding ``held[(day, meal)]`` (1-based; name, grams, date)
+    of the fridge, the rest nothing. Returns the entries."""
     assert user.id is not None
     now = datetime.now(UTC)
     obj = MealPlanResponse(
@@ -96,7 +96,10 @@ async def _plan(
     if not confirmed:
         return []
     snapshots = {
-        (d, m): [ConsumedBatch(name=n, quantity_grams=g) for n, g in (held or {}).get((d, m), [])]
+        (d, m): [
+            ConsumedBatch(name=n, quantity_grams=g, expiration_date=on)
+            for n, g, on in (held or {}).get((d, m), [])
+        ]
         for d, day in enumerate(days, start=1)
         for m in range(1, len(day) + 1)
     }
@@ -172,7 +175,7 @@ class TestWhatIsOnIt:
         # Confirm moved 150 g out of the fridge into the meal: 50 g short, and
         # 30 g bought since sit in the fridge.
         await _plan(
-            db_session, test_user, [[_meal(("chicken", 200))]], held={(1, 1): [("chicken", 150)]}
+            db_session, test_user, [[_meal(("chicken", 200))]], held={(1, 1): [("chicken", 150, None)]}
         )
         assert await _read(client) == ({"chicken": 50}, [])
         await _fridge(db_session, test_user, "chicken", 30)
@@ -268,7 +271,7 @@ class TestTicks:
         assert await _read(client) == ({"chicken": 200, "rice": 100}, ["chicken"])
         # On the household row, so every member reads the same basket.
         assert await _stored(db_session, test_user) == {
-            "chicken": {"missing_grams": 200.0, "meals": [entries[0].id]}
+            "chicken": {"missing_grams": 200.0, "meals": {str(entries[0].id): 200.0}}
         }
         # The state wanted, never a toggle.
         assert (await _tick(client, ("chicken", 200, True)))[1] == ["chicken"]
@@ -407,13 +410,159 @@ class TestTicks:
         assert await _read(client) == ({"rice": 100}, [])
         assert (await _tick(client, ("rice", 100, True)))[1] == ["rice"]
 
-    async def test_the_export_carries_the_ticks(
+    async def test_the_export_carries_the_ticks_that_hold(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession
     ) -> None:
-        await _plan(db_session, test_user, [[_meal(("rice", 100))]])
+        rice, _ = await _plan(db_session, test_user, [[_meal(("rice", 100)), _meal(("leek", 50))]])
         await _tick(client, ("rice", 100, True))
+        await _tick(client, ("leek", 50, True))
         body = (await client.get("/api/users/export")).json()
-        assert body["shopping_ticks"] == [{"name": "rice", "quantity_grams": 100.0}]
+        assert body["shopping_ticks"] == [
+            {"name": "leek", "quantity_grams": 50.0},
+            {"name": "rice", "quantity_grams": 100.0},
+        ]
+        # Cooked: its line is gone, so is its tick, though a cook writes none.
+        await _cook(db_session, rice)
+        body = (await client.get("/api/users/export")).json()
+        assert body["shopping_ticks"] == [{"name": "leek", "quantity_grams": 50.0}]
+
+
+class TestHeldFood:
+    async def test_food_a_meal_took_counts_only_while_in_date(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        # The fridge's own rule (plannable_stock): food dated before today is
+        # not counted on, held by a meal or not.
+        await _plan(
+            db_session,
+            test_user,
+            [[_meal(("chicken", 200)), _meal(("rice", 100))]],
+            held={
+                (1, 1): [("chicken", 150, TODAY - timedelta(days=1))],
+                (1, 2): [("rice", 100, TODAY)],
+            },
+        )
+        assert await _read(client) == ({"chicken": 200}, [])
+
+    async def test_a_meal_with_no_record_of_what_it_took_holds_nothing(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        # Read as its whole recipe taken, it would list nothing and its
+        # phantom chicken would cover the other plan's too.
+        (broken,) = await _plan(db_session, test_user, [[_meal(("chicken", 200))]])
+        await _plan(db_session, test_user, [[_meal(("chicken", 100))]], start=TODAY + timedelta(days=1))
+        for snapshot in (None, "{not json", '[{"name": "chicken"}]'):
+            broken.consumed_snapshot_json = snapshot
+            await db_session.flush()
+            assert await _read(client) == ({"chicken": 300}, []), snapshot
+
+
+class TestATickEnds:
+    async def test_when_its_food_reaches_the_fridge(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        # Milk ticked, then put in the fridge (the line leaves), then drunk:
+        # the line comes back, and the basket the tick stood for is gone.
+        await _plan(db_session, test_user, [[_meal(("milk", 500))]])
+        await _tick(client, ("milk", 500, True))
+        put = await client.put("/api/fridge", json=[{"name": "milk", "quantity_grams": 1000}])
+        assert put.status_code == 200, put.text
+        assert await _read(client) == ({}, [])
+        assert (await client.put("/api/fridge", json=[])).status_code == 200
+        assert await _read(client) == ({"milk": 500}, [])
+
+    async def test_when_its_food_reaches_the_fridge_and_then_goes_off(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        # No write brings the line back: tomorrow the milk is past its date.
+        await _plan(db_session, test_user, [[_meal(("milk", 500))]], start=None)
+        await _tick(client, ("milk", 500, True))
+        put = await client.put(
+            "/api/fridge",
+            json=[{"name": "milk", "quantity_grams": 1000, "expiration_date": str(TODAY)}],
+        )
+        assert put.status_code == 200, put.text
+        resp = await client.get(f"/api/shopping?today={TODAY + timedelta(days=1)}")
+        assert resp.json()["items"] == [{"name": "milk", "quantity_grams": 500.0, "canonical_name": None}]
+        assert resp.json()["ticked"] == []
+
+    async def test_when_it_becomes_a_staple(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        await _plan(db_session, test_user, [[_meal(("flour", 500))]])
+        await _tick(client, ("flour", 500, True))
+        assert (await client.put("/api/staples", json=[{"name": "Flour"}])).status_code == 200
+        assert await _read(client) == ({}, [])
+        assert (await client.put("/api/staples", json=[])).status_code == 200
+        assert await _read(client) == ({"flour": 500}, [])
+
+    async def test_for_the_share_a_cooked_meal_used(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        # 300 g ticked for A (200) and B (100). A is cooked with 200 of it, then
+        # B is edited to need 300: 200 g are missing, whatever the tick said.
+        a, b = await _plan(db_session, test_user, [[_meal(("chicken", 200)), _meal(("chicken", 100))]])
+        await _tick(client, ("chicken", 300, True))
+        await _cook(db_session, a)
+        assert await _read(client) == ({"chicken": 100}, ["chicken"])
+        b.meal_json = _meal(("chicken", 300)).model_dump_json()
+        await db_session.flush()
+        assert await _read(client) == ({"chicken": 300}, [])
+
+    async def test_not_for_a_meal_that_brought_its_own_food(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        # A took its chicken at confirm, so the basket was all B's: cooking A
+        # keeps B's tick, and a new plan bringing its own chicken does too.
+        a, _ = await _plan(
+            db_session,
+            test_user,
+            [[_meal(("chicken", 200)), _meal(("chicken", 100))]],
+            held={(1, 1): [("chicken", 200, None)]},
+        )
+        assert await _tick(client, ("chicken", 100, True)) == ({"chicken": 100}, ["chicken"])
+        await _cook(db_session, a)
+        assert await _read(client) == ({"chicken": 100}, ["chicken"])
+        await _plan(
+            db_session,
+            test_user,
+            [[_meal(("chicken", 150))]],
+            start=TODAY + timedelta(days=1),
+            held={(1, 1): [("chicken", 150, None)]},
+        )
+        assert await _read(client) == ({"chicken": 100}, ["chicken"])
+
+    async def test_never_covering_more_than_its_line(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        # A client claiming any amount gets the line's: once the fridge's 50 g
+        # are gone, 200 g are missing and the 150 g basket does not cover it.
+        await _plan(db_session, test_user, [[_meal(("chicken", 200))]])
+        await _fridge(db_session, test_user, "chicken", 50)
+        assert (await _tick(client, ("chicken", 1e300, True)))[1] == ["chicken"]
+        assert (await _stored(db_session, test_user))["chicken"]["missing_grams"] == 150.0
+        for item in (await db_session.execute(select(StockItem))).scalars():
+            await db_session.delete(item)
+        await db_session.flush()
+        assert await _read(client) == ({"chicken": 200}, [])
+
+
+class TestASaveSaysWhatItChanged:
+    async def test_so_undo_leaves_a_partners_ticks(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        # The partner ticked leek after this phone last read the list; its
+        # "Bought everything" sends leek too, but only chicken and rice were
+        # this save's to undo.
+        await _plan(db_session, test_user, [[_meal(("chicken", 200), ("rice", 100), ("leek", 50))]])
+        await _tick(client, ("leek", 50, True))
+        lines = [{"name": n, "quantity_grams": g, "ticked": True} for n, g in (("chicken", 200), ("rice", 100), ("leek", 50))]
+        resp = await client.put("/api/shopping/ticks", json={"lines": lines})
+        assert resp.json()["changed"] == ["chicken", "rice"]
+        undo = [{**line, "ticked": False} for line in lines[:2]]
+        resp = await client.put("/api/shopping/ticks", json={"lines": undo})
+        assert resp.json()["changed"] == ["chicken", "rice"]
+        assert resp.json()["ticked"] == ["leek"]
 
 
 class TestTheUsersDay:

@@ -9,10 +9,15 @@ adds to it at once.
 
 Confirm already took each meal's fridge food out of the fridge
 (``MealEntry.consumed_snapshot_json``). So what a meal holds counts as there for
-it, next to the fridge as it is now, and food one plan holds is never counted
-for another. The rest are ``compute_shopping_list_from_plan``'s rules: grams,
-a leftover needs nothing of its own, pantry staples stay off, spices as the
-plan was made, and a stock-only plan buys nothing.
+it, next to the fridge as it is now, under the fridge's date rule, and food one
+plan holds is never counted for another. The rest are
+``compute_shopping_list_from_plan``'s rules: grams, a leftover needs nothing of
+its own, pantry staples stay off, spices as the plan was made, and a
+stock-only plan buys nothing.
+
+A tick says what went into the basket for which meals. It covers its line only
+while nothing has outgrown it (``live_ticks``), and it ends when food reaching
+the kitchen takes its line off the list (``prune_ticks``).
 """
 import logging
 from dataclasses import dataclass
@@ -25,6 +30,7 @@ from sqlmodel import col, select
 
 from app.models.db_models import Household, MealEntry, MealPlan
 from app.models.plan_models import (
+    ConsumedBatch,
     PlannedMeal,
     SharedShoppingList,
     SharedTickLine,
@@ -35,7 +41,6 @@ from app.models.plan_models import (
 from app.services.fridge_service import get_fridge_items, plannable_stock
 from app.services.kitchen import HouseholdId
 from app.services.pantry_service import load_staple_keys
-from app.services.plan_service import batches_from_entry
 from app.utils import compute_shopping_list_from_plan, shopping_item_key
 
 logger = logging.getLogger(__name__)
@@ -56,23 +61,28 @@ class _PlanOptions(BaseModel):
 class StoredTick(BaseModel):
     """A tick as ``household.shopping_ticks`` keeps it, under the line's key."""
 
-    # The line's amount when it was ticked, as the ticker's list showed it.
+    # What went into the basket: the line's amount when it was ticked, as the
+    # ticker's list showed it, never more than the line itself.
     missing_grams: float
-    # The meals (MealEntry ids) that needed the line then. A meal needing it
-    # now that is not among them was not covered by what went in the basket:
-    # a plan confirmed since (its meals are new rows), or a meal edited since
-    # to need it.
-    meals: list[int]
+    # The meals (MealEntry ids) that needed the line then, each with how much
+    # of it the meal lacked (its need less what it took at confirm). A meal
+    # needing the line now that is not among them was not covered: a plan
+    # confirmed since (its meals are new rows), or a meal edited since to need
+    # it. A meal among them that no longer needs it (cooked, edited, past) is
+    # taken to have used its share of the basket.
+    meals: dict[int, float]
 
 
 _TICKS = TypeAdapter(dict[str, StoredTick])
+_BATCHES = TypeAdapter(list[ConsumedBatch])
 
 
 @dataclass(frozen=True)
 class SharedList:
     items: list[ShoppingListItem]
-    # Per line key: the meals that need it (StoredTick.meals).
-    meals: dict[str, set[int]]
+    # Per line key: the meals that need it and how much each lacks
+    # (StoredTick.meals).
+    meals: dict[str, dict[int, float]]
 
 
 def _options(plan_id: int, request_json: str) -> _PlanOptions:
@@ -84,10 +94,26 @@ def _options(plan_id: int, request_json: str) -> _PlanOptions:
         return _PlanOptions()
 
 
+def _held(entry: MealEntry, today: date) -> list[ConsumedBatch]:
+    """The food a meal took at confirm that still counts: in date, as the
+    fridge's own (plannable_stock). Nothing when the record is missing or
+    unreadable: plan_service.batches_from_entry rebuilds the whole recipe then,
+    which here would hide the meal's own needs and cover other plans with food
+    nobody may have."""
+    if entry.leftover_of_day_index is not None or not entry.consumed_snapshot_json:
+        return []
+    try:
+        batches = _BATCHES.validate_json(entry.consumed_snapshot_json)
+    except ValidationError:
+        logger.exception("Meal entry %s has an unreadable consumed snapshot; it holds nothing", entry.id)
+        return []
+    return [b for b in batches if b.expiration_date is None or b.expiration_date >= today]
+
+
 async def shared_shopping_list(
     session: AsyncSession, household_id: HouseholdId, today: date
 ) -> SharedList:
-    """The list as it stands, lines in no promised order. Reads only."""
+    """The list as it stands. Reads only."""
     rows = (
         await session.execute(
             select(MealEntry, col(MealPlan.request_json))
@@ -115,7 +141,7 @@ async def shared_shopping_list(
     options: dict[int, _PlanOptions] = {}
     meals: list[PlannedMeal] = []
     held: list[StockItemDTO] = []
-    needed_by: dict[str, set[int]] = {}
+    lacking: dict[str, dict[int, float]] = {}
     for entry, request_json in rows:
         assert entry.id is not None  # a loaded row has one
         plan = options.get(entry.meal_plan_id)
@@ -135,14 +161,26 @@ async def shared_shopping_list(
                 update={"ingredients": [i for i in meal.ingredients if not i.is_spice]}
             )
         meals.append(meal)
-        # Empty for a leftover: its food is its source meal's.
+        batches = _held(entry, today)
         held.extend(
-            StockItemDTO(name=batch.name, quantity_grams=batch.quantity_grams)
-            for batch in batches_from_entry(entry)
+            StockItemDTO(name=b.name, quantity_grams=b.quantity_grams, expiration_date=b.expiration_date)
+            for b in batches
         )
-        if not meal.is_leftover:
-            for ingredient in meal.ingredients:
-                needed_by.setdefault(shopping_item_key(ingredient.name), set()).add(entry.id)
+        if meal.is_leftover:
+            continue
+        need: dict[str, float] = {}
+        for ingredient in meal.ingredients:
+            key = shopping_item_key(ingredient.name)
+            need[key] = need.get(key, 0.0) + ingredient.quantity_grams
+        for b in batches:
+            key = shopping_item_key(b.name)
+            if key in need:
+                need[key] -= b.quantity_grams
+        for key, grams in need.items():
+            # A meal that took all it needs at confirm adds nothing to the
+            # line, so it does not end a tick on it either.
+            if grams > _EPSILON:
+                lacking.setdefault(key, {})[entry.id] = grams
 
     fridge, _left_out = plannable_stock(await get_fridge_items(session, household_id), today)
     items = compute_shopping_list_from_plan(
@@ -150,7 +188,7 @@ async def shared_shopping_list(
         fridge + held,
         staples=await load_staple_keys(session, household_id),
     )
-    return SharedList(items=items, meals=needed_by)
+    return SharedList(items=items, meals=lacking)
 
 
 async def stored_ticks(session: AsyncSession, household_id: HouseholdId) -> dict[str, StoredTick]:
@@ -168,24 +206,27 @@ async def stored_ticks(session: AsyncSession, household_id: HouseholdId) -> dict
         return {}
 
 
+def _covers(item: ShoppingListItem, tick: StoredTick, needed_by: dict[int, float]) -> bool:
+    if not needed_by or not needed_by.keys() <= tick.meals.keys():
+        return False
+    # The meals gone from the line used their share of the basket.
+    used = sum(grams for meal, grams in tick.meals.items() if meal not in needed_by)
+    return item.quantity_grams <= tick.missing_grams - used + _EPSILON
+
+
 def live_ticks(shared: SharedList, ticks: dict[str, StoredTick]) -> dict[str, StoredTick]:
-    """The ticks that still cover their line: it is on the list, needs no more
-    than the tick saw, and only meals that needed it then need it now. So a new
-    plan needing a ticked line shows it unticked, even when the line left the
-    list in between (cooked, or the fridge had it) and came back smaller."""
+    """The ticks that still cover their line: it is on the list, only meals
+    that needed it then need it now, and it needs no more than the basket
+    holds for the meals still to cook. So a new plan needing a ticked line
+    shows it unticked, and so does a meal cooked with the basket's food when
+    another then needs more."""
     live: dict[str, StoredTick] = {}
     for item in shared.items:
         key = shopping_item_key(item.name)
         tick = ticks.get(key)
         # Every line has a meal; one without would be a bug, so its tick is
         # not trusted.
-        needed_by = shared.meals.get(key)
-        if (
-            tick is not None
-            and needed_by
-            and item.quantity_grams <= tick.missing_grams + _EPSILON
-            and needed_by <= set(tick.meals)
-        ):
+        if tick is not None and _covers(item, tick, shared.meals.get(key, {})):
             live[key] = tick
     return live
 
@@ -195,16 +236,18 @@ def apply_lines(
 ) -> dict[str, StoredTick]:
     """``ticks`` (the live ones) with ``lines`` applied, in order. A tick on a
     line the list no longer holds (a partner cooked its meal meanwhile) is
-    skipped: nothing is left to buy, and the answer shows the list as it is."""
-    on_list = {shopping_item_key(i.name) for i in shared.items}
+    skipped: nothing is left to buy, and the answer shows the list as it is.
+    A tick never covers more than the line needs now, whatever amount the
+    client sent."""
+    amounts = {shopping_item_key(i.name): i.quantity_grams for i in shared.items}
     out = dict(ticks)
     for line in lines:
         key = shopping_item_key(line.name)
         if not line.ticked:
             out.pop(key, None)
-        elif key in on_list and key in shared.meals:
+        elif key in amounts and shared.meals.get(key):
             out[key] = StoredTick(
-                missing_grams=line.quantity_grams, meals=sorted(shared.meals[key])
+                missing_grams=min(line.quantity_grams, amounts[key]), meals=shared.meals[key]
             )
     return out
 
@@ -223,5 +266,20 @@ async def save_ticks(
     await session.execute(
         update(Household)
         .where(col(Household.id) == household_id)
-        .values(shopping_ticks={key: tick.model_dump() for key, tick in ticks.items()})
+        .values(shopping_ticks={key: tick.model_dump(mode="json") for key, tick in ticks.items()})
     )
+
+
+async def prune_ticks(session: AsyncSession, household_id: HouseholdId, today: date) -> None:
+    """Keep only the ticks that still cover their line. The fridge's and the
+    staples' writers call it after writing, under their lock_kitchen: food
+    reaching the kitchen (a scan, a manual add, a new staple) takes its line
+    off the list, and the basket the tick stood for is then in the fridge. Kept,
+    the tick would cover the line again when it came back (the food eaten, or
+    past its date) and hide food nobody has. Staged, like save_ticks."""
+    ticks = await stored_ticks(session, household_id)
+    if not ticks:
+        return
+    live = live_ticks(await shared_shopping_list(session, household_id, today), ticks)
+    if live != ticks:
+        await save_ticks(session, household_id, live)

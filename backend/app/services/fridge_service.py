@@ -8,7 +8,7 @@ functions; tests import the pure helpers directly.
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from itertools import chain
 from typing import Final, Literal, cast
 
@@ -397,6 +397,17 @@ async def stock_for_generation(
     return plannable_stock(items, date.today())
 
 
+async def _prune_shopping_ticks(session: AsyncSession, household_id: HouseholdId) -> None:
+    """After a fridge or staples write: the shopping ticks its food made moot
+    go (app.services.shopping.prune_ticks). Imported here, not at the top:
+    that module reads the fridge through this one. The server's UTC day, as
+    no user's is at hand; near midnight that can untick a line early, which
+    never hides one."""
+    from app.services.shopping import prune_ticks
+
+    await prune_ticks(session, household_id, datetime.now(UTC).date())
+
+
 async def replace_fridge_items(
     session: AsyncSession,
     household_id: HouseholdId,
@@ -539,6 +550,7 @@ async def replace_fridge_items(
             )
         )
 
+    await _prune_shopping_ticks(session, household_id)
     if commit:
         await session.commit()
     return Saved(

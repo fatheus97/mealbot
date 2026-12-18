@@ -8,7 +8,7 @@ from app.core.rate_limit import limiter, user_id_key_func
 from app.core.user_today import users_today
 from app.db import get_session
 from app.models.db_models import User
-from app.models.plan_models import SharedShoppingList, SharedTickRequest
+from app.models.plan_models import SharedShoppingList, SharedTickRequest, SharedTickResult
 from app.services.fridge_service import lock_kitchen
 from app.services.kitchen import Kitchen
 from app.services.shopping import (
@@ -19,6 +19,7 @@ from app.services.shopping import (
     shared_shopping_list,
     stored_ticks,
 )
+from app.utils import shopping_item_key
 
 router = APIRouter(prefix="/shopping", tags=["shopping"])
 
@@ -46,7 +47,7 @@ async def get_shopping_list(
 
 
 # PUT /api/shopping/ticks
-@router.put("/ticks", response_model=SharedShoppingList)
+@router.put("/ticks", response_model=SharedTickResult)
 @limiter.limit("120/minute", key_func=user_id_key_func)
 async def tick_shopping_list(
     request: Request,
@@ -54,7 +55,7 @@ async def tick_shopping_list(
     today: date | None = _TODAY,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
-) -> SharedShoppingList:
+) -> SharedTickResult:
     """Tick or untick lines, the state wanted for each, so a retry or two people
     ticking one line cannot flip it. Writes back only the ticks that still
     cover their line, so the stored ones never outgrow the list. The limit
@@ -64,11 +65,17 @@ async def tick_shopping_list(
     # ticks they read, and one tick would vanish (see lock_kitchen).
     await lock_kitchen(session, kitchen)
     shared = await shared_shopping_list(session, kitchen.household_id, users_today(today))
-    ticks = apply_lines(
-        shared,
-        live_ticks(shared, await stored_ticks(session, kitchen.household_id)),
-        body.lines,
-    )
+    before = live_ticks(shared, await stored_ticks(session, kitchen.household_id))
+    ticks = live_ticks(shared, apply_lines(shared, before, body.lines))
     await save_ticks(session, kitchen.household_id, ticks)
     await session.commit()
-    return shared_response(shared, live_ticks(shared, ticks))
+    response = shared_response(shared, ticks)
+    return SharedTickResult(
+        items=response.items,
+        ticked=response.ticked,
+        changed=[
+            i.name
+            for i in shared.items
+            if (shopping_item_key(i.name) in before) != (shopping_item_key(i.name) in ticks)
+        ],
+    )

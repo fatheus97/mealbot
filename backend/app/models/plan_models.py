@@ -737,6 +737,13 @@ class SharedShoppingList(ShoppingTicks):
     items: list[ShoppingListItem]
 
 
+class SharedTickResult(SharedShoppingList):
+    """The list after a tick save, and the lines this save ticked or unticked
+    (`items` names), so "Nakoupeno vše" undoes only its own ticks and never
+    a partner's made meanwhile."""
+    changed: list[str]
+
+
 class SharedTickLine(BaseModel):
     """One line of the shared list to tick or untick: the state wanted, never a
     toggle, as ShoppingTickRequest. `quantity_grams` is the amount the reader's
