@@ -27,6 +27,7 @@ export function RightPanel({
   inert,
   fridgeSlot,
   shoppingSlot,
+  shoppingCount = null,
 }: {
   tab: PanelTab;
   onTab: (tab: PanelTab) => void;
@@ -38,6 +39,9 @@ export function RightPanel({
   inert: boolean;
   fridgeSlot: (node: HTMLDivElement | null) => void;
   shoppingSlot: (node: HTMLDivElement | null) => void;
+  /** The open draft's line count ("Nákup · 13", board D-Draft): the tab
+   *  changes with the list under it. Null while the household's list shows. */
+  shoppingCount?: number | null;
 }) {
   const { t } = useI18n();
   return (
@@ -51,7 +55,9 @@ export function RightPanel({
             onClick={() => onTab(item.tab)}
             className={styles.tab}
           >
-            {t(item.label)}
+            {item.tab === "shopping" && shoppingCount !== null
+              ? t("nav.shoppingCount", { count: shoppingCount })
+              : t(item.label)}
           </button>
         ))}
       </div>

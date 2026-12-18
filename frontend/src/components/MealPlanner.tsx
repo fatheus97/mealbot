@@ -7,7 +7,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile, useIsWide } from "../hooks/useIsMobile";
 import { useUseUpChips } from "../hooks/useUseUpChips";
 import { useTodayISO } from "../hooks/useTodayISO";
-import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUserProfile, usePlanNutrition, FINISH_PLAN_KEY } from "../hooks/useServerState";
+import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUserProfile, usePlanNutrition, useDraftShopping, FINISH_PLAN_KEY } from "../hooks/useServerState";
 import { MealCard } from "./MealCard";
 import { PlanDay } from "./PlanDay";
 import { PlanDraft } from "./PlanDraft";
@@ -27,7 +27,7 @@ import { useEaterChoice } from "../hooks/useEaterChoice";
 import type { PlanSpot } from "../hooks/useOpenPlan";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { InfoHint } from "./InfoHint";
-import { SharedShoppingList, ShoppingList } from "./ShoppingList";
+import { DraftShoppingList, SharedShoppingList } from "./ShoppingList";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import { type MealType } from "../constants/mealTypes";
 import type { MealPlanRequest, MealPlanResponse, MealPlanSummary, FrozenMeal, PlannedMeal } from "../types";
@@ -78,6 +78,10 @@ interface MealPlannerProps {
   /** Told the confirmed plan this planner holds (null: none, or a draft), so
    *  the desktop sidebar can mark it among the plans. */
   onShownPlan?: (planId: number | null) => void;
+  /** Told how many lines the open draft's list has (null: no draft open, or
+   *  not loaded), for the panel's tab ("Nákup · 13", board D-Draft). Asked
+   *  only while there is a panel. */
+  onDraftShopping?: (lines: number | null) => void;
   /** The meal an open landed on (a calendar chip): Today and the draft
    *  review turn to its day. Ignored for any other plan. */
   spot?: PlanSpot | null;
@@ -89,14 +93,15 @@ interface MealPlannerProps {
    * between them; two instances would also fight over the persisted form store.
    */
   show?: "all" | "plan" | "shopping";
-  /** What "plan" and "shopping" show when there is nothing to show. */
+  /** What Today ("plan") shows with no plan open. Shopping always has a
+   *  list, the draft's or the household's, each with its own empty line. */
   empty?: ReactNode;
-  /** The right panel's slot on a wide computer, and what it shows with no
-   *  list: the shopping list lives there instead of under the plan. */
-  panel?: { node: HTMLElement; empty: ReactNode } | null;
+  /** The right panel's slot on a wide computer: the shopping list lives
+   *  there instead of on a screen of its own. */
+  panel?: HTMLElement | null;
 }
 
-export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPlan, spot = null, show = "all", empty, panel = null }: MealPlannerProps) {
+export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPlan, onDraftShopping, spot = null, show = "all", empty, panel = null }: MealPlannerProps) {
   const { userId, healthConsent } = useAuth();
   // Shared households: who this plan is for (EaterPicker).
   const eaterChoice = useEaterChoice();
@@ -221,6 +226,12 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   useEffect(() => {
     onShownPlan?.(planId);
   }, [onShownPlan, planId]);
+  const draftId = currentPlan && !isConfirmed ? planId : null;
+  // The same query as the list's own: one request between them.
+  const draftLines = useDraftShopping(panel ? draftId : null, today).data?.length ?? null;
+  useEffect(() => {
+    onDraftShopping?.(panel ? draftLines : null);
+  }, [onDraftShopping, panel, draftLines]);
   const { data: mealEntries } = useMealEntries(isConfirmed ? planId : null);
   // Opt-in (Settings): while off, the query never runs and nothing renders.
   // Read from the profile query, not an AuthContext mirror, so a Settings save
@@ -696,22 +707,16 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   }
 
   const showForm = show === "all";
-  // While a draft is open, Shopping and the panel show its own list, frozen
-  // at generation (B9 reworks that); otherwise the household's one list for
-  // every confirmed plan (Q86), which has an empty line of its own.
-  const draftOpen = !!currentPlan && !isConfirmed;
-  const shoppingList = !draftOpen ? (
+  // While a draft is open, Shopping and the panel show its own list (B9): what
+  // confirming it would add. Otherwise the household's one list for every
+  // confirmed plan (Q86). Each has an empty line of its own.
+  const shoppingList = draftId !== null ? (
+    // A draft's dates are the form's until Confirm saves them, as in PlanDraft.
+    <DraftShoppingList planId={draftId} startDate={startDate || null} />
+  ) : (
     <SharedShoppingList />
-  ) : currentPlan.shopping_list.length > 0 ? (
-    <ShoppingList
-      planId={currentPlan.plan_id}
-      items={currentPlan.shopping_list}
-      // A draft's dates are the form's until Confirm saves them,
-      // as in PlanDraft.
-      startDate={startDate || null}
-    />
-  ) : null;
-  const nothingToShow = show === "plan" ? !currentPlan : show === "shopping" && !shoppingList;
+  );
+  const nothingToShow = show === "plan" && !currentPlan;
 
   const planForm = (
     <>
@@ -1005,12 +1010,11 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
         <div
           ref={planContainerRef}
           // A new plan waits while the wait's bar fills up (useWaitScreen).
-          // On New it is the result, in the form's place.
-          // On Shopping the block holds only a draft's list.
-          hidden={nothingToShow || wait.done || (showForm && !showResult) || (show === "shopping" && !draftOpen)}
+          // On New it is the result, in the form's place. Shopping shows
+          // only a list (below).
+          hidden={nothingToShow || wait.done || (showForm && !showResult) || show === "shopping"}
           style={{ marginTop: showForm ? 14 : 0 }}
         >
-          <div hidden={show === "shopping"}>
           {showForm && (
             <button type="button" onClick={backToForm} className={`${ui.secondary} ${newForm.back}`}>
               <span aria-hidden="true">‹ </span>{t("planner.newPlan")}
@@ -1058,19 +1062,16 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
               spot={spot}
               renderMeal={renderMeal}
               dayExtra={dayExtra}
+              // The panel shows its list beside it on a wide computer.
+              onShopping={panel ? undefined : () => navigate("shopping")}
             />
           )}
-          </div>
-          {/* Shopping has its own screen now (or the right panel); Today
-              shows the day only. A draft's list sits under it, the
-              household's has no plan to sit under (below). */}
-          {show !== "plan" && !panel && draftOpen && shoppingList}
           {/* Last in the plan block: it appears when the figures arrive, and
-              anywhere above the cards or the shopping list it would shift
-              controls the user may be reaching for. A Cook Now plan needs no
-              line (it never shows figures anywhere). */}
-          {show !== "shopping" && nutritionDays && nutrition && <NutritionSources days={nutritionDays} source={nutrition.source} />}
-          {show !== "shopping" && showNutrition && nutrition && !nutrition.available &&
+              anywhere above the cards it would shift controls the user may be
+              reaching for. A Cook Now plan needs no line (it never shows
+              figures anywhere). */}
+          {nutritionDays && nutrition && <NutritionSources days={nutritionDays} source={nutrition.source} />}
+          {showNutrition && nutrition && !nutrition.available &&
             (nutrition.unavailable_reason === "infant" || nutrition.unavailable_reason === "health_data_removed") && (
             <p style={{ fontSize: "0.85em", color: T.fgMuted, margin: "1rem 0 0 0" }}>
               <span style={hintedLabelRow}>
@@ -1088,10 +1089,12 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
       )}
       </>)}
 
-      {show === "shopping" && !panel && !draftOpen && shoppingList}
+      {/* Shopping has a screen of its own, or the right panel, never a place
+          under the plan: the draft's review has a Shopping button for it. */}
+      {show === "shopping" && !panel && shoppingList}
       {/* Outside the plan block: the panel shows the list on every screen,
           New's Cook now form included, where that block is not rendered. */}
-      {panel && createPortal(shoppingList ?? panel.empty, panel.node)}
+      {panel && createPortal(shoppingList, panel)}
 
       {/* Today's: it goes with Today and comes back with it. */}
       {finishOpen && planId != null && show === "plan" && (

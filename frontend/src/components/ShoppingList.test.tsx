@@ -3,7 +3,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { SharedShoppingList, ShoppingList } from './ShoppingList';
+import { DraftShoppingList, SharedShoppingList } from './ShoppingList';
 import { authFetch, lookupKeepTime, mergeFridgeItems } from '../api';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
@@ -26,46 +26,32 @@ const moduleRule = (selector: string) => {
   return at < 0 ? '' : sheet.slice(at, sheet.indexOf('}', at));
 };
 
-const items = [
-  { name: 'Eggs', quantity_grams: 200 },
-  { name: 'Milk', quantity_grams: 500 },
-  { name: 'Leeks', quantity_grams: 300 },
-];
-
 const PLAN = 7;
-const TICKS = `/plan/${PLAN}/shopping-ticks`;
 const reply = (status: number, body: unknown) =>
   ({ ok: status < 400, status, json: () => Promise.resolve(body) }) as Response;
 
-/** The ticks endpoint as the server keeps them: a PUT sets one line, a GET
- *  reads them all. Once `offline` is set every call fails as a dead network
- *  does, reads too, so nothing but the rollback can untick a box; `hold`
- *  keeps each PUT open until its release is called. */
-function server(ticked: string[] = [], opts: { hold?: boolean } = {}) {
-  const saved = { ticked: [...ticked] };
-  const puts: { name: string; ticked: boolean }[] = [];
-  const releases: (() => void)[] = [];
-  const net = { offline: false };
-  vi.mocked(authFetch).mockImplementation(async (url: string, init?: RequestInit) => {
-    if (url !== TICKS) return reply(404, null);
-    if (init?.method !== 'PUT') {
-      if (net.offline) throw new TypeError('Failed to fetch');
-      return reply(200, { ticked: [...saved.ticked] });
-    }
-    const body = JSON.parse(String(init.body)) as { name: string; ticked: boolean };
-    puts.push(body);
-    if (opts.hold) await new Promise<void>((r) => releases.push(r));
-    if (net.offline) throw new TypeError('Failed to fetch');
-    const rest = saved.ticked.filter((n) => n !== body.name);
-    saved.ticked = body.ticked ? [...rest, body.name] : rest;
-    return reply(200, { ticked: saved.ticked });
+/** GET /plan/{id}/shopping as the server answers it: what confirming the
+ *  draft would add. `fail` answers 500 until cleared; `asked` records each
+ *  request's path and its `today`. */
+function draftServer(list: { name: string; quantity_grams: number; canonical_name?: string }[] = [
+  { name: 'Eggs', quantity_grams: 200 },
+  { name: 'Milk', quantity_grams: 500 },
+  { name: 'Leeks', quantity_grams: 300 },
+]) {
+  const net = { fail: false };
+  const asked: { path: string; today: string | null }[] = [];
+  vi.mocked(authFetch).mockImplementation(async (full: string) => {
+    const [path, query = ''] = full.split('?');
+    asked.push({ path, today: new URLSearchParams(query).get('today') });
+    if (path !== `/plan/${PLAN}/shopping`) return reply(404, null);
+    return net.fail ? reply(500, { detail: 'down' }) : reply(200, list);
   });
-  return { saved, puts, releases, net };
+  return { net, asked };
 }
 
-function show(props: Partial<Parameters<typeof ShoppingList>[0]> = {}) {
+function show(props: Partial<Parameters<typeof DraftShoppingList>[0]> = {}) {
   const user = userEvent.setup();
-  const view = renderWithProviders(<ShoppingList planId={PLAN} items={items} startDate="2026-12-03" {...props} />);
+  const view = renderWithProviders(<DraftShoppingList planId={PLAN} startDate="2026-12-03" {...props} />);
   return { ...view, user };
 }
 
@@ -81,110 +67,86 @@ afterEach(() => {
   vi.mocked(mergeFridgeItems).mockReset();
 });
 
-describe('ShoppingList', () => {
-  it('heads the list with its plan, its title and how much is in the basket', async () => {
-    server(['Eggs', 'Leeks']);
+describe('DraftShoppingList', () => {
+  it("asks the draft's own list for the user's own day", async () => {
+    const { asked } = draftServer();
     show();
-    expect(screen.getByText('Plan from Dec 3, 2026')).toHaveClass(ui.eyebrow);
+    expect(await screen.findByText('Leeks')).toBeInTheDocument();
+    // Never the household's list, never the list stored at generation.
+    expect(asked.filter((a) => a.path !== '/config')).toEqual([{ path: `/plan/${PLAN}/shopping`, today: todayISO() }]);
+  });
+
+  it('heads the list with the draft it is for, in the green of a draft', async () => {
+    draftServer();
+    show();
+    const eyebrow = screen.getByText('For the draft from Dec 3, 2026');
+    expect(eyebrow.closest('p')).toHaveClass(ui.eyebrow);
+    expect(eyebrow).toHaveClass(styles.draft);
+    expect(moduleRule('.draft')).toMatch(/color: var\(--primary-text\);/);
     expect(screen.getByRole('heading', { name: 'Shopping' })).toBeInTheDocument();
-    expect(await screen.findByText('2 of 3 in the basket')).toBeInTheDocument();
+    await screen.findByText('Leeks');
   });
 
-  it('leaves the plan line out for a plan with no date yet', async () => {
-    server();
+  it('names an undated draft without a date', async () => {
+    draftServer();
     show({ startDate: null });
-    expect(screen.queryByText(/Plan from/)).not.toBeInTheDocument();
-    expect(await screen.findByText('0 of 3 in the basket')).toBeInTheDocument();
+    expect(screen.getByText('For this draft')).toBeInTheDocument();
+    expect(screen.queryByText(/from/)).not.toBeInTheDocument();
+    await screen.findByText('Leeks');
   });
 
-  it('names each box by its row and ticks it from anywhere on the row', async () => {
-    const { puts } = server(['Milk']);
-    const { user } = show();
-    const milk = screen.getByRole('checkbox', { name: 'Milk 500g' });
-    await waitFor(() => expect(milk).toBeChecked());
-    expect(screen.getByRole('checkbox', { name: 'Eggs 200g' })).not.toBeChecked();
-    await user.click(screen.getByText('Leeks'));
-    expect(screen.getByRole('checkbox', { name: 'Leeks 300g' })).toBeChecked();
-    expect(screen.getByText('2 of 3 in the basket')).toBeInTheDocument();
-    // The state wanted, never "toggle": a retry cannot flip it back.
-    expect(puts).toEqual([{ name: 'Leeks', ticked: true }]);
-  });
-
-  it('unticks by saying so, not by toggling', async () => {
-    const { puts, saved } = server(['Eggs']);
-    const { user } = show();
-    const eggs = screen.getByRole('checkbox', { name: 'Eggs 200g' });
-    await waitFor(() => expect(eggs).toBeChecked());
-    await user.click(eggs);
-    expect(eggs).not.toBeChecked();
-    await waitFor(() => expect(saved.ticked).toEqual([]));
-    expect(puts).toEqual([{ name: 'Eggs', ticked: false }]);
-  });
-
-  it('keeps a tick on the server, so it is there after a remount', async () => {
-    const { saved } = server();
-    const first = show();
-    await screen.findByText('0 of 3 in the basket');
-    await first.user.click(screen.getByRole('checkbox', { name: 'Eggs 200g' }));
-    await waitFor(() => expect(saved.ticked).toEqual(['Eggs']));
-    first.unmount();
-
-    // A new query client: nothing cached, so the tick can only come from the
-    // server, as after a reload or on another phone.
+  it('lists the lines with nothing to tick, and no basket count', async () => {
+    draftServer();
     show();
-    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Eggs 200g' })).toBeChecked());
-    expect(screen.getByText('1 of 3 in the basket')).toBeInTheDocument();
+    expect(await screen.findByText('Milk')).toBeInTheDocument();
+    expect(screen.getByText('500g')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByText(/in the basket/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Bought everything' })).not.toBeInTheDocument();
+    // Only a row with a box reads as clickable.
+    expect(moduleRule('.row')).not.toMatch(/cursor/);
+    expect(moduleRule('label.row')).toMatch(/cursor: pointer;/);
   });
 
-  it('ticks at once, then puts the box back and says so when the save fails', async () => {
-    const { releases, net } = server([], { hold: true });
+  it('explains what the list is and why nothing ticks, in its hint', async () => {
+    draftServer();
     const { user } = show();
-    await screen.findByText('0 of 3 in the basket');
-    const eggs = screen.getByRole('checkbox', { name: 'Eggs 200g' });
-    // No signal in the aisle: the read-back after the failure fails as well.
-    net.offline = true;
-
-    await user.click(eggs);
-    // Before the server answers.
-    expect(eggs).toBeChecked();
-    expect(screen.getByText('1 of 3 in the basket')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-
-    releases.forEach((release) => release());
-    await waitFor(() => expect(eggs).not.toBeChecked());
-    expect(screen.getByText('0 of 3 in the basket')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't save that tick. Check your connection and try again.");
-    expect(screen.getByRole('alert')).toHaveClass(ui.alert);
+    expect(await screen.findByRole('note')).toHaveTextContent('Your pantry staples are left off.');
+    await user.click(screen.getByRole('button', { name: 'About the shopping list' }));
+    const tip = await screen.findByRole('tooltip');
+    expect(tip).toHaveTextContent(/What confirming this draft would add to the shared shopping list/);
+    expect(tip).toHaveTextContent(/Fridge food your confirmed plans count on stays theirs/);
+    expect(tip).toHaveTextContent(/Nothing can be ticked here, since nothing is bought yet/);
   });
 
-  it('strikes a ticked row through and fills its box in ink', () => {
-    expect(moduleRule('.row:has(:checked) .name')).toMatch(/color: var\(--fg-muted\);\s*text-decoration-line: line-through;/);
-    expect(moduleRule('.box:checked')).toMatch(/background: var\(--fg\);\s*color: var\(--bg\);/);
-    expect(moduleRule('.box:checked::after')).toMatch(/border: solid var\(--bg\);/);
-    expect(moduleRule('.box')).toMatch(/appearance: none;/);
+  it('copies the list it shows', async () => {
+    draftServer();
+    const { user } = show();
+    await user.click(await screen.findByRole('button', { name: 'Copy shopping list' }));
+    expect(await navigator.clipboard.readText()).toBe('Eggs — 200g\nMilk — 500g\nLeeks — 300g');
   });
 
-  it('says what the list leaves out, and no longer that ticks are lost', () => {
-    server();
-    show();
-    expect(screen.queryByText(/aren't saved/)).not.toBeInTheDocument();
-    // Staples are dropped when the list is made (a regenerate remakes it), so
-    // one saved later can be on it.
-    expect(screen.getByRole('note')).toHaveTextContent('Pantry staples saved when this list was made are left off.');
+  it('counts a piece line in pieces when the user asked for pieces', async () => {
+    localStorage.setItem('mealbot_show_pieces', 'true');
+    draftServer([{ name: 'eggs', quantity_grams: 410, canonical_name: 'egg' }]);
+    const { user } = show();
+    expect(await screen.findByText('8 pcs')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Copy shopping list' }));
+    expect(await navigator.clipboard.readText()).toBe('eggs — 8 pcs');
   });
 
-  it('ends with Copy, and Share only where the browser can share', () => {
-    server();
+  it('ends with Copy, and Share only where the browser can share', async () => {
+    draftServer();
     Reflect.deleteProperty(navigator, 'share');
     const { unmount } = show();
-    expect(screen.getByRole('button', { name: 'Copy shopping list' })).toHaveClass(ui.secondary);
+    expect(await screen.findByRole('button', { name: 'Copy shopping list' })).toHaveClass(ui.secondary);
     expect(screen.queryByRole('button', { name: 'Share shopping list' })).not.toBeInTheDocument();
     unmount();
 
     Object.defineProperty(navigator, 'share', { configurable: true, value: vi.fn().mockResolvedValue(undefined) });
     try {
       show();
-      expect(screen.getByRole('button', { name: 'Share shopping list' })).toHaveClass(ui.primary);
+      expect(await screen.findByRole('button', { name: 'Share shopping list' })).toHaveClass(ui.primary);
     } finally {
       Reflect.deleteProperty(navigator, 'share');
     }
@@ -192,43 +154,69 @@ describe('ShoppingList', () => {
     expect(moduleRule('.footer > button')).toMatch(/flex: 1 1 0;/);
   });
 
-  it('keeps clear of a draft above it and wraps its head on large text', () => {
-    // On New it follows the draft's Confirm row; on Shopping that draft is
-    // hidden and the list starts the screen.
-    expect(moduleRule(':not([hidden]) + .screen')).toMatch(/margin-top: 24px;/);
-    expect(moduleRule('.screen')).not.toMatch(/margin/);
-    expect(moduleRule('.head')).toMatch(/flex-wrap: wrap;/);
+  it('says so when the draft needs nothing, with nothing to copy', async () => {
+    draftServer([]);
+    show();
+    expect(await screen.findByText('This draft needs nothing from the shop.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy shopping list' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
   });
 
-  it('sizes rows and boxes up on a phone', () => {
-    server();
+  it('says when the list fails to load and loads it again on request', async () => {
+    const { net } = draftServer();
+    net.fail = true;
+    const { user } = show();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading the shopping list...');
+    expect(await screen.findByRole('alert', {}, { timeout: 5000 })).toHaveTextContent("Couldn't load the shopping list.");
+    net.fail = false;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Leeks')).toBeInTheDocument();
+  });
+
+  it('wraps its head on large text and sizes rows up on a phone', async () => {
+    draftServer();
     setMobileViewport(true);
     const { container } = show();
+    await screen.findByText('Leeks');
     expect(container.querySelector('section')).toHaveClass(styles.phone);
     expect(moduleRule('.phone .row')).toMatch(/min-height: 50px;/);
-    expect(moduleRule('.phone .box')).toMatch(/width: 22px;\s*height: 22px;/);
     expect(moduleRule('.row')).toMatch(/min-height: 44px;/);
-    expect(moduleRule('.box')).toMatch(/width: 20px;\s*height: 20px;/);
+    expect(moduleRule('.head')).toMatch(/flex-wrap: wrap;/);
+    // It starts its screen now: nothing sits above it to keep clear of.
+    expect(sheet).not.toMatch(/\+ \.screen/);
   });
 
-  it('speaks Czech, its failure too', async () => {
+  it('speaks Czech, its hint and its empty line too', async () => {
     useLocaleStore.setState({ locale: 'cs', explicit: true });
-    // The rows are the plan's own words, Czech in a Czech plan.
-    const cz = [{ name: 'Vejce', quantity_grams: 200 }, { name: 'Mléko', quantity_grams: 500 }, { name: 'Pórek', quantity_grams: 300 }];
-    const { net } = server(['Vejce']);
-    const { container, user } = show({ items: cz });
+    // The rows are the plan's own words, Czech in a Czech plan. Testing
+    // Library reads a no-break space as a plain one.
+    draftServer([{ name: 'Vejce', quantity_grams: 200 }, { name: 'Pórek', quantity_grams: 300 }]);
+    const { container, user } = show();
     expect(screen.getByRole('heading', { name: 'Nákup' })).toBeInTheDocument();
-    expect(await screen.findByText('V košíku 1 z 3')).toBeInTheDocument();
-    expect(screen.getByText(/^Jídelníček od /)).toBeInTheDocument();
-    net.offline = true;
-
-    await user.click(screen.getByRole('checkbox', { name: /^Mléko/ }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Odškrtnutí se nepodařilo uložit. Zkontrolujte připojení a zkuste to znovu.',
-    );
-    expect(screen.getByText('V košíku 1 z 3')).toBeInTheDocument();
+    expect(screen.getByText(/^K návrhu od 3\. ?12\. ?2026$/)).toBeInTheDocument();
+    expect(await screen.findByText('Pórek')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'O nákupním seznamu' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/Co by potvrzení tohoto návrhu přidalo/);
     expect(untranslatedEnglishIn(container)).toEqual([]);
   });
+
+  it('speaks Czech when the draft needs nothing', async () => {
+    useLocaleStore.setState({ locale: 'cs', explicit: true });
+    draftServer([]);
+    const { container } = show({ startDate: null });
+    expect(screen.getByText('K tomuto návrhu')).toBeInTheDocument();
+    expect(await screen.findByText('K tomuto návrhu není potřeba nic nakupovat.')).toBeInTheDocument();
+    expect(untranslatedEnglishIn(container)).toEqual([]);
+  });
+});
+
+it('strikes a ticked row of the household list through and fills its box in ink', () => {
+  expect(moduleRule('.row:has(:checked) .name')).toMatch(/color: var\(--fg-muted\);\s*text-decoration-line: line-through;/);
+  expect(moduleRule('.box:checked')).toMatch(/background: var\(--fg\);\s*color: var\(--bg\);/);
+  expect(moduleRule('.box:checked::after')).toMatch(/border: solid var\(--bg\);/);
+  expect(moduleRule('.box')).toMatch(/appearance: none;/);
+  expect(moduleRule('.phone .box')).toMatch(/width: 22px;\s*height: 22px;/);
+  expect(moduleRule('.box')).toMatch(/width: 20px;\s*height: 20px;/);
 });
 
 type Line = { name: string; quantity_grams: number; ticked: boolean };

@@ -25,6 +25,7 @@ from app.core.errors import LocalizedHTTPException
 from app.core.language_whitelist import normalize_language
 from app.core.nutrition_reference import NutritionReference, nutrition_reference, sorted_form
 from app.core.rate_limit import limiter, user_id_key_func
+from app.core.request_context import user_date_var
 from app.core.storage_reference import CookCategory, StorageReference, storage_reference
 from app.core.user_today import users_today
 from app.db import get_session
@@ -127,6 +128,7 @@ from app.services.plan_service import (
     unconfirm_plan_fridge,
 )
 from app.services.recipe_retriever import EmbedProbe, embed_meal_entry, store_embedding
+from app.services.shopping import draft_shopping_list
 from app.services.telemetry import (
     latest_generation_id,
     record_correction,
@@ -469,6 +471,38 @@ async def get_shopping_ticks(
     plan's ticks; a draft's are its creator's, as the draft is."""
     plan = await _load_visible_plan(session, Kitchen.of(current_user), plan_id)
     return _ticked_names(plan.shopping_ticked, _stored_shopping_list(plan))
+
+
+@router.get("/{plan_id}/shopping", response_model=list[ShoppingListItem])
+async def get_draft_shopping_list(
+    plan_id: int,
+    today: date | None = Query(default=None, description="The user's local date, YYYY-MM-DD."),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> list[ShoppingListItem]:
+    """A draft's own shopping list (B9), worked out on every read: what
+    confirming it would add to the household's one list (GET /api/shopping).
+    A draft is its creator's, as in the plan list. A confirmed plan's food is on
+    that list already, so asking for it here is a 409."""
+    kitchen = Kitchen.of(current_user)
+    plan = await _load_visible_plan(session, kitchen, plan_id)
+    if plan.confirmed_at is not None:
+        raise LocalizedHTTPException(409, "plan_shopping_confirmed")
+    try:
+        days = MealPlanResponse.model_validate_json(plan.response_json).days
+    except ValidationError as exc:
+        logger.exception("Failed to parse plan %d for its draft shopping list", plan_id)
+        raise LocalizedHTTPException(500, "plan_data_unreadable") from exc
+    # ponytail: no lock on a read, as GET /api/shopping; a write landing
+    # between its queries skews one answer, and that write refetches the list.
+    return await draft_shopping_list(
+        session,
+        kitchen.household_id,
+        users_today(today or user_date_var.get()),
+        plan_id=plan_id,
+        request_json=plan.request_json,
+        days=days,
+    )
 
 
 @router.put("/{plan_id}/shopping-ticks", response_model=ShoppingTicks)

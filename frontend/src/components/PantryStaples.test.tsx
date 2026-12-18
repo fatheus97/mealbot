@@ -87,8 +87,11 @@ describe('PantryStaples', () => {
 
     await user.click(screen.getByRole('button', { name: 'How staples are matched' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent(
-      /matches exactly .* only on shopping lists made after you save/i,
+      /matches exactly/i,
     );
+    // Every list works staples out on each read now (B9): none is made
+    // at a moment the hint could tie them to.
+    expect(screen.getByRole('tooltip')).not.toHaveTextContent(/made after/);
   });
 
   it('adds a staple and saves the full list at once, with no Save button', async () => {

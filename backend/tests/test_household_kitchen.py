@@ -110,6 +110,7 @@ async def _seed_kitchen(session: AsyncSession, owner: User) -> tuple[int, int]:
 _BODIES: dict[tuple[str, str], dict[str, object] | None] = {
     ("GET", "/api/plan/{plan_id}"): None,
     ("GET", "/api/plan/{plan_id}/nutrition"): None,
+    ("GET", "/api/plan/{plan_id}/shopping"): None,
     ("GET", "/api/plan/{plan_id}/shopping-ticks"): None,
     ("PUT", "/api/plan/{plan_id}/shopping-ticks"): {"name": "x", "ticked": True},
     ("DELETE", "/api/plan/{plan_id}"): None,

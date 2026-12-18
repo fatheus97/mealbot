@@ -6,6 +6,10 @@ import { PlanDraft } from "./PlanDraft";
 import { setMobileViewport } from "../test/media";
 import type { MealPlanResponse, PlannedMeal } from "../types";
 import type { PlanSpot } from "../hooks/useOpenPlan";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import styles from "./PlanDraft.module.css";
+import ui from "../theme/ui.module.css";
 
 const meal = (name: string, meal_type: string, extra: Partial<PlannedMeal> = {}): PlannedMeal => ({
   name, meal_type, ingredients: [], steps: [], ...extra,
@@ -31,6 +35,7 @@ function renderDraft({
   editing = null as string | null,
   confirming = false,
   dayExtra = ((d: number) => <span>total {d}</span>) as (d: number) => ReactNode,
+  onShopping = undefined as (() => void) | undefined,
 } = {}) {
   const props = {
     onToggleLock: vi.fn(),
@@ -47,6 +52,7 @@ function renderDraft({
       editing={editing}
       renderMeal={(d, m) => <p>{plan.days[d].meals[m].name} recipe</p>}
       dayExtra={dayExtra}
+      onShopping={onShopping}
       {...props}
     />,
   );
@@ -120,6 +126,25 @@ describe("PlanDraft on a desktop", () => {
   it("copes with a day that has no meals", () => {
     renderDraft({ plan: { ...PLAN, days: [{ meals: [] }] } });
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Day"]);
+  });
+
+  it("opens its shopping list from a button beside the heading, where it is given one", async () => {
+    const onShopping = vi.fn();
+    renderDraft({ onShopping });
+    const button = screen.getByRole("button", { name: "Shopping" });
+    expect(button).toHaveClass(ui.secondary, styles.shopping);
+    // Beside the heading, in the header row (board P-Result-Draft).
+    expect(button.closest("header")).toContainElement(screen.getByRole("heading", { name: "From Dec 10" }));
+    await userEvent.click(button);
+    expect(onShopping).toHaveBeenCalledTimes(1);
+    const css = readFileSync(resolve(process.cwd(), "src/components/PlanDraft.module.css"), "utf8");
+    const rule = css.slice(css.indexOf(".shopping {"), css.indexOf("}", css.indexOf(".shopping {")));
+    expect(rule).toMatch(/min-height: 44px;/);
+  });
+
+  it("has no shopping button where the panel shows the list beside it", () => {
+    renderDraft();
+    expect(screen.queryByRole("button", { name: "Shopping" })).not.toBeInTheDocument();
   });
 
   it("names an unscheduled draft by its day numbers", () => {
