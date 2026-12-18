@@ -670,6 +670,18 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "shopping.inBasket": "V košíku {done} z {total}",
   "shopping.tickFailed": "Odškrtnutí se nepodařilo uložit. Zkontrolujte připojení a zkuste to znovu.",
   "shopping.pantryLeftOff": "Zásoby spíže uložené při sestavení seznamu v něm nejsou.",
+  "shopping.forAllPlanned": "Ke všem naplánovaným jídlům",
+  "shopping.sharedHint":
+    "Seznam sčítá, co ještě potřebují neuvařená jídla ze všech potvrzených jídelníčků od dneška dál, a odečítá, co na ně máte v lednici, i zásoby spíže. Uvařené jídlo ze seznamu zmizí. Odškrtnutí vidí celá domácnost. Pokud nový jídelníček potřebuje odškrtnuté položky víc, odškrtnutí se zruší.",
+  "shopping.staplesLeftOff": "Zásoby spíže v seznamu nejsou.",
+  "shopping.nothingToBuy": "K naplánovaným jídlům není potřeba nic dokoupit.",
+  "shopping.loading": "Načítám nákupní seznam...",
+  "shopping.loadFailed": "Nákupní seznam se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.",
+  "shopping.retry": "Zkusit znovu",
+  "shopping.boughtAll": "Nakoupeno vše",
+  "shopping.boughtAllDone": "Vše je odškrtnuté.",
+  "shopping.undo": "Vrátit zpět",
+  "shopping.ticksFailed": "Odškrtnutí se nepodařilo uložit. Zkontrolujte připojení a zkuste to znovu.",
   "planner.shoppingListHintLabel": "O nákupním seznamu",
   "planner.shoppingListHint":
     "Seznam se sestaví při vytvoření jídelníčku a nezahrnuje to, co tehdy bylo v lednici a nebylo po datu, ani zásoby spíže. Pozdější úpravy ho nezmění. Odškrtnuté položky se ukládají k jídelníčku, takže je na všech zařízeních uvidí každý, kdo jídelníček může otevřít.",
@@ -699,6 +711,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "meal.editIngredientsHintLabel": "O úpravách surovin",
   "meal.editIngredientsHint":
     "Úpravy zde nezmění nákupní seznam ani to, co už bylo z lednice odečteno. Položky označené jako koření se z lednice nikdy neodečítají.",
+  "meal.editIngredientsHintConfirmed":
+    "Úpravy zde se promítnou do nákupního seznamu, ne však do toho, co už bylo z lednice odečteno. Položky označené jako koření se z lednice nikdy neodečítají.",
   "meal.startCooking": "Začít vařit",
   "meal.startCookingTitle": "Vařit tento recept krok za krokem",
   "meal.leftovers": "Zbytky",
@@ -1271,7 +1285,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "draft.back": "Zpět na návrh",
   "draft.editing": "Upravuje se",
   "draft.openEditing": "Otevřít recept {meal}",
-  "nav.shoppingEmpty": "Nákupní seznam patří k jídelníčku. Otevřete nebo vytvořte jídelníček a uvidíte jeho seznam.",
+  "nav.shoppingEmpty": "K tomuto návrhu není potřeba nic nakupovat.",
 
   // ─── Cookbook ─────────────────────────────────────────────────────────────
   "cookbook.title": "Kuchařka",

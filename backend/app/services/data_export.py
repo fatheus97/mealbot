@@ -17,6 +17,8 @@ from sqlalchemy import or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
+from app.core.request_context import user_date_var
+from app.core.user_today import users_today
 from app.models.db_models import (
     DietaryProfile,
     FeedbackReport,
@@ -39,6 +41,7 @@ from app.models.export_schemas import (
     ExportedMeal,
     ExportedPlan,
     ExportedRefund,
+    ExportedShoppingTick,
     ExportedSignupAttribution,
     ExportedWasteRecord,
     UserDataExport,
@@ -47,6 +50,7 @@ from app.models.feedback_schemas import parse_context
 from app.models.user_schemas import UserRead
 from app.services.health_consent import merged_request_json, plan_health_rows, profile_read
 from app.services.kitchen import Kitchen, household_members
+from app.services.shopping import live_ticks, shared_shopping_list, stored_ticks
 
 logger = logging.getLogger(__name__)
 
@@ -84,8 +88,8 @@ _EXCLUDED = [
 #: Named in the payload when someone else is in the household, so the person
 #: holding the file can tell these sections are not theirs alone.
 _SHARED_KITCHEN = (
-    "You share a household: the plans, meals, fridge and staples here belong to all "
-    "its members, and any of them can change them."
+    "You share a household: the plans, meals, fridge, staples and shopping ticks here "
+    "belong to all its members, and any of them can change them."
 )
 
 
@@ -263,6 +267,20 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
             for f in fridge
         ],
         pantry_staples=[s.name for s in staples],
+        # The live ticks of the list as it stands, not the stored ones: a
+        # stored tick can be left from a line the reader cannot see (a
+        # partner's plan since deleted, a time before they joined).
+        shopping_ticks=[
+            ExportedShoppingTick(name=key, quantity_grams=tick.missing_grams)
+            for key, tick in sorted(
+                live_ticks(
+                    await shared_shopping_list(
+                        session, kitchen.household_id, users_today(user_date_var.get())
+                    ),
+                    await stored_ticks(session, kitchen.household_id),
+                ).items()
+            )
+        ],
         feedback_reports=[
             ExportedFeedback(
                 kind=r.kind,
