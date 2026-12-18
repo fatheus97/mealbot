@@ -902,5 +902,8 @@ describe("PlanCatalog — finishing a plan (B7)", () => {
     expect(finishCalls()).toHaveLength(1);
     const finished = screen.getByRole("region", { name: "Finished" });
     await waitFor(() => expect(within(finished).getByRole("button", { name: /^From Dec 3/ })).toBeInTheDocument());
+    // The card moved as a new element, taking the old ⋯ button with it: the
+    // focus goes to the moved card's ⋯, not to <body>.
+    await waitFor(() => expect(within(finished).getByLabelText(/^Options for From Dec 3/)).toHaveFocus());
   });
 });

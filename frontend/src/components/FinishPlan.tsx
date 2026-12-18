@@ -43,7 +43,16 @@ function Icon({ d }: { d: string }) {
  * the user presses Finish or Skip, and Back finishes nothing. Full screen on a
  * phone, the app's dialog panel on a computer (ModalShell).
  */
-export function FinishPlan({ planId, onClose }: { planId: number; onClose: () => void }) {
+export function FinishPlan({
+  planId,
+  onClose,
+  onFinished,
+}: {
+  planId: number;
+  /** Back, Escape, and after a finish (once onFinished has run). */
+  onClose: () => void;
+  onFinished?: () => void;
+}) {
   const { t, tn, locale } = useI18n();
   const { userId } = useAuth();
   const isMobile = useIsMobile();
@@ -102,7 +111,15 @@ export function FinishPlan({ planId, onClose }: { planId: number; onClose: () =>
           return choice && item.expiration_date ? [{ name: item.name, expiration_date: item.expiration_date, choice }] : [];
         })
       : [];
-    finish.mutate({ planId, pastDate: pastDateAnswers }, { onSuccess: onClose });
+    finish.mutate(
+      { planId, pastDate: pastDateAnswers },
+      {
+        onSuccess: () => {
+          onFinished?.();
+          onClose();
+        },
+      },
+    );
   };
 
   const returns =

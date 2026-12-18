@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import {
@@ -16,6 +16,7 @@ import { useEaterChoice } from "../hooks/useEaterChoice";
 import { Menu } from "./Menu";
 import { useOpenPlan, type OnOpenPlan } from "../hooks/useOpenPlan";
 import { usePlanNames } from "../hooks/usePlanNames";
+import { focusIfLost } from "../hooks/useWait";
 import type { MealPlanSummary } from "../types";
 import { useI18n } from "../i18n";
 import ui from "../theme/ui.module.css";
@@ -85,6 +86,17 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   // The plan whose finish screen is open (FinishPlan).
   const [finishingId, setFinishingId] = useState<number | null>(null);
+  // Finishing moves the card to Finished as a new element, so the ⋯ button
+  // that opened the finish screen is gone with the old one and the focus
+  // falls to <body>: it goes to the moved card's ⋯ instead, once the list
+  // shows it there.
+  const finishedId = useRef<number | null>(null);
+  useEffect(() => {
+    const id = finishedId.current;
+    if (id === null || plans?.find((p) => p.id === id)?.status !== "finished") return;
+    finishedId.current = null;
+    focusIfLost(document.querySelector<HTMLElement>(`[data-plan-id="${id}"] summary`));
+  }, [plans]);
   const [rescheduleError, setRescheduleError] = useState<string | null>(null);
   // Bumped on a failed reschedule to remount the (uncontrolled) date inputs
   // back onto the server value.
@@ -207,7 +219,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
           ? null
           : t("plans.cooked", { cooked: plan.cooked_meals, total: plan.total_meals });
     return (
-      <li key={plan.id} className={inProgress ? `${styles.card} ${styles.current}` : styles.card}>
+      <li key={plan.id} data-plan-id={plan.id} className={inProgress ? `${styles.card} ${styles.current}` : styles.card}>
         {/* Not `disabled` while opening: that would drop the focus to <body>.
             A draft opens into its review: the planner shows any plan that is
             not confirmed yet as the draft. */}
@@ -300,7 +312,15 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
       {group("drafts", plans?.filter((p) => p.status === "draft") ?? [])}
       {group("finished", plans?.filter((p) => p.status === "finished") ?? [])}
 
-      {finishingId !== null && <FinishPlan planId={finishingId} onClose={() => setFinishingId(null)} />}
+      {finishingId !== null && (
+        <FinishPlan
+          planId={finishingId}
+          onFinished={() => {
+            finishedId.current = finishingId;
+          }}
+          onClose={() => setFinishingId(null)}
+        />
+      )}
 
       {planPendingDelete && (
         <ConfirmDialog
