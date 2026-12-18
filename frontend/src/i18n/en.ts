@@ -652,6 +652,8 @@ export const en = {
   "planner.generate": "Generate Plan",
   "planner.generating": "Generating Plan (This takes a moment)...",
   "planner.errorPrefix": "Error:",
+  // Over a draft just made on New: back to the form, as it was left.
+  "planner.newPlan": "New plan",
   "planner.badgeFinished": "Finished",
 
   "planner.regenerate": "Regenerate Unlocked",
@@ -894,6 +896,8 @@ export const en = {
   "cookNow.generate": "Generate recipe",
   "cookNow.generating": "Generating…",
   "cookNow.generateFailed": "Failed to generate recipe.",
+  // Over a recipe just made: back to the form, as it was left.
+  "cookNow.newRecipe": "New recipe",
   "cookNow.saveFailed": "Failed to save recipe.",
   "cookNow.dismissError": "Dismiss",
   "cookNow.favoriteFailed": "Couldn't save to your cookbook — check your connection and try again.",

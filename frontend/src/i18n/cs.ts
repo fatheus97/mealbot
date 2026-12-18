@@ -586,6 +586,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.generate": "Vytvořit jídelníček",
   "planner.generating": "Vytváříme jídelníček (chvíli to potrvá)...",
   "planner.errorPrefix": "Chyba:",
+  "planner.newPlan": "Nový jídelníček",
   "planner.badgeFinished": "Dokončeno",
 
   "planner.regenerate": "Přegenerovat nezamčené",
@@ -809,6 +810,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cookNow.generate": "Vytvořit recept",
   "cookNow.generating": "Vytvářím…",
   "cookNow.generateFailed": "Recept se nepodařilo vytvořit.",
+  "cookNow.newRecipe": "Nový recept",
   "cookNow.saveFailed": "Recept se nepodařilo uložit.",
   "cookNow.dismissError": "Zavřít",
   "cookNow.favoriteFailed": "Nepodařilo se uložit do kuchařky — zkontrolujte připojení a zkuste to znovu.",

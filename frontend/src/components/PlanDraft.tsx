@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
 import { useI18n, useMealTypeLabel } from "../i18n";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { cameFrom, navigate, useView } from "../navigation/view";
@@ -25,6 +25,9 @@ interface PlanDraftProps {
   renderMeal: (day: number, meal: number) => ReactNode;
   /** Under a day's name, e.g. the day's nutrition total. */
   dayExtra?: (day: number) => ReactNode;
+  /** The review's heading, which takes the focus when a draft just made
+   *  replaces the form (useWaitScreen). */
+  titleRef?: Ref<HTMLHeadingElement>;
 }
 
 function LockIcon({ open }: { open: boolean }) {
@@ -43,7 +46,7 @@ function LockIcon({ open }: { open: boolean }) {
  * be edited, so Back returns to the review.
  */
 export function PlanDraft({
-  plan, startDate, locked, onToggleLock, onRegenerate, regenerating, onConfirm, confirming, editing, renderMeal, dayExtra,
+  plan, startDate, locked, onToggleLock, onRegenerate, regenerating, onConfirm, confirming, editing, renderMeal, dayExtra, titleRef,
 }: PlanDraftProps) {
   const { t, tn, locale } = useI18n();
   const mealTypeLabel = useMealTypeLabel();
@@ -300,7 +303,7 @@ export function PlanDraft({
             <p className={`${ui.eyebrow} ${styles.context}`}>
               {`${t("draft.toApprove")} · ${tn("draft.days", plan.days.length)} · ${tn("draft.meals", mealCount)}`}
             </p>
-            <h2 className={styles.title}>
+            <h2 ref={titleRef} tabIndex={-1} className={styles.title}>
               {startParts ? t("draft.from", { date: startParts.date }) : t("draft.title")}
             </h2>
           </header>

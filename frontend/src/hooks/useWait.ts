@@ -17,17 +17,26 @@ export function usePendingFor(pending: boolean, submittedAt: number, ms = WAIT_S
   return pending && lateRun === submittedAt;
 }
 
-/** After the wait, gives the focus back to the Generate button, unless the
- *  user has put it somewhere else meanwhile. */
-export function useFocusAfterWait(pending: boolean, button: RefObject<HTMLButtonElement | null>) {
+/** After the wait, puts the focus on `target`, unless the user has put it
+ *  somewhere else meanwhile: only when it went with the wait screen or the
+ *  form (it is on the body, or in a part now hidden), and only onto a target
+ *  on screen, not one on a screen the user has left. `top`: the target took
+ *  the form's place, so the page starts at the top as a new screen does
+ *  (navigate()); a phone was scrolled down to Generate. */
+export function useFocusAfterWait(pending: boolean, target: RefObject<HTMLElement | null>, top = false) {
   const wasPending = useRef(pending);
   useEffect(() => {
     if (wasPending.current && !pending) {
       const active = document.activeElement;
-      if (active === null || active === document.body) button.current?.focus();
+      const lost = active === null || active === document.body || active.closest("[hidden]") !== null;
+      const el = target.current;
+      if (lost && el && el.closest("[hidden]") === null) {
+        el.focus({ preventScroll: top });
+        if (top) window.scrollTo(0, 0);
+      }
     }
     wasPending.current = pending;
-  }, [pending, button]);
+  }, [pending, target, top]);
 }
 
 /** A typical model call, one plan day or one recipe. Prod's first model
@@ -64,12 +73,14 @@ export const WAIT_DONE_HOLD_MS = 500;
 
 /** The wait screen of a generate mutation. It shows once the run has been
  *  pending for WAIT_SCREEN_DELAY_MS. A run that succeeds keeps it up for
- *  WAIT_DONE_HOLD_MS more with `done` set, so its bar fills; one that fails
- *  or is reset drops it at once, back to the form and its error. The focus
- *  goes back to `button` once the screen is gone (useFocusAfterWait). */
+ *  WAIT_DONE_HOLD_MS more with `done` set, so its bar fills, and then its
+ *  result takes the form's place: the focus goes to `result` (its heading),
+ *  at the top of the page. One that fails or is reset drops it at once, back
+ *  to the form and its error, the focus on `button` (useFocusAfterWait). */
 export function useWaitScreen(
   run: { isPending: boolean; isSuccess: boolean; submittedAt: number },
   button: RefObject<HTMLButtonElement | null>,
+  result: RefObject<HTMLElement | null>,
 ): { shown: boolean; done: boolean } {
   const late = usePendingFor(run.isPending, run.submittedAt);
   const [wasLate, setWasLate] = useState(late);
@@ -86,6 +97,6 @@ export function useWaitScreen(
     return () => window.clearTimeout(id);
   }, [heldRun]);
   const done = heldRun === run.submittedAt;
-  useFocusAfterWait(run.isPending || done, button);
+  useFocusAfterWait(run.isPending || done, run.isSuccess ? result : button, run.isSuccess);
   return { shown: late || done, done };
 }
