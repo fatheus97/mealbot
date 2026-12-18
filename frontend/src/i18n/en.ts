@@ -489,7 +489,7 @@ export const en = {
   // ─── Pantry staples ───────────────────────────────────────────────────────
   "staples.title": "Pantry staples",
   "staples.hint":
-    "Groceries you always keep in — oil, flour, rice, sugar — left off your generated shopping lists so you don't re-buy them. Seasonings (salt, pepper, herbs) are handled by the {includeSpices} setting above.",
+    "Groceries you always keep in — oil, flour, rice, sugar — left off your generated shopping lists so you don't re-buy them. Seasonings (salt, pepper, herbs) are handled by the {includeSpices} setting in Preferences.",
   // The setting is referred to by its short name here, not its full label —
   // a quoted control name inside a sentence, scoped to this sentence.
   "staples.hintIncludeSpices": "Include spices",

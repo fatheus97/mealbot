@@ -440,7 +440,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // ─── Pantry staples ───────────────────────────────────────────────────────
   "staples.title": "Zásoby spíže",
   "staples.hint":
-    "Potraviny, které máte doma vždy — olej, mouku, rýži, cukr — vynecháme z generovaných nákupních seznamů, ať je nekupujete znovu. Dochucovadla (sůl, pepř, bylinky) řeší nastavení {includeSpices} výše.",
+    "Potraviny, které máte doma vždy — olej, mouku, rýži, cukr — vynecháme z generovaných nákupních seznamů, ať je nekupujete znovu. Dochucovadla (sůl, pepř, bylinky) řeší nastavení {includeSpices} v\u00a0Předvolbách.",
   "staples.hintIncludeSpices": "Zahrnout koření",
   "staples.matchHintLabel": "Jak se zásoby spíže porovnávají",
   "staples.matchHint":
