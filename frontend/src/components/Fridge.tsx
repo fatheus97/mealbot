@@ -4,7 +4,7 @@ import { useIsMutating, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../contexts/AuthContext.tsx";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { cachedShelf, shelfSaveKey, ShelfChangedError, useFridge, useRecordWaste, useUpdateFridge, useUserProfile } from "../hooks/useServerState";
-import type { StockItem, WasteEntry, RemovalWasteReason } from "../types";
+import type { FridgeUnit, StockItem, WasteEntry, RemovalWasteReason } from "../types";
 import { ReceiptScanner } from "./ReceiptScanner";
 import { FridgeItemEditor, type FridgeItemValues } from "./FridgeItemEditor";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -15,12 +15,13 @@ import { DateKindHint } from "./DateKindHint";
 import { useI18n } from "../i18n";
 import { arrivedByHistory, cameFrom, currentView, navigate, useView, type View } from "../navigation/view";
 import { isExpired } from "../utils/expiry";
+import { formatStockAmount, shownUnit } from "../utils/fridgeUnits";
 import ui from "../theme/ui.module.css";
 import styles from "./Fridge.module.css";
 import confirm from "./ConfirmDialog.module.css";
 
 type PendingRemoval =
-  | { kind: "item"; index: number; name: string; quantity: number }
+  | { kind: "item"; index: number; name: string; amount: string }
   | { kind: "group"; indices: number[]; name: string; batchCount: number };
 
 /** StockItem extended with a stable identity for edit-safe rendering. */
@@ -32,6 +33,10 @@ interface GroupedItem {
   key: string;
   displayName: string;
   totalQuantity: number;
+  // The unit the total is shown in: the batches' own when they all share it
+  // (and, for pieces, one piece weight), else grams, which always add up.
+  unit: FridgeUnit;
+  pieceGrams: number | null;
   earliestExpiration: string | null;
   batchCount: number;
   flatIndices: number[];
@@ -64,9 +69,12 @@ export function Fridge({
    *  view beside every screen, while the editor and scan stay screens. */
   panel?: HTMLElement | null;
 }) {
-  const { t, tn } = useI18n();
+  const { t, tn, locale } = useI18n();
   const { userId, isDemo } = useAuth();
   const isMobile = useIsMobile();
+  // An item's amount in its own unit: "250 g", "1000 ml", "6 ks".
+  const amountOf = (item: StockItem) =>
+    formatStockAmount(item.quantity_grams, item.unit, item.piece_grams, { t, locale });
 
   const queryClient = useQueryClient();
   const { data: serverFridge, dataUpdatedAt, isLoading, error: fetchError } = useFridge(userId);
@@ -161,6 +169,8 @@ export function Fridge({
           key: stableKey,
           displayName: "",
           totalQuantity: item.quantity_grams,
+          unit: shownUnit(item.unit, item.piece_grams),
+          pieceGrams: item.piece_grams ?? null,
           earliestExpiration: item.expiration_date ?? null,
           batchCount: 1,
           flatIndices: [index],
@@ -175,6 +185,11 @@ export function Fridge({
           existing.key = trimmed;
         }
         existing.totalQuantity += item.quantity_grams;
+        const unit = shownUnit(item.unit, item.piece_grams);
+        if (unit !== existing.unit || (unit === "ks" && item.piece_grams !== existing.pieceGrams)) {
+          existing.unit = "g";
+          existing.pieceGrams = null;
+        }
         existing.flatIndices.push(index);
         existing.batchCount++;
         if (item.expiration_date) {
@@ -189,6 +204,8 @@ export function Fridge({
           key: stableKey,
           displayName: item.name,
           totalQuantity: item.quantity_grams,
+          unit: shownUnit(item.unit, item.piece_grams),
+          pieceGrams: item.piece_grams ?? null,
           earliestExpiration: item.expiration_date ?? null,
           batchCount: 1,
           flatIndices: [index],
@@ -308,7 +325,7 @@ export function Fridge({
       kind: "item",
       index,
       name: item.name || "this item",
-      quantity: item.quantity_grams,
+      amount: amountOf(item),
     });
   };
 
@@ -421,6 +438,8 @@ export function Fridge({
           need_to_use: values.need_to_use,
           expiration_date: values.expiration_date,
           date_kind: values.date_kind,
+          unit: values.unit,
+          piece_grams: values.piece_grams,
           _editId: assignId(),
         },
       ];
@@ -433,6 +452,8 @@ export function Fridge({
         need_to_use: values.need_to_use,
         expiration_date: values.expiration_date,
         date_kind: values.date_kind,
+        unit: values.unit,
+        piece_grams: values.piece_grams,
       };
     } else {
       closeEditor();
@@ -583,7 +604,8 @@ export function Fridge({
       <span className={ui.tag}>{t("fridge.useSoon")}</span>
     ) : null;
 
-  const grams = (quantity: number) => `${Math.round(quantity)} g`;
+  const groupAmount = (group: GroupedItem) =>
+    formatStockAmount(group.totalQuantity, group.unit, group.pieceGrams, { t, locale });
 
   // One batch: its name and amount open the editor, the date line sits under
   // them, and × asks to remove it.
@@ -594,11 +616,11 @@ export function Fridge({
         <button
           type="button"
           onClick={() => openEditModal(flatIdx)}
-          aria-label={t("fridge.editItem", { name: label, grams: Math.round(item.quantity_grams) })}
+          aria-label={t("fridge.editItem", { name: label, amount: amountOf(item) })}
           className={styles.open}
         >
           <span className={styles.name}>{label}</span>
-          <span className={styles.qty}>{grams(item.quantity_grams)}</span>
+          <span className={styles.qty}>{amountOf(item)}</span>
         </button>
         <p className={styles.when}>
           <span>
@@ -627,14 +649,14 @@ export function Fridge({
             type="button"
             onClick={() => toggleGroup(group.key)}
             aria-expanded={open}
-            aria-label={`${group.displayName}, ${grams(group.totalQuantity)}`}
+            aria-label={`${group.displayName}, ${groupAmount(group)}`}
             className={styles.open}
           >
             <span className={styles.name}>
               <span aria-hidden="true" className={styles.chevron}>{open ? "▾" : "▸"}</span>
               {group.displayName}
             </span>
-            <span className={styles.qty}>{grams(group.totalQuantity)}</span>
+            <span className={styles.qty}>{groupAmount(group)}</span>
           </button>
           <p className={styles.when}>
             <span>
@@ -770,8 +792,13 @@ export function Fridge({
                   expiration_date: fridge[editIndex].expiration_date ?? null,
                   need_to_use: fridge[editIndex].need_to_use,
                   date_kind: fridge[editIndex].date_kind ?? null,
+                  unit: shownUnit(fridge[editIndex].unit, fridge[editIndex].piece_grams),
+                  piece_grams: fridge[editIndex].piece_grams ?? null,
                 }
-              : { name: "", quantity_grams: 100, expiration_date: null, need_to_use: false, date_kind: null }
+              : {
+                  name: "", quantity_grams: 100, expiration_date: null, need_to_use: false, date_kind: null,
+                  unit: "g", piece_grams: null,
+                }
           }
           context={editedPack}
           onOk={handleModalOk}
@@ -820,7 +847,7 @@ export function Fridge({
               ? tn("fridge.removeGroupBody", pendingRemoval.batchCount, { name: pendingRemoval.name })
               : t("fridge.removeItemBody", {
                   name: pendingRemoval.name,
-                  grams: Math.round(pendingRemoval.quantity),
+                  amount: pendingRemoval.amount,
                 })
           }
           confirmLabel={t("fridge.remove")}
