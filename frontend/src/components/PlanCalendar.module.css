@@ -256,13 +256,14 @@
   cursor: progress;
 }
 
+/* Our slots are longer than the board's ("Savory breakfast", "Teplá
+   večeře"): two short lines instead of a cut word; the row is 44px anyway. */
 .rowType {
   flex: none;
-  width: 62px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  width: 80px;
+  overflow-wrap: anywhere;
   font-size: 11px;
+  line-height: 13px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
