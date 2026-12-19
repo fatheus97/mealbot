@@ -3,10 +3,10 @@
   "appName": "Mealbot",
   "webDir": "www",
   "server": {
-    "url": "https://trymealbot.com/app"
+    "url": "https://trymealbot.com/app",
+    "errorPath": "offline.html"
   },
   "ios": {
-    "contentInset": "never",
-    "webContentsDebuggingEnabled": true
+    "contentInset": "never"
   }
 }

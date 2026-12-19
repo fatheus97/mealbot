@@ -1,0 +1,69 @@
+name: iOS shell
+
+# Builds mobile/ for the iPhone simulator and takes screenshots, so a change to the
+# shell can be checked without a Mac. By hand only: pull requests that do not touch
+# mobile/ have no use for it, and a check that does not always run cannot be required.
+#   gh workflow run ios.yml --ref <branch>
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/ios-shell-brand]
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx cap sync ios
+      - name: Build
+        run: >
+          set -o pipefail;
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug
+          -sdk iphonesimulator -destination "generic/platform=iOS Simulator"
+          -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -60
+      - name: Screenshots, with the site and without it
+        run: |
+          app=build/Build/Products/Debug-iphonesimulator/App.app
+          mkdir shots
+          phone=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][-1].udid')
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone"
+          shot() { # name, language, seconds to wait
+            xcrun simctl terminate "$phone" com.trymealbot.app || true
+            xcrun simctl launch "$phone" com.trymealbot.app -AppleLanguages "($2)"
+            sleep "$3"
+            xcrun simctl io "$phone" screenshot "shots/$1.png"
+          }
+          xcrun simctl install "$phone" "$app"
+          shot launch cs 1
+          shot site-cs cs 25
+          shot site-en en 15
+          xcrun simctl ui "$phone" appearance dark
+          shot launch-dark cs 1
+          shot site-dark cs 15
+          # The same app pointed at an address that does not exist.
+          sed -i '' 's#https://trymealbot.com/app#https://offline.invalid/app#' "$app/capacitor.config.json"
+          xcrun simctl uninstall "$phone" com.trymealbot.app
+          xcrun simctl install "$phone" "$app"
+          shot offline-dark cs 15
+          xcrun simctl ui "$phone" appearance light
+          shot offline-en en 15
+          xcrun simctl terminate "$phone" com.trymealbot.app || true
+          xcrun simctl io "$phone" screenshot shots/home-screen.png
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-screenshots
+          path: mobile/shots
