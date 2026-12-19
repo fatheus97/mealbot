@@ -24,6 +24,7 @@ from app.core.csrf import _CSRF_EXEMPT_PATHS
 from app.core.email_normalize import normalize_email
 from app.models.db_models import User
 from app.services import stripe_service
+from tests import fake_stripe
 
 
 # --------------------------------------------------------------------------- #
@@ -775,6 +776,8 @@ async def test_webhook_out_of_order_delivery_does_not_resurrect_access(
     """The revenue-leak scenario from the adversarial review: a terminal
     'canceled' event processed first, then a delayed pre-cancellation 'active'
     event. The stale event must NOT re-grant access."""
+    fake = fake_stripe.install(monkeypatch)
+    fake.add_sub("sub_r", customer="cus_race", status="canceled")
     test_user.stripe_customer_id = "cus_race"
     await db_session.flush()
 

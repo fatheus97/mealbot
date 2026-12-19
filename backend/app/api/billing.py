@@ -9,6 +9,8 @@ brought.
 """
 
 import logging
+import time
+from typing import Any
 
 import stripe
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -54,6 +56,21 @@ def _checkout_locale(request: Request) -> Locale:
     they wanted by picking the UI language.
     """
     return locale_from_accept_language(request.headers.get("accept-language"))
+
+
+async def _lock_customer(session: AsyncSession, customer_id: str) -> User | None:
+    """The customer's user, re-read under its row lock.
+
+    FOR UPDATE: every writer of the mirror (the webhook, Gate B's refusal, the
+    endpoints below) takes it. Never hold it across a call to Stripe.
+    """
+    result = await session.execute(
+        select(User)
+        .where(col(User.stripe_customer_id) == customer_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return result.scalars().first()
 
 
 @router.post("/checkout", response_model=BillingUrlResponse)
@@ -126,6 +143,10 @@ async def stripe_webhook(
     idempotent), and out-of-order delivery of *different* events is guarded by
     the monotonic ``event_created`` watermark in apply_subscription — Stripe does
     not guarantee delivery order.
+
+    A subscription event that could mean a second subscription
+    (``must_ask_stripe``) is settled by listing the customer's subscriptions. If
+    that fails the answer is a 503, so Stripe delivers the event again.
     """
     payload = await request.body()
     sig_header = request.headers.get("stripe-signature", "")
@@ -152,15 +173,23 @@ async def stripe_webhook(
         obj = event_dict["data"]["object"]
         customer_id = obj.get("customer")
         if customer_id:
-            # FOR UPDATE: Gate B's refusal writes this row too. Without the lock a
+            # Locked: Gate B's refusal writes this row too. Without the lock a
             # "trialing" event read before the refusal committed could write the
-            # trial back over it. Nothing below waits on the network.
-            result = await session.execute(
-                select(User)
-                .where(col(User.stripe_customer_id) == str(customer_id))
-                .with_for_update()
-            )
-            user = result.scalars().first()
+            # trial back over it.
+            user = await _lock_customer(session, str(customer_id))
+            listed: list[dict[str, Any]] | None = None
+            read_at = 0
+            if user is not None and stripe_service.must_ask_stripe(user, obj, event_created):
+                await session.commit()  # release the row while Stripe answers
+                read_at = int(time.time())
+                try:
+                    listed = await stripe_service.list_subscriptions(str(customer_id))
+                except (stripe.StripeError, RuntimeError):
+                    logger.exception("billing_sync_list_failed customer=%s", customer_id)
+                    raise HTTPException(
+                        status_code=503, detail="Subscriptions not read, retry later."
+                    ) from None
+                user = await _lock_customer(session, str(customer_id))
             live = obj.get("status") not in stripe_service.FINISHED_STATUSES
             if user is None and live:
                 # A live subscription with no account behind it: the stop that
@@ -180,8 +209,14 @@ async def stripe_webhook(
                         "billing_sync_inactive_user_renewing user_id=%s sub=%s status=%s",
                         user.id, obj.get("id"), obj.get("status"),
                     )
-                applied = stripe_service.apply_subscription(
-                    user, dict(obj), event_created=event_created
+                applied = (
+                    stripe_service.apply_subscription(
+                        user, dict(obj), event_created=event_created
+                    )
+                    if listed is None
+                    else stripe_service.apply_listed(
+                        user, listed, max(read_at, event_created or 0), dict(obj)
+                    )
                 )
                 if applied:
                     session.add(user)
@@ -284,12 +319,14 @@ async def confirm_checkout(
         raise HTTPException(status_code=502, detail="Could not reach Stripe.") from None
     subscription_id = checkout.get("subscription")
     if isinstance(subscription_id, str):
-        await _mirror_new_subscription(session, current_user, subscription_id)
+        await _mirror_new_subscription(
+            session, current_user.stripe_customer_id, subscription_id
+        )
     return Response(status_code=204)
 
 
 async def _mirror_new_subscription(
-    session: AsyncSession, current_user: User, subscription_id: str
+    session: AsyncSession, customer_id: str, subscription_id: str
 ) -> None:
     """Mirror a running subscription the webhook has not brought yet.
 
@@ -300,21 +337,15 @@ async def _mirror_new_subscription(
         # Read after Gate B, so a trial it refused arrives here as canceled.
         subscription = await stripe_service.retrieve_subscription(subscription_id)
     except Exception:
-        logger.exception("checkout_confirm_subscription_failed user_id=%s", current_user.id)
+        logger.exception("checkout_confirm_subscription_failed customer=%s", customer_id)
         raise HTTPException(status_code=502, detail="Could not reach Stripe.") from None
     if subscription.get("status") not in stripe_service.ENTITLED_STATUSES:
         return
-    # FOR UPDATE, as the webhook does, and re-read: it may have run meanwhile.
-    user = (
-        await session.execute(
-            select(User)
-            .where(col(User.id) == current_user.id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
-    ).scalar_one()
+    # Re-read under the lock: the webhook may have run meanwhile.
+    user = await _lock_customer(session, customer_id)
     if (
-        user.stripe_subscription_id != subscription_id
+        user is not None
+        and user.stripe_subscription_id != subscription_id
         and user.subscription_status not in stripe_service.ENTITLED_STATUSES
         and stripe_service.apply_subscription(user, subscription)
     ):
