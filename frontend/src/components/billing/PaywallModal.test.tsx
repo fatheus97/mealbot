@@ -57,6 +57,7 @@ describe("PaywallModal", () => {
     firePaywall();
     expect(screen.queryByRole("button", { name: /start free trial/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/no charge until it ends/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Subscription required" })).toBeInTheDocument();
     expect(screen.getByText(/shows the full price before you pay/i)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^subscribe$/i }));
     expect(startCheckout).toHaveBeenCalledWith("monthly");
@@ -67,12 +68,13 @@ describe("PaywallModal", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     firePaywall();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByText(/subscription required/i)).toBeInTheDocument();
+    expect(screen.getByText(/first 10 days are free/i)).toBeInTheDocument();
   });
 
   it("starts checkout on the trial button (monthly by default)", async () => {
     render(<PaywallModal />);
     firePaywall();
+    expect(screen.getByRole("dialog", { name: "Your first 10 days are free" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /start free trial/i }));
     expect(startCheckout).toHaveBeenCalledTimes(1);
     expect(startCheckout).toHaveBeenCalledWith("monthly");
@@ -107,7 +109,7 @@ describe("PaywallModal", () => {
     firePaywall();
 
     // Beside the title, not inside it: the h3 names the dialog.
-    expect(screen.getByRole("dialog", { name: "Subscription required" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Your first 10 days are free" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "About the AI allowance" }));
     expect(screen.getByRole("tooltip")).toHaveTextContent(/one per calendar month/i);
     await user.click(screen.getByRole("button", { name: "About the free trial" }));
@@ -152,7 +154,7 @@ describe("PaywallModal", () => {
   ] as const)("a press that %s", (_, from, to, staysOpen) => {
     render(<PaywallModal />);
     firePaywall();
-    const at = { backdrop: screen.getByRole("dialog"), panel: screen.getByRole("heading", { name: /subscription required/i }) };
+    const at = { backdrop: screen.getByRole("dialog"), panel: screen.getByRole("heading", { name: /first 10 days are free/i }) };
     pressAndRelease(at[from], at[to]);
     expect(screen.queryByRole("dialog") !== null).toBe(staysOpen);
   });

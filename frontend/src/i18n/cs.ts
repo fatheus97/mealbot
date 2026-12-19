@@ -306,6 +306,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.subscription.demo": "Ukázkový účet předplatné nepotřebuje.",
   "settings.subscription.comped": "Přístup máte zdarma, nic neplatíte.",
   "settings.subscription.notNeeded": "Váš účet má plný přístup i\u00a0bez předplatného.",
+  "settings.subscription.confirmFirst": "Nejdřív potvrďte svou e-mailovou adresu.",
   "settings.subscription.portalNote":
     "Předplatné, faktury a\u00a0platební kartu spravujete na zabezpečené stránce Stripe.",
   "settings.summary.feedback": "Sleva 1 € za přijaté hlášení, až 3 € měsíčně",
@@ -1409,6 +1410,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Vaše relace i všechny změny se za 2 hodiny automaticky smažou.",
 
   "billing.paywall.title": "Je potřeba předplatné",
+  "billing.paywall.titleTrial": "Prvních 10 dní zdarma",
   // "10denní" is written as one word — Czech fuses a numeral with the
   // adjective it forms, where English hyphenates ("10-day").
   "billing.paywall.body":

@@ -355,6 +355,7 @@ export const en = {
   "settings.subscription.comped": "Your access is free, so there is nothing to pay.",
   // Billing off, or an admin: entitled without a subscription.
   "settings.subscription.notNeeded": "Your account has full access without a subscription.",
+  "settings.subscription.confirmFirst": "Confirm your email address first.",
   "settings.subscription.portalNote":
     "You manage your subscription, invoices and payment card on Stripe's secure page.",
   "staples.remove": "Remove {name}",
@@ -1510,6 +1511,8 @@ export const en = {
 
   // ─── Paywall modal ────────────────────────────────────────────────────────
   "billing.paywall.title": "Subscription required",
+  // While the trial is still ahead.
+  "billing.paywall.titleTrial": "Your first 10 days are free",
   "billing.paywall.body":
     "Generating meal plans and recipes needs an active subscription. Start a " +
     "10-day free trial — no charge until it ends, cancel anytime.",
