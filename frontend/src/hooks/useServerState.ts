@@ -400,11 +400,12 @@ export function useMergeFridge() {
       copy: RequestCopy & { connectionLost: string };
     }) => mergeFridgeItems(vars.items, vars.generationIds, vars.copy),
     // Settled, not success: after a dropped connection only a refetch shows
-    // whether the merge landed.
-    onSettled: () => {
-      refreshShopping(queryClient);
-      return queryClient.invalidateQueries({ queryKey: ['fridge'] });
-    },
+    // whether the merge landed. Waited for, so the shopping list does not show
+    // the amounts from before it.
+    onSettled: () => Promise.all([
+      refreshShopping(queryClient),
+      queryClient.invalidateQueries({ queryKey: ['fridge'] }),
+    ]),
   });
 }
 
@@ -595,9 +596,12 @@ export interface ShoppingLine { name: string; quantity_grams: number; ticked: bo
 // shared list change it too, so refreshShopping refreshes both.
 export const draftShoppingKey = (planId: number) => ['draftShopping', planId] as const;
 
+/** Settles once the lists on screen are read again. */
 function refreshShopping(queryClient: QueryClient) {
-  void queryClient.invalidateQueries({ queryKey: sharedShoppingKey });
-  void queryClient.invalidateQueries({ queryKey: ['draftShopping'] });
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: sharedShoppingKey }),
+    queryClient.invalidateQueries({ queryKey: ['draftShopping'] }),
+  ]);
 }
 
 /** Null asks for nothing: no draft is open. */

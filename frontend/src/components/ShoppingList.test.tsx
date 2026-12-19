@@ -258,13 +258,18 @@ function sharedServer(
   const saved = { items: list, ticked: [...ticked] };
   const puts: Line[][] = [];
   // `gate`: PUTs answer only once it resolves (the save is "in flight").
-  const net = { failPuts: false, failGets: false, drop: null as string | null, gate: null as Promise<void> | null };
+  // `getGate`: the same for the list's reads.
+  const net = {
+    failPuts: false, failGets: false, drop: null as string | null,
+    gate: null as Promise<void> | null, getGate: null as Promise<void> | null,
+  };
   const days: (string | null)[] = [];
   vi.mocked(authFetch).mockImplementation(async (full: string, init?: RequestInit) => {
     const [url, query = ''] = full.split('?');
     if (url.startsWith('/shopping')) days.push(new URLSearchParams(query).get('today'));
     if (url === '/shopping' && init?.method !== 'PUT') {
       if (net.failGets) return reply(500, { detail: 'down' });
+      if (net.getGate) await net.getGate;
       saved.ticked = saved.ticked.filter((n) => n !== net.drop);
       return reply(200, { items: saved.items, ticked: [...saved.ticked] });
     }
@@ -542,7 +547,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
   });
 
   it('unticks a line bought short, whose rest is still to buy, and no other', async () => {
-    const { saved, puts } = sharedServer([
+    const { saved, puts, net } = sharedServer([
       { name: 'chicken', quantity_grams: 350 },
       { name: 'rice', quantity_grams: 100 },
       { name: 'leek', quantity_grams: 50 },
@@ -551,8 +556,10 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     // the rice is off the list; the leek was never added.
     vi.mocked(mergeFridgeItems).mockImplementation(async () => {
       saved.items = [{ name: 'chicken', quantity_grams: 150 }, { name: 'leek', quantity_grams: 50 }];
+      net.getGate = new Promise((resolve) => { land = resolve; });
       return [];
     });
+    let land: () => void = () => {};
     const { user } = showShared();
     await screen.findByText('0 of 3 in the basket');
     await user.click(screen.getByRole('button', { name: 'Bought everything' }));
@@ -563,6 +570,13 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     await user.click(screen.getByRole('button', { name: 'Remove item 3' }));
     await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
 
+    // Nothing of the old list comes back while the new one is on its way: its
+    // amounts are the ones just put in the fridge.
+    await waitFor(() => expect(net.getGate).not.toBeNull());
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(screen.queryByRole('checkbox', { name: 'chicken 350g' })).not.toBeInTheDocument();
+    expect(puts).toHaveLength(1);
+    land();
     expect(await screen.findByRole('checkbox', { name: 'chicken 150 g' })).not.toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'leek 50 g' })).toBeChecked();
     expect(puts).toHaveLength(2);
