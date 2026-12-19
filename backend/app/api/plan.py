@@ -7,7 +7,7 @@ from typing import Literal, cast
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import ColumnElement, delete, func, or_
+from sqlalchemy import delete, func
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
@@ -93,6 +93,7 @@ from app.services.kitchen import (
     households_enabled,
     load_entry,
     load_plan,
+    visible_to,
 )
 from app.services.leftovers import (
     expand_leftover_groups,
@@ -146,27 +147,6 @@ MeasurementSystem = Literal["none", "metric", "imperial"]
 Variability = Literal["traditional", "experimental"]
 
 
-def _visible_to(kitchen: Kitchen) -> ColumnElement[bool]:
-    """Which plans the list and the calendar show: every confirmed plan of the
-    household, and only the user's own drafts. A draft belongs to its creator,
-    the same owner clear_unconfirmed_plans sweeps, so a partner's never shows
-    (also not one made by unconfirming a plan the partner created)."""
-    return or_(
-        col(MealPlan.confirmed_at).is_not(None),
-        col(MealPlan.created_by_user_id) == kitchen.user_id,
-    )
-
-
-async def _load_visible_plan(session: AsyncSession, kitchen: Kitchen, plan_id: int) -> MealPlan:
-    """load_plan narrowed by _visible_to's rule (keep the two in step): another
-    member's draft is a 404 here, as it is missing from their lists. For every
-    GET of one plan; the writes still take any plan of the kitchen."""
-    plan = await load_plan(session, kitchen, plan_id)
-    if plan.confirmed_at is None and plan.created_by_user_id != kitchen.user_id:
-        raise LocalizedHTTPException(404, "plan_not_found")
-    return plan
-
-
 def _with_row(response: MealPlanResponse, plan: MealPlan) -> MealPlanResponse:
     """The plan as the API answers it: what its row holds, over the inert copy
     in response_json. Every endpoint that answers a plan goes through here: the
@@ -191,8 +171,8 @@ async def list_plans(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> list[MealPlanSummary]:
-    """List the household's confirmed plans, and the current user's own drafts,
-    with cooking status (single query).
+    """List the household's confirmed plans, and the drafts the current user
+    holds (visible_to), with cooking status (single query).
 
     Newest first. limit/offset are optional and default to returning everything
     (backward-compatible); pass them to page as plan history grows.
@@ -209,8 +189,7 @@ async def list_plans(
         )
         .outerjoin(MealEntry, MealEntry.meal_plan_id == MealPlan.id)  # type: ignore[arg-type]
         .where(
-            col(MealPlan.household_id) == kitchen.household_id,
-            _visible_to(kitchen),
+            visible_to(kitchen),
             # Cook Now plans are auto-confirmed on creation but shouldn't
             # appear in the multi-day plan catalog — their UX contract (1-day,
             # 1-meal, already cooked) doesn't match the "open this plan" flow.
@@ -271,8 +250,8 @@ async def plan_calendar(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> CalendarResponse:
-    """The household's confirmed, scheduled ('planned') plans, and the current
-    user's own dated drafts, whose date span overlaps [from, to], each expanded
+    """The household's confirmed, scheduled ('planned') plans, and the dated
+    drafts the current user holds, whose date span overlaps [from, to], each expanded
     into per-day cells (with meal names) the frontend places on the grid.
     Bounded to a 92-day window."""
     kitchen = Kitchen.of(current_user)
@@ -298,8 +277,7 @@ async def plan_calendar(
         select(MealPlan, total_count, cooked_count)
         .outerjoin(MealEntry, col(MealEntry.meal_plan_id) == col(MealPlan.id))
         .where(
-            col(MealPlan.household_id) == kitchen.household_id,
-            _visible_to(kitchen),
+            visible_to(kitchen),
             col(MealPlan.kind) == "planned",
             col(MealPlan.start_date).is_not(None),
             col(MealPlan.start_date) >= lower_bound,
@@ -336,7 +314,7 @@ async def plan_calendar(
                 )
             )
     # A draft has no entries yet: its meals come from its stored plan. Only
-    # the user's own dated drafts reach here, so this parses a handful at most.
+    # the dated drafts this user holds reach here, so it parses a handful at most.
     for plan, _t, _c in rows:
         if plan.confirmed_at is None and plan.id is not None:
             meals_by_plan[plan.id] = draft_calendar_meals(plan)
@@ -402,9 +380,9 @@ async def get_plan_detail(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> MealPlanResponse:
-    """Get the full plan detail (parsed from response_json). Another member's
-    draft is a 404, so a phone still showing their plan lets it go."""
-    plan = await _load_visible_plan(session, Kitchen.of(current_user), plan_id)
+    """Get the full plan detail (parsed from response_json). A draft the user
+    does not hold is a 404, so a phone still showing that plan lets it go."""
+    plan = await load_plan(session, Kitchen.of(current_user), plan_id)
 
     try:
         plan_obj = MealPlanResponse.model_validate_json(plan.response_json)
@@ -427,9 +405,9 @@ async def get_plan_nutrition(
     label medians (app.services.nutrition).
 
     Household members see the same figures, and drafts work because they have a
-    plan row (a draft's for its creator only, as GET /plan/{id}). Cook Now plans
+    plan row (for who holds them, as GET /plan/{id}). Cook Now plans
     record no language, so their ingredients cannot be keyed: unavailable."""
-    plan = await _load_visible_plan(session, Kitchen.of(current_user), plan_id)
+    plan = await load_plan(session, Kitchen.of(current_user), plan_id)
     if plan.kind == "cook_now":
         return unavailable("cook_now")
     try:
@@ -450,10 +428,10 @@ async def get_draft_shopping_list(
 ) -> list[ShoppingListItem]:
     """A draft's own shopping list (B9), worked out on every read: what
     confirming it would add to the household's one list (GET /api/shopping).
-    A draft is its creator's, as in the plan list. A confirmed plan's food is on
+    A draft is for who holds it, as in the plan list. A confirmed plan's food is on
     that list already, so asking for it here is a 409."""
     kitchen = Kitchen.of(current_user)
-    plan = await _load_visible_plan(session, kitchen, plan_id)
+    plan = await load_plan(session, kitchen, plan_id)
     if plan.confirmed_at is not None:
         raise LocalizedHTTPException(409, "plan_shopping_confirmed")
     try:
@@ -712,7 +690,7 @@ async def reschedule_plan(
 ) -> PlanScheduleResponse:
     """Set or clear a plan's calendar start date. A null start_date unschedules
     the plan — it drops off the calendar but keeps its positional day ordering.
-    Works on any of the household's plans (whether it was dated at generation,
+    Works on any plan the user can see (whether it was dated at generation,
     at confirm, or never)."""
     kitchen = Kitchen.of(current_user)
     plan = await load_plan(session, kitchen, plan_id)
@@ -1151,7 +1129,7 @@ async def regenerate_plan(
     current = (
         await session.execute(
             select(col(MealPlan.confirmed_at), col(MealPlan.response_json)).where(
-                col(MealPlan.id) == plan_id
+                col(MealPlan.id) == plan_id, visible_to(kitchen)
             )
         )
     ).one_or_none()
@@ -1269,7 +1247,8 @@ async def unconfirm_plan(
     Inverse of confirm_plan. Same atomicity contract — fridge restore +
     MealEntry deletion + clearing confirmed_at all commit together.
     Blocks if any meal has cooked_at set; the user must uncook first so
-    cooking history is never silently destroyed.
+    cooking history is never silently destroyed. Whoever un-confirms the plan
+    holds the draft from here on, beside its creator (visible_to).
     """
     # Before any read: concurrent writers for this household serialize here (see lock_kitchen).
     kitchen = Kitchen.of(current_user)
@@ -1312,6 +1291,7 @@ async def unconfirm_plan(
     # Restore each entry's snapshot debit, delete entries, clear confirmed_at
     # (staged; the commit below is the atomicity boundary).
     await unconfirm_plan_fridge(session, kitchen.household_id, plan)
+    plan.unconfirmed_by_user_id = kitchen.user_id
     await session.commit()
 
     return await get_fridge_items(session, kitchen.household_id, current_user.need_to_use_enabled)
@@ -1903,7 +1883,7 @@ async def list_meal_entries(
 ) -> list[MealEntrySummary]:
     """List all meal entries for a plan (for cook/uncook UI)."""
     kitchen = Kitchen.of(current_user)
-    await _load_visible_plan(session, kitchen, plan_id)
+    await load_plan(session, kitchen, plan_id)
 
     result = await session.execute(
         select(MealEntry)
@@ -1931,7 +1911,7 @@ async def preview_finish_plan(
     it, and refuses answers about a fridge that changed in between (the
     preview's fridge_version, and the rows themselves)."""
     kitchen = Kitchen.of(current_user)
-    plan = await _load_visible_plan(session, kitchen, plan_id)
+    plan = await load_plan(session, kitchen, plan_id)
     if not plan.confirmed_at:
         raise LocalizedHTTPException(409, "plan_not_confirmed")
     if plan.finished_at is not None:

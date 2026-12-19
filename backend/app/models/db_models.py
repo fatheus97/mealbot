@@ -886,6 +886,13 @@ class MealPlan(SQLModel, table=True):
     created_by_user_id: int | None = Field(
         default=None, foreign_key="user.id", index=True, ondelete="SET NULL"
     )
+    # Who last un-confirmed it, if anyone did: while it is a draft they hold it
+    # along with its creator (app.services.kitchen.visible_to). Beside
+    # created_by_user_id, never in its place: a withdrawal of health consent
+    # finds a person's plans through that one.
+    unconfirmed_by_user_id: int | None = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="SET NULL"
+    )
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(UTC),
     )

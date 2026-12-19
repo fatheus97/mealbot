@@ -7,14 +7,17 @@ What is under test:
 * two members of one household write one fridge without losing or doubling
   food, because the kitchen lock is keyed on the household;
 * the lock re-checks membership, staples need it, the schema pins an entry to
-  its plan's household, and drafts stay per member.
+  its plan's household, and a draft is for whoever holds it: its creator and
+  the member who last un-confirmed it.
 """
 import ast
+import asyncio
 import json
 import sys
 from collections.abc import AsyncGenerator, Awaitable
 from datetime import UTC, date, datetime
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from fastapi import Depends, Request
@@ -38,6 +41,7 @@ from app.services.pantry_service import replace_staples
 from app.services.plan_service import clear_unconfirmed_plans
 from tests.conftest import TEST_PASSWORD
 from tests.test_kitchen_lock import Rendezvous, _confirmed_plan, _held, _race
+from tests.test_plan_catalog import _fake_day
 
 _HASH = get_password_hash(TEST_PASSWORD)
 _SECRET = "zz-other-household"
@@ -308,8 +312,8 @@ class TestTheSchema:
         assert moved == test_user.household_id
 
 
-class TestDraftsArePerMember:
-    async def test_generating_keeps_the_partners_draft(
+class TestWhoHoldsADraft:
+    async def test_generating_keeps_the_drafts_the_partner_holds(
         self, test_user: User, db_session: AsyncSession
     ) -> None:
         partner = _user("partner@example.com", household_id=test_user.household_id)
@@ -317,11 +321,16 @@ class TestDraftsArePerMember:
         await db_session.flush()
         assert test_user.household_id is not None
 
-        def draft(creator: int | None) -> MealPlan:
+        gone = _user("gone@example.com")  # left: in a household of their own
+        db_session.add(gone)
+        await db_session.flush()
+
+        def draft(creator: User | None, unconfirmed_by: User | None = None) -> MealPlan:
             assert test_user.household_id is not None
             return MealPlan(
                 household_id=test_user.household_id,
-                created_by_user_id=creator,
+                created_by_user_id=creator.id if creator else None,
+                unconfirmed_by_user_id=unconfirmed_by.id if unconfirmed_by else None,
                 days=1,
                 meals_per_day=1,
                 people_count=1,
@@ -329,21 +338,28 @@ class TestDraftsArePerMember:
                 response_json="{}",
             )
 
-        mine, theirs, orphan = draft(test_user.id), draft(partner.id), draft(None)
-        db_session.add_all([mine, theirs, orphan])
+        swept = [
+            draft(test_user), draft(test_user, test_user), draft(test_user, gone),
+            # Nobody's: the creator's account is deleted, or they left.
+            draft(None), draft(gone), draft(None, gone),
+            # Those, un-confirmed by me: mine alone.
+            draft(None, test_user), draft(gone, test_user),
+        ]
+        kept = [
+            draft(partner), draft(partner, partner), draft(partner, gone), draft(partner, test_user),
+            # The partner un-confirmed these and is changing them.
+            draft(test_user, partner), draft(None, partner), draft(gone, partner),
+        ]
+        db_session.add_all([*swept, *kept])
         await db_session.flush()
+        ids = [p.id for p in (*swept, *kept)]
+        stay = {p.id for p in kept}
 
         await clear_unconfirmed_plans(db_session, Kitchen.of(test_user))
         left = set(
-            (
-                await db_session.execute(
-                    select(MealPlan.id).where(
-                        col(MealPlan.id).in_([mine.id, theirs.id, orphan.id])
-                    )
-                )
-            ).scalars()
+            (await db_session.execute(select(MealPlan.id).where(col(MealPlan.id).in_(ids)))).scalars()
         )
-        assert left == {theirs.id}
+        assert left == stay
 
     async def test_lists_show_my_drafts_never_the_partners(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession
@@ -379,16 +395,119 @@ class TestDraftsArePerMember:
         on_calendar = {(p["plan_id"], p["status"]) for p in cal.json()["plans"]}
         assert on_calendar == {(mine.id, "draft"), (partners_plan, "planned")}
 
-    async def test_unconfirming_the_partners_plan_leaves_the_partners_draft(
+    async def test_unconfirming_the_partners_plan_leaves_it_with_both(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession
     ) -> None:
-        # Edge case, by design: a draft belongs to the plan's CREATOR, not to
-        # whoever unconfirmed it. Unconfirming a partner's plan takes it off my
-        # list; it waits on the partner's list as their draft.
+        # Whoever un-confirms a plan does it to change it, so they keep it. It
+        # stays its creator's draft too.
         partner = _user("partner@example.com", household_id=test_user.household_id)
         db_session.add(partner)
         await db_session.flush()
         assert test_user.household_id is not None and partner.id is not None
+        plan = MealPlan(
+            household_id=test_user.household_id,
+            created_by_user_id=partner.id,
+            days=1,
+            meals_per_day=1,
+            people_count=1,
+            start_date=date.today(),
+            request_json="{}",
+            response_json='{"plan_id": null, "days": [], "shopping_list": []}',
+            confirmed_at=datetime.now(UTC),
+        )
+        db_session.add(plan)
+        await db_session.flush()
+
+        assert (await client.post(f"/api/plan/{plan.id}/unconfirm")).status_code == 200
+
+        # What the planner asks 30 seconds later: a 404 took the plan off the
+        # screen in the middle of the change.
+        resp = await client.get(f"/api/plan/{plan.id}")
+        assert (resp.status_code, resp.json().get("confirmed")) == (200, False)
+        listed = [(p["id"], p["status"]) for p in (await client.get("/api/plan")).json()]
+        assert listed == [(plan.id, "draft")]
+        today = date.today().isoformat()
+        cal = await client.get(f"/api/plan/calendar?from={today}&to={today}")
+        assert [p["plan_id"] for p in cal.json()["plans"]] == [plan.id]
+        await db_session.refresh(plan)
+        assert plan.confirmed_at is None and plan.created_by_user_id == partner.id
+
+    async def test_every_route_of_a_draft_is_for_who_holds_it(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        """Its creator and whoever last un-confirmed it, reads and writes alike.
+        For anyone else it is a 404 everywhere, as the lists leave it out: a
+        phone still showing the plan lets it go rather than offer their draft."""
+        partner = _user("partner@example.com", household_id=test_user.household_id)
+        third = _user("third@example.com", household_id=test_user.household_id)
+        db_session.add_all([partner, third])
+        await db_session.flush()
+        me = test_user.id
+
+        async def draft(creator: int | None, unconfirmed_by: int | None) -> MealPlan:
+            assert test_user.household_id is not None
+            meal = {"name": "Soup", "meal_type": "lunch", "ingredients": [], "steps": []}
+            plan = MealPlan(
+                household_id=test_user.household_id,
+                created_by_user_id=creator,
+                unconfirmed_by_user_id=unconfirmed_by,
+                days=1,
+                meals_per_day=1,
+                people_count=1,
+                start_date=date.today(),
+                request_json="{}",
+                response_json=json.dumps({"plan_id": None, "days": [{"meals": [meal]}], "shopping_list": []}),
+            )
+            db_session.add(plan)
+            await db_session.flush()
+            return plan
+
+        bodies = dict(_BODIES)
+        # All of it locked, so no model is asked.
+        bodies["POST", "/api/plan/{plan_id}/regenerate"] = {
+            "frozen_meals": [{"day_index": 0, "meal_index": 0}]
+        }
+        # A draft has no meal rows, so a route with a meal's id finds none.
+        routes = sorted(r for r in bodies if "{plan_id}" in r[1] and "{meal_entry_id}" not in r[1])
+        assert len(routes) >= 14
+
+        async def answers(creator: int | None, unconfirmed_by: int | None) -> dict[tuple[str, str], int]:
+            got = {}
+            for method, template in routes:
+                plan = await draft(creator, unconfirmed_by)
+                url = template.format(plan_id=plan.id, day_index=0, meal_index=0)
+                resp = await client.request(method, url, json=bodies[method, template])
+                got[method, template] = resp.status_code
+                if resp.status_code == 404:
+                    await db_session.refresh(plan)
+                    assert (plan.confirmed_at, plan.start_date) == (None, date.today())
+            return got
+
+        # What a draft's holder gets: these four are about a confirmed plan.
+        held = dict.fromkeys(routes, 200) | {("DELETE", "/api/plan/{plan_id}"): 204} | {
+            (method, f"/api/plan/{{plan_id}}/{what}"): 409
+            for method, what in (
+                ("POST", "unconfirm"), ("POST", "finish"), ("POST", "reopen"), ("GET", "finish/preview"),
+            )
+        }
+        nobody = dict.fromkeys(routes, 404)
+        assert await answers(me, None) == held
+        assert await answers(partner.id, me) == held
+        assert await answers(None, me) == held
+        assert await answers(me, partner.id) == held
+        assert await answers(partner.id, None) == nobody
+        assert await answers(partner.id, third.id) == nobody
+        assert await answers(None, None) == nobody
+
+    async def test_the_last_to_unconfirm_it_holds_it(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        # I un-confirmed the partner's plan and confirmed it again. Then they
+        # un-confirmed it themselves: it is their draft, and no longer mine.
+        partner = _user("partner@example.com", household_id=test_user.household_id)
+        db_session.add(partner)
+        await db_session.flush()
+        assert test_user.household_id is not None
         plan = MealPlan(
             household_id=test_user.household_id,
             created_by_user_id=partner.id,
@@ -401,55 +520,20 @@ class TestDraftsArePerMember:
         )
         db_session.add(plan)
         await db_session.flush()
-        assert [p["id"] for p in (await client.get("/api/plan")).json()] == [plan.id]
-
-        assert (await client.post(f"/api/plan/{plan.id}/unconfirm")).status_code == 200
-
-        assert (await client.get("/api/plan")).json() == []
+        for step in ("unconfirm", "confirm"):
+            assert (await client.post(f"/api/plan/{plan.id}/{step}")).status_code == 200
         await db_session.refresh(plan)
-        assert plan.confirmed_at is None and plan.created_by_user_id == partner.id
+        # The funnel counts the confirm through the creator, as before.
+        assert plan.confirmed_at is not None and plan.created_by_user_id == partner.id
 
-    async def test_a_draft_opens_for_its_creator_only(
-        self, client: AsyncClient, test_user: User, db_session: AsyncSession
-    ) -> None:
-        partner = _user("partner@example.com", household_id=test_user.household_id)
-        db_session.add(partner)
-        await db_session.flush()
+        from app.main import app
 
-        def confirmed(creator: int | None) -> MealPlan:
-            assert test_user.household_id is not None
-            return MealPlan(
-                household_id=test_user.household_id,
-                created_by_user_id=creator,
-                days=1,
-                meals_per_day=1,
-                people_count=1,
-                request_json="{}",
-                response_json='{"plan_id": null, "days": [], "shopping_list": []}',
-                confirmed_at=datetime.now(UTC),
-            )
-
-        mine, theirs = confirmed(test_user.id), confirmed(partner.id)
-        db_session.add_all([mine, theirs])
-        await db_session.flush()
-
-        async def opened(plan: MealPlan) -> tuple[int, bool | None]:
-            resp = await client.get(f"/api/plan/{plan.id}")
-            return resp.status_code, resp.json().get("confirmed")
-
-        assert [await opened(p) for p in (mine, theirs)] == [(200, True), (200, True)]
-        for plan in (mine, theirs):
-            assert (await client.post(f"/api/plan/{plan.id}/unconfirm")).status_code == 200
-        # A 404, as the lists leave it out: a phone still showing the partner's
-        # plan lets it go rather than offer their draft.
-        assert [await opened(p) for p in (mine, theirs)] == [(200, False), (404, None)]
-
-        # And so does every other read of it, one added later included.
-        reads = [path for method, path in _BODIES if method == "GET" and "{plan_id}" in path]
-        assert len(reads) >= 5
-        answers = {path: (await client.get(path.format(plan_id=theirs.id))).status_code for path in reads}
-        assert answers == dict.fromkeys(reads, 404)
-        assert (await client.get(f"/api/plan/{mine.id}/nutrition")).status_code == 200
+        app.dependency_overrides[get_current_user] = lambda: partner
+        assert (await client.post(f"/api/plan/{plan.id}/unconfirm")).status_code == 200
+        assert (await client.get(f"/api/plan/{plan.id}")).status_code == 200
+        app.dependency_overrides[get_current_user] = lambda: test_user
+        assert (await client.get(f"/api/plan/{plan.id}")).status_code == 404
+        assert (await client.get("/api/plan")).json() == []
 
 
 def test_only_kitchen_of_makes_a_household_id() -> None:
@@ -560,6 +644,44 @@ class TestTwoMembersOneFridge:
         assert statuses == [200, 200]
         # Both writes survive: A's food came back, B's rice is there, nothing doubled.
         assert (chicken, rice) == (1000, 500)
+
+    async def test_of_two_unconfirms_at_once_one_counts_and_the_plan_is_not_lost(
+        self, shared_kitchen: tuple[AsyncClient, AsyncClient, Rendezvous]
+    ) -> None:
+        ca, cb, _ = shared_kitchen
+        plan_id = await _confirmed_plan(ca)
+
+        mine, theirs = await asyncio.gather(
+            ca.post(f"/api/plan/{plan_id}/unconfirm"), cb.post(f"/api/plan/{plan_id}/unconfirm")
+        )
+
+        # A made it. If A's came first, B was too late to hold it.
+        assert (mine.status_code, theirs.status_code) in {(200, 404), (409, 200)}
+        opened = [(await c.get(f"/api/plan/{plan_id}")).status_code for c in (ca, cb)]
+        assert opened == [200, theirs.status_code]
+
+    async def test_a_draft_taken_back_during_the_llm_call_is_not_written(
+        self, shared_kitchen: tuple[AsyncClient, AsyncClient, Rendezvous]
+    ) -> None:
+        """B regenerates the plan B un-confirmed. Meanwhile A confirms it and
+        un-confirms it again, so it is A's alone, with the same meals."""
+        ca, cb, _ = shared_kitchen
+        plan_id = await _confirmed_plan(ca)
+        assert (await cb.post(f"/api/plan/{plan_id}/unconfirm")).status_code == 200
+        new_day = _fake_day(3)
+        for meal in new_day.meals:
+            meal.name = "Regenerated " + meal.name
+
+        async def llm_call_while_a_takes_it_back(*args: object, **kwargs: object) -> object:
+            for step in ("confirm", "unconfirm"):
+                assert (await ca.post(f"/api/plan/{plan_id}/{step}")).status_code == 200
+            return new_day
+
+        with patch("app.api.plan.generate_partial_day", side_effect=llm_call_while_a_takes_it_back):
+            r = await cb.post(f"/api/plan/{plan_id}/regenerate", json={"frozen_meals": []})
+
+        assert r.status_code == 404, r.text
+        assert "Regenerated" not in (await ca.get(f"/api/plan/{plan_id}")).text
 
     async def test_a_lock_per_member_would_lose_one_of_them(
         self,
