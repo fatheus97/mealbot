@@ -159,7 +159,7 @@ export function PaywallModal() {
             the annual-only plan group, so both layouts show it. */}
         <div className={styles.titleRow}>
           <h3 id={titleId} className={ui.dialogTitle}>
-            {t("billing.paywall.title")}
+            {t(trialAvailable ? "billing.paywall.titleTrial" : "billing.paywall.title")}
           </h3>
           <InfoHint label={t("billing.paywall.allowanceHintLabel")} text={t("billing.paywall.allowanceHint")} />
         </div>
