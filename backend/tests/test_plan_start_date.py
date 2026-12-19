@@ -8,6 +8,7 @@ from datetime import date
 from unittest.mock import AsyncMock, patch
 
 from httpx import AsyncClient, Response
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -267,6 +268,48 @@ class TestStartDateThroughRegenerate:
         )
         assert regen.status_code == 200
         assert regen.json()["start_date"] == "2026-08-01"
+
+    @patch("app.api.plan.generate_partial_day", new_callable=AsyncMock)
+    async def test_a_move_made_while_the_meals_are_made_stays(
+        self, mock_partial: AsyncMock, client: AsyncClient, db_session: AsyncSession
+    ) -> None:
+        resp = await _create_plan(client, start_date="2026-08-01", meals_per_day=2)
+        plan_id = resp.json()["plan_id"]
+
+        async def moved_meanwhile(*_: object, **__: object) -> SingleDayResponse:
+            # Plain SQL: another request has its own session, so this one's
+            # loaded plan does not hear of the move.
+            await db_session.execute(
+                text("UPDATE mealplan SET start_date = '2026-08-08' WHERE id = :id"), {"id": plan_id}
+            )
+            return SingleDayResponse(
+                meals=[
+                    PlannedMeal(
+                        name="Regenerated Meal",
+                        meal_type=MealType.HOT_DINNER,
+                        ingredients=[IngredientAmount(name="tofu", quantity_grams=250)],
+                        steps=["Fry"],
+                    )
+                ]
+            )
+
+        mock_partial.side_effect = moved_meanwhile
+        regen = await client.post(
+            f"/api/plan/{plan_id}/regenerate",
+            json={"frozen_meals": [{"day_index": 0, "meal_index": 0}]},
+        )
+        assert regen.status_code == 200
+        assert regen.json()["start_date"] == "2026-08-08"
+
+    async def test_all_frozen_regenerate_answers_with_the_same_plan(self, client: AsyncClient) -> None:
+        # response_json is stored before the plan has an id. The planner shows
+        # this answer, and without the id its Confirm button did nothing.
+        created = (await _create_plan(client, start_date="2026-08-01", meals_per_day=1)).json()
+        regen = await client.post(
+            f"/api/plan/{created['plan_id']}/regenerate",
+            json={"frozen_meals": [{"day_index": 0, "meal_index": 0}]},
+        )
+        assert regen.json() == created
 
     async def test_all_frozen_regenerate_preserves_start_date(self, client: AsyncClient) -> None:
         # All meals frozen → the early-return path (no LLM call).

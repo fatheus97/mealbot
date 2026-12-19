@@ -194,6 +194,8 @@ export interface MealPlanResponse {
   // Confirmed on the server (shopped for, its meals cookable). A plan opened
   // from a list is; a repeated copy is not until it is confirmed.
   confirmed: boolean;
+  // When it was finished (null = it was not).
+  finished_at?: string | null;
   days: SingleDayPlan[];
   shopping_list: IngredientAmount[];
   // Fridge rows left out of THIS generation because their date had passed.

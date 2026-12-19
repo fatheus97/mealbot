@@ -296,7 +296,6 @@ describe("PlanCalendar", () => {
     await waitFor(() => expect(mockedFetchPlan).toHaveBeenCalledWith(5));
     expect(onOpenPlan).toHaveBeenCalledWith(
       expect.objectContaining({ plan_id: 5 }),
-      expect.objectContaining({ id: 5 }),
       undefined,
     );
   });
@@ -313,7 +312,6 @@ describe("PlanCalendar", () => {
     // Day 2 of the plan (1-based on the wire), its second meal: both 0-based here.
     expect(onOpenPlan).toHaveBeenCalledWith(
       expect.objectContaining({ plan_id: 5 }),
-      expect.objectContaining({ id: 5 }),
       { planId: 5, day: 1, meal: 1 },
     );
   });
@@ -339,7 +337,6 @@ describe("PlanCalendar", () => {
     await waitFor(() =>
       expect(onOpenPlan).toHaveBeenCalledWith(
         expect.objectContaining({ plan_id: 5 }),
-        expect.objectContaining({ id: 5 }),
         { planId: 5, day: 0, meal: 2 },
       ),
     );
@@ -668,7 +665,6 @@ describe("PlanCalendar on a phone", () => {
     await waitFor(() =>
       expect(onOpenPlan).toHaveBeenCalledWith(
         expect.objectContaining({ plan_id: 5 }),
-        expect.objectContaining({ id: 5 }),
         { planId: 5, day: 0, meal: 0 },
       ),
     );

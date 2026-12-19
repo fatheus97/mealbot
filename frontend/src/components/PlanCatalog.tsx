@@ -122,22 +122,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
         startDate,
         eaters: eaterChoice.eaters,
       });
-      // Every field is DERIVED from the copy or the source, not invented: the
-      // shape/size fields are copied server-side, and the copy is a draft, so
-      // it counts no meals yet, as the server's summary of a draft does. The
-      // one guess-free unknown is created_at, which is now.
-      onOpenPlan(copy, {
-        id: copy.plan_id ?? summary.id,
-        created_at: new Date().toISOString(),
-        days: summary.days,
-        meals_per_day: summary.meals_per_day,
-        people_count: summary.people_count,
-        start_date: copy.start_date ?? null,
-        status: "draft",
-        total_meals: 0,
-        cooked_meals: 0,
-        finished_at: null,
-      });
+      onOpenPlan(copy);
     } catch (err) {
       console.error("Failed to repeat plan:", err);
       // "Try again" cannot fix a refusal; its own message says what will.

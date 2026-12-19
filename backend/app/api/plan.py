@@ -159,11 +159,24 @@ def _visible_to(kitchen: Kitchen) -> ColumnElement[bool]:
 
 async def _load_visible_plan(session: AsyncSession, kitchen: Kitchen, plan_id: int) -> MealPlan:
     """load_plan narrowed by _visible_to's rule (keep the two in step): another
-    member's draft is a 404 here, as it is missing from their lists."""
+    member's draft is a 404 here, as it is missing from their lists. For every
+    GET of one plan; the writes still take any plan of the kitchen."""
     plan = await load_plan(session, kitchen, plan_id)
     if plan.confirmed_at is None and plan.created_by_user_id != kitchen.user_id:
         raise LocalizedHTTPException(404, "plan_not_found")
     return plan
+
+
+def _with_row(response: MealPlanResponse, plan: MealPlan) -> MealPlanResponse:
+    """The plan as the API answers it: what its row holds, over the inert copy
+    in response_json. Every endpoint that answers a plan goes through here: the
+    planner shows whichever answer came last, so one that left a field out would
+    un-finish, un-date or lose the plan on screen."""
+    response.plan_id = plan.id
+    response.start_date = plan.start_date
+    response.confirmed = plan.confirmed_at is not None
+    response.finished_at = plan.finished_at
+    return response
 
 
 # GET /api/plan — List user's plans
@@ -399,12 +412,7 @@ async def get_plan_detail(
         logger.exception("Failed to parse response_json for plan %d", plan_id)
         raise LocalizedHTTPException(500, "plan_data_unreadable") from exc
 
-    plan_obj.plan_id = plan.id
-    # Stamp the scheduling date and the confirmation from the columns (like
-    # plan_id): they live on the row, not inside response_json.
-    plan_obj.start_date = plan.start_date
-    plan_obj.confirmed = plan.confirmed_at is not None
-    return plan_obj
+    return _with_row(plan_obj, plan)
 
 
 @router.get("/{plan_id}/nutrition", response_model=PlanNutrition)
@@ -418,10 +426,10 @@ async def get_plan_nutrition(
     the stored plan and the reviewed table, Ciqual plus a few Open Food Facts
     label medians (app.services.nutrition).
 
-    Kitchen-scoped like every plan read, so household members see the same
-    figures, and drafts work because they have a plan row. Cook Now plans
+    Household members see the same figures, and drafts work because they have a
+    plan row (a draft's for its creator only, as GET /plan/{id}). Cook Now plans
     record no language, so their ingredients cannot be keyed: unavailable."""
-    plan = await load_plan(session, Kitchen.of(current_user), plan_id)
+    plan = await _load_visible_plan(session, Kitchen.of(current_user), plan_id)
     if plan.kind == "cook_now":
         return unavailable("cook_now")
     try:
@@ -629,11 +637,7 @@ async def repeat_plan_endpoint(
     await session.commit()
     await session.refresh(copy)
 
-    response = MealPlanResponse.model_validate_json(copy.response_json)
-    response.plan_id = copy.id
-    response.start_date = copy.start_date
-    response.confirmed = copy.confirmed_at is not None
-    return response
+    return _with_row(MealPlanResponse.model_validate_json(copy.response_json), copy)
 
 
 # DELETE /api/plan/{plan_id}
@@ -861,13 +865,10 @@ async def plan_meals_for_user(
 
     await session.commit()
     await session.refresh(plan)
-    response_obj.plan_id = plan.id
-    response_obj.start_date = plan.start_date
-    response_obj.confirmed = plan.confirmed_at is not None
     # After response_json was serialized, so the stored copy keeps 0.
     response_obj.past_dated_left_out = past_dated_left_out
 
-    return response_obj
+    return _with_row(response_obj, plan)
 
 
 # POST /api/plan/{plan_id}/regenerate
@@ -959,10 +960,7 @@ async def regenerate_plan(
     # 4) If all meals are frozen, return existing plan unchanged
     total_meals = sum(len(d.meals) for d in original_resp.days)
     if len(frozen_set) >= total_meals:
-        # Honor the contract that every MealPlanResponse read carries the
-        # schedule date (response_json holds only an inert null placeholder).
-        original_resp.start_date = plan.start_date
-        return original_resp
+        return _with_row(original_resp, plan)
 
     # 5) Re-load current fridge from DB, past-dated food left out (as for a new plan)
     remaining_ingredients, past_dated_left_out = await stock_for_generation(
@@ -1163,17 +1161,17 @@ async def regenerate_plan(
         raise LocalizedHTTPException(409, "plan_regenerate_confirmed")
     if current[1] != response_json_read:
         raise LocalizedHTTPException(409, "plan_regenerate_stale")
+    # The draft may have been moved in the calendar while the meals were made:
+    # the old date in this answer would go back with the next Confirm.
+    await session.refresh(plan, ["start_date"])
 
     # 8) Persist updated response (no MealEntry rows pre-confirm).
     plan.response_json = response_obj.model_dump_json()
     session.add(plan)
 
-    # Stamp the schedule date from the column (like plan_id) AFTER serializing
-    # response_json above, so the stored blob keeps its inert null placeholder
-    # while the returned response still honors the "every read carries
-    # start_date" contract. Read pre-commit while the attribute is loaded.
-    response_obj.start_date = plan.start_date
-    response_obj.confirmed = plan.confirmed_at is not None
+    # After serializing response_json above, so the stored copy keeps its inert
+    # placeholders; before the commit, while the row's attributes are loaded.
+    _with_row(response_obj, plan)
     response_obj.past_dated_left_out = past_dated_left_out
 
     # Telemetry: a regenerate replaces response_json, so it is a *new* machine
@@ -1905,7 +1903,7 @@ async def list_meal_entries(
 ) -> list[MealEntrySummary]:
     """List all meal entries for a plan (for cook/uncook UI)."""
     kitchen = Kitchen.of(current_user)
-    await load_plan(session, kitchen, plan_id)
+    await _load_visible_plan(session, kitchen, plan_id)
 
     result = await session.execute(
         select(MealEntry)
@@ -1933,7 +1931,7 @@ async def preview_finish_plan(
     it, and refuses answers about a fridge that changed in between (the
     preview's fridge_version, and the rows themselves)."""
     kitchen = Kitchen.of(current_user)
-    plan = await load_plan(session, kitchen, plan_id)
+    plan = await _load_visible_plan(session, kitchen, plan_id)
     if not plan.confirmed_at:
         raise LocalizedHTTPException(409, "plan_not_confirmed")
     if plan.finished_at is not None:

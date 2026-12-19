@@ -40,16 +40,16 @@ import { SidebarPlans } from "./components/nav/SidebarPlans";
 import { PANEL_WIDTH, RightPanel, type PanelTab } from "./components/nav/RightPanel";
 import { SCREEN_ID, SkipLinks } from "./components/nav/SkipLinks";
 import { usePlanList } from "./hooks/useServerState";
-import { notePlanOpened, type PlanSpot } from "./hooks/useOpenPlan";
+import { notePlanOpened, type OpenedOn, type PlanSpot } from "./hooks/useOpenPlan";
+import { todayISO } from "./utils/planDates";
 import { navigate, PANEL_VIEWS, useMainView, useView, type View } from "./navigation/view";
 import { T } from "./theme/tokens";
 import ui from "./theme/ui.module.css";
 import { useI18n } from "./i18n";
-import type { MealPlanResponse, MealPlanSummary } from "./types";
+import type { MealPlanResponse } from "./types";
 
 interface OpenedPlan {
   plan: MealPlanResponse;
-  summary: MealPlanSummary;
   /** Counts opens. The planner remounts on each, even onto the same plan id:
    *  by then it may hold another plan, one made on New. */
   seq: number;
@@ -117,6 +117,9 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   const [shownPlanId, setShownPlanId] = useState<number | null>(null);
   // The meal the last open landed on (a calendar chip), if any.
   const [spot, setSpot] = useState<PlanSpot | null>(null);
+  // The plan last opened on purpose, and the day that was: Today does not turn
+  // away from one the user opened when it was over already.
+  const [openedOn, setOpenedOn] = useState<OpenedOn | null>(null);
   // Gone with the plan it was opened in: the running plan Today takes next,
   // maybe the same one, opens on today.
   const onShownPlan = useCallback((planId: number | null) => {
@@ -150,16 +153,17 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
     if (PANEL_VIEWS.includes(view) && view !== tab) navigate(tab, { replace: true, scroll: false });
   };
 
-  const openPlan = (plan: MealPlanResponse, summary: MealPlanSummary, at?: PlanSpot) => {
+  const openPlan = (plan: MealPlanResponse, at?: PlanSpot) => {
     notePlanOpened();
     setSpot(at ?? null);
+    setOpenedOn({ planId: plan.plan_id, day: todayISO() });
     // The planner already holds it (opened, or confirmed on New): just show
     // it. A remount would drop an edit or a cook mode in progress for nothing.
     if (plan.plan_id != null && plan.plan_id === shownPlanId) {
       navigate("today");
       return;
     }
-    setOpenedPlan((prev) => ({ plan, summary, seq: (prev?.seq ?? 0) + 1 }));
+    setOpenedPlan((prev) => ({ plan, seq: (prev?.seq ?? 0) + 1 }));
     navigate("today");
   };
   const banners = (
@@ -204,11 +208,11 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
         <MealPlanner
           key={openedPlan ? `open-${openedPlan.seq}` : "new"}
           initialPlan={openedPlan?.plan ?? null}
-          initialSummary={openedPlan?.summary}
           onExitPlan={() => setOpenedPlan(null)}
           onShownPlan={onShownPlan}
           onDraftShopping={setDraftLines}
           spot={spot}
+          openedOn={openedOn}
           show={mainView === "today" || mainView === "recipe" ? "plan" : mainView === "shopping" ? "shopping" : "all"}
           empty={firstRun ? <Welcome onShown={setWelcomeShown} /> : <EmptyScreen />}
           panel={shoppingSlot}
