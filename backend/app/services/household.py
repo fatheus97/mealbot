@@ -149,7 +149,7 @@ async def join_household(session: AsyncSession, user: User, code: str) -> Househ
     target = await invited_household(session, token_hash)
     # Their own household: the old one would be deleted from under them.
     if target is None or target == kitchen.household_id:
-        raise LocalizedHTTPException(404, "household_invite_not_found")
+        raise LocalizedHTTPException(404, "household_code_invalid")
 
     await lock_kitchen_and(session, kitchen, target)
     rows = await lock_member_rows(session, kitchen.household_id, target)
@@ -172,7 +172,7 @@ async def join_household(session: AsyncSession, user: User, code: str) -> Househ
         )
     ).first()
     if redeemed is None:
-        raise LocalizedHTTPException(404, "household_invite_not_found")
+        raise LocalizedHTTPException(404, "household_code_invalid")
 
     members = [member for member in rows if member.household_id == target]
     if len(members) >= MAX_MEMBERS:

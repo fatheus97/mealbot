@@ -315,7 +315,8 @@ class TestReadAndRevoke:
     async def test_revoking_twice_is_a_404(self, client: AsyncClient) -> None:
         minted = (await client.post(URL, json={"email": "a@example.com"})).json()
         assert (await client.delete(f"{URL}/{minted['id']}")).status_code == 204
-        assert (await client.delete(f"{URL}/{minted['id']}")).status_code == 404
+        gone = await client.delete(f"{URL}/{minted['id']}")
+        assert (gone.status_code, gone.json()["detail"]) == (404, "This invite no longer exists.")
 
 
 class TestLifecycle:
