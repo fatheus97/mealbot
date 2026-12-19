@@ -172,6 +172,24 @@ class TestIneligible:
             assert await feedback_credit.maybe_grant_credit(db_session, report, test_user, now=_NOW) is False
         grant.assert_not_awaited()
 
+    async def test_paying_through_apple_excluded(
+        self, db_session: AsyncSession, test_user: User
+    ) -> None:
+        # A Stripe customer from before, who now pays Apple: no invoice is coming.
+        await _prep_user(
+            db_session,
+            test_user,
+            apple_status="active",
+            apple_environment="Production",
+            apple_expires_at=datetime.now(UTC) + timedelta(days=9),
+        )
+        assert test_user.id is not None
+        report = await _add_report(db_session, test_user.id)
+        ctx, grant = _mock_stripe()
+        with ctx:
+            assert await feedback_credit.maybe_grant_credit(db_session, report, test_user, now=_NOW) is False
+        grant.assert_not_awaited()
+
     async def test_annual_excluded(
         self, db_session: AsyncSession, test_user: User
     ) -> None:
