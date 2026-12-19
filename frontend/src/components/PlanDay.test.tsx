@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PlanDay } from "./PlanDay";
 import { setMobileViewport } from "../test/media";
+import { navigate } from "../navigation/view";
 import { addDaysISO, dayTitleLabel, todayISO } from "../utils/planDates";
 import type { MealPlanResponse } from "../types";
 import type { PlanSpot } from "../hooks/useOpenPlan";
@@ -251,6 +252,61 @@ describe("PlanDay on a phone", () => {
     renderDay(plan);
     expect(screen.getByRole("button", { name: "Back to the day" })).toBeInTheDocument();
     expect(screen.getByText("Nothing is planned for this day.")).toBeVisible();
+  });
+});
+
+describe("PlanDay when the plan's today moves", () => {
+  const day = (plan: MealPlanResponse) => (
+    <PlanDay plan={plan} isFinished={false} isCooked={() => false} renderMeal={(d, m) => <p>{plan.days[d].meals[m].name} recipe</p>} />
+  );
+  const resumeAt = (date: Date) => {
+    vi.setSystemTime(date);
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 18, 23, 50));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    setMobileViewport(false);
+  });
+
+  it("goes on to the new day on a page left open over midnight", () => {
+    render(day(planFrom("2026-12-18")));
+    expect(recipe("Porridge")).toBeVisible();
+    resumeAt(new Date(2026, 11, 19, 7, 30));
+    expect(screen.getByText(/Day 2 of 3/)).toBeInTheDocument();
+    expect(recipe("Toast")).toBeVisible();
+  });
+
+  it("follows the plan to another date", () => {
+    const { rerender } = render(day(planFrom("2026-12-18")));
+    rerender(day(planFrom("2026-12-16")));
+    expect(screen.getByText(/Day 3 of 3/)).toBeInTheDocument();
+    expect(recipe("Eggs")).toBeVisible();
+  });
+
+  it("stays on a day the user turned to", async () => {
+    render(day(planFrom("2026-12-18")));
+    await userEvent.click(screen.getByRole("button", { name: "Next day" }));
+    await userEvent.click(screen.getByRole("button", { name: "Next day" }));
+    resumeAt(new Date(2026, 11, 19, 7, 30));
+    expect(screen.getByText(/Day 3 of 3/)).toBeInTheDocument();
+  });
+
+  it("leaves a recipe open on a phone where it is, and shows the new day after it", () => {
+    setMobileViewport(true);
+    window.history.replaceState(null, "", "/app/recipe");
+    render(day(planFrom("2026-12-18")));
+    expect(recipe("Porridge")).toBeVisible();
+    resumeAt(new Date(2026, 11, 19, 0, 10));
+    expect(recipe("Porridge")).toBeVisible();
+    act(() => navigate("today", { replace: true }));
+    expect(screen.getByText(/Day 2 of 3/)).toBeInTheDocument();
   });
 });
 

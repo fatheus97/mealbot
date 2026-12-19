@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { useI18n, useMealTypeLabel } from "../i18n";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { useTodayISO } from "../hooks/useTodayISO";
 import { cameFrom, navigate, useView } from "../navigation/view";
 import { Menu } from "./Menu";
-import { dayTitleLabel, formatISODate, planDayIndex, todayISO } from "../utils/planDates";
+import { dayTitleLabel, formatISODate, planDayIndex } from "../utils/planDates";
 import type { MealPlanResponse } from "../types";
 import type { PlanSpot } from "../hooks/useOpenPlan";
 import ui from "../theme/ui.module.css";
@@ -52,8 +53,20 @@ export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, d
   // Opens on the spot a calendar chip names, else on the calendar's today
   // when the plan covers it, else on day 1.
   const target = spotIn(plan, spot);
-  const [day, setDay] = useState(() => target?.day ?? planDayIndex(plan.start_date, todayISO(), total) ?? 0);
+  const todayIndex = planDayIndex(plan.start_date, useTodayISO(), total) ?? 0;
+  const [day, setDay] = useState(target?.day ?? todayIndex);
   const [meal, setMeal] = useState(target?.meal ?? 0);
+  // The plan's today moved (the app left open over midnight, or the plan given
+  // another date): a screen showing today goes along. A day the user turned to
+  // stays, and so does a recipe open on a phone.
+  const [seenToday, setSeenToday] = useState(todayIndex);
+  if (todayIndex !== seenToday && view !== "recipe") {
+    setSeenToday(todayIndex);
+    if (day === seenToday) {
+      setDay(todayIndex);
+      setMeal(0);
+    }
+  }
   // A chip opened the plan this already shows: turn to its meal, no remount
   // (that would drop an edit or a cook mode in progress).
   const [seenSpot, setSeenSpot] = useState(spot);
