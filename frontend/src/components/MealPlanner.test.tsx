@@ -36,6 +36,7 @@ vi.mock('../api', () => ({
   updateMeal: vi.fn(),
   fetchHousehold: vi.fn(),
   fetchPlanNutrition: vi.fn(),
+  fetchPlan: vi.fn(),
 }));
 
 // The iPhone shell's Apple Health write; in jsdom there is no shell to reach.
@@ -43,7 +44,7 @@ vi.mock('../health/appleHealth', () => ({ saveCookedMeal: vi.fn().mockResolvedVa
 import { saveCookedMeal } from '../health/appleHealth';
 const mockedSaveCookedMeal = saveCookedMeal as ReturnType<typeof vi.fn>;
 
-import { authFetch, fetchHousehold, fetchPlanNutrition, fetchUserProfile, recordWaste, updateMeal } from '../api';
+import { authFetch, fetchHousehold, fetchPlan, fetchPlanNutrition, fetchUserProfile, recordWaste, updateMeal } from '../api';
 import * as AuthCtx from '../contexts/AuthContext';
 import type { AuthState, PlanNutrition } from '../types';
 
@@ -3046,6 +3047,106 @@ describe('MealPlanner screens (the show prop)', () => {
     // Today has the plan, confirmed.
     act(() => navigate('today'));
     expect(await screen.findByRole('button', { name: /un-confirm$/i })).toBeInTheDocument();
+  });
+});
+
+describe('Today with no plan held takes up the running one', () => {
+  // A reload, or the next visit, dropped the plan the planner held, and Today
+  // said "no plan is open" to someone in the middle of their first one.
+  const summary = {
+    id: 91, created_at: '', days: 3, meals_per_day: 1, people_count: 2,
+    start_date: addDaysISO(todayISO(), -1), status: 'active', total_meals: 3, cooked_meals: 1, finished_at: null,
+  };
+  const whole = {
+    plan_id: 91, start_date: summary.start_date, confirmed: true, shopping_list: [],
+    days: ['Monday Soup', 'Tuesday Stew', 'Wednesday Pie'].map((name) => ({
+      meals: [{ name, meal_type: 'lunch', ingredients: [], steps: [] }],
+    })),
+  };
+  const mockedFetchPlan = fetchPlan as ReturnType<typeof vi.fn>;
+  const ok = (body: unknown) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
+  const listed = (...plans: unknown[]) =>
+    mockedAuthFetch.mockImplementation((url: string) => ok(url === '/config' ? {} : url === '/plan' ? plans : []));
+
+  beforeEach(() => {
+    loginUser();
+    mockedFetchPlan.mockReset().mockResolvedValue(whole);
+  });
+
+  it('opens on its day, newest first, past the drafts, the finished and the ones for other days', async () => {
+    listed(
+      { ...summary, id: 95, status: 'draft' },
+      { ...summary, id: 94, status: 'finished' },
+      { ...summary, id: 93, start_date: addDaysISO(todayISO(), 1) },
+      { ...summary, id: 92, start_date: addDaysISO(todayISO(), -3) },
+      { ...summary, id: 90, start_date: null },
+      summary,
+    );
+    const shown = vi.fn();
+    render(<MealPlanner show="plan" empty={<p>NOTHING_OPEN</p>} onShownPlan={shown} />, { wrapper: createWrapper() });
+    expect(await screen.findByText('Tuesday Stew')).toBeVisible();
+    expect(screen.queryByText('NOTHING_OPEN')).not.toBeInTheDocument();
+    expect(mockedFetchPlan.mock.calls).toEqual([[91]]);
+    expect(shown).toHaveBeenLastCalledWith(91);
+    expect(await screen.findByRole('button', { name: /un-confirm$/i })).toBeInTheDocument();
+  });
+
+  it('says nothing is open only once it has looked', async () => {
+    localStorage.setItem('mealbot_onboarding', 'true');
+    let answer: (plans: unknown[]) => void = () => {};
+    mockedAuthFetch.mockImplementation((url: string) =>
+      url === '/plan'
+        ? new Promise((resolve) => { answer = (plans) => resolve({ ok: true, status: 200, json: () => Promise.resolve(plans) } as unknown as Response); })
+        : ok(url === '/config' ? {} : []));
+    render(<MealPlanner show="plan" empty={<p>NOTHING_OPEN</p>} />, { wrapper: createWrapper() });
+    await waitFor(() => expect(mockedAuthFetch).toHaveBeenCalledWith('/plan'));
+    expect(screen.queryByText('NOTHING_OPEN')).not.toBeInTheDocument();
+    answer([{ ...summary, status: 'finished' }]);
+    expect(await screen.findByText('NOTHING_OPEN')).toBeVisible();
+    expect(mockedFetchPlan).not.toHaveBeenCalled();
+  });
+
+  it('says so too when the plan list cannot be read', async () => {
+    localStorage.setItem('mealbot_onboarding', 'true');
+    mockedAuthFetch.mockImplementation((url: string) =>
+      url === '/plan' ? Promise.reject(new TypeError('offline')) : ok(url === '/config' ? {} : []));
+    render(<MealPlanner show="plan" empty={<p>NOTHING_OPEN</p>} />, { wrapper: createWrapper() });
+    expect(await screen.findByText('NOTHING_OPEN')).toBeVisible();
+  });
+
+  it('without remounting the form on New, whose date is as it was left', async () => {
+    usePreferencesStore.setState({ mode: 'plan_ahead' });
+    listed(summary);
+    const { rerender } = render(<MealPlanner show="all" />, { wrapper: createWrapper() });
+    const date = screen.getByLabelText('Start date');
+    const later = addDaysISO(todayISO(), 5);
+    fireEvent.change(date, { target: { value: later } });
+    rerender(<MealPlanner show="plan" />);
+    expect(await screen.findByText('Tuesday Stew')).toBeVisible();
+    rerender(<MealPlanner show="all" />);
+    expect(screen.getByLabelText('Start date')).toBe(date);
+    expect(date).toHaveValue(later);
+  });
+
+  it('but never over a plan being made', async () => {
+    usePreferencesStore.setState({ mode: 'plan_ahead' });
+    let answer: (plan: unknown) => void = () => {};
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url.startsWith('/plan?')) {
+        return new Promise((resolve) => { answer = (plan) => resolve({ ok: true, status: 200, json: () => Promise.resolve(plan) } as unknown as Response); });
+      }
+      return ok(url === '/config' ? {} : url === '/plan' ? [summary] : []);
+    });
+    const { rerender } = render(<MealPlanner show="all" />, { wrapper: createWrapper() });
+    await userEvent.click(screen.getByRole('button', { name: /generate plan/i }));
+    rerender(<MealPlanner show="plan" />);
+    // Long enough for the list and the plan to arrive, had it asked.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(mockedFetchPlan).not.toHaveBeenCalled();
+    answer({ ...whole, plan_id: 96, confirmed: false, start_date: todayISO() });
+    // The new draft, to confirm: not the running plan, and not as confirmed.
+    expect(await screen.findByRole('button', { name: /confirm plan/i })).toBeVisible();
+    expect(mockedFetchPlan).not.toHaveBeenCalled();
   });
 });
 

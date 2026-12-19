@@ -260,7 +260,7 @@ describe("MainLayout first run", () => {
     mockAuth = { ...firstRun, onboardingCompleted: true };
     render(<App />);
     expect(screen.queryByText("WELCOME")).not.toBeInTheDocument();
-    expect(within(screen.getByTestId("planner-empty")).getByText(/No plan is open/)).toBeInTheDocument();
+    expect(within(screen.getByTestId("planner-empty")).getByText(/Nothing is planned for today/)).toBeInTheDocument();
     expect(emailBanner()).toBeInTheDocument();
   });
 
