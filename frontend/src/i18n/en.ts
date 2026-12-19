@@ -758,6 +758,7 @@ export const en = {
     "Adds up what the uncooked meals of all your confirmed plans still need from today on, minus what your fridge holds for them and your pantry staples. A cooked meal drops off. Everyone in your household sees the same ticks. When a new plan needs more of an item, its tick is cleared.",
   "shopping.staplesLeftOff": "Your pantry staples are left off.",
   "shopping.nothingToBuy": "Nothing to buy for your planned meals.",
+  "shopping.noPlans": "Your shopping list will show here once you confirm a meal plan.",
   "shopping.loading": "Loading the shopping list...",
   "shopping.loadFailed": "Couldn't load the shopping list. Check your connection and try again.",
   "shopping.retry": "Try again",
@@ -792,7 +793,6 @@ export const en = {
   // food storage copy tells people to put food in the freezer.
   "meal.freeze": "Lock",
   "meal.frozen": "Locked",
-  "meal.cook": "Cook",
   "meal.freezeTitle": "Lock this meal",
   "meal.unfreezeTitle": "Unlock this meal",
   "meal.lockedWithSource": "Locked with the original meal",
@@ -1322,6 +1322,7 @@ export const en = {
   "plans.loadFailed": "Couldn't load your plans.",
   "plans.retry": "Try again",
   "plans.inProgress": "In progress",
+  "plans.upcoming": "Planned",
   "plans.drafts": "Drafts",
   "plans.finished": "Finished",
   // A draft card's meta line, before its length: "Draft · 7 days".
@@ -1385,6 +1386,7 @@ export const en = {
   "nav.cookbook": "Cookbook",
   "nav.account": "Account and settings",
   "nav.todayEmpty": "No plan is open. Open one of your plans, or make a new one.",
+  "nav.todayFirst": "You have no meal plan yet. Make your first one and today's meals will show here.",
   "today.planFrom": "Plan from {date}",
   "today.dayOf": "Day {n} of {total}",
   "today.prevDay": "Previous day",

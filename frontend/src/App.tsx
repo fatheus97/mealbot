@@ -39,6 +39,7 @@ import {
 import { SidebarPlans } from "./components/nav/SidebarPlans";
 import { PANEL_WIDTH, RightPanel, type PanelTab } from "./components/nav/RightPanel";
 import { SCREEN_ID, SkipLinks } from "./components/nav/SkipLinks";
+import { usePlanList } from "./hooks/useServerState";
 import { notePlanOpened, type PlanSpot } from "./hooks/useOpenPlan";
 import { navigate, PANEL_VIEWS, useMainView, useView, type View } from "./navigation/view";
 import { T } from "./theme/tokens";
@@ -54,18 +55,23 @@ interface OpenedPlan {
   seq: number;
 }
 
-function EmptyScreen({ text }: { text: string }) {
+function EmptyScreen() {
   const { t } = useI18n();
+  const { userId } = useAuth();
+  // Nobody can open "one of your plans" before the first one is made.
+  const noPlans = usePlanList(userId).data?.length === 0;
   return (
     <div style={{ padding: "2rem 0" }}>
-      <p style={{ margin: "0 0 1.25rem", maxWidth: "32rem", color: T.fg }}>{text}</p>
+      <p style={{ margin: "0 0 1.25rem", maxWidth: "32rem", color: T.fg }}>{t(noPlans ? "nav.todayFirst" : "nav.todayEmpty")}</p>
       <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
         <button type="button" onClick={() => navigate("new")} className={ui.primary}>
           {t("nav.newMeal")}
         </button>
-        <button type="button" onClick={() => navigate("plans")} className={ui.secondary}>
-          {t("nav.mealPlans")}
-        </button>
+        {!noPlans && (
+          <button type="button" onClick={() => navigate("plans")} className={ui.secondary}>
+            {t("nav.mealPlans")}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -93,7 +99,6 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   const isMobile = useIsMobile();
   const isWide = useIsWide();
   const view = useView();
-  const { t } = useI18n();
   // On a wide computer Fridge and Shopping are the right panel's tabs, not
   // screens: their URLs show Today in the middle and pick the tab.
   const mainView = useMainView();
@@ -205,7 +210,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
           onDraftShopping={setDraftLines}
           spot={spot}
           show={mainView === "today" || mainView === "recipe" ? "plan" : mainView === "shopping" ? "shopping" : "all"}
-          empty={firstRun ? <Welcome onShown={setWelcomeShown} /> : <EmptyScreen text={t("nav.todayEmpty")} />}
+          empty={firstRun ? <Welcome onShown={setWelcomeShown} /> : <EmptyScreen />}
           panel={shoppingSlot}
         />
       </div>

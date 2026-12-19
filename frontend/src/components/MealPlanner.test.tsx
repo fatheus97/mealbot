@@ -2714,7 +2714,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
 
     await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
     expect(mockedSaveCookedMeal).not.toHaveBeenCalled();
-    await user.click(await screen.findByRole('button', { name: 'Cook', pressed: false }));
+    await user.click(await screen.findByRole('button', { name: 'Cooked', pressed: false }));
     await waitFor(() => expect(mockedSaveCookedMeal).toHaveBeenCalledTimes(1));
     expect(mockedSaveCookedMeal).toHaveBeenCalledWith('Opened Meal', figure(540).days[0].meals[0]);
   });
@@ -2745,10 +2745,10 @@ describe('MealPlanner nutrition (opt-in)', () => {
     render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
 
     await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
-    await user.click(await screen.findByRole('button', { name: 'Cook', pressed: false }));
+    await user.click(await screen.findByRole('button', { name: 'Cooked', pressed: false }));
     await waitFor(() => expect(mockedAuthFetch).toHaveBeenCalledWith('/plan/99/meals/5/cook', expect.anything()));
     // Enabled again once the request has failed, and still not cooked.
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Cook', pressed: false })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cooked', pressed: false })).toBeEnabled());
     expect(mockedSaveCookedMeal).not.toHaveBeenCalled();
   });
 

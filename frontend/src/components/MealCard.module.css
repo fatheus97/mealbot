@@ -133,6 +133,11 @@
   color: var(--fg);
 }
 
+/* Three actions on one row of a 375px screen, in Czech too. */
+.article .footer button {
+  padding-inline: 12px;
+}
+
 .grow {
   flex: 1 1 auto;
 }

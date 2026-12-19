@@ -7,6 +7,7 @@ import { useTodayISO } from "../hooks/useTodayISO";
 import {
   useDraftShopping,
   useFridge,
+  usePlanList,
   useSharedShopping,
   useTickSharedShopping,
   type ShoppingLine,
@@ -278,6 +279,8 @@ export function SharedShoppingList() {
   const tick = useTickSharedShopping(today);
   const { userId } = useAuth();
   const fridge = useFridge(userId);
+  // Nothing confirmed, nothing planned to buy for.
+  const noPlans = usePlanList(userId).data?.every((p) => p.status === "draft" || p.status === "finished");
   const showPieces = useShowPieces();
   const askId = useId();
   // The lines "Bought everything" ticked, as the server answered, for its
@@ -368,7 +371,7 @@ export function SharedShoppingList() {
     return (
       <ListScreen eyebrow={eyebrow} hint={hint}>
         {addedNote}
-        <p role="status" className={styles.note}>{t("shopping.nothingToBuy")}</p>
+        <p role="status" className={styles.note}>{t(noPlans ? "shopping.noPlans" : "shopping.nothingToBuy")}</p>
       </ListScreen>
     );
   }

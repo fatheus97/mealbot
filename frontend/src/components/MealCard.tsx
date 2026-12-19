@@ -286,7 +286,10 @@ export function MealCard({
               title={isCooked ? t("meal.markNotCooked") : t("meal.markCooked")}
               className={showStart ? ui.toggle : `${ui.toggle} ${styles.grow}`}
             >
-              {isCooked ? t("meal.cooked") : t("meal.cook")}
+              {/* One word either way, the state in aria-pressed and the tick:
+                  a verb here read as a second "Start cooking". */}
+              {isCooked && <span aria-hidden="true">✓ </span>}
+              {t("meal.cooked")}
             </button>
           )}
           {/* No Lock on a leftover: the server freezes a link group atomically

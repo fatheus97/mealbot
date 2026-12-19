@@ -8,6 +8,7 @@ import { AuthProvider } from "../../contexts/AuthContext";
 import { useLocaleStore, DEFAULT_LOCALE } from "../../store/useLocaleStore";
 import { untranslatedEnglishIn } from "../../test/i18nAssertions";
 import { setWideViewport } from "../../test/media";
+import { addDaysISO, todayISO } from "../../utils/planDates";
 import type { MealPlanSummary } from "../../types";
 import styles from "./SidebarPlans.module.css";
 
@@ -106,6 +107,18 @@ describe("SidebarPlans", () => {
       "From Dec 3In progress · 5 of 21 cooked",
       "Made Mar 10, 2026In progress · 0 of 6 cooked",
       "From Nov 21, 2026Finished",
+    ]);
+  });
+
+  it("calls a plan that starts later planned, after those in progress", async () => {
+    const later = { ...WEEK, id: 9, start_date: addDaysISO(todayISO(), 3), cooked_meals: 0 };
+    listPlans([later, DONE, WEEK]);
+    render(<SidebarPlans onOpenPlan={vi.fn()} shownPlanId={null} />, { wrapper: createWrapper() });
+    await screen.findByRole("list");
+    expect(rows().map((row) => row.lastElementChild?.textContent)).toEqual([
+      "In progress · 5 of 21 cooked",
+      "Planned",
+      "Finished",
     ]);
   });
 

@@ -430,6 +430,20 @@ describe('SharedShoppingList', () => {
     expect(screen.queryByRole('button', { name: 'Copy shopping list' })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['no plan at all', []],
+    ['only a draft and a finished plan', [{ status: 'draft' }, { status: 'finished' }]],
+  ])('says what the list waits for with %s', async (_name, plans) => {
+    localStorage.setItem('mealbot_user_id', '1');
+    sharedServer([]);
+    const server = vi.mocked(authFetch).getMockImplementation()!;
+    vi.mocked(authFetch).mockImplementation(async (url, init) =>
+      url.startsWith('/plan') ? reply(200, plans) : server(url, init));
+    showShared();
+    expect(await screen.findByText('Your shopping list will show here once you confirm a meal plan.')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing to buy for your planned meals.')).not.toBeInTheDocument();
+  });
+
   it('says when the list fails to load and loads it again on request', async () => {
     const { net } = sharedServer();
     net.failGets = true;

@@ -129,7 +129,7 @@ describe("MealCard", () => {
     it("offers Lock and not Cook", () => {
       renderCard();
       expect(screen.getByRole("button", { name: "Lock" })).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /^Cook$/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Cooked", pressed: false })).not.toBeInTheDocument();
     });
 
     it("reads Locked and fires onToggleFreeze when clicked", async () => {
@@ -151,13 +151,13 @@ describe("MealCard", () => {
     it("swaps Lock for Cook and shows the cookbook heart", () => {
       renderCard({ isConfirmed: true, entry: ENTRY });
       expect(screen.queryByRole("button", { name: /^(Lock|Locked)$/ })).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /^Cook$/ })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Cooked", pressed: false })).toBeInTheDocument();
       expect(screen.getByRole("switch", { name: "Add to cookbook" })).toBeInTheDocument();
     });
 
     it("disables the cook toggle while either direction is in flight", () => {
       renderCard({ isConfirmed: true, entry: ENTRY, cookTogglePending: true });
-      expect(screen.getByRole("button", { name: /^Cook$/ })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Cooked", pressed: false })).toBeDisabled();
     });
 
     it("offers Start cooking only when the meal is uncooked and has steps", () => {
@@ -168,7 +168,7 @@ describe("MealCard", () => {
     it("hides Start cooking once cooked", () => {
       renderCard({ isConfirmed: true, entry: { ...ENTRY, cooked_at: "2026-07-19T10:00:00Z" }, isCooked: true });
       expect(screen.queryByRole("button", { name: /Start cooking/ })).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /Cooked/ })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Cooked", pressed: true })).toBeInTheDocument();
     });
 
     it("hides Start cooking for a meal with no steps", () => {
@@ -182,7 +182,7 @@ describe("MealCard", () => {
       renderCard({ isConfirmed: true, isFinished: true, entry: ENTRY });
       expect(screen.getByText("Not cooked")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /^Edit$/ })).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /^Cook$/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Cooked", pressed: false })).not.toBeInTheDocument();
     });
   });
 
@@ -372,7 +372,7 @@ describe("MealCard — leftovers", () => {
     });
     expect(screen.queryByRole("button", { name: /Start cooking/ })).not.toBeInTheDocument();
     // But it can still be marked cooked — a leftover does get eaten.
-    expect(screen.getByRole("button", { name: /^Cook$/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cooked", pressed: false })).toBeInTheDocument();
   });
 
   it("leaves an ordinary meal's Start cooking intact", () => {

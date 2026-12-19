@@ -21,6 +21,11 @@ vi.mock("./contexts/AuthContext", () => ({
 }));
 
 // Stub the heavy authenticated-shell children so AuthRoot renders in isolation.
+let mockPlans: object[] | undefined;
+vi.mock("./hooks/useServerState", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./hooks/useServerState")>()),
+  usePlanList: () => ({ data: mockPlans }),
+}));
 vi.mock("./components/AuthBar", () => ({ AuthBar: () => <div>AUTHBAR</div> }));
 // Settings stays mounted and hidden when left, so the button it focused on
 // the way in keeps the focus: the mock has one, to test that hand-back.
@@ -263,6 +268,20 @@ describe("MainLayout first run", () => {
     expect(screen.queryByText("WELCOME")).not.toBeInTheDocument();
     expect(within(screen.getByTestId("planner-empty")).getByText(/No plan is open/)).toBeInTheDocument();
     expect(emailBanner()).toBeInTheDocument();
+  });
+
+  it("does not send somebody with no plans to open one of them", () => {
+    mockAuth = { ...firstRun, onboardingCompleted: true };
+    mockPlans = [];
+    try {
+      render(<App />);
+      const empty = within(screen.getByTestId("planner-empty"));
+      expect(empty.getByText(/You have no meal plan yet/)).toBeInTheDocument();
+      expect(empty.getAllByRole("button")).toHaveLength(1);
+      expect(empty.getByRole("button", { name: "New meal" })).toBeInTheDocument();
+    } finally {
+      mockPlans = undefined;
+    }
   });
 
   it("never shows Welcome to a demo", () => {
