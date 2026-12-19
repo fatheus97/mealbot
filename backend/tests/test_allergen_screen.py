@@ -6,6 +6,7 @@ every real allergen (no false negatives) while NOT flagging safe look-alikes
 """
 
 from app.core.dietary import Allergen
+from app.core.dietary_reference import ALLERGEN_INFO
 from app.core.meal_types import MealType
 from app.models.plan_models import IngredientAmount, PlannedMeal
 from app.services.allergen_screen import (
@@ -330,7 +331,7 @@ class TestAllergenScreenError:
         # curated label) and steer toward relaxing a restriction, so the user
         # isn't told to blindly "try again" on an unsatisfiable request.
         v = [AllergenViolation("Bowl", "cheddar", Allergen.MILK, "cheddar")]
-        detail = AllergenScreenError(v).user_detail
+        detail = AllergenScreenError(v).user_detail("en")
         assert "Milk" in detail  # ALLERGEN_INFO label, not the raw enum value
         assert "try removing" in detail.lower()
         # Liability rule: describe as "avoids", never a "free-from" guarantee.
@@ -343,15 +344,37 @@ class TestAllergenScreenError:
             AllergenViolation("Bowl", "cheddar", Allergen.MILK, "cheddar"),
             AllergenViolation("Bowl", "cod", Allergen.FISH, "cod"),
         ]
-        detail = AllergenScreenError(v).user_detail
+        detail = AllergenScreenError(v).user_detail("en")
         assert "Milk" in detail
         assert "Fish" in detail
 
     def test_user_detail_survives_empty_violations(self) -> None:
         # Defensive: even with no violations the message is well-formed (never
         # raises, never renders a dangling "avoids .").
-        detail = AllergenScreenError([]).user_detail
+        detail = AllergenScreenError([]).user_detail("en")
         assert "your selected allergens" in detail
+
+    def test_user_detail_is_czech_for_a_czech_reader(self) -> None:
+        # A Czech newcomer's first plan can fail here, and the sentence used to
+        # arrive in English whatever the screen's language.
+        v = [
+            AllergenViolation("Bowl", "cheddar", Allergen.MILK, "cheddar"),
+            AllergenViolation("Bowl", "cod", Allergen.FISH, "cod"),
+        ]
+        detail = AllergenScreenError(v).user_detail("cs")
+        assert "mléko, ryby" in detail
+        assert "Nepodařilo se nám vytvořit jídlo" in detail
+        # The liability rule holds in Czech too: "vyhýbá se", never "bez".
+        assert " bez " not in detail.lower()
+        assert "vybrané alergeny" in AllergenScreenError([]).user_detail("cs")
+
+    def test_every_allergen_has_a_czech_name(self) -> None:
+        for allergen in Allergen:
+            detail = AllergenScreenError(
+                [AllergenViolation("D", "x", allergen, "x")]
+            ).user_detail("cs")
+            assert allergen.value not in detail, allergen
+            assert ALLERGEN_INFO[allergen].label not in detail, allergen
 
 
 # ---------------------------------------------------------------------------
@@ -509,7 +532,7 @@ class TestUnscreenableUserMessage:
                 matched_term=UNSCREENABLE_TERM,
             )
         ])
-        detail = err.user_detail
+        detail = err.user_detail("en")
         assert "couldn't check this meal" in detail.lower()
         # Must NOT name the arbitrary allergen, and must NOT advise removing one.
         assert "milk" not in detail.lower()
@@ -522,7 +545,7 @@ class TestUnscreenableUserMessage:
                 matched_term="milk",
             )
         ])
-        assert "milk" in err.user_detail.lower()
+        assert "milk" in err.user_detail("en").lower()
 
     def test_a_mixed_round_names_only_the_detected_allergen(self) -> None:
         # A genuine hit alongside an unverifiable ingredient is still a genuine
@@ -543,7 +566,7 @@ class TestUnscreenableUserMessage:
                 matched_term="peanut",
             ),
         ])
-        detail = err.user_detail.lower()
+        detail = err.user_detail("en").lower()
         assert "peanut" in detail
         assert "milk" not in detail
 
@@ -680,4 +703,4 @@ class TestStepsAreScreened:
                 allergen=Allergen.MILK, matched_term="butter", source="step",
             )
         ])
-        assert "milk" in err.user_detail.lower()
+        assert "milk" in err.user_detail("en").lower()

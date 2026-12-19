@@ -83,6 +83,14 @@ class TestPlanGeneration:
         assert "Milk" in detail
         assert "try removing" in detail.lower()
 
+        czech = await client.post(
+            "/api/plan?days=1",
+            headers={**auth_headers, "Accept-Language": "cs"},
+            json={"meals_per_day": 1, "people_count": 2, "allergens": ["milk"]},
+        )
+        assert czech.status_code == 422
+        assert "mléko" in czech.json()["detail"]
+
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
     async def test_pantry_staples_excluded_from_generated_shopping_list(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str]
@@ -635,6 +643,14 @@ class TestPlanRegenerate:
         )
         assert regen_resp.status_code == 422
         assert "Milk" in regen_resp.json()["detail"]
+
+        czech = await client.post(
+            f"/api/plan/{plan_id}/regenerate",
+            headers={**auth_headers, "Accept-Language": "cs"},
+            json={"frozen_meals": [{"day_index": 0, "meal_index": 0}]},
+        )
+        assert czech.status_code == 422
+        assert "mléko" in czech.json()["detail"]
 
     @patch("app.api.plan.generate_partial_day", new_callable=AsyncMock)
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)

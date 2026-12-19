@@ -23,7 +23,7 @@ from sqlmodel import col
 
 from app.api.deps import get_current_user, require_generation_budget, usage_capture
 from app.core.country_whitelist import normalize_country
-from app.core.errors import LocalizedHTTPException
+from app.core.errors import LocalizedHTTPException, resolve_locale
 from app.core.language_whitelist import normalize_language
 from app.core.rate_limit import limiter, user_id_key_func
 from app.db import get_session
@@ -235,7 +235,7 @@ async def generate_recipe(
         # Fail-closed with a specific, honest 422 that names the allergen we
         # couldn't avoid — not the generic transient-retry 502 below (retrying
         # the same restrictive request won't help).
-        raise HTTPException(status_code=422, detail=exc.user_detail) from exc
+        raise HTTPException(422, exc.user_detail(resolve_locale(request))) from exc
     except Exception as exc:  # noqa: BLE001 — map any LLM/network failure to 502
         logger.exception("Cook Now generation failed for user %s", current_user.id)
         raise LocalizedHTTPException(502, "recipe_generation_failed") from exc

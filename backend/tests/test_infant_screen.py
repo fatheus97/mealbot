@@ -13,6 +13,7 @@ from app.core.dietary import DietType
 from app.core.meal_types import MealType
 from app.models.plan_models import IngredientAmount, PlannedMeal
 from app.services.infant_screen import (
+    RULE_LABELS,
     UNSCREENABLE_TERM,
     InfantRule,
     InfantScreenError,
@@ -159,7 +160,7 @@ class TestUserMessage:
         err = InfantScreenError(
             [InfantViolation("D", "honey", InfantRule.BOTULISM, "honey")]
         )
-        detail = err.user_detail
+        detail = err.user_detail("en")
         assert "honey" in detail
         assert "infant-safety" in detail
         # Must not borrow the allergen wording — the parent declared no allergy.
@@ -171,7 +172,7 @@ class TestUserMessage:
         err = InfantScreenError(
             [InfantViolation("D", "med", InfantRule.BOTULISM, UNSCREENABLE_TERM)]
         )
-        detail = err.user_detail
+        detail = err.user_detail("en")
         assert "check" in detail
         # BOTULISM there is arbitrary bookkeeping, not a finding.
         assert "honey" not in detail
@@ -181,9 +182,22 @@ class TestUserMessage:
             InfantViolation("D", "med", InfantRule.BOTULISM, UNSCREENABLE_TERM),
             InfantViolation("D", "salt", InfantRule.ADDED_SALT, "salt"),
         ])
-        detail = err.user_detail
+        detail = err.user_detail("en")
         assert "added salt" in detail
         assert "honey" not in detail
+
+
+    def test_czech_reader_gets_czech_for_every_rule(self) -> None:
+        for rule in InfantRule:
+            detail = InfantScreenError(
+                [InfantViolation("D", "x", rule, "x")]
+            ).user_detail("cs")
+            assert "Nepodařilo se nám vytvořit jídlo pro miminko" in detail
+            assert RULE_LABELS[rule] not in detail, rule
+        unchecked = InfantScreenError(
+            [InfantViolation("D", "med", InfantRule.BOTULISM, UNSCREENABLE_TERM)]
+        ).user_detail("cs")
+        assert "nepodařilo ověřit" in unchecked
 
 
 class TestCaramelRegression:
