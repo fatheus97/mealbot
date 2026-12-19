@@ -158,8 +158,9 @@ def apple_purchase_token(user: User) -> UUID | None:
 
 def report_double_subscription(user: User) -> None:
     """Make it loud when one account pays at Stripe and at Apple. Both shops
-    check before they sell, so this takes a race, or a purchase made for another
-    account. Nothing is cancelled here: which one to keep is the customer's call."""
+    check before they sell, so this takes a race, a purchase made for another
+    account, or a payment page that ``expire_open_checkouts`` could not close.
+    Nothing is cancelled here: which one to keep is the customer's call."""
     if user.subscription_status in LIVE_STATUSES and apple_service.is_live(user):
         logger.error(
             "billing_stripe_and_apple user_id=%s stripe=%s apple=%s",
@@ -805,6 +806,24 @@ def _expire_checkout_sync(checkout_id: str) -> bool:
     return True
 
 
+async def expire_open_checkouts(user: User) -> None:
+    """Close the payment pages this customer has open, after a purchase in the
+    iPhone app. Best effort: the purchase stands even if Stripe is down."""
+    customer_id = user.stripe_customer_id
+    if not customer_id or not settings.stripe_secret_key:
+        return
+
+    def _expire_sync() -> None:
+        for checkout in _open_checkouts_sync(customer_id):
+            _expire_checkout_sync(str(checkout["id"]))
+
+    try:
+        _require_stripe()
+        await asyncio.to_thread(_expire_sync)
+    except (stripe.StripeError, BillingStopFailed):
+        logger.warning("apple_open_checkouts_not_closed user_id=%s", user.id, exc_info=True)
+
+
 def subscription_already_ending(sub: dict[str, Any]) -> bool:
     """Set to end no later than its current period: no further charge is coming.
 
@@ -937,8 +956,9 @@ async def stop_billing(user: User, mode: BillingStopMode) -> str:
     """
     customer_id = user.stripe_customer_id
     subscription_id = user.stripe_subscription_id
+    # Without its id: the admin log outlives the account, the rest of it does not.
     apple = (
-        [f"apple:{user.apple_original_transaction_id}=NOT_stopped_customer_must_cancel_at_apple"]
+        ["apple=NOT_stopped_customer_must_cancel_at_apple"]
         if apple_service.will_charge(user)
         else []
     )

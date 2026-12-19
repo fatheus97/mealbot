@@ -365,8 +365,9 @@ class User(SQLModel, table=True):
     #
     # Our name for this account at Apple: the app passes it with a purchase
     # (appAccountToken) and Apple repeats it in every transaction. Random, so it
-    # says nothing about the person. The server default fills existing rows, and
-    # rows the old backend inserts during a deploy.
+    # says nothing about the person. It goes along when a subscription is moved to
+    # another account, and this one gets a new one. The server default fills
+    # existing rows, and rows the old backend inserts during a deploy.
     apple_app_account_token: UUID = Field(
         default_factory=uuid4,
         unique=True,
@@ -389,8 +390,9 @@ class User(SQLModel, table=True):
     apple_auto_renew: bool = Field(
         default=False, sa_column_kwargs={"server_default": "false"}, nullable=False
     )
-    # When Apple signed what is above, in epoch milliseconds. Same job as
-    # subscription_event_ts: anything signed earlier is ignored.
+    # As of when Apple said what is above, in epoch milliseconds: a notification's
+    # signature, or the moment we asked. Same job as subscription_event_ts:
+    # anything older is ignored.
     apple_signed_ms: int | None = Field(
         default=None, sa_column=Column(BigInteger, nullable=True)
     )

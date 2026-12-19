@@ -107,6 +107,7 @@ class AppleState(NamedTuple):
     expires_at: datetime
     auto_renew: bool
     signed_ms: int
+    charged_at: datetime | None = None
 
 
 # --- Configuration and the local reads ---
@@ -256,6 +257,7 @@ def _state(
         expires_at=_utc(expires_ms),
         auto_renew=renewal is not None and renewal.autoRenewStatus is AutoRenewStatus.ON,
         signed_ms=signed_ms,
+        charged_at=_utc(transaction.purchaseDate) if transaction.purchaseDate else None,
     )
 
 

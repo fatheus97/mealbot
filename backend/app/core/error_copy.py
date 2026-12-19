@@ -164,6 +164,7 @@ ErrorKey = Literal[
     "apple_purchase_invalid",
     "apple_unreachable",
     "apple_used_elsewhere",
+    "apple_second_subscription",
     # ── Feedback (app/api/feedback.py) ─────────────────────────────────────
     "feedback_disabled",
     "feedback_demo_blocked",
@@ -460,6 +461,10 @@ _EN: Final[dict[str, str]] = {
     "apple_used_elsewhere": (
         "This App Store subscription belongs to another Mealbot account. You can "
         "move it here, and the other account then loses access."
+    ),
+    "apple_second_subscription": (
+        "This account already has another App Store subscription, so we did not "
+        "add this one. If you pay for both, cancel one of them in your Apple account."
     ),
     "feedback_disabled": "Feedback is not being accepted right now.",
     "feedback_demo_blocked": (
@@ -804,6 +809,10 @@ _CS: Final[dict[str, str]] = {
     "apple_used_elsewhere": (
         "Toto předplatné z App Storu patří k jinému účtu Mealbotu. Můžete ho "
         "převést sem, druhý účet tím ale přístup ztratí."
+    ),
+    "apple_second_subscription": (
+        "Tento účet už má jiné předplatné z App Storu, proto jsme toto nepřidali. "
+        "Pokud platíte obě, jedno z nich zrušte ve svém účtu Apple."
     ),
     "feedback_disabled": "Zpětnou vazbu teď nepřijímáme.",
     "feedback_demo_blocked": (

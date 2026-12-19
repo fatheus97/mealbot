@@ -7,6 +7,7 @@ cancellations, refunds. Without Apple in the settings both routes answer 404.
 """
 
 import logging
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,13 +47,17 @@ async def post_transaction(
 
     204: it is there, read the profile and finish the StoreKit transaction.
     409: it belongs to another account of ours. After the person has confirmed
-    that the other account loses access, post it again with ``move``.
+    that the other account loses access, post it again with ``move``. Or this
+    account already has another App Store subscription, and ``move`` changes
+    nothing. The message says which.
     400: Apple did not sign this for us; posting it again will not help.
     502: not settled now; keep the transaction unfinished and post it again.
     """
     if current_user.is_demo:
         raise LocalizedHTTPException(403, "billing_demo_cannot_subscribe")
     user_id = current_user.id
+    # Gives the database connection back while Apple answers.
+    await session.commit()
     try:
         state = await apple_service.read_purchase(body.signed_transaction)
         account = await apple_service.apply_state(
@@ -72,6 +77,12 @@ async def post_transaction(
             user_id, state.original_transaction_id,
         )
         raise LocalizedHTTPException(409, "apple_used_elsewhere")
+    if account.apple_original_transaction_id != state.original_transaction_id:
+        raise LocalizedHTTPException(409, "apple_second_subscription")
+    if state.charged_at and datetime.now(UTC) - state.charged_at < timedelta(days=1):
+        # A Stripe page opened before the purchase stays payable for a day. Not
+        # "if it was not live before": Apple's notification can be here first.
+        await stripe_service.expire_open_checkouts(account)
     stripe_service.report_double_subscription(account)
     return Response(status_code=204)
 
