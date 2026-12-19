@@ -63,6 +63,7 @@ export function DeleteAccountModal({ onClose }: { onClose: () => void }) {
       // revocation that has already happened. AuthProvider's listener unmounts
       // this tree, so there is nothing to close afterwards.
       window.dispatchEvent(new Event("mealbot:logout"));
+      window.dispatchEvent(new Event("mealbot:account-deleted"));
     } catch (err) {
       // Verbatim: the three server answers need three different responses from
       // the user. 401 is a typo in the password, 403 says this account type

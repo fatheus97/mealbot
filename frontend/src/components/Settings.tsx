@@ -109,6 +109,7 @@ export function Settings() {
     email,
     isDemo,
     canSendFeedback,
+    isComped,
     householdsEnabled,
     healthConsent,
     healthConsentAt,
@@ -357,8 +358,9 @@ export function Settings() {
       group: "app",
       shown: canSendFeedback,
       title: t("settings.section.feedback"),
-      summary: t("settings.summary.feedback"),
-      description: t("settings.feedbackHintText"),
+      // The reward comes off an invoice, and free access has none.
+      summary: t(isComped ? "settings.summary.feedbackNoReward" : "settings.summary.feedback"),
+      description: isComped ? undefined : t("settings.feedbackHintText"),
       body: (
         <div>
           <button type="button" onClick={() => setFeedbackContext(buildContext(null, locale))} className={ui.secondary}>
