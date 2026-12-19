@@ -54,7 +54,7 @@ import type {
   HouseholdInviteCreated,
   RestockStatus,
 } from "./types";
-import { extractErrorDetail } from "./utils/httpError";
+import { ConflictError, extractErrorDetail } from "./utils/httpError";
 import { DEFAULT_LOCALE, useLocaleStore } from "./store/useLocaleStore";
 import { getI18n } from "./i18n";
 import { todayISO } from "./utils/planDates";
@@ -477,6 +477,7 @@ export async function updateMeal(
     } catch {
       // non-JSON body — fall back to the status message
     }
+    if (res.status === 409 && detail) throw new ConflictError(detail);
     throw new Error(detail ?? `Meal update failed: ${res.status}`);
   }
   return res.json();

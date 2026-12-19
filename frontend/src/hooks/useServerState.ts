@@ -2,7 +2,7 @@ import { keepPreviousData, skipToken, useInfiniteQuery, useQuery, useMutation, u
 import { useRef } from 'react';
 import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastDateAnswer, PlanScheduleResponse, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
 import { acceptAdminFeedback, answerRestockPrompt, authFetch, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, PaywallError, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
-import { extractErrorDetail } from '../utils/httpError';
+import { ConflictError, extractErrorDetail } from '../utils/httpError';
 import { getI18n } from '../i18n';
 
 // --- Queries (Data Fetching) ---
@@ -428,6 +428,14 @@ function changeOpenPlan(queryClient: QueryClient, planId: number, change: (plan:
   queryClient.setQueryData<OpenPlan>(queryKey, (old) => old && change(old));
 }
 
+/** A write on the plan on screen was refused, or its answer never came: that
+ *  plan may be behind the server's, so read it again. Nothing is sent again;
+ *  the person decides, looking at the new one. Not awaited: the reason shows at
+ *  once, and offline the read only waits. */
+function readOpenPlanAgain(queryClient: QueryClient, planId: number) {
+  void queryClient.invalidateQueries({ queryKey: openPlanKey(planId) });
+}
+
 // The plan the planner holds, as the server has it now. Shared like the
 // fridge: a partner cooks from it, moves, edits or deletes it on their own
 // phone, and the planner showed the copy it had opened until a reload. Null:
@@ -713,7 +721,12 @@ export function useConfirmPlan() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ planId, startDate }: { planId: number; startDate?: string | null }): Promise<StockItem[]> => {
+    mutationFn: async ({ planId, startDate, contentVersion }: {
+      planId: number;
+      startDate?: string | null;
+      /** Of the plan on screen (MealPlanResponse.content_version). */
+      contentVersion?: string | null;
+    }): Promise<StockItem[]> => {
       // Always send a JSON body. The backend body is optional, but authFetch sets
       // Content-Type: application/json unconditionally, so a bodyless POST would
       // still carry that header with an empty payload. `|| null` coerces BOTH
@@ -722,11 +735,15 @@ export function useConfirmPlan() {
       // be rejected as an invalid date (422).
       const res = await authFetch(`/plan/${planId}/confirm`, {
         method: "POST",
-        body: JSON.stringify({ start_date: startDate || null }),
+        body: JSON.stringify({ start_date: startDate || null, content_version: contentVersion }),
       });
-      if (!res.ok) throw new Error(await extractErrorDetail(res, "Confirm failed"));
+      if (!res.ok) {
+        const detail = await extractErrorDetail(res, "Confirm failed");
+        throw res.status === 409 ? new ConflictError(detail) : new Error(detail);
+      }
       return res.json();
     },
+    onError: (_, { planId }) => readOpenPlanAgain(queryClient, planId),
     onSuccess: (_, { planId, startDate }) => {
       changeOpenPlan(queryClient, planId, (plan) => ({
         // A cleared date ("") keeps the one the plan has, as on the server.
@@ -1064,15 +1081,24 @@ export function useUpdateMeal() {
       mealIndex: number;
       body: MealEditRequest;
     }): Promise<MealEditResponse> => updateMeal(planId, dayIndex, mealIndex, body),
+    onError: (_, { planId }) => readOpenPlanAgain(queryClient, planId),
     onSuccess: (meal, variables) => {
       changeOpenPlan(queryClient, variables.planId, (plan) => ({
         ...plan,
+        // Only a copy that was not behind is the new version now. One that was
+        // lacks a change of somebody else's: called the new version, it would
+        // let Regenerate and Confirm act on meals that were never on screen.
+        content_version: plan.content_version === meal.previous_content_version
+          ? meal.content_version : plan.content_version,
         days: plan.days.map((day, d) =>
           d === variables.dayIndex
             ? { ...day, meals: day.meals.map((m, i) => (i === variables.mealIndex ? meal : m)) }
             : day,
         ),
       }));
+      // For what the answer does not carry: that other change, and the text of
+      // the leftovers of a meal that was renamed.
+      readOpenPlanAgain(queryClient, variables.planId);
       queryClient.invalidateQueries({ queryKey: ['mealEntries', variables.planId] });
       // The edited meal's figure, and any leftover that copies it. Reset, not
       // invalidate, for the reason given on useRegeneratePlan: an invalidated
@@ -1107,10 +1133,12 @@ export function useRegeneratePlan() {
       if (!res.ok) {
         // Surface the backend `detail` — including the fail-closed allergen
         // 422 — instead of dumping the raw JSON body into the error banner.
-        throw new Error(await extractErrorDetail(res, getI18n().t("planner.regenerateFailed")));
+        const detail = await extractErrorDetail(res, getI18n().t("planner.regenerateFailed"));
+        throw res.status === 409 ? new ConflictError(detail) : new Error(detail);
       }
       return res.json();
     },
+    onError: (_, { planId }) => readOpenPlanAgain(queryClient, planId),
     onSuccess: (data, variables) => {
       changeOpenPlan(queryClient, variables.planId, () => data);
       // Reset, not invalidate: the same plan id now holds new meals, and an

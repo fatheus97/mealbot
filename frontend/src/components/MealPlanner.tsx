@@ -31,6 +31,7 @@ import { DraftShoppingList, SharedShoppingList } from "./ShoppingList";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import { type MealType } from "../constants/mealTypes";
 import type { MealPlanRequest, MealPlanResponse, FrozenMeal, PlannedMeal } from "../types";
+import { ConflictError } from "../utils/httpError";
 import { dayDateLabel, dayTitleLabel, planDayIndex, todayISO } from "../utils/planDates";
 import { Generating, type AskedRow } from "./Generating";
 import { focusIfLost, useWaitScreen } from "../hooks/useWait";
@@ -140,6 +141,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // Which meal (if any) is currently open in the inline editor, keyed by
   // "day-meal" (0-based, matching the render indices).
   const [editingMeal, setEditingMeal] = useState<string | null>(null);
+  // The meal as the editor opened on it: the plan is read again under it.
+  const editedFrom = useRef<PlannedMeal | null>(null);
   // Allergens the user's own edit reintroduced. Warn, never block — this is
   // their recipe and their declared allergy; the save has already happened.
   const [allergenWarnings, setAllergenWarnings] = useState<AllergenWarning[]>([]);
@@ -256,15 +259,15 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         && planDayIndex(p.start_date, today, p.days) !== null)?.id ?? null)
     : null;
   // The plan on screen is the server's (useOpenPlanData): confirmed, moved,
-  // edited, finished or deleted, here or by a partner. One that is gone, or no
-  // longer confirmed, waits while a meal is edited or cooked: it would take
-  // what was typed and the steps with it.
+  // edited, finished or deleted, here or by a partner. One that is gone,
+  // confirmed or no longer confirmed waits while a meal is edited or cooked: it
+  // would take what was typed and the steps with it.
   const { data: heldPlan, dataUpdatedAt: heldReadAt, refetch: readHeldAgain } = useOpenPlanData(planId, currentPlan);
   const { data: runningPlan, isPending: runningPlanPending } = useOpenPlanData(runningId, null);
   // Chosen from the list, which can be days old on a page left open: one that
   // was finished or un-confirmed since is not taken.
   const serverPlan = runningPlan && covers(runningPlan, today) ? runningPlan : heldPlan;
-  const takesPlanAway = serverPlan === null || (isConfirmed && !serverPlan?.confirmed);
+  const takesPlanAway = serverPlan?.confirmed !== isConfirmed;
   if (serverPlan !== undefined && serverPlan !== currentPlan && !(busy && takesPlanAway)) {
     setCurrentPlan(serverPlan);
     // Nothing left to finish.
@@ -468,6 +471,12 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     window.scrollTo(0, 0);
   };
 
+  // The plan is read again, and may be confirmed by now: it stays here, with
+  // the reason, also on a day that has a plan of its own.
+  const keepAfterConflict = (error: Error) => {
+    if (error instanceof ConflictError) setChosen(true);
+  };
+
   const handleRegenerate = () => {
     if (!currentPlan?.plan_id) return;
 
@@ -478,8 +487,9 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     });
 
     regenerateMutation.mutate(
-      { planId: currentPlan.plan_id, request: { frozen_meals: frozen } },
+      { planId: currentPlan.plan_id, request: { frozen_meals: frozen, content_version: currentPlan.content_version } },
       {
+        onError: keepAfterConflict,
         onSuccess: () => {
           setAllergenWarnings([]);
           setEditUnchecked(false);
@@ -490,7 +500,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
 
   const handleConfirm = () => {
     if (!currentPlan?.plan_id) return;
-    confirmMutation.mutate({ planId: currentPlan.plan_id, startDate }, {
+    confirmMutation.mutate({ planId: currentPlan.plan_id, startDate, contentVersion: currentPlan.content_version }, {
+      onError: keepAfterConflict,
       onSuccess: () => {
         // A confirmed plan is Today's: Confirm on New goes on to Today with it
         // ("Potvrdit jídelníček, then Dnes", docs/visual-remake-inventory.md),
@@ -571,9 +582,15 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           ingredients: updated.ingredients,
           steps: updated.steps,
           total_time_minutes: updated.total_time_minutes ?? null,
+          seen: editedFrom.current ?? heldPlan?.days[dayIdx]?.meals[mealIdx],
         },
       },
       {
+        // Told that the meal changed, and what Save does now: it goes over the
+        // newest one read, also while that plan waits for the editor to close.
+        onError: (error) => {
+          if (error instanceof ConflictError) editedFrom.current = null;
+        },
         onSuccess: (serverMeal) => {
           setAllergenWarnings(serverMeal.allergen_warnings ?? []);
           setEditUnchecked(serverMeal.health_data_removed === true);
@@ -663,7 +680,12 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         cookFailed={cookMutation.isError}
         onToggleFreeze={() => toggleFreeze(idx, mealIdx)}
         onCookToggle={() => handleCookToggle(idx, mealIdx)}
-        onStartEdit={() => setEditingMeal(`${idx}-${mealIdx}`)}
+        onStartEdit={() => {
+          // The last edit's refusal is not about this one.
+          if (updateMealMutation.isError) updateMealMutation.reset();
+          editedFrom.current = meal;
+          setEditingMeal(`${idx}-${mealIdx}`);
+        }}
         onCancelEdit={() => setEditingMeal(null)}
         onSave={(updated) => handleSaveEdit(idx, mealIdx, updated)}
         onStartCooking={() => {
@@ -762,10 +784,13 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   const nothingToShow = show === "plan" && !currentPlan;
   // What the last action tried on this plan was refused with (the planner can
   // move on to another without a remount). Gone with the next action, and once
-  // the plan is past it, confirmed from another phone for one.
+  // the plan is past it, confirmed from another phone for one. A conflict says
+  // just that, to somebody who pressed the button on an older plan: it stands
+  // until they ask for Today again. An edit's own refusal is in its editor.
   const lastTried = [
-    { action: regenerateMutation, on: regenerateMutation.variables?.planId, stands: !isConfirmed },
-    { action: confirmMutation, on: confirmMutation.variables?.planId, stands: !isConfirmed },
+    { action: updateMealMutation, on: updateMealMutation.variables?.planId, stands: false },
+    { action: regenerateMutation, on: regenerateMutation.variables?.planId, stands: !isConfirmed || (chosen && regenerateMutation.error instanceof ConflictError) },
+    { action: confirmMutation, on: confirmMutation.variables?.planId, stands: !isConfirmed || (chosen && confirmMutation.error instanceof ConflictError) },
     { action: unconfirmMutation, on: unconfirmMutation.variables, stands: isConfirmed && !isFinished },
     { action: reopenMutation, on: reopenMutation.variables, stands: isFinished },
   ].filter(({ on }) => on === planId).sort((a, b) => b.action.submittedAt - a.action.submittedAt)[0];
