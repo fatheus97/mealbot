@@ -43,6 +43,9 @@ import { saveCookedMeal } from "../health/appleHealth";
 // user add slots from there.
 const FALLBACK_DAY: MealType[] = ["main_course"];
 
+/** For the plan's error, above the plan: Confirm is below all its days. */
+const intoView = (box: HTMLElement | null) => box?.scrollIntoView({ block: "nearest" });
+
 function resizeLayouts(
   current: MealType[][],
   targetLen: number,
@@ -1043,7 +1046,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           {/* Regenerate lives in the draft review and un-confirm / reopen in
               Today's menu, so their failures show here: the generate error box
               sits in the form, hidden on Today. */}
-          {planError && <div role="alert" className={ui.alert}>{planError.message}</div>}
+          {planError && <div ref={intoView} role="alert" className={ui.alert}>{planError.message}</div>}
           {(currentPlan.past_dated_left_out ?? 0) > 0 && (
             <p style={{ fontSize: "0.85em", color: T.fgMuted, margin: "0 0 1rem 0" }}>
               {tn("expired.leftOut", currentPlan.past_dated_left_out ?? 0)}
