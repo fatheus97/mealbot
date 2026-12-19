@@ -16,6 +16,7 @@ import card from './MealCard.module.css';
 import { setMobileViewport, setWideViewport } from '../test/media';
 import { addDaysISO, todayISO } from '../utils/planDates';
 import { useUseUpStore } from '../store/useUseUpStore';
+import { usePreferencesStore, DEFAULT_PREFERENCES } from '../store/usePreferencesStore';
 import ui from '../theme/ui.module.css';
 import floating from './FloatingAlert.module.css';
 
@@ -73,6 +74,7 @@ function renderWithTimers() {
 
 beforeEach(() => {
   localStorage.clear();
+  usePreferencesStore.setState({ ...DEFAULT_PREFERENCES });
   mockedAuthFetch.mockReset();
   mockedGenerate.mockReset();
   mockedCook.mockReset();
@@ -692,6 +694,29 @@ describe('CookNowForm', () => {
     expect(call.allergens).toEqual(['peanuts']);
     // The multi-select UI no longer sends the legacy scalar — backend reconciles.
     expect(call.diet_type).toBeUndefined();
+  });
+
+  it('starts with the diets, allergies and avoided food chosen in Plan ahead, and shares them back', async () => {
+    loginUser();
+    localStorage.setItem('mealbot_health_consent', 'true');
+    usePreferencesStore.setState({ dietTypes: ['vegan'], allergens: ['peanuts'], avoidIngredients: 'celery, kiwi' });
+    mockedGenerate.mockResolvedValueOnce({
+      recipe: { name: 'Veg Bowl', meal_type: 'main_course', meal_type_label: 'Main course', ingredients: [], steps: ['Toss'] },
+      generation_id: null,
+    });
+    render(<CookNowForm />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Edit diets and allergies' }));
+    await user.click(screen.getByRole('button', { name: 'Fish' }));
+    await user.click(screen.getByRole('button', { name: /generate recipe/i }));
+
+    await waitFor(() => expect(mockedGenerate).toHaveBeenCalledTimes(1));
+    expect(mockedGenerate.mock.calls[0][0]).toMatchObject({
+      diet_types: ['vegan'],
+      allergens: ['peanuts', 'fish'],
+      avoid_ingredients: ['celery', 'kiwi'],
+    });
+    expect(usePreferencesStore.getState().allergens).toEqual(['peanuts', 'fish']);
   });
 
   it('asks for consent and holds Generate while a diet is picked without it', async () => {

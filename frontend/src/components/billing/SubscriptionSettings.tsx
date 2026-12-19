@@ -53,6 +53,8 @@ export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | unde
 
   const isManage = view.action === "portal";
   const pending = isManage ? portalPending : checkoutPending;
+  // Checkout refuses an unconfirmed address, as in the banner.
+  const confirmFirst = !isManage && !auth.emailVerified;
   return (
     <div className={styles.stack}>
       <div className={`${styles.box} ${TONE[view.tone]}`}>
@@ -69,17 +71,21 @@ export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | unde
         {isManage && plan && <p className={styles.plan}>{t(PLAN[plan])}</p>}
       </div>
       {isManage && <p className={styles.note}>{t("settings.subscription.portalNote")}</p>}
-      <div>
-        <button
-          type="button"
-          // A wrapper, so the click event never reaches startCheckout as its plan.
-          onClick={{ portal: openPortal, paywall: openPaywall, checkout: () => startCheckout() }[view.action]}
-          disabled={pending}
-          className={view.primary ? ui.primary : ui.secondary}
-        >
-          {pending ? "…" : t(view.labelKey)}
-        </button>
-      </div>
+      {confirmFirst ? (
+        <p className={styles.note}>{t("settings.subscription.confirmFirst")}</p>
+      ) : (
+        <div>
+          <button
+            type="button"
+            // A wrapper, so the click event never reaches startCheckout as its plan.
+            onClick={{ portal: openPortal, paywall: openPaywall, checkout: () => startCheckout() }[view.action]}
+            disabled={pending}
+            className={view.primary ? ui.primary : ui.secondary}
+          >
+            {pending ? "…" : t(view.labelKey)}
+          </button>
+        </div>
+      )}
       <div className={styles.status}>
         {error && (
           <p role="alert" className={styles.error}>

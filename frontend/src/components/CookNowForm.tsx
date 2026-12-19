@@ -36,10 +36,9 @@ import { Generating, type AskedRow } from "./Generating";
 import { useWaitScreen } from "../hooks/useWait";
 import { useI18n, useMealTypeLabel } from "../i18n";
 import { plannableNames } from "../utils/expiry";
+import { usePreferencesStore } from "../store/usePreferencesStore";
 import type {
-  Allergen,
   CookRecipeRequest,
-  DietType,
   PlannedMeal,
   SingleRecipeRequest,
 } from "../types";
@@ -80,11 +79,12 @@ export function CookNowForm() {
   const fridgeSuggestions = useMemo(() => plannableNames(fridgeItems), [fridgeItems]);
 
   const [mealType, setMealType] = useState<MealType>("main_course");
-  const [dietTypes, setDietTypes] = useState<DietType[]>([]);
-  const [allergens, setAllergens] = useState<Allergen[]>([]);
+  // Shared with Plan ahead: an allergy ticked there and missing here would be
+  // left out of this recipe without a word.
+  const { dietTypes, allergens, toggleDietType, toggleAllergen, avoidIngredients, setAvoidIngredients } =
+    usePreferencesStore();
   const [peopleCount, setPeopleCount] = useState(2);
   const [tastePreferences, setTastePreferences] = useState("");
-  const [avoidIngredients, setAvoidIngredients] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [stockOnly, setStockOnly] = useState(false);
 
@@ -148,9 +148,10 @@ export function CookNowForm() {
     input.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
 
   const tasteCount = parseList(tastePreferences).length;
+  const avoid = parseList(avoidIngredients);
   // Same consent rule as the planner (HealthConsentCheckbox).
   const carriesHealthData =
-    dietTypes.length > 0 || allergens.length > 0 || avoidIngredients.length > 0;
+    dietTypes.length > 0 || allergens.length > 0 || avoid.length > 0;
   const needsConsent = carriesHealthData || eaterChoice.youNeedConsent;
 
   const buildRequest = (): SingleRecipeRequest => ({
@@ -159,7 +160,7 @@ export function CookNowForm() {
     allergens,
     people_count: peopleCount,
     taste_preferences: parseList(tastePreferences),
-    avoid_ingredients: avoidIngredients,
+    avoid_ingredients: avoid,
     ingredients_to_use: ingredientsToUse,
     stock_only: stockOnly,
     note: note.trim() ? note.trim() : null,
@@ -353,16 +354,8 @@ export function CookNowForm() {
               <DietChoice
                 dietTypes={dietTypes}
                 allergens={allergens}
-                onToggleDiet={(d) =>
-                  setDietTypes((prev) =>
-                    prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d],
-                  )
-                }
-                onToggleAllergen={(a) =>
-                  setAllergens((prev) =>
-                    prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a],
-                  )
-                }
+                onToggleDiet={toggleDietType}
+                onToggleAllergen={toggleAllergen}
               />
               <MoreWishes summary={t("form.moreCook")}>
                 <div className={newForm.block}>
@@ -395,8 +388,8 @@ export function CookNowForm() {
                   </span>
                   <IngredientChipInput
                     id={avoidId}
-                    values={avoidIngredients}
-                    onChange={setAvoidIngredients}
+                    values={avoid}
+                    onChange={(next) => setAvoidIngredients(next.join(", "))}
                     suggestions={[]}
                     placeholder={t("cookNow.avoidPlaceholder")}
                     maxItems={FIELD_LIMITS.avoidIngredients}

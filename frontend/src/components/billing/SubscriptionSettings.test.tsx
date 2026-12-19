@@ -192,6 +192,16 @@ describe("a comped account whose subscription still bills", () => {
 });
 
 describe("SubscriptionSettings", () => {
+  it("asks for the address to be confirmed before it offers to start anything", () => {
+    for (const trialAvailable of [true, false]) {
+      mockedUseAuth.mockReturnValue(authState({ trialAvailable, emailVerified: false }));
+      const { unmount } = render(<SubscriptionSettings plan={null} />);
+      expect(screen.getByText("Confirm your email address first.")).toBeInTheDocument();
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
   it("opens the paywall dialog for someone with the trial ahead, and calls nothing yet", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
