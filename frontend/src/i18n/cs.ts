@@ -307,6 +307,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.subscription.comped": "Přístup máte zdarma, nic neplatíte.",
   "settings.subscription.notNeeded": "Váš účet má plný přístup i\u00a0bez předplatného.",
   "settings.subscription.confirmFirst": "Nejdřív potvrďte svou e-mailovou adresu.",
+  "settings.subscription.invoices": "Zobrazit moje faktury",
   "settings.subscription.portalNote":
     "Předplatné, faktury a\u00a0platební kartu spravujete na zabezpečené stránce Stripe.",
   "settings.summary.feedback": "Sleva 1 € za přijaté hlášení, až 3 € měsíčně",

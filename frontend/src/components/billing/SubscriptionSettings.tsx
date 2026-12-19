@@ -33,6 +33,7 @@ const PLAN: Record<BillingPlan, TranslationKey> = {
  * Demo, comped and billing-off accounts read their state with no button, since
  * Checkout refuses a demo account and the Portal needs a Stripe customer. The
  * exception is a comped account Stripe still bills: it gets the Portal, to cancel.
+ * Once a subscription has ended, its invoices stay one click away, on the Portal.
  */
 export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | undefined }) {
   const auth = useAuth();
@@ -42,10 +43,32 @@ export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | unde
   const periodDate = formatDate(auth.currentPeriodEnd, locale);
   const view = subscriptionView(auth, Boolean(periodDate));
 
+  // A refused trial is canceled too, but it never charged anything.
+  const invoices = auth.hasStripeCustomer && auth.subscriptionStatus === "canceled" && !auth.trialRefused && (
+    <div>
+      <button type="button" onClick={openPortal} disabled={portalPending} className={ui.secondary}>
+        {portalPending ? "…" : t("settings.subscription.invoices")}
+      </button>
+    </div>
+  );
+  const status = (
+    <div className={styles.status}>
+      {error && (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+
   if (!view) {
     return (
-      <div className={`${styles.box} ${styles.good}`}>
-        <p className={styles.message}>{t(NO_ACTION[noAction(auth)])}</p>
+      <div className={styles.stack}>
+        <div className={`${styles.box} ${styles.good}`}>
+          <p className={styles.message}>{t(NO_ACTION[noAction(auth)])}</p>
+        </div>
+        {invoices}
+        {invoices && status}
       </div>
     );
   }
@@ -83,13 +106,8 @@ export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | unde
           </button>
         </div>
       )}
-      <div className={styles.status}>
-        {error && (
-          <p role="alert" className={styles.error}>
-            {error}
-          </p>
-        )}
-      </div>
+      {invoices}
+      {status}
     </div>
   );
 }

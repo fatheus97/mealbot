@@ -356,6 +356,7 @@ export const en = {
   // Billing off, or an admin: entitled without a subscription.
   "settings.subscription.notNeeded": "Your account has full access without a subscription.",
   "settings.subscription.confirmFirst": "Confirm your email address first.",
+  "settings.subscription.invoices": "Show my invoices",
   "settings.subscription.portalNote":
     "You manage your subscription, invoices and payment card on Stripe's secure page.",
   "staples.remove": "Remove {name}",

@@ -221,6 +221,41 @@ describe("SubscriptionSettings", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["their own", {}],
+    ["with free access since", { isComped: true, isSubscribed: true }],
+    ["with an unconfirmed address", { emailVerified: false }],
+  ])("keeps the invoices of a subscription that ended within reach: %s", async (_name, over) => {
+    mockedUseAuth.mockReturnValue(authState({ subscriptionStatus: "canceled", hasStripeCustomer: true, ...over }));
+    const { sent, went } = await clickAndRecord(<SubscriptionSettings plan={null} />, "Show my invoices");
+    expect(sent).toEqual([PORTAL]);
+    expect(went).toBe(STRIPE_URL);
+  });
+
+  it("says why the invoices did not open, with free access too", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: false, status: 502, json: () => Promise.resolve({ detail: "Not now." }) }),
+    );
+    mockedUseAuth.mockReturnValue(
+      authState({ subscriptionStatus: "canceled", hasStripeCustomer: true, isComped: true, isSubscribed: true }),
+    );
+    render(<SubscriptionSettings plan={null} />);
+    await userEvent.click(screen.getByRole("button", { name: "Show my invoices" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Not now.");
+  });
+
+  it.each([
+    ["nothing was ever bought", { subscriptionStatus: "none", hasStripeCustomer: true }],
+    ["the Portal would refuse", { subscriptionStatus: "canceled", hasStripeCustomer: false }],
+    ["a refused trial was never charged", { subscriptionStatus: "canceled", hasStripeCustomer: true, trialRefused: true }],
+    ["Manage already leads there", { subscriptionStatus: "active", hasStripeCustomer: true, isSubscribed: true }],
+  ])("offers no invoices when %s", (_name, state) => {
+    mockedUseAuth.mockReturnValue(authState(state));
+    render(<SubscriptionSettings plan={null} />);
+    expect(screen.queryByRole("button", { name: "Show my invoices" })).not.toBeInTheDocument();
+  });
+
   it("shows the banner's sentence, the plan and where it is managed", () => {
     mockedUseAuth.mockReturnValue(
       authState({ subscriptionStatus: "active", isSubscribed: true, currentPeriodEnd: PERIOD_END }),
@@ -279,6 +314,7 @@ describe("SubscriptionSettings", () => {
       { subscriptionStatus: "past_due", isSubscribed: true },
       { subscriptionStatus: "none" },
       { subscriptionStatus: "canceled", trialRefused: true },
+      { subscriptionStatus: "canceled", hasStripeCustomer: true },
       { isDemo: true, isSubscribed: true },
       { isComped: true, isSubscribed: true },
       { isSubscribed: true },
