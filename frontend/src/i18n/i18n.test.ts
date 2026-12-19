@@ -163,6 +163,14 @@ describe('translation parity', () => {
   });
 });
 
+describe('Czech amounts', () => {
+  it('puts the euro sign after the number, with a space', () => {
+    // "€1" reads as foreign to a Czech eye; the paywall writes "4,99 €".
+    const wrong = Object.entries(cs).filter(([, text]) => /€\s?\d|\d€/.test(text));
+    expect(wrong).toEqual([]);
+  });
+});
+
 describe('Czech date labels', () => {
   it('never use the statutory use-by or best-before words', () => {
     // Regulation 1169/2011 reserves „Spotřebujte do“ (use by) and „Minimální
