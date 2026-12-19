@@ -20,6 +20,8 @@ export interface BillingFields {
   isDemo: boolean;
   isComped: boolean;
   trialRefused: boolean;
+  /** Checkout would start the free trial for this account (the server's word). */
+  trialAvailable: boolean;
   subscriptionStatus: string;
   isSubscribed: boolean;
   cancelAtPeriodEnd: boolean;
@@ -52,8 +54,9 @@ export interface SubscriptionView {
   canceling: boolean;
   /** The whole sentence for this state; `{date}` is the period end. */
   messageKey: TranslationKey;
-  /** The button: the Stripe Customer Portal, or Checkout (monthly). */
-  action: "portal" | "checkout";
+  /** The button: the Stripe Customer Portal, Checkout (monthly), or the paywall
+   *  dialog, which explains the trial and offers both plans before Checkout. */
+  action: "portal" | "checkout" | "paywall";
   labelKey: TranslationKey;
   /** The button needs the user (subscribe, fix a card): primary look. */
   primary: boolean;
@@ -127,7 +130,7 @@ export function subscriptionView(f: BillingFields, hasDate: boolean): Subscripti
   // different key, not an empty suffix, for the same reason.
   let messageKey: TranslationKey;
   if (variant === "subscribe") {
-    messageKey = "billing.banner.subscribe";
+    messageKey = f.trialAvailable ? "billing.banner.tryFree" : "billing.banner.subscribe";
   } else if (variant === "trialRefused") {
     messageKey = "billing.banner.trialRefused";
   } else if (canceling) {
@@ -153,16 +156,21 @@ export function subscriptionView(f: BillingFields, hasDate: boolean): Subscripti
   // customer yet) or manage an existing subscription. Checkout defaults to
   // monthly: the monthly/annual choice lives in the paywall modal.
   const isManage = variant === "active" || variant === "trialing" || variant === "past_due";
+  // Someone who never had the trial is a newcomer, not a lapsed customer:
+  // "subscribe to keep generating" hid from them that the first days are free.
+  const offersTrial = variant === "subscribe" && f.trialAvailable;
   return {
     variant,
     canceling,
     messageKey,
-    action: isManage ? "portal" : "checkout",
+    action: isManage ? "portal" : offersTrial ? "paywall" : "checkout",
     labelKey: isManage
       ? !canceling && variant === "past_due"
         ? "billing.banner.updatePayment"
         : "billing.banner.manage"
-      : "billing.banner.subscribeAction",
+      : offersTrial
+        ? "billing.paywall.start"
+        : "billing.banner.subscribeAction",
     primary: !canceling && (variant === "subscribe" || variant === "past_due" || variant === "trialRefused"),
     // A "canceled, ends {date}" message takes the cautionary surface, so the
     // colour matches the copy.

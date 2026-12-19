@@ -6,15 +6,17 @@ import ui from "../../theme/ui.module.css";
 import { untranslatedEnglishIn } from "../../test/i18nAssertions";
 import { useLocaleStore, DEFAULT_LOCALE } from "../../store/useLocaleStore";
 
-const { startCheckout, openPortal } = vi.hoisted(() => ({
+const { startCheckout, openPortal, openPaywall } = vi.hoisted(() => ({
   startCheckout: vi.fn(),
   openPortal: vi.fn(),
+  openPaywall: vi.fn(),
 }));
 
 vi.mock("../../hooks/useBilling", () => ({
   useBilling: () => ({
     startCheckout,
     openPortal,
+    openPaywall,
     checkoutPending: false,
     portalPending: false,
     error: null,
@@ -34,6 +36,8 @@ function authState(overrides: Record<string, unknown> = {}) {
     isSubscribed: false,
     isComped: false,
     trialRefused: false,
+    trialAvailable: false,
+    emailVerified: true,
     ...overrides,
   };
 }
@@ -42,6 +46,7 @@ describe("SubscriptionBanner", () => {
   beforeEach(() => {
     startCheckout.mockClear();
     openPortal.mockClear();
+    openPaywall.mockClear();
   });
 
   it("renders nothing for a demo account", () => {
@@ -149,6 +154,33 @@ describe("SubscriptionBanner", () => {
     expect(openPortal).not.toHaveBeenCalled();
   });
 
+  it("offers a newcomer the free trial, through the dialog that explains it", async () => {
+    mockedUseAuth.mockReturnValue(authState({ trialAvailable: true }));
+    render(<SubscriptionBanner />);
+    expect(screen.getByText(/first 10 days are free/i)).toBeInTheDocument();
+    expect(screen.queryByText(/subscribe to keep/i)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /free trial/i }));
+    expect(openPaywall).toHaveBeenCalledTimes(1);
+    expect(startCheckout).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["with the trial ahead", { trialAvailable: true }],
+    ["with a past subscription", { subscriptionStatus: "canceled" }],
+  ])("stays out of the way until the address is confirmed, %s: Checkout would refuse", (_name, over) => {
+    mockedUseAuth.mockReturnValue(authState({ emailVerified: false, ...over }));
+    const { container } = render(<SubscriptionBanner />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("still lets a paying account with an unconfirmed address manage its subscription", () => {
+    mockedUseAuth.mockReturnValue(
+      authState({ emailVerified: false, subscriptionStatus: "past_due", isSubscribed: true }),
+    );
+    render(<SubscriptionBanner />);
+    expect(screen.getByRole("button", { name: /update payment/i })).toBeInTheDocument();
+  });
+
   it("says a refused trial charged nothing, and offers Subscribe → checkout", async () => {
     mockedUseAuth.mockReturnValue(
       authState({ trialRefused: true, subscriptionStatus: "canceled", isSubscribed: false }),
@@ -239,6 +271,7 @@ describe("SubscriptionBanner", () => {
       ["active", { subscriptionStatus: "active", isSubscribed: true }],
       ["past_due", { subscriptionStatus: "past_due", isSubscribed: true }],
       ["subscribe", { subscriptionStatus: "canceled", isSubscribed: false }],
+      ["trial ahead", { subscriptionStatus: "none", isSubscribed: false, trialAvailable: true }],
       ["trial refused", { subscriptionStatus: "canceled", isSubscribed: false, trialRefused: true }],
       [
         "trial canceled",

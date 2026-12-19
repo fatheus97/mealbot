@@ -7,6 +7,7 @@ const COMPED_BILLED: BillingFields = {
   isDemo: false,
   isComped: true,
   trialRefused: false,
+  trialAvailable: true,
   subscriptionStatus: "active",
   isSubscribed: true,
   cancelAtPeriodEnd: false,
