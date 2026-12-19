@@ -7,12 +7,14 @@ it never comes from the client.
 
 Plans and their meals are reached through ``load_plan`` / ``load_entry`` only,
 which answer 404 for another household's ids, exactly as for ids that do not
-exist, so an id says nothing about whether it belongs to someone else.
+exist, so an id says nothing about whether it belongs to someone else. Of the
+household's own drafts ``load_plan`` finds those this member holds (visible_to).
 """
 import logging
 from dataclasses import dataclass
 from typing import NewType
 
+from sqlalchemy import ColumnElement, and_, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
@@ -60,10 +62,49 @@ async def invited_household(session: AsyncSession, token_hash: str) -> Household
     return None if found is None else HouseholdId(found)
 
 
+def visible_to(kitchen: Kitchen) -> ColumnElement[bool]:
+    """The plans this member can see and change: every confirmed one of the
+    household, and the drafts they hold. Two people can hold a draft: its
+    creator, and the member who last un-confirmed it, who did that to change it.
+    The one rule for the lists, the calendar and every route with a plan id."""
+    return and_(
+        col(MealPlan.household_id) == kitchen.household_id,
+        or_(
+            col(MealPlan.confirmed_at).is_not(None),
+            col(MealPlan.created_by_user_id) == kitchen.user_id,
+            col(MealPlan.unconfirmed_by_user_id) == kitchen.user_id,
+        ),
+    )
+
+
+def unheld_draft(user_id: int) -> ColumnElement[bool]:
+    """A draft no member of its household holds (visible_to), leaving this one
+    out: theirs alone, or nobody's. What goes when they generate a new plan,
+    leave or delete their account. One a partner un-confirmed is still being
+    worked on, so it stays with the partner."""
+    holder = (
+        select(col(User.id))
+        .where(
+            col(User.household_id) == col(MealPlan.household_id),
+            col(User.id) != user_id,
+            or_(
+                col(User.id) == col(MealPlan.created_by_user_id),
+                col(User.id) == col(MealPlan.unconfirmed_by_user_id),
+            ),
+        )
+        .correlate(MealPlan)
+    )
+    return and_(col(MealPlan.confirmed_at).is_(None), ~holder.exists())
+
+
 async def load_plan(session: AsyncSession, kitchen: Kitchen, plan_id: int) -> MealPlan:
-    """The plan, if it is in this kitchen; 404 otherwise."""
-    plan = await session.get(MealPlan, plan_id)
-    if plan is None or plan.household_id != kitchen.household_id:
+    """The plan, if it is visible_to this member; 404 otherwise."""
+    plan = (
+        await session.execute(
+            select(MealPlan).where(col(MealPlan.id) == plan_id, visible_to(kitchen))
+        )
+    ).scalar_one_or_none()
+    if plan is None:
         raise LocalizedHTTPException(404, "plan_not_found")
     return plan
 
@@ -71,7 +112,8 @@ async def load_plan(session: AsyncSession, kitchen: Kitchen, plan_id: int) -> Me
 async def load_entry(
     session: AsyncSession, kitchen: Kitchen, plan_id: int, meal_entry_id: int
 ) -> MealEntry:
-    """The meal, if it belongs to that plan in this kitchen; 404 otherwise."""
+    """The meal, if it belongs to that plan in this kitchen; 404 otherwise. Only
+    confirmed plans have meal rows, so a draft's are nobody's to find."""
     entry = await session.get(MealEntry, meal_entry_id)
     if (
         entry is None

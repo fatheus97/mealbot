@@ -603,15 +603,17 @@ describe('Settings: subscription section', () => {
     expect(createCheckoutSession).not.toHaveBeenCalled();
   });
 
-  it('starts a monthly Checkout without a subscription, as the banner does', async () => {
+  it('opens the dialog with both plans without a subscription, as the banner does', async () => {
     stubAuthFetch({ user: { trial_available: false } });
+    const opened = vi.fn();
+    window.addEventListener('mealbot:paywall', opened, { once: true });
     const user = userEvent.setup();
     renderSettings();
 
     await user.click(await screen.findByRole('button', { name: 'Subscribe' }));
 
-    expect(createCheckoutSession).toHaveBeenCalledTimes(1);
-    expect(createCheckoutSession).toHaveBeenCalledWith('monthly');
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(createCheckoutSession).not.toHaveBeenCalled();
     expect(createPortalSession).not.toHaveBeenCalled();
   });
 

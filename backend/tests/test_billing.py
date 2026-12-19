@@ -24,6 +24,7 @@ from app.core.csrf import _CSRF_EXEMPT_PATHS
 from app.core.email_normalize import normalize_email
 from app.models.db_models import User
 from app.services import stripe_service
+from tests import fake_stripe
 
 
 # --------------------------------------------------------------------------- #
@@ -281,6 +282,7 @@ async def test_create_checkout_forwards_configured_trial_period(
         return _FakeSession()
 
     monkeypatch.setattr(stripe.checkout.Session, "create", _fake_session_create)
+    fake_stripe.nothing_running(monkeypatch)
 
     url = await stripe_service.create_checkout_session(test_user, db_session)
 
@@ -524,6 +526,7 @@ async def test_create_checkout_uses_annual_price(
         return _FakeSession()
 
     monkeypatch.setattr(stripe.checkout.Session, "create", _fake_session_create)
+    fake_stripe.nothing_running(monkeypatch)
 
     url = await stripe_service.create_checkout_session(test_user, db_session, "annual")
     assert url == "https://checkout.stripe.test/session/annual"
@@ -775,6 +778,8 @@ async def test_webhook_out_of_order_delivery_does_not_resurrect_access(
     """The revenue-leak scenario from the adversarial review: a terminal
     'canceled' event processed first, then a delayed pre-cancellation 'active'
     event. The stale event must NOT re-grant access."""
+    fake = fake_stripe.install(monkeypatch)
+    fake.add_sub("sub_r", customer="cus_race", status="canceled")
     test_user.stripe_customer_id = "cus_race"
     await db_session.flush()
 
@@ -1091,6 +1096,7 @@ async def test_checkout_pins_the_locale_instead_of_letting_stripe_guess(
         return _FakeSession()
 
     monkeypatch.setattr(stripe.checkout.Session, "create", _fake_session_create)
+    fake_stripe.nothing_running(monkeypatch)
 
     await stripe_service.create_checkout_session(test_user, db_session, "monthly", "cs")
     assert captured["locale"] == "cs"

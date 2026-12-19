@@ -12,7 +12,7 @@ const { startCheckout, openPortal, reset, billingState, authState } = vi.hoisted
   startCheckout: vi.fn(),
   openPortal: vi.fn(),
   reset: vi.fn(),
-  billingState: { checkoutPending: false, portalPending: false, error: null as string | null },
+  billingState: { checkoutPending: false, portalPending: false, error: null as string | null, alreadySubscribed: false },
   authState: { annualBillingAvailable: false, trialAvailable: true, subscriptionStatus: "none" },
 }));
 
@@ -23,6 +23,7 @@ vi.mock("../../hooks/useBilling", () => ({
     checkoutPending: billingState.checkoutPending,
     portalPending: billingState.portalPending,
     error: billingState.error,
+    alreadySubscribed: billingState.alreadySubscribed,
     reset,
   }),
 }));
@@ -47,6 +48,7 @@ describe("PaywallModal", () => {
     billingState.checkoutPending = false;
     billingState.portalPending = false;
     billingState.error = null;
+    billingState.alreadySubscribed = false;
     authState.annualBillingAvailable = false;
     authState.trialAvailable = true;
     authState.subscriptionStatus = "none";
@@ -76,6 +78,33 @@ describe("PaywallModal", () => {
     billingState.portalPending = true;
     rerender(<PaywallModal />);
     expect(screen.getByRole("button", { name: "Maybe later" })).toBeDisabled();
+  });
+
+  it("leads someone the server knows as subscribed to the Portal, not to another Checkout", async () => {
+    authState.annualBillingAvailable = true;
+    const { rerender } = render(<PaywallModal />);
+    firePaywall();
+    await userEvent.click(screen.getByRole("button", { name: /start free trial/i }));
+    // What the 409 leaves behind (useBilling).
+    billingState.alreadySubscribed = true;
+    rerender(<PaywallModal />);
+    expect(
+      screen.getByRole("dialog", { name: "You already have a subscription" }),
+    ).toHaveTextContent(/did not start another one/i);
+    expect(screen.queryByRole("group", { name: "Billing plan" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/by subscribing you agree/i)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Manage" }));
+    expect(openPortal).toHaveBeenCalledTimes(1);
+    expect(startCheckout).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for the card when the subscription they already have is unpaid", () => {
+    authState.subscriptionStatus = "unpaid";
+    billingState.alreadySubscribed = true;
+    render(<PaywallModal />);
+    firePaywall();
+    expect(screen.getByRole("button", { name: "Update payment" })).toBeInTheDocument();
   });
 
   it("promises no trial to an account that has had one", async () => {
@@ -291,6 +320,14 @@ describe("PaywallModal", () => {
       firePaywall();
       expect(untranslatedEnglishIn(document.body)).toEqual([]);
       expect(screen.getByRole("button", { name: "Aktualizovat kartu" })).toBeInTheDocument();
+    });
+
+    it("renders no English for someone who already subscribes", () => {
+      billingState.alreadySubscribed = true;
+      render(<PaywallModal />);
+      firePaywall();
+      expect(untranslatedEnglishIn(document.body)).toEqual([]);
+      expect(screen.getByRole("dialog", { name: "Předplatné už máte" })).toBeInTheDocument();
     });
 
     it("renders no English without a trial to offer", () => {

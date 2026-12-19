@@ -28,31 +28,52 @@ const PLAN: Record<BillingPlan, TranslationKey> = {
 /**
  * Settings' Subscription section. The same state, sentence and button as the
  * banner (subscriptionView.ts), through the same useBilling actions: the
- * Customer Portal, the paywall dialog for someone who can still have the
- * trial, or Checkout on the monthly plan. No price: what this person
- * pays (an older Price, a feedback credit) is on the Portal, not in the app.
+ * Customer Portal, or the paywall dialog with both plans. No price: what this
+ * person pays (an older Price, a feedback credit) is on the Portal, not in the app.
  * Demo, comped and billing-off accounts read their state with no button, since
  * Checkout refuses a demo account and the Portal needs a Stripe customer. The
  * exception is a comped account Stripe still bills: it gets the Portal, to cancel.
+ * Once a subscription has ended, its invoices stay one click away, on the Portal.
  */
 export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | undefined }) {
   const auth = useAuth();
-  const { startCheckout, openPortal, openPaywall, checkoutPending, portalPending, error } = useBilling();
+  const { openPortal, openPaywall, portalPending, error } = useBilling();
   const { t, locale } = useI18n();
 
   const periodDate = formatDate(auth.currentPeriodEnd, locale);
   const view = subscriptionView(auth, Boolean(periodDate));
 
+  // A refused trial is canceled too, but it never charged anything.
+  const invoices = auth.hasStripeCustomer && auth.subscriptionStatus === "canceled" && !auth.trialRefused && (
+    <div>
+      <button type="button" onClick={openPortal} disabled={portalPending} className={ui.secondary}>
+        {portalPending ? "…" : t("settings.subscription.invoices")}
+      </button>
+    </div>
+  );
+  const status = (
+    <div className={styles.status}>
+      {error && (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+
   if (!view) {
     return (
-      <div className={`${styles.box} ${styles.good}`}>
-        <p className={styles.message}>{t(NO_ACTION[noAction(auth)])}</p>
+      <div className={styles.stack}>
+        <div className={`${styles.box} ${styles.good}`}>
+          <p className={styles.message}>{t(NO_ACTION[noAction(auth)])}</p>
+        </div>
+        {invoices}
+        {invoices && status}
       </div>
     );
   }
 
   const isManage = view.action === "portal";
-  const pending = isManage ? portalPending : checkoutPending;
   // Checkout refuses an unconfirmed address, as in the banner.
   const confirmFirst = !isManage && !auth.emailVerified;
   return (
@@ -77,22 +98,16 @@ export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | unde
         <div>
           <button
             type="button"
-            // A wrapper, so the click event never reaches startCheckout as its plan.
-            onClick={{ portal: openPortal, paywall: openPaywall, checkout: () => startCheckout() }[view.action]}
-            disabled={pending}
+            onClick={isManage ? openPortal : openPaywall}
+            disabled={portalPending}
             className={view.primary ? ui.primary : ui.secondary}
           >
-            {pending ? "…" : t(view.labelKey)}
+            {isManage && portalPending ? "…" : t(view.labelKey)}
           </button>
         </div>
       )}
-      <div className={styles.status}>
-        {error && (
-          <p role="alert" className={styles.error}>
-            {error}
-          </p>
-        )}
-      </div>
+      {invoices}
+      {status}
     </div>
   );
 }

@@ -523,7 +523,8 @@ export function useReschedulePlan() {
 // The copy comes back UNCONFIRMED: a draft, which the catalog lists and the
 // calendar shows (when dated) among your own drafts.
 /** A plan action the server refused for a reason the user can act on (a 403
- *  gate, such as missing consent for diet data, a 409, such as a plan whose
+ *  gate, such as missing consent for diet data, a 402 without a subscription,
+ *  which also opens the paywall dialog, a 409, such as a plan whose
  *  diet data was removed, or a 422 that explains itself, such as too many
  *  ingredients to avoid for everyone eating); its message is the server's
  *  localized explanation, safe to show as is. */
@@ -546,7 +547,7 @@ export function useRepeatPlan() {
         method: "POST",
         body: JSON.stringify({ start_date: startDate, ...(eaters !== null && { eaters }) }),
       });
-      if (res.status === 403 || res.status === 409) {
+      if (res.status === 402 || res.status === 403 || res.status === 409) {
         throw new PlanActionRefusedError(await extractErrorDetail(res, "Repeat failed"));
       }
       if (res.status === 422) {
@@ -919,9 +920,9 @@ export function useUnconfirmPlan() {
       changeOpenPlan(queryClient, planId, (plan) => ({ ...plan, confirmed: false }));
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
-      // Un-confirm turns the plan back into its creator's draft: it shows as a
-      // draft on the calendar, or leaves it when a partner made it — refresh
-      // it (with usePlanCalendar's staleTime:0).
+      // Un-confirm turns the plan back into a draft, for its creator and whoever
+      // un-confirmed it: it shows as a draft on the calendar, so refresh it
+      // (with usePlanCalendar's staleTime:0).
       queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
       // Server deletes all meal entries; clear the cache so any reader
       // outside the isConfirmed gate doesn't see stale rows.

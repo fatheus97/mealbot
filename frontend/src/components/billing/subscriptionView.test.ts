@@ -87,10 +87,10 @@ describe("a subscription Stripe has stopped retrying", () => {
     }
   });
 
-  it("offers Checkout again once that subscription is over", () => {
+  it("offers a plan again once that subscription is over", () => {
     expect(subscriptionView({ ...UNPAID, subscriptionStatus: "canceled" }, true)).toMatchObject({
       variant: "subscribe",
-      action: "checkout",
+      action: "paywall",
     });
   });
 });

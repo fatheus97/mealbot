@@ -49,6 +49,7 @@ _SET_NULL: set[tuple[str, str]] = {
     ("invitetoken", "created_by_admin_id"),
     ("invitetoken", "redeemed_by_user_id"),
     ("mealplan", "created_by_user_id"),
+    ("mealplan", "unconfirmed_by_user_id"),
 }
 
 

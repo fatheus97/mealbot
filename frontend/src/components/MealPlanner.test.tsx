@@ -2427,8 +2427,13 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
       ? Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ detail: 'Plan not found' }) })
       : server(url, init));
     show({ initialPlan: draft });
-    await userEvent.click(await screen.findByRole('button', { name: /^confirm/i }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Plan not found');
+    const confirm = await screen.findByRole('button', { name: /^confirm/i });
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+    await userEvent.click(confirm);
+    const why = await screen.findByRole('alert');
+    expect(why).toHaveTextContent('Plan not found');
+    // It is above the plan, the button below all its days.
+    expect(scroll.mock.contexts).toContain(why);
   });
 
   it('shows what the last action was refused with, not an earlier one', async () => {

@@ -52,6 +52,8 @@ from app.services.health_consent import (
 from app.services.kitchen import Kitchen
 from app.services.telemetry import record_generation
 from tests.conftest import TEST_PASSWORD
+from tests.test_household_eaters import _member
+from tests.test_household_leave import _act_as
 from tests.test_kitchen_lock import Rendezvous, _held, _race
 from tests.test_plan_repeat import _response_json
 
@@ -299,6 +301,33 @@ class TestWithdraw:
         assert await _rows_of(db_session, plan) == []
         events = await _events(db_session, test_user)
         assert [(e.granted, e.version) for e in events] == [(False, HEALTH_CONSENT_VERSION)]
+
+    @STORAGE
+    async def test_reaches_a_plan_a_partner_unconfirmed(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession, rows: bool
+    ) -> None:
+        # Found through its creator, so un-confirming it must not change who
+        # that is, nor hide it from them.
+        partner = await _member(db_session, test_user.household_id, "partner")
+        partner.email_verified_at = datetime.now(UTC)
+        plan = await _plan(db_session, test_user, {"allergens": ["milk"]}, confirmed=True, rows=rows)
+        plan.finished_at = None
+        _act_as(partner)
+        assert (await client.post(f"/api/plan/{plan.id}/unconfirm")).status_code == 200
+        _act_as(test_user)
+
+        assert (await client.delete("/api/users/health-consent")).status_code == 200
+
+        await db_session.refresh(plan)
+        assert (plan.confirmed_at, plan.unconfirmed_by_user_id) == (None, partner.id)
+        stored = MealPlanRequest.model_validate_json(await stored_request_json(db_session, plan))
+        assert not carries_health_data(stored) and stored.health_data_removed is True
+        assert await _rows_of(db_session, plan) == []
+        # The partner keeps the draft, but nothing new can be made from it.
+        _act_as(partner)
+        assert (await client.get(f"/api/plan/{plan.id}")).status_code == 200
+        again = await client.post(f"/api/plan/{plan.id}/repeat", json={"start_date": None})
+        assert again.status_code == 409
 
     async def test_strips_telemetry_rows_written_before(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession
