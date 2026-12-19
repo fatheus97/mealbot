@@ -145,12 +145,12 @@ describe("structured error details (the usage-cap 429)", () => {
 describe("createCheckoutSession", () => {
   it("returns the Stripe url on success", async () => {
     mockFetch({ ok: true, status: 200, json: () => Promise.resolve({ url: "https://checkout.stripe/x" }) });
-    await expect(createCheckoutSession()).resolves.toBe("https://checkout.stripe/x");
+    await expect(createCheckoutSession("monthly")).resolves.toBe("https://checkout.stripe/x");
   });
 
   it("surfaces the backend detail on 503", async () => {
     mockFetch({ ok: false, status: 503, json: () => Promise.resolve({ detail: "Billing is not available." }) });
-    await expect(createCheckoutSession()).rejects.toThrow("Billing is not available.");
+    await expect(createCheckoutSession("monthly")).rejects.toThrow("Billing is not available.");
   });
 });
 

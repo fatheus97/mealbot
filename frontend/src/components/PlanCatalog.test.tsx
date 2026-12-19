@@ -781,6 +781,7 @@ describe("PlanCatalog — repeat this week", () => {
 
   it.each([
     // No consent for the plan's diets.
+    [402, "An active subscription is required for this feature."],
     [403, "To use your diets, allergies or ingredients to avoid, first give your consent."],
     // The plan's diets were removed, so the copy could not be screened.
     [409, "This plan's diets, allergies and ingredients to avoid were removed, so it can't be repeated safely."],

@@ -154,6 +154,7 @@ ErrorKey = Literal[
     "billing_demo_cannot_subscribe",
     "billing_annual_unavailable",
     "billing_checkout_failed",
+    "billing_already_subscribed",
     "billing_no_account",
     "billing_portal_failed",
     # ── Feedback (app/api/feedback.py) ─────────────────────────────────────
@@ -423,6 +424,9 @@ _EN: Final[dict[str, str]] = {
     "billing_demo_cannot_subscribe": "Demo accounts cannot subscribe.",
     "billing_annual_unavailable": "Annual billing is not available.",
     "billing_checkout_failed": "Could not start checkout.",
+    "billing_already_subscribed": (
+        "You already have a subscription, so we did not start another one."
+    ),
     "billing_no_account": "No billing account yet — subscribe first.",
     "billing_portal_failed": "Could not open the billing portal.",
     "feedback_disabled": "Feedback is not being accepted right now.",
@@ -741,6 +745,7 @@ _CS: Final[dict[str, str]] = {
     "billing_demo_cannot_subscribe": "Demo účty si nemohou pořídit předplatné.",
     "billing_annual_unavailable": "Roční předplatné není k dispozici.",
     "billing_checkout_failed": "Platbu se nepodařilo zahájit.",
+    "billing_already_subscribed": "Předplatné už máte, proto jsme další nezačali.",
     "billing_no_account": (
         "Zatím nemáte platební účet — nejprve si zřiďte předplatné."
     ),

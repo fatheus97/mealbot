@@ -42,9 +42,9 @@ const PLAN_OPTIONS: {
   },
 ];
 
-/** What the dialog offers: the trial, a plan without one, or the way to settle an
- *  unpaid subscription. */
-const OFFER: Record<"trial" | "plan" | "unpaid", { title: TranslationKey; body: TranslationKey; action: TranslationKey }> = {
+/** What the dialog offers: the trial, a plan without one, the way to settle an
+ *  unpaid subscription, or to the one they turned out to have. */
+const OFFER: Record<"trial" | "plan" | "unpaid" | "subscribed", { title: TranslationKey; body: TranslationKey; action: TranslationKey }> = {
   trial: { title: "billing.paywall.titleTrial", body: "billing.paywall.body", action: "billing.paywall.start" },
   // Never promise a trial the checkout page will not show.
   plan: { title: "billing.paywall.title", body: "billing.paywall.bodyNoTrial", action: "billing.paywall.subscribe" },
@@ -52,6 +52,11 @@ const OFFER: Record<"trial" | "plan" | "unpaid", { title: TranslationKey; body: 
     title: "settings.subscription.summary.pastDue",
     body: "billing.paywall.bodyUnpaid",
     action: "billing.banner.updatePayment",
+  },
+  subscribed: {
+    title: "billing.paywall.titleSubscribed",
+    body: "billing.paywall.bodySubscribed",
+    action: "billing.banner.manage",
   },
 };
 
@@ -65,13 +70,14 @@ const OFFER: Record<"trial" | "plan" | "unpaid", { title: TranslationKey; body: 
  */
 export function PaywallModal() {
   const [open, setOpen] = useState(false);
-  const { startCheckout, openPortal, checkoutPending, portalPending, error, reset } = useBilling();
+  const { startCheckout, openPortal, checkoutPending, portalPending, error, alreadySubscribed, reset } = useBilling();
   const auth = useAuth();
   const { annualBillingAvailable, trialAvailable } = auth;
   // An unpaid subscription still exists at Stripe: the way on is its card and
   // open invoice on the Portal, and a plan sold here would be a second one.
   const unpaid = subscriptionView(auth, false)?.variant === "unpaid";
-  const offer = OFFER[unpaid ? "unpaid" : trialAvailable ? "trial" : "plan"];
+  const toPortal = unpaid || alreadySubscribed;
+  const offer = OFFER[unpaid ? "unpaid" : alreadySubscribed ? "subscribed" : trialAvailable ? "trial" : "plan"];
   const pending = checkoutPending || portalPending;
   const { t, locale } = useI18n();
   const isMobile = useIsMobile();
@@ -185,7 +191,7 @@ export function PaywallModal() {
         </div>
         <p className={styles.text}>{t(offer.body)}</p>
 
-        {annualBillingAvailable && !unpaid && (
+        {annualBillingAvailable && !toPortal && (
           <div role="group" aria-label={t("billing.paywall.planGroup")} className={styles.plans}>
             {PLAN_OPTIONS.map((opt) => (
               <button
@@ -219,13 +225,13 @@ export function PaywallModal() {
           </button>
           <button
             type="button"
-            onClick={() => (unpaid ? openPortal() : startCheckout(plan))}
+            onClick={() => (toPortal ? openPortal() : startCheckout(plan))}
             disabled={pending}
             className={ui.primary}
           >
             {t(pending ? "billing.paywall.starting" : offer.action)}
           </button>
-          {!unpaid && <InfoHint label={t("billing.paywall.trialHintLabel")} text={t("billing.paywall.trialHint")} />}
+          {!toPortal && <InfoHint label={t("billing.paywall.trialHintLabel")} text={t("billing.paywall.trialHint")} />}
         </div>
 
         {/* Under the buttons, as in every dialog: a failed checkout start
@@ -244,7 +250,7 @@ export function PaywallModal() {
             One key with two holes rather than a prefix/label/suffix split —
             Czech puts both document names in the instrumental after
             "souhlasíte s", which no concatenation can express. */}
-        {!unpaid && (
+        {!toPortal && (
           <p className={styles.legal}>
             <Trans
               k="billing.paywall.legal"
