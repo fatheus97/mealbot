@@ -34,6 +34,7 @@ from app.models.db_models import (
     WasteRecord,
 )
 from app.models.export_schemas import (
+    ExportedApplePurchase,
     ExportedConsentEvent,
     ExportedFeedback,
     ExportedFridgeItem,
@@ -311,6 +312,20 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
             )
             for r in refunds
         ],
+        apple_purchase=ExportedApplePurchase(
+            account_token=user.apple_app_account_token,
+            original_transaction_id=user.apple_original_transaction_id,
+            product_id=user.apple_product_id,
+            environment=user.apple_environment,
+            status=user.apple_status,
+            expires_at=user.apple_expires_at,
+            auto_renew=user.apple_auto_renew,
+            reported_at=(
+                None
+                if user.apple_signed_ms is None
+                else datetime.fromtimestamp(user.apple_signed_ms / 1000, UTC)
+            ),
+        ),
         health_consent_history=[
             ExportedConsentEvent(granted=e.granted, version=e.version, created_at=e.created_at)
             for e in consent_events

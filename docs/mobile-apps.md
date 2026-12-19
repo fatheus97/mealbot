@@ -1,8 +1,13 @@
 # Mealbot in the App Store and Google Play: plan
 
-Status: researched 2026-12-17, not built. The only native code is the Apple Health spike in
-`mobile/` (#733). It ran on the owner's iPhone on 2026-12-18 and answered its question (ledger
-T42, see "Spike result" below). The owner decides on the build after reading this (ledger Q83).
+Status: go. On 2026-12-19 the owner decided to build the iPhone app first and to sell the
+subscription in it through Apple In-App Purchase, route A below (ledger Q83). Step 1 of the build
+order, the server side of that subscription, is built and switched off: see "Step 1" at the end.
+There is no App Store Connect account yet. The owner pays Apple when the app is ready to submit.
+
+The research is from 2026-12-17. The only native code is the Apple Health spike in `mobile/`
+(#733). It ran on the owner's iPhone on 2026-12-18 and answered its question (ledger T42, see
+"Spike result" below).
 
 Store rules move fast: Apple replaced its EU terms on 1 Oct 2026 and Google its fees on 30 Jun
 2026. Every rule below names its source; re-read the source before building on it. "Unconfirmed"
@@ -144,8 +149,8 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
 
 ## Decisions for the owner
 
-1. Go or no go. T42 is done, see "Spike result" above.
-2. Payment on iPhone.
+1. Go or no go. **Go, iPhone first (2026-12-19).**
+2. Payment on iPhone. **Route A (2026-12-19). The price in the app is still open.**
    - A (recommended): Apple In-App Purchase at 15% through the Small Business Program. Apple
      collects the VAT (unconfirmed for every sales country; check before relying on it) and
      handles refunds; our work is server side, App Store Server Notifications
@@ -162,9 +167,10 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
 
 ## Build order after a go (one PR each)
 
-1. Store subscriptions in the paygate as a second source of entitlement, Apple first. Until this
-   lands, the shell must not show the Stripe paywall, or review fails on 3.1.1. The step 2 PR
-   enforces that with a test (inside the shell the Stripe paywall is not rendered), not prose.
+1. Store subscriptions in the paygate as a second source of entitlement, Apple first. **Server side
+   built, see "Step 1" below.** Until the app can sell the subscription itself, the shell must not
+   show the Stripe paywall, or review fails on 3.1.1. The step 2 PR enforces that with a test
+   (inside the shell the Stripe paywall is not rendered), not prose.
 2. iPhone shell ready for the store: icon and splash from the brand, offline screen, the Health
    write from the spike, privacy policy naming Apple Health and Apple as seller of in-app
    subscriptions.
@@ -176,3 +182,135 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
 Running cost: 99 USD a year for Apple, 25 USD once for Google, the store's cut of every
 subscription bought in the app, and the fee for a P.O. box or virtual office if decision 4 picks
 one.
+
+## Step 1: Apple subscriptions on the server
+
+Code: `backend/app/services/apple_service.py` and `backend/app/api/apple.py`. Everything is off
+until the `APPLE_*` settings are filled in (`.env.example`). Tests run without Apple: they sign
+their own transactions with their own certificates, and Apple's library checks them.
+
+### How it works
+
+- `POST /api/billing/apple/transaction` takes the signed transaction from the app, after a purchase
+  or a restore. `POST /api/billing/apple/notifications` takes App Store Server Notifications V2.
+- Apple's own Python library checks the signature, the certificates up to Apple's root, the bundle
+  id and the environment. A transaction from the app only says which subscription it is. Its current
+  state is then read from Apple, so an old transaction cannot bring back a refunded subscription.
+- The state sits on the account (`user.apple_*`) next to the Stripe fields, with the time Apple
+  signed it. Anything signed earlier is ignored.
+- Access: active and grace period yes. Billing retry, expired and refunded no. Cancelled means
+  access to the end of the paid period. A subscription set to renew keeps its access one day past
+  its end, because the notification about the renewal can be late.
+- Without access, a subscription that Apple may still collect for (a failed payment, or a renewal
+  we have heard nothing about) still blocks a second one, for up to 60 days.
+- An account with a live Apple subscription cannot open Stripe Checkout (409), and an account with
+  access gets no purchase token for the app. A Stripe payment page opened earlier that day is closed
+  when the app posts its purchase.
+- Nothing we do cancels at Apple. Deleting or deactivating an account, or giving it free access,
+  goes ahead, and the delete dialog, the admin dialogs and the audit log say that Apple keeps
+  charging until the customer cancels there.
+
+### One subscription, one account
+
+The app passes `apple_purchase_token` (from `GET /api/users`) to Apple as `appAccountToken`, and
+the purchase comes back with it. E-mail addresses are never compared.
+
+When the same Apple subscription turns up on another Mealbot account, it stays where it is and the
+app gets a 409. If the person confirms that the other account loses access, the app posts it again
+with `move: true` and the subscription goes to the signed-in account. The token Apple knows it by
+goes along, so renewals, a failed payment and a new start on Apple's own page stay there too. The
+other account gets a new token. After a subscription has ended, a new purchase belongs to the
+account that made it.
+
+An account with a running Apple subscription does not take a second one from another Apple ID. The
+answer is a 409 with its own text, also with `move: true`. One whose payment failed gives way to one
+that runs.
+
+Known limit: the monthly AI budget belongs to an account, so a subscription moved around has one on
+each account. Nothing stops that, it only shows in the log (`apple_moved`).
+
+### "I paid and have no access": what the backend log says
+
+| log line | meaning |
+|---|---|
+| `apple_transaction_not_settled`, `apple_notification_not_settled` | Apple did not answer, or the key or a product id is wrong. The reason is in the traceback. The app and Apple both try again. |
+| `apple_unknown_product` | somebody bought a product that is missing from the settings |
+| `apple_transaction_refused` | not signed by Apple for this app, or a sandbox purchase on the live server |
+| `apple_transaction_of_other_account` | the subscription is on another Mealbot account; Restore in the app moves it |
+| `apple_sync_no_account` | Apple charges somebody who has no account here, usually after a deletion |
+| `apple_two_subscriptions`, `billing_stripe_and_apple` | one person pays twice and has to cancel one of them |
+| `apple_open_checkouts_not_closed` | Stripe did not close a payment page after a purchase in the app, so that person could still pay there |
+| `apple_sync_inactive_user_renewing` | Apple still charges a deactivated account |
+
+### What the app has to do (step 2)
+
+1. Read the profile just before selling, because the token can change. Offer a purchase only when
+   `apple_purchase_token` is not null, and pass it as `appAccountToken`.
+   `is_subscribed` in the same answer says whether the account has access, from Stripe or Apple.
+2. Post the transaction after a purchase, and the current entitlements at every launch, without
+   `move`.
+3. Send `move: true` only after the person tapped Restore and confirmed the question above. If the
+   answer is a 409 again, show its text and stop.
+4. Finish the StoreKit transaction only after a 204. After a 502 leave it unfinished: StoreKit
+   gives it to the app again at the next launch.
+5. Link to Apple's subscription page wherever the app talks about cancelling.
+
+### Set up in App Store Connect
+
+1. Agreements, Tax and Banking: the Paid Apps agreement, tax forms and bank account. Products
+   cannot be sold before it is active. Then apply for the Small Business Program (15%).
+2. The app record, with the bundle id. Its numeric Apple ID goes into `APPLE_APP_ID`.
+3. One subscription group with two products, monthly and annual, on the same level, so switching
+   between them happens at the next renewal. The product ids go into the settings. The owner sets
+   the prices.
+4. No free trial or other introductory offer for now. The one-trial-per-card rule and the lower AI
+   budget during a trial do not know about Apple's trials.
+5. Family Sharing off. One subscription is one account.
+6. Billing Grace Period on, for renewals in the production environment.
+7. The key: Users and Access, Integrations, In-App Purchase. The `.p8` file can be downloaded once.
+   It goes straight into the production `.env`, never into a chat or the repo.
+8. App Store Server Notifications, version 2. Production URL:
+   `https://trymealbot.com/api/billing/apple/notifications`. Leave the sandbox URL empty, or point
+   it at a test server with `APPLE_ENVIRONMENT=Sandbox`. Then use "Request a Test Notification".
+9. One check only Apple's sandbox can give, on that test server: buy, cancel, then restore on a
+   second account with `move: true`. It has to answer 204. Read the subscription twice through the
+   API and note whether `signedDate` changes. The code works either way, the documentation does not
+   say.
+
+### Open before submission: App Review buys in the sandbox
+
+App Review and TestFlight make sandbox purchases, and the live server refuses them, so a reviewer
+would pay and get an error. Recommended for step 2: one setting that names the review account, and a
+sandbox purchase counts for that account only. The other way, accepting the sandbox for everybody,
+would give free access to anyone with a TestFlight build.
+
+### What the privacy policy must say before this is switched on
+
+- Apple sells and charges for the subscription bought in the app, under its own privacy policy. We
+  never see the payment card or the Apple account.
+- We send Apple a random identifier of the Mealbot account with the purchase.
+- Apple sends us, and we keep on the account: that identifier, the number of the subscription
+  (original transaction id), the product, the environment, its state, the end of the paid period,
+  whether it renews, and the time of Apple's last message.
+- Why: to give access to what was paid for (performance of the contract).
+- How long: until the account is deleted, or until the subscription is moved to another account.
+- Deleting the account does not cancel an Apple subscription. Only the customer can, at Apple.
+- Refunds of App Store purchases are decided by Apple.
+
+The terms need the same three points (who sells, who cancels, who refunds), in English and Czech,
+with the notice for a material change.
+
+### Questions for the accountant
+
+Apple purchases are not written to `SaleRecord`, the ledger behind our VAT figures. Nothing is
+reported yet.
+
+1. Apple sells the subscription to the customer and handles the VAT. Is our revenue then what Apple
+   pays out, or the customer price with Apple's commission as a cost?
+2. Who is our customer for VAT, Apple Distribution International in Ireland? Is it a service to a
+   business in another member state, to be reported in the recapitulative statement (souhrnné
+   hlášení)?
+3. Does Apple's commission bring reverse-charge VAT here, as Stripe's fees already do?
+4. Does this income count towards the Czech registration threshold and the EU OSS threshold?
+5. Which document goes into the books: Apple's monthly financial report, its payment, or both? At
+   which exchange rate, if Apple pays in another currency?

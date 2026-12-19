@@ -697,8 +697,16 @@ describe('Settings: feedback section', () => {
     expect(await screen.findByRole('dialog', { name: 'Send feedback' })).toBeInTheDocument();
   });
 
-  it.each([[false, 1], [true, 0]])('offers the reward only where there is an invoice to take it off (free access: %s)', async (comped, times) => {
-    stubAuthFetch({ canSendFeedback: true, user: { is_comped: comped } });
+  it.each([
+    ['a Stripe subscriber', {}, 1],
+    ['free access', { is_comped: true }, 0],
+    [
+      'an App Store subscriber',
+      { apple_subscription: { plan: 'monthly', expires_at: '2027-01-03T10:00:00Z', will_renew: true, payment_failed: false } },
+      0,
+    ],
+  ])('offers the reward only where there is an invoice of ours to take it off: %s', async (_who, over, times) => {
+    stubAuthFetch({ canSendFeedback: true, user: over });
     renderSettings();
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Feedback' }));
     expect(screen.getByRole('button', { name: /send feedback/i })).toBeVisible();

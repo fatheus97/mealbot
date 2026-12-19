@@ -2,7 +2,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useI18n, type TranslationKey } from "../../i18n";
 import { formatDate } from "../../i18n/localeFormat";
 import { useTodayISO } from "../../hooks/useTodayISO";
-import type { BillingPlan } from "../../types";
+import type { AppleSubscription, BillingPlan } from "../../types";
 import { parseISODateLocal, toISODate } from "../../utils/planDates";
 
 /**
@@ -26,7 +26,12 @@ export interface BillingFields {
   isSubscribed: boolean;
   cancelAtPeriodEnd: boolean;
   hasStripeCustomer: boolean;
+  appleSubscription: AppleSubscription | null;
 }
+
+/** Where the customer manages what Apple charges them for: we cannot. */
+export const APPLE_SUBSCRIPTIONS_URL = "https://apps.apple.com/account/subscriptions";
+export const APPLE_PAYMENT_URL = "https://apps.apple.com/account/billing";
 
 /** Statuses Stripe still charges on: a renewal, a trial's first payment, or
  *  the retries of a failed card. */
@@ -89,12 +94,16 @@ const TONE: Record<Variant, SubscriptionView["tone"]> = {
 
 /**
  * null when there is no subscription to show: demo and comped ("friendlist")
- * accounts get their access without one, and an entitled user with status
- * "none" is billing-off or an admin bypass. `hasDate`: the period end is known.
+ * accounts get their access without one, an App Store subscription is Apple's,
+ * and an entitled user with status "none" is billing-off or an admin bypass.
+ * `hasDate`: the period end is known.
  */
 export function subscriptionView(f: BillingFields, hasDate: boolean): SubscriptionView | null {
   // Subscription billing UI is noise for demo accounts.
   if (f.isDemo) return null;
+  // Checkout would start a second subscription beside Apple's, and the Portal
+  // knows nothing of it. One that Stripe still has keeps its button.
+  if (f.appleSubscription && !hasLiveSubscription(f)) return null;
   if (f.isComped) {
     // Granting free access stops the renewal (admin.py), so this is for one that
     // bills all the same: granted before that, or restarted on Stripe's page since.
@@ -218,6 +227,13 @@ export function useSubscriptionSummary(plan: BillingPlan | null | undefined): st
   const today = useTodayISO();
   const date = formatDate(auth.currentPeriodEnd, locale);
   const view = subscriptionView(auth, Boolean(date));
+  if (!view && auth.appleSubscription) {
+    const { expires_at, will_renew, payment_failed } = auth.appleSubscription;
+    if (payment_failed) return t("settings.subscription.summary.appleFailed");
+    return t(will_renew ? "settings.subscription.summary.appleRenews" : "settings.subscription.summary.appleEnds", {
+      date: formatDate(expires_at, locale),
+    });
+  }
   if (!view) return t(NO_ACTION_SUMMARY[noAction(auth)]);
   if (view.canceling) {
     return date ? t("settings.subscription.summary.endsOn", { date }) : t("settings.subscription.summary.canceled");

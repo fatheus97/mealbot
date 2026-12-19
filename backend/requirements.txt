@@ -57,6 +57,11 @@ slowapi~=0.1.10
 
 # Billing / payments
 stripe~=17.0
+# Apple's own library for App Store subscriptions: checks that a purchase or a
+# notification was signed by Apple (the whole certificate chain) and calls the App
+# Store Server API. 4.0.0 came out on 2026-12-18 and refuses any payload that lacks
+# a documented field; take it once it has settled (test_apple.py runs the real one).
+app-store-server-library~=3.1.2
 
 # Alert emails (Resend) — used directly by app/services/email_service.py
 httpx~=0.29

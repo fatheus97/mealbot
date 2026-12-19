@@ -24,7 +24,7 @@ from sqlmodel import col, select
 
 from app.core.config import settings
 from app.models.db_models import FeedbackReport, User
-from app.services import stripe_service
+from app.services import apple_service, stripe_service
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +53,8 @@ async def maybe_grant_credit(
         return False  # idempotent — this report is already credited
     if not user.stripe_customer_id:
         return False  # no Stripe customer to credit
+    if apple_service.is_live(user):
+        return False  # they pay Apple now; no invoice of ours is coming
     if stripe_service.is_annual(user):
         return False  # annual is already the discounted tier — excluded
     assert report.id is not None  # a persisted report always has an id

@@ -13,7 +13,12 @@ const { startCheckout, openPortal, reset, billingState, authState } = vi.hoisted
   openPortal: vi.fn(),
   reset: vi.fn(),
   billingState: { checkoutPending: false, portalPending: false, error: null as string | null, alreadySubscribed: false },
-  authState: { annualBillingAvailable: false, trialAvailable: true, subscriptionStatus: "none" },
+  authState: {
+    annualBillingAvailable: false,
+    trialAvailable: true,
+    subscriptionStatus: "none",
+    appleSubscription: null as { will_renew: boolean; payment_failed: boolean } | null,
+  },
 }));
 
 vi.mock("../../hooks/useBilling", () => ({
@@ -52,6 +57,7 @@ describe("PaywallModal", () => {
     authState.annualBillingAvailable = false;
     authState.trialAvailable = true;
     authState.subscriptionStatus = "none";
+    authState.appleSubscription = null;
     setMobileViewport(false);
   });
 
@@ -105,6 +111,39 @@ describe("PaywallModal", () => {
     render(<PaywallModal />);
     firePaywall();
     expect(screen.getByRole("button", { name: "Update payment" })).toBeInTheDocument();
+  });
+
+  it("sends a failed App Store payment to Apple, never to a Checkout beside it", () => {
+    authState.appleSubscription = { will_renew: true, payment_failed: true };
+    authState.annualBillingAvailable = true;
+    render(<PaywallModal />);
+    firePaywall();
+    expect(screen.getByRole("dialog", { name: "App Store payment failed" })).toHaveTextContent(
+      /everything you have saved stays/i,
+    );
+    expect(screen.getByRole("link", { name: "Update payment at Apple" })).toHaveAttribute(
+      "href",
+      "https://apps.apple.com/account/billing",
+    );
+    expect(screen.queryByRole("button", { name: /start free trial|subscribe|manage/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Billing plan" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/by subscribing you agree/i)).not.toBeInTheDocument();
+  });
+
+  it("leads a Checkout refused over an App Store subscription to Apple, not to the Portal", async () => {
+    const { rerender } = render(<PaywallModal />);
+    firePaywall();
+    await userEvent.click(screen.getByRole("button", { name: /start free trial/i }));
+    // What the 409 leaves behind: the profile read again, with the subscription in it.
+    billingState.alreadySubscribed = true;
+    authState.appleSubscription = { will_renew: true, payment_failed: false };
+    rerender(<PaywallModal />);
+    expect(screen.getByRole("dialog", { name: "You already have a subscription" })).toHaveTextContent(/App Store/);
+    expect(screen.getByRole("link", { name: "Open my Apple account" })).toHaveAttribute(
+      "href",
+      "https://apps.apple.com/account/subscriptions",
+    );
+    expect(screen.queryByRole("button", { name: "Manage" })).not.toBeInTheDocument();
   });
 
   it("promises no trial to an account that has had one", async () => {

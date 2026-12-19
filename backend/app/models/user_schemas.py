@@ -4,6 +4,7 @@ import re
 from datetime import datetime
 from typing import TYPE_CHECKING, Literal
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, Field, ValidationInfo, field_validator
 from sqlmodel import SQLModel
@@ -299,6 +300,19 @@ class HealthConsentRequest(BaseModel):
     version: str = Field(min_length=1, max_length=32)
 
 
+class AppleSubscriptionRead(SQLModel):
+    """A subscription bought through the App Store, while it is live. It is
+    managed and cancelled at Apple, never here."""
+
+    plan: Literal["monthly", "annual"] | None
+    # End of the paid (or grace) period, also while a payment has failed.
+    expires_at: datetime
+    will_renew: bool
+    # Apple could not collect the renewal and is retrying; the customer has to
+    # fix their payment method there.
+    payment_failed: bool
+
+
 class UserRead(UserBase):
     id: int
     country: str | None = None
@@ -342,6 +356,11 @@ class UserRead(UserBase):
     # Whether Checkout would offer them the free trial (Gate A), so the paywall
     # never promises a trial the checkout page will not show.
     trial_available: bool = True
+    # Set while this account has a live App Store subscription.
+    apple_subscription: AppleSubscriptionRead | None = None
+    # For the iPhone app: the appAccountToken to buy with. Null means do not offer
+    # a purchase (stripe_service.apple_purchase_token).
+    apple_purchase_token: UUID | None = None
     # Whether the address has been confirmed. Drives the SPA's "confirm your
     # email" banner and its disabling of generation, exactly as is_subscribed
     # drives the paywall UI — so the 403 from require_verified_email stays a
@@ -375,9 +394,15 @@ def user_to_read(
     # the services layer, and is_entitled is the one source of truth for the
     # entitlement rule (billing-off / admin / demo bypass all live there).
     from app.core.config import settings
+    from app.services import apple_service
     from app.services.feedback_intake import may_send_feedback
     from app.services.health_consent import has_health_consent
-    from app.services.stripe_service import is_annual, is_entitled, trial_available
+    from app.services.stripe_service import (
+        apple_purchase_token,
+        is_annual,
+        is_entitled,
+        trial_available,
+    )
 
     assert u.id is not None  # always populated post-flush
     return UserRead(
@@ -412,6 +437,17 @@ def user_to_read(
             and u.stripe_subscription_id == u.trial_refused_subscription_id
         ),
         trial_available=trial_available(u),
+        apple_subscription=(
+            AppleSubscriptionRead(
+                plan=apple_service.plan_of(u.apple_product_id),
+                expires_at=u.apple_expires_at,
+                will_renew=u.apple_auto_renew,
+                payment_failed=u.apple_status != "active",
+            )
+            if u.apple_expires_at is not None and apple_service.is_live(u)
+            else None
+        ),
+        apple_purchase_token=apple_purchase_token(u),
         # Demo accounts have a server-generated address with no inbox to
         # confirm, so they read as verified rather than being nagged.
         email_verified=u.is_demo or u.email_verified_at is not None,

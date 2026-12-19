@@ -28,6 +28,15 @@
   border-color: var(--fg);
 }
 
+/* A link out with a button's look (the customer's Apple account). */
+a.primary,
+a.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
 /* A destructive action: the accent outline, the same shape as .secondary
    (Settings, the account dialogs). */
 .danger {

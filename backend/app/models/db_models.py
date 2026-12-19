@@ -1,4 +1,5 @@
 from datetime import UTC, date, datetime
+from uuid import UUID, uuid4
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -356,6 +357,45 @@ class User(SQLModel, table=True):
     # the user's current subscription, keeps a late "trialing" webhook for it from
     # being mirrored, and makes the notice email go out once. Server-set only.
     trial_refused_subscription_id: str | None = Field(default=None)
+
+    # --- Billing (Apple In-App Purchase): the second source of entitlement ---
+    # Written only by apple_service.apply_state, from what Apple signed. Columns
+    # here, like the Stripe mirror above, because is_entitled reads a User and
+    # nothing else.
+    #
+    # Our name for this account at Apple: the app passes it with a purchase
+    # (appAccountToken) and Apple repeats it in every transaction. Random, so it
+    # says nothing about the person. It goes along when a subscription is moved to
+    # another account, and this one gets a new one. The server default fills
+    # existing rows, and rows the old backend inserts during a deploy.
+    apple_app_account_token: UUID = Field(
+        default_factory=uuid4,
+        unique=True,
+        nullable=False,
+        sa_column_kwargs={"server_default": text("gen_random_uuid()")},
+    )
+    # One Apple subscription, for its whole life. UNIQUE: it entitles one
+    # account at a time.
+    apple_original_transaction_id: str | None = Field(default=None, unique=True)
+    apple_product_id: str | None = Field(default=None)
+    # "Production" | "Sandbox". Only the server's own environment gives access.
+    apple_environment: str | None = Field(default=None)
+    # Apple's status, named as in its library: "active" | "expired" |
+    # "billing_retry" | "billing_grace_period" | "revoked".
+    apple_status: str | None = Field(default=None)
+    # End of the paid period, or of the grace period while in one.
+    apple_expires_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    apple_auto_renew: bool = Field(
+        default=False, sa_column_kwargs={"server_default": "false"}, nullable=False
+    )
+    # As of when Apple said what is above, in epoch milliseconds: a notification's
+    # signature, or the moment we asked. Same job as subscription_event_ts:
+    # anything older is ignored.
+    apple_signed_ms: int | None = Field(
+        default=None, sa_column=Column(BigInteger, nullable=True)
+    )
 
     # --- Acquisition attribution (first-touch, captured once at signup) ---
     # UTM parameters + referrer from the URL that first brought this user to the

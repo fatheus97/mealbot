@@ -231,6 +231,7 @@ docs/               # dietary reference, landing-page plan
 | `DEMO_MODE` | No | Enables the "Try Demo" button. Default `false` |
 | `BILLING_ENABLED` | No | Stripe paygate. Default `false` — off means everyone is entitled |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_ID` | If billing | Subscription config |
+| `APPLE_*` | iPhone app | In-App Purchase subscriptions (`docs/mobile-apps.md`). Off until all are set |
 | `RESEND_API_KEY` / `ALERT_EMAIL_FROM` | For mail | Verification, password reset, operator alerts |
 | `LIFEOS_NOTIFY_TOKEN` | Prod | Owner phone alerts when an LLM chain or a user mail fails. Unset = no alerts |
 | `USE_RAG` | No | Retrieve favourited meals as prompt context. Default `false` |
