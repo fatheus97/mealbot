@@ -787,6 +787,38 @@ describe("PlanCatalog — repeat this week", () => {
       expect(repeatBodies()[1]).toEqual({ start_date: null, eaters: [1] });
     });
 
+    const openDelete = async (plan: MealPlanSummary) => {
+      listPlans([plan]);
+      render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+      await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+      return screen.getByRole("dialog");
+    };
+
+    it.each([["a running plan", WEEK], ["a finished plan", DONE]])(
+      "says that deleting %s takes it from everyone",
+      async (_, plan) => {
+        setUp(shared());
+        const dialog = await openDelete(plan);
+        await waitFor(() => expect(dialog).toHaveTextContent("The plan disappears for everyone in your household."));
+      },
+    );
+
+    it("says of a draft only that someone else may hold it: the others do not see yours", async () => {
+      setUp(shared());
+      const dialog = await openDelete(DRAFT);
+      await waitFor(() => expect(dialog).toHaveTextContent("If someone else in your household has this draft too"));
+      expect(dialog).not.toHaveTextContent("everyone in your household");
+    });
+
+    it("says nothing of a household to someone alone in theirs", async () => {
+      const alone = shared();
+      setUp({ ...alone, members: alone.members.slice(0, 1) });
+      const dialog = await openDelete(WEEK);
+      await waitFor(() => expect(fetchHousehold).toHaveBeenCalled());
+      await vi.mocked(fetchHousehold).mock.results[0].value;
+      expect(dialog).not.toHaveTextContent(/household/);
+    });
+
     it("asks for your consent when your own saved data needs it, and not once you untick yourself", async () => {
       setUp(shared(true), false);
       render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });

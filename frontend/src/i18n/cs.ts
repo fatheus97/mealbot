@@ -1224,6 +1224,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "plans.deleteTitle": "Smazat tento jídelníček?",
   "plans.deleteBody": "Tímto trvale smažete jídelníček na {range} ({size}). Akci nelze vrátit zpět.",
   "plans.deleteBodyUndated": "Tímto trvale smažete jídelníček vytvořený {date} ({size}). Akci nelze vrátit zpět.",
+  "plans.deleteShared": "Jídelníček zmizí všem ve vaší domácnosti.",
+  "plans.deleteSharedDraft": "Pokud tento návrh vidí ještě někdo z vaší domácnosti, zmizí i jemu.",
   "plans.deleteReturnsFood":
     "Suroviny odečtené pro jídla, která nejsou označená jako uvařená, se vrátí do lednice.",
   "plans.openFailed": "Jídelníček se nepodařilo otevřít. Zkuste to prosím znovu.",

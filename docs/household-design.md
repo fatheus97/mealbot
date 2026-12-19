@@ -374,6 +374,9 @@ each one is a trap for whoever changes it next.
   typed into plans left behind (check-in Q17).
 - **Delete dialog:** a household of one keeps today's text. A shared household gets a branch: the
   shared kitchen stays with the other members, your health data is removed. en and cs.
+  The dialog for deleting one plan follows the same rule: a shared household reads that the plan
+  disappears for everyone in it. A draft is not everyone's, so there it says that it also goes for
+  whoever else holds it.
 - **Legal:** the privacy policy (en, and the hand-edited cs page, never regenerated) says members see
   the shared kitchen and each other's dietary profiles. `MATERIAL_CHANGE_VERSION`, `CHANGE_SUMMARY`
   (en, cs) and `TERMS_VERSION` move together. All before the flag flips.

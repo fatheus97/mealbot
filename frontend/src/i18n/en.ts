@@ -1322,6 +1322,9 @@ export const en = {
   "plans.deleteTitle": "Delete this plan?",
   "plans.deleteBody": "This will permanently delete the plan for {range} ({size}). This cannot be undone.",
   "plans.deleteBodyUndated": "This will permanently delete the plan made {date} ({size}). This cannot be undone.",
+  // Appended to deleteBody in a shared household (PlanCatalog).
+  "plans.deleteShared": "The plan disappears for everyone in your household.",
+  "plans.deleteSharedDraft": "If someone else in your household has this draft too, it disappears for them as well.",
   // Appended to deleteBody for "planned"/"active" plans only (PlanCatalog).
   "plans.deleteReturnsFood":
     "Food taken for meals not marked Cooked goes back to your fridge.",
