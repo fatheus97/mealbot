@@ -14,7 +14,9 @@ source of truth; the mirror is eventually-consistent.
 import asyncio
 import hashlib
 import hmac
+import json
 import logging
+import time
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
 
@@ -33,6 +35,9 @@ logger = logging.getLogger(__name__)
 # failed charge doesn't instantly lock the user out mid-dunning — Stripe retries,
 # and moves the sub to ``canceled`` only once retries are exhausted.
 ENTITLED_STATUSES = frozenset({"trialing", "active", "past_due"})
+# A subscription that exists and can charge again. ``unpaid`` gives no access, but
+# it waits for its open invoice and runs on once that is paid.
+LIVE_STATUSES = ENTITLED_STATUSES | {"unpaid"}
 # A subscription whose current period is paid for. ``trialing`` is entitled but
 # has paid nothing, and ``past_due`` is a charge that failed (after a trial, the
 # first one), so neither counts as paying.
@@ -201,6 +206,15 @@ def is_annual(user: User) -> bool:
     return price_id is not None and price_id in annual_price_ids()
 
 
+def _is_stale(user: User, event_created: int | None) -> bool:
+    """Older than what the mirror already shows."""
+    return (
+        event_created is not None
+        and user.subscription_event_ts is not None
+        and event_created < user.subscription_event_ts
+    )
+
+
 def apply_subscription(
     user: User, subscription: dict[str, Any], event_created: int | None = None
 ) -> bool:
@@ -213,11 +227,7 @@ def apply_subscription(
     would resurrect a canceled user's access (and the inverse would lock out a
     payer). Returns True if applied, False if skipped as stale.
     """
-    if (
-        event_created is not None
-        and user.subscription_event_ts is not None
-        and event_created < user.subscription_event_ts
-    ):
+    if _is_stale(user, event_created):
         return False
     # A subscription Gate B cancelled stays cancelled here. Its "created" event
     # can land after the cancel, even in the same second (so the watermark above
@@ -246,6 +256,99 @@ def apply_subscription(
     if event_created is not None:
         user.subscription_event_ts = event_created
     return True
+
+
+def must_ask_stripe(
+    user: User, subscription: dict[str, Any], event_created: int | None
+) -> bool:
+    """Whether this event alone cannot say what the mirror should show.
+
+    A customer can hold two subscriptions, and the mirror has room for one. So
+    when one ends or stops giving access, another may still run; and news about
+    one that is not mirrored must not push out a live one that is. Both are
+    rare, and Stripe's own list settles both (``apply_listed``). Everything else
+    is mirrored from the event, without a call.
+    """
+    status = subscription.get("status")
+    beside_a_live_one = (
+        user.stripe_subscription_id not in (None, subscription.get("id"))
+        and user.subscription_status in LIVE_STATUSES
+    )
+    if _is_stale(user, event_created):
+        # Not news, unless it tells of a second live one the owner must hear about.
+        return beside_a_live_one and status in LIVE_STATUSES
+    # "incomplete" has not given access yet, so it takes none away.
+    access_lost = status not in ENTITLED_STATUSES and status != "incomplete"
+    return access_lost or beside_a_live_one
+
+
+def apply_listed(
+    user: User,
+    listed: list[dict[str, Any]],
+    read_at: int,
+    event_subscription: dict[str, Any] | None = None,
+) -> bool:
+    """Mirror the subscription that counts among all of a customer's, as Stripe
+    lists them: one that gives access before one that is unpaid, a paid one before
+    a trial (a smaller AI allowance) or a failed charge, the one already mirrored
+    before another, then the newest. With none live, the event's own.
+
+    ``read_at`` (our clock, taken before the read) becomes the watermark: the
+    list is newer than any event created before it, whichever subscription that
+    event is about. Never cancels or refunds: two live ones are logged for the
+    owner, who decides which to keep.
+    """
+    live = [
+        s
+        for s in listed
+        if s.get("status") in LIVE_STATUSES
+        # Stripe can still show a trial Gate B refused while its cancel lands.
+        and s.get("id") != user.trial_refused_subscription_id
+    ]
+    if len(live) > 1:
+        logger.error(
+            "billing_two_live_subscriptions user_id=%s customer=%s subs=%s",
+            user.id,
+            user.stripe_customer_id,
+            ",".join(f"{s.get('id')}={s.get('status')}" for s in live),
+        )
+    current = max(
+        live,
+        key=lambda s: (
+            s.get("status") in ENTITLED_STATUSES,
+            s.get("status") in PAYING_STATUSES,
+            s.get("id") == user.stripe_subscription_id,
+            s.get("created") or 0,
+        ),
+        default=None,
+    )
+    if current is None and event_subscription is not None:
+        # Stripe's copy of it, which can be newer than the event's.
+        event_id = event_subscription.get("id")
+        current = next((s for s in listed if s.get("id") == event_id), event_subscription)
+    return current is not None and apply_subscription(user, current, event_created=read_at)
+
+
+def _list_subscriptions_sync(customer_id: str) -> list[dict[str, Any]]:
+    """Every subscription of the customer, finished ones included."""
+    return [
+        s.to_dict()
+        for s in stripe.Subscription.list(
+            customer=customer_id, status="all", limit=100
+        ).auto_paging_iter()
+    ]
+
+
+async def list_subscriptions(customer_id: str) -> list[dict[str, Any]]:
+    """Every subscription of the customer, finished ones included; none for a
+    customer Stripe does not know. Raises like every call here."""
+    _require_stripe()
+    try:
+        return await asyncio.to_thread(_list_subscriptions_sync, customer_id)
+    except stripe.InvalidRequestError as exc:
+        if exc.code != "resource_missing":
+            raise
+        return []
 
 
 async def _ensure_customer(user: User, session: AsyncSession) -> str:
@@ -323,6 +426,66 @@ TRIAL_CARD_NOTICE: Final[dict[Locale, str]] = {
 }
 
 
+class AlreadySubscribed(Exception):
+    """The customer has a live subscription at Stripe, so nothing more is sold.
+
+    Carries what Stripe listed, and when: the mirror may not know it yet.
+    """
+
+    def __init__(self, listed: list[dict[str, Any]], read_at: int) -> None:
+        super().__init__("the customer already has a live subscription")
+        self.listed = listed
+        self.read_at = read_at
+
+
+# An open Checkout page is handed out again only with this much of its 24 hours
+# left, so nobody is sent to one that closes while they look for their card.
+_CHECKOUT_REUSE_MIN_SECONDS = 3600
+
+
+def _open_checkouts_sync(customer_id: str) -> list[dict[str, Any]]:
+    return [
+        c.to_dict()
+        for c in stripe.checkout.Session.list(
+            customer=customer_id, status="open", limit=100
+        ).auto_paging_iter()
+    ]
+
+
+def _start_checkout_sync(customer_id: str, params: dict[str, Any]) -> str | None:
+    """Open the customer's one Checkout page and return its URL; one thread hop.
+
+    Runs under the billing lock, so two requests take turns. An open page that
+    sells exactly the same is handed out again: a double click must not close
+    the page its first click is opening. Any other is expired BEFORE the
+    subscriptions are listed, so one that is paid in between shows up there.
+    """
+    offer = hashlib.sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()
+    reusable: dict[str, Any] | None = None
+    for checkout in _open_checkouts_sync(customer_id):
+        if (
+            reusable is None
+            and (checkout.get("metadata") or {}).get("offer") == offer
+            and checkout.get("url")
+            and (checkout.get("expires_at") or 0) > time.time() + _CHECKOUT_REUSE_MIN_SECONDS
+        ):
+            reusable = checkout
+        else:
+            _expire_checkout_sync(str(checkout["id"]))
+
+    read_at = int(time.time())
+    listed = _list_subscriptions_sync(customer_id)
+    if any(s.get("status") in LIVE_STATUSES for s in listed):
+        if reusable is not None:
+            _expire_checkout_sync(str(reusable["id"]))
+        raise AlreadySubscribed(listed, read_at)
+    if reusable is not None:
+        return str(reusable["url"])
+    return stripe.checkout.Session.create(
+        customer=customer_id, metadata={"offer": offer}, **params
+    ).url
+
+
 async def create_checkout_session(
     user: User,
     session: AsyncSession,
@@ -330,7 +493,11 @@ async def create_checkout_session(
     locale: Locale = DEFAULT_LOCALE,
 ) -> str:
     """Create a subscription Checkout session (10-day trial) for the chosen plan
-    (monthly | annual) and return its URL."""
+    (monthly | annual) and return its URL.
+
+    Raises ``AlreadySubscribed`` when Stripe says the customer has a live
+    subscription. Stripe is asked each time, not the mirror, which can be
+    behind; if it cannot be asked, this raises and nothing is sold."""
     _require_stripe()
     price_id = _price_id_for_plan(plan, locale)
     customer_id = await _ensure_customer(user, session)
@@ -356,10 +523,8 @@ async def create_checkout_session(
             # Next to the button, because Gate B can only see the card after
             # this page: it may still refuse the trial, and then charges nothing.
             trial_kwargs["custom_text"] = {"submit": {"message": TRIAL_CARD_NOTICE[locale]}}
-    checkout = await asyncio.to_thread(
-        stripe.checkout.Session.create,
+    params: dict[str, Any] = dict(
         mode="subscription",
-        customer=customer_id,
         line_items=[{"price": price_id, "quantity": 1}],
         # Let EU business customers enter a VAT ID (B2B); we don't collect tax
         # ourselves (neplátce) so automatic_tax stays off.
@@ -385,9 +550,10 @@ async def create_checkout_session(
         locale=locale,
         **trial_kwargs,
     )
-    if not checkout.url:
+    url = await asyncio.to_thread(_start_checkout_sync, customer_id, params)
+    if not url:
         raise RuntimeError("Stripe returned a Checkout session without a URL")
-    return checkout.url
+    return url
 
 
 async def create_portal_session(user: User, locale: Locale = DEFAULT_LOCALE) -> str:
@@ -650,15 +816,7 @@ def _stop_billing_sync(
 ) -> list[str]:
     """Everything ``stop_billing`` does at Stripe, in one thread hop."""
     try:
-        if customer_id:
-            open_checkouts = [
-                str(c.id)
-                for c in stripe.checkout.Session.list(
-                    customer=customer_id, status="open", limit=100
-                ).auto_paging_iter()
-            ]
-        else:
-            open_checkouts = []
+        open_checkouts = _open_checkouts_sync(customer_id) if customer_id else []
     except stripe.InvalidRequestError as exc:
         if exc.code != "resource_missing":
             raise
@@ -671,7 +829,7 @@ def _stop_billing_sync(
     # Expire open Checkout sessions BEFORE listing subscriptions: one completed
     # in between still shows up in the listing, while one left open could start
     # a subscription on a locked-out or deleted account.
-    for checkout_id in open_checkouts:
+    for checkout_id in (str(c["id"]) for c in open_checkouts):
         if _expire_checkout_sync(checkout_id):
             done.append(f"{checkout_id}=checkout_expired")
 
@@ -680,12 +838,7 @@ def _stop_billing_sync(
         # one (two checkout tabs) or one whose webhook hasn't landed yet bills
         # just the same.
         try:
-            subs = [
-                s.to_dict()
-                for s in stripe.Subscription.list(
-                    customer=customer_id, status="all", limit=100
-                ).auto_paging_iter()
-            ]
+            subs = _list_subscriptions_sync(customer_id)
         except stripe.InvalidRequestError as exc:
             # The same first-lookup rule as the Checkout listing above, in case
             # that listing filtered an unknown customer to nothing instead of

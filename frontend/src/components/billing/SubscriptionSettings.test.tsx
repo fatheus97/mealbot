@@ -67,7 +67,6 @@ async function clickAndRecord(ui: ReactElement, label: string): Promise<{ sent: 
 }
 
 const PORTAL: Sent = { url: "/api/billing/portal", method: "POST", body: undefined };
-const CHECKOUT_MONTHLY: Sent = { url: "/api/billing/checkout", method: "POST", body: { plan: "monthly" } };
 
 beforeEach(() => {
   useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
@@ -97,9 +96,6 @@ describe("Settings' Subscription section calls exactly what the banner calls", (
       "Manage",
       PORTAL,
     ],
-    ["no subscription", { subscriptionStatus: "none" }, "Subscribe", CHECKOUT_MONTHLY],
-    ["an ended subscription", { subscriptionStatus: "canceled" }, "Subscribe", CHECKOUT_MONTHLY],
-    ["a refused trial", { subscriptionStatus: "canceled", trialRefused: true }, "Subscribe", CHECKOUT_MONTHLY],
   ])("%s: %s", async (_name, state, label, expected) => {
     mockedUseAuth.mockReturnValue(authState(state));
 
@@ -202,16 +198,62 @@ describe("SubscriptionSettings", () => {
     }
   });
 
-  it("opens the paywall dialog for someone with the trial ahead, and calls nothing yet", async () => {
+  // The dialog has both plans. Going straight to Checkout sold the monthly one
+  // without saying that the annual one exists.
+  it.each([
+    ["the trial ahead", { trialAvailable: true }, "Start free trial"],
+    ["no subscription", { subscriptionStatus: "none" }, "Subscribe"],
+    ["an ended subscription", { subscriptionStatus: "canceled" }, "Subscribe"],
+    ["a refused trial", { subscriptionStatus: "canceled", trialRefused: true }, "Subscribe"],
+  ])("%s: both screens open the paywall dialog, and call nothing yet", async (_name, state, label) => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
     const opened = vi.fn();
-    window.addEventListener("mealbot:paywall", opened, { once: true });
-    mockedUseAuth.mockReturnValue(authState({ trialAvailable: true }));
-    render(<SubscriptionSettings plan={null} />);
-    await userEvent.click(screen.getByRole("button", { name: "Start free trial" }));
-    expect(opened).toHaveBeenCalledTimes(1);
+    window.addEventListener("mealbot:paywall", opened);
+    mockedUseAuth.mockReturnValue(authState(state));
+    for (const ui of [<SubscriptionBanner />, <SubscriptionSettings plan={null} />]) {
+      const { unmount } = render(ui);
+      await userEvent.click(screen.getByRole("button", { name: label }));
+      unmount();
+    }
+    window.removeEventListener("mealbot:paywall", opened);
+    expect(opened).toHaveBeenCalledTimes(2);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["their own", {}],
+    ["with free access since", { isComped: true, isSubscribed: true }],
+    ["with an unconfirmed address", { emailVerified: false }],
+  ])("keeps the invoices of a subscription that ended within reach: %s", async (_name, over) => {
+    mockedUseAuth.mockReturnValue(authState({ subscriptionStatus: "canceled", hasStripeCustomer: true, ...over }));
+    const { sent, went } = await clickAndRecord(<SubscriptionSettings plan={null} />, "Show my invoices");
+    expect(sent).toEqual([PORTAL]);
+    expect(went).toBe(STRIPE_URL);
+  });
+
+  it("says why the invoices did not open, with free access too", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: false, status: 502, json: () => Promise.resolve({ detail: "Not now." }) }),
+    );
+    mockedUseAuth.mockReturnValue(
+      authState({ subscriptionStatus: "canceled", hasStripeCustomer: true, isComped: true, isSubscribed: true }),
+    );
+    render(<SubscriptionSettings plan={null} />);
+    await userEvent.click(screen.getByRole("button", { name: "Show my invoices" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Not now.");
+  });
+
+  it.each([
+    ["nothing was ever bought", { subscriptionStatus: "none", hasStripeCustomer: true }],
+    ["the Portal would refuse", { subscriptionStatus: "canceled", hasStripeCustomer: false }],
+    ["a refused trial was never charged", { subscriptionStatus: "canceled", hasStripeCustomer: true, trialRefused: true }],
+    ["Manage already leads there", { subscriptionStatus: "active", hasStripeCustomer: true, isSubscribed: true }],
+  ])("offers no invoices when %s", (_name, state) => {
+    mockedUseAuth.mockReturnValue(authState(state));
+    render(<SubscriptionSettings plan={null} />);
+    expect(screen.queryByRole("button", { name: "Show my invoices" })).not.toBeInTheDocument();
   });
 
   it("shows the banner's sentence, the plan and where it is managed", () => {
@@ -272,6 +314,7 @@ describe("SubscriptionSettings", () => {
       { subscriptionStatus: "past_due", isSubscribed: true },
       { subscriptionStatus: "none" },
       { subscriptionStatus: "canceled", trialRefused: true },
+      { subscriptionStatus: "canceled", hasStripeCustomer: true },
       { isDemo: true, isSubscribed: true },
       { isComped: true, isSubscribed: true },
       { isSubscribed: true },

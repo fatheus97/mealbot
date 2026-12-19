@@ -6,18 +6,15 @@ import ui from "../../theme/ui.module.css";
 import { untranslatedEnglishIn } from "../../test/i18nAssertions";
 import { useLocaleStore, DEFAULT_LOCALE } from "../../store/useLocaleStore";
 
-const { startCheckout, openPortal, openPaywall } = vi.hoisted(() => ({
-  startCheckout: vi.fn(),
+const { openPortal, openPaywall } = vi.hoisted(() => ({
   openPortal: vi.fn(),
   openPaywall: vi.fn(),
 }));
 
 vi.mock("../../hooks/useBilling", () => ({
   useBilling: () => ({
-    startCheckout,
     openPortal,
     openPaywall,
-    checkoutPending: false,
     portalPending: false,
     error: null,
   }),
@@ -44,7 +41,6 @@ function authState(overrides: Record<string, unknown> = {}) {
 
 describe("SubscriptionBanner", () => {
   beforeEach(() => {
-    startCheckout.mockClear();
     openPortal.mockClear();
     openPaywall.mockClear();
   });
@@ -84,7 +80,7 @@ describe("SubscriptionBanner", () => {
     expect(banner.lastElementChild).toHaveClass(ui.primary, ui.bannerAction);
     await userEvent.click(screen.getByRole("button", { name: "Manage" }));
     expect(openPortal).toHaveBeenCalledTimes(1);
-    expect(startCheckout).not.toHaveBeenCalled();
+    expect(openPaywall).not.toHaveBeenCalled();
   });
 
   it("shows the trial banner and Manage → portal", async () => {
@@ -95,7 +91,7 @@ describe("SubscriptionBanner", () => {
     expect(screen.getByText(/free trial/i)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /manage/i }));
     expect(openPortal).toHaveBeenCalledTimes(1);
-    expect(startCheckout).not.toHaveBeenCalled();
+    expect(openPaywall).not.toHaveBeenCalled();
   });
 
   it("says 'ends' (not 'renews') when canceled at period end", () => {
@@ -145,12 +141,12 @@ describe("SubscriptionBanner", () => {
     expect(openPortal).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the Subscribe CTA when not entitled → checkout", async () => {
+  it("shows the Subscribe CTA when not entitled → the dialog with both plans", async () => {
     mockedUseAuth.mockReturnValue(authState({ isSubscribed: false, subscriptionStatus: "canceled" }));
     render(<SubscriptionBanner />);
     expect(screen.getByText(/subscribe to keep/i)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /subscribe/i }));
-    expect(startCheckout).toHaveBeenCalledTimes(1);
+    expect(openPaywall).toHaveBeenCalledTimes(1);
     expect(openPortal).not.toHaveBeenCalled();
   });
 
@@ -161,7 +157,7 @@ describe("SubscriptionBanner", () => {
     expect(screen.queryByText(/subscribe to keep/i)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /free trial/i }));
     expect(openPaywall).toHaveBeenCalledTimes(1);
-    expect(startCheckout).not.toHaveBeenCalled();
+    expect(openPortal).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -181,7 +177,7 @@ describe("SubscriptionBanner", () => {
     expect(screen.getByRole("button", { name: /update payment/i })).toBeInTheDocument();
   });
 
-  it("says a refused trial charged nothing, and offers Subscribe → checkout", async () => {
+  it("says a refused trial charged nothing, and offers Subscribe → the dialog", async () => {
     mockedUseAuth.mockReturnValue(
       authState({ trialRefused: true, subscriptionStatus: "canceled", isSubscribed: false }),
     );
@@ -190,7 +186,7 @@ describe("SubscriptionBanner", () => {
     expect(screen.getByText(/nothing was charged/i)).toBeInTheDocument();
     expect(container.firstElementChild).toHaveClass(ui.bannerWarn);
     await userEvent.click(screen.getByRole("button", { name: /subscribe/i }));
-    expect(startCheckout).toHaveBeenCalledTimes(1);
+    expect(openPaywall).toHaveBeenCalledTimes(1);
     expect(openPortal).not.toHaveBeenCalled();
   });
 

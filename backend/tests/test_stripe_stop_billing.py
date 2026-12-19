@@ -146,6 +146,19 @@ class TestEndAtPeriodEnd:
         assert "Subscription.cancel" not in fake.names()
         assert user.cancel_at_period_end is True
 
+    async def test_stops_every_live_subscription_not_just_the_mirrored_one(
+        self, fake: FakeStripe
+    ) -> None:
+        fake.add_sub("sub_1")
+        fake.add_sub("sub_2", status="trialing")
+        fake.add_sub("sub_3", status="unpaid")
+        fake.add_sub("sub_old", status="canceled")
+        out = await stripe_service.stop_billing(_user(), "end_at_period_end")
+        assert out == "sub_1=renewal_stopped,sub_2=renewal_stopped,sub_3=renewal_stopped"
+        assert all(
+            s["cancel_at_period_end"] for s in fake.subs.values() if s["status"] != "canceled"
+        )
+
     async def test_already_ending_at_stripe_is_not_modified_again(self, fake: FakeStripe) -> None:
         fake.add_sub("sub_1", cancel_at_period_end=True)
         user = _user()

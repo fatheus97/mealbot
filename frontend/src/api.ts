@@ -236,11 +236,15 @@ async function authFetchWithFreshSession(
   }
 }
 
-export async function createCheckoutSession(plan: BillingPlan = "monthly"): Promise<string> {
+/** Stripe knows a running subscription of theirs, so the server sold nothing. */
+export class AlreadySubscribedError extends Error {}
+
+export async function createCheckoutSession(plan: BillingPlan): Promise<string> {
   const res = await authFetch("/billing/checkout", {
     method: "POST",
     body: JSON.stringify({ plan }),
   });
+  if (res.status === 409) throw new AlreadySubscribedError();
   if (!res.ok) {
     throw new Error(await extractErrorDetail(res, getI18n().t("error.checkout")));
   }
