@@ -739,6 +739,7 @@ export const en = {
   "planner.shoppingList": "Shopping List",
   "planner.copy": "Copy",
   "planner.copied": "Copied ✓",
+  "planner.copyFailed": "Could not copy",
   "planner.copyLabel": "Copy shopping list",
   "planner.share": "Share",
   "planner.shareLabel": "Share shopping list",

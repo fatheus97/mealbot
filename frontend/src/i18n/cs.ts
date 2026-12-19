@@ -670,6 +670,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.shoppingList": "Nákupní seznam",
   "planner.copy": "Kopírovat",
   "planner.copied": "Zkopírováno ✓",
+  "planner.copyFailed": "Nešlo zkopírovat",
   "planner.copyLabel": "Kopírovat nákupní seznam",
   "planner.share": "Sdílet",
   "planner.shareLabel": "Sdílet nákupní seznam",
