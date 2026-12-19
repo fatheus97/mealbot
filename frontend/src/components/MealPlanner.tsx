@@ -7,7 +7,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile, useIsWide } from "../hooks/useIsMobile";
 import { useUseUpChips } from "../hooks/useUseUpChips";
 import { useTodayISO } from "../hooks/useTodayISO";
-import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUserProfile, usePlanNutrition, useDraftShopping, FINISH_PLAN_KEY } from "../hooks/useServerState";
+import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUserProfile, usePlanList, useOpenPlanData, usePlanNutrition, useDraftShopping, FINISH_PLAN_KEY } from "../hooks/useServerState";
 import { MealCard } from "./MealCard";
 import { PlanDay } from "./PlanDay";
 import { PlanDraft } from "./PlanDraft";
@@ -31,7 +31,7 @@ import { DraftShoppingList, SharedShoppingList } from "./ShoppingList";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import { type MealType } from "../constants/mealTypes";
 import type { MealPlanRequest, MealPlanResponse, MealPlanSummary, FrozenMeal, PlannedMeal } from "../types";
-import { dayDateLabel, dayTitleLabel } from "../utils/planDates";
+import { dayDateLabel, dayTitleLabel, planDayIndex } from "../utils/planDates";
 import { Generating, type AskedRow } from "./Generating";
 import { focusIfLost, useWaitScreen } from "../hooks/useWait";
 import { FinishPlan } from "./FinishPlan";
@@ -102,7 +102,7 @@ interface MealPlannerProps {
 }
 
 export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPlan, onDraftShopping, spot = null, show = "all", empty, panel = null }: MealPlannerProps) {
-  const { userId, healthConsent } = useAuth();
+  const { userId, healthConsent, onboardingCompleted, isDemo } = useAuth();
   // Shared households: who this plan is for (EaterPicker).
   const eaterChoice = useEaterChoice();
   const { t, tn, locale } = useI18n();
@@ -203,6 +203,44 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   const [expandedDays, setExpandedDays] = useState<Set<number>>(new Set([0]));
 
   const planId = currentPlan?.plan_id ?? null;
+  // Today is the running plan's day (docs/visual-remake-inventory.md): holding
+  // no plan, it takes the confirmed one that covers today, newest first. It is
+  // taken into this planner, not opened by App, whose remount would drop the
+  // New form. Not on a first run, where Welcome comes first.
+  const planList = usePlanList(userId);
+  const plans = Array.isArray(planList.data) ? planList.data : [];
+  const lookForRunning = show === "plan" && currentPlan === null && (onboardingCompleted || isDemo);
+  const runningId = lookForRunning
+    ? (plans.find((p) => p.status !== "draft" && p.status !== "finished"
+        && planDayIndex(p.start_date, today, p.days) !== null)?.id ?? null)
+    : null;
+  // The held plan follows the server (useOpenPlanData): moved in the calendar,
+  // edited or deleted here or by a partner. A plan that is gone waits for an
+  // open cook mode to close, which still needs its steps.
+  const { data: serverPlan, isPending: serverPlanPending } = useOpenPlanData(planId ?? runningId, currentPlan);
+  const [seenServerPlan, setSeenServerPlan] = useState(serverPlan);
+  if (serverPlan !== undefined && serverPlan !== seenServerPlan && (serverPlan !== null || cookingMeal === null)) {
+    setSeenServerPlan(serverPlan);
+    setCurrentPlan(serverPlan);
+    setIsConfirmed(serverPlan?.confirmed ?? false);
+    if (serverPlan === null || currentPlan === null) setIsFinished(false);
+    if (serverPlan === null) {
+      setShowResult(false);
+      setEditingMeal(null);
+      setFrozenMeals(new Set());
+    }
+    // A draft moved in the calendar: the date picked in the form is the old one.
+    if (currentPlan !== null && serverPlan?.start_date !== currentPlan.start_date) setStartDate(null);
+  }
+  const findingPlan = lookForRunning && (planList.isPending || (runningId !== null && serverPlanPending));
+  // A finish or reopen made anywhere, a partner's too. Only a change counts:
+  // right after this screen's own Reopen the list is still the old one.
+  const listedFinished = plans.find((p) => p.id === planId)?.finished_at;
+  const [seenFinished, setSeenFinished] = useState(listedFinished);
+  if (listedFinished !== undefined && listedFinished !== seenFinished) {
+    setSeenFinished(listedFinished);
+    setIsFinished(listedFinished !== null);
+  }
   // The finish screen (FinishPlan), open from Today's ⋯ menu.
   const [finishOpen, setFinishOpen] = useState(false);
   // A finish made anywhere finishes the plan shown here: the one screen, the
@@ -408,8 +446,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
     regenerateMutation.mutate(
       { planId: currentPlan.plan_id, request: { frozen_meals: frozen } },
       {
-        onSuccess: (data) => {
-          setCurrentPlan(data);
+        onSuccess: () => {
           setAllergenWarnings([]);
           setEditUnchecked(false);
         },
@@ -520,20 +557,6 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
         onSuccess: (serverMeal) => {
           setAllergenWarnings(serverMeal.allergen_warnings ?? []);
           setEditUnchecked(serverMeal.health_data_removed === true);
-          // Replace the edited meal in local plan state with the server's
-          // canonical version (echoes back preserved meal_type etc.).
-          setCurrentPlan((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  days: prev.days.map((d, di) =>
-                    di === dayIdx
-                      ? { ...d, meals: d.meals.map((m, mi) => (mi === mealIdx ? serverMeal : m)) }
-                      : d,
-                  ),
-                }
-              : prev,
-          );
           setEditingMeal(null);
         },
       },
@@ -717,6 +740,12 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
     <SharedShoppingList />
   );
   const nothingToShow = show === "plan" && !currentPlan;
+  // Only this plan's: the planner can move on to another without a remount.
+  const planError =
+    (regenerateMutation.variables?.planId === planId && regenerateMutation.error) ||
+    (unconfirmMutation.variables === planId && unconfirmMutation.error) ||
+    (reopenMutation.variables === planId && reopenMutation.error) ||
+    null;
 
   const planForm = (
     <>
@@ -943,7 +972,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
 
   return (
     <section style={{ marginBottom: "2rem" }}>
-      {nothingToShow && empty}
+      {nothingToShow && (findingPlan ? <p role="status">{t("plans.loading")}</p> : empty)}
       <AllergenEditWarning
         warnings={allergenWarnings}
         unchecked={editUnchecked}
@@ -1023,11 +1052,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
           {/* Regenerate lives in the draft review and un-confirm / reopen in
               Today's menu, so their failures show here: the generate error box
               sits in the form, hidden on Today. */}
-          {(regenerateMutation.isError || unconfirmMutation.isError || reopenMutation.isError) && (
-            <div role="alert" className={ui.alert}>
-              {(regenerateMutation.error ?? unconfirmMutation.error ?? reopenMutation.error)?.message}
-            </div>
-          )}
+          {planError && <div role="alert" className={ui.alert}>{planError.message}</div>}
           {(currentPlan.past_dated_left_out ?? 0) > 0 && (
             <p style={{ fontSize: "0.85em", color: T.fgMuted, margin: "0 0 1rem 0" }}>
               {tn("expired.leftOut", currentPlan.past_dated_left_out ?? 0)}
