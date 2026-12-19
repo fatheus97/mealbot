@@ -1,3 +1,5 @@
+import type { I18n } from "../i18n";
+
 // Typical weight of ONE whole item, for showing "2 eggs" instead of "120 g".
 //
 // Display only. Grams remain the single stored quantity and the only thing any
@@ -121,18 +123,20 @@ export function pieceCount(
  * How to render an amount: a piece count when one applies and the user asked
  * for pieces, otherwise rounded grams. Returns both so callers can keep the
  * exact grams visible somewhere (a title attribute), since the count is an
- * approximation and the grams are the real stored value.
+ * approximation and the grams are the real stored value. The units read as the
+ * fridge writes them (formatStockAmount), in the user's language.
  */
 export function formatAmount(
   grams: number,
   canonicalName: string | null | undefined,
   showPieces: boolean,
+  t: I18n["t"],
 ): { text: string; exactGrams: string; isPieces: boolean } {
-  const exactGrams = `${Math.round(grams)}g`;
+  const exactGrams = `${Math.round(grams)} ${t("unit.g")}`;
   if (!showPieces) return { text: exactGrams, exactGrams, isPieces: false };
 
   const count = pieceCount(canonicalName, grams);
   if (count === null) return { text: exactGrams, exactGrams, isPieces: false };
 
-  return { text: `${count} pcs`, exactGrams, isPieces: true };
+  return { text: `${count} ${t("unit.ks")}`, exactGrams, isPieces: true };
 }

@@ -291,11 +291,11 @@ export function CookMode({
   );
 
   // Same read-only display rule as every other ingredient list: an amount
-  // must not read "2 pcs" on the card and "100g" mid-recipe.
+  // must not read "2 pcs" on the card and "100 g" mid-recipe.
   const ingredientList = (
     <ul className={styles.ingredients}>
       {meal.ingredients.map((ing, i) => {
-        const a = ing.is_spice ? null : formatAmount(ing.quantity_grams, ing.canonical_name, showPieces);
+        const a = ing.is_spice ? null : formatAmount(ing.quantity_grams, ing.canonical_name, showPieces, t);
         return (
           <li key={i} className={styles.ingredient}>
             <span className={styles.ingredientName}>{ing.is_spice ? <em>{ing.name}</em> : ing.name}</span>

@@ -147,7 +147,7 @@ describe("Cookbook", () => {
     expect(curry).toHaveAttribute("aria-pressed", "true");
     const recipe = screen.getByRole("article", { name: "Chicken Curry" });
     expect(within(recipe).getByText("chicken breast")).toBeInTheDocument();
-    expect(within(recipe).getByText("300g")).toBeInTheDocument();
+    expect(within(recipe).getByText("300 g")).toBeInTheDocument();
     expect(within(recipe).getByText("Dice chicken")).toBeInTheDocument();
     // Today's recipe look: numbered steps, ingredient rows.
     expect(within(recipe).getByText("01")).toBeInTheDocument();

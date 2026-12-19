@@ -99,7 +99,7 @@ describe('DraftShoppingList', () => {
     draftServer();
     show();
     expect(await screen.findByText('Milk')).toBeInTheDocument();
-    expect(screen.getByText('500g')).toBeInTheDocument();
+    expect(screen.getByText('500 g')).toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByText(/in the basket/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Bought everything' })).not.toBeInTheDocument();
@@ -123,7 +123,7 @@ describe('DraftShoppingList', () => {
     draftServer();
     const { user } = show();
     await user.click(await screen.findByRole('button', { name: 'Copy shopping list' }));
-    expect(await navigator.clipboard.readText()).toBe('Eggs — 200g\nMilk — 500g\nLeeks — 300g');
+    expect(await navigator.clipboard.readText()).toBe('Eggs — 200 g\nMilk — 500 g\nLeeks — 300 g');
   });
 
   it('counts a piece line in pieces when the user asked for pieces', async () => {
@@ -271,7 +271,7 @@ describe('SharedShoppingList', () => {
     expect(screen.getByText('For all planned meals')).toHaveClass(ui.eyebrow);
     expect(screen.getByRole('heading', { name: 'Shopping' })).toBeInTheDocument();
     expect(await screen.findByText('1 of 3 in the basket')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'rice 100g' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'rice 100 g' })).toBeChecked();
     expect(screen.getByRole('note')).toHaveTextContent('Your pantry staples are left off.');
     await user.click(screen.getByRole('button', { name: 'About the shopping list' }));
     expect(await screen.findByText(/uncooked meals of all your confirmed plans/)).toBeInTheDocument();
@@ -282,7 +282,7 @@ describe('SharedShoppingList', () => {
     // yesterday, so the day comes from the browser.
     const { days } = sharedServer();
     const { user } = showShared();
-    await user.click(await screen.findByRole('checkbox', { name: 'chicken 350g' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'chicken 350 g' }));
     await waitFor(() => expect(days.length).toBeGreaterThanOrEqual(3));
     expect(new Set(days)).toEqual(new Set([todayISO()]));
   });
@@ -290,8 +290,8 @@ describe('SharedShoppingList', () => {
   it('saves a tick with the amount it was shown for', async () => {
     const { puts } = sharedServer();
     const { user } = showShared();
-    await user.click(await screen.findByRole('checkbox', { name: 'chicken 350g' }));
-    expect(screen.getByRole('checkbox', { name: 'chicken 350g' })).toBeChecked();
+    await user.click(await screen.findByRole('checkbox', { name: 'chicken 350 g' }));
+    expect(screen.getByRole('checkbox', { name: 'chicken 350 g' })).toBeChecked();
     await waitFor(() => expect(puts).toEqual([[{ name: 'chicken', quantity_grams: 350, ticked: true }]]));
   });
 
@@ -299,7 +299,7 @@ describe('SharedShoppingList', () => {
     // Between the tick and the read-back a partner's new plan raised the line.
     const { net } = sharedServer();
     const { user } = showShared();
-    const chicken = await screen.findByRole('checkbox', { name: 'chicken 350g' });
+    const chicken = await screen.findByRole('checkbox', { name: 'chicken 350 g' });
     net.drop = 'chicken';
     await user.click(chicken);
     await waitFor(() => expect(chicken).not.toBeChecked());
@@ -351,8 +351,8 @@ describe('SharedShoppingList', () => {
     const { user } = showShared();
     let open = () => {};
     net.gate = new Promise((resolve) => { open = resolve; });
-    await user.click(await screen.findByRole('checkbox', { name: 'chicken 350g' }));
-    await user.click(screen.getByRole('checkbox', { name: 'rice 100g' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'chicken 350 g' }));
+    await user.click(screen.getByRole('checkbox', { name: 'rice 100 g' }));
     expect(screen.getByText('2 of 3 in the basket')).toBeInTheDocument();
     // The second waits for the first to return.
     await waitFor(() => expect(puts).toHaveLength(1));
@@ -379,7 +379,7 @@ describe('SharedShoppingList', () => {
     await user.click(screen.getByRole('button', { name: 'Bought everything' }));
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save those ticks. Check your connection and try again.");
     expect(screen.getByText('1 of 3 in the basket')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'leek 50g' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'leek 50 g' })).toBeChecked();
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bought everything' })).toBeInTheDocument();
   });
@@ -388,7 +388,7 @@ describe('SharedShoppingList', () => {
     sharedServer();
     const { user } = showShared();
     await user.click(await screen.findByRole('button', { name: 'Copy shopping list' }));
-    expect(await navigator.clipboard.readText()).toBe('chicken — 350g\nrice — 100g\nleek — 50g');
+    expect(await navigator.clipboard.readText()).toBe('chicken — 350 g\nrice — 100 g\nleek — 50 g');
   });
 
   it('says so when the planned meals need nothing, with nothing to tick or copy', async () => {
@@ -466,7 +466,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     expect(screen.getByRole('textbox', { name: 'Item 2 quantity' })).toHaveValue('100');
     expect(screen.getByRole('textbox', { name: 'Item 3 quantity' })).toHaveValue('50');
     // The list makes way for the review: no boxes, no Undo behind it.
-    expect(screen.queryByRole('checkbox', { name: 'chicken 350g' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'chicken 350 g' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
     // No scan here: no pickers, and the intro speaks of the list, not a receipt.
     expect(screen.queryByText('What are you scanning?')).not.toBeInTheDocument();
@@ -488,9 +488,9 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     const { user } = showShared();
     await screen.findByText('0 of 4 in the basket');
     // oats is not bought: the review must leave it out.
-    await user.click(screen.getByRole('checkbox', { name: 'chicken 350g' }));
-    await user.click(screen.getByRole('checkbox', { name: 'rice 100g' }));
-    await user.click(screen.getByRole('checkbox', { name: 'leek 50g' }));
+    await user.click(screen.getByRole('checkbox', { name: 'chicken 350 g' }));
+    await user.click(screen.getByRole('checkbox', { name: 'rice 100 g' }));
+    await user.click(screen.getByRole('checkbox', { name: 'leek 50 g' }));
     await waitFor(() => expect(saved.ticked).toHaveLength(3));
     await user.click(screen.getByRole('button', { name: 'Add ticked to the fridge' }));
     expect(reviewNames()).toEqual(['chicken', 'rice', 'leek']);
@@ -511,7 +511,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     expect(ids).toEqual([]);
     // The list reads again: what reached the fridge is off it.
     expect(await screen.findByText('1 of 2 in the basket')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'leek 50g' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'leek 50 g' })).toBeChecked();
     expect(screen.getByRole('status')).toHaveTextContent('Added to the fridge.');
   });
 
@@ -537,8 +537,8 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     await user.click(screen.getByRole('button', { name: 'Remove item 3' }));
     await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
 
-    expect(await screen.findByRole('checkbox', { name: 'chicken 150g' })).not.toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'leek 50g' })).toBeChecked();
+    expect(await screen.findByRole('checkbox', { name: 'chicken 150 g' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'leek 50 g' })).toBeChecked();
     expect(puts).toHaveLength(2);
     expect(puts[1].map((l) => [l.name, l.ticked])).toEqual([['chicken', false]]);
   });
@@ -577,7 +577,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
 
     expect(mergeFridgeItems).not.toHaveBeenCalled();
     expect(screen.getByText('3 of 3 in the basket')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'chicken 350g' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'chicken 350 g' })).toBeChecked();
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
     // Answered: the question does not come back, the quiet action stays.
     expect(screen.queryByRole('group', { name: 'Add them to the fridge too?' })).not.toBeInTheDocument();
@@ -587,7 +587,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
   it('keeps the review and its edits when the list reloads empty underneath', async () => {
     const { saved } = sharedServer();
     const { user, queryClient } = showShared();
-    await user.click(await screen.findByRole('checkbox', { name: 'rice 100g' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'rice 100 g' }));
     await user.click(await screen.findByRole('button', { name: 'Add ticked to the fridge' }));
     const rice = screen.getByRole('textbox', { name: 'Item 1 quantity' });
     await user.clear(rice);
@@ -605,7 +605,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     sharedServer();
     vi.mocked(mergeFridgeItems).mockImplementation(() => new Promise(() => {}));
     const { user } = showShared();
-    await user.click(await screen.findByRole('checkbox', { name: 'rice 100g' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'rice 100 g' }));
     await user.click(await screen.findByRole('button', { name: 'Add ticked to the fridge' }));
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
@@ -618,7 +618,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     const { user } = showShared();
     await screen.findByText('0 of 3 in the basket');
     expect(screen.queryByRole('button', { name: 'Add ticked to the fridge' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('checkbox', { name: 'rice 100g' }));
+    await user.click(screen.getByRole('checkbox', { name: 'rice 100 g' }));
     await user.click(await screen.findByRole('button', { name: 'Add ticked to the fridge' }));
     expect(reviewNames()).toEqual(['rice']);
   });
@@ -646,8 +646,8 @@ describe('SharedShoppingList, bought food to the fridge', () => {
       name === 'chicken' ? { low: 1, high: 2, unit: 'Days', low_days: 1 } : null,
     );
     const { user } = showShared();
-    await user.click(await screen.findByRole('checkbox', { name: 'chicken 350g' }));
-    await user.click(screen.getByRole('checkbox', { name: 'rice 100g' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'chicken 350 g' }));
+    await user.click(screen.getByRole('checkbox', { name: 'rice 100 g' }));
     await user.click(await screen.findByRole('button', { name: 'Add ticked to the fridge' }));
 
     const dated = addDaysISO(todayISO(), 1);
@@ -672,7 +672,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     fridgeMerge(saved);
     vi.mocked(lookupKeepTime).mockRejectedValue(new Error('Failed to look up the fridge time: 429'));
     const { user } = showShared();
-    await user.click(await screen.findByRole('checkbox', { name: 'rice 100g' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'rice 100 g' }));
     await user.click(await screen.findByRole('button', { name: 'Add ticked to the fridge' }));
     expect(await screen.findByLabelText('Item 1 date')).toHaveValue('');
     await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
@@ -692,7 +692,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
       );
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       renderWithProviders(<SharedShoppingList />);
-      await user.click(await screen.findByRole('checkbox', { name: 'rice 100g' }));
+      await user.click(await screen.findByRole('checkbox', { name: 'rice 100 g' }));
       await user.click(await screen.findByRole('button', { name: 'Add ticked to the fridge' }));
       expect(screen.getByRole('button', { name: 'Looking up dates...' })).toBeDisabled();
       expect(screen.queryByLabelText('Item 1 date')).not.toBeInTheDocument();
@@ -708,7 +708,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     sharedServer([{ name: 'cizrna', quantity_grams: 100 }, { name: 'pórek', quantity_grams: 50 }]);
     const { container, user } = showShared();
     await screen.findByText('V košíku 0 z 2');
-    await user.click(screen.getByRole('checkbox', { name: 'cizrna 100g' }));
+    await user.click(screen.getByRole('checkbox', { name: 'cizrna 100 g' }));
     expect(await screen.findByRole('button', { name: 'Přidat odškrtnuté do lednice' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Nakoupeno vše' }));
     const ask = await screen.findByRole('group', { name: 'Přidat je i do lednice?' });

@@ -1,6 +1,7 @@
 import type { IngredientAmount } from "../../types";
 import { formatAmount } from "../../utils/pieces";
 import { useShowPieces } from "../../contexts/AuthContext";
+import { useI18n } from "../../i18n";
 import styles from "./Recipe.module.css";
 
 interface Props {
@@ -13,17 +14,18 @@ interface Props {
 // display (the underlying gram value stays exact).
 //
 // With the "show pieces" preference on, a countable ingredient reads "2 pcs"
-// instead of "120g" — see utils/pieces.ts. The exact grams are always kept in
+// instead of "120 g" — see utils/pieces.ts. The exact grams are always kept in
 // the `title`, because the count is derived from a typical piece weight and the
 // grams are the real stored quantity.
 export function IngredientsList({ ingredients }: Props) {
   const showPieces = useShowPieces();
+  const { t } = useI18n();
   const sorted = [...ingredients].sort(
     (a, b) => (a.is_spice ? 1 : 0) - (b.is_spice ? 1 : 0),
   );
 
   const amount = (ing: IngredientAmount) =>
-    formatAmount(ing.quantity_grams, ing.canonical_name, showPieces);
+    formatAmount(ing.quantity_grams, ing.canonical_name, showPieces, t);
 
   return (
     <ul className={styles.rows}>
