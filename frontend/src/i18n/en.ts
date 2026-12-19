@@ -1524,6 +1524,10 @@ export const en = {
   // Stripe has stopped retrying the card; the title is the Settings row's line.
   "billing.paywall.bodyUnpaid":
     "New plans and recipes are paused because your last payment did not go through. On Stripe's secure page you can update your card and pay the open invoice. Everything you have saved stays.",
+  // Checkout found a running subscription this page did not know of.
+  "billing.paywall.titleSubscribed": "You already have a subscription",
+  "billing.paywall.bodySubscribed":
+    "We did not start another one. You manage your subscription, invoices and payment card on Stripe's secure page.",
   // No amounts on purpose: the cap is a server setting (usage_budget.py).
   "billing.paywall.allowanceHintLabel": "About the AI allowance",
   "billing.paywall.allowanceHint":
