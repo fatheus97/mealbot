@@ -10,6 +10,7 @@ second then reads what the first wrote.
 """
 import asyncio
 import contextlib
+import json
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any, cast
@@ -30,7 +31,13 @@ from app.core.legal import HEALTH_CONSENT_VERSION
 from app.core.security import get_password_hash
 from app.db import get_session
 from app.models.db_models import MealEntry, MealPlan, User
-from app.models.plan_models import StockItemDTO
+from app.models.plan_models import (
+    IngredientAmount,
+    LeftoverRef,
+    MealPlanResponse,
+    PlannedMeal,
+    StockItemDTO,
+)
 from app.services import fridge_service, health_consent, plan_service
 from app.services.kitchen import Kitchen
 from tests.conftest import TEST_PASSWORD
@@ -681,6 +688,60 @@ class TestAWriteSaysWhichPlanItSaw:
         assert [m["name"] for m in now] == ["Changed elsewhere", "Mine", "Test Meal 3"]
         # Told of it, the person saves over it.
         assert (await self._edit(c, pid, 0, name="Mine", seen=now[0])).status_code == 200
+
+    async def test_a_meal_with_every_field_set_is_still_itself_after_the_trip(
+        self, kitchen: tuple[AsyncClient, Rendezvous], test_engine: AsyncEngine
+    ) -> None:
+        """The edit compares the stored meal with the one the client read and sent
+        back. A field that changes on that trip would refuse every edit of a meal
+        that has it, so each is set here to something other than its default."""
+        meal = PlannedMeal.model_validate({
+            "name": "Rýže s čočkou",
+            "meal_type": "main_course",
+            "meal_type_label": "Hlavní jídlo",
+            "ingredients": [
+                # JavaScript sends 200.0 back as 200.
+                {"name": "Rýže", "quantity_grams": 200.0, "name_en": "rice",
+                 "canonical_name": "rice", "is_spice": True},
+                {"name": "Čočka", "quantity_grams": 400 / 3, "name_en": "lentils"},
+            ],
+            "steps": ["Uvařte."],
+            "total_time_minutes": 35,
+            "generated_by": "gemini/some-model",
+            "grams_basis": 1,
+        })
+        # Apart, because a leftover has no ingredients.
+        leftover = PlannedMeal.model_validate({
+            **meal.model_dump(),
+            "name": "Zbytek",
+            "ingredients": [],
+            "leftover_of": {"day_index": 0, "meal_index": 0, "storage": "freezer"},
+        })
+        # A field added later fails here until it is given a value above.
+        set_here = meal.model_dump(exclude_defaults=True)
+        ref = leftover.model_dump(exclude_defaults=True)["leftover_of"]
+        assert {*set_here, "leftover_of"} == set(PlannedMeal.model_fields)
+        assert set(set_here["ingredients"][0]) == set(IngredientAmount.model_fields)
+        assert set(ref) == set(LeftoverRef.model_fields)
+
+        c, _ = kitchen
+        pid = (await self._draft(c))["plan_id"]
+        async with AsyncSession(test_engine) as s:
+            plan = await s.get(MealPlan, pid)
+            assert plan is not None
+            stored = MealPlanResponse.model_validate_json(plan.response_json)
+            stored.days[0].meals = [meal, leftover]
+            plan.response_json = stored.model_dump_json()
+            await s.commit()
+
+        def as_javascript_sends(number: str) -> float:
+            return int(float(number)) if float(number).is_integer() else float(number)
+
+        read = (await c.get(f"/api/plan/{pid}")).text
+        seen = json.loads(read, parse_float=as_javascript_sends)["days"][0]["meals"]
+        for index in (1, 0):
+            r = await self._edit(c, pid, index, name="Mine", seen=seen[index])
+            assert r.status_code == 200, r.text
 
 
 class TestFavoriteEmbedsOutsideTheLock:
