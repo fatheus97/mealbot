@@ -486,3 +486,49 @@ describe('preferences saved on another device', () => {
     expect(profileReads).toBe(before);
   });
 });
+
+describe('an address confirmed somewhere else', () => {
+  // An ad opens in Facebook's or Instagram's own browser; the confirmation link
+  // in the mail opens in the phone's. Back in the first one the banner went on
+  // asking, and "send it again" answered "Sent" while the server sent nothing.
+  let verified: boolean;
+  const reads = () =>
+    vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('/users')).length;
+
+  beforeEach(() => {
+    verified = false;
+    vi.mocked(fetch).mockImplementation((input) =>
+      Promise.resolve(
+        String(input).endsWith('/users')
+          ? ({ ok: true, status: 200, json: () => Promise.resolve({ id: 7, email: 'a@b.cz', email_verified: verified }) } as unknown as Response)
+          : okEmpty(),
+      ));
+    localStorage.setItem('mealbot_user_id', '7');
+    localStorage.setItem('mealbot_email_verified', 'false');
+  });
+
+  const signedIn = async () => {
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(reads()).toBe(1));
+    expect(result.current.emailVerified).toBe(false);
+    return result;
+  };
+
+  it('is noticed when the person comes back to the page', async () => {
+    const result = await signedIn();
+    verified = true;
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    await waitFor(() => expect(result.current.emailVerified).toBe(true));
+    // Confirmed: coming back asks no more.
+    const before = reads();
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(reads()).toBe(before);
+  });
+
+  it('is noticed when they ask for the link again', async () => {
+    const result = await signedIn();
+    verified = true;
+    await act(() => result.current.resendVerification());
+    expect(result.current.emailVerified).toBe(true);
+  });
+});

@@ -406,6 +406,23 @@
       #auth-error[hidden] {
         display: none;
       }
+      /* The password rules under the field, before the first try. */
+      .auth-rules {
+        margin: -0.5rem 0 0.85rem;
+        font-size: 0.82rem;
+        color: var(--fg-muted);
+      }
+      .auth-forgot {
+        margin: -0.35rem 0 0.85rem;
+        font-size: 0.85rem;
+      }
+      /* Grown like .auth-linkbtn below, and for the same reason. */
+      .auth-forgot a {
+        display: inline-block;
+        padding: 0.5rem 0;
+        margin: -0.5rem 0;
+        color: var(--primary-text);
+      }
       .auth-switch {
         margin: 0.9rem 0 0;
         font-size: 0.85rem;
@@ -731,7 +748,7 @@
               autocomplete="email"
               required
               maxlength="254"
-              placeholder="you@example.com"
+              placeholder="vas@email.cz"
             />
           </label>
           <label class="auth-field" for="access-message">
@@ -801,6 +818,7 @@
               required
             />
           </label>
+          <p class="auth-forgot"><a href="/app?forgot=1">Zapomněli jste heslo?</a></p>
           <button type="submit" id="auth-submit" class="btn btn-primary auth-submit">Přihlásit se</button>
         </form>
         <form id="auth-register-form" novalidate hidden>
@@ -815,9 +833,11 @@
               id="auth-new-password"
               name="new-password"
               autocomplete="new-password"
+              aria-describedby="auth-password-rules"
               required
             />
           </label>
+          <p id="auth-password-rules" class="auth-rules">Aspoň 8 znaků, velké i malé písmeno a číslice.</p>
           <!-- The affirmative consent the server records. Unticked by
                default — a pre-ticked box is not consent — and both links open
                in a new tab so reading them cannot cost a half-filled form. -->
@@ -840,6 +860,8 @@
       </div>
     </div>
 
+    <!-- Carries the ad's tags over the links to the legal pages and back. -->
+    <script src="/lang-redirect.js" defer></script>
     <script type="module" src="/src/landing/main.ts"></script>
   </body>
 </html>

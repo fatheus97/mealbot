@@ -152,7 +152,7 @@ const EN: LandingCopy = {
 
   authLoginFailed: 'Login failed. Check your credentials.',
   authRegisterFailed:
-    'Registration failed. Please try again or contact info@trymealbot.com.',
+    'Registration failed. If you already have an account, sign in. Otherwise please try again or contact info@trymealbot.com.',
   authRegistrationClosed:
     "Sign-ups are closed at the moment. Leave your email in the access form at the end of this page and we'll get back to you.",
   authDemoFailed: 'Could not start the demo. Please try again.',
@@ -208,7 +208,7 @@ const CS: LandingCopy = {
   // resolved — the landing page has no interpolator and one support address.
   authLoginFailed: 'Přihlášení se nezdařilo. Zkontrolujte přihlašovací údaje.',
   authRegisterFailed:
-    'Registrace se nezdařila. Zkuste to prosím znovu nebo napište na info@trymealbot.com.',
+    'Registrace se nezdařila. Pokud už účet máte, přihlaste se. Jinak to prosím zkuste znovu nebo napište na info@trymealbot.com.',
   authRegistrationClosed:
     'Registrace je momentálně uzavřená. Nechte nám e-mail ve formuláři na konci stránky a ozveme se vám.',
   authDemoFailed: 'Demo není dostupné. Zkuste to prosím znovu.',

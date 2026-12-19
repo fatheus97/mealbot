@@ -208,6 +208,7 @@ async def generate_single_day(
         "stock_items": [item.name for item in req.stock_items],
         "meals_per_day": len(slot_layout) if slot_layout else req.meals_per_day,
         "day_index": day_index,
+        "language": req.language,
     }
 
     # AI-01: Pass the Pydantic schema as response_model. LlmDayResponse, not

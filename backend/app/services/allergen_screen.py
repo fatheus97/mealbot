@@ -43,7 +43,27 @@ from dataclasses import dataclass
 
 from app.core.dietary import Allergen
 from app.core.dietary_reference import ALLERGEN_INFO, resolve_dietary_context
+from app.core.error_copy import ERROR_COPY
+from app.core.i18n import Locale, render
 from app.models.plan_models import IngredientAmount, PlannedMeal
+
+#: Czech names for the refusal below; the English ones are ALLERGEN_INFO labels.
+_LABELS_CS: dict[Allergen, str] = {
+    Allergen.CEREALS_WITH_GLUTEN: "lepek (obiloviny)",
+    Allergen.CRUSTACEANS: "korýši",
+    Allergen.EGGS: "vejce",
+    Allergen.FISH: "ryby",
+    Allergen.PEANUTS: "arašídy",
+    Allergen.SOYBEANS: "sója",
+    Allergen.MILK: "mléko",
+    Allergen.TREE_NUTS: "skořápkové plody",
+    Allergen.CELERY: "celer",
+    Allergen.MUSTARD: "hořčice",
+    Allergen.SESAME: "sezam",
+    Allergen.SULPHITES: "siřičitany",
+    Allergen.LUPIN: "vlčí bob",
+    Allergen.MOLLUSCS: "měkkýši",
+}
 
 
 @dataclass(frozen=True)
@@ -65,7 +85,7 @@ class ScreenError(Exception):
     """Base for every fail-closed safety screen.
 
     Exists so the API layer can catch ONE type. The three generation entry
-    points each map a screen failure to a 422 with `err.user_detail`; without a
+    points each map a screen failure to a 422 with `err.user_detail()`; without a
     shared base, adding the infant screen would have meant either a second
     `except` at every call site (easy to miss one — and a missed one is a 500
     instead of a friendly refusal) or making InfantScreenError a subclass of
@@ -73,14 +93,10 @@ class ScreenError(Exception):
     `Allergen`-typed return for violations that have no allergen at all.
     """
 
-    @property
-    def user_detail(self) -> str:
-        """Friendly, honest message for the HTTP boundary.
-
-        A read-only property, not a `user_detail: str` attribute: both
-        subclasses compute it, and mypy strict rejects overriding a writeable
-        attribute with a read-only property.
-        """
+    def user_detail(self, locale: Locale) -> str:
+        """Friendly, honest message for the HTTP boundary, in the reader's
+        language. Rendered by the route (``resolve_locale``), not by
+        ``LocalizedHTTPException``: the names filled in differ per language."""
         raise NotImplementedError
 
 
@@ -120,8 +136,7 @@ class AllergenScreenError(ScreenError):
             ordered.setdefault(v.allergen, None)
         return list(ordered)
 
-    @property
-    def user_detail(self) -> str:
+    def user_detail(self, locale: Locale) -> str:
         """A friendly, honest fail-closed message for the HTTP boundary. Names
         the allergen(s) generation could not avoid and steers toward relaxing a
         restriction — retrying the SAME restrictive request is unlikely to help,
@@ -140,21 +155,15 @@ class AllergenScreenError(ScreenError):
         # someone with an allergy, so this case gets its own message.
         detected = self.offending_allergens()
         if self.violations and not detected:
-            return (
-                "We couldn't check this meal against your allergens, so we "
-                "didn't show it. Please try generating again."
+            return ERROR_COPY[locale]["screen_allergen_unchecked"]
+        if locale == "cs":
+            named = ", ".join(_LABELS_CS[a] for a in detected) or "vybrané alergeny"
+        else:
+            named = (
+                ", ".join(ALLERGEN_INFO[a].label for a in detected)
+                or "your selected allergens"
             )
-        labels = [
-            ALLERGEN_INFO[a].label if a in ALLERGEN_INFO
-            else a.value.replace("_", " ")
-            for a in detected
-        ]
-        named = ", ".join(labels) or "your selected allergens"
-        return (
-            f"We couldn't generate a meal that avoids {named}. Very restrictive "
-            f"combinations can be hard to satisfy — try removing an allergen or "
-            f"diet and generating again."
-        )
+        return render(ERROR_COPY[locale]["screen_allergen_found"], allergens=named)
 
 
 # Animal-derived allergens — a "vegan"/"plant-based" qualifier rules them out.

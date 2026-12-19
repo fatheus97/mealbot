@@ -149,6 +149,26 @@ class TestMockMode:
         meal_types = {m.meal_type for m in result.meals}
         assert meal_types == {"savory_breakfast", "light_lunch", "hot_dinner"}
 
+    @pytest.mark.parametrize("day", [1, 2, 3])
+    def test_mock_day_is_the_same_day_in_czech(self, day: int) -> None:
+        """The demo's recipes in the visitor's language: another text, the same
+        food. ``name_en`` carries the English name, as a real answer does."""
+        context = {"meals_per_day": 4, "day_index": day}
+        en = LLMClient._mock_response(SingleDayResponse, context)
+        cs = LLMClient._mock_response(SingleDayResponse, {**context, "language": "Czech"})
+        for a, b in zip(en.meals, cs.meals, strict=True):
+            assert b.name != a.name
+            assert len(b.steps) == len(a.steps)
+            assert not set(a.steps) & set(b.steps)
+            assert [i.name_en for i in b.ingredients] == [i.name for i in a.ingredients]
+            assert [i.quantity_grams for i in b.ingredients] == [i.quantity_grams for i in a.ingredients]
+
+    def test_mock_breakfast_is_not_called_by_the_lunch(self) -> None:
+        # The third day's breakfast, eggs and yogurt, was "Garlic Chicken with
+        # Spinach Rice", and so was the lunch under it.
+        meals = LLMClient._mock_response(SingleDayResponse, {"meals_per_day": 4, "day_index": 3}).meals
+        assert len({m.name for m in meals}) == 4
+
     @patch("app.llm.client.settings")
     async def test_chat_json_returns_mock_when_enabled(self, mock_settings: MagicMock) -> None:
         mock_settings.llm_mock = True

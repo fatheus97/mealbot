@@ -13,6 +13,7 @@ from sqlmodel import col, delete, select
 
 from app.core.email_normalize import normalize_email
 from app.core.security import get_password_hash
+from app.llm.demo_cs import CS
 from app.models.db_models import StockItem, User
 
 # (name, grams, expiry_offset_days, need_to_use)
@@ -32,8 +33,12 @@ _FRIDGE_SEED: list[tuple[str, float, int | None, bool]] = [
 ]
 
 
-async def create_ephemeral_demo_user(session: AsyncSession) -> User:
-    """Create a fresh demo user with seeded fridge. Caller must commit."""
+async def create_ephemeral_demo_user(session: AsyncSession, language: str = "English") -> User:
+    """Create a fresh demo user with seeded fridge. Caller must commit.
+
+    ``language`` is the language the visitor reads the site in: the recipes, the
+    fridge and the country follow it, as they would for an account."""
+    czech = language == "Czech"
     suffix = uuid4().hex[:8]
     # Offload bcrypt off the event loop — /api/demo/session is the hottest
     # unauthenticated path on the demo deployment.
@@ -51,8 +56,8 @@ async def create_ephemeral_demo_user(session: AsyncSession) -> User:
         # field against the same canonical list (`GET /api/countries`) and
         # DISABLES "Save preferences" while it doesn't match, so seeding "US"
         # here left every demo session unable to change ANY preference.
-        country="United States",
-        language="English",
+        country="Czech Republic" if czech else "United States",
+        language=language,
         measurement_system="metric",
         variability="traditional",
         include_spices=True,
@@ -67,7 +72,7 @@ async def create_ephemeral_demo_user(session: AsyncSession) -> User:
         expiry = today + timedelta(days=offset) if offset is not None else None
         session.add(StockItem(
             household_id=user.household_id,
-            name=name,
+            name=CS[name.lower()].capitalize() if czech else name,
             quantity_grams=grams,
             expiration_date=expiry,
             need_to_use=need_to_use,

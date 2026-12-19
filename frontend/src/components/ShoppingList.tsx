@@ -101,26 +101,47 @@ function Lines({ items, tick }: {
   );
 }
 
+/** Copies `text` where the Clipboard API is missing or refused, as in some
+ *  apps' built-in browsers. False when that does not work either. */
+function copyWithoutClipboard(text: string): boolean {
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.readOnly = true; // no keyboard on a phone
+  area.style.position = "fixed"; // no scroll to it
+  document.body.append(area);
+  area.select();
+  try {
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    area.remove();
+  }
+}
+
 function CopyShare({ items }: { items: IngredientAmount[] }) {
   const { t } = useI18n();
   const showPieces = useShowPieces();
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"planner.copied" | "planner.copyFailed" | null>(null);
   // Feature-detected, not gated on the phone: a desktop browser that can
   // share gets the button too, and Copy is always there.
   const canShare = typeof navigator.share === "function";
 
   useEffect(() => {
     if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1500);
+    const timer = setTimeout(() => setCopied(null), 1500);
     return () => clearTimeout(timer);
   }, [copied]);
 
-  const copy = () => {
-    // Best effort: with no Clipboard API the optional chain skips the lot.
-    void navigator.clipboard?.writeText(listToText(items, showPieces, t)).then(
-      () => setCopied(true),
-      () => undefined,
-    );
+  const copy = async () => {
+    const text = listToText(items, showPieces, t);
+    let ok = true;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      ok = copyWithoutClipboard(text);
+    }
+    setCopied(ok ? "planner.copied" : "planner.copyFailed");
   };
 
   // Rejections include the user closing the share sheet.
@@ -130,8 +151,8 @@ function CopyShare({ items }: { items: IngredientAmount[] }) {
 
   return (
     <div className={styles.footer}>
-      <button type="button" onClick={copy} aria-label={t("planner.copyLabel")} className={ui.secondary}>
-        {copied ? t("planner.copied") : t("planner.copy")}
+      <button type="button" onClick={() => void copy()} aria-label={t("planner.copyLabel")} className={ui.secondary}>
+        {t(copied ?? "planner.copy")}
       </button>
       {canShare && (
         <button type="button" onClick={share} aria-label={t("planner.shareLabel")} className={ui.primary}>

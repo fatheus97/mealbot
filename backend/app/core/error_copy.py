@@ -85,6 +85,11 @@ ErrorKey = Literal[
     "usage_cap_paid_used",  # $amount
     "usage_cap_paid_resets",  # $date
     "usage_cap_paused",
+    # ── Safety screens (app/services/allergen_screen.py, infant_screen.py) ──
+    "screen_allergen_found",  # $allergens
+    "screen_allergen_unchecked",
+    "screen_infant_found",  # $rules
+    "screen_infant_unchecked",
     # ── Health-data consent (app/services/health_consent.py) ───────────────
     "health_consent_required",
     "health_consent_version_stale",
@@ -248,6 +253,26 @@ _EN: Final[dict[str, str]] = {
     "usage_cap_paused": (
         "New plans, recipes and receipt scanning are paused until then; "
         "everything you have already saved is unaffected."
+    ),
+    # "avoids", never "free of" or "free from": that is a guarantee the
+    # liability rule forbids (docs/dietary-reference.md Part 4).
+    "screen_allergen_found": (
+        "We couldn't generate a meal that avoids $allergens. Very restrictive "
+        "combinations can be hard to satisfy — try removing an allergen or "
+        "diet and generating again."
+    ),
+    "screen_allergen_unchecked": (
+        "We couldn't check this meal against your allergens, so we "
+        "didn't show it. Please try generating again."
+    ),
+    "screen_infant_found": (
+        "We couldn't produce a baby meal that passed our infant-safety "
+        "checks (we kept finding: $rules). Try generating again, or loosen "
+        "another diet or allergen so there's more to work with."
+    ),
+    "screen_infant_unchecked": (
+        "We couldn't check this baby meal against our infant-safety "
+        "rules, so we didn't show it. Please try generating again."
     ),
     "health_consent_required": (
         "To use your diets, allergies or ingredients to avoid, first give your "
@@ -519,6 +544,24 @@ _CS: Final[dict[str, str]] = {
     "usage_cap_paused": (
         "Do té doby nemůžete vytvářet nové jídelníčky a recepty ani skenovat "
         "účtenky; vše, co už máte uložené, zůstává beze změny."
+    ),
+    "screen_allergen_found": (
+        "Nepodařilo se nám vytvořit jídlo, které by se vyhnulo těmto alergenům: "
+        "$allergens. Když se sejde hodně omezení, nemusí to vyjít. Zkuste "
+        "některý alergen nebo dietu odebrat a vytvořit jídlo znovu."
+    ),
+    "screen_allergen_unchecked": (
+        "Tohle jídlo se nám nepodařilo ověřit vůči vašim alergenům, proto ho "
+        "neukazujeme. Zkuste ho prosím vytvořit znovu."
+    ),
+    "screen_infant_found": (
+        "Nepodařilo se nám vytvořit jídlo pro miminko, které by prošlo našimi "
+        "pravidly pro kojence (opakovaně v něm bylo: $rules). Zkuste to znovu, "
+        "nebo uberte jinou dietu či alergen, ať je z čeho vybírat."
+    ),
+    "screen_infant_unchecked": (
+        "Tohle jídlo pro miminko se nám nepodařilo ověřit podle pravidel pro "
+        "kojence, proto ho neukazujeme. Zkuste ho prosím vytvořit znovu."
     ),
     "health_consent_required": (
         "Abychom mohli použít vaše typy stravy, alergie nebo suroviny, kterým se "

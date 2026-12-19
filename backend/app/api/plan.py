@@ -21,7 +21,7 @@ from app.api.deps import (
 from app.core.config import settings
 from app.core.country_whitelist import normalize_country
 from app.core.dietary_reference import ALLERGEN_INFO
-from app.core.errors import LocalizedHTTPException
+from app.core.errors import LocalizedHTTPException, resolve_locale
 from app.core.language_whitelist import normalize_language
 from app.core.nutrition_reference import NutritionReference, nutrition_reference, sorted_form
 from app.core.rate_limit import limiter, user_id_key_func
@@ -799,7 +799,7 @@ async def plan_meals_for_user(
         # couldn't avoid. 422 not 502: the request is well-formed but can't be
         # satisfied as stated — a transient-retry 502 would send the user in
         # circles on the same restrictive request.
-        raise HTTPException(status_code=422, detail=exc.user_detail) from exc
+        raise HTTPException(422, exc.user_detail(resolve_locale(request))) from exc
     except PlanGenerationError as exc:
         raise LocalizedHTTPException(502, "plan_generation_failed") from exc
 
@@ -1029,7 +1029,7 @@ async def regenerate_plan(
         except ScreenError as exc:
             # Same fail-closed 422 as plan creation — name the allergen we
             # couldn't avoid rather than the generic "regeneration failed".
-            raise HTTPException(status_code=422, detail=exc.user_detail) from exc
+            raise HTTPException(422, exc.user_detail(resolve_locale(request))) from exc
         except Exception as e:
             logger.exception("Regeneration failed at day %d", day_index)
             raise LocalizedHTTPException(502, "plan_regeneration_failed") from e

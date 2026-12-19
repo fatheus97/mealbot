@@ -126,6 +126,32 @@ describe('DraftShoppingList', () => {
     expect(await navigator.clipboard.readText()).toBe('Eggs — 200 g\nMilk — 500 g\nLeeks — 300 g');
   });
 
+  // An app's built-in browser (a tapped ad opens in one) may refuse the
+  // Clipboard API. Copy did nothing there, without a word.
+  it.each([
+    ['the older way works', true, 'Copied ✓'],
+    ['the older way fails too', false, 'Could not copy'],
+  ])('when the clipboard is refused and %s, the button says how it went', async (_, works, label) => {
+    draftServer();
+    const { user } = show();
+    const button = await screen.findByRole('button', { name: 'Copy shopping list' });
+    const refused = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new DOMException('', 'NotAllowedError'));
+    let text = '';
+    document.execCommand = vi.fn(() => {
+      text = document.querySelector('textarea')!.value;
+      return works;
+    });
+    try {
+      await user.click(button);
+      await waitFor(() => expect(button).toHaveTextContent(label));
+      expect(text).toBe('Eggs — 200 g\nMilk — 500 g\nLeeks — 300 g');
+      expect(document.querySelector('textarea')).toBeNull();
+    } finally {
+      refused.mockRestore();
+      Reflect.deleteProperty(document, 'execCommand');
+    }
+  });
+
   it('counts a piece line in pieces when the user asked for pieces', async () => {
     localStorage.setItem('mealbot_show_pieces', 'true');
     draftServer([{ name: 'eggs', quantity_grams: 410, canonical_name: 'egg' }]);

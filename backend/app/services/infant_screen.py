@@ -53,6 +53,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
+from app.core.error_copy import ERROR_COPY
+from app.core.i18n import Locale, render
 from app.models.plan_models import PlannedMeal
 from app.services.allergen_screen import (
     ScreenError,
@@ -95,6 +97,17 @@ RULE_LABELS: dict[InfantRule, str] = {
     InfantRule.ADDED_SUGAR: "added sugar",
     InfantRule.CHOKING: "choking hazards",
     InfantRule.MILK_AS_DRINK: "cow's milk as a drink",
+}
+_RULE_LABELS_CS: dict[InfantRule, str] = {
+    InfantRule.BOTULISM: "med",
+    InfantRule.UNPASTEURISED_DAIRY: "nepasterizované mléčné výrobky",
+    InfantRule.RAW_EGG: "syrové nebo nedovařené vejce",
+    InfantRule.HIGH_MERCURY_FISH: "ryby s vyšším obsahem rtuti",
+    InfantRule.RICE_DRINK: "rýžové nápoje",
+    InfantRule.ADDED_SALT: "přidaná sůl",
+    InfantRule.ADDED_SUGAR: "přidaný cukr",
+    InfantRule.CHOKING: "sousta, která mohou zaskočit",
+    InfantRule.MILK_AS_DRINK: "kravské mléko jako nápoj",
 }
 
 # --- Deny terms -------------------------------------------------------------
@@ -310,23 +323,18 @@ class InfantScreenError(ScreenError):
             ordered.setdefault(v.rule, None)
         return list(ordered)
 
-    @property
-    def user_detail(self) -> str:
+    def user_detail(self, locale: Locale) -> str:
         """Fail-closed message. Deliberately NOT the allergen wording — telling
         a parent we "couldn't avoid milk" when we found honey names a restriction
         they never declared. Says "checks", never "safe for your baby"."""
         rules = self.offending_rules()
         if self.violations and not rules:
-            return (
-                "We couldn't check this baby meal against our infant-safety "
-                "rules, so we didn't show it. Please try generating again."
-            )
-        named = ", ".join(RULE_LABELS[r] for r in rules) or "our infant-safety rules"
-        return (
-            f"We couldn't produce a baby meal that passed our infant-safety "
-            f"checks (we kept finding: {named}). Try generating again, or loosen "
-            f"another diet or allergen so there's more to work with."
-        )
+            return ERROR_COPY[locale]["screen_infant_unchecked"]
+        if locale == "cs":
+            named = ", ".join(_RULE_LABELS_CS[r] for r in rules) or "porušení pravidel"
+        else:
+            named = ", ".join(RULE_LABELS[r] for r in rules) or "our infant-safety rules"
+        return render(ERROR_COPY[locale]["screen_infant_found"], rules=named)
 
 
 def screen_meals_for_infant(

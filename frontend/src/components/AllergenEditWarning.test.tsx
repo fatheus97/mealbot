@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AllergenEditWarning } from './AllergenEditWarning';
 import type { AllergenWarning } from '../types';
+import { DEFAULT_LOCALE, useLocaleStore } from '../store/useLocaleStore';
 import ui from '../theme/ui.module.css';
 import floating from './FloatingAlert.module.css';
 
@@ -50,6 +51,20 @@ describe('AllergenEditWarning', () => {
     expect(screen.getByText(/we saved your change/i)).toBeInTheDocument();
   });
 
+  it('reads in Czech for a Czech reader, the allergen names included', () => {
+    useLocaleStore.setState({ locale: 'cs', explicit: true });
+    try {
+      render(<AllergenEditWarning warnings={[milk, gluten]} onDismiss={vi.fn()} />);
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('Mléko, Lepek (obiloviny)');
+      expect(alert).toHaveTextContent('V postupu: Serve with bread on the side.');
+      expect(alert).not.toHaveTextContent(/Heads up|declared|In a step/);
+      expect(screen.getByRole('button', { name: 'Zavřít upozornění na alergen' })).toBeInTheDocument();
+    } finally {
+      useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
+    }
+  });
+
   it('marks a step hit as coming from a step', () => {
     // "bread" in the method reads very differently from "bread" in the
     // ingredient list — the user needs to know where to look.
@@ -63,7 +78,7 @@ describe('AllergenEditWarning', () => {
       <AllergenEditWarning warnings={[milk, second]} onDismiss={vi.fn()} />,
     );
     // "Milk, Milk" would look broken.
-    expect(screen.getByText(/your edit added Milk\./i)).toBeInTheDocument();
+    expect(screen.getByText(/your edit added Milk \/ dairy\./i)).toBeInTheDocument();
     // ...but both offending ingredients are still listed.
     expect(screen.getByText('double cream')).toBeInTheDocument();
     expect(screen.getByText('butter')).toBeInTheDocument();

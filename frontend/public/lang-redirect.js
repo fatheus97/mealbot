@@ -1,4 +1,6 @@
-// Honours a language the visitor CHOSE, on the six static pages.
+// Honours a language the visitor CHOSE, on the six static pages, and carries the
+// query string over every link that stays on the site (those six and the two ad
+// landings, which load this for that alone).
 //
 // Choosing from the browser's languages is nginx's job ($lang_to_czech in
 // nginx.conf): an HTTP redirect keeps the visitor's original Referer, which a
@@ -8,7 +10,7 @@
 //
 // - records a click on a language link (a[hreflang]) as an explicit choice, in
 //   the record the app's locale store persists (src/store/useLocaleStore.ts),
-//   so one choice holds here and in the app, and carries the query string over;
+//   so one choice holds here and in the app;
 // - on a page in the other language, swaps to the chosen language's version,
 //   keeping the query string and anchor, and adding ?lang=<choice>.
 //
@@ -57,15 +59,19 @@
   document.addEventListener(
     "click",
     (event) => {
-      const link = event.target instanceof Element ? event.target.closest("a[hreflang]") : null;
+      const link = event.target instanceof Element ? event.target.closest("a") : null;
       const locale = link?.getAttribute("hreflang");
-      if (!isLocale(locale)) return;
-      remember(locale);
-      // Switching language must not drop the campaign tags (utm_source and the
-      // rest). Done at click time so the href crawlers see stays the clean URL
-      // the hreflang tags name.
-      const href = link.getAttribute("href");
-      if (location.search && href && !href.includes("?")) link.setAttribute("href", href + location.search);
+      if (isLocale(locale)) remember(locale);
+      // Moving within the site must not drop the campaign tags (utm_source and
+      // the rest): switching language, or reading the privacy policy before
+      // signing up. The address is their only carrier, because the policy
+      // promises nothing is stored for them. Done at click time so the href
+      // crawlers see stays the clean URL the hreflang tags name.
+      const href = link?.getAttribute("href") ?? "";
+      const tags = location.search.slice(1);
+      if (tags && /^\/(?!\/)/.test(href) && !href.includes(tags)) {
+        link.setAttribute("href", `${href}${href.includes("?") ? "&" : "?"}${tags}`);
+      }
     },
     true,
   );
