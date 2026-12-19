@@ -28,6 +28,8 @@ function authState(overrides: Record<string, unknown> = {}) {
     isSubscribed: false,
     isComped: false,
     trialRefused: false,
+    trialAvailable: false,
+    emailVerified: true,
     ...overrides,
   };
 }
@@ -190,6 +192,18 @@ describe("a comped account whose subscription still bills", () => {
 });
 
 describe("SubscriptionSettings", () => {
+  it("opens the paywall dialog for someone with the trial ahead, and calls nothing yet", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const opened = vi.fn();
+    window.addEventListener("mealbot:paywall", opened, { once: true });
+    mockedUseAuth.mockReturnValue(authState({ trialAvailable: true }));
+    render(<SubscriptionSettings plan={null} />);
+    await userEvent.click(screen.getByRole("button", { name: "Start free trial" }));
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("shows the banner's sentence, the plan and where it is managed", () => {
     mockedUseAuth.mockReturnValue(
       authState({ subscriptionStatus: "active", isSubscribed: true, currentPeriodEnd: PERIOD_END }),

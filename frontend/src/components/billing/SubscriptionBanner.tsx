@@ -18,7 +18,7 @@ const SURFACE: Record<SubscriptionView["tone"], string> = {
 
 export function SubscriptionBanner() {
   const auth = useAuth();
-  const { startCheckout, openPortal, checkoutPending, portalPending, error } = useBilling();
+  const { startCheckout, openPortal, openPaywall, checkoutPending, portalPending, error } = useBilling();
   const { t, locale } = useI18n();
 
   const periodDate = formatDate(auth.currentPeriodEnd, locale);
@@ -27,13 +27,16 @@ export function SubscriptionBanner() {
   // billing, billing off or bypass.
   const view = subscriptionView(auth, Boolean(periodDate));
   if (!view) return null;
+  // Checkout refuses an unconfirmed address, and EmailVerificationBanner is
+  // already asking for that step: one thing at a time.
+  if (!auth.emailVerified && view.action !== "portal") return null;
 
   const message = t(view.messageKey, { date: periodDate });
   const isManage = view.action === "portal";
   // Wrap startCheckout so the click event isn't passed as its `plan` arg. The banner
   // is a secondary (re)subscribe entry point and defaults to monthly; the monthly/
   // annual choice lives in the paywall modal.
-  const onClick = isManage ? openPortal : () => startCheckout();
+  const onClick = { portal: openPortal, paywall: openPaywall, checkout: () => startCheckout() }[view.action];
   const pending = isManage ? portalPending : checkoutPending;
 
   return (

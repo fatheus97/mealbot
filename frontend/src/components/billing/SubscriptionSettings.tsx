@@ -28,7 +28,8 @@ const PLAN: Record<BillingPlan, TranslationKey> = {
 /**
  * Settings' Subscription section. The same state, sentence and button as the
  * banner (subscriptionView.ts), through the same useBilling actions: the
- * Customer Portal, or Checkout on the monthly plan. No price: what this person
+ * Customer Portal, the paywall dialog for someone who can still have the
+ * trial, or Checkout on the monthly plan. No price: what this person
  * pays (an older Price, a feedback credit) is on the Portal, not in the app.
  * Demo, comped and billing-off accounts read their state with no button, since
  * Checkout refuses a demo account and the Portal needs a Stripe customer. The
@@ -36,7 +37,7 @@ const PLAN: Record<BillingPlan, TranslationKey> = {
  */
 export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | undefined }) {
   const auth = useAuth();
-  const { startCheckout, openPortal, checkoutPending, portalPending, error } = useBilling();
+  const { startCheckout, openPortal, openPaywall, checkoutPending, portalPending, error } = useBilling();
   const { t, locale } = useI18n();
 
   const periodDate = formatDate(auth.currentPeriodEnd, locale);
@@ -72,7 +73,7 @@ export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | unde
         <button
           type="button"
           // A wrapper, so the click event never reaches startCheckout as its plan.
-          onClick={isManage ? openPortal : () => startCheckout()}
+          onClick={{ portal: openPortal, paywall: openPaywall, checkout: () => startCheckout() }[view.action]}
           disabled={pending}
           className={view.primary ? ui.primary : ui.secondary}
         >

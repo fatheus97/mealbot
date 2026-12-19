@@ -110,6 +110,7 @@ function copyWithoutClipboard(text: string): boolean {
   area.style.position = "fixed"; // no scroll to it
   document.body.append(area);
   area.select();
+  area.setSelectionRange(0, text.length); // iOS: select() does nothing on a read-only field
   try {
     return document.execCommand("copy");
   } catch {
