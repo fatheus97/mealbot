@@ -44,6 +44,7 @@ from app.services import email_verification, health_consent
 from app.services.data_export import build_export
 from app.services.invite import find_redeemable_invite
 from app.services.kitchen import households_enabled
+from app.services.page_steps import count_step
 
 _VALID_MEAL_TYPE_VALUES: frozenset[str] = frozenset(m.value for m in MealType)
 
@@ -157,6 +158,16 @@ async def register_user(
         background.add_task(
             email_verification.dispatch_verification_email, db_user.id
         )
+    # After the commit, so only an account that exists counts; count_step never
+    # raises over the database, so the count cannot undo the registration.
+    await count_step(
+        session,
+        "register_sent",
+        locale_from_accept_language(request.headers.get("accept-language")),
+        user.utm_source,
+        user.utm_campaign,
+        user.utm_content,
+    )
     return MessageResponse(message="User created successfully. Please log in.")
 
 

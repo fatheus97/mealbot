@@ -72,6 +72,18 @@ describe.skipIf(!built)("privacy policy (built dist/privacy.html)", () => {
       expect(cs).toMatch(/oprávněný zájem vědět, které naše kampaně a reklamy/);
     });
 
+    it("discloses the anonymous step counter in both editions", () => {
+      // backend app/services/page_steps.py. The promises are what the table and
+      // the call hold to: test_page_steps.py and countStep.test.ts pin them.
+      const text = (page: string) => readFileSync(page, "utf8").replace(/\s+/g, " ");
+      expect(text(DIST)).toMatch(/count how many times a day our home page/);
+      expect(text(DIST)).toMatch(/keep only daily totals/);
+      expect(text(DIST)).toMatch(/no IP address and nothing else about you/);
+      expect(text(DIST_CS)).toMatch(/kolikrát za den někdo otevře naši úvodní stránku/);
+      expect(text(DIST_CS)).toMatch(/jen denní součty/);
+      expect(text(DIST_CS)).toMatch(/Není v nich vaše IP adresa ani nic dalšího o vás/);
+    });
+
     it("states the 30-day retention of access requests the daily sweep enforces", () => {
       // CLOSED_RETENTION_DAYS in backend/app/services/access_request.py; the
       // mealbot-accessrequest-cleanup timer runs it daily.

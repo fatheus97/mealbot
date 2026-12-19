@@ -859,6 +859,24 @@ export interface AdMoneyResponse {
   ads: AdMoneyRow[];
 }
 
+// GET /admin/stats/steps (backend PageStepRow): anonymous daily totals.
+export interface PageStepRow {
+  day: string; // Prague calendar day, YYYY-MM-DD
+  locale: string;
+  utm_source: string; // "" = the link had none, "other" = not a tag we store
+  utm_campaign: string;
+  utm_content: string;
+  landing: number;
+  register_open: number;
+  register_sent: number;
+  demo: number;
+}
+
+export interface PageStepsResponse {
+  days: number;
+  rows: PageStepRow[];
+}
+
 // --- Revenue & VAT (mirror backend admin_schemas RevenueStats) ---
 
 export interface ThresholdProgress {

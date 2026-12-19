@@ -22,6 +22,7 @@ import {
 import { authModalElements, createAuthModal } from "./authModal";
 import { createAccessForm, type AccessFormElements } from "./accessRequest";
 import { landingDemo } from "./authApi";
+import { countStep } from "./countStep";
 import { captureAttribution } from "../utils/attribution";
 
 const search = window.location.search;
@@ -49,6 +50,7 @@ if (forwardTarget) {
     // from the landing modal never loads /app beforehand — without this their
     // ?utm_* data would be lost before the signup that it's meant to explain.
     captureAttribution();
+    void countStep("landing"); // after the capture: it sends the link's tags
 
     // The ad landings (cs/lednice.html, cs/spotrebovat.html) repeat the
     // primary CTA at the end of the page; the main landings have only the first.
@@ -94,7 +96,10 @@ if (forwardTarget) {
       demo.addEventListener(
         "click",
         createDemoHandler(demo, {
-          startDemo: landingDemo,
+          startDemo: async () => {
+            await landingDemo();
+            void countStep("demo");
+          },
           navigate: (url) => window.location.assign(url),
           search,
         }),

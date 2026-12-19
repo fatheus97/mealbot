@@ -1,7 +1,7 @@
 """Request/response models for access requests (public submit + admin queue).
 
 Split into its own module rather than piled into ``user_schemas`` — the public
-half is the app's only unauthenticated write surface and the admin half is a
+half is the app's only unauthenticated write of free text and the admin half is a
 moderation queue; neither has anything to do with user profiles.
 """
 

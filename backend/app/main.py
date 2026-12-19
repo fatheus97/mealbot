@@ -19,6 +19,7 @@ from app.api.fridge import VERSION_HEADER as FRIDGE_VERSION_HEADER
 from app.api.fridge import router as fridge_router
 from app.api.history import router as history_router
 from app.api.household import router as household_router
+from app.api.page_steps import router as page_steps_router
 from app.api.pantry import VERSION_HEADER as STAPLES_VERSION_HEADER
 from app.api.pantry import router as pantry_router
 from app.api.plan import router as plan_router
@@ -215,6 +216,7 @@ app.include_router(billing_router, prefix="/api")
 app.include_router(feedback_router, prefix="/api")
 app.include_router(access_request_router, prefix="/api")
 app.include_router(feed_router, prefix="/api")
+app.include_router(page_steps_router, prefix="/api")
 
 # pro lokální vývoj:
 # uvicorn app.main:app --reload

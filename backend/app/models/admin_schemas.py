@@ -151,6 +151,26 @@ class AdMoneyResponse(BaseModel):
     ads: list[AdMoneyRow]
 
 
+class PageStepRow(BaseModel):
+    """One Prague day, page language and set of link tags: how many times each
+    step happened (services/page_steps.py). Totals, never a visit."""
+
+    day: date
+    locale: str
+    utm_source: str
+    utm_campaign: str
+    utm_content: str
+    landing: int
+    register_open: int
+    register_sent: int
+    demo: int
+
+
+class PageStepsResponse(BaseModel):
+    days: int
+    rows: list[PageStepRow]
+
+
 class AdCountRow(BaseModel):
     """One ad tag in GET /api/feed/ads: counts only, never a person."""
 

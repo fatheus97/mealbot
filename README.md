@@ -128,7 +128,8 @@ All routes are under `/api`. Interactive docs at `/docs`.
 | **Billing** | `POST /billing/checkout` · `/billing/portal` · `/billing/webhook` |
 | **Feedback** | `POST /feedback` |
 | **Access requests** | `POST /access-requests` |
-| **Admin** | `/admin/stats/{overview,usage,usage/by-user,activity,revenue,funnel}` · `/admin/users` · `/admin/invites` · `/admin/feedback` · `/admin/access-requests` · `/admin/policy-notice` (+ `/send`) |
+| **Page steps** | `POST /page-steps`: anonymous daily totals of landing page openings, registrations and demo starts |
+| **Admin** | `/admin/stats/{overview,usage,usage/by-user,activity,revenue,funnel,ads,steps}` · `/admin/users` · `/admin/invites` · `/admin/feedback` · `/admin/access-requests` · `/admin/policy-notice` (+ `/send`) |
 
 ---
 

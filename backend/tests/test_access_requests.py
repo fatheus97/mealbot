@@ -1,6 +1,6 @@
 """Access requests: public intake + admin triage.
 
-The public endpoint is the app's only unauthenticated write, so the emphasis
+The public endpoint is the app's only open write of free text, so the emphasis
 here is on the two properties that make it safe to expose: it never discloses
 whether an address has an account, and one address can't flood the queue.
 """
