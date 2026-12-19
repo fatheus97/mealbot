@@ -63,3 +63,34 @@ describe("a comped account with a subscription that still bills", () => {
     });
   });
 });
+
+describe("a subscription Stripe has stopped retrying", () => {
+  const UNPAID: BillingFields = {
+    ...COMPED_BILLED,
+    isComped: false,
+    trialAvailable: false,
+    subscriptionStatus: "unpaid",
+    isSubscribed: false,
+  };
+
+  it("leads to the card and the open invoice, never to a second Checkout", () => {
+    for (const cancelAtPeriodEnd of [false, true]) {
+      expect(subscriptionView({ ...UNPAID, cancelAtPeriodEnd }, true)).toEqual({
+        variant: "unpaid",
+        canceling: false,
+        messageKey: "billing.banner.unpaid",
+        action: "portal",
+        labelKey: "billing.banner.updatePayment",
+        primary: true,
+        tone: "warn",
+      });
+    }
+  });
+
+  it("offers Checkout again once that subscription is over", () => {
+    expect(subscriptionView({ ...UNPAID, subscriptionStatus: "canceled" }, true)).toMatchObject({
+      variant: "subscribe",
+      action: "checkout",
+    });
+  });
+});

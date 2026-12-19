@@ -310,6 +310,7 @@ describe("the Subscription row's one-line state", () => {
     ["a canceled trial", { subscriptionStatus: "trialing", isSubscribed: true, cancelAtPeriodEnd: true, currentPeriodEnd: PERIOD_END }, "monthly", "Canceled, ends {date}"],
     ["canceled with no date", { subscriptionStatus: "active", isSubscribed: true, cancelAtPeriodEnd: true }, "monthly", "Canceled"],
     ["a failed payment", { subscriptionStatus: "past_due", isSubscribed: true }, "monthly", "Payment failed, update your card"],
+    ["a payment Stripe has stopped retrying", { subscriptionStatus: "unpaid" }, "monthly", "Payment failed, update your card"],
     ["a refused trial", { subscriptionStatus: "canceled", trialRefused: true }, "monthly", "This card already had a free trial"],
     ["no subscription", { subscriptionStatus: "none" }, null, "No subscription"],
     ["comped", { isComped: true, isSubscribed: true, subscriptionStatus: "active" }, "monthly", "Free access"],

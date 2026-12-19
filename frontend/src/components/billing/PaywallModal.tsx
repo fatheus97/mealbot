@@ -12,6 +12,7 @@ import { SCRIM } from "../../theme/tokens";
 import ui from "../../theme/ui.module.css";
 import styles from "./PaywallModal.module.css";
 import type { BillingPlan } from "../../types";
+import { subscriptionView } from "./subscriptionView";
 
 // Marketing copy for the plan toggle. The authoritative amount is shown on Stripe's
 // hosted checkout page; these are the sticker figures the pricing was set at (EUR,
@@ -41,6 +42,19 @@ const PLAN_OPTIONS: {
   },
 ];
 
+/** What the dialog offers: the trial, a plan without one, or the way to settle an
+ *  unpaid subscription. */
+const OFFER: Record<"trial" | "plan" | "unpaid", { title: TranslationKey; body: TranslationKey; action: TranslationKey }> = {
+  trial: { title: "billing.paywall.titleTrial", body: "billing.paywall.body", action: "billing.paywall.start" },
+  // Never promise a trial the checkout page will not show.
+  plan: { title: "billing.paywall.title", body: "billing.paywall.bodyNoTrial", action: "billing.paywall.subscribe" },
+  unpaid: {
+    title: "settings.subscription.summary.pastDue",
+    body: "billing.paywall.bodyUnpaid",
+    action: "billing.banner.updatePayment",
+  },
+};
+
 /**
  * Global paywall. Opens whenever a gated (generation) call returns 402 — signaled
  * by the `mealbot:paywall` window event that authFetch dispatches — so no call
@@ -51,8 +65,14 @@ const PLAN_OPTIONS: {
  */
 export function PaywallModal() {
   const [open, setOpen] = useState(false);
-  const { startCheckout, checkoutPending, error, reset } = useBilling();
-  const { annualBillingAvailable, trialAvailable } = useAuth();
+  const { startCheckout, openPortal, checkoutPending, portalPending, error, reset } = useBilling();
+  const auth = useAuth();
+  const { annualBillingAvailable, trialAvailable } = auth;
+  // An unpaid subscription still exists at Stripe: the way on is its card and
+  // open invoice on the Portal, and a plan sold here would be a second one.
+  const unpaid = subscriptionView(auth, false)?.variant === "unpaid";
+  const offer = OFFER[unpaid ? "unpaid" : trialAvailable ? "trial" : "plan"];
+  const pending = checkoutPending || portalPending;
   const { t, locale } = useI18n();
   const isMobile = useIsMobile();
   const [plan, setPlan] = useState<BillingPlan>("monthly");
@@ -60,7 +80,7 @@ export function PaywallModal() {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const laterRef = useRef<HTMLButtonElement | null>(null);
   const backdrop = useBackdropDismiss(() => {
-    if (!checkoutPending) setOpen(false);
+    if (!pending) setOpen(false);
   });
 
   useEffect(() => {
@@ -77,7 +97,7 @@ export function PaywallModal() {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || checkoutPending) return;
+      if (e.key !== "Escape" || pending) return;
       // An open InfoHint in the card owns this Escape. Both listeners sit in the
       // window CAPTURE phase and this one registered first, so it runs first:
       // without this check one Escape closed the whole paywall instead of the
@@ -88,7 +108,7 @@ export function PaywallModal() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [open, checkoutPending]);
+  }, [open, pending]);
 
   // Move focus into the dialog on open (the non-committal "Maybe later", matching
   // ConfirmDialog's focus-the-safe-choice convention) so keyboard/AT users land
@@ -97,9 +117,9 @@ export function PaywallModal() {
   // reverts focus to <body>), so pin focus to the dialog container instead.
   useEffect(() => {
     if (!open) return;
-    if (checkoutPending) dialogRef.current?.focus();
+    if (pending) dialogRef.current?.focus();
     else laterRef.current?.focus();
-  }, [open, checkoutPending]);
+  }, [open, pending]);
 
   // Focus trap: wrap Tab / Shift+Tab within the dialog's focusable controls, so focus
   // never lands on the page behind the backdrop. Generalised over *all* enabled
@@ -159,14 +179,13 @@ export function PaywallModal() {
             the annual-only plan group, so both layouts show it. */}
         <div className={styles.titleRow}>
           <h3 id={titleId} className={ui.dialogTitle}>
-            {t(trialAvailable ? "billing.paywall.titleTrial" : "billing.paywall.title")}
+            {t(offer.title)}
           </h3>
           <InfoHint label={t("billing.paywall.allowanceHintLabel")} text={t("billing.paywall.allowanceHint")} />
         </div>
-        {/* Never promise a trial the checkout page will not show. */}
-        <p className={styles.text}>{t(trialAvailable ? "billing.paywall.body" : "billing.paywall.bodyNoTrial")}</p>
+        <p className={styles.text}>{t(offer.body)}</p>
 
-        {annualBillingAvailable && (
+        {annualBillingAvailable && !unpaid && (
           <div role="group" aria-label={t("billing.paywall.planGroup")} className={styles.plans}>
             {PLAN_OPTIONS.map((opt) => (
               <button
@@ -174,7 +193,7 @@ export function PaywallModal() {
                 type="button"
                 aria-pressed={plan === opt.plan}
                 onClick={() => setPlan(opt.plan)}
-                disabled={checkoutPending}
+                disabled={pending}
                 className={styles.plan}
               >
                 <span className={styles.planHead}>
@@ -193,22 +212,20 @@ export function PaywallModal() {
             ref={laterRef}
             type="button"
             onClick={() => setOpen(false)}
-            disabled={checkoutPending}
+            disabled={pending}
             className={ui.secondary}
           >
             {t("billing.paywall.later")}
           </button>
           <button
             type="button"
-            onClick={() => startCheckout(plan)}
-            disabled={checkoutPending}
+            onClick={() => (unpaid ? openPortal() : startCheckout(plan))}
+            disabled={pending}
             className={ui.primary}
           >
-            {checkoutPending
-              ? t("billing.paywall.starting")
-              : t(trialAvailable ? "billing.paywall.start" : "billing.paywall.subscribe")}
+            {t(pending ? "billing.paywall.starting" : offer.action)}
           </button>
-          <InfoHint label={t("billing.paywall.trialHintLabel")} text={t("billing.paywall.trialHint")} />
+          {!unpaid && <InfoHint label={t("billing.paywall.trialHintLabel")} text={t("billing.paywall.trialHint")} />}
         </div>
 
         {/* Under the buttons, as in every dialog: a failed checkout start
@@ -227,23 +244,25 @@ export function PaywallModal() {
             One key with two holes rather than a prefix/label/suffix split —
             Czech puts both document names in the instrumental after
             "souhlasíte s", which no concatenation can express. */}
-        <p className={styles.legal}>
-          <Trans
-            k="billing.paywall.legal"
-            nodes={{
-              terms: (
-                <a href={legalHref(locale, "terms")} target="_blank" rel="noopener noreferrer">
-                  {t("auth.acceptTerms.termsLink")}
-                </a>
-              ),
-              privacy: (
-                <a href={legalHref(locale, "privacy")} target="_blank" rel="noopener noreferrer">
-                  {t("auth.acceptTerms.privacyLink")}
-                </a>
-              ),
-            }}
-          />
-        </p>
+        {!unpaid && (
+          <p className={styles.legal}>
+            <Trans
+              k="billing.paywall.legal"
+              nodes={{
+                terms: (
+                  <a href={legalHref(locale, "terms")} target="_blank" rel="noopener noreferrer">
+                    {t("auth.acceptTerms.termsLink")}
+                  </a>
+                ),
+                privacy: (
+                  <a href={legalHref(locale, "privacy")} target="_blank" rel="noopener noreferrer">
+                    {t("auth.acceptTerms.privacyLink")}
+                  </a>
+                ),
+              }}
+            />
+          </p>
+        )}
       </div>
     </div>
   );

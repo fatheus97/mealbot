@@ -13,7 +13,7 @@ import { parseISODateLocal, toISODate } from "../../utils/planDates";
  */
 
 /** "comped": free access, but a subscription of theirs still bills. */
-export type Variant = "trialing" | "active" | "past_due" | "subscribe" | "trialRefused" | "comped";
+export type Variant = "trialing" | "active" | "past_due" | "unpaid" | "subscribe" | "trialRefused" | "comped";
 
 /** The profile's billing fields, as AuthContext mirrors them. */
 export interface BillingFields {
@@ -68,6 +68,7 @@ const TONE: Record<Variant, SubscriptionView["tone"]> = {
   trialing: "good",
   active: "good",
   past_due: "warn",
+  unpaid: "warn",
   subscribe: "plain",
   trialRefused: "warn",
   comped: "warn",
@@ -113,6 +114,9 @@ export function subscriptionView(f: BillingFields, hasDate: boolean): Subscripti
   else if (f.subscriptionStatus === "past_due") variant = "past_due";
   else if (f.subscriptionStatus === "trialing") variant = "trialing";
   else if (f.subscriptionStatus === "active") variant = "active";
+  // Stripe has stopped retrying the card: access is paused, but the subscription
+  // waits for its open invoice. Checkout would start a second one beside it.
+  else if (f.subscriptionStatus === "unpaid") variant = "unpaid";
   else if (!f.isSubscribed) variant = "subscribe"; // canceled / none / incomplete while billing is ON
   // isSubscribed === true && status "none" → billing off or admin/demo bypass.
   if (!variant) return null;
@@ -146,16 +150,19 @@ export function subscriptionView(f: BillingFields, hasDate: boolean): Subscripti
           : "billing.banner.canceled";
   } else if (variant === "past_due") {
     messageKey = "billing.banner.pastDue";
+  } else if (variant === "unpaid") {
+    messageKey = "billing.banner.unpaid";
   } else if (variant === "trialing") {
     messageKey = hasDate ? "billing.banner.trialRenews" : "billing.banner.trial";
   } else {
     messageKey = hasDate ? "billing.banner.activeRenews" : "billing.banner.active";
   }
 
-  // past_due goes to the Portal to fix the card; the rest either subscribe (no
+  // past_due and unpaid go to the Portal to fix the card; the rest either subscribe (no
   // customer yet) or manage an existing subscription. Checkout defaults to
   // monthly: the monthly/annual choice lives in the paywall modal.
-  const isManage = variant === "active" || variant === "trialing" || variant === "past_due";
+  const isFixCard = variant === "past_due" || variant === "unpaid";
+  const isManage = variant === "active" || variant === "trialing" || isFixCard;
   // Someone who never had the trial is a newcomer, not a lapsed customer:
   // "subscribe to keep generating" hid from them that the first days are free.
   const offersTrial = variant === "subscribe" && f.trialAvailable;
@@ -165,13 +172,13 @@ export function subscriptionView(f: BillingFields, hasDate: boolean): Subscripti
     messageKey,
     action: isManage ? "portal" : offersTrial ? "paywall" : "checkout",
     labelKey: isManage
-      ? !canceling && variant === "past_due"
+      ? !canceling && isFixCard
         ? "billing.banner.updatePayment"
         : "billing.banner.manage"
       : offersTrial
         ? "billing.paywall.start"
         : "billing.banner.subscribeAction",
-    primary: !canceling && (variant === "subscribe" || variant === "past_due" || variant === "trialRefused"),
+    primary: !canceling && (variant === "subscribe" || isFixCard || variant === "trialRefused"),
     // A "canceled, ends {date}" message takes the cautionary surface, so the
     // colour matches the copy.
     tone: canceling ? "warn" : TONE[variant],
@@ -207,6 +214,7 @@ export function useSubscriptionSummary(plan: BillingPlan | null | undefined): st
     case "trialRefused":
       return t("settings.subscription.summary.trialRefused");
     case "past_due":
+    case "unpaid":
       return t("settings.subscription.summary.pastDue");
     case "comped":
       return t("settings.subscription.summary.compedBilled");

@@ -1419,6 +1419,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Generování jídelníčků a receptů vyžaduje aktivní předplatné. Začněte " +
     "10denní zkušební verzí zdarma: než skončí, nic vám nenaúčtujeme a " +
     "zrušit ji můžete kdykoli.",
+  "billing.paywall.bodyUnpaid":
+    "Nové jídelníčky a recepty jsou pozastavené, protože poslední platba neproběhla. Na zabezpečené stránce Stripe můžete aktualizovat kartu a\u00a0uhradit nezaplacenou fakturu. Všechno, co máte uložené, vám zůstává.",
   "billing.paywall.bodyNoTrial":
     "Generování jídelníčků a receptů vyžaduje aktivní předplatné. Zkušební verze zdarma už pro tento účet není, takže na platební stránce uvidíte plnou cenu dřív, než zaplatíte.",
   // "zkušební verze" as in the body right above, so the dialog uses one term.
@@ -1463,6 +1465,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "billing.banner.canceledEnds": "🚫 Předplatné zrušeno, končí {date}.",
   "billing.banner.pastDue":
     "⚠️ Platba neproběhla. Aktualizujte prosím kartu, ať o přístup nepřijdete.",
+  "billing.banner.unpaid":
+    "⚠️ Platba neproběhla, proto teď nemůžete generovat jídelníčky ani recepty. Aktualizujte prosím kartu a\u00a0uhraďte nezaplacenou fakturu.",
   "billing.banner.subscribe":
     "Chcete-li dál generovat jídelníčky a recepty, aktivujte si předplatné.",
   "billing.banner.tryFree": "Prvních 10 dní máte zdarma a zrušit to můžete kdykoli.",
