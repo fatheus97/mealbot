@@ -1,7 +1,10 @@
-import { useEffect, useRef, type FocusEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactNode } from "react";
 import { useIsMobile } from "../hooks/useIsMobile";
 import ui from "../theme/ui.module.css";
 import { PHONE_BOTTOM_CLEARANCE } from "./nav/Navigation";
+
+/** Between the ⋯ button and the panel (.menuPanel's offset past the button). */
+const PANEL_GAP = 6;
 
 interface MenuProps {
   /** The accessible name of the ⋯ button, e.g. "Plan actions". */
@@ -19,14 +22,14 @@ interface MenuProps {
  * the ⋯ button; from anywhere else it leaves focus where it is.
  *
  * The panel takes no room in the page, so the menu of the last card on a phone
- * would open under the tab bar with nothing left to scroll. An empty box below
- * the panel, as tall as what floats at the bottom, gives the page that room,
- * and opening scrolls to it.
+ * would open under the tab bar with nothing left to scroll. It opens upward
+ * there. The page must not grow for it instead: it would shrink as the menu
+ * closes, and a tap that closes it would land on another card.
  */
 export function Menu({ label, children }: MenuProps) {
   const ref = useRef<HTMLDetailsElement>(null);
-  const roomRef = useRef<HTMLSpanElement>(null);
   const isMobile = useIsMobile();
+  const [up, setUp] = useState(false);
 
   useEffect(() => {
     const close = (event: PointerEvent | KeyboardEvent) => {
@@ -49,6 +52,17 @@ export function Menu({ label, children }: MenuProps) {
     };
   }, []);
 
+  const placePanel = () => {
+    const menu = ref.current;
+    const panel = menu?.querySelector<HTMLElement>(`.${ui.menuPanel}`);
+    if (!isMobile || !menu?.open || !panel) return;
+    const button = menu.getBoundingClientRect();
+    const height = panel.offsetHeight + PANEL_GAP;
+    // What floats at the bottom, in px: the browser works the calc() out.
+    const floating = parseFloat(getComputedStyle(panel).scrollMarginBottom) || 0;
+    setUp(button.bottom + height > window.innerHeight - floating && button.top > height);
+  };
+
   // A click on nothing focusable blurs to null; the pointerdown above has
   // already judged those, so only a real focus target outside closes here.
   const closeOnFocusOut = (event: FocusEvent<HTMLDetailsElement>) => {
@@ -68,17 +82,18 @@ export function Menu({ label, children }: MenuProps) {
     <details
       ref={ref}
       onBlur={closeOnFocusOut}
-      onToggle={(event) => event.currentTarget.open && roomRef.current?.scrollIntoView({ block: "nearest" })}
+      onToggle={placePanel}
       className={ui.menu}
     >
       <summary aria-label={label} className={ui.iconButton}>
         <span aria-hidden="true">⋯</span>
       </summary>
-      <div className={ui.menuPanel} onClick={closeAfterAction}>
+      <div
+        className={up ? `${ui.menuPanel} ${ui.menuUp}` : ui.menuPanel}
+        style={{ scrollMarginBottom: PHONE_BOTTOM_CLEARANCE }}
+        onClick={closeAfterAction}
+      >
         {children}
-        {isMobile && (
-          <span ref={roomRef} aria-hidden="true" className={ui.menuRoom} style={{ height: PHONE_BOTTOM_CLEARANCE }} />
-        )}
       </div>
     </details>
   );
