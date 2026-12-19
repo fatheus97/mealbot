@@ -409,6 +409,41 @@ class TestDraftsArePerMember:
         await db_session.refresh(plan)
         assert plan.confirmed_at is None and plan.created_by_user_id == partner.id
 
+    async def test_a_draft_opens_for_its_creator_only(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        partner = _user("partner@example.com", household_id=test_user.household_id)
+        db_session.add(partner)
+        await db_session.flush()
+
+        def confirmed(creator: int | None) -> MealPlan:
+            assert test_user.household_id is not None
+            return MealPlan(
+                household_id=test_user.household_id,
+                created_by_user_id=creator,
+                days=1,
+                meals_per_day=1,
+                people_count=1,
+                request_json="{}",
+                response_json='{"plan_id": null, "days": [], "shopping_list": []}',
+                confirmed_at=datetime.now(UTC),
+            )
+
+        mine, theirs = confirmed(test_user.id), confirmed(partner.id)
+        db_session.add_all([mine, theirs])
+        await db_session.flush()
+
+        async def opened(plan: MealPlan) -> tuple[int, bool | None]:
+            resp = await client.get(f"/api/plan/{plan.id}")
+            return resp.status_code, resp.json().get("confirmed")
+
+        assert [await opened(p) for p in (mine, theirs)] == [(200, True), (200, True)]
+        for plan in (mine, theirs):
+            assert (await client.post(f"/api/plan/{plan.id}/unconfirm")).status_code == 200
+        # A 404, as the lists leave it out: a phone still showing the partner's
+        # plan lets it go rather than offer their draft.
+        assert [await opened(p) for p in (mine, theirs)] == [(200, False), (404, None)]
+
 
 def test_only_kitchen_of_makes_a_household_id() -> None:
     """A household id comes from the authenticated user, never from a request

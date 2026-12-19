@@ -389,9 +389,9 @@ async def get_plan_detail(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> MealPlanResponse:
-    """Get the full plan detail (parsed from response_json)."""
-    kitchen = Kitchen.of(current_user)
-    plan = await load_plan(session, kitchen, plan_id)
+    """Get the full plan detail (parsed from response_json). Another member's
+    draft is a 404, so a phone still showing their plan lets it go."""
+    plan = await _load_visible_plan(session, Kitchen.of(current_user), plan_id)
 
     try:
         plan_obj = MealPlanResponse.model_validate_json(plan.response_json)
