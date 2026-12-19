@@ -87,6 +87,7 @@ _ABOUT_ANY_PERIOD: Final = frozenset({
 })
 
 ApplePlan = Literal["monthly", "annual"]
+AppleEnvironment = Literal["Production", "Sandbox"]
 
 
 class NotFromApple(Exception):
@@ -106,6 +107,7 @@ class AppleState(NamedTuple):
     status: Status
     expires_at: datetime
     auto_renew: bool
+    environment: AppleEnvironment
     signed_ms: int
     charged_at: datetime | None = None
 
@@ -133,9 +135,18 @@ def plan_of(product_id: str | None) -> ApplePlan | None:
     return "monthly" if product_id == settings.apple_product_id_monthly else None
 
 
+def environment_for(user: User) -> AppleEnvironment:
+    """The one App Store whose purchases count for this account: the server's own,
+    and for the account App Review signs in with, the sandbox. Sandbox purchases
+    are free, so every read and every write goes by this, not by what is stored."""
+    if user.id is not None and user.id == settings.apple_review_user_id:
+        return "Sandbox"
+    return settings.apple_environment
+
+
 def _runs_until(user: User, extra: timedelta) -> bool:
     return (
-        user.apple_environment == settings.apple_environment
+        user.apple_environment == environment_for(user)
         and user.apple_expires_at is not None
         and datetime.now(UTC) < user.apple_expires_at + extra
     )
@@ -159,10 +170,13 @@ def is_live(user: User) -> bool:
 
     The same goes for a grace period or a renewal that is past its date without a
     word from Apple: until we hear that it ended, no second one is sold. If we
-    never do, that holds for as long as Apple can still collect.
+    never do, that holds for as long as Apple can still collect. Not on the review
+    account: nothing is collected in the sandbox, which sends each message once,
+    and a lost one must not keep the next reviewer from buying.
     """
-    may_still_collect = user.apple_status in ("billing_retry", "billing_grace_period") or (
-        user.apple_status == "active" and user.apple_auto_renew
+    may_still_collect = environment_for(user) == settings.apple_environment and (
+        user.apple_status in ("billing_retry", "billing_grace_period")
+        or (user.apple_status == "active" and user.apple_auto_renew)
     )
     return has_access(user) or (may_still_collect and _runs_until(user, BILLING_RETRY_WINDOW))
 
@@ -175,12 +189,12 @@ def will_charge(user: User) -> bool:
 # --- Reading what Apple signed ---
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=4)
 def _verifier(
-    root: bytes, bundle_id: str, app_id: int, environment: str, *, online: bool
+    root: bytes, bundle_id: str, app_id: int, environment: AppleEnvironment, *, online: bool
 ) -> SignedDataVerifier:
-    # One object of each kind for the process: the online one asks Apple whether
-    # a certificate was revoked, and remembers the answer for 15 minutes.
+    # One object of each kind for the process: an online one asks Apple whether a
+    # certificate was revoked, and remembers the answer for 15 minutes.
     return SignedDataVerifier(
         [root],
         enable_online_checks=online,
@@ -191,9 +205,13 @@ def _verifier(
 
 
 def _verified[T](
-    decode: Callable[[SignedDataVerifier, str], T], signed: str, *, online: bool = False
+    decode: Callable[[SignedDataVerifier, str], T],
+    signed: str,
+    environment: AppleEnvironment,
+    *,
+    online: bool = False,
 ) -> T:
-    """What Apple signed, or an exception.
+    """What Apple signed in this environment, or an exception.
 
     Offline, the certificates are checked as of the day of the signature, so a
     purchase outlives the certificate that signed it. ``online`` checks them as of
@@ -203,9 +221,7 @@ def _verified[T](
     """
     if settings.apple_bundle_id is None or settings.apple_app_id is None:
         raise AppleUnavailable("Apple is not configured")
-    ours = (
-        APPLE_ROOT_CA, settings.apple_bundle_id, settings.apple_app_id, settings.apple_environment
-    )
+    ours = (APPLE_ROOT_CA, settings.apple_bundle_id, settings.apple_app_id, environment)
     try:
         payload = decode(_verifier(*ours, online=False), signed)
         return decode(_verifier(*ours, online=True), signed) if online else payload
@@ -224,6 +240,7 @@ def _utc(epoch_ms: int) -> datetime:
 
 
 def _state(
+    environment: AppleEnvironment,
     status: Status | None,
     signed_transaction: str | None,
     signed_renewal: str | None,
@@ -233,10 +250,10 @@ def _state(
     if status is None or signed_transaction is None:
         raise AppleUnavailable("Apple's answer has no status or transaction")
     transaction = _verified(
-        SignedDataVerifier.verify_and_decode_signed_transaction, signed_transaction
+        SignedDataVerifier.verify_and_decode_signed_transaction, signed_transaction, environment
     )
     renewal = (
-        _verified(SignedDataVerifier.verify_and_decode_renewal_info, signed_renewal)
+        _verified(SignedDataVerifier.verify_and_decode_renewal_info, signed_renewal, environment)
         if signed_renewal
         else None
     )
@@ -260,12 +277,13 @@ def _state(
         status=status,
         expires_at=_utc(expires_ms),
         auto_renew=renewal is not None and renewal.autoRenewStatus is AutoRenewStatus.ON,
+        environment=environment,
         signed_ms=signed_ms,
         charged_at=_utc(transaction.purchaseDate) if transaction.purchaseDate else None,
     )
 
 
-def _ask_apple(original_transaction_id: str) -> StatusResponse:
+def _ask_apple(original_transaction_id: str, environment: AppleEnvironment) -> StatusResponse:
     """Get All Subscription Statuses. Asked again once, and only when the line or
     Apple's server broke. Not after the 30 seconds the library gives it, nor after
     an answer that will be the same (401, 404) or asks us to slow down (429)."""
@@ -276,7 +294,7 @@ def _ask_apple(original_transaction_id: str) -> StatusResponse:
                 settings.apple_key_id or "",
                 settings.apple_issuer_id or "",
                 settings.apple_bundle_id or "",
-                Environment(settings.apple_environment),
+                Environment(environment),
             ).get_all_subscription_statuses(original_transaction_id)
         except (OSError, APIException) as exc:  # requests' errors are OSErrors
             if isinstance(exc, APIException):
@@ -294,31 +312,35 @@ def _ask_apple(original_transaction_id: str) -> StatusResponse:
     raise AssertionError("unreachable")
 
 
-def _current_state(original_transaction_id: str) -> AppleState:
+def _current_state(original_transaction_id: str, environment: AppleEnvironment) -> AppleState:
     # The answer is as of now. The transaction in it may have been signed long ago,
     # before a notification that is already here.
     # ponytail: our clock against Apple's. If ours runs ahead, a notification signed
     # within that difference is ignored, and the next one puts it right.
     asked_ms = int(time.time() * 1000)
-    for group in _ask_apple(original_transaction_id).data or []:
+    for group in _ask_apple(original_transaction_id, environment).data or []:
         for item in group.lastTransactions or []:
             if item.originalTransactionId == original_transaction_id:
                 return _state(
-                    item.status, item.signedTransactionInfo, item.signedRenewalInfo, asked_ms
+                    environment,
+                    item.status,
+                    item.signedTransactionInfo,
+                    item.signedRenewalInfo,
+                    asked_ms,
                 )
     raise AppleUnavailable("Apple does not list this subscription")
 
 
-def _read_purchase(signed_transaction: str) -> AppleState:
+def _read_purchase(signed_transaction: str, environment: AppleEnvironment) -> AppleState:
     transaction = _verified(
-        SignedDataVerifier.verify_and_decode_signed_transaction, signed_transaction
+        SignedDataVerifier.verify_and_decode_signed_transaction, signed_transaction, environment
     )
     if (
         transaction.type is not Type.AUTO_RENEWABLE_SUBSCRIPTION
         or transaction.originalTransactionId is None
     ):
         raise NotFromApple(f"not a subscription: {transaction.rawType}")
-    return _current_state(transaction.originalTransactionId)
+    return _current_state(transaction.originalTransactionId, environment)
 
 
 # Not asyncio.to_thread: its pool also checks passwords, so an Apple that hangs
@@ -326,34 +348,49 @@ def _read_purchase(signed_transaction: str) -> AppleState:
 _threads: Final = ThreadPoolExecutor(max_workers=2, thread_name_prefix="apple")
 
 
-async def _in_thread[T](read: Callable[[str], T], signed: str) -> T:
+async def _in_thread[T](read: Callable[..., T], *args: str) -> T:
     # In a copy of the context, as to_thread does: log lines keep the request id.
     context = contextvars.copy_context()
-    return await asyncio.get_running_loop().run_in_executor(_threads, context.run, read, signed)
+    return await asyncio.get_running_loop().run_in_executor(_threads, context.run, read, *args)
 
 
-async def read_purchase(signed_transaction: str) -> AppleState:
-    """The current state of the subscription behind a transaction the app sent.
+async def read_purchase(signed_transaction: str, environment: AppleEnvironment) -> AppleState:
+    """The current state of the subscription behind a transaction the app sent, if
+    it was bought in this environment (``environment_for`` the signed-in account).
 
     The transaction only proves which subscription it is. It was signed at some
     point in the past and says nothing about a later refund, so Apple is asked.
     """
-    return await _in_thread(_read_purchase, signed_transaction)
+    return await _in_thread(_read_purchase, signed_transaction, environment)
 
 
-def _read_notification(signed_payload: str) -> AppleState | None:
+def _notified(signed_payload: str, environment: AppleEnvironment) -> AppleState | None:
     payload = _verified(
-        SignedDataVerifier.verify_and_decode_notification, signed_payload, online=True
+        SignedDataVerifier.verify_and_decode_notification, signed_payload, environment, online=True
     )
     data = payload.data
     if data is None or data.rawStatus is None:
         return None  # a test, a summary, or nothing about a subscription
     state = _state(
-        data.status, data.signedTransactionInfo, data.signedRenewalInfo, payload.signedDate
+        environment,
+        data.status,
+        data.signedTransactionInfo,
+        data.signedRenewalInfo,
+        payload.signedDate,
     )
     if payload.notificationType in _ABOUT_ANY_PERIOD:
-        return _current_state(state.original_transaction_id)
+        return _current_state(state.original_transaction_id, environment)
     return state
+
+
+def _read_notification(signed_payload: str) -> AppleState | None:
+    try:
+        return _notified(signed_payload, settings.apple_environment)
+    except NotFromApple:
+        if settings.apple_review_user_id is None:
+            raise
+        # apply_state lets it through to the review account only.
+        return _notified(signed_payload, "Sandbox")
 
 
 async def read_notification(signed_payload: str) -> AppleState | None:
@@ -394,6 +431,9 @@ async def apply_state(
     so the buyer's token moves with it, and the buyer gets a new one. A subscription
     that ended and was bought again from another account goes to that one.
 
+    Only an account of the state's own environment can have it (``environment_for``),
+    whoever asks and whatever token it carries.
+
     An account with a running subscription keeps it when a second one turns up. One
     that only might still be collected gives way to one that gives access.
 
@@ -426,14 +466,22 @@ async def apply_state(
     linked = next(
         (u for u in rows if u.apple_original_transaction_id == state.original_transaction_id), None
     )
-    buyer = next((u for u in rows if u.apple_app_account_token == state.account_token), None)
-    asking = next((u for u in rows if u.id == for_user), None)
+    if linked is not None and linked.apple_environment != state.environment:
+        # Not known to happen. Better stuck than a paid one lost to a sandbox one.
+        raise AppleUnavailable("the other environment has a subscription of the same id")
+    may_have_it = [u for u in rows if environment_for(u) == state.environment]
+    buyer = next(
+        (u for u in may_have_it if u.apple_app_account_token == state.account_token), None
+    )
+    asking = next((u for u in may_have_it if u.id == for_user), None)
     if move and asking is not None:
         account: User | None = asking
     elif linked is not None and is_live(linked):
         account = linked
     else:
-        account = buyer or linked or asking
+        # Not `linked` itself: a former review account may still hold one.
+        before = next((u for u in may_have_it if u is linked), None)
+        account = buyer or before or asking
     if account is None:
         return None
 
@@ -470,15 +518,15 @@ async def apply_state(
 
     account.apple_original_transaction_id = state.original_transaction_id
     account.apple_product_id = state.product_id
-    account.apple_environment = settings.apple_environment
+    account.apple_environment = state.environment
     account.apple_status = state.status.name.lower()
     account.apple_expires_at = state.expires_at
     account.apple_auto_renew = state.auto_renew
     account.apple_signed_ms = state.signed_ms
     await session.flush()
     logger.info(
-        "apple_sync user_id=%s subscription=%s status=%s expires=%s renews=%s",
-        account.id, state.original_transaction_id, account.apple_status,
+        "apple_sync user_id=%s subscription=%s environment=%s status=%s expires=%s renews=%s",
+        account.id, state.original_transaction_id, state.environment, account.apple_status,
         state.expires_at.isoformat(), state.auto_renew,
     )
     return account
