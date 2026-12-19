@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Mealbot</title>
+  <!-- server.errorPath in capacitor.config.json: shown when the site cannot load, so
+       nothing here may come from the network. Colours copy public/brand/tokens.json. -->
+  <style>
+    :root { --bg: #EFECE8; --fg: #1C1B1B; --muted: #57534E; --primary: #2F7D3B; --on-primary: #FFFFFF; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #151413; --fg: #EFECE8; --muted: #ABA59D; --primary: #76C08A; --on-primary: #0E1A11; }
+    }
+    body {
+      margin: 0; min-height: 100vh; box-sizing: border-box; padding: 24px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+      background: var(--bg); color: var(--fg); text-align: center;
+      font: 400 17px/24px system-ui, sans-serif;
+    }
+    svg { width: 72px; height: 72px; margin-bottom: 12px; }
+    h1 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; }
+    p { margin: 0; max-width: 32ch; color: var(--muted); }
+    button {
+      margin-top: 16px; min-height: 48px; padding: 0 24px; border: 0; border-radius: 4px;
+      background: var(--primary); color: var(--on-primary); font: inherit; font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <svg viewBox="0 0 32 32" aria-hidden="true">
+    <rect width="32" height="32" rx="4.5" fill="#2F7D3B" />
+    <g transform="translate(0 1.5)">
+      <path d="M11.5 7.5v3M16 6.5v4M20.5 7.5v3" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" />
+      <path d="M7 14.5h18a9 9 0 0 1-18 0z" fill="#FFFFFF" />
+      <path d="M12 18l3 3 5-5" fill="none" stroke="#2F7D3B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+  </svg>
+  <h1 id="title">Mealbot could not load</h1>
+  <p id="text">Check your internet connection and try again.</p>
+  <button id="retry" type="button">Try again</button>
+  <script>
+    if (navigator.language.toLowerCase().startsWith("cs")) {
+      document.documentElement.lang = "cs";
+      document.getElementById("title").textContent = "Mealbot se nepodařilo načíst";
+      document.getElementById("text").textContent = "Zkontrolujte připojení k internetu a zkuste to znovu.";
+      document.getElementById("retry").textContent = "Zkusit znovu";
+    }
+    // Same address as server.url. Failing again brings this page back.
+    const retry = () => location.replace("https://trymealbot.com/app");
+    document.getElementById("retry").addEventListener("click", retry);
+    addEventListener("online", retry);
+  </script>
+</body>
+</html>
