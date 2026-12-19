@@ -7,8 +7,6 @@ name: iOS shell
 
 on:
   workflow_dispatch:
-  push:
-    branches: [feat/ios-shell-brand]
 
 permissions:
   contents: read
