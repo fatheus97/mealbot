@@ -387,6 +387,29 @@ class TestGetPlanDetail:
         assert resp.status_code == 200
         assert await detail() is False
 
+    async def test_says_when_the_plan_was_finished(
+        self, client: AsyncClient, auth_headers: dict[str, str]
+    ) -> None:
+        """The planner reads whether a plan is finished from the plan itself,
+        so it must say what the list says, through a finish and a reopen."""
+        body = await _create_plan(client, auth_headers)
+        url = f"/api/plan/{body['plan_id']}"
+        assert body["finished_at"] is None
+
+        async def told() -> tuple[str | None, str | None]:
+            detail = (await client.get(url, headers=auth_headers)).json()
+            (listed,) = (await client.get("/api/plan", headers=auth_headers)).json()
+            return detail["finished_at"], listed["finished_at"]
+
+        assert (await client.post(f"{url}/confirm", headers=auth_headers)).status_code == 200
+        assert await told() == (None, None)
+        finish = await client.post(f"{url}/finish", headers=auth_headers)
+        assert finish.status_code == 200
+        assert finish.json()["finished_at"] is not None
+        assert await told() == (finish.json()["finished_at"],) * 2
+        assert (await client.post(f"{url}/reopen", headers=auth_headers)).status_code == 200
+        assert await told() == (None, None)
+
     async def test_get_plan_not_found(
         self, client: AsyncClient, auth_headers: dict[str, str]
     ) -> None:

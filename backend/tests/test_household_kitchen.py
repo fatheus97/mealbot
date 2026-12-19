@@ -444,6 +444,13 @@ class TestDraftsArePerMember:
         # plan lets it go rather than offer their draft.
         assert [await opened(p) for p in (mine, theirs)] == [(200, False), (404, None)]
 
+        # And so does every other read of it, one added later included.
+        reads = [path for method, path in _BODIES if method == "GET" and "{plan_id}" in path]
+        assert len(reads) >= 5
+        answers = {path: (await client.get(path.format(plan_id=theirs.id))).status_code for path in reads}
+        assert answers == dict.fromkeys(reads, 404)
+        assert (await client.get(f"/api/plan/{mine.id}/nutrition")).status_code == 200
+
 
 def test_only_kitchen_of_makes_a_household_id() -> None:
     """A household id comes from the authenticated user, never from a request

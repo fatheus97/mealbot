@@ -1050,6 +1050,8 @@ class MealPlanResponse(BaseModel):
     # the row the same way. The planner starts from it: a plan opened from a
     # list is confirmed, a repeated copy is not until it is confirmed.
     confirmed: bool = False
+    # When the plan was finished (None = it was not), from the row as well.
+    finished_at: datetime | None = None
     days: list[SingleDayResponse]
     shopping_list: list[ShoppingListItem]
     # Fridge rows left out of THIS generation because their date had passed

@@ -12,7 +12,13 @@ export interface PlanSpot {
   meal: number;
 }
 
-export type OnOpenPlan = (plan: MealPlanResponse, summary: MealPlanSummary, at?: PlanSpot) => void;
+/** A plan the user opened (the lists, the calendar, Repeat), and the day they did. */
+export interface OpenedOn {
+  planId: number;
+  day: string;
+}
+
+export type OnOpenPlan = (plan: MealPlanResponse, at?: PlanSpot) => void;
 
 // The last open started from ANY list (the desktop shows the sidebar and the
 // plan list side by side). Only that one may land: an older fetch that
@@ -55,7 +61,7 @@ export function useOpenPlan(onOpenPlan: OnOpenPlan) {
     setOpening({ id: summary.id, token });
     try {
       const plan = await fetchPlan(summary.id);
-      if (token === latest) onOpenPlan(plan, summary, at);
+      if (token === latest) onOpenPlan(plan, at);
     } catch (err) {
       console.error("Failed to load plan:", err);
       setFailed(token);
