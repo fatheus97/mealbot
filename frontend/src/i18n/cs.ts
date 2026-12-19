@@ -1290,7 +1290,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nav.calendar": "Kalendář",
   "nav.cookbook": "Kuchařka",
   "nav.account": "Účet a nastavení",
-  "nav.todayEmpty": "Na dnešek nemáte nic naplánováno.",
+  "nav.todayEmpty": "Žádný jídelníček není otevřený. Otevřete některý ze svých plánů, nebo vytvořte nový.",
   "today.planFrom": "Jídelníček od {date}",
   "today.dayOf": "{n}. den z {total}",
   "today.prevDay": "Předchozí den",

@@ -1,10 +1,9 @@
 import { keepPreviousData, skipToken, useInfiniteQuery, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastDateAnswer, PlanScheduleResponse, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
-import { acceptAdminFeedback, answerRestockPrompt, authFetch, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlan, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, PaywallError, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
+import { acceptAdminFeedback, answerRestockPrompt, authFetch, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, PaywallError, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
 import { extractErrorDetail } from '../utils/httpError';
 import { getI18n } from '../i18n';
-import { addDaysISO } from '../utils/planDates';
 
 // --- Queries (Data Fetching) ---
 
@@ -419,32 +418,6 @@ export function usePlanList(userId: number | null) {
     enabled: userId !== null,
     ...SHARED,
   });
-}
-
-/**
- * The plan Today is about: the newest confirmed, unfinished one whose days
- * cover `today`, fetched whole. Asks only while `wanted`. `looking` until it is
- * known whether there is one, so Today does not first say there is none.
- */
-export function useRunningPlan(userId: number | null, today: string, wanted: boolean) {
-  const { data: plans, isPending, failureCount } = usePlanList(wanted ? userId : null);
-  const id = wanted
-    ? plans?.find((p) =>
-        p.status !== 'draft' && p.status !== 'finished' && p.start_date !== null &&
-        p.start_date <= today && today <= addDaysISO(p.start_date, p.days - 1),
-      )?.id
-    : undefined;
-  const { data, isPending: loading, failureCount: failures } = useQuery({
-    queryKey: ['runningPlan', id],
-    queryFn: id === undefined ? skipToken : () => fetchPlan(id),
-    // The planner keeps its own copy from here on; a later look reads it anew.
-    staleTime: 0,
-    gcTime: 0,
-  });
-  return {
-    plan: (id !== undefined && data) || null,
-    looking: wanted && (id === undefined ? isPending && failureCount === 0 : loading && failures === 0),
-  };
 }
 
 // Scheduled plans overlapping [from, to] (YYYY-MM-DD), for the calendar grid.

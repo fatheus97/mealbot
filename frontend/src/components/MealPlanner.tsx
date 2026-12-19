@@ -7,7 +7,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile, useIsWide } from "../hooks/useIsMobile";
 import { useUseUpChips } from "../hooks/useUseUpChips";
 import { useTodayISO } from "../hooks/useTodayISO";
-import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUserProfile, usePlanNutrition, useRunningPlan, useDraftShopping, FINISH_PLAN_KEY } from "../hooks/useServerState";
+import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUserProfile, usePlanNutrition, useDraftShopping, FINISH_PLAN_KEY } from "../hooks/useServerState";
 import { MealCard } from "./MealCard";
 import { PlanDay } from "./PlanDay";
 import { PlanDraft } from "./PlanDraft";
@@ -102,7 +102,7 @@ interface MealPlannerProps {
 }
 
 export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPlan, onDraftShopping, spot = null, show = "all", empty, panel = null }: MealPlannerProps) {
-  const { userId, healthConsent, onboardingCompleted } = useAuth();
+  const { userId, healthConsent } = useAuth();
   // Shared households: who this plan is for (EaterPicker).
   const eaterChoice = useEaterChoice();
   const { t, tn, locale } = useI18n();
@@ -160,19 +160,6 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   const [pickedStartDate, setStartDate] = useState<string | null>(null);
   const startDate = pickedStartDate ?? (isConfirmed ? null : currentPlan?.start_date) ?? today;
   const [isFinished, setIsFinished] = useState(initialSummary?.finished_at != null);
-  // Today is the running plan's day (docs/visual-remake-inventory.md), but a
-  // reload drops the plan held here, and a tab on New leaves an opened one.
-  // With none held, Today takes it up the way Confirm on New leaves one here,
-  // not through the parent: that would remount this and drop the form, or a
-  // Cook Now recipe, on New. Never while a plan is being made.
-  const { plan: running, looking } = useRunningPlan(
-    userId, today, show === "plan" && !currentPlan && !generatePlanMutation.isPending,
-  );
-  if (running) {
-    setCurrentPlan(running);
-    setIsConfirmed(true);
-    setIsFinished(false);
-  }
   // /app/recipe is a meal of the open plan (PlanDay) or of the draft
   // (PlanDraft). With no plan to show (a reload drops the open plan) a phone
   // would get a screen with no bars and no way back, so it is Today.
@@ -956,9 +943,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
 
   return (
     <section style={{ marginBottom: "2rem" }}>
-      {/* Room held while it looks, so the footer does not jump. Not for a new
-          account: it has no plans, and its Welcome need not wait for that. */}
-      {nothingToShow && (looking && onboardingCompleted ? <div style={{ minHeight: "100vh" }} /> : empty)}
+      {nothingToShow && empty}
       <AllergenEditWarning
         warnings={allergenWarnings}
         unchecked={editUnchecked}

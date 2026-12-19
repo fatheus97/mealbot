@@ -1383,7 +1383,7 @@ export const en = {
   "nav.calendar": "Calendar",
   "nav.cookbook": "Cookbook",
   "nav.account": "Account and settings",
-  "nav.todayEmpty": "Nothing is planned for today.",
+  "nav.todayEmpty": "No plan is open. Open one of your plans, or make a new one.",
   "today.planFrom": "Plan from {date}",
   "today.dayOf": "Day {n} of {total}",
   "today.prevDay": "Previous day",
