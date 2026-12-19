@@ -201,8 +201,11 @@ their own transactions with their own certificates, and Apple's library checks t
 - Access: active and grace period yes. Billing retry, expired and refunded no. Cancelled means
   access to the end of the paid period. A subscription set to renew keeps its access one day past
   its end, because the notification about the renewal can be late.
+- Without access, a subscription that Apple may still collect for (a failed payment, or a renewal
+  we have heard nothing about) still blocks a second one, for up to 60 days.
 - An account with a live Apple subscription cannot open Stripe Checkout (409), and an account with
-  access gets no purchase token for the app.
+  access gets no purchase token for the app. A Stripe payment page opened earlier that day is closed
+  when the app posts its purchase.
 - Nothing we do cancels at Apple. Deleting or deactivating an account, or giving it free access,
   goes ahead, and the delete dialog, the admin dialogs and the audit log say that Apple keeps
   charging until the customer cancels there.
@@ -214,8 +217,17 @@ the purchase comes back with it. E-mail addresses are never compared.
 
 When the same Apple subscription turns up on another Mealbot account, it stays where it is and the
 app gets a 409. If the person confirms that the other account loses access, the app posts it again
-with `move: true` and the subscription goes to the signed-in account. Renewals then follow it there.
-After a subscription has ended, a new purchase belongs to the account that made it.
+with `move: true` and the subscription goes to the signed-in account. The token Apple knows it by
+goes along, so renewals, a failed payment and a new start on Apple's own page stay there too. The
+other account gets a new token. After a subscription has ended, a new purchase belongs to the
+account that made it.
+
+An account with a running Apple subscription does not take a second one from another Apple ID. The
+answer is a 409 with its own text, also with `move: true`. One whose payment failed gives way to one
+that runs.
+
+Known limit: the monthly AI budget belongs to an account, so a subscription moved around has one on
+each account. Nothing stops that, it only shows in the log (`apple_moved`).
 
 ### "I paid and have no access": what the backend log says
 
@@ -227,15 +239,18 @@ After a subscription has ended, a new purchase belongs to the account that made 
 | `apple_transaction_of_other_account` | the subscription is on another Mealbot account; Restore in the app moves it |
 | `apple_sync_no_account` | Apple charges somebody who has no account here, usually after a deletion |
 | `apple_two_subscriptions`, `billing_stripe_and_apple` | one person pays twice and has to cancel one of them |
+| `apple_open_checkouts_not_closed` | Stripe did not close a payment page after a purchase in the app, so that person could still pay there |
 | `apple_sync_inactive_user_renewing` | Apple still charges a deactivated account |
 
 ### What the app has to do (step 2)
 
-1. Offer a purchase only when `apple_purchase_token` is not null, and pass it as `appAccountToken`.
+1. Read the profile just before selling, because the token can change. Offer a purchase only when
+   `apple_purchase_token` is not null, and pass it as `appAccountToken`.
    `is_subscribed` in the same answer says whether the account has access, from Stripe or Apple.
 2. Post the transaction after a purchase, and the current entitlements at every launch, without
    `move`.
-3. Send `move: true` only after the person tapped Restore and confirmed the question above.
+3. Send `move: true` only after the person tapped Restore and confirmed the question above. If the
+   answer is a 409 again, show its text and stop.
 4. Finish the StoreKit transaction only after a 204. After a 502 leave it unfinished: StoreKit
    gives it to the app again at the next launch.
 5. Link to Apple's subscription page wherever the app talks about cancelling.
@@ -257,6 +272,10 @@ After a subscription has ended, a new purchase belongs to the account that made 
 8. App Store Server Notifications, version 2. Production URL:
    `https://trymealbot.com/api/billing/apple/notifications`. Leave the sandbox URL empty, or point
    it at a test server with `APPLE_ENVIRONMENT=Sandbox`. Then use "Request a Test Notification".
+9. One check only Apple's sandbox can give, on that test server: buy, cancel, then restore on a
+   second account with `move: true`. It has to answer 204. Read the subscription twice through the
+   API and note whether `signedDate` changes. The code works either way, the documentation does not
+   say.
 
 ### Open before submission: App Review buys in the sandbox
 
