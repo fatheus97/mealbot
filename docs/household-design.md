@@ -219,7 +219,8 @@ can still overwrite the partner's edit.
   quick edits on one phone never 409 each other. A PUT from another component does not carry them,
   so it keeps its old token and the server refuses it rather than letting it overwrite.
 - Shared queries (fridge, staples, plan list, calendar, cookbook) get `refetchOnWindowFocus: true`
-  and `staleTime: 30s`.
+  and `staleTime: 30s`. The shopping list also reads itself again every 15 s while it is on screen:
+  two people tick it off in one shop, each with it open all along.
 - Benign writers stay unlocked: reschedule, cookbook remove, star, record waste.
 
 ### Diets, allergies and consent

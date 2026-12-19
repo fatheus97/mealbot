@@ -290,8 +290,8 @@ function sharedServer(
   return { saved, puts, net, days };
 }
 
-function showShared() {
-  const user = userEvent.setup();
+function showShared(advanceTimers?: (ms: number) => void) {
+  const user = userEvent.setup(advanceTimers && { advanceTimers });
   return { ...renderWithProviders(<SharedShoppingList />), user };
 }
 
@@ -393,6 +393,44 @@ describe('SharedShoppingList', () => {
     open();
     await waitFor(() => expect(puts).toHaveLength(2));
     expect(puts.map((p) => p[0].name)).toEqual(['chicken', 'rice']);
+  });
+
+  describe('in a partner\'s hand too, with this one left open', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+    it("shows the partner's tick and a new line by itself", async () => {
+      const { saved } = sharedServer();
+      showShared();
+      const rice = await screen.findByRole('checkbox', { name: 'rice 100 g' });
+      saved.ticked = ['rice'];
+      saved.items = [...saved.items, { name: 'oats', quantity_grams: 80 }];
+      await wait(20_000);
+      expect(rice).toBeChecked();
+      expect(screen.getByText('1 of 4 in the basket')).toBeInTheDocument();
+    });
+
+    it('never reads the list between a tick and its save, which would clear the box', async () => {
+      const { net, days } = sharedServer();
+      const { user } = showShared((ms) => vi.advanceTimersByTime(ms));
+      const rice = await screen.findByRole('checkbox', { name: 'rice 100 g' });
+      let land = () => {};
+      net.gate = new Promise((resolve) => { land = resolve; });
+      await user.click(rice);
+      const asked = days.length;
+      await wait(40_000);
+      expect(days).toHaveLength(asked);
+      expect(rice).toBeChecked();
+      land();
+      await wait(40_000);
+      expect(days.length).toBeGreaterThan(asked + 1);
+      expect(rice).toBeChecked();
+    });
   });
 
   it('offers Bought everything only while a line is open', async () => {
