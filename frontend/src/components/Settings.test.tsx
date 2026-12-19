@@ -604,6 +604,7 @@ describe('Settings: subscription section', () => {
   });
 
   it('starts a monthly Checkout without a subscription, as the banner does', async () => {
+    stubAuthFetch({ user: { trial_available: false } });
     const user = userEvent.setup();
     renderSettings();
 

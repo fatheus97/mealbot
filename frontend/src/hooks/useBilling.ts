@@ -3,6 +3,11 @@ import { createCheckoutSession, createPortalSession } from "../api";
 import { getI18n } from "../i18n";
 import type { BillingPlan } from "../types";
 
+/** Opens the paywall dialog (PaywallModal listens), as a 402 does in authFetch. */
+const openPaywall = () => {
+  window.dispatchEvent(new Event("mealbot:paywall"));
+};
+
 /**
  * Billing actions: start a Stripe Checkout or open the Customer Portal. Both
  * redirect the whole tab to Stripe on success (so `pending` is intentionally NOT
@@ -43,5 +48,5 @@ export function useBilling() {
   // still be showing the next time the modal reopens — reset() on open avoids it.
   const reset = useCallback(() => setError(null), []);
 
-  return { startCheckout, openPortal, checkoutPending, portalPending, error, reset };
+  return { startCheckout, openPortal, openPaywall, checkoutPending, portalPending, error, reset };
 }

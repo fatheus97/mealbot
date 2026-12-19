@@ -1461,6 +1461,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "⚠️ Platba neproběhla. Aktualizujte prosím kartu, ať o přístup nepřijdete.",
   "billing.banner.subscribe":
     "Chcete-li dál generovat jídelníčky a recepty, aktivujte si předplatné.",
+  "billing.banner.tryFree": "Prvních 10 dní máte zdarma a zrušit to můžete kdykoli.",
   "billing.banner.trialRefused":
     "Tato karta už byla použita pro zkušební období zdarma, proto nové nezačalo a nic jsme vám neúčtovali. Předplatné si můžete aktivovat hned, jen bez zkušebního období.",
   "billing.banner.compedBilled":

@@ -1570,6 +1570,8 @@ export const en = {
   "billing.banner.canceledEnds": "🚫 Subscription canceled — ends {date}.",
   "billing.banner.pastDue": "⚠️ Payment failed — update your card to keep access.",
   "billing.banner.subscribe": "Subscribe to keep generating meal plans & recipes.",
+  // Nobody who never had the trial is "keeping" anything yet.
+  "billing.banner.tryFree": "Your first 10 days are free, and you can cancel any time.",
   // The server cancelled this trial, uncharged: the card had one on another account.
   "billing.banner.trialRefused":
     "This card has already been used for a free trial, so no new trial started and nothing was charged. You can subscribe now, without a trial.",
