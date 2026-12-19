@@ -231,8 +231,10 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // mid-edit or mid-cook.
   const [chosen, setChosen] = useState(initialPlan != null);
   const [seenAsk, setSeenAsk] = useState(asked);
+  const [dayTurn, setDayTurn] = useState(0);
   if (asked !== seenAsk) {
     setSeenAsk(asked);
+    if (asked?.again && !held && currentPlan && covers(currentPlan, today)) setDayTurn(dayTurn + 1);
     // A tap made while a meal is under way only shows the meal: it must not
     // take the plan away later, on Save.
     setChosen(asked?.planId != null || (chosen && held));
@@ -1087,7 +1089,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
             <PlanDay
               // Another plan opened here starts on its own today, not on the
               // day the last one was showing (which it may not even have).
-              key={currentPlan.plan_id}
+              // So does this one when Today is tapped with it open.
+              key={`${currentPlan.plan_id}:${dayTurn}`}
               titleRef={dayTitleRef}
               plan={currentPlan}
               isFinished={isFinished}

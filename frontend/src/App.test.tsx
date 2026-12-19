@@ -91,7 +91,7 @@ vi.mock("./components/MealPlanner", async () => {
       initialPlan: { plan_id: number } | null;
       onShownPlan: (planId: number | null) => void;
       spot?: { planId: number; day: number; meal: number } | null;
-      asked: { planId: number | null };
+      asked: { planId: number | null; again?: boolean };
       panel?: HTMLElement | null;
       empty?: ReactNode;
       onDraftShopping?: (lines: number | null) => void;
@@ -662,6 +662,12 @@ describe("MainLayout screens", () => {
     act(() => navigate("plans"));
     fireEvent.click(screen.getByText("OPEN_PLAN_7"));
     expect(screen.getByText("SPOT:none")).toBeInTheDocument();
+    // A tap on Today with Today open turns to the day, not back to the chip's meal.
+    act(() => navigate("calendar"));
+    fireEvent.click(screen.getByText("CALENDAR_CHIP_9"));
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    expect(screen.getByText("SPOT:none")).toBeInTheDocument();
   });
 
   it("tells the planner which plan the user opened, also one it already shows", () => {
@@ -687,7 +693,8 @@ describe("MainLayout screens", () => {
     act(() => navigate("plans"));
     fireEvent.click(todayButton());
     expect(window.location.pathname).toBe("/app");
-    expect(mockAsks).toEqual([{ planId: null }, { planId: 7 }, { planId: null }, { planId: null }]);
+    // With Today open the tap also turns its day back, coming from elsewhere it does not.
+    expect(mockAsks).toEqual([{ planId: null }, { planId: 7 }, { planId: null, again: true }, { planId: null, again: false }]);
     // The other ways between screens ask nothing: Back keeps the plan opened.
     act(() => navigate("plans"));
     act(() => navigate("today"));

@@ -17,6 +17,8 @@ export interface PlanSpot {
  *  object each time, so asking for the same again counts too. */
 export interface TodayAsk {
   planId: number | null;
+  /** The tap was made with Today open: its day view starts over, on today. */
+  again?: boolean;
 }
 
 export type OnOpenPlan = (plan: MealPlanResponse, at?: PlanSpot) => void;

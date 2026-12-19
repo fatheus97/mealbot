@@ -2332,7 +2332,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     return {
       turnTo: (view: 'all' | 'plan') => rerender(screenWith({ show: view })),
       // What App hands over: a plan opened again, or (null) a tap on Today.
-      ask: (planId: number | null) => rerender(screenWith({ asked: { planId } })),
+      ask: (planId: number | null, again = false) => rerender(screenWith({ asked: { planId, again } })),
     };
   };
 
@@ -2825,6 +2825,35 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
       expect(screen.getByRole('button', { name: 'Cancel the timer for Soup' })).toBeInTheDocument();
       ask(null);
       expect(await screen.findByText('Curry')).toBeVisible();
+    });
+
+    it('a tap on Today with it open turns back to the day, except during a meal', async () => {
+      const yesterday = addDaysISO(today, -1);
+      const two = plan({ start_date: yesterday, days: [{ meals: [{ ...stew, name: 'Goulash' }] }, { meals: [stew] }] });
+      serve([two], [summary({ start_date: yesterday, days: 2 })]);
+      const { ask } = show({ initialPlan: two, asked: { planId: ID } });
+      expect(await screen.findByText('Stew')).toBeVisible();
+      await userEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+      ask(null); // from another screen: the day the user was reading stays
+      await settle();
+      expect(screen.getByText('Goulash')).toBeVisible();
+      await userEvent.click(screen.getByRole('button', { name: /^edit$/i }));
+      ask(null, true);
+      await settle();
+      await userEvent.click(screen.getByRole('button', { name: /^cancel$/i }));
+      expect(screen.getByText('Goulash')).toBeVisible();
+      ask(null, true);
+      expect(await screen.findByText('Stew')).toBeVisible();
+    });
+
+    it('a plan that does not cover today keeps its day on such a tap', async () => {
+      const two = plan({ start_date: inAWeek, days: [{ meals: [{ ...stew, name: 'Goulash' }] }, { meals: [stew] }] });
+      serve([two], [summary({ start_date: inAWeek, days: 2 })]);
+      const { ask } = show({ initialPlan: two, asked: { planId: ID } });
+      await userEvent.click(await screen.findByRole('button', { name: 'Next day' }));
+      ask(null, true);
+      await settle();
+      expect(screen.getByText('Stew')).toBeVisible();
     });
 
     it('a plan confirmed for next week stays until a tap on Today', async () => {
