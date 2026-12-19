@@ -32,6 +32,19 @@ export interface BillingFields {
  *  the retries of a failed card. */
 const BILLING_STATUSES = new Set(["trialing", "active", "past_due"]);
 
+/** A subscription of theirs still exists at Stripe, whether or not it gives
+ *  access: deleting the account cancels it. Free access and admins are entitled
+ *  without one. */
+export function hasLiveSubscription(
+  f: Pick<BillingFields, "hasStripeCustomer" | "trialRefused" | "subscriptionStatus">,
+): boolean {
+  return (
+    f.hasStripeCustomer &&
+    !f.trialRefused &&
+    (BILLING_STATUSES.has(f.subscriptionStatus) || f.subscriptionStatus === "unpaid")
+  );
+}
+
 /** Why an account gets no subscription action (subscriptionView returned
  *  null). The Settings section and its summary row both read this, so the
  *  two cannot disagree on which sentence an account sees. A comped account

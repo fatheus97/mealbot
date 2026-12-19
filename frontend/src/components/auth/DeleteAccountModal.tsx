@@ -8,6 +8,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useHousehold } from "../../hooks/useServerState";
 import { deleteAccount } from "../../api";
 import { useI18n } from "../../i18n";
+import { hasLiveSubscription } from "../billing/subscriptionView";
 
 /**
  * "Delete my account" modal.
@@ -30,7 +31,8 @@ import { useI18n } from "../../i18n";
  * Delete is ui.danger, the accent outline every destructive action uses.
  */
 export function DeleteAccountModal({ onClose }: { onClose: () => void }) {
-  const { userId, isSubscribed, isDemo, householdsEnabled } = useAuth();
+  const auth = useAuth();
+  const { userId, isDemo, householdsEnabled } = auth;
   // Only someone sharing a kitchen leaves anything behind in it. Until the
   // household has loaded, the dialog does not know which sentence is true, so
   // deleting waits. If it cannot load, the household sentence stands: saying
@@ -88,7 +90,7 @@ export function DeleteAccountModal({ onClose }: { onClose: () => void }) {
           <p className={styles.text}>{t("auth.deleteAccount.body")}</p>
           <ul className={styles.list}>
             <li>{t(shared ? "auth.deleteAccount.pointHousehold" : "auth.deleteAccount.pointData")}</li>
-            {isSubscribed && <li>{t("auth.deleteAccount.pointSubscription")}</li>}
+            {hasLiveSubscription(auth) && <li>{t("auth.deleteAccount.pointSubscription")}</li>}
             <li>{t("auth.deleteAccount.pointInvoices")}</li>
             <li>{t("auth.deleteAccount.pointBackups")}</li>
           </ul>
