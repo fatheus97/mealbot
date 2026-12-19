@@ -202,7 +202,12 @@ The lock serializes transactions, but the fridge and staples are whole-list PUTs
 can still overwrite the partner's edit.
 
 - `replace_fridge_items` and `replace_staples` bump `household.fridge_version` / `staples_version`.
-- The token is household-scoped, `<household_id>:<version>`, sent as `X-Fridge-Version` /
+- A plan has a version of its own: `content_version`, a digest of `response_json`, on every answer
+  with a plan and on a meal edit's. Regenerate and Confirm act on the whole plan and send the one on
+  screen: another one is 409 `plan_changed_meanwhile`, before the model is asked or food is taken.
+  A meal edit sends the meal it was made from (`seen`) and is 409 `plan_meal_changed_meanwhile` only
+  if that meal changed, so two people can edit two meals at once. The date is not part of it.
+- The shelf token is household-scoped, `<household_id>:<version>`, sent as `X-Fridge-Version` /
   `X-Staples-Version` on GET **and** on PUT and merge responses. A PUT with a token for another
   household, or a stale one, gets 409 `fridge_changed` / `staples_changed` and writes nothing. A PUT
   without a token is accepted, so an old bundle keeps working.

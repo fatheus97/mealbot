@@ -982,6 +982,11 @@ class MealEditResponse(PlannedMeal):
     # deleted account), so an empty allergen_warnings would read as "checked,
     # all clear" (check-in Q12). Always False in a household of one.
     health_data_removed: bool = False
+    # The plan's content_version after this edit, and the one it replaced. The
+    # second tells the client whether its own copy was the one edited: if not,
+    # it lacks another change too, and must not take the new version for its own.
+    content_version: str
+    previous_content_version: str
 
 
 class MealEditRequest(BaseModel):
@@ -997,6 +1002,12 @@ class MealEditRequest(BaseModel):
     ingredients: list[IngredientAmount] = Field(..., max_length=40)
     steps: list[str] = Field(..., max_length=50)
     total_time_minutes: int | None = Field(default=None, ge=1, le=600)
+    # The meal as the editor was opened on it. The edit replaces that meal
+    # whole, so it is refused when the meal is no longer this one; a change to
+    # another meal of the plan does not stop it.
+    # Optional for tabs still running the bundle before 2026-12-19, which send
+    # none. DELETE the default after 2027-01-31.
+    seen: PlannedMeal | None = None
 
     @field_validator("steps")
     @classmethod
@@ -1052,6 +1063,10 @@ class MealPlanResponse(BaseModel):
     confirmed: bool = False
     # When the plan was finished (None = it was not), from the row as well.
     finished_at: datetime | None = None
+    # Which version of the meals this is (api/plan.py content_version), so a
+    # write can say which one the person saw. Stamped the same way; the stored
+    # copy says null.
+    content_version: str | None = None
     days: list[SingleDayResponse]
     shopping_list: list[ShoppingListItem]
     # Fridge rows left out of THIS generation because their date had passed
@@ -1217,6 +1232,10 @@ class ConfirmPlanRequest(BaseModel):
     null CLEARS the schedule — same field name, opposite meaning. To unschedule,
     use PATCH /plan/{id}, not confirm."""
     start_date: date | None = None
+    # The version of the meals on the screen Confirm was pressed on.
+    # Optional for tabs still running the bundle before 2026-12-19, which send
+    # none. DELETE the default after 2027-01-31 (the body is then required).
+    content_version: str | None = Field(default=None, max_length=64)
 
     @field_validator("start_date")
     @classmethod
@@ -1336,6 +1355,10 @@ class RegeneratePlanRequest(BaseModel):
         default_factory=list,
         description="Meals that should NOT be regenerated.",
     )
+    # The version of the meals on the screen Regenerate was pressed on.
+    # Optional for tabs still running the bundle before 2026-12-19, which send
+    # none. DELETE the default after 2027-01-31.
+    content_version: str | None = Field(default=None, max_length=64)
 
 
 class ScannedReceiptItem(BaseModel):

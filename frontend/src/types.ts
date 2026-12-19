@@ -196,6 +196,9 @@ export interface MealPlanResponse {
   confirmed: boolean;
   // When it was finished (null = it was not).
   finished_at?: string | null;
+  // Which version of the meals this is. Regenerate and Confirm send it back:
+  // the server refuses them once the meals are no longer the ones on screen.
+  content_version?: string | null;
   days: SingleDayPlan[];
   shopping_list: IngredientAmount[];
   // Fridge rows left out of THIS generation because their date had passed.
@@ -210,6 +213,7 @@ export interface FrozenMeal {
 
 export interface RegeneratePlanRequest {
   frozen_meals: FrozenMeal[];
+  content_version?: string | null;
 }
 
 // Body for PATCH /api/plan/{id}/days/{day}/meals/{meal}. meal_type is not
@@ -219,6 +223,8 @@ export interface MealEditRequest {
   ingredients: IngredientAmount[];
   steps: string[];
   total_time_minutes?: number | null;
+  // The meal the edit was made from: the server refuses to replace another.
+  seen?: PlannedMeal;
 }
 
 export interface MealHistoryItem {
@@ -1125,6 +1131,9 @@ export interface MealEditResponse extends PlannedMeal {
   /** The edit could not be checked at all: in a shared household, the plan's
    *  diets and allergies are gone (a withdrawal, a deleted account). */
   health_data_removed?: boolean;
+  /** The plan's content_version after the edit, and the one it replaced. */
+  content_version?: string;
+  previous_content_version?: string;
 }
 
 // --- Households (docs/household-design.md, "Join and leave") ---

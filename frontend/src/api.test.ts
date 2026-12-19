@@ -18,8 +18,10 @@ import {
   PaywallError,
   revokeInvite,
   scanReceipt,
+  updateMeal,
   updateUserProfile,
 } from './api';
+import { ConflictError } from './utils/httpError';
 import { DEFAULT_LOCALE, useLocaleStore } from './store/useLocaleStore';
 
 // Mirror api.ts's resolution so this test passes whether VITE_API_BASE is
@@ -673,6 +675,19 @@ describe('mergeFridgeItems', () => {
     await expect(mergeFridgeItems([], [], MERGE_COPY)).rejects.toThrow('Scan went wrong. (500)');
     mockFetch(429, { error: 'Rate limit exceeded' });
     await expect(mergeFridgeItems([], [], MERGE_COPY)).rejects.toThrow(/^Slow down, please\.$/);
+  });
+});
+
+describe('updateMeal', () => {
+  const save = () => updateMeal(1, 0, 0, { name: 'Stew', ingredients: [], steps: [] });
+
+  it('tells a meal that changed meanwhile (409) from any other refusal', async () => {
+    mockFetch(409, { detail: 'This meal changed.' });
+    await expect(save()).rejects.toThrow(new ConflictError('This meal changed.'));
+    mockFetch(409, { detail: 'This meal changed.' });
+    await expect(save()).rejects.toBeInstanceOf(ConflictError);
+    mockFetch(422, { detail: 'steps[0] exceeds 1000 characters' });
+    await expect(save()).rejects.not.toBeInstanceOf(ConflictError);
   });
 });
 

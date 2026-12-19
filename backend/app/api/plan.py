@@ -1,3 +1,4 @@
+import hashlib
 import json
 import logging
 import unicodedata
@@ -147,6 +148,15 @@ MeasurementSystem = Literal["none", "metric", "imperial"]
 Variability = Literal["traditional", "experimental"]
 
 
+def content_version(response_json: str) -> str:
+    """Names one version of a plan's meals. Another member, or another device of
+    the same one, changes the plan between two reads; a write that acts on the
+    meals sends this back, and is refused when they are no longer the ones it
+    saw. A digest of the stored text: no column to keep in step, and the date or
+    the confirm, which change no meal, leave it alone."""
+    return hashlib.sha256(response_json.encode()).hexdigest()[:16]
+
+
 def _with_row(response: MealPlanResponse, plan: MealPlan) -> MealPlanResponse:
     """The plan as the API answers it: what its row holds, over the inert copy
     in response_json. Every endpoint that answers a plan goes through here: the
@@ -156,6 +166,7 @@ def _with_row(response: MealPlanResponse, plan: MealPlan) -> MealPlanResponse:
     response.start_date = plan.start_date
     response.confirmed = plan.confirmed_at is not None
     response.finished_at = plan.finished_at
+    response.content_version = content_version(plan.response_json)
     return response
 
 
@@ -870,6 +881,11 @@ async def regenerate_plan(
 
     if hasattr(plan, "confirmed_at") and plan.confirmed_at:
         raise LocalizedHTTPException(409, "plan_regenerate_confirmed")
+    # Here, before the model is asked or an all-locked plan is handed back as
+    # agreed. No lock: it can't be held until the answer, and what lands after
+    # this read is caught by the comparison under the lock at the end.
+    if body.content_version not in (None, content_version(response_json_read)):
+        raise LocalizedHTTPException(409, "plan_changed_meanwhile")
 
     # 2) Deserialize stored request (its health data from planhealth) & response
     assert plan.id is not None  # loaded by load_plan
@@ -1138,7 +1154,7 @@ async def regenerate_plan(
     if current[0] is not None:
         raise LocalizedHTTPException(409, "plan_regenerate_confirmed")
     if current[1] != response_json_read:
-        raise LocalizedHTTPException(409, "plan_regenerate_stale")
+        raise LocalizedHTTPException(409, "plan_changed_meanwhile")
     # The draft may have been moved in the calendar while the meals were made:
     # the old date in this answer would go back with the next Confirm.
     await session.refresh(plan, ["start_date"])
@@ -1205,6 +1221,13 @@ async def confirm_plan(
 
     # Load plan & ownership check
     plan = await load_plan(session, kitchen, plan_id)
+
+    # Before the guard below: when someone else changed the plan and confirmed
+    # it, a 200 here would let this screen call its own old copy confirmed.
+    if payload is not None and payload.content_version not in (
+        None, content_version(plan.response_json)
+    ):
+        raise LocalizedHTTPException(409, "plan_changed_meanwhile")
 
     # Idempotence guard (do not subtract twice)
     if hasattr(plan, "confirmed_at") and plan.confirmed_at:
@@ -1707,6 +1730,10 @@ async def edit_meal(
         generated_by=existing.generated_by,
         grams_basis=existing.grams_basis,
     )
+    # Stored already as updated_meal: this very edit, sent again because its
+    # answer got lost on the way.
+    if body.seen is not None and existing not in (body.seen, updated_meal):
+        raise LocalizedHTTPException(409, "plan_meal_changed_meanwhile")
     day_meals[meal_index] = updated_meal
 
     # Fan a rename out to this meal's leftovers: their display text and the
@@ -1743,6 +1770,7 @@ async def edit_meal(
                 day_index, meal_index, len(dependents),
             )
 
+    previous_version = content_version(plan.response_json)
     plan.response_json = plan_obj.model_dump_json()
     session.add(plan)
 
@@ -1848,6 +1876,8 @@ async def edit_meal(
         **updated_meal.model_dump(),
         allergen_warnings=_screen_edited_meal(updated_meal, plan, stored_request),
         health_data_removed=unchecked,
+        content_version=content_version(plan.response_json),
+        previous_content_version=previous_version,
     )
 
     # A favourite's vector was built from the old name and content, so RAG

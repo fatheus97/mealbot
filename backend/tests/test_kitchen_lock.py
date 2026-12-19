@@ -12,6 +12,7 @@ import asyncio
 import contextlib
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from datetime import UTC, datetime
+from typing import Any, cast
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -28,9 +29,9 @@ from app.core.email_normalize import normalize_email
 from app.core.legal import HEALTH_CONSENT_VERSION
 from app.core.security import get_password_hash
 from app.db import get_session
-from app.models.db_models import MealEntry, User
+from app.models.db_models import MealEntry, MealPlan, User
 from app.models.plan_models import StockItemDTO
-from app.services import fridge_service, plan_service
+from app.services import fridge_service, health_consent, plan_service
 from app.services.kitchen import Kitchen
 from tests.conftest import TEST_PASSWORD
 from tests.test_plan_catalog import _fake_day
@@ -519,6 +520,167 @@ class TestRegenerateRechecksUnderTheLock:
         assert r.status_code == 409, r.text
         names = await self._names(c, plan_id)
         assert names and all(n.startswith("Inner ") for n in names)
+
+
+class TestAWriteSaysWhichPlanItSaw:
+    """Two screens hold one draft: two members, or two devices of one account.
+    Regenerate and Confirm act on the whole plan, so from a screen that is behind
+    they are refused; before, they overwrote or confirmed a change nobody there
+    had seen. A meal edit writes one meal, so only a change to that meal stops it."""
+
+    EDIT = {"name": "Changed elsewhere", "ingredients": [], "steps": ["Eat"]}
+
+    @staticmethod
+    async def _draft(c: AsyncClient) -> dict[str, Any]:
+        await _stock(c, 1000)
+        with patch(
+            "app.services.plan_service.generate_single_day",
+            new_callable=AsyncMock,
+            return_value=_fake_day(3),
+        ):
+            r = await c.post("/api/plan?days=1", json={"meals_per_day": 3, "people_count": 2})
+        assert r.status_code == 200, r.text
+        return cast(dict[str, Any], r.json())
+
+    @staticmethod
+    async def _plan(c: AsyncClient, plan_id: int) -> dict[str, Any]:
+        r = await c.get(f"/api/plan/{plan_id}")
+        assert r.status_code == 200, r.text
+        return cast(dict[str, Any], r.json())
+
+    async def _edit(self, c: AsyncClient, plan_id: int, meal: int, **body: object) -> Response:
+        return await c.patch(f"/api/plan/{plan_id}/days/0/meals/{meal}", json={**self.EDIT, **body})
+
+    async def test_every_answer_with_a_plan_says_its_version(
+        self, kitchen: tuple[AsyncClient, Rendezvous]
+    ) -> None:
+        c, _ = kitchen
+        made = await self._draft(c)
+        pid = made["plan_id"]
+        first = made["content_version"]
+        assert first and (await self._plan(c, pid))["content_version"] == first
+
+        edited = (await self._edit(c, pid, 0)).json()
+        second = (await self._plan(c, pid))["content_version"]
+        # Both, so the client can tell whether its own copy was the one edited.
+        assert (edited["previous_content_version"], edited["content_version"]) == (first, second)
+        assert second != first
+
+        with patch("app.api.plan.generate_partial_day", new_callable=AsyncMock, return_value=_fake_day(3)):
+            r = await c.post(f"/api/plan/{pid}/regenerate", json={"frozen_meals": []})
+        third = r.json()["content_version"]
+        assert third == (await self._plan(c, pid))["content_version"] != second
+        everything = [{"day_index": 0, "meal_index": m} for m in range(3)]
+        r = await c.post(f"/api/plan/{pid}/regenerate", json={"frozen_meals": everything})
+        assert r.json()["content_version"] == third
+
+        # Not the date or the confirm: those change no meal.
+        assert (await c.patch(f"/api/plan/{pid}", json={"start_date": None})).status_code == 200
+        assert (await c.post(f"/api/plan/{pid}/confirm")).status_code == 200
+        assert (await self._plan(c, pid))["content_version"] == third
+
+        copy = (await c.post(f"/api/plan/{pid}/repeat", json={"start_date": None})).json()
+        assert copy["content_version"] == (await self._plan(c, copy["plan_id"]))["content_version"]
+
+    async def test_regenerate_from_a_screen_that_is_behind_asks_no_model(
+        self, kitchen: tuple[AsyncClient, Rendezvous]
+    ) -> None:
+        c, _ = kitchen
+        seen = await self._draft(c)
+        pid = seen["plan_id"]
+        assert (await self._edit(c, pid, 0)).status_code == 200
+
+        with patch(
+            "app.api.plan.generate_partial_day", new_callable=AsyncMock, return_value=_fake_day(3)
+        ) as model:
+            # With every meal locked too: that answer would pass for an agreement.
+            for locked in ([], [{"day_index": 0, "meal_index": m} for m in range(3)]):
+                r = await c.post(
+                    f"/api/plan/{pid}/regenerate",
+                    json={"frozen_meals": locked, "content_version": seen["content_version"]},
+                )
+                assert r.status_code == 409, r.text
+            model.assert_not_awaited()
+            now = await self._plan(c, pid)
+            assert now["days"][0]["meals"][0]["name"] == "Changed elsewhere"
+            # Having seen it, the same press goes through.
+            r = await c.post(
+                f"/api/plan/{pid}/regenerate",
+                json={"frozen_meals": [], "content_version": now["content_version"]},
+            )
+        assert r.status_code == 200, r.text
+
+    async def test_confirm_from_a_screen_that_is_behind_takes_no_food(
+        self, kitchen: tuple[AsyncClient, Rendezvous]
+    ) -> None:
+        c, _ = kitchen
+        seen = await self._draft(c)
+        pid = seen["plan_id"]
+        assert (await self._edit(c, pid, 0)).status_code == 200
+        before = await _grams(c, "chicken breast")
+
+        stale = {"content_version": seen["content_version"], "start_date": "2027-03-01"}
+        r = await c.post(f"/api/plan/{pid}/confirm", json=stale)
+
+        assert r.status_code == 409, r.text
+        now = await self._plan(c, pid)
+        assert (now["confirmed"], now["start_date"]) == (False, seen["start_date"])
+        assert await _grams(c, "chicken breast") == before
+        # Confirmed by the one who did see it, it is still news to the other.
+        fresh = {"content_version": now["content_version"]}
+        assert (await c.post(f"/api/plan/{pid}/confirm", json=fresh)).status_code == 200
+        assert (await c.post(f"/api/plan/{pid}/confirm", json=stale)).status_code == 409
+        # A second tap of the same one is not.
+        assert (await c.post(f"/api/plan/{pid}/confirm", json=fresh)).status_code == 200
+        assert await _grams(c, "chicken breast") == before - 400
+
+    async def test_confirm_waiting_behind_an_edit_sees_it(
+        self, kitchen: tuple[AsyncClient, Rendezvous], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The edit holds the kitchen; Confirm arrives before it commits. Compared
+        before the lock, the two versions would still be the same."""
+        c, _ = kitchen
+        seen = await self._draft(c)
+        pid = seen["plan_id"]
+        confirms: list[asyncio.Task[Response]] = []
+        read = health_consent.stored_request_json
+
+        async def while_confirm_waits(session: AsyncSession, plan: MealPlan) -> str:
+            confirms.append(asyncio.create_task(c.post(
+                f"/api/plan/{pid}/confirm", json={"content_version": seen["content_version"]}
+            )))
+            await asyncio.sleep(WAIT)
+            return await read(session, plan)
+
+        monkeypatch.setattr("app.api.plan.stored_request_json", while_confirm_waits)
+        assert (await self._edit(c, pid, 0)).status_code == 200
+
+        assert (await confirms[0]).status_code == 409
+        assert (await self._plan(c, pid))["confirmed"] is False
+
+    @pytest.mark.parametrize("confirmed", [False, True], ids=["draft", "confirmed"])
+    async def test_an_edit_is_refused_only_when_that_meal_changed(
+        self, kitchen: tuple[AsyncClient, Rendezvous], confirmed: bool
+    ) -> None:
+        c, _ = kitchen
+        seen = await self._draft(c)
+        pid = seen["plan_id"]
+        if confirmed:
+            assert (await c.post(f"/api/plan/{pid}/confirm")).status_code == 200
+        breakfast, lunch = seen["days"][0]["meals"][:2]
+        assert (await self._edit(c, pid, 0)).status_code == 200
+
+        # Another meal of the same plan: nothing of the other change is lost.
+        assert (await self._edit(c, pid, 1, name="Mine", seen=lunch)).status_code == 200
+        # The answer got lost and it is sent again: it is saved already.
+        assert (await self._edit(c, pid, 1, name="Mine", seen=lunch)).status_code == 200
+        # The meal that did change.
+        r = await self._edit(c, pid, 0, name="Mine", seen=breakfast)
+        assert r.status_code == 409, r.text
+        now = (await self._plan(c, pid))["days"][0]["meals"]
+        assert [m["name"] for m in now] == ["Changed elsewhere", "Mine", "Test Meal 3"]
+        # Told of it, the person saves over it.
+        assert (await self._edit(c, pid, 0, name="Mine", seen=now[0])).status_code == 200
 
 
 class TestFavoriteEmbedsOutsideTheLock:
