@@ -368,7 +368,11 @@ async def test_an_old_transaction_does_not_bring_back_a_refunded_subscription(
     [
         ("api", "en", 2),
         ("api hangs", "en", 1),  # not tried again: that would hang twice as long
-        ("unknown subscription", "cs", 2),
+        ("503", "cs", 2),
+        # Asking again at once would change nothing, or make it worse.
+        ("429", "en", 1),
+        ("401", "en", 1),
+        ("unknown subscription", "cs", 1),
         ("key", "cs", 0),
     ],
 )
@@ -388,6 +392,8 @@ async def test_a_purchase_that_cannot_be_checked_now_can_be_posted_again(
             apple.api_error = requests.ConnectionError
         elif broken == "api hangs":
             apple.api_error = requests.ReadTimeout
+        elif broken.isdigit():
+            apple.api_status = int(broken)
         elif broken == "unknown subscription":
             apple.subscriptions.clear()
         else:
@@ -397,7 +403,7 @@ async def test_a_purchase_that_cannot_be_checked_now_can_be_posted_again(
     assert ("nothing is lost" if lang == "en" else "o nic nepřijdete") in resp.json()["detail"]
     assert apple.api_calls == api_calls
 
-    apple.api_error = None
+    apple.api_error = apple.api_status = None
     apple.subscription()
     assert (await _post(client, signed)).status_code == 204
     assert stripe_service.is_entitled(test_user)
@@ -429,6 +435,14 @@ async def test_a_notification_that_cannot_be_checked_is_not_acknowledged(
 ) -> None:
     data = apple.subscription(token=test_user.apple_app_account_token)
     apple.revocation_check_down = True
+    assert (await _notify(client, apple.notification(data))).status_code == 503
+
+
+async def test_a_token_that_is_none_of_ours_is_not_a_crash(
+    client: AsyncClient, test_user: User, apple: FakeApple
+) -> None:
+    unreadable = sign(apple.transaction(appAccountToken="nonsense"))
+    data = apple.subscription() | {"signedTransactionInfo": unreadable}
     assert (await _notify(client, apple.notification(data))).status_code == 503
 
 

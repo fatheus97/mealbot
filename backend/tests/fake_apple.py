@@ -121,6 +121,7 @@ class FakeApple:
 
     subscriptions: dict[str, Payload] = field(default_factory=dict)
     api_error: type[requests.RequestException] | None = None
+    api_status: int | None = None
     revocation_check_down: bool = False
     revocation_checks: int = 0
     api_calls: int = 0
@@ -198,6 +199,9 @@ class FakeApple:
             raise self.api_error("down")
         known = self.subscriptions.get(url.rsplit("/", 1)[1])
         response = requests.Response()
+        if self.api_status is not None:
+            response.status_code = self.api_status
+            return response
         response.status_code = 200 if known else 404
         response.headers["content-type"] = "application/json"
         response._content = json.dumps(

@@ -249,9 +249,13 @@ def _state(
         # Somebody paid for it, so this is our settings, not their purchase.
         logger.error("apple_unknown_product product=%s", transaction.productId)
         raise AppleUnavailable(f"product {transaction.productId} is not in the settings")
+    try:
+        token = UUID(transaction.appAccountToken) if transaction.appAccountToken else None
+    except ValueError as exc:
+        raise AppleUnavailable("the account token is not a UUID") from exc
     return AppleState(
         original_transaction_id=transaction.originalTransactionId,
-        account_token=UUID(transaction.appAccountToken) if transaction.appAccountToken else None,
+        account_token=token,
         product_id=transaction.productId,
         status=status,
         expires_at=_utc(expires_ms),
@@ -262,8 +266,9 @@ def _state(
 
 
 def _ask_apple(original_transaction_id: str) -> StatusResponse:
-    """Get All Subscription Statuses. The library gives each try 30 seconds, so one
-    that ran out of them is not repeated."""
+    """Get All Subscription Statuses. Asked again once, and only when the line or
+    Apple's server broke. Not after the 30 seconds the library gives it, nor after
+    an answer that will be the same (401, 404) or asks us to slow down (429)."""
     for last_try in (False, True):
         try:
             return AppStoreServerAPIClient(
@@ -274,9 +279,16 @@ def _ask_apple(original_transaction_id: str) -> StatusResponse:
                 Environment(settings.apple_environment),
             ).get_all_subscription_statuses(original_transaction_id)
         except (OSError, APIException) as exc:  # requests' errors are OSErrors
-            if last_try or isinstance(exc, requests.Timeout):
-                code = getattr(exc, "raw_api_error", None)
-                raise AppleUnavailable(f"App Store Server API failed, code {code}") from exc
+            if isinstance(exc, APIException):
+                broke = exc.http_status_code >= 500
+                why = f"HTTP {exc.http_status_code}, code {exc.raw_api_error}"
+            else:
+                broke = isinstance(exc, requests.ConnectionError) and not isinstance(
+                    exc, requests.Timeout
+                )
+                why = type(exc).__name__
+            if last_try or not broke:
+                raise AppleUnavailable(f"App Store Server API failed, {why}") from exc
         except Exception as exc:
             raise AppleUnavailable("App Store Server API: unusable key or answer") from exc
     raise AssertionError("unreachable")
