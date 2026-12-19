@@ -83,7 +83,7 @@ describe("generateRecipe error surfacing", () => {
       json: () => Promise.resolve({ detail: [{ msg: "invalid" }] }),
     });
     await expect(generateRecipe(recipeReq)).rejects.toThrow(
-      "Recipe generation failed. Please try again. (422)",
+      "Failed to generate recipe. (422)",
     );
   });
 });
@@ -126,7 +126,7 @@ describe("structured error details (the usage-cap 429)", () => {
       json: () => Promise.resolve({ detail: { code: "something_new" } }),
     });
     await expect(generateRecipe(recipeReq)).rejects.toThrow(
-      "Recipe generation failed. Please try again. (429)",
+      "Failed to generate recipe. (429)",
     );
   });
 
@@ -137,7 +137,7 @@ describe("structured error details (the usage-cap 429)", () => {
       json: () => Promise.resolve({ detail: { user_detail: { nested: "no" } } }),
     });
     await expect(generateRecipe(recipeReq)).rejects.toThrow(
-      "Recipe generation failed. Please try again. (429)",
+      "Failed to generate recipe. (429)",
     );
   });
 });

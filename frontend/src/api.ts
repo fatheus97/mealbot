@@ -56,6 +56,7 @@ import type {
 } from "./types";
 import { extractErrorDetail } from "./utils/httpError";
 import { DEFAULT_LOCALE, useLocaleStore } from "./store/useLocaleStore";
+import { getI18n } from "./i18n";
 import { todayISO } from "./utils/planDates";
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? "/api";
@@ -66,7 +67,7 @@ const API_BASE = import.meta.env.VITE_API_BASE ?? "/api";
 // paywall modal itself is opened globally via the `mealbot:paywall` event that
 // authFetch dispatches, so callers don't have to wire it up.
 export class PaywallError extends Error {
-  constructor(message = "A subscription is required to use this feature.") {
+  constructor(message = getI18n().t("error.subscriptionRequired")) {
     super(message);
     this.name = "PaywallError";
   }
@@ -151,12 +152,22 @@ export async function authFetch(
     if (csrf) headers["X-CSRF-Token"] = csrf;
   }
 
-  const response = await fetch(`${API_BASE}${endpoint}`, {
-    ...options,
-    method,
-    credentials: "include",
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${endpoint}`, {
+      ...options,
+      method,
+      credentials: "include",
+      headers,
+    });
+  } catch (err) {
+    // No Response at all (offline, the phone put the page to sleep mid-request).
+    // The browser words it in English ("Failed to fetch", "Load failed"), and
+    // most screens show the message they get. Still a TypeError: the fridge and
+    // the staples tell a dropped connection apart by it. An abort stays as is.
+    if (!(err instanceof TypeError)) throw err;
+    throw new TypeError(getI18n().t("error.connection"), { cause: err });
+  }
 
   // Auth endpoints handle their own 401 semantics — recursing into refresh
   // here would either loop (refresh → 401 → refresh) or paper over a real
@@ -231,7 +242,7 @@ export async function createCheckoutSession(plan: BillingPlan = "monthly"): Prom
     body: JSON.stringify({ plan }),
   });
   if (!res.ok) {
-    throw new Error(await extractErrorDetail(res, "Could not start checkout"));
+    throw new Error(await extractErrorDetail(res, getI18n().t("error.checkout")));
   }
   const data = (await res.json()) as { url: string };
   return data.url;
@@ -252,7 +263,7 @@ export async function confirmCheckout(sessionId: string): Promise<void> {
 export async function createPortalSession(): Promise<string> {
   const res = await authFetch("/billing/portal", { method: "POST" });
   if (!res.ok) {
-    throw new Error(await extractErrorDetail(res, "Could not open the billing portal"));
+    throw new Error(await extractErrorDetail(res, getI18n().t("error.billingPortal")));
   }
   const data = (await res.json()) as { url: string };
   return data.url;
@@ -269,16 +280,11 @@ export async function requestPasswordReset(email: string): Promise<void> {
     method: "POST",
     body: JSON.stringify({ email }),
   });
-  if (res.status === 429) {
-    throw new Error("Too many attempts. Please wait a minute and try again.");
-  }
-  if (!res.ok) {
-    // 422 = malformed email (Pydantic EmailStr). Anything else is unexpected.
-    if (res.status === 422) {
-      throw new Error("Please enter a valid email address.");
-    }
-    throw new Error(`Could not send the reset email (${res.status}).`);
-  }
+  const { t } = getI18n();
+  if (res.status === 429) throw new Error(t("auth.changePassword.rateLimited"));
+  // 422 = malformed email (Pydantic EmailStr). Anything else is unexpected.
+  if (res.status === 422) throw new Error(t("auth.changeEmail.invalidEmail"));
+  if (!res.ok) throw new Error(`${t("auth.forgot.failed")} (${res.status})`);
 }
 
 export async function resetPassword(token: string, newPassword: string): Promise<void> {
@@ -287,24 +293,11 @@ export async function resetPassword(token: string, newPassword: string): Promise
     body: JSON.stringify({ token, new_password: newPassword }),
   });
   if (res.ok) return;
-  // 400 carries a friendly `detail` string (invalid / expired / used link);
-  // 422 is a Pydantic list detail (weak password) — surface a clear message.
-  let detail: string | null = null;
-  try {
-    const parsed = await res.json();
-    if (typeof parsed?.detail === "string") detail = parsed.detail;
-  } catch {
-    // non-JSON body — fall through to a status-based message
-  }
-  if (res.status === 429) {
-    throw new Error("Too many attempts. Please wait a minute and try again.");
-  }
-  if (res.status === 422) {
-    throw new Error(
-      detail ?? "Password must be at least 8 characters with an upper- and lower-case letter and a digit.",
-    );
-  }
-  throw new Error(detail ?? `Could not reset your password (${res.status}).`);
+  const { t } = getI18n();
+  if (res.status === 429) throw new Error(t("auth.changePassword.rateLimited"));
+  // 400 carries a friendly `detail` string (invalid / expired / used link). A
+  // 422 is a weak password, which the dialog's own rules stop before this.
+  throw new Error(await extractErrorDetail(res, t("auth.reset.failed")));
 }
 
 export async function fetchUserProfile(): Promise<UserProfile> {
@@ -426,7 +419,7 @@ export async function generateRecipe(
   if (!res.ok) {
     // Surface the backend `detail` — including the fail-closed allergen message
     // (422) — rather than dumping the raw JSON body into the alert.
-    throw new Error(await extractErrorDetail(res, "Recipe generation failed. Please try again."));
+    throw new Error(await extractErrorDetail(res, getI18n().t("cookNow.generateFailed")));
   }
   return res.json();
 }

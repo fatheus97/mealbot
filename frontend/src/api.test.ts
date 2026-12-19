@@ -12,6 +12,10 @@ import {
   fetchRestockStatus,
   redeemInvite,
   resendVerificationEmail,
+  requestPasswordReset,
+  resetPassword,
+  generateRecipe,
+  PaywallError,
   revokeInvite,
   scanReceipt,
   updateUserProfile,
@@ -693,5 +697,65 @@ describe('the restock prompt calls', () => {
     await expect(fetchRestockStatus()).rejects.toThrow('Restock status failed: 500');
     mockFetch(429);
     await expect(answerRestockPrompt()).rejects.toThrow('Restock answer failed: 429');
+  });
+});
+
+describe('the sentences this module words itself follow the app language', () => {
+  // What a newcomer meets: the paywall, a dropped connection, a reset that is
+  // refused. The server's own sentences arrive translated; these did not.
+  const RECIPE = {
+    meal_type: 'main_course', diet_type: null, people_count: 2, taste_preferences: [],
+    avoid_ingredients: [], ingredients_to_use: [], stock_only: false, note: null,
+  } as const;
+  const recipe = () => generateRecipe({ ...RECIPE, taste_preferences: [], avoid_ingredients: [], ingredients_to_use: [] });
+  const htmlBody = (status: number) =>
+    (globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: false, status, json: () => Promise.reject(new SyntaxError('<html>')),
+    });
+
+  beforeEach(() => useLocaleStore.setState({ locale: 'cs', explicit: true }));
+
+  it('the paywall refusal', async () => {
+    mockFetch(402, {});
+    await expect(recipe()).rejects.toThrow('K této funkci potřebujete předplatné.');
+    expect(new PaywallError().message).toBe('K této funkci potřebujete předplatné.');
+  });
+
+  it('a gateway error with no body to read', async () => {
+    htmlBody(504);
+    await expect(recipe()).rejects.toThrow('Recept se nepodařilo vytvořit. (504)');
+  });
+
+  it('a dropped connection, still a TypeError for the screens that tell it apart', async () => {
+    failFetch();
+    const err = await recipe().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(TypeError);
+    expect((err as Error).message).toBe(
+      'Nepodařilo se spojit s Mealbotem. Zkontrolujte připojení a zkuste to znovu.',
+    );
+  });
+
+  it('an abort stays an abort', async () => {
+    const abort = new DOMException('gone', 'AbortError');
+    (globalThis.fetch as ReturnType<typeof vi.fn>).mockRejectedValueOnce(abort);
+    await expect(authFetch('/fridge')).rejects.toBe(abort);
+  });
+
+  it('a forgotten password: too many tries, a bad address, a server error', async () => {
+    mockFetch(429, {});
+    await expect(requestPasswordReset('a@b.cz')).rejects.toThrow('Příliš mnoho pokusů');
+    mockFetch(422, { detail: [] });
+    await expect(requestPasswordReset('a@')).rejects.toThrow('Zadejte prosím platnou e-mailovou adresu.');
+    mockFetch(500, {});
+    await expect(requestPasswordReset('a@b.cz')).rejects.toThrow('E-mail se nepodařilo odeslat. (500)');
+  });
+
+  it('a new password that is refused, with the server sentence kept', async () => {
+    mockFetch(429, {});
+    await expect(resetPassword('t', 'x')).rejects.toThrow('Příliš mnoho pokusů');
+    mockFetch(422, { detail: [{ msg: 'Value error, English' }] });
+    await expect(resetPassword('t', 'x')).rejects.toThrow('Heslo se nepodařilo změnit. (422)');
+    mockFetch(400, { detail: 'Odkaz vypršel.' });
+    await expect(resetPassword('t', 'x')).rejects.toThrow('Odkaz vypršel.');
   });
 });
