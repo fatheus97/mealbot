@@ -25,7 +25,7 @@ interface ReceiptScannerProps {
   /** The parent holds Confirm, Empty and the pickers (Start fresh, while Finish it runs). */
   disabled?: boolean;
   /** After a merge added the rows (the Scan screen goes back to the fridge). */
-  onAdded?: () => void;
+  onAdded?: (added: StockItem[]) => void;
   /** False while the host hides the scanner without unmounting it (the scan
    * screen keeps a review of paid scans). Hidden, it lets go of the camera. */
   active?: boolean;
@@ -469,7 +469,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
           },
         });
         setNotice(t("receipt.added"));
-        onAdded?.();
+        onAdded?.(itemsToMerge);
       }
       clearList();
     } catch (err) {

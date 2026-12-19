@@ -515,6 +515,34 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Added to the fridge.');
   });
 
+  it('unticks a line bought short, whose rest is still to buy, and no other', async () => {
+    const { saved, puts } = sharedServer([
+      { name: 'chicken', quantity_grams: 350 },
+      { name: 'rice', quantity_grams: 100 },
+      { name: 'leek', quantity_grams: 50 },
+    ]);
+    // As the server: 200 g of the 350 g came, so 150 g stay, under the tick;
+    // the rice is off the list; the leek was never added.
+    vi.mocked(mergeFridgeItems).mockImplementation(async () => {
+      saved.items = [{ name: 'chicken', quantity_grams: 150 }, { name: 'leek', quantity_grams: 50 }];
+      return [];
+    });
+    const { user } = showShared();
+    await screen.findByText('0 of 3 in the basket');
+    await user.click(screen.getByRole('button', { name: 'Bought everything' }));
+    await user.click(within(await screen.findByRole('group', { name: 'Add them to the fridge too?' })).getByRole('button', { name: 'Yes' }));
+    const chicken = screen.getByRole('textbox', { name: 'Item 1 quantity' });
+    await user.clear(chicken);
+    await user.type(chicken, '200');
+    await user.click(screen.getByRole('button', { name: 'Remove item 3' }));
+    await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
+
+    expect(await screen.findByRole('checkbox', { name: 'chicken 150g' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'leek 50g' })).toBeChecked();
+    expect(puts).toHaveLength(2);
+    expect(puts[1].map((l) => [l.name, l.ticked])).toEqual([['chicken', false]]);
+  });
+
   it('drops the Undo of Bought everything once the food is in the fridge, so it cannot untick it later', async () => {
     const { saved, puts } = sharedServer([
       { name: 'chicken', quantity_grams: 350 },

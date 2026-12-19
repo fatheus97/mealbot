@@ -200,7 +200,7 @@ export function DraftShoppingList({ planId, startDate }: {
 
 // The amount is the one on screen: the server keeps the tick only while the
 // line needs no more than that.
-const lines = (items: IngredientAmount[], ticked: boolean): ShoppingLine[] =>
+const lines = (items: Pick<IngredientAmount, "name" | "quantity_grams">[], ticked: boolean): ShoppingLine[] =>
   items.map((item) => ({ name: item.name, quantity_grams: item.quantity_grams, ticked }));
 
 // A bought line as a fridge row to review, at the amount the list showed: in
@@ -284,6 +284,18 @@ export function SharedShoppingList() {
   const hint = t("shopping.sharedHint");
   const addedNote = added && <p role="status" className={styles.muted}>{t("shopping.toFridgeAdded")}</p>;
 
+  // mutateAsync, not mutate's callbacks: those fire for the last call only,
+  // and a box ticked while "Bought everything" saves would swallow its answer.
+  const save = async (changed: ShoppingLine[], kind: "one" | "all"): Promise<SharedTickResult | null> => {
+    setFailed(null);
+    try {
+      return await tick.mutateAsync(changed);
+    } catch {
+      setFailed(kind);
+      return null;
+    }
+  };
+
   // Before the list's own states: a reload that empties the list (a partner
   // stocked the fridge) must not throw away amounts being typed here.
   if (review) {
@@ -303,11 +315,18 @@ export function SharedShoppingList() {
           }}
           // The merge reloads the list: what reached the fridge leaves it, and
           // its tick with it. Undo goes too, since unticking food already in
-          // the fridge would only put it back on the list.
-          onAdded={() => {
+          // the fridge would only put it back on the list. A line bought short
+          // stays with the rest, which nobody has bought, so it is unticked; a
+          // row removed or renamed here says nothing about its line.
+          onAdded={(rows) => {
             setReview(null);
             setBought(null);
             setAdded(true);
+            const short = review.filter((line) => {
+              const got = rows.filter((row) => row.name === line.name);
+              return got.length > 0 && got.reduce((sum, row) => sum + row.quantity_grams, 0) < line.quantity_grams;
+            });
+            if (short.length > 0) void save(lines(short, false), "all");
           }}
         />
       </ListScreen>
@@ -330,18 +349,6 @@ export function SharedShoppingList() {
       </ListScreen>
     );
   }
-
-  // mutateAsync, not mutate's callbacks: those fire for the last call only,
-  // and a box ticked while "Bought everything" saves would swallow its answer.
-  const save = async (changed: ShoppingLine[], kind: "one" | "all"): Promise<SharedTickResult | null> => {
-    setFailed(null);
-    try {
-      return await tick.mutateAsync(changed);
-    } catch {
-      setFailed(kind);
-      return null;
-    }
-  };
 
   // One request ticks every line not ticked yet. It adds nothing to the
   // fridge; it asks whether to.
