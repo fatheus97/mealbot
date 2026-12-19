@@ -1,6 +1,5 @@
-/* The answer to a confirmation link: a toast floated over the top of the
-   screen, on the good or the accent banner skin (ui.bannerGood,
-   ui.bannerWarn). Colours only through the brand tokens:
+/* A toast floated over the top of the screen, on the good or the accent
+   banner skin (ui.bannerGood, ui.bannerWarn). Colours only through the brand tokens:
    src/test/cssModules.test.ts fails anything else. */
 
 /* Floated, so it can't shift the page (the CLS rule in

@@ -696,6 +696,14 @@ describe('Settings: feedback section', () => {
     await user.click(screen.getByRole('button', { name: /send feedback/i }));
     expect(await screen.findByRole('dialog', { name: 'Send feedback' })).toBeInTheDocument();
   });
+
+  it.each([[false, 1], [true, 0]])('offers the reward only where there is an invoice to take it off (free access: %s)', async (comped, times) => {
+    stubAuthFetch({ canSendFeedback: true, user: { is_comped: comped } });
+    renderSettings();
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Feedback' }));
+    expect(screen.getByRole('button', { name: /send feedback/i })).toBeVisible();
+    expect(screen.queryAllByText(/Earn €1 off/)).toHaveLength(times);
+  });
 });
 
 describe('Settings: logout', () => {

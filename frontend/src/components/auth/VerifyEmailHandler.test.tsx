@@ -12,7 +12,7 @@ import { cs } from "../../i18n/cs";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import ui from "../../theme/ui.module.css";
-import styles from "./VerifyEmailHandler.module.css";
+import styles from "./Toast.module.css";
 
 function mockAuth(over: Partial<AuthState> = {}) {
   vi.spyOn(AuthCtx, "useAuth").mockReturnValue({
@@ -194,7 +194,7 @@ describe("VerifyEmailHandler", () => {
     expect(toast).toHaveClass(styles.toast);
     // jsdom applies no stylesheet, so read the rule that floats it.
     const css = readFileSync(
-      resolve(process.cwd(), "src/components/auth/VerifyEmailHandler.module.css"),
+      resolve(process.cwd(), "src/components/auth/Toast.module.css"),
       "utf8",
     );
     expect(css).toMatch(/\.toast\s*\{[^}]*position:\s*fixed;/);
@@ -311,7 +311,7 @@ describe("VerifyEmailHandler in Czech", () => {
 
     renderWithProviders(<VerifyEmailHandler />);
     await screen.findByRole("status");
-    expect(screen.getByRole("button", { name: cs["verifyToast.dismiss"] }))
+    expect(screen.getByRole("button", { name: cs["toast.dismiss"] }))
       .toBeInTheDocument();
   });
 });

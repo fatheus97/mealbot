@@ -173,6 +173,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "auth.deleteAccount.currentPassword": "Současné heslo",
   "auth.deleteAccount.submit": "Smazat můj účet",
   "auth.deleteAccount.deleting": "Mažeme…",
+  "auth.deleteAccount.done": "Váš účet je smazaný.",
   "auth.deleteAccount.cancel": "Zrušit",
   "auth.deleteAccount.failed": "Účet se nepodařilo smazat",
   "auth.deleteAccount.rateLimited":
@@ -238,7 +239,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "verifyToast.invalidLoggedOut":
     "Tento potvrzovací odkaz je neplatný nebo mu vypršela platnost. Přihlaste " +
     "se a nechte si poslat nový přes „Poslat odkaz znovu“.",
-  "verifyToast.dismiss": "Zavřít",
+  "toast.dismiss": "Zavřít",
 
   // ─── Settings modal ───────────────────────────────────────────────────────
   "settings.loading": "Načítání...",
@@ -310,6 +311,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.subscription.invoices": "Zobrazit moje faktury",
   "settings.subscription.portalNote":
     "Předplatné, faktury a\u00a0platební kartu spravujete na zabezpečené stránce Stripe.",
+  "settings.summary.feedbackNoReward": "Nahlaste chybu nebo navrhněte vylepšení",
   "settings.summary.feedback": "Sleva 1 € za přijaté hlášení, až 3 € měsíčně",
   "staples.remove": "Odebrat {name}",
   "staples.loadFailed": "Zásoby spíže se nepodařilo načíst: {message}",

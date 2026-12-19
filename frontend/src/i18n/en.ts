@@ -205,6 +205,7 @@ export const en = {
   "auth.deleteAccount.currentPassword": "Current password",
   "auth.deleteAccount.submit": "Delete my account",
   "auth.deleteAccount.deleting": "Deleting…",
+  "auth.deleteAccount.done": "Your account has been deleted.",
   "auth.deleteAccount.cancel": "Cancel",
   "auth.deleteAccount.failed": "Could not delete your account",
   "auth.deleteAccount.rateLimited":
@@ -286,7 +287,7 @@ export const en = {
   "verifyToast.invalidLoggedOut":
     "That confirmation link is invalid or has expired. Sign in and use " +
     "“Resend link” to get a new one.",
-  "verifyToast.dismiss": "Dismiss",
+  "toast.dismiss": "Dismiss",
 
   // ─── Settings modal ───────────────────────────────────────────────────────
   "settings.loading": "Loading...",
@@ -324,6 +325,7 @@ export const en = {
   "settings.summary.healthNone": "No consent given",
   "settings.summary.healthRenew": "Consent needs renewing",
   "settings.summary.data": "Download your data, delete your account",
+  "settings.summary.feedbackNoReward": "Report a bug or suggest an improvement",
   "settings.summary.feedback": "€1 off for each accepted report, up to €3 a month",
   "settings.summary.account": "{email}, password",
   // Preferences in one line: "Germany, recipes in English, metric units".

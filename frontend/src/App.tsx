@@ -22,6 +22,7 @@ import { ResetPasswordModal } from "./components/ResetPasswordModal";
 import { EmailVerificationBanner } from "./components/auth/EmailVerificationBanner";
 import { TermsUpdateBanner } from "./components/auth/TermsUpdateBanner";
 import { VerifyEmailHandler } from "./components/auth/VerifyEmailHandler";
+import { AccountDeletedToast } from "./components/auth/AccountDeletedToast";
 import { InviteRegisterModal } from "./components/InviteRegisterModal";
 import { PlanCalendar } from "./components/PlanCalendar";
 import { Settings } from "./components/Settings";
@@ -385,6 +386,7 @@ export default function App() {
             remount finds nothing, silently discarding the result of a redemption
             that already burned the single-use token. */}
         <VerifyEmailHandler />
+        <AccountDeletedToast />
         {/* Invite-link landing (`/?invite=…`). Same pattern — lets a hand-picked
             beta tester self-register while public registration is closed. */}
         <InviteRegisterModal />
