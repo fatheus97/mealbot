@@ -165,10 +165,13 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
     navigate("today");
   };
   // Also when Today is open: it may show a plan opened from a list, and goes
-  // to the day's own one then (MealPlanner), read from its top.
+  // to the day's own one then (MealPlanner), read from its top, or another day
+  // of that one, and turns back to today.
   const { isStale: plansStale, refetch: readPlansAgain } = usePlanList(userId);
   const goToToday = () => {
-    setAsked({ planId: null });
+    const again = mainView === "today" || mainView === "recipe";
+    setAsked({ planId: null, again });
+    if (again) setSpot(null);
     // A partner may have confirmed the day's plan since.
     if (plansStale) void readPlansAgain();
     navigate("today");
