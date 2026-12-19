@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createCheckoutSession, createPortalSession } from "../api";
 import { getI18n } from "../i18n";
 import type { BillingPlan } from "../types";
@@ -18,6 +18,19 @@ export function useBilling() {
   const [checkoutPending, setCheckoutPending] = useState(false);
   const [portalPending, setPortalPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Back from Stripe can restore this page from the browser's memory, exactly as
+  // it was left: waiting for a redirect that has already happened, with every
+  // button of the paywall disabled.
+  useEffect(() => {
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      setCheckoutPending(false);
+      setPortalPending(false);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
 
   const startCheckout = useCallback(async (plan: BillingPlan = "monthly") => {
     setError(null);
