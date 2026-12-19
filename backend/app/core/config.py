@@ -227,14 +227,19 @@ class Settings(BaseSettings):
     apple_issuer_id: str | None = None
     apple_key_id: str | None = None
     apple_private_key: str | None = None
-    # What this server accepts. A sandbox purchase costs nothing, so it never
-    # gives access on a server set to Production. No other value: Apple's library
+    # What this server accepts. A sandbox purchase costs nothing, so on a server
+    # set to Production it gives access to the review account below and to nobody
+    # else. No other value: Apple's library
     # checks no signature at all in its "Xcode" and "LocalTesting" environments.
     apple_environment: Literal["Production", "Sandbox"] = "Production"
+    # The one account whose purchases are sandbox ones on a production server,
+    # because App Review buys in the sandbox. By id, not by e-mail: an address can
+    # be registered again by somebody else once the account is deleted.
+    apple_review_user_id: int | None = None
 
     @field_validator(
         "apple_bundle_id", "apple_app_id", "apple_product_id_monthly", "apple_product_id_annual",
-        "apple_issuer_id", "apple_key_id", "apple_private_key",
+        "apple_issuer_id", "apple_key_id", "apple_private_key", "apple_review_user_id",
         mode="before",
     )
     @classmethod

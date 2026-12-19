@@ -237,7 +237,7 @@ each account. Nothing stops that, it only shows in the log (`apple_moved`).
 | `apple_unknown_product` | somebody bought a product that is missing from the settings |
 | `apple_transaction_refused` | not signed by Apple for this app, or a sandbox purchase on the live server |
 | `apple_transaction_of_other_account` | the subscription is on another Mealbot account; Restore in the app moves it |
-| `apple_sync_no_account` | Apple charges somebody who has no account here, usually after a deletion |
+| `apple_sync_no_account` | Apple charges somebody who has no account here, usually after a deletion. With `environment=Sandbox` it is a test purchase and nobody pays |
 | `apple_two_subscriptions`, `billing_stripe_and_apple` | one person pays twice and has to cancel one of them |
 | `apple_open_checkouts_not_closed` | Stripe did not close a payment page after a purchase in the app, so that person could still pay there |
 | `apple_sync_inactive_user_renewing` | Apple still charges a deactivated account |
@@ -270,19 +270,37 @@ each account. Nothing stops that, it only shows in the log (`apple_moved`).
 7. The key: Users and Access, Integrations, In-App Purchase. The `.p8` file can be downloaded once.
    It goes straight into the production `.env`, never into a chat or the repo.
 8. App Store Server Notifications, version 2. Production URL:
-   `https://trymealbot.com/api/billing/apple/notifications`. Leave the sandbox URL empty, or point
-   it at a test server with `APPLE_ENVIRONMENT=Sandbox`. Then use "Request a Test Notification".
+   `https://trymealbot.com/api/billing/apple/notifications`. Put the same address in as the sandbox
+   URL once `APPLE_REVIEW_USER_ID` is set. Before that the live server refuses what the sandbox
+   sends, so leave it empty or point it at a test server with `APPLE_ENVIRONMENT=Sandbox`. Then use
+   "Request a Test Notification".
 9. One check only Apple's sandbox can give, on that test server: buy, cancel, then restore on a
    second account with `move: true`. It has to answer 204. Read the subscription twice through the
    API and note whether `signedDate` changes. The code works either way, the documentation does not
    say.
 
-### Open before submission: App Review buys in the sandbox
+### Before submission: the account for App Review
 
-App Review and TestFlight make sandbox purchases, and the live server refuses them, so a reviewer
-would pay and get an error. Recommended for step 2: one setting that names the review account, and a
-sandbox purchase counts for that account only. The other way, accepting the sandbox for everybody,
-would give free access to anyone with a TestFlight build.
+App Review and TestFlight make sandbox purchases. They are free, so the live server refuses them.
+`APPLE_REVIEW_USER_ID` names the one account whose sandbox purchases it takes. Everybody else is
+still refused, also with a TestFlight build, and so is an attempt to move the reviewer's
+subscription to another account.
+
+1. Register a new account for the reviewer, with a password used nowhere else, and confirm its
+   address. Give it no free access and no admin rights, or the app has nothing to sell it. Do not
+   take an account somebody uses: a real App Store purchase does not count on this one.
+2. Put its id (`user.id` in the database) into the production `.env` and restart the backend. An id
+   and not an e-mail address, because a stranger could register the address again after the account
+   is deleted.
+3. Set the sandbox URL for notifications, see point 8 above. Otherwise the server does not hear that
+   a test subscription has ended.
+4. Before every submission, sign in with it and check that Settings shows no App Store subscription,
+   so the reviewer can buy one. A sandbox subscription runs out by itself, a month lasts minutes
+   there.
+5. A reviewer may try out deleting the account. Then register a new one and change the id.
+
+Knowing the id gives nobody anything. Whoever has the password gets that one account and its monthly
+AI budget. Empty the setting and restart the backend, and its access is over.
 
 ### What the privacy policy must say before this is switched on
 

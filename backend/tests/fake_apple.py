@@ -121,6 +121,7 @@ class FakeApple:
 
     subscriptions: dict[str, Payload] = field(default_factory=dict)
     api_error: type[requests.RequestException] | None = None
+    api_status: int | None = None
     revocation_check_down: bool = False
     revocation_checks: int = 0
     api_calls: int = 0
@@ -156,7 +157,7 @@ class FakeApple:
             "originalTransactionId": otid,
             "autoRenewStatus": int(renews),
             "autoRenewProductId": renews_as,
-            "environment": settings.apple_environment,
+            "environment": changes.get("environment", settings.apple_environment),
             "signedDate": changes.get("signedDate", now_ms()),
         }
         if grace_until is not None:
@@ -166,6 +167,7 @@ class FakeApple:
         )
         self.subscriptions[otid] = {
             "status": status,
+            "environment": changes.get("environment", settings.apple_environment),
             "originalTransactionId": otid,
             "signedTransactionInfo": sign(transaction),
             "signedRenewalInfo": sign(renewal),
@@ -179,17 +181,19 @@ class FakeApple:
     def notification(
         self, data: Payload | None, kind: str = "DID_RENEW", signed_ms: int | None = None
     ) -> str:
-        head: Payload = {
+        about: Payload = {
             "bundleId": BUNDLE,
             "appAppleId": APP_ID,
             "environment": settings.apple_environment,
-        }
+        } | (data or {})
+        if about["environment"] == "Sandbox":
+            del about["appAppleId"]  # the sandbox leaves it out
         return sign({
             "notificationType": kind,
             "notificationUUID": "n",
             "version": "2.0",
             "signedDate": signed_ms or now_ms(),
-            "data": head | (data or {}),
+            "data": about,
         })
 
     def answer(self, method: str, url: str, **_: object) -> requests.Response:
@@ -197,7 +201,13 @@ class FakeApple:
         if self.api_error is not None:
             raise self.api_error("down")
         known = self.subscriptions.get(url.rsplit("/", 1)[1])
+        # Two App Stores that know nothing of each other.
+        if known and (known["environment"] == "Sandbox") != ("storekit-sandbox" in url):
+            known = None
         response = requests.Response()
+        if self.api_status is not None:
+            response.status_code = self.api_status
+            return response
         response.status_code = 200 if known else 404
         response.headers["content-type"] = "application/json"
         response._content = json.dumps(
