@@ -51,9 +51,9 @@ class Chain(NamedTuple):
 
 
 @lru_cache
-def chain(name: str = "apple", *, marked: bool = True) -> Chain:
-    """A root, an intermediate and a signing certificate. ``marked=False`` leaves
-    out Apple's marks: a certificate Apple issued for some other purpose."""
+def chain(name: str = "apple", *, marked: bool = True, days_left: int = 30) -> Chain:
+    """A root, an intermediate and a signing certificate, a month old. ``marked=False``
+    leaves out Apple's marks: a certificate Apple issued for some other purpose."""
     now = datetime.now(UTC)
 
     def certificate(
@@ -71,8 +71,8 @@ def chain(name: str = "apple", *, marked: bool = True) -> Chain:
             .issuer_name(x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, issuer)]))
             .public_key(key.public_key())
             .serial_number(x509.random_serial_number())
-            .not_valid_before(now - timedelta(days=1))
-            .not_valid_after(now + timedelta(days=30))
+            .not_valid_before(now - timedelta(days=30))
+            .not_valid_after(now + timedelta(days=days_left))
             .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True)
             .add_extension(
                 x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False
@@ -120,8 +120,9 @@ class FakeApple:
     """The subscriptions Apple knows, and whether it answers."""
 
     subscriptions: dict[str, Payload] = field(default_factory=dict)
-    api_down: bool = False
+    api_error: type[requests.RequestException] | None = None
     revocation_check_down: bool = False
+    revocation_checks: int = 0
     api_calls: int = 0
 
     def transaction(self, otid: str = "1000", **changes: object) -> Payload:
@@ -131,6 +132,7 @@ class FakeApple:
             "bundleId": BUNDLE,
             "productId": MONTHLY,
             "type": "Auto-Renewable Subscription",
+            "purchaseDate": now_ms(),
             "expiresDate": now_ms() + 30 * DAY_MS,
             "environment": settings.apple_environment,
             "signedDate": now_ms(),
@@ -155,7 +157,7 @@ class FakeApple:
             "autoRenewStatus": int(renews),
             "autoRenewProductId": renews_as,
             "environment": settings.apple_environment,
-            "signedDate": now_ms(),
+            "signedDate": changes.get("signedDate", now_ms()),
         }
         if grace_until is not None:
             renewal["gracePeriodExpiresDate"] = grace_until
@@ -192,8 +194,8 @@ class FakeApple:
 
     def answer(self, method: str, url: str, **_: object) -> requests.Response:
         self.api_calls += 1
-        if self.api_down:
-            raise requests.ConnectionError("down")
+        if self.api_error is not None:
+            raise self.api_error("down")
         known = self.subscriptions.get(url.rsplit("/", 1)[1])
         response = requests.Response()
         response.status_code = 200 if known else 404
@@ -234,6 +236,7 @@ def install(monkeypatch: pytest.MonkeyPatch) -> FakeApple:
     monkeypatch.setattr(apple_service, "APPLE_ROOT_CA", chain().root)
 
     def revocation_check(*_: object) -> None:
+        fake.revocation_checks += 1
         if fake.revocation_check_down:
             raise VerificationException(VerificationStatus.RETRYABLE_VERIFICATION_FAILURE)
 

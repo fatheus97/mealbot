@@ -7,19 +7,24 @@ things that are not real.
 import asyncio
 import hashlib
 import logging
+import threading
+from base64 import b64encode
 from collections.abc import AsyncGenerator, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+import requests
 from appstoreserverlibrary.models.Status import Status
 from httpx import AsyncClient, Response
 from sqlalchemy import func, inspect
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from sqlmodel import col, delete, select, update
+from stripe import APIConnectionError
 
 from app.core.config import Settings, settings
 from app.core.email_normalize import normalize_email
+from app.core.log_config import request_id_var
 from app.models.db_models import AdminAuditLog, SaleRecord, User
 from app.services import apple_service, stripe_service
 from app.services.apple_service import AppleState
@@ -254,6 +259,38 @@ async def test_a_forged_notification_is_refused(
     assert test_user.apple_status is None
 
 
+async def test_a_forged_notification_never_gets_as_far_as_apple(
+    unauthed_client: AsyncClient, apple: FakeApple
+) -> None:
+    # Apple's certificates are public, so anybody can send them, with junk in place
+    # of the root, which the library keeps in its cache key without reading it.
+    real = fake_apple.chain()
+    x5c = [*real.x5c[:2], b64encode(b"junk").decode()]
+    forged = sign(
+        {"notificationType": "TEST", "signedDate": now_ms()},
+        real._replace(x5c=x5c, key=fake_apple.chain("mallory").key),
+    )
+    assert (await _notify(unauthed_client, forged)).status_code == 400
+    assert apple.revocation_checks == 0
+    online = apple_service._verifier(
+        apple_service.APPLE_ROOT_CA, BUNDLE, APP_ID, "Production", online=True
+    )
+    assert online._chain_verifier.verified_certificates_cache == {}
+
+
+async def test_a_purchase_outlives_the_certificate_that_signed_it(
+    client: AsyncClient, test_user: User, apple: FakeApple, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    expired = fake_apple.chain("expired", days_left=-1)
+    monkeypatch.setattr(fake_apple, "chain", lambda: expired)
+    monkeypatch.setattr(apple_service, "APPLE_ROOT_CA", expired.root)
+    apple.subscription(signedDate=now_ms() - 2 * DAY_MS)
+    assert (await _post(client, apple.purchase())).status_code == 204
+    assert stripe_service.is_entitled(test_user)
+    # Signed with it after its end: not Apple.
+    assert (await _post(client, sign(apple.transaction()))).status_code == 400
+
+
 async def test_a_genuine_envelope_around_a_forged_transaction_is_refused(
     client: AsyncClient, test_user: User, apple: FakeApple
 ) -> None:
@@ -330,8 +367,8 @@ async def test_an_old_transaction_does_not_bring_back_a_refunded_subscription(
     ("broken", "lang", "api_calls"),
     [
         ("api", "en", 2),
+        ("api hangs", "en", 1),  # not tried again: that would hang twice as long
         ("unknown subscription", "cs", 2),
-        ("revocation check", "en", 0),
         ("key", "cs", 0),
     ],
 )
@@ -348,11 +385,11 @@ async def test_a_purchase_that_cannot_be_checked_now_can_be_posted_again(
     signed = apple.purchase()
     with monkeypatch.context() as m:
         if broken == "api":
-            apple.api_down = True
+            apple.api_error = requests.ConnectionError
+        elif broken == "api hangs":
+            apple.api_error = requests.ReadTimeout
         elif broken == "unknown subscription":
             apple.subscriptions.clear()
-        elif broken == "revocation check":
-            apple.revocation_check_down = True
         else:
             m.setattr(settings, "apple_private_key", "nonsense")
         resp = await _post(client, signed, lang=lang)
@@ -360,10 +397,31 @@ async def test_a_purchase_that_cannot_be_checked_now_can_be_posted_again(
     assert ("nothing is lost" if lang == "en" else "o nic nepřijdete") in resp.json()["detail"]
     assert apple.api_calls == api_calls
 
-    apple.api_down = apple.revocation_check_down = False
+    apple.api_error = None
     apple.subscription()
     assert (await _post(client, signed)).status_code == 204
     assert stripe_service.is_entitled(test_user)
+
+
+async def test_a_slow_apple_holds_up_nobody_else(
+    client: AsyncClient, db_session: AsyncSession, apple: FakeApple, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[tuple[bool, str, bool]] = []
+
+    def answer(method: str, url: str, **kw: object) -> requests.Response:
+        seen.append((
+            db_session.in_transaction(),
+            threading.current_thread().name.split("_")[0],
+            request_id_var.get() is not None,
+        ))
+        return apple.answer(method, url, **kw)
+
+    monkeypatch.setattr("appstoreserverlibrary.api_client.requests.request", answer)
+    apple.subscription()
+    assert (await _post(client, apple.purchase())).status_code == 204
+    # No database connection, not a thread of the pool logins need, and its log
+    # lines still name the request.
+    assert seen == [(False, "apple", True)]
 
 
 async def test_a_notification_that_cannot_be_checked_is_not_acknowledged(
@@ -395,7 +453,8 @@ ACTIVE, EXPIRED, RETRY, GRACE, REVOKED = 1, 2, 3, 4, 5
         (ACTIVE, 10, True, True, True),
         (ACTIVE, 10, False, True, True),  # cancelled, and paid for until then
         (ACTIVE, -0.5, True, True, True),  # the renewal's notification is late
-        (ACTIVE, -2, True, False, False),
+        (ACTIVE, -2, True, False, True),  # not heard of for days: Apple may still collect
+        (ACTIVE, -61, True, False, False),
         (ACTIVE, -0.5, False, False, False),
         (EXPIRED, -1, False, False, False),
         (EXPIRED, 1, False, False, False),
@@ -443,8 +502,10 @@ async def test_the_grace_period_gives_access_to_its_own_end(
     await _notify(client, apple.notification(data, "DID_FAIL_TO_RENEW"))
     assert stripe_service.is_entitled(test_user) is access
     assert not stripe_service.is_paying(test_user)  # like past_due at Stripe
-    if access:
-        assert (await _profile(client))["apple_subscription"]["payment_failed"] is True
+    # Over or not, Apple goes on trying the card: no second subscription meanwhile.
+    profile = await _profile(client)
+    assert profile["apple_subscription"]["payment_failed"] is True
+    assert profile["apple_purchase_token"] is None
 
 
 async def test_an_upgrade_counts_now_and_a_downgrade_at_the_next_renewal(
@@ -510,7 +571,7 @@ async def test_a_refund_waits_for_apple_to_answer(
 ) -> None:
     token = test_user.apple_app_account_token
     gone = apple.subscription(token=token, status=REVOKED, revocationDate=now_ms())
-    apple.api_down = True
+    apple.api_error = requests.ConnectionError
     assert (await _notify(client, apple.notification(gone, "REFUND"))).status_code == 503
     assert test_user.apple_status is None
 
@@ -543,12 +604,14 @@ async def test_a_renewal_on_a_deactivated_account_is_loud(
 async def test_somebody_elses_purchase_is_refused_until_moved(
     client: AsyncClient, test_user: User, other: User, apple: FakeApple
 ) -> None:
-    apple.subscription(token=other.apple_app_account_token)
+    token = other.apple_app_account_token
+    apple.subscription(token=token)
     resp = await _post(client, apple.purchase(), lang="cs")
     assert resp.status_code == 409
     assert "patří k jinému účtu" in resp.json()["detail"]
     # It went to the account that paid, whose notification may still be on its way.
     assert stripe_service.is_entitled(other)
+    assert other.apple_app_account_token == token
     assert not stripe_service.is_entitled(test_user)
 
     assert (await _post(client, apple.purchase(), move=True)).status_code == 204
@@ -560,15 +623,69 @@ async def test_somebody_elses_purchase_is_refused_until_moved(
 async def test_a_moved_subscription_stays_moved_when_it_renews(
     client: AsyncClient, test_user: User, other: User, apple: FakeApple
 ) -> None:
-    apple.subscription(token=other.apple_app_account_token)
+    token = other.apple_app_account_token
+    apple.subscription(token=token)
     await _post(client, apple.purchase(), move=True)
     # Apple goes on naming the account that bought it.
-    renewed = apple.subscription(
-        token=other.apple_app_account_token, expiresDate=now_ms() + 60 * DAY_MS
-    )
+    renewed = apple.subscription(token=token, expiresDate=now_ms() + 60 * DAY_MS)
     await _notify(client, apple.notification(renewed))
     assert stripe_service.is_entitled(test_user)
     assert other.apple_original_transaction_id is None
+    # The other account can buy again, under a name of its own.
+    assert other.apple_app_account_token not in (token, test_user.apple_app_account_token)
+
+
+@pytest.mark.parametrize("named", [True, False])
+async def test_a_moved_subscription_stays_moved_when_it_ends_and_starts_again(
+    client: AsyncClient, test_user: User, other: User, apple: FakeApple, named: bool
+) -> None:
+    bought_with = other.apple_app_account_token
+    over = now_ms() - 1000
+    apple.subscription(token=bought_with, renews=False, expiresDate=over)
+    assert (await _post(client, apple.purchase(), move=True)).status_code == 204
+    ended = apple.subscription(
+        token=bought_with, status=EXPIRED, renews=False, expiresDate=over
+    )
+    await _notify(client, apple.notification(ended, "EXPIRED"))
+    assert (test_user.apple_status, other.apple_status) == ("expired", None)
+    # Subscribed again on Apple's own page, which may or may not repeat the name.
+    again = apple.subscription(token=bought_with if named else None)
+    await _notify(client, apple.notification(again, "SUBSCRIBED"))
+    assert stripe_service.is_entitled(test_user)
+    assert other.apple_original_transaction_id is None
+
+
+async def test_a_moved_subscription_stays_moved_through_a_failed_payment(
+    client: AsyncClient, test_user: User, other: User, apple: FakeApple
+) -> None:
+    bought_with = other.apple_app_account_token
+    paid_until = now_ms() - 16 * DAY_MS
+    apple.subscription(
+        token=bought_with, status=GRACE, expiresDate=paid_until, grace_until=now_ms() - 1000
+    )
+    assert (await _post(client, apple.purchase(), move=True)).status_code == 204
+    for status, kind, until in (
+        (RETRY, "GRACE_PERIOD_EXPIRED", paid_until),
+        (ACTIVE, "DID_RENEW", now_ms() + 30 * DAY_MS),
+    ):
+        data = apple.subscription(token=bought_with, status=status, expiresDate=until)
+        await _notify(client, apple.notification(data, kind))
+        assert other.apple_original_transaction_id is None
+    assert stripe_service.is_entitled(test_user)
+
+
+async def test_a_move_does_not_depend_on_when_apple_signed_the_transaction(
+    client: AsyncClient, test_user: User, other: User, apple: FakeApple
+) -> None:
+    # The notification wraps the transaction, so it is signed later, and nothing
+    # says that the API signs the transaction anew when it is asked.
+    data = apple.subscription(
+        token=other.apple_app_account_token, signedDate=now_ms() - 60_000
+    )
+    await _notify(client, apple.notification(data, "SUBSCRIBED"))
+    assert stripe_service.is_entitled(other)
+    assert (await _post(client, apple.purchase(), move=True)).status_code == 204
+    assert stripe_service.is_entitled(test_user)
 
 
 async def test_the_account_that_bought_it_does_not_take_it_back_unasked(
@@ -578,6 +695,9 @@ async def test_the_account_that_bought_it_does_not_take_it_back_unasked(
     state = await apple_service.read_purchase(apple.purchase())
     await apple_service.apply_state(db_session, state, for_user=other.id, move=True)
     # The app posts what the Apple ID owns at every launch, without `move`.
+    assert (await _post(client, apple.purchase())).status_code == 409
+    # Nor by switching to the other product from here, which names this account.
+    apple.subscription(token=test_user.apple_app_account_token, productId=ANNUAL)
     assert (await _post(client, apple.purchase())).status_code == 409
     assert stripe_service.is_entitled(other)
     assert not stripe_service.is_entitled(test_user)
@@ -609,9 +729,34 @@ async def test_a_second_subscription_does_not_replace_a_running_one(
     await _post(client, apple.purchase("1000"))
     apple.subscription("2000", token=token, status=EXPIRED)
     with caplog.at_level(logging.ERROR):
-        assert (await _post(client, apple.purchase("2000"))).status_code == 204
+        resp = await _post(client, apple.purchase("2000"), lang="cs")
+    # Not a 204: the app would finish a purchase that is not here.
+    assert resp.status_code == 409
+    assert "už má jiné předplatné" in resp.json()["detail"]
     assert test_user.apple_original_transaction_id == "1000"
     assert stripe_service.is_entitled(test_user)
+    assert "apple_two_subscriptions" in caplog.text
+
+
+@pytest.mark.parametrize("move", [True, False])
+async def test_one_that_runs_replaces_one_whose_payment_failed(
+    client: AsyncClient,
+    test_user: User,
+    other: User,
+    apple: FakeApple,
+    caplog: pytest.LogCaptureFixture,
+    move: bool,
+) -> None:
+    token = test_user.apple_app_account_token
+    failed = apple.subscription("1000", token=token, status=RETRY)
+    await _notify(client, apple.notification(failed, "DID_FAIL_TO_RENEW"))
+    running = apple.subscription("2000", token=other.apple_app_account_token if move else token)
+    if move:
+        await _notify(client, apple.notification(running, "SUBSCRIBED"))
+    with caplog.at_level(logging.ERROR):
+        assert (await _post(client, apple.purchase("2000"), move=move)).status_code == 204
+    assert stripe_service.is_entitled(test_user)
+    assert other.apple_original_transaction_id is None
     assert "apple_two_subscriptions" in caplog.text
 
 
@@ -745,6 +890,37 @@ async def test_the_app_is_told_when_not_to_sell(
     assert ((await _profile(client))["apple_purchase_token"] is not None) is sold
 
 
+@pytest.mark.parametrize("stripe_trouble", [None, "down", "refuses"])
+async def test_a_payment_page_left_open_is_closed_by_a_purchase_in_the_app(
+    client: AsyncClient,
+    test_user: User,
+    apple: FakeApple,
+    monkeypatch: pytest.MonkeyPatch,
+    stripe_trouble: str | None,
+) -> None:
+    stripe = fake_stripe.install(monkeypatch)
+    stripe.add_checkout("cs_old", "cus_1")
+    if stripe_trouble == "refuses":
+        stripe.stuck_checkout = "cs_old"
+    elif stripe_trouble == "down":
+        stripe.fail["checkout.Session.list"] = APIConnectionError("down")  # type: ignore[no-untyped-call]
+    test_user.stripe_customer_id = "cus_1"
+    data = apple.subscription(token=test_user.apple_app_account_token)
+    # Apple's own message can be here before the app's.
+    await _notify(client, apple.notification(data, "SUBSCRIBED"))
+    assert stripe.names() == []
+    assert (await _post(client, apple.purchase())).status_code == 204
+    assert stripe.checkouts["cs_old"]["status"] == ("open" if stripe_trouble else "expired")
+
+    # Such a page lives for a day, so later launches of the app leave Stripe alone.
+    stripe.calls.clear()
+    apple.subscription(
+        token=test_user.apple_app_account_token, purchaseDate=now_ms() - 2 * DAY_MS
+    )
+    assert (await _post(client, apple.purchase())).status_code == 204
+    assert stripe.names() == []
+
+
 async def test_paying_at_both_is_reported(
     client: AsyncClient, test_user: User, apple: FakeApple, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -770,7 +946,7 @@ async def _subscribed(session: AsyncSession, user: User, renews: bool = True) ->
     await session.flush()
 
 
-NOT_STOPPED = "apple:1000=NOT_stopped_customer_must_cancel_at_apple"
+NOT_STOPPED = "apple=NOT_stopped_customer_must_cancel_at_apple"
 
 
 @pytest.mark.parametrize(("renews", "summary"), [(True, NOT_STOPPED), (False, "none")])
