@@ -3,9 +3,10 @@
 Checkout/Portal are authenticated user actions that return a redirect URL. The
 webhook is a public, signature-verified endpoint Stripe posts to (CSRF-exempt in
 app.core.csrf) — it's the writer of the mirrored subscription state on the user,
-so entitlement checks elsewhere stay a local read. The one exception is
-/checkout/confirm, which mirrors a new subscription the webhook has not yet
-brought.
+so entitlement checks elsewhere stay a local read. Two endpoints write it too,
+with what they have just read from Stripe: /checkout/confirm, for a new
+subscription the webhook has not yet brought, and /checkout, when it refuses
+because Stripe knows a live subscription the mirror does not.
 """
 
 import logging
@@ -62,7 +63,7 @@ async def _lock_customer(session: AsyncSession, customer_id: str) -> User | None
     """The customer's user, re-read under its row lock.
 
     FOR UPDATE: every writer of the mirror (the webhook, Gate B's refusal, the
-    endpoints below) takes it. Never hold it across a call to Stripe.
+    two endpoints below) takes it. Never hold it across a call to Stripe.
     """
     result = await session.execute(
         select(User)
@@ -103,6 +104,15 @@ async def create_checkout(
         # while this request waited on the billing lock.
         logger.warning("checkout_refused_account_changed user_id=%s", current_user.id)
         raise LocalizedHTTPException(502, "billing_checkout_failed") from None
+    except stripe_service.AlreadySubscribed as exc:
+        # They were offered a subscription they have, so the mirror is behind.
+        # Catch it up: the app reads the profile next, and shows it and the Portal.
+        user = await _lock_customer(session, str(current_user.stripe_customer_id))
+        if user is not None and stripe_service.apply_listed(user, exc.listed, exc.read_at):
+            session.add(user)
+        await session.commit()
+        logger.info("checkout_refused_already_subscribed user_id=%s", current_user.id)
+        raise LocalizedHTTPException(409, "billing_already_subscribed") from None
     except Exception:
         logger.exception("Checkout creation failed for user %s", current_user.id)
         raise LocalizedHTTPException(502, "billing_checkout_failed") from None

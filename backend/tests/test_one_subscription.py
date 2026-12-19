@@ -1,8 +1,9 @@
 """One person never holds two live subscriptions, and never loses access because
 one of two ended.
 
-Through the real ``/billing/webhook``, which keeps the local mirror. Stripe is
-the in-memory ``fake_stripe``; nothing here may cancel or refund on its own.
+Through the real endpoints: ``/billing/checkout`` (which asks Stripe before it
+sells) and ``/billing/webhook`` (which keeps the local mirror). Stripe is the
+in-memory ``fake_stripe``; nothing here may cancel or refund on its own.
 """
 
 import logging
@@ -11,7 +12,7 @@ from typing import Any
 
 import pytest
 import stripe
-from httpx import AsyncClient
+from httpx import AsyncClient, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -41,6 +42,135 @@ async def fake(
 
 def _down() -> Exception:
     return stripe.APIConnectionError("down")  # type: ignore[no-untyped-call]
+
+
+# --------------------------------------------------------------------------- #
+# Checkout
+# --------------------------------------------------------------------------- #
+async def _checkout(client: AsyncClient, plan: str = "monthly", lang: str = "en") -> Response:
+    return await client.post(
+        "/api/billing/checkout", json={"plan": plan}, headers={"accept-language": lang}
+    )
+
+
+def _created(fake: FakeStripe) -> int:
+    return fake.names().count("checkout.Session.create")
+
+
+@pytest.mark.parametrize("status", ["trialing", "active", "past_due", "unpaid"])
+async def test_checkout_refuses_while_a_subscription_is_live_at_stripe(
+    client: AsyncClient, test_user: User, fake: FakeStripe, status: str
+) -> None:
+    # The mirror knows nothing of it: its webhook is late, or was lost.
+    fake.add_sub("sub_1", status=status, current_period_end=LATER)
+
+    resp = await _checkout(client)
+
+    assert resp.status_code == 409
+    assert resp.json()["detail"] == (
+        "You already have a subscription, so we did not start another one."
+    )
+    assert _created(fake) == 0
+    # The app reads the profile next, and has to find the subscription there.
+    profile = (await client.get("/api/users")).json()
+    assert profile["subscription_status"] == status
+    assert profile["is_subscribed"] is (status != "unpaid")
+    assert test_user.stripe_subscription_id == "sub_1"
+    assert "Subscription.cancel" not in fake.names()
+
+
+async def test_checkout_refusal_is_in_czech_for_a_czech_reader(
+    client: AsyncClient, fake: FakeStripe
+) -> None:
+    fake.add_sub("sub_1")
+    resp = await _checkout(client, lang="cs")
+    assert resp.json()["detail"] == "Předplatné už máte, proto jsme další nezačali."
+
+
+@pytest.mark.parametrize("status", ["canceled", "incomplete", "incomplete_expired"])
+async def test_checkout_starts_when_nothing_is_live(
+    client: AsyncClient, fake: FakeStripe, status: str
+) -> None:
+    fake.add_sub("sub_old", status=status)
+    resp = await _checkout(client)
+    assert resp.status_code == 200
+    assert _created(fake) == 1
+
+
+@pytest.mark.parametrize(
+    "call", ["checkout.Session.list", "checkout.Session.expire", "Subscription.list"]
+)
+async def test_checkout_does_not_sell_blind(
+    client: AsyncClient, fake: FakeStripe, call: str
+) -> None:
+    fake.add_checkout("cs_old")
+    fake.fail[call] = _down()
+    resp = await _checkout(client)
+    assert resp.status_code == 502
+    assert resp.json()["detail"] == "Could not start checkout."
+    assert _created(fake) == 0
+
+
+async def test_a_second_checkout_closes_the_first(client: AsyncClient, fake: FakeStripe) -> None:
+    first = (await _checkout(client, "monthly")).json()["url"]
+    second = (await _checkout(client, "annual")).json()["url"]
+    assert first != second
+    assert {c["url"]: c["status"] for c in fake.checkouts.values()} == {
+        first: "expired", second: "open",
+    }
+
+
+async def test_a_double_click_opens_one_checkout(client: AsyncClient, fake: FakeStripe) -> None:
+    """The second click must not close the page the first one is opening."""
+    first = await _checkout(client)
+    second = await _checkout(client)
+    assert first.json() == second.json()
+    assert _created(fake) == 1
+    assert [c["status"] for c in fake.checkouts.values()] == ["open"]
+
+
+async def test_an_open_checkout_is_not_reused_when_it_sells_something_else(
+    client: AsyncClient, test_user: User, fake: FakeStripe
+) -> None:
+    await _checkout(client)
+    test_user.has_used_trial = True  # its page still promises a trial
+    await _checkout(client)
+    assert [c["status"] for c in fake.checkouts.values()] == ["expired", "open"]
+
+
+async def test_an_open_checkout_is_not_reused_just_before_it_runs_out(
+    client: AsyncClient, fake: FakeStripe
+) -> None:
+    await _checkout(client)
+    fake.checkouts["cs_1"]["expires_at"] = int(time.time()) + 60
+    await _checkout(client)
+    assert [c["status"] for c in fake.checkouts.values()] == ["expired", "open"]
+
+
+async def test_a_checkout_paid_while_the_next_one_starts_is_seen(
+    client: AsyncClient, fake: FakeStripe
+) -> None:
+    """The customer pays in the first tab just as the second asks for its page."""
+    await _checkout(client, "monthly")
+
+    def _pay(cs_id: str) -> None:
+        fake.checkouts[cs_id]["status"] = "complete"
+        fake.add_sub("sub_1", status="trialing")
+
+    fake.before["checkout.Session.expire"] = _pay
+    resp = await _checkout(client, "annual")
+    assert resp.status_code == 409
+    assert _created(fake) == 1
+
+
+async def test_a_live_subscription_also_closes_a_checkout_that_would_be_reused(
+    client: AsyncClient, fake: FakeStripe
+) -> None:
+    await _checkout(client)
+    fake.add_sub("sub_1")  # e.g. made by hand in the Stripe Dashboard
+    resp = await _checkout(client)
+    assert resp.status_code == 409
+    assert [c["status"] for c in fake.checkouts.values()] == ["expired"]
 
 
 # --------------------------------------------------------------------------- #

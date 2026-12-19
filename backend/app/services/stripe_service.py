@@ -14,7 +14,9 @@ source of truth; the mirror is eventually-consistent.
 import asyncio
 import hashlib
 import hmac
+import json
 import logging
+import time
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
 
@@ -422,6 +424,66 @@ TRIAL_CARD_NOTICE: Final[dict[Locale, str]] = {
 }
 
 
+class AlreadySubscribed(Exception):
+    """The customer has a live subscription at Stripe, so nothing more is sold.
+
+    Carries what Stripe listed, and when: the mirror may not know it yet.
+    """
+
+    def __init__(self, listed: list[dict[str, Any]], read_at: int) -> None:
+        super().__init__("the customer already has a live subscription")
+        self.listed = listed
+        self.read_at = read_at
+
+
+# An open Checkout page is handed out again only with this much of its 24 hours
+# left, so nobody is sent to one that closes while they look for their card.
+_CHECKOUT_REUSE_MIN_SECONDS = 3600
+
+
+def _open_checkouts_sync(customer_id: str) -> list[dict[str, Any]]:
+    return [
+        c.to_dict()
+        for c in stripe.checkout.Session.list(
+            customer=customer_id, status="open", limit=100
+        ).auto_paging_iter()
+    ]
+
+
+def _start_checkout_sync(customer_id: str, params: dict[str, Any]) -> str | None:
+    """Open the customer's one Checkout page and return its URL; one thread hop.
+
+    Runs under the billing lock, so two requests take turns. An open page that
+    sells exactly the same is handed out again: a double click must not close
+    the page its first click is opening. Any other is expired BEFORE the
+    subscriptions are listed, so one that is paid in between shows up there.
+    """
+    offer = hashlib.sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()
+    reusable: dict[str, Any] | None = None
+    for checkout in _open_checkouts_sync(customer_id):
+        if (
+            reusable is None
+            and (checkout.get("metadata") or {}).get("offer") == offer
+            and checkout.get("url")
+            and (checkout.get("expires_at") or 0) > time.time() + _CHECKOUT_REUSE_MIN_SECONDS
+        ):
+            reusable = checkout
+        else:
+            _expire_checkout_sync(str(checkout["id"]))
+
+    read_at = int(time.time())
+    listed = _list_subscriptions_sync(customer_id)
+    if any(s.get("status") in LIVE_STATUSES for s in listed):
+        if reusable is not None:
+            _expire_checkout_sync(str(reusable["id"]))
+        raise AlreadySubscribed(listed, read_at)
+    if reusable is not None:
+        return str(reusable["url"])
+    return stripe.checkout.Session.create(
+        customer=customer_id, metadata={"offer": offer}, **params
+    ).url
+
+
 async def create_checkout_session(
     user: User,
     session: AsyncSession,
@@ -429,7 +491,11 @@ async def create_checkout_session(
     locale: Locale = DEFAULT_LOCALE,
 ) -> str:
     """Create a subscription Checkout session (10-day trial) for the chosen plan
-    (monthly | annual) and return its URL."""
+    (monthly | annual) and return its URL.
+
+    Raises ``AlreadySubscribed`` when Stripe says the customer has a live
+    subscription. Stripe is asked each time, not the mirror, which can be
+    behind; if it cannot be asked, this raises and nothing is sold."""
     _require_stripe()
     price_id = _price_id_for_plan(plan, locale)
     customer_id = await _ensure_customer(user, session)
@@ -455,10 +521,8 @@ async def create_checkout_session(
             # Next to the button, because Gate B can only see the card after
             # this page: it may still refuse the trial, and then charges nothing.
             trial_kwargs["custom_text"] = {"submit": {"message": TRIAL_CARD_NOTICE[locale]}}
-    checkout = await asyncio.to_thread(
-        stripe.checkout.Session.create,
+    params: dict[str, Any] = dict(
         mode="subscription",
-        customer=customer_id,
         line_items=[{"price": price_id, "quantity": 1}],
         # Let EU business customers enter a VAT ID (B2B); we don't collect tax
         # ourselves (neplátce) so automatic_tax stays off.
@@ -484,9 +548,10 @@ async def create_checkout_session(
         locale=locale,
         **trial_kwargs,
     )
-    if not checkout.url:
+    url = await asyncio.to_thread(_start_checkout_sync, customer_id, params)
+    if not url:
         raise RuntimeError("Stripe returned a Checkout session without a URL")
-    return checkout.url
+    return url
 
 
 async def create_portal_session(user: User, locale: Locale = DEFAULT_LOCALE) -> str:
@@ -749,15 +814,7 @@ def _stop_billing_sync(
 ) -> list[str]:
     """Everything ``stop_billing`` does at Stripe, in one thread hop."""
     try:
-        if customer_id:
-            open_checkouts = [
-                str(c.id)
-                for c in stripe.checkout.Session.list(
-                    customer=customer_id, status="open", limit=100
-                ).auto_paging_iter()
-            ]
-        else:
-            open_checkouts = []
+        open_checkouts = _open_checkouts_sync(customer_id) if customer_id else []
     except stripe.InvalidRequestError as exc:
         if exc.code != "resource_missing":
             raise
@@ -770,7 +827,7 @@ def _stop_billing_sync(
     # Expire open Checkout sessions BEFORE listing subscriptions: one completed
     # in between still shows up in the listing, while one left open could start
     # a subscription on a locked-out or deleted account.
-    for checkout_id in open_checkouts:
+    for checkout_id in (str(c["id"]) for c in open_checkouts):
         if _expire_checkout_sync(checkout_id):
             done.append(f"{checkout_id}=checkout_expired")
 

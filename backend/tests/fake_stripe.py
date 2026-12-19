@@ -1,5 +1,6 @@
 """An in-memory stand-in for the Stripe SDK calls ``stripe_service.stop_billing``
-makes, patched in at the SDK level so the service's real call shapes run.
+and ``create_checkout_session`` make, patched in at the SDK level so the
+service's real call shapes run.
 
 It reproduces the Stripe behaviour the service depends on, and nothing else:
 - ``modify(cancel_at_period_end=True)`` is refused on a schedule-managed or an
@@ -11,6 +12,7 @@ It reproduces the Stripe behaviour the service depends on, and nothing else:
 Every call is recorded in ``calls`` (name, id, kwargs) in order, and the
 signatures are keyword-exact, so a typo'd or missing kwarg fails the test.
 """
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -77,9 +79,15 @@ class FakeStripe:
             "current_period_end": None, **kw,
         }
 
-    def add_checkout(self, cs_id: str, customer: str = "cus_1", status: str = "open") -> None:
+    def add_checkout(
+        self, cs_id: str, customer: str = "cus_1", status: str = "open", **kw: Any
+    ) -> None:
         self.customers.add(customer)
-        self.checkouts[cs_id] = {"id": cs_id, "customer": customer, "status": status}
+        self.checkouts[cs_id] = {
+            "id": cs_id, "customer": customer, "status": status, "metadata": {},
+            "url": f"https://checkout.stripe.test/{cs_id}",
+            "expires_at": int(time.time()) + 86_400, **kw,
+        }
 
     def _call(self, name: str, obj_id: str, **kw: Any) -> None:
         self.calls.append((name, obj_id, kw))
@@ -133,6 +141,12 @@ class FakeStripe:
         return _Obj({"id": schedule_id, "status": "released"})
 
     # --- checkout.Session ---
+    def checkout_create(self, *, customer: str, **kw: Any) -> _Obj:
+        cs_id = f"cs_{len(self.checkouts) + 1}"
+        self._call("checkout.Session.create", cs_id, customer=customer, **kw)
+        self.add_checkout(cs_id, customer, metadata=kw.get("metadata", {}))
+        return _Obj(self.checkouts[cs_id])
+
     def checkout_list(self, *, customer: str, status: str, limit: int) -> _Page:
         self._call("checkout.Session.list", customer, status=status, limit=limit)
         if customer not in self.customers and self.checkout_list_validates_customer:
@@ -155,6 +169,17 @@ class FakeStripe:
         return _Obj(self.checkouts[cs_id])
 
 
+def nothing_running(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every customer has no subscription and no open Checkout, for a test that
+    patches ``Session.create`` itself to look at what it is sent."""
+
+    def _none(**kwargs: Any) -> _Page:
+        return _Page([])
+
+    monkeypatch.setattr(stripe.Subscription, "list", _none)
+    monkeypatch.setattr(stripe.checkout.Session, "list", _none)
+
+
 def install(monkeypatch: pytest.MonkeyPatch) -> FakeStripe:
     """Patch the SDK calls, configure a fake key, and restore it all afterwards."""
     fake = FakeStripe()
@@ -169,6 +194,7 @@ def install(monkeypatch: pytest.MonkeyPatch) -> FakeStripe:
     monkeypatch.setattr(stripe.Subscription, "modify", fake.sub_modify)
     monkeypatch.setattr(stripe.SubscriptionSchedule, "release", fake.schedule_release)
     monkeypatch.setattr(stripe.checkout.Session, "list", fake.checkout_list)
+    monkeypatch.setattr(stripe.checkout.Session, "create", fake.checkout_create)
     monkeypatch.setattr(stripe.checkout.Session, "expire", fake.checkout_expire)
     monkeypatch.setattr(stripe.checkout.Session, "retrieve", fake.checkout_retrieve)
     return fake

@@ -22,6 +22,7 @@ from app.core.i18n import UI_LOCALES
 from app.models.db_models import TrialFingerprint, User
 from app.models.user_schemas import user_to_read
 from app.services import email_service, stripe_service, trial_guard
+from tests import fake_stripe
 
 
 def _sub(status: str = "trialing", fingerprint: str | None = "fp_card") -> dict[str, Any]:
@@ -776,6 +777,7 @@ def _patch_checkout(monkeypatch: pytest.MonkeyPatch, captured: dict[str, Any]) -
         return _FakeSession()
 
     monkeypatch.setattr(stripe.checkout.Session, "create", _create)
+    fake_stripe.nothing_running(monkeypatch)
 
 
 async def test_gate_a_repeat_user_gets_no_trial(

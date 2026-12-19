@@ -282,6 +282,7 @@ async def test_create_checkout_forwards_configured_trial_period(
         return _FakeSession()
 
     monkeypatch.setattr(stripe.checkout.Session, "create", _fake_session_create)
+    fake_stripe.nothing_running(monkeypatch)
 
     url = await stripe_service.create_checkout_session(test_user, db_session)
 
@@ -525,6 +526,7 @@ async def test_create_checkout_uses_annual_price(
         return _FakeSession()
 
     monkeypatch.setattr(stripe.checkout.Session, "create", _fake_session_create)
+    fake_stripe.nothing_running(monkeypatch)
 
     url = await stripe_service.create_checkout_session(test_user, db_session, "annual")
     assert url == "https://checkout.stripe.test/session/annual"
@@ -1094,6 +1096,7 @@ async def test_checkout_pins_the_locale_instead_of_letting_stripe_guess(
         return _FakeSession()
 
     monkeypatch.setattr(stripe.checkout.Session, "create", _fake_session_create)
+    fake_stripe.nothing_running(monkeypatch)
 
     await stripe_service.create_checkout_session(test_user, db_session, "monthly", "cs")
     assert captured["locale"] == "cs"

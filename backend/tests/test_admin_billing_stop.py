@@ -415,11 +415,13 @@ class TestCheckoutWaitsForTheStop:
     async def test_checkout_takes_the_billing_lock_before_creating(
         self, test_user: User, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        fake_stripe.install(monkeypatch)
+        fake = fake_stripe.install(monkeypatch)
+        fake.customers.add("cus_existing")
         monkeypatch.setattr(settings, "stripe_price_id", "price_x")
         test_user.stripe_customer_id = "cus_existing"
         await db_session.flush()
         order: list[str] = []
+        fake.before["checkout.Session.list"] = lambda _: order.append("look")
         real_lock = stripe_service.lock_billing
 
         async def _lock(session: AsyncSession, user_id: int) -> None:
@@ -438,4 +440,4 @@ class TestCheckoutWaitsForTheStop:
 
         await stripe_service.create_checkout_session(test_user, db_session)
 
-        assert order == ["lock", "create"]
+        assert order == ["lock", "look", "create"]
