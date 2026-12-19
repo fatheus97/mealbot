@@ -15,6 +15,7 @@ import { DateKindHint } from "./DateKindHint";
 import { useI18n } from "../i18n";
 import { arrivedByHistory, cameFrom, currentView, navigate, useView, type View } from "../navigation/view";
 import { isExpired } from "../utils/expiry";
+import { formatISODate } from "../utils/planDates";
 import { chipKey, useUseUpStore } from "../store/useUseUpStore";
 import { FIELD_LIMITS } from "../constants/fieldLimits";
 import { formatStockAmount, shownUnit } from "../utils/fridgeUnits";
@@ -45,22 +46,6 @@ interface GroupedItem {
 }
 
 type SortKey = "name" | "quantity" | "expires";
-
-/** Format ISO date string (YYYY-MM-DD) using the OS/browser locale, or return fallback. */
-const localeDateFormatter = new Intl.DateTimeFormat(navigator.language, {
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-function formatDate(iso: string | null | undefined, fallback = "\u2014"): string {
-  if (!iso) return fallback;
-  // Parse as local date (not UTC) to avoid off-by-one from timezone shift
-  const [y, m, d] = iso.split("-").map(Number);
-  const date = new Date(y, m - 1, d);
-  if (isNaN(date.getTime())) return iso;
-  return localeDateFormatter.format(date);
-}
 
 export function Fridge({
   onStartRestock,
@@ -590,7 +575,7 @@ export function Fridge({
   // the kinds.
   const datePhrase = (item: StockItem, plain: string): string => {
     if (!item.expiration_date) return plain;
-    const date = formatDate(item.expiration_date);
+    const date = item.expiration_date ? formatISODate(item.expiration_date, locale) : "—";
     switch (item.date_kind) {
       case "use_by": return t("storage.rowUseBy", { date });
       case "best_before": return t("storage.rowBestBefore", { date });
@@ -651,7 +636,7 @@ export function Fridge({
         </button>
         <p className={styles.when}>
           <span>
-            {item.expiration_date ? datePhrase(item, t("fridge.expires", { date: formatDate(item.expiration_date) })) : "—"}
+            {item.expiration_date ? datePhrase(item, t("fridge.expires", { date: formatISODate(item.expiration_date, locale) })) : "—"}
             {dateHint(item)}
           </span>
           {tag(isExpired(item), item.need_to_use)}
@@ -691,7 +676,7 @@ export function Fridge({
           <p className={styles.when}>
             <span>
               {tn("fridge.batches", group.batchCount)}
-              {group.earliestExpiration && ` · ${t("fridge.earliest", { date: formatDate(group.earliestExpiration) })}`}
+              {group.earliestExpiration && ` · ${t("fridge.earliest", { date: formatISODate(group.earliestExpiration, locale) })}`}
             </span>
             {tag(batches.some(isExpired), useSoon)}
           </p>

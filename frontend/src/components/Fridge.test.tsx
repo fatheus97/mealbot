@@ -141,7 +141,8 @@ describe('Fridge', () => {
       expect(screen.getAllByText(/^Odhad: /)).toHaveLength(2);
       expect(screen.getAllByRole('button', { name: 'O tomto datu' })).toHaveLength(2);
       expect(screen.getAllByText(/^Spotřebujte do /)).toHaveLength(1);
-      expect(screen.getAllByText(/^Minimální trvanlivost do /)).toHaveLength(1);
+      // Written for the app's language, not the browser's (en-US here).
+      expect(screen.getAllByText('Minimální trvanlivost do 1. 1. 2000')).toHaveLength(1);
 
       unmount();
       localStorage.clear();
