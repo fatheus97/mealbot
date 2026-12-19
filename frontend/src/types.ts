@@ -913,6 +913,7 @@ export interface AdminUser {
   country: string | null;
   subscription_status: string;
   current_period_end: string | null;
+  cancel_at_period_end: boolean;
   /** Confirmed email address. False ⇒ the user is 403'd out of generation and
    *  checkout until they follow the link (or an admin force-verifies them).
    *  Demo accounts always read true — no inbox to confirm. */

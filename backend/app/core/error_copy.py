@@ -154,6 +154,7 @@ ErrorKey = Literal[
     # ── Billing (app/api/billing.py) ───────────────────────────────────────
     "billing_unavailable",
     "billing_demo_cannot_subscribe",
+    "billing_free_access",
     "billing_annual_unavailable",
     "billing_checkout_failed",
     "billing_already_subscribed",
@@ -435,6 +436,7 @@ _EN: Final[dict[str, str]] = {
     ),
     "billing_unavailable": "Billing is not available.",
     "billing_demo_cannot_subscribe": "Demo accounts cannot subscribe.",
+    "billing_free_access": "Your access is free now, so there is nothing to pay. Reload the page.",
     "billing_annual_unavailable": "Annual billing is not available.",
     "billing_checkout_failed": "Could not start checkout.",
     "billing_already_subscribed": (
@@ -766,6 +768,7 @@ _CS: Final[dict[str, str]] = {
     ),
     "billing_unavailable": "Platby nejsou k dispozici.",
     "billing_demo_cannot_subscribe": "Demo účty si nemohou pořídit předplatné.",
+    "billing_free_access": "Přístup teď máte zdarma, nic neplatíte. Načtěte stránku znovu.",
     "billing_annual_unavailable": "Roční předplatné není k dispozici.",
     "billing_checkout_failed": "Platbu se nepodařilo zahájit.",
     "billing_already_subscribed": "Předplatné už máte, proto jsme další nezačali.",

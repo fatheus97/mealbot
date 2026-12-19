@@ -96,9 +96,10 @@ export function subscriptionView(f: BillingFields, hasDate: boolean): Subscripti
   // Subscription billing UI is noise for demo accounts.
   if (f.isDemo) return null;
   if (f.isComped) {
-    // Free access does not stop Stripe: a subscription that still bills keeps
-    // charging, and the Portal is the only way to cancel it, so that one state
-    // gets a button. It is not the paying user's past_due "update your card"
+    // Granting free access stops the renewal (admin.py), so this is for one that
+    // bills all the same: granted before that, or restarted on Stripe's page since.
+    // The Portal is the only way to cancel it, so that one state gets a button. It
+    // is not the paying user's past_due "update your card"
     // warning (false here, access is free): one sentence for every billing
     // status. Anything else stays hidden: already canceling (nothing more to
     // charge), a refused trial (canceled server-side), or a status with no

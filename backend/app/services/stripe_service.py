@@ -502,14 +502,23 @@ async def create_checkout_session(
     price_id = _price_id_for_plan(plan, locale)
     customer_id = await _ensure_customer(user, session)
     # Wait out an account change already stopping this user's billing, then
-    # refuse if it locked them out or deleted them (see lock_billing).
+    # refuse if it locked them out, deleted them or made their access free (see
+    # lock_billing).
     assert user.id is not None  # a persisted user: _ensure_customer committed it
     await lock_billing(session, user.id)
-    still_active = (
-        await session.execute(select(col(User.is_active)).where(col(User.id) == user.id))
+    may_buy = (
+        await session.execute(
+            select(col(User.id)).where(
+                col(User.id) == user.id,
+                col(User.is_active).is_(True),
+                col(User.is_comped).is_(False),
+            )
+        )
     ).scalar_one_or_none()
-    if not still_active:
-        raise CheckoutBlocked(f"user {user.id} was deactivated or deleted while starting checkout")
+    if may_buy is None:
+        raise CheckoutBlocked(
+            f"user {user.id} was deactivated, deleted or given free access while starting checkout"
+        )
     # Gate A of the trial-abuse guard: a repeat account (has_used_trial) gets NO
     # trial, so Checkout shows the full price due today and charges it at
     # completion. Gate B (cross-account card reuse) runs after completion; see
@@ -673,7 +682,8 @@ _BILLING_LOCK_NAMESPACE = 0x42494C4C
 
 
 class CheckoutBlocked(Exception):
-    """The user was deactivated or deleted while their Checkout was starting.
+    """The user was deactivated, deleted or given free access while their
+    Checkout was starting.
 
     Typed so the log can tell this apart from a Stripe outage; the client gets
     the same "checkout failed" either way, since a locked-out user can't act on it.
@@ -692,9 +702,9 @@ async def lock_billing(session: AsyncSession, user_id: int) -> None:
     So both sides take it: the account change BEFORE reading the user's Stripe
     ids, held to its commit; create_checkout_session after creating the
     customer, held across Session.create, re-checking that the user is still
-    active. Whichever goes second sees the other's result. A transaction-scoped
-    Postgres advisory lock: it blocks only this user's other billing paths, not
-    webhooks or logins touching the same row.
+    active and has no free access. Whichever goes second sees the other's result.
+    A transaction-scoped Postgres advisory lock: it blocks only this user's other
+    billing paths, not webhooks or logins touching the same row.
     """
     await session.execute(
         text("SELECT pg_advisory_xact_lock(CAST(:ns AS integer), CAST(:uid AS integer))"),
@@ -704,8 +714,9 @@ async def lock_billing(session: AsyncSession, user_id: int) -> None:
 
 # How an account change stops billing: deletion cancels now (no account is left
 # to keep access to, the paid period is forfeited, as the Terms say of
-# cancellation); deactivation only stops renewal, because it is reversible.
-BillingStopMode = Literal["cancel_now", "end_at_period_end"]
+# cancellation); deactivation only stops renewal, because it is reversible; free
+# access keeps the period already paid for and collects nothing more.
+BillingStopMode = Literal["cancel_now", "end_at_period_end", "end_with_paid_period"]
 
 
 class BillingStopFailed(Exception):
@@ -775,8 +786,12 @@ def subscription_already_ending(sub: dict[str, Any]) -> bool:
 def _stop_subscription_sync(sub: dict[str, Any], mode: BillingStopMode) -> str:
     """Stop one live subscription; return what was done."""
     sub_id = str(sub["id"])
+    status = sub.get("status")
+    # The current period was never paid for, and ending the subscription with it
+    # leaves Stripe retrying the card until then. Only a cancel stops that.
+    unpaid_period = mode == "end_with_paid_period" and status in ("past_due", "unpaid")
     try:
-        if mode == "cancel_now" or sub.get("status") == "incomplete":
+        if mode == "cancel_now" or unpaid_period or status == "incomplete":
             # An incomplete subscription was never paid for, and Stripe allows
             # no update on it but metadata, so cancelling is the only stop.
             stripe.Subscription.cancel(sub_id)
@@ -806,7 +821,7 @@ def _stop_subscription_sync(sub: dict[str, Any], mode: BillingStopMode) -> str:
             raise _recheck_failed(sub_id, recheck_exc) from recheck_exc
         if current.get("status") in FINISHED_STATUSES:
             return "already_gone"
-        if mode == "end_at_period_end" and subscription_already_ending(current):
+        if mode != "cancel_now" and subscription_already_ending(current):
             return "already_ending"
         raise BillingStopFailed(sub_id, "refused") from exc
 
@@ -860,10 +875,12 @@ def _stop_billing_sync(
 
 async def stop_billing(user: User, mode: BillingStopMode) -> str:
     """Stop everything Stripe could still charge ``user`` for, before an account
-    change that leaves them no way to stop it themselves.
+    change that leaves them no way to stop it themselves, or nothing to pay for.
 
     Shared by self-service ``delete-account`` and the admin hard delete
-    (``cancel_now``), and admin deactivation (``end_at_period_end``: the period
+    (``cancel_now``), an admin granting free access (``end_with_paid_period``: as
+    deactivation, except that a subscription whose last payment failed is
+    cancelled now), and admin deactivation (``end_at_period_end``: the period
     already paid for is kept, a trial ends without converting, and reactivating
     does NOT resume renewal, since that could override the user's own
     cancellation; they can resume it in the billing portal). Stopping renewal
@@ -899,7 +916,9 @@ async def stop_billing(user: User, mode: BillingStopMode) -> str:
         raise BillingStopFailed(subscription_id, "unreachable") from exc
     if "not_found" in done:
         logger.warning("billing_stop_customer_not_found user_id=%s", user.id)
-    if f"{subscription_id}=renewal_stopped" in done or f"{subscription_id}=already_ending" in done:
+    if any(
+        f"{subscription_id}={how}" in done for how in ("renewal_stopped", "already_ending", "cancelled")
+    ):
         user.cancel_at_period_end = True  # admin view is right before the webhook
     return ",".join(done) or "none"
 

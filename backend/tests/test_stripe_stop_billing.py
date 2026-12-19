@@ -1,5 +1,6 @@
 """``stripe_service.stop_billing``: what Stripe is told before an account is
-deleted (``cancel_now``) or deactivated (``end_at_period_end``).
+deleted (``cancel_now``), deactivated (``end_at_period_end``) or given free
+access (``end_with_paid_period``).
 
 Runs the real service against ``FakeStripe`` (SDK-level, keyword-exact), so the
 call shapes are checked too. The load-bearing property is fail-CLOSED: anything
@@ -215,6 +216,37 @@ class TestEndAtPeriodEnd:
         fake.before["Subscription.modify"] = lambda s: fake.subs[s].update(status="canceled")
         out = await stripe_service.stop_billing(_user(), "end_at_period_end")
         assert out == "sub_1=already_gone"
+
+
+class TestEndWithPaidPeriod:
+    @pytest.mark.parametrize("status", ["active", "trialing"])
+    async def test_a_running_period_is_kept(self, fake: FakeStripe, status: str) -> None:
+        fake.add_sub("sub_1", status=status)
+        user = _user(status=status)
+        out = await stripe_service.stop_billing(user, "end_with_paid_period")
+        assert out == "sub_1=renewal_stopped"
+        assert fake.subs["sub_1"]["status"] == status
+        assert user.cancel_at_period_end is True
+
+    @pytest.mark.parametrize("status", ["past_due", "unpaid"])
+    async def test_a_failed_payment_has_no_paid_period_to_keep(
+        self, fake: FakeStripe, status: str
+    ) -> None:
+        """Only an immediate cancel stops Stripe collecting the open invoice."""
+        fake.add_sub("sub_1", status=status, cancel_at_period_end=True)
+        user = _user(status=status)
+        out = await stripe_service.stop_billing(user, "end_with_paid_period")
+        assert out == "sub_1=cancelled"
+        assert user.cancel_at_period_end is True  # nothing more is charged
+
+    async def test_refused_but_already_ending_on_the_recheck(self, fake: FakeStripe) -> None:
+        fake.add_sub("sub_1")
+        fake.refuse_modify = True
+        fake.before["Subscription.modify"] = lambda s: fake.subs[s].update(
+            cancel_at_period_end=True
+        )
+        out = await stripe_service.stop_billing(_user(), "end_with_paid_period")
+        assert out == "sub_1=already_ending"
 
 
 class TestFailClosed:
