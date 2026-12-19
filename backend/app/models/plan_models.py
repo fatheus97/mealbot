@@ -759,6 +759,8 @@ class ConsumedBatch(BaseModel):
     # was shown. Defaults so snapshots stored before the fields still parse.
     unit: FridgeUnit = "g"
     piece_grams: float | None = None
+    # Taken as the meal was cooked, not at confirm: an uncook gives it back.
+    at_cook: bool = False
 
     @model_validator(mode="after")
     def _a_doubtful_unit_restores_as_grams(self) -> ConsumedBatch:

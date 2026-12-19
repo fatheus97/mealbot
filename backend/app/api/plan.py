@@ -1323,7 +1323,7 @@ async def _settle_food(
     session: AsyncSession, kitchen: Kitchen, plan: MealPlan, entry: MealEntry, *, cooking: bool
 ) -> None:
     """Bring what a meal of a planned plan holds in line with its recipe as it
-    is cooked (takes what it lacks) or uncooked (only gives back). Staged."""
+    is cooked (takes what it lacks) or uncooked (gives that back). Staged."""
     if plan.kind != "planned":
         return
     try:
@@ -1470,11 +1470,12 @@ async def uncook_meal(
 ) -> MealEntrySummary:
     """Unmark a meal as cooked. Idempotent.
 
-    An edit leaves a cooked meal's food as the cook used it, so an uncooked
-    meal of a planned plan gives back what it holds beyond its recipe now
-    (rehold_edited_meal with the recipe as before and after: it only gives
-    back). Else an edit made while cooked, or before edits moved food, would
-    leave it holding the old recipe's food to use up at its next cook."""
+    A meal of a planned plan gives back what its cook took from the fridge, so
+    a meal marked by mistake leaves no trace there. An edit leaves a cooked
+    meal's food as the cook used it, so what it holds beyond its recipe now
+    goes back too (rehold_edited_meal with the recipe as before and after).
+    Else an edit made while cooked, or before edits moved food, would leave it
+    holding the old recipe's food to use up at its next cook."""
     # Before any read: concurrent writers for this household serialize here (see lock_kitchen).
     kitchen = Kitchen.of(current_user)
     await lock_kitchen(session, kitchen)
@@ -1780,12 +1781,13 @@ async def edit_meal(
             )
         ).scalar_one_or_none()
         if entry is not None:
+            # First: the food's move works the shopping list out from the recipe.
+            entry.name = updated_meal.name
+            entry.meal_json = updated_meal.model_dump_json()
             if plan.kind == "planned" and entry.cooked_at is None:
                 await rehold_edited_meal(
                     session, kitchen.household_id, entry, existing, updated_meal
                 )
-            entry.name = updated_meal.name
-            entry.meal_json = updated_meal.model_dump_json()
             if entry.is_favorite and entry.id is not None:
                 reembed = (entry.id, EmbedProbe(name=entry.name, meal_json=entry.meal_json))
                 # The old vector describes the old content. Drop it with the

@@ -947,7 +947,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridge.title": "Lednice",
   "fridge.titleHintLabel": "Jak se mění obsah lednice",
   "fridge.titleHint":
-    "Když potvrdíte jídelníček nebo označíte recept z režimu „Uvařit hned“ jako uvařený, suroviny se odtud odeberou, nejdříve ty s nejbližším datem. Položky po datu se neodebírají. Když označíte jídlo z\u00a0jídelníčku jako uvařené, odečte se i\u00a0to, co v\u00a0lednici při potvrzení chybělo a\u00a0teď už tam je. Po dokončení jídelníčku se vrátí to, co se neuvařilo.",
+    "Když potvrdíte jídelníček nebo označíte recept z režimu „Uvařit hned“ jako uvařený, suroviny se odtud odeberou, nejdříve ty s nejbližším datem. Položky po datu se neodebírají. Když označíte jídlo z\u00a0jídelníčku jako uvařené, odečte se i\u00a0to, co v\u00a0lednici při potvrzení chybělo a\u00a0teď už tam je. Když ho pak označíte jako neuvařené, zase se to vrátí. Po dokončení jídelníčku se vrátí to, co se neuvařilo.",
   "fridge.loginPrompt": "Pro zobrazení a úpravu lednice se prosím přihlaste.",
   "fridge.loading": "Načítání zásob...",
   "fridge.connecting": "Připojování k serveru…",
