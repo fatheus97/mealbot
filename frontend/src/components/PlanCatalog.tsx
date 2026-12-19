@@ -18,7 +18,7 @@ import { useOpenPlan, type OnOpenPlan } from "../hooks/useOpenPlan";
 import { usePlanNames } from "../hooks/usePlanNames";
 import { useTodayISO } from "../hooks/useTodayISO";
 import { focusIfLost } from "../hooks/useWait";
-import { isUpcoming } from "../utils/planDates";
+import { isConfirmed, isUpcoming } from "../utils/planDates";
 import type { MealPlanSummary } from "../types";
 import { useI18n } from "../i18n";
 import ui from "../theme/ui.module.css";
@@ -209,7 +209,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
   const card = (plan: MealPlanSummary) => {
     const title = names.title(plan);
     const draft = plan.status === "draft";
-    const confirmed = plan.status !== "finished" && !draft;
+    const confirmed = isConfirmed(plan);
     const opening = openingId === plan.id;
     const repeating = repeatingPlanId === plan.id;
     // The card says what is under way: the menu that started a copy has
@@ -311,7 +311,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
         </div>
       )}
 
-      {group("inProgress", plans?.filter((p) => p.status !== "finished" && p.status !== "draft" && !isUpcoming(p, today)) ?? [])}
+      {group("inProgress", plans?.filter((p) => isConfirmed(p) && !isUpcoming(p, today)) ?? [])}
       {group("upcoming", plans?.filter((p) => isUpcoming(p, today)) ?? [])}
       {group("drafts", plans?.filter((p) => p.status === "draft") ?? [])}
       {group("finished", plans?.filter((p) => p.status === "finished") ?? [])}

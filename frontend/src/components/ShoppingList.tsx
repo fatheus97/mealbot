@@ -15,7 +15,7 @@ import {
 } from "../hooks/useServerState";
 import { formatAmount, pieceCount } from "../utils/pieces";
 import { knownPieceGrams } from "../utils/fridgeUnits";
-import { addDaysISO, formatISODate } from "../utils/planDates";
+import { addDaysISO, formatISODate, isConfirmed } from "../utils/planDates";
 import type { IngredientAmount, StockItem } from "../types";
 import { InfoHint } from "./InfoHint";
 import { ReceiptScanner } from "./ReceiptScanner";
@@ -280,7 +280,7 @@ export function SharedShoppingList() {
   const { userId } = useAuth();
   const fridge = useFridge(userId);
   // Nothing confirmed, nothing planned to buy for.
-  const noPlans = usePlanList(userId).data?.every((p) => p.status === "draft" || p.status === "finished");
+  const noPlans = usePlanList(userId).data?.every((p) => !isConfirmed(p));
   const showPieces = useShowPieces();
   const askId = useId();
   // The lines "Bought everything" ticked, as the server answered, for its

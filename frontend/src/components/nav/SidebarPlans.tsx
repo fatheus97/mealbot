@@ -6,7 +6,7 @@ import { usePlanNames } from "../../hooks/usePlanNames";
 import { useTodayISO } from "../../hooks/useTodayISO";
 import { useI18n } from "../../i18n";
 import { isActive, useMainView } from "../../navigation/view";
-import { isUpcoming } from "../../utils/planDates";
+import { isConfirmed, isUpcoming } from "../../utils/planDates";
 import ui from "../../theme/ui.module.css";
 import { SidebarLink } from "./Navigation";
 import styles from "./SidebarPlans.module.css";
@@ -17,9 +17,9 @@ const SHOWN = 5;
 /**
  * Desktop: the plans in the sidebar (boards Ux-D-*), each one click from
  * Today. In progress, then those still to start, then your drafts to approve,
- * then finished, newest first within each (the list comes newest first). The plan Today shows is
- * marked, a draft too. The plan menus (repeat, date, delete) stay on the
- * Plans screen, which "All plans" opens.
+ * then finished, newest first within each (the list comes newest first). The
+ * plan Today shows is marked, a draft too. The plan menus (repeat, date,
+ * delete) stay on the Plans screen, which "All plans" opens.
  */
 export function SidebarPlans({ onOpenPlan, shownPlanId }: { onOpenPlan: OnOpenPlan; shownPlanId: number | null }) {
   const { t } = useI18n();
@@ -33,7 +33,7 @@ export function SidebarPlans({ onOpenPlan, shownPlanId }: { onOpenPlan: OnOpenPl
   const { open, openingId, error } = useOpenPlan(onOpenPlan);
   const currentId = isActive("today", view) ? shownPlanId : null;
   const listed = [
-    ...plans.filter((p) => p.status !== "finished" && p.status !== "draft" && !isUpcoming(p, today)),
+    ...plans.filter((p) => isConfirmed(p) && !isUpcoming(p, today)),
     ...plans.filter((p) => isUpcoming(p, today)),
     ...plans.filter((p) => p.status === "draft"),
     ...plans.filter((p) => p.status === "finished"),
