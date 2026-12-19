@@ -68,18 +68,27 @@ jobs:
           jq 'del(.server)' "$app/capacitor.config.json" > config.json && mv config.json "$app/capacitor.config.json"
           xcrun simctl uninstall "$phone" com.trymealbot.app
           xcrun simctl install "$phone" "$app"
-          nc -lk 9443 > /dev/null & # what the page's picture waits for
+          sleep 999 | nc -l 9443 > /dev/null & # takes the page's picture request and never answers
           open -a Simulator
           sleep 10
           picture() { xcrun simctl io "$phone" screenshot "shots/$1.png"; }
+          press() { osascript -e "tell application \"System Events\" to tell process \"Simulator\" to $1"; }
           xcrun simctl launch "$phone" com.trymealbot.app -AppleLanguages "(cs)"
           sleep 5
           picture timer-1-launch-screen
-          osascript -e 'tell application "System Events" to tell process "Simulator" to get entire contents of window 1' || true
-          osascript -e 'tell application "System Events" to tell process "Simulator" to get name of every menu item of menu "Device" of menu bar 1' || true
-          screencapture shots/mac.png || true
-          sleep 8
-          picture timer-2-page
+          press 'get {position, size} of window 1'
+          press 'click at {561, 463}' || true # Allow
+          sleep 2
+          picture timer-2-allowed
+          osascript -l JavaScript -e 'ObjC.import("CoreGraphics"); for (const kind of [$.kCGEventLeftMouseDown, $.kCGEventLeftMouseUp]) { $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateMouseEvent(null, kind, {x: 561, y: 463}, $.kCGMouseButtonLeft)); delay(0.1); }' || true
+          sleep 5
+          picture timer-3-in-front
+          press 'click menu item "Lock" of menu "Device" of menu bar 1'
+          sleep 2
+          picture timer-4-locked
+          for i in 5 6 7 8 9 10 11 12; do sleep 3; picture "timer-$i"; done
+          screencapture shots/mac.png
+          xcrun simctl spawn "$phone" log show --last 2m --style compact --predicate 'eventMessage CONTAINS[c] "timer.wav" OR (process == "SpringBoard" AND eventMessage CONTAINS[c] "com.trymealbot.app" AND eventMessage CONTAINS[c] "sound")' | tail -40 || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
