@@ -3,6 +3,7 @@ import { act, render, screen, fireEvent, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { navigate } from "./navigation/view";
 import { setMobileViewport, setWideViewport } from "./test/media";
+import { todayISO } from "./utils/planDates";
 import type { ReactNode } from "react";
 import ui from "./theme/ui.module.css";
 
@@ -87,6 +88,7 @@ vi.mock("./components/MealPlanner", async () => {
       initialPlan: { plan_id: number } | null;
       onShownPlan: (planId: number | null) => void;
       spot?: { planId: number; day: number; meal: number } | null;
+      openedOn?: { planId: number; day: string } | null;
       panel?: HTMLElement | null;
       empty?: ReactNode;
       onDraftShopping?: (lines: number | null) => void;
@@ -101,6 +103,7 @@ vi.mock("./components/MealPlanner", async () => {
           <div>{`PLANNER:${p.show}:${p.initialPlan?.plan_id ?? "none"}`}</div>
           <span>{`MOUNT:${mount}`}</span>
           <span>{`SPOT:${p.spot ? `${p.spot.planId}-${p.spot.day}-${p.spot.meal}` : "none"}`}</span>
+          <span>{`OPENED:${p.openedOn ? `${p.openedOn.planId} on ${p.openedOn.day}` : "none"}`}</span>
           <button onClick={() => p.onShownPlan(3)}>SHOW_PLAN_3</button>
           <button onClick={() => p.onShownPlan(p.initialPlan?.plan_id ?? null)}>SHOW_OPENED</button>
           <button onClick={() => p.onShownPlan(null)}>LET_GO</button>
@@ -653,6 +656,23 @@ describe("MainLayout screens", () => {
     act(() => navigate("plans"));
     fireEvent.click(screen.getByText("OPEN_PLAN_7"));
     expect(screen.getByText("SPOT:none")).toBeInTheDocument();
+  });
+
+  it("tells the planner which plan the user opened and when, also one it already shows", () => {
+    render(<App />);
+    fireEvent.click(screen.getByText("SHOW_PLAN_3"));
+    expect(screen.getByText("OPENED:none")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("SIDEBAR_PLANS:3"));
+    expect(screen.getByText(`OPENED:5 on ${todayISO()}`)).toBeInTheDocument();
+    fireEvent.click(screen.getByText("OPEN_PLAN_7"));
+    fireEvent.click(screen.getByText("SHOW_OPENED"));
+    const mount = screen.getByText(/^MOUNT:/).textContent;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 86_400_000);
+    fireEvent.click(screen.getByText("OPEN_PLAN_7"));
+    expect(screen.getByText(`OPENED:7 on ${todayISO()}`)).toBeInTheDocument();
+    expect(screen.getByText(/^MOUNT:/).textContent).toBe(mount);
+    vi.useRealTimers();
   });
 
   it("the cookbook is a section of Plans too: the list's place, not a dialog over it", () => {

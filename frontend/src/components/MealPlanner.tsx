@@ -23,14 +23,14 @@ import { useI18n } from "../i18n";
 import { CookNowForm } from "./CookNowForm";
 import { EaterPicker } from "./EaterPicker";
 import { useEaterChoice } from "../hooks/useEaterChoice";
-import type { PlanSpot } from "../hooks/useOpenPlan";
+import type { OpenedOn, PlanSpot } from "../hooks/useOpenPlan";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { InfoHint } from "./InfoHint";
 import { DraftShoppingList, SharedShoppingList } from "./ShoppingList";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import { type MealType } from "../constants/mealTypes";
 import type { MealPlanRequest, MealPlanResponse, FrozenMeal, PlannedMeal } from "../types";
-import { dayDateLabel, dayTitleLabel, planDayIndex } from "../utils/planDates";
+import { addDaysISO, dayDateLabel, dayTitleLabel, planDayIndex } from "../utils/planDates";
 import { Generating, type AskedRow } from "./Generating";
 import { focusIfLost, useWaitScreen } from "../hooks/useWait";
 import { FinishPlan } from "./FinishPlan";
@@ -83,6 +83,8 @@ interface MealPlannerProps {
   /** The meal an open landed on (a calendar chip): Today and the draft
    *  review turn to its day. Ignored for any other plan. */
   spot?: PlanSpot | null;
+  /** The plan the user last opened on purpose, and when. */
+  openedOn?: OpenedOn | null;
   /**
    * Which part this screen shows (docs/visual-remake-build.md, step 3). ONE
    * instance serves New ("all": the forms, their wait, then the result in
@@ -99,7 +101,7 @@ interface MealPlannerProps {
   panel?: HTMLElement | null;
 }
 
-export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopping, spot = null, show = "all", empty, panel = null }: MealPlannerProps) {
+export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopping, spot = null, openedOn = null, show = "all", empty, panel = null }: MealPlannerProps) {
   const { userId, healthConsent, onboardingCompleted, isDemo } = useAuth();
   // Shared households: who this plan is for (EaterPicker).
   const eaterChoice = useEaterChoice();
@@ -201,42 +203,52 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   const [expandedDays, setExpandedDays] = useState<Set<number>>(new Set([0]));
 
   const planId = currentPlan?.plan_id ?? null;
+  const busy = editingMeal !== null || cookingMeal !== null;
+  // The finish screen (FinishPlan), open from Today's ⋯ menu.
+  const [finishOpen, setFinishOpen] = useState(false);
+  // Over: the plan's last day has passed. One the user opened after that stays.
+  const lastDay = isConfirmed && currentPlan?.start_date
+    ? addDaysISO(currentPlan.start_date, currentPlan.days.length - 1)
+    : today;
+  const over = lastDay < today && !(openedOn?.planId === planId && openedOn.day > lastDay);
   // Today is the running plan's day (docs/visual-remake-inventory.md): holding
-  // no plan, it takes the confirmed one that covers today, newest first. It is
-  // taken into this planner, not opened by App, whose remount would drop the
-  // New form. Not on a first run, where Welcome comes first, and not while a
-  // new plan is being made, which would take its place mid-edit or mid-cook.
+  // no plan, or one that is over, it takes the confirmed one that covers today,
+  // newest first. It is taken into this planner, not opened by App, whose
+  // remount would drop the New form. Not on a first run, where Welcome comes
+  // first, not while a new plan is being made, which would take its place
+  // mid-edit or mid-cook, and not from under a meal or the finish screen.
   const planList = usePlanList(userId);
   const plans = Array.isArray(planList.data) ? planList.data : [];
-  const lookForRunning = show === "plan" && currentPlan === null && !generatePlanMutation.isPending
-    && (onboardingCompleted || isDemo);
+  const lookForRunning = show === "plan" && !generatePlanMutation.isPending && (onboardingCompleted || isDemo)
+    && (currentPlan === null || (over && !busy && !finishOpen && view !== "recipe"));
   const runningId = lookForRunning
     ? (plans.find((p) => p.status !== "draft" && p.status !== "finished"
         && planDayIndex(p.start_date, today, p.days) !== null)?.id ?? null)
     : null;
-  // The finish screen (FinishPlan), open from Today's ⋯ menu.
-  const [finishOpen, setFinishOpen] = useState(false);
   // The plan on screen is the server's (useOpenPlanData): confirmed, moved,
   // edited, finished or deleted, here or by a partner. One that is gone, or no
   // longer confirmed, waits while a meal is edited or cooked: it would take
   // what was typed and the steps with it.
-  const busy = editingMeal !== null || cookingMeal !== null;
-  const { data: serverPlan, isPending: serverPlanPending } = useOpenPlanData(planId ?? runningId, currentPlan);
+  const { data: heldPlan } = useOpenPlanData(planId, currentPlan);
+  const { data: runningPlan, isPending: runningPlanPending } = useOpenPlanData(runningId, null);
+  const serverPlan = runningPlan ?? heldPlan;
   const takesPlanAway = serverPlan === null || (isConfirmed && !serverPlan?.confirmed);
   if (serverPlan !== undefined && serverPlan !== currentPlan && !(busy && takesPlanAway)) {
     setCurrentPlan(serverPlan);
     // Nothing left to finish.
     if (!serverPlan?.confirmed || serverPlan.finished_at != null) setFinishOpen(false);
-    if (serverPlan === null) {
+    if (serverPlan?.plan_id !== planId) {
       setShowResult(false);
       setEditingMeal(null);
       setFrozenMeals(new Set());
+      setAllergenWarnings([]);
+      setEditUnchecked(false);
     }
     // A draft moved in the calendar: the date picked in the form is the old
     // one. Beside a confirmed plan it is the next plan's, and stays.
     if (currentPlan !== null && !isConfirmed && serverPlan?.start_date !== currentPlan.start_date) setStartDate(null);
   }
-  const findingPlan = lookForRunning && (planList.isPending || (runningId !== null && serverPlanPending));
+  const findingPlan = lookForRunning && (planList.isPending || (runningId !== null && runningPlanPending));
   // A draft too: the sidebar lists your drafts, and opening the one held here
   // must show it as it is, unsaved locks included, not reload it.
   useEffect(() => {

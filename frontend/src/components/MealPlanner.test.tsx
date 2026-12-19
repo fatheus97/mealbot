@@ -18,6 +18,7 @@ import newForm from './NewForm.module.css';
 import { navigate, useView } from '../navigation/view';
 import { useUseUpStore } from '../store/useUseUpStore';
 import type { ComponentProps, ReactNode } from 'react';
+import type { OpenedOn } from '../hooks/useOpenPlan';
 
 /** The fields' widths include their border and padding (#10: a full-width
  *  field ran past the container's right edge on a phone). jsdom applies no
@@ -2321,7 +2322,10 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     );
     const { rerender } = render(screenWith({}), { wrapper: createWrapper() });
     // To another screen: the planner stays mounted.
-    return { turnTo: (view: 'all' | 'plan') => rerender(screenWith({ show: view })) };
+    return {
+      turnTo: (view: 'all' | 'plan') => rerender(screenWith({ show: view })),
+      open: (openedOn: OpenedOn) => rerender(screenWith({ openedOn })),
+    };
   };
 
   beforeEach(() => {
@@ -2553,6 +2557,107 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     await waitFor(() => expect(reads).toBe(1));
     await userEvent.click(screen.getByRole('button', { name: 'move' }));
     expect(await screen.findByText('Stew')).toBeVisible();
+  });
+
+  describe('when the plan on it is over', () => {
+    const yesterday = addDaysISO(today, -1);
+    const curry = { ...stew, name: 'Curry' };
+    const old = plan({ start_date: yesterday });
+    const oldRow = summary({ start_date: yesterday });
+    const next = plan({ plan_id: 901, days: [{ meals: [curry] }] });
+    const nextRow = summary({ id: 901 });
+
+    /** The page is left open and looked at again `days` later. */
+    const comeBackIn = (days: number) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(Date.now() + days * 86_400_000);
+      act(() => {
+        window.dispatchEvent(new Event('focus'));
+      });
+    };
+    const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('Today goes on to the plan that covers today', async () => {
+      serve([plan(), plan({ plan_id: 901, start_date: addDaysISO(today, 1), days: [{ meals: [curry] }] })],
+        [summary({ id: 901, start_date: addDaysISO(today, 1) }), summary()]);
+      show({ initialPlan: plan() });
+      await settle();
+      expect(screen.getByText('Stew')).toBeVisible();
+      comeBackIn(1);
+      expect(await screen.findByText('Curry')).toBeVisible();
+      expect(screen.queryByText('Stew')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['none covers today', plan({ start_date: yesterday }), [oldRow, summary({ id: 901, start_date: addDaysISO(today, 1) })]],
+      ['it is a draft under review', plan({ start_date: yesterday, confirmed: false }), [nextRow]],
+    ])('stays when %s', async (_, held, list) => {
+      const server = serve([held, next], list);
+      show({ initialPlan: held });
+      await settle();
+      expect(screen.getAllByText('Stew')[0]).toBeVisible();
+      expect(server.reads).toBe(0);
+    });
+
+    it.each([
+      ['a meal is edited', /^edit$/i, /^cancel$/i],
+      ['a meal is cooked', /start cooking/i, 'Close cooking mode'],
+      ['the finish screen is open', /finish plan/i, 'Back without finishing'],
+    ])('waits while %s', async (_, open, close) => {
+      serve([plan(), next], [summary(), summary({ id: 901, start_date: addDaysISO(today, 1) })]);
+      show({ initialPlan: plan() });
+      await userEvent.click(await screen.findByRole('button', { name: open }));
+      comeBackIn(1);
+      await settle();
+      expect(screen.getAllByText('Stew')[0]).toBeInTheDocument();
+      expect(screen.queryByText('Curry')).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: close }));
+      expect(await screen.findByText('Curry')).toBeVisible();
+    });
+
+    it('leaves the note about an edit behind with the plan it was about', async () => {
+      serve([plan(), next], [summary(), summary({ id: 901, start_date: addDaysISO(today, 1) })]);
+      mockedUpdateMeal.mockResolvedValue({ ...stew, allergen_warnings: [], health_data_removed: true });
+      show({ initialPlan: plan() });
+      await userEvent.click(await screen.findByRole('button', { name: /^edit$/i }));
+      await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+      expect(await screen.findByText('This edit was not checked for allergies.')).toBeVisible();
+      comeBackIn(1);
+      expect(await screen.findByText('Curry')).toBeVisible();
+      expect(screen.queryByText('This edit was not checked for allergies.')).not.toBeInTheDocument();
+    });
+
+    it('waits while a recipe is open on a phone', async () => {
+      const server = serve([old, next], [nextRow, oldRow]);
+      const { turnTo } = show({ show: 'all', initialPlan: old });
+      window.history.replaceState(null, '', '/app/recipe');
+      turnTo('plan');
+      await settle();
+      expect(server.reads).toBe(0);
+      act(() => { navigate('today', { replace: true }); });
+      expect(await screen.findByText('Curry')).toBeVisible();
+    });
+
+    it('stays on the one the user opened once it was over, not on one opened before that', async () => {
+      const server = serve([old, next], [nextRow, oldRow]);
+      const { open } = show({ initialPlan: old, openedOn: { planId: ID, day: today } });
+      await settle();
+      expect(screen.getByText('Stew')).toBeVisible();
+      expect(server.reads).toBe(0);
+      open({ planId: ID, day: yesterday });
+      expect(await screen.findByText('Curry')).toBeVisible();
+    });
+
+    it('stays when the next one cannot be read', async () => {
+      const server = serve([old], [nextRow, oldRow]);
+      show({ initialPlan: old });
+      await waitFor(() => expect(server.reads).toBe(1));
+      await settle();
+      expect(screen.getByText('Stew')).toBeVisible();
+    });
   });
 
   it('leaves New its form: a plan is looked for only on Today', async () => {

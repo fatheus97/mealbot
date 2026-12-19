@@ -12,6 +12,12 @@ export interface PlanSpot {
   meal: number;
 }
 
+/** A plan the user opened (the lists, the calendar, Repeat), and the day they did. */
+export interface OpenedOn {
+  planId: number;
+  day: string;
+}
+
 export type OnOpenPlan = (plan: MealPlanResponse, at?: PlanSpot) => void;
 
 // The last open started from ANY list (the desktop shows the sidebar and the
