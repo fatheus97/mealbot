@@ -70,7 +70,9 @@ class StoredTick(BaseModel):
     # needing the line now that is not among them was not covered: a plan
     # confirmed since (its meals are new rows), or a meal edited since to need
     # it. A meal among them that no longer needs it (cooked, edited, past) is
-    # taken to have used its share of the basket.
+    # taken to have used its share: of the loose fridge food first, which the
+    # line already left out (what they lacked together less missing_grams),
+    # then of the basket.
     meals: dict[int, float]
 
 
@@ -271,9 +273,11 @@ async def stored_ticks(session: AsyncSession, household_id: HouseholdId) -> dict
 def _covers(item: ShoppingListItem, tick: StoredTick, needed_by: dict[int, float]) -> bool:
     if not needed_by or not needed_by.keys() <= tick.meals.keys():
         return False
-    # The meals gone from the line used their share of the basket.
+    # The meals gone from the line used the loose fridge food of that time
+    # first, as a cook does, then the basket.
     used = sum(grams for meal, grams in tick.meals.items() if meal not in needed_by)
-    return item.quantity_grams <= tick.missing_grams - used + _EPSILON
+    loose = max(0.0, sum(tick.meals.values()) - tick.missing_grams)
+    return item.quantity_grams <= tick.missing_grams - max(0.0, used - loose) + _EPSILON
 
 
 def live_ticks(shared: SharedList, ticks: dict[str, StoredTick]) -> dict[str, StoredTick]:
