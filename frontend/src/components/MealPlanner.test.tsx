@@ -374,11 +374,6 @@ describe('MealPlanner', () => {
       ],
       shopping_list: [],
     };
-    const initialSummary = {
-      id: 61, start_date: null, created_at: new Date().toISOString(), days: 2,
-      meals_per_day: 2, people_count: 2, status: 'active' as const,
-      total_meals: 3, cooked_meals: 0, finished_at: null,
-    };
     const entry = {
       id: 2, day_index: 1, meal_index: 2, name: 'Lentil puree',
       meal_type: 'main_course', cooked_at: null, is_favorite: false,
@@ -394,7 +389,7 @@ describe('MealPlanner', () => {
     // Cook mode's timers live in the app shell's provider.
     render(
       <CookTimerProvider>
-        <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />
+        <MealPlanner show="plan" initialPlan={initialPlan} />
       </CookTimerProvider>,
       { wrapper: createWrapper() },
     );
@@ -1170,14 +1165,9 @@ describe('MealPlanner', () => {
       ],
       shopping_list: [],
     };
-    const initialSummary = {
-      id: 91, start_date: '2026-08-01', created_at: new Date().toISOString(), days: 2,
-      meals_per_day: 1, people_count: 2, status: 'planned' as const, total_meals: 2,
-      cooked_meals: 0, finished_at: null,
-    };
 
     render(
-      <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />,
+      <MealPlanner show="plan" initialPlan={initialPlan} />,
       { wrapper: createWrapper() },
     );
 
@@ -1696,18 +1686,6 @@ describe('MealPlanner', () => {
       days: [{ meals: [{ name: 'Egg Scramble', meal_type: 'breakfast', ingredients: [], steps: [] }] }],
       shopping_list: [],
     };
-    const initialSummary = {
-      id: 60,
-      start_date: null,
-      created_at: new Date().toISOString(),
-      days: 1,
-      meals_per_day: 1,
-      people_count: 2,
-      status: 'active' as const,
-      total_meals: 1,
-      cooked_meals: 1,
-      finished_at: null,
-    };
     const cookedEntry = {
       id: 1, day_index: 1, meal_index: 1, name: 'Egg Scramble',
       meal_type: 'breakfast', cooked_at: new Date().toISOString(), is_favorite: false,
@@ -1725,7 +1703,7 @@ describe('MealPlanner', () => {
     });
 
     render(
-      <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />,
+      <MealPlanner show="plan" initialPlan={initialPlan} />,
       { wrapper: createWrapper() },
     );
 
@@ -1748,20 +1726,9 @@ describe('MealPlanner', () => {
       plan_id: 70,
       start_date: null,
       confirmed: true,
+      finished_at: new Date().toISOString(),
       days: [{ meals: [{ name: 'Stew', meal_type: 'dinner', ingredients: [], steps: [] }] }],
       shopping_list: [],
-    };
-    const initialSummary = {
-      id: 70,
-      start_date: null,
-      created_at: new Date().toISOString(),
-      days: 1,
-      meals_per_day: 1,
-      people_count: 2,
-      status: 'finished' as const,
-      total_meals: 1,
-      cooked_meals: 0,
-      finished_at: new Date().toISOString(),
     };
 
     mockedAuthFetch.mockImplementation((url: string) => {
@@ -1783,7 +1750,7 @@ describe('MealPlanner', () => {
 
     const user = userEvent.setup();
     render(
-      <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />,
+      <MealPlanner show="plan" initialPlan={initialPlan} />,
       { wrapper: createWrapper() },
     );
 
@@ -1812,13 +1779,9 @@ describe('MealPlanner', () => {
       plan_id: 80,
       start_date: null,
       confirmed: true,
+      finished_at: new Date().toISOString(),
       days: [{ meals: [{ name: 'Stew', meal_type: 'dinner', ingredients: [], steps: [] }] }],
       shopping_list: [],
-    };
-    const initialSummary = {
-      id: 80, start_date: null, created_at: new Date().toISOString(), days: 1, meals_per_day: 1,
-      people_count: 2, status: 'finished' as const, total_meals: 1, cooked_meals: 0,
-      finished_at: new Date().toISOString(),
     };
 
     mockedAuthFetch.mockImplementation((url: string) => {
@@ -1842,7 +1805,7 @@ describe('MealPlanner', () => {
 
     const user = userEvent.setup();
     render(
-      <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />,
+      <MealPlanner show="plan" initialPlan={initialPlan} />,
       { wrapper: createWrapper() },
     );
 
@@ -2062,11 +2025,9 @@ describe('MealPlanner info hints (U-9)', () => {
     render(
       <MealPlanner
         show="plan"
-        initialPlan={{ plan_id: 92, start_date: null, confirmed: true, days: [{ meals: [meal] }], shopping_list: [] }}
-        initialSummary={{
-          id: 92, start_date: null, created_at: new Date().toISOString(), days: 1,
-          meals_per_day: 1, people_count: 2, status: 'finished', total_meals: 1,
-          cooked_meals: 0, finished_at: new Date().toISOString(),
+        initialPlan={{
+          plan_id: 92, start_date: null, confirmed: true, finished_at: new Date().toISOString(),
+          days: [{ meals: [meal] }], shopping_list: [],
         }}
       />,
       { wrapper: createWrapper() },
@@ -2116,7 +2077,7 @@ describe('MealPlanner — the finish screen', () => {
     days: [{ meals: [{ name: 'Stew', meal_type: 'dinner', ingredients: [], steps: [] }] }],
     shopping_list: [],
   };
-  const initialSummary = {
+  const summary = {
     id: PLAN_ID, start_date: null, created_at: new Date().toISOString(), days: 1,
     meals_per_day: 1, people_count: 2, status: 'active' as const, total_meals: 1,
     cooked_meals: 0, finished_at: null,
@@ -2142,7 +2103,7 @@ describe('MealPlanner — the finish screen', () => {
 
   function routeFetch() {
     mockedAuthFetch.mockImplementation((url: string) => {
-      if (url === '/plan') return json([initialSummary]);
+      if (url === '/plan') return json([summary]);
       if (url.startsWith(`/plan/${PLAN_ID}/finish/preview`)) return json({ returned_meals: 1, past_date: [EXPIRED], fridge_version: '1:5' });
       if (url === `/plan/${PLAN_ID}/finish`) {
         return json({ status: 'finished', finished_at: new Date().toISOString(), returned_meals: 1 });
@@ -2171,7 +2132,7 @@ describe('MealPlanner — the finish screen', () => {
     routeFetch();
     const user = userEvent.setup();
     render(
-      <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />,
+      <MealPlanner show="plan" initialPlan={initialPlan} />,
       { wrapper: createWrapper() },
     );
 
@@ -2200,7 +2161,7 @@ describe('MealPlanner — the finish screen', () => {
     routeFetch();
     const user = userEvent.setup();
     render(
-      <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />,
+      <MealPlanner show="plan" initialPlan={initialPlan} />,
       { wrapper: createWrapper() },
     );
     await user.click(await screen.findByRole('button', { name: /finish plan/i }));
@@ -2227,7 +2188,7 @@ describe('MealPlanner — the finish screen', () => {
     routeFetch();
     const user = userEvent.setup();
     render(
-      <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />,
+      <MealPlanner show="plan" initialPlan={initialPlan} />,
       { wrapper: createWrapper() },
     );
     await user.click(await screen.findByRole('button', { name: /finish plan/i }));
@@ -2254,7 +2215,7 @@ describe('MealPlanner — the finish screen', () => {
     const user = userEvent.setup();
     render(
       <>
-        <MealPlanner show="plan" initialPlan={initialPlan} initialSummary={initialSummary} />
+        <MealPlanner show="plan" initialPlan={initialPlan} />
         <Elsewhere />
       </>,
       { wrapper: createWrapper() },
@@ -2284,7 +2245,8 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
   });
   type Summary = ReturnType<typeof summary>;
 
-  /** GET /plan and /plan/{id} answer what `server` holds: a missing plan 404s. */
+  /** GET /plan and /plan/{id} answer what `server` holds: a missing plan 404s.
+   *  Both say when it was finished, as the list here has it. */
   function serve(plans: ReturnType<typeof plan>[], list: Summary[] = plans.length ? [summary()] : []) {
     // `generate` answers POST /plan; a test sets it to hold or to fail it.
     const server = { plans, list, reads: 0, short: false, generate: () => Promise.resolve(answer(200, plans[0])) };
@@ -2303,7 +2265,8 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
       if (one) {
         server.reads += 1;
         const found = server.plans.find((p) => p.plan_id === Number(one[1]));
-        return found ? answer(200, found) : answer(404, { detail: 'Plan not found' });
+        const { finished_at = null } = server.list.find((p) => p.id === found?.plan_id) ?? {};
+        return found ? answer(200, { ...found, finished_at }) : answer(404, { detail: 'Plan not found' });
       }
       if (url.endsWith('/meals')) {
         // An un-confirm deletes the entries.
@@ -2311,9 +2274,11 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
         return answer(200, server.plans[0].confirmed
           ? [{ id: 1, day_index: 1, meal_index: 1, name: 'Stew', meal_type: 'dinner', cooked_at: null }] : []);
       }
+      if (url.includes('/finish/preview')) return answer(200, { returned_meals: 1, past_date: [], fridge_version: '1:1' });
       if (url.endsWith('/finish')) {
-        server.list = [summary({ status: 'finished', finished_at: new Date().toISOString() })];
-        return answer(200, { plan_id: ID });
+        const finished_at = new Date().toISOString();
+        server.list = [summary({ status: 'finished', finished_at })];
+        return answer(200, { status: 'finished', finished_at, returned_meals: 1 });
       }
       if (url.endsWith('/reopen')) {
         if (server.short) return answer(409, { detail: 'Not enough rice.' });
@@ -2371,7 +2336,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
 
   it('moves with the plan when the calendar gives it another date', async () => {
     serve([plan()]);
-    show({ initialPlan: plan(), initialSummary: summary() });
+    show({ initialPlan: plan() });
     expect(screen.getByRole('heading', { name: dayTitleLabel(today, 0, 'en')! })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'move' }));
     expect(await screen.findByRole('heading', { name: dayTitleLabel('2027-01-08', 0, 'en')! })).toBeVisible();
@@ -2379,7 +2344,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
 
   it('keeps a move made while an older read of the plan is still out', async () => {
     const server = serve([plan()]);
-    show({ initialPlan: plan(), initialSummary: summary() });
+    show({ initialPlan: plan() });
     const answers = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
     let land: (() => void) | null = null;
     mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) =>
@@ -2400,7 +2365,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
 
   it("shows a partner's edit when the user comes back to the page", async () => {
     const server = serve([plan()]);
-    show({ initialPlan: plan(), initialSummary: summary() });
+    show({ initialPlan: plan() });
     // Opening it read nothing twice: the copy it was given is fresh.
     await screen.findByText('Stew');
     expect(server.reads).toBe(0);
@@ -2411,16 +2376,28 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
 
   it("finishes with a partner's finish", async () => {
     const server = serve([plan()]);
-    show({ initialPlan: plan(), initialSummary: summary() });
+    show({ initialPlan: plan() });
     await screen.findByRole('button', { name: /finish plan/i });
     server.list = [summary({ status: 'finished', finished_at: new Date().toISOString() })];
     comeBackLater();
     expect(await screen.findByText('Finished')).toBeInTheDocument();
   });
 
+  it('closes the finish screen when a partner un-confirms the plan under it', async () => {
+    const server = serve([plan()]);
+    show({ initialPlan: plan() });
+    await userEvent.click(await screen.findByRole('button', { name: /finish plan/i }));
+    expect(await screen.findByRole('dialog', { name: 'Finish Plan' })).toBeVisible();
+    server.plans = [plan({ confirmed: false })];
+    server.list = [];
+    comeBackLater();
+    expect(await screen.findByRole('button', { name: /^confirm/i })).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('lets go of a plan deleted here, with the error that was on it', async () => {
     serve([plan()], [summary({ status: 'finished', finished_at: new Date().toISOString() })]).short = true;
-    show({ initialPlan: plan(), initialSummary: summary({ status: 'finished', finished_at: new Date().toISOString() }) });
+    show({ initialPlan: plan({ finished_at: new Date().toISOString() }) });
     await userEvent.click(await screen.findByRole('button', { name: /^reopen$/i }));
     expect(await screen.findByText('Not enough rice.')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'delete' }));
@@ -2431,7 +2408,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
 
   it('lets go of a plan a partner deleted, but not from under an open cook mode', async () => {
     const server = serve([plan()]);
-    show({ initialPlan: plan(), initialSummary: summary() });
+    show({ initialPlan: plan() });
     await userEvent.click(await screen.findByRole('button', { name: /start cooking/i }));
     const cooking = await screen.findByRole('dialog');
     server.plans = [];
@@ -2450,7 +2427,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     ["the partner's plan", [], () => screen.findByText('NO_PLAN')],
   ])('leaves what is typed into a meal alone when a partner un-confirms %s', async (_, left, after) => {
     const server = serve([plan()]);
-    show({ initialPlan: plan(), initialSummary: summary() });
+    show({ initialPlan: plan() });
     await userEvent.click(await screen.findByRole('button', { name: /^edit$/i }));
     const name = screen.getByLabelText(/meal name/i);
     await userEvent.type(name, ' with leeks');
@@ -2467,7 +2444,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
 
   it('keeps cook mode open when a partner un-confirms the plan, and lets the plan go after it', async () => {
     const server = serve([plan()]);
-    show({ initialPlan: plan(), initialSummary: summary() });
+    show({ initialPlan: plan() });
     await userEvent.click(await screen.findByRole('button', { name: /start cooking/i }));
     const cooking = await screen.findByRole('dialog');
     server.plans = [plan({ confirmed: false })];
@@ -2484,7 +2461,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
   it('keeps the day under an open editor when a partner moves the plan, then goes to today', async () => {
     const days = [{ meals: [stew] }, { meals: [{ ...stew, name: 'Curry' }] }];
     const server = serve([plan({ days })]);
-    show({ initialPlan: plan({ days }), initialSummary: summary({ days: 2 }) });
+    show({ initialPlan: plan({ days }) });
     await userEvent.click((await screen.findAllByRole('button', { name: /^edit$/i }))[0]);
     const name = screen.getByLabelText(/meal name/i);
     server.plans = [plan({ days, start_date: addDaysISO(today, -1) })];
@@ -2498,7 +2475,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
 
   it.each(['move', 'delete'])("keeps the date picked for the next plan through a %s of the confirmed one", async (change) => {
     const server = serve([plan()]);
-    show({ show: 'all', initialPlan: plan(), initialSummary: summary() });
+    show({ show: 'all', initialPlan: plan() });
     const date = screen.getByLabelText('Start date');
     fireEvent.change(date, { target: { value: '2027-02-01' } });
     await userEvent.click(screen.getByRole('button', { name: change }));
@@ -2549,7 +2526,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
   it('opens a plan finished and reopened as the running one it is', async () => {
     const server = serve([plan()]);
     server.generate = () => Promise.reject(new Error('down'));
-    const { turnTo } = show({ initialPlan: plan(), initialSummary: summary() });
+    const { turnTo } = show({ initialPlan: plan() });
     await screen.findByRole('button', { name: /finish plan/i });
     await userEvent.click(screen.getByRole('button', { name: 'finish elsewhere' }));
     await userEvent.click(await screen.findByRole('button', { name: /^reopen$/i }));

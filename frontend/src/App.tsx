@@ -204,7 +204,6 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
         <MealPlanner
           key={openedPlan ? `open-${openedPlan.seq}` : "new"}
           initialPlan={openedPlan?.plan ?? null}
-          initialSummary={openedPlan?.summary}
           onExitPlan={() => setOpenedPlan(null)}
           onShownPlan={onShownPlan}
           onDraftShopping={setDraftLines}

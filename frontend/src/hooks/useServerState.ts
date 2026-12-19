@@ -728,6 +728,7 @@ export function useConfirmPlan() {
     },
     onSuccess: (_, { planId, startDate }) => {
       changeOpenPlan(queryClient, planId, (plan) => ({
+        // A cleared date ("") keeps the one the plan has, as on the server.
         ...plan, confirmed: true, start_date: startDate || plan.start_date,
       }));
       queryClient.invalidateQueries({ queryKey: ['planList'] });
@@ -940,6 +941,7 @@ export function useReopenPlan() {
       return res.json();
     },
     onSuccess: (_, planId) => {
+      changeOpenPlan(queryClient, planId, (plan) => ({ ...plan, finished_at: null }));
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
       // Reopen rewrites consumed_snapshot_json on uncooked entries; the
@@ -977,16 +979,11 @@ export function useFinishPreview(planId: number, today: string, enabled = true) 
 
 /** Finishes a plan. `pastDate` carries the finish screen's answers, one per
  *  preview row, which the server applies in the finish's own transaction and
- *  only to the fridge `fridgeVersion` names; none finishes as before.
- *  Keyed, so the open plan's screen hears of a finish made elsewhere (the plan
- *  list, Start fresh): every screen stays mounted. */
-export const FINISH_PLAN_KEY = ['finishPlan'] as const;
-
+ *  only to the fridge `fridgeVersion` names; none finishes as before. */
 export function useFinishPlan() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationKey: FINISH_PLAN_KEY,
     mutationFn: async ({
       planId,
       today,
@@ -1011,7 +1008,8 @@ export function useFinishPlan() {
       if (!res.ok) throw new Error(`Finish plan failed: ${res.status}`);
       return res.json();
     },
-    onSuccess: (_data, { planId }) => {
+    onSuccess: ({ finished_at }, { planId }) => {
+      changeOpenPlan(queryClient, planId, (plan) => ({ ...plan, finished_at }));
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
       // The calendar colours a plan by its status.

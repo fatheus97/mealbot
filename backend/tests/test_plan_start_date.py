@@ -268,6 +268,16 @@ class TestStartDateThroughRegenerate:
         assert regen.status_code == 200
         assert regen.json()["start_date"] == "2026-08-01"
 
+    async def test_all_frozen_regenerate_answers_with_the_same_plan(self, client: AsyncClient) -> None:
+        # response_json is stored before the plan has an id. The planner shows
+        # this answer, and without the id its Confirm button did nothing.
+        created = (await _create_plan(client, start_date="2026-08-01", meals_per_day=1)).json()
+        regen = await client.post(
+            f"/api/plan/{created['plan_id']}/regenerate",
+            json={"frozen_meals": [{"day_index": 0, "meal_index": 0}]},
+        )
+        assert regen.json() == created
+
     async def test_all_frozen_regenerate_preserves_start_date(self, client: AsyncClient) -> None:
         # All meals frozen → the early-return path (no LLM call).
         resp = await _create_plan(client, start_date="2026-08-01", meals_per_day=1)
