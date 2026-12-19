@@ -123,7 +123,8 @@ ErrorKey = Literal[
     "plan_generation_failed",
     "plan_regeneration_failed",
     "plan_regenerate_confirmed",
-    "plan_regenerate_stale",
+    "plan_changed_meanwhile",
+    "plan_meal_changed_meanwhile",
     "plan_not_confirmed",
     "plan_not_finished",
     "plan_finished",
@@ -348,8 +349,14 @@ _EN: Final[dict[str, str]] = {
     "plan_generation_failed": "Meal plan generation failed. Please try again.",
     "plan_regeneration_failed": "Meal plan regeneration failed. Please try again.",
     "plan_regenerate_confirmed": "Cannot regenerate a confirmed plan",
-    "plan_regenerate_stale": (
-        "This plan changed while new meals were being generated. Reload the page and try again."
+    "plan_changed_meanwhile": (
+        "This plan changed in the meantime, so nothing was saved. "
+        "Look over the current version before you go on."
+    ),
+    "plan_meal_changed_meanwhile": (
+        "This meal changed in the meantime, so your edit was not saved. Your "
+        "text is still here. Save it again and it replaces the newer version. "
+        "Cancel, and the newer version stays."
     ),
     "plan_not_confirmed": "Plan is not confirmed.",
     "plan_not_finished": "Plan is not finished.",
@@ -651,8 +658,14 @@ _CS: Final[dict[str, str]] = {
         "Přegenerování jídelníčku se nezdařilo. Zkuste to prosím znovu."
     ),
     "plan_regenerate_confirmed": "Potvrzený jídelníček nelze přegenerovat",
-    "plan_regenerate_stale": (
-        "Jídelníček se mezitím změnil. Obnovte stránku a zkuste to znovu."
+    "plan_changed_meanwhile": (
+        "Jídelníček se mezitím změnil, takže se nic neuložilo. "
+        "Než budete pokračovat, projděte si aktuální verzi."
+    ),
+    "plan_meal_changed_meanwhile": (
+        "Jídlo se mezitím změnilo, takže se vaše úprava neuložila. Váš text tu "
+        "zůstal. Když ho uložíte znovu, nahradí novější verzi. Když úpravu "
+        "zrušíte, novější verze zůstane."
     ),
     "plan_not_confirmed": "Jídelníček není potvrzený.",
     "plan_not_finished": "Jídelníček není dokončený.",

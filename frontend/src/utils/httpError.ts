@@ -58,3 +58,7 @@ export async function extractErrorDetail(
   }
   return `${fallback} (${res.status})`;
 }
+
+/** A write refused because what it acts on changed since it was read (409).
+ *  The message is the server's localized sentence. */
+export class ConflictError extends Error {}

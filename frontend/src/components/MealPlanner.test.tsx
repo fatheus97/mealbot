@@ -45,6 +45,7 @@ import { saveCookedMeal } from '../health/appleHealth';
 const mockedSaveCookedMeal = saveCookedMeal as ReturnType<typeof vi.fn>;
 
 import { authFetch, fetchHousehold, fetchPlanNutrition, fetchUserProfile, recordWaste, updateMeal } from '../api';
+import { ConflictError } from '../utils/httpError';
 import * as AuthCtx from '../contexts/AuthContext';
 import type { AuthState, PlanNutrition } from '../types';
 
@@ -2238,7 +2239,8 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
   const today = todayISO();
   const stew = { name: 'Stew', meal_type: 'dinner', ingredients: [], steps: ['Stir.'] };
   const plan = (over: Record<string, unknown> = {}) => ({
-    plan_id: ID, start_date: today, confirmed: true, days: [{ meals: [stew] }], shopping_list: [], ...over,
+    plan_id: ID, start_date: today, confirmed: true, content_version: undefined as string | undefined,
+    days: [{ meals: [stew] }], shopping_list: [], ...over,
   });
   const summary = (over: Record<string, unknown> = {}) => ({
     id: ID, start_date: today, created_at: new Date().toISOString(), days: 1, meals_per_day: 1, people_count: 2,
@@ -2269,6 +2271,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
         const { finished_at = null } = server.list.find((p) => p.id === found?.plan_id) ?? {};
         return found ? answer(200, { ...found, finished_at }) : answer(404, { detail: 'Plan not found' });
       }
+      if (url.endsWith('/regenerate')) return answer(200, server.plans[0]);
       if (url.endsWith('/meals')) {
         // An un-confirm deletes the entries.
         if (server.plans.length === 0) return answer(404, { detail: 'Plan not found' });
@@ -2417,6 +2420,205 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^confirm/i }));
     await waitFor(() => expect(mockedAuthFetch).toHaveBeenCalledWith(
       `/plan/${ID}/confirm`, expect.objectContaining({ body: JSON.stringify({ start_date: today }) })));
+  });
+
+  // A screen left open is behind: a partner, or this person's other device,
+  // changed the plan. The server refuses (409), and says so in `detail`.
+  const CHANGED = 'This plan changed in the meantime, so nothing was saved.';
+  const curry = { ...stew, name: 'Curry' };
+  const bodiesOf = (end: string) => mockedAuthFetch.mock.calls
+    .filter(([url]) => String(url).endsWith(end))
+    .map(([, init]) => JSON.parse((init as RequestInit).body as string));
+
+  /** The server refuses `end` while the version sent is not the one it holds. */
+  function refuseOldVersions(server: ReturnType<typeof serve>, end: string) {
+    const answers = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+    mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) => {
+      return url.endsWith(end) && JSON.parse(init!.body as string).content_version !== server.plans[0].content_version
+        ? Promise.resolve({ ok: false, status: 409, json: () => Promise.resolve({ detail: CHANGED }) } as unknown as Response)
+        : answers(url, init);
+    });
+  }
+
+  it.each([
+    ['/confirm', /^confirm/i],
+    ['/regenerate', /regenerate/i],
+  ])('a plan changed elsewhere: %s is refused, and the plan on screen is the new one', async (end, button) => {
+    const draft = plan({ confirmed: false, content_version: 'v1' });
+    const server = serve([draft], [summary({ status: 'draft' })]);
+    refuseOldVersions(server, end);
+    show({ initialPlan: draft });
+    await userEvent.click(await screen.findByRole('button', { name: LOCK }));
+    server.plans = [plan({ confirmed: false, content_version: 'v2', days: [{ meals: [curry] }] })];
+
+    await userEvent.click(screen.getByRole('button', { name: button }));
+
+    expect(await screen.findByText(CHANGED)).toBeVisible();
+    expect((await screen.findAllByText('Curry'))[0]).toBeVisible();
+    expect(screen.queryByText('Stew')).not.toBeInTheDocument();
+    // Still a draft, and nothing was sent again behind the person's back.
+    expect(screen.getByRole('button', { name: /^confirm/i })).toBeEnabled();
+    expect(bodiesOf(end).map((b) => b.content_version)).toEqual(['v1']);
+
+    // Pressed again, it says the version that is on screen now.
+    await userEvent.click(screen.getByRole('button', { name: button }));
+    await waitFor(() => expect(bodiesOf(end).map((b) => b.content_version)).toEqual(['v1', 'v2']));
+    await waitFor(() => expect(screen.queryByText(CHANGED)).not.toBeInTheDocument());
+  });
+
+  it.each([
+    ['/confirm', 7, /^confirm/i, 'Soup'],
+    ['/regenerate', 7, /regenerate/i, 'Soup'],
+    ['/confirm', 0, /^confirm/i, 'Curry'],
+  ])('a plan changed and confirmed elsewhere: %s, %i days ahead, says so on that plan until a tap on Today', async (end, ahead, button, then) => {
+    // The refusal is what tells the person that the plan now on screen as
+    // confirmed is not the one they pressed the button on.
+    const dated = { start_date: addDaysISO(today, ahead) };
+    const draft = plan({ confirmed: false, content_version: 'v1', ...dated });
+    const running = plan({ plan_id: 901, days: [{ meals: [{ ...stew, name: 'Soup' }] }] });
+    const server = serve([draft, running], [summary({ status: 'draft', ...dated }), summary({ id: 901 })]);
+    refuseOldVersions(server, end);
+    const { ask } = show({ initialPlan: draft });
+    ask(null);
+    await userEvent.click(await screen.findByRole('button', { name: LOCK }));
+    server.plans = [plan({ content_version: 'v2', days: [{ meals: [curry] }], ...dated }), running];
+    server.list = [summary(dated), summary({ id: 901 })];
+
+    await userEvent.click(screen.getByRole('button', { name: button }));
+
+    expect((await screen.findAllByText('Curry'))[0]).toBeVisible();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+    expect(screen.getByText('Curry')).toBeVisible();
+    expect(screen.getByText(CHANGED)).toBeVisible();
+    expect(screen.queryByText('Soup')).not.toBeInTheDocument();
+
+    ask(null);
+    expect(await screen.findByText(then)).toBeVisible();
+    expect(screen.queryByText(CHANGED)).not.toBeInTheDocument();
+  });
+
+  describe('a meal edited on two screens', () => {
+    const MEAL_CHANGED = 'This meal changed in the meantime.';
+    const draft = plan({ confirmed: false, content_version: 'v1', days: [{ meals: [stew, { ...stew, name: 'Soup' }] }] });
+    const typeName = async (name: string) => {
+      await userEvent.clear(screen.getByLabelText('Meal name'));
+      await userEvent.type(screen.getByLabelText('Meal name'), name);
+    };
+    const save = () => userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const openEditor = async (name: string) => {
+      await screen.findAllByText(name);
+      await openDraftMeal(name);
+      await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    };
+    const seen = () => mockedUpdateMeal.mock.calls.map(([, , , body]) => body.seen?.name);
+
+    beforeEach(() => mockedUpdateMeal.mockReset());
+
+    it.each([
+      ['still a draft', {}],
+      // Confirmed there too: the whole card is another one, and would take the
+      // editor and the text with it.
+      ['confirmed there as well', { confirmed: true }],
+    ])('keeps what was typed and says so, %s', async (_, over) => {
+      const server = serve([draft], [summary({ status: 'draft' })]);
+      show({ initialPlan: draft });
+      await openEditor('Stew');
+      const theirs = { ...draft, ...over, content_version: 'v2', days: [{ meals: [curry, draft.days[0].meals[1]] }] };
+      server.plans = [theirs];
+      await typeName('Mine');
+      // Read under the open editor: the person has still only seen the old one.
+      comeBackLater();
+      await waitFor(() => expect(server.reads).toBeGreaterThan(0));
+      mockedUpdateMeal.mockRejectedValueOnce(new ConflictError(MEAL_CHANGED));
+      await save();
+
+      expect(await screen.findByText(MEAL_CHANGED)).toBeVisible();
+      expect(screen.getByLabelText('Meal name')).toHaveValue('Mine');
+      expect(seen()).toEqual(['Stew']);
+
+      // Told of it, Save goes over the newer meal, and says that it does.
+      mockedUpdateMeal.mockImplementationOnce(async () => {
+        server.plans = [{ ...theirs, content_version: 'v3', days: [{ meals: [{ ...stew, name: 'Mine' }, theirs.days[0].meals[1]] }] }];
+        return { ...stew, name: 'Mine', previous_content_version: 'v2', content_version: 'v3' };
+      });
+      await save();
+      await waitFor(() => expect(seen()).toEqual(['Stew', 'Curry']));
+      await waitFor(() => expect(screen.queryByLabelText('Meal name')).not.toBeInTheDocument());
+    });
+
+    it('saved, leaves no older refusal above the plan', async () => {
+      const server = serve([draft], [summary({ status: 'draft' })]);
+      refuseOldVersions(server, '/confirm');
+      show({ initialPlan: draft });
+      server.plans = [{ ...draft, content_version: 'v2' }];
+      await userEvent.click(await screen.findByRole('button', { name: /^confirm/i }));
+      await screen.findByText(CHANGED);
+      await openEditor('Stew');
+      mockedUpdateMeal.mockResolvedValueOnce({ ...stew, name: 'Mine', previous_content_version: 'v2', content_version: 'v3' });
+      await typeName('Mine');
+      await save();
+      await waitFor(() => expect(screen.queryByLabelText('Meal name')).not.toBeInTheDocument());
+      expect(screen.queryByText(CHANGED)).not.toBeInTheDocument();
+    });
+
+    it('cancelled, the editor opens again without the old refusal', async () => {
+      const server = serve([draft], [summary({ status: 'draft' })]);
+      show({ initialPlan: draft });
+      await openEditor('Stew');
+      server.plans = [{ ...draft, content_version: 'v2', days: [{ meals: [curry, draft.days[0].meals[1]] }] }];
+      mockedUpdateMeal.mockRejectedValueOnce(new ConflictError(MEAL_CHANGED));
+      await typeName('Mine');
+      await save();
+      await screen.findByText(MEAL_CHANGED);
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await screen.findAllByText('Curry');
+      await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+      expect(screen.getByLabelText('Meal name')).toHaveValue('Curry');
+      expect(screen.queryByText(MEAL_CHANGED)).not.toBeInTheDocument();
+    });
+
+    it('saved on a screen that was behind, brings the other change too', async () => {
+      const server = serve([draft], [summary({ status: 'draft' })]);
+      refuseOldVersions(server, '/confirm');
+      show({ initialPlan: draft });
+      // Theirs is the first meal; ours, the second, is saved without a word.
+      const [, soup] = draft.days[0].meals;
+      let read!: () => void;
+      const answers = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+      mockedAuthFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (url === `/plan/${ID}` && !init?.method) await new Promise<void>((resolve) => { read = resolve; });
+        return answers(url, init);
+      });
+      await openEditor('Soup');
+      mockedUpdateMeal.mockImplementationOnce(async () => {
+        server.plans = [{ ...draft, content_version: 'v3', days: [{ meals: [curry, { ...soup, name: 'Mine' }] }] }];
+        return { ...soup, name: 'Mine', previous_content_version: 'v2', content_version: 'v3' };
+      });
+      await typeName('Mine');
+      await save();
+      await waitFor(() => expect(read).toBeDefined());
+      // Until the plan is read, this screen does not call its copy the new one.
+      await userEvent.click(screen.getByRole('button', { name: /^confirm/i, hidden: true }));
+      await waitFor(() => expect(bodiesOf('/confirm').map((b) => b.content_version)).toEqual(['v1']));
+      await act(async () => read());
+      expect((await screen.findAllByText('Curry')).length).toBeGreaterThan(0);
+    });
+
+    it('saved on a screen that was not behind, can be confirmed at once', async () => {
+      serve([draft], [summary({ status: 'draft' })]);
+      show({ initialPlan: draft });
+      await openEditor('Stew');
+      mockedUpdateMeal.mockResolvedValueOnce({ ...stew, name: 'Mine', previous_content_version: 'v1', content_version: 'v2' });
+      // The read that follows never lands.
+      const answers = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+      mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) =>
+        url === `/plan/${ID}` ? new Promise<Response>(() => undefined) : answers(url, init));
+      await typeName('Mine');
+      await save();
+      await waitFor(() => expect(screen.queryByLabelText('Meal name')).not.toBeInTheDocument());
+      await userEvent.click(screen.getByRole('button', { name: /^confirm/i, hidden: true }));
+      await waitFor(() => expect(bodiesOf('/confirm').map((b) => b.content_version)).toEqual(['v2']));
+    });
   });
 
   it('says why a plan was not confirmed', async () => {
