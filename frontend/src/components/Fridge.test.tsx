@@ -2129,6 +2129,9 @@ describe('the fridge in the new look', () => {
       const { user } = await showOnFakeTimers();
       await addAScan(user);
       await waitFor(() => expect(saidAdded()).toBe(true));
+      // The words are on the page before the effect that starts their 3 s has
+      // run. An empty sync act does not wait for it, an async one does.
+      await act(async () => {});
       act(() => { vi.advanceTimersByTime(3000); });
       expect(saidAdded()).toBe(false);
     });
