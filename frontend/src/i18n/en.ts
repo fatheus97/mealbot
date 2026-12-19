@@ -67,7 +67,7 @@ export const en = {
     "Please accept the Terms of Service and Privacy Policy to create an account.",
   "auth.error.accountCreated": "Account created — please sign in to continue.",
   "auth.error.register":
-    "Registration failed. Please try again or contact {supportEmail}.",
+    "Registration failed. If you already have an account, sign in. Otherwise please try again or contact {supportEmail}.",
   // Register's 429. "Later", not "a minute": the limits are 5 a minute and 20
   // a day per network, and the panel cannot tell which one refused.
   "auth.error.tooManyRegisterAttempts":

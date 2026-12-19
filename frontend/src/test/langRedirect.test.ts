@@ -211,7 +211,8 @@ describe('the language links record the choice', () => {
       page.remove();
       expect(before.filter((href) => href.startsWith('/')).length).toBeGreaterThan(1);
       expect(after).toEqual(
-        before.map((href) => (href.startsWith('/') ? `${href}?utm_source=fb&utm_content=ad42` : href)),
+        before.map((href) =>
+          href.startsWith('/') ? `${href}${href.includes('?') ? '&' : '?'}utm_source=fb&utm_content=ad42` : href),
       );
     },
   );

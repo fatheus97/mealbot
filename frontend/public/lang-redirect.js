@@ -68,8 +68,9 @@
       // promises nothing is stored for them. Done at click time so the href
       // crawlers see stays the clean URL the hreflang tags name.
       const href = link?.getAttribute("href") ?? "";
-      if (location.search && /^\/(?!\/)/.test(href) && !href.includes("?")) {
-        link.setAttribute("href", href + location.search);
+      const tags = location.search.slice(1);
+      if (tags && /^\/(?!\/)/.test(href) && !href.includes(tags)) {
+        link.setAttribute("href", `${href}${href.includes("?") ? "&" : "?"}${tags}`);
       }
     },
     true,
