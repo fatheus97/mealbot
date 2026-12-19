@@ -56,6 +56,7 @@ function renderCard(overrides: Partial<React.ComponentProps<typeof MealCard>> = 
     savePending: false,
     saveError: null,
     cookFailed: false,
+    uncookFailed: false,
     onToggleFreeze: vi.fn(),
     onCookToggle: vi.fn(),
     onStartEdit: vi.fn(),

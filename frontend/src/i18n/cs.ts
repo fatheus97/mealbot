@@ -731,6 +731,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "meal.markCooked": "Označit jako uvařené",
   "meal.markNotCooked": "Označit jako neuvařené",
   "meal.cookFailed": "Nepodařilo se označit jako uvařené — zkontrolujte připojení a zkuste to znovu.",
+  "meal.uncookFailed": "Nepodařilo se označit jako neuvařené. Zkontrolujte připojení a zkuste to znovu.",
   "meal.edit": "Upravit",
   "meal.editTitle": "Upravit tento recept",
   "meal.editIngredientsHintLabel": "O úpravách surovin",

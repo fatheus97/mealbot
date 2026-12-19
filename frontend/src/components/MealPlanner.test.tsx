@@ -2411,6 +2411,57 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     expect(screen.queryByRole('button', { name: /finish plan/i })).not.toBeInTheDocument();
   });
 
+  // Today's Cooked button did nothing at all when the server refused it: a
+  // plan the partner had deleted, a phone offline in the kitchen.
+  describe('a tap on Cooked that fails', () => {
+    function refuse(status: number, end: string) {
+      const answers = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+      mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) => url.endsWith(end)
+        ? Promise.resolve({ ok: false, status, json: () => Promise.resolve({ detail: 'no' }) } as unknown as Response)
+        : answers(url, init));
+    }
+    const cooked = () => screen.findByRole('button', { name: 'Cooked' });
+
+    it('lets go of a plan that is gone, without a reload', async () => {
+      const server = serve([plan()]);
+      refuse(404, '/cook');
+      show({ initialPlan: plan() });
+      const button = await cooked();
+      server.plans = [];
+      server.list = [];
+      await userEvent.click(button);
+      expect(await screen.findByText('NO_PLAN')).toBeVisible();
+    });
+
+    it('says so under that meal only, and not after it was cooked from another phone', async () => {
+      const two = plan({ days: [{ meals: [{ ...stew, meal_type: 'main_course' }, { ...stew, name: 'Borscht', meal_type: 'soup' }] }] });
+      serve([two]);
+      const entries = [1, 2].map((id) => (
+        { id, day_index: 1, meal_index: id, name: 'x', meal_type: 'dinner', cooked_at: null as string | null }));
+      const answers = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+      mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) => url.endsWith('/meals')
+        ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([...entries]) } as unknown as Response)
+        : answers(url, init));
+      refuse(500, 'cook');
+      show({ initialPlan: two });
+      await userEvent.click(await cooked());
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent("Couldn't mark as cooked");
+      expect(alert.closest('article')).toHaveTextContent('Stew');
+      await userEvent.click(screen.getByRole('button', { name: /^soup/i }));
+      expect(await screen.findByRole('heading', { name: 'Borscht' })).toBeVisible();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      entries[0] = { ...entries[0], cooked_at: new Date().toISOString() };
+      comeBackLater();
+      await userEvent.click(screen.getByRole('button', { name: /^main course/i }));
+      await waitFor(async () => expect(await cooked()).toHaveAttribute('aria-pressed', 'true'));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      await userEvent.click(await cooked());
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't mark as not cooked");
+    });
+  });
+
   it('un-confirmed, keeps its own date, not the one picked on New for the next plan', async () => {
     serve([plan()]);
     const { turnTo } = show({ show: 'all', initialPlan: plan() });

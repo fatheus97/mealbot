@@ -806,6 +806,7 @@ export const en = {
   "meal.markCooked": "Mark as cooked",
   "meal.markNotCooked": "Mark as not cooked",
   "meal.cookFailed": "Couldn't mark as cooked — check your connection and try again.",
+  "meal.uncookFailed": "Couldn't mark as not cooked. Check your connection and try again.",
   "meal.edit": "Edit",
   "meal.editTitle": "Edit this recipe",
   // Plan view only. In Cook Now the edited recipe IS what gets debited.

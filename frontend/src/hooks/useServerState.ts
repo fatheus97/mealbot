@@ -774,6 +774,13 @@ export function useConfirmPlan() {
   });
 }
 
+/** A refused cook or uncook: the partner may have deleted the plan, or
+ *  un-confirmed it and confirmed it again, which gives every meal a new entry. */
+function readCookingAgain(queryClient: QueryClient, planId: number) {
+  readOpenPlanAgain(queryClient, planId);
+  void queryClient.invalidateQueries({ queryKey: ['mealEntries', planId] });
+}
+
 export function useCookMeal() {
   const queryClient = useQueryClient();
 
@@ -785,6 +792,7 @@ export function useCookMeal() {
       if (!res.ok) throw new Error(`Cook meal failed: ${res.status}`);
       return res.json();
     },
+    onError: (_, { planId }) => readCookingAgain(queryClient, planId),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['mealEntries', variables.planId] });
@@ -807,6 +815,7 @@ export function useUncookMeal() {
       if (!res.ok) throw new Error(`Uncook meal failed: ${res.status}`);
       return res.json();
     },
+    onError: (_, { planId }) => readCookingAgain(queryClient, planId),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['mealEntries', variables.planId] });

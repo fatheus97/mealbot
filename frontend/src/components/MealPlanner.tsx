@@ -647,6 +647,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     const isCooked = entry?.cooked_at != null;
     const isEditing = editingMeal === `${idx}-${mealIdx}`;
     const isCooking = cookingMeal === `${idx}-${mealIdx}`;
+    const failed = (tap: typeof cookMutation) => tap.isError && tap.variables.mealEntryId === entry?.id;
     return (
       <MealCard
         key={mealIdx}
@@ -687,7 +688,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
             ? (updateMealMutation.error?.message ?? t("planner.saveFailed"))
             : null
         }
-        cookFailed={cookMutation.isError}
+        cookFailed={failed(cookMutation)}
+        uncookFailed={failed(uncookMutation)}
         onToggleFreeze={() => toggleFreeze(idx, mealIdx)}
         onCookToggle={() => handleCookToggle(idx, mealIdx)}
         onStartEdit={() => {
