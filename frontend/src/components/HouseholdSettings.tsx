@@ -10,9 +10,13 @@ import { FEEDBACK_PRIVATE } from "../feedback/context";
 import { useI18n } from "../i18n";
 import { formatDate } from "../i18n/localeFormat";
 import type { HouseholdInviteCreated } from "../types";
+import { DialogError } from "./DialogError";
 import { HouseholdProfile } from "./HouseholdProfile";
 import ui from "../theme/ui.module.css";
 import styles from "./Settings.module.css";
+
+/** Which button a failed request came from: its error goes under that button. */
+type ErrorAt = "invite" | "revoke" | "join" | "leave";
 
 /**
  * The Settings section for sharing a kitchen (docs/household-design.md, "Join
@@ -43,24 +47,26 @@ export function HouseholdSettings() {
   const [joining, setJoining] = useState(false);
   const [confirmingLeave, setConfirmingLeave] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ at: ErrorAt; message: string } | null>(null);
 
   if (!shown) return null;
 
   const copy = { rateLimited: t("household.rateLimited"), fallback: t("household.failed") };
-  const messageOf = (err: unknown) => (err instanceof Error ? err.message : t("household.failed"));
+  const fail = (at: ErrorAt, err: unknown) =>
+    setFailed({ at, message: err instanceof Error ? err.message : t("household.failed") });
+  const errorAt = (at: ErrorAt) => (failed?.at === at ? failed.message : null);
   const members = household?.members ?? [];
   const full = household !== undefined && members.length >= household.max_members;
 
   const handleInvite = async (event: FormEvent) => {
     event.preventDefault();
-    setError(null);
+    setFailed(null);
     setCopied(false);
     try {
       setCreated(await createInvite.mutateAsync({ email: inviteEmail.trim(), copy }));
       setInviteEmail("");
     } catch (err) {
-      setError(messageOf(err));
+      fail("invite", err);
     }
   };
 
@@ -75,36 +81,36 @@ export function HouseholdSettings() {
   };
 
   const handleRevoke = async (id: number) => {
-    setError(null);
+    setFailed(null);
     try {
       await revokeInvite.mutateAsync({ id, copy });
       if (created?.id === id) setCreated(null);
     } catch (err) {
-      setError(messageOf(err));
+      fail("revoke", err);
     }
   };
 
   const handleJoin = async (event: FormEvent) => {
     event.preventDefault();
-    setError(null);
+    setFailed(null);
     setJoining(true);
     try {
       await joinHousehold(code.trim(), copy);
       window.location.reload();
     } catch (err) {
-      setError(messageOf(err));
+      fail("join", err);
       setJoining(false);
     }
   };
 
   const handleLeave = async () => {
-    setError(null);
+    setFailed(null);
     setLeaving(true);
     try {
       await leaveHousehold(copy);
       window.location.reload();
     } catch (err) {
-      setError(messageOf(err));
+      fail("leave", err);
       setLeaving(false);
     }
   };
@@ -134,19 +140,22 @@ export function HouseholdSettings() {
           {full ? (
             <p className={styles.note}>{t("household.full", { maximum: household.max_members })}</p>
           ) : (
-            <form onSubmit={(e) => void handleInvite(e)} className={styles.inline}>
-              <input
-                type="email"
-                required
-                value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
-                aria-label={t("household.inviteEmail")}
-                placeholder={t("household.inviteEmail")}
-                className={ui.field}
-              />
-              <button type="submit" disabled={createInvite.isPending} className={ui.secondary}>
-                {createInvite.isPending ? t("household.inviting") : t("household.inviteButton")}
-              </button>
+            <form onSubmit={(e) => void handleInvite(e)}>
+              <div className={styles.inline}>
+                <input
+                  type="email"
+                  required
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  aria-label={t("household.inviteEmail")}
+                  placeholder={t("household.inviteEmail")}
+                  className={ui.field}
+                />
+                <button type="submit" disabled={createInvite.isPending} className={ui.secondary}>
+                  {createInvite.isPending ? t("household.inviting") : t("household.inviteButton")}
+                </button>
+              </div>
+              <DialogError message={errorAt("invite")} />
             </form>
           )}
 
@@ -196,6 +205,8 @@ export function HouseholdSettings() {
               </ul>
             </>
           )}
+          {/* Outside the list: the refused invite may have been its last one. */}
+          <DialogError message={errorAt("revoke")} />
 
           <HouseholdProfile />
 
@@ -219,6 +230,7 @@ export function HouseholdSettings() {
                   {joining ? t("household.joining") : t("household.joinButton")}
                 </button>
               </div>
+              <DialogError message={errorAt("join")} />
             </form>
           ) : (
             // The confirm REPLACES the button in place, so nothing the user
@@ -250,16 +262,11 @@ export function HouseholdSettings() {
                     {t("household.cancel")}
                   </button>
                 </div>
+                <DialogError message={errorAt("leave")} />
               </div>
             )
           )}
         </>
-      )}
-
-      {error && (
-        <p role="alert" className={styles.error}>
-          {error}
-        </p>
       )}
     </div>
   );
