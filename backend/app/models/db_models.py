@@ -250,7 +250,9 @@ class User(SQLModel, table=True):
     # Complimentary ("friendlist") access — bypasses the subscription paywall like
     # admin/demo do (see stripe_service.is_entitled). Used to grandfather existing
     # users when billing is switched on, and to comp friends/testers. Server-set
-    # only (create_user --comp / direct DB update); no self-service path.
+    # only, no self-service path. For an existing account use the admin page
+    # (PATCH /admin/users), which ends a subscription they pay for; a direct DB
+    # update leaves Stripe charging them.
     is_comped: bool = Field(
         default=False, sa_column_kwargs={"server_default": "false"}, nullable=False
     )

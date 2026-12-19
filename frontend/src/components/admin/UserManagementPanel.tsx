@@ -13,6 +13,7 @@ import {
   useVerifyAdminUserEmail,
 } from "../../hooks/useServerState";
 import { deleteAdminUser, fetchAdminUsers, updateAdminUser } from "../../api";
+import { formatDate as formatDateIn } from "../../i18n/localeFormat";
 import type { AdminUser, AdminUserRoleFilter, AdminUserStatusFilter } from "../../types";
 import { colors, radius } from "./theme";
 
@@ -240,15 +241,25 @@ export function UserManagementPanel() {
   }
 
   function toggleComp(u: AdminUser): void {
-    runDirect((cb) => updateMut.mutate({ id: u.id, update: { is_comped: !u.is_comped } }, cb));
+    const ends = u.is_comped ? null : freeAccessEnds(u);
+    if (ends) {
+      askConfirm({
+        title: "Give free access",
+        message: `Give ${u.email} free access? ${ends} Taking free access away later does not bring the subscription back.`,
+        confirmLabel: "Give free access",
+        run: (cb) => updateMut.mutate({ id: u.id, update: { is_comped: true } }, cb),
+      });
+    } else {
+      runDirect((cb) => updateMut.mutate({ id: u.id, update: { is_comped: !u.is_comped } }, cb));
+    }
   }
 
   function resetOnboarding(u: AdminUser): void {
     runDirect((cb) => resetMut.mutate(u.id, cb));
   }
 
-  // Force-confirm a stuck signup. Confirmed rather than direct (unlike the
-  // comp/admin GRANT paths, which are one click) because it is irreversible —
+  // Force-confirm a stuck signup. Confirmed rather than direct (unlike granting
+  // admin, or comp with no subscription to end) because it is irreversible:
   // there is deliberately no un-verify — and it vouches for an inbox nobody
   // proved. The copy spells out that the address stays unproven.
   function verifyEmail(u: AdminUser): void {
@@ -351,7 +362,7 @@ export function UserManagementPanel() {
           Row actions
           <InfoHint
             label="About billing for Comp, Deactivate and Delete"
-            text="Comp leaves billing alone. Deactivate stops the subscription renewing after the period already paid for; reactivating doesn't restart it, the user can resume it themselves. Delete cancels it at once, with no refund for the unused days. If billing can't be stopped, Deactivate and Delete change nothing and say why."
+            text="Comp and Deactivate stop the subscription renewing after the period already paid for. Taking either back doesn't restart it, the user can resume it themselves. Delete cancels it at once, with no refund for the unused days. If billing can't be stopped, none of them changes anything and you see why."
           />
           <span
             style={{
@@ -891,6 +902,25 @@ function RowButton({
       {children}
     </button>
   );
+}
+
+/** What free access does to a subscription that could still charge them, as
+ *  stripe_service.stop_billing("end_with_paid_period") does it. null: there is
+ *  none, or it already ends by itself. */
+function freeAccessEnds(u: AdminUser): string | null {
+  // A failed payment first: Stripe retries it even on a canceled subscription.
+  if (u.subscription_status === "past_due" || u.subscription_status === "unpaid") {
+    return "Their last payment failed, so their subscription ends right away and that payment is not collected.";
+  }
+  if (u.cancel_at_period_end) return null;
+  const date = formatDateIn(u.current_period_end, "en");
+  if (u.subscription_status === "trialing") {
+    return `Their free trial will end ${date ? `on ${date}` : "when it is over"} without turning into a paid subscription, so no money is taken.`;
+  }
+  if (u.subscription_status === "active") {
+    return `Their subscription will end ${date ? `on ${date}` : "when the paid period is over"} and no more money is taken. What they have already paid for stays, with no refund.`;
+  }
+  return null;
 }
 
 function formatDate(iso: string): string {

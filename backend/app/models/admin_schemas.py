@@ -259,6 +259,8 @@ class AdminUserRead(BaseModel):
     country: str | None
     subscription_status: str
     current_period_end: datetime | None
+    # With the two above: whether free access would end a subscription, and when.
+    cancel_at_period_end: bool
     # Whether the address is confirmed — the same derivation ``user_to_read``
     # uses for ``UserRead.email_verified`` (demo accounts have no inbox to
     # confirm, so they read as verified rather than as stuck). A bool, not the
