@@ -138,6 +138,15 @@
   color: var(--fg);
 }
 
+/* The scroll room below the panel on a phone (Menu). */
+.menuRoom {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: 1px;
+  pointer-events: none;
+}
+
 .menuRow {
   display: flex;
   align-items: center;

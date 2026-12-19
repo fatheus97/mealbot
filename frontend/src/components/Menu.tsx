@@ -1,5 +1,7 @@
 import { useEffect, useRef, type FocusEvent, type MouseEvent, type ReactNode } from "react";
+import { useIsMobile } from "../hooks/useIsMobile";
 import ui from "../theme/ui.module.css";
+import { PHONE_BOTTOM_CLEARANCE } from "./nav/Navigation";
 
 interface MenuProps {
   /** The accessible name of the ⋯ button, e.g. "Plan actions". */
@@ -15,9 +17,16 @@ interface MenuProps {
  * <details> opens and closes itself but, unlike a menu, stays open on a click
  * elsewhere, Escape, or Tab out of it. Escape from inside hands focus back to
  * the ⋯ button; from anywhere else it leaves focus where it is.
+ *
+ * The panel takes no room in the page, so the menu of the last card on a phone
+ * would open under the tab bar with nothing left to scroll. An empty box below
+ * the panel, as tall as what floats at the bottom, gives the page that room,
+ * and opening scrolls to it.
  */
 export function Menu({ label, children }: MenuProps) {
   const ref = useRef<HTMLDetailsElement>(null);
+  const roomRef = useRef<HTMLSpanElement>(null);
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     const close = (event: PointerEvent | KeyboardEvent) => {
@@ -56,12 +65,20 @@ export function Menu({ label, children }: MenuProps) {
   };
 
   return (
-    <details ref={ref} onBlur={closeOnFocusOut} className={ui.menu}>
+    <details
+      ref={ref}
+      onBlur={closeOnFocusOut}
+      onToggle={(event) => event.currentTarget.open && roomRef.current?.scrollIntoView({ block: "nearest" })}
+      className={ui.menu}
+    >
       <summary aria-label={label} className={ui.iconButton}>
         <span aria-hidden="true">⋯</span>
       </summary>
       <div className={ui.menuPanel} onClick={closeAfterAction}>
         {children}
+        {isMobile && (
+          <span ref={roomRef} aria-hidden="true" className={ui.menuRoom} style={{ height: PHONE_BOTTOM_CLEARANCE }} />
+        )}
       </div>
     </details>
   );
