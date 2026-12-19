@@ -40,8 +40,7 @@ import { SidebarPlans } from "./components/nav/SidebarPlans";
 import { PANEL_WIDTH, RightPanel, type PanelTab } from "./components/nav/RightPanel";
 import { SCREEN_ID, SkipLinks } from "./components/nav/SkipLinks";
 import { usePlanList } from "./hooks/useServerState";
-import { notePlanOpened, type OpenedOn, type PlanSpot } from "./hooks/useOpenPlan";
-import { todayISO } from "./utils/planDates";
+import { notePlanOpened, type PlanSpot, type TodayAsk } from "./hooks/useOpenPlan";
 import { navigate, PANEL_VIEWS, useMainView, useView, type View } from "./navigation/view";
 import { T } from "./theme/tokens";
 import ui from "./theme/ui.module.css";
@@ -117,9 +116,8 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   const [shownPlanId, setShownPlanId] = useState<number | null>(null);
   // The meal the last open landed on (a calendar chip), if any.
   const [spot, setSpot] = useState<PlanSpot | null>(null);
-  // The plan last opened on purpose, and the day that was: Today does not turn
-  // away from one the user opened when it was over already.
-  const [openedOn, setOpenedOn] = useState<OpenedOn | null>(null);
+  // What the user last asked Today for, for the planner: which plan it shows.
+  const [asked, setAsked] = useState<TodayAsk>({ planId: null });
   // Gone with the plan it was opened in: the running plan Today takes next,
   // maybe the same one, opens on today.
   const onShownPlan = useCallback((planId: number | null) => {
@@ -156,7 +154,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   const openPlan = (plan: MealPlanResponse, at?: PlanSpot) => {
     notePlanOpened();
     setSpot(at ?? null);
-    setOpenedOn({ planId: plan.plan_id, day: todayISO() });
+    setAsked({ planId: plan.plan_id });
     // The planner already holds it (opened, or confirmed on New): just show
     // it. A remount would drop an edit or a cook mode in progress for nothing.
     if (plan.plan_id != null && plan.plan_id === shownPlanId) {
@@ -165,6 +163,16 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
     }
     setOpenedPlan((prev) => ({ plan, seq: (prev?.seq ?? 0) + 1 }));
     navigate("today");
+  };
+  // Also when Today is open: it may show a plan opened from a list, and goes
+  // to the day's own one then (MealPlanner), read from its top.
+  const { isStale: plansStale, refetch: readPlansAgain } = usePlanList(userId);
+  const goToToday = () => {
+    setAsked({ planId: null });
+    // A partner may have confirmed the day's plan since.
+    if (plansStale) void readPlansAgain();
+    navigate("today");
+    window.scrollTo(0, 0);
   };
   const banners = (
     <>
@@ -212,7 +220,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
           onShownPlan={onShownPlan}
           onDraftShopping={setDraftLines}
           spot={spot}
-          openedOn={openedOn}
+          asked={asked}
           show={mainView === "today" || mainView === "recipe" ? "plan" : mainView === "shopping" ? "shopping" : "all"}
           empty={firstRun ? <Welcome onShown={setWelcomeShown} /> : <EmptyScreen />}
           panel={shoppingSlot}
@@ -272,6 +280,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
           <Sidebar
             view={mainView}
             top={DEMO_BANNER_HEIGHT}
+            onToday={goToToday}
             plans={<SidebarPlans onOpenPlan={openPlan} shownPlanId={shownPlanId} />}
             onOpenAdmin={onOpenAdmin}
           />
@@ -303,7 +312,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
           shoppingCount={draftLines}
         />
       )}
-      {isMobile && !SUB_SCREENS.includes(view) && <TabBar view={view} />}
+      {isMobile && !SUB_SCREENS.includes(view) && <TabBar view={view} onToday={goToToday} />}
       {/* After <main>, so the screens keep their slot; fixed, so placement
           here is only about staying mounted on every screen. */}
       <FeedbackWidget />

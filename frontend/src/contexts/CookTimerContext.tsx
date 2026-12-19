@@ -79,6 +79,9 @@ type CookTimerApi = CookTimerActions & CookTimerState;
 
 const CookTimerActionsContext = createContext<CookTimerActions | null>(null);
 const CookTimerStateContext = createContext<CookTimerState | null>(null);
+// The timers' reopenKeys, one per line: a string, so it changes only when a
+// timer comes or goes, not on every tick.
+const CookTimerKeysContext = createContext("");
 
 export function CookTimerProvider({ children }: { children: ReactNode }) {
   const [timers, setTimers] = useState<CookTimer[]>([]);
@@ -323,7 +326,11 @@ export function CookTimerProvider({ children }: { children: ReactNode }) {
 
   return (
     <CookTimerActionsContext.Provider value={actions}>
-      <CookTimerStateContext.Provider value={state}>{children}</CookTimerStateContext.Provider>
+      <CookTimerStateContext.Provider value={state}>
+        <CookTimerKeysContext.Provider value={timers.map((timer) => timer.reopenKey ?? "").join("\n")}>
+          {children}
+        </CookTimerKeysContext.Provider>
+      </CookTimerStateContext.Provider>
     </CookTimerActionsContext.Provider>
   );
 }
@@ -353,6 +360,13 @@ export function useCookTimers(): CookTimerApi {
 // eslint-disable-next-line react-refresh/only-export-components
 export function useOptionalCookTimerActions(): CookTimerActions | null {
   return useContext(CookTimerActionsContext);
+}
+
+/** Whether a timer is there (running, paused or ringing) whose way back
+ *  starts with `prefix`. Renders nothing on a tick; false outside a provider. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useHasTimer(prefix: string): boolean {
+  return useContext(CookTimerKeysContext).split("\n").some((key) => key.startsWith(prefix));
 }
 
 /**

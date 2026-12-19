@@ -239,8 +239,9 @@ const TAB: CSSProperties = {
 /** The open tab sits on a chip of the page ground, as in iOS's floating bars. */
 const OPEN_TAB: CSSProperties = { ...TAB, background: T.bg, color: T.fg, fontWeight: 600 };
 
-/** Phone: the five tabs in a bar that floats above the bottom edge. */
-export function TabBar({ view }: { view: View }) {
+/** Phone: the five tabs in a bar that floats above the bottom edge. `onToday`
+ *  goes to Today, also when it is open already: it may show another day's plan. */
+export function TabBar({ view, onToday }: { view: View; onToday: () => void }) {
   const { t } = useI18n();
   return (
     <nav
@@ -273,7 +274,7 @@ export function TabBar({ view }: { view: View }) {
             key={tab.view}
             type="button"
             aria-current={active ? "page" : undefined}
-            onClick={() => navigate(tab.view)}
+            onClick={tab.view === "today" ? onToday : () => navigate(tab.view)}
             style={active ? OPEN_TAB : TAB}
           >
             {isNew ? (
@@ -358,7 +359,17 @@ const SIDEBAR: { view: View; label: TranslationKey }[] = [
   { view: "shopping", label: "nav.shopping" },
 ];
 
-export function SidebarLink({ view, current, children }: { view: View; current: View; children: ReactNode }) {
+export function SidebarLink({
+  view,
+  current,
+  onClick = () => navigate(view),
+  children,
+}: {
+  view: View;
+  current: View;
+  onClick?: () => void;
+  children: ReactNode;
+}) {
   // Calendar and cookbook have their own links here, so Plans is lit on its
   // own screen only (on a phone its tab covers all three).
   const active = view === "plans" ? current === "plans" : isActive(view, current);
@@ -366,7 +377,7 @@ export function SidebarLink({ view, current, children }: { view: View; current: 
     <button
       type="button"
       aria-current={active ? "page" : undefined}
-      onClick={() => navigate(view)}
+      onClick={onClick}
       style={{
         display: "flex",
         alignItems: "center",
@@ -389,15 +400,17 @@ export function SidebarLink({ view, current, children }: { view: View; current: 
 }
 
 /** Desktop: wordmark, New meal, the screens, the plans (`plans`, given by
- *  App, which opens them), the account at the bottom. */
+ *  App, which opens them), the account at the bottom. `onToday` as in TabBar. */
 export function Sidebar({
   view,
   top,
+  onToday,
   plans,
   onOpenAdmin,
 }: {
   view: View;
   top: string;
+  onToday: () => void;
   plans?: ReactNode;
   onOpenAdmin?: () => void;
 }) {
@@ -446,7 +459,12 @@ export function Sidebar({
       </button>
       <nav aria-label={t("nav.main")} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
         {SIDEBAR.filter((item) => !wide || !PANEL_VIEWS.includes(item.view)).map((item) => (
-          <SidebarLink key={item.view} view={item.view} current={view}>
+          <SidebarLink
+            key={item.view}
+            view={item.view}
+            current={view}
+            onClick={item.view === "today" ? onToday : undefined}
+          >
             {t(item.label)}
           </SidebarLink>
         ))}
