@@ -7,7 +7,7 @@ import { PHONE_BOTTOM_CLEARANCE, TAB_BAR_BOTTOM, TAB_BAR_TOP_EDGE, TabBar } from
 // What it looks like on a phone is checked in the iOS Simulator (PR notes).
 describe("phone TabBar", () => {
   it("floats above the bottom edge, clear of the sides, so the page runs on under it", () => {
-    renderWithProviders(<TabBar view="today" />);
+    renderWithProviders(<TabBar view="today" onToday={() => {}} />);
     const bar = screen.getByRole("navigation", { name: "Main navigation" });
     expect(bar.style.position).toBe("fixed");
     expect(bar.style.bottom).toBe(TAB_BAR_BOTTOM);
@@ -16,7 +16,7 @@ describe("phone TabBar", () => {
   });
 
   it("puts only the open tab on the chip", () => {
-    renderWithProviders(<TabBar view="fridge" />);
+    renderWithProviders(<TabBar view="fridge" onToday={() => {}} />);
     const open = screen.getByRole("button", { name: "Fridge" });
     const other = screen.getByRole("button", { name: "Today" });
     expect(open).toHaveAttribute("aria-current", "page");

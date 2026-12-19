@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MealPlanner } from './MealPlanner';
 import { useDeletePlan, useFinishPlan, useReschedulePlan } from '../hooks/useServerState';
 import { AuthProvider } from '../contexts/AuthContext';
-import { CookTimerProvider } from '../contexts/CookTimerContext';
+import { CookTimerProvider, useOptionalCookTimerActions } from '../contexts/CookTimerContext';
 import { usePreferencesStore, DEFAULT_PREFERENCES } from '../store/usePreferencesStore';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { dayTitleLabel, todayISO, addDaysISO } from '../utils/planDates';
@@ -18,7 +18,7 @@ import newForm from './NewForm.module.css';
 import { navigate, useView } from '../navigation/view';
 import { useUseUpStore } from '../store/useUseUpStore';
 import type { ComponentProps, ReactNode } from 'react';
-import type { OpenedOn } from '../hooks/useOpenPlan';
+import { FloatingTimers } from './recipe/FloatingTimers';
 
 /** The fields' widths include their border and padding (#10: a full-width
  *  field ran past the container's right edge on a phone). jsdom applies no
@@ -2305,8 +2305,10 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     const move = useReschedulePlan();
     const remove = useDeletePlan();
     const finish = useFinishPlan();
+    const timers = useOptionalCookTimerActions();
     return (
       <>
+        <button type="button" onClick={() => timers?.start(600, 'Soup', 'cookmode:9001:0:0')}>timer elsewhere</button>
         <button type="button" onClick={() => finish.mutate({ planId: ID })}>finish elsewhere</button>
         <button type="button" onClick={() => move.mutate({ planId: ID, startDate: '2027-01-08' })}>move</button>
         <button type="button" onClick={() => remove.mutate(ID)}>delete</button>
@@ -2314,17 +2316,23 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     );
   }
   const show = (props: Partial<ComponentProps<typeof MealPlanner>> = {}) => {
-    const screenWith = (over: Partial<ComponentProps<typeof MealPlanner>>) => (
-      <CookTimerProvider>
-        <MealPlanner show="plan" empty={<p>NO_PLAN</p>} {...props} {...over} />
-        <Calendar />
-      </CookTimerProvider>
-    );
+    let now = props;
+    const screenWith = (over: Partial<ComponentProps<typeof MealPlanner>>) => {
+      now = { ...now, ...over };
+      return (
+        <CookTimerProvider>
+          <MealPlanner show="plan" empty={<p>NO_PLAN</p>} {...now} />
+          <Calendar />
+          <FloatingTimers />
+        </CookTimerProvider>
+      );
+    };
     const { rerender } = render(screenWith({}), { wrapper: createWrapper() });
     // To another screen: the planner stays mounted.
     return {
       turnTo: (view: 'all' | 'plan') => rerender(screenWith({ show: view })),
-      open: (openedOn: OpenedOn) => rerender(screenWith({ openedOn })),
+      // What App hands over: a plan opened again, or (null) a tap on Today.
+      ask: (planId: number | null) => rerender(screenWith({ asked: { planId } })),
     };
   };
 
@@ -2426,6 +2434,47 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     expect(why).toHaveTextContent('Plan not found');
     // It is above the plan, the button below all its days.
     expect(scroll.mock.contexts).toContain(why);
+  });
+
+  it('shows what the last action was refused with, not an earlier one', async () => {
+    const draft = plan({ confirmed: false });
+    serve([draft], [summary({ status: 'draft' })]);
+    const server = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<unknown>;
+    mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) => {
+      const action = /\/(regenerate|confirm)$/.exec(url)?.[1];
+      return action
+        ? Promise.resolve({ ok: false, status: 429, json: () => Promise.resolve({ detail: `No ${action} now.` }) })
+        : server(url, init);
+    });
+    show({ initialPlan: draft });
+    // Regenerate is there once a meal is locked.
+    await userEvent.click(await screen.findByRole('button', { name: /^lock/i }));
+    await userEvent.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
+    expect(await screen.findByText('No regenerate now.')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: /^confirm/i }));
+    expect(await screen.findByText('No confirm now.')).toBeVisible();
+    expect(screen.queryByText('No regenerate now.')).not.toBeInTheDocument();
+  });
+
+  it.each(['the same Confirm', 'another device'])('drops that message once the plan is confirmed by %s', async (how) => {
+    const draft = plan({ confirmed: false });
+    const server = serve([draft], [summary({ status: 'draft' })]);
+    const answers = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<unknown>;
+    let refuse = true;
+    mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) => url.endsWith('/confirm') && refuse
+      ? Promise.resolve({ ok: false, status: 429, json: () => Promise.resolve({ detail: 'Too many requests.' }) })
+      : answers(url, init));
+    show({ initialPlan: draft });
+    const confirm = await screen.findByRole('button', { name: /^confirm/i });
+    await userEvent.click(confirm);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many requests.');
+    refuse = false;
+    server.plans = [plan()];
+    server.list = [summary()];
+    if (how === 'another device') comeBackLater();
+    else await userEvent.click(confirm);
+    expect(await screen.findByRole('button', { name: /finish plan/i })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('does not open the finish screen over a plan generated after it was left open', async () => {
@@ -2561,15 +2610,20 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     expect(screen.getByRole('button', { name: /finish plan/i })).toBeInTheDocument();
   });
 
-  it.each([
-    ['no plan covers today', [summary({ start_date: addDaysISO(today, 1) }), summary({ id: 901, start_date: addDaysISO(today, -1) })], 'true'],
-    ['the user is new, and Welcome is there', [summary()], 'false'],
-  ])('opens nothing when %s', async (_, list, onboarded) => {
-    localStorage.setItem('mealbot_onboarding', onboarded);
-    const server = serve([plan()], list);
+  it('opens nothing when no plan covers today', async () => {
+    const server = serve([plan()], [summary({ start_date: addDaysISO(today, 1) }), summary({ id: 901, start_date: addDaysISO(today, -1) })]);
     show();
     expect(await screen.findByText('NO_PLAN')).toBeVisible();
     expect(server.reads).toBe(0);
+  });
+
+  it("shows a new user Welcome at once, then the household's plan if one covers today", async () => {
+    localStorage.setItem('mealbot_onboarding', 'false');
+    serve([plan()]);
+    show();
+    expect(screen.getByText('NO_PLAN')).toBeVisible();
+    expect(await screen.findByText('Stew')).toBeVisible();
+    expect(screen.queryByText('NO_PLAN')).not.toBeInTheDocument();
   });
 
   it('opens no running plan while a new one is being made, but does if that fails', async () => {
@@ -2618,7 +2672,9 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     expect(await screen.findByText('Stew')).toBeVisible();
   });
 
-  describe('when the plan on it is over', () => {
+  // The rule: Today shows the confirmed, unfinished plan that covers today,
+  // unless the user put another one there.
+  describe("when it shows another plan than the day's own", () => {
     const yesterday = addDaysISO(today, -1);
     const curry = { ...stew, name: 'Curry' };
     const old = plan({ start_date: yesterday });
@@ -2634,6 +2690,14 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
         window.dispatchEvent(new Event('focus'));
       });
     };
+    /** Away (another app, a locked phone) and back, `days` later. */
+    const leaveAndComeBackIn = (days: number) => {
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+      visibility.mockReturnValue('visible');
+      comeBackIn(days);
+      act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    };
     const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
     afterEach(() => {
       vi.useRealTimers();
@@ -2642,32 +2706,174 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     it('Today goes on to the plan that covers today', async () => {
       serve([plan(), plan({ plan_id: 901, start_date: addDaysISO(today, 1), days: [{ meals: [curry] }] })],
         [summary({ id: 901, start_date: addDaysISO(today, 1) }), summary()]);
-      show({ initialPlan: plan() });
-      await settle();
-      expect(screen.getByText('Stew')).toBeVisible();
+      show();
+      expect(await screen.findByText('Stew')).toBeVisible();
       comeBackIn(1);
       expect(await screen.findByText('Curry')).toBeVisible();
       expect(screen.queryByText('Stew')).not.toBeInTheDocument();
     });
 
+    const inAWeek = addDaysISO(today, 7);
+    const done = new Date().toISOString();
     it.each([
-      ['none covers today', plan({ start_date: yesterday }), [oldRow, summary({ id: 901, start_date: addDaysISO(today, 1) })]],
-      ['it is a draft under review', plan({ start_date: yesterday, confirmed: false }), [nextRow]],
-    ])('stays when %s', async (_, held, list) => {
+      ['one that is over', old, oldRow],
+      ['one for next week', plan({ start_date: inAWeek }), summary({ start_date: inAWeek })],
+      ['a finished one', plan({ finished_at: done }), summary({ status: 'finished', finished_at: done })],
+      ['one without a date', plan({ start_date: null }), summary({ start_date: null as unknown as string })],
+    ])('%s stays as long as the user looks at it, and a tap on Today leaves it', async (_, held, row) => {
+      const server = serve([held, next], [row, nextRow]);
+      const { ask } = show({ initialPlan: held, asked: { planId: ID } });
+      await settle();
+      // A second look at the same plan (App does not remount the planner).
+      ask(ID);
+      await settle();
+      expect(screen.getByText('Stew')).toBeVisible();
+      expect(server.reads).toBe(0);
+      ask(null);
+      expect(await screen.findByText('Curry')).toBeVisible();
+      expect(screen.queryByText('Stew')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['a draft for next week is under review', plan({ start_date: inAWeek, confirmed: false }), [summary({ status: 'draft', start_date: inAWeek }), nextRow]],
+      ['a draft whose days are over is under review', plan({ start_date: yesterday, confirmed: false }), [summary({ status: 'draft', start_date: yesterday }), nextRow]],
+      ['the plan covers today, an older one than another that does', plan(), [nextRow, summary()]],
+      ['no plan covers today', old, [oldRow, summary({ id: 901, start_date: addDaysISO(today, 1) })]],
+      ['the only other one that covers today is finished', old, [oldRow, summary({ id: 901, status: 'finished', finished_at: done })]],
+      ['the only other one that covers today is a draft', old, [oldRow, summary({ id: 901, status: 'draft' })]],
+    ])('a tap on Today changes nothing when %s', async (_, held, list) => {
       const server = serve([held, next], list);
-      show({ initialPlan: held });
+      const { ask } = show({ initialPlan: held, asked: { planId: ID } });
+      ask(null);
       await settle();
       expect(screen.getAllByText('Stew')[0]).toBeVisible();
+      expect(screen.queryByText('Curry')).not.toBeInTheDocument();
       expect(server.reads).toBe(0);
+    });
+
+    it('a plan opened by hand stays over midnight in view, and gives way when the app is opened on a later day', async () => {
+      const tomorrow = { ...next, start_date: addDaysISO(today, 1) };
+      serve([plan(), tomorrow], [summary({ id: 901, start_date: addDaysISO(today, 1) }), summary()]);
+      show({ initialPlan: plan(), asked: { planId: ID } });
+      leaveAndComeBackIn(0);
+      await settle();
+      expect(screen.getByText('Stew')).toBeVisible();
+      comeBackIn(1);
+      await settle();
+      expect(screen.getByText('Stew')).toBeVisible();
+      vi.useRealTimers();
+      leaveAndComeBackIn(1);
+      expect(await screen.findByText('Curry')).toBeVisible();
+    });
+
+    it('a choice ends with its plan: the one Today takes next gives way at midnight', async () => {
+      const server = serve([old, next], [nextRow, oldRow]);
+      show({ initialPlan: old, asked: { planId: ID } });
+      await settle();
+      // A partner deletes the opened plan.
+      const tomorrow = { start_date: addDaysISO(today, 1) };
+      server.plans = [next, plan({ plan_id: 902, days: [{ meals: [{ ...stew, name: 'Soup' }] }], ...tomorrow })];
+      server.list = [summary({ id: 902, ...tomorrow }), nextRow];
+      comeBackLater();
+      expect(await screen.findByText('Curry')).toBeVisible();
+      vi.mocked(Date.now).mockRestore();
+      comeBackIn(1);
+      expect(await screen.findByText('Soup')).toBeVisible();
     });
 
     it.each([
       ['a meal is edited', /^edit$/i, /^cancel$/i],
       ['a meal is cooked', /start cooking/i, 'Close cooking mode'],
       ['the finish screen is open', /finish plan/i, 'Back without finishing'],
-    ])('waits while %s', async (_, open, close) => {
+    ])('a tap on Today while %s only shows it; the next one leaves the plan', async (_, open, close) => {
+      const held = plan({ start_date: inAWeek });
+      serve([held, next], [summary({ start_date: inAWeek }), nextRow]);
+      const { ask } = show({ initialPlan: held, asked: { planId: ID } });
+      await userEvent.click(await screen.findByRole('button', { name: open }));
+      ask(null);
+      await settle();
+      await userEvent.click(screen.getByRole('button', { name: close }));
+      await settle();
+      expect(screen.getByText('Stew')).toBeVisible();
+      ask(null);
+      expect(await screen.findByText('Curry')).toBeVisible();
+    });
+
+    it('waits while a timer leads back to its recipe, and goes on when the timer is gone', async () => {
+      const simmer = plan({ days: [{ meals: [{ ...stew, steps: ['Simmer for 10 minutes.'] }] }] });
+      serve([simmer, { ...next, start_date: addDaysISO(today, 1) }], [summary(), summary({ id: 901, start_date: addDaysISO(today, 1) })]);
+      show();
+      await userEvent.click(await screen.findByRole('button', { name: /start cooking/i }));
+      const cooking = await screen.findByRole('dialog');
+      await userEvent.click(within(cooking).getAllByTitle('Start a timer')[0]);
+      comeBackIn(1);
+      await userEvent.click(within(cooking).getByRole('button', { name: 'Close cooking mode' }));
+      await settle();
+      expect(screen.getByText('Stew', { selector: 'h1, h2, h3, h4' })).toBeVisible();
+      await userEvent.click(screen.getByRole('button', { name: 'Back to cooking Stew' }));
+      const again = await screen.findByRole('dialog');
+      await userEvent.click(within(again).getByRole('button', { name: 'Close cooking mode' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel the timer for Stew' }));
+      expect(await screen.findByText('Curry')).toBeVisible();
+    });
+
+    it("a timer of another plan's recipe holds nothing", async () => {
+      serve([old, next], [nextRow, oldRow]);
+      const { ask } = show({ initialPlan: old });
+      // Plan 9001, not 900.
+      await userEvent.click(screen.getByRole('button', { name: 'timer elsewhere' }));
+      expect(screen.getByRole('button', { name: 'Cancel the timer for Soup' })).toBeInTheDocument();
+      ask(null);
+      expect(await screen.findByText('Curry')).toBeVisible();
+    });
+
+    it('a plan confirmed for next week stays until a tap on Today', async () => {
+      const draft = plan({ start_date: inAWeek, confirmed: false });
+      const server = serve([draft, next], [summary({ status: 'draft', start_date: inAWeek }), nextRow]);
+      // Made here, not opened: App has handed the planner nothing.
+      server.generate = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(draft) } as unknown as Response);
+      const { turnTo, ask } = show({ show: 'all' });
+      await userEvent.click(screen.getByRole('button', { name: /generate plan/i }));
+      const confirm = await screen.findByRole('button', { name: /^confirm/i });
+      server.list = [summary({ start_date: inAWeek }), nextRow];
+      await userEvent.click(confirm);
+      turnTo('plan');
+      await settle();
+      expect(screen.getByText('Stew')).toBeVisible();
+      expect(screen.queryByText('Curry')).not.toBeInTheDocument();
+      ask(null);
+      expect(await screen.findByText('Curry')).toBeVisible();
+    });
+
+    it('a plan just finished here stays, with its Reopen, until a tap on Today', async () => {
+      const server = serve([plan(), next], [summary(), nextRow]);
+      const { ask } = show();
+      // Newest first: the one it takes. Held, then finished.
+      await screen.findByText('Stew');
+      await userEvent.click(screen.getByRole('button', { name: /finish plan/i }));
+      const dialog = await screen.findByRole('dialog', { name: 'Finish Plan' });
+      const answers = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+      mockedAuthFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+        const res = await answers(url, init);
+        if (url.endsWith('/finish')) server.list = [...server.list, nextRow];
+        return res;
+      });
+      await userEvent.click(within(dialog).getByRole('button', { name: /^finish/i }));
+      expect(await screen.findByText('Finished')).toBeVisible();
+      await settle();
+      expect(screen.getByRole('button', { name: /^reopen$/i })).toBeInTheDocument();
+      expect(screen.queryByText('Curry')).not.toBeInTheDocument();
+      ask(null);
+      expect(await screen.findByText('Curry')).toBeVisible();
+    });
+
+    it.each([
+      ['a meal is edited', /^edit$/i, /^cancel$/i],
+      ['a meal is cooked', /start cooking/i, 'Close cooking mode'],
+      ['the finish screen is open', /finish plan/i, 'Back without finishing'],
+    ])('over midnight it waits while %s', async (_, open, close) => {
       serve([plan(), { ...next, start_date: addDaysISO(today, 1) }], [summary(), summary({ id: 901, start_date: addDaysISO(today, 1) })]);
-      show({ initialPlan: plan() });
+      show();
       await userEvent.click(await screen.findByRole('button', { name: open }));
       comeBackIn(1);
       await settle();
@@ -2680,7 +2886,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     it('leaves the note about an edit behind with the plan it was about', async () => {
       serve([plan(), { ...next, start_date: addDaysISO(today, 1) }], [summary(), summary({ id: 901, start_date: addDaysISO(today, 1) })]);
       mockedUpdateMeal.mockResolvedValue({ ...stew, allergen_warnings: [], health_data_removed: true });
-      show({ initialPlan: plan() });
+      show();
       await userEvent.click(await screen.findByRole('button', { name: /^edit$/i }));
       await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
       expect(await screen.findByText('This edit was not checked for allergies.')).toBeVisible();
@@ -2690,23 +2896,14 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     });
 
     it('waits while a recipe is open on a phone', async () => {
-      const server = serve([old, next], [nextRow, oldRow]);
-      const { turnTo } = show({ show: 'all', initialPlan: old });
-      window.history.replaceState(null, '', '/app/recipe');
-      turnTo('plan');
-      await settle();
-      expect(server.reads).toBe(0);
-      act(() => { navigate('today', { replace: true }); });
-      expect(await screen.findByText('Curry')).toBeVisible();
-    });
-
-    it('stays on the one the user opened once it was over, not on one opened before that', async () => {
-      const server = serve([old, next], [nextRow, oldRow]);
-      const { open } = show({ initialPlan: old, openedOn: { planId: ID, day: today } });
+      serve([plan(), { ...next, start_date: addDaysISO(today, 1) }], [summary(), summary({ id: 901, start_date: addDaysISO(today, 1) })]);
+      show();
+      await screen.findByText('Stew');
+      act(() => { navigate('recipe'); });
+      comeBackIn(1);
       await settle();
       expect(screen.getByText('Stew')).toBeVisible();
-      expect(server.reads).toBe(0);
-      open({ planId: ID, day: yesterday });
+      act(() => { navigate('today', { replace: true }); });
       expect(await screen.findByText('Curry')).toBeVisible();
     });
 
@@ -2715,7 +2912,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
       ['moved away', plan({ plan_id: 901, start_date: addDaysISO(today, 7), days: next.days })],
     ])('does not take a plan that was %s since the list was read', async (_, now) => {
       const server = serve([old, now], [nextRow, oldRow]);
-      show({ initialPlan: old });
+      show({ initialPlan: old }).ask(null);
       await waitFor(() => expect(server.reads).toBe(1));
       await settle();
       expect(screen.getByText('Stew')).toBeVisible();
@@ -2724,7 +2921,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
 
     it('stays when the next one cannot be read', async () => {
       const server = serve([old], [nextRow, oldRow]);
-      show({ initialPlan: old });
+      show({ initialPlan: old }).ask(null);
       await waitFor(() => expect(server.reads).toBe(1));
       await settle();
       expect(screen.getByText('Stew')).toBeVisible();

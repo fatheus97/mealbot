@@ -3,6 +3,7 @@ import { createPortal, flushSync } from "react-dom";
 import type { AllergenWarning } from "../types";
 import { AllergenEditWarning } from "./AllergenEditWarning";
 import { useAuth } from "../contexts/AuthContext";
+import { useHasTimer } from "../contexts/CookTimerContext";
 import { useIsMobile, useIsWide } from "../hooks/useIsMobile";
 import { useUseUpChips } from "../hooks/useUseUpChips";
 import { useTodayISO } from "../hooks/useTodayISO";
@@ -23,14 +24,14 @@ import { useI18n } from "../i18n";
 import { CookNowForm } from "./CookNowForm";
 import { EaterPicker } from "./EaterPicker";
 import { useEaterChoice } from "../hooks/useEaterChoice";
-import type { OpenedOn, PlanSpot } from "../hooks/useOpenPlan";
+import type { PlanSpot, TodayAsk } from "../hooks/useOpenPlan";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { InfoHint } from "./InfoHint";
 import { DraftShoppingList, SharedShoppingList } from "./ShoppingList";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import { type MealType } from "../constants/mealTypes";
 import type { MealPlanRequest, MealPlanResponse, FrozenMeal, PlannedMeal } from "../types";
-import { addDaysISO, dayDateLabel, dayTitleLabel, planDayIndex } from "../utils/planDates";
+import { dayDateLabel, dayTitleLabel, planDayIndex, todayISO } from "../utils/planDates";
 import { Generating, type AskedRow } from "./Generating";
 import { focusIfLost, useWaitScreen } from "../hooks/useWait";
 import { FinishPlan } from "./FinishPlan";
@@ -55,6 +56,12 @@ function resizeLayouts(
   if (current.length > targetLen) return current.slice(0, targetLen);
   const extra = Array.from({ length: targetLen - current.length }, () => [...seed]);
   return [...current, ...extra];
+}
+
+/** Confirmed, not finished, and `day` is one of its days. */
+function covers(plan: MealPlanResponse, day: string): boolean {
+  return plan.confirmed === true && plan.finished_at == null
+    && planDayIndex(plan.start_date, day, plan.days.length) !== null;
 }
 
 /**
@@ -86,8 +93,8 @@ interface MealPlannerProps {
   /** The meal an open landed on (a calendar chip): Today and the draft
    *  review turn to its day. Ignored for any other plan. */
   spot?: PlanSpot | null;
-  /** The plan the user last opened on purpose, and when. */
-  openedOn?: OpenedOn | null;
+  /** What the user last asked Today for. */
+  asked?: TodayAsk | null;
   /**
    * Which part this screen shows (docs/visual-remake-build.md, step 3). ONE
    * instance serves New ("all": the forms, their wait, then the result in
@@ -104,7 +111,7 @@ interface MealPlannerProps {
   panel?: HTMLElement | null;
 }
 
-export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopping, spot = null, openedOn = null, show = "all", empty, panel = null }: MealPlannerProps) {
+export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopping, spot = null, asked = null, show = "all", empty, panel = null }: MealPlannerProps) {
   const { userId, healthConsent, onboardingCompleted, isDemo } = useAuth();
   // Shared households: who this plan is for (EaterPicker).
   const eaterChoice = useEaterChoice();
@@ -209,21 +216,41 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   const busy = editingMeal !== null || cookingMeal !== null;
   // The finish screen (FinishPlan), open from Today's ⋯ menu.
   const [finishOpen, setFinishOpen] = useState(false);
-  // Over: the plan's last day has passed. One the user opened after that stays.
-  const lastDay = isConfirmed && currentPlan?.start_date
-    ? addDaysISO(currentPlan.start_date, currentPlan.days.length - 1)
-    : today;
-  const over = lastDay < today && !(openedOn?.planId === planId && openedOn.day > lastDay);
-  // Today is the running plan's day (docs/visual-remake-inventory.md): holding
-  // no plan, or one that is over, it takes the confirmed one that covers today,
-  // newest first. It is taken into this planner, not opened by App, whose
-  // remount would drop the New form. Not on a first run, where Welcome comes
-  // first, not while a new plan is being made, which would take its place
-  // mid-edit or mid-cook, and not from under a meal or the finish screen.
+  // Not to be taken from under: a meal, the finish screen, or a recipe whose
+  // timer still leads back to it (cookStorageKey).
+  const timerOn = useHasTimer(`cookmode:${planId}:`);
+  const held = busy || finishOpen || timerOn;
+  // Today is the day's own plan (docs/visual-remake-inventory.md): the
+  // confirmed, unfinished one that covers today, newest first. Holding no plan,
+  // or a confirmed one that is not it, it looks for that one and takes it into
+  // this planner (App's open would remount it and drop the New form). A draft
+  // stays, whatever its dates: it is under review, and would look lost. So does
+  // a plan the user put here (opened, confirmed or finished), until they ask
+  // for Today again: its tab, a fresh load, or the app opened on another day.
+  // Not while a new plan is being made: it would take the place of this one
+  // mid-edit or mid-cook.
+  const [chosen, setChosen] = useState(initialPlan != null);
+  const [seenAsk, setSeenAsk] = useState(asked);
+  if (asked !== seenAsk) {
+    setSeenAsk(asked);
+    // A tap made while a meal is under way only shows the meal: it must not
+    // take the plan away later, on Save.
+    setChosen(asked?.planId != null || (chosen && held));
+  }
+  useEffect(() => {
+    let left = todayISO();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") left = todayISO();
+      else if (left !== todayISO()) setChosen(false);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
   const planList = usePlanList(userId);
   const plans = Array.isArray(planList.data) ? planList.data : [];
-  const lookForRunning = show === "plan" && !generatePlanMutation.isPending && (onboardingCompleted || isDemo)
-    && (currentPlan === null || (over && !busy && !finishOpen && view !== "recipe"));
+  const lookForRunning = show === "plan" && !generatePlanMutation.isPending
+    && (currentPlan === null
+      || (isConfirmed && !covers(currentPlan, today) && !chosen && !held && view !== "recipe"));
   const runningId = lookForRunning
     ? (plans.find((p) => p.status !== "draft" && p.status !== "finished"
         && planDayIndex(p.start_date, today, p.days) !== null)?.id ?? null)
@@ -236,15 +263,14 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   const { data: runningPlan, isPending: runningPlanPending } = useOpenPlanData(runningId, null);
   // Chosen from the list, which can be days old on a page left open: one that
   // was finished or un-confirmed since is not taken.
-  const runs = runningPlan?.confirmed && runningPlan.finished_at == null
-    && planDayIndex(runningPlan.start_date, today, runningPlan.days.length) !== null;
-  const serverPlan = runs ? runningPlan : heldPlan;
+  const serverPlan = runningPlan && covers(runningPlan, today) ? runningPlan : heldPlan;
   const takesPlanAway = serverPlan === null || (isConfirmed && !serverPlan?.confirmed);
   if (serverPlan !== undefined && serverPlan !== currentPlan && !(busy && takesPlanAway)) {
     setCurrentPlan(serverPlan);
     // Nothing left to finish.
     if (!serverPlan?.confirmed || serverPlan.finished_at != null) setFinishOpen(false);
     if (serverPlan?.plan_id !== planId) {
+      setChosen(false);
       setShowResult(false);
       setEditingMeal(null);
       setFrozenMeals(new Set());
@@ -480,6 +506,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           // cooked-green styling on the same meal post-confirm.
           setFrozenMeals(new Set());
           setShowResult(false);
+          setChosen(true);
           if (onNew) navigate("today");
         });
         focusIfLost(dayTitleRef.current, true);
@@ -733,13 +760,16 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     <SharedShoppingList />
   );
   const nothingToShow = show === "plan" && !currentPlan;
-  // Only this plan's: the planner can move on to another without a remount.
-  const planError =
-    (regenerateMutation.variables?.planId === planId && regenerateMutation.error) ||
-    (confirmMutation.variables?.planId === planId && confirmMutation.error) ||
-    (unconfirmMutation.variables === planId && unconfirmMutation.error) ||
-    (reopenMutation.variables === planId && reopenMutation.error) ||
-    null;
+  // What the last action tried on this plan was refused with (the planner can
+  // move on to another without a remount). Gone with the next action, and once
+  // the plan is past it, confirmed from another phone for one.
+  const lastTried = [
+    { action: regenerateMutation, on: regenerateMutation.variables?.planId, stands: !isConfirmed },
+    { action: confirmMutation, on: confirmMutation.variables?.planId, stands: !isConfirmed },
+    { action: unconfirmMutation, on: unconfirmMutation.variables, stands: isConfirmed && !isFinished },
+    { action: reopenMutation, on: reopenMutation.variables, stands: isFinished },
+  ].filter(({ on }) => on === planId).sort((a, b) => b.action.submittedAt - a.action.submittedAt)[0];
+  const planError = lastTried?.stands ? lastTried.action.error : null;
 
   const planForm = (
     <>
@@ -966,7 +996,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
 
   return (
     <section style={{ marginBottom: "2rem" }}>
-      {nothingToShow && (findingPlan ? <p role="status">{t("plans.loading")}</p> : empty)}
+      {/* A new user's list is empty: Welcome at once, not a line before it. */}
+      {nothingToShow && (findingPlan && (onboardingCompleted || isDemo) ? <p role="status">{t("plans.loading")}</p> : empty)}
       <AllergenEditWarning
         warnings={allergenWarnings}
         unchecked={editUnchecked}
@@ -1118,7 +1149,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
 
       {/* Today's: it goes with Today and comes back with it. */}
       {finishOpen && planId != null && show === "plan" && (
-        <FinishPlan planId={planId} onClose={() => setFinishOpen(false)} />
+        <FinishPlan planId={planId} onClose={() => setFinishOpen(false)} onFinished={() => setChosen(true)} />
       )}
     </section>
   );

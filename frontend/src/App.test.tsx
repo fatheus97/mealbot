@@ -3,7 +3,6 @@ import { act, render, screen, fireEvent, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { navigate } from "./navigation/view";
 import { setMobileViewport, setWideViewport } from "./test/media";
-import { todayISO } from "./utils/planDates";
 import type { ReactNode } from "react";
 import ui from "./theme/ui.module.css";
 
@@ -23,9 +22,11 @@ vi.mock("./contexts/AuthContext", () => ({
 
 // Stub the heavy authenticated-shell children so AuthRoot renders in isolation.
 let mockPlans: object[] | undefined;
+let mockPlansStale = false;
+const mockRefetchPlans = vi.fn();
 vi.mock("./hooks/useServerState", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./hooks/useServerState")>()),
-  usePlanList: () => ({ data: mockPlans }),
+  usePlanList: () => ({ data: mockPlans, isStale: mockPlansStale, refetch: mockRefetchPlans }),
 }));
 vi.mock("./components/AuthBar", () => ({ AuthBar: () => <div>AUTHBAR</div> }));
 // Settings stays mounted and hidden when left, so the button it focused on
@@ -77,6 +78,8 @@ vi.mock("./components/PlanCatalog", () => ({
 // shows it on Today ("plan") while it holds no plan. Shopping always has a
 // list of its own.
 let mockPlannerEmpty = false;
+// What the planner was told the user asked Today for, a new object each time.
+let mockAsks: { planId: number | null }[] = [];
 // MOUNT counts mounts, so a test can tell a remount from a re-render.
 vi.mock("./components/MealPlanner", async () => {
   const { useState } = await vi.importActual<typeof import("react")>("react");
@@ -88,12 +91,13 @@ vi.mock("./components/MealPlanner", async () => {
       initialPlan: { plan_id: number } | null;
       onShownPlan: (planId: number | null) => void;
       spot?: { planId: number; day: number; meal: number } | null;
-      openedOn?: { planId: number; day: string } | null;
+      asked: { planId: number | null };
       panel?: HTMLElement | null;
       empty?: ReactNode;
       onDraftShopping?: (lines: number | null) => void;
     }) => {
       const [mount] = useState(() => ++mounts);
+      if (mockAsks.at(-1) !== p.asked) mockAsks.push(p.asked);
       return (
         <>
           {mockPlannerEmpty && p.show === "plan" && <div data-testid="planner-empty">{p.empty}</div>}
@@ -103,7 +107,6 @@ vi.mock("./components/MealPlanner", async () => {
           <div>{`PLANNER:${p.show}:${p.initialPlan?.plan_id ?? "none"}`}</div>
           <span>{`MOUNT:${mount}`}</span>
           <span>{`SPOT:${p.spot ? `${p.spot.planId}-${p.spot.day}-${p.spot.meal}` : "none"}`}</span>
-          <span>{`OPENED:${p.openedOn ? `${p.openedOn.planId} on ${p.openedOn.day}` : "none"}`}</span>
           <button onClick={() => p.onShownPlan(3)}>SHOW_PLAN_3</button>
           <button onClick={() => p.onShownPlan(p.initialPlan?.plan_id ?? null)}>SHOW_OPENED</button>
           <button onClick={() => p.onShownPlan(null)}>LET_GO</button>
@@ -181,6 +184,9 @@ import App from "./App";
 beforeEach(() => {
   mockAuth = { userId: 1, isAdmin: false, onboardingCompleted: true, isDemo: false };
   mockPlannerEmpty = false;
+  mockAsks = [];
+  mockPlansStale = false;
+  mockRefetchPlans.mockClear();
 });
 
 describe("App admin gating (AuthRoot)", () => {
@@ -658,21 +664,45 @@ describe("MainLayout screens", () => {
     expect(screen.getByText("SPOT:none")).toBeInTheDocument();
   });
 
-  it("tells the planner which plan the user opened and when, also one it already shows", () => {
+  it("tells the planner which plan the user opened, also one it already shows", () => {
     render(<App />);
-    fireEvent.click(screen.getByText("SHOW_PLAN_3"));
-    expect(screen.getByText("OPENED:none")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("SIDEBAR_PLANS:3"));
-    expect(screen.getByText(`OPENED:5 on ${todayISO()}`)).toBeInTheDocument();
     fireEvent.click(screen.getByText("OPEN_PLAN_7"));
     fireEvent.click(screen.getByText("SHOW_OPENED"));
     const mount = screen.getByText(/^MOUNT:/).textContent;
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(Date.now() + 86_400_000);
     fireEvent.click(screen.getByText("OPEN_PLAN_7"));
-    expect(screen.getByText(`OPENED:7 on ${todayISO()}`)).toBeInTheDocument();
+    expect(mockAsks).toEqual([{ planId: null }, { planId: 7 }, { planId: 7 }]);
     expect(screen.getByText(/^MOUNT:/).textContent).toBe(mount);
-    vi.useRealTimers();
+  });
+
+  it.each([["phone", true], ["desktop", false]])("a tap on Today asks the planner for the day's own plan, on Today too (%s)", (_, phone) => {
+    setMobileViewport(phone);
+    window.history.replaceState(null, "", "/app/plans");
+    render(<App />);
+    fireEvent.click(screen.getByText("OPEN_PLAN_7"));
+    expect(window.location.pathname).toBe("/app");
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const todayButton = () => screen.getByRole("button", { name: "Today" });
+    fireEvent.click(todayButton());
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    act(() => navigate("plans"));
+    fireEvent.click(todayButton());
+    expect(window.location.pathname).toBe("/app");
+    expect(mockAsks).toEqual([{ planId: null }, { planId: 7 }, { planId: null }, { planId: null }]);
+    // The other ways between screens ask nothing: Back keeps the plan opened.
+    act(() => navigate("plans"));
+    act(() => navigate("today"));
+    expect(mockAsks).toHaveLength(4);
+  });
+
+  it("a tap on Today reads the plan list again when it is not fresh", () => {
+    const { rerender } = render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    expect(mockRefetchPlans).not.toHaveBeenCalled();
+    mockPlansStale = true;
+    rerender(<App />);
+    act(() => navigate("plans"));
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    expect(mockRefetchPlans).toHaveBeenCalledTimes(1);
   });
 
   it("the cookbook is a section of Plans too: the list's place, not a dialog over it", () => {

@@ -12,10 +12,11 @@ export interface PlanSpot {
   meal: number;
 }
 
-/** A plan the user opened (the lists, the calendar, Repeat), and the day they did. */
-export interface OpenedOn {
-  planId: number;
-  day: string;
+/** What the user last asked Today for: a plan they opened (the lists, the
+ *  calendar, Repeat), or with null the day itself (a tap on Today). A new
+ *  object each time, so asking for the same again counts too. */
+export interface TodayAsk {
+  planId: number | null;
 }
 
 export type OnOpenPlan = (plan: MealPlanResponse, at?: PlanSpot) => void;
