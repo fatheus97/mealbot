@@ -163,4 +163,21 @@ describe('usePreferencesStore', () => {
     expect(state.dietTypes).toEqual([]);
     expect(state.allergens).toEqual([]);
   });
+
+  it('wishes for nothing the person did not type', () => {
+    expect(DEFAULT_PREFERENCES.tastePreferences).toBe('');
+  });
+
+  it.each([
+    ['Mediterranean, Italian, light', ''],
+    ['Mediterranean, Italian', 'Mediterranean, Italian'],
+  ])('drops only the old built-in wish from a stored form: %s', async (stored, kept) => {
+    localStorage.setItem(
+      'mealbot-preferences',
+      JSON.stringify({ state: { ...DEFAULT_PREFERENCES, days: 5, tastePreferences: stored }, version: 1 }),
+    );
+    await usePreferencesStore.persist.rehydrate();
+    expect(usePreferencesStore.getState().tastePreferences).toBe(kept);
+    expect(usePreferencesStore.getState().days).toBe(5);
+  });
 });
