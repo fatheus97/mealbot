@@ -1161,6 +1161,9 @@ async def regenerate_plan(
         raise LocalizedHTTPException(409, "plan_regenerate_confirmed")
     if current[1] != response_json_read:
         raise LocalizedHTTPException(409, "plan_regenerate_stale")
+    # The draft may have been moved in the calendar while the meals were made:
+    # the old date in this answer would go back with the next Confirm.
+    await session.refresh(plan, ["start_date"])
 
     # 8) Persist updated response (no MealEntry rows pre-confirm).
     plan.response_json = response_obj.model_dump_json()

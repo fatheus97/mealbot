@@ -2387,6 +2387,60 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     expect(await screen.findByText('Finished')).toBeInTheDocument();
   });
 
+  it('hears of a finish made elsewhere from the plan list, with the page in view all along', async () => {
+    const server = serve([plan()]);
+    show({ initialPlan: plan() });
+    const finish = await screen.findByRole('button', { name: /finish plan/i });
+    server.list = [summary({ status: 'finished', finished_at: new Date().toISOString() })];
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000);
+    // Opening the finish screen reads the list again; it closes by itself.
+    await userEvent.click(finish);
+    expect(await screen.findByText('Finished')).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /finish plan/i })).not.toBeInTheDocument();
+  });
+
+  it('un-confirmed, keeps its own date, not the one picked on New for the next plan', async () => {
+    serve([plan()]);
+    const { turnTo } = show({ show: 'all', initialPlan: plan() });
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2027-02-01' } });
+    turnTo('plan');
+    await userEvent.click(await screen.findByRole('button', { name: /un-confirm$/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^confirm/i }));
+    await waitFor(() => expect(mockedAuthFetch).toHaveBeenCalledWith(
+      `/plan/${ID}/confirm`, expect.objectContaining({ body: JSON.stringify({ start_date: today }) })));
+  });
+
+  it('says why a plan was not confirmed', async () => {
+    const draft = plan({ confirmed: false });
+    serve([draft], [summary({ status: 'draft' })]);
+    const server = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<unknown>;
+    mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) => url.endsWith('/confirm')
+      ? Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ detail: 'Plan not found' }) })
+      : server(url, init));
+    show({ initialPlan: draft });
+    await userEvent.click(await screen.findByRole('button', { name: /^confirm/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Plan not found');
+  });
+
+  it('does not open the finish screen over a plan generated after it was left open', async () => {
+    const server = serve([plan()]);
+    const { turnTo } = show({ initialPlan: plan() });
+    await userEvent.click(await screen.findByRole('button', { name: /finish plan/i }));
+    expect(await screen.findByRole('dialog', { name: 'Finish Plan' })).toBeVisible();
+    // The system's Back: another screen, the finish screen still mounted.
+    turnTo('all');
+    const made = plan({ plan_id: 901, confirmed: false });
+    server.plans = [made];
+    server.list = [summary({ id: 901, status: 'draft' })];
+    server.generate = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(made) } as unknown as Response);
+    await userEvent.click(screen.getByRole('button', { name: /generate plan/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^confirm/i }));
+    turnTo('plan');
+    expect(await screen.findByText('Stew')).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('closes the finish screen when a partner un-confirms the plan under it', async () => {
     const server = serve([plan()]);
     show({ initialPlan: plan() });
@@ -2607,7 +2661,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
       ['a meal is cooked', /start cooking/i, 'Close cooking mode'],
       ['the finish screen is open', /finish plan/i, 'Back without finishing'],
     ])('waits while %s', async (_, open, close) => {
-      serve([plan(), next], [summary(), summary({ id: 901, start_date: addDaysISO(today, 1) })]);
+      serve([plan(), { ...next, start_date: addDaysISO(today, 1) }], [summary(), summary({ id: 901, start_date: addDaysISO(today, 1) })]);
       show({ initialPlan: plan() });
       await userEvent.click(await screen.findByRole('button', { name: open }));
       comeBackIn(1);
@@ -2619,7 +2673,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     });
 
     it('leaves the note about an edit behind with the plan it was about', async () => {
-      serve([plan(), next], [summary(), summary({ id: 901, start_date: addDaysISO(today, 1) })]);
+      serve([plan(), { ...next, start_date: addDaysISO(today, 1) }], [summary(), summary({ id: 901, start_date: addDaysISO(today, 1) })]);
       mockedUpdateMeal.mockResolvedValue({ ...stew, allergen_warnings: [], health_data_removed: true });
       show({ initialPlan: plan() });
       await userEvent.click(await screen.findByRole('button', { name: /^edit$/i }));
@@ -2649,6 +2703,18 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
       expect(server.reads).toBe(0);
       open({ planId: ID, day: yesterday });
       expect(await screen.findByText('Curry')).toBeVisible();
+    });
+
+    it.each([
+      ['un-confirmed', plan({ plan_id: 901, confirmed: false, days: next.days })],
+      ['moved away', plan({ plan_id: 901, start_date: addDaysISO(today, 7), days: next.days })],
+    ])('does not take a plan that was %s since the list was read', async (_, now) => {
+      const server = serve([old, now], [nextRow, oldRow]);
+      show({ initialPlan: old });
+      await waitFor(() => expect(server.reads).toBe(1));
+      await settle();
+      expect(screen.getByText('Stew')).toBeVisible();
+      expect(screen.queryByText('Curry')).not.toBeInTheDocument();
     });
 
     it('stays when the next one cannot be read', async () => {

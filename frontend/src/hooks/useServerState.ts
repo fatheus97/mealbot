@@ -723,7 +723,7 @@ export function useConfirmPlan() {
         method: "POST",
         body: JSON.stringify({ start_date: startDate || null }),
       });
-      if (!res.ok) throw new Error(`Confirm failed: ${res.status}`);
+      if (!res.ok) throw new Error(await extractErrorDetail(res, "Confirm failed"));
       return res.json();
     },
     onSuccess: (_, { planId, startDate }) => {

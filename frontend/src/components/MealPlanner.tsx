@@ -229,9 +229,13 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // edited, finished or deleted, here or by a partner. One that is gone, or no
   // longer confirmed, waits while a meal is edited or cooked: it would take
   // what was typed and the steps with it.
-  const { data: heldPlan } = useOpenPlanData(planId, currentPlan);
+  const { data: heldPlan, dataUpdatedAt: heldReadAt, refetch: readHeldAgain } = useOpenPlanData(planId, currentPlan);
   const { data: runningPlan, isPending: runningPlanPending } = useOpenPlanData(runningId, null);
-  const serverPlan = runningPlan ?? heldPlan;
+  // Chosen from the list, which can be days old on a page left open: one that
+  // was finished or un-confirmed since is not taken.
+  const runs = runningPlan?.confirmed && runningPlan.finished_at == null
+    && planDayIndex(runningPlan.start_date, today, runningPlan.days.length) !== null;
+  const serverPlan = runs ? runningPlan : heldPlan;
   const takesPlanAway = serverPlan === null || (isConfirmed && !serverPlan?.confirmed);
   if (serverPlan !== undefined && serverPlan !== currentPlan && !(busy && takesPlanAway)) {
     setCurrentPlan(serverPlan);
@@ -245,9 +249,20 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
       setEditUnchecked(false);
     }
     // A draft moved in the calendar: the date picked in the form is the old
-    // one. Beside a confirmed plan it is the next plan's, and stays.
-    if (currentPlan !== null && !isConfirmed && serverPlan?.start_date !== currentPlan.start_date) setStartDate(null);
+    // one. Beside a confirmed plan it is the next plan's, and stays, unless
+    // that plan is un-confirmed: Confirm would move it to the next one's date.
+    const unconfirmed = isConfirmed && serverPlan?.confirmed === false;
+    const movedDraft = currentPlan !== null && !isConfirmed && serverPlan?.start_date !== currentPlan.start_date;
+    if (unconfirmed || movedDraft) setStartDate(null);
   }
+  // The list heard first of a finish or a reopen made elsewhere (it is read
+  // again on every screen that shows it): read the plan itself again.
+  const listed = plans.find((p) => p.id === planId);
+  const listKnowsMore = listed !== undefined && (listed.finished_at != null) !== isFinished
+    && planList.dataUpdatedAt > heldReadAt;
+  useEffect(() => {
+    if (listKnowsMore) void readHeldAgain();
+  }, [listKnowsMore, readHeldAgain]);
   const findingPlan = lookForRunning && (planList.isPending || (runningId !== null && runningPlanPending));
   // A draft too: the sidebar lists your drafts, and opening the one held here
   // must show it as it is, unsaved locks included, not reload it.
@@ -400,8 +415,10 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     setCurrentPlan(null);
     setFrozenMeals(new Set());
     // An editor left open on the old plan would hold the new draft's Confirm
-    // and Regenerate with nothing on screen to close it.
+    // and Regenerate with nothing on screen to close it. The finish screen,
+    // left by the system's Back, would open over the new plan.
     setEditingMeal(null);
+    setFinishOpen(false);
     // An edit notice describes the plan being replaced, not the new one.
     setAllergenWarnings([]);
     setEditUnchecked(false);
@@ -716,6 +733,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // Only this plan's: the planner can move on to another without a remount.
   const planError =
     (regenerateMutation.variables?.planId === planId && regenerateMutation.error) ||
+    (confirmMutation.variables?.planId === planId && confirmMutation.error) ||
     (unconfirmMutation.variables === planId && unconfirmMutation.error) ||
     (reopenMutation.variables === planId && reopenMutation.error) ||
     null;
