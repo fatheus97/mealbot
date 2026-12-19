@@ -1569,11 +1569,11 @@ describe('MealPlanner', () => {
     expect(shown).toHaveBeenLastCalledWith(64);
 
     await user.click(screen.getByRole('button', { name: /confirm plan/i }));
-    // On the copy's own date, not today: the planner dates a draft by its own.
+    // On the copy's own date, not today: none sent, so the server keeps it.
     await waitFor(() =>
       expect(mockedAuthFetch).toHaveBeenCalledWith(
         '/plan/64/confirm',
-        expect.objectContaining({ method: 'POST', body: JSON.stringify({ start_date: '2026-12-14' }) }),
+        expect.objectContaining({ method: 'POST', body: JSON.stringify({ start_date: null }) }),
       ),
     );
     expect(await screen.findByRole('button', { name: /un-confirm$/i })).toBeInTheDocument();
@@ -2419,7 +2419,71 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     await userEvent.click(await screen.findByRole('button', { name: /un-confirm$/i }));
     await userEvent.click(await screen.findByRole('button', { name: /^confirm/i }));
     await waitFor(() => expect(mockedAuthFetch).toHaveBeenCalledWith(
-      `/plan/${ID}/confirm`, expect.objectContaining({ body: JSON.stringify({ start_date: today }) })));
+      `/plan/${ID}/confirm`, expect.objectContaining({ body: JSON.stringify({ start_date: null }) })));
+  });
+
+  describe('confirming a draft whose date was changed on another screen', () => {
+    const inAWeek = addDaysISO(today, 7);
+    const moved = addDaysISO(today, 10);
+    const draft = plan({ start_date: inAWeek, confirmed: false });
+    const dateSent = () => mockedAuthFetch.mock.calls
+      .filter(([url]) => url === `/plan/${ID}/confirm`)
+      .map(([, init]) => (JSON.parse((init as RequestInit).body as string) as { start_date: string | null }).start_date);
+    /** The server as it is for /confirm: no date sent keeps the plan's own. */
+    function confirmable(server: ReturnType<typeof serve>) {
+      const answers = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+      mockedAuthFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (url === `/plan/${ID}/confirm`) {
+          const [held] = server.plans;
+          const sent = (JSON.parse(init!.body as string) as { start_date: string | null }).start_date;
+          const start_date = sent ?? held.start_date;
+          server.plans = [{ ...held, confirmed: true, start_date }];
+          server.list = [summary({ status: 'planned', start_date })];
+        }
+        // No answer comes in the same millisecond as the last, as over a network.
+        await new Promise((resolve) => setTimeout(resolve, 2));
+        return answers(url, init);
+      });
+    }
+
+    it('keeps that date when this screen never touched it, and shows it', async () => {
+      const server = serve([draft]);
+      confirmable(server);
+      show({ initialPlan: draft });
+      server.plans = [{ ...draft, start_date: moved }];
+      await userEvent.click(await screen.findByRole('button', { name: /^confirm/i }));
+      expect(await screen.findByRole('heading', { name: dayTitleLabel(moved, 0, 'en')! })).toBeVisible();
+      expect(dateSent()).toEqual([null]);
+    });
+
+    it('takes the date picked on this one, the last choice made', async () => {
+      const server = serve([draft]);
+      confirmable(server);
+      const { turnTo } = show({ show: 'all', initialPlan: draft });
+      fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2027-02-01' } });
+      server.plans = [{ ...draft, start_date: moved }];
+      turnTo('plan');
+      await userEvent.click(await screen.findByRole('button', { name: /^confirm/i }));
+      expect(await screen.findByRole('heading', { name: dayTitleLabel('2027-02-01', 0, 'en')! })).toBeVisible();
+      expect(dateSent()).toEqual(['2027-02-01']);
+    });
+
+    it.each([
+      // The date asked for a new plan is that plan's own from then on.
+      ['picked for it on New', '2027-02-01', { start_date: '2027-02-01' }, null],
+      // Nothing to move: the date on screen is the one to take.
+      ['of today, shown for a plan without one', null, { start_date: null }, today],
+      ['cleared on New', '', { start_date: null }, null],
+    ])('sends no date it was given before it was a draft: %s', async (_, picked, over, sent) => {
+      const made = plan({ ...over, confirmed: false });
+      const server = serve([made], []);
+      confirmable(server);
+      show({ show: 'all' });
+      if (picked !== null) fireEvent.change(screen.getByLabelText('Start date'), { target: { value: picked } });
+      await userEvent.click(screen.getByRole('button', { name: /generate plan/i }));
+      await userEvent.click(await screen.findByRole('button', { name: /^confirm/i }));
+      await waitFor(() => expect(dateSent()).toEqual([sent]));
+    });
   });
 
   // A screen left open is behind: a partner, or this person's other device,
@@ -3998,10 +4062,11 @@ describe('MealPlanner start date: a new plan proposes today', () => {
     await userEvent.click(await screen.findByRole('button', { name: /confirm plan/i }));
     await screen.findByRole('button', { name: /un-confirm$/i });
 
-    // The plan keeps the date it was made for; the next one starts today.
+    // The plan keeps the date it was made for, which the server has (none is
+    // sent); the next one starts today.
     expect(mockedAuthFetch).toHaveBeenCalledWith(
       '/plan/71/confirm',
-      expect.objectContaining({ body: JSON.stringify({ start_date: other }) }),
+      expect.objectContaining({ body: JSON.stringify({ start_date: null }) }),
     );
     act(() => navigate('new'));
     expect(startField()).toBeVisible();
