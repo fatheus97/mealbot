@@ -574,6 +574,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "form.dietNone": "Nic nevybráno",
   "form.dietEdit": "Upravit",
   "form.dietEditLabel": "Upravit dietu a alergeny",
+  "form.savedUnused":
+    "Dokud jste v domácnosti sami, počítají se jen diety a alergie vybrané tady, ne ty uložené.",
+  "form.savedAdd": "Přidat uložené",
   "form.more": "Další přání",
   "form.moreCook": "chutě, čemu se vyhnout, poznámka",
   "form.useUpPanelHint": "Položky „spotřebovat brzy“ přidáte z lednice vpravo tlačítkem +.",

@@ -231,6 +231,19 @@
   flex-direction: column;
 }
 
+/* The saved diets that do not apply: in ink, not the notes' muted tone. */
+.unused {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg);
+}
+
+/* Its words start where the note's do, past the link's own padding. */
+.unused + .link {
+  margin-left: -4px;
+}
+
 .link {
   flex: none;
   min-height: 44px;
@@ -243,6 +256,11 @@
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
+}
+
+.link[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* An on/off choice drawn as a switch: a native checkbox, so the label, the

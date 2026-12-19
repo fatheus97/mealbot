@@ -50,6 +50,11 @@ export const DEFAULT_PREFERENCES = {
 // the folded "More wishes", so nobody chose or saw it.
 const OLD_PRESET_TASTES = "Mediterranean, Italian, light";
 
+/** The tastes and the avoid list are kept as comma text; the API and the chip
+ *  field take a list. */
+export const parseList = (input: string): string[] =>
+  input.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
+
 function toggle<T>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((x) => x !== value) : [...list, value];
 }

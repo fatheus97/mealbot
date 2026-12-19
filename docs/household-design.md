@@ -250,8 +250,9 @@ can still overwrite the partner's edit.
 - Settled in 3b-2b (owner's check-in Q6-Q9, 2026-11-03, defaults he can still overrule): only an
   eater whose saved profile carries health data needs consent; only contributors whose data
   carried something count as lost when deleted; someone alone in their household uses only the
-  typed fields, their saved profile does not apply; the 403 names the member by email (accounts
-  have no name).
+  typed fields, their saved profile does not apply (New says so to whoever has one saved and
+  consents, and one tap adds it to the form; it is never filled in by itself); the 403 names the
+  member by email (accounts have no name).
 - **After the LLM**, under the household lock, keep only contributors who still exist, are still
   members and still consent, then write `planhealth` and `health_contributors`.
 - **Lost data is treated as lost.** A plan whose `health_contributors` lists someone with no

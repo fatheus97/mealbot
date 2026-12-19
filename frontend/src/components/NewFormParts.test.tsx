@@ -3,6 +3,9 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { DietChoice, MoreWishes, Stepper, SwitchRow } from './NewFormParts';
+import { DEFAULT_PREFERENCES, usePreferencesStore } from '../store/usePreferencesStore';
+import { FIELD_LIMITS } from '../constants/fieldLimits';
+import type { DietaryProfile } from '../types';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { setMobileViewport } from '../test/media';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
@@ -38,6 +41,91 @@ function Counted({ start = 3, onChange }: { start?: number; onChange?: (n: numbe
     />
   );
 }
+
+describe('DietChoice, for someone alone whose saved profile does not apply', () => {
+  const saved = (over: Partial<DietaryProfile> = {}): DietaryProfile => ({
+    diet_types: [],
+    allergens: [],
+    avoid_ingredients: [],
+    updated_at: '2026-12-01T10:00:00Z',
+    ...over,
+  });
+  const NOTE = /only the diets and allergies chosen here count, not your saved ones/;
+  const add = () => screen.getByRole('button', { name: 'Add the saved ones' });
+
+  function Choice({ profile }: { profile: DietaryProfile | null }) {
+    const s = usePreferencesStore();
+    return (
+      <DietChoice
+        dietTypes={s.dietTypes}
+        allergens={s.allergens}
+        onToggleDiet={s.toggleDietType}
+        onToggleAllergen={s.toggleAllergen}
+        unused={profile}
+      />
+    );
+  }
+
+  beforeEach(() => usePreferencesStore.setState({ ...DEFAULT_PREFERENCES }));
+
+  it('says so and fills nothing until asked, then adds what is missing and keeps what was chosen', async () => {
+    const user = userEvent.setup();
+    usePreferencesStore.setState({ dietTypes: ['vegan'], allergens: ['milk'], avoidIngredients: 'olives' });
+    render(
+      <Choice
+        profile={saved({ diet_types: ['vegan', 'halal'], allergens: ['milk', 'eggs'], avoid_ingredients: ['kiwi'] })}
+      />,
+    );
+    expect(screen.getByText(NOTE)).toBeInTheDocument();
+    expect(usePreferencesStore.getState()).toMatchObject({ dietTypes: ['vegan'], allergens: ['milk'], avoidIngredients: 'olives' });
+
+    await user.click(add());
+    expect(usePreferencesStore.getState()).toMatchObject({
+      dietTypes: ['vegan', 'halal'],
+      allergens: ['milk', 'eggs'],
+      avoidIngredients: 'olives, kiwi',
+    });
+
+    // Nothing left to add: the button says so without dropping the focus, and
+    // another tap takes nothing back out (the chips are toggles underneath).
+    expect(add()).toHaveAttribute('aria-disabled', 'true');
+    expect(add()).toHaveFocus();
+    await user.click(add());
+    expect(usePreferencesStore.getState().allergens).toEqual(['milk', 'eggs']);
+  });
+
+  it('counts an avoid list alone: an allergy outside the 14 is typed there', () => {
+    render(<Choice profile={saved({ avoid_ingredients: ['kiwi'] })} />);
+    expect(screen.getByText(NOTE)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['no saved profile', null],
+    ['an empty one', saved()],
+    ['one whose values the app no longer knows', saved({ diet_types: ['fruitarian'] })],
+  ])('says nothing for %s', (_, profile) => {
+    render(<Choice profile={profile} />);
+    expect(screen.queryByText(NOTE)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add the saved ones' })).toBeNull();
+  });
+
+  it('stops at the avoid list\'s own limit, and says there is more to add', async () => {
+    usePreferencesStore.setState({
+      avoidIngredients: Array.from({ length: FIELD_LIMITS.avoidIngredients - 1 }, (_, i) => `food ${i}`).join(', '),
+    });
+    render(<Choice profile={saved({ avoid_ingredients: ['kiwi', 'mango'] })} />);
+    await userEvent.click(add());
+    expect(usePreferencesStore.getState().avoidIngredients.split(', ')).toHaveLength(FIELD_LIMITS.avoidIngredients);
+    expect(add()).toHaveAttribute('aria-disabled', 'false');
+  });
+
+  it('is all in Czech', () => {
+    useLocaleStore.setState({ locale: 'cs', explicit: true });
+    const { container } = render(<Choice profile={saved({ allergens: ['eggs'] })} />);
+    expect(screen.getByRole('button', { name: 'Přidat uložené' })).toBeInTheDocument();
+    expect(untranslatedEnglishIn(container)).toEqual([]);
+  });
+});
 
 describe('Stepper', () => {
   it('steps by one and stops at the bounds', async () => {

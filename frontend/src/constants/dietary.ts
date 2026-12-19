@@ -56,3 +56,8 @@ export const ALLERGENS = [
 
 export type Allergen = (typeof ALLERGENS)[number];
 
+// A saved profile holds plain strings: a value a later release dropped still
+// reads from the server, and these leave it out.
+export const isDiet = (d: string): d is DietType => (DIET_TYPES as readonly string[]).includes(d);
+export const isAllergen = (a: string): a is Allergen => (ALLERGENS as readonly string[]).includes(a);
+

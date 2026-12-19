@@ -636,6 +636,11 @@ export const en = {
   "form.dietNone": "None chosen",
   "form.dietEdit": "Edit",
   "form.dietEditLabel": "Edit diets and allergies",
+  // Someone alone in their household, with a profile saved in Settings. True
+  // before and after the saved ones are added.
+  "form.savedUnused":
+    "While you are alone in your household, only the diets and allergies chosen here count, not your saved ones.",
+  "form.savedAdd": "Add the saved ones",
   "form.more": "More wishes",
   "form.moreCook": "tastes, foods to avoid, note",
   // Under the use-up chips, only where the right panel stands beside the form (B6).

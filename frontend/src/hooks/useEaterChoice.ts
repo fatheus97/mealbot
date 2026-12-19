@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
-import type { HouseholdMember } from "../types";
+import type { DietaryProfile, HouseholdMember } from "../types";
 import { useHousehold } from "./useServerState";
 
 export interface EaterChoice {
@@ -16,6 +16,10 @@ export interface EaterChoice {
   /** You are eating and your own saved profile needs your consent, which the
    *  form's consent box gives (Generate refuses you without it). */
   youNeedConsent: boolean;
+  /** Your saved profile while you are alone in your household, where it does
+   *  not apply: only what the form says does. Null in a shared household, and
+   *  without a current consent (the server then sends none of it). */
+  unusedProfile: DietaryProfile | null;
 }
 
 /** Who a plan or a Cook Now recipe is cooked for, for the form that sends it. */
@@ -32,5 +36,6 @@ export function useEaterChoice(): EaterChoice {
     eaters,
     pick: setPicked,
     youNeedConsent: ticked.some((m) => m.id === userId && m.needs_consent),
+    unusedProfile: household?.members.length === 1 ? household.members[0].profile : null,
   };
 }

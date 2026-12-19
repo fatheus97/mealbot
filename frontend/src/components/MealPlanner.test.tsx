@@ -632,6 +632,36 @@ describe('MealPlanner', () => {
     });
   });
 
+  it('tells someone alone that their saved allergies are not used', async () => {
+    vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({
+      userId: 1,
+      healthConsent: true,
+      isDemo: false,
+      householdsEnabled: true,
+    } as unknown as AuthState);
+    vi.mocked(fetchHousehold).mockResolvedValue({
+      members: [
+        {
+          id: 1,
+          email: 'me@example.com',
+          profile: { diet_types: [], allergens: ['eggs'], avoid_ingredients: [], updated_at: null },
+          needs_consent: false,
+        },
+      ],
+      invites: [],
+      max_members: 6,
+      max_live_invites: 3,
+    });
+    mockedAuthFetch.mockReset();
+    mockedAuthFetch.mockImplementation(() => Promise.resolve(okEmpty()));
+    try {
+      render(<MealPlanner />, { wrapper: createWrapper() });
+      expect(await screen.findByText(/chosen here count, not your saved ones/)).toBeInTheDocument();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it('cooks the plan for the members ticked, and leaves eaters out while everyone is', async () => {
     vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({
       userId: 1,

@@ -47,6 +47,7 @@ function Harness() {
       <EaterPicker choice={choice} />
       <output data-testid="sent">{JSON.stringify(choice.eaters)}</output>
       <output data-testid="you-need-consent">{String(choice.youNeedConsent)}</output>
+      <output data-testid="unused">{JSON.stringify(choice.unusedProfile)}</output>
     </>
   );
 }
@@ -79,6 +80,28 @@ describe("EaterPicker", () => {
     });
     expect(screen.queryByText("Who's eating")).toBeNull();
     expect(sent()).toBeNull();
+  });
+
+  it("hands the form your saved profile when you are alone, the one case it does not apply", async () => {
+    setUp([ME]);
+    renderWithProviders(<Harness />);
+    await vi.waitFor(() => expect(JSON.parse(screen.getByTestId("unused").textContent ?? "")).toEqual(ME.profile));
+  });
+
+  it("has no unused profile in a shared household, nor one your consent does not cover", async () => {
+    setUp([ME, PARTNER]);
+    const { unmount } = renderWithProviders(<Harness />);
+    await screen.findByLabelText("me@example.com (you)");
+    expect(screen.getByTestId("unused")).toHaveTextContent("null");
+    unmount();
+
+    const fetched = setUp([{ ...ME, profile: null, needs_consent: true }]);
+    renderWithProviders(<Harness />);
+    await vi.waitFor(() => expect(fetched).toHaveBeenCalled());
+    await act(async () => {
+      await fetched.mock.results[0].value;
+    });
+    expect(screen.getByTestId("unused")).toHaveTextContent("null");
   });
 
   it("asks for nothing while households are off, or in a demo", () => {
