@@ -272,7 +272,8 @@ export function useWhitelist(path: '/countries' | '/languages') {
 // * gcTime 0 ties the cache to the planner's mount, the same lifetime as the
 //   plan it fetched. Reopening a plan (which always refetches the plan) starts
 //   empty instead of serving figures cached before a partner's edit.
-// * Not SHARED: the plan does not refetch on focus, so neither may this.
+// * Not SHARED: the plan's own refetch (useOpenPlanData) resets this when the
+//   meals it brings are not the ones shown.
 // * An edit or a regenerate RESETS it (see those hooks), never invalidates.
 // Never fetched while the user's show_nutrition setting is off.
 export const planNutritionKey = (planId: number) => ['plan', planId, 'nutrition'] as const;
@@ -399,11 +400,62 @@ export function useMergeFridge() {
       copy: RequestCopy & { connectionLost: string };
     }) => mergeFridgeItems(vars.items, vars.generationIds, vars.copy),
     // Settled, not success: after a dropped connection only a refetch shows
-    // whether the merge landed.
-    onSettled: () => {
-      refreshShopping(queryClient);
-      return queryClient.invalidateQueries({ queryKey: ['fridge'] });
+    // whether the merge landed. Waited for, so the shopping list does not show
+    // the amounts from before it.
+    onSettled: () => Promise.all([
+      refreshShopping(queryClient),
+      queryClient.invalidateQueries({ queryKey: ['fridge'] }),
+    ]),
+  });
+}
+
+const openPlanKey = (planId: number | null) => ['openPlan', planId] as const;
+type OpenPlan = MealPlanResponse | null;
+/** What the plan's nutrition figures are worked out from, by position. */
+const ingredientsOf = (plan: MealPlanResponse) => JSON.stringify(plan.days.map((d) => d.meals.map((m) => m.ingredients)));
+
+/** A change this app made to the plan the planner holds, put on it at once. No
+ *  read that left before it may land after it and undo it: one still getting
+ *  the plan for the first time starts again. Nothing happens when the planner
+ *  holds another plan. */
+function changeOpenPlan(queryClient: QueryClient, planId: number, change: (plan: MealPlanResponse) => OpenPlan) {
+  const queryKey = openPlanKey(planId);
+  if (queryClient.getQueryData(queryKey) === undefined) {
+    void queryClient.resetQueries({ queryKey });
+    return;
+  }
+  void queryClient.cancelQueries({ queryKey });
+  queryClient.setQueryData<OpenPlan>(queryKey, (old) => old && change(old));
+}
+
+// The plan the planner holds, as the server has it now. Shared like the
+// fridge: a partner cooks from it, moves, edits or deletes it on their own
+// phone, and the planner showed the copy it had opened until a reload. Null:
+// the plan is gone (deleted, or unconfirmed back into a partner's draft).
+// `held` is the planner's copy, so opening a plan reads it once, and gcTime 0
+// drops this copy with it.
+export function useOpenPlanData(planId: number | null, held: MealPlanResponse | null) {
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: openPlanKey(planId),
+    queryFn: planId === null ? skipToken : async (): Promise<OpenPlan> => {
+      const res = await authFetch(`/plan/${planId}`);
+      if (res.status === 404) {
+        queryClient.invalidateQueries({ queryKey: ['planList'] });
+        return null;
+      }
+      if (!res.ok) throw new Error(`Failed to load plan: ${res.status}`);
+      const plan = (await res.json()) as MealPlanResponse;
+      const before = queryClient.getQueryData<OpenPlan>(openPlanKey(planId));
+      if (before && ingredientsOf(before) !== ingredientsOf(plan)) {
+        void queryClient.resetQueries({ queryKey: planNutritionKey(planId) });
+      }
+      // Only the generate or regenerate answer says what was left out.
+      return { ...plan, past_dated_left_out: before?.past_dated_left_out };
     },
+    initialData: held ?? undefined,
+    gcTime: 0,
+    ...SHARED,
   });
 }
 
@@ -454,7 +506,8 @@ export function useReschedulePlan() {
       if (!res.ok) throw new Error(`Reschedule failed: ${res.status}`);
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (_data, { planId, startDate }) => {
+      changeOpenPlan(queryClient, planId, (plan) => ({ ...plan, start_date: startDate }));
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
       // A new date moves meals onto past days or back off them.
@@ -513,7 +566,9 @@ export function useRepeatPlan() {
   });
 }
 
-export function useMealEntries(planId: number | null) {
+/** Not `live`: what was read stays, whatever the server has now. Cook mode
+ *  needs its meal's entry until it closes; a partner's un-confirm deletes it. */
+export function useMealEntries(planId: number | null, live = true) {
   return useQuery({
     queryKey: ['mealEntries', planId],
     queryFn: async (): Promise<MealEntrySummary[]> => {
@@ -521,7 +576,9 @@ export function useMealEntries(planId: number | null) {
       if (!res.ok) throw new Error(`Meal entries fetch failed: ${res.status}`);
       return res.json();
     },
-    enabled: planId !== null,
+    enabled: planId !== null && live,
+    // Who cooked what is the household's, like the plan itself.
+    ...SHARED,
   });
 }
 
@@ -546,9 +603,12 @@ export interface ShoppingLine { name: string; quantity_grams: number; ticked: bo
 // shared list change it too, so refreshShopping refreshes both.
 export const draftShoppingKey = (planId: number) => ['draftShopping', planId] as const;
 
+/** Settles once the lists on screen are read again. */
 function refreshShopping(queryClient: QueryClient) {
-  void queryClient.invalidateQueries({ queryKey: sharedShoppingKey });
-  void queryClient.invalidateQueries({ queryKey: ['draftShopping'] });
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: sharedShoppingKey }),
+    queryClient.invalidateQueries({ queryKey: ['draftShopping'] }),
+  ]);
 }
 
 /** Null asks for nothing: no draft is open. */
@@ -635,7 +695,8 @@ export function useDeletePlan() {
       // recipes…" instead of a bare status code.
       if (!res.ok) throw new Error(await extractErrorDetail(res, "Plan delete failed"));
     },
-    onSuccess: () => {
+    onSuccess: (_data, planId) => {
+      changeOpenPlan(queryClient, planId, () => null);
       // A delete takes the plan (or the draft) off the calendar too — refresh
       // it (belt-and-suspenders with usePlanCalendar's staleTime:0).
       queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
@@ -665,7 +726,10 @@ export function useConfirmPlan() {
       if (!res.ok) throw new Error(`Confirm failed: ${res.status}`);
       return res.json();
     },
-    onSuccess: (_, { planId }) => {
+    onSuccess: (_, { planId, startDate }) => {
+      changeOpenPlan(queryClient, planId, (plan) => ({
+        ...plan, confirmed: true, start_date: startDate || plan.start_date,
+      }));
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
       // A confirm turns a draft on the calendar into a plan (and a partner's
@@ -698,8 +762,10 @@ export function useCookMeal() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['mealEntries', variables.planId] });
-      // A cooked meal's lines leave the shared list.
+      // A cooked meal's lines leave the shared list, and food bought for it
+      // since the confirm leaves the fridge.
       refreshShopping(queryClient);
+      queryClient.invalidateQueries({ queryKey: ['fridge'] });
     },
   });
 }
@@ -849,6 +915,7 @@ export function useUnconfirmPlan() {
       return res.json();
     },
     onSuccess: (_, planId) => {
+      changeOpenPlan(queryClient, planId, (plan) => ({ ...plan, confirmed: false }));
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
       // Un-confirm turns the plan back into its creator's draft: it shows as a
@@ -998,7 +1065,15 @@ export function useUpdateMeal() {
       mealIndex: number;
       body: MealEditRequest;
     }): Promise<MealEditResponse> => updateMeal(planId, dayIndex, mealIndex, body),
-    onSuccess: (_data, variables) => {
+    onSuccess: (meal, variables) => {
+      changeOpenPlan(queryClient, variables.planId, (plan) => ({
+        ...plan,
+        days: plan.days.map((day, d) =>
+          d === variables.dayIndex
+            ? { ...day, meals: day.meals.map((m, i) => (i === variables.mealIndex ? meal : m)) }
+            : day,
+        ),
+      }));
       queryClient.invalidateQueries({ queryKey: ['mealEntries', variables.planId] });
       // The edited meal's figure, and any leftover that copies it. Reset, not
       // invalidate, for the reason given on useRegeneratePlan: an invalidated
@@ -1037,7 +1112,8 @@ export function useRegeneratePlan() {
       }
       return res.json();
     },
-    onSuccess: (_data, variables) => {
+    onSuccess: (data, variables) => {
+      changeOpenPlan(queryClient, variables.planId, () => data);
       // Reset, not invalidate: the same plan id now holds new meals, and an
       // invalidated query keeps showing the OLD figures on them until the
       // refetch lands. Not awaited, so the new plan appears without waiting.

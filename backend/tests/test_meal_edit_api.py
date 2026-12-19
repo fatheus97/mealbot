@@ -381,9 +381,34 @@ class TestEditMovesHeldFood:
         resp = await client.patch(f"/api/plan/{plan_id}/days/0/meals/0", json=body, headers=headers)
         assert resp.status_code == 200, resp.text
 
-    async def _cook(self, client: AsyncClient, plan_id: int, action: str = "cook") -> None:
+    async def _cook(
+        self, client: AsyncClient, plan_id: int, action: str = "cook",
+        headers: dict[str, str] | None = None,
+    ) -> None:
         entry_id = (await client.get(f"/api/plan/{plan_id}/meals")).json()[0]["id"]
-        assert (await client.post(f"/api/plan/{plan_id}/meals/{entry_id}/{action}")).status_code == 200
+        resp = await client.post(f"/api/plan/{plan_id}/meals/{entry_id}/{action}", headers=headers)
+        assert resp.status_code == 200, resp.text
+
+    async def _second(self, client: AsyncClient) -> None:
+        """Another plan with the same meal, confirmed on what the fridge has left."""
+        second = await _create_plan(client, {})
+        assert (await client.post(f"/api/plan/{second}/confirm")).status_code == 200
+
+    async def _bought(
+        self, client: AsyncClient, *stock: dict[str, object], headers: dict[str, str] | None = None
+    ) -> None:
+        merged = await client.post("/api/fridge/merge", json=list(stock), headers=headers)
+        assert merged.status_code == 200, merged.text
+
+    async def _tick(self, client: AsyncClient, name: str, grams: float) -> None:
+        line = {"name": name, "quantity_grams": grams, "ticked": True}
+        assert (await client.put("/api/shopping/ticks", json={"lines": [line]})).status_code == 200
+
+    async def _list(
+        self, client: AsyncClient, headers: dict[str, str] | None = None
+    ) -> tuple[dict[str, float], list[str]]:
+        body = (await client.get("/api/shopping", headers=headers)).json()
+        return {i["name"]: i["quantity_grams"] for i in body["items"]}, body["ticked"]
 
     async def test_edit_down_returns_the_excess_with_its_date(self, client: AsyncClient) -> None:
         plan_id = await self._confirmed(
@@ -576,6 +601,122 @@ class TestEditMovesHeldFood:
 
         # Fixing a step claims nothing: what the meal lacked stays on the list.
         assert await self._fridge(client) == {("chicken breast", None): 400, ("rice", None): 200}
+
+    async def test_cooking_takes_the_food_the_meal_lacked_at_confirm(
+        self, client: AsyncClient
+    ) -> None:
+        # Confirm found 100 g of the 300 g; the rest was bought since, with a
+        # pack nobody threw out.
+        yesterday = TODAY - timedelta(days=1)
+        plan_id = await self._confirmed(client, _stock("chicken breast", 100), _stock("rice", 400))
+        merged = await client.post("/api/fridge/merge", json=[
+            _stock("chicken breast", 400, LATER), _stock("chicken breast", 50, yesterday),
+        ])
+        assert merged.status_code == 200
+        left = {
+            ("chicken breast", LATER.isoformat()): 200,
+            ("chicken breast", yesterday.isoformat()): 50,
+            ("rice", None): 200,
+        }
+
+        # Undone, the fridge is as it was before the cook, however often. A
+        # second tap on either takes or gives nothing more.
+        for _ in range(2):
+            await self._cook(client, plan_id)
+            await self._cook(client, plan_id)
+            assert await self._fridge(client) == left
+            await self._cook(client, plan_id, "uncook")
+            await self._cook(client, plan_id, "uncook")
+            assert await self._fridge(client) == {**left, ("chicken breast", LATER.isoformat()): 400}
+
+        # It still holds what it took at confirm, which the finish gives back.
+        assert (await client.post(f"/api/plan/{plan_id}/finish")).status_code == 200
+        assert await self._fridge(client) == {
+            ("chicken breast", None): 100,
+            ("chicken breast", LATER.isoformat()): 400,
+            ("chicken breast", yesterday.isoformat()): 50,
+            ("rice", None): 400,
+        }
+
+    async def test_food_a_cooked_meal_used_is_not_counted_for_the_next(
+        self, client: AsyncClient
+    ) -> None:
+        first = await self._confirmed(client, _stock("rice", 400))
+        second = await _create_plan(client, {})
+        assert (await client.post(f"/api/plan/{second}/confirm")).status_code == 200
+        assert (await client.post(
+            "/api/fridge/merge", json=[_stock("chicken breast", 300)]
+        )).status_code == 200
+
+        await self._cook(client, first)
+
+        # The 300 g went into the first meal; the second still has to buy its own.
+        items = {i["name"]: i["quantity_grams"] for i in (await client.get("/api/shopping")).json()["items"]}
+        assert items == {"chicken breast": 300}
+
+    async def test_cooking_takes_the_food_bought_for_what_went_off(
+        self, client: AsyncClient
+    ) -> None:
+        # The first meal took a pack at confirm that is past its date when it
+        # is cooked, a day later. The list asked for both meals' 300 g, and
+        # 300 g are in the fridge so far.
+        day = {"X-User-Date": (TODAY + timedelta(days=1)).isoformat()}
+        first = await self._confirmed(client, _stock("chicken breast", 300, TODAY), _stock("rice", 400))
+        await self._second(client)
+        await self._bought(client, _stock("chicken breast", 300, LATER), headers=day)
+        assert await self._list(client, day) == ({"chicken breast": 300}, [])
+
+        await self._cook(client, first, headers=day)
+
+        # It used the new pack, so the second meal still has to buy its own.
+        assert await self._fridge(client) == {}
+        assert await self._list(client, day) == ({"chicken breast": 300}, [])
+        # The undo gives back the new pack. The old one stays with the meal.
+        await self._cook(client, first, "uncook", headers=day)
+        assert await self._fridge(client) == {("chicken breast", LATER.isoformat()): 300}
+
+    @pytest.mark.parametrize("loose", [200, 300])
+    async def test_cooking_with_fridge_food_leaves_the_basket_to_the_other_meals(
+        self, client: AsyncClient, loose: float
+    ) -> None:
+        # Two meals of 300 g and some in the fridge: the rest is in the basket.
+        first = await self._confirmed(client, _stock("rice", 400))
+        await self._second(client)
+        await self._bought(client, _stock("chicken breast", loose))
+        await self._tick(client, "chicken breast", 600 - loose)
+
+        await self._cook(client, first)
+
+        # The first meal used up the fridge's, then the basket's for what that
+        # lacked. The basket still covers the second.
+        assert await self._fridge(client) == {}
+        assert await self._list(client) == ({"chicken breast": 300}, ["chicken breast"])
+
+    async def test_an_undo_keeps_a_tick_that_still_covers_its_line(self, client: AsyncClient) -> None:
+        # Two meals of 300 g, all ticked; 400 g of it reach the fridge.
+        first = await self._confirmed(client, _stock("rice", 400))
+        await self._second(client)
+        await self._tick(client, "chicken breast", 600)
+        await self._bought(client, _stock("chicken breast", 400))
+        assert await self._list(client) == ({"chicken breast": 200}, ["chicken breast"])
+
+        await self._cook(client, first)
+        await self._cook(client, first, "uncook")
+
+        # The 300 g are back in the fridge and no longer in the meal. Counted
+        # in both, they would cover the line and end its tick.
+        assert await self._list(client) == ({"chicken breast": 200}, ["chicken breast"])
+
+    async def test_an_edit_down_keeps_another_meals_tick(self, client: AsyncClient) -> None:
+        first = await self._confirmed(client, _stock("chicken breast", 300), _stock("rice", 400))
+        await self._second(client)
+        await self._tick(client, "chicken breast", 300)
+
+        await self._patch(client, first, _edit(("chicken breast", 100), ("rice", 200)))
+
+        # 200 g went back to the fridge for the second meal; the basket covers
+        # the rest. The edited meal needs nothing more.
+        assert await self._list(client) == ({"chicken breast": 100}, ["chicken breast"])
 
     async def test_a_cooked_meal_keeps_what_it_used(self, client: AsyncClient) -> None:
         plan_id = await self._confirmed(client, _stock("chicken breast", 600), _stock("rice", 400))

@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
+import { makeI18n } from '../i18n';
 import { PIECE_WEIGHTS_G, pieceCount, formatAmount } from './pieces';
+
+const { t } = makeI18n('en');
 
 describe('pieceCount', () => {
   it('converts a clean multiple into whole items', () => {
@@ -52,28 +55,34 @@ describe('pieceCount', () => {
 
 describe('formatAmount', () => {
   it('shows grams when the preference is off, even for a countable', () => {
-    const a = formatAmount(100, 'egg', false);
-    expect(a.text).toBe('100g');
+    const a = formatAmount(100, 'egg', false, t);
+    expect(a.text).toBe('100 g');
     expect(a.isPieces).toBe(false);
   });
 
   it('shows pieces when the preference is on and the amount maps cleanly', () => {
-    const a = formatAmount(100, 'egg', true);
+    const a = formatAmount(100, 'egg', true, t);
     expect(a.text).toBe('2 pcs');
     expect(a.isPieces).toBe(true);
     // The exact grams stay available — the count is an approximation, the
     // grams are the real stored quantity.
-    expect(a.exactGrams).toBe('100g');
+    expect(a.exactGrams).toBe('100 g');
   });
 
   it('falls back to grams with the preference on but no clean mapping', () => {
-    expect(formatAmount(500, 'flour', true).text).toBe('500g');
-    expect(formatAmount(75, 'egg', true).text).toBe('75g');
-    expect(formatAmount(240, null, true).text).toBe('240g');
+    expect(formatAmount(500, 'flour', true, t).text).toBe('500 g');
+    expect(formatAmount(75, 'egg', true, t).text).toBe('75 g');
+    expect(formatAmount(240, null, true, t).text).toBe('240 g');
+  });
+
+  it('names the units in the language of the app, as the fridge does', () => {
+    const cs = makeI18n('cs').t;
+    expect(formatAmount(100, 'egg', true, cs).text).toBe('2 ks');
+    expect(formatAmount(500, 'flour', true, cs).text).toBe('500 g');
   });
 
   it('rounds grams for display', () => {
-    expect(formatAmount(123.4, null, true).text).toBe('123g');
+    expect(formatAmount(123.4, null, true, t).text).toBe('123 g');
   });
 });
 

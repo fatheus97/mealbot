@@ -633,15 +633,18 @@ async def rehold_edited_meal(
     session: AsyncSession,
     household_id: HouseholdId,
     entry: MealEntry,
-    before: PlannedMeal,
+    before: PlannedMeal | None,
     after: PlannedMeal,
 ) -> None:
     """Move food between the fridge and an uncooked meal of a confirmed plan
     whose recipe changed from ``before`` to ``after``, so what the meal holds
     (consumed_snapshot_json) follows ``after``: cooking it then uses up only
     that, and a finish or unconfirm gives back only that. Staged; the caller
-    holds lock_kitchen and commits. Uncook passes the recipe as both, which
-    only gives back.
+    holds lock_kitchen and commits. Cook passes None as ``before``: nothing of
+    the recipe was asked for yet, so whatever the meal lacks is taken too. Held
+    food past its date covers nothing then, as on the shopping list, which asked
+    to buy it again. Uncook passes the recipe as both: what the cook took goes
+    back (ConsumedBatch.at_cook), and what else the meal holds beyond its recipe.
 
     Per ingredient: food held beyond ``after`` goes back with its own date
     (which first: _keep_first). Food the edit ADDED is taken as confirm takes
@@ -663,23 +666,27 @@ async def rehold_edited_meal(
 
     today = users_today(user_date_var.get())
     held_by_key: dict[str, list[ConsumedBatch]] = {}
+    back: list[ConsumedBatch] = []
     for b in held:
-        held_by_key.setdefault(stock_key(b.name), []).append(b)
-    old, new = _fridge_grams(before), _fridge_grams(after)
+        if b.at_cook:
+            back.append(b)
+        else:
+            held_by_key.setdefault(stock_key(b.name), []).append(b)
+    old, new = _fridge_grams(before) if before else {}, _fridge_grams(after)
 
     kept: list[ConsumedBatch] = []
-    back: list[ConsumedBatch] = []
     wanted: list[IngredientAmount] = []
     for key in dict.fromkeys([*held_by_key, *new]):
         batches = sorted(held_by_key.get(key, []), key=lambda b: _keep_first(b, today))
         has = sum(b.quantity_grams for b in batches)
         need = new.get(key, 0.0)
         target = min(need, has + max(0.0, need - old.get(key, 0.0)))
-        if target > has + _GRAMS_EPSILON:
+        good = has if before else sum(b.quantity_grams for b in batches if not _keep_first(b, today)[0])
+        if target > good + _GRAMS_EPSILON:
             # Constructed, not validated: a sum over a name listed twice may
             # pass the 30 kg cap one ingredient may not, and allocate_fifo
             # reads only these two fields.
-            wanted.append(IngredientAmount.model_construct(name=key, quantity_grams=target - has))
+            wanted.append(IngredientAmount.model_construct(name=key, quantity_grams=target - good))
         left = target
         for b in batches:
             keep = min(b.quantity_grams, max(left, 0.0))
@@ -695,10 +702,14 @@ async def rehold_edited_meal(
     taken = allocate_fifo(batches_by_name, wanted, skip_dated_before=today)
     if not back and not taken:
         return
-    fridge = merge_into_fridge_buckets(flatten_fridge_batches(batches_by_name), back)
-    await replace_fridge_items(session, household_id, fridge, commit=False)
+    if before is None:
+        taken = [b.model_copy(update={"at_cook": True}) for b in taken]
+    # Before the fridge write, which works the shopping list out again: food
+    # counted in both places would cover a line it does not, and end its tick.
     entry.consumed_snapshot_json = json.dumps([b.model_dump(mode="json") for b in kept + taken])
     session.add(entry)
+    fridge = merge_into_fridge_buckets(flatten_fridge_batches(batches_by_name), back)
+    await replace_fridge_items(session, household_id, fridge, commit=False)
 
 
 def persist_meal_entries(

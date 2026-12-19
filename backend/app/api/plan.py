@@ -389,9 +389,9 @@ async def get_plan_detail(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> MealPlanResponse:
-    """Get the full plan detail (parsed from response_json)."""
-    kitchen = Kitchen.of(current_user)
-    plan = await load_plan(session, kitchen, plan_id)
+    """Get the full plan detail (parsed from response_json). Another member's
+    draft is a 404, so a phone still showing their plan lets it go."""
+    plan = await _load_visible_plan(session, Kitchen.of(current_user), plan_id)
 
     try:
         plan_obj = MealPlanResponse.model_validate_json(plan.response_json)
@@ -1319,6 +1319,23 @@ async def unconfirm_plan(
     return await get_fridge_items(session, kitchen.household_id, current_user.need_to_use_enabled)
 
 
+async def _settle_food(
+    session: AsyncSession, kitchen: Kitchen, plan: MealPlan, entry: MealEntry, *, cooking: bool
+) -> None:
+    """Bring what a meal of a planned plan holds in line with its recipe as it
+    is cooked (takes what it lacks) or uncooked (gives that back). Staged."""
+    if plan.kind != "planned":
+        return
+    try:
+        recipe = PlannedMeal.model_validate_json(entry.meal_json)
+    except ValidationError:
+        logger.exception("Meal entry %d has unreadable meal_json; its cook or uncook moves no food", entry.id)
+        return
+    await rehold_edited_meal(
+        session, kitchen.household_id, entry, None if cooking else recipe, recipe
+    )
+
+
 # POST /api/plan/{plan_id}/meals/{meal_entry_id}/cook
 @router.post("/{plan_id}/meals/{meal_entry_id}/cook", response_model=MealEntrySummary)
 @limiter.limit("10/minute", key_func=user_id_key_func)
@@ -1329,7 +1346,12 @@ async def cook_meal(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> MealEntrySummary:
-    """Mark a single meal as cooked (cosmetic only — no fridge changes). Idempotent."""
+    """Mark a single meal as cooked. Idempotent.
+
+    A meal of a planned plan took its food at confirm, as far as the fridge
+    had it. What it lacked then and the fridge has now (bought since) is used
+    up here: left in the fridge, the shopping list would count it for the
+    meals still to cook."""
     # Before any read: concurrent writers for this household serialize here (see lock_kitchen).
     kitchen = Kitchen.of(current_user)
     await lock_kitchen(session, kitchen)
@@ -1343,6 +1365,7 @@ async def cook_meal(
     # Idempotent: if already cooked, return as-is
     if entry.cooked_at is None:
         entry.cooked_at = datetime.now(UTC)
+        await _settle_food(session, kitchen, plan, entry, cooking=True)
         session.add(entry)
         await session.commit()
         await session.refresh(entry)
@@ -1447,11 +1470,12 @@ async def uncook_meal(
 ) -> MealEntrySummary:
     """Unmark a meal as cooked. Idempotent.
 
-    An edit leaves a cooked meal's food as the cook used it, so an uncooked
-    meal of a planned plan gives back what it holds beyond its recipe now
-    (rehold_edited_meal with the recipe as before and after: it only gives
-    back). Else an edit made while cooked, or before edits moved food, would
-    leave it holding the old recipe's food to use up at its next cook."""
+    A meal of a planned plan gives back what its cook took from the fridge, so
+    a meal marked by mistake leaves no trace there. An edit leaves a cooked
+    meal's food as the cook used it, so what it holds beyond its recipe now
+    goes back too (rehold_edited_meal with the recipe as before and after).
+    Else an edit made while cooked, or before edits moved food, would leave it
+    holding the old recipe's food to use up at its next cook."""
     # Before any read: concurrent writers for this household serialize here (see lock_kitchen).
     kitchen = Kitchen.of(current_user)
     await lock_kitchen(session, kitchen)
@@ -1468,13 +1492,7 @@ async def uncook_meal(
     # silently reset the other. The user un-favorites explicitly via the star.
     if entry.cooked_at is not None:
         entry.cooked_at = None
-        if plan.kind == "planned":
-            try:
-                recipe = PlannedMeal.model_validate_json(entry.meal_json)
-            except ValidationError:
-                logger.exception("Meal entry %d has unreadable meal_json; uncook moves no food", entry.id)
-            else:
-                await rehold_edited_meal(session, kitchen.household_id, entry, recipe, recipe)
+        await _settle_food(session, kitchen, plan, entry, cooking=False)
         session.add(entry)
         await session.commit()
         await session.refresh(entry)
@@ -1763,12 +1781,13 @@ async def edit_meal(
             )
         ).scalar_one_or_none()
         if entry is not None:
+            # First: the food's move works the shopping list out from the recipe.
+            entry.name = updated_meal.name
+            entry.meal_json = updated_meal.model_dump_json()
             if plan.kind == "planned" and entry.cooked_at is None:
                 await rehold_edited_meal(
                     session, kitchen.household_id, entry, existing, updated_meal
                 )
-            entry.name = updated_meal.name
-            entry.meal_json = updated_meal.model_dump_json()
             if entry.is_favorite and entry.id is not None:
                 reembed = (entry.id, EmbedProbe(name=entry.name, meal_json=entry.meal_json))
                 # The old vector describes the old content. Drop it with the

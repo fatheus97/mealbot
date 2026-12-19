@@ -138,6 +138,12 @@
   color: var(--fg);
 }
 
+/* No room below it on a phone (Menu). */
+.menuUp {
+  top: auto;
+  bottom: 50px;
+}
+
 .menuRow {
   display: flex;
   align-items: center;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { CookTimerProvider } from "./contexts/CookTimerContext";
 import { FloatingTimers } from "./components/recipe/FloatingTimers";
@@ -112,6 +112,12 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   const [shownPlanId, setShownPlanId] = useState<number | null>(null);
   // The meal the last open landed on (a calendar chip), if any.
   const [spot, setSpot] = useState<PlanSpot | null>(null);
+  // Gone with the plan it was opened in: the running plan Today takes next,
+  // maybe the same one, opens on today.
+  const onShownPlan = useCallback((planId: number | null) => {
+    setShownPlanId(planId);
+    if (planId === null) setSpot(null);
+  }, []);
   // Start fresh lives here, not in Fridge, so every entry point (the Fridge
   // button and RestockPrompt) opens the same dialog.
   const [restockOpen, setRestockOpen] = useState(false);
@@ -195,7 +201,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
           initialPlan={openedPlan?.plan ?? null}
           initialSummary={openedPlan?.summary}
           onExitPlan={() => setOpenedPlan(null)}
-          onShownPlan={setShownPlanId}
+          onShownPlan={onShownPlan}
           onDraftShopping={setDraftLines}
           spot={spot}
           show={mainView === "today" || mainView === "recipe" ? "plan" : mainView === "shopping" ? "shopping" : "all"}

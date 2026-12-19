@@ -145,6 +145,21 @@ describe('usePreferencesStore', () => {
     expect((state as unknown as Record<string, unknown>).dietType).toBeUndefined();
   });
 
+  it('starts with no taste wish, and drops the English one it used to fill in', () => {
+    // Filled in under the folded "More wishes", it went out with every plan:
+    // at least half the meals had to be Mediterranean, Italian or light.
+    expect(DEFAULT_PREFERENCES.tastePreferences).toBe('');
+    const stored = (tastePreferences: string) => {
+      localStorage.setItem('mealbot-preferences', JSON.stringify({ state: { days: 5, tastePreferences }, version: 1 }));
+      usePreferencesStore.persist.rehydrate();
+      const { days, tastePreferences: now } = usePreferencesStore.getState();
+      return [days, now];
+    };
+    expect(stored('Mediterranean, Italian, light')).toEqual([5, '']);
+    // The user's own wishes stay as they wrote them.
+    expect(stored('Mediterranean, light')).toEqual([5, 'Mediterranean, light']);
+  });
+
   it('migrates a v0 blob with no dietType key at all to []', () => {
     // A blob predating the diet field (or a corrupt one) must still yield a
     // valid state with empty dietTypes/allergens rather than undefined.

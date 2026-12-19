@@ -98,6 +98,7 @@ vi.mock("./components/MealPlanner", async () => {
           <span>{`SPOT:${p.spot ? `${p.spot.planId}-${p.spot.day}-${p.spot.meal}` : "none"}`}</span>
           <button onClick={() => p.onShownPlan(3)}>SHOW_PLAN_3</button>
           <button onClick={() => p.onShownPlan(p.initialPlan?.plan_id ?? null)}>SHOW_OPENED</button>
+          <button onClick={() => p.onShownPlan(null)}>LET_GO</button>
         </>
       );
     },
@@ -623,6 +624,12 @@ describe("MainLayout screens", () => {
     fireEvent.click(screen.getByText("CALENDAR_CHIP_9"));
     expect(screen.getByText("SPOT:9-2-1")).toBeInTheDocument();
     expect(screen.getByText(/^MOUNT:/).textContent).toBe(mount);
+    // Once the planner lets the plan go, the chip says nothing about the next
+    // one Today opens, which may be the same plan.
+    fireEvent.click(screen.getByText("LET_GO"));
+    expect(screen.getByText("SPOT:none")).toBeInTheDocument();
+    act(() => navigate("calendar"));
+    fireEvent.click(screen.getByText("CALENDAR_CHIP_9"));
     // An open from a list lands on no meal.
     act(() => navigate("plans"));
     fireEvent.click(screen.getByText("OPEN_PLAN_7"));

@@ -652,7 +652,7 @@ describe('CookMode', () => {
     const box = screen.getByRole('region', { name: 'Ingredients' });
     const [tomato, salt] = within(box).getAllByRole('listitem');
     expect(within(tomato).getByText('tomato')).toHaveClass(styles.ingredientName);
-    expect(within(tomato).getByText('300g')).toHaveClass(styles.amount);
+    expect(within(tomato).getByText('300 g')).toHaveClass(styles.amount);
     // A spice is to taste: in italics, with no amount.
     expect(salt.textContent).toBe('salt');
     expect(within(salt).getByText('salt').tagName).toBe('EM');
