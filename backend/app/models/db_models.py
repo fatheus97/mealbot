@@ -316,7 +316,8 @@ class User(SQLModel, table=True):
         default="none", sa_column_kwargs={"server_default": "none"}, nullable=False
     )
     current_period_end: datetime | None = Field(default=None)
-    # Mirror of Stripe's cancel_at_period_end: True once the customer has canceled
+    # Mirror of Stripe's cancel_at_period_end, or a cancel_at no later than the
+    # period end (a Portal cancel on flexible billing): the customer has canceled
     # but still has access until current_period_end. Status stays trialing/active
     # in this window, so this flag is what distinguishes "will renew" from "will
     # end" in the UI.

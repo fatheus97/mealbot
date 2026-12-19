@@ -419,6 +419,7 @@ describe('AuthContext misc', () => {
 // defaults (main.tsx), since those are what kept the old copy.
 describe('preferences saved on another device', () => {
   let showPieces = false;
+  let billing: Record<string, unknown> = {};
   let profileReads = 0;
 
   function appClient() {
@@ -429,13 +430,14 @@ describe('preferences saved on another device', () => {
 
   beforeEach(() => {
     showPieces = false;
+    billing = {};
     profileReads = 0;
     localStorage.setItem('mealbot_user_id', '1');
     localStorage.setItem('mealbot_user_email', 'test@test.com');
     (globalThis.fetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
       if (!url.endsWith('/users')) return Promise.resolve(okEmpty());
       profileReads += 1;
-      const profile = { id: 1, email: 'test@test.com', show_pieces: showPieces, show_nutrition: false };
+      const profile = { id: 1, email: 'test@test.com', show_pieces: showPieces, show_nutrition: false, ...billing };
       return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(profile) } as unknown as Response);
     });
   });
@@ -446,7 +448,7 @@ describe('preferences saved on another device', () => {
     return renderHook(
       () => {
         useUserProfile(useAuth().userId);
-        return useShowPieces();
+        return { pieces: useShowPieces(), auth: useAuth() };
       },
       {
         wrapper: ({ children }: { children: ReactNode }) => (
@@ -462,7 +464,7 @@ describe('preferences saved on another device', () => {
     const queryClient = appClient();
     const { result } = renderScreen(queryClient);
     await waitFor(() => expect(queryClient.getQueryState(['userProfile', 1])?.status).toBe('success'));
-    expect(result.current).toBe(false);
+    expect(result.current.pieces).toBe(false);
 
     showPieces = true;
     // Away for a minute, then back.
@@ -470,8 +472,40 @@ describe('preferences saved on another device', () => {
     vi.spyOn(Date, 'now').mockReturnValue(later);
     act(() => { window.dispatchEvent(new Event('visibilitychange')); });
 
-    await waitFor(() => expect(result.current).toBe(true));
+    await waitFor(() => expect(result.current.pieces).toBe(true));
     expect(localStorage.getItem('mealbot_show_pieces')).toBe('true');
+  });
+
+  it('notices a subscription paid for or changed in another tab', async () => {
+    // Stripe's page often opens beside the app (a phone's browser and the
+    // installed app, two tabs). The one left open went on offering the trial,
+    // and its button starts a second subscription.
+    billing = { subscription_status: 'none', is_subscribed: false, trial_available: true };
+    const queryClient = appClient();
+    const { result } = renderScreen(queryClient);
+    await waitFor(() => expect(queryClient.getQueryState(['userProfile', 1])?.status).toBe('success'));
+    expect(result.current.auth.isSubscribed).toBe(false);
+
+    billing = {
+      subscription_status: 'trialing',
+      is_subscribed: true,
+      trial_available: false,
+      has_stripe_customer: true,
+      current_period_end: '2026-12-29T10:00:00Z',
+      cancel_at_period_end: true,
+    };
+    const later = Date.now() + 60_000;
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+    act(() => { window.dispatchEvent(new Event('visibilitychange')); });
+
+    await waitFor(() => expect(result.current.auth.isSubscribed).toBe(true));
+    expect(result.current.auth).toMatchObject({
+      subscriptionStatus: 'trialing',
+      trialAvailable: false,
+      hasStripeCustomer: true,
+      currentPeriodEnd: '2026-12-29T10:00:00Z',
+      cancelAtPeriodEnd: true,
+    });
   });
 
   it('does not read the profile again for a return within half a minute', async () => {

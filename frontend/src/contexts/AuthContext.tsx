@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { AuthLoginResponse, AuthState, TermsUpdate } from "../types";
+import type { AuthLoginResponse, AuthState, BillingProfile, TermsUpdate, UserProfile } from "../types";
 import {
   acceptTermsVersion,
   authFetch,
@@ -121,6 +121,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (savedProfile) window.localStorage.setItem("mealbot_show_pieces", String(savedProfile.show_pieces));
   }, [savedProfile]);
 
+  const applyBilling = useCallback((profile: BillingProfile) => {
+    // Defensive ?? / Boolean, so a pre-billing cached payload or a test mock
+    // without these fields degrades to "not subscribed", not undefined.
+    setSubscriptionStatus(profile.subscription_status ?? "none");
+    setCurrentPeriodEnd(profile.current_period_end ?? null);
+    setCancelAtPeriodEnd(Boolean(profile.cancel_at_period_end));
+    setIsSubscribed(Boolean(profile.is_subscribed));
+    setIsComped(Boolean(profile.is_comped));
+    setHasStripeCustomer(Boolean(profile.has_stripe_customer));
+    setTrialRefused(Boolean(profile.trial_refused));
+    setTrialAvailable(profile.trial_available ?? true);
+  }, []);
+
+  // A subscription is paid for, canceled or fixed on Stripe's page, which may be
+  // open in another tab or on another device. The page left open took no notice:
+  // it went on offering the trial, over a button that starts a second
+  // subscription. Each newly read copy is applied once, during render and not in
+  // an effect, so no frame shows the old state; refreshProfile and the login
+  // answers write the same state directly. (Guarded: a payload without the field
+  // says nothing about it.)
+  const [seenProfile, setSeenProfile] = useState<UserProfile>();
+  if (savedProfile && savedProfile !== seenProfile) {
+    setSeenProfile(savedProfile);
+    if (savedProfile.subscription_status) applyBilling(savedProfile);
+  }
+
   const applyProfile = useCallback((profile: AuthLoginResponse, demoFlag: boolean) => {
     setUserId(profile.id);
     setEmail(profile.email);
@@ -129,17 +155,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setOnboardingCompletedState(profile.onboarding_completed);
     setShowPieces(Boolean(profile.show_pieces));
     window.localStorage.setItem("mealbot_show_pieces", String(Boolean(profile.show_pieces)));
-    // Billing state (defensive ?? / Boolean so a pre-billing cached payload or a
-    // test mock without these fields degrades to "not subscribed", not undefined).
-    const subStatus = profile.subscription_status ?? "none";
-    setSubscriptionStatus(subStatus);
-    setCurrentPeriodEnd(profile.current_period_end ?? null);
-    setCancelAtPeriodEnd(Boolean(profile.cancel_at_period_end));
-    setIsSubscribed(Boolean(profile.is_subscribed));
-    setIsComped(Boolean(profile.is_comped));
-    setHasStripeCustomer(Boolean(profile.has_stripe_customer));
-    setTrialRefused(Boolean(profile.trial_refused));
-    setTrialAvailable(profile.trial_available ?? true);
+    applyBilling(profile);
     setCanSendFeedback(Boolean(profile.can_send_feedback));
     // `?? true` so a payload predating this field (or a test mock without it)
     // reads as verified rather than nagging someone who has nothing to do.
@@ -154,7 +170,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // before handing off to /app — see auth/sessionHints.ts for why that
     // matters (this provider's bootstrap only reconciles when a hint exists).
     storeSessionHints(profile, demoFlag);
-  }, []);
+  }, [applyBilling]);
 
   const clearLocal = useCallback(() => {
     setUserId(null);

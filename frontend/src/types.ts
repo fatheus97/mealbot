@@ -480,6 +480,21 @@ export type SubscriptionStatus =
   | "canceled"
   | string;
 
+/** The billing half of the profile, on every answer that carries the profile. */
+export type BillingProfile = Partial<
+  Pick<
+    AuthLoginResponse,
+    | "subscription_status"
+    | "current_period_end"
+    | "cancel_at_period_end"
+    | "is_subscribed"
+    | "is_comped"
+    | "has_stripe_customer"
+    | "trial_refused"
+    | "trial_available"
+  >
+>;
+
 export interface AuthLoginResponse {
   id: number;
   email: string;
@@ -646,7 +661,7 @@ export interface AuthState {
   refreshProfile: () => Promise<void>;
 }
 
-export interface UserProfile {
+export interface UserProfile extends BillingProfile {
   id: number;
   email: string;
   country: string | null;

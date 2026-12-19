@@ -270,6 +270,7 @@ describe("SubscriptionBanner", () => {
       ["trialing", { subscriptionStatus: "trialing", isSubscribed: true }],
       ["active", { subscriptionStatus: "active", isSubscribed: true }],
       ["past_due", { subscriptionStatus: "past_due", isSubscribed: true }],
+      ["unpaid", { subscriptionStatus: "unpaid", isSubscribed: false }],
       ["subscribe", { subscriptionStatus: "canceled", isSubscribed: false }],
       ["trial ahead", { subscriptionStatus: "none", isSubscribed: false, trialAvailable: true }],
       ["trial refused", { subscriptionStatus: "canceled", isSubscribed: false, trialRefused: true }],

@@ -198,6 +198,9 @@ describe("VerifyEmailHandler", () => {
       "utf8",
     );
     expect(css).toMatch(/\.toast\s*\{[^}]*position:\s*fixed;/);
+    // Under the dialogs, the lowest at 1100: it stays until closed, and it lay
+    // over the title of the trial offer opened right after confirming.
+    expect(Number(/\.toast\s*\{[^}]*z-index:\s*(\d+);/.exec(css)?.[1])).toBeLessThan(1100);
     // A border shorthand resets border-color and, when this sheet loads after
     // ui's, beats the skin's colour (an ink border, seen in the browser).
     expect(css).toMatch(/\.toast\s*\{[^}]*border-style:\s*solid;/);

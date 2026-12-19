@@ -8,19 +8,20 @@ import { setMobileViewport } from "../../test/media";
 import ui from "../../theme/ui.module.css";
 import { pressAndRelease } from "../../test/pointer";
 
-const { startCheckout, reset, billingState, authState } = vi.hoisted(() => ({
+const { startCheckout, openPortal, reset, billingState, authState } = vi.hoisted(() => ({
   startCheckout: vi.fn(),
+  openPortal: vi.fn(),
   reset: vi.fn(),
-  billingState: { checkoutPending: false, error: null as string | null },
-  authState: { annualBillingAvailable: false, trialAvailable: true },
+  billingState: { checkoutPending: false, portalPending: false, error: null as string | null },
+  authState: { annualBillingAvailable: false, trialAvailable: true, subscriptionStatus: "none" },
 }));
 
 vi.mock("../../hooks/useBilling", () => ({
   useBilling: () => ({
     startCheckout,
-    openPortal: vi.fn(),
+    openPortal,
     checkoutPending: billingState.checkoutPending,
-    portalPending: false,
+    portalPending: billingState.portalPending,
     error: billingState.error,
     reset,
   }),
@@ -41,12 +42,40 @@ function firePaywall() {
 describe("PaywallModal", () => {
   beforeEach(() => {
     startCheckout.mockClear();
+    openPortal.mockClear();
     reset.mockClear();
     billingState.checkoutPending = false;
+    billingState.portalPending = false;
     billingState.error = null;
     authState.annualBillingAvailable = false;
     authState.trialAvailable = true;
+    authState.subscriptionStatus = "none";
     setMobileViewport(false);
+  });
+
+  it("sends an unpaid subscription to the card, not to a second Checkout", async () => {
+    // The subscription still exists at Stripe, waiting for its open invoice. A
+    // plan sold here would be a second one beside it.
+    authState.subscriptionStatus = "unpaid";
+    authState.annualBillingAvailable = true;
+    authState.trialAvailable = false;
+    const { rerender } = render(<PaywallModal />);
+    firePaywall();
+    expect(
+      screen.getByRole("dialog", { name: "Payment failed, update your card" }),
+    ).toHaveTextContent(/pay the open invoice/i);
+    expect(screen.queryByRole("group", { name: "Billing plan" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Subscribe" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "About the free trial" })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Update payment" }));
+    expect(openPortal).toHaveBeenCalledTimes(1);
+    expect(startCheckout).not.toHaveBeenCalled();
+
+    // Leaving for the Portal holds the dialog as leaving for Checkout does.
+    billingState.portalPending = true;
+    rerender(<PaywallModal />);
+    expect(screen.getByRole("button", { name: "Maybe later" })).toBeDisabled();
   });
 
   it("promises no trial to an account that has had one", async () => {
@@ -254,6 +283,14 @@ describe("PaywallModal", () => {
       render(<PaywallModal />);
       firePaywall();
       expect(untranslatedEnglishIn(document.body)).toEqual([]);
+    });
+
+    it("renders no English for an unpaid subscription", () => {
+      authState.subscriptionStatus = "unpaid";
+      render(<PaywallModal />);
+      firePaywall();
+      expect(untranslatedEnglishIn(document.body)).toEqual([]);
+      expect(screen.getByRole("button", { name: "Aktualizovat kartu" })).toBeInTheDocument();
     });
 
     it("renders no English without a trial to offer", () => {

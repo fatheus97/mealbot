@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { noAction, subscriptionView, type BillingFields } from "./subscriptionView";
+import { hasLiveSubscription, noAction, subscriptionView, type BillingFields } from "./subscriptionView";
 
 // A comped account whose Stripe subscription still bills: free access was
 // granted, but Stripe keeps charging until the subscription is canceled.
@@ -61,5 +61,52 @@ describe("a comped account with a subscription that still bills", () => {
       variant: "past_due",
       labelKey: "billing.banner.updatePayment",
     });
+  });
+});
+
+describe("a subscription Stripe has stopped retrying", () => {
+  const UNPAID: BillingFields = {
+    ...COMPED_BILLED,
+    isComped: false,
+    trialAvailable: false,
+    subscriptionStatus: "unpaid",
+    isSubscribed: false,
+  };
+
+  it("leads to the card and the open invoice, never to a second Checkout", () => {
+    for (const cancelAtPeriodEnd of [false, true]) {
+      expect(subscriptionView({ ...UNPAID, cancelAtPeriodEnd }, true)).toEqual({
+        variant: "unpaid",
+        canceling: false,
+        messageKey: "billing.banner.unpaid",
+        action: "portal",
+        labelKey: "billing.banner.updatePayment",
+        primary: true,
+        tone: "warn",
+      });
+    }
+  });
+
+  it("offers Checkout again once that subscription is over", () => {
+    expect(subscriptionView({ ...UNPAID, subscriptionStatus: "canceled" }, true)).toMatchObject({
+      variant: "subscribe",
+      action: "checkout",
+    });
+  });
+});
+
+describe("hasLiveSubscription", () => {
+  it.each<[string, Partial<BillingFields>, boolean]>([
+    ["a trial", { subscriptionStatus: "trialing" }, true],
+    ["a paying account", {}, true],
+    ["a failed card", { subscriptionStatus: "past_due" }, true],
+    ["retries given up", { subscriptionStatus: "unpaid" }, true],
+    ["one set to end with the period", { cancelAtPeriodEnd: true }, true],
+    ["one that has ended", { subscriptionStatus: "canceled" }, false],
+    ["free access or an admin, with no subscription", { subscriptionStatus: "none" }, false],
+    ["a refused trial", { subscriptionStatus: "trialing", trialRefused: true }, false],
+    ["a stray status with no Stripe customer", { hasStripeCustomer: false }, false],
+  ])("%s", (_name, over, live) => {
+    expect(hasLiveSubscription({ ...COMPED_BILLED, ...over })).toBe(live);
   });
 });

@@ -233,7 +233,7 @@ def apply_subscription(
     status = subscription.get("status")
     if isinstance(status, str):
         user.subscription_status = status
-    user.cancel_at_period_end = bool(subscription.get("cancel_at_period_end"))
+    user.cancel_at_period_end = subscription_already_ending(subscription)
     period_end = _extract_period_end(subscription)
     if period_end is not None:
         user.current_period_end = datetime.fromtimestamp(period_end, tz=UTC)
@@ -593,7 +593,7 @@ def _expire_checkout_sync(checkout_id: str) -> bool:
 
 
 def subscription_already_ending(sub: dict[str, Any]) -> bool:
-    """Set to end no later than its current period: nothing to stop for a deactivation.
+    """Set to end no later than its current period: no further charge is coming.
 
     The Customer Portal on flexible billing mode cancels by setting ``cancel_at``
     to the period end and leaving ``cancel_at_period_end`` false, so both count.

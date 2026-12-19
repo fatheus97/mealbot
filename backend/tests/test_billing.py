@@ -120,6 +120,28 @@ def test_apply_subscription_mirrors_cancel_at_period_end() -> None:
     assert user.cancel_at_period_end is False
 
 
+def test_apply_subscription_mirrors_a_flexible_billing_cancel() -> None:
+    """The Portal on flexible billing mode sets ``cancel_at`` to the period end
+    and leaves the flag false. Unread, a person who had just cancelled was still
+    told that the trial turns into a paid subscription."""
+    user = _user()
+    sub = {"id": "s", "status": "trialing", "current_period_end": 1893456000}
+    stripe_service.apply_subscription(
+        user, {**sub, "cancel_at_period_end": False, "cancel_at": 1893456000}
+    )
+    assert user.cancel_at_period_end is True
+    # Renewed in the Portal: the date is cleared.
+    stripe_service.apply_subscription(
+        user, {**sub, "cancel_at_period_end": False, "cancel_at": None}
+    )
+    assert user.cancel_at_period_end is False
+    # An end date past this period still renews once.
+    stripe_service.apply_subscription(
+        user, {**sub, "cancel_at_period_end": False, "cancel_at": 1893456000 + 86_400}
+    )
+    assert user.cancel_at_period_end is False
+
+
 def test_apply_subscription_reads_item_level_period_end() -> None:
     """Stripe's 2025 'basil' API moved current_period_end onto the item."""
     user = _user()

@@ -604,7 +604,12 @@ async def test_confirm_runs_the_guard_for_the_callers_checkout(
     async def _spy(session: AsyncSession, checkout_session: dict[str, Any]) -> None:
         seen.append(checkout_session)
 
+    async def _subscription(subscription_id: str) -> dict[str, Any]:
+        assert subscription_id == "sub_me"
+        return _sub("canceled")
+
     monkeypatch.setattr(stripe_service, "retrieve_checkout_session", _retrieve)
+    monkeypatch.setattr(stripe_service, "retrieve_subscription", _subscription)
     monkeypatch.setattr(trial_guard, "capture_and_enforce", _spy)
 
     resp = await client.post(
@@ -612,6 +617,110 @@ async def test_confirm_runs_the_guard_for_the_callers_checkout(
     )
     assert resp.status_code == 204
     assert seen == [checkout]
+
+
+def _paid_checkout(monkeypatch: pytest.MonkeyPatch, sub: dict[str, Any]) -> None:
+    """The caller is back from a paid Checkout whose subscription is ``sub``."""
+    _billing_on(monkeypatch)
+    # The mirroring is not part of the guard: it must work with the guard off.
+    monkeypatch.setattr(settings, "trial_abuse_guard_enabled", False)
+
+    async def _checkout(session_id: str) -> dict[str, Any]:
+        return {"id": session_id, "customer": "cus_me", "subscription": sub["id"]}
+
+    async def _subscription(subscription_id: str) -> dict[str, Any]:
+        assert subscription_id == sub["id"]
+        return sub
+
+    monkeypatch.setattr(stripe_service, "retrieve_checkout_session", _checkout)
+    monkeypatch.setattr(stripe_service, "retrieve_subscription", _subscription)
+
+
+@pytest.mark.parametrize("status", ["trialing", "active"])
+async def test_confirm_shows_the_subscription_before_the_webhook(
+    client: AsyncClient, test_user: User, monkeypatch: pytest.MonkeyPatch, status: str
+) -> None:
+    # Until the webhook landed, someone who had just paid read "subscribe to keep
+    # generating" over a button that opened a second, full-price Checkout.
+    test_user.stripe_customer_id = "cus_me"
+    _paid_checkout(
+        monkeypatch, {**_sub(status), "id": "sub_me", "current_period_end": 1893456000}
+    )
+
+    resp = await client.post(
+        "/api/billing/checkout/confirm", json={"session_id": "cs_test_abc"}
+    )
+
+    assert resp.status_code == 204
+    profile = (await client.get("/api/users")).json()
+    assert profile["subscription_status"] == status
+    assert profile["is_subscribed"] is True
+    assert profile["current_period_end"].startswith("2030-01-01")
+    # Event ordering stays the webhook's: no watermark from a read.
+    assert test_user.subscription_event_ts is None
+
+
+@pytest.mark.parametrize("status", ["incomplete", "unpaid", "canceled"])
+async def test_confirm_mirrors_only_a_subscription_that_runs(
+    client: AsyncClient, test_user: User, monkeypatch: pytest.MonkeyPatch, status: str
+) -> None:
+    test_user.stripe_customer_id = "cus_me"
+    _paid_checkout(monkeypatch, {**_sub(status), "id": "sub_me"})
+
+    resp = await client.post(
+        "/api/billing/checkout/confirm", json={"session_id": "cs_test_abc"}
+    )
+
+    assert resp.status_code == 204
+    assert test_user.subscription_status == "none"
+    assert test_user.stripe_subscription_id is None
+
+
+@pytest.mark.parametrize(
+    ("mirrored_id", "mirrored_status"),
+    [
+        # The webhook got here first, and has since said it ended.
+        ("sub_me", "canceled"),
+        # Another subscription is the current one; an old success link is not news.
+        ("sub_newer", "active"),
+    ],
+)
+async def test_confirm_never_overwrites_what_the_webhook_said(
+    client: AsyncClient,
+    test_user: User,
+    monkeypatch: pytest.MonkeyPatch,
+    mirrored_id: str,
+    mirrored_status: str,
+) -> None:
+    test_user.stripe_customer_id = "cus_me"
+    test_user.stripe_subscription_id = mirrored_id
+    test_user.subscription_status = mirrored_status
+    _paid_checkout(monkeypatch, {**_sub("trialing"), "id": "sub_me"})
+
+    resp = await client.post(
+        "/api/billing/checkout/confirm", json={"session_id": "cs_test_abc"}
+    )
+
+    assert resp.status_code == 204
+    assert test_user.stripe_subscription_id == mirrored_id
+    assert test_user.subscription_status == mirrored_status
+
+
+async def test_confirm_asks_for_a_retry_when_the_subscription_cannot_be_read(
+    client: AsyncClient, test_user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    test_user.stripe_customer_id = "cus_me"
+    _paid_checkout(monkeypatch, {**_sub("trialing"), "id": "sub_me"})
+
+    async def _down(subscription_id: str) -> dict[str, Any]:
+        raise stripe.APIConnectionError("down")  # type: ignore[no-untyped-call]
+
+    monkeypatch.setattr(stripe_service, "retrieve_subscription", _down)
+    resp = await client.post(
+        "/api/billing/checkout/confirm", json={"session_id": "cs_test_abc"}
+    )
+    assert resp.status_code == 502
+    assert test_user.subscription_status == "none"
 
 
 async def test_confirm_refuses_someone_elses_checkout(

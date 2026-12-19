@@ -11,7 +11,9 @@
   top: 16px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 1400;
+  /* Over the page and cook mode (1000), under the dialogs (1100 and up): it
+     stays until closed, and on a phone it lay over the paywall's title. */
+  z-index: 1050;
   box-sizing: border-box;
   width: max-content;
   max-width: min(520px, calc(100vw - 32px));

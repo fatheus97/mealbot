@@ -167,15 +167,19 @@ describe("DeleteAccountModal", () => {
     expect(screen.getByRole("button", { name: /delete my account/i })).toBeEnabled();
   });
 
-  it("warns about the forfeited period only when subscribed", () => {
-    vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState({ isSubscribed: true }));
-    const { unmount } = renderWithProviders(<DeleteAccountModal onClose={vi.fn()} />);
-    expect(screen.getByText(/not refunded/i)).toBeInTheDocument();
-    unmount();
-
-    vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState({ isSubscribed: false }));
+  it.each<[string, Partial<AuthState>, boolean]>([
+    ["a subscriber", { isSubscribed: true, hasStripeCustomer: true, subscriptionStatus: "active" }, true],
+    // Not entitled any more, but the deletion still cancels it at Stripe.
+    ["an unpaid subscription", { isSubscribed: false, hasStripeCustomer: true, subscriptionStatus: "unpaid" }, true],
+    ["free access over a running subscription", { isSubscribed: true, isComped: true, hasStripeCustomer: true, subscriptionStatus: "active" }, true],
+    ["no subscription", { isSubscribed: false, hasStripeCustomer: false, subscriptionStatus: "none" }, false],
+    // Entitled without one: there is nothing to cancel and no paid period.
+    ["free access", { isSubscribed: true, isComped: true, hasStripeCustomer: false, subscriptionStatus: "none" }, false],
+    ["an admin", { isSubscribed: true, isAdmin: true, hasStripeCustomer: false, subscriptionStatus: "none" }, false],
+  ])("warns about the forfeited period only with a subscription: %s", (_name, state, warned) => {
+    vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState(state));
     renderWithProviders(<DeleteAccountModal onClose={vi.fn()} />);
-    expect(screen.queryByText(/not refunded/i)).not.toBeInTheDocument();
+    expect(screen.queryAllByText(/not refunded/i)).toHaveLength(warned ? 1 : 0);
   });
 
   it("tells the user to export first", () => {

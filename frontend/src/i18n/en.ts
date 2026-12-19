@@ -1521,6 +1521,9 @@ export const en = {
   // For an account that has had its one trial (Gate A): its Checkout has none.
   "billing.paywall.bodyNoTrial":
     "Generating meal plans and recipes needs an active subscription. There is no free trial left for this account, so the checkout page shows the full price before you pay.",
+  // Stripe has stopped retrying the card; the title is the Settings row's line.
+  "billing.paywall.bodyUnpaid":
+    "New plans and recipes are paused because your last payment did not go through. On Stripe's secure page you can update your card and pay the open invoice. Everything you have saved stays.",
   // No amounts on purpose: the cap is a server setting (usage_budget.py).
   "billing.paywall.allowanceHintLabel": "About the AI allowance",
   "billing.paywall.allowanceHint":
@@ -1574,6 +1577,9 @@ export const en = {
   "billing.banner.canceled": "🚫 Subscription canceled.",
   "billing.banner.canceledEnds": "🚫 Subscription canceled — ends {date}.",
   "billing.banner.pastDue": "⚠️ Payment failed — update your card to keep access.",
+  // Stripe has given up on the card: nothing renews until the invoice is paid.
+  "billing.banner.unpaid":
+    "⚠️ Payment failed, so new plans and recipes are paused. Update your card and pay the open invoice.",
   "billing.banner.subscribe": "Subscribe to keep generating meal plans & recipes.",
   // Nobody who never had the trial is "keeping" anything yet.
   "billing.banner.tryFree": "Your first 10 days are free, and you can cancel any time.",
