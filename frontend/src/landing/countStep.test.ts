@@ -1,0 +1,142 @@
+/// <reference types="node" />
+// The landing bundle run against each page's own markup: which clicks count,
+// what is sent, and that a failing counter leaves the page alone.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const SEARCH =
+  "?utm_source=meta&utm_medium=paid&utm_campaign=x&utm_content=c-0012&fbclid=IwAR0abc&email=jan%40novak.cz";
+const TAGS = { utm_source: "meta", utm_campaign: "x", utm_content: "c-0012" };
+
+const PAGES = [
+  { file: "index.html", path: "/", lang: "en", demo: true },
+  { file: "cs/index.html", path: "/cs", lang: "cs", demo: true },
+  { file: "cs/lednice.html", path: "/cs/lednice", lang: "cs", demo: false },
+  { file: "cs/spotrebovat.html", path: "/cs/spotrebovat", lang: "cs", demo: false },
+] as const;
+
+let sent: { body: Record<string, unknown>; init: RequestInit }[] = [];
+const steps = () => sent.map((s) => s.body.step);
+
+function stubFetch({ counter = "ok" as "ok" | "fails" | "throws", demoStatus = 200 } = {}): void {
+  sent = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string, init: RequestInit = {}) => {
+      if (url === "/api/page-steps") {
+        sent.push({ body: JSON.parse(String(init.body)), init });
+        if (counter === "throws") throw new TypeError("blocked by an extension");
+        if (counter === "fails") return Promise.reject(new TypeError("Failed to fetch"));
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      if (url === "/api/auth/demo") {
+        return Promise.resolve(
+          new Response(JSON.stringify({ id: 1, email: "d@x.com", is_demo: true }), { status: demoStatus }),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ registration_enabled: true, demo_mode: true }), { status: 200 }),
+      );
+    }),
+  );
+}
+
+const settle = () => new Promise((r) => setTimeout(r, 0));
+const $ = (id: string) => document.getElementById(id) as HTMLElement;
+
+async function load(page: (typeof PAGES)[number], search: string = SEARCH): Promise<void> {
+  const html = readFileSync(resolve(process.cwd(), page.file), "utf-8");
+  document.documentElement.lang = page.lang;
+  document.body.innerHTML = html.match(/<body>([\s\S]*?)<\/body>/)?.[1] ?? "";
+  window.history.replaceState({}, "", `${page.path}${search}`);
+  vi.resetModules(); // a fresh page load: the module's memory starts empty
+  await import("./main");
+  await settle();
+}
+
+beforeEach(() => window.localStorage.clear());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  document.body.innerHTML = "";
+  document.body.style.overflow = "";
+  window.history.replaceState({}, "", "/");
+});
+
+describe.each(PAGES)("step counter on $path", (page) => {
+  it("counts the opening with the link's tags, and nothing else from the address", async () => {
+    stubFetch();
+    await load(page);
+    expect(sent.map((s) => s.body)).toEqual([{ step: "landing", ...TAGS }]);
+    const { init } = sent[0];
+    expect(init).toMatchObject({ method: "POST", keepalive: true, credentials: "omit" });
+    expect(init.headers).toEqual({ "Content-Type": "application/json", "Accept-Language": page.lang });
+    expect(window.localStorage).toHaveLength(0);
+    expect(document.cookie).toBe("");
+  });
+
+  it("counts the sign-up dialog once per page load, from the button or from the log-in dialog", async () => {
+    stubFetch();
+    await load(page);
+    $("cta-primary").click();
+    expect($("auth-register-form").hidden).toBe(false);
+    $("auth-close").click();
+    $("cta-primary").click();
+    $("auth-switch").click(); // to log in, and back
+    $("auth-switch").click();
+    expect(steps()).toEqual(["landing", "register_open"]);
+
+    stubFetch();
+    await load(page); // a reload counts again
+    $("cta-primary").click();
+    expect(steps()).toEqual(["landing", "register_open"]);
+  });
+
+  it.each(["fails", "throws"] as const)("works as before when the counter %s", async (counter) => {
+    stubFetch({ counter });
+    await load(page);
+    $("cta-primary").click();
+    await settle();
+    expect(steps()).toEqual(["landing", "register_open"]);
+    expect($("auth-modal").hidden).toBe(false);
+  });
+});
+
+describe.each(PAGES.filter((p) => p.demo))("log in and demo on $path", (page) => {
+  it("does not count the log-in dialog, only a switch from it to registration", async () => {
+    stubFetch();
+    await load(page);
+    $("cta-login").click();
+    expect($("auth-modal").hidden).toBe(false);
+    expect(steps()).toEqual(["landing"]);
+    $("auth-switch").click();
+    expect(steps()).toEqual(["landing", "register_open"]);
+  });
+
+  it("counts a demo that started, not one the server refused", async () => {
+    stubFetch({ demoStatus: 429 });
+    await load(page);
+    $("cta-demo").click();
+    await settle();
+    expect(steps()).toEqual(["landing"]);
+
+    stubFetch();
+    await load(page);
+    $("cta-demo").click();
+    await settle();
+    expect(sent[1].body).toEqual({ step: "demo", ...TAGS });
+  });
+});
+
+it("a visitor the page sends on to the app did not open the landing", async () => {
+  stubFetch();
+  window.localStorage.setItem("mealbot_user_id", "7");
+  await load(PAGES[0]);
+  expect(steps()).toEqual([]);
+});
+
+it("sends no tags for a plain visit", async () => {
+  stubFetch();
+  await load(PAGES[0], "");
+  expect(sent.map((s) => s.body)).toEqual([{ step: "landing" }]);
+});

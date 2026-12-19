@@ -11,6 +11,7 @@ import { FeedbackPanel } from "./FeedbackPanel";
 import { NoticePanel } from "./NoticePanel";
 import { FunnelPanel } from "./FunnelPanel";
 import { AdMoneyPanel } from "./AdMoneyPanel";
+import { PageStepsPanel } from "./PageStepsPanel";
 import { Tabs } from "./Tabs";
 import { tabButtonId, tabPanelId, type TabDef } from "./tabIds";
 import {
@@ -24,6 +25,7 @@ import {
   fetchAdminActivity,
   fetchAdminFunnel,
   fetchAdminAds,
+  fetchAdminSteps,
   fetchAdminOverview,
   fetchAdminRevenue,
   fetchAdminUsage,
@@ -172,6 +174,11 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
     queryFn: fetchAdminFunnel,
     enabled: isAdmin,
   });
+  const steps = useQuery({
+    queryKey: ["admin", "steps"],
+    queryFn: fetchAdminSteps,
+    enabled: isAdmin,
+  });
   const ads = useQuery({
     queryKey: ["admin", "ads"],
     queryFn: fetchAdminAds,
@@ -299,6 +306,20 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
                   </>
                 )}
               </QueryState>
+
+              <Section
+                title="Before sign-up, last 30 days"
+                hint={
+                  <InfoHint
+                    label="About the steps before sign-up"
+                    text="Openings, not people: a reload counts again, and so do our own visits and robots that run scripts. Days are Prague days. Registration sent counts every new account from a sign-up form, the app's own included, so it can be above Registration opened. Link tags are utm_source / utm_campaign / utm_content; one that is not a plain word or id, or comes after 50 different links in a day, shows as other."
+                  />
+                }
+              >
+                <QueryState isLoading={steps.isLoading} error={steps.error}>
+                  {steps.data && <PageStepsPanel stats={steps.data} />}
+                </QueryState>
+              </Section>
 
               <Section
                 title="Activation funnel"

@@ -44,6 +44,7 @@ from app.models.admin_schemas import (
     InviteListResponse,
     InviteRead,
     OverviewStats,
+    PageStepsResponse,
     PolicyNoticePreview,
     PolicyNoticeSendRequest,
     PolicyNoticeSendResponse,
@@ -97,6 +98,7 @@ from app.services.household import (
 )
 from app.services.invite import create_invite, invite_link, invite_status
 from app.services.kitchen import Kitchen
+from app.services.page_steps import REPORT_DAYS, step_report
 
 logger = logging.getLogger(__name__)
 
@@ -393,6 +395,13 @@ async def stats_funnel(
         FunnelStage(key="paid", label="Paid an invoice", count=_total("paid")),
     ]
     return FunnelStatsResponse(stages=stages, by_source=by_source)
+
+
+@router.get("/stats/steps", response_model=PageStepsResponse)
+async def stats_steps(session: AsyncSession = Depends(get_session)) -> PageStepsResponse:
+    """Where visitors stop before they have an account: the anonymous daily
+    totals of app.services.page_steps, last 30 Prague days."""
+    return PageStepsResponse(days=REPORT_DAYS, rows=await step_report(session))
 
 
 @router.get("/stats/ads", response_model=AdMoneyResponse)

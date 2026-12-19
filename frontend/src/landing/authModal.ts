@@ -16,6 +16,7 @@ import {
   passwordComplaint,
 } from "./authApi";
 import { landingCopy } from "./copy";
+import { countStep } from "./countStep";
 
 export type AuthMode = "login" | "register";
 
@@ -171,6 +172,8 @@ export function createAuthModal(
     // Cleared on the way out so switching register -> login -> register can
     // never present an already-ticked box the user did not tick this time.
     if (next !== "register") els.acceptTermsInput.checked = false;
+    // Here, not in open(): the log-in dialog's switch link opens it too.
+    else void countStep("register_open");
     setError(null);
   }
 

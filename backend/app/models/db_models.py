@@ -693,7 +693,7 @@ class AccessRequest(SQLModel, table=True):
     person and decide, plus the first-touch campaign tags (the only conversion
     an ad campaign has while registration is closed).
 
-    **This is the only UNAUTHENTICATED WRITE surface in the app**, so the
+    **This is the only UNAUTHENTICATED WRITE of free text in the app**, so the
     hazards are spam and PII rather than privilege:
 
     * ``email``/``message`` are USER INPUT — length-bounded at the API layer,
@@ -1529,6 +1529,28 @@ class EmailCampaignSend(SQLModel, table=True):
     )
     # NULL = claimed but not confirmed sent (in flight, or the process died).
     sent_at: datetime | None = Field(default=None)
+
+
+class PageStepCount(SQLModel, table=True):
+    """How many times a day a step on our own pages happened (owner, Q88).
+
+    Totals only, and that is the point: no IP address, user agent, time, page
+    address or id of any kind, and nothing that points at an account. The
+    privacy policy says so ("Which link brought you"), so a new column here is
+    a change of that text first. Written only by services/page_steps.py.
+
+    The key is the whole row but the count, so the first visit of a day inserts
+    and every later one adds (INSERT ... ON CONFLICT).
+    """
+
+    day: date = Field(primary_key=True)  # Europe/Prague calendar day
+    step: str = Field(primary_key=True, max_length=20)  # page_steps.Step
+    locale: str = Field(primary_key=True, max_length=2)  # the page's language
+    # "" when the link carried none, "other" when it was not in our shape.
+    utm_source: str = Field(primary_key=True, max_length=64)
+    utm_campaign: str = Field(primary_key=True, max_length=64)
+    utm_content: str = Field(primary_key=True, max_length=64)
+    count: int = Field(nullable=False)
 
 
 def _install_household_triggers(target: MetaData, connection: Connection, **kw: object) -> None:

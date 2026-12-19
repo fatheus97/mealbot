@@ -66,6 +66,10 @@ _CSRF_EXEMPT_PATHS = frozenset({
     # queueing a request the admin can dismiss (bounded by a per-IP rate limit
     # and one-pending-per-address).
     "/api/access-requests",
+    # The landing page counts its openings here (api/page_steps.py), also for a
+    # visitor who never had a session. A forged post can only add to a daily
+    # total, which anybody can do by opening the page.
+    "/api/page-steps",
 })
 
 

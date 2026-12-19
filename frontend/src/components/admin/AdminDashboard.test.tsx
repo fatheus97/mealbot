@@ -23,6 +23,7 @@ vi.mock("../../api", () => ({
   fetchAdminRevenue: vi.fn(),
   fetchAdminFunnel: vi.fn(),
   fetchAdminAds: vi.fn(),
+  fetchAdminSteps: vi.fn(),
 }));
 
 const OVERVIEW: OverviewStats = {
@@ -112,6 +113,7 @@ beforeEach(() => {
   vi.mocked(api.fetchAdminRevenue).mockResolvedValue(REVENUE);
   vi.mocked(api.fetchAdminFunnel).mockResolvedValue(FUNNEL);
   vi.mocked(api.fetchAdminAds).mockResolvedValue({ window_days: 60, ads: [] });
+  vi.mocked(api.fetchAdminSteps).mockResolvedValue({ days: 30, rows: [] });
 });
 
 describe("AdminDashboard", () => {
@@ -166,6 +168,15 @@ describe("AdminDashboard", () => {
 
     // The REVENUE fixture has no sales → the panel's empty state.
     expect(await screen.findByText(/no sales recorded yet/i)).toBeInTheDocument();
+  });
+
+  it("shows the steps before sign-up and says that they are openings, not people", async () => {
+    window.localStorage.setItem("mealbot_is_admin", "true");
+    const user = userEvent.setup();
+    renderWithProviders(<AdminDashboard onExit={() => {}} />);
+    expect(await screen.findByText("Nothing counted yet.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "About the steps before sign-up" }));
+    expect(screen.getByText(/Openings, not people/)).toBeInTheDocument();
   });
 
   it("explains who the activation funnel counts, on the Overview tab only", async () => {
