@@ -59,4 +59,4 @@ slowapi~=0.1.10
 stripe~=17.0
 
 # Alert emails (Resend) — used directly by app/services/email_service.py
-httpx~=0.28
+httpx~=0.29

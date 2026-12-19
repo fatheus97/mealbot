@@ -5,7 +5,7 @@ pytest-asyncio>=1.4.0,<2.0
 # CI critical path; xdist workers are separate processes, each given its own
 # database in conftest (see _worker_database_url) so they don't collide.
 pytest-xdist>=3.8.0,<4.0
-httpx>=0.28.1,<1.0
+httpx>=0.29.0,<1.0
 pytest-cov>=7.1.0,<8.0
 # One minor, like ruff below: mypy 2.5.0 landed mid-day on 2026-12-16 and
 # turned every open PR's `backend mypy` red with no code change. Dependabot
