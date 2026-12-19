@@ -31,8 +31,14 @@ interface ReceiptScannerProps {
   active?: boolean;
   /** Opens on a review of these rows instead of a scan (the shopping list's
    *  ticked lines): no pickers, `intro` over the rows, and Cancel calls
-   *  `onCancel`. Add merges them as it does a scan's. */
-  listed?: { items: StockItem[]; intro: ReactNode; onCancel: () => void };
+   *  `onCancel`. Add asks `beforeAdd`, whose sentence stops it and is shown,
+   *  then merges them as it does a scan's. */
+  listed?: {
+    items: StockItem[];
+    intro: ReactNode;
+    onCancel: () => void;
+    beforeAdd: (rows: StockItem[]) => Promise<string | null>;
+  };
 }
 
 interface ReviewItem {
@@ -211,10 +217,11 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
 
   const scanMutation = useScanReceipt();
   const mergeMutation = useMergeFridge();
-  // onSave in flight: a second Confirm must not race it with a stale token.
+  // A Confirm in flight, its reload after a 409 included: a second one must not
+  // race it with a stale token, or add everything twice.
   // `confirming` also holds Confirm, Empty and the pickers while the parent asks.
   const [saving, setSaving] = useState(false);
-  const confirming = saving || mergeMutation.isPending || disabled;
+  const confirming = saving || disabled;
 
   // getUserMedia needs a secure context (HTTPS or localhost) and the API present.
   // Evaluated at render (not module load) so it reflects the live environment.
@@ -412,21 +419,6 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
     void handleScan(file);
   };
 
-  // The parent's save (Start fresh). `saving` spans the whole call, its reload
-  // after a 409 included, so the next Confirm goes out with the new token.
-  const saveVia = async (
-    save: NonNullable<ReceiptScannerProps["onSave"]>,
-    items: StockItem[],
-    ids: number[],
-  ) => {
-    setSaving(true);
-    try {
-      await save(items, ids);
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const handleConfirm = async () => {
     const invalidIdx = reviewItems.findIndex((item) => Number.isNaN(item.grams));
     if (invalidIdx !== -1) {
@@ -455,9 +447,15 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
     // limit of 20, where a prefix would be compared with the whole list.
     const linked = generationIds.filter((id): id is number => id !== null);
     const ids = linked.length === generationIds.length && linked.length <= 20 ? linked : [];
+    setSaving(true);
     try {
+      const stop = await listed?.beforeAdd(itemsToMerge);
+      if (stop) {
+        setConfirmError(stop);
+        return;
+      }
       if (onSave) {
-        await saveVia(onSave, itemsToMerge, ids);
+        await onSave(itemsToMerge, ids);
       } else {
         await mergeMutation.mutateAsync({
           items: itemsToMerge,
@@ -475,6 +473,8 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
     } catch (err) {
       // Stay in review: the "error" state would hide the rows (paid scans).
       setConfirmError(err instanceof Error ? err.message : t("receipt.mergeFailed"));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -574,11 +574,12 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
           <button
             type="button"
             className={ui.secondary}
-            onClick={() =>
-              void saveVia(onSave, [], []).catch((err: unknown) =>
-                fail(err instanceof Error ? err.message : t("receipt.mergeFailed")),
-              )
-            }
+            onClick={() => {
+              setSaving(true);
+              onSave([], [])
+                .catch((err: unknown) => fail(err instanceof Error ? err.message : t("receipt.mergeFailed")))
+                .finally(() => setSaving(false));
+            }}
             disabled={busy}
           >
             {t("restock.emptyNow")}
@@ -874,10 +875,8 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
               className={`${ui.primary} ${styles.add}${tall}`}
             >
               {saving
-                ? t("restock.saving")
-                : mergeMutation.isPending
-                  ? t("receipt.adding")
-                  : saveLabel ? saveLabel(reviewItems.length) : t("receipt.add")}
+                ? t(onSave ? "restock.saving" : "receipt.adding")
+                : saveLabel ? saveLabel(reviewItems.length) : t("receipt.add")}
             </button>
           </div>
         </div>

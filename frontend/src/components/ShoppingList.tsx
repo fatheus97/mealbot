@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { lookupKeepTime } from "../api";
 import { useI18n, type I18n } from "../i18n";
 import { useAuth, useShowPieces } from "../contexts/AuthContext";
@@ -293,6 +293,8 @@ export function SharedShoppingList() {
   const [ask, setAsk] = useState(false);
   // The ticked lines in the scan review, as they were when it opened.
   const [review, setReview] = useState<StockItem[] | null>(null);
+  // Its lines the person has been told lost their tick meanwhile.
+  const told = useRef(new Set<string>());
   // Its rows' fridge times are being looked up.
   const [opening, setOpening] = useState(false);
   const [added, setAdded] = useState(false);
@@ -322,6 +324,21 @@ export function SharedShoppingList() {
     }
   };
 
+  // The partner may be unpacking the same shopping: a merge adds, so food both
+  // put in would be there twice. Their merge takes its lines off the list, or
+  // unticks the ones bought short, so a line no longer ticked is worth asking
+  // about, once. ponytail: two Adds within the same second still both land; a
+  // check inside the merge, if that ever shows up.
+  const beforeAdd = async (rows: StockItem[]): Promise<string | null> => {
+    const { data } = await list.refetch();
+    const gone = (review ?? []).map((line) => line.name).filter(
+      (name) => !data?.ticked.includes(name) && !told.current.has(name) && rows.some((row) => row.name === name),
+    );
+    if (gone.length === 0) return null;
+    gone.forEach((name) => told.current.add(name));
+    return t("shopping.toFridgeGone", { names: gone.join(", ") });
+  };
+
   // Before the list's own states: a reload that empties the list (a partner
   // stocked the fridge) must not throw away amounts being typed here.
   if (review) {
@@ -338,6 +355,7 @@ export function SharedShoppingList() {
               </>
             ),
             onCancel: () => setReview(null),
+            beforeAdd,
           }}
           // The merge reloads the list: what reached the fridge leaves it, and
           // its tick with it. Undo goes too, since unticking food already in
@@ -407,6 +425,7 @@ export function SharedShoppingList() {
     void withKeepDates(rows, today).then((dated) => {
       setOpening(false);
       setAsk(false);
+      told.current.clear();
       setReview(dated);
     });
   };

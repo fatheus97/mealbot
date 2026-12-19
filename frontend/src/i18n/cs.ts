@@ -707,6 +707,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "shopping.toFridgeHintLabel": "O těchto množstvích",
   "shopping.toFridgeHint":
     "Množství se přebírají z nákupního seznamu. Upravte je podle toho, co jste koupili, třeba na 500 g, když seznam chtěl 100 g a balení bylo větší.",
+  "shopping.toFridgeGone":
+    "Tyto položky už na seznamu nejsou odškrtnuté: {names}. Pokud je do lednice mezitím přidal někdo z domácnosti, odeberte je tady. Jinak klepněte na Přidat do lednice ještě jednou.",
   "shopping.toFridgeAdded": "Přidáno do lednice.",
   "planner.shoppingListHintLabel": "O nákupním seznamu",
 

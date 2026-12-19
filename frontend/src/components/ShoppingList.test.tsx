@@ -693,6 +693,51 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     expect(screen.queryByText('Nothing to buy for your planned meals.')).not.toBeInTheDocument();
   });
 
+  // Two people unpack one shopping and both tap "Add ticked to the fridge".
+  describe('when a partner put the same food in the fridge while the review was open', () => {
+    async function bothUnpack() {
+      const { saved } = sharedServer(undefined, ['chicken', 'rice', 'leek']);
+      fridgeMerge(saved);
+      const { user } = showShared();
+      await user.click(await screen.findByRole('button', { name: 'Add ticked to the fridge' }));
+      expect(reviewNames()).toEqual(['chicken', 'rice', 'leek']);
+      // The partner's merge takes these two off the list, and their ticks.
+      saved.items = saved.items.filter((i) => i.name === 'leek');
+      saved.ticked = ['leek'];
+      await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('no longer ticked on the list: chicken, rice.');
+      expect(mergeFridgeItems).not.toHaveBeenCalled();
+      expect(reviewNames()).toEqual(['chicken', 'rice', 'leek']);
+      return user;
+    }
+    const merged = () => vi.mocked(mergeFridgeItems).mock.calls.map(([rows]) => rows.map((r) => r.name));
+
+    it('says so instead of adding it twice, and adds the rest once those are removed', async () => {
+      const user = await bothUnpack();
+      await user.click(screen.getByRole('button', { name: 'Remove item 1' }));
+      await user.click(screen.getByRole('button', { name: 'Remove item 1' }));
+      await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
+      await waitFor(() => expect(merged()).toEqual([['leek']]));
+    });
+
+    it('asks nothing about a row removed before Add', async () => {
+      const { saved } = sharedServer(undefined, ['chicken', 'leek']);
+      fridgeMerge(saved);
+      const { user } = showShared();
+      await user.click(await screen.findByRole('button', { name: 'Add ticked to the fridge' }));
+      await user.click(screen.getByRole('button', { name: 'Remove item 1' }));
+      saved.ticked = ['leek'];
+      await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
+      await waitFor(() => expect(merged()).toEqual([['leek']]));
+    });
+
+    it('adds it all the same on a second tap: both may have bought some', async () => {
+      const user = await bothUnpack();
+      await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
+      await waitFor(() => expect(merged()).toEqual([['chicken', 'rice', 'leek']]));
+    });
+  });
+
   it('holds Cancel while the save is on its way, since closing could not stop it', async () => {
     sharedServer();
     vi.mocked(mergeFridgeItems).mockImplementation(() => new Promise(() => {}));

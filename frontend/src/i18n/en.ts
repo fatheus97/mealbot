@@ -779,6 +779,8 @@ export const en = {
   "shopping.toFridgeHintLabel": "About these amounts",
   "shopping.toFridgeHint":
     "The amounts start as the shopping list has them. Change each to what you bought, say 500 g when the list asked for 100 g and the pack was bigger.",
+  "shopping.toFridgeGone":
+    "These are no longer ticked on the list: {names}. If someone in your household has put them in the fridge meanwhile, remove them here. Otherwise tap Add to Fridge again.",
   "shopping.toFridgeAdded": "Added to the fridge.",
   "planner.shoppingListHintLabel": "About the shopping list",
 
