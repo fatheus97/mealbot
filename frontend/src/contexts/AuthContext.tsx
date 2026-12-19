@@ -253,10 +253,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const resendVerification = useCallback(async (): Promise<void> => {
-    await resendVerificationEmail();
-  }, []);
-
   const refreshProfile = useCallback(async (): Promise<void> => {
     // Re-sync billing state after a Stripe redirect. The webhook that flips the
     // subscription can land just after the browser returns, so callers may retry.
@@ -273,6 +269,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Transient failure — leave the current (hinted) state in place.
     }
   }, [applyProfile]);
+
+  const resendVerification = useCallback(async (): Promise<void> => {
+    await resendVerificationEmail();
+    // The server answers the same for an address already confirmed and sends
+    // nothing; the profile says which it was, and the banner goes if so.
+    await refreshProfile();
+  }, [refreshProfile]);
+
+  // The link is often confirmed in another browser (an ad opens in Facebook's
+  // own, the mail in the phone's). Coming back here must notice, or the banner
+  // keeps asking and every "generate" looks locked until a reload.
+  useEffect(() => {
+    if (userId === null || emailVerified) return;
+    const onReturn = () => {
+      if (document.visibilityState === "visible") void refreshProfile();
+    };
+    document.addEventListener("visibilitychange", onReturn);
+    return () => document.removeEventListener("visibilitychange", onReturn);
+  }, [userId, emailVerified, refreshProfile]);
 
   const acceptTerms = useCallback(
     async (version: string): Promise<void> => {
