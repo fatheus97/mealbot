@@ -78,6 +78,7 @@ from app.models.feedback_schemas import (
     parse_context,
 )
 from app.services import (
+    apple_service,
     feedback_credit,
     feedback_notify,
     feedback_ticket,
@@ -666,6 +667,7 @@ def _to_admin_user_read(u: User) -> AdminUserRead:
         subscription_status=u.subscription_status,
         current_period_end=u.current_period_end,
         cancel_at_period_end=u.cancel_at_period_end,
+        apple_will_charge=apple_service.will_charge(u),
         # Same derivation as user_schemas.user_to_read — demo accounts have a
         # server-generated address with no inbox, so they are never "stuck".
         email_verified=u.is_demo or u.email_verified_at is not None,

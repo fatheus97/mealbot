@@ -14,6 +14,7 @@ of escaped quotes. It stays a ``str`` when a legacy or truncated blob will not
 parse: a data export must not 500 on one bad row.
 """
 from datetime import date, datetime
+from uuid import UUID
 
 from pydantic import BaseModel, JsonValue
 
@@ -114,6 +115,23 @@ class ExportedRefund(BaseModel):
     occurred_at: datetime
 
 
+class ExportedApplePurchase(BaseModel):
+    """The App Store subscription on this account, as Apple last reported it.
+
+    ``account_token`` is the random id this account has at Apple. Every account
+    has one; the rest is null without a purchase. What was paid is not here:
+    Apple is the seller and has the receipts."""
+
+    account_token: UUID
+    original_transaction_id: str | None
+    product_id: str | None
+    environment: str | None
+    status: str | None
+    expires_at: datetime | None
+    auto_renew: bool
+    reported_at: datetime | None
+
+
 class ExportedWasteRecord(BaseModel):
     """What happened to food that left the fridge, as the user declared it."""
 
@@ -167,6 +185,7 @@ class UserDataExport(BaseModel):
     feedback_reports: list[ExportedFeedback]
     invoices: list[ExportedInvoice]
     refunds: list[ExportedRefund]
+    apple_purchase: ExportedApplePurchase
     health_consent_history: list[ExportedConsentEvent]
     # Null when the signup carried no campaign tags or referrer.
     signup_attribution: ExportedSignupAttribution | None
