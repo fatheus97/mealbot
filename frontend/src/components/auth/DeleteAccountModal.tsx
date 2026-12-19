@@ -8,7 +8,8 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useHousehold } from "../../hooks/useServerState";
 import { deleteAccount } from "../../api";
 import { useI18n } from "../../i18n";
-import { hasLiveSubscription } from "../billing/subscriptionView";
+import { Trans } from "../../i18n/Trans";
+import { APPLE_SUBSCRIPTIONS_URL, hasLiveSubscription } from "../billing/subscriptionView";
 
 /**
  * "Delete my account" modal.
@@ -23,9 +24,10 @@ import { hasLiveSubscription } from "../billing/subscriptionView";
  * deliberate step, and stacking two only teaches people to click through both.
  *
  * What the copy must not do is soften it. The list is deliberately specific
- * about the two things people are surprised by afterwards: the subscription
- * ends immediately with no refund for the rest of the period, and the invoice
- * records survive because tax law says so.
+ * about the things people are surprised by afterwards: the subscription ends
+ * immediately with no refund for the rest of the period, one bought through the
+ * App Store does not end at all (only the customer can cancel it, at Apple),
+ * and the invoice records survive because tax law says so.
  *
  * The ui.dialog panel: token surface and text, so it follows light and dark.
  * Delete is ui.danger, the accent outline every destructive action uses.
@@ -92,6 +94,20 @@ export function DeleteAccountModal({ onClose }: { onClose: () => void }) {
           <ul className={styles.list}>
             <li>{t(shared ? "auth.deleteAccount.pointHousehold" : "auth.deleteAccount.pointData")}</li>
             {hasLiveSubscription(auth) && <li>{t("auth.deleteAccount.pointSubscription")}</li>}
+            {auth.appleSubscription?.will_renew && (
+              <li>
+                <Trans
+                  k="auth.deleteAccount.pointApple"
+                  nodes={{
+                    cancel: (
+                      <a href={APPLE_SUBSCRIPTIONS_URL} target="_blank" rel="noopener noreferrer" className={styles.link}>
+                        {t("auth.deleteAccount.pointAppleCancel")}
+                      </a>
+                    ),
+                  }}
+                />
+              </li>
+            )}
             <li>{t("auth.deleteAccount.pointInvoices")}</li>
             <li>{t("auth.deleteAccount.pointBackups")}</li>
           </ul>

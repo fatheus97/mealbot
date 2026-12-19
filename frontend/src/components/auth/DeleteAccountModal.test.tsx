@@ -182,6 +182,23 @@ describe("DeleteAccountModal", () => {
     expect(screen.queryAllByText(/not refunded/i)).toHaveLength(warned ? 1 : 0);
   });
 
+  it.each<[string, Partial<AuthState>, boolean]>([
+    ["it renews", { isSubscribed: true, appleSubscription: { plan: "monthly", expires_at: "2027-01-03T10:00:00Z", will_renew: true, payment_failed: false } }, true],
+    // No access, but Apple is still trying to collect.
+    ["its payment failed", { appleSubscription: { plan: "monthly", expires_at: "2027-01-03T10:00:00Z", will_renew: true, payment_failed: true } }, true],
+    ["it is already canceled at Apple", { isSubscribed: true, appleSubscription: { plan: "monthly", expires_at: "2027-01-03T10:00:00Z", will_renew: false, payment_failed: false } }, false],
+    ["there is none", { isSubscribed: true, appleSubscription: null }, false],
+  ])("says that Apple goes on charging, and where to stop it, when %s", (_name, state, warned) => {
+    vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState(state));
+    renderWithProviders(<DeleteAccountModal onClose={vi.fn()} />);
+    expect(screen.queryAllByText(/we can't cancel it for you/i)).toHaveLength(warned ? 1 : 0);
+    const link = screen.queryByRole("link", { name: "cancel it in your Apple account" });
+    if (warned) expect(link).toHaveAttribute("href", "https://apps.apple.com/account/subscriptions");
+    else expect(link).not.toBeInTheDocument();
+    // Never the sentence that promises we cancel it.
+    expect(screen.queryByText(/is cancelled right away/i)).not.toBeInTheDocument();
+  });
+
   it("tells the user to export first", () => {
     // The order matters more than the sentence: once this succeeds there is
     // nothing left to export.
@@ -197,8 +214,11 @@ describe("DeleteAccountModal", () => {
     );
 
     it("renders no untranslated English", () => {
-      vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState({ isSubscribed: true }));
+      vi.spyOn(AuthCtx, "useAuth").mockReturnValue(
+        authState({ isSubscribed: true, appleSubscription: { plan: "monthly", expires_at: "2027-01-03T10:00:00Z", will_renew: true, payment_failed: false } }),
+      );
       renderWithProviders(<DeleteAccountModal onClose={vi.fn()} />);
+      expect(screen.getByRole("link", { name: "nezrušíte ve svém účtu Apple" })).toBeInTheDocument();
       expect(untranslatedEnglishIn(document.body)).toEqual([]);
     });
   });

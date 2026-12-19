@@ -164,6 +164,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Vaše předvolby se smažou. Vaše domácnost si ponechá sdílené jídelníčky, recepty, kuchařku, lednici a zásoby spíže. Plány vytvořené s vašimi dietami nebo alergiemi si ponechají jídla, ale přijdou o všechny údaje o dietách a alergiích.",
   "auth.deleteAccount.pointSubscription":
     "Předplatné se hned zruší. Zbytek už zaplaceného období se nevrací.",
+  "auth.deleteAccount.pointApple":
+    "Předplatné z\u00a0App Storu poběží dál a\u00a0my ho za vás zrušit nemůžeme. Apple vám ho bude účtovat, dokud ho {cancel}.",
+  "auth.deleteAccount.pointAppleCancel": "nezrušíte ve svém účtu Apple",
   "auth.deleteAccount.pointInvoices":
     "Záznamy o fakturách zůstávají bez vazby na váš účet — ukládá nám to daňový zákon.",
   "auth.deleteAccount.pointBackups":
@@ -304,6 +307,17 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.subscription.summary.compedBilled": "Zdarma, předplatné stále běží",
   "settings.subscription.summary.demo": "Ukázkový účet",
   "settings.subscription.summary.notNeeded": "Předplatné není potřeba",
+  "settings.subscription.summary.appleRenews": "App Store, obnovuje se {date}",
+  "settings.subscription.summary.appleEnds": "App Store, končí {date}",
+  "settings.subscription.summary.appleFailed": "Platba v\u00a0App Storu neproběhla",
+  "settings.subscription.apple.renews": "Předplatné z\u00a0App Storu se obnovuje {date}.",
+  "settings.subscription.apple.ends": "Předplatné z\u00a0App Storu je zrušené a\u00a0končí {date}.",
+  "settings.subscription.apple.failed": "Platba za předplatné z\u00a0App Storu neprošla.",
+  "settings.subscription.apple.comped":
+    "Přístup máte zdarma, ale předplatné z\u00a0App Storu pořád běží a\u00a0Apple vám ho {date} znovu naúčtuje.",
+  "settings.subscription.apple.note": "Předplatné vám účtuje Apple. Změníte nebo zrušíte ho ve svém účtu Apple.",
+  "settings.subscription.apple.manage": "Otevřít můj účet Apple",
+  "settings.subscription.apple.fixPayment": "Opravit platbu u\u00a0Apple",
   "settings.subscription.demo": "Ukázkový účet předplatné nepotřebuje.",
   "settings.subscription.comped": "Přístup máte zdarma, nic neplatíte.",
   "settings.subscription.notNeeded": "Váš účet má plný přístup i\u00a0bez předplatného.",
@@ -1436,6 +1450,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "billing.paywall.titleSubscribed": "Předplatné už máte",
   "billing.paywall.bodySubscribed":
     "Další jsme nezačali. Předplatné, faktury a\u00a0platební kartu spravujete na zabezpečené stránce Stripe.",
+  "billing.paywall.bodyApple":
+    "Další jsme nezačali. To vaše je z\u00a0App Storu a\u00a0spravujete ho ve svém účtu Apple.",
+  "billing.paywall.bodyAppleFailed":
+    "Nové jídelníčky a\u00a0recepty jsou pozastavené, protože platba za předplatné z\u00a0App Storu neprošla. Způsob platby upravíte ve svém účtu Apple. Všechno, co máte uložené, vám zůstává.",
   "billing.paywall.bodyNoTrial":
     "Generování jídelníčků a receptů vyžaduje aktivní předplatné. Zkušební verze zdarma už pro tento účet není, takže na platební stránce uvidíte plnou cenu dřív, než zaplatíte.",
   // "zkušební verze" as in the body right above, so the dialog uses one term.

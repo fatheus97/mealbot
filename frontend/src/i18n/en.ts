@@ -196,6 +196,10 @@ export const en = {
     "Your preferences are deleted. Your household keeps the plans, recipes, cookbook, fridge and pantry staples you share. Plans made with your diets or allergies keep their meals but lose all their diet and allergy details.",
   "auth.deleteAccount.pointSubscription":
     "Your subscription is cancelled right away. The rest of the period you've paid for is not refunded.",
+  // {cancel} is the link below, to the customer's Apple account.
+  "auth.deleteAccount.pointApple":
+    "Your App Store subscription keeps running, and we can't cancel it for you. Apple will go on charging you until you {cancel}.",
+  "auth.deleteAccount.pointAppleCancel": "cancel it in your Apple account",
   "auth.deleteAccount.pointInvoices":
     "Your invoice records are kept without your account attached — tax law requires it.",
   "auth.deleteAccount.pointBackups":
@@ -353,6 +357,18 @@ export const en = {
   "settings.subscription.summary.compedBilled": "Free, subscription still running",
   "settings.subscription.summary.demo": "Demo account",
   "settings.subscription.summary.notNeeded": "No subscription needed",
+  // Bought in the iPhone app: Apple charges for it and manages it.
+  "settings.subscription.summary.appleRenews": "App Store, renews {date}",
+  "settings.subscription.summary.appleEnds": "App Store, ends {date}",
+  "settings.subscription.summary.appleFailed": "App Store payment failed",
+  "settings.subscription.apple.renews": "Your App Store subscription renews {date}.",
+  "settings.subscription.apple.ends": "Your App Store subscription is canceled and ends {date}.",
+  "settings.subscription.apple.failed": "Apple could not take the payment for your subscription.",
+  "settings.subscription.apple.comped":
+    "Your access is free, but your App Store subscription is still running and Apple will charge you again {date}.",
+  "settings.subscription.apple.note": "Apple charges you for this subscription. You change or cancel it in your Apple account.",
+  "settings.subscription.apple.manage": "Open my Apple account",
+  "settings.subscription.apple.fixPayment": "Update payment at Apple",
   "settings.subscription.demo": "This demo account needs no subscription.",
   "settings.subscription.comped": "Your access is free, so there is nothing to pay.",
   // Billing off, or an admin: entitled without a subscription.
@@ -1543,6 +1559,10 @@ export const en = {
   "billing.paywall.titleSubscribed": "You already have a subscription",
   "billing.paywall.bodySubscribed":
     "We did not start another one. You manage your subscription, invoices and payment card on Stripe's secure page.",
+  "billing.paywall.bodyApple":
+    "We did not start another one. Yours is from the App Store, so you manage it in your Apple account.",
+  "billing.paywall.bodyAppleFailed":
+    "New plans and recipes are paused because Apple could not take the payment for your subscription. Update your payment method in your Apple account. Everything you have saved stays.",
   // No amounts on purpose: the cap is a server setting (usage_budget.py).
   "billing.paywall.allowanceHintLabel": "About the AI allowance",
   "billing.paywall.allowanceHint":

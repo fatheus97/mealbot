@@ -29,6 +29,7 @@ function authState(overrides: Record<string, unknown> = {}) {
     isComped: false,
     trialRefused: false,
     trialAvailable: false,
+    appleSubscription: null,
     emailVerified: true,
     ...overrides,
   };
@@ -207,6 +208,105 @@ describe("a comped account whose subscription still bills", () => {
       expect(untranslatedEnglishIn(container)).toEqual([]);
       expect(container.textContent).toContain("Přístup máte zdarma");
       unmount();
+    }
+  });
+});
+
+// Bought in the iPhone app: Apple charges for it, and only the customer can
+// change or cancel it, in their Apple account.
+const APPLE = { plan: "annual" as const, expires_at: PERIOD_END, will_renew: true, payment_failed: false };
+const APPLE_SUBSCRIPTIONS = "https://apps.apple.com/account/subscriptions";
+const APPLE_BILLING = "https://apps.apple.com/account/billing";
+
+describe("an App Store subscription", () => {
+  it.each([
+    ["renews", APPLE, { isSubscribed: true }, /^Your App Store subscription renews .*2027\.$/, APPLE_SUBSCRIPTIONS, /^App Store, renews .*2027$/],
+    [
+      "is canceled",
+      { ...APPLE, will_renew: false },
+      { isSubscribed: true },
+      /^Your App Store subscription is canceled and ends .*2027\.$/,
+      APPLE_SUBSCRIPTIONS,
+      /^App Store, ends .*2027$/,
+    ],
+    // Billing retry: no access, so the server says not subscribed.
+    [
+      "could not be collected",
+      { ...APPLE, payment_failed: true },
+      { isSubscribed: false, trialAvailable: true },
+      /^Apple could not take the payment/,
+      APPLE_BILLING,
+      /^App Store payment failed$/,
+    ],
+    [
+      "runs although access is free",
+      APPLE,
+      { isSubscribed: true, isComped: true },
+      /^Your access is free, but your App Store subscription is still running and Apple will charge you again .*2027\.$/,
+      APPLE_SUBSCRIPTIONS,
+      /^App Store, renews .*2027$/,
+    ],
+  ])("%s: says so and links to Apple, with nothing of ours to buy or open", (_name, apple, over, sentence, href, summary) => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    mockedUseAuth.mockReturnValue(authState({ ...over, appleSubscription: apple }));
+    render(<SubscriptionSettings plan={null} />);
+
+    expect(screen.getByText(sentence)).toBeInTheDocument();
+    expect(screen.getByText("Annual")).toBeInTheDocument();
+    expect(screen.getByRole("link")).toHaveAttribute("href", href);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByText(/nothing to pay|without a subscription/)).not.toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
+
+    render(<Summary plan={null} />);
+    expect(screen.getByText(summary)).toBeInTheDocument();
+    const banner = render(<SubscriptionBanner />);
+    expect(banner.container).toBeEmptyDOMElement();
+  });
+
+  it("is shown beside a Stripe subscription that also runs, each with its own way out", async () => {
+    mockedUseAuth.mockReturnValue(
+      authState({
+        isSubscribed: true,
+        hasStripeCustomer: true,
+        subscriptionStatus: "active",
+        currentPeriodEnd: PERIOD_END,
+        appleSubscription: APPLE,
+      }),
+    );
+    const { sent } = await clickAndRecord(<SubscriptionSettings plan="monthly" />, "Manage");
+    expect(sent).toEqual([PORTAL]);
+
+    render(<SubscriptionSettings plan="monthly" />);
+    expect(screen.getByText(/^✓ Subscribed · renews/)).toBeInTheDocument();
+    expect(screen.getByRole("link")).toHaveAttribute("href", APPLE_SUBSCRIPTIONS);
+  });
+
+  it("keeps the old Stripe invoices within reach", () => {
+    mockedUseAuth.mockReturnValue(
+      authState({ isSubscribed: true, hasStripeCustomer: true, subscriptionStatus: "canceled", appleSubscription: APPLE }),
+    );
+    render(<SubscriptionSettings plan={null} />);
+    expect(screen.getByRole("button", { name: "Show my invoices" })).toBeInTheDocument();
+    expect(screen.getByRole("link")).toBeInTheDocument();
+  });
+
+  it("leaves no English in Czech, in every state", () => {
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    for (const over of [
+      { appleSubscription: APPLE },
+      { appleSubscription: { ...APPLE, will_renew: false } },
+      { appleSubscription: { ...APPLE, payment_failed: true } },
+      { appleSubscription: APPLE, isComped: true },
+    ]) {
+      mockedUseAuth.mockReturnValue(authState(over));
+      for (const ui of [<SubscriptionSettings plan={null} />, <Summary plan={null} />]) {
+        const { container, unmount } = render(ui);
+        expect(container.textContent).toContain("App Stor"); // it declines: "z App Storu"
+        expect(untranslatedEnglishIn(container)).toEqual([]);
+        unmount();
+      }
     }
   });
 });

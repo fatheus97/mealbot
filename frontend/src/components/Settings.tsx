@@ -110,6 +110,7 @@ export function Settings() {
     isDemo,
     canSendFeedback,
     isComped,
+    appleSubscription,
     householdsEnabled,
     healthConsent,
     healthConsentAt,
@@ -358,9 +359,9 @@ export function Settings() {
       group: "app",
       shown: canSendFeedback,
       title: t("settings.section.feedback"),
-      // The reward comes off an invoice, and free access has none.
-      summary: t(isComped ? "settings.summary.feedbackNoReward" : "settings.summary.feedback"),
-      description: isComped ? undefined : t("settings.feedbackHintText"),
+      // The reward comes off our invoice: free access has none, and Apple's is not ours.
+      summary: t(isComped || appleSubscription ? "settings.summary.feedbackNoReward" : "settings.summary.feedback"),
+      description: isComped || appleSubscription ? undefined : t("settings.feedbackHintText"),
       body: (
         <div>
           <button type="button" onClick={() => setFeedbackContext(buildContext(null, locale))} className={ui.secondary}>

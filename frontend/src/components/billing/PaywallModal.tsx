@@ -12,7 +12,7 @@ import { SCRIM } from "../../theme/tokens";
 import ui from "../../theme/ui.module.css";
 import styles from "./PaywallModal.module.css";
 import type { BillingPlan } from "../../types";
-import { subscriptionView } from "./subscriptionView";
+import { APPLE_PAYMENT_URL, APPLE_SUBSCRIPTIONS_URL, subscriptionView } from "./subscriptionView";
 
 // Marketing copy for the plan toggle. The authoritative amount is shown on Stripe's
 // hosted checkout page; these are the sticker figures the pricing was set at (EUR,
@@ -43,8 +43,9 @@ const PLAN_OPTIONS: {
 ];
 
 /** What the dialog offers: the trial, a plan without one, the way to settle an
- *  unpaid subscription, or to the one they turned out to have. */
-const OFFER: Record<"trial" | "plan" | "unpaid" | "subscribed", { title: TranslationKey; body: TranslationKey; action: TranslationKey }> = {
+ *  unpaid subscription, or to the one they turned out to have. The apple ones
+ *  are settled and managed at Apple, never on our Checkout or Portal. */
+const OFFER: Record<"trial" | "plan" | "unpaid" | "subscribed" | "appleFailed" | "apple", { title: TranslationKey; body: TranslationKey; action: TranslationKey }> = {
   trial: { title: "billing.paywall.titleTrial", body: "billing.paywall.body", action: "billing.paywall.start" },
   // Never promise a trial the checkout page will not show.
   plan: { title: "billing.paywall.title", body: "billing.paywall.bodyNoTrial", action: "billing.paywall.subscribe" },
@@ -57,6 +58,16 @@ const OFFER: Record<"trial" | "plan" | "unpaid" | "subscribed", { title: Transla
     title: "billing.paywall.titleSubscribed",
     body: "billing.paywall.bodySubscribed",
     action: "billing.banner.manage",
+  },
+  appleFailed: {
+    title: "settings.subscription.summary.appleFailed",
+    body: "billing.paywall.bodyAppleFailed",
+    action: "settings.subscription.apple.fixPayment",
+  },
+  apple: {
+    title: "billing.paywall.titleSubscribed",
+    body: "billing.paywall.bodyApple",
+    action: "settings.subscription.apple.manage",
   },
 };
 
@@ -72,12 +83,27 @@ export function PaywallModal() {
   const [open, setOpen] = useState(false);
   const { startCheckout, openPortal, checkoutPending, portalPending, error, alreadySubscribed, reset } = useBilling();
   const auth = useAuth();
-  const { annualBillingAvailable, trialAvailable } = auth;
+  const { annualBillingAvailable, trialAvailable, appleSubscription } = auth;
   // An unpaid subscription still exists at Stripe: the way on is its card and
   // open invoice on the Portal, and a plan sold here would be a second one.
   const unpaid = subscriptionView(auth, false)?.variant === "unpaid";
-  const toPortal = unpaid || alreadySubscribed;
-  const offer = OFFER[unpaid ? "unpaid" : alreadySubscribed ? "subscribed" : trialAvailable ? "trial" : "plan"];
+  const appleFailed = Boolean(appleSubscription?.payment_failed);
+  const kind = unpaid
+    ? "unpaid"
+    : // A 402 over a subscription Apple is still trying to collect for.
+      appleFailed
+      ? "appleFailed"
+      : alreadySubscribed
+        ? appleSubscription
+          ? "apple"
+          : "subscribed"
+        : trialAvailable
+          ? "trial"
+          : "plan";
+  const offer = OFFER[kind];
+  const toPortal = kind === "unpaid" || kind === "subscribed";
+  const toApple = kind === "apple" || kind === "appleFailed";
+  const selling = !toApple && !toPortal;
   const pending = checkoutPending || portalPending;
   const { t, locale } = useI18n();
   const isMobile = useIsMobile();
@@ -191,7 +217,7 @@ export function PaywallModal() {
         </div>
         <p className={styles.text}>{t(offer.body)}</p>
 
-        {annualBillingAvailable && !toPortal && (
+        {annualBillingAvailable && selling && (
           <div role="group" aria-label={t("billing.paywall.planGroup")} className={styles.plans}>
             {PLAN_OPTIONS.map((opt) => (
               <button
@@ -223,15 +249,26 @@ export function PaywallModal() {
           >
             {t("billing.paywall.later")}
           </button>
-          <button
-            type="button"
-            onClick={() => (toPortal ? openPortal() : startCheckout(plan))}
-            disabled={pending}
-            className={ui.primary}
-          >
-            {t(pending ? "billing.paywall.starting" : offer.action)}
-          </button>
-          {!toPortal && <InfoHint label={t("billing.paywall.trialHintLabel")} text={t("billing.paywall.trialHint")} />}
+          {toApple ? (
+            <a
+              href={appleFailed ? APPLE_PAYMENT_URL : APPLE_SUBSCRIPTIONS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={ui.primary}
+            >
+              {t(offer.action)}
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() => (toPortal ? openPortal() : startCheckout(plan))}
+              disabled={pending}
+              className={ui.primary}
+            >
+              {t(pending ? "billing.paywall.starting" : offer.action)}
+            </button>
+          )}
+          {selling && <InfoHint label={t("billing.paywall.trialHintLabel")} text={t("billing.paywall.trialHint")} />}
         </div>
 
         {/* Under the buttons, as in every dialog: a failed checkout start
@@ -250,7 +287,7 @@ export function PaywallModal() {
             One key with two holes rather than a prefix/label/suffix split —
             Czech puts both document names in the instrumental after
             "souhlasíte s", which no concatenation can express. */}
-        {!toPortal && (
+        {selling && (
           <p className={styles.legal}>
             <Trans
               k="billing.paywall.legal"

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { hasLiveSubscription, noAction, subscriptionView, type BillingFields } from "./subscriptionView";
+import type { AppleSubscription } from "../../types";
 
 // A comped account whose Stripe subscription still bills: free access was
 // granted, but Stripe keeps charging until the subscription is canceled.
@@ -12,6 +13,7 @@ const COMPED_BILLED: BillingFields = {
   isSubscribed: true,
   cancelAtPeriodEnd: false,
   hasStripeCustomer: true,
+  appleSubscription: null,
 };
 
 describe("a comped account with a subscription that still bills", () => {
@@ -92,6 +94,37 @@ describe("a subscription Stripe has stopped retrying", () => {
       variant: "subscribe",
       action: "paywall",
     });
+  });
+});
+
+describe("an App Store subscription", () => {
+  const APPLE: AppleSubscription = { plan: "monthly", expires_at: "2027-01-03T10:00:00Z", will_renew: true, payment_failed: false };
+  const NOTHING_AT_STRIPE: BillingFields = {
+    ...COMPED_BILLED,
+    isComped: false,
+    isSubscribed: false,
+    hasStripeCustomer: false,
+    subscriptionStatus: "none",
+  };
+
+  it("offers no Checkout and no Portal, also while Apple retries a failed payment", () => {
+    // Without it, the same account is asked to subscribe.
+    expect(subscriptionView(NOTHING_AT_STRIPE, false)?.action).toBe("paywall");
+    for (const over of [{}, { isSubscribed: true }, { subscriptionStatus: "canceled", hasStripeCustomer: true }]) {
+      const fields = { ...NOTHING_AT_STRIPE, ...over, appleSubscription: { ...APPLE, payment_failed: true } };
+      expect(subscriptionView(fields, true)).toBeNull();
+    }
+  });
+
+  it.each(["active", "past_due", "unpaid"])("keeps the Portal of a Stripe one that also runs: %s", (status) => {
+    const both = {
+      ...NOTHING_AT_STRIPE,
+      isSubscribed: true,
+      hasStripeCustomer: true,
+      subscriptionStatus: status,
+      appleSubscription: APPLE,
+    };
+    expect(subscriptionView(both, true)?.action).toBe("portal");
   });
 });
 

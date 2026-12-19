@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { AuthLoginResponse, AuthState, BillingProfile, TermsUpdate, UserProfile } from "../types";
+import type { AppleSubscription, AuthLoginResponse, AuthState, BillingProfile, TermsUpdate, UserProfile } from "../types";
 import {
   acceptTermsVersion,
   authFetch,
@@ -68,6 +68,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // variant is what shows for the one round-trip before the profile loads.
   const [trialRefused, setTrialRefused] = useState(false);
   const [trialAvailable, setTrialAvailable] = useState(true);
+  // ponytail: no render hint, so someone whose App Store payment failed sees the
+  // "subscribe" banner until the profile loads. Add one if that ever bothers anyone;
+  // everybody else is hinted as subscribed and sees no banner.
+  const [appleSubscription, setAppleSubscription] = useState<AppleSubscription | null>(null);
   const [isComped, setIsComped] = useState<boolean>(
     () => window.localStorage.getItem("mealbot_is_comped") === "true"
   );
@@ -132,6 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setHasStripeCustomer(Boolean(profile.has_stripe_customer));
     setTrialRefused(Boolean(profile.trial_refused));
     setTrialAvailable(profile.trial_available ?? true);
+    setAppleSubscription(profile.apple_subscription ?? null);
   }, []);
 
   // A subscription is paid for, canceled or fixed on Stripe's page, which may be
@@ -188,6 +193,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setHasStripeCustomer(false);
     setTrialRefused(false);
     setTrialAvailable(true);
+    setAppleSubscription(null);
     setCanSendFeedback(false);
     setEmailVerified(true);
     setTermsUpdate(null);
@@ -475,7 +481,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId, refreshProfile]);
 
   return (
-    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, isComped, hasStripeCustomer, trialRefused, trialAvailable, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, loginDemo, register, registerViaInvite, refreshProfile }}>
+    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, isComped, hasStripeCustomer, trialRefused, trialAvailable, appleSubscription, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, loginDemo, register, registerViaInvite, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

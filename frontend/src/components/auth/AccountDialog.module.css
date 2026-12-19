@@ -29,6 +29,13 @@
   line-height: 22px;
 }
 
+/* Inside a sentence a link needs more than its colour. */
+.link {
+  color: var(--primary-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .label {
   display: flex;
   flex-direction: column;

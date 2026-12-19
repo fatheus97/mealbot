@@ -485,7 +485,9 @@ describe('preferences saved on another device', () => {
     const { result } = renderScreen(queryClient);
     await waitFor(() => expect(queryClient.getQueryState(['userProfile', 1])?.status).toBe('success'));
     expect(result.current.auth.isSubscribed).toBe(false);
+    expect(result.current.auth.appleSubscription).toBeNull();
 
+    const apple = { plan: 'monthly', expires_at: '2026-12-29T10:00:00Z', will_renew: true, payment_failed: false };
     billing = {
       subscription_status: 'trialing',
       is_subscribed: true,
@@ -493,6 +495,7 @@ describe('preferences saved on another device', () => {
       has_stripe_customer: true,
       current_period_end: '2026-12-29T10:00:00Z',
       cancel_at_period_end: true,
+      apple_subscription: apple,
     };
     const later = Date.now() + 60_000;
     vi.spyOn(Date, 'now').mockReturnValue(later);
@@ -505,7 +508,12 @@ describe('preferences saved on another device', () => {
       hasStripeCustomer: true,
       currentPeriodEnd: '2026-12-29T10:00:00Z',
       cancelAtPeriodEnd: true,
+      appleSubscription: apple,
     });
+
+    // The next person on this browser must not inherit it.
+    act(() => { window.dispatchEvent(new Event('mealbot:logout')); });
+    expect(result.current.auth.appleSubscription).toBeNull();
   });
 
   it('does not read the profile again for a return within half a minute', async () => {

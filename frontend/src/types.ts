@@ -486,6 +486,16 @@ export type SubscriptionStatus =
   | "canceled"
   | string;
 
+/** A live App Store subscription (mirrors AppleSubscriptionRead). Apple sells,
+ *  charges and cancels it; neither we nor Stripe can. */
+export interface AppleSubscription {
+  plan: BillingPlan | null;
+  expires_at: string;
+  will_renew: boolean;
+  /** Apple could not collect the renewal and is trying again. */
+  payment_failed: boolean;
+}
+
 /** The billing half of the profile, on every answer that carries the profile. */
 export type BillingProfile = Partial<
   Pick<
@@ -498,6 +508,7 @@ export type BillingProfile = Partial<
     | "has_stripe_customer"
     | "trial_refused"
     | "trial_available"
+    | "apple_subscription"
   >
 >;
 
@@ -538,6 +549,8 @@ export interface AuthLoginResponse {
   // Whether Checkout would offer a free trial (one per account). Optional: an
   // older payload reads as true, the paywall's original copy.
   trial_available?: boolean;
+  // Set while the account has a live App Store subscription.
+  apple_subscription?: AppleSubscription | null;
   // Whether the address has been confirmed. Drives the confirm-your-email
   // banner and the disabled generate controls; the server's 403 on
   // generation/checkout is only the backstop, exactly as is_subscribed relates
@@ -626,6 +639,7 @@ export interface AuthState {
   trialRefused: boolean;
   /** Whether Checkout would offer the free trial (one per account). */
   trialAvailable: boolean;
+  appleSubscription: AppleSubscription | null;
   /** Show the feedback widget (server-computed, see UserRead.can_send_feedback). */
   canSendFeedback: boolean;
   // False only once the profile has resolved AND says unconfirmed — defaults
@@ -932,6 +946,8 @@ export interface AdminUser {
   subscription_status: string;
   current_period_end: string | null;
   cancel_at_period_end: boolean;
+  /** Apple goes on charging them unless they cancel it there; no action here can. */
+  apple_will_charge: boolean;
   /** Confirmed email address. False ⇒ the user is 403'd out of generation and
    *  checkout until they follow the link (or an admin force-verifies them).
    *  Demo accounts always read true — no inbox to confirm. */
