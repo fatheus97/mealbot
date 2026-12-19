@@ -159,7 +159,8 @@ def _visible_to(kitchen: Kitchen) -> ColumnElement[bool]:
 
 async def _load_visible_plan(session: AsyncSession, kitchen: Kitchen, plan_id: int) -> MealPlan:
     """load_plan narrowed by _visible_to's rule (keep the two in step): another
-    member's draft is a 404 here, as it is missing from their lists."""
+    member's draft is a 404 here, as it is missing from their lists. For every
+    GET of one plan; the writes still take any plan of the kitchen."""
     plan = await load_plan(session, kitchen, plan_id)
     if plan.confirmed_at is None and plan.created_by_user_id != kitchen.user_id:
         raise LocalizedHTTPException(404, "plan_not_found")
@@ -425,10 +426,10 @@ async def get_plan_nutrition(
     the stored plan and the reviewed table, Ciqual plus a few Open Food Facts
     label medians (app.services.nutrition).
 
-    Kitchen-scoped like every plan read, so household members see the same
-    figures, and drafts work because they have a plan row. Cook Now plans
+    Household members see the same figures, and drafts work because they have a
+    plan row (a draft's for its creator only, as GET /plan/{id}). Cook Now plans
     record no language, so their ingredients cannot be keyed: unavailable."""
-    plan = await load_plan(session, Kitchen.of(current_user), plan_id)
+    plan = await _load_visible_plan(session, Kitchen.of(current_user), plan_id)
     if plan.kind == "cook_now":
         return unavailable("cook_now")
     try:
@@ -1899,7 +1900,7 @@ async def list_meal_entries(
 ) -> list[MealEntrySummary]:
     """List all meal entries for a plan (for cook/uncook UI)."""
     kitchen = Kitchen.of(current_user)
-    await load_plan(session, kitchen, plan_id)
+    await _load_visible_plan(session, kitchen, plan_id)
 
     result = await session.execute(
         select(MealEntry)
@@ -1927,7 +1928,7 @@ async def preview_finish_plan(
     it, and refuses answers about a fridge that changed in between (the
     preview's fridge_version, and the rows themselves)."""
     kitchen = Kitchen.of(current_user)
-    plan = await load_plan(session, kitchen, plan_id)
+    plan = await _load_visible_plan(session, kitchen, plan_id)
     if not plan.confirmed_at:
         raise LocalizedHTTPException(409, "plan_not_confirmed")
     if plan.finished_at is not None:
