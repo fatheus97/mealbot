@@ -1,8 +1,8 @@
-# Mealbot on iPhone: the Apple Health spike
+# Mealbot on iPhone
 
-One question to answer: does a meal marked cooked in Mealbot arrive in Apple Health on a real
-iPhone? It is a spike, so it is the smallest app that can answer that (owner's decision Q67,
-2026-12-15). Nothing here goes to the App Store.
+The iPhone app around trymealbot.com. It began as a spike (does a cooked meal arrive in Apple
+Health? it does) and is being made ready for the App Store, step by step, as planned in
+[docs/mobile-apps.md](../docs/mobile-apps.md). It is not in the store yet.
 
 ## How it works
 
@@ -15,9 +15,25 @@ iPhone? It is a spike, so it is the smallest app that can answer that (owner's d
   button or from the end of cook mode. In a browser the plugin is missing and the call does
   nothing.
 
+- Without a connection the app shows `www/offline.html`, which ships inside it
+  (`server.errorPath`).
+- Only addresses under `/app` open inside the app. Everything else, the privacy policy for
+  example, opens in Safari.
+- The icon and the launch screen are drawn from `frontend/public/brand/mark-full.svg` and
+  `frontend/public/favicon.svg`. If the mark changes, export them again: the icon as 1024 px
+  without transparency, the launch mark as 96, 192 and 288 px.
+- `ios/App/App/cs.lproj` holds the Czech texts iOS shows by itself. It also makes the web view
+  report Czech, which is how the site picks its language.
+
 What gets written is one serving of the meal, the same figure as the meal's nutrition chip. Only
 a complete figure is written: a meal whose chip says "At least" is skipped, because Health would
 show it as an exact number and understate the day.
+
+## Checking it without a Mac
+
+`gh workflow run ios.yml --ref <branch>` builds the app on a Mac at GitHub, starts it in the
+simulator and saves screenshots as `ios-screenshots`: the launch screen, the site in both
+languages, dark mode, and the offline screen. It cannot check Health, the camera or a purchase.
 
 ## Running it on your iPhone
 
@@ -72,10 +88,9 @@ developers". Then with the phone plugged in: Safari's Develop menu, your iPhone,
 page, and look for "Apple Health: meal not saved". The error says why (DENIED means a type was not
 allowed; open Health, your profile, Apps, Mealbot to change it).
 
-## Known limits of the spike
+## Known limits
 
 - Unmarking a meal leaves its entry in Health, and cooking it again writes a second one.
 - A free Apple ID's app stops opening after 7 days; press Run in Xcode again.
-- The shell shows the live website, so the App Store would not take it as it is.
 - The Ultrahuman app reads no nutrition from Health today (checked 2026-12-15), so the ring will
   not see these meals until Ultrahuman adds that.

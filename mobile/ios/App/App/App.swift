@@ -5,9 +5,11 @@ import Capacitor
 struct CapacitorApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
+    @State private var loaded = false
+
     var body: some Scene {
         WindowGroup {
-            CapacitorView()
+            CapacitorView(onLoaded: { loaded = true })
                 // The page starts below the status bar and runs to the bottom edge: the
                 // site's tab bar floats above that edge itself (TAB_BAR_BOTTOM in
                 // Navigation.tsx). "contentInset": "never" in capacitor.config.json keeps
@@ -19,6 +21,17 @@ struct CapacitorApp: App {
                 // "Ground" copies bg from frontend/public/brand/tokens.json (light and
                 // dark): change the two together.
                 .background(Color("Ground"))
+                // The launch screen stays until the first page is there. The site comes
+                // over the network, and until then the web view is an empty sheet.
+                .overlay {
+                    if !loaded {
+                        ZStack {
+                            Color("Ground")
+                            Image("Splash")
+                        }
+                        .ignoresSafeArea()
+                    }
+                }
                 .onOpenURL { url in
                     SceneDelegateProxy.shared.handle(openURL: url)
                 }
