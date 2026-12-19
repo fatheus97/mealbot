@@ -67,7 +67,6 @@ async function clickAndRecord(ui: ReactElement, label: string): Promise<{ sent: 
 }
 
 const PORTAL: Sent = { url: "/api/billing/portal", method: "POST", body: undefined };
-const CHECKOUT_MONTHLY: Sent = { url: "/api/billing/checkout", method: "POST", body: { plan: "monthly" } };
 
 beforeEach(() => {
   useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
@@ -97,9 +96,6 @@ describe("Settings' Subscription section calls exactly what the banner calls", (
       "Manage",
       PORTAL,
     ],
-    ["no subscription", { subscriptionStatus: "none" }, "Subscribe", CHECKOUT_MONTHLY],
-    ["an ended subscription", { subscriptionStatus: "canceled" }, "Subscribe", CHECKOUT_MONTHLY],
-    ["a refused trial", { subscriptionStatus: "canceled", trialRefused: true }, "Subscribe", CHECKOUT_MONTHLY],
   ])("%s: %s", async (_name, state, label, expected) => {
     mockedUseAuth.mockReturnValue(authState(state));
 
@@ -202,15 +198,26 @@ describe("SubscriptionSettings", () => {
     }
   });
 
-  it("opens the paywall dialog for someone with the trial ahead, and calls nothing yet", async () => {
+  // The dialog has both plans. Going straight to Checkout sold the monthly one
+  // without saying that the annual one exists.
+  it.each([
+    ["the trial ahead", { trialAvailable: true }, "Start free trial"],
+    ["no subscription", { subscriptionStatus: "none" }, "Subscribe"],
+    ["an ended subscription", { subscriptionStatus: "canceled" }, "Subscribe"],
+    ["a refused trial", { subscriptionStatus: "canceled", trialRefused: true }, "Subscribe"],
+  ])("%s: both screens open the paywall dialog, and call nothing yet", async (_name, state, label) => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
     const opened = vi.fn();
-    window.addEventListener("mealbot:paywall", opened, { once: true });
-    mockedUseAuth.mockReturnValue(authState({ trialAvailable: true }));
-    render(<SubscriptionSettings plan={null} />);
-    await userEvent.click(screen.getByRole("button", { name: "Start free trial" }));
-    expect(opened).toHaveBeenCalledTimes(1);
+    window.addEventListener("mealbot:paywall", opened);
+    mockedUseAuth.mockReturnValue(authState(state));
+    for (const ui of [<SubscriptionBanner />, <SubscriptionSettings plan={null} />]) {
+      const { unmount } = render(ui);
+      await userEvent.click(screen.getByRole("button", { name: label }));
+      unmount();
+    }
+    window.removeEventListener("mealbot:paywall", opened);
+    expect(opened).toHaveBeenCalledTimes(2);
     expect(fetch).not.toHaveBeenCalled();
   });
 

@@ -67,9 +67,9 @@ export interface SubscriptionView {
   canceling: boolean;
   /** The whole sentence for this state; `{date}` is the period end. */
   messageKey: TranslationKey;
-  /** The button: the Stripe Customer Portal, Checkout (monthly), or the paywall
-   *  dialog, which explains the trial and offers both plans before Checkout. */
-  action: "portal" | "checkout" | "paywall";
+  /** The button: the Stripe Customer Portal, or the paywall dialog, which offers
+   *  both plans (and explains the trial) before Checkout. */
+  action: "portal" | "paywall";
   labelKey: TranslationKey;
   /** The button needs the user (subscribe, fix a card): primary look. */
   primary: boolean;
@@ -171,9 +171,9 @@ export function subscriptionView(f: BillingFields, hasDate: boolean): Subscripti
     messageKey = hasDate ? "billing.banner.activeRenews" : "billing.banner.active";
   }
 
-  // past_due and unpaid go to the Portal to fix the card; the rest either subscribe (no
-  // customer yet) or manage an existing subscription. Checkout defaults to
-  // monthly: the monthly/annual choice lives in the paywall modal.
+  // past_due and unpaid go to the Portal to fix the card; the rest either subscribe
+  // (through the paywall dialog, where the plan is chosen) or manage an existing
+  // subscription.
   const isFixCard = variant === "past_due" || variant === "unpaid";
   const isManage = variant === "active" || variant === "trialing" || isFixCard;
   // Someone who never had the trial is a newcomer, not a lapsed customer:
@@ -183,7 +183,7 @@ export function subscriptionView(f: BillingFields, hasDate: boolean): Subscripti
     variant,
     canceling,
     messageKey,
-    action: isManage ? "portal" : offersTrial ? "paywall" : "checkout",
+    action: isManage ? "portal" : "paywall",
     labelKey: isManage
       ? !canceling && isFixCard
         ? "billing.banner.updatePayment"
