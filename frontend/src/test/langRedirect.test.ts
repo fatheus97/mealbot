@@ -191,6 +191,32 @@ describe('the language links record the choice', () => {
     expect(link.getAttribute('href')).toBe('/cs?utm_source=fb&utm_campaign=x');
   });
 
+  // An ad visitor who reads the privacy policy before signing up came back to
+  // /cs without the tags, and the sign-up counted as no ad at all. Every static
+  // page is a page that visitor can pass through.
+  it.each(['/cs', '/cs/privacy', '/cs/terms', '/', '/privacy', '/terms', '/cs/lednice', '/cs/spotrebovat'])(
+    'carries the campaign tags over every link of %s that stays on the site',
+    (path) => {
+      const file = path === '/' ? 'index.html' : path === '/cs' ? 'cs/index.html' : `${path.slice(1)}.html`;
+      const html = readFileSync(resolve(process.cwd(), file), 'utf8');
+      expect(html).toContain('src="/lang-redirect.js"');
+      const page = document.createElement('div');
+      page.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
+      page.addEventListener('click', (event) => event.preventDefault());
+      document.body.appendChild(page);
+      const before = [...page.querySelectorAll('a')].map((a) => a.getAttribute('href') ?? '');
+      visit(path, '?utm_source=fb&utm_content=ad42');
+      for (const a of page.querySelectorAll('a')) a.click();
+      const after = [...page.querySelectorAll('a')].map((a) => a.getAttribute('href') ?? '');
+      page.remove();
+      expect(before.filter((href) => href.startsWith('/')).length).toBeGreaterThan(1);
+      expect(after).toEqual(
+        before.map((href) =>
+          href.startsWith('/') ? `${href}${href.includes('?') ? '&' : '?'}utm_source=fb&utm_content=ad42` : href),
+      );
+    },
+  );
+
   it('leaves the link alone when there is no query string', () => {
     visit('/');
     const link = document.createElement('a');

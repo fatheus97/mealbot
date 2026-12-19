@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastDateAnswer, PlanScheduleResponse, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
 import { acceptAdminFeedback, answerRestockPrompt, authFetch, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, PaywallError, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
 import { extractErrorDetail } from '../utils/httpError';
+import { getI18n } from '../i18n';
 
 // --- Queries (Data Fetching) ---
 
@@ -971,7 +972,7 @@ export function useGeneratePlan() {
       if (!res.ok) {
         // Surface the backend `detail` — including the fail-closed allergen
         // 422 — instead of dumping the raw JSON body into the error banner.
-        throw new Error(await extractErrorDetail(res, "Plan generation failed. Please try again."));
+        throw new Error(await extractErrorDetail(res, getI18n().t("planner.generateFailed")));
       }
       return res.json();
     },
@@ -1032,7 +1033,7 @@ export function useRegeneratePlan() {
       if (!res.ok) {
         // Surface the backend `detail` — including the fail-closed allergen
         // 422 — instead of dumping the raw JSON body into the error banner.
-        throw new Error(await extractErrorDetail(res, "Regeneration failed. Please try again."));
+        throw new Error(await extractErrorDetail(res, getI18n().t("planner.regenerateFailed")));
       }
       return res.json();
     },

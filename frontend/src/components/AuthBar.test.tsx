@@ -211,7 +211,7 @@ describe('AuthBar', () => {
     await user.click(screen.getByRole('checkbox', { name: /i accept the/i }));
 
     await user.type(screen.getByPlaceholderText('Email'), 'new@x.com');
-    await user.type(screen.getByPlaceholderText('Password'), 'correct-horse');
+    await user.type(screen.getByPlaceholderText('Password'), 'Correct-horse1');
     await user.click(registerBtn);
 
     await waitFor(() => {
@@ -267,7 +267,7 @@ describe('AuthBar', () => {
     // The consent checkbox gates registration, so tick it first.
     await user.click(screen.getByRole('checkbox', { name: /i accept the/i }));
     await user.type(screen.getByPlaceholderText('Email'), 'new@x.com');
-    await user.type(screen.getByPlaceholderText('Password'), 'correct-horse');
+    await user.type(screen.getByPlaceholderText('Password'), 'Correct-horse1');
     await user.click(registerBtn);
 
     await waitFor(() => {
@@ -316,7 +316,7 @@ describe('AuthBar', () => {
     render(<AuthBar />, { wrapper: createWrapper() });
 
     await user.type(screen.getByPlaceholderText('Email'), 'new@x.com');
-    await user.type(screen.getByPlaceholderText('Password'), 'correct-horse');
+    await user.type(screen.getByPlaceholderText('Password'), 'Correct-horse1');
     // The consent checkbox gates registration, so tick it first.
     await user.click(screen.getByRole('checkbox', { name: /i accept the/i }));
     await user.click(await screen.findByRole('button', { name: /^register$/i }));
@@ -409,13 +409,16 @@ describe('AuthBar', () => {
     render(<AuthBar />, { wrapper: createWrapper() });
 
     await user.type(screen.getByPlaceholderText('Email'), 'dup@x.com');
-    await user.type(screen.getByPlaceholderText('Password'), 'correct-horse');
+    await user.type(screen.getByPlaceholderText('Password'), 'Correct-horse1');
     // The consent checkbox gates registration, so tick it first.
     await user.click(screen.getByRole('checkbox', { name: /i accept the/i }));
     await user.click(await screen.findByRole('button', { name: /^register$/i }));
 
     const banner = await screen.findByRole('alert');
     expect(banner.textContent).toMatch(/registration failed/i);
+    // The address may be theirs already: say what to do about it, without
+    // saying that it is taken (the same sentence covers every refusal).
+    expect(banner.textContent).toMatch(/if you already have an account, sign in/i);
     expect(localStorage.getItem('mealbot_user_id')).toBeNull();
   });
 
@@ -448,7 +451,7 @@ describe('AuthBar', () => {
     render(<AuthBar />, { wrapper: createWrapper() });
 
     await user.type(screen.getByPlaceholderText('Email'), 'many@x.com');
-    await user.type(screen.getByPlaceholderText('Password'), 'correct-horse');
+    await user.type(screen.getByPlaceholderText('Password'), 'Correct-horse1');
     await user.click(screen.getByRole('checkbox', { name: /i accept the/i }));
     await user.click(await screen.findByRole('button', { name: /^register$/i }));
 
@@ -463,6 +466,43 @@ describe('AuthBar', () => {
         'Z vaší sítě přišlo příliš mnoho pokusů o registraci. Zkuste to prosím znovu později.',
       );
     });
+  });
+
+  it('opens the reset dialog for someone who comes from the landing page for it, once', async () => {
+    window.history.replaceState(null, '', '/app?forgot=1&utm_content=ad42');
+    const { unmount } = render(<AuthBar />, { wrapper: createWrapper() });
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(window.location.search).toBe('?utm_content=ad42');
+    unmount();
+    render(<AuthBar />, { wrapper: createWrapper() });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('offers the e-mail keyboard, without a capital first letter', () => {
+    render(<AuthBar />, { wrapper: createWrapper() });
+    const email = screen.getByPlaceholderText('Email');
+    expect(email).toHaveAttribute('inputmode', 'email');
+    expect(email).toHaveAttribute('autocapitalize', 'none');
+  });
+
+  it.each([
+    ['weakpass1', /upper-case letter/i],
+    ['WEAKPASS1', /lower-case letter/i],
+    ['Weakpassword', /digit/i],
+  ])('names the rule %s breaks, not just that registration failed', async (password, rule) => {
+    mockedAuthFetch.mockImplementation((url: string) =>
+      Promise.resolve({
+        ok: true, status: 200, json: () => Promise.resolve(url === '/config' ? { registration_enabled: true } : {}),
+      } as unknown as Response));
+    const user = userEvent.setup();
+    render(<AuthBar />, { wrapper: createWrapper() });
+    await user.type(screen.getByPlaceholderText('Email'), 'new@x.com');
+    await user.type(screen.getByPlaceholderText('Password'), password);
+    await user.click(await screen.findByRole('checkbox', { name: /i accept the/i }));
+    await user.click(screen.getByRole('button', { name: /^register$/i }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(rule);
+    expect(mockedAuthFetch.mock.calls.filter((c) => c[0] === '/users/register')).toHaveLength(0);
   });
 
   it('blocks short-password register client-side before hitting the backend', async () => {
@@ -546,7 +586,7 @@ describe('AuthBar', () => {
     render(<AuthBar />, { wrapper: createWrapper() });
 
     await user.type(screen.getByPlaceholderText('Email'), 'off@x.com');
-    await user.type(screen.getByPlaceholderText('Password'), 'correct-horse');
+    await user.type(screen.getByPlaceholderText('Password'), 'Correct-horse1');
     await user.click(screen.getByRole('button', { name: /sign in/i }));
 
     const banner = await screen.findByRole('alert');
@@ -636,7 +676,7 @@ describe('AuthBar', () => {
     render(<AuthBar />, { wrapper: createWrapper() });
 
     await user.type(screen.getByPlaceholderText('Email'), 'off@x.com');
-    await user.type(screen.getByPlaceholderText('Password'), 'correct-horse');
+    await user.type(screen.getByPlaceholderText('Password'), 'Correct-horse1');
     await user.click(screen.getByRole('button', { name: /sign in/i }));
     expect((await screen.findByRole('alert')).textContent).toContain(
       'This account has been disabled.',
@@ -812,7 +852,7 @@ describe('AuthBar layout', () => {
     render(<AuthBar />, { wrapper: createWrapper() });
     const register = await screen.findByRole('button', { name: /^register$/i });
     await user.type(screen.getByPlaceholderText('Email'), 'new@x.com');
-    await user.type(screen.getByPlaceholderText('Password'), 'correct-horse');
+    await user.type(screen.getByPlaceholderText('Password'), 'Correct-horse1');
     const box = screen.getByRole('checkbox', { name: /i accept the/i });
     await user.click(box);
     await user.click(register);
@@ -833,7 +873,7 @@ describe('AuthBar layout', () => {
     render(<AuthBar />, { wrapper: createWrapper() });
     const register = await screen.findByRole('button', { name: /^register$/i });
     await user.type(screen.getByPlaceholderText('Email'), 'new@x.com');
-    await user.type(screen.getByPlaceholderText('Password'), 'correct-horse');
+    await user.type(screen.getByPlaceholderText('Password'), 'Correct-horse1');
     await user.click(register);
     expect(await screen.findByRole('alert')).toHaveTextContent(/accept the terms/i);
 
@@ -852,7 +892,7 @@ describe('AuthBar layout', () => {
     const register = await screen.findByRole('button', { name: /^register$/i });
 
     await user.type(screen.getByPlaceholderText('Email'), 'new@x.com');
-    await user.type(screen.getByPlaceholderText('Password'), 'correct-horse');
+    await user.type(screen.getByPlaceholderText('Password'), 'Correct-horse1');
     // Terms left unticked: the client-side guard answers at once.
     await user.click(register);
 

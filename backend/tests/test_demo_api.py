@@ -10,7 +10,9 @@ from sqlmodel import col, select
 from app.core.cookies import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME
 from app.core.country_whitelist import COUNTRY_CODES, SUPPORTED_COUNTRIES, normalize_country
 from app.core.language_whitelist import LANGUAGE_CODES, SUPPORTED_LANGUAGES, normalize_language
+from app.llm.client import LLMClient
 from app.models.db_models import PantryStaple, StockItem, User
+from app.models.plan_models import SingleDayResponse
 
 
 class TestPublicConfig:
@@ -133,6 +135,30 @@ class TestDemoSession:
             select(StockItem).where(col(StockItem.household_id) == users[0].household_id)
         )
         assert len(stock.scalars().all()) > 0
+
+    async def test_a_czech_visitor_gets_a_czech_kitchen(
+        self, unauthed_client: AsyncClient, db_session: AsyncSession
+    ) -> None:
+        # „Vyzkoušet demo" stands on the Czech ad pages. It opened an American
+        # account with "Chicken breast" in the fridge and English recipes.
+        with patch("app.core.config.settings.demo_mode", True):
+            resp = await unauthed_client.post(
+                "/api/auth/demo", headers={"Accept-Language": "cs"}
+            )
+        assert resp.status_code == 200
+        assert (resp.json()["language"], resp.json()["country"]) == ("Czech", "Czech Republic")
+
+        rows = await db_session.execute(select(StockItem.name))
+        names = {name.lower() for name in rows.scalars().all()}
+        assert {"kuřecí prsa", "rýže", "řecký jogurt"} <= names
+
+        # The recipes cook from that fridge: every ingredient is in it by name.
+        for day in (1, 2, 3):
+            plan = LLMClient._mock_response(
+                SingleDayResponse, {"meals_per_day": 4, "day_index": day, "language": "Czech"}
+            )
+            for meal in plan.meals:
+                assert {i.name for i in meal.ingredients} <= names, meal.name
 
     async def test_each_session_creates_distinct_user(
         self, unauthed_client: AsyncClient, db_session: AsyncSession

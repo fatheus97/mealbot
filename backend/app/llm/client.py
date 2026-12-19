@@ -33,6 +33,7 @@ from pydantic import BaseModel
 from app.core.config import LLMProvider, ModelEntry, settings
 from app.core.error_copy import ErrorKey
 from app.core.errors import LocalizedHTTPException
+from app.llm.demo_cs import meal_in_czech
 from app.llm.usage import LlmCallUsage, append_response_usage, record_call_usage, sum_usage
 from app.services.owner_alert import alert_owner
 
@@ -613,7 +614,7 @@ class LLMClient:
     _MOCK_MEAL_TEMPLATES: list[list[dict[str, Any]]] = [
         [  # day_index % 3 == 1
             {
-                "name": "Garlic Chicken with Spinach Rice",
+                "name": "Omelette with Greek Yogurt",
                 "meal_type": "breakfast",
                 "meal_type_label": "Breakfast",
                 "ingredients": [
@@ -734,7 +735,7 @@ class LLMClient:
                 "total_time_minutes": 45,
             },
             {
-                "name": "Cheddar Crackers",
+                "name": "Cheddar Slices",
                 "meal_type": "snack",
                 "meal_type_label": "Snack",
                 "ingredients": [
@@ -798,7 +799,7 @@ class LLMClient:
                 "total_time_minutes": 30,
             },
             {
-                "name": "Yogurt with Honey",
+                "name": "Chilled Greek Yogurt",
                 "meal_type": "snack",
                 "meal_type_label": "Snack",
                 "ingredients": [
@@ -841,6 +842,9 @@ class LLMClient:
         for slot in slots:
             meal = type_to_template.get(slot, templates[len(meals) % len(templates)])
             meals.append({**meal, "meal_type": slot})
+
+        if mock_context and mock_context.get("language") == "Czech":
+            meals = [meal_in_czech(meal) for meal in meals]
 
         return response_model.model_validate({"meals": meals})
 

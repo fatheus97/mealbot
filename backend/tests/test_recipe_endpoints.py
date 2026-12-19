@@ -134,6 +134,14 @@ class TestGenerateRecipe:
         assert "Milk" in detail
         assert "try removing" in detail.lower()
 
+        czech = await client.post(
+            "/api/recipe/generate",
+            headers={**auth_headers, "Accept-Language": "cs"},
+            json={"meal_type": "main_course", "people_count": 2, "allergens": ["milk"]},
+        )
+        assert czech.status_code == 422
+        assert "mléko" in czech.json()["detail"]
+
     @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
     async def test_generate_note_flows_into_taste_preferences(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],

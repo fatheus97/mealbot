@@ -38,7 +38,7 @@ from app.core.cookies import (
 )
 from app.core.email_normalize import normalize_email
 from app.core.errors import LocalizedHTTPException
-from app.core.i18n import locale_for_language
+from app.core.i18n import language_for_locale, locale_for_language, locale_from_accept_language
 from app.core.rate_limit import limiter, user_id_key_func
 from app.core.security import (
     DUMMY_PASSWORD_HASH,
@@ -846,7 +846,8 @@ async def demo(
     # demo deployment self-cleaning without a background scheduler.
     await cleanup_expired_demo_users(session, settings.demo_session_expire_minutes)
 
-    user = await create_ephemeral_demo_user(session)
+    language = language_for_locale(locale_from_accept_language(request.headers.get("accept-language")))
+    user = await create_ephemeral_demo_user(session, language)
     await session.flush()  # populate user.id
 
     await _issue_session_and_set_cookies(

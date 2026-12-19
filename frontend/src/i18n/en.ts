@@ -67,7 +67,7 @@ export const en = {
     "Please accept the Terms of Service and Privacy Policy to create an account.",
   "auth.error.accountCreated": "Account created — please sign in to continue.",
   "auth.error.register":
-    "Registration failed. Please try again or contact {supportEmail}.",
+    "Registration failed. If you already have an account, sign in. Otherwise please try again or contact {supportEmail}.",
   // Register's 429. "Later", not "a minute": the limits are 5 a minute and 20
   // a day per network, and the panel cannot tell which one refused.
   "auth.error.tooManyRegisterAttempts":
@@ -76,6 +76,12 @@ export const en = {
 
   // Shared by every modal in the account flow.
   "auth.emailPlaceholder": "you@example.com",
+  // Requests (api.ts), whichever screen shows them. A failed one adds its
+  // status after the sentence, as in "(504)".
+  "error.subscriptionRequired": "A subscription is required to use this feature.",
+  "error.connection": "We couldn't reach Mealbot. Check your connection and try again.",
+  "error.checkout": "Could not start checkout.",
+  "error.billingPortal": "Could not open the billing portal.",
   "auth.genericError": "Something went wrong.",
 
   // ─── Forgot password ──────────────────────────────────────────────────────
@@ -90,6 +96,7 @@ export const en = {
     "password. Check your inbox — and your spam folder, just in case. The " +
     "link expires in 30 minutes.",
   "auth.forgot.done": "Done",
+  "auth.forgot.failed": "Could not send the reset email.",
   "auth.forgot.cancel": "Cancel",
 
   // ─── Reset password (the emailed link's landing) ──────────────────────────
@@ -102,6 +109,7 @@ export const en = {
     "Your password has been updated, and you've been signed out everywhere " +
     "for security. Please sign in with your new password.",
   "auth.reset.signIn": "Sign in",
+  "auth.reset.failed": "Could not change your password.",
   "auth.reset.cancel": "Cancel",
 
   // Complete sentences, NOT fragments spliced after "Password needs ".
@@ -698,6 +706,8 @@ export const en = {
   "planner.generate": "Generate Plan",
   "planner.generating": "Generating Plan (This takes a moment)...",
   "planner.errorPrefix": "Error:",
+  "planner.generateFailed": "Plan generation failed. Please try again.",
+  "planner.regenerateFailed": "Regeneration failed. Please try again.",
   // Over a draft just made on New: back to the form, as it was left.
   "planner.newPlan": "New plan",
   "planner.badgeFinished": "Finished",
@@ -729,6 +739,7 @@ export const en = {
   "planner.shoppingList": "Shopping List",
   "planner.copy": "Copy",
   "planner.copied": "Copied ✓",
+  "planner.copyFailed": "Could not copy",
   "planner.copyLabel": "Copy shopping list",
   "planner.share": "Share",
   "planner.shareLabel": "Share shopping list",
@@ -1434,6 +1445,13 @@ export const en = {
   // checker compares against `en`, so a literal with no key is invisible to
   // it. See test/i18nAssertions.ts.
   "planner.heading": "New meal",
+
+  // ─── Planner: an edit that brought a declared allergen back ───────────────
+  "planner.editAllergenHeadline": "Heads up — your edit added {allergens}.",
+  "planner.editAllergenPlan": "This plan was meant to avoid that.",
+  "planner.editAllergenSaved": "We saved your change — it's your recipe — but wanted you to know.",
+  "planner.editAllergenInStep": "In a step: {text}",
+  "planner.editAllergenDismiss": "Dismiss allergen warning",
 
   // ─── Planner: an edit the allergen check could not run on ─────────────────
   // Shared households only (AllergenEditWarning, `unchecked`).

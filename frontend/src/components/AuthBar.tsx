@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import {
@@ -11,6 +11,7 @@ import { DialogError } from "./DialogError";
 import { TermsConsent } from "./auth/TermsConsent";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { useI18n, type TranslationKey } from "../i18n";
+import { passwordProblem } from "../utils/passwordRules";
 import { Trans } from "../i18n/Trans";
 import ui from "../theme/ui.module.css";
 import styles from "./AuthBar.module.css";
@@ -56,7 +57,16 @@ export function AuthBar() {
   const [inputEmail, setInputEmail] = useState(email);
   const [inputPassword, setInputPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showForgot, setShowForgot] = useState(false);
+  // The landing pages' own dialog has no reset form: it sends people here.
+  const [showForgot, setShowForgot] = useState(() => new URLSearchParams(window.location.search).has("forgot"));
+  useEffect(() => {
+    // Once: a reload, or the login after a later logout, must not ask again.
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("forgot")) return;
+    params.delete("forgot");
+    const rest = params.toString(); // the campaign tags, read after this
+    window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
+  }, []);
   // The KEY, not the sentence. Storing `t(...)` output would freeze the message
   // in whatever language it was raised in: switching to Czech re-renders every
   // other label here but cannot reach a string that was already translated, and
@@ -92,9 +102,10 @@ export function AuthBar() {
 
   const handleRegister = async () => {
     // Surface a client-side guard before hitting the backend so the user
-    // doesn't have to wait for a 422 to see "password too short".
-    if (inputPassword.length < 8) {
-      setAuthError({ key: "auth.error.passwordTooShort", at: "register" });
+    // doesn't have to wait for a 422, which says only that it failed.
+    const problem = passwordProblem(inputPassword);
+    if (problem) {
+      setAuthError({ key: problem, at: "register" });
       return;
     }
     // Checked here rather than by disabling Register: the same two fields also
@@ -123,7 +134,7 @@ export function AuthBar() {
         setAuthError({ key: "auth.error.tooManyRegisterAttempts", at: "register" });
       } else {
         // Neutral copy covers 403 (flag flipped), 409 (duplicate), 422
-        // (weak password that passed the client guard), 5xx, etc.
+        // (a malformed address), 5xx, etc.
         setAuthError({ key: "auth.error.register", at: "register" });
       }
     } finally {
@@ -166,6 +177,8 @@ export function AuthBar() {
         <input
           name="email"
           autoComplete="username"
+          inputMode="email"
+          autoCapitalize="none"
           value={inputEmail}
           onChange={e => { setInputEmail(e.target.value); setAuthError(null); }}
           placeholder={t("auth.email")}

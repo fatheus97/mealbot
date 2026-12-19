@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { createCheckoutSession, createPortalSession } from "../api";
+import { getI18n } from "../i18n";
 import type { BillingPlan } from "../types";
 
 /**
@@ -20,7 +21,7 @@ export function useBilling() {
       const url = await createCheckoutSession(plan);
       window.location.href = url;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not start checkout.");
+      setError(e instanceof Error ? e.message : getI18n().t("error.checkout"));
       setCheckoutPending(false);
     }
   }, []);
@@ -32,7 +33,7 @@ export function useBilling() {
       const url = await createPortalSession();
       window.location.href = url;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not open the billing portal.");
+      setError(e instanceof Error ? e.message : getI18n().t("error.billingPortal"));
       setPortalPending(false);
     }
   }, []);

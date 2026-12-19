@@ -53,12 +53,16 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Pro vytvoření účtu prosím potvrďte souhlas s Podmínkami služby a Zásadami ochrany osobních údajů.",
   "auth.error.accountCreated": "Účet byl vytvořen — pokračujte přihlášením.",
   "auth.error.register":
-    "Registrace se nezdařila. Zkuste to prosím znovu nebo napište na {supportEmail}.",
+    "Registrace se nezdařila. Pokud už účet máte, přihlaste se. Jinak to prosím zkuste znovu nebo napište na {supportEmail}.",
   "auth.error.tooManyRegisterAttempts":
     "Z vaší sítě přišlo příliš mnoho pokusů o registraci. Zkuste to prosím znovu později.",
   "auth.error.demo": "Demo není dostupné. Zkuste to prosím znovu.",
 
   "auth.emailPlaceholder": "vas@email.cz",
+  "error.subscriptionRequired": "K této funkci potřebujete předplatné.",
+  "error.connection": "Nepodařilo se spojit s Mealbotem. Zkontrolujte připojení a zkuste to znovu.",
+  "error.checkout": "Platbu se nepodařilo otevřít.",
+  "error.billingPortal": "Správu předplatného se nepodařilo otevřít.",
   "auth.genericError": "Něco se pokazilo.",
 
   "auth.forgot.title": "Obnovení hesla",
@@ -74,6 +78,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "obnovení hesla. Zkontrolujte si schránku i složku se spamem. " +
     "Odkaz platí 30 minut.",
   "auth.forgot.done": "Hotovo",
+  "auth.forgot.failed": "E-mail se nepodařilo odeslat.",
   "auth.forgot.cancel": "Zrušit",
 
   "auth.reset.title": "Zvolte si nové heslo",
@@ -85,6 +90,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Heslo bylo změněno. Z bezpečnostních důvodů jsme vás odhlásili na všech " +
     "zařízeních, přihlaste se prosím novým heslem.",
   "auth.reset.signIn": "Přihlásit se",
+  "auth.reset.failed": "Heslo se nepodařilo změnit.",
   "auth.reset.cancel": "Zrušit",
 
   // "obsahovat" takes the accusative and each noun inflects differently
@@ -625,6 +631,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.generate": "Vytvořit jídelníček",
   "planner.generating": "Vytváříme jídelníček (chvíli to potrvá)...",
   "planner.errorPrefix": "Chyba:",
+  "planner.generateFailed": "Jídelníček se nepodařilo vytvořit. Zkuste to prosím znovu.",
+  "planner.regenerateFailed": "Přegenerovat se nepodařilo. Zkuste to prosím znovu.",
   "planner.newPlan": "Nový jídelníček",
   "planner.badgeFinished": "Dokončeno",
 
@@ -662,6 +670,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.shoppingList": "Nákupní seznam",
   "planner.copy": "Kopírovat",
   "planner.copied": "Zkopírováno ✓",
+  "planner.copyFailed": "Nešlo zkopírovat",
   "planner.copyLabel": "Kopírovat nákupní seznam",
   "planner.share": "Sdílet",
   "planner.shareLabel": "Sdílet nákupní seznam",
@@ -1338,6 +1347,13 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   // ─── Planner heading ──────────────────────────────────────────────────────
   "planner.heading": "Nové jídlo",
+
+  // ─── Planner: an edit that brought a declared allergen back ───────────────
+  "planner.editAllergenHeadline": "Pozor, vaší úpravou se do jídla dostalo: {allergens}.",
+  "planner.editAllergenPlan": "Tomu se měl tento jídelníček vyhnout.",
+  "planner.editAllergenSaved": "Změnu jsme uložili, je to váš recept. Jen chceme, abyste o tom věděli.",
+  "planner.editAllergenInStep": "V postupu: {text}",
+  "planner.editAllergenDismiss": "Zavřít upozornění na alergen",
 
   // ─── Planner: an edit the allergen check could not run on ─────────────────
   "planner.editUncheckedHeadline": "Tato úprava nebyla zkontrolována na alergie.",
