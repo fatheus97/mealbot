@@ -213,6 +213,34 @@ class Settings(BaseSettings):
     # 10-day free trial before the first charge.
     trial_period_days: int = 10
 
+    # --- Billing (Apple In-App Purchase, docs/mobile-apps.md) ---
+    # OFF until every value here is set (the annual product is optional): the two
+    # Apple endpoints answer 404 (apple_service.configured()). An Apple
+    # subscription already on an account keeps its access until it runs out.
+    apple_bundle_id: str | None = None
+    # The app's numeric "Apple ID" in App Store Connect, not a person's login.
+    apple_app_id: int | None = None
+    apple_product_id_monthly: str | None = None
+    apple_product_id_annual: str | None = None
+    # The key of the App Store Server API: Users and Access, Integrations,
+    # In-App Purchase. The private key is the .p8 file, newlines written as \n.
+    apple_issuer_id: str | None = None
+    apple_key_id: str | None = None
+    apple_private_key: str | None = None
+    # What this server accepts. A sandbox purchase costs nothing, so it never
+    # gives access on a server set to Production. No other value: Apple's library
+    # checks no signature at all in its "Xcode" and "LocalTesting" environments.
+    apple_environment: Literal["Production", "Sandbox"] = "Production"
+
+    @field_validator(
+        "apple_bundle_id", "apple_app_id", "apple_product_id_monthly", "apple_product_id_annual",
+        "apple_issuer_id", "apple_key_id", "apple_private_key",
+        mode="before",
+    )
+    @classmethod
+    def _blank_apple_values(cls, v: str | int | None) -> str | int | None:
+        return normalize_optional_key(v) if isinstance(v, str) else v
+
     # --- Trial-abuse guard (one free trial per physical card) ---
     # Gate A: an account that has had a trial (user.has_used_trial) gets a Checkout
     # with NO trial, where Stripe shows the price before they pay. Gate B: a card
