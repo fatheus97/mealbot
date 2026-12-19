@@ -2,8 +2,10 @@
 
 Checkout/Portal are authenticated user actions that return a redirect URL. The
 webhook is a public, signature-verified endpoint Stripe posts to (CSRF-exempt in
-app.core.csrf) — it's the only writer of the mirrored subscription state on the
-user, so entitlement checks elsewhere stay a local read.
+app.core.csrf) — it's the writer of the mirrored subscription state on the user,
+so entitlement checks elsewhere stay a local read. The one exception is
+/checkout/confirm, which mirrors a new subscription the webhook has not yet
+brought.
 """
 
 import logging
@@ -251,12 +253,14 @@ async def confirm_checkout(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> Response:
-    """Run Gate B for the Checkout the browser has just come back from.
+    """Run Gate B for the Checkout the browser has just come back from, and
+    mirror its subscription.
 
-    The success page can load before the checkout.session.completed webhook has
-    run, and until then a card that already had a trial reads as a trial in
-    progress. Running the same idempotent check here means the profile the SPA
-    reads next is the final answer. The webhook still covers a browser that
+    The success page can load before the webhooks have run, and until then a
+    card that already had a trial reads as a trial in progress, and someone who
+    has just paid reads as not subscribed, over a button that opens a second,
+    full-price Checkout. Doing both here means the profile the SPA reads next
+    is the final answer. The webhook still covers a browser that
     never comes back. Errors are English: the SPA ignores them and re-reads the
     profile either way.
     """
@@ -278,4 +282,45 @@ async def confirm_checkout(
         await trial_guard.capture_and_enforce(session, checkout)
     except trial_guard.TrialRefusalFailed:
         raise HTTPException(status_code=502, detail="Could not reach Stripe.") from None
+    subscription_id = checkout.get("subscription")
+    if isinstance(subscription_id, str):
+        await _mirror_new_subscription(session, current_user, subscription_id)
     return Response(status_code=204)
+
+
+async def _mirror_new_subscription(
+    session: AsyncSession, current_user: User, subscription_id: str
+) -> None:
+    """Mirror a running subscription the webhook has not brought yet.
+
+    Only a new one: once the webhook has written about this subscription, or
+    another one is running, the mirror knows more than this read does.
+    """
+    try:
+        # Read after Gate B, so a trial it refused arrives here as canceled.
+        subscription = await stripe_service.retrieve_subscription(subscription_id)
+    except Exception:
+        logger.exception("checkout_confirm_subscription_failed user_id=%s", current_user.id)
+        raise HTTPException(status_code=502, detail="Could not reach Stripe.") from None
+    if subscription.get("status") not in stripe_service.ENTITLED_STATUSES:
+        return
+    # FOR UPDATE, as the webhook does, and re-read: it may have run meanwhile.
+    user = (
+        await session.execute(
+            select(User)
+            .where(col(User.id) == current_user.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+    if (
+        user.stripe_subscription_id != subscription_id
+        and user.subscription_status not in stripe_service.ENTITLED_STATUSES
+        and stripe_service.apply_subscription(user, subscription)
+    ):
+        session.add(user)
+        logger.info(
+            "billing_sync user_id=%s status=%s event=checkout_confirm",
+            user.id, user.subscription_status,
+        )
+    await session.commit()
