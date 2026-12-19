@@ -60,6 +60,26 @@ jobs:
           shot offline-en en 15
           xcrun simctl terminate "$phone" com.trymealbot.app || true
           xcrun simctl io "$phone" screenshot shots/home-screen.png
+      - name: A timer rings on the locked phone
+        run: |
+          phone=$(xcrun simctl list devices booted -j | jq -r '[.devices[][]][0].udid')
+          app=build/Build/Products/Debug-iphonesimulator/App.app
+          cp simulator/timer.html "$app/public/index.html"
+          jq 'del(.server)' "$app/capacitor.config.json" > config.json && mv config.json "$app/capacitor.config.json"
+          xcrun simctl uninstall "$phone" com.trymealbot.app
+          xcrun simctl install "$phone" "$app"
+          nc -lk 9443 > /dev/null & # what the page's picture waits for
+          open -a Simulator
+          sleep 10
+          picture() { xcrun simctl io "$phone" screenshot "shots/$1.png"; }
+          xcrun simctl launch "$phone" com.trymealbot.app -AppleLanguages "(cs)"
+          sleep 5
+          picture timer-1-launch-screen
+          osascript -e 'tell application "System Events" to tell process "Simulator" to get entire contents of window 1' || true
+          osascript -e 'tell application "System Events" to tell process "Simulator" to get name of every menu item of menu "Device" of menu bar 1' || true
+          screencapture shots/mac.png || true
+          sleep 8
+          picture timer-2-page
       - uses: actions/upload-artifact@v7
         if: always()
         with:

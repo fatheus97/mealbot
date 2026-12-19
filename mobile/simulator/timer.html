@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- Only for the simulator run (.github/workflows/ios.yml), which puts it in the app in
+     place of the site: the site needs an account and a plan to start a timer. The calls
+     are the ones timerNotifications.ts makes. The picture never answers, as a server that
+     hangs would not, so this page stays "loading" for good. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<p id="out" style="font: 20px sans-serif">The page is ready.</p>
+<img src="https://localhost:9443/hangs.png" alt="">
+<script>
+  const call = (method, options = {}) => Capacitor.nativePromise("LocalNotifications", method, options);
+  const say = (text) => { document.getElementById("out").innerHTML += `<br>${text}`; };
+  const left = async () => (await call("getPending")).notifications.map((n) => n.id).join();
+  const timer = (id, title, seconds) => ({
+    id, title, body: "Rajská polévka", sound: "timer.wav", silent: true,
+    schedule: { at: new Date(Date.now() + seconds * 1000) },
+  });
+  (async () => {
+    say(`Permission: ${(await call("checkPermissions")).display}`);
+    say(`Answer: ${(await call("requestPermissions")).display}`);
+    await call("schedule", { notifications: [
+      timer(1, "IN FRONT, MUST NOT SHOW", 3),
+      timer(2, "Časovač 10 min skončil", 30),
+      timer(3, "CANCELLED, MUST NOT SHOW", 30),
+    ] });
+    say(`Scheduled: ${await left()}`);
+    await call("cancel", { notifications: [{ id: 3 }] });
+    say(`After cancelling 3: ${await left()}`);
+  })().catch((error) => say(`Failed: ${error.message}`));
+</script>
