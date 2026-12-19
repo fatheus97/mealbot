@@ -120,11 +120,12 @@ def _loaded() -> Settings:
 
 
 def test_blank_values_in_the_env_file_read_as_unset(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("BUNDLE_ID", "APP_ID", "PRODUCT_ID_MONTHLY", "PRIVATE_KEY"):
+    for name in ("BUNDLE_ID", "APP_ID", "PRODUCT_ID_MONTHLY", "PRIVATE_KEY", "REVIEW_USER_ID"):
         monkeypatch.setenv(f"APPLE_{name}", " ")
     loaded = _loaded()
     assert loaded.apple_bundle_id is None
     assert loaded.apple_app_id is None
+    assert loaded.apple_review_user_id is None
     assert loaded.apple_private_key is None
 
 
@@ -368,7 +369,11 @@ async def test_an_old_transaction_does_not_bring_back_a_refunded_subscription(
     [
         ("api", "en", 2),
         ("api hangs", "en", 1),  # not tried again: that would hang twice as long
-        ("unknown subscription", "cs", 2),
+        ("503", "cs", 2),
+        # Asking again at once would change nothing, or make it worse.
+        ("429", "en", 1),
+        ("401", "en", 1),
+        ("unknown subscription", "cs", 1),
         ("key", "cs", 0),
     ],
 )
@@ -388,6 +393,8 @@ async def test_a_purchase_that_cannot_be_checked_now_can_be_posted_again(
             apple.api_error = requests.ConnectionError
         elif broken == "api hangs":
             apple.api_error = requests.ReadTimeout
+        elif broken.isdigit():
+            apple.api_status = int(broken)
         elif broken == "unknown subscription":
             apple.subscriptions.clear()
         else:
@@ -397,7 +404,7 @@ async def test_a_purchase_that_cannot_be_checked_now_can_be_posted_again(
     assert ("nothing is lost" if lang == "en" else "o nic nepřijdete") in resp.json()["detail"]
     assert apple.api_calls == api_calls
 
-    apple.api_error = None
+    apple.api_error = apple.api_status = None
     apple.subscription()
     assert (await _post(client, signed)).status_code == 204
     assert stripe_service.is_entitled(test_user)
@@ -429,6 +436,14 @@ async def test_a_notification_that_cannot_be_checked_is_not_acknowledged(
 ) -> None:
     data = apple.subscription(token=test_user.apple_app_account_token)
     apple.revocation_check_down = True
+    assert (await _notify(client, apple.notification(data))).status_code == 503
+
+
+async def test_a_token_that_is_none_of_ours_is_not_a_crash(
+    client: AsyncClient, test_user: User, apple: FakeApple
+) -> None:
+    unreadable = sign(apple.transaction(appAccountToken="nonsense"))
+    data = apple.subscription() | {"signedTransactionInfo": unreadable}
     assert (await _notify(client, apple.notification(data))).status_code == 503
 
 
@@ -692,7 +707,7 @@ async def test_the_account_that_bought_it_does_not_take_it_back_unasked(
     client: AsyncClient, db_session: AsyncSession, test_user: User, other: User, apple: FakeApple
 ) -> None:
     apple.subscription(token=test_user.apple_app_account_token)
-    state = await apple_service.read_purchase(apple.purchase())
+    state = await apple_service.read_purchase(apple.purchase(), "Production")
     await apple_service.apply_state(db_session, state, for_user=other.id, move=True)
     # The app posts what the Apple ID owns at every launch, without `move`.
     assert (await _post(client, apple.purchase())).status_code == 409
@@ -760,6 +775,140 @@ async def test_one_that_runs_replaces_one_whose_payment_failed(
     assert "apple_two_subscriptions" in caplog.text
 
 
+# --- App Review buys in the sandbox, on one account of ours ---
+
+
+@pytest.fixture
+def reviewer(test_user: User, apple: FakeApple, monkeypatch: pytest.MonkeyPatch) -> User:
+    monkeypatch.setattr(settings, "apple_review_user_id", test_user.id)
+    return test_user
+
+
+def _in_sandbox(apple: FakeApple, user: User, **changes: Any) -> Payload:
+    return apple.subscription(
+        token=user.apple_app_account_token, environment="Sandbox", **changes
+    )
+
+
+async def test_the_review_account_buys_in_the_sandbox(
+    client: AsyncClient, reviewer: User, apple: FakeApple
+) -> None:
+    _in_sandbox(apple, reviewer)
+    assert (await _post(client, apple.purchase())).status_code == 204
+    assert (reviewer.apple_environment, stripe_service.is_entitled(reviewer)) == ("Sandbox", True)
+    # Nobody gives it real access by mistake: real purchases are for real accounts.
+    apple.subscription("2000", token=reviewer.apple_app_account_token)
+    assert (await _post(client, apple.purchase("2000"))).status_code == 400
+
+
+async def test_what_happens_in_the_sandbox_reaches_the_review_account(
+    client: AsyncClient, reviewer: User, apple: FakeApple
+) -> None:
+    for status, kind, access in ((ACTIVE, "SUBSCRIBED", True), (EXPIRED, "EXPIRED", False)):
+        data = _in_sandbox(apple, reviewer, status=status)
+        assert (await _notify(client, apple.notification(data, kind))).status_code == 200
+        assert stripe_service.is_entitled(reviewer) is access
+    # Asked about in the sandbox, too.
+    data = _in_sandbox(apple, reviewer)
+    assert (await _notify(client, apple.notification(data, "REFUND_REVERSED"))).status_code == 200
+    assert stripe_service.is_entitled(reviewer)
+
+
+async def test_the_sandbox_counts_for_no_other_account(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_user: User,
+    other: User,
+    apple: FakeApple,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "apple_review_user_id", other.id)
+    data = _in_sandbox(apple, test_user)
+    for move in (False, True):
+        assert (await _post(client, apple.purchase(), move=move)).status_code == 400
+    assert (await _notify(client, apple.notification(data))).status_code == 200
+    # Nor what the review account has bought, which would be one purchase for all.
+    await _notify(client, apple.notification(_in_sandbox(apple, other)))
+    assert stripe_service.is_entitled(other)
+    assert (await _post(client, apple.purchase(), move=True)).status_code == 400
+    # Nor if the route let it through.
+    state = await apple_service.read_purchase(apple.purchase(), "Sandbox")
+    await apple_service.apply_state(db_session, state, for_user=test_user.id, move=True)
+    assert stripe_service.is_entitled(other)
+    assert test_user.apple_original_transaction_id is None
+
+
+@pytest.mark.parametrize("now_it_is", ["nobody", "another account"])
+async def test_sandbox_access_ends_with_the_setting(
+    client: AsyncClient,
+    reviewer: User,
+    other: User,
+    apple: FakeApple,
+    monkeypatch: pytest.MonkeyPatch,
+    now_it_is: str,
+) -> None:
+    data = _in_sandbox(apple, reviewer)
+    await _notify(client, apple.notification(data))
+    assert stripe_service.is_entitled(reviewer)
+    monkeypatch.setattr(
+        settings, "apple_review_user_id", None if now_it_is == "nobody" else other.id
+    )
+    assert not stripe_service.is_entitled(reviewer)
+    assert not apple_service.is_live(reviewer)
+    renewed = apple.notification(data)
+    assert (await _notify(client, renewed)).status_code == (400 if now_it_is == "nobody" else 200)
+    assert (await _post(client, apple.purchase())).status_code == 400
+    assert not stripe_service.is_entitled(reviewer)
+    assert other.apple_status is None
+
+
+async def test_the_next_review_account_can_use_the_same_apple_id(
+    db_session: AsyncSession,
+    client: AsyncClient,
+    reviewer: User,
+    other: User,
+    apple: FakeApple,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _notify(client, apple.notification(_in_sandbox(apple, reviewer)))
+    monkeypatch.setattr(settings, "apple_review_user_id", other.id)
+    state = await apple_service.read_purchase(apple.purchase(), "Sandbox")
+    account = await apple_service.apply_state(db_session, state, for_user=other.id)
+    assert account is other
+    assert stripe_service.is_entitled(other)
+    assert reviewer.apple_original_transaction_id is None
+
+
+async def test_a_real_purchase_never_lands_on_the_review_account(
+    client: AsyncClient, reviewer: User, apple: FakeApple
+) -> None:
+    data = apple.subscription(token=reviewer.apple_app_account_token)
+    assert (await _notify(client, apple.notification(data))).status_code == 200
+    assert reviewer.apple_status is None
+
+
+async def test_the_sandbox_never_touches_a_real_subscription_of_the_same_number(
+    client: AsyncClient, reviewer: User, other: User, apple: FakeApple
+) -> None:
+    real = apple.subscription(token=other.apple_app_account_token)
+    await _notify(client, apple.notification(real))
+    _in_sandbox(apple, reviewer)
+    assert (await _post(client, apple.purchase(), move=True)).status_code == 502
+    assert stripe_service.is_entitled(other)
+
+
+@pytest.mark.parametrize("status", [ACTIVE, RETRY])
+async def test_a_lost_sandbox_message_does_not_stop_the_next_reviewer_from_buying(
+    client: AsyncClient, reviewer: User, apple: FakeApple, status: int
+) -> None:
+    # Apple sends each of them once. With real money this would be "may still be
+    # charged", and nothing would be sold for 60 days.
+    data = _in_sandbox(apple, reviewer, status=status, expiresDate=now_ms() - 2 * DAY_MS)
+    await _notify(client, apple.notification(data))
+    assert reviewer.apple_status is not None
+    assert (await _profile(client))["apple_purchase_token"] is not None
+
+
 # --- Two requests at once, each on its own connection ---
 
 
@@ -792,6 +941,7 @@ def _at(signed_ms: int, status: Status) -> AppleState:
         status=status,
         expires_at=datetime.now(UTC) + timedelta(days=9),
         auto_renew=True,
+        environment="Production",
         signed_ms=signed_ms,
     )
 

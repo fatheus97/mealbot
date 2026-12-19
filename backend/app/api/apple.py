@@ -56,10 +56,11 @@ async def post_transaction(
     if current_user.is_demo:
         raise LocalizedHTTPException(403, "billing_demo_cannot_subscribe")
     user_id = current_user.id
+    environment = apple_service.environment_for(current_user)
     # Gives the database connection back while Apple answers.
     await session.commit()
     try:
-        state = await apple_service.read_purchase(body.signed_transaction)
+        state = await apple_service.read_purchase(body.signed_transaction, environment)
         account = await apple_service.apply_state(
             session, state, for_user=user_id, move=body.move
         )
@@ -116,8 +117,8 @@ async def apple_notifications(
         # subscription runs on. Only the customer can cancel it. It is linked once
         # they post it from an account (Restore in the app).
         logger.warning(
-            "apple_sync_no_account subscription=%s status=%s renews=%s",
-            state.original_transaction_id, state.status.name, state.auto_renew,
+            "apple_sync_no_account subscription=%s environment=%s status=%s renews=%s",
+            state.original_transaction_id, state.environment, state.status.name, state.auto_renew,
         )
         return WebhookAck(received=True)
     if not account.is_active and apple_service.will_charge(account):
