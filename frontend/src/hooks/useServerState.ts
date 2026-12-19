@@ -415,10 +415,15 @@ type OpenPlan = MealPlanResponse | null;
 const ingredientsOf = (plan: MealPlanResponse) => JSON.stringify(plan.days.map((d) => d.meals.map((m) => m.ingredients)));
 
 /** A change this app made to the plan the planner holds, put on it at once. No
- *  read that left before it may land after it and undo it. Nothing happens
- *  when the planner holds another plan. */
+ *  read that left before it may land after it and undo it: one still getting
+ *  the plan for the first time starts again. Nothing happens when the planner
+ *  holds another plan. */
 function changeOpenPlan(queryClient: QueryClient, planId: number, change: (plan: MealPlanResponse) => OpenPlan) {
   const queryKey = openPlanKey(planId);
+  if (queryClient.getQueryData(queryKey) === undefined) {
+    void queryClient.resetQueries({ queryKey });
+    return;
+  }
   void queryClient.cancelQueries({ queryKey });
   queryClient.setQueryData<OpenPlan>(queryKey, (old) => old && change(old));
 }
@@ -561,7 +566,9 @@ export function useRepeatPlan() {
   });
 }
 
-export function useMealEntries(planId: number | null) {
+/** Not `live`: what was read stays, whatever the server has now. Cook mode
+ *  needs its meal's entry until it closes; a partner's un-confirm deletes it. */
+export function useMealEntries(planId: number | null, live = true) {
   return useQuery({
     queryKey: ['mealEntries', planId],
     queryFn: async (): Promise<MealEntrySummary[]> => {
@@ -569,7 +576,7 @@ export function useMealEntries(planId: number | null) {
       if (!res.ok) throw new Error(`Meal entries fetch failed: ${res.status}`);
       return res.json();
     },
-    enabled: planId !== null,
+    enabled: planId !== null && live,
     // Who cooked what is the household's, like the plan itself.
     ...SHARED,
   });

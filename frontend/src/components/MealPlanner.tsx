@@ -206,20 +206,25 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   // Today is the running plan's day (docs/visual-remake-inventory.md): holding
   // no plan, it takes the confirmed one that covers today, newest first. It is
   // taken into this planner, not opened by App, whose remount would drop the
-  // New form. Not on a first run, where Welcome comes first.
+  // New form. Not on a first run, where Welcome comes first, and not while a
+  // new plan is being made, which would take its place mid-edit or mid-cook.
   const planList = usePlanList(userId);
   const plans = Array.isArray(planList.data) ? planList.data : [];
-  const lookForRunning = show === "plan" && currentPlan === null && (onboardingCompleted || isDemo);
+  const lookForRunning = show === "plan" && currentPlan === null && !generatePlanMutation.isPending
+    && (onboardingCompleted || isDemo);
   const runningId = lookForRunning
     ? (plans.find((p) => p.status !== "draft" && p.status !== "finished"
         && planDayIndex(p.start_date, today, p.days) !== null)?.id ?? null)
     : null;
   // The held plan follows the server (useOpenPlanData): moved in the calendar,
-  // edited or deleted here or by a partner. A plan that is gone waits for an
-  // open cook mode to close, which still needs its steps.
+  // edited or deleted here or by a partner. One that is gone, or no longer
+  // confirmed, waits while a meal is edited or cooked: it would take what was
+  // typed and the steps with it.
+  const busy = editingMeal !== null || cookingMeal !== null;
   const { data: serverPlan, isPending: serverPlanPending } = useOpenPlanData(planId ?? runningId, currentPlan);
   const [seenServerPlan, setSeenServerPlan] = useState(serverPlan);
-  if (serverPlan !== undefined && serverPlan !== seenServerPlan && (serverPlan !== null || cookingMeal === null)) {
+  const takesPlanAway = serverPlan === null || (isConfirmed && !serverPlan?.confirmed);
+  if (serverPlan !== undefined && serverPlan !== seenServerPlan && !(busy && takesPlanAway)) {
     setSeenServerPlan(serverPlan);
     setCurrentPlan(serverPlan);
     setIsConfirmed(serverPlan?.confirmed ?? false);
@@ -229,8 +234,9 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
       setEditingMeal(null);
       setFrozenMeals(new Set());
     }
-    // A draft moved in the calendar: the date picked in the form is the old one.
-    if (currentPlan !== null && serverPlan?.start_date !== currentPlan.start_date) setStartDate(null);
+    // A draft moved in the calendar: the date picked in the form is the old
+    // one. Beside a confirmed plan it is the next plan's, and stays.
+    if (currentPlan !== null && !isConfirmed && serverPlan?.start_date !== currentPlan.start_date) setStartDate(null);
   }
   const findingPlan = lookForRunning && (planList.isPending || (runningId !== null && serverPlanPending));
   // A finish or reopen made anywhere, a partner's too. Only a change counts:
@@ -246,15 +252,16 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   // A finish made anywhere finishes the plan shown here: the one screen, the
   // plan list and Start fresh all finish through the same mutation, and every
   // screen stays mounted. Counted, so a finish after a Reopen is news again;
-  // a count that drops (the cache forgets old finishes) changes nothing.
+  // a count that drops (the cache forgets old finishes) changes nothing, and
+  // neither does another plan's, taken in with the finishes it had.
   const finishes = useMutationState({
     filters: { mutationKey: FINISH_PLAN_KEY, status: "success" },
     select: (m) => (m.state.variables as { planId?: number } | undefined)?.planId,
   }).filter((id) => id != null && id === planId).length;
-  const [seenFinishes, setSeenFinishes] = useState(finishes);
-  if (finishes !== seenFinishes) {
-    setSeenFinishes(finishes);
-    if (finishes > seenFinishes) {
+  const [seenFinishes, setSeenFinishes] = useState({ planId, finishes });
+  if (seenFinishes.planId !== planId || seenFinishes.finishes !== finishes) {
+    setSeenFinishes({ planId, finishes });
+    if (seenFinishes.planId === planId && finishes > seenFinishes.finishes) {
       setIsFinished(true);
       setFinishOpen(false);
     }
@@ -270,7 +277,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
   useEffect(() => {
     onDraftShopping?.(panel ? draftLines : null);
   }, [onDraftShopping, panel, draftLines]);
-  const { data: mealEntries } = useMealEntries(isConfirmed ? planId : null);
+  const { data: mealEntries } = useMealEntries(isConfirmed ? planId : null, cookingMeal === null);
   // Opt-in (Settings): while off, the query never runs and nothing renders.
   // Read from the profile query, not an AuthContext mirror, so a Settings save
   // shows on the open plan without a reload.
@@ -1071,6 +1078,7 @@ export function MealPlanner({ initialPlan, initialSummary, onExitPlan, onShownPl
               renderMeal={renderMeal}
               dayExtra={dayExtra}
               menu={planMenu}
+              busy={busy}
             />
           ) : (
             <PlanDraft

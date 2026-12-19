@@ -290,6 +290,21 @@ describe("PlanDay when the plan's today moves", () => {
     expect(recipe("Eggs")).toBeVisible();
   });
 
+  it("stays on the last day once the plan is over", () => {
+    render(day(planFrom("2026-12-16")));
+    expect(screen.getByText(/Day 3 of 3/)).toBeInTheDocument();
+    resumeAt(new Date(2026, 11, 19, 7, 30));
+    expect(screen.getByText(/Day 3 of 3/)).toBeInTheDocument();
+    expect(recipe("Eggs")).toBeVisible();
+  });
+
+  it("goes on from the first day, shown early, once the plan's second has come", () => {
+    render(day(planFrom("2026-12-19")));
+    expect(screen.getByText(/Day 1 of 3/)).toBeInTheDocument();
+    resumeAt(new Date(2026, 11, 20, 7, 30));
+    expect(screen.getByText(/Day 2 of 3/)).toBeInTheDocument();
+  });
+
   it("stays on a day the user turned to", async () => {
     render(day(planFrom("2026-12-18")));
     await userEvent.click(screen.getByRole("button", { name: "Next day" }));

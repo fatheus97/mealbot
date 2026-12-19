@@ -29,6 +29,8 @@ interface PlanDayProps {
   /** The day's heading, which takes the focus when Confirm brings the plan
    *  here (MealPlanner). */
   titleRef?: Ref<HTMLHeadingElement>;
+  /** A meal is being edited or cooked: the day on screen stays under it. */
+  busy?: boolean;
 }
 
 /** The spot as indices into this plan, or null when it names another plan
@@ -44,7 +46,7 @@ function spotIn(plan: MealPlanResponse, spot: PlanSpot | null): { day: number; m
  * (`/app/recipe`, so Back returns to the day); a desktop shows the day's meals
  * as tabs over the open recipe.
  */
-export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, dayExtra, menu, titleRef }: PlanDayProps) {
+export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, dayExtra, menu, titleRef, busy = false }: PlanDayProps) {
   const { t, locale } = useI18n();
   const mealTypeLabel = useMealTypeLabel();
   const isMobile = useIsMobile();
@@ -53,16 +55,17 @@ export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, d
   // Opens on the spot a calendar chip names, else on the calendar's today
   // when the plan covers it, else on day 1.
   const target = spotIn(plan, spot);
-  const todayIndex = planDayIndex(plan.start_date, useTodayISO(), total) ?? 0;
-  const [day, setDay] = useState(target?.day ?? todayIndex);
+  const todayIndex = planDayIndex(plan.start_date, useTodayISO(), total);
+  const [day, setDay] = useState(target?.day ?? todayIndex ?? 0);
   const [meal, setMeal] = useState(target?.meal ?? 0);
   // The plan's today moved (the app left open over midnight, or the plan given
   // another date): a screen showing today goes along. A day the user turned to
-  // stays, and so does a recipe open on a phone.
+  // stays, and so do the last day of a plan that is over, a recipe open on a
+  // phone and a meal being edited or cooked.
   const [seenToday, setSeenToday] = useState(todayIndex);
-  if (todayIndex !== seenToday && view !== "recipe") {
+  if (todayIndex !== seenToday && view !== "recipe" && !busy) {
     setSeenToday(todayIndex);
-    if (day === seenToday) {
+    if (todayIndex !== null && day === (seenToday ?? 0)) {
       setDay(todayIndex);
       setMeal(0);
     }
