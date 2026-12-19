@@ -315,6 +315,8 @@ each one is a trap for whoever changes it next.
   during the wait: no trigger would remove the household the leaver left behind. The leaver moves to a
   new household of one with nothing but their profile and export **(default)**. Their drafts and the
   invites they minted are deleted; a plan someone who stays has un-confirmed is left to that person.
+  Their own hold on drafts they un-confirmed ends (`unconfirmed_by_user_id` goes NULL), so rejoining
+  does not show them what the creator has made of the draft since.
   Their `planhealth` rows go:
   - a row about them (`subject_user_id` is the leaver) is deleted, and they come out of the plan's
     `health_contributors`, so the plan keeps working for whoever stays (check-in Q15). Flagging it as
@@ -354,7 +356,8 @@ each one is a trap for whoever changes it next.
   later edits, and a stayer keeps a plan whose maker left. On a plan another member made, only your own
   health data shows, never what they typed. Their draft stays out unless it holds your health data, and
   then its response stays out, also when you un-confirmed it and the app shows it to you: the privacy
-  policy says so. A plan you repeat or regenerate is yours, with the preferences it carried
+  policy says so. Once its creator has left or is deleted, the draft is yours alone and is in your
+  export, still without what they typed. A plan you repeat or regenerate is yours, with the preferences it carried
   (check-in Q18). Fridge, staples, plans and meals are labelled as shared. `planhealth` only where the requester entered it or is its
   subject (Art. 15(4)), also on a plan that reads as lost, where those rows are still stored. `_EXCLUDED`
   names "other members' health entries" and "households you left", with "ask us" for what a leaver

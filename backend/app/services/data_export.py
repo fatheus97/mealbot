@@ -13,7 +13,7 @@ import logging
 from datetime import UTC, datetime
 
 from pydantic import JsonValue
-from sqlalchemy import or_
+from sqlalchemy import and_, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
@@ -49,7 +49,7 @@ from app.models.export_schemas import (
 from app.models.feedback_schemas import parse_context
 from app.models.user_schemas import UserRead
 from app.services.health_consent import merged_request_json, plan_health_rows, profile_read
-from app.services.kitchen import Kitchen, household_members
+from app.services.kitchen import Kitchen, household_members, unheld_draft
 from app.services.shopping import live_ticks, shared_shopping_list, stored_ticks
 
 logger = logging.getLogger(__name__)
@@ -122,6 +122,7 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
     # kitchen they have left, or its later edits. Another member's draft only if
     # it holds their health data, also when this person un-confirmed it and the
     # app shows it to them: the privacy policy leaves the rest to its maker.
+    # Once the maker has left or is deleted, it is this person's alone.
     # A plan's request shows its health data as the planhealth rows this person
     # entered or is the subject of (Art. 15(4)), and on a plan someone else made
     # nothing else of it (merged_request_json). The fridge and staples are the
@@ -132,20 +133,22 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
             col(PlanHealth.subject_user_id) == user_id,
         )
     )
-    plans = (
+    whole = or_(
+        col(MealPlan.confirmed_at).is_not(None),
+        col(MealPlan.created_by_user_id) == user_id,
+        and_(col(MealPlan.unconfirmed_by_user_id) == user_id, unheld_draft(user_id)),
+    )
+    plan_rows = (
         await session.execute(
-            select(MealPlan)
+            select(MealPlan, whole)
             .where(
                 col(MealPlan.household_id) == kitchen.household_id,
-                or_(
-                    col(MealPlan.confirmed_at).is_not(None),
-                    col(MealPlan.created_by_user_id) == user_id,
-                    col(MealPlan.id).in_(theirs),
-                ),
+                or_(whole, col(MealPlan.id).in_(theirs)),
             )
             .order_by(col(MealPlan.created_at))
         )
-    ).scalars().all()
+    ).all()
+    plans = [p for p, _ in plan_rows]
     health = await plan_health_rows(session, [p.id for p in plans if p.id is not None])
     meals = (
         await session.execute(
@@ -227,13 +230,9 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
                     merged_request_json(p, health.get(p.id or 0, []), shown_to=user_id)
                 ),
                 # Another member's draft is theirs to export (see above).
-                response=(
-                    _loads(p.response_json)
-                    if p.confirmed_at is not None or p.created_by_user_id == user_id
-                    else None
-                ),
+                response=_loads(p.response_json) if shown else None,
             )
-            for p in plans
+            for p, shown in plan_rows
         ],
         meals=[
             ExportedMeal(

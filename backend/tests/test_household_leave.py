@@ -282,6 +282,14 @@ class TestLeave:
         assert (await client.get(f"/api/plan/{plan_id}")).status_code == 200
         left = (await db_session.execute(select(col(MealPlan.id)))).scalars().all()
         assert left == [plan_id]
+        # Their hold on it ends too: back in this kitchen, they would see what
+        # its creator has made of the draft alone.
+        await db_session.refresh(plan)
+        assert plan.unconfirmed_by_user_id is None
+        test_user.household_id = partner.household_id
+        await db_session.flush()
+        _act_as(test_user)
+        assert (await client.get(f"/api/plan/{plan_id}")).status_code == 404
 
     async def test_only_their_invites_go(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User
@@ -782,6 +790,32 @@ class TestExport:
         assert isinstance(plans, list) and [p["id"] for p in plans] == [plan_id]
         assert plans[0]["response"] is not None
         assert "unconfirmed_by_user_id" not in plans[0]
+
+    @pytest.mark.parametrize("gone", ["left", "deleted"])
+    async def test_a_plan_you_unconfirmed_is_yours_to_export_once_its_maker_is_gone(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User, gone: str
+    ) -> None:
+        # Nobody else holds it, so it is in no other export.
+        partner = await _member(db_session, test_user.household_id, "partner")
+        await _member(db_session, test_user.household_id, "third")
+        plan = _plan(partner)
+        plan.request_json = json.dumps({"taste_preferences": ["diabetic, low sugar"]})
+        plan_id = (await _add_plan(db_session, plan)).id
+        assert (await client.post(f"/api/plan/{plan_id}/unconfirm")).status_code == 200
+        if gone == "left":
+            _act_as(partner)
+            assert (await client.post(URL)).status_code == 204
+            _act_as(test_user)
+        else:
+            await db_session.execute(delete(User).where(col(User.id) == partner.id))
+            db_session.expire(plan)
+
+        plans = (await self._export(client))["plans"]
+
+        assert isinstance(plans, list) and [p["id"] for p in plans] == [plan_id]
+        assert plans[0]["response"] is not None
+        # What its maker typed stays out, as on any plan somebody else made.
+        assert "taste_preferences" not in plans[0]["request"]
 
     async def test_a_partners_plan_shows_without_what_they_typed(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User
