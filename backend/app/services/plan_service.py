@@ -633,7 +633,7 @@ async def rehold_edited_meal(
     session: AsyncSession,
     household_id: HouseholdId,
     entry: MealEntry,
-    before: PlannedMeal,
+    before: PlannedMeal | None,
     after: PlannedMeal,
 ) -> None:
     """Move food between the fridge and an uncooked meal of a confirmed plan
@@ -641,7 +641,8 @@ async def rehold_edited_meal(
     (consumed_snapshot_json) follows ``after``: cooking it then uses up only
     that, and a finish or unconfirm gives back only that. Staged; the caller
     holds lock_kitchen and commits. Uncook passes the recipe as both, which
-    only gives back.
+    only gives back. Cook passes None as ``before``: nothing of the recipe was
+    asked for yet, so whatever the meal lacks is taken too.
 
     Per ingredient: food held beyond ``after`` goes back with its own date
     (which first: _keep_first). Food the edit ADDED is taken as confirm takes
@@ -665,7 +666,7 @@ async def rehold_edited_meal(
     held_by_key: dict[str, list[ConsumedBatch]] = {}
     for b in held:
         held_by_key.setdefault(stock_key(b.name), []).append(b)
-    old, new = _fridge_grams(before), _fridge_grams(after)
+    old, new = _fridge_grams(before) if before else {}, _fridge_grams(after)
 
     kept: list[ConsumedBatch] = []
     back: list[ConsumedBatch] = []

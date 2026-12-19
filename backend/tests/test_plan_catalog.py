@@ -692,7 +692,7 @@ class TestCookMeal:
     async def test_cook_does_not_change_fridge(
         self, client: AsyncClient, auth_headers: dict[str, str]
     ) -> None:
-        """Cook/uncook are cosmetic -- fridge should not change."""
+        """Confirm took all the meal needs, so cook and uncook move nothing."""
         await _seed_fridge(client, auth_headers, [
             StockItemDTO(name="chicken breast", quantity_grams=1000, need_to_use=False),
         ])

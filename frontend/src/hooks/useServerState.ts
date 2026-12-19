@@ -697,8 +697,10 @@ export function useCookMeal() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['mealEntries', variables.planId] });
-      // A cooked meal's lines leave the shared list.
+      // A cooked meal's lines leave the shared list, and food bought for it
+      // since the confirm leaves the fridge.
       refreshShopping(queryClient);
+      queryClient.invalidateQueries({ queryKey: ['fridge'] });
     },
   });
 }
