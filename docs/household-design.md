@@ -357,7 +357,7 @@ each one is a trap for whoever changes it next.
   health data shows, never what they typed. Their draft stays out unless it holds your health data, and
   then its response stays out, also when you un-confirmed it and the app shows it to you: the privacy
   policy says so. Once its creator has left or is deleted, the draft is yours alone and is in your
-  export, still without what they typed. A plan you repeat or regenerate is yours, with the preferences it carried
+  export, still without what they typed. A plan you repeat is yours, with the preferences it carried
   (check-in Q18). Fridge, staples, plans and meals are labelled as shared. `planhealth` only where the requester entered it or is its
   subject (Art. 15(4)), also on a plan that reads as lost, where those rows are still stored. `_EXCLUDED`
   names "other members' health entries" and "households you left", with "ask us" for what a leaver

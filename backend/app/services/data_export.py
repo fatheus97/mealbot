@@ -75,8 +75,8 @@ _EXCLUDED = [
     "card cannot start a second trial. It cannot be turned back into the card.",
     "Other household members' diets, allergies and ingredients to avoid on "
     "plans you share, what they typed into plans they made, and their drafts: "
-    "they are theirs to export. A plan you repeat or regenerate is yours, with "
-    "the preferences it carried.",
+    "they are theirs to export. A plan you repeat is yours, with the preferences "
+    "it carried.",
     "Open household invites: the address invited and a hash of the code. Every "
     "member can see them in Settings, and they are deleted once they expire.",
     "The plans, meals, fridge and staples of a household you have left: they stay "
