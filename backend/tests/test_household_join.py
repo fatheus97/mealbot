@@ -168,7 +168,7 @@ class TestCodesThatDoNotWork:
     async def _refused(self, client: AsyncClient, code: str, before: int | None, me: User) -> None:
         resp = await client.post(URL, json={"code": code})
         assert resp.status_code == 404
-        assert resp.json()["detail"] == "This invite no longer exists."
+        assert resp.json()["detail"].startswith("This code doesn't work. It may have expired")
         assert me.household_id == before
 
     async def test_an_unknown_code(self, client: AsyncClient, test_user: User) -> None:

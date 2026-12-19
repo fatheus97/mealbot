@@ -137,6 +137,41 @@ describe("HouseholdSettings", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("already in your household");
   });
 
+  // The section is longer than a phone's screen: at its end, an answer to a
+  // button at its start went unseen.
+  it.each([
+    ["createHouseholdInvite", "Create invite code", "Their email address", false],
+    ["revokeHouseholdInvite", "Revoke", null, false],
+    ["joinHousehold", "Join", "Invite code", false],
+    ["leaveHousehold", "Leave", null, true],
+  ] as const)("answers a refused %s under its own button", async (call, name, field, shares) => {
+    const invites = [{ id: 5, email: "a@example.com", expires_at: "2026-11-10T10:00:00Z" }];
+    setUp(authState(), household({ members: shares ? SHARED.members : household().members, invites }));
+    vi.spyOn(api, call).mockRejectedValue(new Error("Refused."));
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    renderWithProviders(<HouseholdSettings />);
+    const user = userEvent.setup();
+    if (shares) await user.click(await screen.findByRole("button", { name: "Leave household" }));
+    if (field) await user.type(await screen.findByLabelText(field), "a@example.com");
+    await user.click(await screen.findByRole("button", { name }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Refused.");
+    const above = [...alert.previousElementSibling!.querySelectorAll("button")].map((b) => b.textContent);
+    expect(above.filter((b) => b !== "Cancel")).toEqual([name]);
+    expect(scrolled.mock.contexts).toContain(alert);
+  });
+
+  it("keeps the answer when the invite it could not revoke was the last one, now used", async () => {
+    const invites = [{ id: 5, email: "partner@example.com", expires_at: "2026-11-10T10:00:00Z" }];
+    setUp(authState(), household({ invites })).mockResolvedValueOnce(household({ invites })).mockResolvedValue(SHARED);
+    vi.spyOn(api, "revokeHouseholdInvite").mockRejectedValue(new Error("This invite no longer exists."));
+    renderWithProviders(<HouseholdSettings />);
+    await userEvent.click(await screen.findByRole("button", { name: "Revoke" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Revoke" })).toBeNull());
+    expect(screen.getByRole("alert")).toHaveTextContent("This invite no longer exists.");
+  });
+
   it("revokes an open invite", async () => {
     setUp(
       authState(),

@@ -66,6 +66,7 @@ interface MealCardProps {
   savePending: boolean;
   saveError: string | null;
   cookFailed: boolean;
+  uncookFailed: boolean;
 
   onToggleFreeze: () => void;
   onCookToggle: () => void;
@@ -100,6 +101,7 @@ export function MealCard({
   savePending,
   saveError,
   cookFailed,
+  uncookFailed,
   onToggleFreeze,
   onCookToggle,
   onStartEdit,
@@ -310,6 +312,9 @@ export function MealCard({
             <button type="button" onClick={onStartEdit} title={t("meal.editTitle")} className={ui.secondary}>
               {t("meal.edit")}
             </button>
+          )}
+          {showCookToggle && (isCooked ? uncookFailed : cookFailed) && (
+            <p role="alert" className={styles.error}>{t(isCooked ? "meal.uncookFailed" : "meal.cookFailed")}</p>
           )}
         </div>
       )}

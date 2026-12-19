@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useIsMutating, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../contexts/AuthContext.tsx";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { cachedShelf, shelfSaveKey, ShelfChangedError, useFridge, useRecordWaste, useUpdateFridge, useUserProfile } from "../hooks/useServerState";
+import { cachedShelf, shelfSaveKey, ShelfChangedError, useFridge, useMergeFridge, useRecordWaste, useUpdateFridge, useUserProfile } from "../hooks/useServerState";
 import type { FridgeUnit, StockItem, WasteEntry, RemovalWasteReason } from "../types";
 import { ReceiptScanner } from "./ReceiptScanner";
 import { FridgeItemEditor, type FridgeItemValues } from "./FridgeItemEditor";
@@ -67,6 +67,7 @@ export function Fridge({
   const { data: serverFridge, dataUpdatedAt, isLoading, error: fetchError } = useFridge(userId);
   const savesPending = useIsMutating({ mutationKey: shelfSaveKey("fridge") });
   const updateFridgeMutation = useUpdateFridge();
+  const mergeMutation = useMergeFridge();
   // Shares the ['userProfile', userId] query cache with Settings, so this
   // costs no extra request beyond the app's existing profile fetch.
   const { data: profile } = useUserProfile(userId);
@@ -281,15 +282,15 @@ export function Fridge({
     return ordered;
   }, [groupedItems, groupOrder]);
 
-  /** Persist the given fridge items to the backend. */
-  const persistFridge = (items: EditableStockItem[], onSaved?: () => void) => {
+  /** Persist the given fridge items to the backend. `added` is the row an Add
+   *  put among them: it goes in also when the list has changed meanwhile. */
+  const persistFridge = (items: EditableStockItem[], onSaved?: () => void, added?: EditableStockItem) => {
     if (!userId) return;
     setRefusal(null);
-    const cleaned: StockItem[] = items
-      .filter((item) => item.name.trim() !== "")
-      // Strip the client-only _editId before sending to the backend.
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      .map(({ _editId, ...rest }) => rest);
+    // Strip the client-only _editId before sending to the backend.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const clean = ({ _editId, ...rest }: EditableStockItem): StockItem => rest;
+    const cleaned = items.filter((item) => item.name.trim() !== "").map(clean);
     // mutateAsync, not mutate's callbacks: those fire only for the observer's
     // latest mutate, so an earlier queued save would succeed or fail unheard.
     updateFridgeMutation.mutateAsync({ userId, items: cleaned, token: seededToken.current }).then(
@@ -299,6 +300,15 @@ export function Fridge({
           // Forget the seed, so whatever comes back replaces the refused edit,
           // even an empty list, which keeps its reference across a reload.
           seededFrom.current = [];
+          if (added) {
+            // It takes nothing from what was saved meanwhile, so it goes in too.
+            mergeMutation.mutateAsync({
+              items: [clean(added)],
+              generationIds: [],
+              copy: { rateLimited: err.message, fallback: err.message, connectionLost: t("receipt.mergeConnectionLost") },
+            }).catch((e: unknown) => setRefusal({ message: e instanceof Error ? e.message : err.message }));
+            return;
+          }
           setRefusal({ message: err.message });
           return;
         }
@@ -420,20 +430,19 @@ export function Fridge({
 
   const handleModalOk = (values: FridgeItemValues) => {
     let updated: EditableStockItem[];
+    let added: EditableStockItem | undefined;
     if (modalState?.mode === "add") {
-      updated = [
-        ...fridge,
-        {
-          name: values.name,
-          quantity_grams: values.quantity_grams,
-          need_to_use: values.need_to_use,
-          expiration_date: values.expiration_date,
-          date_kind: values.date_kind,
-          unit: values.unit,
-          piece_grams: values.piece_grams,
-          _editId: assignId(),
-        },
-      ];
+      added = {
+        name: values.name,
+        quantity_grams: values.quantity_grams,
+        need_to_use: values.need_to_use,
+        expiration_date: values.expiration_date,
+        date_kind: values.date_kind,
+        unit: values.unit,
+        piece_grams: values.piece_grams,
+        _editId: assignId(),
+      };
+      updated = [...fridge, added];
     } else if (modalState?.mode === "edit" && modalState.editIndex !== null) {
       updated = [...fridge];
       updated[modalState.editIndex] = {
@@ -452,7 +461,7 @@ export function Fridge({
     }
     setFridge(updated);
     refreshGroupOrder(updated, sortKey, sortDir);
-    persistFridge(updated);
+    persistFridge(updated, undefined, added);
     closeEditor();
   };
 

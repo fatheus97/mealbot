@@ -206,18 +206,22 @@ can still overwrite the partner's edit.
   with a plan and on a meal edit's. Regenerate and Confirm act on the whole plan and send the one on
   screen: another one is 409 `plan_changed_meanwhile`, before the model is asked or food is taken.
   A meal edit sends the meal it was made from (`seen`) and is 409 `plan_meal_changed_meanwhile` only
-  if that meal changed, so two people can edit two meals at once. The date is not part of it.
+  if that meal changed, so two people can edit two meals at once. The date is not part of it: the
+  last choice wins. Confirm sends a date only if one was picked on that screen (or the plan has
+  none), so a draft moved in the calendar elsewhere keeps the date it was moved to.
 - The shelf token is household-scoped, `<household_id>:<version>`, sent as `X-Fridge-Version` /
   `X-Staples-Version` on GET **and** on PUT and merge responses. A PUT with a token for another
   household, or a stale one, gets 409 `fridge_changed` / `staples_changed` and writes nothing. A PUT
-  without a token is accepted, so an old bundle keeps working.
+  without a token is accepted, so an old bundle keeps working. An item added by hand is no conflict:
+  when its PUT is refused, the client sends that one item to `/fridge/merge`.
 - The client stores the token beside the cached list. Every PUT names the token of the list it was
   made from and goes out only after the previous PUT returned. A PUT made from the same list as its
   own caller's previous PUT carries that one's edits, so it sends the token that one got back: two
   quick edits on one phone never 409 each other. A PUT from another component does not carry them,
   so it keeps its old token and the server refuses it rather than letting it overwrite.
 - Shared queries (fridge, staples, plan list, calendar, cookbook) get `refetchOnWindowFocus: true`
-  and `staleTime: 30s`.
+  and `staleTime: 30s`. The shopping list also reads itself again every 15 s while it is on screen:
+  two people tick it off in one shop, each with it open all along.
 - Benign writers stay unlocked: reschedule, cookbook remove, star, record waste.
 
 ### Diets, allergies and consent

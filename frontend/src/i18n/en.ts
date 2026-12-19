@@ -386,7 +386,7 @@ export const en = {
     "{email} hasn't confirmed consent to use their diets and allergies. Untick them to cook without them, or ask them to confirm it in Settings.",
   "household.title": "Household",
   "household.hint":
-    "Everyone in a household shares one fridge, pantry staples, plans and cookbook, and sees each other's saved diets and allergies. Each of you keeps your own account and subscription.",
+    "Everyone in a household shares one fridge, pantry staples, plans and cookbook, and sees each other's saved diets and allergies. Plans made before someone joined don't take theirs into account. Each of you keeps your own account and subscription.",
   "household.members": "Members",
   "household.you": "{email} (you)",
   "household.inviteEmail": "Their email address",
@@ -396,7 +396,7 @@ export const en = {
   "household.codeFor": "Invite code for {email}",
   "household.codeLabel": "Invite code",
   "household.codeNote":
-    "Send it to them yourself. It works once, only for that address, until {date}. You won't see it again.",
+    "Send it to them yourself. They enter it in Settings, under Household, and need a subscription or free trial of their own. It works once, only for that address, until {date}. You won't see it again.",
   "household.copy": "Copy",
   "household.copied": "Copied",
   "household.openInvites": "Open invites",
@@ -404,13 +404,13 @@ export const en = {
   "household.revoke": "Revoke",
   "household.joinTitle": "Join a household",
   "household.joinHint":
-    "Paste the code someone in that household gave you. Your plans, fridge and staples come with you.",
+    "Paste the code someone in that household gave you. You need a subscription or free trial of your own. Your plans, cookbook, fridge and staples come with you, and stay there if you leave later.",
   "household.joinCode": "Invite code",
   "household.joinButton": "Join",
   "household.joining": "Joining…",
   "household.leave": "Leave household",
   "household.leaveConfirm":
-    "You'll get a household of your own with an empty fridge. The plans, fridge and staples stay here, and your diets and allergies are taken off the plans you leave behind. You keep your saved profile.",
+    "You'll get a household of your own with an empty fridge. The plans, cookbook, fridge and staples stay here, and your diets and allergies are taken off the plans you leave behind. You keep your saved profile.",
   "household.leaveButton": "Leave",
   "household.leaving": "Leaving…",
   "household.cancel": "Cancel",
@@ -426,7 +426,7 @@ export const en = {
   "household.profileSavedOn": "Last saved {date}.",
   "household.profileRemove": "Remove saved diets and allergies",
   "household.profileRemoveConfirm":
-    "Your saved diets and allergies are deleted. Plans already made keep what they were made with; to take it off them too, withdraw your consent below.",
+    "Your saved diets and allergies are deleted. Plans already made keep what they were made with; to take it off them too, withdraw your consent in Settings, under Health data.",
   "household.profileRemoveButton": "Remove",
   "household.profileRemoving": "Removing…",
   "household.profileFailed": "Couldn't save your diets and allergies. Please try again.",
@@ -779,6 +779,8 @@ export const en = {
   "shopping.toFridgeHintLabel": "About these amounts",
   "shopping.toFridgeHint":
     "The amounts start as the shopping list has them. Change each to what you bought, say 500 g when the list asked for 100 g and the pack was bigger.",
+  "shopping.toFridgeGone":
+    "These are no longer ticked on the list: {names}. If someone in your household has put them in the fridge meanwhile, remove them here. Otherwise tap Add to Fridge again.",
   "shopping.toFridgeAdded": "Added to the fridge.",
   "planner.shoppingListHintLabel": "About the shopping list",
 
@@ -804,6 +806,7 @@ export const en = {
   "meal.markCooked": "Mark as cooked",
   "meal.markNotCooked": "Mark as not cooked",
   "meal.cookFailed": "Couldn't mark as cooked — check your connection and try again.",
+  "meal.uncookFailed": "Couldn't mark as not cooked. Check your connection and try again.",
   "meal.edit": "Edit",
   "meal.editTitle": "Edit this recipe",
   // Plan view only. In Cook Now the edited recipe IS what gets debited.

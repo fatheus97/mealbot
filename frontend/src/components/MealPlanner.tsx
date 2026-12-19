@@ -289,11 +289,12 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     const movedDraft = currentPlan !== null && !isConfirmed && serverPlan?.start_date !== currentPlan.start_date;
     if (unconfirmed || movedDraft) setStartDate(null);
   }
-  // The list heard first of a finish or a reopen made elsewhere (it is read
-  // again on every screen that shows it): read the plan itself again.
+  // The list heard first of a finish, a reopen or a move made elsewhere (it is
+  // read again on every screen that shows it, and after a Confirm, which keeps
+  // a date moved elsewhere): read the plan itself again.
   const listed = plans.find((p) => p.id === planId);
-  const listKnowsMore = listed !== undefined && (listed.finished_at != null) !== isFinished
-    && planList.dataUpdatedAt > heldReadAt;
+  const listKnowsMore = listed !== undefined && planList.dataUpdatedAt > heldReadAt
+    && ((listed.finished_at != null) !== isFinished || listed.start_date !== (currentPlan?.start_date ?? null));
   useEffect(() => {
     if (listKnowsMore) void readHeldAgain();
   }, [listKnowsMore, readHeldAgain]);
@@ -459,6 +460,9 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     generatePlanMutation.mutate({ userId, days, startDate, request }, {
       onSuccess: (data) => {
         setCurrentPlan(data);
+        // The draft has that date now, so it is no change to the draft. A
+        // cleared one stays cleared: a draft without a date would show today's.
+        setStartDate((picked) => (picked === "" ? "" : null));
         setShowResult(true);
       },
     });
@@ -502,7 +506,11 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
 
   const handleConfirm = () => {
     if (!currentPlan?.plan_id) return;
-    confirmMutation.mutate({ planId: currentPlan.plan_id, startDate, contentVersion: currentPlan.content_version }, {
+    // The last choice wins: a date picked here is sent. One nobody touched here
+    // may be behind a move in the calendar, by a partner or on another device,
+    // so the plan keeps the server's. A plan without one takes the one shown.
+    const chosenDate = pickedStartDate ?? (currentPlan.start_date ? null : startDate);
+    confirmMutation.mutate({ planId: currentPlan.plan_id, startDate: chosenDate, contentVersion: currentPlan.content_version }, {
       onError: keepAfterConflict,
       onSuccess: () => {
         // A confirmed plan is Today's: Confirm on New goes on to Today with it
@@ -639,6 +647,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     const isCooked = entry?.cooked_at != null;
     const isEditing = editingMeal === `${idx}-${mealIdx}`;
     const isCooking = cookingMeal === `${idx}-${mealIdx}`;
+    const failed = (tap: typeof cookMutation) => tap.isError && tap.variables.mealEntryId === entry?.id;
     return (
       <MealCard
         key={mealIdx}
@@ -679,7 +688,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
             ? (updateMealMutation.error?.message ?? t("planner.saveFailed"))
             : null
         }
-        cookFailed={cookMutation.isError}
+        cookFailed={failed(cookMutation)}
+        uncookFailed={failed(uncookMutation)}
         onToggleFreeze={() => toggleFreeze(idx, mealIdx)}
         onCookToggle={() => handleCookToggle(idx, mealIdx)}
         onStartEdit={() => {

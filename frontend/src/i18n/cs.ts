@@ -338,7 +338,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "U {email} chybí potvrzený souhlas s použitím diet a alergií. Zrušte zaškrtnutí, chcete-li vařit bez nich, nebo požádejte o potvrzení v Nastavení.",
   "household.title": "Domácnost",
   "household.hint":
-    "Všichni v domácnosti sdílejí jednu lednici, zásoby spíže, plány a kuchařku a vidí navzájem své uložené diety a alergie. Každý má dál svůj vlastní účet a předplatné.",
+    "Všichni v domácnosti sdílejí jednu lednici, zásoby spíže, plány a kuchařku a vidí navzájem své uložené diety a alergie. Plány vytvořené dřív, než se někdo připojil, s jeho dietami a alergiemi nepočítají. Každý má dál svůj vlastní účet a předplatné.",
   "household.members": "Členové",
   "household.you": "{email} (vy)",
   "household.inviteEmail": "E-mail toho, koho zvete",
@@ -348,7 +348,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "household.codeFor": "Kód pozvánky pro {email}",
   "household.codeLabel": "Kód pozvánky",
   "household.codeNote":
-    "Pošlete ho sami. Platí jednou, jen pro tuto adresu, do {date}. Znovu ho už neuvidíte.",
+    "Pošlete ho sami. Zadává se v Nastavení v části Domácnost a kdo se připojuje, potřebuje vlastní předplatné nebo zkušební období. Platí jednou, jen pro tuto adresu, do {date}. Znovu ho už neuvidíte.",
   "household.copy": "Kopírovat",
   "household.copied": "Zkopírováno",
   "household.openInvites": "Otevřené pozvánky",
@@ -356,13 +356,13 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "household.revoke": "Zrušit",
   "household.joinTitle": "Připojit se k domácnosti",
   "household.joinHint":
-    "Vložte kód, který vám dal někdo z té domácnosti. Vaše plány, lednice a zásoby spíže půjdou s vámi.",
+    "Vložte kód, který vám dal někdo z té domácnosti. Potřebujete vlastní předplatné nebo zkušební období. Vaše plány, kuchařka, lednice a zásoby spíže půjdou s vámi a zůstanou tam, i když později odejdete.",
   "household.joinCode": "Kód pozvánky",
   "household.joinButton": "Připojit se",
   "household.joining": "Připojuji…",
   "household.leave": "Odejít z domácnosti",
   "household.leaveConfirm":
-    "Dostanete vlastní domácnost s prázdnou lednicí. Plány, lednice a zásoby spíže zůstanou tady a vaše diety a alergie se z plánů, které tu necháte, odeberou. Uložený profil vám zůstane.",
+    "Dostanete vlastní domácnost s prázdnou lednicí. Plány, kuchařka, lednice a zásoby spíže zůstanou tady a vaše diety a alergie se z plánů, které tu necháte, odeberou. Uložený profil vám zůstane.",
   "household.leaveButton": "Odejít",
   "household.leaving": "Odcházím…",
   "household.cancel": "Zrušit",
@@ -378,7 +378,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "household.profileSavedOn": "Naposledy uloženo {date}.",
   "household.profileRemove": "Smazat uložené diety a alergie",
   "household.profileRemoveConfirm":
-    "Vaše uložené diety a alergie se smažou. Plány, které už vznikly, si ponechají to, s čím byly vytvořené; chcete-li to odebrat i z nich, odvolejte níže svůj souhlas.",
+    "Vaše uložené diety a alergie se smažou. Plány, které už vznikly, si ponechají to, s čím byly vytvořené; chcete-li to odebrat i z nich, odvolejte svůj souhlas v Nastavení v části Zdravotní údaje.",
   "household.profileRemoveButton": "Smazat",
   "household.profileRemoving": "Mažu…",
   "household.profileFailed": "Diety a alergie se nepodařilo uložit. Zkuste to prosím znovu.",
@@ -707,6 +707,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "shopping.toFridgeHintLabel": "O těchto množstvích",
   "shopping.toFridgeHint":
     "Množství se přebírají z nákupního seznamu. Upravte je podle toho, co jste koupili, třeba na 500 g, když seznam chtěl 100 g a balení bylo větší.",
+  "shopping.toFridgeGone":
+    "Tyto položky už na seznamu nejsou odškrtnuté: {names}. Pokud je do lednice mezitím přidal někdo z domácnosti, odeberte je tady. Jinak klepněte na Přidat do lednice ještě jednou.",
   "shopping.toFridgeAdded": "Přidáno do lednice.",
   "planner.shoppingListHintLabel": "O nákupním seznamu",
 
@@ -729,6 +731,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "meal.markCooked": "Označit jako uvařené",
   "meal.markNotCooked": "Označit jako neuvařené",
   "meal.cookFailed": "Nepodařilo se označit jako uvařené — zkontrolujte připojení a zkuste to znovu.",
+  "meal.uncookFailed": "Nepodařilo se označit jako neuvařené. Zkontrolujte připojení a zkuste to znovu.",
   "meal.edit": "Upravit",
   "meal.editTitle": "Upravit tento recept",
   "meal.editIngredientsHintLabel": "O úpravách surovin",
