@@ -12,18 +12,22 @@ Apple signed. Apple's own library checks the signature, the certificate chain up
 to Apple's root, the bundle id and the environment.
 
 The library is synchronous and does network I/O (revocation checks, the API), so
-it runs in ``asyncio.to_thread``, like the Stripe SDK.
+it runs in threads of its own, see ``_in_thread``.
 """
 
 import asyncio
+import contextvars
 import logging
 import ssl
+import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from typing import Final, Literal, NamedTuple
-from uuid import UUID
+from uuid import UUID, uuid4
 
+import requests  # what the library calls Apple with
 from appstoreserverlibrary.api_client import APIException, AppStoreServerAPIClient
 from appstoreserverlibrary.models.AutoRenewStatus import AutoRenewStatus
 from appstoreserverlibrary.models.Environment import Environment
@@ -164,27 +168,40 @@ def will_charge(user: User) -> bool:
 # --- Reading what Apple signed ---
 
 
-@lru_cache(maxsize=1)
-def _verifier(root: bytes, bundle_id: str, app_id: int, environment: str) -> SignedDataVerifier:
-    # One object for the process: it remembers checked certificates for 15
-    # minutes. Online checks ask Apple whether a certificate was revoked.
+@lru_cache(maxsize=2)
+def _verifier(
+    root: bytes, bundle_id: str, app_id: int, environment: str, *, online: bool
+) -> SignedDataVerifier:
+    # One object of each kind for the process: the online one asks Apple whether
+    # a certificate was revoked, and remembers the answer for 15 minutes.
     return SignedDataVerifier(
         [root],
-        enable_online_checks=True,
+        enable_online_checks=online,
         environment=Environment(environment),
         bundle_id=bundle_id,
         app_apple_id=app_id,
     )
 
 
-def _verified[T](decode: Callable[[SignedDataVerifier, str], T], signed: str) -> T:
+def _verified[T](
+    decode: Callable[[SignedDataVerifier, str], T], signed: str, *, online: bool = False
+) -> T:
+    """What Apple signed, or an exception.
+
+    Offline, the certificates are checked as of the day of the signature, so a
+    purchase outlives the certificate that signed it. ``online`` checks them as of
+    now as well, and asks Apple whether they were revoked. That comes second: the
+    library asks and remembers before it looks at the signature, so a stranger
+    could make it call Apple, and fill its memory, with any junk.
+    """
     if settings.apple_bundle_id is None or settings.apple_app_id is None:
         raise AppleUnavailable("Apple is not configured")
-    verifier = _verifier(
+    ours = (
         APPLE_ROOT_CA, settings.apple_bundle_id, settings.apple_app_id, settings.apple_environment
     )
     try:
-        return decode(verifier, signed)
+        payload = decode(_verifier(*ours, online=False), signed)
+        return decode(_verifier(*ours, online=True), signed) if online else payload
     except VerificationException as exc:
         if exc.status == VerificationStatus.RETRYABLE_VERIFICATION_FAILURE:
             raise AppleUnavailable("could not check Apple's certificates") from exc
@@ -203,7 +220,7 @@ def _state(
     status: Status | None,
     signed_transaction: str | None,
     signed_renewal: str | None,
-    signed_ms: int | None = None,
+    signed_ms: int | None,
 ) -> AppleState:
     """The state out of the three values the API and a notification both carry."""
     if status is None or signed_transaction is None:
@@ -219,7 +236,6 @@ def _state(
     expires_ms = transaction.expiresDate
     if status is Status.BILLING_GRACE_PERIOD and renewal is not None:
         expires_ms = renewal.gracePeriodExpiresDate or expires_ms
-    signed_ms = signed_ms or transaction.signedDate
     if transaction.originalTransactionId is None or expires_ms is None or signed_ms is None:
         raise AppleUnavailable("Apple's answer has no id or dates")
     if plan_of(transaction.productId) is None or transaction.productId is None:
@@ -238,7 +254,8 @@ def _state(
 
 
 def _ask_apple(original_transaction_id: str) -> StatusResponse:
-    """Get All Subscription Statuses. The library gives each try 30 seconds."""
+    """Get All Subscription Statuses. The library gives each try 30 seconds, so one
+    that ran out of them is not repeated."""
     for last_try in (False, True):
         try:
             return AppStoreServerAPIClient(
@@ -249,7 +266,7 @@ def _ask_apple(original_transaction_id: str) -> StatusResponse:
                 Environment(settings.apple_environment),
             ).get_all_subscription_statuses(original_transaction_id)
         except (OSError, APIException) as exc:  # requests' errors are OSErrors
-            if last_try:
+            if last_try or isinstance(exc, requests.Timeout):
                 code = getattr(exc, "raw_api_error", None)
                 raise AppleUnavailable(f"App Store Server API failed, code {code}") from exc
         except Exception as exc:
@@ -258,10 +275,17 @@ def _ask_apple(original_transaction_id: str) -> StatusResponse:
 
 
 def _current_state(original_transaction_id: str) -> AppleState:
+    # The answer is as of now. The transaction in it may have been signed long ago,
+    # before a notification that is already here.
+    # ponytail: our clock against Apple's. If ours runs ahead, a notification signed
+    # within that difference is ignored, and the next one puts it right.
+    asked_ms = int(time.time() * 1000)
     for group in _ask_apple(original_transaction_id).data or []:
         for item in group.lastTransactions or []:
             if item.originalTransactionId == original_transaction_id:
-                return _state(item.status, item.signedTransactionInfo, item.signedRenewalInfo)
+                return _state(
+                    item.status, item.signedTransactionInfo, item.signedRenewalInfo, asked_ms
+                )
     raise AppleUnavailable("Apple does not list this subscription")
 
 
@@ -277,17 +301,30 @@ def _read_purchase(signed_transaction: str) -> AppleState:
     return _current_state(transaction.originalTransactionId)
 
 
+# Not asyncio.to_thread: its pool also checks passwords, so an Apple that hangs
+# would hold up every login.
+_threads: Final = ThreadPoolExecutor(max_workers=2, thread_name_prefix="apple")
+
+
+async def _in_thread[T](read: Callable[[str], T], signed: str) -> T:
+    # In a copy of the context, as to_thread does: log lines keep the request id.
+    context = contextvars.copy_context()
+    return await asyncio.get_running_loop().run_in_executor(_threads, context.run, read, signed)
+
+
 async def read_purchase(signed_transaction: str) -> AppleState:
     """The current state of the subscription behind a transaction the app sent.
 
     The transaction only proves which subscription it is. It was signed at some
     point in the past and says nothing about a later refund, so Apple is asked.
     """
-    return await asyncio.to_thread(_read_purchase, signed_transaction)
+    return await _in_thread(_read_purchase, signed_transaction)
 
 
 def _read_notification(signed_payload: str) -> AppleState | None:
-    payload = _verified(SignedDataVerifier.verify_and_decode_notification, signed_payload)
+    payload = _verified(
+        SignedDataVerifier.verify_and_decode_notification, signed_payload, online=True
+    )
     data = payload.data
     if data is None or data.rawStatus is None:
         return None  # a test, a summary, or nothing about a subscription
@@ -302,7 +339,7 @@ def _read_notification(signed_payload: str) -> AppleState | None:
 async def read_notification(signed_payload: str) -> AppleState | None:
     """The subscription state an App Store Server Notification (V2) brings, or
     None when it is not about one."""
-    return await asyncio.to_thread(_read_notification, signed_payload)
+    return await _in_thread(_read_notification, signed_payload)
 
 
 # --- Writing it onto an account ---
