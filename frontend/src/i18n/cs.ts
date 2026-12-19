@@ -319,6 +319,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "prefs.groupFridge": "Lednice a nákup",
   "prefs.groupPlan": "Jídelníček",
   "eaters.title": "Kdo bude jíst",
+  "eaters.titleRepeat": "Pro koho zopakovat jídelníček",
   "eaters.hintLabel": "Jak se vaří pro sdílenou domácnost",
   "eaters.hint":
     "Jídla se uvaří pro všechny, kdo jsou tu zaškrtnutí, s jejich uloženými dietami, alergiemi a surovinami k vynechání a s tím, co vyberete níže. Každý si své nastavuje v Nastavení. Zaškrtnutý vždy zůstane aspoň jeden člověk.",

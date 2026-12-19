@@ -61,7 +61,7 @@ export function EaterPicker({
   return (
     <fieldset className={styles.picker}>
       <legend className={styles.legend}>
-        {t("eaters.title")}
+        {t(purpose === "repeat" ? "eaters.titleRepeat" : "eaters.title")}
         <InfoHint
           label={t("eaters.hintLabel")}
           text={t(purpose === "repeat" ? "eaters.hintRepeat" : "eaters.hint")}

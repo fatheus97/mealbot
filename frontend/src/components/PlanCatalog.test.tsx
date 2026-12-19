@@ -774,7 +774,9 @@ describe("PlanCatalog — repeat this week", () => {
       setUp(shared());
       render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
       const user = userEvent.setup();
-      expect(await screen.findByText("Who's eating")).toBeInTheDocument();
+      // The picker belongs to Repeat, and nothing else on this screen.
+      expect(await screen.findByText("Who to repeat a plan for")).toBeInTheDocument();
+      expect(screen.queryByText("Who's eating")).toBeNull();
       expect(screen.getByText(/which the copy is made for/)).toBeInTheDocument();
 
       await user.click(screen.getByRole("button", { name: /repeat/i }));

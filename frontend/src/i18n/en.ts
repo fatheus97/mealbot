@@ -367,6 +367,7 @@ export const en = {
   "prefs.groupFridge": "Fridge and shopping",
   "prefs.groupPlan": "Meal plan",
   "eaters.title": "Who's eating",
+  "eaters.titleRepeat": "Who to repeat a plan for",
   "eaters.hintLabel": "How meals for a shared household are cooked",
   "eaters.hint":
     "The meals are cooked for everyone ticked here, with their saved diets, allergies and ingredients to avoid, plus anything you pick below. Each person sets their own in Settings. At least one person always stays ticked.",
