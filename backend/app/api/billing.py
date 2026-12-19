@@ -317,11 +317,10 @@ async def confirm_checkout(
     except Exception:
         logger.exception("checkout_confirm_lookup_failed user_id=%s", current_user.id)
         raise HTTPException(status_code=502, detail="Could not reach Stripe.") from None
+    # Read before Gate B: if that fails it rolls back, which expires current_user.
+    customer_id = current_user.stripe_customer_id
     # Only the caller's own Checkout: the id comes from the URL, so it is untrusted.
-    if (
-        not current_user.stripe_customer_id
-        or checkout.get("customer") != current_user.stripe_customer_id
-    ):
+    if not customer_id or checkout.get("customer") != customer_id:
         raise HTTPException(status_code=404, detail="Checkout session not found.")
     try:
         await trial_guard.capture_and_enforce(session, checkout)
@@ -329,9 +328,7 @@ async def confirm_checkout(
         raise HTTPException(status_code=502, detail="Could not reach Stripe.") from None
     subscription_id = checkout.get("subscription")
     if isinstance(subscription_id, str):
-        await _mirror_new_subscription(
-            session, current_user.stripe_customer_id, subscription_id
-        )
+        await _mirror_new_subscription(session, customer_id, subscription_id)
     return Response(status_code=204)
 
 

@@ -300,24 +300,32 @@ async def test_an_end_that_never_arrived_does_not_leave_access_open(
     assert test_user.subscription_status == "canceled"
 
 
+@pytest.mark.parametrize("status", ["trialing", "past_due"])
 async def test_two_live_ones_are_logged_for_the_owner_and_left_alone(
     client: AsyncClient,
     test_user: User,
     fake: FakeStripe,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
+    status: str,
 ) -> None:
-    fake.add_sub("sub_1", status="trialing")
+    fake.add_sub("sub_1", status=status)
     await _deliver(client, monkeypatch, fake.subs["sub_1"], NOW - 50)
     fake.add_sub("sub_2")
     with caplog.at_level(logging.ERROR):
         assert await _deliver(client, monkeypatch, fake.subs["sub_2"], NOW - 10, "created") == 200
     [record] = [r for r in caplog.records if TWO_LIVE in r.getMessage()]
-    assert "sub_1=trialing" in record.getMessage()
+    assert f"sub_1={status}" in record.getMessage()
     assert "sub_2=active" in record.getMessage()
     # Which one to refund is a person's decision.
     assert set(fake.names()) == {"Subscription.list"}
-    assert _mirrored(test_user) == ("sub_1", "trialing")
+    # The paid one shows, not the trial (less AI) or the failed card beside it.
+    assert _mirrored(test_user) == ("sub_2", "active")
+    # Once both are paid, it stays with the one it shows.
+    fake.subs["sub_1"].update(status="active", created=NOW)
+    for _ in range(2):
+        await _deliver(client, monkeypatch, fake.subs["sub_1"], LATER)
+        assert _mirrored(test_user) == ("sub_2", "active")
 
 
 async def test_two_live_ones_are_logged_when_their_events_swap(

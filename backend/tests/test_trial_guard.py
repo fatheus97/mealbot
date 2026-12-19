@@ -707,6 +707,28 @@ async def test_confirm_never_overwrites_what_the_webhook_said(
     assert test_user.subscription_status == mirrored_status
 
 
+async def test_confirm_survives_a_guard_that_rolled_back(
+    client: AsyncClient,
+    test_user: User,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A guard that fails rolls the session back and answers; the rollback
+    expires the caller's row, so nothing after it may read that row."""
+    test_user.stripe_customer_id = "cus_me"
+    await db_session.flush()
+    _paid_checkout(monkeypatch, {**_sub("canceled"), "id": "sub_me"})
+
+    async def _rolled_back(session: AsyncSession, checkout_session: dict[str, Any]) -> None:
+        session.expire_all()
+
+    monkeypatch.setattr(trial_guard, "capture_and_enforce", _rolled_back)
+    resp = await client.post(
+        "/api/billing/checkout/confirm", json={"session_id": "cs_test_abc"}
+    )
+    assert resp.status_code == 204
+
+
 async def test_confirm_asks_for_a_retry_when_the_subscription_cannot_be_read(
     client: AsyncClient, test_user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:

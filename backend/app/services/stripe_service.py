@@ -289,8 +289,9 @@ def apply_listed(
     event_subscription: dict[str, Any] | None = None,
 ) -> bool:
     """Mirror the subscription that counts among all of a customer's, as Stripe
-    lists them: one that gives access before one that is unpaid, the one already
-    mirrored before another, then the newest. With none live, the event's own.
+    lists them: one that gives access before one that is unpaid, a paid one before
+    a trial (a smaller AI allowance) or a failed charge, the one already mirrored
+    before another, then the newest. With none live, the event's own.
 
     ``read_at`` (our clock, taken before the read) becomes the watermark: the
     list is newer than any event created before it, whichever subscription that
@@ -315,6 +316,7 @@ def apply_listed(
         live,
         key=lambda s: (
             s.get("status") in ENTITLED_STATUSES,
+            s.get("status") in PAYING_STATUSES,
             s.get("id") == user.stripe_subscription_id,
             s.get("created") or 0,
         ),
