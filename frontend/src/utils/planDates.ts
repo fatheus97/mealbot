@@ -147,6 +147,20 @@ export function planDayIndex(startISO: string | null | undefined, iso: string, d
   return index >= 0 && index < days ? index : null;
 }
 
+/** Confirmed and not finished: its meals are the ones to shop and cook for. */
+export function isConfirmed(plan: { status: string }): boolean {
+  return plan.status !== "draft" && plan.status !== "finished";
+}
+
+/** A confirmed plan nothing has happened in yet: it starts after today and no
+ *  meal is cooked. An undated plan may be under way, so it is not one. */
+export function isUpcoming(
+  plan: { status: string; start_date?: string | null; cooked_meals: number },
+  today: string,
+): boolean {
+  return isConfirmed(plan) && plan.cooked_meals === 0 && plan.start_date != null && plan.start_date > today;
+}
+
 /** A single ISO date as a short human label, e.g. "Jul 21, 2026". */
 export function formatISODate(iso: string, locale: Locale): string {
   return parseISODateLocal(iso).toLocaleDateString(localeTags(locale), {

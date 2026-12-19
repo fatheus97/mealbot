@@ -7,6 +7,7 @@ import {
   dayTitleLabel,
   dayShortParts,
   planDayIndex,
+  isUpcoming,
   formatISODate,
   startOfMonthISO,
   addDaysISO,
@@ -89,6 +90,21 @@ describe("planDates", () => {
       expect(dayShortParts("2026-12-07", 3, "en")).toEqual({ weekday: "Thu", date: "Dec 10" });
       expect(dayShortParts("2026-12-07", 3, "cs")).toEqual({ weekday: "Čt", date: "10. 12." });
       expect(dayShortParts(null, 0, "en")).toBeNull();
+    });
+  });
+
+  describe("isUpcoming", () => {
+    const plan = { status: "planned", start_date: "2026-12-08", cooked_meals: 0 };
+    it.each([
+      ["starts tomorrow", {}, true],
+      ["starts today", { start_date: "2026-12-07" }, false],
+      ["started", { start_date: "2026-12-01" }, false],
+      ["has no date", { start_date: null }, false],
+      ["had a meal cooked ahead", { cooked_meals: 1 }, false],
+      ["is a draft", { status: "draft" }, false],
+      ["is finished", { status: "finished" }, false],
+    ])("a plan that %s", (_name, over, expected) => {
+      expect(isUpcoming({ ...plan, ...over }, "2026-12-07")).toBe(expected);
     });
   });
 

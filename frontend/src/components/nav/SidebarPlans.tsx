@@ -3,8 +3,10 @@ import { useAuth } from "../../contexts/AuthContext";
 import { usePlanList } from "../../hooks/useServerState";
 import { useOpenPlan, type OnOpenPlan } from "../../hooks/useOpenPlan";
 import { usePlanNames } from "../../hooks/usePlanNames";
+import { useTodayISO } from "../../hooks/useTodayISO";
 import { useI18n } from "../../i18n";
 import { isActive, useMainView } from "../../navigation/view";
+import { isConfirmed, isUpcoming } from "../../utils/planDates";
 import ui from "../../theme/ui.module.css";
 import { SidebarLink } from "./Navigation";
 import styles from "./SidebarPlans.module.css";
@@ -14,10 +16,10 @@ const SHOWN = 5;
 
 /**
  * Desktop: the plans in the sidebar (boards Ux-D-*), each one click from
- * Today. In progress, then your drafts to approve, then finished, newest
- * first within each (the list comes newest first). The plan Today shows is
- * marked, a draft too. The plan menus (repeat, date, delete) stay on the
- * Plans screen, which "All plans" opens.
+ * Today. In progress, then those still to start, then your drafts to approve,
+ * then finished, newest first within each (the list comes newest first). The
+ * plan Today shows is marked, a draft too. The plan menus (repeat, date,
+ * delete) stay on the Plans screen, which "All plans" opens.
  */
 export function SidebarPlans({ onOpenPlan, shownPlanId }: { onOpenPlan: OnOpenPlan; shownPlanId: number | null }) {
   const { t } = useI18n();
@@ -25,12 +27,14 @@ export function SidebarPlans({ onOpenPlan, shownPlanId }: { onOpenPlan: OnOpenPl
   // The middle screen: on a wide computer /app/shopping shows Today there.
   const view = useMainView();
   const headingId = useId();
+  const today = useTodayISO();
   const { data: plans = [] } = usePlanList(userId);
   const names = usePlanNames();
   const { open, openingId, error } = useOpenPlan(onOpenPlan);
   const currentId = isActive("today", view) ? shownPlanId : null;
   const listed = [
-    ...plans.filter((p) => p.status !== "finished" && p.status !== "draft"),
+    ...plans.filter((p) => isConfirmed(p) && !isUpcoming(p, today)),
+    ...plans.filter((p) => isUpcoming(p, today)),
     ...plans.filter((p) => p.status === "draft"),
     ...plans.filter((p) => p.status === "finished"),
   ].slice(0, SHOWN);
@@ -63,7 +67,9 @@ export function SidebarPlans({ onOpenPlan, shownPlanId }: { onOpenPlan: OnOpenPl
                         ? t("draft.toApprove")
                         : plan.status === "finished"
                           ? t("nav.planFinished")
-                          : t("nav.planInProgress", { cooked: plan.cooked_meals, total: plan.total_meals })}
+                          : isUpcoming(plan, today)
+                            ? t("plans.upcoming")
+                            : t("nav.planInProgress", { cooked: plan.cooked_meals, total: plan.total_meals })}
                   </span>
                 </button>
               </li>

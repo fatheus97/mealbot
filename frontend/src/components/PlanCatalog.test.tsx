@@ -8,6 +8,7 @@ import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
 import { AuthProvider } from "../contexts/AuthContext";
 import { setMobileViewport } from "../test/test-utils";
+import { addDaysISO, todayISO } from "../utils/planDates";
 import ui from "../theme/ui.module.css";
 import styles from "./PlanCatalog.module.css";
 import type { ReactNode } from "react";
@@ -179,6 +180,21 @@ describe("PlanCatalog", () => {
     // A plan still in progress is the green card; a finished one is not.
     expect(week.closest("li")).toHaveClass(styles.current);
     expect(within(finished).getByRole("listitem")).not.toHaveClass(styles.current);
+  });
+
+  it("does not say a plan that starts later is in progress", async () => {
+    loginUser();
+    const later = { ...WEEK, id: 9, start_date: addDaysISO(todayISO(), 3), cooked_meals: 0 };
+    listPlans([later, WEEK]);
+    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+
+    const planned = await screen.findByRole("region", { name: "Planned" });
+    const row = within(planned).getByRole("listitem");
+    expect(row).toHaveAttribute("data-plan-id", "9");
+    expect(row).not.toHaveClass(styles.current);
+    // Confirmed all the same: it can be finished from its menu.
+    expect(within(row).getByRole("button", { name: "Finish" })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "In progress" })).getAllByRole("listitem")).toHaveLength(1);
   });
 
   it("puts your drafts between in progress and finished, each saying it is a draft and how long", async () => {

@@ -16,14 +16,16 @@ import { useEaterChoice } from "../hooks/useEaterChoice";
 import { Menu } from "./Menu";
 import { useOpenPlan, type OnOpenPlan } from "../hooks/useOpenPlan";
 import { usePlanNames } from "../hooks/usePlanNames";
+import { useTodayISO } from "../hooks/useTodayISO";
 import { focusIfLost } from "../hooks/useWait";
+import { isConfirmed, isUpcoming } from "../utils/planDates";
 import type { MealPlanSummary } from "../types";
 import { useI18n } from "../i18n";
 import ui from "../theme/ui.module.css";
 import styles from "./PlanCatalog.module.css";
 
 // Literal keys, so the check that every key is used can see them.
-const GROUP_TITLE = { inProgress: "plans.inProgress", drafts: "plans.drafts", finished: "plans.finished" } as const;
+const GROUP_TITLE = { inProgress: "plans.inProgress", upcoming: "plans.upcoming", drafts: "plans.drafts", finished: "plans.finished" } as const;
 
 /**
  * The start date, picked in the menu and applied by its own button. Applied
@@ -72,6 +74,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
   const { userId, healthConsent } = useAuth();
   const isMobile = useIsMobile();
   const baseId = useId();
+  const today = useTodayISO();
   const { data: plans, isLoading, isError, refetch } = usePlanList(userId);
   const deleteMutation = useDeletePlan();
   const rescheduleMutation = useReschedulePlan();
@@ -206,7 +209,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
   const card = (plan: MealPlanSummary) => {
     const title = names.title(plan);
     const draft = plan.status === "draft";
-    const inProgress = plan.status !== "finished" && !draft;
+    const confirmed = isConfirmed(plan);
     const opening = openingId === plan.id;
     const repeating = repeatingPlanId === plan.id;
     // The card says what is under way: the menu that started a copy has
@@ -219,7 +222,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
           ? null
           : t("plans.cooked", { cooked: plan.cooked_meals, total: plan.total_meals });
     return (
-      <li key={plan.id} data-plan-id={plan.id} className={inProgress ? `${styles.card} ${styles.current}` : styles.card}>
+      <li key={plan.id} data-plan-id={plan.id} className={confirmed && !isUpcoming(plan, today) ? `${styles.card} ${styles.current}` : styles.card}>
         {/* Not `disabled` while opening: that would drop the focus to <body>.
             A draft opens into its review: the planner shows any plan that is
             not confirmed yet as the draft. */}
@@ -255,7 +258,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
             />
             {/* Opens the finish screen, which says what finishing does
                 before anything happens (board P-Plans). */}
-            {inProgress && (
+            {confirmed && (
               <button type="button" onClick={() => setFinishingId(plan.id)} className={ui.menuItem}>
                 {t("plans.finish")}
               </button>
@@ -308,7 +311,8 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
         </div>
       )}
 
-      {group("inProgress", plans?.filter((p) => p.status !== "finished" && p.status !== "draft") ?? [])}
+      {group("inProgress", plans?.filter((p) => isConfirmed(p) && !isUpcoming(p, today)) ?? [])}
+      {group("upcoming", plans?.filter((p) => isUpcoming(p, today)) ?? [])}
       {group("drafts", plans?.filter((p) => p.status === "draft") ?? [])}
       {group("finished", plans?.filter((p) => p.status === "finished") ?? [])}
 

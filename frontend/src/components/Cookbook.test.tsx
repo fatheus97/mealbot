@@ -80,10 +80,9 @@ const listOk = { ok: true, status: 200, json: () => Promise.resolve(TWO_RECIPES)
 
 // TEST DATA that collides with a short UI word, not missed translations: the
 // shared fixture's meal_type_label is the English "Soup" (the component
-// correctly prefers the server's label), and one recipe step reads "Cook with
-// curry". Short labels like these are the cost of the 4-character floor — see
-// test/i18nAssertions.ts.
-const IGNORED_FIXTURE_KEYS = ["mealType.soup", "meal.cook"] as const;
+// correctly prefers the server's label). Short labels like this are the cost
+// of the 4-character floor, see test/i18nAssertions.ts.
+const IGNORED_FIXTURE_KEYS = ["mealType.soup"] as const;
 
 const deletes = () =>
   mockedAuthFetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "DELETE");
