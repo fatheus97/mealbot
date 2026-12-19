@@ -919,9 +919,9 @@ export function useUnconfirmPlan() {
       changeOpenPlan(queryClient, planId, (plan) => ({ ...plan, confirmed: false }));
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
-      // Un-confirm turns the plan back into its creator's draft: it shows as a
-      // draft on the calendar, or leaves it when a partner made it — refresh
-      // it (with usePlanCalendar's staleTime:0).
+      // Un-confirm turns the plan back into a draft, for its creator and whoever
+      // un-confirmed it: it shows as a draft on the calendar, so refresh it
+      // (with usePlanCalendar's staleTime:0).
       queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
       // Server deletes all meal entries; clear the cache so any reader
       // outside the isConfirmed gate doesn't see stale rows.

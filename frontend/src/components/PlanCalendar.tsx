@@ -102,7 +102,7 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
   const { data: calendar, isLoading } = usePlanCalendar(userId, from, to);
   // Shares the ['planList'] cache with PlanCatalog: the summary a click needs to
   // open a plan comes from here. Every calendar plan is listed too: the list
-  // holds the household's confirmed plans and your own drafts, as this does.
+  // holds the household's confirmed plans and the drafts you hold, as this does.
   const { data: planList } = usePlanList(userId);
   const rescheduleMutation = useReschedulePlan();
 

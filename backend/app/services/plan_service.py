@@ -20,7 +20,7 @@ from typing import Final, NamedTuple
 
 from fastapi import HTTPException
 from pydantic import TypeAdapter, ValidationError
-from sqlalchemy import delete, or_
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
@@ -61,7 +61,7 @@ from app.services.fridge_service import (
     stock_key,
     version_token,
 )
-from app.services.kitchen import HouseholdId, Kitchen
+from app.services.kitchen import HouseholdId, Kitchen, unheld_draft
 from app.services.leftovers import (
     LeftoverAssignment,
     leftover_display_name,
@@ -1095,10 +1095,10 @@ async def generate_plan_days(
 async def clear_unconfirmed_plans(session: AsyncSession, kitchen: Kitchen) -> None:
     """Delete this member's unconfirmed plans (drafts) and their meal entries.
 
-    Drafts are per member: generating a plan never deletes the partner's draft
-    in the same household. Drafts whose creator was deleted (created_by_user_id
-    NULL) or has left (a plan left behind that a member then reopened) belong to
-    nobody here and go too, so they cannot pile up.
+    Generating a plan never deletes a draft another member holds: one they made,
+    or one they un-confirmed and are changing, whoever made it. Drafts nobody
+    here holds (their creator was deleted or has left) go too, so they cannot
+    pile up. See unheld_draft.
 
     Used before creating a new plan so we don't accumulate orphans. Entries go
     with their plan through the composite FK's ON DELETE CASCADE. Staged in the
@@ -1107,13 +1107,6 @@ async def clear_unconfirmed_plans(session: AsyncSession, kitchen: Kitchen) -> No
     await session.execute(
         delete(MealPlan).where(
             col(MealPlan.household_id) == kitchen.household_id,
-            col(MealPlan.confirmed_at).is_(None),
-            or_(
-                col(MealPlan.created_by_user_id) == kitchen.user_id,
-                col(MealPlan.created_by_user_id).is_(None),
-                col(MealPlan.created_by_user_id).not_in(
-                    select(col(User.id)).where(col(User.household_id) == kitchen.household_id)
-                ),
-            ),
+            unheld_draft(kitchen.user_id),
         )
     )

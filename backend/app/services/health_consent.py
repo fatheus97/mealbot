@@ -71,7 +71,13 @@ from app.models.plan_models import (
     avoid_ingredients_cap,
 )
 from app.services.fridge_service import _KITCHEN_LOCKED, lock_kitchen
-from app.services.kitchen import HouseholdId, Kitchen, household_members, households_enabled
+from app.services.kitchen import (
+    HouseholdId,
+    Kitchen,
+    household_members,
+    households_enabled,
+    unheld_draft,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -438,7 +444,8 @@ async def require_contributor_consent(
     """A stored plan's health data goes back to the model (regenerate) only
     under the consent of each person who entered it. For a household of one
     that person is the user, exactly as before. A plan with no rows reads its
-    blob as its creator's row, and the user regenerating it is that creator."""
+    blob as its creator's row. The user may be someone else, who un-confirmed
+    the plan, but household_04 left no such blob with data in it."""
     if not rows:
         require_health_consent(user, request)
         return
@@ -797,13 +804,17 @@ async def forget_before_delete(session: AsyncSession, user_id: int) -> int:
         select(col(User.id)).where(col(User.id) == user_id).with_for_update()
     )
     # Their unconfirmed plans: listed for nobody once they are gone, yet holding
-    # their request (taste preferences, notes) until another member generates.
+    # a request (taste preferences, notes) until another member generates.
     # Leaving deletes them too (household.move_to_own_household), and the
-    # privacy policy says so for both.
+    # privacy policy says so for both. One a partner holds stays with the
+    # partner: it was a confirmed plan of the shared kitchen, or is theirs.
     await session.execute(
         delete(MealPlan).where(
-            col(MealPlan.created_by_user_id) == user_id,
-            col(MealPlan.confirmed_at).is_(None),
+            or_(
+                col(MealPlan.created_by_user_id) == user_id,
+                col(MealPlan.unconfirmed_by_user_id) == user_id,
+            ),
+            unheld_draft(user_id),
         )
     )
     theirs = select(col(PlanHealth.meal_plan_id)).where(

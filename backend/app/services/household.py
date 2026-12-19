@@ -274,21 +274,14 @@ async def move_to_own_household(session: AsyncSession, member: User) -> int:
     nothing but their profile and export. Staged: the caller holds lock_kitchen
     and lock_member_rows, has seen a second member, and commits.
 
-    Their drafts and the invites they minted go, and so does their health data on
+    Their drafts and the invites they minted go (a draft someone here un-confirmed
+    stays with them, clear_unconfirmed_plans), and so does their health data on
     the plans left behind (health_consent.remove_leaver_health). Their id stays in
     ``created_by_user_id`` on those plans: clearing it would make them read as
     unowned. No trigger helps here: they fire on inserting and deleting a user,
     never on an update of its household. Returns how many plans were marked removed."""
     kitchen = Kitchen.of(member)
-    # Not clear_unconfirmed_plans: it also takes drafts nobody here made, and a
-    # member may have just reopened one of those.
-    await session.execute(
-        delete(MealPlan).where(
-            col(MealPlan.household_id) == kitchen.household_id,
-            col(MealPlan.created_by_user_id) == kitchen.user_id,
-            col(MealPlan.confirmed_at).is_(None),
-        )
-    )
+    await clear_unconfirmed_plans(session, kitchen)
     await delete_minted_invites(session, kitchen.user_id)
     removed = await remove_leaver_health(session, kitchen.user_id, kitchen.household_id)
     household = Household()

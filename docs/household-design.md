@@ -183,8 +183,14 @@ kitchen `user_id` read becomes a mypy error.
 - **Route matrix test:** every route with a `plan_id` or `meal_entry_id` returns 404 for household B
   on household A's ids; every list endpoint returns none of A's rows; a path parameter the test does
   not classify fails it.
-- Drafts are per member: `clear_unconfirmed_plans(household_id, created_by_user_id)`, plus a sweep of
-  drafts whose creator is NULL (a deleted member's).
+- A draft is for whoever holds it: its creator, and the member who last un-confirmed it
+  (`unconfirmed_by_user_id`), who did that to change it. `visible_to` in `app/services/kitchen.py` is
+  the one rule: `load_plan` applies it on every route with a plan id, reads and writes alike, and the
+  list and the calendar use it too. For anyone else the draft is a 404. While the plan was confirmed
+  the whole household saw it, so this never shows more people anything.
+- Generating a plan sweeps the drafts no other member holds (`unheld_draft`): your own, and those
+  whose creator left or was deleted. A draft two members hold stays until one of them confirms or
+  deletes it, whichever of them generates.
 - RAG "own" examples become the household's. The admin funnel reads confirmed and cooked through the
   creator.
 - Deferred hardening: an ORM scope criterion or row-level security. RLS first needs a non-superuser
@@ -308,7 +314,8 @@ each one is a trap for whoever changes it next.
   members is a 409 that changes nothing, whether by a stale screen or by a partner's delete committing
   during the wait: no trigger would remove the household the leaver left behind. The leaver moves to a
   new household of one with nothing but their profile and export **(default)**. Their drafts and the
-  invites they minted are deleted. Their `planhealth` rows go:
+  invites they minted are deleted; a plan someone who stays has un-confirmed is left to that person.
+  Their `planhealth` rows go:
   - a row about them (`subject_user_id` is the leaver) is deleted, and they come out of the plan's
     `health_contributors`, so the plan keeps working for whoever stays (check-in Q15). Flagging it as
     withdrawal does would delete every row, so one person leaving would stop the other regenerating
@@ -331,10 +338,12 @@ each one is a trap for whoever changes it next.
   household.
 - **Not touched by leaving:** the leaver's id stays in `created_by_user_id` on plans left behind. It is
   how the funnel counts them, and clearing it would make `merged_request_json` read them as unowned.
-  It also stays when a member reopens one: moving it would lose a withdrawal on an older plan whose blob
-  still carries the data, which only its creator's id leads to. So a member who has left no longer owns
-  a draft (the next member to generate sweeps it), and a plan someone reopened still counts as its
-  creator's draft if they leave or generate first: the reopener's confirm then gets a 404.
+  It also stays when a member un-confirms one: moving it would lose a withdrawal on an older plan whose
+  blob still carries the data, which only its creator's id leads to. Who un-confirmed it has a column of
+  its own, `unconfirmed_by_user_id` (SET NULL), and holds the draft beside the creator. So the draft
+  outlives the creator leaving, deleting their account or generating a new plan, and the person changing
+  it can still confirm it. Until 2026-12-19 it was the creator's alone, and the person who had just
+  un-confirmed it got a 404 at the next refetch.
 - No removal of another member and no roles in v1. After a join or leave the client reloads the
   page, which drops every cache, so query keys can stay user-keyed.
 
@@ -344,7 +353,8 @@ each one is a trap for whoever changes it next.
   those of the household you are in now, so a leaver stops exporting the kitchen they left and its
   later edits, and a stayer keeps a plan whose maker left. On a plan another member made, only your own
   health data shows, never what they typed. Their draft stays out unless it holds your health data, and
-  then its response stays out. A plan you repeat or regenerate is yours, with the preferences it carried
+  then its response stays out, also when you un-confirmed it and the app shows it to you: the privacy
+  policy says so. A plan you repeat or regenerate is yours, with the preferences it carried
   (check-in Q18). Fridge, staples, plans and meals are labelled as shared. `planhealth` only where the requester entered it or is its
   subject (Art. 15(4)), also on a plan that reads as lost, where those rows are still stored. `_EXCLUDED`
   names "other members' health entries" and "households you left", with "ask us" for what a leaver

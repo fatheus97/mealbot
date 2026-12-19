@@ -120,11 +120,12 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
 
     # The plans of the household this person is in now, and their meals; not a
     # kitchen they have left, or its later edits. Another member's draft only if
-    # it holds their health data: the app shows nobody those. A plan's request
-    # shows its health data as the planhealth rows this person entered or is the
-    # subject of (Art. 15(4)), and on a plan someone else made nothing else of it
-    # (merged_request_json). The fridge and staples are the household's, the same
-    # for every member.
+    # it holds their health data, also when this person un-confirmed it and the
+    # app shows it to them: the privacy policy leaves the rest to its maker.
+    # A plan's request shows its health data as the planhealth rows this person
+    # entered or is the subject of (Art. 15(4)), and on a plan someone else made
+    # nothing else of it (merged_request_json). The fridge and staples are the
+    # household's, the same for every member.
     theirs = select(col(PlanHealth.meal_plan_id)).where(
         or_(
             col(PlanHealth.entered_by_user_id) == user_id,
@@ -225,7 +226,7 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
                 request=_loads(
                     merged_request_json(p, health.get(p.id or 0, []), shown_to=user_id)
                 ),
-                # The app shows nobody another member's draft.
+                # Another member's draft is theirs to export (see above).
                 response=(
                     _loads(p.response_json)
                     if p.confirmed_at is not None or p.created_by_user_id == user_id

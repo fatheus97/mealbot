@@ -237,6 +237,52 @@ class TestLeave:
 
         assert await db_session.get(MealPlan, plan_id) is not None
 
+    async def test_a_draft_a_partner_unconfirmed_stays_with_the_partner(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        # It was the household's plan until the partner un-confirmed it to
+        # change it. The leaver's own data comes off it, as off any plan left.
+        partner = await _member(db_session, test_user.household_id, "partner")
+        assert test_user.id is not None and partner.id is not None
+        plan = await _add_plan(db_session, _plan(test_user, contributors=[test_user.id, partner.id]))
+        plan_id = plan.id
+        db_session.add_all([_row(plan, test_user, test_user, MILK), _row(plan, partner, partner, EGGS)])
+        await db_session.flush()
+        _act_as(partner)
+        assert (await client.post(f"/api/plan/{plan_id}/unconfirm")).status_code == 200
+        _act_as(test_user)
+
+        assert (await client.post(URL)).status_code == 204
+
+        assert (await client.get(f"/api/plan/{plan_id}")).status_code == 404
+        _act_as(partner)
+        assert [p["id"] for p in (await client.get("/api/plan")).json()] == [plan_id]
+        assert [r.entered_by_user_id for r in await _rows(db_session, plan)] == [partner.id]
+        # The partner's alone now, so their next plan replaces it.
+        await clear_unconfirmed_plans(db_session, Kitchen.of(partner))
+        assert (await db_session.execute(select(MealPlan))).scalars().all() == []
+
+    async def test_who_unconfirmed_a_plan_leaves_it_to_its_creator(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        partner = await _member(db_session, test_user.household_id, "partner")
+        plan = await _add_plan(db_session, _plan(partner))
+        # One whose maker's account is gone: the leaver was the only one to see it.
+        unowned = _plan(test_user)
+        unowned.created_by_user_id = None
+        await _add_plan(db_session, unowned)
+        plan_id = plan.id
+        for p in (plan, unowned):
+            assert (await client.post(f"/api/plan/{p.id}/unconfirm")).status_code == 200
+
+        assert (await client.post(URL)).status_code == 204
+
+        assert (await client.get(f"/api/plan/{plan_id}")).status_code == 404
+        _act_as(partner)
+        assert (await client.get(f"/api/plan/{plan_id}")).status_code == 200
+        left = (await db_session.execute(select(col(MealPlan.id)))).scalars().all()
+        assert left == [plan_id]
+
     async def test_only_their_invites_go(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User
     ) -> None:
@@ -718,6 +764,24 @@ class TestExport:
         await _add_plan(db_session, _plan(partner, confirmed=False))
 
         assert (await self._export(client))["plans"] == []
+
+    async def test_a_partners_plan_you_unconfirmed_is_still_theirs_to_export(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        # The app shows it to you, but the privacy policy says what the export
+        # holds of another member's unconfirmed plans.
+        partner = await _member(db_session, test_user.household_id, "partner")
+        plan = await _add_plan(db_session, _plan(partner))
+        plan_id = plan.id
+        assert (await client.post(f"/api/plan/{plan_id}/unconfirm")).status_code == 200
+
+        assert (await self._export(client))["plans"] == []
+        _act_as(partner)
+        plans = (await self._export(client))["plans"]
+
+        assert isinstance(plans, list) and [p["id"] for p in plans] == [plan_id]
+        assert plans[0]["response"] is not None
+        assert "unconfirmed_by_user_id" not in plans[0]
 
     async def test_a_partners_plan_shows_without_what_they_typed(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User

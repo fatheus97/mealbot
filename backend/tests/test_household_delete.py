@@ -157,6 +157,38 @@ class TestWhatTheDeleteLeaves:
         )).scalars())
         assert left == {ids[1], ids[2]}
 
+    async def test_a_draft_another_member_holds_stays_with_them(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        partner = await _member(db_session, test_user.household_id, "partner")
+        assert test_user.id is not None and partner.id is not None
+        # The partner's plan, with their allergies, which I un-confirmed; mine,
+        # which they did; and one whose maker is gone, which only they held.
+        theirs = await _add_plan(db_session, _plan(partner, contributors=[partner.id]))
+        db_session.add(_row(theirs, partner, partner, MILK))
+        mine = await _add_plan(db_session, _plan(test_user))
+        unowned = _plan(partner)
+        unowned.created_by_user_id = None
+        await _add_plan(db_session, unowned)
+        ids = [theirs.id, mine.id, unowned.id]
+        assert (await client.post(f"/api/plan/{theirs.id}/unconfirm")).status_code == 200
+        _act_as(partner)
+        for p in (mine, unowned):
+            assert (await client.post(f"/api/plan/{p.id}/unconfirm")).status_code == 200
+        _act_as(test_user)
+
+        await self._delete(client, db_session, test_user, partner)
+
+        db_session.expire_all()
+        await db_session.refresh(test_user)
+        assert await db_session.get(MealPlan, ids[2]) is None
+        assert (await client.get(f"/api/plan/{ids[0]}")).status_code == 200
+        assert await _removed(db_session, theirs)
+        assert (theirs.created_by_user_id, theirs.unconfirmed_by_user_id) == (None, test_user.id)
+        assert (await client.get(f"/api/plan/{ids[1]}")).status_code == 200
+        await db_session.refresh(mine)
+        assert (mine.created_by_user_id, mine.unconfirmed_by_user_id) == (test_user.id, None)
+
     async def test_a_plan_they_had_no_part_in_is_untouched(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User
     ) -> None:
