@@ -317,14 +317,16 @@ class TestFinishWithAnswers:
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
         db_session: AsyncSession,
     ) -> None:
-        # Cooking writes no fridge, so the version stays; what goes back does
-        # not. With yogurt and milk already past their date in the fridge, the
-        # list keeps its rows, names and dates: only the amounts shrink, and
-        # "thrown out" would log 50 g of yogurt as the 150 g the user saw.
-        plan_id = await _make_plan(client, auth_headers, mock_gen, db_session, extra=[
+        # With nothing in date to take, cooking writes no fridge, so the version
+        # stays; what goes back does not. With yogurt and milk already past
+        # their date in the fridge, the list keeps its rows, names and dates:
+        # only the amounts shrink, and "thrown out" would log 50 g of yogurt as
+        # the 150 g the user saw.
+        plan_id = await _make_plan(client, auth_headers, mock_gen, db_session)
+        assert (await client.put("/api/fridge", headers=auth_headers, json=[
             {"name": "Yogurt", "quantity_grams": 50, "expiration_date": PAST, "date_kind": "best_before"},
             {"name": "milk", "quantity_grams": 30, "expiration_date": PAST, "date_kind": "use_by"},
-        ])
+        ])).status_code == 200
         preview = await _preview(client, auth_headers, plan_id)
         await _cook_the_meal(client, auth_headers, plan_id)
         after_cooking = await _preview(client, auth_headers, plan_id)
