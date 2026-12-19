@@ -33,6 +33,7 @@ function mkUser(overrides: Partial<AdminUser> = {}): AdminUser {
     country: null,
     subscription_status: "none",
     current_period_end: null,
+    cancel_at_period_end: false,
     email_verified: true,
     ...overrides,
   };
@@ -88,6 +89,90 @@ describe("UserManagementPanel", () => {
     await waitFor(() =>
       expect(api.updateAdminUser).toHaveBeenCalledWith(7, { is_admin: true }),
     );
+  });
+
+  // Noon UTC: the same calendar day in every timezone the suite may run in.
+  const PERIOD_END = "2027-01-15T12:00:00Z";
+
+  it.each<[string, Partial<AdminUser>, RegExp]>([
+    [
+      "a paid period",
+      { subscription_status: "active" },
+      /will end on Jan 15, 2027 and no more money is taken\. .*no refund\./,
+    ],
+    [
+      "a trial",
+      { subscription_status: "trialing" },
+      /free trial will end on Jan 15, 2027 without turning into a paid subscription, so no money is taken\./,
+    ],
+    [
+      "a failed payment",
+      { subscription_status: "past_due" },
+      /last payment failed, so their subscription ends right away and that payment is not collected\./,
+    ],
+    [
+      "a failed payment on a canceled subscription",
+      { subscription_status: "past_due", cancel_at_period_end: true },
+      /ends right away/,
+    ],
+    ["a given-up payment", { subscription_status: "unpaid" }, /ends right away/],
+    [
+      "an unknown period end",
+      { subscription_status: "active", current_period_end: null },
+      /will end when the paid period is over and no more money is taken\./,
+    ],
+  ])("free access over %s: says what happens to the subscription first", async (_name, over, says) => {
+    const u = mkUser({ id: 8, email: "payer@example.com", current_period_end: PERIOD_END, ...over });
+    vi.mocked(api.fetchAdminUsers).mockResolvedValue(listResp([u]));
+    vi.mocked(api.updateAdminUser).mockResolvedValue({ ...u, is_comped: true });
+    const user = userEvent.setup();
+    renderWithProviders(<UserManagementPanel />);
+    await screen.findByText("payer@example.com");
+
+    await user.click(screen.getByRole("button", { name: "Comp" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent(says);
+    expect(dialog).toHaveTextContent(/taking free access away later does not bring the subscription back/i);
+    expect(api.updateAdminUser).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole("button", { name: "Give free access" }));
+    await waitFor(() => expect(api.updateAdminUser).toHaveBeenCalledWith(8, { is_comped: true }));
+  });
+
+  it.each<[string, string, Partial<AdminUser>]>([
+    ["nobody's subscription", "Comp", {}],
+    ["a finished subscription", "Comp", { subscription_status: "canceled" }],
+    ["a subscription already set to end", "Comp", { subscription_status: "active", cancel_at_period_end: true }],
+    ["a trial already set to end", "Comp", { subscription_status: "trialing", cancel_at_period_end: true }],
+    ["free access taken away", "Un-comp", { subscription_status: "active", is_comped: true }],
+  ])("asks nothing new over %s", async (_name, button, over) => {
+    const u = mkUser({ id: 8, email: "payer@example.com", current_period_end: PERIOD_END, ...over });
+    vi.mocked(api.fetchAdminUsers).mockResolvedValue(listResp([u]));
+    vi.mocked(api.updateAdminUser).mockResolvedValue({ ...u, is_comped: !u.is_comped });
+    const user = userEvent.setup();
+    renderWithProviders(<UserManagementPanel />);
+    await screen.findByText("payer@example.com");
+
+    await user.click(screen.getByRole("button", { name: button }));
+    await waitFor(() => expect(api.updateAdminUser).toHaveBeenCalledWith(8, { is_comped: !u.is_comped }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("keeps the free-access dialog open and says why when billing could not be stopped", async () => {
+    const u = mkUser({ id: 8, email: "payer@example.com", subscription_status: "active", current_period_end: PERIOD_END });
+    vi.mocked(api.fetchAdminUsers).mockResolvedValue(listResp([u]));
+    const refused = "Billing wasn't stopped, so free access was not given. Stripe couldn't be reached. Try again shortly.";
+    vi.mocked(api.updateAdminUser).mockRejectedValue(new Error(refused));
+    const user = userEvent.setup();
+    renderWithProviders(<UserManagementPanel />);
+    await screen.findByText("payer@example.com");
+
+    await user.click(screen.getByRole("button", { name: "Comp" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Give free access" }));
+
+    expect(await within(dialog).findByText(refused)).toBeInTheDocument();
+    expect(screen.queryByText("Comped", { selector: "span" })).not.toBeInTheDocument();
   });
 
   it("says a shared member moves out, only while households are on", async () => {
@@ -172,10 +257,10 @@ describe("UserManagementPanel", () => {
     expect(billing).toHaveLength(1);
     await user.click(billing[0]);
     const tip = screen.getByRole("tooltip");
-    expect(tip).toHaveTextContent(/comp leaves billing alone/i);
-    expect(tip).toHaveTextContent(/deactivate stops the subscription renewing/i);
+    expect(tip).toHaveTextContent(/comp and deactivate stop the subscription renewing/i);
+    expect(tip).toHaveTextContent(/taking either back doesn't restart it/i);
     expect(tip).toHaveTextContent(/delete cancels it at once/i);
-    expect(tip).toHaveTextContent(/if billing can't be stopped, deactivate and delete change nothing/i);
+    expect(tip).toHaveTextContent(/if billing can't be stopped, none of them changes anything/i);
 
     const reset = screen.getAllByRole("button", { name: "About Reset onboarding" });
     expect(reset).toHaveLength(1);

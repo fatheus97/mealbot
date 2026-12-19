@@ -656,6 +656,7 @@ def _to_admin_user_read(u: User) -> AdminUserRead:
         country=u.country,
         subscription_status=u.subscription_status,
         current_period_end=u.current_period_end,
+        cancel_at_period_end=u.cancel_at_period_end,
         # Same derivation as user_schemas.user_to_read — demo accounts have a
         # server-generated address with no inbox, so they are never "stuck".
         email_verified=u.is_demo or u.email_verified_at is not None,
@@ -756,7 +757,7 @@ async def _revoke_sessions_and_bump(session: AsyncSession, user: User, now: date
     user.token_version += 1
 
 
-def _billing_stop_failed(exc: stripe_service.BillingStopFailed, verb: str) -> HTTPException:
+def _billing_stop_failed(exc: stripe_service.BillingStopFailed, refused: str) -> HTTPException:
     """The 503 for an admin action refused because billing couldn't be stopped,
     worded so the admin knows whether retrying can help."""
     if exc.reason == "refused":
@@ -773,7 +774,7 @@ def _billing_stop_failed(exc: stripe_service.BillingStopFailed, verb: str) -> HT
         why = "Stripe couldn't be reached. Try again shortly."
     return HTTPException(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        detail=f"Billing wasn't stopped, so the account was not {verb}. {why}",
+        detail=f"Billing wasn't stopped, so {refused}. {why}",
     )
 
 
@@ -879,12 +880,17 @@ async def update_user(
       renewing (``stripe_service.stop_billing``): a locked-out user can't reach
       the billing portal. If billing can't be stopped the request 503s with
       nothing changed. Reactivating leaves billing alone.
+    - Granting free access (is_comped False→True) ends the subscription the same
+      way, under the same lock and with the same 503: the period already paid for
+      stays, a trial never converts, nothing is refunded. Revoking it does not
+      bring the renewal back.
     """
-    if body.is_active is False:
+    if body.is_active is False or body.is_comped:
         # Before reading the target: a Checkout they start meanwhile must either
         # finish first (stop_billing then sees it) or see them locked out.
         await stripe_service.lock_billing(session, user_id)
-    target = await session.get(User, user_id)
+    # Afresh: an admin changing their own account was loaded before the lock.
+    target = await session.get(User, user_id, populate_existing=True)
     if target is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
     if target.is_demo:
@@ -892,8 +898,10 @@ async def update_user(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Demo accounts cannot be modified.",
         )
+    deactivating = body.is_active is False and target.is_active
+    granting_free_access = body.is_comped is True and not target.is_comped
 
-    if body.is_active is False and target.is_active:
+    if deactivating:
         # Before stop_billing: a 409 after it would leave billing stopped on an
         # active account. So this household's writers wait for its Stripe requests,
         # and past the 30 s statement timeout fail: a rare admin action, and only
@@ -930,31 +938,45 @@ async def update_user(
              {"is_admin": str(body.is_admin)})
         )
 
+    if is_self and deactivating:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="You cannot disable your own account.",
+        )
+
+    billing = ""
+    if deactivating or granting_free_access:
+        # Last step before any write, after every guard: a 503 here must
+        # leave nothing half-applied (the session is never committed).
+        try:
+            billing = await stripe_service.stop_billing(
+                target, "end_with_paid_period" if granting_free_access else "end_at_period_end"
+            )
+        except stripe_service.BillingStopFailed as exc:
+            logger.exception(
+                "admin_%s_billing_failed target_id=%s",
+                "deactivate" if deactivating else "grant_comp",
+                target.id,
+            )
+            raise _billing_stop_failed(
+                exc,
+                "the account was not deactivated" if deactivating else "free access was not given",
+            ) from None
+
     if body.is_comped is not None and body.is_comped != target.is_comped:
         target.is_comped = body.is_comped
+        comp_detail = {"is_comped": str(body.is_comped)}
+        if granting_free_access:
+            comp_detail["billing"] = billing
         changes.append(
-            ("user.grant_comp" if body.is_comped else "user.revoke_comp",
-             {"is_comped": str(body.is_comped)})
+            ("user.grant_comp" if body.is_comped else "user.revoke_comp", comp_detail)
         )
 
     if body.is_active is not None and body.is_active != target.is_active:
-        if is_self and body.is_active is False:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="You cannot disable your own account.",
-            )
         active_detail = {"is_active": str(body.is_active)}
         members: list[User] = []
-        if body.is_active is False:
-            # Last step before any write, after every guard: a 503 here must
-            # leave nothing half-applied (the session is never committed).
-            try:
-                active_detail["billing"] = await stripe_service.stop_billing(
-                    target, "end_at_period_end"
-                )
-            except stripe_service.BillingStopFailed as exc:
-                logger.exception("admin_deactivate_billing_failed target_id=%s", target.id)
-                raise _billing_stop_failed(exc, "deactivated") from None
+        if deactivating:
+            active_detail["billing"] = billing
             # After Stripe: a webhook updating a partner's row must not queue behind
             # it, its event check would be stale by then. After the admin rows above:
             # that scan stays the first row lock, so two admins deactivating each
@@ -1160,7 +1182,7 @@ async def delete_user(
         billing = await stripe_service.stop_billing(target, "cancel_now")
     except stripe_service.BillingStopFailed as exc:
         logger.exception("admin_delete_billing_failed target_id=%s", target.id)
-        raise _billing_stop_failed(exc, "deleted") from None
+        raise _billing_stop_failed(exc, "the account was not deleted") from None
 
     # Audit FIRST so the email snapshot is captured before the row is gone.
     record_admin_action(

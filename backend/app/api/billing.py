@@ -90,6 +90,9 @@ async def create_checkout(
     _require_billing_available()
     if current_user.is_demo:
         raise LocalizedHTTPException(403, "billing_demo_cannot_subscribe")
+    if current_user.is_comped:
+        # A paywall left open from before the grant: nothing to sell them.
+        raise LocalizedHTTPException(403, "billing_free_access")
     # Reject an annual request when annual isn't configured — a client-side error
     # (400), distinct from a Stripe outage (502 below). Never silently fall back to
     # monthly and charge the wrong plan.
@@ -100,8 +103,8 @@ async def create_checkout(
             current_user, session, body.plan, _checkout_locale(request)
         )
     except stripe_service.CheckoutBlocked:
-        # Not an outage: an admin locked the account out, or it was deleted,
-        # while this request waited on the billing lock.
+        # Not an outage: an admin locked the account out or made its access free,
+        # or it was deleted, while this request waited on the billing lock.
         logger.warning("checkout_refused_account_changed user_id=%s", current_user.id)
         raise LocalizedHTTPException(502, "billing_checkout_failed") from None
     except stripe_service.AlreadySubscribed as exc:

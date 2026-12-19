@@ -133,8 +133,32 @@ describe("Settings' Subscription section calls exactly what the banner calls", (
   });
 });
 
-// Free access granted to someone Stripe still charges (ledger Q87): the one
-// way out is the Portal, so both screens must offer it.
+// What granting free access leaves behind (ledger Q87): the period already paid
+// for runs out on its own. Nothing to renew, and no access to lose.
+describe.each([
+  ["en", "Your access is free, so there is nothing to pay.", "Free access"],
+  ["cs", "Přístup máte zdarma, nic neplatíte.", "Přístup zdarma"],
+] as const)("free access over a subscription that is running out (%s)", (locale, sentence, summary) => {
+  it.each(["active", "trialing", "past_due"])("%s: says only that access is free", (status) => {
+    useLocaleStore.setState({ locale });
+    mockedUseAuth.mockReturnValue(
+      authState({ ...COMPED_BILLED, subscriptionStatus: status, cancelAtPeriodEnd: true }),
+    );
+    const banner = render(<SubscriptionBanner />);
+    expect(banner.container).toBeEmptyDOMElement();
+    banner.unmount();
+
+    const pane = render(<SubscriptionSettings plan="monthly" />);
+    expect(pane.container.textContent).toBe(sentence);
+    pane.unmount();
+
+    render(<Summary plan="monthly" />);
+    expect(screen.getByText(summary)).toBeInTheDocument();
+  });
+});
+
+// Free access beside a subscription Stripe still charges (granted before Q87, or
+// restarted since): the one way out is the Portal, so both screens must offer it.
 const COMPED_BILLED = { isComped: true, isSubscribed: true, hasStripeCustomer: true, currentPeriodEnd: PERIOD_END };
 const COMPED_BILLED_EN =
   "⚠️ Your access is free, but your subscription is still running and will be charged. You can cancel it on Stripe's page.";
