@@ -40,15 +40,11 @@ export const DEFAULT_PREFERENCES = {
   allergens: [] as Allergen[],
   mealsPerDay: 3,
   peopleCount: 2,
-  tastePreferences: "",
+  tastePreferences: "Mediterranean, Italian, light",
   avoidIngredients: "",
   stockOnly: false,
   mode: "plan_ahead" as PlannerMode,
 };
-
-/** The wish every plan used to ask for, in English, whether or not anyone had
- *  typed it. A form stored with exactly that never had it chosen. */
-const OLD_DEFAULT_TASTES = "Mediterranean, Italian, light";
 
 function toggle<T>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((x) => x !== value) : [...list, value];
@@ -74,12 +70,8 @@ export const usePreferencesStore = create<PreferencesState>()(
     }),
     {
       name: 'mealbot-preferences', // The key used in localStorage
-      version: 2,
+      version: 1,
       migrate: (persisted, version) => {
-        if (persisted && typeof persisted === 'object') {
-          const form = persisted as Record<string, unknown>;
-          if (form.tastePreferences === OLD_DEFAULT_TASTES) form.tastePreferences = "";
-        }
         // v0 stored a single `dietType: DietType | ""`. Widen it to the
         // combinable `dietTypes` list and add an empty `allergens` list, so a
         // returning user's saved diet isn't dropped on the upgrade.
