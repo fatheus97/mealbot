@@ -29,7 +29,7 @@ export function SidebarPlans({ onOpenPlan, shownPlanId }: { onOpenPlan: OnOpenPl
   const headingId = useId();
   const today = useTodayISO();
   const { data: plans = [] } = usePlanList(userId);
-  const names = usePlanNames();
+  const names = usePlanNames(plans);
   const { open, openingId, error } = useOpenPlan(onOpenPlan);
   const currentId = isActive("today", view) ? shownPlanId : null;
   const listed = [

@@ -97,6 +97,16 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("SidebarPlans", () => {
+  it("tells two plans from the same day apart, as the plan list does", async () => {
+    listPlans([
+      { ...WEEK, id: 10, created_at: new Date(2026, 11, 2, 14, 5).toISOString() },
+      { ...WEEK, id: 11, created_at: new Date(2026, 11, 2, 9, 5).toISOString() },
+    ]);
+    render(<SidebarPlans onOpenPlan={vi.fn()} shownPlanId={null} />, { wrapper: createWrapper() });
+    expect(await screen.findByText(/^From Dec 3 · Made Dec 2, 2:05\sPM$/)).toBeInTheDocument();
+    expect(screen.getByText(/^From Dec 3 · Made Dec 2, 9:05\sAM$/)).toBeInTheDocument();
+  });
+
   it("lists plans in progress before finished ones, each with how far it got", async () => {
     // The server sends newest first: a finished plan can be the newest.
     listPlans([DONE, WEEK, UNDATED]);

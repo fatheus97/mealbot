@@ -250,8 +250,9 @@ can still overwrite the partner's edit.
 - Settled in 3b-2b (owner's check-in Q6-Q9, 2026-11-03, defaults he can still overrule): only an
   eater whose saved profile carries health data needs consent; only contributors whose data
   carried something count as lost when deleted; someone alone in their household uses only the
-  typed fields, their saved profile does not apply; the 403 names the member by email (accounts
-  have no name).
+  typed fields, their saved profile does not apply (New says so to whoever has one saved and
+  consents, and one tap adds it to the form; it is never filled in by itself); the 403 names the
+  member by email (accounts have no name).
 - **After the LLM**, under the household lock, keep only contributors who still exist, are still
   members and still consent, then write `planhealth` and `health_contributors`.
 - **Lost data is treated as lost.** A plan whose `health_contributors` lists someone with no
@@ -373,6 +374,9 @@ each one is a trap for whoever changes it next.
   typed into plans left behind (check-in Q17).
 - **Delete dialog:** a household of one keeps today's text. A shared household gets a branch: the
   shared kitchen stays with the other members, your health data is removed. en and cs.
+  The dialog for deleting one plan follows the same rule: a shared household reads that the plan
+  disappears for everyone in it. A draft is not everyone's, so there it says that it also goes for
+  whoever else holds it.
 - **Legal:** the privacy policy (en, and the hand-edited cs page, never regenerated) says members see
   the shared kitchen and each other's dietary profiles. `MATERIAL_CHANGE_VERSION`, `CHANGE_SUMMARY`
   (en, cs) and `TERMS_VERSION` move together. All before the flag flips.

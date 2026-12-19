@@ -623,6 +623,65 @@ describe("PlanCatalog", () => {
   });
 });
 
+describe("PlanCatalog, two plans that would read the same", () => {
+  beforeEach(() => {
+    loginUser();
+    useLocaleStore.setState({ locale: DEFAULT_LOCALE });
+  });
+  const titles = async () =>
+    (await screen.findAllByRole("listitem")).map((li) => li.querySelector(`.${styles.title}`)?.textContent);
+  // Local times, so the hour on the card is the same wherever the test runs.
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 5).toISOString();
+
+  it("tells two plans from the same day apart by when they were made, on the card, its menu and the dialog", async () => {
+    listPlans([
+      { ...WEEK, id: 10, created_at: at(2, 14) },
+      { ...WEEK, id: 11, created_at: at(2, 9) },
+    ]);
+    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+
+    const [later, earlier] = await titles();
+    expect(later).toMatch(/^From Dec 3 · Made Dec 2, 2:05\sPM$/);
+    expect(earlier).toMatch(/^From Dec 3 · Made Dec 2, 9:05\sAM$/);
+    expect(screen.getByLabelText(/^Options for .*9:05\sAM$/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getAllByRole("button", { name: "Delete" })[1]);
+    expect(screen.getByRole("dialog")).toHaveTextContent(/the plan made Dec 2, 9:05\sAM \(7 days, 21 meals\)/);
+  });
+
+  it("tells two undated plans made the same day apart by the time, keeping the year", async () => {
+    const undated = { ...SAMPLE_PLAN, start_date: null };
+    listPlans([
+      { ...undated, id: 10, created_at: at(2, 14) },
+      { ...undated, id: 11, created_at: at(2, 9) },
+    ]);
+    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const [later, earlier] = await titles();
+    expect(later).toMatch(/^Made Dec 2, 2026, 2:05\sPM$/);
+    expect(earlier).toMatch(/^Made Dec 2, 2026, 9:05\sAM$/);
+  });
+
+  it("leaves names that already differ alone: another day, a draft beside a plan, a finished one", async () => {
+    listPlans([
+      { ...WEEK, id: 10 },
+      { ...WEEK, id: 11, start_date: "2026-12-04" },
+      { ...DRAFT, id: 12, start_date: WEEK.start_date },
+      { ...DONE, id: 13, start_date: WEEK.start_date },
+      { ...SAMPLE_PLAN, id: 14, created_at: at(1, 9) },
+      { ...SAMPLE_PLAN, id: 15, created_at: at(2, 9) },
+    ]);
+    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    expect((await titles()).sort()).toEqual([
+      "From Dec 3",
+      "From Dec 3",
+      "From Dec 3, 2026",
+      "From Dec 4",
+      "Made Dec 1, 2026",
+      "Made Dec 2, 2026",
+    ]);
+  });
+});
+
 describe("PlanCatalog — repeat this week", () => {
   beforeEach(() => {
     useLocaleStore.setState({ locale: DEFAULT_LOCALE });
@@ -715,7 +774,9 @@ describe("PlanCatalog — repeat this week", () => {
       setUp(shared());
       render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
       const user = userEvent.setup();
-      expect(await screen.findByText("Who's eating")).toBeInTheDocument();
+      // The picker belongs to Repeat, and nothing else on this screen.
+      expect(await screen.findByText("Who to repeat a plan for")).toBeInTheDocument();
+      expect(screen.queryByText("Who's eating")).toBeNull();
       expect(screen.getByText(/which the copy is made for/)).toBeInTheDocument();
 
       await user.click(screen.getByRole("button", { name: /repeat/i }));
@@ -726,6 +787,38 @@ describe("PlanCatalog — repeat this week", () => {
       await user.click(screen.getByRole("button", { name: /repeat/i }));
       await waitFor(() => expect(repeatBodies()).toHaveLength(2));
       expect(repeatBodies()[1]).toEqual({ start_date: null, eaters: [1] });
+    });
+
+    const openDelete = async (plan: MealPlanSummary) => {
+      listPlans([plan]);
+      render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+      await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+      return screen.getByRole("dialog");
+    };
+
+    it.each([["a running plan", WEEK], ["a finished plan", DONE]])(
+      "says that deleting %s takes it from everyone",
+      async (_, plan) => {
+        setUp(shared());
+        const dialog = await openDelete(plan);
+        await waitFor(() => expect(dialog).toHaveTextContent("The plan disappears for everyone in your household."));
+      },
+    );
+
+    it("says of a draft only that someone else may hold it: the others do not see yours", async () => {
+      setUp(shared());
+      const dialog = await openDelete(DRAFT);
+      await waitFor(() => expect(dialog).toHaveTextContent("If someone else in your household has this draft too"));
+      expect(dialog).not.toHaveTextContent("everyone in your household");
+    });
+
+    it("says nothing of a household to someone alone in theirs", async () => {
+      const alone = shared();
+      setUp({ ...alone, members: alone.members.slice(0, 1) });
+      const dialog = await openDelete(WEEK);
+      await waitFor(() => expect(fetchHousehold).toHaveBeenCalled());
+      await vi.mocked(fetchHousehold).mock.results[0].value;
+      expect(dialog).not.toHaveTextContent(/household/);
     });
 
     it("asks for your consent when your own saved data needs it, and not once you untick yourself", async () => {

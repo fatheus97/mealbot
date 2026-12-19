@@ -28,7 +28,7 @@ import type { PlanSpot, TodayAsk } from "../hooks/useOpenPlan";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { InfoHint } from "./InfoHint";
 import { DraftShoppingList, SharedShoppingList } from "./ShoppingList";
-import { usePreferencesStore } from "../store/usePreferencesStore";
+import { parseList, usePreferencesStore } from "../store/usePreferencesStore";
 import { type MealType } from "../constants/mealTypes";
 import type { MealPlanRequest, MealPlanResponse, FrozenMeal, PlannedMeal } from "../types";
 import { ConflictError } from "../utils/httpError";
@@ -410,11 +410,6 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
       return next;
     });
   }, []);
-
-  // Comma-separated string inputs → strict arrays for the API. Also adapts the
-  // persisted avoid string to/from the chip input's string[] at the widget boundary.
-  const parseList = (input: string) =>
-    input.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
 
   const tasteCount = parseList(tastePreferences).length;
   // Diets, allergens and ingredients to avoid need explicit consent before
@@ -934,6 +929,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
             allergens={allergens}
             onToggleDiet={toggleDietType}
             onToggleAllergen={toggleAllergen}
+            unused={eaterChoice.unusedProfile}
           />
           <MoreWishes summary={t("form.morePlan")}>
             <div className={newForm.block}>

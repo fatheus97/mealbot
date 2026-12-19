@@ -85,7 +85,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
   // planner; the server refuses the repeat without it.
   const repeatNeedsConsent = eaterChoice.youNeedConsent && !healthConsent;
   const { open, openingId, error: openError } = useOpenPlan(onOpenPlan);
-  const names = usePlanNames();
+  const names = usePlanNames(plans);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   // The plan whose finish screen is open (FinishPlan).
   const [finishingId, setFinishingId] = useState<number | null>(null);
@@ -164,16 +164,16 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
       .join(" · ");
 
   // The delete dialog names the plan the way its card does: by its dates, or
-  // by the day it was made when it has none.
+  // by when it was made when it has none or another plan shares them.
   const deleteBody = (plan: MealPlanSummary) => {
     const size =
       plan.status === "draft"
         ? tn("plans.days", plan.days)
         : `${tn("plans.days", plan.days)}, ${tn("plans.meals", plan.total_meals)}`;
-    const range = names.range(plan);
+    const range = names.hasTwin(plan) ? null : names.range(plan);
     return range
       ? t("plans.deleteBody", { range, size })
-      : t("plans.deleteBodyUndated", { date: names.made(plan.created_at), size });
+      : t("plans.deleteBodyUndated", { date: names.made(plan), size });
   };
 
   const reschedule = (planId: number, startDate: string | null) => {
@@ -314,11 +314,17 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
       {planPendingDelete && (
         <ConfirmDialog
           title={t("plans.deleteTitle")}
+          // A shared household is told who else loses the plan. The others see
+          // a draft only if they hold it too (kitchen.py, visible_to), which
+          // this list does not say.
           // Deleting returns what Finish would. Only a plan that still holds
           // food for uncooked meals gets the note: a "cooked" plan has
           // nothing left to return and a "finished" one already returned it.
           message={
             deleteBody(planPendingDelete) +
+            (eaterChoice.members.length > 1
+              ? ` ${t(planPendingDelete.status === "draft" ? "plans.deleteSharedDraft" : "plans.deleteShared")}`
+              : "") +
             (planPendingDelete.status === "planned" || planPendingDelete.status === "active"
               ? ` ${t("plans.deleteReturnsFood")}`
               : "")

@@ -1,14 +1,11 @@
 import { useAuth } from "../contexts/AuthContext";
-import { ALLERGENS, DIET_TYPES, type Allergen, type DietType } from "../constants/dietary";
+import { isAllergen, isDiet } from "../constants/dietary";
 import type { EaterChoice } from "../hooks/useEaterChoice";
 import { FEEDBACK_PRIVATE } from "../feedback/context";
 import { useI18n } from "../i18n";
 import type { HouseholdMember } from "../types";
 import { InfoHint } from "./InfoHint";
 import styles from "./EaterPicker.module.css";
-
-const isDiet = (d: string): d is DietType => (DIET_TYPES as readonly string[]).includes(d);
-const isAllergen = (a: string): a is Allergen => (ALLERGENS as readonly string[]).includes(a);
 
 /**
  * Who a plan or a Cook Now recipe is cooked for, in a shared household, and
@@ -64,7 +61,7 @@ export function EaterPicker({
   return (
     <fieldset className={styles.picker}>
       <legend className={styles.legend}>
-        {t("eaters.title")}
+        {t(purpose === "repeat" ? "eaters.titleRepeat" : "eaters.title")}
         <InfoHint
           label={t("eaters.hintLabel")}
           text={t(purpose === "repeat" ? "eaters.hintRepeat" : "eaters.hint")}

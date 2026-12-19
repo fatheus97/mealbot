@@ -319,6 +319,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "prefs.groupFridge": "Lednice a nákup",
   "prefs.groupPlan": "Jídelníček",
   "eaters.title": "Kdo bude jíst",
+  "eaters.titleRepeat": "Pro koho zopakovat jídelníček",
   "eaters.hintLabel": "Jak se vaří pro sdílenou domácnost",
   "eaters.hint":
     "Jídla se uvaří pro všechny, kdo jsou tu zaškrtnutí, s jejich uloženými dietami, alergiemi a surovinami k vynechání a s tím, co vyberete níže. Každý si své nastavuje v Nastavení. Zaškrtnutý vždy zůstane aspoň jeden člověk.",
@@ -574,6 +575,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "form.dietNone": "Nic nevybráno",
   "form.dietEdit": "Upravit",
   "form.dietEditLabel": "Upravit dietu a alergeny",
+  "form.savedUnused":
+    "Dokud jste v domácnosti sami, počítají se jen diety a alergie vybrané tady, ne ty uložené.",
+  "form.savedAdd": "Přidat uložené",
   "form.more": "Další přání",
   "form.moreCook": "chutě, čemu se vyhnout, poznámka",
   "form.useUpPanelHint": "Položky „spotřebovat brzy“ přidáte z lednice vpravo tlačítkem +.",
@@ -1221,6 +1225,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "plans.deleteTitle": "Smazat tento jídelníček?",
   "plans.deleteBody": "Tímto trvale smažete jídelníček na {range} ({size}). Akci nelze vrátit zpět.",
   "plans.deleteBodyUndated": "Tímto trvale smažete jídelníček vytvořený {date} ({size}). Akci nelze vrátit zpět.",
+  "plans.deleteShared": "Jídelníček zmizí všem ve vaší domácnosti.",
+  "plans.deleteSharedDraft": "Pokud tento návrh vidí ještě někdo z vaší domácnosti, zmizí i jemu.",
   "plans.deleteReturnsFood":
     "Suroviny odečtené pro jídla, která nejsou označená jako uvařená, se vrátí do lednice.",
   "plans.openFailed": "Jídelníček se nepodařilo otevřít. Zkuste to prosím znovu.",

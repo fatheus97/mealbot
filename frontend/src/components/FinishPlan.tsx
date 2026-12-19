@@ -62,8 +62,8 @@ export function FinishPlan({
   const { t, tn, locale } = useI18n();
   const { userId } = useAuth();
   const isMobile = useIsMobile();
-  const names = usePlanNames();
   const { data: plans } = usePlanList(userId);
+  const names = usePlanNames(plans);
   const { data: profile } = useUserProfile(userId);
   const today = useTodayISO();
   const plan = plans?.find((p) => p.id === planId);

@@ -367,6 +367,7 @@ export const en = {
   "prefs.groupFridge": "Fridge and shopping",
   "prefs.groupPlan": "Meal plan",
   "eaters.title": "Who's eating",
+  "eaters.titleRepeat": "Who to repeat a plan for",
   "eaters.hintLabel": "How meals for a shared household are cooked",
   "eaters.hint":
     "The meals are cooked for everyone ticked here, with their saved diets, allergies and ingredients to avoid, plus anything you pick below. Each person sets their own in Settings. At least one person always stays ticked.",
@@ -636,6 +637,11 @@ export const en = {
   "form.dietNone": "None chosen",
   "form.dietEdit": "Edit",
   "form.dietEditLabel": "Edit diets and allergies",
+  // Someone alone in their household, with a profile saved in Settings. True
+  // before and after the saved ones are added.
+  "form.savedUnused":
+    "While you are alone in your household, only the diets and allergies chosen here count, not your saved ones.",
+  "form.savedAdd": "Add the saved ones",
   "form.more": "More wishes",
   "form.moreCook": "tastes, foods to avoid, note",
   // Under the use-up chips, only where the right panel stands beside the form (B6).
@@ -1317,6 +1323,9 @@ export const en = {
   "plans.deleteTitle": "Delete this plan?",
   "plans.deleteBody": "This will permanently delete the plan for {range} ({size}). This cannot be undone.",
   "plans.deleteBodyUndated": "This will permanently delete the plan made {date} ({size}). This cannot be undone.",
+  // Appended to deleteBody in a shared household (PlanCatalog).
+  "plans.deleteShared": "The plan disappears for everyone in your household.",
+  "plans.deleteSharedDraft": "If someone else in your household has this draft too, it disappears for them as well.",
   // Appended to deleteBody for "planned"/"active" plans only (PlanCatalog).
   "plans.deleteReturnsFood":
     "Food taken for meals not marked Cooked goes back to your fridge.",

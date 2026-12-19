@@ -36,7 +36,7 @@ import { Generating, type AskedRow } from "./Generating";
 import { useWaitScreen } from "../hooks/useWait";
 import { useI18n, useMealTypeLabel } from "../i18n";
 import { plannableNames } from "../utils/expiry";
-import { usePreferencesStore } from "../store/usePreferencesStore";
+import { parseList, usePreferencesStore } from "../store/usePreferencesStore";
 import type {
   CookRecipeRequest,
   PlannedMeal,
@@ -143,9 +143,6 @@ export function CookNowForm() {
   }, [cookedEntry]);
 
   if (!userId) return null;
-
-  const parseList = (input: string) =>
-    input.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
 
   const tasteCount = parseList(tastePreferences).length;
   const avoid = parseList(avoidIngredients);
@@ -356,6 +353,7 @@ export function CookNowForm() {
                 allergens={allergens}
                 onToggleDiet={toggleDietType}
                 onToggleAllergen={toggleAllergen}
+                unused={eaterChoice.unusedProfile}
               />
               <MoreWishes summary={t("form.moreCook")}>
                 <div className={newForm.block}>

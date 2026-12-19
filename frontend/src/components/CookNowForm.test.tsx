@@ -599,6 +599,39 @@ describe('CookNowForm', () => {
     expect(screen.getByRole('button', { name: /generate recipe/i, hidden: true })).not.toBeVisible();
   });
 
+  it('tells someone alone that their saved allergies are not used, and sends them once added', async () => {
+    vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({
+      userId: 1,
+      healthConsent: true,
+      isDemo: false,
+      householdsEnabled: true,
+    } as unknown as AuthState);
+    vi.mocked(fetchHousehold).mockResolvedValue({
+      members: [
+        {
+          id: 1,
+          email: 'me@example.com',
+          profile: { diet_types: [], allergens: ['eggs'], avoid_ingredients: [], updated_at: null },
+          needs_consent: false,
+        },
+      ],
+      invites: [],
+      max_members: 6,
+      max_live_invites: 3,
+    });
+    mockedGenerate.mockResolvedValue({
+      recipe: { name: 'Bowl', meal_type: 'main_course', meal_type_label: 'Main course', ingredients: [], steps: ['Toss'] },
+      generation_id: null,
+    });
+    render(<CookNowForm />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Add the saved ones' }));
+    await user.click(screen.getByRole('button', { name: /generate recipe/i }));
+    await waitFor(() => expect(mockedGenerate).toHaveBeenCalledTimes(1));
+    expect(mockedGenerate.mock.calls[0][0].allergens).toEqual(['eggs']);
+    act(() => usePreferencesStore.getState().reset());
+  });
+
   it('cooks for the members ticked, and leaves eaters out while everyone is', async () => {
     vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({
       userId: 1,

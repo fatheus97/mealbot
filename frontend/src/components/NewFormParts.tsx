@@ -1,9 +1,12 @@
 import { useId, useState, type ReactNode } from "react";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useI18n } from "../i18n";
+import { isAllergen, isDiet } from "../constants/dietary";
+import { FIELD_LIMITS } from "../constants/fieldLimits";
+import { parseList, usePreferencesStore } from "../store/usePreferencesStore";
 import { DietarySelector } from "./DietarySelector";
 import { InfoHint } from "./InfoHint";
-import type { Allergen, DietType } from "../types";
+import type { Allergen, DietaryProfile, DietType } from "../types";
 import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
 
@@ -99,15 +102,56 @@ export function SwitchRow({ label, hint, note, checked, onChange }: {
   );
 }
 
+/** Someone alone in their household cooks with what the form says, not with
+ *  their saved profile (docs/household-design.md, Q6 to Q9). Whoever has one
+ *  reads that here, and a tap adds it: never on its own, and never taking out
+ *  what is already chosen. */
+function UnusedProfile({ saved }: { saved: DietaryProfile }) {
+  const { t } = useI18n();
+  const { dietTypes, allergens, avoidIngredients, toggleDietType, toggleAllergen, setAvoidIngredients } =
+    usePreferencesStore();
+  const diets = saved.diet_types.filter(isDiet);
+  const allergies = saved.allergens.filter(isAllergen);
+  if (diets.length + allergies.length + saved.avoid_ingredients.length === 0) return null;
+
+  const avoid = parseList(avoidIngredients);
+  const moreDiets = diets.filter((d) => !dietTypes.includes(d));
+  const moreAllergies = allergies.filter((a) => !allergens.includes(a));
+  const moreAvoid = saved.avoid_ingredients.filter((i) => !avoid.includes(i));
+  const add = () => {
+    moreDiets.forEach((d) => toggleDietType(d));
+    moreAllergies.forEach((a) => toggleAllergen(a));
+    // Stops at the field's own limit, as typing does: the server would cut
+    // the rest without a word, while here the button stays on.
+    setAvoidIngredients([...avoid, ...moreAvoid].slice(0, FIELD_LIMITS.avoidIngredients).join(", "));
+  };
+  return (
+    <div role="note">
+      <p className={newForm.unused}>{t("form.savedUnused")}</p>
+      {/* aria-disabled, not disabled: it keeps the focus (as in Stepper). */}
+      <button
+        type="button"
+        className={newForm.link}
+        aria-disabled={moreDiets.length + moreAllergies.length + moreAvoid.length === 0}
+        onClick={add}
+      >
+        {t("form.savedAdd")}
+      </button>
+    </div>
+  );
+}
+
 /** Diets and allergies for this run: what is chosen, and Edit opening the
  *  chips. The chips stay mounted while closed, so nothing chosen is lost. The
  *  screening disclaimer and the sulphite caveat never hide behind Edit: the
  *  choice may come from an earlier visit, and Generate is right below. */
-export function DietChoice({ dietTypes, allergens, onToggleDiet, onToggleAllergen }: {
+export function DietChoice({ dietTypes, allergens, onToggleDiet, onToggleAllergen, unused }: {
   dietTypes: DietType[];
   allergens: Allergen[];
   onToggleDiet: (diet: DietType) => void;
   onToggleAllergen: (allergen: Allergen) => void;
+  /** useEaterChoice's unusedProfile. */
+  unused?: DietaryProfile | null;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -144,6 +188,7 @@ export function DietChoice({ dietTypes, allergens, onToggleDiet, onToggleAllerge
           {t("form.dietEdit")}
         </button>
       </div>
+      {unused && <UnusedProfile saved={unused} />}
       <div id={panelId} hidden={!open}>
         <DietarySelector
           dietTypes={dietTypes}
