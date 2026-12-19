@@ -873,6 +873,7 @@ describe('Fridge — changed on another device', () => {
   beforeEach(() => {
     useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
     mockedAuthFetch.mockReset();
+    vi.mocked(mergeFridgeItems).mockReset();
     mockedFetchProfile.mockResolvedValue(profileFixture());
     localStorage.clear();
     loginUser();
@@ -1087,8 +1088,36 @@ describe('Fridge — changed on another device', () => {
     expect(names(server.items)).toEqual([]);
   });
 
-  it('a refused add on an empty fridge leaves no ghost row, so redoing it saves one item', async () => {
+  // An add takes nothing from what the partner saved, so there is no conflict
+  // to decide: typed beside theirs, it goes in beside it.
+  it("adds to the fridge as it is now when the partner saved theirs first, keeping both", async () => {
+    const server = mockServer([MILK]);
+    vi.mocked(mergeFridgeItems).mockImplementation(async (rows) => {
+      server.write([...server.items, ...rows]);
+      return server.items;
+    });
+    const { wrapper } = setup();
+    const user = userEvent.setup();
+    render(<Fridge />, { wrapper });
+    await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
+
+    server.write([MILK, APPLE]);
+    await addItem(user, 'Pear');
+
+    expect(await screen.findByText('Apple')).toBeInTheDocument();
+    expect(await screen.findByText('Pear')).toBeInTheDocument();
+    expect(names(server.items)).toEqual(['Milk', 'Apple', 'Pear']);
+    // Only what was typed, never the old list with it.
+    const [rows] = vi.mocked(mergeFridgeItems).mock.calls[0];
+    expect(rows.map((r) => Object.keys(r).sort())).toEqual([
+      ['date_kind', 'expiration_date', 'name', 'need_to_use', 'piece_grams', 'quantity_grams', 'unit'],
+    ]);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('an add refused both ways leaves no ghost row on an empty fridge, so redoing it saves one item', async () => {
     const server = mockServer([]);
+    vi.mocked(mergeFridgeItems).mockRejectedValue(new Error(REFUSED));
     const { wrapper } = setup();
     const user = userEvent.setup();
     render(<Fridge />, { wrapper });
@@ -1102,6 +1131,21 @@ describe('Fridge — changed on another device', () => {
     await addItem(user, 'Pear');
 
     await waitFor(() => expect(names(server.items)).toEqual(['Pear']));
+  });
+
+  it('a refused edit is not sent as an add', async () => {
+    const server = mockServer([MILK]);
+    const { wrapper } = setup();
+    const user = userEvent.setup();
+    render(<Fridge />, { wrapper });
+    await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
+
+    server.write([MILK, APPLE]);
+    await user.click(screen.getByRole('button', { name: /^edit /i }));
+    await rename(user, 'Milk', 'Cream');
+
+    await waitFor(() => expect(screen.getByText(REFUSED)).toBeInTheDocument());
+    expect(mergeFridgeItems).not.toHaveBeenCalled();
   });
 
   it('a reload that moved only the token on an empty fridge: the next add carries it', async () => {

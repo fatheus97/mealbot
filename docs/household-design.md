@@ -212,7 +212,8 @@ can still overwrite the partner's edit.
 - The shelf token is household-scoped, `<household_id>:<version>`, sent as `X-Fridge-Version` /
   `X-Staples-Version` on GET **and** on PUT and merge responses. A PUT with a token for another
   household, or a stale one, gets 409 `fridge_changed` / `staples_changed` and writes nothing. A PUT
-  without a token is accepted, so an old bundle keeps working.
+  without a token is accepted, so an old bundle keeps working. An item added by hand is no conflict:
+  when its PUT is refused, the client sends that one item to `/fridge/merge`.
 - The client stores the token beside the cached list. Every PUT names the token of the list it was
   made from and goes out only after the previous PUT returned. A PUT made from the same list as its
   own caller's previous PUT carries that one's edits, so it sends the token that one got back: two
