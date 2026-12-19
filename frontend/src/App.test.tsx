@@ -68,8 +68,8 @@ vi.mock("./components/Fridge", async () => {
 // The stub hands back what MainLayout gives it: the plan it opened and the
 // part of the planner this screen shows.
 vi.mock("./components/PlanCatalog", () => ({
-  PlanCatalog: (p: { onOpenPlan: (plan: unknown, summary: unknown) => void }) => (
-    <button onClick={() => p.onOpenPlan({ plan_id: 7 }, { plan_id: 7 })}>OPEN_PLAN_7</button>
+  PlanCatalog: (p: { onOpenPlan: (plan: unknown) => void }) => (
+    <button onClick={() => p.onOpenPlan({ plan_id: 7 })}>OPEN_PLAN_7</button>
   ),
 }));
 // The planner's empty slot, for the tests that set this: the real planner
@@ -114,9 +114,9 @@ vi.mock("./components/MealPlanner", async () => {
 vi.mock("./components/nav/SidebarPlans", async () => {
   const { navigate } = await vi.importActual<typeof import("./navigation/view")>("./navigation/view");
   return {
-    SidebarPlans: (p: { onOpenPlan: (plan: unknown, summary: unknown) => void; shownPlanId: number | null }) => (
+    SidebarPlans: (p: { onOpenPlan: (plan: unknown) => void; shownPlanId: number | null }) => (
       <>
-        <button onClick={() => p.onOpenPlan({ plan_id: 5 }, { plan_id: 5 })}>
+        <button onClick={() => p.onOpenPlan({ plan_id: 5 })}>
           {`SIDEBAR_PLANS:${p.shownPlanId ?? "none"}`}
         </button>
         <button onClick={() => navigate("plans")}>All plans</button>
@@ -126,11 +126,11 @@ vi.mock("./components/nav/SidebarPlans", async () => {
 });
 vi.mock("./components/PlanCalendar", () => ({
   PlanCalendar: (p: {
-    onOpenPlan: (plan: unknown, summary: unknown, at?: { planId: number; day: number; meal: number }) => void;
+    onOpenPlan: (plan: unknown, at?: { planId: number; day: number; meal: number }) => void;
   }) => (
     <section aria-label="calendar stub">
-      <button onClick={() => p.onOpenPlan({ plan_id: 9 }, { plan_id: 9 })}>CALENDAR_OPEN_9</button>
-      <button onClick={() => p.onOpenPlan({ plan_id: 9 }, { plan_id: 9 }, { planId: 9, day: 2, meal: 1 })}>
+      <button onClick={() => p.onOpenPlan({ plan_id: 9 })}>CALENDAR_OPEN_9</button>
+      <button onClick={() => p.onOpenPlan({ plan_id: 9 }, { planId: 9, day: 2, meal: 1 })}>
         CALENDAR_CHIP_9
       </button>
     </section>

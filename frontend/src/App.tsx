@@ -45,11 +45,10 @@ import { navigate, PANEL_VIEWS, useMainView, useView, type View } from "./naviga
 import { T } from "./theme/tokens";
 import ui from "./theme/ui.module.css";
 import { useI18n } from "./i18n";
-import type { MealPlanResponse, MealPlanSummary } from "./types";
+import type { MealPlanResponse } from "./types";
 
 interface OpenedPlan {
   plan: MealPlanResponse;
-  summary: MealPlanSummary;
   /** Counts opens. The planner remounts on each, even onto the same plan id:
    *  by then it may hold another plan, one made on New. */
   seq: number;
@@ -150,7 +149,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
     if (PANEL_VIEWS.includes(view) && view !== tab) navigate(tab, { replace: true, scroll: false });
   };
 
-  const openPlan = (plan: MealPlanResponse, summary: MealPlanSummary, at?: PlanSpot) => {
+  const openPlan = (plan: MealPlanResponse, at?: PlanSpot) => {
     notePlanOpened();
     setSpot(at ?? null);
     // The planner already holds it (opened, or confirmed on New): just show
@@ -159,7 +158,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       navigate("today");
       return;
     }
-    setOpenedPlan((prev) => ({ plan, summary, seq: (prev?.seq ?? 0) + 1 }));
+    setOpenedPlan((prev) => ({ plan, seq: (prev?.seq ?? 0) + 1 }));
     navigate("today");
   };
   const banners = (

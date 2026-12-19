@@ -228,7 +228,7 @@ describe("PlanCatalog", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: /^From Dec 10/ }));
 
-    await waitFor(() => expect(onOpenPlan).toHaveBeenCalledWith(detail, DRAFT, undefined));
+    await waitFor(() => expect(onOpenPlan).toHaveBeenCalledWith(detail, undefined));
     expect(mockedFetchPlan).toHaveBeenCalledWith(4);
   });
 
@@ -460,7 +460,7 @@ describe("PlanCatalog", () => {
     await user.click(await screen.findByRole("button", { name: SAMPLE }));
 
     await waitFor(() => {
-      expect(onOpenPlan).toHaveBeenCalledWith(planDetail, SAMPLE_PLAN, undefined);
+      expect(onOpenPlan).toHaveBeenCalledWith(planDetail, undefined);
     });
   });
 
@@ -762,16 +762,7 @@ describe("PlanCatalog — repeat this week", () => {
     render(<PlanCatalog onOpenPlan={onOpenPlan} />, { wrapper: createWrapper() });
     await userEvent.click(await screen.findByRole("button", { name: /repeat/i }));
 
-    await waitFor(() => expect(onOpenPlan).toHaveBeenCalled());
-    const [plan, summary] = onOpenPlan.mock.calls[0];
-    expect(plan.plan_id).toBe(99);
-    expect(summary.id).toBe(99);
-    expect(summary.id).not.toBe(SAMPLE_PLAN.id);
-    // A copy has cooked nothing and finished nothing, however far the source got.
-    expect(summary.cooked_meals).toBe(0);
-    expect(summary.finished_at).toBeNull();
-    // Was "planned": the copy is a draft, which the server now says (B1).
-    expect(summary.status).toBe("draft");
+    await waitFor(() => expect(onOpenPlan).toHaveBeenCalledWith(expect.objectContaining({ plan_id: 99 })));
   });
 
   it("surfaces a failure instead of silently doing nothing", async () => {
