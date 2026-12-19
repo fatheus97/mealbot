@@ -8,7 +8,8 @@ stays sync.
 
 Entitlement is a **local** read on ``user.subscription_status`` — kept current by
 the webhook handler — so gating never round-trips to Stripe. Stripe remains the
-source of truth; the mirror is eventually-consistent.
+source of truth; the mirror is eventually-consistent. A subscription bought in
+the iPhone app is the second source, mirrored by ``apple_service``.
 """
 
 import asyncio
@@ -19,6 +20,7 @@ import logging
 import time
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
+from uuid import UUID
 
 import stripe
 from sqlalchemy import text
@@ -28,6 +30,7 @@ from sqlmodel import col, select
 from app.core.config import settings
 from app.core.i18n import DEFAULT_LOCALE, Locale
 from app.models.db_models import User
+from app.services import apple_service
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +110,8 @@ def is_entitled(user: User) -> bool:
     """Whether the user may use paid (generation) features.
 
     Billing off → everyone in (paywall not enforced). Admins and demo users
-    always bypass. Otherwise entitlement follows the mirrored subscription status.
+    always bypass. Otherwise entitlement follows the mirrored subscription, at
+    Stripe or at Apple.
     """
     if not settings.billing_enabled:
         return True
@@ -115,7 +119,7 @@ def is_entitled(user: User) -> bool:
     # the paywall regardless of subscription state.
     if user.is_admin or user.is_demo or user.is_comped:
         return True
-    return user.subscription_status in ENTITLED_STATUSES
+    return user.subscription_status in ENTITLED_STATUSES or apple_service.has_access(user)
 
 
 def is_paying(user: User) -> bool:
@@ -128,7 +132,39 @@ def is_paying(user: User) -> bool:
         return True
     if user.is_admin or user.is_comped:
         return True
-    return user.subscription_status in PAYING_STATUSES
+    # Apple's "active" is a paid period too: we offer no free trial there.
+    return user.subscription_status in PAYING_STATUSES or (
+        user.apple_status == "active" and apple_service.has_access(user)
+    )
+
+
+def apple_purchase_token(user: User) -> UUID | None:
+    """What the iPhone app passes to Apple with a purchase, or None when it must
+    not sell one: the account already has access, or a subscription that can still
+    charge (``unpaid`` at Stripe, billing retry at Apple), or it could not start a
+    Stripe Checkout either (demo, unconfirmed address). None on every server
+    without Apple in its settings."""
+    if (
+        not apple_service.configured()
+        or user.is_demo
+        or user.email_verified_at is None
+        or is_entitled(user)
+        or user.subscription_status in LIVE_STATUSES
+        or apple_service.is_live(user)
+    ):
+        return None
+    return user.apple_app_account_token
+
+
+def report_double_subscription(user: User) -> None:
+    """Make it loud when one account pays at Stripe and at Apple. Both shops
+    check before they sell, so this takes a race, or a purchase made for another
+    account. Nothing is cancelled here: which one to keep is the customer's call."""
+    if user.subscription_status in LIVE_STATUSES and apple_service.is_live(user):
+        logger.error(
+            "billing_stripe_and_apple user_id=%s stripe=%s apple=%s",
+            user.id, user.stripe_subscription_id, user.apple_original_transaction_id,
+        )
 
 
 def _extract_period_end(subscription: dict[str, Any]) -> int | None:
@@ -892,19 +928,28 @@ async def stop_billing(user: User, mode: BillingStopMode) -> str:
     webhook hasn't arrived is stopped too, and open Checkout sessions are
     expired so none can start a new one afterwards.
 
+    An Apple subscription cannot be stopped from here, only by the customer at
+    Apple. The summary says that it is still running, and nobody is blocked over
+    it: Apple asks that an account can be deleted with a subscription running.
+
     Returns a short summary for the audit log ("none" when there was nothing to
     stop). Raises ``BillingStopFailed`` when the caller must not proceed.
     """
     customer_id = user.stripe_customer_id
     subscription_id = user.stripe_subscription_id
+    apple = (
+        [f"apple:{user.apple_original_transaction_id}=NOT_stopped_customer_must_cancel_at_apple"]
+        if apple_service.will_charge(user)
+        else []
+    )
     if not customer_id and not subscription_id:
-        return "none"  # never reached Checkout
+        return ",".join(apple) or "none"  # never reached Checkout
     if not settings.stripe_secret_key:
         # Billing was dropped from this deployment. The mirror is all there is
         # to go on, and anything it still shows as live could be charging.
         if subscription_id and user.subscription_status not in FINISHED_STATUSES:
             raise BillingStopFailed(subscription_id, "unconfigured")
-        return "none"
+        return ",".join(apple) or "none"
     try:
         _require_stripe()
         done = await asyncio.to_thread(_stop_billing_sync, customer_id, subscription_id, mode)
@@ -920,7 +965,7 @@ async def stop_billing(user: User, mode: BillingStopMode) -> str:
         f"{subscription_id}={how}" in done for how in ("renewal_stopped", "already_ending", "cancelled")
     ):
         user.cancel_at_period_end = True  # admin view is right before the webhook
-    return ",".join(done) or "none"
+    return ",".join([*done, *apple]) or "none"
 
 
 # Left on a subscription Gate B cancelled, so a later run can tell its own

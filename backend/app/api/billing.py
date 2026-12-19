@@ -31,7 +31,7 @@ from app.models.billing_schemas import (
     WebhookAck,
 )
 from app.models.db_models import User
-from app.services import revenue_service, stripe_service, trial_guard
+from app.services import apple_service, revenue_service, stripe_service, trial_guard
 
 logger = logging.getLogger(__name__)
 
@@ -98,6 +98,9 @@ async def create_checkout(
     # monthly and charge the wrong plan.
     if body.plan == "annual" and not stripe_service.annual_available():
         raise LocalizedHTTPException(400, "billing_annual_unavailable")
+    if apple_service.is_live(current_user):
+        logger.info("checkout_refused_apple_subscription user_id=%s", current_user.id)
+        raise LocalizedHTTPException(409, "billing_apple_subscribed")
     try:
         url = await stripe_service.create_checkout_session(
             current_user, session, body.plan, _checkout_locale(request)
@@ -238,6 +241,7 @@ async def stripe_webhook(
                         "billing_sync user_id=%s status=%s event=%s",
                         user.id, user.subscription_status, event_type,
                     )
+                    stripe_service.report_double_subscription(user)
                 else:
                     # An older event than the last applied, or a refused trial.
                     logger.info(

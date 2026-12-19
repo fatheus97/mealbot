@@ -59,6 +59,8 @@ _CSRF_EXEMPT_PATHS = frozenset({
     # Stripe posts here server-to-server with no CSRF cookie; it is authenticated
     # by the Stripe-Signature HMAC (verified in the handler), not double-submit.
     "/api/billing/webhook",
+    # Apple, the same way: the payload carries its own signature.
+    "/api/billing/apple/notifications",
     # The landing page's "Request access" form is submitted by an anonymous
     # visitor who has never had a session, so there is no CSRF cookie to
     # double-submit. Not a meaningful CSRF target either: it takes no action on

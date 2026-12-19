@@ -160,6 +160,10 @@ ErrorKey = Literal[
     "billing_already_subscribed",
     "billing_no_account",
     "billing_portal_failed",
+    "billing_apple_subscribed",
+    "apple_purchase_invalid",
+    "apple_unreachable",
+    "apple_used_elsewhere",
     # ── Feedback (app/api/feedback.py) ─────────────────────────────────────
     "feedback_disabled",
     "feedback_demo_blocked",
@@ -444,6 +448,19 @@ _EN: Final[dict[str, str]] = {
     ),
     "billing_no_account": "No billing account yet — subscribe first.",
     "billing_portal_failed": "Could not open the billing portal.",
+    "billing_apple_subscribed": (
+        "You already have a subscription through the App Store, so we did not "
+        "start another one."
+    ),
+    "apple_purchase_invalid": "The App Store did not confirm this purchase.",
+    "apple_unreachable": (
+        "We could not check your purchase with Apple just now. If you paid, "
+        "nothing is lost. Please try again in a moment."
+    ),
+    "apple_used_elsewhere": (
+        "This App Store subscription belongs to another Mealbot account. You can "
+        "move it here, and the other account then loses access."
+    ),
     "feedback_disabled": "Feedback is not being accepted right now.",
     "feedback_demo_blocked": (
         "Demo accounts can't submit feedback. Please create an account."
@@ -776,6 +793,18 @@ _CS: Final[dict[str, str]] = {
         "Zatím nemáte platební účet — nejprve si zřiďte předplatné."
     ),
     "billing_portal_failed": "Správu plateb se nepodařilo otevřít.",
+    "billing_apple_subscribed": (
+        "Předplatné už máte přes App Store, proto jsme další nezačali."
+    ),
+    "apple_purchase_invalid": "App Store tento nákup nepotvrdil.",
+    "apple_unreachable": (
+        "Nákup se nám teď nepodařilo ověřit u společnosti Apple. Pokud jste "
+        "zaplatili, o nic nepřijdete. Zkuste to prosím za chvíli znovu."
+    ),
+    "apple_used_elsewhere": (
+        "Toto předplatné z App Storu patří k jinému účtu Mealbotu. Můžete ho "
+        "převést sem, druhý účet tím ale přístup ztratí."
+    ),
     "feedback_disabled": "Zpětnou vazbu teď nepřijímáme.",
     "feedback_demo_blocked": (
         "Z demo účtu nelze posílat zpětnou vazbu. Založte si prosím účet."

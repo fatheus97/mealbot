@@ -20,6 +20,22 @@ class CheckoutConfirmRequest(BaseModel):
     session_id: str = Field(pattern=r"^cs_[A-Za-z0-9_]{1,250}$")
 
 
+class AppleTransactionRequest(BaseModel):
+    """Body for POST /billing/apple/transaction: what StoreKit gave the app after
+    a purchase or a restore (``VerificationResult.jwsRepresentation``). ``move``
+    takes the subscription over from another account of ours; the app sends it
+    only after the person confirmed that."""
+
+    signed_transaction: str = Field(min_length=1, max_length=50_000)
+    move: bool = False
+
+
+class AppleNotification(BaseModel):
+    """An App Store Server Notification, version 2, exactly as Apple posts it."""
+
+    signedPayload: str = Field(min_length=1, max_length=200_000)
+
+
 class BillingUrlResponse(BaseModel):
     """A redirect target — a Stripe Checkout or Customer Portal URL."""
 
@@ -27,8 +43,8 @@ class BillingUrlResponse(BaseModel):
 
 
 class WebhookAck(BaseModel):
-    """Ack returned to Stripe after a webhook is received. A typed schema (not a
-    bare dict) per the project's FastAPI rule; the body is informational — Stripe
-    only cares about the 2xx status."""
+    """Ack returned to Stripe or Apple after a webhook is received. A typed schema
+    (not a bare dict) per the project's FastAPI rule; the body is informational,
+    they only care about the 2xx status."""
 
     received: bool
