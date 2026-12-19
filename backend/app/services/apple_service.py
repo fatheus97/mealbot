@@ -154,10 +154,16 @@ def has_access(user: User) -> bool:
 
 def is_live(user: User) -> bool:
     """Whether the subscription runs, or Apple may still collect for it: one in
-    billing retry gives no access and starts again once the payment goes through."""
-    return has_access(user) or (
-        user.apple_status == "billing_retry" and _runs_until(user, BILLING_RETRY_WINDOW)
+    billing retry gives no access and starts again once the payment goes through.
+
+    The same goes for a grace period or a renewal that is past its date without a
+    word from Apple: until we hear that it ended, no second one is sold. If we
+    never do, that holds for as long as Apple can still collect.
+    """
+    may_still_collect = user.apple_status in ("billing_retry", "billing_grace_period") or (
+        user.apple_status == "active" and user.apple_auto_renew
     )
+    return has_access(user) or (may_still_collect and _runs_until(user, BILLING_RETRY_WINDOW))
 
 
 def will_charge(user: User) -> bool:
@@ -369,14 +375,18 @@ async def apply_state(
     4. the account it was on before it ended;
     5. ``for_user``.
 
-    So a renewal stays where the subscription was moved to, although Apple goes on
-    naming the account that bought it, and a subscription that ended and was
-    bought again from another account goes to that one. Moving takes it off the
-    other account at once: one subscription, one account at a time.
+    Moving takes it off the other account at once: one subscription, one account at
+    a time. Apple goes on naming the buyer for as long as the subscription lives,
+    so the buyer's token moves with it, and the buyer gets a new one. A subscription
+    that ended and was bought again from another account goes to that one.
+
+    An account with a running subscription keeps it when a second one turns up. One
+    that only might still be collected gives way to one that gives access.
 
     ponytail: an account is the unit of the monthly AI budget, so a subscription
-    moved between two accounts has two budgets. The route's rate limit is the only
-    brake; count the moves per month if anyone does it.
+    moved around has a budget on each account. Nothing brakes that, the route's
+    rate limit counts every receiving account by itself. The ``apple_moved`` line
+    in the log is how we would notice; count the moves per month if anyone does it.
     """
     # Two posts of the same new purchase from two accounts lock different rows,
     # so first take a lock named after the subscription.
@@ -419,14 +429,17 @@ async def apply_state(
         raise AppleUnavailable("newer state arrived meanwhile, read it again")
 
     if account is not linked and is_live(account):
-        # It has another one that runs (two Apple IDs): keep that. Nothing to fix
-        # from here, only the customer can cancel either.
-        logger.error(
-            "apple_two_subscriptions user_id=%s kept=%s other=%s other_status=%s",
-            account.id, account.apple_original_transaction_id,
-            state.original_transaction_id, state.status.name,
+        # Two Apple IDs. Only the customer can cancel either.
+        keep = has_access(account) or state.status not in (
+            Status.ACTIVE, Status.BILLING_GRACE_PERIOD
         )
-        return account
+        logger.error(
+            "apple_two_subscriptions user_id=%s had=%s other=%s other_status=%s kept=%s",
+            account.id, account.apple_original_transaction_id,
+            state.original_transaction_id, state.status.name, "had" if keep else "other",
+        )
+        if keep:
+            return account
 
     if linked is not None and linked is not account:
         logger.warning(
@@ -435,6 +448,11 @@ async def apply_state(
         )
         _unlink(linked)
         await session.flush()  # before the UNIQUE id lands on the other row
+    if move and asking is not None and buyer is not None and buyer is not asking:
+        token = buyer.apple_app_account_token
+        buyer.apple_app_account_token = uuid4()
+        await session.flush()  # UNIQUE as well
+        asking.apple_app_account_token = token
 
     account.apple_original_transaction_id = state.original_transaction_id
     account.apple_product_id = state.product_id
