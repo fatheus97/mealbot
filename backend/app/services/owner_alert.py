@@ -1,8 +1,9 @@
 """Ping the owner's phone when a failure would silently lose a user.
 
-Through his life-os notify service (a Telegram message within seconds). Two
-kinds: the whole LLM chain failed, so a user got an error instead of a plan; and
-a user mail (confirmation, password reset) did not go out.
+Through his life-os notify service (a Telegram message within seconds). Three
+kinds: the whole LLM chain failed, so a user got an error instead of a plan; a
+user mail (confirmation, password reset) did not go out; and the app crashed in
+somebody's browser (api/crash_report).
 
 Not the Resend operator-alert path the scheduled jobs use
 (``email_service.send_email``): a failed user mail usually means Resend itself is
@@ -31,7 +32,7 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-AlertKind = Literal["llm-chain-failed", "user-mail-failed"]
+AlertKind = Literal["llm-chain-failed", "user-mail-failed", "app-crashed"]
 
 _URL = "https://life-os-notify.fatheus97.workers.dev/send"
 # Off the request path already; short so a hung service cannot pile up tasks.
@@ -42,6 +43,7 @@ _USER_AGENT = "mealbot-backend"
 _TITLES: dict[AlertKind, str] = {
     "llm-chain-failed": "Mealbot: AI calls failing",
     "user-mail-failed": "Mealbot: user mail failing",
+    "app-crashed": "Mealbot: the app crashed for somebody",
 }
 
 # kind -> the UTC hour it last pinged in.

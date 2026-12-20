@@ -121,6 +121,8 @@ ErrorKey = Literal[
     "plan_repeat_health_data_removed",
     "plan_repeat_unsafe_for_eaters",  # $meal
     "plan_repeat_unscreened_for_eaters",
+    "plan_repeat_unsafe_for_you",  # $meal
+    "plan_repeat_unscreened_for_you",
     "plan_generation_failed",
     "plan_regeneration_failed",
     "plan_regenerate_confirmed",
@@ -355,6 +357,15 @@ _EN: Final[dict[str, str]] = {
         "This plan was not made to avoid an allergy of someone eating it now, "
         "and it can't be checked for it, so it can't be repeated. Create a new "
         "plan instead."
+    ),
+    "plan_repeat_unsafe_for_you": (
+        '"$meal" may not fit the allergies or diets you have added since this '
+        "plan was made, so the plan can't be repeated. Create a new plan instead."
+    ),
+    "plan_repeat_unscreened_for_you": (
+        "You have added sulphites to your allergies since this plan was made. "
+        "Mealbot can't check recipes for them, so the plan can't be repeated. "
+        "Create a new plan instead."
     ),
     "plan_generation_failed": "Meal plan generation failed. Please try again.",
     "plan_regeneration_failed": "Meal plan regeneration failed. Please try again.",
@@ -678,6 +689,16 @@ _CS: Final[dict[str, str]] = {
         "Tento jídelníček nevznikl s ohledem na alergii někoho, kdo ho teď bude "
         "jíst, a nelze ho na ni zkontrolovat, proto ho nelze zopakovat. "
         "Vytvořte místo toho nový jídelníček."
+    ),
+    "plan_repeat_unsafe_for_you": (
+        "Jídlo „$meal“ nemusí vyhovovat alergiím nebo typům stravy, které jste "
+        "přidali až po vytvoření jídelníčku, proto tento jídelníček nelze "
+        "zopakovat. Vytvořte místo toho nový."
+    ),
+    "plan_repeat_unscreened_for_you": (
+        "Až po vytvoření tohoto jídelníčku jste k alergiím přidali siřičitany. "
+        "Na ty Mealbot recepty zkontrolovat neumí, proto jídelníček nelze "
+        "zopakovat. Vytvořte místo toho nový."
     ),
     "plan_generation_failed": (
         "Vytvoření jídelníčku se nezdařilo. Zkuste to prosím znovu."
