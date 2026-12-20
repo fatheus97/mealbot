@@ -1060,8 +1060,18 @@ class OutlineMeal(BaseModel):
             "different from the main food of the same meal on the other days."
         ),
     )
+    protein_en: str = Field(
+        description=(
+            "The food in the dish that gives its protein, in plain English: a meat, a fish, eggs, "
+            "a cheese or a legume. Every lunch, main course and dinner has one, and another one "
+            "than the day before."
+        ),
+    )
     dish: str = Field(
-        description="The dish as a plain menu card names it: main food, how it is cooked, what goes with it."
+        description=(
+            "The dish as a plain menu card names it: main food, how it is cooked, what goes with it. "
+            "The protein food is in the name."
+        ),
     )
     uses: list[str] = Field(
         description=(

@@ -14,6 +14,7 @@ a title that names an excluded food from being suggested to a day.
 """
 
 import asyncio
+import html
 import logging
 import math
 from collections import Counter
@@ -80,20 +81,27 @@ def _key(name: str) -> str:
 
 def _clean_title(title: str) -> str:
     """One line without the prompt fence's brackets: the title is model output
-    written from user text, and it goes into the day's prompt."""
-    return " ".join(title.replace("<", "").replace(">", "").split())[:_MAX_TITLE]
+    written from user text, and it goes into the day's prompt. Now and then the
+    model writes codes for letters ("pol&#233;vka"), which no word list reads."""
+    return " ".join(html.unescape(title).replace("<", "").replace(">", "").split())[:_MAX_TITLE]
 
 
-def _names_excluded_food(title: str, main_en: str, req: MealPlanRequest) -> bool:
-    """Whether the title names an ingredient to avoid, or the screens a finished
+def _names_excluded_food(title: str, main_en: str, protein_en: str, req: MealPlanRequest) -> bool:
+    """Whether the dish names an ingredient to avoid, or the screens a finished
     recipe goes through would reject a food of that name. Those read English, so
     a title in another language counts through ``main_en``; without it the
     screen calls it unscreenable, and the title is dropped too."""
-    if any(_is_in(avoided, f"{title} {main_en}") for avoided in req.avoid_ingredients):
+    if any(_is_in(avoided, f"{title} {main_en} {protein_en}") for avoided in req.avoid_ingredients):
         return True
     probe = PlannedMeal(
         name=title, meal_type=MealType.MAIN_COURSE, steps=[],
-        ingredients=[IngredientAmount(name=title[:100], quantity_grams=1, name_en=main_en[:100])],
+        ingredients=[
+            IngredientAmount(name=title[:100], quantity_grams=1, name_en=main_en[:100]),
+            # On its own: "gluten-free bread" in main_en clears the title's bread,
+            # and "eggs" beside it must not bring it back.
+            *([IngredientAmount(name=protein, quantity_grams=1, name_en=protein)]
+              if (protein := protein_en.strip()[:100]) else []),
+        ],
     )
     return bool(
         (req.allergens and screen_meals_for_allergens([probe], req.allergens, language=req.language))
@@ -147,7 +155,7 @@ def settle_outline(
         title = _clean_title(meal.dish)
         if slot is None or slot in titles or not title:
             continue
-        if _names_excluded_food(title, meal.main_en, req):
+        if _names_excluded_food(title, meal.main_en, meal.protein_en, req):
             logger.info("Week outline: dropped a title that names an excluded food (slot %d)", slot.number)
             continue
         titles[slot] = title
@@ -177,7 +185,7 @@ def settle_outline(
     # day's call makes a dish of: in an open slot if there is one, else in place
     # of a dish without a wanted food, a cooked main meal before a breakfast.
     for food, name in wanted.items():
-        if any(food in uses[s] for s in titles) or _names_excluded_food(name, name, req):
+        if any(food in uses[s] for s in titles) or _names_excluded_food(name, name, "", req):
             continue
         open_slots = [s for s in slots if s not in titles]
         spare = [s for s in titles if not uses[s] & wanted.keys()]

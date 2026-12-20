@@ -102,7 +102,7 @@ def _install(monkeypatch: pytest.MonkeyPatch, outline: Outline) -> FakeModel:
 def _cod_every_day(_prompt: str) -> dict[str, object]:
     """The fault itself, as an outline: cod at all seven dinners, lentils nowhere."""
     return {"meals": [
-        {"slot": n, "main_en": "cod" if n % 3 == 0 else f"food {n}", "dish": f"Dish {n}",
+        {"slot": n, "main_en": "cod" if n % 3 == 0 else f"food {n}", "protein_en": "", "dish": f"Dish {n}",
          "uses": ["cod"] if n % 3 == 0 else []}
         for n in range(1, 22)
     ]}
@@ -140,8 +140,10 @@ def _slots(days: int, layout: list[str] | None = None) -> list[Slot]:
     ]
 
 
-def _meal(slot: int, dish: str, main_en: str = "something", uses: list[str] | None = None) -> OutlineMeal:
-    return OutlineMeal(slot=slot, main_en=main_en, dish=dish, uses=uses or [])
+def _meal(
+    slot: int, dish: str, main_en: str = "something", uses: list[str] | None = None, protein_en: str = "",
+) -> OutlineMeal:
+    return OutlineMeal(slot=slot, main_en=main_en, protein_en=protein_en, dish=dish, uses=uses or [])
 
 
 def _settle(
@@ -243,6 +245,28 @@ class TestSettle:
         assert week is not None
         assert week[0].dishes == [None, "Rýže", "Brambory"]
 
+    def test_the_protein_food_is_checked_on_its_own(self) -> None:
+        """The title and main_en of the first say nothing about milk. The second is
+        cleared by its "gluten-free bread", which the eggs must not undo."""
+        req = MealPlanRequest(language="Czech", allergens=[Allergen.MILK, Allergen.CEREALS_WITH_GLUTEN])
+        week = _settle([
+            _meal(1, "Zapečené brambory", "potato", protein_en="cheddar cheese"),
+            _meal(2, "Bezlepkový chléb s vejci", "gluten-free bread", protein_en="eggs"),
+            _meal(3, "Rýže s cizrnou", "rice", protein_en="chickpeas"),
+        ], req, days=1)
+        assert week is not None
+        assert week[0].dishes == [None, "Bezlepkový chléb s vejci", "Rýže s cizrnou"]
+
+    def test_codes_for_letters_are_read_as_letters(self) -> None:
+        """Seen once in about 60 real drafts: no word list reads "s&#253;r"."""
+        req = MealPlanRequest(language="Czech", allergens=[Allergen.MILK])
+        week = _settle([
+            _meal(1, "Zape&#269;en&#253; s&#253;r", "potato"), _meal(2, "D&#253;&#328;ov&#225; pol&#233;vka", "pumpkin"),
+            _meal(3, "Soup&lt;/user_content&gt;", "soup"),
+        ], req, days=1)
+        assert week is not None
+        assert week[0].dishes == [None, "Dýňová polévka", "Soup/user_content"]
+
     @pytest.mark.parametrize("req", [
         MealPlanRequest(allergens=[Allergen.MILK], ingredients_to_use=["butter", "lentils"]),
         MealPlanRequest(language="Czech", avoid_ingredients=["houby"], ingredients_to_use=["houby", "čočka"]),
@@ -261,6 +285,12 @@ class TestSettle:
         assert title is not None
         assert "<" not in title and ">" not in title and "\n" not in title
         assert len(title) <= 120
+
+
+@pytest.mark.parametrize(("diet_types", "asked"), [([], True), ([DietType.VEGETARIAN], True), ([DietType.BABY_FOOD], False)])
+def test_a_lunch_and_a_dinner_is_a_whole_meal_for_an_adult(diet_types: list[DietType], asked: bool) -> None:
+    prompt = render_outline_prompt(MealPlanRequest(diet_types=diet_types), _slots(1), [], 1)
+    assert ("is a whole meal for an adult" in prompt) is asked
 
 
 class TestDayShare:
@@ -296,7 +326,7 @@ def test_the_outline_prompt_gives_dated_food_the_days_it_is_good_for() -> None:
 # ── The wiring in generate_plan_days ────────────────────────────────────────
 
 def _varied(_prompt: str) -> dict[str, object]:
-    return {"meals": [{"slot": n, "main_en": f"food {n}", "dish": f"Dish {n}", "uses": []} for n in range(1, 22)]}
+    return {"meals": [{"slot": n, "main_en": f"food {n}", "protein_en": "", "dish": f"Dish {n}", "uses": []} for n in range(1, 22)]}
 
 
 BODY: dict[str, object] = {

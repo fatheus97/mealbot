@@ -44,5 +44,8 @@ Rules, in this order:
 {% endif %}
 6) The main foods change from day to day: dinners differ from each other, lunches differ from each other, and breakfasts use a different base each morning.
 7) {% if variability == "experimental" %}Inventive dishes a home cook can manage{% else %}Dishes people{% if country %} in {{ country }}{% endif %} really cook at home{% endif %}, made of foods that belong together.
+{% if "baby_food" not in diet_types %}
+8) Every lunch, main course and dinner is a whole meal for an adult: a food with protein (meat, fish, eggs, cheese or legumes, whichever the rules above allow) and a filling side with it. A soup or a salad at such a meal has that food in it, and the title names it.
+{% endif %}
 
 Fill the slots in the order of their numbers, every slot once. "dish" is written in {{ language or "English" }}. "main_en" is always a plain English word, also for a food from the lists above ("mléko" -> "milk", "bezlepkový chléb" -> "gluten-free bread"). A food in "uses" is copied exactly as it is written in the lists above.
