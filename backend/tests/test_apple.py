@@ -1037,7 +1037,17 @@ async def test_the_app_is_told_when_not_to_sell(
 ) -> None:
     for name, value in change.items():
         setattr(test_user, name, value)
-    assert ((await _profile(client))["apple_purchase_token"] is not None) is sold
+    profile = await _profile(client)
+    assert (profile["apple_purchase_token"] is not None) is sold
+    # What to ask the App Store for comes with the token, and only with it.
+    assert profile["apple_product_ids"] == ([MONTHLY, ANNUAL] if sold else [])
+
+
+async def test_without_an_annual_product_the_app_is_told_of_the_monthly_one_only(
+    client: AsyncClient, apple: FakeApple, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "apple_product_id_annual", None)
+    assert (await _profile(client))["apple_product_ids"] == [MONTHLY]
 
 
 @pytest.mark.parametrize("stripe_trouble", [None, "down", "refuses"])

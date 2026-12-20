@@ -72,6 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // "subscribe" banner until the profile loads. Add one if that ever bothers anyone;
   // everybody else is hinted as subscribed and sees no banner.
   const [appleSubscription, setAppleSubscription] = useState<AppleSubscription | null>(null);
+  const [appleProductIds, setAppleProductIds] = useState<string[]>([]);
   const [isComped, setIsComped] = useState<boolean>(
     () => window.localStorage.getItem("mealbot_is_comped") === "true"
   );
@@ -137,6 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setTrialRefused(Boolean(profile.trial_refused));
     setTrialAvailable(profile.trial_available ?? true);
     setAppleSubscription(profile.apple_subscription ?? null);
+    setAppleProductIds(profile.apple_product_ids ?? []);
   }, []);
 
   // A subscription is paid for, canceled or fixed on Stripe's page, which may be
@@ -194,6 +196,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setTrialRefused(false);
     setTrialAvailable(true);
     setAppleSubscription(null);
+    setAppleProductIds([]);
     setCanSendFeedback(false);
     setEmailVerified(true);
     setTermsUpdate(null);
@@ -275,21 +278,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const refreshProfile = useCallback(async (): Promise<void> => {
+  const refreshProfile = useCallback(async (): Promise<AuthLoginResponse | null> => {
     // Re-sync billing state after a Stripe redirect. The webhook that flips the
     // subscription can land just after the browser returns, so callers may retry.
     // Swallow network blips (same as the bootstrap effect) — callers use
     // `void refreshProfile()`, so a throw would surface as an unhandled rejection.
     try {
       const r = await authFetch("/users");
-      if (!r?.ok) return;
+      if (!r?.ok) return null;
       const profile = (await r.json()) as AuthLoginResponse;
       if (profile && typeof profile.id === "number" && typeof profile.email === "string") {
         applyProfile(profile, Boolean(profile.is_demo));
+        return profile;
       }
     } catch {
       // Transient failure — leave the current (hinted) state in place.
     }
+    return null;
   }, [applyProfile]);
 
   const resendVerification = useCallback(async (): Promise<void> => {
@@ -481,7 +486,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId, refreshProfile]);
 
   return (
-    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, isComped, hasStripeCustomer, trialRefused, trialAvailable, appleSubscription, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, loginDemo, register, registerViaInvite, refreshProfile }}>
+    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, isComped, hasStripeCustomer, trialRefused, trialAvailable, appleSubscription, appleProductIds, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, loginDemo, register, registerViaInvite, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );
