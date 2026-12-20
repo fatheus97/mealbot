@@ -361,7 +361,7 @@
         you something doubtful.
       </p>
       <p>
-        Our allergen term lists are written in English. When a recipe is generated in another
+        The term lists this check uses are written in English. When a recipe is generated in another
         language, the AI must also supply an English name for each ingredient, and we check both
         that name and the one in your language. An ingredient it gives us no English name for
         cannot be checked at all, so we reject that day and generate it again
@@ -383,7 +383,7 @@
             deterministic backstop.
           </li>
           <li>
-            <strong>Cooking steps are checked in English only.</strong> We check both the
+            <strong>The steps of a generated recipe are checked in English only.</strong> We check both the
             ingredient list and the recipe steps, and we instruct the AI never to use anything
             in a step that isn't in the ingredient list. But steps are written in your language,
             and that check reads English — so on a non-English recipe, something introduced only
@@ -394,8 +394,9 @@
             <strong>Edits you make are checked, but not blocked.</strong> If you change a
             recipe and the result contains an allergen you declared for that plan, we tell you
             — and we still save it. It is your recipe, so the decision stays yours. This check
-            reads English ingredient names, so if you type an ingredient in another language we
-            will not recognise it.
+            knows the English and Czech words on our lists and looks for them in the ingredients
+            and in the steps. Anything else, such as an ingredient typed in another language, it
+            will not recognise.
           </li>
           <li>
             <strong>It cannot know about cross-contamination, "may contain" warnings, or
@@ -409,7 +410,8 @@
           </li>
           <li>
             <strong>It looks at a plan when the plan is made.</strong> If you add an allergen later,
-            the plans and recipes you already have are not checked again.
+            the plans and recipes you already have are not checked again. When you repeat a plan,
+            we check the copy for the allergens you have added since.
           </li>
         </ul>
       </div>
