@@ -665,13 +665,15 @@ class TestEndpoint:
 
 
 # Modules that may import the nutrition table or figures, relative to backend/:
-# the endpoint, the figures themselves, offline scripts and the evals, and the
-# fridge-dates join, which takes only a name's food id to the storage table and
-# reads no figure. Nothing on a planning, diet, infant or allergen path, and no
+# the endpoint, the figures themselves, offline scripts and the evals, and two
+# that read no figure: the fridge-dates join, which takes only a name's food id
+# to the storage table, and food_key, which takes only the names, ids and states
+# to tell one purchase under two names. Nothing on a planning, diet, infant or allergen path, and no
 # prompt, may read them: Open Food Facts values are display only.
 _NUTRITION_MODULES = ("app.core.nutrition_reference", "app.services.nutrition")
 _ALLOWED_IMPORTERS = (
-    "app/api/plan.py", "app/services/nutrition.py", "app/services/fridge_dates.py", "app/scripts/", "evals/",
+    "app/api/plan.py", "app/services/nutrition.py", "app/services/fridge_dates.py", "app/core/food_key.py",
+    "app/scripts/", "evals/",
 )
 BACKEND = Path(__file__).resolve().parents[1]
 
@@ -727,6 +729,14 @@ class TestImporters:
             )
         }
         assert importers == {"app/api/fridge.py"}
+
+    def test_food_key_reads_no_figure(self) -> None:
+        """Its answer reaches planning, so the table may lend it names, never
+        values: it takes only the aliases and the name lookup."""
+        tree = ast.parse((BACKEND / "app/core/food_key.py").read_text(encoding="utf-8"))
+        read = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+        assert not read & {"foods", *Food.__dataclass_fields__}
+        assert {"aliases", "lookup"} <= read
 
     @pytest.mark.parametrize(("source", "module", "reads"), [
         ("import app.services.nutrition", "app.services.planner", True),

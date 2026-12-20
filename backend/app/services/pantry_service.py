@@ -116,12 +116,8 @@ async def replace_staples(
 
 
 async def load_staple_keys(session: AsyncSession, household_id: HouseholdId) -> frozenset[str]:
-    """The lowercased staple-name set the shopping-list computation excludes.
-
-    Keyed with ``.strip().lower()`` to match ``compute_shopping_list_from_plan``'s
-    ``ing.name.lower()`` comparison (the extra strip is a safe superset — a stored
-    name is already stripped on write, but this stays robust to legacy rows).
-    """
+    """The lowercased staple names ``compute_shopping_list_from_plan`` leaves
+    off the list. It matches them by ``food_key``."""
     result = await session.execute(
         select(col(PantryStaple.name)).where(col(PantryStaple.household_id) == household_id)
     )
