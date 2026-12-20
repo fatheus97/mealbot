@@ -1,5 +1,5 @@
 /* Czech for the texts in Info.plist. This folder also tells iOS that the app speaks Czech:
    without it the web view reports English, and the site opens in English on a Czech phone. */
-"NSCameraUsageDescription" = "Mealbot vyfotí účtenku, aby z ní mohl přidat potraviny do lednice.";
+"NSCameraUsageDescription" = "Mealbot vyfotí účtenku nebo jídlo, aby mohl potraviny přidat do vaší lednice.";
 "NSHealthShareUsageDescription" = "Mealbot ze Zdraví nic nečte. Jen do něj přidává jídla, která označíte jako uvařená.";
 "NSHealthUpdateUsageDescription" = "Mealbot přidá do Zdraví jídla, která označíte jako uvařená: energii, bílkoviny, tuky a sacharidy jedné porce.";

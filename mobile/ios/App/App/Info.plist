@@ -23,7 +23,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>Mealbot takes a photo of your receipt so it can add the food to your fridge.</string>
+	<string>Mealbot takes a photo of your receipt or of your food, so it can add the food to your fridge list.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Mealbot reads nothing from Health. It only adds the meals you mark as cooked.</string>
 	<key>NSHealthUpdateUsageDescription</key>
