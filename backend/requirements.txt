@@ -51,7 +51,7 @@ fastembed>=0.9.1,<0.10
 pypdf~=7.2
 
 #Security
-bcrypt~=5.0
+bcrypt~=5.1
 PyJWT~=2.15
 slowapi~=0.1.10
 
