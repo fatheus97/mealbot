@@ -1,6 +1,7 @@
 import hashlib
 import json
 import logging
+import math
 import unicodedata
 from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta
@@ -132,6 +133,7 @@ from app.services.telemetry import (
     record_generation,
 )
 from app.services.token_usage import record_llm_usage
+from app.services.week_outline import is_cooked
 from app.utils import (
     compute_shopping_list_from_plan,
     subtract_used_from_fridge,
@@ -967,7 +969,19 @@ async def regenerate_plan(
     )
     initial_fridge: list[StockItemDTO] = [ing.model_copy() for ing in remaining_ingredients]
 
-    past_meals: list[str] = list(original_req.past_meals)
+    # A day is written without seeing the others, so it is told what the whole
+    # plan has, the days after it too: kept dishes not to repeat, and only those
+    # wanted foods that no kept meal uses. With the full list every new meal was
+    # built on a food the week already had.
+    past_meals: list[str] = [
+        *original_req.past_meals, *(m.name for d in original_resp.days for m in d.meals),
+    ]
+    kept = [original_resp.days[d].meals[m] for d, m in sorted(frozen_set)]
+    still_wanted = [f for f in original_req.ingredients_to_use if not is_cooked(f, kept)]
+    days_to_write = sum(
+        any((d, m) not in frozen_set for m in range(len(day.meals)))
+        for d, day in enumerate(original_resp.days)
+    )
     new_days: list[SingleDayResponse] = []
     # One roll per regeneration, as for a new plan (app/llm/experiment.py).
     arm = pick_arm()
@@ -987,13 +1001,11 @@ async def regenerate_plan(
             # All meals frozen — keep day as-is
             new_days.append(day)
             remaining_ingredients = subtract_used_from_fridge(remaining_ingredients, day.meals)
-            past_meals.extend(m.name for m in day.meals)
             continue
 
         # Subtract frozen meals from fridge first
         frozen_only = [m for _, m in frozen_meals_this_day]
         remaining_ingredients = subtract_used_from_fridge(remaining_ingredients, frozen_only)
-        past_meals.extend(m.name for m in frozen_only)
 
         # Determine which meal_type slots to regenerate.
         # ``.value`` unwraps the MealType enum to its plain string form — both
@@ -1005,12 +1017,14 @@ async def regenerate_plan(
         # prompt — both in a dedicated "rejected" block and in past_meals —
         # stops the LLM from returning a near-identical reskin.
         replaced_names: list[str] = [day.meals[i].name for i in unfrozen_indices]
-        past_meals.extend(replaced_names)
 
         # Build request for partial generation
         day_req = original_req.model_copy()
         day_req.stock_items = remaining_ingredients
-        day_req.past_meals = past_meals
+        day_req.past_meals = [*past_meals]
+        # Dealt out over the days still to be written, the rest waits for them.
+        day_req.ingredients_to_use = still_wanted[:math.ceil(len(still_wanted) / days_to_write)]
+        days_to_write -= 1
 
         try:
             with first_choice(arm):
@@ -1047,6 +1061,7 @@ async def regenerate_plan(
         new_only = [merged_meals[i] for i in unfrozen_indices]
         remaining_ingredients = subtract_used_from_fridge(remaining_ingredients, new_only)
         past_meals.extend(m.name for m in new_only)
+        still_wanted = [f for f in still_wanted if not is_cooked(f, new_only)]
 
     # 6b) Reconcile leftover links against what actually got regenerated.
     #

@@ -18,7 +18,7 @@ import html
 import logging
 import math
 from collections import Counter
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Final, NamedTuple
@@ -135,6 +135,18 @@ def _is_in(food: str, text: str) -> bool:
     """Whether ``text`` names ``food``: every longer word of it, in any form."""
     said = _stems(text)
     return bool(wanted := _stems(food)) and all(stem in said for stem in wanted)
+
+
+def is_cooked(food: str, meals: Iterable[PlannedMeal]) -> bool:
+    """Whether one of ``meals`` has the wanted ``food`` in its name or its
+    ingredients. Short words, which ``_is_in`` leaves to the model ("cod", "rýže"),
+    are looked for as they are."""
+    words = set(_key(food).split())
+    for meal in meals:
+        for text in (meal.name, *(f"{i.name} {i.name_en or ''}" for i in meal.ingredients)):
+            if _is_in(food, text) or words <= set(_key(text).split()):
+                return True
+    return False
 
 
 def _max_days(food: str, req: MealPlanRequest, stock: Sequence[StockItemDTO]) -> int | None:
