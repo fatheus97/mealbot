@@ -1598,6 +1598,13 @@ export const en = {
   "billing.paywall.allowanceHintLabel": "About the AI allowance",
   "billing.paywall.allowanceHint":
     "One AI allowance covers the whole trial, then one per calendar month. If it runs out, new plans, recipes and scans pause until the next one.",
+  // What the server asks a subscription for (require_active_subscription), and
+  // nothing else: the fridge, cooking and the shopping list work without one.
+  "billing.paywall.perks": "Your subscription covers:",
+  "billing.paywall.perk.plan": "Meal plans for several days, with a shopping list",
+  "billing.paywall.perk.recipe": "A recipe for right now from what you have at home",
+  "billing.paywall.perk.scan": "Scanning receipts and photos of your groceries into the fridge",
+  "billing.paywall.perk.repeat": "Repeating finished meal plans",
   "billing.paywall.planGroup": "Billing plan",
   "billing.paywall.monthly": "Monthly",
   // The prices are keys, not literals, because the DECIMAL SEPARATOR is part
