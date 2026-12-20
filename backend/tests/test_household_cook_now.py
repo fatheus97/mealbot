@@ -10,6 +10,8 @@ Pinned here:
 * every member eats by default, ``eaters`` picks, and neither step stores it;
 * /generate refuses a non-member eater, an eater without consent and a union
   too long, before the model is called;
+* /check-edit screens an edited recipe against the same merged allergies, stores
+  nothing, and refuses as /generate does;
 * /cook re-reads the profiles: a change since /generate is what it stores, and
   an eater who left, withdrew or whose consent lapsed since is left out while
   the others are kept.
@@ -20,7 +22,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from httpx import AsyncClient, Response
-from sqlalchemy import update
+from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, delete, select
 
@@ -28,7 +30,14 @@ from app.core import legal
 from app.core.config import settings
 from app.core.error_copy import ERROR_COPY
 from app.core.legal import HEALTH_CONSENT_VERSION
-from app.models.db_models import DietaryProfile, MachineGeneration, MealEntry, User
+from app.models.db_models import (
+    DietaryProfile,
+    MachineGeneration,
+    MealEntry,
+    MealPlan,
+    PlanHealth,
+    User,
+)
 from tests.test_health_data_flows import _forget, _request_of
 from tests.test_household_eaters import PARTNER, TYPED, Row, _member, _profile, _saved, _seen
 from tests.test_plan_catalog import _fake_day
@@ -113,6 +122,53 @@ class TestHouseholdOfOne:
         assert _request_of(gen_on).model_dump() == _request_of(gen_off).model_dump()
         assert await _cook(client, db_session, TYPED) == before
         assert before[1] == [(test_user.id, None, ["vegan"], ["milk"], ["peanuts"])]
+
+
+CREAMY = {**RECIPE, "ingredients": [{"name": "double cream", "quantity_grams": 100}], "steps": ["Brush with egg."]}
+
+
+async def _check(client: AsyncClient, **body: object) -> Response:
+    return await client.post(
+        "/api/recipe/check-edit", json={"meal_type": RECIPE["meal_type"], "recipe": CREAMY, **body}
+    )
+
+
+class TestCheckEdit:
+    async def test_warns_as_a_plan_does_and_stores_nothing(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        resp = await _check(client, allergens=["milk"])
+        assert resp.status_code == 200, resp.text
+        assert resp.json() == [
+            {"allergen": "milk", "label": "Milk (incl. lactose)", "ingredient": "double cream", "source": "ingredient"}
+        ]
+        assert (await _check(client)).json() == []
+        assert (await _check(client, allergens=["fish"])).json() == []
+        for table in (MealPlan, PlanHealth, MachineGeneration):
+            assert await db_session.scalar(select(func.count()).select_from(table)) == 0
+
+    async def test_needs_consent(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        test_user.health_consent_at = None
+        db_session.add(test_user)
+        await db_session.flush()
+        resp = await _check(client, allergens=["milk"])
+        assert resp.status_code == 403, resp.text
+        assert resp.json()["detail"] == ERROR_COPY["en"]["health_consent_required"]
+
+    async def test_needs_a_login(self, unauthed_client: AsyncClient) -> None:
+        assert (await _check(unauthed_client)).status_code == 401
+
+    @pytest.mark.usefixtures("households_on")
+    async def test_screens_for_the_eaters_the_recipe_was_made_for(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        await _member(db_session, test_user.household_id, "partner", profile=EGGS_ONLY)
+        resp = await _check(client, allergens=["milk"])
+        assert [(w["allergen"], w["source"]) for w in resp.json()] == [("milk", "ingredient"), ("eggs", "step")]
+        resp = await _check(client, allergens=["milk"], eaters=[test_user.id])
+        assert [w["allergen"] for w in resp.json()] == ["milk"]
 
 
 @pytest.mark.usefixtures("households_on")

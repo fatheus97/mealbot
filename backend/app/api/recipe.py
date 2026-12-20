@@ -29,6 +29,7 @@ from app.db import get_session
 from app.llm.usage import LlmCallUsage
 from app.models.db_models import MachineGeneration, MealEntry, MealPlan, User
 from app.models.plan_models import (
+    AllergenWarning,
     ConsumedBatch,
     CookRecipeRequest,
     FavoriteRecipeRequest,
@@ -41,7 +42,7 @@ from app.models.plan_models import (
     SingleRecipeRequest,
     SingleRecipeResponse,
 )
-from app.services.allergen_screen import ScreenError
+from app.services.allergen_screen import ScreenError, edit_warnings
 from app.services.fridge_service import (
     allocate_fifo,
     flatten_fridge_batches,
@@ -285,6 +286,28 @@ async def generate_recipe(
         generation_id=generation_id,
         past_dated_left_out=past_dated_left_out,
     )
+
+
+@router.post("/check-edit", response_model=list[AllergenWarning])
+@limiter.limit("10/minute", key_func=user_id_key_func)
+async def check_edited_recipe(
+    request: Request,
+    payload: CookRecipeRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> list[AllergenWarning]:
+    """The allergens an edit brought back into a Cook Now recipe, the warning
+    an edited plan meal gets (edit_warnings). The edit itself stays in the
+    browser until the recipe is cooked or starred, and nothing here is stored.
+
+    The allergens are those the recipe was made for, merged as /generate merged
+    them: the request's and every eater's. An eater it refuses now (consent
+    withdrawn since) refuses this too, and the client says the edit was not
+    checked, rather than checking it without their allergies.
+    """
+    require_health_consent(current_user, payload)
+    eaten_for, _ = await resolve_eaters(session, current_user, payload)
+    return edit_warnings(payload.recipe, eaten_for.allergens)
 
 
 @router.post("/cook", response_model=MealEntrySummary)
