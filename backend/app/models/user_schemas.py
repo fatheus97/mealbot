@@ -272,9 +272,8 @@ class AccountDeleteRequest(BaseModel):
 class TermsUpdate(BaseModel):
     """A material change to the legal documents that this user has not accepted.
 
-    Carries the summary in EVERY locale rather than one: the SPA's UI language is
-    its own choice (``useLocaleStore``), not ``User.language``, which is the
-    recipe language, so the server cannot pick the right one here.
+    Carries the summary in EVERY locale rather than one: the person can switch
+    the app's language while the banner is up, and it has to follow.
     """
 
     version: str

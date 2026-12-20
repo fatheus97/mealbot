@@ -1,0 +1,15 @@
+{
+  "name": "@mealbot/meal-store",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Capacitor plugin: buys the subscription through the App Store (StoreKit 2). iOS only; the web half is frontend/src/appstore/mealbotStore.ts.",
+  "files": [
+    "ios/Sources",
+    "Package.swift"
+  ],
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    }
+  }
+}

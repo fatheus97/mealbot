@@ -376,7 +376,7 @@ async def test_cap_detail_follows_the_ui_language_over_the_users(
     test_user: User, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The error handler's precedence: the SPA's UI language (Accept-Language)
-    beats User.language, which is the recipe language.
+    beats User.language, which only follows it.
 
     Asserts the English is ABSENT, not only that the Czech is present, since
     an assertion both languages could satisfy proves nothing about which won.
@@ -635,8 +635,8 @@ async def test_capped_czech_user_reads_czech_over_http(
     """The production path: a REAL login, so get_current_user runs and stamps
     the locale that this dependency, further down the chain, must read.
 
-    `unauthed_client`, not `client`: the latter stubs get_current_user, so the
-    stamp would never happen and only the header path would be tested. No
+    `unauthed_client`, not `client`: the latter stubs get_current_user, stamp
+    included, so the real one would not be what is tested. No
     Accept-Language (a client that is not the SPA), so the account's Czech is
     all that can decide; the header-first order is pinned in test_error_i18n.
     """

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import type { CancelOptions, LocalNotificationSchema, ScheduleOptions } from "@capacitor/local-notifications";
 import type { PlannedMeal } from "../types";
@@ -12,12 +12,17 @@ const phone = vi.hoisted(() => ({
   delivered: [] as { id: number }[],
   scheduled: [] as LocalNotificationSchema[],
   asked: 0,
+  // What the plugin remembers of each notification (its `silent`), until the
+  // app is closed. The phone keeps the notification itself.
+  known: [] as number[],
+  // A tap waits for the page to listen, as in the plugin.
+  tapped: null as { id: number } | null,
   tap: (() => {}) as (id: number) => void,
   inApp: true,
 }));
 
 vi.mock("@capacitor/core", () => ({
-  Capacitor: { isNativePlatform: () => phone.inApp, isPluginAvailable: () => phone.inApp },
+  Capacitor: { isNativePlatform: () => phone.inApp, isPluginAvailable: () => phone.inApp, PluginHeaders: [] },
   registerPlugin: () => ({}),
 }));
 vi.mock("@capacitor/local-notifications", () => ({
@@ -31,7 +36,9 @@ vi.mock("@capacitor/local-notifications", () => ({
     getPending: async () => ({ notifications: [...phone.pending] }),
     schedule: async ({ notifications }: ScheduleOptions) => {
       phone.scheduled.push(...notifications);
-      phone.pending.push(...notifications);
+      phone.known.push(...notifications.map((n) => n.id));
+      // One with the same id takes the place of the one that waits.
+      phone.pending = phone.pending.filter((p) => !notifications.some((n) => n.id === p.id)).concat(notifications);
       return { notifications };
     },
     cancel: async ({ notifications }: CancelOptions) => {
@@ -42,6 +49,8 @@ vi.mock("@capacitor/local-notifications", () => ({
     },
     addListener: async (_event: string, heard: (event: { notification: { id: number } }) => void) => {
       phone.tap = (id) => heard({ notification: { id } });
+      if (phone.tapped) heard({ notification: phone.tapped });
+      phone.tapped = null;
       return { remove: async () => {} };
     },
   },
@@ -66,12 +75,13 @@ const MEAL: PlannedMeal = {
 };
 
 const reopened = vi.fn();
-function Kitchen() {
-  const [open, setOpen] = useState(true);
+/** `ready`: the recipe is there. After a cold start it loads first. */
+function Kitchen({ cooking = true, ready = true }: { cooking?: boolean; ready?: boolean }) {
+  const [open, setOpen] = useState(cooking);
   useReopenTarget(KEY, () => {
     reopened();
     setOpen(true);
-  });
+  }, ready);
   return open ? <CookMode meal={MEAL} storageKey={KEY} onDone={() => {}} onClose={() => setOpen(false)} /> : null;
 }
 
@@ -81,14 +91,22 @@ const click = async (name: string | RegExp) => {
   fireEvent.click(screen.getByRole("button", { name }));
   await settle();
 };
+const page = (kitchen: { cooking?: boolean; ready?: boolean } = {}, owner = 1) => (
+  <CookTimerProvider owner={owner}>
+    <Kitchen {...kitchen} />
+    <FloatingTimers />
+  </CookTimerProvider>
+);
 const open = async () => {
-  render(
-    <CookTimerProvider>
-      <Kitchen />
-      <FloatingTimers />
-    </CookTimerProvider>,
-  );
+  render(page());
   await settle();
+};
+/** iOS ends the app while it is in the background. */
+const endApp = async () => {
+  await setHidden(true);
+  cleanup();
+  phone.known = [];
+  hidden = false;
 };
 let hidden = false;
 const setHidden = async (value: boolean) => {
@@ -101,6 +119,16 @@ const ringOnLockedPhone = (n: LocalNotificationSchema) => {
   vi.setSystemTime(n.schedule!.at!.getTime() + 5000);
   phone.pending = phone.pending.filter((p) => p.id !== n.id);
   phone.delivered.push({ id: n.id });
+};
+/** The app starts with a tap on `n`, and the recipe is still loading. */
+const startFromTap = async (n: LocalNotificationSchema) => {
+  phone.tapped = { id: n.id };
+  const { rerender } = render(page({ cooking: false, ready: false }));
+  await settle();
+  return () => {
+    rerender(page({ cooking: false }));
+    return settle();
+  };
 };
 
 // The page's own alarm: one oscillator a beep.
@@ -120,7 +148,7 @@ class FakeAudio {
 }
 
 beforeEach(() => {
-  Object.assign(phone, { display: "granted", answer: "granted", pending: [], delivered: [], scheduled: [], asked: 0, inApp: true });
+  Object.assign(phone, { display: "granted", answer: "granted", pending: [], delivered: [], scheduled: [], known: [], tapped: null, asked: 0, inApp: true });
   useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
   hidden = false;
   beep.mockClear();
@@ -159,13 +187,14 @@ describe("cooking timers on the phone's list", () => {
     expect(phone.pending.map((n) => n.title.replaceAll("\u00a0", " "))).toEqual(["Časovač na 1 h 30 min doběhl"]);
   });
 
-  it("schedules each timer once, however long it ticks", async () => {
+  it("has each timer once, and is left alone while they tick", async () => {
     await open();
     await click("10 minutes");
+    const calls = phone.scheduled.length;
     await settle(30_000);
+    expect(phone.scheduled).toHaveLength(calls);
     await click("1 hour 30 minutes");
     await settle(30_000);
-    expect(phone.scheduled).toHaveLength(2);
     expect(phone.pending).toHaveLength(2);
   });
 
@@ -282,6 +311,101 @@ describe("when the time is up", () => {
     await settle();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+});
+
+describe("after iOS has ended the app", () => {
+  it("a timer that still runs has one notification, the one that was there", async () => {
+    await open();
+    await click("10 minutes");
+    const [before] = phone.pending;
+    await endApp();
+    vi.setSystemTime(new Date("2026-12-20T17:04:00Z"));
+    render(page({ cooking: false }));
+    await settle();
+    expect(screen.getByLabelText("Timer 6:00 remaining")).toBeInTheDocument();
+    expect(phone.pending).toEqual([before]);
+    // Handed over again: the plugin has forgotten that it is silent in front,
+    // and the page and the phone would both ring.
+    expect(phone.known).toEqual([before.id]);
+  });
+
+  it("a new timer gets a notification of its own beside it", async () => {
+    await open();
+    await click("10 minutes");
+    await endApp();
+    await open();
+    await click("1 hour 30 minutes");
+    expect(new Set(phone.pending.map((n) => n.id)).size).toBe(2);
+  });
+
+  it("a tap on the notification is the answer to it and leads to the recipe, once it has loaded", async () => {
+    await open();
+    await click("10 minutes");
+    const [rung] = phone.pending;
+    await endApp();
+    ringOnLockedPhone(rung);
+    const recipeLoads = await startFromTap(rung);
+    expect(screen.getByText(/time's up/i)).toBeInTheDocument();
+    beep.mockClear();
+    await settle(3000);
+    expect(beep).not.toHaveBeenCalled();
+    expect(reopened).not.toHaveBeenCalled();
+    await recipeLoads();
+    expect(screen.getByRole("dialog", { name: "Minestrone" })).toBeInTheDocument();
+    // Still the answer after the next start.
+    await endApp();
+    render(page({ cooking: false }));
+    await settle(3000);
+    expect(screen.getByText(/time's up/i)).toBeInTheDocument();
+    expect(beep).not.toHaveBeenCalled();
+  });
+
+  it("a recipe that comes long after the tap stays closed", async () => {
+    await open();
+    await click("10 minutes");
+    const [rung] = phone.pending;
+    await endApp();
+    ringOnLockedPhone(rung);
+    const recipeLoads = await startFromTap(rung);
+    await settle(11_000);
+    await recipeLoads();
+    expect(reopened).not.toHaveBeenCalled();
+  });
+
+  it("rings in the page when the app is opened without a tap", async () => {
+    await open();
+    await click("10 minutes");
+    const [rung] = phone.pending;
+    await endApp();
+    ringOnLockedPhone(rung);
+    render(page({ cooking: false }));
+    await settle();
+    expect(beep).toHaveBeenCalled();
+    expect(phone.delivered).toEqual([]);
+  });
+
+  it("a tap on a notification that is hours old opens nothing", async () => {
+    await open();
+    await click("10 minutes");
+    const [rung] = phone.pending;
+    await endApp();
+    ringOnLockedPhone(rung);
+    vi.setSystemTime(new Date("2026-12-20T20:00:00Z"));
+    const recipeLoads = await startFromTap(rung);
+    await recipeLoads();
+    expect(reopened).not.toHaveBeenCalled();
+    expect(screen.queryByText(/time's up/i)).toBeNull();
+  });
+});
+
+it("another account takes the notifications of the one before off the phone", async () => {
+  const { rerender } = render(page());
+  await settle();
+  await click("10 minutes");
+  expect(phone.pending).toHaveLength(1);
+  rerender(page({}, 2));
+  await settle();
+  expect(phone.pending).toEqual([]);
 });
 
 describe("permission", () => {

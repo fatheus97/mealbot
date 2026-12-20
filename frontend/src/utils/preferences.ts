@@ -15,7 +15,6 @@ import type { UserProfile } from "../types";
 export function preferencesFromProfile(profile: UserProfile): PreferencesFormValues {
   return {
     country: profile.country ?? "",
-    language: profile.language,
     variability: profile.variability,
     measurement_system: profile.measurement_system ?? "metric",
     include_spices: profile.include_spices,

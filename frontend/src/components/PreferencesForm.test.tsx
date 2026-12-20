@@ -16,7 +16,6 @@ const mockedAuthFetch = authFetch as ReturnType<typeof vi.fn>;
 
 const defaultValues: PreferencesFormValues = {
   country: '',
-  language: 'English',
   variability: 'traditional',
   measurement_system: 'metric',
   include_spices: true,
@@ -36,13 +35,8 @@ const COUNTRIES: Entry[] = [
   { code: 'DE', name: 'Germany' },
   { code: 'IT', name: 'Italy' },
 ];
-const LANGUAGES: Entry[] = [
-  { code: 'en', name: 'English' },
-  { code: 'cs', name: 'Czech' },
-  { code: 'es', name: 'Spanish' },
-];
 
-function mockWhitelists(countries: Entry[] = COUNTRIES, languages: Entry[] = LANGUAGES) {
+function mockCountries(countries: Entry[] = COUNTRIES) {
   mockedAuthFetch.mockImplementation((url: string) => {
     if (url === '/countries') {
       return Promise.resolve({
@@ -50,18 +44,12 @@ function mockWhitelists(countries: Entry[] = COUNTRIES, languages: Entry[] = LAN
         json: () => Promise.resolve({ entries: countries }),
       });
     }
-    if (url === '/languages') {
-      return Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({ entries: languages }),
-      });
-    }
     return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
   });
 }
 
-// A cache of its own per test: the app keeps the lists for the session, and a
-// test's whitelist must not reach the next one.
+// A cache of its own per test: the app keeps the list for the session, and a
+// test's countries must not reach the next one.
 function render(ui: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -72,13 +60,12 @@ function render(ui: ReactElement) {
 
 // Named by their label, in either UI language.
 const countrySelect = () => screen.getByRole('combobox', { name: /^(country|země)/i });
-const languageSelect = () => screen.getByRole('combobox', { name: /^(recipe language|jazyk receptů)/i });
 const optionLabels = (select: HTMLElement) =>
   within(select).getAllByRole('option').map((o) => o.textContent);
 
 beforeEach(() => {
   mockedAuthFetch.mockReset();
-  mockWhitelists();
+  mockCountries();
 });
 
 afterEach(() => {
@@ -90,7 +77,8 @@ describe('PreferencesForm', () => {
     render(<PreferencesForm initialValues={defaultValues} onChange={vi.fn()} />);
 
     expect(countrySelect()).toBeInTheDocument();
-    expect(languageSelect()).toBeInTheDocument();
+    // Recipes come in the app's language, which has its own section.
+    expect(screen.queryByRole('combobox', { name: /language/i })).not.toBeInTheDocument();
     expect(screen.getByLabelText(/traditional/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/experimental/i)).toBeInTheDocument();
     expect(screen.getByText(/include spices/i)).toBeInTheDocument();
@@ -112,7 +100,6 @@ describe('PreferencesForm', () => {
       { include_spices: false },
       {
         country: 'Germany',
-        language: 'English',
         variability: 'experimental',
         measurement_system: 'metric',
         include_spices: false,
@@ -219,8 +206,6 @@ describe('PreferencesForm', () => {
     await screen.findByRole('option', { name: 'Germany' });
     expect(optionLabels(countrySelect())).toEqual(['Not set', 'Czechia', 'France', 'Germany', 'Italy']);
     expect(countrySelect()).toHaveValue('');
-    // Language is required: no blank choice.
-    expect(optionLabels(languageSelect())).toEqual(['Czech', 'English', 'Spanish']);
   });
 
   // The pantry is a Settings section of its own, not a place further down
@@ -246,22 +231,17 @@ describe('PreferencesForm', () => {
     await screen.findByRole('option', { name: 'Česko' });
     // Czech collation: Č sorts right after C, not after Z as its code point would.
     expect(optionLabels(countrySelect())).toEqual(['Nevybráno', 'Česko', 'Francie', 'Itálie', 'Německo']);
-    expect(optionLabels(languageSelect())).toEqual(['angličtina', 'čeština', 'španělština']);
 
     await user.selectOptions(countrySelect(), screen.getByRole('option', { name: 'Česko' }));
-    await user.selectOptions(languageSelect(), screen.getByRole('option', { name: 'čeština' }));
 
-    expect(onChange.mock.calls.map(([change]) => change)).toEqual([
-      { country: 'Czech Republic' },
-      { language: 'Czech' },
-    ]);
+    expect(onChange.mock.calls.map(([change]) => change)).toEqual([{ country: 'Czech Republic' }]);
   });
 
   it('falls back to the English name when Intl cannot name a code', async () => {
     useLocaleStore.setState({ locale: 'cs', explicit: true });
     // XX is well formed but unassigned (Intl returns nothing); "1" is malformed
     // (Intl throws). Neither may leave a blank option.
-    mockWhitelists(
+    mockCountries(
       [{ code: 'XX', name: 'Atlantis' }, { code: '1', name: 'Lemuria' }, { code: 'FR', name: 'France' }],
     );
 
@@ -269,16 +249,6 @@ describe('PreferencesForm', () => {
 
     await screen.findByRole('option', { name: 'Francie' });
     expect(optionLabels(countrySelect())).toEqual(['Nevybráno', 'Atlantis', 'Francie', 'Lemuria']);
-  });
-
-  it('flags a saved language the list no longer has', async () => {
-    // Same pattern as country — the language field is templated into the LLM
-    // prompt, so a non-whitelist value is shown flagged instead of falling
-    // through to the opaque "failed to save" path.
-    render(<PreferencesForm initialValues={{ ...defaultValues, language: 'Klingon' }} onChange={vi.fn()} />);
-
-    expect(await screen.findByText(/pick a language from the list/i)).toBeInTheDocument();
-    expect(languageSelect()).toHaveValue('Klingon');
   });
 
   // Settings: each change reported on its own, as it is made.

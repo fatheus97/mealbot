@@ -135,12 +135,13 @@ export async function authFetch(
   const method = (options.method ?? "GET").toUpperCase();
   const headers: Record<string, string> = {
     ...(isFormData ? {} : { "Content-Type": "application/json" }),
-    // The picked UI locale, so server-rendered error sentences match the rest
-    // of the screen. Without it the backend falls back to the BROWSER's
-    // Accept-Language, which is wrong for exactly the person this feature is
-    // for: someone running a Czech UI on an English-language machine. Sent on
-    // every request, signed in too: the server prefers it to User.language,
-    // which is the RECIPE language, not the language of this screen.
+    // The picked UI locale: the server answers in it, errors as well as the
+    // plans, recipes and scanned names the model writes. Without it the backend
+    // falls back to the BROWSER's Accept-Language, which is wrong for exactly
+    // the person this feature is for: someone running a Czech UI on an
+    // English-language machine. Sent on every request, signed in too: the
+    // server prefers it to User.language, which follows the app only once
+    // AuthContext's save has landed.
     "Accept-Language": useLocaleStore.getState().locale ?? DEFAULT_LOCALE,
     // The user's calendar day. The server's clock is UTC, and a write that
     // prunes shopping ticks must judge them on the list the user sees.

@@ -22,7 +22,7 @@ Ingredients and weights:
 - A leftover meal carries no ingredients (plan_models.py:790 is_leftover, :798 validator), and every summation site skips it (utils.py:63).
 
 Language keys:
-- `name_en` is requested only when needs_name_en is true (meal_plan.jinja:146). English plans never carry it. The plan language is set server-side from the profile and stored in request_json (MealPlanRequest.language, plan_models.py:445).
+- `name_en` is requested only when needs_name_en is true (meal_plan.jinja:146). English plans never carry it. The plan language is set server-side, to the app's language when the plan was asked for (`app_language` in api/deps.py), and stored in request_json (MealPlanRequest.language, plan_models.py:445).
 - The allergen screen runs only when the user has allergens or baby_food (backend/app/services/meal_planner.py:155). For everyone else, name_en is requested but nothing checks it. In the eval answers, all 1,734 ingredients from Czech cases carried it.
 - `is_english_language` and `screenable_names` (backend/app/services/allergen_screen.py:323, :340) hold the shared language rule. backend/evals/graders.py:77-83 records the trap: Czech "paprika" is a bell pepper, English "paprika" is the spice.
 - A meal edit drops name_en and canonical_name from any renamed or added ingredient, and never trusts either key from the client (backend/app/api/plan.py:1337 `_keep_english_keys`).
@@ -32,7 +32,7 @@ Storage and reads:
 - Every read re-validates the stored blobs, so a new field on a stored model must be optional (plan_models.py:546-547, :627-635, :721-723).
 - The shopping list is frozen at generation, and a meal edit (PATCH, plan.py:1375) does not recompute it (frontend/src/components/MealCard.tsx:284-286). A stored nutrition value would go stale in the same way.
 - GeneratedMeal is the LLM's structured-output contract, and changes to it have broken prod twice (plan_models.py:691-706, :132-146). PlannedMeal fields such as `generated_by` (:787) are set by the server and sit outside that contract. to_planned_day (:887) stamps generated_by, an edit keeps it (plan.py:1455), and /recipe/cook and /recipe/favorite copy it from the server's generation row (backend/app/api/recipe.py:114 `_stamp_from_generation`).
-- Cook Now: /recipe/generate (recipe.py:185) returns a recipe without a plan. The kind='cook_now' MealPlan is created only on /cook (:291, :361) or /favorite (:432). What it stores is a CookRecipeRequest. SingleRecipeRequest has no language field (generation reads the language from the profile at :176), so a Cook Now plan does not record its language.
+- Cook Now: /recipe/generate (recipe.py:185) returns a recipe without a plan. The kind='cook_now' MealPlan is created only on /cook (:291, :361) or /favorite (:432). What it stores is a CookRecipeRequest. SingleRecipeRequest has no language field (generation uses the app's language, `app_language` in api/deps.py), so a Cook Now plan does not record its language.
 
 Health data and households:
 - Every diet except 'balanced', high_protein and low_carb included, is Art. 9 data that needs consent (backend/app/services/health_consent.py:99-105). Household plans keep diets in PlanHealth rows, and merged_request_json (health_consent.py:488) puts them back together. No body data (age, weight, height, goal) exists anywhere.

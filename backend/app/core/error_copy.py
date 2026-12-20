@@ -148,8 +148,6 @@ ErrorKey = Literal[
     "user_registration_rate_limit",  # the register route's 5/minute limiter message
     "user_invite_invalid",
     "user_country_unsupported",
-    "user_language_length",  # $max
-    "user_language_unsupported",
     "user_terms_version_stale",
     # ── Billing (app/api/billing.py) ───────────────────────────────────────
     "billing_unavailable",
@@ -431,10 +429,6 @@ _EN: Final[dict[str, str]] = {
     ),
     "user_invite_invalid": "This invite link is invalid or has expired.",
     "user_country_unsupported": "Unsupported country. Pick one from the list.",
-    "user_language_length": "Invalid language: must be 1-$max characters",
-    "user_language_unsupported": (
-        "Unsupported language. Pick one of the supported options."
-    ),
     "user_terms_version_stale": (
         "The Terms or Privacy Policy changed again while this page was open. "
         "Please read the latest version."
@@ -721,8 +715,8 @@ _CS: Final[dict[str, str]] = {
         "Toto jídlo jsou zbytky z dřívějšího jídla a nemá vlastní suroviny — "
         "upravte původní jídlo."
     ),
-    # "$ingredient" arrives from the LLM in the user's recipe language, so it
-    # is left in the nominative and the sentence is built around it rather than
+    # "$ingredient" arrives from the LLM in the plan's language, so it is left
+    # in the nominative and the sentence is built around it rather than
     # inflecting it — there is no way to decline a word we do not know.
     "plan_reopen_shortage": (
         "V lednici není dost potřebné suroviny ($ingredient) na znovuotevření "
@@ -780,10 +774,6 @@ _CS: Final[dict[str, str]] = {
     ),
     "user_invite_invalid": "Tato pozvánka je neplatná nebo jí vypršela platnost.",
     "user_country_unsupported": "Nepodporovaná země. Vyberte prosím ze seznamu.",
-    "user_language_length": "Neplatný jazyk: musí mít 1 až $max znaků",
-    "user_language_unsupported": (
-        "Nepodporovaný jazyk. Vyberte prosím z nabízených možností."
-    ),
     "user_terms_version_stale": (
         "Obchodní podmínky nebo zásady ochrany osobních údajů se mezitím znovu "
         "změnily. Přečtěte si prosím aktuální verzi."

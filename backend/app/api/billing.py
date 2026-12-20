@@ -46,15 +46,9 @@ def _require_billing_available() -> None:
 def _checkout_locale(request: Request) -> Locale:
     """The locale for Stripe's hosted Checkout and Portal pages.
 
-    Read from Accept-Language — which ``authFetch`` sets to the SPA's chosen UI
-    locale — and deliberately NOT from ``request.state.locale``.
-
-    Error messages (``core/errors.py``) lead with this header too, but fall back
-    to ``User.language`` when it names nothing; the checkout does not. That is
-    the RECIPE language (33 options — the language the model writes meal plans
-    in), while Stripe's pages are UI chrome. Someone reading Czech recipes inside
-    an English app should get an English checkout, and they already said which
-    they wanted by picking the UI language.
+    Read from Accept-Language, which ``authFetch`` sets to the SPA's chosen UI
+    locale on every request. Only the SPA starts a checkout, so the account's
+    language (``core/errors.resolve_locale``'s fallback) is not needed here.
     """
     return locale_from_accept_language(request.headers.get("accept-language"))
 

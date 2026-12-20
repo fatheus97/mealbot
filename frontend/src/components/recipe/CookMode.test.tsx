@@ -174,7 +174,7 @@ describe('CookMode translation', () => {
   it('leaves no untranslated English when switched to Czech', () => {
     useLocaleStore.setState({ locale: 'cs', explicit: true });
     // Czech server label on purpose — the model writes meal_type_label in the
-    // user's recipe language, and the component prefers it over the
+    // plan's language, and the component prefers it over the
     // dictionary. The shared fixture's English "Soup" would fail the assertion
     // on test data rather than on a missing translation.
     renderCookMode({ meal: { ...sampleMeal(), name: 'Rajská polévka', meal_type_label: 'Polévka' } });

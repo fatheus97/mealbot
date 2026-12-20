@@ -182,7 +182,7 @@ export function getI18n(): I18n {
  * `constants/mealTypes.ts#mealTypeLabel` is the non-React version and its
  * middle step is ENGLISH, because a module-level function has no locale. That
  * is fine where a server label is always present — the model writes it in the
- * user's recipe language — and wrong everywhere else: the meal editor's header
+ * plan's language — and wrong everywhere else: the meal editor's header
  * renders `meal_type_label` when the plan has one and fell back to "Soup"
  * inside a Czech UI when it did not. Found by `untranslatedEnglishIn`, not by
  * reading the code.

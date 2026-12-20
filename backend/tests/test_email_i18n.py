@@ -47,7 +47,7 @@ class TestLocaleForLanguage:
     def test_untranslated_whitelist_languages_fall_back_to_english(
         self, language: str
     ) -> None:
-        # The whitelist is 33 languages because the MODEL can write them all.
+        # An account could once pick any of the whitelist's 33 for its recipes.
         # Only the ones with hand-written copy get their own email; the rest
         # get English rather than a language nobody wrote.
         assert language in SUPPORTED_LANGUAGES
@@ -62,8 +62,8 @@ class TestLocaleForLanguage:
         assert locale_for_language(value) == DEFAULT_LOCALE
 
     def test_every_mapped_language_is_actually_whitelisted(self) -> None:
-        # A mapping to a language the API refuses to store would be dead code
-        # that looks like support.
+        # The whitelist is what a stored plan's language is read through, so a
+        # plan written in a mapped language outside it would turn English.
         canonical = {s.lower() for s in SUPPORTED_LANGUAGES}
         assert set(i18n._LANGUAGE_TO_LOCALE) <= canonical
 
@@ -73,9 +73,9 @@ class TestLanguageForLocale:
     def test_every_ui_locale_has_a_whitelisted_language_that_maps_back(
         self, locale: Locale
     ) -> None:
-        # A new account stores this in User.language, which is templated into
-        # the LLM prompts, so it must be an exact whitelist entry; and it must
-        # map back, or that account's email would come in another language.
+        # A new plan stores this and a regenerate reads it back through the
+        # whitelist, so it must be an exact entry; and the account stores it,
+        # so it must map back, or its email would come in another language.
         language = language_for_locale(locale)
         assert language in SUPPORTED_LANGUAGES
         assert locale_for_language(language) == locale
@@ -352,7 +352,7 @@ class TestTheLocaleActuallyReachesTheSendCall:
         language: str,
     ) -> None:
         # The fallback has to hold at the CALL SITE, not just inside
-        # locale_for_language — 31 of the 33 whitelisted languages land here.
+        # locale_for_language — an account's old recipe language can be any.
         user = User(
             email=f"other-{language}@example.com",
             normalized_email=f"other-{language}@example.com",

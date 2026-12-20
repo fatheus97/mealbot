@@ -941,9 +941,8 @@ class TestScanWithoutNormalization:
         assert resp.status_code == 500
 
     async def test_scan_failure_reads_in_czech(self, client: AsyncClient) -> None:
-        # The test client overrides get_current_user, which is what stamps the
-        # user's own language; the SPA also sends its picked locale as
-        # Accept-Language, and that is the path exercised here.
+        # The SPA sends its picked locale as Accept-Language, and that is the
+        # path exercised here.
         with patch(
             "app.api.fridge.extract_items_from_receipt",
             new_callable=AsyncMock,

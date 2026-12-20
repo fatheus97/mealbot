@@ -38,7 +38,7 @@ import { focusIfLost, useWaitScreen } from "../hooks/useWait";
 import { FinishPlan } from "./FinishPlan";
 import { plannableNames } from "../utils/expiry";
 import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, storageOf } from "../utils/leftovers";
-import { saveCookedMeal } from "../health/appleHealth";
+import { removeCookedMeal, saveCookedMeal } from "../health/appleHealth";
 
 // Fallback seed for a single day when the user has no saved default layout.
 // main_course is the least opinionated single-meal day; the editor lets the
@@ -556,8 +556,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // In the iPhone shell a cooked serving goes to Apple Health; in a browser
   // this does nothing (health/appleHealth.ts). Needs the nutrition setting
   // on, since the figures come from its query.
-  const recordCooked = (dayIdx: number, mealIdx: number, name: string) => {
-    void saveCookedMeal(name, nutritionDays?.[dayIdx]?.meals[mealIdx] ?? null);
+  const recordCooked = (dayIdx: number, mealIdx: number, entry: { id: number; name: string }) => {
+    void saveCookedMeal(entry.id, entry.name, nutritionDays?.[dayIdx]?.meals[mealIdx] ?? null);
   };
 
   const handleCookToggle = (dayIdx: number, mealIdx: number) => {
@@ -566,11 +566,14 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     if (!entry) return;
 
     if (entry.cooked_at) {
-      uncookMutation.mutate({ planId, mealEntryId: entry.id });
+      uncookMutation.mutate(
+        { planId, mealEntryId: entry.id },
+        { onSuccess: () => void removeCookedMeal(entry.id) },
+      );
     } else {
       cookMutation.mutate(
         { planId, mealEntryId: entry.id },
-        { onSuccess: () => recordCooked(dayIdx, mealIdx, entry.name) },
+        { onSuccess: () => recordCooked(dayIdx, mealIdx, entry) },
       );
     }
   };
@@ -628,7 +631,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     } else {
       cookMutation.mutate(
         { planId, mealEntryId: entry.id },
-        { onSuccess: () => { finish(); recordCooked(dayIdx, mealIdx, entry.name); } },
+        { onSuccess: () => { finish(); recordCooked(dayIdx, mealIdx, entry); } },
       );
     }
   };

@@ -240,27 +240,28 @@ export function useUserProfile(userId: number | null, { passive = false } = {}) 
   });
 }
 
-/** A whitelist entry: `name` is the canonical English value PATCH stores and
- *  the prompt reads; `code` (ISO 3166-1 / 639-1) only names it for the reader. */
-export interface WhitelistEntry {
+/** A country on the server's list: `name` is the canonical English value PATCH
+ *  stores and the prompt reads; `code` (ISO 3166-1) only names it for the
+ *  reader. */
+export interface Country {
   code: string;
   name: string;
 }
 
-// The countries or recipe languages a preference may take. They change only
-// with a deploy, so they are read once and shared: the Preferences form offers
-// them, the Settings index names the stored ones with them. Fails on any
-// unusable answer, so `isSuccess` is the form's "list loaded" (without it, the
-// server's validation is all there is).
-export function useWhitelist(path: '/countries' | '/languages') {
+// The countries the preference may take. They change only with a deploy, so
+// they are read once and shared: the Preferences form offers them, the Settings
+// index names the stored one with them. Fails on any unusable answer, so
+// `isSuccess` is the form's "list loaded" (without it, the server's validation
+// is all there is).
+export function useCountries() {
   return useQuery({
-    queryKey: ['whitelist', path],
-    queryFn: async (): Promise<WhitelistEntry[]> => {
-      const res = await authFetch(path);
-      if (!res.ok) throw new Error(`${path} fetch failed: ${res.status}`);
+    queryKey: ['countries'],
+    queryFn: async (): Promise<Country[]> => {
+      const res = await authFetch('/countries');
+      if (!res.ok) throw new Error(`/countries fetch failed: ${res.status}`);
       const data = (await res.json()) as { entries?: unknown };
-      if (!Array.isArray(data.entries)) throw new Error(`${path}: no entries`);
-      return data.entries as WhitelistEntry[];
+      if (!Array.isArray(data.entries)) throw new Error('/countries: no entries');
+      return data.entries as Country[];
     },
     staleTime: Infinity,
   });

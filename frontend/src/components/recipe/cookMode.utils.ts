@@ -1,8 +1,9 @@
 // Duration parsing for cook mode's tap-a-time-to-start-a-timer affordance.
 //
-// Recipe steps are written by the LLM in the user's `language` preference (33
-// entries in the backend whitelist), so an English-only matcher makes the whole
-// feature INVISIBLE to every non-English user. That is exactly what shipped:
+// Recipe steps are written by the LLM in the plan's language (the app's, and any
+// of 33 in plans from before Dec 2026, when recipes had a language setting of
+// their own), so an English-only matcher makes the whole feature INVISIBLE to
+// every non-English user. That is exactly what shipped:
 // "5 minut" (Czech) never matched /minutes?|mins?/\b because `\b` cannot sit
 // between "min" and "ut" — the boundary requires a non-word character there.
 //
@@ -17,10 +18,10 @@
 //     the token starts with an ASCII digit, which is precisely where `\b` works.
 //
 //  2. Matching is language-AGNOSTIC — every language's vocabulary is live at
-//     once rather than selected from the user's current preference. Plans are
-//     frozen into `response_json` at generation time while `language` stays
-//     mutable, so keying the parser on the live preference would silently kill
-//     timers on every plan generated before the user last changed it.
+//     once rather than selected from the app's current language. Plans are
+//     frozen into `response_json` at generation time while the app's language
+//     can change, so keying the parser on it would silently kill timers on
+//     every plan generated before the user last changed it.
 //
 // The failure modes are asymmetric, which sets the bar for adding a word: a
 // MISSING word degrades to the status quo (no button; the manual-minutes box

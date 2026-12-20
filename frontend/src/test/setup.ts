@@ -47,6 +47,7 @@ window.scrollTo = () => {};
 
 afterEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   vi.restoreAllMocks();
   // Attribution is held in a MODULE-level variable now (not localStorage), so
   // `localStorage.clear()` no longer resets it and a capture in one test would

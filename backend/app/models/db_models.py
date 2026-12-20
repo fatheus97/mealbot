@@ -171,9 +171,9 @@ class User(SQLModel, table=True):
     # include spices in shopping list + stock
     include_spices: bool = Field(default=True)
 
-    # preferred output language for LLM responses; whitelisted against
-    # app.core.language_whitelist at the API layer. Capped at 50 chars to
-    # bound prompt-token use and guard against pathological input.
+    # The language of the person's app ("English", "Czech"), which the SPA keeps
+    # in step: emails are written in it. Nobody sets it as such, and what the
+    # model writes follows the request itself (api/deps.app_language).
     language: str = Field(
         default="English", max_length=50, sa_column_kwargs={"server_default": "English"}
     )

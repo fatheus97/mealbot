@@ -6,13 +6,11 @@ one covers what React never sees: transactional email, and — next slice — th
 
 ─── Which locale ───────────────────────────────────────────────────────────────
 For email the answer is unambiguous: the recipient is always a ``User``, and
-``User.language`` already records the language they chose. That field holds an
-English EXONYM ("Czech") from a 33-entry whitelist
-(``app/core/language_whitelist.py``) because it is fed to the meal-plan prompt,
-and the model can write Japanese without anyone translating a single button. So
-the whitelist is deliberately much larger than the set of languages this file
-has copy for, and ``locale_for_language`` narrows one to the other — anything we
-have not translated resolves to English rather than failing.
+``User.language`` records the language their app is in: the SPA sends it when the
+two differ (``AuthContext.tsx``). That field holds an English EXONYM ("Czech"),
+the spelling the prompts use. ``locale_for_language`` reads it, and anything the
+app is not translated into resolves to English rather than failing: the column
+once took any of 33 languages, when recipes had a language setting of their own.
 
 ─── Placeholders use ``$name``, not ``{name}`` ─────────────────────────────────
 The frontend uses ``{name}``; this file uses ``string.Template``. Not
@@ -40,8 +38,7 @@ UI_LOCALES: Final[tuple[Locale, ...]] = ("en", "cs")
 
 DEFAULT_LOCALE: Final[Locale] = "en"
 
-#: Exonym (lowercased) → locale, for the subset of SUPPORTED_LANGUAGES we
-#: translate. Every other whitelisted language falls through to English.
+#: Exonym (lowercased) → locale. Any other language falls through to English.
 _LANGUAGE_TO_LOCALE: Final[dict[str, Locale]] = {
     "english": "en",
     "czech": "cs",
@@ -51,10 +48,8 @@ _LANGUAGE_TO_LOCALE: Final[dict[str, Locale]] = {
 def locale_for_language(language: str | None) -> Locale:
     """Locale to write to a user in, from their ``User.language``.
 
-    Falls back to English for null, blank, unknown, and — importantly — for the
-    31 whitelisted languages we do not translate. A Japanese-speaking user gets
-    Japanese recipes and an English email today, which is the honest outcome;
-    the alternative would be inventing copy nobody wrote.
+    Falls back to English for null, blank, unknown, and for a language the app
+    does not have, which an older account can still hold.
     """
     if not language:
         return DEFAULT_LOCALE
@@ -62,14 +57,14 @@ def locale_for_language(language: str | None) -> Locale:
 
 
 #: The other direction, in canonical whitelist spelling (tests pin both that and
-#: the round trip), because the value lands in ``User.language`` and the prompts.
+#: the round trip), because the value lands in ``User.language``, the prompts and
+#: the stored plan. The SPA holds the same pairs (``ACCOUNT_LANGUAGE`` in
+#: ``useLocaleStore.ts``).
 _LOCALE_TO_LANGUAGE: Final[dict[Locale, str]] = {"en": "English", "cs": "Czech"}
 
 
 def language_for_locale(locale: Locale) -> str:
-    """``User.language`` for a UI locale: what a new account starts with, so a
-    sign-up in the Czech UI gets Czech recipes and scans until Settings says
-    otherwise."""
+    """A UI locale as ``User.language`` and the prompts spell it."""
     return _LOCALE_TO_LANGUAGE[locale]
 
 
@@ -87,12 +82,9 @@ def locale_from_accept_language(header: str | None) -> Locale:
 
     The UI language: ``authFetch`` puts the SPA's chosen UI locale in this
     header on every request, so the backend can answer in the language the
-    screen is in. ``User.language`` is a different thing, the RECIPE language
-    (33 options, what the model writes meal plans in), and must not stand in
-    for this. ``billing``'s ``_checkout_locale`` reads this for Stripe's hosted
-    pages; do not "correct" it to ``request.state.locale``, which would make the
-    checkout follow the recipe language (before it read this header at all it
-    followed the browser's IP, the bug #423 exists to close).
+    screen is in. ``User.language`` follows it, a round trip later. ``billing``'s
+    ``_checkout_locale`` reads this for Stripe's hosted pages (before it did,
+    they followed the browser's IP, the bug #423 exists to close).
     """
     return match_accept_language(header) or DEFAULT_LOCALE
 
