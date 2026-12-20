@@ -29,7 +29,8 @@ final class StoreTests: XCTestCase {
     }
 
     func testPricesAndLengths() async throws {
-        let products = try XCTUnwrap(try await call("getProducts", ["ids": ["m", "y", "unknown"]])["products"] as? [[String: Any]])
+        let answer = try await call("getProducts", ["ids": ["m", "y", "unknown"]])
+        let products = try XCTUnwrap(answer["products"] as? [[String: Any]], "\(answer)")
         let found = Dictionary(uniqueKeysWithValues: products.map { ($0["id"] as! String, $0) })
         XCTAssertEqual(Set(found.keys), ["m", "y"])
         XCTAssertEqual(found["m"]?["price"] as? String, "$4.99")
