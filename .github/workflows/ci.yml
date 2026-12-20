@@ -387,11 +387,12 @@ jobs:
       # image the walk needs.
       - name: Sign up, confirm the email and make a plan in a real browser
         run: |
-          cat > .env <<'EOF'
+          # Made up per run: secret scanners report literals here.
+          cat > .env <<EOF
           POSTGRES_USER=mealbot
-          POSTGRES_PASSWORD=mealbotpw
+          POSTGRES_PASSWORD=$(openssl rand -hex 16)
           POSTGRES_DB=mealbot
-          SECRET_KEY=ci-only-not-real-64-char-key-not-for-production-0123456789abcdef
+          SECRET_KEY=$(openssl rand -hex 32)
           DEMO_MODE=false
           LLM_MOCK=true
           HF_TOKEN=
