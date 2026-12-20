@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
-import { CookTimerProvider, useOptionalCookTimerActions } from "./contexts/CookTimerContext";
-import { canNotify } from "./contexts/timerNotifications";
+import { CookTimerProvider } from "./contexts/CookTimerContext";
 import { FloatingTimers } from "./components/recipe/FloatingTimers";
 import { useIsMobile, useIsWide } from "./hooks/useIsMobile";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -347,16 +346,12 @@ function AuthRoot() {
   // keeps its screen while the profile resolves. An effect, not the render
   // block above: navigate() re-renders other components.
   const sessionUser = useRef(userId);
-  const clearTimers = useOptionalCookTimerActions()?.clear;
   useEffect(() => {
     if (sessionUser.current !== null && userId !== sessionUser.current) {
       navigate("today", { replace: true });
-      // In the app a timer would still ring on the locked phone, with the name
-      // of a meal from the account that has just signed out.
-      if (canNotify()) clearTimers?.();
     }
     sessionUser.current = userId;
-  }, [userId, clearTimers]);
+  }, [userId]);
   // The `&& isAdmin` guard also means a logout (isAdmin → false) drops out of the
   // admin view immediately.
   if (view === "admin" && isAdmin) {
@@ -370,15 +365,20 @@ function AuthRoot() {
   );
 }
 
+function UserCookTimers({ children }: { children: ReactNode }) {
+  return <CookTimerProvider owner={useAuth().userId}>{children}</CookTimerProvider>;
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
       {/* Cooking timers are app-level, NOT owned by the cook-mode modal: closing
           the overlay to check the fridge must not destroy a running countdown.
           It also sits OUTSIDE MainLayout for the same reason that subtree is
-          keyed by userId — anything inside it remounts when login resolves. */}
-      <CookTimerProvider>
+          keyed by userId — anything inside it remounts when login resolves.
+          But inside AuthProvider: they end with the session. */}
       <AuthProvider>
+      <UserCookTimers>
         <AuthRoot />
         {/* Global billing surfaces — the paywall opens on any 402, and the
             return handler re-syncs after a Stripe redirect. Both are inert
@@ -404,8 +404,8 @@ export default function App() {
             closed. Renders null while cook mode is open (it shows its own bar)
             and whenever no timer is running. */}
         <FloatingTimers />
+      </UserCookTimers>
       </AuthProvider>
-      </CookTimerProvider>
     </ErrorBoundary>
   );
 }
