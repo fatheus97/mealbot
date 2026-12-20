@@ -488,7 +488,8 @@ async def test_one_failed_day_ends_the_plan_as_before(
     SlowModel().install(monkeypatch)
     draft = await client.post("/api/plan?days=2", headers=auth_headers, json={**BODY, "day_layouts": [LAYOUT] * 2})
     assert draft.status_code == 200, draft.text
-    before = [await _rows(db_session, t) for t in (MealPlan, LlmUsage, MachineGeneration)]
+    before = [await _rows(db_session, t) for t in (MealPlan, MachineGeneration)]
+    paid = await _rows(db_session, LlmUsage)
 
     answers = []
     for at_once in (1, 4):
@@ -497,9 +498,11 @@ async def test_one_failed_day_ends_the_plan_as_before(
         model = SlowModel(slow, fails={2: error}).install(monkeypatch, at_once)
         resp = await client.post("/api/plan?days=7", headers=auth_headers, json=BODY)
         answers.append((resp.status_code, resp.json()))
+        paid += len(model.seen)
         assert model.running == set()  # cancelled, not left behind
         assert not {5, 6, 7} & model.prompts.keys()  # and these never asked
         assert set(model.finished) <= {1, 2}
     assert answers[0] == answers[1]
     assert answers[0][0] == status
-    assert [await _rows(db_session, t) for t in (MealPlan, LlmUsage, MachineGeneration)] == before
+    assert [await _rows(db_session, t) for t in (MealPlan, MachineGeneration)] == before
+    assert await _rows(db_session, LlmUsage) == paid  # no plan, but the calls were paid for

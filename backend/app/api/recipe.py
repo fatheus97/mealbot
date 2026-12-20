@@ -277,7 +277,8 @@ async def generate_recipe(
         generation_id = gen.id if gen is not None else None
     except Exception:
         logger.exception(
-            "Failed to persist single_recipe generation for user %s", current_user.id
+            # Not current_user.id: the failed write has expired that row.
+            "Failed to persist single_recipe generation for user %s", kitchen.user_id
         )
         await session.rollback()
 

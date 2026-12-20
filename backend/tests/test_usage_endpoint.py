@@ -1,31 +1,27 @@
 """Tests for GET /api/usage/me (per-user aggregation) and the route→row seam
 (a real generation persists an LlmUsage row)."""
 
-from collections.abc import AsyncGenerator
-from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import ClassVar
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import instructor
 import pytest
-from fastapi import Depends
-from httpx import ASGITransport, AsyncClient
+from httpx import AsyncClient
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
-from sqlmodel import col, delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import select
 
-from app.api.deps import get_current_user, usage_capture
+from app.api.deps import usage_capture
 from app.core.config import settings
 from app.core.email_normalize import normalize_email
-from app.core.legal import HEALTH_CONSENT_VERSION
 from app.core.meal_types import MealType
 from app.core.security import get_password_hash
-from app.db import get_session
 from app.llm.client import llm_client
+from app.llm.usage import LlmCallUsage
 from app.models.db_models import LlmUsage, User
 from app.models.plan_models import GeneratedMeal, IngredientAmount, LlmDayResponse
-from tests.conftest import TEST_PASSWORD
+from app.services.token_usage import record_failed_usage
 
 
 def _usage(
@@ -225,46 +221,6 @@ class TestUsageRecordedByGenerationRoute:
         assert row.meal_plan_id is not None
 
 
-@pytest.fixture
-async def own_sessions(test_engine: AsyncEngine) -> AsyncGenerator[tuple[AsyncClient, int]]:
-    """A committed user and an app wired as in production: every request has its
-    own session and loads the user in it. The shared ``db_session`` cannot show
-    what outlives a rollback, it loses the whole test's rows."""
-    from app.main import app
-
-    email = "failed-usage@example.com"
-    async with AsyncSession(test_engine, expire_on_commit=False) as s:
-        user = User(
-            email=email, normalized_email=normalize_email(email), hashed_password=get_password_hash(TEST_PASSWORD),
-            email_verified_at=datetime.now(UTC),
-            health_consent_at=datetime.now(UTC), health_consent_version=HEALTH_CONSENT_VERSION,
-        )
-        s.add(user)
-        await s.commit()
-    uid = user.id
-    assert uid is not None
-
-    async def own_connection() -> AsyncGenerator[AsyncSession]:
-        async with AsyncSession(test_engine, expire_on_commit=False) as s:
-            yield s
-
-    async def load_user(session: AsyncSession = Depends(get_session)) -> User:
-        found = await session.get(User, uid)
-        assert found is not None
-        return found
-
-    app.dependency_overrides[get_session] = own_connection
-    app.dependency_overrides[get_current_user] = load_user
-    try:
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-            yield c, uid
-    finally:
-        app.dependency_overrides.clear()
-        async with AsyncSession(test_engine) as s:
-            await s.execute(delete(User).where(col(User.id) == uid))
-            await s.commit()
-
-
 class TestUsageOfAFailedRequest:
     """The calls of a request that ends in an error were paid for as well. Until
     they were recorded, someone whose diet the model cannot keep to could ask
@@ -288,18 +244,16 @@ class TestUsageOfAFailedRequest:
         [("/api/plan?days=1", {}, "meal_plan"), ("/api/recipe/generate", {"meal_type": "light_lunch"}, "single_recipe")],
     )
     async def test_a_refused_request_counts_against_the_cap(
-        self, own_sessions: tuple[AsyncClient, int], test_engine: AsyncEngine, asked: AsyncMock,
+        self, client: AsyncClient, db_session: AsyncSession, asked: AsyncMock,
         monkeypatch: pytest.MonkeyPatch, url: str, more: dict[str, object], surface: str,
     ) -> None:
-        client, uid = own_sessions
         body = {**self.BODY, **more}
         resp = await client.post(url, json=body)
         assert resp.status_code == 422, resp.text
         calls = asked.await_count
         assert calls > 1
-        async with AsyncSession(test_engine) as s:
-            rows = (await s.execute(select(LlmUsage).where(LlmUsage.user_id == uid))).scalars().all()
-            assert [(r.surface, r.total_tokens, r.meal_plan_id) for r in rows] == [(surface, 300, None)] * calls
+        rows = (await db_session.execute(select(LlmUsage))).scalars().all()
+        assert [(r.surface, r.total_tokens, r.meal_plan_id) for r in rows] == [(surface, 300, None)] * calls
 
         monkeypatch.setattr(settings, "usage_cap_enabled", True)
         monkeypatch.setattr(settings, "usage_cap_paid_eur", 0.000001)
@@ -307,15 +261,24 @@ class TestUsageOfAFailedRequest:
         assert asked.await_count == calls
 
     async def test_a_failed_write_leaves_the_request_its_own_error(
-        self, own_sessions: tuple[AsyncClient, int], asked: AsyncMock, monkeypatch: pytest.MonkeyPatch,
+        self, client: AsyncClient, asked: AsyncMock, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        client, _ = own_sessions
         commit = AsyncMock(side_effect=SQLAlchemyError("down"))
         monkeypatch.setattr(AsyncSession, "commit", commit)
         resp = await client.post("/api/plan?days=1", json=self.BODY)
-        monkeypatch.undo()
         assert resp.status_code == 422, resp.text
         assert asked.await_count and commit.await_count
+
+    async def test_what_the_request_staged_is_thrown_away_first(
+        self, db_session: AsyncSession, test_user: User,
+    ) -> None:
+        """A request can fail after it staged its own rows: they count once."""
+        uid = test_user.id
+        assert uid is not None
+        db_session.add(_usage(uid, "meal_plan", 1, 1, 2))
+        call = LlmCallUsage(provider="gemini", model="m", prompt_tokens=3, completion_tokens=4, total_tokens=7)
+        await record_failed_usage(db_session, user_id=uid, surface="meal_plan", usages=[call])
+        assert [r.total_tokens for r in (await db_session.execute(select(LlmUsage))).scalars()] == [7]
 
     def test_an_unknown_surface_fails_at_startup(self) -> None:
         with pytest.raises(ValueError, match="unknown usage surface"):
