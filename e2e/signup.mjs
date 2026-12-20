@@ -117,6 +117,10 @@ try {
   await button("Vytvořit jídelníček").click();
   await see("Návrh ke schválení");
 
+  at("the draft is still there after the app is opened again");
+  await page.goto(`${base}/app`);
+  await see("Návrh ke schválení");
+
   at("the plan is confirmed and fills the shopping list");
   await button("Potvrdit jídelníček").click();
   await see("1. den z 3");
