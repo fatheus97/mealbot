@@ -36,7 +36,8 @@ out as there. Where a Czech kitchen uses a word its own way, the safe side:
   flour.
 * Celery. "Kořenová zelenina" and "polévková zelenina" are carrot, parsley root
   and celeriac.
-* "Mořské plody" are crustaceans and molluscs, and "krabí tyčinky" are fish.
+* "Mořské plody" are crustaceans and molluscs. "Krabí tyčinky" are fish held
+  together with egg white and wheat starch.
 
 ✍️ Curated like the English lists. tests/test_allergen_terms_cs.py holds them
 against every Czech name in data/nutrition/aliases.csv, both ways.
@@ -47,6 +48,11 @@ from __future__ import annotations
 from typing import Final
 
 from app.core.dietary import Allergen
+
+#: Anchovies, egg yolk and parmesan; people write it in either order.
+_CAESAR: Final = (
+    r"(?:caesar|cesar|cezar)\w* (?:dres|omac|zaliv)|(?:dres|omac|zaliv)\w* (?:caesar|cesar|cezar)"
+)
 
 CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
     Allergen.CEREALS_WITH_GLUTEN: (
@@ -78,13 +84,14 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"makaron", r"kolink", r"vreten", r"fl(?:ick|ek)(?:y|u|ach|ami)\b", r"mašl",
         r"fusill", r"penne\b", r"tagliatel", r"farfall", r"lasan", r"lasagn",
         # Wheat starch holds it together.
-        r"surimi", r"krab\w* tyc",
+        r"surimi", r"krab\w* tyc", r"ryb\w* prst", r"lekoric",
     ),
     Allergen.CRUSTACEANS: (
         r"korys", r"krevet", r"garnat", r"krab(?!ic)", r"humr",
         # "Rakytník" is sea buckthorn.
         r"rak(?:|a|u|y|em|um|ech|ovi)\b", r"rac(?:i|iho|im|ich|imi)\b",
         r"langust", r"kril(?:|u|em|ovy)\b", r"skampi", r"kimc", r"kari past", r"past\w* kari",
+        r"\bxo omac",
         r"morsk\w* plod", r"plod\w* more", r"dar\w* more",
     ),
     Allergen.EGGS: (
@@ -93,6 +100,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"bilk(?!ovin)", r"majonez", r"tatark", r"tatarsk\w* omac", r"snih\b",
         r"sneh(?:u|em)\b", r"snehov", r"pusink", r"omelet", r"volsk\w* o(?:k|c)",
         r"trojobal", r"albumin", r"brio(?:s|che)", r"piskot", r"surimi", r"krab\w* tyc",
+        r"cerstv\w* testovin", _CAESAR,
     ),
     Allergen.FISH: (
         # "Rybíz" is currants; "sled" is a sequence, "sledovat" is to watch.
@@ -104,15 +112,17 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"uhor(?:|e|i|em|u|um|ich)\b", r"platys", r"platyz", r"prazm", r"hejk",
         r"stikozub", r"halibut", r"tilapi", r"pangas", r"sumec", r"sumc", r"okoun",
         r"siven", r"jeseter", r"mecoun", r"morsk\w* (?:vlk|das|jazyk)", r"krab\w* tyc",
-        r"surimi", r"kimc", r"tapenad", r"worcest", r"worchest", r"(?:caesar|cesar|cezar)\w* (?:dres|omac|zaliv)",
+        r"surimi", r"kimc", r"tapenad", r"taramasalat", r"puttanesc", r"worcest", r"worchest", _CAESAR,
     ),
     Allergen.PEANUTS: (
         r"arasid", r"burak", r"(?:bursk|zemn)\w* or(?:e|i)",
         r"or(?:e|i)\w* (?:bursk|zemn)", r"podzemnic", r"satay", r"sate\b",
+        r"smes\w* orech", r"orech\w* smes",
     ),
     # "Tamarind" is a fruit.
     Allergen.SOYBEANS: (
         r"soj", r"tofu", r"tempeh", r"miso\b", r"edamam", r"natt(?:o|a)", r"tamari(?!n)",
+        r"kecap manis", r"(?:vegan|rostlin)\w* mlet", r"rostlin\w* bilkovin",
     ),
     Allergen.MILK: (
         r"mlek", r"mlec(?:n|k|e\b)", r"mli(?:k|c)", r"bezlaktoz", r"laktoz",
@@ -130,6 +140,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"camember", r"gorgonzol", r"burrat", r"halloumi", r"zerve\b", r"lucin",
         r"ostiep", r"korbac", r"cottage", r"brie\b", r"ghi\b",
         r"pest(?:o|a|u|em)\b", r"bil\w* cokolad", r"brio(?:s|che)", r"croissant",
+        r"naan", r"nutel", r"karamel\w* bonbon", _CAESAR, r"ranch\w* (?:dres|omac)", r"dres\w* ranch",
     ),
     Allergen.TREE_NUTS: (
         r"orech", r"oresk", r"orisek", r"orisk", r"oriesk", r"mandl", r"lískov",
@@ -148,6 +159,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"mekkys", r"slavk", r"slavek", r"mušl", r"musl(?!i)", r"ustric", r"chobotnic",
         r"kalamar", r"kalmar", r"olihen", r"olihn", r"sepi(?:e|i|ov\w*)\b", r"hlemyzd",
         r"sne(?:k|ci)", r"hrebenatk", r"skebl", r"morsk\w* plod", r"plod\w* more", r"dar\w* more",
+        r"\bxo omac",
     ),
 }
 
