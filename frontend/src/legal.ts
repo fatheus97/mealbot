@@ -7,3 +7,11 @@
  * The CI "legal version" job fails when they differ.
  */
 export const HEALTH_CONSENT_VERSION = "2026-11-08";
+
+/**
+ * Version of what the iPhone app says about Google and OpenAI before anything
+ * is sent (`aiAsk.*` in i18n, AskBeforeAi). The yes is kept on the phone only,
+ * so no server copy: bump it when who gets what changes, and everybody is asked
+ * again.
+ */
+export const AI_ASK_VERSION = "2026-12-20";
