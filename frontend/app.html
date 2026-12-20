@@ -15,7 +15,15 @@
     <link rel="manifest" href="/site.webmanifest" />
   </head>
   <body>
-    <div id="root"></div>
+    <!-- React replaces this text. Whoever still sees it after a while has a
+         browser too old for the script, or the script never arrived: without it
+         the page would stay empty (index.css shows it late). -->
+    <div id="root">
+      <div id="not-started">
+        <p lang="cs">Mealbot se ještě nenačetl. Obnovte stránku. Když to nepomůže, aktualizujte prohlížeč nebo zkuste jiný.</p>
+        <p lang="en">Mealbot has not loaded yet. Reload the page. If that does not help, update your browser or try another one.</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

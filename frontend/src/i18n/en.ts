@@ -1513,6 +1513,12 @@ export const en = {
   "planner.editUncheckedBody":
     "The diets and allergies this plan was made for were removed, so there was nothing to check your edit against. We saved your change.",
 
+  // ─── The crash screen (ErrorBoundary) ─────────────────────────────────────
+  "crash.title": "Something went wrong",
+  "crash.body":
+    "The app stopped on this screen. What you saved is still there. Please reload the page, and if it happens again, write to us at info@trymealbot.com.",
+  "crash.reload": "Reload",
+
   // ─── Feedback modal ───────────────────────────────────────────────────────
   "feedback.title": "Send feedback",
   "feedback.intro": "Found a bug or have an idea? Tell us — it genuinely helps shape Mealbot.",

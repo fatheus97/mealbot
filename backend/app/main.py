@@ -14,6 +14,7 @@ from app.api.apple import router as apple_router
 from app.api.auth import router as auth_router
 from app.api.billing import router as billing_router
 from app.api.cookbook import router as cookbook_router
+from app.api.crash_report import router as crash_report_router
 from app.api.feed import router as feed_router
 from app.api.feedback import router as feedback_router
 from app.api.fridge import VERSION_HEADER as FRIDGE_VERSION_HEADER
@@ -208,6 +209,7 @@ app.include_router(feedback_router, prefix="/api")
 app.include_router(access_request_router, prefix="/api")
 app.include_router(feed_router, prefix="/api")
 app.include_router(page_steps_router, prefix="/api")
+app.include_router(crash_report_router, prefix="/api")
 
 # pro lokální vývoj:
 # uvicorn app.main:app --reload
