@@ -17,6 +17,7 @@ import asyncio
 import html
 import logging
 import math
+import re
 from collections import Counter
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
@@ -93,6 +94,11 @@ def _key(name: str) -> str:
     return " ".join(name.split()).casefold()
 
 
+def _words(text: str) -> list[str]:
+    """Without commas and brackets: "rýže (bílá)" names "bílá"."""
+    return re.findall(r"\w+", text.casefold())
+
+
 def _clean_title(title: str) -> str:
     """One line without the prompt fence's brackets: the title is model output
     written from user text, and it goes into the day's prompt. Now and then the
@@ -128,7 +134,7 @@ def _stems(text: str) -> list[str]:
     ("tresky") still meets another form of it ("treska"). Shorter words ("sýr")
     are not matched: for those the model's own "uses" and each day's avoid rule
     have to do."""
-    return [word[:4] for word in _key(text).split() if len(word) >= 4]
+    return [word[:4] for word in _words(text) if len(word) >= 4]
 
 
 def _is_in(food: str, text: str) -> bool:
@@ -139,12 +145,12 @@ def _is_in(food: str, text: str) -> bool:
 
 def is_cooked(food: str, meals: Iterable[PlannedMeal]) -> bool:
     """Whether one of ``meals`` has the wanted ``food`` in its name or its
-    ingredients. Short words, which ``_is_in`` leaves to the model ("cod", "rýže"),
+    ingredients. Short words, which ``_is_in`` leaves to the model ("cod", "sýr"),
     are looked for as they are."""
-    words = set(_key(food).split())
+    words = set(_words(food))
     for meal in meals:
         for text in (meal.name, *(f"{i.name} {i.name_en or ''}" for i in meal.ingredients)):
-            if _is_in(food, text) or words <= set(_key(text).split()):
+            if _is_in(food, text) or words <= set(_words(text)):
                 return True
     return False
 
