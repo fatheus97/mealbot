@@ -20,6 +20,7 @@ from sqlmodel import col, delete, select
 
 from app.core.error_copy import ErrorKey
 from app.core.errors import LocalizedHTTPException
+from app.core.food_key import food_key
 from app.core.request_context import user_date_var
 from app.core.user_today import users_today
 from app.models.db_models import Household, StockItem, User, WasteRecord
@@ -285,10 +286,10 @@ def stricter_kind(a: DateKind | None, b: DateKind | None) -> DateKind | None:
 
 
 def stock_key(name: str) -> str:
-    """The one key a fridge batch and an ingredient match on: what
-    group_and_sort_fridge groups by, allocate_fifo looks up, the merge folds
-    by and a meal's held food is compared with its recipe by. NFC first: some
-    keyboards send decomposed accents, and "mléko" typed either way is one food."""
+    """The name two fridge rows share when they are one row: the merge folds by
+    it, so "rajče" and "rajčata" stay the two rows the user typed. What a recipe
+    takes from them goes by food_key. NFC first: some keyboards send decomposed
+    accents, and "mléko" typed either way is one food."""
     return unicodedata.normalize("NFC", name).strip().lower()
 
 
@@ -597,7 +598,7 @@ def allocate_fifo(
     them in the Fridge. They stay in the dict, so the flattened write keeps them."""
     allocations: list[ConsumedBatch] = []
     for ing in ingredients:
-        batches = batches_by_name.get(stock_key(ing.name), [])
+        batches = batches_by_name.get(food_key(ing.name), [])
         if not batches:
             continue
         remaining = ing.quantity_grams
@@ -628,12 +629,14 @@ def allocate_fifo(
 
 
 def group_and_sort_fridge(items: list[StockItemDTO]) -> dict[str, list[StockItemDTO]]:
-    """Group fridge items by lowercase name; sort each group earliest-expiration first
+    """Group fridge items by food_key, as the shopping list counts them: food it
+    leaves off a recipe's "rajče" because there are "rajčata" is the food that
+    recipe then takes. Sort each group earliest-expiration first
     (None last), smaller qty first for the same date. Returns mutable copies safe to deduct."""
     by_name: dict[str, list[StockItemDTO]] = {}
     for item in items:
         # copy so callers can mutate quantity_grams without touching source DTOs
-        by_name.setdefault(stock_key(item.name), []).append(item.model_copy())
+        by_name.setdefault(food_key(item.name), []).append(item.model_copy())
     for batches in by_name.values():
         batches.sort(key=lambda x: (
             x.expiration_date is None,

@@ -87,7 +87,7 @@ describe('PantryStaples', () => {
 
     await user.click(screen.getByRole('button', { name: 'How staples are matched' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent(
-      /matches exactly/i,
+      /"black pepper" covers "ground black pepper"/,
     );
     // Every list works staples out on each read now (B9): none is made
     // at a moment the hint could tie them to.

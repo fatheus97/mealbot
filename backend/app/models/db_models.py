@@ -68,8 +68,8 @@ class Household(SQLModel, table=True):
     fridge_written_at: datetime | None = Field(
         default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
     )
-    # The ticks of the household's one shopping list (Q86), by
-    # app.utils.shopping_item_key: {key: {"missing_grams", "meals"}}, read
+    # The ticks of the household's one shopping list (Q86), by the line's
+    # lowercased name: {name: {"missing_grams", "meals"}}, read
     # and written only through app.services.shopping. A column on the household
     # rather than a table: one basket per household, gone with it, and the list
     # bounds it (every write drops the ticks the list no longer holds).

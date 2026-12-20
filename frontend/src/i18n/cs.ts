@@ -505,7 +505,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "staples.hintIncludeSpices": "Zahrnout koření",
   "staples.matchHintLabel": "Jak se zásoby spíže porovnávají",
   "staples.matchHint":
-    "Položka ze zásob skryje jen surovinu s\u00a0přesně stejným názvem (na velikosti písmen nezáleží).",
+    "Položka ze zásob skryje tutéž surovinu, i\u00a0když je zapsaná jinak: „černý pepř“ platí i\u00a0pro „mletý černý pepř“. Jiný druh na seznamu zůstane, třeba červená cibule, když máte v\u00a0zásobách cibuli.",
   "staples.loading": "Načítání zásob…",
   "staples.connecting": "Připojování k serveru…",
   "staples.placeholder": "Přidat položku (např. olivový olej)",
@@ -903,7 +903,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Vygenerujte jeden recept na to, co právě vaříte. Označte ho jako uvařený a suroviny se odečtou z lednice.",
   "cookNow.markCookedHintLabel": "O označení jako uvařené",
   "cookNow.markCookedHint":
-    "Odečte tato množství (kromě koření) z položek v lednici se stejným názvem. Suroviny, které v lednici nemáte, se přeskočí. Vrátit to nelze.",
+    "Odečte tato množství (kromě koření) ze stejných surovin v\u00a0lednici, i\u00a0když jsou zapsané trochu jinak. Suroviny, které v lednici nemáte, se přeskočí. Vrátit to nelze.",
   "cookNow.mealType": "Typ jídla",
   "cookNow.people": "Počet osob",
   "cookNow.stockOnly": "Použít jen to, co je v lednici",

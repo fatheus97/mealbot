@@ -5,6 +5,8 @@ every real allergen (no false negatives) while NOT flagging safe look-alikes
 (coconut milk, peanut butter, buckwheat) that would loop generation forever.
 """
 
+import pytest
+
 from app.core.dietary import Allergen
 from app.core.dietary_reference import ALLERGEN_INFO
 from app.core.meal_types import MealType
@@ -13,6 +15,7 @@ from app.services.allergen_screen import (
     UNSCREENABLE_TERM,
     AllergenScreenError,
     AllergenViolation,
+    edit_warnings,
     is_english_language,
     screen_meals_for_allergens,
 )
@@ -704,3 +707,110 @@ class TestStepsAreScreened:
             )
         ])
         assert "milk" in err.user_detail("en").lower()
+
+
+class TestProductTerms:
+    """Foods made with the allergen whose name does not say so (PRODUCT_TERMS)."""
+
+    @pytest.mark.parametrize(
+        ("name", "allergen"),
+        [
+            # "staré rohlíky" comes back from the model as "old rolls".
+            ("old rolls", Allergen.CEREALS_WITH_GLUTEN),
+            ("stale white rolls", Allergen.CEREALS_WITH_GLUTEN),
+            ("potato gnocchi", Allergen.CEREALS_WITH_GLUTEN),
+            ("udon", Allergen.CEREALS_WITH_GLUTEN),
+            ("baguettes", Allergen.CEREALS_WITH_GLUTEN),
+            ("stout beer", Allergen.CEREALS_WITH_GLUTEN),
+            ("teriyaki sauce", Allergen.SOYBEANS),
+            ("tartar sauce", Allergen.EGGS),
+            ("skyr", Allergen.MILK),
+            ("crème fraîche", Allergen.MILK),
+            ("grated pecorino", Allergen.MILK),
+            ("carp fillets", Allergen.FISH),
+            ("crab sticks", Allergen.FISH),
+            ("frozen seafood mix", Allergen.CRUSTACEANS),
+            ("frozen seafood mix", Allergen.MOLLUSCS),
+            ("dijon", Allergen.MUSTARD),
+            ("za'atar", Allergen.SESAME),
+        ],
+    )
+    def test_is_flagged_as_an_ingredient(self, name: str, allergen: Allergen) -> None:
+        assert allergen in _hit(name, [allergen])
+
+    @pytest.mark.parametrize(
+        ("name", "allergen"),
+        [
+            ("gluten-free gnocchi", Allergen.CEREALS_WITH_GLUTEN),
+            ("rice vermicelli", Allergen.CEREALS_WITH_GLUTEN),
+            ("puffed corn cakes", Allergen.CEREALS_WITH_GLUTEN),
+            ("potatoes for dumplings", Allergen.CEREALS_WITH_GLUTEN),
+            ("rolled ham", Allergen.CEREALS_WITH_GLUTEN),
+            ("coconut kefir", Allergen.MILK),
+            ("vegan skyr", Allergen.MILK),
+            ("custard apple", Allergen.EGGS),
+        ],
+    )
+    def test_is_not_flagged(self, name: str, allergen: Allergen) -> None:
+        assert allergen not in _hit(name, [allergen])
+
+    @pytest.mark.parametrize(
+        "step",
+        ["Toast the nuts and roll them in cocoa.", "Wrap in foil.", "Flip the pancakes."],
+    )
+    def test_is_not_read_in_steps(self, step: str) -> None:
+        # There the word is a verb or the dish, and a hit refuses the day.
+        meal = PlannedMeal(
+            name="x", meal_type=MealType.MAIN_COURSE,
+            ingredients=[IngredientAmount(name="rice flour", quantity_grams=100)],
+            steps=[step],
+        )
+        gluten = [Allergen.CEREALS_WITH_GLUTEN]
+        assert screen_meals_for_allergens([meal], gluten, language="English") == []
+        assert edit_warnings(meal, gluten) == []
+
+    def test_an_edit_warns_about_it_too(self) -> None:
+        warnings = edit_warnings(_meal("skyr"), [Allergen.MILK])
+        assert [w.allergen for w in warnings] == ["milk"]
+
+
+class TestCzechNamesOfAPlan:
+    """A Czech plan's ingredient names are read in Czech too, unless the English
+    name clears the food itself."""
+
+    @staticmethod
+    def _found(name: str, name_en: str, allergen: Allergen, language: str = "Czech") -> bool:
+        meal = _meal()
+        meal.ingredients = [IngredientAmount(name=name, quantity_grams=100, name_en=name_en)]
+        return bool(screen_meals_for_allergens([meal], [allergen], language=language))
+
+    @pytest.mark.parametrize(
+        ("name", "name_en", "allergen"),
+        [
+            # seen in recorded plans
+            ("kořenová zelenina (mrkev, petržel, celer)", "root vegetables", Allergen.CELERY),
+            # the model now and then translates another food
+            ("arašídy", "onion", Allergen.PEANUTS),
+            ("směs sýrů a smetany", "topping", Allergen.MILK),
+            ("černé pivo", "dark ale", Allergen.CEREALS_WITH_GLUTEN),
+        ],
+    )
+    def test_is_refused(self, name: str, name_en: str, allergen: Allergen) -> None:
+        assert self._found(name, name_en, allergen)
+        # The words are Czech, so another language is not read against them.
+        assert not self._found(name, name_en, allergen, language="Polish")
+
+    @pytest.mark.parametrize(
+        ("name", "name_en", "allergen"),
+        [
+            # An edit warns about the first four, to be on the safe side.
+            ("kokosový jogurt", "coconut yoghurt", Allergen.MILK),
+            ("rostlinná šlehačka", "plant-based whipping cream", Allergen.MILK),
+            ("bramborové knedlíky", "gluten-free potato dumplings", Allergen.CEREALS_WITH_GLUTEN),
+            ("nudle", "rice noodles", Allergen.CEREALS_WITH_GLUTEN),
+            ("hlíva ustricová", "oyster mushroom", Allergen.MOLLUSCS),
+            ("máslová dýně", "butternut squash", Allergen.MILK),
+        ],
+    )
+    def test_is_not_refused(self, name: str, name_en: str, allergen: Allergen) -> None:
+        assert not self._found(name, name_en, allergen)

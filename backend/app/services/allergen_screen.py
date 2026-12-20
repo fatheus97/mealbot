@@ -51,7 +51,7 @@ from app.core.allergen_terms_cs import (
 from app.core.dietary import Allergen
 from app.core.dietary_reference import ALLERGEN_INFO, resolve_dietary_context
 from app.core.error_copy import ERROR_COPY
-from app.core.i18n import Locale, render
+from app.core.i18n import Locale, locale_for_language, render
 from app.models.plan_models import AllergenWarning, IngredientAmount, PlannedMeal
 
 #: Czech names for the refusal below; the English ones are ALLERGEN_INFO labels.
@@ -225,7 +225,7 @@ _SAFE_COMPOUNDS: dict[Allergen, frozenset[str]] = {
         "cream of tartar",
         # non-dairy yoghurts
         "coconut yoghurt", "coconut yogurt", "soy yoghurt", "soy yogurt",
-        "oat yoghurt", "oat yogurt",
+        "oat yoghurt", "oat yogurt", "coconut kefir", "water kefir",
     }),
     Allergen.MOLLUSCS: frozenset({
         # a fungus named after the shellfish it resembles — not a mollusc
@@ -254,8 +254,11 @@ _SAFE_COMPOUNDS: dict[Allergen, frozenset[str]] = {
         "rice noodles", "glass noodles", "shirataki noodles", "kelp noodles",
         "rice pasta", "corn pasta", "chickpea pasta", "lentil pasta",
         "rice bread", "corn tortilla", "rice paper", "rice cracker",
-        "rice cake", "rice cakes",
+        "rice cake", "rice cakes", "rice vermicelli", "rice noodle",
+        "lettuce wrap", "ginger beer", "root beer",
+        "corn cake", "corn wrap", "corn tortilla wrap", "potatoes for dumpling", "potatoes for gnocchi",
     }),
+    Allergen.EGGS: frozenset({"custard apple"}),
 }
 
 
@@ -382,125 +385,6 @@ def screenable_names(
     return ([ingredient.name] if include_localized else []) + [name_en]
 
 
-def screen_meals_for_allergens(
-    meals: Sequence[PlannedMeal],
-    allergens: Sequence[Allergen],
-    *,
-    language: str | None,
-) -> list[AllergenViolation]:
-    """Scan every ingredient of every meal against the declared allergens' term
-    sets. Returns all violations (empty ⇒ the day is clean).
-
-    SULPHITES are dropped from the deterministic screen (see module docstring).
-    When no screenable allergen is declared this is a no-op — which is why the
-    whole feature is inert until a UI (slice 5) lets users declare allergens.
-
-    **Language.** The term lists are ENGLISH. The prompt writes ingredient names
-    in the user's language, so on a non-English plan `name` matches nothing and
-    the screen silently degrades to prompt-only avoidance — the fail-closed 422
-    can then never fire. So on a non-English plan we screen the model-supplied
-    `name_en`, and an ingredient without one is reported as UNSCREENABLE rather
-    than passed. The caller treats any violation as a reject-and-regenerate, so
-    an omission costs a retry and ultimately fails closed; it never ships an
-    unverified meal.
-
-    `name` is still screened in BOTH cases — loanwords and untranslated brand
-    names ("mozzarella", "tofu") often survive into a localized plan, and an
-    extra English match there can only over-flag, which is the safe direction.
-
-    **Cooking steps are screened too**, because an allergen can enter a recipe
-    only in the method — "brush with butter", "serve with bread" — and never
-    appear in the ingredient list at all. That was a real hole: the ingredient
-    list could be spotless while the instructions told you to add the allergen.
-
-    Two honest limits on the step scan:
-
-    * Steps are prose in the USER'S language and there is no `name_en` for them,
-      so on a non-English plan the English terms mostly won't match. The
-      structural defence there is the prompt rule forbidding steps from using
-      anything absent from the ingredient list — which makes the (screened)
-      ingredient list the complete picture. Steps are NEVER reported as
-      UNSCREENABLE: unlike an ingredient we can demand a translation for, we
-      have nothing to demand here, and failing closed on every non-English step
-      would block those users entirely for no gain.
-    * An allergen already present in the ingredient list is flagged there
-      anyway, so this only ever adds the case it exists for.
-    """
-    screenable: list[Allergen] = [a for a in allergens if a != Allergen.SULPHITES]
-    if not screenable:
-        return []
-
-    english = is_english_language(language)
-    terms_by_allergen = resolve_dietary_context([], screenable).allergen_terms()
-    violations: list[AllergenViolation] = []
-    for meal in meals:
-        for ing in meal.ingredients:
-            candidates = screenable_names(
-                ing, english=english, include_localized=True
-            )
-            if candidates is None:
-                # Cannot verify this ingredient at all. Report it against the
-                # first declared allergen so the existing reject→regenerate →
-                # fail-closed path handles it. The allergen is therefore
-                # ARBITRARY, not detected — which is why user_detail special-cases
-                # an all-unscreenable round rather than naming it, and why both
-                # log sites print matched_term.
-                violations.append(
-                    AllergenViolation(
-                        meal_name=meal.name,
-                        ingredient=ing.name,
-                        allergen=screenable[0],
-                        matched_term=UNSCREENABLE_TERM,
-                    )
-                )
-                continue
-
-            # Qualifier suppression is evaluated per name: "vegan" in the
-            # localized name says nothing about the English one, and vice versa.
-            for allergen, terms in terms_by_allergen.items():
-                safe = _SAFE_COMPOUNDS.get(allergen, frozenset())
-                for candidate in candidates:
-                    if allergen in _qualifier_suppressed(candidate.lower()):
-                        continue
-                    matched = _find_violation_term(candidate, terms, safe)
-                    if matched is not None:
-                        violations.append(
-                            AllergenViolation(
-                                meal_name=meal.name,
-                                ingredient=ing.name,
-                                allergen=allergen,
-                                matched_term=matched,
-                            )
-                        )
-                        break  # one violation per (ingredient, allergen)
-
-        # Steps. An allergen that only ever appears in the method — "brush with
-        # butter", "serve with bread" — never reaches the ingredient loop above.
-        for step in meal.steps:
-            for allergen, terms in terms_by_allergen.items():
-                if allergen in _qualifier_suppressed(step.lower()):
-                    continue
-                matched = _find_violation_term(
-                    step, terms, _SAFE_COMPOUNDS.get(allergen, frozenset())
-                )
-                if matched is None:
-                    continue
-                violations.append(
-                    AllergenViolation(
-                        meal_name=meal.name,
-                        # `ingredient` carries the step text here; `source`
-                        # distinguishes it. Truncated because a step can be 1000
-                        # chars and this lands in log lines and the exception str.
-                        ingredient=step[:80],
-                        allergen=allergen,
-                        matched_term=matched,
-                        source="step",
-                    )
-                )
-                break  # one violation per (step, allergen)
-    return violations
-
-
 #: What each letter of a Czech entry written without an accent stands for.
 _CZECH_LETTERS = {
     letter: f"[{letter}{accented}]"
@@ -542,6 +426,169 @@ def _czech_rules(allergen: Allergen) -> tuple[re.Pattern[str], list[re.Pattern[s
 _CZECH_RULES = {allergen: _czech_rules(allergen) for allergen in CZECH_TERMS}
 
 
+def _czech_hit(text: str, allergen: Allergen) -> tuple[str | None, str]:
+    """The Czech word for the allergen in `text` (None = none), and the text in
+    lower case without the phrases that hold such a word and are safe."""
+    # NFC because some keyboards send an accent as a character of its own.
+    rest = " ".join(unicodedata.normalize("NFC", text).lower().split())
+    terms, safe = _CZECH_RULES[allergen]
+    for phrase in safe:
+        # ";" so the words around a removed phrase do not become neighbours.
+        rest = phrase.sub(";", rest)
+    found = terms.search(rest)
+    return (found.group() if found else None), rest
+
+
+def _cleared_in_english(name_en: str, terms: Sequence[str], allergen: Allergen) -> bool:
+    """Whether the English name itself says which kind this is: it holds a term
+    that the caller found to be safe ("coconut yoghurt", "rice noodles") or a
+    qualifier ("plant-based cream"). The Czech words flag those to be on the safe
+    side, which is right for a warning and would here refuse a good day."""
+    return (
+        allergen in _qualifier_suppressed(name_en.lower())
+        or _find_violation_term(name_en, terms, frozenset()) is not None
+    )
+
+
+def screen_meals_for_allergens(
+    meals: Sequence[PlannedMeal],
+    allergens: Sequence[Allergen],
+    *,
+    language: str | None,
+) -> list[AllergenViolation]:
+    """Scan every ingredient of every meal against the declared allergens' term
+    sets. Returns all violations (empty ⇒ the day is clean).
+
+    SULPHITES are dropped from the deterministic screen (see module docstring).
+    When no screenable allergen is declared this is a no-op — which is why the
+    whole feature is inert until a UI (slice 5) lets users declare allergens.
+
+    **Language.** The term lists are ENGLISH. The prompt writes ingredient names
+    in the user's language, so on a non-English plan `name` matches nothing and
+    the screen silently degrades to prompt-only avoidance — the fail-closed 422
+    can then never fire. So on a non-English plan we screen the model-supplied
+    `name_en`, and an ingredient without one is reported as UNSCREENABLE rather
+    than passed. The caller treats any violation as a reject-and-regenerate, so
+    an omission costs a retry and ultimately fails closed; it never ships an
+    unverified meal.
+
+    `name` is still screened in BOTH cases — loanwords and untranslated brand
+    names ("mozzarella", "tofu") often survive into a localized plan, and an
+    extra English match there can only over-flag, which is the safe direction.
+    On a Czech plan it is read against the Czech words too
+    (`allergen_terms_cs.py`), because the English name can drop what the Czech
+    one says. Czech steps are not: on 936 recorded meals that found 11 words, all
+    of them harmless ("těsto" of almond flour), and each would refuse a day.
+
+    **Cooking steps are screened too**, because an allergen can enter a recipe
+    only in the method — "brush with butter", "serve with bread" — and never
+    appear in the ingredient list at all. That was a real hole: the ingredient
+    list could be spotless while the instructions told you to add the allergen.
+
+    Two honest limits on the step scan:
+
+    * Steps are prose in the USER'S language and there is no `name_en` for them,
+      so on a non-English plan the English terms mostly won't match. The
+      structural defence there is the prompt rule forbidding steps from using
+      anything absent from the ingredient list — which makes the (screened)
+      ingredient list the complete picture. Steps are NEVER reported as
+      UNSCREENABLE: unlike an ingredient we can demand a translation for, we
+      have nothing to demand here, and failing closed on every non-English step
+      would block those users entirely for no gain.
+    * An allergen already present in the ingredient list is flagged there
+      anyway, so this only ever adds the case it exists for.
+    """
+    screenable: list[Allergen] = [a for a in allergens if a != Allergen.SULPHITES]
+    if not screenable:
+        return []
+
+    english = is_english_language(language)
+    czech = locale_for_language(language) == "cs"
+    context = resolve_dietary_context([], screenable)
+    terms_by_allergen = context.allergen_terms()
+    ingredient_terms = context.allergen_terms(products=True)
+    violations: list[AllergenViolation] = []
+    for meal in meals:
+        for ing in meal.ingredients:
+            candidates = screenable_names(
+                ing, english=english, include_localized=True
+            )
+            if candidates is None:
+                # Cannot verify this ingredient at all. Report it against the
+                # first declared allergen so the existing reject→regenerate →
+                # fail-closed path handles it. The allergen is therefore
+                # ARBITRARY, not detected — which is why user_detail special-cases
+                # an all-unscreenable round rather than naming it, and why both
+                # log sites print matched_term.
+                violations.append(
+                    AllergenViolation(
+                        meal_name=meal.name,
+                        ingredient=ing.name,
+                        allergen=screenable[0],
+                        matched_term=UNSCREENABLE_TERM,
+                    )
+                )
+                continue
+
+            # Qualifier suppression is evaluated per name: "vegan" in the
+            # localized name says nothing about the English one, and vice versa.
+            for allergen, terms in ingredient_terms.items():
+                safe = _SAFE_COMPOUNDS.get(allergen, frozenset())
+                for candidate in candidates:
+                    if allergen in _qualifier_suppressed(candidate.lower()):
+                        continue
+                    matched = _find_violation_term(candidate, terms, safe)
+                    if matched is not None:
+                        violations.append(
+                            AllergenViolation(
+                                meal_name=meal.name,
+                                ingredient=ing.name,
+                                allergen=allergen,
+                                matched_term=matched,
+                            )
+                        )
+                        break  # one violation per (ingredient, allergen)
+                else:
+                    # "kořenová zelenina (mrkev, celer)" comes with the English
+                    # name "root vegetables".
+                    word = _czech_hit(ing.name, allergen)[0] if czech else None
+                    if word and not _cleared_in_english(ing.name_en or "", terms, allergen):
+                        violations.append(
+                            AllergenViolation(
+                                meal_name=meal.name,
+                                ingredient=ing.name,
+                                allergen=allergen,
+                                matched_term=word,
+                            )
+                        )
+
+        # Steps. An allergen that only ever appears in the method — "brush with
+        # butter", "serve with bread" — never reaches the ingredient loop above.
+        for step in meal.steps:
+            for allergen, terms in terms_by_allergen.items():
+                if allergen in _qualifier_suppressed(step.lower()):
+                    continue
+                matched = _find_violation_term(
+                    step, terms, _SAFE_COMPOUNDS.get(allergen, frozenset())
+                )
+                if matched is None:
+                    continue
+                violations.append(
+                    AllergenViolation(
+                        meal_name=meal.name,
+                        # `ingredient` carries the step text here; `source`
+                        # distinguishes it. Truncated because a step can be 1000
+                        # chars and this lands in log lines and the exception str.
+                        ingredient=step[:80],
+                        allergen=allergen,
+                        matched_term=matched,
+                        source="step",
+                    )
+                )
+                break  # one violation per (step, allergen)
+    return violations
+
+
 def edit_warnings(meal: PlannedMeal, allergens: Sequence[Allergen]) -> list[AllergenWarning]:
     """What a user's own edit of a meal or a Cook Now recipe brought back, to
     warn about, never to block (AllergenWarning).
@@ -558,25 +605,21 @@ def edit_warnings(meal: PlannedMeal, allergens: Sequence[Allergen]) -> list[Alle
     Its honest limit: a word on neither list is not recognised, so nothing typed
     in a third language is.
     """
-    terms_by_allergen = resolve_dietary_context(
-        [], [a for a in allergens if a != Allergen.SULPHITES]
-    ).allergen_terms()
+    context = resolve_dietary_context([], [a for a in allergens if a != Allergen.SULPHITES])
+    terms_for = {
+        "ingredient": context.allergen_terms(products=True),
+        "step": context.allergen_terms(),
+    }
     texts = [("ingredient", ing.name) for ing in meal.ingredients]
     texts += [("step", step) for step in meal.steps]
 
     warnings: list[AllergenWarning] = []
     for source, text in texts:
-        # NFC because some keyboards send an accent as a character of its own.
-        typed = " ".join(unicodedata.normalize("NFC", text).lower().split())
-        free_in_english = _qualifier_suppressed(typed)
-        for allergen, terms in terms_by_allergen.items():
-            czech_terms, czech_safe = _CZECH_RULES[allergen]
-            rest = typed
-            for safe in czech_safe:
-                # ";" so the words around a removed phrase do not become neighbours.
-                rest = safe.sub(";", rest)
+        free_in_english = _qualifier_suppressed(text.lower())
+        for allergen, terms in terms_for[source].items():
+            word, rest = _czech_hit(text, allergen)
             safe_english = _SAFE_COMPOUNDS.get(allergen, frozenset())
-            if czech_terms.search(rest) or (
+            if word or (
                 allergen not in free_in_english
                 and _find_violation_term(rest, terms, safe_english)
             ):

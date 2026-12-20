@@ -1,10 +1,11 @@
-"""Czech words for the EU-14 allergens, for the check of a user's own edit.
+"""Czech words for the EU-14 allergens, for both checks in `allergen_screen`.
 
 What someone types has no English name, so `allergen_screen.edit_warnings` reads
 it against these lists next to the English ones. A hit there warns and never
-blocks, so where Czech usage is unclear the lists flag. The generation screen
-does not use them: it reads the model's English names, and a false hit there
-costs a refused plan.
+blocks, so where Czech usage is unclear the lists flag. The check of a generated
+Czech plan reads the ingredient names against them as well, but there a hit
+refuses the day, so it counts only when the English name does not clear the food
+itself ("coconut yoghurt"). It does not read the steps in Czech.
 
 **How to read an entry.** A regular expression matched at the START of a word,
 because Czech inflects: "masl" reads máslo, másla, máslem and máslový. A letter
@@ -89,7 +90,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"vejc(?!it)", r"vajec", r"vajic", r"zloutek", r"zloutk", r"bilek",
         r"bilk(?!ovin)", r"majonez", r"tatark", r"tatarsk\w* omac", r"snih\b",
         r"sneh(?:u|em)\b", r"snehov", r"pusink", r"omelet", r"volsk\w* o(?:k|c)",
-        r"trojobal", r"albumin",
+        r"trojobal", r"albumin", r"brio(?:s|che)", r"piskot",
     ),
     Allergen.FISH: (
         # "Rybíz" is currants; "sled" is a sequence, "sledovat" is to watch.
@@ -154,6 +155,7 @@ CZECH_SAFE: Final[dict[Allergen, tuple[str, ...]]] = {
         r"moucn\w* brambor\w*", r"brambor\w* moucn\w*",
         r"(?:mou(?:k|c)|testovin)\w* ze? (?:cizrn|ryz|pohank|kukuric|mandl|kokos|brambor"
         r"|coc|hrach|vlc)\w*",
+        r"potatoes for gnocchi",
         r"vepr\w* kolink\w*", r"kolink\w* vepr\w*",
     ),
     Allergen.MILK: (
@@ -167,7 +169,7 @@ CZECH_SAFE: Final[dict[Allergen, tuple[str, ...]]] = {
         r"(?:zampion|hub)\w* kastanov\w*",
     ),
     Allergen.MOLLUSCS: (
-        r"hliv\w* ustricn\w*", r"ustricn\w* hliv\w*", r"skoricov\w* sne(?:k|c)\w*",
+        r"hliv\w* ustric\w*", r"ustric\w* hliv\w*", r"skoricov\w* sne(?:k|c)\w*",
     ),
 }
 
