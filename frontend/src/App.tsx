@@ -17,6 +17,8 @@ import { RestockPrompt } from "./components/RestockPrompt";
 import { FeedbackWidget } from "./feedback/FeedbackWidget";
 import { AdminDashboard } from "./components/admin/AdminDashboard";
 import { SubscriptionBanner } from "./components/billing/SubscriptionBanner";
+import { inApp } from "./appstore/mealbotStore";
+import { AppStorePaywall } from "./components/billing/AppStorePaywall";
 import { PaywallModal } from "./components/billing/PaywallModal";
 import { BillingReturnHandler } from "./components/billing/BillingReturnHandler";
 import { ResetPasswordModal } from "./components/ResetPasswordModal";
@@ -380,8 +382,9 @@ export default function App() {
         <AuthRoot />
         {/* Global billing surfaces — the paywall opens on any 402, and the
             return handler re-syncs after a Stripe redirect. Both are inert
-            (render null) until triggered. */}
-        <PaywallModal />
+            (render null) until triggered. The iPhone app sells through Apple
+            and must never show Stripe's (src/test/noStripeInApp.test.tsx). */}
+        {inApp() ? <AppStorePaywall /> : <PaywallModal />}
         <BillingReturnHandler />
         {/* Reset-link landing (`/?reset_token=…`). Renders null unless the
             token is present; global so it works logged in or out. */}

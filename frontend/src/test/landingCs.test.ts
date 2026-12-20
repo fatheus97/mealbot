@@ -283,8 +283,8 @@ describe("en/cs structural parity", () => {
       // to the closed wording when /api/config says registration is closed;
       // without the ids it silently swaps nothing, and the page contradicts
       // its own CTA.
-      expect(en).toContain('<a id="cta-primary" class="btn btn-primary" href="/app">Get started</a>');
-      expect(csHtml).toContain('<a id="cta-primary" class="btn btn-primary" href="/app">Začít</a>');
+      expect(en).toContain('<a id="cta-primary" class="btn btn-primary" href="/app">Try 10 days free</a>');
+      expect(csHtml).toContain('<a id="cta-primary" class="btn btn-primary" href="/app">Vyzkoušet 10 dní zdarma</a>');
       for (const [name, html] of Object.entries({ en, cs: csHtml })) {
         for (const id of [
           "cta-note",

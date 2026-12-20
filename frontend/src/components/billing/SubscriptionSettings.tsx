@@ -1,3 +1,4 @@
+import { inApp, manageAtApple } from "../../appstore/mealbotStore";
 import { useAuth } from "../../contexts/AuthContext";
 import { useBilling } from "../../hooks/useBilling";
 import { useI18n, type TranslationKey } from "../../i18n";
@@ -9,6 +10,7 @@ import styles from "./SubscriptionSettings.module.css";
 import {
   APPLE_PAYMENT_URL,
   APPLE_SUBSCRIPTIONS_URL,
+  isManaged,
   noAction,
   subscriptionView,
   type NoAction,
@@ -53,6 +55,7 @@ function AppStoreSubscription({ apple, isComped }: { apple: AppleSubscription; i
       <div>
         <a
           href={apple.payment_failed ? APPLE_PAYMENT_URL : APPLE_SUBSCRIPTIONS_URL}
+          onClick={apple.payment_failed ? undefined : manageAtApple}
           target="_blank"
           rel="noopener noreferrer"
           className={apple.payment_failed ? ui.primary : ui.secondary}
@@ -75,17 +78,19 @@ function AppStoreSubscription({ apple, isComped }: { apple: AppleSubscription; i
  * Once a subscription has ended, its invoices stay one click away, on the Portal.
  * One bought through the App Store is shown on its own, also beside a Stripe one:
  * then both are charging, and the customer has to cancel one of them.
+ * In the iPhone app nothing here opens Stripe: one from the web is told about in
+ * words only, and the one to buy is Apple's.
  */
 export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | undefined }) {
   const auth = useAuth();
-  const { openPortal, openPaywall, portalPending, error } = useBilling();
+  const { openPortal, openPaywall, openRestore, portalPending, error } = useBilling();
   const { t, locale } = useI18n();
 
   const periodDate = formatDate(auth.currentPeriodEnd, locale);
   const view = subscriptionView(auth, Boolean(periodDate));
 
   // A refused trial is canceled too, but it never charged anything.
-  const invoices = auth.hasStripeCustomer && auth.subscriptionStatus === "canceled" && !auth.trialRefused && (
+  const invoices = !inApp() && auth.hasStripeCustomer && auth.subscriptionStatus === "canceled" && !auth.trialRefused && (
     <div>
       <button type="button" onClick={openPortal} disabled={portalPending} className={ui.secondary}>
         {portalPending ? "…" : t("settings.subscription.invoices")}
@@ -120,7 +125,7 @@ export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | unde
     );
   }
 
-  const isManage = view.action === "portal";
+  const isManage = isManaged(view);
   // Checkout refuses an unconfirmed address, as in the banner.
   const confirmFirst = !isManage && !auth.emailVerified;
   return (
@@ -129,7 +134,7 @@ export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | unde
         <p className={styles.message}>
           {t(view.messageKey, { date: periodDate })}
           {/* As in the banner: "renews" on a trial is the FIRST charge. */}
-          {view.variant === "trialing" && !view.canceling && (
+          {view.variant === "trialing" && !view.canceling && view.action && (
             <>
               {" "}
               <InfoHint label={t("billing.banner.trialHintLabel")} text={t("billing.banner.trialHint")} />
@@ -138,14 +143,16 @@ export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | unde
         </p>
         {isManage && plan && <p className={styles.plan}>{t(PLAN[plan])}</p>}
       </div>
-      {isManage && <p className={styles.note}>{t("settings.subscription.portalNote")}</p>}
+      {isManage && (
+        <p className={styles.note}>{t(inApp() ? "billing.app.webManaged" : "settings.subscription.portalNote")}</p>
+      )}
       {confirmFirst ? (
         <p className={styles.note}>{t("settings.subscription.confirmFirst")}</p>
-      ) : (
+      ) : view.action && (
         <div>
           <button
             type="button"
-            onClick={isManage ? openPortal : openPaywall}
+            onClick={isManage ? openPortal : view.action === "restore" ? openRestore : openPaywall}
             disabled={portalPending}
             className={view.primary ? ui.primary : ui.secondary}
           >

@@ -1,9 +1,11 @@
 # Mealbot in the App Store and Google Play: plan
 
 Status: go. On 2026-12-19 the owner decided to build the iPhone app first and to sell the
-subscription in it through Apple In-App Purchase, route A below (ledger Q83). Step 1 of the build
-order, the server side of that subscription, is built and switched off: see "Step 1" at the end.
-There is no App Store Connect account yet. The owner pays Apple when the app is ready to submit.
+subscription in it through Apple In-App Purchase, route A below (ledger Q83). Built are the server
+side of that subscription ("Step 1" at the end) and the web half of selling it ("Selling in the
+app"). Nothing is sold until the `APPLE_*` settings are filled in and the Swift half, "The
+MealbotStore plugin", exists. There is no App Store Connect account yet. The owner pays Apple when
+the app is ready to submit.
 
 The research is from 2026-12-17. The only native code is the Apple Health spike in `mobile/`
 (#733). It ran on the owner's iPhone on 2026-12-18 and answered its question (ledger T42, see
@@ -188,15 +190,16 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
 ## Build order after a go (one PR each)
 
 1. Store subscriptions in the paygate as a second source of entitlement, Apple first. **Server side
-   built, see "Step 1" below.** Until the app can sell the subscription itself, the shell must not
-   show the Stripe paywall, or review fails on 3.1.1. The step 2 PR enforces that with a test
-   (inside the shell the Stripe paywall is not rendered), not prose.
-2. iPhone shell ready for the store: icon and splash from the brand, offline screen, the Health
-   write from the spike, privacy policy naming Apple Health and Apple as seller of in-app
-   subscriptions.
+   built, see "Step 1" below.**
+2. iPhone shell ready for the store. Icon, launch screen and offline screen are in (#813). **The web
+   half of the subscription is built, see "Selling in the app" below: inside the app nobody sees
+   Stripe, and a test holds that.** Left: the `MealbotStore` plugin in Swift, the Health write from
+   the spike, privacy policy naming Apple Health and Apple as seller of in-app subscriptions.
 3. Cooking-timer notifications, iPhone and Android.
 4. Native camera for the scans, if the web file picker falls short in the shell.
-5. Android: shell, Health Connect in Kotlin, Play Billing.
+5. Android: shell, Health Connect in Kotlin, Play Billing. On an iPhone every page outside `/app`
+   opens in Safari. Android keeps the whole host inside the app, so there the landing page and the
+   terms, both with the web's prices, need closing too.
 6. Store listings and screenshots (made-up test accounts only), then submission.
 
 Running cost: 99 USD a year for Apple, 25 USD once for Google, the store's cut of every
@@ -262,18 +265,132 @@ each account. Nothing stops that, it only shows in the log (`apple_moved`).
 | `apple_open_checkouts_not_closed` | Stripe did not close a payment page after a purchase in the app, so that person could still pay there |
 | `apple_sync_inactive_user_renewing` | Apple still charges a deactivated account |
 
-### What the app has to do (step 2)
+### Selling in the app: the web half
 
-1. Read the profile just before selling, because the token can change. Offer a purchase only when
-   `apple_purchase_token` is not null, and pass it as `appAccountToken`.
-   `is_subscribed` in the same answer says whether the account has access, from Stripe or Apple.
-2. Post the transaction after a purchase, and the current entitlements at every launch, without
-   `move`.
-3. Send `move: true` only after the person tapped Restore and confirmed the question above. If the
-   answer is a 409 again, show its text and stop.
-4. Finish the StoreKit transaction only after a 204. After a 502 leave it unfinished: StoreKit
-   gives it to the app again at the next launch.
-5. Link to Apple's subscription page wherever the app talks about cancelling.
+The app loads the live site, so this is ordinary frontend code that asks `inApp()` in
+`frontend/src/appstore/mealbotStore.ts`. The screen is `AppStorePaywall`, its logic `useAppStore`.
+
+**Stripe is closed in every version of the app, with or without the store plugin.** `useBilling`
+starts no Checkout and no Portal there, `App` renders `AppStorePaywall` in place of the Stripe
+paywall, and the banner and Settings lose the buttons that lead to Stripe's page. The EUR 1 reward
+for feedback is not mentioned either, it comes off a Stripe invoice.
+`frontend/src/test/noStripeInApp.test.tsx` renders the app in every state of a subscription, presses
+what there is and fails on a sight of Stripe. It does the same walk as a browser, where Stripe has
+to turn up.
+
+| the account | what the app shows |
+|---|---|
+| `apple_purchase_token` and at least one product from the App Store | the plans with Apple's prices, Subscribe, Restore |
+| no token, no product, no plugin or no answer from the App Store | "can't be bought in the app right now", with Restore if there is a plugin. Today that is everybody without access |
+| subscribed on the web | that it is active or its payment failed, and that it is managed on the website. Words only: Apple allows no link or call to pay elsewhere (3.1.1, 3.1.3) |
+| subscribed through Apple | Apple's own subscription sheet |
+
+How a purchase reaches the account:
+
+1. `GET /api/users` carries `apple_purchase_token` and, only with it, `apple_product_ids` (monthly
+   first). The app reads both again right before the sale, because the token can change.
+2. The transaction goes to `POST /api/billing/apple/transaction` without `move`. After a 204 the app
+   finishes it at Apple and reads the profile again.
+3. After a 502, a 429 or no answer it stays unfinished and the dialog offers "Try again", which
+   posts it again and sells nothing.
+4. After a 409 the dialog shows the server's question and posts with `move: true` only after a yes.
+   A second 409 shows its text and stops. An account with a running App Store subscription of its
+   own gets no question, because moving cannot help it.
+5. At every launch, and on the plugin's event, everything Apple has goes to the server without
+   `move`. Nothing shows on the screen.
+
+A double tap buys once. Closing the dialog does not stop what is under way.
+
+### The MealbotStore plugin (Swift, to be written)
+
+A local Capacitor plugin on StoreKit 2, set up like `mobile/meal-health`, with `jsName`
+`MealbotStore`. The app also needs the In-App Purchase capability. The same contract for the compiler
+is in `frontend/src/appstore/mealbotStore.ts`. It was written from Apple's documentation on
+2026-12-19 and no phone has run it yet. If StoreKit asks for something else, change both.
+
+Six methods, all `CAPPluginReturnPromise`:
+
+| method | argument | resolves with |
+|---|---|---|
+| `getProducts` | `{ ids: string[] }` | `{ products: Product[] }` |
+| `purchase` | `{ productId: string, appAccountToken: string }` | `{ status: "purchased", transaction: Transaction }`, `{ status: "cancelled" }` or `{ status: "pending" }` |
+| `currentTransactions` | none | `{ transactions: Transaction[] }` |
+| `restore` | none | `{ transactions: Transaction[] }` |
+| `finish` | `{ transactionId: string }` | nothing |
+| `manageSubscriptions` | none | nothing |
+
+```ts
+Product     = { id: string, price: string, period: { unit: "day" | "week" | "month" | "year", value: number } }
+Transaction = { id: string, jws: string }
+```
+
+- `price` is `Product.displayPrice`, untouched. The page shows it as it comes.
+- `period` is `Product.subscription.subscriptionPeriod`. The page offers one month and one year and
+  leaves out anything else.
+- `Transaction.id` is `transaction.id` as a string, because a UInt64 does not fit a JavaScript number.
+- `jws` is `VerificationResult.jwsRepresentation`. Pass it on for `.verified` and `.unverified`
+  alike: our server checks the signature itself and asks Apple about the subscription. The app
+  decides nothing from it.
+
+**getProducts** calls `Product.products(for:)`. Ids the App Store does not know are simply missing
+from the answer. Resolve with an empty list when `AppStore.canMakePayments` is false (a phone where
+purchases are not allowed). The page keeps its own order.
+
+**purchase** loads the product, then calls `purchase(confirmIn:options:)` with the window scene on
+iOS 17 and later, `purchase(options:)` before that, on the main actor, with
+`.appAccountToken(UUID)`. Never leave the token out: it is how the server knows whose purchase it
+is. Results:
+
+- `.success`: `purchased`. Do NOT finish the transaction here.
+- `.userCancelled`, and the error `StoreKitError.userCancelled`: `cancelled`.
+- `.pending` (Ask to Buy, or the bank wants a confirmation): `pending`. The transaction comes later
+  through `Transaction.updates`.
+
+**currentTransactions** gives `Transaction.currentEntitlements` together with
+`Transaction.unfinished`, each id once. It must not ask for a password, the page calls it at every
+launch.
+
+**restore** calls `AppStore.sync()`, which may ask for the Apple account password, then answers like
+`currentTransactions`. The page calls it only after a tap.
+
+**finish** finds the transaction among `Transaction.unfinished` and calls `finish()` on it. Resolve
+also when it is not there. It means "the Mealbot server has this purchase", nothing else may finish a
+transaction, and the plugin never does on its own. An unfinished one comes back at the next launch
+and is posted again, so somebody who paid while our server was down gets their access.
+
+**manageSubscriptions** calls `AppStore.showManageSubscriptions(in:)` with the window scene, on the
+main actor. When it rejects, the page opens apps.apple.com/account/subscriptions instead.
+
+**Errors**: `call.reject(message, code)`. The page reads only `CANCELLED`, the rest is for us in the
+log. The message is never shown.
+
+| code | when |
+|---|---|
+| `CANCELLED` | the person dismissed Apple's sign-in in `restore` |
+| `BAD_INPUT` | an argument is missing, or `appAccountToken` is not a UUID |
+| `NOT_FOUND` | `purchase` with a product the App Store does not know |
+| `FAILED` | anything else StoreKit throws, and no window scene to show a sheet in |
+
+**The event** is `transactionsChanged`, without data. In `load()` start one `Task` that iterates
+`Transaction.updates` for as long as the app runs, and call
+`notifyListeners("transactionsChanged", data: [:])` for every element, from whatever thread it
+arrives on. The page answers with `currentTransactions()`. Apple asks for the listener right at
+launch, or a renewal, an approved Ask to Buy or a purchase on another device can be missed. An event
+nobody listens to yet is no loss: the page asks at launch anyway. `addListener` and `removeListener`
+come with `CAPPlugin`, do not list them.
+
+**Threads**: Capacitor calls the methods on its own background queue, so start a `Task` and return.
+Everything that shows a sheet has to run on the main actor. `resolve`, `reject` and
+`notifyListeners` may be called from any thread. The page runs one purchase or restore at a time,
+but `currentTransactions` and `finish` can come in between.
+
+Without a Mac, `ios.yml` compiles it at GitHub (`mobile/README.md`), but cannot buy. To try it
+without an App Store account: a StoreKit configuration file in Xcode with two products in one group.
+The page only asks for products when the server sends their ids and a token, so a test server needs
+the `APPLE_*` settings. It will refuse what such a local purchase signs, because Apple's library
+checks no signature in the Xcode environment and our settings therefore do not allow it. What can be
+seen that way is the prices, the sheet, the cancelled and the pending purchase, and the unfinished
+transaction coming back. A purchase to the end needs Apple's sandbox.
 
 ### Set up in App Store Connect
 
@@ -336,7 +453,8 @@ AI budget. Empty the setting and restart the backend, and its access is over.
 - Refunds of App Store purchases are decided by Apple.
 
 The terms need the same three points (who sells, who cancels, who refunds), in English and Czech,
-with the notice for a material change.
+with the notice for a material change. They also have to say that their price table is the website's
+and that the price in the app is Apple's: the paywall in the app links to them.
 
 ### Questions for the accountant
 

@@ -361,6 +361,8 @@ class UserRead(UserBase):
     # For the iPhone app: the appAccountToken to buy with. Null means do not offer
     # a purchase (stripe_service.apple_purchase_token).
     apple_purchase_token: UUID | None = None
+    # What to ask the App Store for, monthly first. Empty without the token.
+    apple_product_ids: list[str] = []
     # Whether the address has been confirmed. Drives the SPA's "confirm your
     # email" banner and its disabling of generation, exactly as is_subscribed
     # drives the paywall UI — so the 403 from require_verified_email stays a
@@ -405,6 +407,8 @@ def user_to_read(
     )
 
     assert u.id is not None  # always populated post-flush
+    purchase_token = apple_purchase_token(u)
+    product_ids = (settings.apple_product_id_monthly, settings.apple_product_id_annual)
     return UserRead(
         id=u.id,
         email=u.email,
@@ -447,7 +451,8 @@ def user_to_read(
             if u.apple_expires_at is not None and apple_service.is_live(u)
             else None
         ),
-        apple_purchase_token=apple_purchase_token(u),
+        apple_purchase_token=purchase_token,
+        apple_product_ids=[p for p in product_ids if p] if purchase_token else [],
         # Demo accounts have a server-generated address with no inbox to
         # confirm, so they read as verified rather than being nagged.
         email_verified=u.is_demo or u.email_verified_at is not None,
