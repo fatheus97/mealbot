@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlreadySubscribedError, createCheckoutSession, createPortalSession } from "../api";
+import { inApp } from "../appstore/mealbotStore";
 import { useAuth } from "../contexts/AuthContext";
 import { getI18n } from "../i18n";
 import type { BillingPlan } from "../types";
@@ -9,11 +10,20 @@ const openPaywall = () => {
   window.dispatchEvent(new Event("mealbot:paywall"));
 };
 
+/** In the iPhone app: the same dialog, asking Apple for earlier purchases at once. */
+const openRestore = () => {
+  window.dispatchEvent(new CustomEvent("mealbot:paywall", { detail: "restore" }));
+};
+
 /**
  * Billing actions: start a Stripe Checkout or open the Customer Portal. Both
  * redirect the whole tab to Stripe on success (so `pending` is intentionally NOT
  * reset on success — the page is navigating away — only on failure, where the
  * button must become usable again).
+ *
+ * In the phone app both do nothing: App Review turns an app down for showing
+ * another way to pay (3.1.1). The screens do not offer them there either; this
+ * is for the button somebody adds later.
  */
 export function useBilling() {
   const { refreshProfile } = useAuth();
@@ -36,6 +46,7 @@ export function useBilling() {
   }, []);
 
   const startCheckout = useCallback(async (plan: BillingPlan) => {
+    if (inApp()) return;
     setError(null);
     setCheckoutPending(true);
     try {
@@ -54,6 +65,7 @@ export function useBilling() {
   }, [refreshProfile]);
 
   const openPortal = useCallback(async () => {
+    if (inApp()) return;
     setError(null);
     setPortalPending(true);
     try {
@@ -73,5 +85,5 @@ export function useBilling() {
     setAlreadySubscribed(false);
   }, []);
 
-  return { startCheckout, openPortal, openPaywall, checkoutPending, portalPending, error, alreadySubscribed, reset };
+  return { startCheckout, openPortal, openPaywall, openRestore, checkoutPending, portalPending, error, alreadySubscribed, reset };
 }
