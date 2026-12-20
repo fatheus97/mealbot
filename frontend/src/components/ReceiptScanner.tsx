@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useId, useCallback } from "react";
 import type { ChangeEvent, ReactNode } from "react";
 import { useScanReceipt, useMergeFridge } from "../hooks/useServerState";
 import { useAuth } from "../contexts/AuthContext";
+import { useBilling } from "../hooks/useBilling";
 import { useIsMobile } from "../hooks/useIsMobile";
 import type { DateKind, FridgeUnit, ScanSource, ScannedItem, ScannedItemType, StockItem } from "../types";
 import { InfoHint } from "./InfoHint";
@@ -157,7 +158,8 @@ const toReviewItems = (
 
 export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = false, onAdded, active = true, listed }: ReceiptScannerProps) {
   const { t, tn, locale } = useI18n();
-  const { isDemo } = useAuth();
+  const { isDemo, isSubscribed, emailVerified, refreshProfile } = useAuth();
+  const { openPaywall } = useBilling();
   const isMobile = useIsMobile();
   // A listed review is a list from its first render, as after one scan. Its
   // totals read the fridge as it is then; the merge itself sums on the server.
@@ -285,9 +287,19 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
     setState(scanCount > 0 ? "review" : "error");
   };
 
+  // Said before there is a photo: the server refuses the scan of this account,
+  // and a photo taken first would be lost on the way to the email or to Checkout.
+  const refused = () => {
+    if (emailVerified && isSubscribed) return false;
+    if (emailVerified) openPaywall();
+    else fail(t("verify.title"));
+    void refreshProfile(); // confirmed or subscribed elsewhere: the next tap works
+    return true;
+  };
+
   const openCamera = async () => {
     // Ignore re-entrant calls while a prompt/stream is already in flight or open.
-    if (openingRef.current || streamRef.current) return;
+    if (openingRef.current || streamRef.current || refused()) return;
     openingRef.current = true;
     setCameraOpening(true);
     setVideoReady(false);
@@ -565,6 +577,9 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
             className={ui.srOnly}
             // A food photo is never a PDF; the server rejects that pairing too.
             accept={isFoodPhoto ? "image/jpeg,image/png" : "image/jpeg,image/png,application/pdf,.pdf"}
+            onClick={(e) => {
+              if (refused()) e.preventDefault();
+            }}
             onChange={handleFileChange}
             disabled={busy}
           />

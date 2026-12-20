@@ -82,6 +82,7 @@ function loginUser() {
   localStorage.setItem('mealbot_token', 'test-token');
   localStorage.setItem('mealbot_user_id', '1');
   localStorage.setItem('mealbot_user_email', 'test@test.com');
+  localStorage.setItem('mealbot_is_subscribed', 'true');
 }
 
 beforeEach(() => {
