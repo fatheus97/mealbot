@@ -155,7 +155,7 @@ def test_every_screened_allergen_has_czech_words() -> None:
         ("tatarka", "eggs"),
         ("filé z tresky", "fish"),
         ("uzený úhoř", "fish"),
-        ("krabí tyčinky", "crustaceans fish"),
+        ("krabí tyčinky", "cereals_with_gluten crustaceans eggs fish"),
         ("mořské plody", "crustaceans molluscs"),
         ("slávky", "molluscs"),
         ("mušle", "molluscs"),

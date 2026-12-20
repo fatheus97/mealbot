@@ -77,12 +77,14 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"palacin", r"testovin", r"nudl(?!ic)", r"nudlic\w* do pol", r"spaget",
         r"makaron", r"kolink", r"vreten", r"fl(?:ick|ek)(?:y|u|ach|ami)\b", r"mašl",
         r"fusill", r"penne\b", r"tagliatel", r"farfall", r"lasan", r"lasagn",
+        # Wheat starch holds it together.
+        r"surimi", r"krab\w* tyc",
     ),
     Allergen.CRUSTACEANS: (
         r"korys", r"krevet", r"garnat", r"krab(?!ic)", r"humr",
         # "Rakytník" is sea buckthorn.
         r"rak(?:|a|u|y|em|um|ech|ovi)\b", r"rac(?:i|iho|im|ich|imi)\b",
-        r"langust", r"kril(?:|u|em|ovy)\b", r"skampi",
+        r"langust", r"kril(?:|u|em|ovy)\b", r"skampi", r"kimc", r"kari past", r"past\w* kari",
         r"morsk\w* plod", r"plod\w* more", r"dar\w* more",
     ),
     Allergen.EGGS: (
@@ -90,7 +92,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"vejc(?!it)", r"vajec", r"vajic", r"zloutek", r"zloutk", r"bilek",
         r"bilk(?!ovin)", r"majonez", r"tatark", r"tatarsk\w* omac", r"snih\b",
         r"sneh(?:u|em)\b", r"snehov", r"pusink", r"omelet", r"volsk\w* o(?:k|c)",
-        r"trojobal", r"albumin", r"brio(?:s|che)", r"piskot",
+        r"trojobal", r"albumin", r"brio(?:s|che)", r"piskot", r"surimi", r"krab\w* tyc",
     ),
     Allergen.FISH: (
         # "Rybíz" is currants; "sled" is a sequence, "sledovat" is to watch.
@@ -102,7 +104,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"uhor(?:|e|i|em|u|um|ich)\b", r"platys", r"platyz", r"prazm", r"hejk",
         r"stikozub", r"halibut", r"tilapi", r"pangas", r"sumec", r"sumc", r"okoun",
         r"siven", r"jeseter", r"mecoun", r"morsk\w* (?:vlk|das|jazyk)", r"krab\w* tyc",
-        r"surimi", r"worcest", r"worchest", r"(?:caesar|cesar|cezar)\w* (?:dres|omac|zaliv)",
+        r"surimi", r"kimc", r"tapenad", r"worcest", r"worchest", r"(?:caesar|cesar|cezar)\w* (?:dres|omac|zaliv)",
     ),
     Allergen.PEANUTS: (
         r"arasid", r"burak", r"(?:bursk|zemn)\w* or(?:e|i)",
@@ -127,6 +129,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"mascarpon", r"feta\b", r"fet(?:y|u|ou)\b", r"cedar(?!\W*plank)", r"cheddar", r"gruyer",
         r"camember", r"gorgonzol", r"burrat", r"halloumi", r"zerve\b", r"lucin",
         r"ostiep", r"korbac", r"cottage", r"brie\b", r"ghi\b",
+        r"pest(?:o|a|u|em)\b", r"bil\w* cokolad", r"brio(?:s|che)", r"croissant",
     ),
     Allergen.TREE_NUTS: (
         r"orech", r"oresk", r"orisek", r"orisk", r"oriesk", r"mandl", r"lískov",

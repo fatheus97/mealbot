@@ -737,6 +737,19 @@ class TestProductTerms:
             ("frozen seafood mix", Allergen.MOLLUSCS),
             ("dijon", Allergen.MUSTARD),
             ("za'atar", Allergen.SESAME),
+            ("basil pesto", Allergen.MILK),
+            ("white chocolate", Allergen.MILK),
+            ("naan bread", Allergen.MILK),
+            ("yellow curry paste", Allergen.CRUSTACEANS),
+            ("kimchi", Allergen.FISH),
+            ("surimi", Allergen.EGGS),
+            ("mixed nuts", Allergen.PEANUTS),
+            ("kecap manis", Allergen.SOYBEANS),
+            ("vegan mince", Allergen.SOYBEANS),
+            ("lupini beans", Allergen.LUPIN),
+            ("XO sauce", Allergen.MOLLUSCS),
+            ("fish fingers", Allergen.CEREALS_WITH_GLUTEN),
+            ("soup vegetables", Allergen.CELERY),
         ],
     )
     def test_is_flagged_as_an_ingredient(self, name: str, allergen: Allergen) -> None:
@@ -753,6 +766,10 @@ class TestProductTerms:
             ("coconut kefir", Allergen.MILK),
             ("vegan skyr", Allergen.MILK),
             ("custard apple", Allergen.EGGS),
+            ("vegan pesto", Allergen.MILK),
+            ("dark chocolate", Allergen.MILK),
+            ("curry powder", Allergen.CRUSTACEANS),
+            ("dried pasta", Allergen.EGGS),
         ],
     )
     def test_is_not_flagged(self, name: str, allergen: Allergen) -> None:
@@ -841,6 +858,7 @@ class TestFreeFromProducts:
         ("vývar", "celery-free broth", [Allergen.CELERY], "vývar"),
         ("vývar", "broth", [Allergen.MILK], "vývar"),
         ("majonéza", "mayonnaise", [Allergen.CELERY], "majonéza"),
+        ("kyselé okurky", "pickled cucumbers", [Allergen.MUSTARD], "kyselé okurky (bez hořčice)"),
         ("treska sušená", "stockfish", [Allergen.CELERY], "treska sušená"),
     ])
     def test_the_name_says_which_kind(
