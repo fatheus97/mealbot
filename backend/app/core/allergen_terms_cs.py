@@ -89,7 +89,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"vejc(?!it)", r"vajec", r"vajic", r"zloutek", r"zloutk", r"bilek",
         r"bilk(?!ovin)", r"majonez", r"tatark", r"tatarsk\w* omac", r"snih\b",
         r"sneh(?:u|em)\b", r"snehov", r"pusink", r"omelet", r"volsk\w* o(?:k|c)",
-        r"trojobal", r"albumin",
+        r"trojobal", r"albumin", r"brio(?:s|che)", r"piskot",
     ),
     Allergen.FISH: (
         # "Rybíz" is currants; "sled" is a sequence, "sledovat" is to watch.
@@ -154,6 +154,7 @@ CZECH_SAFE: Final[dict[Allergen, tuple[str, ...]]] = {
         r"moucn\w* brambor\w*", r"brambor\w* moucn\w*",
         r"(?:mou(?:k|c)|testovin)\w* ze? (?:cizrn|ryz|pohank|kukuric|mandl|kokos|brambor"
         r"|coc|hrach|vlc)\w*",
+        r"potatoes for gnocchi",
         r"vepr\w* kolink\w*", r"kolink\w* vepr\w*",
     ),
     Allergen.MILK: (

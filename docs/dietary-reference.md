@@ -257,6 +257,11 @@ This governs how the feature may **present and market** itself.
   defensible): scan every output ingredient against the declared allergens'
   alias/derivative table; on a hit, reject → regenerate. Belt to the prompt's
   suspenders.
+- **Foods made with an allergen** whose name does not say so (gnocchi, rolls, skyr,
+  teriyaki) are a second list, `PRODUCT_TERMS`, read in ingredient names only. Still
+  open from the Part 1 table: stock and spice mixes (celery), dressings and mayonnaise
+  (mustard). Nearly every plan uses them, so refusing them needs the prompt to ask for
+  a kind without the allergen first.
 - **The check of a user's own edit** warns and never blocks. What people type has
   no English name, so it reads the words against this table and against the
   Czech words for the same allergens (`backend/app/core/allergen_terms_cs.py`).
