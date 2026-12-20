@@ -438,6 +438,8 @@ class TestPlannedDishAndTheScreen:
 
         monkeypatch.setattr(llm_client, "chat_json", model)
         monkeypatch.setattr(settings, "llm_mock", False)
+        # One day after another, or the calls of two days mix in the list.
+        monkeypatch.setattr(settings, "plan_parallel_days", 1)
         return planned
 
     async def test_the_day_is_asked_again_without_its_dishes(
