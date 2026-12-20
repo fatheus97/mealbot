@@ -4,6 +4,7 @@ import { useIsMobile } from "../../hooks/useIsMobile";
 import ui from "../../theme/ui.module.css";
 import styles from "./AccountDialog.module.css";
 import { DialogError } from "../DialogError";
+import { manageAtApple } from "../../appstore/mealbotStore";
 import { useAuth } from "../../contexts/AuthContext";
 import { useHousehold } from "../../hooks/useServerState";
 import { deleteAccount } from "../../api";
@@ -100,7 +101,13 @@ export function DeleteAccountModal({ onClose }: { onClose: () => void }) {
                   k="auth.deleteAccount.pointApple"
                   nodes={{
                     cancel: (
-                      <a href={APPLE_SUBSCRIPTIONS_URL} target="_blank" rel="noopener noreferrer" className={styles.link}>
+                      <a
+                        href={APPLE_SUBSCRIPTIONS_URL}
+                        onClick={manageAtApple}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={styles.link}
+                      >
                         {t("auth.deleteAccount.pointAppleCancel")}
                       </a>
                     ),

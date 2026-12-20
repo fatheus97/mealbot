@@ -509,6 +509,7 @@ export type BillingProfile = Partial<
     | "trial_refused"
     | "trial_available"
     | "apple_subscription"
+    | "apple_product_ids"
   >
 >;
 
@@ -551,6 +552,12 @@ export interface AuthLoginResponse {
   trial_available?: boolean;
   // Set while the account has a live App Store subscription.
   apple_subscription?: AppleSubscription | null;
+  // For the iPhone app: what a purchase is bought with, and what it can buy.
+  // Null and empty when the app must not offer one (has access already, demo,
+  // unconfirmed address, or a server without Apple). The token can change, so it
+  // is read from a fresh profile right before buying and is not kept in AuthState.
+  apple_purchase_token?: string | null;
+  apple_product_ids?: string[];
   // Whether the address has been confirmed. Drives the confirm-your-email
   // banner and the disabled generate controls; the server's 403 on
   // generation/checkout is only the backstop, exactly as is_subscribed relates
@@ -640,6 +647,8 @@ export interface AuthState {
   /** Whether Checkout would offer the free trial (one per account). */
   trialAvailable: boolean;
   appleSubscription: AppleSubscription | null;
+  /** App Store products this account may buy in the iPhone app; empty: none. */
+  appleProductIds: string[];
   /** Show the feedback widget (server-computed, see UserRead.can_send_feedback). */
   canSendFeedback: boolean;
   // False only once the profile has resolved AND says unconfirmed — defaults
@@ -678,7 +687,8 @@ export interface AuthState {
   registerViaInvite: (token: string, email: string, password: string, acceptTerms: boolean) => Promise<void>;
   // Re-fetch /users to re-sync subscription state (used after returning from
   // Stripe Checkout, where the webhook may land a beat after the redirect).
-  refreshProfile: () => Promise<void>;
+  // Resolves to the profile read, or null when it could not be.
+  refreshProfile: () => Promise<AuthLoginResponse | null>;
 }
 
 export interface UserProfile extends BillingProfile {

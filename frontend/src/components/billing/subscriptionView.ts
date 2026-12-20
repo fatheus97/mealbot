@@ -2,6 +2,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useI18n, type TranslationKey } from "../../i18n";
 import { formatDate } from "../../i18n/localeFormat";
 import { useTodayISO } from "../../hooks/useTodayISO";
+import { inApp, storeAvailable } from "../../appstore/mealbotStore";
 import type { AppleSubscription, BillingPlan } from "../../types";
 import { parseISODateLocal, toISODate } from "../../utils/planDates";
 
@@ -27,6 +28,8 @@ export interface BillingFields {
   cancelAtPeriodEnd: boolean;
   hasStripeCustomer: boolean;
   appleSubscription: AppleSubscription | null;
+  /** App Store products this account may buy. Only the iPhone app reads it. */
+  appleProductIds?: string[];
 }
 
 /** Where the customer manages what Apple charges them for: we cannot. */
@@ -73,8 +76,10 @@ export interface SubscriptionView {
   /** The whole sentence for this state; `{date}` is the period end. */
   messageKey: TranslationKey;
   /** The button: the Stripe Customer Portal, or the paywall dialog, which offers
-   *  both plans (and explains the trial) before Checkout. */
-  action: "portal" | "paywall";
+   *  both plans (and explains the trial) before Checkout. In the iPhone app never
+   *  the Portal: the dialog, the same one asking Apple for earlier purchases, or
+   *  no button (null). */
+  action: "portal" | "paywall" | "restore" | null;
   labelKey: TranslationKey;
   /** The button needs the user (subscribe, fix a card): primary look. */
   primary: boolean;
@@ -92,13 +97,50 @@ const TONE: Record<Variant, SubscriptionView["tone"]> = {
   comped: "warn",
 };
 
+/** A subscription of theirs is on Stripe, or nothing is: then the button sells. */
+export const isManaged = (view: SubscriptionView) =>
+  view.variant !== "subscribe" && view.variant !== "trialRefused";
+
+export function subscriptionView(f: BillingFields, hasDate: boolean): SubscriptionView | null {
+  const view = webView(f, hasDate);
+  return view && inApp() ? appView(view, f) : view;
+}
+
+/**
+ * The same state inside the iPhone app, where nothing may lead to Stripe (App
+ * Review Guidelines 3.1.1). What is managed on the web keeps its sentence and
+ * loses its button; a new subscription is Apple's, or cannot be had right now.
+ */
+function appView(view: SubscriptionView, f: BillingFields): SubscriptionView {
+  if (isManaged(view)) {
+    const failed = !view.canceling && (view.variant === "past_due" || view.variant === "unpaid");
+    return {
+      ...view,
+      action: null,
+      messageKey:
+        view.variant === "comped" ? "billing.app.compedBilled" : failed ? "billing.app.webFailed" : view.messageKey,
+    };
+  }
+  const sellable = storeAvailable() && Boolean(f.appleProductIds?.length);
+  return {
+    ...view,
+    // Not "trialRefused": the app has no trial to refuse.
+    variant: "subscribe",
+    messageKey: sellable ? "billing.banner.subscribe" : "billing.app.unavailable",
+    action: sellable ? "paywall" : storeAvailable() ? "restore" : null,
+    labelKey: sellable ? "billing.banner.subscribeAction" : "billing.app.restore",
+    primary: sellable,
+    tone: TONE.subscribe,
+  };
+}
+
 /**
  * null when there is no subscription to show: demo and comped ("friendlist")
  * accounts get their access without one, an App Store subscription is Apple's,
  * and an entitled user with status "none" is billing-off or an admin bypass.
  * `hasDate`: the period end is known.
  */
-export function subscriptionView(f: BillingFields, hasDate: boolean): SubscriptionView | null {
+function webView(f: BillingFields, hasDate: boolean): SubscriptionView | null {
   // Subscription billing UI is noise for demo accounts.
   if (f.isDemo) return null;
   // Checkout would start a second subscription beside Apple's, and the Portal
