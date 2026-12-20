@@ -4,7 +4,8 @@ a past plan is for the people eating now, and its meals are re-screened
 against them.
 
 Pinned here:
-* a household of one repeats exactly as before: no profiles, no screen;
+* a household of one repeats exactly as before: no profiles, no screen, unless
+  the client sends a diet or allergy the source was not made for (TestAddedSince);
 * the copy keeps the source's one-off rows and takes every current eater's
   saved profile, a member who joined since included; ``eaters`` picks;
 * a copied meal with an allergen of someone eating now, a baby-food rule hit,
@@ -131,10 +132,14 @@ async def _source(
 
 
 async def _repeat(
-    client: AsyncClient, db: AsyncSession, plan_id: int, eaters: list[int] | None = None
+    client: AsyncClient,
+    db: AsyncSession,
+    plan_id: int,
+    eaters: list[int] | None = None,
+    now: Mapping[str, list[str]] | None = None,
 ) -> Response:
     _forget(db)
-    body: dict[str, object] = {"start_date": None}
+    body: dict[str, object] = {"start_date": None, **(now or {})}
     if eaters is not None:
         body["eaters"] = eaters
     resp = await client.post(f"/api/plan/{plan_id}/repeat", json=body)
@@ -185,8 +190,113 @@ class TestHouseholdOfOne:
         assert before[1] == [(test_user.id, None, ["vegan"], ["milk"], ["peanuts"])]
 
 
+MILK_NOW: dict[str, list[str]] = {"allergens": ["milk"]}
+
+
+class TestAddedSince:
+    """Alone, the client sends the diets and allergies set now. What the source
+    was not made for is screened, and stored with the copy."""
+
+    @pytest.mark.parametrize("households", [False, True])
+    @pytest.mark.parametrize(
+        ("meal", "language", "now"),
+        [
+            (CREAM, None, MILK_NOW),
+            (HONEY, None, {"diet_types": ["baby_food"]}),
+            # An edited meal on a Czech plan has no English name to read.
+            (CHICKEN.model_copy(update={"ingredients": [IngredientAmount(name="kuře", quantity_grams=200)]}),
+             "Czech", MILK_NOW),
+        ],
+    )
+    async def test_a_meal_that_does_not_fit_copies_nothing(
+        self,
+        client: AsyncClient,
+        db_session: AsyncSession,
+        test_user: User,
+        monkeypatch: pytest.MonkeyPatch,
+        households: bool,
+        meal: PlannedMeal,
+        language: str | None,
+        now: dict[str, list[str]],
+    ) -> None:
+        monkeypatch.setattr(settings, "households_enabled", households)
+        source = await _source(
+            db_session, test_user, [meal], [(_id(test_user), None, EGGS_ONLY)], language=language
+        )
+        plans = await _plans(db_session)
+        resp = await _repeat(client, db_session, source, now=now)
+        assert resp.status_code == 409, resp.text
+        assert resp.json()["detail"] == ERROR_COPY["en"]["plan_repeat_unsafe_for_you"].replace(
+            "$meal", meal.name
+        )
+        assert await _plans(db_session) == plans
+
+    async def test_sulphites_added_since_refuse(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        source = await _source(db_session, test_user, [CHICKEN], [])
+        resp = await _repeat(client, db_session, source, now=SULPHITES_ONLY)
+        assert resp.status_code == 409, resp.text
+        assert resp.json()["detail"] == ERROR_COPY["en"]["plan_repeat_unscreened_for_you"]
+
+    async def test_nothing_new_repeats_an_edited_meal_as_before(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        # The cream was edited into a Czech plan made to avoid milk.
+        source = await _source(
+            db_session, test_user, [CREAM], [(_id(test_user), None, TYPED)], language="Czech"
+        )
+        before = await _copy(db_session, await _repeat(client, db_session, source))
+        same = {"diet_types": ["vegan"], "allergens": ["milk"]}
+        assert await _copy(db_session, await _repeat(client, db_session, source, now=same)) == before
+
+    @pytest.mark.parametrize(
+        ("rows", "copied"),
+        [
+            ([TYPED], (["vegan", "keto"], ["milk", "eggs"], ["peanuts"])),
+            ([], (["keto"], ["milk", "eggs"], [])),
+        ],
+    )
+    async def test_the_copy_keeps_the_sources_data_and_the_new_in_one_row(
+        self,
+        client: AsyncClient,
+        db_session: AsyncSession,
+        test_user: User,
+        rows: list[dict[str, list[str]]],
+        copied: tuple[list[str], list[str], list[str]],
+    ) -> None:
+        source = await _source(
+            db_session, test_user, [CHICKEN], [(_id(test_user), None, lists) for lists in rows]
+        )
+        now = {"diet_types": ["keto"], "allergens": ["milk", "eggs", "eggs"]}
+        blob, stored = await _copy(db_session, await _repeat(client, db_session, source, now=now))
+        assert stored == [(test_user.id, None, *copied)]
+        assert blob["health_contributors"] == [test_user.id]
+
+    async def test_needs_consent_for_what_is_new(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        source = await _source(db_session, test_user, [CHICKEN], [])
+        test_user.health_consent_at = None
+        test_user.health_consent_version = None
+        db_session.add(test_user)
+        await db_session.flush()
+        resp = await _repeat(client, db_session, source, now=MILK_NOW)
+        assert resp.status_code == 403, resp.text
+        assert resp.json()["detail"] == ERROR_COPY["en"]["health_consent_required"]
+        assert (await _repeat(client, db_session, source)).status_code == 200
+
+
 @pytest.mark.usefixtures("households_on")
 class TestSharedHousehold:
+    async def test_what_the_form_says_is_ignored(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        await _member(db_session, test_user.household_id, "partner", profile=EGGS_ONLY)
+        source = await _source(db_session, test_user, [CREAM], [])
+        before = await _copy(db_session, await _repeat(client, db_session, source))
+        assert await _copy(db_session, await _repeat(client, db_session, source, now=MILK_NOW)) == before
+
     async def test_the_copy_is_for_who_eats_now(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User
     ) -> None:

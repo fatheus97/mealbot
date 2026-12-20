@@ -31,6 +31,7 @@ cookbook, which is not a plan anyone asked for.
 import json
 import logging
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import date
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -82,12 +83,14 @@ class PlanHealthDataRemovedError(ValueError):
 class PlanUnsafeForEatersError(ValueError):
     """The copy fails the screen for the people eating now: a copied ``meal``,
     or (None) an allergen of theirs with no screen that the source was not
-    made avoiding. Not a PlanRepeatError: the route maps that one to "data
-    unreadable"."""
+    made avoiding. ``alone``: nobody but the user, so the message speaks of
+    their own allergies. Not a PlanRepeatError: the route maps that one to
+    "data unreadable"."""
 
-    def __init__(self, meal: str | None) -> None:
+    def __init__(self, meal: str | None, *, alone: bool) -> None:
         super().__init__(meal or "unscreened allergen")
         self.meal = meal
+        self.alone = alone
 
 
 def _generated_leftover(original: MealPlanResponse, meal: PlannedMeal) -> bool:
@@ -109,6 +112,8 @@ def _screen_for_eaters(
     entries: list[HealthEntry],
     language: str | None,
     source_allergens: Sequence[Allergen],
+    *,
+    alone: bool = False,
 ) -> None:
     """Fail closed (check-in Q11): the copied meals were screened, if at all,
     against whoever ate then. Re-screen them against the current union: an
@@ -129,7 +134,7 @@ def _screen_for_eaters(
     copy stores them, so a regenerate applies them."""
     diets, allergens, _ = merge_entries(entries)
     if Allergen.SULPHITES.value in allergens and Allergen.SULPHITES not in source_allergens:
-        raise PlanUnsafeForEatersError(None)
+        raise PlanUnsafeForEatersError(None, alone=alone)
     meals = [
         meal for day in original.days for meal in day.meals
         if not _generated_leftover(original, meal)
@@ -142,7 +147,23 @@ def _screen_for_eaters(
     if (screened or baby) and not is_english_language(language):
         hits += [meal.name for meal in meals if meal.steps and not meal.ingredients]
     if hits:
-        raise PlanUnsafeForEatersError(hits[0])
+        raise PlanUnsafeForEatersError(hits[0], alone=alone)
+
+
+def _with_own(entries: list[HealthEntry], new: HealthEntry) -> list[HealthEntry]:
+    """``entries`` with ``new`` added to what the same person typed for the
+    source, so a plan keeps one typed row per person."""
+    if not (new.diet_types or new.allergens):
+        return entries
+    for i, entry in enumerate(entries):
+        if entry.entered_by_user_id == new.entered_by_user_id and entry.subject_user_id is None:
+            own = replace(
+                entry,
+                diet_types=[*entry.diet_types, *new.diet_types],
+                allergens=[*entry.allergens, *new.allergens],
+            )
+            return [*entries[:i], own, *entries[i + 1 :]]
+    return [*entries, new]
 
 
 async def repeat_plan(
@@ -151,6 +172,8 @@ async def repeat_plan(
     source: MealPlan,
     start_date: date | None,
     eaters: list[int] | None = None,
+    diet_types: Sequence[DietType] = (),
+    allergens: Sequence[Allergen] = (),
 ) -> MealPlan:
     """Build and stage a new MealPlan copying ``source``'s meals. Caller commits.
 
@@ -161,6 +184,12 @@ async def repeat_plan(
     In a shared household the copy is for the people eating now (``eaters``,
     missing means every member; repeat_entries) and its meals are re-screened
     against them (_screen_for_eaters).
+
+    Someone alone has no saved profile that counts, so the client sends the
+    ``diet_types`` and ``allergens`` set now. Only what is NEW against the
+    source is screened, and the copy stores it on top of the source's: with
+    nothing new an edited meal stays repeatable, as an edit warns and never
+    blocks.
     """
     if user.id is None:
         raise ValueError("repeat_plan requires a persisted user")
@@ -206,9 +235,18 @@ async def repeat_plan(
         entries = [HealthEntry.typed_by(source.created_by_user_id or kitchen.user_id, request)]
     for_eaters = await repeat_entries(session, user, entries, eaters)
     if for_eaters is None:
-        # The copy stores the source's diets and allergens again: the same
-        # consent rule as generating them (app.services.health_consent).
+        added = MealPlanRequest(
+            diet_types=[d for d in diet_types if d not in request.diet_types],
+            allergens=[a for a in allergens if a not in request.allergens],
+        )
+        # The copy stores the source's diets and allergens again, and the added
+        # ones: the same consent rule as generating them
+        # (app.services.health_consent).
         require_health_consent(user, request)
+        require_health_consent(user, added)
+        new = HealthEntry.typed_by(kitchen.user_id, added)
+        _screen_for_eaters(original, [new], request.language, request.allergens, alone=True)
+        entries = _with_own(entries, new)
     else:
         entries = for_eaters
         _screen_for_eaters(original, entries, request.language, request.allergens)
