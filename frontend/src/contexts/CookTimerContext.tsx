@@ -5,6 +5,7 @@ import {
   deadlineIn,
   secondsUntil,
 } from "../components/recipe/cookMode.utils";
+import { useTimerNotifications } from "./timerNotifications";
 
 // App-level cooking timers.
 //
@@ -31,6 +32,8 @@ export interface CookTimer {
   endsAt: number | null;
   running: boolean;
   finished: boolean;
+  /** Its notification was tapped on the phone, so the page does not ring too. */
+  heard?: boolean;
   /**
    * Identifies the surface this timer was started from, so the bubble can be a
    * way BACK into cooking rather than just a readout. Deliberately a KEY and
@@ -55,6 +58,9 @@ interface CookTimerActions {
   /** Pause a running timer, or resume a paused one. No-op once finished. */
   toggle: (id: string) => void;
   dismiss: (id: string) => void;
+  /** Drops every timer, when the session they belong to ends. */
+  clear: () => void;
+  hideLockNote: () => void;
   /**
    * Hide the floating bubble while a surface renders its own timer UI (cook
    * mode does). Returns the release function — call it on unmount. Reference
@@ -68,6 +74,9 @@ interface CookTimerActions {
 interface CookTimerState {
   timers: CookTimer[];
   bubbleVisible: boolean;
+  /** Say that these timers stay silent on a locked phone: the app may not send
+   *  notifications. Never in a browser. */
+  lockNote: boolean;
   /**
    * The live way back for `reopenKey`, or undefined when nothing can currently
    * show it. Resolved at call time — see `CookTimer.reopenKey`.
@@ -212,6 +221,11 @@ export function CookTimerProvider({ children }: { children: ReactNode }) {
     setTimers((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  const clear = useCallback(() => {
+    notifiedRef.current.clear();
+    setTimers([]);
+  }, []);
+
   // Live reopen registry, held in STATE rather than a ref: a bubble must stop
   // looking clickable the moment its surface unmounts, which means consumers
   // have to re-render when the set of targets changes.
@@ -235,6 +249,16 @@ export function CookTimerProvider({ children }: { children: ReactNode }) {
     (key: string | undefined) => (key ? reopeners.get(key) : undefined),
     [reopeners],
   );
+
+  // A tap on the phone's notification is the answer to it. The page opens where
+  // it was left, and goes on to that timer's recipe as the bubble would, unless
+  // cook mode is open: its bar lists every timer already.
+  const refused = useTimerNotifications(timers, (id) => {
+    setTimers((prev) => prev.map((t) => (t.id === id ? { ...t, heard: true } : t)));
+    if (suppressCount === 0) getReopen(timers.find((t) => t.id === id)?.reopenKey)?.();
+  });
+  const [lockNoteHidden, setLockNoteHidden] = useState(false);
+  const hideLockNote = useCallback(() => setLockNoteHidden(true), []);
 
   const suppressBubble = useCallback(() => {
     setSuppressCount((c) => c + 1);
@@ -282,7 +306,7 @@ export function CookTimerProvider({ children }: { children: ReactNode }) {
   // The alarm is a property of the SET of timers, not of any one of them: it
   // rings while at least one finished timer is unacknowledged and stops when
   // the last is dismissed.
-  const anyFinished = timers.some((t) => t.finished);
+  const anyFinished = timers.some((t) => t.finished && !t.heard);
   useEffect(() => {
     if (anyFinished) startAlarm();
     else stopAlarm();
@@ -311,17 +335,18 @@ export function CookTimerProvider({ children }: { children: ReactNode }) {
   // Stable for the provider's lifetime: every member is a useCallback with no
   // changing deps, so action-only consumers never re-render from a timer tick.
   const actions = useMemo<CookTimerActions>(
-    () => ({ start, toggle, dismiss, suppressBubble, registerReopen }),
-    [start, toggle, dismiss, suppressBubble, registerReopen],
+    () => ({ start, toggle, dismiss, clear, hideLockNote, suppressBubble, registerReopen }),
+    [start, toggle, dismiss, clear, hideLockNote, suppressBubble, registerReopen],
   );
 
   const state = useMemo<CookTimerState>(
     () => ({
       timers,
       bubbleVisible: suppressCount === 0 && timers.length > 0,
+      lockNote: refused && !lockNoteHidden && timers.length > 0,
       getReopen,
     }),
-    [timers, suppressCount, getReopen],
+    [timers, suppressCount, refused, lockNoteHidden, getReopen],
   );
 
   return (

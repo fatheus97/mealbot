@@ -943,6 +943,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cook.timerFor": "Časovač: {label}",
   "cook.dismissTimer": "Skrýt časovač: {label}",
   "cook.cancelTimer": "Zrušit časovač: {label}",
+  "cook.notificationTitle": "Časovač na {duration} doběhl",
+  "cook.lockNote":
+    "Na zamčeném telefonu časovače nezazvoní, dokud v nastavení telefonu nepovolíte oznámení pro Mealbot.",
 
   // ─── Meal editor ──────────────────────────────────────────────────────────
   "editor.header": "Úprava: {mealType} — typ jídla nelze změnit",

@@ -8,6 +8,7 @@ import { formatAmount } from "../../utils/pieces";
 import { useI18n, useMealTypeLabel } from "../../i18n";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { CookTemperatures } from "./CookTemperatures";
+import { LockNote } from "./FloatingTimers";
 import ui from "../../theme/ui.module.css";
 import styles from "./CookMode.module.css";
 
@@ -448,6 +449,7 @@ export function CookMode({
               ))}
             </div>
           )}
+          <LockNote />
           <div className={styles.custom}>
             <span className={styles.customHint}>
               {timers.length > 0 ? t("cook.addAnotherTimer") : t("cook.firstTimerHint")}

@@ -77,6 +77,12 @@ vi.mock("./components/PlanCatalog", () => ({
 // The planner's empty slot, for the tests that set this: the real planner
 // shows it on Today ("plan") while it holds no plan. Shopping always has a
 // list of its own.
+// Whether the page runs in the iPhone app, with its notifications.
+let mockInApp = false;
+vi.mock("./contexts/timerNotifications", () => ({
+  canNotify: () => mockInApp,
+  useTimerNotifications: () => false,
+}));
 let mockPlannerEmpty = false;
 // What the planner was told the user asked Today for, a new object each time.
 let mockAsks: { planId: number | null }[] = [];
@@ -84,6 +90,7 @@ let mockAsks: { planId: number | null }[] = [];
 vi.mock("./components/MealPlanner", async () => {
   const { useState } = await vi.importActual<typeof import("react")>("react");
   const { createPortal } = await vi.importActual<typeof import("react-dom")>("react-dom");
+  const { useOptionalCookTimerActions } = await import("./contexts/CookTimerContext");
   let mounts = 0;
   return {
     MealPlanner: (p: {
@@ -97,6 +104,7 @@ vi.mock("./components/MealPlanner", async () => {
       onDraftShopping?: (lines: number | null) => void;
     }) => {
       const [mount] = useState(() => ++mounts);
+      const timers = useOptionalCookTimerActions();
       if (mockAsks.at(-1) !== p.asked) mockAsks.push(p.asked);
       return (
         <>
@@ -108,6 +116,7 @@ vi.mock("./components/MealPlanner", async () => {
           <span>{`MOUNT:${mount}`}</span>
           <span>{`SPOT:${p.spot ? `${p.spot.planId}-${p.spot.day}-${p.spot.meal}` : "none"}`}</span>
           <button onClick={() => p.onShownPlan(3)}>SHOW_PLAN_3</button>
+          <button onClick={() => timers?.start(600, "Tomato Soup")}>START_TIMER</button>
           <button onClick={() => p.onShownPlan(p.initialPlan?.plan_id ?? null)}>SHOW_OPENED</button>
           <button onClick={() => p.onShownPlan(null)}>LET_GO</button>
         </>
@@ -184,6 +193,7 @@ import App from "./App";
 beforeEach(() => {
   mockAuth = { userId: 1, isAdmin: false, onboardingCompleted: true, isDemo: false };
   mockPlannerEmpty = false;
+  mockInApp = false;
   mockAsks = [];
   mockPlansStale = false;
   mockRefetchPlans.mockClear();
@@ -883,6 +893,19 @@ describe("MainLayout screens", () => {
     mockAuth = { userId: 2, isAdmin: false, onboardingCompleted: true, isDemo: false };
     rerender(<App />);
     expect(screen.getByText("PLANNER:plan:none")).toBeVisible();
+  });
+
+  it.each([
+    ["stops the timers in the app, where they would ring on the locked phone", true],
+    ["leaves them running in a browser", false],
+  ])("a logout %s", (_, app) => {
+    mockInApp = app;
+    const { rerender } = render(<App />);
+    fireEvent.click(screen.getByText("START_TIMER"));
+    expect(screen.getByRole("group", { name: "Timer for Tomato Soup" })).toBeInTheDocument();
+    mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true, isDemo: false };
+    rerender(<App />);
+    expect(screen.queryByRole("group", { name: "Timer for Tomato Soup" }) === null).toBe(app);
   });
 
   it("a login keeps the screen a reload or a link opened on", () => {
