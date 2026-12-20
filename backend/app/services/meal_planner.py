@@ -19,6 +19,7 @@ from app.models.plan_models import (
     SingleDayResponse,
 )
 from app.services.allergen_screen import (
+    UNSCREENABLE_TERM,
     AllergenScreenError,
     AllergenViolation,
     ScreenError,
@@ -111,6 +112,20 @@ def render_day_prompt(
     )
 
 
+def _refused_note(refused: Sequence[str]) -> str:
+    """What the screens refused so far, for the next attempt's prompt. Without it
+    the model offered a red, a green and a yellow curry paste in turn."""
+    if not refused:
+        return ""
+    # Model output written from user text: no fence brackets.
+    foods = ", ".join(dict.fromkeys(name.replace("<", "").replace(">", "")[:100] for name in refused))
+    return (
+        "\n\n— An earlier answer was refused, because these must not be in any meal: "
+        f'<user_content type="refused">{foods}</user_content>. '
+        "Use none of them and no other kind of them. Choose another dish where one needs them."
+    )
+
+
 async def _generate_and_screen(
     *,
     template_name: str,
@@ -122,10 +137,11 @@ async def _generate_and_screen(
     owned: Sequence[str],
     mock_context: dict[str, object] | None = None,
     max_retries: int = _MAX_ALLERGEN_SCREEN_RETRIES,
+    refused: list[str] | None = None,
 ) -> SingleDayResponse:
     """Call the LLM for one day and deterministically screen the result against
     the declared allergens (``app.services.allergen_screen``). On a hit, reject
-    and regenerate (same prompt, new sample) up to ``max_retries`` times; if no
+    and regenerate (same prompt plus what was refused) up to ``max_retries`` times; if no
     clean plan is produced, FAIL CLOSED (``AllergenScreenError``) — serving a
     declared allergen is the exact liability the screen prevents.
 
@@ -142,12 +158,13 @@ async def _generate_and_screen(
     canned allergen-containing meal). ``template_name`` is carried only for log
     attribution.
     """
+    refused = [] if refused is None else refused  # a caller's list keeps it for its next call
     last: list[AllergenViolation] = []
     last_infant: list[InfantViolation] = []
     for attempt in range(max_retries + 1):
         raw = await llm_client.chat_json(
             system_prompt=SYSTEM_PROMPT,
-            user_prompt=user_prompt,
+            user_prompt=user_prompt + _refused_note(refused),
             response_model=LlmDayResponse,
             mock_context=mock_context,
             mock=mock,
@@ -193,6 +210,12 @@ async def _generate_and_screen(
             [f"{v.ingredient}->{v.allergen.value}({v.matched_term})" for v in last],
             [f"{v.ingredient}->{v.rule.value}({v.matched_term})" for v in last_infant],
         )
+        # A step hit carries the whole sentence, so there the word it was for.
+        hits: list[AllergenViolation | InfantViolation] = [*last, *last_infant]
+        refused += [
+            v.ingredient if v.source == "ingredient" else v.matched_term
+            for v in hits if v.matched_term != UNSCREENABLE_TERM
+        ]
 
     # Allergen first when both tripped: the user explicitly declared those, so
     # naming them is the more actionable message.
@@ -245,6 +268,8 @@ async def generate_single_day(
     # SingleDayResponse — leftover_of is server-assigned and must not enter the
     # model's schema (see GeneratedMeal). _generate_and_screen wraps the call in
     # the deterministic allergen screen + reject/regenerate loop.
+    refused: list[str] = []
+
     async def generate(planned: list[str | None] | None, max_retries: int) -> SingleDayResponse:
         return await _generate_and_screen(
             template_name="meal_plan.jinja" if planned is None else "meal_plan.jinja (outline)",
@@ -259,6 +284,7 @@ async def generate_single_day(
             owned=[item.name for item in req.stock_items],
             mock_context=mock_context,
             max_retries=max_retries,
+            refused=refused,
         )
 
     try:

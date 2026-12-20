@@ -19,6 +19,7 @@ from app.models.plan_models import (
 )
 from app.services.kitchen import Kitchen
 from app.services.meal_planner import (
+    _refused_note,
     generate_partial_day,
     generate_single_day,
     generate_single_day_with_rag,
@@ -798,6 +799,25 @@ class TestAllergenScreenWiring:
 
         assert mock_llm.chat_json.await_count == 2  # one reject + one clean
         assert result.meals[0].ingredients[0].name == "chicken breast"
+        first, second = (call.kwargs["user_prompt"] for call in mock_llm.chat_json.await_args_list)
+        assert "refused" not in first
+        assert second == first + _refused_note(["cheddar cheese"])
+
+    @patch("app.services.meal_planner.llm_client")
+    async def test_every_refusal_is_told_also_after_the_planned_dishes_are_dropped(
+        self, mock_llm: MagicMock,
+    ) -> None:
+        from app.core.dietary import Allergen
+
+        mock_llm.chat_json = AsyncMock(side_effect=[
+            _llm_day_with_ingredient(name) for name in ("cheddar <b>cheese", "feta", "chicken breast")
+        ])
+        await generate_single_day(_make_request(allergens=[Allergen.MILK]), planned_dishes=["Pie"])
+        prompts = [call.kwargs["user_prompt"] for call in mock_llm.chat_json.await_args_list]
+        assert "Pie" in prompts[0]
+        assert "Pie" not in prompts[1]
+        assert '<user_content type="refused">cheddar bcheese</user_content>' in prompts[1]
+        assert '<user_content type="refused">cheddar bcheese, feta</user_content>' in prompts[2]
 
     @pytest.mark.parametrize(("owned", "name"), [
         ([], "beef stock (celery-free)"), (["Beef stock"], "beef stock"),
