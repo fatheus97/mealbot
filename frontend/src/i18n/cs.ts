@@ -781,8 +781,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Uchovávejte v lednici a snězte do 2 dnů (vařenou rýži do 24 hodin), nebo dejte do mrazáku. Ohřívejte jen jednou, a to tak, aby bylo horké i uprostřed (aspoň 75 °C). Polévky a omáčky přiveďte k varu. Zdroje: Státní zdravotní ústav (SZÚ), Ministerstvo zemědělství, britská agentura FSA.",
   "storage.leftoversFreezer":
     "Zbylé porce nechte vychladnout v malých nádobách a do 2 hodin od uvaření (vařenou rýži do 1 hodiny) je dejte do mrazáku. Rozmrazujte je v lednici, podejte do 24 hodin a ohřívejte jen jednou. Co dítě v misce nedojí, vyhoďte. Zdroje: Ministerstvo zemědělství, britské úřady FSA a NHS.",
-  "storage.cookHold": "{food}: tepelně upravte tak, aby střed dosáhl aspoň {core} °C, nebo {hold} °C po dobu {minutes} minut.",
-  "storage.cookCore": "{food}: tepelně upravte tak, aby střed dosáhl aspoň {core} °C.",
+  "storage.cookHold": "{food}: tepelně upravte tak, aby střed dosáhl aspoň {core}\u00a0°C, nebo {hold}\u00a0°C po dobu {minutes} minut.",
+  "storage.cookCore": "{food}: tepelně upravte tak, aby střed dosáhl aspoň {core}\u00a0°C.",
   "storage.cookSources": "Zdroje: {sources}.",
   "storage.cookSourceUs": "Doporučení z USA. Zdroj: {sources}.",
   "storage.foodPoultry": "Drůbež",
@@ -874,7 +874,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nutrition.confidenceHint":
     "Spolehlivost: nejhorší hodnocení, které Ciqual dává bílkovinám, tukům a sacharidům dané potraviny, od A (nejspolehlivější) po D (nejméně spolehlivé).",
   "nutrition.captionCalculated":
-    "Spočítáno z tabulky složení potravin Ciqual 2025 podle hmotností surovin v tomto receptu a rozděleno rovným dílem na porce.",
+    "Spočítáno z\u00a0tabulky složení potravin Ciqual 2025 podle hmotností surovin v\u00a0tomto receptu a\u00a0rozděleno rovným dílem na porce.",
   "nutrition.labelMedian_one": "medián z etiket, {count} výrobek",
   "nutrition.labelMedian_few": "medián z etiket, {count} výrobky",
   "nutrition.labelMedian_many": "medián z etiket, {count} výrobku",
@@ -884,9 +884,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nutrition.captionLabels":
     "Řádky označené „medián z etiket“ místo toho vycházejí z mediánu údajů na etiketách balených výrobků.",
   "nutrition.captionRealValues":
-    "Skutečné hodnoty závisí na konkrétním výrobku, kusu masa a způsobu přípravy.",
+    "Skutečné hodnoty závisí na konkrétním výrobku, kusu masa a\u00a0způsobu přípravy.",
   "nutrition.captionNotAdvice":
-    "Nejde o výživové ani lékařské doporučení. Hodnoty nepoužívejte k dávkování inzulinu ani jiných léků.",
+    "Nejde o\u00a0výživové ani lékařské doporučení. Hodnoty nepoužívejte k\u00a0dávkování inzulinu ani jiných léků.",
   "nutrition.source": "Zdroj: {source}, aktualizace {date}",
   "nutrition.offNotice": "Obsahuje informace z databáze {off}, která je zde k dispozici pod licencí {odbl}.",
   "nutrition.offRows": "Hodnoty z etiket, které používáme, zveřejňujeme pod stejnou licencí {folder}.",
@@ -1405,6 +1405,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.editUncheckedHeadline": "Tato úprava nebyla zkontrolována na alergie.",
   "planner.editUncheckedBody":
     "Typy stravy a alergie, pro které jídelníček vznikl, byly odstraněny, takže úpravu nebylo s čím porovnat. Změnu jsme uložili.",
+
+  // ─── The same two notices on an edited Cook Now recipe ────────────────────
+  "cookNow.editAllergenRecipe": "Tomu se měl tento recept vyhnout.",
+  "cookNow.editUncheckedBody":
+    "Kontrola se nepovedla, projděte si proto suroviny a postup sami. Vaše změna v receptu zůstala.",
 
   // ─── Feedback modal ───────────────────────────────────────────────────────
   "feedback.title": "Poslat zpětnou vazbu",

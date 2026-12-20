@@ -13,6 +13,7 @@ import { FinishPlan } from "./FinishPlan";
 import { EaterPicker } from "./EaterPicker";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { useEaterChoice } from "../hooks/useEaterChoice";
+import { usePreferencesStore } from "../store/usePreferencesStore";
 import { Menu } from "./Menu";
 import { useOpenPlan, type OnOpenPlan } from "../hooks/useOpenPlan";
 import { usePlanNames } from "../hooks/usePlanNames";
@@ -81,9 +82,14 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
   const repeatMutation = useRepeatPlan();
   // Shared households: who a repeated plan is copied for (EaterPicker).
   const eaterChoice = useEaterChoice();
-  // Your own saved data needs your consent while you are eating, as in the
-  // planner; the server refuses the repeat without it.
-  const repeatNeedsConsent = eaterChoice.youNeedConsent && !healthConsent;
+  // Alone, the copy is checked against the planner's form: an allergy added
+  // since the plan was made. The server ignores it in a shared household.
+  const { dietTypes, allergens } = usePreferencesStore();
+  const formCarries = dietTypes.length + allergens.length > 0;
+  // What the copy is checked against needs your consent, as in the planner:
+  // your own saved data while you are eating, or that form while you are
+  // alone. The server refuses the repeat without it.
+  const needsConsent = eaterChoice.youNeedConsent || (eaterChoice.members.length === 0 && formCarries);
   const { open, openingId, error: openError } = useOpenPlan(onOpenPlan);
   const names = usePlanNames(plans);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
@@ -121,6 +127,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
         planId: summary.id,
         startDate,
         eaters: eaterChoice.eaters,
+        now: formCarries && healthConsent ? { diet_types: dietTypes, allergens } : undefined,
       });
       onOpenPlan(copy);
     } catch (err) {
@@ -229,7 +236,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
             <button
               type="button"
               onClick={() => handleRepeat(plan, plan.start_date ?? null)}
-              disabled={repeating || repeatNeedsConsent}
+              disabled={repeating || (needsConsent && !healthConsent)}
               className={ui.menuItem}
             >
               {t("plans.repeat")}
@@ -292,7 +299,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
       {plans && plans.length > 0 && (
         <div>
           <EaterPicker choice={eaterChoice} purpose="repeat" />
-          <HealthConsentCheckbox active={eaterChoice.youNeedConsent} id="health-consent-repeat" />
+          <HealthConsentCheckbox active={needsConsent} id="health-consent-repeat" />
         </div>
       )}
 
