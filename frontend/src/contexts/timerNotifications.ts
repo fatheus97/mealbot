@@ -19,20 +19,6 @@ export function canNotify(): boolean {
   return Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("LocalNotifications");
 }
 
-// One notification per timer, deadline and language: a timer paused and resumed
-// has a new end, so it is a new notification. The ids (32 bits, for Android)
-// start somewhere else on every page load, so one left by a page that is gone
-// never passes for one of this page's timers.
-let nextId = Date.now() % 2e9;
-const ids = new Map<string, number>();
-
-function notificationId(timer: CookTimer, locale: string): number {
-  const key = `${timer.id} ${timer.endsAt} ${locale}`;
-  const id = ids.get(key) ?? nextId++;
-  ids.set(key, id);
-  return id;
-}
-
 /** 5400 as "1 hr 30 min", in the app's language. */
 function duration(seconds: number, locale: string): string {
   const parts = [
@@ -52,7 +38,7 @@ function wantedFor(timers: CookTimer[], { t, locale }: I18n): LocalNotificationS
   return timers.flatMap((timer) =>
     timer.running && timer.endsAt != null && timer.endsAt > Date.now()
       ? [{
-          id: notificationId(timer, locale),
+          id: timer.id,
           title: t("cook.notificationTitle", { duration: duration(timer.total, locale) }),
           body: timer.label,
           schedule: { at: new Date(timer.endsAt) },
@@ -74,8 +60,9 @@ async function permitted(): Promise<boolean> {
 
 /**
  * Makes the phone's list match the page's timers. What is there already comes
- * from the phone and not from memory, so no timer is ever on it twice, and
- * whatever a page that is gone left behind goes.
+ * from the phone and not from memory, so whatever a page that is gone left
+ * behind goes. The rest is handed over every time: the same id takes the place
+ * of the one that waits, and the plugin forgets `silent` when iOS ends the app.
  *
  * Not while the page is hidden: the page rounds to the second and can finish a
  * timer just before its notification is due, which would take it away on the
@@ -98,8 +85,7 @@ async function reconcile(getWanted: () => LocalNotificationSchema[], setRefused:
   const wanted = getWanted();
   const stale = pending.filter((p) => !wanted.some((w) => w.id === p.id));
   if (stale.length > 0) await LocalNotifications.cancel({ notifications: stale.map(({ id }) => ({ id })) });
-  const missing = wanted.filter((w) => !pending.some((p) => p.id === w.id));
-  if (allowed && missing.length > 0) await LocalNotifications.schedule({ notifications: missing });
+  if (allowed && wanted.length > 0) await LocalNotifications.schedule({ notifications: wanted });
 }
 
 // One at a time, or a cancel could overtake the schedule it is meant to undo.
@@ -110,7 +96,7 @@ let queue: Promise<void> = Promise.resolve();
  * whose notification was tapped. Returns whether the person refused
  * notifications, known from the first timer on.
  */
-export function useTimerNotifications(timers: CookTimer[], onTap: (timerId: string) => void): boolean {
+export function useTimerNotifications(timers: CookTimer[], onTap: (timerId: number) => void): boolean {
   const i18n = useI18n();
   const [refused, setRefused] = useState(false);
 
@@ -126,8 +112,8 @@ export function useTimerNotifications(timers: CookTimer[], onTap: (timerId: stri
       .catch((err: unknown) => console.warn("Timer notifications failed", err));
   }, []);
 
-  // Changes when a deadline does, not on every tick. It runs on mount too, with
-  // no timers yet, which clears what an earlier page left.
+  // Changes when a deadline does, not on every tick. It runs on mount too, which
+  // clears what an earlier page left and no longer has.
   const deadlines = timers.map((timer) => (timer.running ? `${timer.id} ${timer.endsAt}` : "")).join();
   useEffect(() => {
     if (canNotify()) sync();
@@ -141,8 +127,7 @@ export function useTimerNotifications(timers: CookTimer[], onTap: (timerId: stri
     };
     document.addEventListener("visibilitychange", onVisible);
     const listener = LocalNotifications.addListener("localNotificationActionPerformed", ({ notification }) => {
-      const key = [...ids].find(([, id]) => id === notification.id)?.[0];
-      if (key) latest.current.onTap(key.split(" ")[0]);
+      latest.current.onTap(notification.id);
     });
     return () => {
       document.removeEventListener("visibilitychange", onVisible);

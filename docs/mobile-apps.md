@@ -127,18 +127,27 @@ Kotlin half that writes a Health Connect `NutritionRecord`.
 Built for the iPhone with `@capacitor/local-notifications`
 (`frontend/src/contexts/timerNotifications.ts`):
 
-- The page keeps the phone's list of notifications equal to its running timers, and compares with
-  what the phone says it has. So nothing is scheduled twice, and what a closed page left is cleared
-  the next time the app opens.
+- The page keeps the phone's list of notifications equal to its running timers. A timer
+  and its notification share one id, also after a reload, so the phone never has it twice. What a
+  closed page left is cleared the next time the app opens.
 - With the app open in front only the page rings (`silent: true`). It shows the timer and has the
-  button that stops it.
+  button that stops it. The plugin forgets `silent` when iOS ends the app, so every page load hands
+  its timers over again.
 - The sound is `mobile/www/timer.wav`, 20 seconds of the site's own beep. iOS allows 30.
-- iOS can end the page of an app that is in the background. The notification still rings, but the
-  timer is gone when the app opens again, because timers live in the page's memory only.
+- iOS can end an app that is in the background. The notification still rings, and the timer is
+  there when the app opens again (`frontend/src/contexts/timerStore.ts`), unless it ended more than
+  an hour ago or was paused more than 12 hours ago. A tap on the notification counts as heard and
+  opens the recipe once the plan has loaded. A Cook Now recipe is gone after a reload, so its timer
+  has no way back.
+- To try on a real iPhone: the tap that starts the app. Apple wants the notification delegate set
+  before the app has finished launching, and Capacitor sets it with the web view, maybe later. If
+  the tap gets lost, the page rings until the timer is dismissed.
 
 For Android, the site's half stays as it is, except:
 
 - `silent` works on iOS only, so the phone and the page would both ring in front;
+- Android 13 can answer `prompt-with-rationale`, after a first refusal. `permitted()` asks only on
+  `prompt`, and has to ask on this answer too;
 - the sound belongs to a notification channel, which has to be created first, and the file goes to
   `res/raw`;
 - `schedule` asks for exact alarms by default and opens the "Alarms & reminders" setting. Pass
