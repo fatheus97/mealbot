@@ -1115,7 +1115,7 @@ async def generate_plan_days(
             day_req.stock_items = remaining_ingredients
             day_req.past_meals = past_meals
             single_day = await write_day(
-                day_i0, DayBrief(*day_share(day_req, outline, day_i0)) if outline else DayBrief(day_req),
+                day_i0, DayBrief(*day_share(day_req, outline, day_i0)) if outline is not None else DayBrief(day_req),
             )
 
         # Replace this day's planned-leftover slots with actual leftover meals.
