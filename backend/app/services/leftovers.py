@@ -443,8 +443,8 @@ def validate_leftover_graph(
 #:
 #: Keyed by the whitelist exonym, lowercased (app/core/language_whitelist.py).
 #: A language with no entry falls back to English, as server email does
-#: (app/core/i18n.locale_for_language): the model writes 33 languages, and
-#: nobody has written this copy in the other 30.
+#: (app/core/i18n.locale_for_language): a stored plan can be in any of 33
+#: languages, and nobody has written this copy in the other 30.
 #:
 #: Czech and Slovak quote the dish („…“) after a neuter noun instead of a
 #: relative clause, which would have to agree with the name's unknown gender and

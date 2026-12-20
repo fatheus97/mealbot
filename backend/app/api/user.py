@@ -21,8 +21,7 @@ from app.core.config import settings
 from app.core.country_whitelist import normalize_country
 from app.core.email_normalize import normalize_email
 from app.core.errors import LocalizedHTTPException
-from app.core.i18n import language_for_locale, locale_from_accept_language
-from app.core.language_whitelist import normalize_language
+from app.core.i18n import language_for_locale, locale_for_language, locale_from_accept_language
 from app.core.legal import MATERIAL_CHANGE_VERSION, TERMS_VERSION
 from app.core.meal_types import MealType
 from app.core.rate_limit import limiter, user_id_key_func
@@ -65,11 +64,6 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/users", tags=["users"])
 
-#: Was an inline `50` in both the length check and its message. Named now that
-#: the message interpolates it — two copies of a bound, one of them a sentence
-#: in two languages, is exactly how "must be 1-50" outlives a change to 80.
-MAX_LANGUAGE_LEN = 50
-
 _ALLOWED_MEASUREMENT = {"none", "metric", "imperial"}
 _ALLOWED_VARIABILITY = {"traditional", "experimental"}
 
@@ -79,12 +73,13 @@ def _to_read(u: User) -> UserRead:
 
 
 def _signup_language(request: Request) -> str:
-    """A new account's recipe language: the UI language it signed up in.
+    """A new account's language: the one the app was in at sign-up.
 
     Every sign-up form already sends its UI locale as Accept-Language (authFetch,
     the landing's postJson) for the error sentences. The header is attacker-
     controlled, so it goes through the same parser, which can only ever answer
-    with a UI locale, and anything else is English. Settings changes it later.
+    with a UI locale, and anything else is English. From then on the account
+    follows the app (PATCH /users below).
     """
     return language_for_locale(locale_from_accept_language(request.headers.get("accept-language")))
 
@@ -434,26 +429,21 @@ async def update_user(
             current_user.country = canonical
 
     if patch.language is not None:
-        lang = patch.language.strip()
-        if not lang or len(lang) > MAX_LANGUAGE_LEN:
-            raise LocalizedHTTPException(
-                400, "user_language_length", max=str(MAX_LANGUAGE_LEN)
-            )
-        # Whitelist gate: `language` is templated into the LLM system prompt,
-        # so unbounded free text here is a prompt-injection vector.
-        canonical = normalize_language(lang)
-        if canonical is None:
-            raise LocalizedHTTPException(400, "user_language_unsupported")
-        current_user.language = canonical
+        # The app's language, sent by the SPA when it differs from the
+        # account's: emails are written in it. Nobody picks it as a setting any
+        # more, so there is nothing to refuse: a client that still offers the
+        # old list of 33 gets its other preferences saved, and a language the
+        # app does not have is stored as English, which is how its emails
+        # already read it. Only ever one of the app's own two values is stored.
+        current_user.language = language_for_locale(locale_for_language(patch.language))
 
-    # These two stay English, unlike `country` and `language` above, and the
-    # difference is where the value comes from: those two are selects now too,
-    # but a real user can still send an unlisted one (a tab on the older
-    # free-text bundle, or a stale saved value when the list failed to load),
-    # while these have only ever offered the allowed values. Reaching this
-    # branch means a hand-crafted request, which puts it in the same
-    # client-contract category as `day_index out of bounds` — debugging
-    # output, not copy.
+    # These two stay English, unlike `country` above, and the difference is
+    # where the value comes from: that one is a select now too, but a real user
+    # can still send an unlisted one (a tab on the older free-text bundle, or a
+    # stale saved value when the list failed to load), while these have only
+    # ever offered the allowed values. Reaching this branch means a hand-crafted
+    # request, which puts it in the same client-contract category as
+    # `day_index out of bounds` — debugging output, not copy.
     if patch.measurement_system is not None:
         ms = patch.measurement_system.strip().lower()
         if ms not in _ALLOWED_MEASUREMENT:

@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from typing import cast
 
 import pytest
+from fastapi import Request
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import URL, event, make_url, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
@@ -13,6 +14,7 @@ from sqlmodel import SQLModel
 from app.api.deps import get_current_user
 from app.core.config import settings
 from app.core.email_normalize import normalize_email
+from app.core.i18n import locale_for_language
 from app.core.legal import HEALTH_CONSENT_VERSION
 from app.core.rate_limit import limiter
 from app.core.security import get_password_hash
@@ -297,7 +299,9 @@ async def client(
         db_session.info.pop(_KITCHEN_LOCKED, None)
         yield db_session
 
-    async def override_get_current_user() -> User:
+    async def override_get_current_user(request: Request) -> User:
+        # As the real one does: the language of a request that names none.
+        request.state.locale = locale_for_language(test_user.language)
         return test_user
 
     app.dependency_overrides[get_session] = override_get_session

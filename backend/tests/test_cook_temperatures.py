@@ -115,11 +115,11 @@ class TestShippedTable:
     async def test_another_language_matches_only_through_name_en(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User,
     ) -> None:
-        await _speak(db_session, test_user, "Slovak")
-        assert [line["category"] for line in await _lines(client, _ing("kuracie prsia", "chicken breast"))] == [
-            "poultry"
-        ]
-        assert await _lines(client, _ing("kuracie prsia")) == []
+        # A plan from when recipes had a language setting of their own.
+        entry = await _meal(db_session, test_user, language="Slovak")
+        ing = _ing("kuracie prsia", "chicken breast")
+        assert [line["category"] for line in await _lines(client, ing, entry=entry)] == ["poultry"]
+        assert await _lines(client, _ing("kuracie prsia"), entry=entry) == []
 
     async def test_a_planned_meal_matches_in_its_plans_language(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User,
@@ -190,12 +190,12 @@ class TestShippedTable:
         ):
             assert [line["category"] for line in await _lines(client, ing)] == ["poultry"], ing
         # Another language reaches the list through name_en only.
-        await _speak(db_session, test_user, "Slovak")
-        assert [line["category"] for line in await _lines(client, _ing("celé kura", "whole chicken"))] == [
-            "poultry"
-        ]
-        assert await _lines(client, _ing("celé kuře")) == []
-        assert await _lines(client, _ing("celé kuře", "chicken")) == []  # the Czech list is for Czech plans
+        entry = await _meal(db_session, test_user, language="Slovak")
+        whole = _ing("celé kura", "whole chicken")
+        assert [line["category"] for line in await _lines(client, whole, entry=entry)] == ["poultry"]
+        assert await _lines(client, _ing("celé kuře"), entry=entry) == []
+        # The Czech list is for Czech plans.
+        assert await _lines(client, _ing("celé kuře", "chicken"), entry=entry) == []
 
     async def test_an_empty_dish_gives_no_line(self, client: AsyncClient) -> None:
         assert await _lines(client) == []

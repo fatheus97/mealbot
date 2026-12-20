@@ -33,7 +33,6 @@ from app.core.country_whitelist import COUNTRY_CODES
 from app.core.csrf import csrf_middleware
 from app.core.errors import register_error_handlers
 from app.core.executors import shutdown_parse_executor, start_parse_executor
-from app.core.language_whitelist import LANGUAGE_CODES
 from app.core.log_config import configure_logging
 from app.core.rate_limit import limiter
 from app.core.request_context import (
@@ -135,7 +134,7 @@ class WhitelistEntry(BaseModel):
 
 
 class WhitelistResponse(BaseModel):
-    # Was `countries` / `languages`, a list of names. Renamed rather than
+    # Was `countries`, a list of names. Renamed rather than
     # reshaped in place: a tab still running the old bundle reads the old key as
     # strings, and a missing key sends it down its "list failed to load" path
     # (server-side validation) instead of rejecting every value.
@@ -146,9 +145,6 @@ class WhitelistResponse(BaseModel):
 # re-sorts by the localized name anyway.
 _COUNTRY_ENTRIES = WhitelistResponse(
     entries=[WhitelistEntry(code=c, name=n) for n, c in sorted(COUNTRY_CODES.items())]
-)
-_LANGUAGE_ENTRIES = WhitelistResponse(
-    entries=[WhitelistEntry(code=c, name=n) for n, c in sorted(LANGUAGE_CODES.items())]
 )
 
 
@@ -186,13 +182,6 @@ async def list_countries() -> WhitelistResponse:
     source of truth — keeps the picker in sync with the backend whitelist so
     a value the user sees is always a value PATCH will accept."""
     return _COUNTRY_ENTRIES
-
-
-@app.get("/api/languages", response_model=WhitelistResponse)
-async def list_languages() -> WhitelistResponse:
-    """Canonical language list for the frontend picker — same contract
-    and rationale as /api/countries."""
-    return _LANGUAGE_ENTRIES
 
 
 # Must run before the routers are exercised, not before they are registered —

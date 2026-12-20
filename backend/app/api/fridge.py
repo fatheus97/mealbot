@@ -20,7 +20,7 @@ from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
-from app.api.deps import get_current_user, require_generation_budget, usage_capture
+from app.api.deps import app_language, get_current_user, require_generation_budget, usage_capture
 from app.core.errors import LocalizedHTTPException
 from app.core.rate_limit import limiter, user_id_key_func
 from app.core.request_context import user_date_var
@@ -410,10 +410,10 @@ async def get_keep_time(
     """The FoodKeeper fridge time for an item added by hand, which the
     client prefills as today + its low end while the user says the pack
     has no date (docs/food-storage-design.md, slice 6b). The name is looked
-    up exactly, in the user's language, through the same resolver as a
+    up exactly, in the app's language, through the same resolver as a
     scan; a manual add has no name_en and never calls the LLM. Nothing is
     read from or written to the kitchen."""
-    return KeepTimeResponse(keeps=keep_time_of(dates.keep_time(body.name, None, current_user.language)))
+    return KeepTimeResponse(keeps=keep_time_of(dates.keep_time(body.name, None, app_language(request))))
 
 
 async def _shopping_names(session: AsyncSession, kitchen: Kitchen) -> list[str]:
@@ -496,7 +496,7 @@ async def scan_receipt(
         current_user.id, len(file_bytes), method,
     )
 
-    user_language = current_user.language or "English"
+    language = app_language(request)
 
     # A photo of the food shows the food, not a receipt's abbreviations.
     shopping_names = await _shopping_names(session, kitchen) if source == "receipt" else []
@@ -504,7 +504,7 @@ async def scan_receipt(
     if is_pdf:
         scan_result = await extract_items_from_pdf(
             pdf_bytes=file_bytes,
-            language=user_language,
+            language=language,
             mock=current_user.is_demo,
             shopping_names=shopping_names,
         )
@@ -512,14 +512,14 @@ async def scan_receipt(
         scan_result = await extract_items_from_food_photo(
             image_base64=base64.b64encode(file_bytes).decode("ascii"),
             image_media_type=file.content_type,
-            language=user_language,
+            language=language,
             mock=current_user.is_demo,
         )
     else:
         scan_result = await extract_items_from_receipt(
             image_base64=base64.b64encode(file_bytes).decode("ascii"),
             image_media_type=file.content_type,
-            language=user_language,
+            language=language,
             mock=current_user.is_demo,
             shopping_names=shopping_names,
         )
@@ -556,7 +556,7 @@ async def scan_receipt(
     # The model reads the receipt's date and nothing checks it: a misread
     # future date would carry every estimate past its time.
     base_date = min(purchase_date, today) if purchase_date is not None else today
-    scanned_items = [_scanned_item(item, base_date, user_language, dates) for item in items]
+    scanned_items = [_scanned_item(item, base_date, language, dates) for item in items]
 
     # Telemetry: persist the raw scan so /fridge/merge can capture the user's
     # corrections. This is the ONLY DB write on the scan path (fridge is only
@@ -573,7 +573,7 @@ async def scan_receipt(
             {
                 "method": method,
                 "size_bytes": len(file_bytes),
-                "language": user_language,
+                "language": language,
                 # How long the household's list was, never its names: merge
                 # corrections can then be compared with and without one.
                 "shopping_hint": len(shopping_names),

@@ -1216,11 +1216,6 @@ async def test_checkout_endpoint_forwards_the_accept_language_locale(
     Covers the wiring the service-level tests structurally cannot: those call
     create_checkout_session directly, so they would still pass if the endpoint
     never read the header at all.
-
-    Accept-Language, not request.state.locale, is deliberate — see
-    billing._checkout_locale. request.state.locale comes from User.language, the
-    RECIPE language, which is a different question from what language to render
-    the checkout chrome in.
     """
     monkeypatch.setattr(settings, "billing_enabled", True)
     monkeypatch.setattr(settings, "stripe_secret_key", "sk_test_x")

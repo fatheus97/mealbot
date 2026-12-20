@@ -518,15 +518,15 @@ async def _login_as(
 
 
 @pytest.mark.asyncio
-async def test_ui_language_beats_recipe_language(
+async def test_ui_language_beats_the_accounts(
     unauthed_client: AsyncClient, db_session: AsyncSession
 ) -> None:
-    """An English app with Czech recipes answers in English.
+    """An app just switched to English answers in English.
 
-    `User.language` is the RECIPE language; the SPA sends the language its
-    screen is in as Accept-Language (authFetch), and an error belongs to the
-    screen. Only one of the two can win, so this asserts the Czech sentence is
-    ABSENT as well as that the English one is present.
+    `User.language` follows the app a round trip later; the SPA sends the
+    language its screen is in as Accept-Language (authFetch), and an error
+    belongs to the screen. Only one of the two can win, so this asserts the
+    Czech sentence is ABSENT as well as that the English one is present.
     """
     await _login_as(unauthed_client, db_session, "Czech")
     res = await unauthed_client.post(
@@ -538,7 +538,7 @@ async def test_ui_language_beats_recipe_language(
 
 
 @pytest.mark.asyncio
-async def test_ui_language_beats_recipe_language_the_other_way(
+async def test_ui_language_beats_the_accounts_the_other_way(
     unauthed_client: AsyncClient, db_session: AsyncSession
 ) -> None:
     """The mirror. Without it, a bug that just always answered in English for
@@ -554,7 +554,7 @@ async def test_ui_language_beats_recipe_language_the_other_way(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("header", [None, "ja,de;q=0.8"])
-async def test_recipe_language_answers_when_the_header_names_no_ui_language(
+async def test_the_accounts_language_answers_when_the_header_names_no_ui_language(
     unauthed_client: AsyncClient, db_session: AsyncSession, header: str | None
 ) -> None:
     """A client that is not the SPA (no header, or one naming nothing we have
@@ -573,7 +573,7 @@ async def test_recipe_language_answers_when_the_header_names_no_ui_language(
 async def test_untranslated_user_language_falls_back_to_english(
     unauthed_client: AsyncClient, db_session: AsyncSession
 ) -> None:
-    """31 of the 33 whitelisted languages have no copy. They must land on
+    """An older account can hold a language we have no copy for. It must land on
     English rather than on a KeyError — see `locale_for_language`."""
     await _login_as(unauthed_client, db_session, "Japanese")
     res = await unauthed_client.post("/api/billing/checkout", json={})
