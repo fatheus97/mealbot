@@ -1,16 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MealNutrition } from "../types";
 
-const { isPluginAvailable, saveMeal } = vi.hoisted(() => ({
+const { isPluginAvailable, saveMeal, removeMeal } = vi.hoisted(() => ({
   isPluginAvailable: vi.fn<(name: string) => boolean>(),
   saveMeal: vi.fn(),
+  removeMeal: vi.fn(),
 }));
 vi.mock("@capacitor/core", () => ({
   Capacitor: { isPluginAvailable },
-  registerPlugin: () => ({ saveMeal }),
+  registerPlugin: () => ({ saveMeal, removeMeal }),
 }));
 
-import { saveCookedMeal } from "./appleHealth";
+import { removeCookedMeal, saveCookedMeal } from "./appleHealth";
 
 const nutrition = (over: Partial<MealNutrition> = {}): MealNutrition => ({
   day_index: 0, meal_index: 0, withheld_reason: null, servings: 2, complete: true, coverage: 1,
@@ -22,21 +23,22 @@ const nutrition = (over: Partial<MealNutrition> = {}): MealNutrition => ({
 beforeEach(() => {
   isPluginAvailable.mockReset().mockReturnValue(true);
   saveMeal.mockReset().mockResolvedValue({ saved: true });
+  removeMeal.mockReset().mockResolvedValue(undefined);
 });
 
 describe("saveCookedMeal", () => {
   it("writes one serving's energy and macros under the meal's name", async () => {
-    await expect(saveCookedMeal("Porridge with raspberries", nutrition())).resolves.toBe(true);
+    await expect(saveCookedMeal(5, "Porridge with raspberries", nutrition())).resolves.toBe(true);
     expect(isPluginAvailable).toHaveBeenCalledWith("MealHealth");
     // kj stays behind: Health takes energy once, in kcal.
     expect(saveMeal).toHaveBeenCalledWith({
-      name: "Porridge with raspberries", kcal: 540, protein: 21.5, fat: 12.25, carbohydrate: 80,
+      id: "5", name: "Porridge with raspberries", kcal: 540, protein: 21.5, fat: 12.25, carbohydrate: 80,
     });
   });
 
   it("does nothing in a browser, where the plugin is missing", async () => {
     isPluginAvailable.mockReturnValue(false);
-    await expect(saveCookedMeal("Porridge", nutrition())).resolves.toBe(false);
+    await expect(saveCookedMeal(5, "Porridge", nutrition())).resolves.toBe(false);
     expect(saveMeal).not.toHaveBeenCalled();
   });
 
@@ -45,15 +47,36 @@ describe("saveCookedMeal", () => {
     ["a withheld figure", nutrition({ per_serving: null, withheld_reason: "coverage" })],
     ["no figures at all (the setting is off)", null],
   ])("writes nothing for %s", async (_, figure) => {
-    await expect(saveCookedMeal("Porridge", figure)).resolves.toBe(false);
+    await expect(saveCookedMeal(5, "Porridge", figure)).resolves.toBe(false);
     expect(saveMeal).not.toHaveBeenCalled();
   });
 
   it("swallows a refusal, since the meal is cooked either way", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     saveMeal.mockRejectedValue(Object.assign(new Error("Mealbot may not write meals to Apple Health"), { code: "DENIED" }));
-    await expect(saveCookedMeal("Porridge", nutrition())).resolves.toBe(false);
+    await expect(saveCookedMeal(5, "Porridge", nutrition())).resolves.toBe(false);
     expect(warn).toHaveBeenCalledWith("Apple Health: meal not saved", expect.any(Error));
+    warn.mockRestore();
+  });
+});
+
+describe("removeCookedMeal", () => {
+  it("takes back the entry of that meal", async () => {
+    await removeCookedMeal(5);
+    expect(removeMeal).toHaveBeenCalledWith({ id: "5" });
+  });
+
+  it("does nothing in a browser", async () => {
+    isPluginAvailable.mockReturnValue(false);
+    await removeCookedMeal(5);
+    expect(removeMeal).not.toHaveBeenCalled();
+  });
+
+  it("swallows a failure, also from an app version that cannot remove yet", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    removeMeal.mockRejectedValue(Object.assign(new Error("not implemented"), { code: "UNIMPLEMENTED" }));
+    await expect(removeCookedMeal(5)).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledWith("Apple Health: meal not removed", expect.any(Error));
     warn.mockRestore();
   });
 });
