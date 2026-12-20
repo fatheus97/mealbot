@@ -40,8 +40,11 @@ vi.mock('../api', () => ({
 }));
 
 // The iPhone shell's Apple Health write; in jsdom there is no shell to reach.
-vi.mock('../health/appleHealth', () => ({ saveCookedMeal: vi.fn().mockResolvedValue(false) }));
-import { saveCookedMeal } from '../health/appleHealth';
+vi.mock('../health/appleHealth', () => ({
+  saveCookedMeal: vi.fn().mockResolvedValue(false),
+  removeCookedMeal: vi.fn().mockResolvedValue(undefined),
+}));
+import { removeCookedMeal, saveCookedMeal } from '../health/appleHealth';
 const mockedSaveCookedMeal = saveCookedMeal as ReturnType<typeof vi.fn>;
 
 import { authFetch, fetchHousehold, fetchPlanNutrition, fetchUserProfile, recordWaste, updateMeal } from '../api';
@@ -3442,7 +3445,34 @@ describe('MealPlanner nutrition (opt-in)', () => {
     expect(mockedSaveCookedMeal).not.toHaveBeenCalled();
     await user.click(await screen.findByRole('button', { name: 'Cooked', pressed: false }));
     await waitFor(() => expect(mockedSaveCookedMeal).toHaveBeenCalledTimes(1));
-    expect(mockedSaveCookedMeal).toHaveBeenCalledWith('Opened Meal', figure(540).days[0].meals[0]);
+    expect(mockedSaveCookedMeal).toHaveBeenCalledWith(5, 'Opened Meal', figure(540).days[0].meals[0]);
+  });
+
+  it.each([
+    ['takes a meal back from Apple Health once it is not cooked any more', 200, 1],
+    ['leaves Apple Health alone when the meal could not be unmarked', 500, 0],
+  ])('%s', async (_, status, removed) => {
+    withProfile(true);
+    (removeCookedMeal as ReturnType<typeof vi.fn>).mockClear();
+    const entry = {
+      id: 5, day_index: 1, meal_index: 1, name: 'Opened Meal',
+      meal_type: 'lunch', cooked_at: '2026-12-18T10:00:00Z' as string | null, is_favorite: false,
+    };
+    const json = (body: unknown, code = 200) =>
+      Promise.resolve({ ok: code === 200, status: code, json: () => Promise.resolve(body) } as unknown as Response);
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/plan/99/meals/5/uncook') return json({ ...entry, cooked_at: null }, status);
+      if (url.includes('/meals')) return json([entry]);
+      return Promise.resolve(okEmpty());
+    });
+    const user = userEvent.setup();
+    render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
+
+    await user.click(await screen.findByRole('button', { name: 'Cooked', pressed: true }));
+    await waitFor(() => expect(mockedAuthFetch).toHaveBeenCalledWith('/plan/99/meals/5/uncook', expect.anything()));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cooked' })).toBeEnabled());
+    expect(removeCookedMeal).toHaveBeenCalledTimes(removed);
+    if (removed) expect(removeCookedMeal).toHaveBeenCalledWith(5);
   });
 
   // A refused cook must not leave a meal in Health that the app says is
@@ -3524,7 +3554,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
     // One step, so cook mode opens on its last step, where it finishes.
     await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }));
     await waitFor(() => expect(mockedSaveCookedMeal).toHaveBeenCalledTimes(1));
-    expect(mockedSaveCookedMeal).toHaveBeenCalledWith('Opened Meal', figure(540).days[0].meals[0]);
+    expect(mockedSaveCookedMeal).toHaveBeenCalledWith(5, 'Opened Meal', figure(540).days[0].meals[0]);
   });
 
   // Day totals (design decision 10): one serving of each meal, added up.
