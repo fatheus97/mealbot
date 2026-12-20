@@ -12,14 +12,16 @@ let package = Package(
     ],
     dependencies: [
         .package(name: "capacitor-ios", path: "symlinks/capacitor-ios"),
-        .package(name: "MealbotMealHealth", path: "../../../meal-health")
+        .package(name: "MealbotMealHealth", path: "../../../meal-health"),
+        .package(name: "MealbotMealStore", path: "../../../meal-store")
     ],
     targets: [
         .target(
             name: "CapApp-SPM",
             dependencies: [
                 .product(name: "Capacitor", package: "capacitor-ios"),
-                .product(name: "MealbotMealHealth", package: "MealbotMealHealth")
+                .product(name: "MealbotMealHealth", package: "MealbotMealHealth"),
+                .product(name: "MealbotMealStore", package: "MealbotMealStore")
             ]
         )
     ]

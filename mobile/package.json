@@ -10,7 +10,8 @@
   "dependencies": {
     "@capacitor/core": "^9.2.0",
     "@capacitor/ios": "^9.2.0",
-    "@mealbot/meal-health": "file:./meal-health"
+    "@mealbot/meal-health": "file:./meal-health",
+    "@mealbot/meal-store": "file:./meal-store"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0"
