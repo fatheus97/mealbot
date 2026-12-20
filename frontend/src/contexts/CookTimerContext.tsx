@@ -6,6 +6,7 @@ import {
   secondsUntil,
 } from "../components/recipe/cookMode.utils";
 import { useTimerNotifications } from "./timerNotifications";
+import { loadTimers, packTimers, saveTimers } from "./timerStore";
 
 // App-level cooking timers.
 //
@@ -19,9 +20,12 @@ import { useTimerNotifications } from "./timerNotifications";
 // Timers are DEADLINE-based (`endsAt`), never tick-counted — see the wall-clock
 // note in cookMode.utils. One shared interval drives every timer rather than one
 // interval each, so the cost does not scale with how many are running.
+//
+// They outlive the page too: see timerStore.
 
 export interface CookTimer {
-  id: string;
+  /** Also the id of its notification on the phone. */
+  id: number;
   /** What the timer is for — shown in the bubble once you've left cook mode. */
   label: string;
   /** Seconds it was started with; kept so the UI can show what was set. */
@@ -32,6 +36,8 @@ export interface CookTimer {
   endsAt: number | null;
   running: boolean;
   finished: boolean;
+  /** Epoch ms when it was paused or ended, so an old one does not come back. */
+  stoppedAt?: number;
   /** Its notification was tapped on the phone, so the page does not ring too. */
   heard?: boolean;
   /**
@@ -56,10 +62,8 @@ interface CookTimerActions {
   /** Ignores a non-positive or over-cap duration. */
   start: (seconds: number, label: string, reopenKey?: string) => void;
   /** Pause a running timer, or resume a paused one. No-op once finished. */
-  toggle: (id: string) => void;
-  dismiss: (id: string) => void;
-  /** Drops every timer, when the session they belong to ends. */
-  clear: () => void;
+  toggle: (id: number) => void;
+  dismiss: (id: number) => void;
   hideLockNote: () => void;
   /**
    * Hide the floating bubble while a surface renders its own timer UI (cook
@@ -92,15 +96,42 @@ const CookTimerStateContext = createContext<CookTimerState | null>(null);
 // timer comes or goes, not on every tick.
 const CookTimerKeysContext = createContext("");
 
-export function CookTimerProvider({ children }: { children: ReactNode }) {
-  const [timers, setTimers] = useState<CookTimer[]>([]);
+/** A tap on a notification can start the app, whose recipe then has to load.
+ *  Later than this, cook mode would open over something else. */
+const TAP_WAIT_MS = 10_000;
+
+const finish = (t: CookTimer): CookTimer => ({
+  ...t,
+  remaining: 0,
+  endsAt: null,
+  stoppedAt: t.endsAt ?? Date.now(),
+  running: false,
+  finished: true,
+});
+
+/**
+ * `owner` is the account the timers belong to. They end with its session: the
+ * next person here must not see the name of a meal from the account before, nor
+ * hear it ring on a locked phone.
+ */
+export function CookTimerProvider({ owner = null, children }: { owner?: number | null; children: ReactNode }) {
+  const [timers, setTimers] = useState(() => loadTimers(owner));
+  const [seenOwner, setSeenOwner] = useState(owner);
+  if (owner !== seenOwner) {
+    setSeenOwner(owner);
+    setTimers([]);
+  }
+  const packed = packTimers(owner, timers);
+  useEffect(() => saveTimers(packed), [packed]);
   const [suppressCount, setSuppressCount] = useState(0);
 
-  const nextIdRef = useRef(0);
+  // Goes on from the timers of the page before, so no new one takes their id.
+  const lastIdRef = useRef(Math.max(0, ...timers.map((t) => t.id)));
   const audioCtxRef = useRef<AudioContext | null>(null);
   const alarmIntervalRef = useRef<number | null>(null);
-  // Timers already announced, so a re-render cannot re-fire the notification.
-  const notifiedRef = useRef<Set<string>>(new Set());
+  // Timers already announced, so neither a re-render nor a reload can re-fire
+  // the notification.
+  const notifiedRef = useRef(new Set(timers.filter((t) => t.finished).map((t) => t.id)));
 
   const ensureAudio = useCallback((): AudioContext | null => {
     if (audioCtxRef.current) return audioCtxRef.current;
@@ -116,9 +147,16 @@ export function CookTimerProvider({ children }: { children: ReactNode }) {
     return audioCtxRef.current;
   }, []);
 
+  const wakeAudio = useCallback(() => {
+    const ctx = ensureAudio();
+    if (ctx && ctx.state !== "running") ctx.resume().catch(() => {});
+  }, [ensureAudio]);
+
   const beep = useCallback(() => {
     const ctx = audioCtxRef.current;
-    if (!ctx) return;
+    // Its clock stands still until it runs, so the beeps of a whole minute
+    // would all sound at once when it starts.
+    if (!ctx || ctx.state !== "running") return;
     try {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -143,13 +181,12 @@ export function CookTimerProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const startAlarm = useCallback(() => {
-    const ctx = ensureAudio();
-    if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
+    wakeAudio();
     beep();
     if (alarmIntervalRef.current == null) {
       alarmIntervalRef.current = window.setInterval(beep, 900);
     }
-  }, [beep, ensureAudio]);
+  }, [beep, wakeAudio]);
 
   const notify = useCallback((body: string) => {
     try {
@@ -176,7 +213,7 @@ export function CookTimerProvider({ children }: { children: ReactNode }) {
         // ignore
       }
       ensureAudio();
-      const id = `timer-${nextIdRef.current++}`;
+      const id = ++lastIdRef.current;
       setTimers((prev) => [
         ...prev,
         {
@@ -194,7 +231,7 @@ export function CookTimerProvider({ children }: { children: ReactNode }) {
     [ensureAudio],
   );
 
-  const toggle = useCallback((id: string) => {
+  const toggle = useCallback((id: number) => {
     setTimers((prev) =>
       prev.map((t) => {
         if (t.id !== id || t.finished) return t;
@@ -204,11 +241,9 @@ export function CookTimerProvider({ children }: { children: ReactNode }) {
           // next tick would have caught it. Finish it rather than freezing a
           // 0:00 timer that is neither running nor finished — that zombie never
           // rings and never shows "Time's up".
-          if (left <= 0) {
-            return { ...t, remaining: 0, endsAt: null, running: false, finished: true };
-          }
+          if (left <= 0) return finish(t);
           // Freeze the seconds left; drop the deadline so nothing counts down.
-          return { ...t, remaining: left, endsAt: null, running: false };
+          return { ...t, remaining: left, endsAt: null, stoppedAt: Date.now(), running: false };
         }
         // Project a FRESH deadline so paused time is not charged to the timer.
         return { ...t, endsAt: deadlineIn(t.remaining), running: true };
@@ -216,14 +251,9 @@ export function CookTimerProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  const dismiss = useCallback((id: string) => {
+  const dismiss = useCallback((id: number) => {
     notifiedRef.current.delete(id);
     setTimers((prev) => prev.filter((t) => t.id !== id));
-  }, []);
-
-  const clear = useCallback(() => {
-    notifiedRef.current.clear();
-    setTimers([]);
   }, []);
 
   // Live reopen registry, held in STATE rather than a ref: a bubble must stop
@@ -231,8 +261,15 @@ export function CookTimerProvider({ children }: { children: ReactNode }) {
   // have to re-render when the set of targets changes.
   const [reopeners, setReopeners] = useState<ReadonlyMap<string, () => void>>(new Map());
 
+  // The way back a tapped notification asked for before it was there.
+  const tappedRef = useRef({ key: "", until: 0 });
+
   const registerReopen = useCallback((key: string, run: () => void) => {
     setReopeners((prev) => new Map(prev).set(key, run));
+    if (tappedRef.current.key === key && Date.now() < tappedRef.current.until) {
+      tappedRef.current.key = "";
+      run();
+    }
     return () => {
       setReopeners((prev) => {
         // Only clear if we're still the owner — a remount can register the same
@@ -255,7 +292,11 @@ export function CookTimerProvider({ children }: { children: ReactNode }) {
   // cook mode is open: its bar lists every timer already.
   const refused = useTimerNotifications(timers, (id) => {
     setTimers((prev) => prev.map((t) => (t.id === id ? { ...t, heard: true } : t)));
-    if (suppressCount === 0) getReopen(timers.find((t) => t.id === id)?.reopenKey)?.();
+    const key = timers.find((t) => t.id === id)?.reopenKey;
+    if (!key || suppressCount > 0) return;
+    const reopen = getReopen(key);
+    if (reopen) reopen();
+    else tappedRef.current = { key, until: Date.now() + TAP_WAIT_MS };
   });
   const [lockNoteHidden, setLockNoteHidden] = useState(false);
   const hideLockNote = useCallback(() => setLockNoteHidden(true), []);
@@ -280,7 +321,7 @@ export function CookTimerProvider({ children }: { children: ReactNode }) {
           const left = secondsUntil(t.endsAt);
           if (left <= 0) {
             changed = true;
-            return { ...t, remaining: 0, endsAt: null, running: false, finished: true };
+            return finish(t);
           }
           if (left === t.remaining) return t;
           changed = true;
@@ -312,6 +353,19 @@ export function CookTimerProvider({ children }: { children: ReactNode }) {
     else stopAlarm();
   }, [anyFinished, startAlarm, stopAlarm]);
 
+  // A browser keeps a page silent until somebody clicks or types in it. The
+  // click that starts a timer is enough, but a reload takes it away again.
+  const anyTimer = timers.length > 0;
+  useEffect(() => {
+    if (!anyTimer) return;
+    window.addEventListener("click", wakeAudio, true);
+    window.addEventListener("keydown", wakeAudio, true);
+    return () => {
+      window.removeEventListener("click", wakeAudio, true);
+      window.removeEventListener("keydown", wakeAudio, true);
+    };
+  }, [anyTimer, wakeAudio]);
+
   // Announce each newly-finished timer exactly once.
   useEffect(() => {
     for (const t of timers) {
@@ -335,8 +389,8 @@ export function CookTimerProvider({ children }: { children: ReactNode }) {
   // Stable for the provider's lifetime: every member is a useCallback with no
   // changing deps, so action-only consumers never re-render from a timer tick.
   const actions = useMemo<CookTimerActions>(
-    () => ({ start, toggle, dismiss, clear, hideLockNote, suppressBubble, registerReopen }),
-    [start, toggle, dismiss, clear, hideLockNote, suppressBubble, registerReopen],
+    () => ({ start, toggle, dismiss, hideLockNote, suppressBubble, registerReopen }),
+    [start, toggle, dismiss, hideLockNote, suppressBubble, registerReopen],
   );
 
   const state = useMemo<CookTimerState>(

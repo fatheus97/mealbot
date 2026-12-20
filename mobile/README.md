@@ -14,7 +14,8 @@ Health? it does) and is being made ready for the App Store, step by step, as pla
 - `frontend/src/health/appleHealth.ts` calls it after a meal is marked cooked, from the Cook
   button or from the end of cook mode. In a browser the plugin is missing and the call does
   nothing.
-
+- `meal-store/` is the second local plugin, `MealbotStore`: the subscription through the App Store.
+  What each method has to do is in `docs/mobile-apps.md`, "The MealbotStore plugin".
 - A cooking timer rings on a locked phone as a local notification, which the site schedules
   (`frontend/src/contexts/timerNotifications.ts`). The sound is `www/timer.wav`.
 - Without a connection the app shows `www/offline.html`, which ships inside it
@@ -35,10 +36,11 @@ show it as an exact number and understate the day.
 
 `gh workflow run ios.yml --ref <branch>` builds the app on a Mac at GitHub, starts it in the
 simulator and saves screenshots as `ios-screenshots`: the launch screen, the site in both
-languages, dark mode, and the offline screen. Then it runs `simulator/timer.html` in the app: the
-launch screen leaves after 10 seconds although a picture hangs, the app may send notifications, and
-of three timers only the one that ends on the locked phone rings. It cannot check Health, the
-camera or a purchase.
+languages, dark mode, and the offline screen. It also buys in Xcode's test App Store, where nobody
+pays (`simulator/store`), and runs `simulator/timer.html` in the app: the launch screen leaves after
+10 seconds although a picture hangs, the app may send notifications, and of three timers only the
+one that ends on the locked phone rings. It cannot check Health, the camera or a purchase that
+reaches our server.
 
 ## Running it on your iPhone
 
@@ -96,9 +98,10 @@ allowed; open Health, your profile, Apps, Mealbot to change it).
 ## Known limits
 
 - Nobody can subscribe in it yet. Inside the app the site hides Stripe, because Apple asks for that,
-  and the plugin that sells through the App Store is not written (docs/mobile-apps.md, "The
-  MealbotStore plugin").
-- Unmarking a meal leaves its entry in Health, and cooking it again writes a second one.
+  and the App Store has nothing of ours to sell until the account there is set up
+  (docs/mobile-apps.md, "Set up in App Store Connect").
+- Unmarking a meal takes its entry out of Health, but only on the phone that wrote it. Unmarked on a
+  computer or on a partner's phone, it stays there.
 - A free Apple ID's app stops opening after 7 days; press Run in Xcode again.
 - The Ultrahuman app reads no nutrition from Health today (checked 2026-12-15), so the ring will
   not see these meals until Ultrahuman adds that.
