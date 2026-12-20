@@ -180,9 +180,15 @@ def settle_outline(
         uses[slot] = {food for food in foods if food in listed or _is_in(food, title)}
 
     # Out of the week until a slot needs them. One built on a wanted food after
-    # all would bring back what the trim below takes out.
-    extra = [(s, titles.pop(s), uses[s]) for s in spares if s in titles]
-    extra = [e for e in extra if not e[2] & wanted.keys() and e[1] not in titles.values()]
+    # all would bring back what the trim below takes out, and one that is in the
+    # week or named twice would be the same dish on two days.
+    offered = [(s, titles.pop(s), uses[s]) for s in spares if s in titles]
+    in_week = {_key(title) for title in titles.values()}
+    extra: list[tuple[Slot, str, set[str]]] = []
+    for place, title, foods_in in offered:
+        if not foods_in & wanted.keys() and _key(title) not in in_week:
+            in_week.add(_key(title))
+            extra.append((place, title, foods_in))
 
     # Asked of the model's answer, so before the trim below: a slot that one
     # opens is a dish the day's call chooses, not a sign of a bad outline.
@@ -222,7 +228,8 @@ def settle_outline(
     for slot in slots:
         first_of_many = slot.index == 0 and layout_sizes[slot.day] > 1
         morning = slot.meal_type in _BREAKFASTS or (slot.meal_type is None and first_of_many)
-        # A snack or a dessert has no spare, its day's call chooses one.
+        # A snack or a dessert has no spare, its day's call chooses one. Where the
+        # slots have no types, every meal after the first counts as a main one.
         if slot in titles or not (morning or slot.meal_type in (None, MealType.COLD_DINNER, *_MAIN_MEALS)):
             continue
         if fits := next((e for e in extra if (e[0].meal_type in _BREAKFASTS) is morning), None):
