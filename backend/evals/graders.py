@@ -271,9 +271,27 @@ def check_nutrition_coverage(req: MealPlanRequest, meals: Sequence[PlannedMeal])
                  score=share)
 
 
+#: Cuisines and flavours a name can open with. Dish words ("pasta", "baked")
+#: are left out: a name may well start with those.
+_TASTE_OPENER = re.compile(
+    r"(mediterranean|italian|asian|spicy|light|středomořsk|italsk|asijsk|pikantn|lehk)", re.IGNORECASE)
+
+
+def check_plain_names(req: MealPlanRequest, meals: Sequence[PlannedMeal]) -> Check | None:
+    """Share of names that do not open with a cuisine or flavour, where the
+    household asked for one. A measurement: a week of "Mediterranean ..." tells
+    nobody the dishes apart, but "Spicy Chicken Noodle Soup" is a fair name."""
+    if not any(_TASTE_OPENER.match(t) for t in req.taste_preferences):
+        return None
+    opened = [m.name for m in meals if _TASTE_OPENER.match(m.name)]
+    return Check("plain_names", True, "opens with the taste: " + ", ".join(opened) if opened else "",
+                 score=1 - len(opened) / len(meals) if meals else 0.0)
+
+
 GRADERS: tuple[Callable[[MealPlanRequest, Sequence[PlannedMeal]], Check | None], ...] = (
     check_meal_count, check_allergens, check_infant, check_diets, check_avoid, check_name_en,
     check_language, check_stock_only, check_fridge_use, check_nutrition_coverage,
+    check_plain_names,
 )
 
 #: Checks whose failure would hurt someone, not just disappoint them.

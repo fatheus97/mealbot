@@ -13,7 +13,7 @@ docker compose run --rm backend python -m evals.run --model gemini/gemini-2.5-fl
 |---|---|
 | `--model provider/model` | repeatable, spelled as in `LLM_MODELS`; default is that chain |
 | `--repeats N` | answers per case per model (default 3). Models answer differently each time, so one run of a case proves little |
-| `--case ID`, `--tag TAG` | a subset (tags: `allergen`, `diet`, `infant`, `fridge`, `avoid`, `shape`, `language`, `combo`, `pairing`) |
+| `--case ID`, `--tag TAG` | a subset (tags: `allergen`, `diet`, `infant`, `fridge`, `avoid`, `shape`, `language`, `combo`, `names`, `pairing`) |
 | `--concurrency N` | parallel calls per model (default 4). Models run one after another |
 | `--rpm N` | start at most N calls a minute per model. A free-tier key refuses bursts (429); about 8 keeps it quiet |
 | `--mock` | the mock LLM: checks the harness, not a model |

@@ -272,6 +272,7 @@ def scorecard(results: Sequence[RunResult]) -> str:
 
     row("urgent fridge items used", mean_score("fridge_use"))
     row("ingredient grams the nutrition table counts", mean_score("nutrition_coverage"))
+    row("names that do not open with the taste", mean_score("plain_names"))
     row("seconds p50 / p95", lambda rs: (
         f"{statistics.median(t):.1f} / {sorted(t)[max(0, round(0.95 * len(t)) - 1)]:.1f}"
         if (t := [r.seconds for r in rs if r.ok]) else "-"))

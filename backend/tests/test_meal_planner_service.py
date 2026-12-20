@@ -194,6 +194,23 @@ class TestGeneratePartialDay:
         assert "Vegan" in prompt
 
     @patch("app.services.meal_planner.llm_client")
+    async def test_both_prompts_keep_the_taste_out_of_the_names(self, mock_llm: MagicMock) -> None:
+        """Every meal of a plan was called "Mediterranean ..." or "Italian ...",
+        because the prompt asked for the taste "in both name and method"."""
+        mock_llm.chat_json = AsyncMock(return_value=_make_llm_day_response("New Dinner", MealType.HOT_DINNER))
+        req = _make_request(taste_preferences=["Mediterranean"])
+        await generate_single_day(req)
+        await generate_partial_day(req, frozen_meals=[], slots_to_generate=[MealType.HOT_DINNER.value])
+
+        prompts = [c.kwargs["user_prompt"] for c in mock_llm.chat_json.call_args_list]
+        assert len(prompts) == 2
+        for prompt in prompts:
+            assert "these words do not go into meal names" in prompt
+            assert "leave cuisine and taste words out" in prompt
+            assert "No taste preference and no cuisine in it" in prompt
+            assert "both name and method" not in prompt
+
+    @patch("app.services.meal_planner.llm_client")
     async def test_warns_on_mismatched_meal_types(
         self, mock_llm: MagicMock, caplog: pytest.LogCaptureFixture
     ) -> None:
