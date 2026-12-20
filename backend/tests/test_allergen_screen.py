@@ -10,6 +10,7 @@ import pytest
 from app.core.dietary import Allergen
 from app.core.dietary_reference import ALLERGEN_INFO
 from app.core.meal_types import MealType
+from app.core.nutrition_reference import nutrition_reference
 from app.models.plan_models import IngredientAmount, PlannedMeal
 from app.services.allergen_screen import (
     UNSCREENABLE_TERM,
@@ -17,8 +18,11 @@ from app.services.allergen_screen import (
     AllergenViolation,
     edit_warnings,
     is_english_language,
+    label_free_from_products,
     screen_meals_for_allergens,
+    without_free_from_label,
 )
+from app.services.nutrition import recipe_key
 
 
 def _meal(*ingredient_names: str) -> PlannedMeal:
@@ -814,3 +818,67 @@ class TestCzechNamesOfAPlan:
     )
     def test_is_not_refused(self, name: str, name_en: str, allergen: Allergen) -> None:
         assert not self._found(name, name_en, allergen)
+
+
+class TestFreeFromProducts:
+    """Stock, mayonnaise and the like pass the screen because only some brands
+    hold the allergen, so the plan and the shopping list say which one to buy."""
+
+    def _label(
+        self, name: str, name_en: str | None, *allergens: Allergen,
+        language: str = "Czech", owned: tuple[str, ...] = (),
+    ) -> IngredientAmount:
+        meal = _meal_localized((name, name_en))
+        label_free_from_products([meal], allergens, language=language, owned=owned)
+        return meal.ingredients[0]
+
+    @pytest.mark.parametrize(("name", "name_en", "allergens", "labelled"), [
+        ("hovězí vývar", "beef stock", [Allergen.CELERY], "hovězí vývar (bez celeru)"),
+        ("majonéza", "mayonnaise", [Allergen.MUSTARD], "majonéza (bez hořčice)"),
+        ("klobásy", "pork sausages", [Allergen.CELERY, Allergen.MUSTARD], "klobásy (bez celeru, bez hořčice)"),
+        ("vývar", "broth", [Allergen.CEREALS_WITH_GLUTEN], "vývar (bez lepku)"),
+        ("vývar bez celeru", "vegetable broth", [Allergen.CELERY], "vývar bez celeru"),
+        ("vývar", "celery-free broth", [Allergen.CELERY], "vývar"),
+        ("vývar", "broth", [Allergen.MILK], "vývar"),
+        ("majonéza", "mayonnaise", [Allergen.CELERY], "majonéza"),
+        ("treska sušená", "stockfish", [Allergen.CELERY], "treska sušená"),
+    ])
+    def test_the_name_says_which_kind(
+        self, name: str, name_en: str, allergens: list[Allergen], labelled: str,
+    ) -> None:
+        ing = self._label(name, name_en, *allergens)
+        assert (ing.name, ing.name_en) == (labelled, name_en)
+
+    def test_an_english_plan_keeps_the_plain_name_as_the_key(self) -> None:
+        ing = self._label("Beef stock", None, Allergen.CELERY, language="English")
+        assert (ing.name, ing.name_en) == ("Beef stock (celery-free)", "Beef stock")
+
+    @pytest.mark.parametrize(("labelled", "plain"), [
+        ("párky (bez celeru, bez hořčice)", "párky"), ("beef stock (celery-free)", "beef stock"),
+        ("rýže (bílá)", "rýže (bílá)"), ("vývar bez celeru", "vývar bez celeru"),
+    ])
+    def test_nutrition_reads_the_plain_name(self, labelled: str, plain: str) -> None:
+        assert without_free_from_label(labelled) == plain
+        assert recipe_key(
+            IngredientAmount(name=labelled, name_en="sausages", quantity_grams=1), "Czech", nutrition_reference(),
+        ) == recipe_key(
+            IngredientAmount(name=plain, name_en="sausages", quantity_grams=1), "Czech", nutrition_reference(),
+        )
+
+    def test_food_from_the_fridge_keeps_its_name(self) -> None:
+        assert self._label("Vývar", "broth", Allergen.CELERY, owned=("vývar ",)).name == "Vývar"
+
+    def test_a_long_name_stays_within_the_limit(self) -> None:
+        name = self._label("v" * 100, "broth", Allergen.CELERY).name
+        assert len(name) == 100
+        assert name.endswith("(bez celeru)")
+
+    @pytest.mark.parametrize("language", ["Czech", "English"])
+    def test_a_labelled_meal_passes_the_screen_and_is_not_labelled_twice(self, language: str) -> None:
+        allergens = [Allergen.CELERY, Allergen.MUSTARD, Allergen.CEREALS_WITH_GLUTEN]
+        meal = _meal_localized(("curry", "curry powder"), ("vývar", "vegetable stock"))
+        label_free_from_products([meal], allergens, language=language, owned=())
+        once = [i.name for i in meal.ingredients]
+        label_free_from_products([meal], allergens, language=language, owned=())
+        assert [i.name for i in meal.ingredients] == once
+        assert screen_meals_for_allergens([meal], allergens, language=language) == []

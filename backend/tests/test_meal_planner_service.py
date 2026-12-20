@@ -799,6 +799,27 @@ class TestAllergenScreenWiring:
         assert mock_llm.chat_json.await_count == 2  # one reject + one clean
         assert result.meals[0].ingredients[0].name == "chicken breast"
 
+    @pytest.mark.parametrize(("owned", "name"), [
+        ([], "beef stock (celery-free)"), (["Beef stock"], "beef stock"),
+    ])
+    @pytest.mark.parametrize("whole_day", [True, False])
+    @patch("app.services.meal_planner.llm_client")
+    async def test_stock_says_which_kind_to_buy(
+        self, mock_llm: MagicMock, whole_day: bool, owned: list[str], name: str,
+    ) -> None:
+        from app.core.dietary import Allergen
+
+        mock_llm.chat_json = AsyncMock(return_value=_llm_day_with_ingredient("beef stock"))
+        req = _make_request(
+            allergens=[Allergen.CELERY],
+            stock_items=[StockItemDTO(name=n, quantity_grams=500) for n in owned],
+        )
+        result = await (
+            generate_single_day(req) if whole_day
+            else generate_partial_day(req, [], [MealType.MAIN_COURSE.value])
+        )
+        assert result.meals[0].ingredients[0].name == name
+
     @patch("app.services.meal_planner.llm_client")
     async def test_mock_mode_skips_screen_no_infinite_reject(self, mock_llm: MagicMock) -> None:
         # The real mock LLM is deterministic per day, so screening it would
