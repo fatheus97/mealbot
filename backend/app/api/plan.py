@@ -732,7 +732,7 @@ async def plan_meals_for_user(
     payload: MealPlanRequest = ...,  # type: ignore[assignment]
     current_user: User = Depends(require_generation_budget),
     session: AsyncSession = Depends(get_session),
-    usages: list[LlmCallUsage] = Depends(usage_capture),
+    usages: list[LlmCallUsage] = Depends(usage_capture("meal_plan")),
 ) -> MealPlanResponse:
     kitchen = Kitchen.of(current_user)
     # Before the request is stored or reaches an LLM (app.services.health_consent).
@@ -874,7 +874,7 @@ async def regenerate_plan(
     body: RegeneratePlanRequest,
     current_user: User = Depends(require_generation_budget),
     session: AsyncSession = Depends(get_session),
-    usages: list[LlmCallUsage] = Depends(usage_capture),
+    usages: list[LlmCallUsage] = Depends(usage_capture("regenerate")),
 ) -> MealPlanResponse:
     """Regenerate unfrozen meals in an existing plan, keeping frozen meals intact."""
 

@@ -194,7 +194,7 @@ async def generate_recipe(
     payload: SingleRecipeRequest,
     current_user: User = Depends(require_generation_budget),
     session: AsyncSession = Depends(get_session),
-    usages: list[LlmCallUsage] = Depends(usage_capture),
+    usages: list[LlmCallUsage] = Depends(usage_capture("single_recipe")),
 ) -> SingleRecipeResponse:
     """Generate a single recipe. No plan is persisted (preview), but a
     MachineGeneration telemetry row IS written — best-effort with a guarded

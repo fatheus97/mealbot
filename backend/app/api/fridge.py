@@ -450,7 +450,7 @@ async def scan_receipt(
     ),
     current_user: User = Depends(require_generation_budget),
     session: AsyncSession = Depends(get_session),
-    usages: list[LlmCallUsage] = Depends(usage_capture),
+    usages: list[LlmCallUsage] = Depends(usage_capture("receipt_scan")),
     dates: FridgeDates = Depends(fridge_dates),
 ) -> ScannedItemsResponse:
     """Upload a receipt (image or PDF) or a photo of food and extract grocery items via LLM.
