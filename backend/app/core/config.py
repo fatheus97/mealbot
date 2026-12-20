@@ -122,6 +122,12 @@ class Settings(BaseSettings):
     # directions — a client can neither opt in nor opt out.
     leftovers_enabled: bool = True
 
+    # Kill switch for the week outline (app/services/week_outline.py): one short
+    # call before the days of a plan that decides which dish and which wanted
+    # food goes where. WEEK_OUTLINE_ENABLED=false makes plans as before it, each
+    # day on its own.
+    week_outline_enabled: bool = True
+
     # Shared households (docs/household-design.md): saved dietary profiles so
     # far; eaters and joins come in later PRs. Off until the owner flips it,
     # and without effect until the consent text covers households (see

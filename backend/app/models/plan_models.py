@@ -1045,6 +1045,37 @@ class LlmDayResponse(BaseModel):
         )
 
 
+# The answer of the one call that drafts the week before its days are written
+# (app/services/week_outline.py). Flat and unbounded on purpose: Gemini compiles
+# it into a decoder (see _hide_array_bounds), and a broken rule is repaired in
+# code there, where a validation error would make instructor ask again while the
+# person waits. The field order is the order the model decides in: first the
+# main food, then the dish.
+class OutlineMeal(BaseModel):
+    """The dish for one slot of the week."""
+    slot: int = Field(description="The slot's number from the list.")
+    main_en: str = Field(
+        description=(
+            "The main food of the dish in one to three plain English words, lowercase, "
+            "different from the main food of the same meal on the other days."
+        ),
+    )
+    dish: str = Field(
+        description="The dish as a plain menu card names it: main food, how it is cooked, what goes with it."
+    )
+    uses: list[str] = Field(
+        description=(
+            "The foods from FOODS TO USE and FRIDGE that this dish is built on, copied exactly. "
+            "Empty for a dish made of other foods."
+        ),
+    )
+
+
+class LlmWeekOutline(BaseModel):
+    """The menu of the week, one entry per slot."""
+    meals: list[OutlineMeal]
+
+
 class SingleDayResponse(BaseModel):
     """A single day of a plan as stored and served."""
     meals: list[PlannedMeal]
