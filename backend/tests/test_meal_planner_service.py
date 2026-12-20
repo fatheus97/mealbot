@@ -803,6 +803,25 @@ class TestAllergenScreenWiring:
         assert "refused" not in first
         assert second == first + _refused_note(["cheddar cheese"])
 
+    @pytest.mark.parametrize(("food", "step", "baby", "told"), [
+        ("rice", "Stir in a large knob of butter and serve.", False, "butter"),
+        ("wild\nhoney", "Cook it", True, "wild honey"),
+    ])
+    @patch("app.services.meal_planner.llm_client")
+    async def test_a_step_is_told_by_its_word_and_baby_food_by_its_ingredient(
+        self, mock_llm: MagicMock, food: str, step: str, baby: bool, told: str,
+    ) -> None:
+        from app.core.dietary import Allergen, DietType
+
+        refused = _llm_day_with_ingredient(food)
+        refused.meals[0].steps = [step]
+        mock_llm.chat_json = AsyncMock(side_effect=[refused, _llm_day_with_ingredient("carrot")])
+        await generate_single_day(_make_request(**(
+            {"diet_types": [DietType.BABY_FOOD]} if baby else {"allergens": [Allergen.MILK]}
+        )))
+        second = mock_llm.chat_json.await_args_list[1].kwargs["user_prompt"]
+        assert f'<user_content type="refused">{told}</user_content>' in second
+
     @patch("app.services.meal_planner.llm_client")
     async def test_every_refusal_is_told_also_after_the_planned_dishes_are_dropped(
         self, mock_llm: MagicMock,

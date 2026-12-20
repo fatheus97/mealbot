@@ -118,7 +118,7 @@ def _refused_note(refused: Sequence[str]) -> str:
     if not refused:
         return ""
     # Model output written from user text: no fence brackets.
-    foods = ", ".join(dict.fromkeys(name.replace("<", "").replace(">", "")[:100] for name in refused))
+    foods = ", ".join(dict.fromkeys(" ".join(name.replace("<", "").replace(">", "").split())[:100] for name in refused))
     return (
         "\n\n— An earlier answer was refused, because these must not be in any meal: "
         f'<user_content type="refused">{foods}</user_content>. '
