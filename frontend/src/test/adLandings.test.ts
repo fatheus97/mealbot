@@ -67,7 +67,7 @@ describe.each(PAGES)("ad landing $path (source)", ({ file, path, h1, lede }) => 
 
   it("has the primary CTA at the top and once more at the end, both open-state links to /app", () => {
     for (const id of ["cta-primary", "cta-primary-end"]) {
-      expect(html).toMatch(new RegExp(`<a id="${id}" class="btn btn-primary btn-big" href="/app">Začít</a>`));
+      expect(html).toMatch(new RegExp(`<a id="${id}" class="btn btn-primary btn-big" href="/app">Vyzkoušet 10 dní zdarma</a>`));
     }
     expect(html).toMatch(/<h2 id="access-heading">Máte otázku, než začnete\?<\/h2>/);
     // The page has ONE call to action: no login, demo or other primary.
@@ -111,8 +111,12 @@ describe.each(PAGES)("ad landing $path (source)", ({ file, path, h1, lede }) => 
     expect(text.match(/„/g)?.length ?? 0).toBe(text.match(/“/g)?.length ?? 0);
     expect(text).not.toMatch(/”/);
     expect(text).not.toMatch(/"[^"]{2,}"/);
-    // No free/card promises: the trial is a paid subscription's first days.
-    expect(text).not.toMatch(/zdarma|bez karty|bez platební karty/i);
+    // "Free" is said on the button only, in the ad's words, with the price after
+    // the trial right below it. The trial takes a card, so the page says that too.
+    expect(text.split("Vyzkoušet 10 dní zdarma").join("")).not.toMatch(/zdarma/i);
+    expect(text.replace(/&nbsp;/g, " ")).toContain("Potom 4,99 € měsíčně. Zrušit můžete kdykoli.");
+    expect(text).toContain("Kartu zadáte na začátku");
+    expect(text).not.toMatch(/bez (platební )?karty/i);
     for (const pattern of FORBIDDEN_CS) expect(text).not.toMatch(pattern);
     // Non-standard spoken forms (csRegister.test.ts bans these on /cs).
     // „mrkněte“ is standard, expressive Czech: the owner cleared it for
@@ -218,11 +222,11 @@ describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
     });
   });
 
-  it("open registration: both CTAs become Začít and open the register dialog", async () => {
+  it("open registration: both CTAs say Vyzkoušet 10 dní zdarma and open the register dialog", async () => {
     const ctas = await load({ registration_enabled: true, demo_mode: false });
     const modal = document.getElementById("auth-modal")!;
     for (const cta of ctas) {
-      expect(cta.textContent).toBe("Začít");
+      expect(cta.textContent).toBe("Vyzkoušet 10 dní zdarma");
       expect(cta.getAttribute("href")).toBe(
         "/app?utm_source=facebook&utm_campaign=cs-test-1&utm_content=42",
       );
@@ -236,14 +240,14 @@ describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
   });
 
   it.each(["network-error", 503] as const)(
-    "a failed /api/config (%s) keeps the open page: Začít opens the register dialog",
+    "a failed /api/config (%s) keeps the open page: the button opens the register dialog",
     async (failure) => {
       // The register endpoint enforces the flag on its own, so an unknown
       // state shows the open page rather than turning signups away.
       const ctas = await load(failure);
       const modal = document.getElementById("auth-modal")!;
       for (const cta of ctas) {
-        expect(cta.textContent).toBe("Začít");
+        expect(cta.textContent).toBe("Vyzkoušet 10 dní zdarma");
         expect(cta.getAttribute("href")).toBe(
           "/app?utm_source=facebook&utm_campaign=cs-test-1&utm_content=42",
         );
