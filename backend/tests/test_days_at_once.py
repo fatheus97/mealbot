@@ -57,7 +57,7 @@ def _outline(prompt: str, untitled: set[str], uses: dict[str, list[str]]) -> dic
     """Titles every slot it is asked about "Dish <day>-<slot>"."""
     asked = [(n, f"{d}-{kind}") for n, d, kind in re.findall(r"^(\d+)\. day (\d), (\w+)", prompt, re.MULTILINE)]
     return {"meals": [
-        {"slot": int(n), "main_en": f"food {name}", "dish": f"Dish {name}", "uses": uses.get(name, [])}
+        {"slot": int(n), "main_en": f"food {name}", "protein_en": "", "dish": f"Dish {name}", "uses": uses.get(name, [])}
         for n, name in asked if name not in untitled
     ]}
 
