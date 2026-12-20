@@ -15,11 +15,6 @@
     id, title, body: "Rajská polévka", sound: "timer.wav", silent: true,
     schedule: { at: new Date(Date.now() + seconds * 1000) },
   });
-  const started = Date.now();
-  document.addEventListener("visibilitychange", () =>
-    say(`${document.visibilityState} at ${Math.round((Date.now() - started) / 1000)} s`));
-  Capacitor.nativeCallback("LocalNotifications", "addListener", { eventName: "localNotificationActionPerformed" },
-    ({ notification }) => say(`Tapped: ${notification.id}`));
   (async () => {
     say(`Permission: ${(await call("checkPermissions")).display}`);
     say(`Answer: ${(await call("requestPermissions")).display}`);
