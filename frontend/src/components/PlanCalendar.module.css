@@ -141,16 +141,16 @@
 }
 
 /* One chip per meal, in day order (D-Calendar: 24px, 12/18, pad 0 6). A long
-   name ends in an ellipsis; the chip's title and name hold all of it. */
+   name takes up to three lines: with two, meals that share their first two
+   words read the same in a 1280px window. After that an ellipsis. The chip's title and name hold all of it. */
 .chip {
   width: 100%;
-  height: 24px;
+  min-height: 24px;
   box-sizing: border-box;
   display: flex;
-  align-items: center;
-  gap: 4px;
+  align-items: flex-start;
   min-width: 0;
-  padding: 0 6px;
+  padding: 2px 6px;
   border: 1px solid transparent;
   border-radius: var(--radius);
   font: inherit;
@@ -167,14 +167,21 @@
 .chipName {
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
-/* The cooked tick and the leftover arrow: before the name, never squeezed. */
+/* The cooked tick and the leftover arrow: at the start of the name, and in the
+   legend before the word. */
 .glyph {
   flex: none;
   font-weight: 700;
+}
+
+.chipName .glyph {
+  margin-right: 4px;
 }
 
 /* Phone (P-Calendar): a card per day with meals, a 44px row per meal. */
@@ -270,12 +277,15 @@
   color: var(--fg-muted);
 }
 
+/* Two lines at most: a row is wider than a chip. */
 .rowName {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 /* Cooked: the name steps back, the word says why. */
@@ -309,8 +319,9 @@
 
 /* Status looks, shared by the chips, the legend swatches, the row words and
    the status tag: a meal's state (draft, planned, cooked, notCooked) and a
-   plan's (all but notCooked, plus active and finished). Keep them after every
-   base rule they colour (.swatch, .chip, .rowWord, .status). */
+   plan's (those, notCooked for one that has ended, plus active and finished).
+   Keep them after every base rule they colour (.swatch, .chip, .rowWord,
+   .status). */
 
 /* Not confirmed yet (inventory: transparent, 1px dashed fgMuted). Full ink
    text, where finished's dashed look has muted text. */
@@ -345,7 +356,8 @@
   border-style: dashed;
 }
 
-/* A finished plan's meal that was never cooked: muted, a plain line edge. */
+/* A finished plan's meal that was never cooked, and the tag of a plan whose
+   days are over: muted, a plain line edge. */
 .notCooked {
   border-color: var(--line);
   background: transparent;

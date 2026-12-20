@@ -8,7 +8,7 @@ import { AuthProvider } from "../../contexts/AuthContext";
 import { useLocaleStore, DEFAULT_LOCALE } from "../../store/useLocaleStore";
 import { untranslatedEnglishIn } from "../../test/i18nAssertions";
 import { setWideViewport } from "../../test/media";
-import { addDaysISO, todayISO } from "../../utils/planDates";
+
 import type { MealPlanSummary } from "../../types";
 import styles from "./SidebarPlans.module.css";
 
@@ -87,14 +87,29 @@ function listPlans(plans: MealPlanSummary[]) {
 
 const rows = () => within(screen.getByRole("list")).getAllByRole("button");
 
+// Yours from July, never finished: its days are over.
+const OLD: MealPlanSummary = {
+  ...UNDATED,
+  id: 5,
+  days: 4,
+  start_date: "2026-07-18",
+  total_meals: 8,
+};
+
 beforeEach(() => {
+  // Day 3 of WEEK. Only the date is faked: the timers stay real.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 5, 12));
   mockedAuthFetch.mockReset();
   mockedFetchPlan.mockReset();
   useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
   window.history.replaceState(null, "", "/app");
   loginUser();
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("SidebarPlans", () => {
   it("tells two plans from the same day apart, as the plan list does", async () => {
@@ -121,7 +136,7 @@ describe("SidebarPlans", () => {
   });
 
   it("calls a plan that starts later planned, after those in progress", async () => {
-    const later = { ...WEEK, id: 9, start_date: addDaysISO(todayISO(), 3), cooked_meals: 0 };
+    const later = { ...WEEK, id: 9, start_date: "2026-12-08", cooked_meals: 0 };
     listPlans([later, DONE, WEEK]);
     render(<SidebarPlans onOpenPlan={vi.fn()} shownPlanId={null} />, { wrapper: createWrapper() });
     await screen.findByRole("list");
@@ -145,6 +160,38 @@ describe("SidebarPlans", () => {
     expect(meta(/^From Dec 10/)).toHaveClass(styles.meta, styles.draftMeta);
     expect(meta(/^From Dec 3/)).not.toHaveClass(styles.draftMeta);
     expect(meta(/^From Nov 21/)).not.toHaveClass(styles.draftMeta);
+  });
+
+  it("lists a plan whose days are over after your drafts, and does not call it in progress", async () => {
+    listPlans([DONE, OLD, DRAFT, WEEK]);
+    render(<SidebarPlans onOpenPlan={vi.fn()} shownPlanId={null} />, { wrapper: createWrapper() });
+    await screen.findByRole("list");
+    expect(rows().map((row) => row.textContent)).toEqual([
+      "From Dec 3In progress · 5 of 21 cooked",
+      "From Dec 10Draft to approve",
+      "From Jul 18Ended · 0 of 8 cooked",
+      "From Nov 21, 2026Finished",
+    ]);
+  });
+
+  it("keeps your draft on the list whatever else there is", async () => {
+    const old = Array.from({ length: 6 }, (_, i) => ({ ...OLD, id: 20 + i }));
+    const running = Array.from({ length: 4 }, (_, i) => ({ ...WEEK, id: 30 + i }));
+    const later = Array.from({ length: 4 }, (_, i) => ({ ...WEEK, id: 40 + i, start_date: "2026-12-08", cooked_meals: 0 }));
+    const metas = () => rows().map((row) => row.lastElementChild?.textContent);
+
+    // Old plans alone, as on the owner's list.
+    listPlans([...old, DRAFT]);
+    const first = render(<SidebarPlans onOpenPlan={vi.fn()} shownPlanId={null} />, { wrapper: createWrapper() });
+    await screen.findByRole("list");
+    expect(metas()).toEqual(["Draft to approve", ...Array(4).fill("Ended · 0 of 8 cooked")]);
+    first.unmount();
+
+    // Eight plans under way or still to start: the last place is the draft's.
+    listPlans([...later, ...running, DRAFT, DONE]);
+    render(<SidebarPlans onOpenPlan={vi.fn()} shownPlanId={null} />, { wrapper: createWrapper() });
+    await screen.findByRole("list");
+    expect(metas()).toEqual([...Array(4).fill("In progress · 5 of 21 cooked"), "Draft to approve"]);
   });
 
   it("marks a draft Today shows, like any plan, and opens a draft through the shared open", async () => {
@@ -304,7 +351,7 @@ describe("SidebarPlans", () => {
 
   it("leaves no untranslated English in Czech", async () => {
     useLocaleStore.setState({ locale: "cs", explicit: true });
-    listPlans([WEEK, DRAFT, DONE]);
+    listPlans([WEEK, DRAFT, OLD, DONE]);
     const { container } = render(<SidebarPlans onOpenPlan={vi.fn()} shownPlanId={null} />, {
       wrapper: createWrapper(),
     });
@@ -312,6 +359,7 @@ describe("SidebarPlans", () => {
     expect(rows().map((row) => row.textContent)).toEqual([
       "Od 3. 12.Probíhá · 5 z 21 uvařeno",
       "Od 10. 12.Návrh ke schválení",
+      "Od 18. 7.Skončil · 0 z 8 uvařeno",
       "Od 21. 11. 2026Dokončeno",
     ]);
     expect(screen.getByRole("button", { name: "Všechny jídelníčky" })).toBeInTheDocument();
