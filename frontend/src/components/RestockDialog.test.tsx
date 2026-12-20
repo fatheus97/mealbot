@@ -103,7 +103,7 @@ function mockServer(initial: Row[], plans: MealPlanSummary[] = [], sendToken = t
 
 function setAuth(over: Partial<AuthState> = {}) {
   vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({
-    userId: 1, isDemo: false, householdsEnabled: true, ...over,
+    userId: 1, isDemo: false, isSubscribed: true, emailVerified: true, householdsEnabled: true, ...over,
   } as unknown as AuthState);
 }
 
