@@ -31,7 +31,7 @@ import { DraftShoppingList, SharedShoppingList } from "./ShoppingList";
 import { parseList, usePreferencesStore } from "../store/usePreferencesStore";
 import { type MealType } from "../constants/mealTypes";
 import type { MealPlanRequest, MealPlanResponse, FrozenMeal, PlannedMeal } from "../types";
-import { ConflictError } from "../utils/httpError";
+import { ConflictError, PaywallError } from "../utils/httpError";
 import { dayDateLabel, dayTitleLabel, planDayIndex, todayISO } from "../utils/planDates";
 import { Generating, type AskedRow } from "./Generating";
 import { focusIfLost, planCalls, useWaitScreen } from "../hooks/useWait";
@@ -989,7 +989,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         >
           {generatePlanMutation.isPending ? t("planner.generating") : t("planner.generate")}
         </button>
-        {generatePlanMutation.isError && (
+        {generatePlanMutation.isError && !(generatePlanMutation.error instanceof PaywallError) && (
           <div role="alert" className={ui.alert}>
             <strong>{t("planner.errorPrefix")}</strong>{" "}
             {generatePlanMutation.error?.message}

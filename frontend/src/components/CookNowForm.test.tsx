@@ -35,6 +35,7 @@ vi.mock('../api', () => ({
 
 import { authFetch, checkEditedRecipe, generateRecipe, cookRecipe, favoriteRecipe, fetchHousehold } from '../api';
 import * as AuthCtx from '../contexts/AuthContext';
+import { PaywallError } from '../utils/httpError';
 import type { AuthState } from '../types';
 
 const mockedAuthFetch = authFetch as ReturnType<typeof vi.fn>;
@@ -786,6 +787,17 @@ describe('CookNowForm', () => {
     );
     // No recipe card rendered on error.
     expect(screen.queryByRole('button', { name: /mark as cooked/i })).toBeNull();
+  });
+
+  it('leaves a missing subscription to the paywall', async () => {
+    loginUser();
+    mockedGenerate.mockRejectedValueOnce(new PaywallError());
+    render(<CookNowForm />, { wrapper: createWrapper() });
+    const generate = screen.getByRole('button', { name: /generate recipe/i });
+    await userEvent.setup().click(generate);
+    await waitFor(() => expect(mockedGenerate).toHaveBeenCalled());
+    await waitFor(() => expect(generate).toBeEnabled());
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('hints that the avoid list is not checked, from outside the field label', async () => {
