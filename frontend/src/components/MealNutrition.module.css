@@ -18,6 +18,12 @@
   visibility: hidden;
 }
 
+.summary {
+  padding: 0.75rem 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* Beside the date in a day header, as one piece that wraps only at " · ". */
 .dayLine {
   display: inline-block;

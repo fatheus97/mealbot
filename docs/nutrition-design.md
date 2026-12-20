@@ -213,7 +213,7 @@ Meal card (MealCard.tsx header row, after the time badge at :247-254):
 - Clicking the chip opens an inline NutritionPanel under the ingredients. It is not a modal and not a tour. It contains:
   1. A per-serving table: energy in kcal (with kJ in small print), protein, fat and carbohydrate, and the line "1 of 4 equal servings".
   2. "Not counted:" followed by names in the user's language, each with its reason.
-  3. A provenance table: our name, grams, the matched Ciqual food name and code, state, confidence letter and contribution. Anyone can redo the maths from it.
+  3. A provenance table: our name, grams, the matched Ciqual food name and code, state, confidence letter and contribution. Anyone can redo the maths from it. Closed until it is opened (2026-12-20): on a phone its six columns pushed the recipe away.
   4. The attribution line, rendered inside the panel component itself so that no surface can show a figure without it.
 - A leftover card shows its source's per-serving figure.
 - Infant-mode plans show one InfoHint line saying nutrition is not shown for them.
