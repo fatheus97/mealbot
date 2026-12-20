@@ -101,6 +101,13 @@ try {
   await see(/4,99/);
   await button("Teď ne").click();
   if (await page.getByText("Chyba:").count()) throw new Error("the form shows an error of its own");
+  await button("Lednice").click();
+  await button("Naskenovat do lednice").click();
+  await page.getByText("Vyberte obrázek účtenky").click();
+  await see("Prvních 10 dní zdarma");
+  await button("Teď ne").click();
+  await page.goBack();
+  await button("Nové").click();
 
   at("a plan is generated in the trial");
   inBackend(START_TRIAL);
