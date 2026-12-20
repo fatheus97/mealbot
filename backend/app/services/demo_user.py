@@ -2,7 +2,8 @@
 
 Each /api/demo/session call creates a fresh isolated User so demo visitors
 can cook, rate, and finish plans without colliding with each other. Expired
-users (and their data) are swept lazily on the next session creation.
+users (and their data) are swept on the next session creation and every hour
+(app.scripts.demouser_cleanup).
 """
 import asyncio
 from datetime import UTC, date, datetime, timedelta
