@@ -36,7 +36,17 @@ describe("app shell <head> (built dist/app.html)", () => {
     });
 
     it("mounts the SPA bundle, not the landing entry", () => {
-      expect(html).toMatch(/<div id="root"><\/div>/);
+      expect(html).toMatch(/<div id="root">/);
+    });
+
+    it("says so in both languages when the script never ran, instead of an empty page", () => {
+      const root = html.slice(html.indexOf('<div id="root">'));
+      expect(root).toContain('<p lang="cs">Mealbot se ještě nenačetl.');
+      expect(root).toContain('<p lang="en">Mealbot has not loaded yet.');
+      const css = [...head.matchAll(/href="\/([^"]+\.css)"/g)]
+        .map((m) => readFileSync(resolve(process.cwd(), "dist", m[1]), "utf-8"))
+        .join("");
+      expect(css).toMatch(/#not-started\{[^}]*visibility:hidden/);
     });
 
     it("every self-hosted asset referenced in <head> exists in the build output", () => {

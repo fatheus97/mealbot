@@ -257,6 +257,9 @@ This governs how the feature may **present and market** itself.
   defensible): scan every output ingredient against the declared allergens'
   alias/derivative table; on a hit, reject → regenerate. Belt to the prompt's
   suspenders.
+- **The check of a user's own edit** warns and never blocks. What people type has
+  no English name, so it reads the words against this table and against the
+  Czech words for the same allergens (`backend/app/core/allergen_terms_cs.py`).
 - **Combination handling**: at selection time, detect contradictions and
   high-risk stacks (Part 3) and escalate `silent → warning → "consult a
   dietitian"`.

@@ -10,6 +10,7 @@ from jinja2.sandbox import SandboxedEnvironment
 from app.core.config import settings
 from app.core.dietary import Allergen, DietType
 from app.core.dietary_reference import resolve_dietary_context
+from app.core.i18n import locale_for_language
 from app.llm.client import answered_by, llm_client
 from app.models.plan_models import (
     LlmDayResponse,
@@ -91,6 +92,7 @@ def render_day_prompt(
         # Same predicate the screen uses, so the prompt can never ask for a
         # field the screen doesn't require (or skip one it does).
         needs_name_en=not is_english_language(req.language),
+        czech=locale_for_language(req.language) == "cs",
         slot_layout=slot_layout,
         slot_portions=slot_portions,
         planned_dishes=planned_dishes,
@@ -286,6 +288,7 @@ async def generate_partial_day(
         # Same predicate the screen uses, so the prompt can never ask for a
         # field the screen doesn't require (or skip one it does).
         needs_name_en=not is_english_language(req.language),
+        czech=locale_for_language(req.language) == "cs",
         frozen_meals=[m.model_dump() for m in frozen_meals],
         slots_to_generate=slots_to_generate,
         replaced_meals=replaced_meals or [],

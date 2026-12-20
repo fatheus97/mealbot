@@ -1508,10 +1508,21 @@ export const en = {
   "planner.editAllergenDismiss": "Dismiss allergen warning",
 
   // ─── Planner: an edit the allergen check could not run on ─────────────────
-  // Shared households only (AllergenEditWarning, `unchecked`).
+  // AllergenEditWarning, `unchecked`. The body is for shared households only.
   "planner.editUncheckedHeadline": "This edit was not checked for allergies.",
   "planner.editUncheckedBody":
     "The diets and allergies this plan was made for were removed, so there was nothing to check your edit against. We saved your change.",
+
+  // ─── The crash screen (ErrorBoundary) ─────────────────────────────────────
+  "crash.title": "Something went wrong",
+  "crash.body":
+    "The app stopped on this screen. What you saved is still there. Please reload the page, and if it happens again, write to us at info@trymealbot.com.",
+  "crash.reload": "Reload",
+
+  // ─── The same two notices on an edited Cook Now recipe ────────────────────
+  "cookNow.editAllergenRecipe": "This recipe was meant to avoid that.",
+  "cookNow.editUncheckedBody":
+    "The check didn't go through, so look over the ingredients and steps yourself. Your change is in the recipe.",
 
   // ─── Feedback modal ───────────────────────────────────────────────────────
   "feedback.title": "Send feedback",

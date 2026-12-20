@@ -14,15 +14,18 @@ import type { AllergenWarning } from "../types";
  *
  * `unchecked` (no warnings, in a shared household whose plan lost its diets and
  * allergies) says the edit could not be checked: silence would read as "all
- * clear" (check-in Q12).
+ * clear" (check-in Q12). On a Cook Now recipe (`recipe`) it says so when the
+ * check itself failed.
  */
 export function AllergenEditWarning({
   warnings,
   unchecked = false,
+  recipe = false,
   onDismiss,
 }: {
   warnings: AllergenWarning[];
   unchecked?: boolean;
+  recipe?: boolean;
   onDismiss: () => void;
 }) {
   const { t } = useI18n();
@@ -38,14 +41,14 @@ export function AllergenEditWarning({
         <div style={{ flex: 1 }}>
           <strong>{t("planner.editUncheckedHeadline")}</strong>
           <div style={{ marginTop: "0.35rem", fontSize: "0.88rem" }}>
-            {t("planner.editUncheckedBody")}
+            {t(recipe ? "cookNow.editUncheckedBody" : "planner.editUncheckedBody")}
           </div>
         </div>
       ) : (
         <div style={{ flex: 1 }}>
           <strong>{t("planner.editAllergenHeadline", { allergens: labels.join(", ") })}</strong>
           <div style={{ marginTop: "0.35rem", fontSize: "0.88rem" }}>
-            {t("planner.editAllergenPlan")} {t("planner.editAllergenSaved")}
+            {t(recipe ? "cookNow.editAllergenRecipe" : "planner.editAllergenPlan")} {t("planner.editAllergenSaved")}
           </div>
           <ul style={{ margin: "0.5rem 0 0", paddingLeft: "1.1rem", fontSize: "0.85rem" }}>
             {/* Capped: a pathological edit could trip dozens and push the dismiss
