@@ -230,13 +230,31 @@
         zákaznické ID a ID předplatného u Stripe, zda je předplatné aktivní a kdy končí období.
       </p>
       <p>
-        U každé platby uchováváme záznam o vyúčtování: částku, měnu, vaši zemi a to, zda šlo o
+        U každé platby na našem webu uchováváme záznam o vyúčtování: částku, měnu, vaši zemi a to, zda šlo o
         firemní nákup. Potřebujeme to kvůli DPH.
       </p>
       <p class="muted">
         Ukládáme také jednosměrný klíčovaný otisk, který z vaší karty odvodí Stripe. Není to
         číslo karty a nelze jej zpětně převést. Existuje jen proto, aby jedna a tatáž karta
         nemohla otevírat neomezeně mnoho zkušebních období.
+      </p>
+      <p>
+        <strong>V aplikaci pro iPhone vám předplatné prodává Apple</strong> a přijímá za něj i platbu,
+        podle vlastních zásad ochrany osobních údajů. Vaši kartu ani váš účet Apple nikdy
+        nevidíme. S nákupem posíláme společnosti Apple náhodný identifikátor vašeho účtu
+        v Mealbotu. Apple nám zpátky pošle a my u vašeho účtu uchováváme: tento identifikátor,
+        číslo předplatného, co jste koupili, zda šlo o skutečný, nebo zkušební nákup, stav
+        předplatného, konec zaplaceného období, zda se předplatné obnovuje, a čas poslední zprávy
+        od společnosti Apple.
+      </p>
+
+      <h3>Aplikace Zdraví v iPhonu</h3>
+      <p>
+        Pokud to povolíte, aplikace pro iPhone přidá každé jídlo, které označíte jako uvařené, do
+        aplikace Zdraví: jeho název a energii, bílkoviny, tuky a sacharidy jedné porce. Zapisuje to
+        přímo váš telefon. Jídlo, u kterého hodnoty neznáme celé, vynechá. Mealbot z aplikace Zdraví nic nečte a nic z ní se k nám nedostane. Když
+        jídlo označíte jako neuvařené, aplikace svůj záznam zase smaže. Povolení můžete v aplikaci
+        Zdraví kdykoli vypnout; jídla, která v ní už jsou, tam zůstanou, dokud je nesmažete.
       </p>
 
       <h3>Podpora a žádosti o přístup</h3>
@@ -380,6 +398,11 @@
               <td>Platby a předplatné</td>
             </tr>
             <tr>
+              <td>Apple</td>
+              <td>Jen když si předplatné koupíte v aplikaci pro iPhone: náhodný identifikátor vašeho účtu. Váš účet Apple a platbu vede samostatně.</td>
+              <td>Platby a předplatné v aplikaci pro iPhone</td>
+            </tr>
+            <tr>
               <td>Resend</td>
               <td>Vaši e-mailovou adresu a obsah e-mailu, který vám posíláme</td>
               <td>Odesílání e-mailů pro přihlášení, obnovu hesla a ověření</td>
@@ -422,6 +445,8 @@
         o odpovídající ochraně, jak stanoví náš
         <a href="https://openai.com/policies/data-processing-addendum/" rel="noopener">dodatek
         o zpracování údajů</a> s touto společností.
+        Pro lidi v EU je Apple irská společnost Apple Distribution International Limited, která za
+        údaje, které o vás vede, odpovídá sama.
       </p>
 
       <h2>Sdílená domácnost</h2>
@@ -499,6 +524,10 @@
             <tr>
               <td>Uchování e-mailové adresy člověka, kterého zvete, a její zobrazení členům vaší domácnosti, dokud pozvánku nikdo nepoužije nebo nezruší, nebo do denního úklidu po jejím vypršení</td>
               <td>Váš a náš oprávněný zájem na tom, abyste mohli pozvat, koho chcete (čl. 6 odst. 1 písm. f))</td>
+            </tr>
+            <tr>
+              <td>Přidávání uvařených jídel do aplikace Zdraví ve vašem iPhonu</td>
+              <td>Váš výslovný souhlas, který dáváte, když se vás iPhone zeptá (čl. 9 odst. 2 písm. a) a čl. 6 odst. 1 písm. a)), a můžete ho kdykoli odvolat v aplikaci Zdraví</td>
             </tr>
             <tr>
               <td>Záznamy o fakturách a váš zákaznický záznam u Stripe</td>
@@ -598,6 +627,7 @@
             <tr><td>Pozvánky do domácnosti</td><td>Dokud je nikdo nepoužije nebo nezruší; nepoužité smaže denní úklid po vypršení (48 hodin)</td></tr>
             <tr><td>Kopie požadavků na AI a záznam o vašem souhlasu</td><td>Dokud není účet smazán</td></tr>
             <tr><td>Administrátorský log úkonů, které provádíme s účty</td><td>Bez pevně stanoveného konce, abychom mohli doložit, co jsme udělali</td></tr>
+            <tr><td>Co nám Apple sdělí o předplatném koupeném v aplikaci pro iPhone</td><td>Dokud není účet smazán nebo dokud předplatné nepřevedete na jiný účet v Mealbotu</td></tr>
             <tr><td>Faktury (DPH)</td><td>Uchovávány i po smazání, jak vyžadují daňové předpisy</td></tr>
           </tbody>
         </table>
@@ -640,8 +670,10 @@
           </li>
           <li>
             <strong>Smazání je okamžité a nevratné.</strong> Není žádná ochranná lhůta ani
-            obnova. Pokud máte předplatné, ve stejnou chvíli se zruší a zbytek už zaplaceného
-            období se nevrací, takže si nejdřív vyexportujte, co si chcete nechat.
+            obnova. Pokud máte předplatné z našeho webu, ve stejnou chvíli se zruší a zbytek už
+            zaplaceného období se nevrací, takže si nejdřív vyexportujte, co si chcete nechat.
+            <strong>Předplatné koupené v aplikaci pro iPhone se obnovuje dál</strong>: zrušit ho
+            můžete jen vy, v nastavení svého účtu Apple.
           </li>
           <li>
             <strong>Smazání není úplné.</strong> Záznamy o fakturách uchováváme, už bez vazby

@@ -218,13 +218,31 @@
         and subscription IDs, whether your subscription is active, and when the period ends.
       </p>
       <p>
-        For each payment we keep an invoice record: amount, currency, your country, and whether
+        For each payment on our website we keep an invoice record: amount, currency, your country, and whether
         it was a business purchase. We need this for VAT.
       </p>
       <p class="muted">
         We also store a one-way, keyed fingerprint derived from your card by Stripe — not the
         card number, and not reversible. It exists only to stop the same card opening unlimited
         free trials.
+      </p>
+      <p>
+        <strong>In the iPhone app, Apple sells you the subscription</strong> and takes the payment,
+        under its own privacy policy. We never see your card or your Apple account. With the
+        purchase we send Apple a random identifier of your Mealbot account. Apple sends us back,
+        and we keep on your account: that identifier, the number of the subscription, what you
+        bought, whether it was a real or a test purchase, its status, when the paid period ends,
+        whether it renews, and the time of Apple's last message about it.
+      </p>
+
+      <h3>Apple Health</h3>
+      <p>
+        If you allow it, the iPhone app adds each meal you mark as cooked to Apple Health: its
+        name, and the energy, protein, fat and carbohydrate of one serving. Your phone writes
+        this itself, and leaves out a meal whose figures we do not fully know. The app reads nothing from Apple Health, and nothing from it reaches us.
+        When you mark the meal as not cooked, the app takes its entry out again. You can turn the
+        permission off in the Health app at any time; meals already there stay until you delete
+        them.
       </p>
 
       <h3>Support and access requests</h3>
@@ -363,6 +381,11 @@
               <td>Payments and subscriptions</td>
             </tr>
             <tr>
+              <td>Apple</td>
+              <td>Only if you buy a subscription in the iPhone app: a random identifier of your account. They hold your Apple account and your payment on their own.</td>
+              <td>Payments and subscriptions in the iPhone app</td>
+            </tr>
+            <tr>
               <td>Resend</td>
               <td>Your email address and the contents of the email we send you</td>
               <td>Sending sign-in, password-reset and verification email</td>
@@ -403,6 +426,8 @@
         the EU Standard Contractual Clauses or a European Commission adequacy decision, as its
         <a href="https://openai.com/policies/data-processing-addendum/" rel="noopener">data
         processing addendum</a> provides.
+        For people in the EU, Apple means Apple Distribution International Limited in Ireland,
+        which is itself responsible for the data it holds about you.
       </p>
 
       <h2>Sharing a household</h2>
@@ -482,6 +507,10 @@
             <tr>
               <td>Keeping the email address of someone you invite, and showing it to your household's members, until the invite is used or cancelled, or until the daily clean-up after it expires</td>
               <td>Your and our legitimate interest in letting you invite the people you choose (Art. 6(1)(f))</td>
+            </tr>
+            <tr>
+              <td>Adding the meals you cook to Apple Health on your iPhone</td>
+              <td>Your explicit consent, which you give when the iPhone asks (Art. 9(2)(a) and Art. 6(1)(a)) and can withdraw in the Health app at any time</td>
             </tr>
             <tr>
               <td>Invoice records, and your customer record at Stripe</td>
@@ -581,6 +610,7 @@
             <tr><td>Household invites</td><td>Until used or cancelled; an unused one is deleted by the daily clean-up after it expires (48 hours)</td></tr>
             <tr><td>The copy of AI requests, and the record of your consent</td><td>Until the account is deleted</td></tr>
             <tr><td>The admin log of actions we take on accounts</td><td>No fixed end date, so we can show what we did</td></tr>
+            <tr><td>What Apple tells us about a subscription bought in the iPhone app</td><td>Until the account is deleted, or until you move the subscription to another Mealbot account</td></tr>
             <tr><td>Invoice records (VAT)</td><td>Kept after deletion, as tax law requires</td></tr>
           </tbody>
         </table>
@@ -623,9 +653,11 @@
           </li>
           <li>
             <strong>Deletion is immediate and cannot be undone.</strong> There is no grace
-            period and no recovery. If you have a subscription it is cancelled at the same
-            moment, and the rest of the period you have paid for is not refunded — so export
-            anything you want to keep first.
+            period and no recovery. If you have a subscription from our website it is cancelled at
+            the same moment, and the rest of the period you have paid for is not refunded — so
+            export anything you want to keep first. <strong>A subscription bought in the iPhone
+            app keeps renewing</strong>: only you can cancel it, in the settings of your Apple
+            account.
           </li>
           <li>
             <strong>Deletion is not absolute.</strong> Your invoice records are kept, with your
