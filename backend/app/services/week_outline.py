@@ -155,6 +155,8 @@ def settle_outline(
         listed = set(map(_key, meal.uses))
         uses[slot] = {food for food in foods if food in listed or _is_in(food, title)}
 
+    # Asked of the model's answer, so before the trim below: a slot that one
+    # opens is a dish the day's call chooses, not a sign of a bad outline.
     if len(titles) * 2 < len(slots):
         logger.warning("Week outline: %d usable titles for %d slots, not used", len(titles), len(slots))
         return None
