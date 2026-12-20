@@ -8,6 +8,7 @@ import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
 import { AuthProvider } from "../contexts/AuthContext";
 import { setMobileViewport } from "../test/test-utils";
+import { usePreferencesStore } from "../store/usePreferencesStore";
 
 import ui from "../theme/ui.module.css";
 import styles from "./PlanCatalog.module.css";
@@ -774,6 +775,44 @@ describe("PlanCatalog — repeat this week", () => {
     expect(cardButton).toHaveAttribute("aria-busy", "true");
     finish({ ok: true, status: 200, json: () => Promise.resolve({ plan_id: 99, start_date: "2026-08-01", days: [], shopping_list: [] }) });
     await waitFor(() => expect(cardButton).toHaveAttribute("aria-busy", "false"));
+  });
+
+  describe("with diets and allergies set in the planner", () => {
+    const setUp = (healthConsent: boolean) => {
+      usePreferencesStore.setState({ dietTypes: ["baby_food"], allergens: ["tree_nuts"] });
+      vi.spyOn(AuthCtx, "useAuth").mockReturnValue({
+        userId: 1,
+        healthConsent,
+        isDemo: false,
+        householdsEnabled: false,
+      } as unknown as AuthState);
+      mockedAuthFetch.mockImplementation((url: string) =>
+        Promise.resolve(
+          url.endsWith("/repeat")
+            ? { ok: false, status: 409, json: () => Promise.resolve({ detail: "Nut roast may not fit." }) }
+            : { ok: true, json: () => Promise.resolve([SAMPLE_PLAN]) },
+        ),
+      );
+      render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    };
+
+    afterEach(() => usePreferencesStore.getState().reset());
+
+    it("sends them, and says why the server refused the copy", async () => {
+      setUp(true);
+      await userEvent.click(await screen.findByRole("button", { name: /repeat/i }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Nut roast may not fit.");
+      expect(mockedAuthFetch).toHaveBeenCalledWith("/plan/1/repeat", {
+        method: "POST",
+        body: JSON.stringify({ start_date: null, diet_types: ["baby_food"], allergens: ["tree_nuts"] }),
+      });
+    });
+
+    it("holds Repeat and asks for your consent first, as Generate does", async () => {
+      setUp(false);
+      expect(await screen.findByRole("checkbox", { name: /i consent/i })).not.toBeChecked();
+      expect(screen.getByRole("button", { name: /repeat/i })).toBeDisabled();
+    });
   });
 
   describe("in a shared household", () => {

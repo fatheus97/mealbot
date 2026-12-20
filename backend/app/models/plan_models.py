@@ -1258,11 +1258,22 @@ class PlanRepeatRequest(BaseModel):
     # As MealPlanRequest.eaters: in a shared household the copy is for the
     # members eating now, missing means every member. Never stored.
     eaters: list[int] | None = Field(default=None, min_length=1, max_length=6)
+    # As in MealPlanRequest: what the planner's form says now, for someone
+    # alone (a shared household goes by its saved profiles and ignores these).
+    # Missing means nothing new to check (plan_repeat.repeat_plan).
+    diet_types: list[DietType] = Field(default_factory=list, max_length=_MAX_DIET_TYPES)
+    allergens: list[Allergen] = Field(default_factory=list, max_length=_MAX_ALLERGENS)
 
     @field_validator("start_date")
     @classmethod
     def _bound_start_date(cls, v: date | None) -> date | None:
         return validate_plan_start_date(v)
+
+    @model_validator(mode="after")
+    def _dedup(self) -> PlanRepeatRequest:
+        self.diet_types = _dedup_preserve_order(self.diet_types)
+        self.allergens = _dedup_preserve_order(self.allergens)
+        return self
 
 
 class PlanScheduleUpdate(BaseModel):
