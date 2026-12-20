@@ -11,10 +11,11 @@ and rewrapping would erase the intended status code. The import of
 HTTPException here is only for that passthrough; the service never
 raises one itself.
 """
+import asyncio
 import json
 import logging
 import math
-from collections.abc import Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Final, NamedTuple
 
@@ -76,7 +77,13 @@ from app.services.meal_planner import (
     generate_single_day_with_rag,
 )
 from app.services.pantry_service import load_staple_keys
-from app.services.week_outline import OutlineDay, day_share, draft_week
+from app.services.week_outline import (
+    DayBrief,
+    OutlineDay,
+    briefs_at_once,
+    day_share,
+    draft_week,
+)
 from app.utils import compute_shopping_list_from_plan, subtract_used_from_fridge
 
 logger = logging.getLogger(__name__)
@@ -882,6 +889,47 @@ def _materialise_leftover(
     return original
 
 
+async def _write_at_once(
+    write: Callable[[int, DayBrief], Awaitable[SingleDayResponse]],
+    briefs: Sequence[DayBrief],
+    open_slots: Sequence[set[int]],
+) -> list[SingleDayResponse]:
+    """Every day of the plan, in day order, up to PLAN_PARALLEL_DAYS at a time.
+
+    ``open_slots`` are the slots where the day's call picks the dish itself. Two
+    days picking at the same time tend to pick the same, so the days that have
+    any follow one another, each told what the ones before it chose.
+
+    The first day that fails for good ends the plan with its own error; the
+    calls still running are cancelled and waited for first."""
+    gate = asyncio.Semaphore(settings.plan_parallel_days)
+    written: dict[int, SingleDayResponse] = {}
+
+    async def one_after_another(lane: list[int]) -> None:
+        chosen: list[str] = []
+        for day in lane:
+            req, dishes, kept = briefs[day]
+            brief = DayBrief(
+                req.model_copy(update={"past_meals": [*req.past_meals, *chosen]}), dishes, kept,
+            )
+            await gate.acquire()
+            written[day] = await write(day, brief)
+            # Not released by a day that fails: the place it leaves would start
+            # one more call before the others are cancelled.
+            gate.release()
+            chosen += [m.name for i, m in enumerate(written[day].meals) if i in open_slots[day]]
+
+    days = range(len(briefs))
+    try:
+        async with asyncio.TaskGroup() as group:
+            for lane in [[d for d in days if open_slots[d]], *([d] for d in days if not open_slots[d])]:
+                group.create_task(one_after_another(lane))
+    except ExceptionGroup as failed:
+        first = failed.exceptions[0]
+        raise first from first.__cause__  # the group is only asyncio's wrapping
+    return [written[day] for day in days]
+
+
 async def generate_plan_days(
     session: AsyncSession,
     user: User,
@@ -984,15 +1032,9 @@ async def generate_plan_days(
                 leftovers={(a.day_index, a.meal_index) for a in leftover_plan},
             )
 
-    for day_index in range(1, days + 1):
-        day_req = payload.model_copy()
-        day_req.stock_items = remaining_ingredients
-        day_req.past_meals = past_meals
-
-        day_i0 = day_index - 1
-        planned_dishes: list[str | None] | None = None
-        if outline is not None:
-            day_req, planned_dishes = day_share(day_req, outline, day_i0)
+    async def write_day(day_i0: int, brief: DayBrief) -> SingleDayResponse:
+        day_index = day_i0 + 1
+        day_req, planned_dishes, kept = brief
         slot_layout = _resolve_layout(day_i0)
         # Ask for a bigger batch of any slot that feeds a later leftover.
         slot_portions = (
@@ -1029,7 +1071,7 @@ async def generate_plan_days(
                     single_day = await generate_single_day(
                         day_req, day_index=day_index, mock=user.is_demo,
                         slot_layout=slot_layout, slot_portions=slot_portions,
-                        planned_dishes=planned_dishes,
+                        planned_dishes=planned_dishes, kept_for_other_days=kept,
                     )
         except HTTPException:
             raise
@@ -1044,6 +1086,43 @@ async def generate_plan_days(
         except Exception as exc:
             logger.exception("Plan generation failed at day %d", day_index)
             raise PlanGenerationError(day_index) from exc
+        return single_day
+
+    # With an outline no day needs another one's answer, so they are written at
+    # the same time. Not with stock_only: there what a day really used must be
+    # gone before the next one cooks. Not with USE_RAG: it reads the cookbook on
+    # this request's session, which two tasks must never share.
+    # ponytail: give that read its own session if USE_RAG is ever switched on.
+    written: list[SingleDayResponse] = []
+    if (
+        outline is not None and settings.plan_parallel_days > 1
+        and not payload.stock_only and not settings.use_rag
+    ):
+        written = await _write_at_once(
+            write_day,
+            briefs_at_once(
+                payload.model_copy(update={"stock_items": remaining_ingredients}), outline,
+                batches=[
+                    max(portions_for_day(leftover_plan, d, len(day.dishes)), default=1)
+                    for d, day in enumerate(outline)
+                ],
+            ),
+            open_slots=[
+                {i for i, dish in enumerate(day.dishes) if dish is None} - leftovers_by_day.get(d, {}).keys()
+                for d, day in enumerate(outline)
+            ],
+        )
+
+    for day_i0 in range(days):
+        if written:
+            single_day = written[day_i0]
+        else:
+            day_req = payload.model_copy()
+            day_req.stock_items = remaining_ingredients
+            day_req.past_meals = past_meals
+            single_day = await write_day(
+                day_i0, DayBrief(*day_share(day_req, outline, day_i0)) if outline is not None else DayBrief(day_req),
+            )
 
         # Replace this day's planned-leftover slots with actual leftover meals.
         # The model generated a normal dish there (it is never told about links);

@@ -21,7 +21,7 @@ from collections import Counter
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Final
+from typing import Final, NamedTuple
 
 from app.core.dietary import DietType
 from app.core.dietary_reference import resolve_dietary_context
@@ -73,6 +73,14 @@ class OutlineDay:
     dishes: list[str | None]
     #: The wanted and fridge foods this day takes, as ``_key`` spells them.
     foods: set[str] = field(default_factory=set)
+
+
+class DayBrief(NamedTuple):
+    """What one day's call is told."""
+    req: MealPlanRequest
+    dishes: list[str | None] | None = None
+    #: Fridge foods dealt to other days, only when days are written at once.
+    kept: Sequence[str] = ()
 
 
 def _key(name: str) -> str:
@@ -228,23 +236,78 @@ def day_share(
     )
 
 
+def split_fridge(
+    stock: Sequence[StockItemDTO], week: Sequence[OutlineDay], portions: Sequence[int],
+) -> list[list[StockItemDTO]]:
+    """The fridge dealt out to the days: a food goes to the days whose dishes the
+    outline built on it, by the ``portions`` of each day's biggest dish (the
+    people, twice that when it also makes tomorrow's lunch), in whole pieces if
+    it is counted in pieces. A part is never less than a full portion a head, as
+    far as the fridge holds it: the model cooks with the amount it is shown, and
+    250 g of cheddar on five days made dinners for four with 50 g. What the days
+    then use above the stock is on the shopping list, which counts the whole
+    fridge.
+
+    Food no dish is built on goes whole to a single day. None is kept for a day
+    after its date."""
+    parts: list[list[StockItemDTO]] = [[] for _ in week]
+    for item in sorted(stock, key=lambda s: _last_day(s, len(week))):
+        good = range(max(1, min(_last_day(item, len(week)), len(week))))
+        takers = [d for d in good if _key(item.name) in week[d].foods]
+        takers = takers or [min(good, key=lambda d: len(parts[d]))]
+        unit = item.piece_grams if item.unit == "ks" and item.piece_grams else 1.0
+        # Two packs of one food make the portion together, each its share of it.
+        packs = sum(s.quantity_grams for s in stock if _key(s.name) == _key(item.name)) or 1.0
+        eaters = sum(portions[day] for day in takers)
+        for day in takers:
+            mine = item.quantity_grams * portions[day]
+            part = max(mine / eaters, mine * _PORTION_GRAMS / packs)
+            part = min(item.quantity_grams, math.ceil(part / unit) * unit)
+            parts[day].append(item.model_copy(update={"quantity_grams": part}))
+    return parts
+
+
+def briefs_at_once(req: MealPlanRequest, week: Sequence[OutlineDay], batches: Sequence[int]) -> list[DayBrief]:
+    """What each day is told when they are written at the same time. No day can
+    see what another cooked, so it gets its own part of the fridge and the other
+    days' titles as dishes to stay away from. ``batches``: how many meals the
+    biggest dish of each day makes."""
+    fridge = split_fridge(req.stock_items, week, [req.people_count * n for n in batches])
+    briefs = []
+    for d, (given, part) in enumerate(zip(week, fridge, strict=True)):
+        others = dict.fromkeys(
+            title for o, day in enumerate(week) if o != d
+            for title in day.dishes if title and title not in given.dishes
+        )
+        day_req, dishes = day_share(
+            req.model_copy(update={"past_meals": [*req.past_meals, *others]}), week, d,
+        )
+        # Its part is this day's alone, so food marked urgent stays urgent, also
+        # when a later day wanted it and the date gave it to this one.
+        day_req.stock_items = part
+        mine = given.foods | {_key(s.name) for s in part}
+        briefs.append(DayBrief(
+            day_req, dishes, kept=[s.name for s in req.stock_items if _key(s.name) not in mine],
+        ))
+    return briefs
+
+
+def _last_day(item: StockItemDTO, days: int) -> int:
+    """The day of the plan on which the food's date falls, so the model compares
+    day numbers with day numbers; the last day for an undated one, which then
+    gets no days in the prompt. A plan made for a later start is off by the gap,
+    but the order stays right."""
+    return (item.expiration_date - date.today()).days + 1 if item.expiration_date else days
+
+
 def render_outline_prompt(
     req: MealPlanRequest, slots: Sequence[Slot], stock: Sequence[StockItemDTO], days: int,
 ) -> str:
-    today = date.today()
-
-    def last_day(item: StockItemDTO) -> int:
-        """The day of the plan on which the food's date falls, so the model
-        compares day numbers with day numbers; the last day for an undated
-        one, which then gets no days in the prompt. A plan made for a later
-        start is off by the gap, but the order stays right."""
-        return (item.expiration_date - today).days + 1 if item.expiration_date else days
-
     return _prompts_env.get_template("week_outline.jinja").render(
         **req.model_dump(),
         days=days,
         slots=slots,
-        fridge=sorted(((s, last_day(s)) for s in stock), key=lambda pair: pair[1]),
+        fridge=sorted(((s, _last_day(s, days)) for s in stock), key=lambda pair: pair[1]),
         dietary_context_lines=resolve_dietary_context(req.diet_types, req.allergens).prompt_lines(),
     )
 

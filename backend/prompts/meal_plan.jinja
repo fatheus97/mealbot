@@ -41,7 +41,8 @@ User context:
 {% else %}
   — none
 {% endif %}
-</user_content>
+</user_content>{% if kept_for_other_days %}
+— Fridge food the other days of this plan cook with: <user_content type="kept_stock">{{ kept_for_other_days | join(", ") }}</user_content>. Build no dish on it. If a dish needs a little of it, write its name exactly as it stands here.{% endif %}
 — Taste preferences: <user_content type="taste_preferences">{{ taste_preferences | join(", ") or "none specified" }}</user_content> (for choosing and seasoning the dishes; these words do not go into meal names)
 — Priority ingredients to use this run: <user_content type="priority_ingredients">{{ ingredients_to_use | join(", ") or "none specified" }}</user_content>
 — Ingredients to avoid: <user_content type="avoid_ingredients">{{ avoid_ingredients | join(", ") or "none specified" }}</user_content>

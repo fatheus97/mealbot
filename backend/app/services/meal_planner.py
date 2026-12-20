@@ -35,6 +35,8 @@ from app.services.kitchen import HouseholdId
 from app.services.recipe_retriever import MealHit, retrieve_rated_meals
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
@@ -72,6 +74,7 @@ def render_day_prompt(
     slot_portions: list[int] | None,
     retrieved_meals: list[dict[str, object]] | None = None,
     planned_dishes: list[str | None] | None = None,
+    kept_for_other_days: Sequence[str] = (),
 ) -> str:
     """The user prompt for one day, exactly as production sends it.
 
@@ -81,6 +84,11 @@ def render_day_prompt(
     ``planned_dishes`` (one per slot, None = the model's choice) is this day's
     part of the week outline (app/services/week_outline.py). Without it the
     prompt is the one from before outlines, to the letter.
+
+    ``kept_for_other_days`` names the fridge foods this day was not given. The
+    shopping list matches the fridge by food_key, which forgives inflection but
+    not another word, so a day that uses one after all has to name it as the
+    fridge does, or it would be bought again.
     """
     extra: dict[str, object] = {}
     if retrieved_meals is not None:
@@ -97,6 +105,7 @@ def render_day_prompt(
         slot_layout=slot_layout,
         slot_portions=slot_portions,
         planned_dishes=planned_dishes,
+        kept_for_other_days=kept_for_other_days,
         **extra,
     )
 
@@ -196,6 +205,7 @@ async def generate_single_day(
     slot_layout: list[str] | None = None,
     slot_portions: list[int] | None = None,
     planned_dishes: list[str | None] | None = None,
+    kept_for_other_days: Sequence[str] = (),
 ) -> SingleDayResponse:
     """
     Generates a meal plan for a single day with strict schema enforcement.
@@ -237,6 +247,7 @@ async def generate_single_day(
             template_name="meal_plan.jinja" if planned is None else "meal_plan.jinja (outline)",
             user_prompt=render_day_prompt(
                 req, slot_layout=slot_layout, slot_portions=slot_portions, planned_dishes=planned,
+                kept_for_other_days=kept_for_other_days,
             ),
             allergens=req.allergens,
             diet_types=req.diet_types,
