@@ -466,9 +466,15 @@ AI budget. Empty the setting and restart the backend, and its access is over.
 - Deleting the account does not cancel an Apple subscription. Only the customer can, at Apple.
 - Refunds of App Store purchases are decided by Apple.
 
-The terms need the same three points (who sells, who cancels, who refunds), in English and Czech,
-with the notice for a material change. They also have to say that their price table is the website's
-and that the price in the app is Apple's: the paywall in the app links to them.
+The terms need the same three points (who sells, who cancels, who refunds), in English and Czech.
+They also have to say that their price table is the website's and that the price in the app is
+Apple's: the paywall in the app links to them.
+
+Both pages are written on the branch `docs/legal-iphone-app`, as a draft pull request. Merge it
+together with the app's release, with that day's date on all four pages and in `TERMS_VERSION`. No
+in-app notice: nothing changes for somebody who does not buy in the app, and who does reads the
+terms on the purchase screen and gets the iPhone's own question before anything goes to Health. A
+notice would also push out the one about households, which not everybody has confirmed yet.
 
 ### Questions for the accountant
 
