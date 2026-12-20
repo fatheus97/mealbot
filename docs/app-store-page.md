@@ -1,0 +1,185 @@
+# The App Store page: what to type in
+
+Everything App Store Connect asks for, ready to copy. It needs the account first (ledger T71). The
+rules are from Apple's pages, read on 2026-12-20. Never write "beta", a price, another phone
+platform or somebody else's brand into these fields (guidelines 2.2, 2.3.7, 2.3.10). Everything said
+here is true of the app on that day. Read it again before you submit.
+
+## App information
+
+| field | English | Czech | limit |
+|---|---|---|---|
+| Name | Mealbot: Meal Planner | Mealbot: plánovač jídel | 30 characters |
+| Subtitle | Dinner from your own fridge | Jídelníček z vaší lednice | 30 characters |
+| Privacy policy | `https://trymealbot.com/privacy.html` | `https://trymealbot.com/cs/privacy.html` | required |
+
+- Primary language: English. Add Czech as a second one.
+- Category: Food & Drink. Second category: Health & Fitness.
+- Bundle id: `com.trymealbot.app`. iPhone only, so no iPad pictures.
+- On 2026-12-20 the App Store search found no app called Mealbot in the Czech, German, British and
+  American store. A name can also be reserved without showing there. App Store Connect tells.
+- Content rights: yes, it shows content of others (the food tables behind the nutrition figures) and
+  has the right to.
+- Licence agreement: Apple's standard one. The link to our terms stands in the description.
+
+## Text of the version
+
+**Promotional text** (170 characters, can change without a review)
+
+> Take a photo of your fridge and get a plan for the week that starts with what will not keep. The shopping list holds only what is missing.
+
+> Vyfoťte lednici a dostanete jídelníček na celý týden, který začne tím, co je potřeba sníst nejdřív. Na nákupním seznamu je jen to, co doma chybí.
+
+**Keywords** (100 bytes, a Czech letter with an accent counts as two; no words from the name)
+
+> fridge,recipe,grocery list,shopping,diet,allergy,gluten free,vegan,leftovers,cooking,family
+
+> recepty,vaření,nákupní seznam,dieta,alergie,bezlepková,vegan,zbytky,večeře,oběd,rodina
+
+**Support URL** (has to lead to a way to contact us): `https://trymealbot.com/`, Czech
+`https://trymealbot.com/cs/`. The page ends with the e-mail address. Marketing URL: leave empty.
+
+**Copyright:** `2026 František Bláha`
+
+**Description** (4000 characters)
+
+> Mealbot plans your meals from what you already have at home.
+>
+> Take a photo of your fridge or of a receipt, or type in what you have. Mealbot puts together a plan for one day or for the whole week, and the food that will not keep gets cooked first.
+>
+> WHAT IT DOES
+> • Plans the meals of the day for as many people as are eating
+> • Writes every recipe step by step, with the amounts for your portions
+> • Keeps one shopping list with only what is missing at home
+> • Cooks more at once and plans the leftovers as a later meal
+> • Guides you through cooking on the whole screen, with timers that ring on a locked phone
+> • Adds a meal you have cooked to Apple Health, if you allow it: energy, protein, fat and carbohydrate of one serving
+> • Shares one kitchen with the people you live with: the fridge, the plans and the shopping list
+>
+> DIETS AND ALLERGIES
+> Put diets together, for example vegan and gluten-free, and enter any of the 14 allergens that food labels in the EU have to name. Mealbot checks every recipe against the allergens you entered and the usual foods made from them. Sulphites are the exception, because they cannot be worked out from a recipe. This is an aid and not a guarantee. Always read the labels yourself, and talk to a professional about a diagnosed allergy or illness. Mealbot gives no medical advice.
+>
+> RECIPES WRITTEN BY AI
+> AI writes the plans and the recipes and reads the photos. Before you start, the app says which companies process your data and asks for your consent.
+>
+> SUBSCRIPTION
+> New plans, recipes and scans need a subscription, monthly or yearly. You pay through your Apple account. The subscription renews by itself unless you cancel it at least 24 hours before the end of the paid period, in the settings of your Apple account. The same account works on trymealbot.com as well.
+>
+> Terms of service: https://trymealbot.com/terms.html
+> Privacy policy: https://trymealbot.com/privacy.html
+
+> Mealbot naplánuje jídla z toho, co už máte doma.
+>
+> Vyfoťte lednici nebo účtenku, případně zadejte potraviny ručně. Mealbot sestaví jídelníček na jeden den i na celý týden a nejdřív se vaří z toho, co dlouho nevydrží.
+>
+> CO UMÍ
+> • Naplánuje jídla na každý den pro tolik lidí, kolik vás bude jíst
+> • Napíše každý recept krok za krokem, s množstvím na vaše porce
+> • Vede jeden nákupní seznam a na něm jen to, co doma chybí
+> • Uvaří víc najednou a ze zbytků naplánuje další jídlo
+> • Provede vás vařením na celé obrazovce a časovače zvoní i na zamčeném telefonu
+> • Uvařené jídlo přidá do aplikace Zdraví, když mu to povolíte: energii, bílkoviny, tuky a sacharidy jedné porce
+> • Lidé, se kterými bydlíte, s vámi mohou sdílet lednici, jídelníčky i nákupní seznam
+>
+> DIETY A ALERGIE
+> Diety se dají kombinovat, třeba veganská s bezlepkovou, a zadat můžete kterýkoli ze 14 alergenů, které v EU musí být na etiketách potravin. Mealbot porovná každý recept s alergeny, které zadáte, i s potravinami, které se z nich běžně vyrábějí. Výjimkou jsou siřičitany, ty se z receptu spočítat nedají. Je to pomůcka, ne záruka. Etikety si vždy přečtěte sami a s diagnostikovanou alergií nebo nemocí se poraďte s odborníkem. Mealbot nedává lékařské rady.
+>
+> RECEPTY PÍŠE UMĚLÁ INTELIGENCE
+> Umělá inteligence píše jídelníčky i recepty a čte fotky. Než začnete, aplikace vám řekne, které firmy vaše údaje zpracují, a požádá vás o souhlas.
+>
+> PŘEDPLATNÉ
+> Na nové jídelníčky, recepty a skenování je potřeba předplatné, měsíční nebo roční. Platíte přes svůj účet Apple. Předplatné se samo obnovuje, pokud ho nezrušíte v nastavení účtu Apple aspoň 24 hodin před koncem zaplaceného období. Stejný účet funguje i na trymealbot.com.
+>
+> Podmínky služby: https://trymealbot.com/cs/terms.html
+> Zásady ochrany osobních údajů: https://trymealbot.com/cs/privacy.html
+
+**What's new:** not asked for the first version.
+
+## The subscription
+
+One group with two products on the same level, as in docs/mobile-apps.md, "Set up in App Store
+Connect". No free trial, Family Sharing off.
+
+| field | English | Czech | limit |
+|---|---|---|---|
+| Group name | Mealbot subscription | Předplatné Mealbotu | |
+| Monthly, name | Mealbot monthly | Mealbot měsíčně | 30 characters |
+| Yearly, name | Mealbot yearly | Mealbot ročně | 30 characters |
+| Description of both | Meal plans, recipes and photo scans | Jídelníčky, recepty a skenování z fotky | 45 characters |
+
+Price: ledger Q91. Each product also needs a picture for the review, a screenshot of the purchase
+screen. Both products go to review together with the first version of the app.
+
+## Pictures
+
+Six in each language, 1320 x 2868, made by `scripts/capture_store.py` in the mealbot-marketing repo.
+A made-up account only (2.3.9).
+
+## App privacy
+
+Answer "yes, we collect data", and "no" to tracking for every type: nothing goes to an advertiser or
+a data broker. All of it is linked to the person. It follows frontend/privacy.html, so a change there
+can change an answer here.
+
+| Apple's type | what it is in Mealbot | purpose |
+|---|---|---|
+| Email Address | the account | App Functionality |
+| Health | diets and allergies a person enters. What the app writes into Apple Health stays on the phone and does not count | App Functionality |
+| Sensitive Info | halal and kosher can show a religion | App Functionality |
+| Photos or Videos | receipts and food photos for the scan, which Google and OpenAI keep for up to 55 days, and a picture added to feedback | App Functionality |
+| Customer Support | feedback | App Functionality |
+| Other User Content | fridge, plans, recipes, shopping list, tastes and notes | App Functionality |
+| User ID | the number of the account | App Functionality |
+| Purchase History | the state of the subscription | App Functionality |
+| Product Interaction | the changes people make to what the AI wrote, cooked meals, and daily totals of opened sign-ups | Analytics, App Functionality |
+| Other Diagnostic Data | the last errors of the page, sent only with feedback | App Functionality |
+
+Not collected: name, address and phone, payment data (Apple takes the payment), location, contacts,
+browsing and search history, device id, advertising data. The server's access log holds the IP
+address. Apple has no type for that, and it is not used to find out where somebody is.
+
+## Age rating
+
+Everything is "none" or "no", except:
+
+- Health or Wellness Topics: yes (diets, energy and nutrients of a meal).
+- Alcohol, Tobacco or Drug Use References: infrequent. A recipe can have wine in it.
+
+Not: Medical or Treatment Information, because the app gives none. Unrestricted Web Access, because
+pages outside the app open in Safari. User-Generated Content, because a shared kitchen is private
+and nothing is spread further.
+
+## Notes for the reviewer
+
+English only, 4000 bytes at most. The name and password of the test account go into their own fields.
+Type those yourself.
+
+> Mealbot plans meals from the food a person has at home, with a shopping list and step by step cooking.
+>
+> TEST ACCOUNT: in the sign-in fields. It has a plan and a fridge, but no subscription, so you can buy one in the sandbox. Planning is blocked until then. The account works with sandbox purchases only.
+>
+> WHERE TO FIND IT
+> 1. Subscription: Plan a meal, or Settings, Subscription. Monthly and yearly, with Restore purchases, the terms and the privacy policy on the same screen.
+> 2. Apple Health: open the confirmed plan and mark a meal as cooked. The app asks for permission and writes energy, protein, fat and carbohydrate of one serving. Mark it as not cooked and the entry goes away. The app reads nothing from Health. A meal whose figures are incomplete is not written.
+> 3. Notifications: open a recipe, Start cooking, Start a timer. Lock the phone. It rings when the time is up, and a tap opens the recipe.
+> 4. Camera: Fridge, Scan. Photograph a receipt or some food and check the list before it is saved.
+> 5. Account deletion: Settings, Delete my account. If you delete the test account, please write to us and we will send another.
+> 6. The app works in English and Czech, by the language of the phone or in Settings, App language.
+>
+> AI: recipes are written by AI from Google, and by OpenAI when Google does not answer. The app says so and asks for permission before the first use. Diets and allergies are health data and have a consent of their own, which can be withdrawn in Settings. No name or e-mail address is sent to either company.
+>
+> ALLERGENS: every recipe is checked against the allergens the person entered. The app says that this is an aid and not a guarantee, and it gives no medical advice. The list is the one of Regulation (EU) No 1169/2011.
+>
+> SIGN-IN is needed because the fridge and the plans belong to an account, which can be shared with the people in the same household.
+>
+> Contact: info@trymealbot.com
+
+## Before you press Submit
+
+- [ ] The points in docs/mobile-apps.md, "Before submission: the account for App Review", are done.
+- [ ] The app asks before it uses AI, and the privacy policy and the terms name Apple.
+- [ ] The test account has a confirmed plan with a meal that has complete figures. Without a
+      subscription it cannot make one: give it free access, make the plan, take the access away.
+- [ ] The test list for a real iPhone (ledger T72) is done.
+- [ ] Countries: Czechia and the rest of the EU for the first version. The app speaks English and
+      Czech, the privacy policy is written for the GDPR, and more countries can be added any time.
