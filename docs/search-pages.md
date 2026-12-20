@@ -51,6 +51,9 @@ babies. We do not give medical advice.
 - Get the energy figures again from the corrected amounts (`day_nutrition` in
   `backend/app/services/nutrition.py`), name what the table does not know, and
   credit the table.
+- Weigh the spoons: a level spoon is 13.6 g of oil, 21 g of honey, 15 g of mustard
+  or 10 g of rice flour, a teaspoon of sugar 4 g. The table only has prepared
+  stock, so count a cube as half a litre of it.
 
 **A diet page is checked ingredient by ingredient.**
 
