@@ -14,6 +14,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
+import { inApp } from "../appstore/mealbotStore";
 import { useBilling } from "../hooks/useBilling";
 import { AuthProvider } from "../contexts/AuthContext";
 import { navigate, openSettings } from "../navigation/view";
@@ -112,6 +113,7 @@ async function walk(profile: Partial<typeof PROFILE> | null): Promise<string[]> 
   vi.stubGlobal("fetch", fetch);
   if (profile) localStorage.setItem("mealbot_user_id", "1");
   else localStorage.removeItem("mealbot_user_id");
+  localStorage.removeItem("mealbot_ai_yes");
   const look = () => {
     const text = document.body.textContent ?? "";
     const hit = FORBIDDEN.exec(text);
@@ -134,6 +136,14 @@ async function walk(profile: Partial<typeof PROFILE> | null): Promise<string[]> 
   await waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url).endsWith(asked))).toBe(true));
   await act(async () => {});
   look();
+  // The app first asks about AI (AskBeforeAi), in place of every other screen.
+  const agree = screen.queryByRole("button", { name: getI18n().t("aiAsk.agree") });
+  expect(agree !== null).toBe(inApp() && profile !== null);
+  if (agree) {
+    fireEvent.click(agree);
+    await act(async () => {});
+    look();
+  }
 
   // First the dialog a 402 opens, then the page with Settings, Subscription on it.
   // Each button once, in the dialog and on the page; a dialog a button opens is next.

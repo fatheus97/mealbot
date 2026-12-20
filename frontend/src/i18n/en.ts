@@ -236,6 +236,27 @@ export const en = {
   "healthConsent.failed": "Couldn't save your consent. Please try again.",
   "healthConsent.stale": "The consent text changed in the meantime. Please reload the page.",
 
+  // ─── The app asks before any AI (AskBeforeAi, App Review Guideline 5.1.2(i)) ──
+  // Only in the iPhone app. Each line repeats privacy.html, "Your dietary data
+  // goes to Google, and sometimes to OpenAI". Changing who gets what means
+  // bumping AI_ASK_VERSION (src/legal.ts), so everybody is asked again.
+  "aiAsk.title": "Mealbot uses AI from Google and OpenAI",
+  "aiAsk.does":
+    "The AI writes your meal plans and recipes, reads the receipts and food photos you scan, and sorts your feedback.",
+  "aiAsk.sent": "So we send this to Google, and sometimes to OpenAI:",
+  "aiAsk.sentPlan":
+    "what you enter for a plan or a recipe, such as your tastes, how many people you cook for and what is in your fridge",
+  "aiAsk.sentScan": "the receipts and photos themselves, and with a receipt also the items on your shopping list",
+  "aiAsk.sentFeedback": "the text of your feedback",
+  "aiAsk.identity": "We never add your name or email address.",
+  "aiAsk.health": "Diets, allergies and ingredients to avoid are sent only if you give a separate consent.",
+  "aiAsk.healthWhen": "We ask for it the first time you add any.",
+  "aiAsk.more": "More in the {privacy}.",
+  "aiAsk.more.privacyLink": "Privacy Policy",
+  "aiAsk.needed": "Mealbot needs this to work, so if you do not agree, you can only log out.",
+  "aiAsk.withdraw": "You can take your agreement back later by logging out.",
+  "aiAsk.agree": "Agree and continue",
+
   "auth.closedAlpha": "This is a closed alpha. For access, contact {supportEmail}.",
 
   // ─── Email verification banner ────────────────────────────────────────────

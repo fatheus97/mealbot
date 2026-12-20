@@ -1,0 +1,55 @@
+/* The iPhone app's question before any AI: one column on the ground, read from
+   top to bottom, the two answers last. Sizes in rem, so larger text in the
+   browser or the phone grows the page instead of overflowing it. Colours only
+   through the brand tokens: src/test/cssModules.test.ts fails anything else. */
+
+/* 15px on 21, so that on a phone both answers are on screen with the text.
+   The app's web view starts below the status bar and runs to the bottom edge
+   (mobile/ios/App/App/App.swift), where 2.5rem clears the home indicator. The
+   insets count once a page reaches under them (viewport-fit=cover). */
+.screen {
+  box-sizing: border-box;
+  max-width: 35rem;
+  margin: 0 auto;
+  padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem max(2.5rem, env(safe-area-inset-bottom));
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.screen p,
+.screen ul {
+  margin: 0.75rem 0 0;
+}
+
+.screen ul {
+  padding-left: 1.25rem;
+}
+
+.screen li + li {
+  margin-top: 0.25rem;
+}
+
+.title {
+  margin: 1.5rem 0 0;
+  font-size: 1.625rem;
+  line-height: 1.25;
+  font-weight: 600;
+}
+
+.link {
+  color: var(--primary-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  margin-top: 1.25rem;
+}
+
+/* For a label that takes two lines in large text. */
+.actions button {
+  padding-block: 0.5rem;
+}
