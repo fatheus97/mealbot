@@ -79,12 +79,12 @@ describe("landing body copy (built dist/index.html)", () => {
       }
     });
 
-    it("has the CTA baseline: Get started + Log in to /app, in a reserved container", () => {
+    it("has the CTA baseline: the trial + Log in to /app, in a reserved container", () => {
       expect(body).toContain('id="cta-box"');
       // Registration is open, so the static page says so: a real link to /app
       // (works with JS disabled) that cta.ts turns into the #access anchor
       // only when /api/config says registration is closed.
-      expect(body).toMatch(/<a id="cta-primary" class="btn btn-primary" href="\/app">Get started<\/a>/);
+      expect(body).toMatch(/<a id="cta-primary" class="btn btn-primary" href="\/app">Try 10 days free<\/a>/);
       expect(body).toMatch(/<h2 id="access-heading">Questions before you start\?<\/h2>/);
       expect(body).toContain('id="access-form"');
       expect(body).toContain('id="cta-login"');
