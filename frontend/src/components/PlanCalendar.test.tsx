@@ -537,6 +537,38 @@ describe("PlanCalendar", () => {
     }
   });
 
+  it("says a scheduled plan whose days are over has ended, not that it runs or is planned", async () => {
+    loginUser();
+    const tag = () => screen.getByText(/./, { selector: `.${styles.plan} .${styles.status}` });
+    const show = async (status: PlanStatus, now: Date) => {
+      vi.setSystemTime(now);
+      routeDefault(withStatus(status));
+      const view = render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+      await screen.findByRole("button", { name: /Chicken Curry/ });
+      return view;
+    };
+    const lastDay = new Date(2026, 11, 21, 12);
+    const dayAfter = new Date(2026, 11, 22, 12);
+
+    const running = await show("active", lastDay);
+    expect(tag()).toHaveTextContent(/^active$/);
+    running.unmount();
+
+    for (const status of ["active", "planned"] as const) {
+      const ended = await show(status, dayAfter);
+      expect(tag()).toHaveTextContent(/^ended$/);
+      expect(tag()).toHaveClass(styles.notCooked);
+      expect(tag()).not.toHaveClass(styles[status]);
+      ended.unmount();
+    }
+    // Every meal cooked stays true after the last day, and a draft is a draft.
+    for (const status of ["cooked", "draft", "finished"] as const) {
+      const kept = await show(status, dayAfter);
+      expect(tag()).toHaveTextContent(new RegExp(`^${status}$`));
+      kept.unmount();
+    }
+  });
+
   it("draws your draft's chips dashed, and names them a draft, which the dashes cannot", async () => {
     loginUser();
     routeDefault(withStatus("draft"));

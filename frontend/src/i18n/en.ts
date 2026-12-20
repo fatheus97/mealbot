@@ -1354,6 +1354,8 @@ export const en = {
   "plans.retry": "Try again",
   "plans.inProgress": "In progress",
   "plans.upcoming": "Planned",
+  // Its last day has passed and nobody finished it. Also the calendar's tag.
+  "plans.ended": "Ended",
   "plans.drafts": "Drafts",
   "plans.finished": "Finished",
   // A draft card's meta line, before its length: "Draft · 7 days".
@@ -1412,6 +1414,7 @@ export const en = {
   "nav.mealPlans": "Meal plans",
   "nav.allPlans": "All plans",
   "nav.planInProgress": "In progress · {cooked} of {total} cooked",
+  "nav.planEnded": "Ended · {cooked} of {total} cooked",
   "nav.planFinished": "Finished",
   "nav.calendar": "Calendar",
   "nav.cookbook": "Cookbook",

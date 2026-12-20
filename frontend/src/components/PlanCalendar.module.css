@@ -319,8 +319,9 @@
 
 /* Status looks, shared by the chips, the legend swatches, the row words and
    the status tag: a meal's state (draft, planned, cooked, notCooked) and a
-   plan's (all but notCooked, plus active and finished). Keep them after every
-   base rule they colour (.swatch, .chip, .rowWord, .status). */
+   plan's (those, notCooked for one that has ended, plus active and finished).
+   Keep them after every base rule they colour (.swatch, .chip, .rowWord,
+   .status). */
 
 /* Not confirmed yet (inventory: transparent, 1px dashed fgMuted). Full ink
    text, where finished's dashed look has muted text. */
@@ -355,7 +356,8 @@
   border-style: dashed;
 }
 
-/* A finished plan's meal that was never cooked: muted, a plain line edge. */
+/* A finished plan's meal that was never cooked, and the tag of a plan whose
+   days are over: muted, a plain line edge. */
 .notCooked {
   border-color: var(--line);
   background: transparent;
