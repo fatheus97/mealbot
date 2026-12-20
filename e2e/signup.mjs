@@ -123,6 +123,12 @@ try {
   await button("Nákup").click();
   await see(/V košíku 0 z [1-9]/);
 
+  at("the shopping goes into the fridge");
+  await button("Nakoupeno vše").click();
+  await button("Ano").click();
+  await button("Přidat do lednice").click();
+  await see("Přidáno do lednice.");
+
   at("no error in the browser console");
   if (errors.length) throw new Error(errors.join("\n"));
 } catch (error) {
