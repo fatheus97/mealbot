@@ -547,15 +547,19 @@ export function useRepeatPlan() {
       planId,
       startDate,
       eaters = null,
+      now,
     }: {
       planId: number;
       startDate: string | null;
       // Shared households: who the copy is for; null = every member (EaterPicker).
       eaters?: number[] | null;
+      // What the planner's form says now: for someone alone the server checks
+      // the copied meals against whatever of it the plan was not made for.
+      now?: Pick<MealPlanRequest, "diet_types" | "allergens">;
     }): Promise<MealPlanResponse> => {
       const res = await authFetch(`/plan/${planId}/repeat`, {
         method: "POST",
-        body: JSON.stringify({ start_date: startDate, ...(eaters !== null && { eaters }) }),
+        body: JSON.stringify({ start_date: startDate, ...(eaters !== null && { eaters }), ...now }),
       });
       if (res.status === 402 || res.status === 403 || res.status === 409) {
         throw new PlanActionRefusedError(await extractErrorDetail(res, "Repeat failed"));
