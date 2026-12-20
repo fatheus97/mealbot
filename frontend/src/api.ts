@@ -15,6 +15,7 @@ import type {
   AdminUserRoleFilter,
   AdminUserStatusFilter,
   AdminUserUpdate,
+  AllergenWarning,
   AuthLoginResponse,
   BillingPlan,
   PolicyNoticePreview,
@@ -452,6 +453,18 @@ export async function generateRecipe(
     // (422) — rather than dumping the raw JSON body into the alert.
     throw new Error(await extractErrorDetail(res, getI18n().t("cookNow.generateFailed")));
   }
+  return res.json();
+}
+
+/** The allergens an edit brought back into a Cook Now recipe. Nothing is saved. */
+export async function checkEditedRecipe(
+  payload: Pick<CookRecipeRequest, "meal_type" | "allergens" | "eaters" | "recipe">,
+): Promise<AllergenWarning[]> {
+  const res = await authFetch("/recipe/check-edit", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(`Recipe edit check failed: ${res.status}`);
   return res.json();
 }
 

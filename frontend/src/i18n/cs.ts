@@ -1412,6 +1412,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Aplikace se na téhle obrazovce zastavila. Co jste si uložili, zůstalo. Načtěte prosím stránku znovu, a když se to bude opakovat, napište nám na info@trymealbot.com.",
   "crash.reload": "Načíst znovu",
 
+  // ─── The same two notices on an edited Cook Now recipe ────────────────────
+  "cookNow.editAllergenRecipe": "Tomu se měl tento recept vyhnout.",
+  "cookNow.editUncheckedBody":
+    "Kontrola se nepovedla, projděte si proto suroviny a postup sami. Vaše změna v receptu zůstala.",
+
   // ─── Feedback modal ───────────────────────────────────────────────────────
   "feedback.title": "Poslat zpětnou vazbu",
   "feedback.intro": "Našli jste chybu nebo máte nápad? Napište nám — opravdu nám to pomáhá Mealbota zlepšovat.",
