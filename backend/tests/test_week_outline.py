@@ -325,11 +325,15 @@ class TestSpares:
         meals = [m for m in DINNERS_OF_COD if m.slot != 4]
         assert _with_spares([*meals, _meal(22, "Porridge"), _meal(23, "Goulash")])[1].dishes[0] == "Porridge"
 
-    @pytest.mark.parametrize("spare", [_meal(23, "Fish pie", uses=["cod"]), _meal(23, "Dish 1")])
+    @pytest.mark.parametrize("spare", [_meal(23, "Fish pie", uses=["cod"]), _meal(23, "dish  1")])
     def test_a_spare_with_the_wanted_food_or_a_dish_of_the_week_is_not_used(self, spare: OutlineMeal) -> None:
         week = _with_spares([*DINNERS_OF_COD, spare])
         assert [day.dishes[2] for day in week if day.dishes[2]] == ["Dish 3", "Dish 15"]
         assert _days_with(week, "cod") == [1, 5]
+
+    def test_two_spares_of_the_same_name_are_one_dish(self) -> None:
+        week = _with_spares([*DINNERS_OF_COD, _meal(23, "Goulash"), _meal(24, "goulash")])
+        assert [day.dishes[2] for day in week if day.dishes[2]] == ["Dish 3", "Goulash", "Dish 15"]
 
     def test_a_snack_is_left_to_its_day(self) -> None:
         week = _with_spares([_meal(1, "Soup", uses=["cod"]), _meal(23, "Goulash")], layout=["light_lunch", "snack"], days=1)
