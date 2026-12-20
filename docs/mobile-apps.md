@@ -76,6 +76,15 @@ These are also what Apple's review needs to see (4.2 below).
 - Health data (5.1.3, and 3.3.3(H) of the agreement): no advertising or marketing use, the privacy
   policy says which health data the app writes, nothing stored in iCloud. The spike only writes.
   https://developer.apple.com/documentation/healthkit/protecting-user-privacy
+- Third-party AI (5.1.2(i), read on 2026-12-20): an app "must clearly disclose where personal data
+  will be shared with third parties, including with third-party AI, and obtain explicit permission
+  before doing so". 5.1.1(ii) adds an easy way to withdraw consent. So the app asks every signed-in
+  account, demo included, before it shows any screen (`frontend/src/components/AskBeforeAi.tsx`):
+  what Google and OpenAI get, then agree or log out. Apple does not ask for a record of the yes, so
+  it stays on the phone, for one account and one version of the text (`AI_ASK_VERSION` in
+  `frontend/src/legal.ts`: bump it when who gets what changes). Logging out takes it back. The
+  consent to diets and allergies is another one, kept and checked by the server.
+  https://developer.apple.com/app-store/review/guidelines/#data-use-and-sharing
 - 99 USD a year. A sole trader enrols as an individual, with the personal name shown as the seller.
   https://developer.apple.com/help/account/membership/program-enrollment/
 - EU trader status (Digital Services Act): the seller's address, phone and email are shown on the
