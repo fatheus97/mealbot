@@ -221,7 +221,7 @@ class TestDemoSession:
         result2 = await db_session.execute(select(User).where(User.is_demo == True))  # noqa: E712
         assert [u.id for u in result2.scalars().all()] == [resp.json()["id"]]
 
-    async def test_the_hourly_job_sweeps_without_a_next_visitor(
+    async def test_the_scheduled_job_sweeps_without_a_next_visitor(
         self,
         unauthed_client: AsyncClient,
         db_session: AsyncSession,

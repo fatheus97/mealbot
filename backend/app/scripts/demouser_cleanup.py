@@ -2,7 +2,7 @@
 with everything they own. The privacy policy promises about 2 hours. POST
 /api/auth/demo sweeps too, but only when the next visitor starts a demo, so the
 last account of a quiet day stayed until then. Idempotent (a second run finds
-nothing left to delete), so it is safe to run hourly and to catch up.
+nothing left to delete), so it is safe to run often and to catch up.
 
 Usage (wire to a systemd timer / the host scheduler):
 
