@@ -1,10 +1,11 @@
 // Walks a phone-sized browser from the Czech landing page to a confirmed plan:
-// sign up, open the confirmation link, generate (mock AI), confirm, see the
-// shopping list. Every part has its own tests; this one catches the joints
+// sign up, open the confirmation link, meet the paywall, start a trial, generate
+// (mock AI), confirm, see the shopping list. Stripe's own page is the one part
+// left out: the trial is written the way its webhook would. Every part has its own tests; this one catches the joints
 // between them (nginx, cookies, the hop to /app, the built bundle).
 //
 // Run by the "frontend security headers" job in ci.yml. By hand, with the
-// stack up and REGISTRATION_ENABLED=true, LLM_MOCK=true, COOKIE_SECURE=false:
+// stack up and the .env of that job:
 //   npm install --no-save playwright-core
 //   BASE_URL=http://localhost:5173 BACKEND=<backend container> node e2e/signup.mjs
 import { execFileSync } from "node:child_process";
@@ -15,6 +16,25 @@ const backend = process.env.BACKEND ?? "mealbot-backend-1";
 const email = `walk${Date.now()}@example.com`;
 // Made up on the spot: the secret scan rejects a literal here.
 const password = `Aa1-${crypto.randomUUID()}`;
+
+const inBackend = (script) =>
+  execFileSync("docker", ["exec", "-i", backend, "python", "-", email], { input: script }).toString().trim();
+
+// What Stripe's webhook leaves behind once Checkout is done.
+const START_TRIAL = `
+import asyncio, sys
+from sqlmodel import update
+from app.db import async_session_factory
+from app.models.db_models import User
+
+async def main() -> None:
+    async with async_session_factory() as session:
+        done = await session.execute(update(User).where(User.email == sys.argv[1]).values(subscription_status="trialing"))
+        assert done.rowcount == 1
+        await session.commit()
+
+asyncio.run(main())
+`;
 
 // The link only ever goes out by email, so ask the service that writes it.
 const MINT_LINK = `
@@ -46,7 +66,10 @@ const page = await context.newPage();
 page.setDefaultTimeout(20_000);
 const errors = [];
 page.on("pageerror", (error) => errors.push(String(error)));
-page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
+page.on("console", (message) => {
+  // The browser logs the paywall's 402, which the walk asks for.
+  if (message.type() === "error" && !message.text().includes("402 (Payment Required)")) errors.push(message.text());
+});
 
 const button = (name) => page.getByRole("button", { name, exact: true });
 const see = (text) => page.getByText(text).first().waitFor();
@@ -67,12 +90,20 @@ try {
   await see("Potvrďte e-mail");
 
   at("the confirmation link works");
-  const link = execFileSync("docker", ["exec", "-i", backend, "python", "-", email], { input: MINT_LINK });
-  await page.goto(`${base}/app${link.toString().trim().split("\n").pop()}`);
+  await page.goto(`${base}/app${inBackend(MINT_LINK).split("\n").pop()}`);
   await see("E-mail potvrzen");
 
-  at("a plan is generated");
+  at("without a subscription the trial is offered, with no error behind it");
   await button("Nové").click();
+  await button("Vytvořit jídelníček").click();
+  await see("Prvních 10 dní zdarma");
+  await see(/4,99/);
+  await button("Teď ne").click();
+  if (await page.getByText("Chyba:").count()) throw new Error("the form shows an error of its own");
+
+  at("a plan is generated in the trial");
+  inBackend(START_TRIAL);
+  await page.reload();
   await button("Vytvořit jídelníček").click();
   await see("Návrh ke schválení");
 

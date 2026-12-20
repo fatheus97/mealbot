@@ -56,24 +56,13 @@ import type {
   HouseholdInviteCreated,
   RestockStatus,
 } from "./types";
-import { ConflictError, extractErrorDetail } from "./utils/httpError";
+import { ConflictError, extractErrorDetail, PaywallError } from "./utils/httpError";
+export { PaywallError };
 import { DEFAULT_LOCALE, useLocaleStore } from "./store/useLocaleStore";
 import { getI18n } from "./i18n";
 import { todayISO } from "./utils/planDates";
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? "/api";
-
-// Thrown by the generation calls when the backend gates them with 402 (billing
-// on + not entitled). A distinct type so the UI can render the friendly
-// "subscription required" copy instead of a raw "…failed: 402" string; the
-// paywall modal itself is opened globally via the `mealbot:paywall` event that
-// authFetch dispatches, so callers don't have to wire it up.
-export class PaywallError extends Error {
-  constructor(message = getI18n().t("error.subscriptionRequired")) {
-    super(message);
-    this.name = "PaywallError";
-  }
-}
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const CSRF_COOKIE_NAME = "mealbot_csrf";
