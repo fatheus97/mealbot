@@ -171,9 +171,8 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
 - Cook on a meal whose chip read ≈ 480 kcal called `MealHealth.saveMeal`. iOS asked for write
   access, the plugin returned `{"saved":true}`, and the meal showed in the Health app under
   Dietary Energy.
-- With "Show nutrition" off, Cook writes nothing and says nothing, because the page has no figure
-  to send. The first try on the phone failed that way. In a real app the write should not depend
-  on that setting.
+- The first try failed because "Show nutrition" was off, so the page had no figure to send. Since
+  then the app asks for the figures either way; the setting decides only what shows.
 - The site's tab bar ran under the home indicator in the shell, because the site has no
   `viewport-fit=cover`. The shell now stops its web view above the indicator (#771). A real app
   should fix it in the site instead.

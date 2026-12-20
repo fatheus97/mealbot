@@ -22,6 +22,11 @@ interface MealHealthPlugin {
 
 const MealHealth = registerPlugin<MealHealthPlugin>("MealHealth");
 
+/** Only in the iPhone app. */
+export function canSaveMeals(): boolean {
+  return Capacitor.isPluginAvailable("MealHealth");
+}
+
 /**
  * Writes one serving of a meal just marked cooked. Only a complete figure
  * goes in: an "at least" would sit in Health as an exact number and
@@ -33,7 +38,7 @@ export async function saveCookedMeal(
   name: string,
   nutrition: MealNutrition | null,
 ): Promise<boolean> {
-  if (!Capacitor.isPluginAvailable("MealHealth")) return false;
+  if (!canSaveMeals()) return false;
   if (!nutrition?.per_serving || !nutrition.complete) return false;
   const { kcal, protein, fat, carbohydrate } = nutrition.per_serving;
   try {
@@ -54,7 +59,7 @@ export async function saveCookedMeal(
  * there; a check at launch would fix that if it turns out to matter.
  */
 export async function removeCookedMeal(mealEntryId: number): Promise<void> {
-  if (!Capacitor.isPluginAvailable("MealHealth")) return;
+  if (!canSaveMeals()) return;
   try {
     await MealHealth.removeMeal({ id: String(mealEntryId) });
   } catch (err) {

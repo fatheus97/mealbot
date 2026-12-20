@@ -38,7 +38,7 @@ import { focusIfLost, useWaitScreen } from "../hooks/useWait";
 import { FinishPlan } from "./FinishPlan";
 import { plannableNames } from "../utils/expiry";
 import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, storageOf } from "../utils/leftovers";
-import { removeCookedMeal, saveCookedMeal } from "../health/appleHealth";
+import { canSaveMeals, removeCookedMeal, saveCookedMeal } from "../health/appleHealth";
 
 // Fallback seed for a single day when the user has no saved default layout.
 // main_course is the least opinionated single-meal day; the editor lets the
@@ -311,16 +311,17 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     onDraftShopping?.(panel ? draftLines : null);
   }, [onDraftShopping, panel, draftLines]);
   const { data: mealEntries } = useMealEntries(isConfirmed ? planId : null, cookingMeal === null);
-  // Opt-in (Settings): while off, the query never runs and nothing renders.
-  // Read from the profile query, not an AuthContext mirror, so a Settings save
-  // shows on the open plan without a reload.
+  // Opt-in (Settings): while off, nothing renders, and the query runs only in
+  // the iPhone app, where a cooked meal goes to Apple Health either way. Read
+  // from the profile query, not an AuthContext mirror, so a Settings save shows
+  // on the open plan without a reload.
   const showNutrition = profile?.show_nutrition ?? false;
-  const { data: nutrition, isLoading: nutritionLoading } = usePlanNutrition(planId, showNutrition);
+  const { data: nutrition, isLoading: nutritionLoading } = usePlanNutrition(planId, showNutrition || canSaveMeals());
   // Positional, like the plan's own arrays: the server builds both from the
-  // same stored days. Gated on the setting too: a disabled query still hands
-  // back its cached answer, which would outlive switching the setting off.
-  const nutritionDays =
-    showNutrition && nutrition?.available ? nutrition.days : null;
+  // same stored days. What shows is gated on the setting too: a disabled query
+  // still hands back its cached answer, which would outlive switching it off.
+  const mealFigures = nutrition?.available ? nutrition.days : null;
+  const nutritionDays = showNutrition ? mealFigures : null;
 
   // Bind to Global Zustand Store
   const {
@@ -554,10 +555,9 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   };
 
   // In the iPhone shell a cooked serving goes to Apple Health; in a browser
-  // this does nothing (health/appleHealth.ts). Needs the nutrition setting
-  // on, since the figures come from its query.
+  // this does nothing (health/appleHealth.ts).
   const recordCooked = (dayIdx: number, mealIdx: number, entry: { id: number; name: string }) => {
-    void saveCookedMeal(entry.id, entry.name, nutritionDays?.[dayIdx]?.meals[mealIdx] ?? null);
+    void saveCookedMeal(entry.id, entry.name, mealFigures?.[dayIdx]?.meals[mealIdx] ?? null);
   };
 
   const handleCookToggle = (dayIdx: number, mealIdx: number) => {
