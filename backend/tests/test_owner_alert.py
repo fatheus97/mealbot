@@ -124,7 +124,7 @@ async def test_a_failed_llm_chain_pings_once(http: _FakeHttp) -> None:
     assert "text call" in payload["body"]
 
 
-@pytest.mark.parametrize("code", [402, 404])
+@pytest.mark.parametrize("code", [401, 402, 403, 404])
 async def test_a_model_that_is_off_for_good_pings_even_though_another_answers(
     http: _FakeHttp, code: int
 ) -> None:
