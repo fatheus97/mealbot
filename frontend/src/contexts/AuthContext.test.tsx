@@ -420,10 +420,12 @@ describe('AuthContext misc', () => {
 describe('the account takes the language of the app', () => {
   let accountLanguage = 'English';
   let saveFails = false;
+  let reads = 0;
 
   beforeEach(() => {
     accountLanguage = 'English';
     saveFails = false;
+    reads = 0;
     localStorage.setItem('mealbot_user_id', '1');
     localStorage.setItem('mealbot_user_email', 'test@test.com');
     (globalThis.fetch as ReturnType<typeof vi.fn>).mockImplementation((url: string, init?: RequestInit) => {
@@ -432,7 +434,9 @@ describe('the account takes the language of the app', () => {
         if (saveFails) return Promise.resolve({ ...okEmpty(), ok: false, status: 500 } as Response);
         accountLanguage = (JSON.parse(String(init.body)) as { language: string }).language;
       }
-      const profile = { id: 1, email: 'test@test.com', language: accountLanguage };
+      // No two reads are the same object: anything else may have changed too.
+      reads += 1;
+      const profile = { id: 1, email: 'test@test.com', language: accountLanguage, current_period_end: String(reads) };
       return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(profile) } as unknown as Response);
     });
   });
