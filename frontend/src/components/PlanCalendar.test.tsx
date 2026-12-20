@@ -498,7 +498,7 @@ describe("PlanCalendar", () => {
     expect(leftover.getAttribute("aria-label")).toContain(leftover.title);
   });
 
-  it("wraps a long name to two lines, then an ellipsis, and keeps all of it in the title and the name", async () => {
+  it("wraps a long name, then an ellipsis, and keeps all of it in the title and the name", async () => {
     const long = "Slow-roasted pork shoulder with caramelised onions, apple and a mustard gravy";
     loginUser();
     routeDefault({
@@ -508,15 +508,16 @@ describe("PlanCalendar", () => {
     const button = await screen.findByRole("button", { name: new RegExp(`: ${long}$`) });
     expect(button).toHaveAttribute("title", long);
     expect(button.querySelector(`.${styles.chipName}`)).toHaveTextContent(long);
-    // Two lines on the phone's rows too. One line cut three meals that all
-    // start with "Mediterranean" to the same word. `anywhere` breaks a single
-    // word wider than the cell instead of letting it run out.
-    for (const name of [".chipName", ".rowName"]) {
+    // One line cut three meals that all start with "Mediterranean" to the same
+    // word, and two lines left two "Mediterranean Roasted ..." alike on a
+    // 110px chip; the phone's rows are wider. `anywhere` breaks a single word
+    // wider than the cell instead of letting it run out.
+    for (const [name, lines] of [[".chipName", 3], [".rowName", 2]] as const) {
       expect(moduleRule(name), name).toMatch(/overflow: hidden;\s+overflow-wrap: anywhere;/);
-      expect(moduleRule(name), name).toMatch(/display: -webkit-box;\s+-webkit-box-orient: vertical;\s+-webkit-line-clamp: 2;/);
+      expect(moduleRule(name), name).toMatch(new RegExp(`display: -webkit-box;\\s+-webkit-box-orient: vertical;\\s+-webkit-line-clamp: ${lines};`));
       expect(moduleRule(name), name).not.toMatch(/white-space/);
     }
-    // One line keeps the board's 24px; a second one makes the chip taller.
+    // One line keeps the board's 24px; more make the chip taller.
     expect(moduleRule(".chip")).toMatch(/^\s+min-height: 24px;/m);
     expect(moduleRule(".chip")).not.toMatch(/^\s+height:/m);
   });

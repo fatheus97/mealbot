@@ -141,8 +141,8 @@
 }
 
 /* One chip per meal, in day order (D-Calendar: 24px, 12/18, pad 0 6). A long
-   name takes a second line, or meals that start with the same word read the
-   same; after that an ellipsis. The chip's title and name hold all of it. */
+   name takes up to three lines: with two, meals that share their first two
+   words read the same in a 1280px window. After that an ellipsis. The chip's title and name hold all of it. */
 .chip {
   width: 100%;
   min-height: 24px;
@@ -170,7 +170,7 @@
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
 }
 
 /* The cooked tick and the leftover arrow: at the start of the name, and in the
@@ -277,7 +277,7 @@
   color: var(--fg-muted);
 }
 
-/* Two lines at most, as on the chips. */
+/* Two lines at most: a row is wider than a chip. */
 .rowName {
   flex: 1;
   min-width: 0;
