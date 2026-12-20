@@ -225,6 +225,7 @@ def test_a_step_warns(step: str, allergens: str) -> None:
         "čili vločky",
         "lepkavá rýže",
         "bezlepková hladká mouka",
+        "bezlepkové ovesné vločky",
         "chléb (bezlepkový)",
         "těstoviny bez lepku",
         "moučkový cukr",

@@ -529,7 +529,7 @@ def _czech_rules(allergen: Allergen) -> tuple[re.Pattern[str], list[re.Pattern[s
             # "-ou", which nouns have too ("mandlovou moukou smetanu"). And "ne
             # veganský sýr" is not vegan.
             rf"(?<!\bne )(?:{adjectives})"
-            rf"(?:\w* |(?!ou )(\w+) (?:\w+\1 ){{1,2}}){noun}",
+            rf"(?:(?!ou )(\w+) (?:\w+\1 ){{1,2}}|\w* ){noun}",
             # "mléko (kokosové)", but not the butter of "máslem veganský chléb".
             rf"{noun} \(?(?:{adjectives})\w*\b(?! \w{{3}})",
         ]
@@ -555,7 +555,8 @@ def edit_warnings(meal: PlannedMeal, allergens: Sequence[Allergen]) -> list[Alle
     it, and no LLM call here backfills one), so that screen would mark every such
     ingredient UNSCREENABLE and find nothing.
 
-    Its honest limit: a word in a third language is not recognised.
+    Its honest limit: a word on neither list is not recognised, so nothing typed
+    in a third language is.
     """
     terms_by_allergen = resolve_dietary_context(
         [], [a for a in allergens if a != Allergen.SULPHITES]
