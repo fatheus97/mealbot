@@ -3,6 +3,7 @@ import { AlreadySubscribedError, createCheckoutSession, createPortalSession } fr
 import { inApp } from "../appstore/mealbotStore";
 import { useAuth } from "../contexts/AuthContext";
 import { getI18n } from "../i18n";
+import { rememberScreen } from "../navigation/view";
 import type { BillingPlan } from "../types";
 
 /** Opens the paywall dialog (PaywallModal listens), as a 402 does in authFetch. */
@@ -51,6 +52,7 @@ export function useBilling() {
     setCheckoutPending(true);
     try {
       const url = await createCheckoutSession(plan);
+      rememberScreen();
       window.location.href = url;
     } catch (e) {
       if (e instanceof AlreadySubscribedError) {
@@ -70,6 +72,7 @@ export function useBilling() {
     setPortalPending(true);
     try {
       const url = await createPortalSession();
+      rememberScreen();
       window.location.href = url;
     } catch (e) {
       setError(e instanceof Error ? e.message : getI18n().t("error.billingPortal"));
