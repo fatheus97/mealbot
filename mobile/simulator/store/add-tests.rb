@@ -14,6 +14,7 @@ tests.build_configurations.each do |c|
     "BUNDLE_LOADER" => "$(TEST_HOST)",
     "GENERATE_INFOPLIST_FILE" => "YES",
     "PRODUCT_BUNDLE_IDENTIFIER" => "com.trymealbot.app.StoreTests",
+    "PRODUCT_NAME" => "$(TARGET_NAME)",
     "SWIFT_VERSION" => "5.0",
     "TEST_HOST" => "$(BUILT_PRODUCTS_DIR)/App.app/App",
   )

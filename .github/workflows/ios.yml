@@ -31,6 +31,16 @@ jobs:
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug
           -sdk iphonesimulator -destination "generic/platform=iOS Simulator"
           -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -60
+      # In Xcode's test App Store, so it needs no Apple account and nobody pays.
+      - name: Purchases
+        run: |
+          gem list -i xcodeproj > /dev/null || gem install xcodeproj --user-install --no-document
+          ruby simulator/store/add-tests.rb
+          phone=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][-1].udid')
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme StoreTests -configuration Debug \
+            -destination "id=$phone" -derivedDataPath build CODE_SIGNING_ALLOWED=NO test \
+            | grep -E "error:|warning: .*(StoreTests|StorePlugin)|Test Case|Executed|\*\*|XCTAssert|XCTUnwrap"
       - name: Screenshots, with the site and without it
         run: |
           app=build/Build/Products/Debug-iphonesimulator/App.app
@@ -60,16 +70,6 @@ jobs:
           shot offline-en en 15
           xcrun simctl terminate "$phone" com.trymealbot.app || true
           xcrun simctl io "$phone" screenshot shots/home-screen.png
-      # In Xcode's test App Store, so it needs no Apple account and nobody pays.
-      - name: Purchases
-        run: |
-          gem list -i xcodeproj > /dev/null || gem install xcodeproj --user-install --no-document
-          ruby simulator/store/add-tests.rb
-          phone=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][-1].udid')
-          set -o pipefail
-          xcodebuild -project ios/App/App.xcodeproj -scheme StoreTests -configuration Debug \
-            -destination "id=$phone" -derivedDataPath build CODE_SIGNING_ALLOWED=NO test \
-            | grep -E "error:|warning: .*(StoreTests|StorePlugin)|Test Case|Executed|\*\*|XCTAssert|XCTUnwrap"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
