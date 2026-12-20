@@ -23,6 +23,7 @@ import { preferencesFromProfile } from "../utils/preferences";
 import { ChangeEmailModal } from "./auth/ChangeEmailModal";
 import { SubscriptionSettings } from "./billing/SubscriptionSettings";
 import { useSubscriptionSummary } from "./billing/subscriptionView";
+import { inApp } from "../appstore/mealbotStore";
 import { ChangePasswordModal } from "./auth/ChangePasswordModal";
 import { DeleteAccountModal } from "./auth/DeleteAccountModal";
 import { FeedbackModal } from "./FeedbackModal";
@@ -121,6 +122,7 @@ export function Settings() {
   const isMobile = useIsMobile();
   const titleId = useId();
   const householdShown = householdsEnabled && !isDemo;
+  const noReward = isComped || Boolean(appleSubscription) || inApp();
 
   const { data: profile, isLoading } = useUserProfile(userId);
   const { data: staples } = useStaples(userId);
@@ -359,9 +361,10 @@ export function Settings() {
       group: "app",
       shown: canSendFeedback,
       title: t("settings.section.feedback"),
-      // The reward comes off our invoice: free access has none, and Apple's is not ours.
-      summary: t(isComped || appleSubscription ? "settings.summary.feedbackNoReward" : "settings.summary.feedback"),
-      description: isComped || appleSubscription ? undefined : t("settings.feedbackHintText"),
+      // The reward comes off our invoice: free access has none, and Apple's is not
+      // ours. In the iPhone app nothing is said about what a web subscription costs.
+      summary: t(noReward ? "settings.summary.feedbackNoReward" : "settings.summary.feedback"),
+      description: noReward ? undefined : t("settings.feedbackHintText"),
       body: (
         <div>
           <button type="button" onClick={() => setFeedbackContext(buildContext(null, locale))} className={ui.secondary}>

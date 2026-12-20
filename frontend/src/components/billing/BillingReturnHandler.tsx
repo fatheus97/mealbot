@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { inApp } from "../../appstore/mealbotStore";
 import { useAuth } from "../../contexts/AuthContext";
 import { confirmCheckout } from "../../api";
 
@@ -39,7 +40,8 @@ export function BillingReturnHandler() {
     );
 
     // `cancel` = the user backed out of Checkout; nothing changed, just clean up.
-    if (billing === "cancel") return;
+    // The phone app never sends anyone to Stripe, so there nobody comes back from it.
+    if (billing === "cancel" || inApp()) return;
     // No userId gate: refreshProfile self-guards (it calls /users, which 401s and
     // bails if there's somehow no session), so we can't lose the refresh when the
     // localStorage userId hint is momentarily absent.

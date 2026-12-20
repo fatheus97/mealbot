@@ -274,6 +274,31 @@ export async function createPortalSession(): Promise<string> {
   return data.url;
 }
 
+/** The server did not take an App Store transaction; the status says whether
+ *  posting it again can help (docs/mobile-apps.md). */
+export class AppleTransactionError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** `move`: take the subscription off the Mealbot account it is on now. Only
+ *  after the person has agreed that the other account loses access. */
+export async function postAppleTransaction(signedTransaction: string, move: boolean): Promise<void> {
+  const res = await authFetch("/billing/apple/transaction", {
+    method: "POST",
+    body: JSON.stringify({ signed_transaction: signedTransaction, move }),
+  });
+  if (!res.ok) {
+    throw new AppleTransactionError(
+      await extractErrorDetail(res, getI18n().t("billing.app.notSettled")),
+      res.status,
+    );
+  }
+}
+
 
 // --- Password reset (both endpoints are unauthenticated) ---
 

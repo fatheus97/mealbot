@@ -43,6 +43,11 @@
   cursor: pointer;
 }
 
+/* The App Store sells only one: the card takes the row. */
+.plan:only-child {
+  grid-column: 1 / -1;
+}
+
 /* The chosen plan: a 2px primary edge. The second pixel is an inset shadow,
    so choosing moves nothing. */
 .plan[aria-pressed="true"] {
