@@ -50,6 +50,12 @@ _MAX_DAYS_PER_FOOD: Final = 2
 _PORTION_GRAMS: Final = 150
 #: Where a wanted food the outline forgot is cooked, if there is a choice.
 _MAIN_MEALS: Final = frozenset({MealType.HOT_DINNER, MealType.MAIN_COURSE, MealType.LIGHT_LUNCH})
+_BREAKFASTS: Final = frozenset({MealType.SWEET_BREAKFAST, MealType.SAVORY_BREAKFAST, MealType.BRUNCH})
+#: Dishes asked for on top of the slots. The model puts a wanted food on five
+#: days although it is told two, and the titles dropped for that left slots open
+#: for the days to fill. Days written at the same time do not see each other, so
+#: two of them filled theirs with the same dish (2 of 17 test weeks).
+_SPARES: Final = (MealType.SWEET_BREAKFAST,) * 2 + (MealType.MAIN_COURSE,) * 4
 #: A title goes into the next prompt. Real ones are under 80 characters.
 _MAX_TITLE: Final = 120
 
@@ -146,14 +152,16 @@ def settle_outline(
     layout_sizes: Sequence[int],
     req: MealPlanRequest,
     stock: Sequence[StockItemDTO],
+    spares: Sequence[Slot] = (),
 ) -> list[OutlineDay] | None:
     """The model's outline, checked and repaired, one entry per day.
 
     ``slots`` are the ones it was asked about (leftovers left out);
-    ``layout_sizes`` is how many meals each day has. None when it is not worth
+    ``layout_sizes`` is how many meals each day has; ``spares`` are the extra
+    dishes that take a slot whose own title was dropped. None when it is not worth
     following: fewer than half of the slots got a usable title.
     """
-    by_number = {s.number: s for s in slots}
+    by_number = {s.number: s for s in [*slots, *spares]}
     wanted = {_key(food): food for food in req.ingredients_to_use}
     foods = wanted.keys() | {_key(s.name) for s in stock}
     titles: dict[Slot, str] = {}
@@ -170,6 +178,11 @@ def settle_outline(
         # The model now and then leaves a food out of "uses" that its title names.
         listed = set(map(_key, meal.uses))
         uses[slot] = {food for food in foods if food in listed or _is_in(food, title)}
+
+    # Out of the week until a slot needs them. One built on a wanted food after
+    # all would bring back what the trim below takes out.
+    extra = [(s, titles.pop(s), uses[s]) for s in spares if s in titles]
+    extra = [e for e in extra if not e[2] & wanted.keys() and e[1] not in titles.values()]
 
     # Asked of the model's answer, so before the trim below: a slot that one
     # opens is a dish the day's call chooses, not a sign of a bad outline.
@@ -205,6 +218,16 @@ def settle_outline(
         slot = min(candidates, key=lambda s: (s.meal_type not in _MAIN_MEALS, load[s.day], s.number))
         titles[slot], uses[slot] = name, {food}
         logger.info("Week outline: one wanted food was on no day, gave it slot %d", slot.number)
+
+    for slot in slots:
+        first_of_many = slot.index == 0 and layout_sizes[slot.day] > 1
+        morning = slot.meal_type in _BREAKFASTS or (slot.meal_type is None and first_of_many)
+        # A snack or a dessert has no spare, its day's call chooses one.
+        if slot in titles or not (morning or slot.meal_type in (None, MealType.COLD_DINNER, *_MAIN_MEALS)):
+            continue
+        if fits := next((e for e in extra if (e[0].meal_type in _BREAKFASTS) is morning), None):
+            extra.remove(fits)
+            titles[slot], uses[slot] = fits[1], fits[2]
 
     week = [OutlineDay(dishes=[None] * size) for size in layout_sizes]
     for slot, title in titles.items():
@@ -302,11 +325,13 @@ def _last_day(item: StockItemDTO, days: int) -> int:
 
 def render_outline_prompt(
     req: MealPlanRequest, slots: Sequence[Slot], stock: Sequence[StockItemDTO], days: int,
+    spares: Sequence[Slot] = (),
 ) -> str:
     return _prompts_env.get_template("week_outline.jinja").render(
         **req.model_dump(),
         days=days,
         slots=slots,
+        spares=spares,
         fridge=sorted(((s, _last_day(s, days)) for s in stock), key=lambda pair: pair[1]),
         dietary_context_lines=resolve_dietary_context(req.diet_types, req.allergens).prompt_lines(),
     )
@@ -328,14 +353,20 @@ async def draft_week(
         Slot(number=n, day=d, index=i, meal_type=layout[i] if (layout := layouts[d]) else None)
         for n, (d, i) in enumerate(cells, start=1)
     ]
+    # Titles are dropped for wanted foods only, and "only from the fridge" leaves
+    # nothing to make other dishes of.
+    spares = [
+        Slot(number=len(slots) + n, day=-1, index=n, meal_type=kind)
+        for n, kind in enumerate(_SPARES, start=1)
+    ] if req.ingredients_to_use and not req.stock_only else []
     try:
         async with asyncio.timeout(_OUTLINE_SECONDS):
             raw = await llm_client.chat_json(
                 system_prompt=SYSTEM_PROMPT,
-                user_prompt=render_outline_prompt(req, slots, stock, len(layouts)),
+                user_prompt=render_outline_prompt(req, slots, stock, len(layouts), spares),
                 response_model=LlmWeekOutline,
             )
-        return settle_outline(raw, slots, sizes, req, stock)
+        return settle_outline(raw, slots, sizes, req, stock, spares)
     except Exception:
         # Whatever it was (the chain gave up, the time ran out, an answer nobody
         # foresaw), the days can still be written as they were before.

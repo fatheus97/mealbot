@@ -293,6 +293,55 @@ def test_a_lunch_and_a_dinner_is_a_whole_meal_for_an_adult(diet_types: list[Diet
     assert ("is a whole meal for an adult" in prompt) is asked
 
 
+SPARES = [
+    Slot(number=22, day=-1, index=1, meal_type="sweet_breakfast"),
+    Slot(number=23, day=-1, index=2, meal_type="main_course"),
+    Slot(number=24, day=-1, index=3, meal_type="main_course"),
+]
+
+
+def _with_spares(
+    meals: list[OutlineMeal], layout: list[str] | None = None, days: int = 7,
+) -> list[OutlineDay]:
+    layout = layout or LAYOUT
+    week = settle_outline(
+        LlmWeekOutline(meals=meals), _slots(days, layout), [len(layout)] * days,
+        MealPlanRequest(ingredients_to_use=["cod"]), [], SPARES,
+    )
+    assert week is not None
+    return week
+
+
+class TestSpares:
+    """Days written at the same time do not see each other, so two open slots
+    got the same dish."""
+
+    def test_a_dropped_dinner_becomes_a_spare_dinner_not_a_breakfast(self) -> None:
+        week = _with_spares([*DINNERS_OF_COD, _meal(22, "Porridge"), _meal(23, "Goulash"), _meal(24, "Pasta bake")])
+        # Cod stays on days 1 and 5; the first open dinners take what there is.
+        assert [day.dishes[2] for day in week] == ["Dish 3", "Goulash", "Pasta bake", None, "Dish 15", None, None]
+
+    def test_a_dropped_breakfast_takes_the_spare_breakfast(self) -> None:
+        meals = [m for m in DINNERS_OF_COD if m.slot != 4]
+        assert _with_spares([*meals, _meal(22, "Porridge"), _meal(23, "Goulash")])[1].dishes[0] == "Porridge"
+
+    @pytest.mark.parametrize("spare", [_meal(23, "Fish pie", uses=["cod"]), _meal(23, "Dish 1")])
+    def test_a_spare_with_the_wanted_food_or_a_dish_of_the_week_is_not_used(self, spare: OutlineMeal) -> None:
+        week = _with_spares([*DINNERS_OF_COD, spare])
+        assert [day.dishes[2] for day in week if day.dishes[2]] == ["Dish 3", "Dish 15"]
+        assert _days_with(week, "cod") == [1, 5]
+
+    def test_a_snack_is_left_to_its_day(self) -> None:
+        week = _with_spares([_meal(1, "Soup", uses=["cod"]), _meal(23, "Goulash")], layout=["light_lunch", "snack"], days=1)
+        assert week[0].dishes == ["Soup", None]
+
+    def test_spares_alone_are_no_outline(self) -> None:
+        assert settle_outline(
+            LlmWeekOutline(meals=[_meal(22, "Porridge"), _meal(23, "Goulash"), _meal(24, "Pasta bake")]),
+            _slots(1), [3], MealPlanRequest(ingredients_to_use=["cod"]), [], SPARES,
+        ) is None
+
+
 class TestDayShare:
     def test_an_urgent_food_waits_for_its_day_and_stays_urgent_after_it(self) -> None:
         req = MealPlanRequest(
@@ -362,6 +411,24 @@ async def test_the_meals_per_day_path_gets_its_dishes_in_order(
     assert resp.status_code == 200, resp.text
     assert "4. day 2, meal 1" in model.outline_prompts[0]
     assert re.findall(r'"planned_dish">(.*?)<', model.day_prompts[1]) == ["Dish 4", "Dish 5", "Dish 6"]
+
+
+@pytest.mark.parametrize(("body", "spares"), [
+    ({"ingredients_to_use": ["cod"]}, 6),
+    ({"ingredients_to_use": []}, 0),
+    ({"ingredients_to_use": ["cod"], "stock_only": True}, 0),
+])
+async def test_spares_are_asked_for_where_titles_can_drop(
+    client: AsyncClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch,
+    body: dict[str, object], spares: int,
+) -> None:
+    model = _install(monkeypatch, _varied)
+    await client.put("/api/fridge", headers=auth_headers, json=[{"name": "cod", "quantity_grams": 900}])
+    resp = await client.post("/api/plan?days=2", headers=auth_headers, json=BODY | {"day_layouts": [LAYOUT] * 2} | body)
+    assert resp.status_code == 200, resp.text
+    numbers = [int(n) for n in re.findall(r"^(\d+)\. spare, ", model.outline_prompts[0], re.MULTILINE)]
+    asked = len(re.findall(r"^\d+\. day ", model.outline_prompts[0], re.MULTILINE))
+    assert numbers == list(range(asked + 1, asked + 1 + spares))
 
 
 def _down(_prompt: str) -> dict[str, object]:

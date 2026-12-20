@@ -32,6 +32,14 @@ Slots to fill, one dish each:
 {{ slot.number }}. day {{ slot.day + 1 }}, {{ slot.meal_type or "meal " ~ (slot.index + 1) }}
 {% endfor %}
 
+{% if spares %}
+Spare dishes, for the case that a dish above falls out, numbered on from the slots:
+{% for slot in spares %}
+{{ slot.number }}. spare, {{ "breakfast" if "breakfast" in slot.meal_type else "lunch or dinner" }}
+{% endfor %}
+A spare dish is built on NO food from FOODS TO USE, is another dish than all those above, and keeps every rule below.
+
+{% endif %}
 Rules, in this order:
 1) No dish contains an ingredient to avoid or breaks a dietary requirement above.
 2) A wish that says how often (a number of times a week, every day, at most) is counted over the whole week: exactly that many slots keep it, no more and no fewer.
@@ -48,4 +56,4 @@ Rules, in this order:
 8) Every lunch, main course and dinner is a whole meal for an adult: a food with protein (meat, fish, eggs, cheese or legumes, whichever the rules above allow) and a filling side with it. A soup or a salad at such a meal has that food in it, and the title names it.
 {% endif %}
 
-Fill the slots in the order of their numbers, every slot once. "dish" is written in {{ language or "English" }}. "main_en" is always a plain English word, also for a food from the lists above ("mléko" -> "milk", "bezlepkový chléb" -> "gluten-free bread"). A food in "uses" is copied exactly as it is written in the lists above.
+Fill the slots in the order of their numbers, every slot once{% if spares %}, the spare ones last{% endif %}. "dish" is written in {{ language or "English" }}. "main_en" is always a plain English word, also for a food from the lists above ("mléko" -> "milk", "bezlepkový chléb" -> "gluten-free bread"). A food in "uses" is copied exactly as it is written in the lists above.
