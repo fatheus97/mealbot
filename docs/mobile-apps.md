@@ -122,6 +122,26 @@ Kotlin half that writes a Health Connect `NutritionRecord`.
   silent switch is unconfirmed. AlarmKit (iOS 26) rings through silent mode but needs a native
   extension, and no Capacitor plugin wraps it. Start with notifications.
 
+Built for the iPhone with `@capacitor/local-notifications`
+(`frontend/src/contexts/timerNotifications.ts`):
+
+- The page keeps the phone's list of notifications equal to its running timers, and compares with
+  what the phone says it has. So nothing is scheduled twice, and what a closed page left is cleared
+  the next time the app opens.
+- With the app open in front only the page rings (`silent: true`). It shows the timer and has the
+  button that stops it.
+- The sound is `mobile/www/timer.wav`, 20 seconds of the site's own beep. iOS allows 30.
+- iOS can end the page of an app that is in the background. The notification still rings, but the
+  timer is gone when the app opens again, because timers live in the page's memory only.
+
+For Android, the site's half stays as it is, except:
+
+- `silent` works on iOS only, so the phone and the page would both ring in front;
+- the sound belongs to a notification channel, which has to be created first, and the file goes to
+  `res/raw`;
+- `schedule` asks for exact alarms by default and opens the "Alarms & reminders" setting. Pass
+  `isExactNotification: false` unless that is wanted.
+
 ## Already clear: the shell keeps loading the live site
 
 A bundled web build would run at `capacitor://localhost` and call `trymealbot.com` cross-site.
