@@ -8,7 +8,7 @@ import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
 import { AuthProvider } from "../contexts/AuthContext";
 import { setMobileViewport } from "../test/test-utils";
-import { addDaysISO, todayISO } from "../utils/planDates";
+
 import ui from "../theme/ui.module.css";
 import styles from "./PlanCatalog.module.css";
 import type { ReactNode } from "react";
@@ -100,7 +100,19 @@ function listPlans(plans: MealPlanSummary[]) {
 const card = (title: RegExp) => screen.getByRole("button", { name: title });
 const SAMPLE = /^Made Mar 10, 2026/;
 
+// Yours from July, never finished: its days are over.
+const OLD: MealPlanSummary = {
+  ...SAMPLE_PLAN,
+  id: 5,
+  days: 4,
+  start_date: "2026-07-18",
+  total_meals: 8,
+};
+
 beforeEach(() => {
+  // Day 3 of WEEK. Only the date is faked: the timers stay real.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 5, 12));
   vi.stubGlobal("alert", vi.fn());
   // Reset queued mockResolvedValueOnce responses so a test that consumes
   // more mocks than its predecessor (e.g. delete-then-refetch) doesn't
@@ -108,6 +120,8 @@ beforeEach(() => {
   mockedAuthFetch.mockReset();
   mockedFetchPlan.mockReset();
 });
+
+afterEach(() => vi.useRealTimers());
 
 describe("PlanCatalog", () => {
   beforeEach(() => {
@@ -126,12 +140,13 @@ describe("PlanCatalog", () => {
     expect(untranslatedEnglishIn(empty.container)).toEqual([]);
     empty.unmount();
 
-    listPlans([WEEK, DRAFT, DONE, SAMPLE_PLAN]);
+    listPlans([WEEK, DRAFT, OLD, DONE, SAMPLE_PLAN]);
     const populated = render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
     await waitFor(() => expect(screen.getByText("5 z 21 uvařeno")).toBeInTheDocument());
     expect(untranslatedEnglishIn(populated.container)).toEqual([]);
     // The draft group and card (inventory: "Návrh", "Návrh · 7 dní").
     expect(screen.getByRole("region", { name: "Návrh" })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Skončilo" })).getAllByRole("listitem")).toHaveLength(1);
     expect(card(/^Od 10\. 12\./)).toHaveTextContent(/^Od 10\. 12\.Návrh · 7 dní$/);
 
     // …and the delete dialog, whose BODY only exists once it is open.
@@ -184,7 +199,7 @@ describe("PlanCatalog", () => {
 
   it("does not say a plan that starts later is in progress", async () => {
     loginUser();
-    const later = { ...WEEK, id: 9, start_date: addDaysISO(todayISO(), 3), cooked_meals: 0 };
+    const later = { ...WEEK, id: 9, start_date: "2026-12-08", cooked_meals: 0 };
     listPlans([later, WEEK]);
     render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
 
@@ -216,6 +231,38 @@ describe("PlanCatalog", () => {
     expect(within(draft).getByText("Draft · 7 days")).toHaveClass(styles.meta, styles.draftMeta);
     // Not the green card of a plan under way.
     expect(draft.closest("li")).not.toHaveClass(styles.current);
+  });
+
+  it("puts a plan whose days are over in its own group before finished, with every action it had", async () => {
+    loginUser();
+    listPlans([DONE, OLD, DRAFT, WEEK]);
+    const onOpenPlan = vi.fn();
+    render(<PlanCatalog onOpenPlan={onOpenPlan} />, { wrapper: createWrapper() });
+
+    const past = await screen.findByRole("region", { name: "Ended" });
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "In progress",
+      "Drafts",
+      "Ended",
+      "Finished",
+    ]);
+    const row = within(past).getByRole("listitem");
+    expect(row).toHaveAttribute("data-plan-id", "5");
+    expect(row).toHaveTextContent(/0 of 8 cooked/);
+    // Not the green card of a plan under way.
+    expect(row).not.toHaveClass(styles.current);
+    expect(within(screen.getByRole("region", { name: "In progress" })).getAllByRole("listitem")).toHaveLength(1);
+
+    // Still confirmed: repeated, moved, finished and deleted from its menu.
+    expect(within(row).getByLabelText(/start/i)).toHaveValue("2026-07-18");
+    for (const name of ["Repeat", "Finish", "Delete"]) {
+      expect(within(row).getByRole("button", { name }), name).toBeEnabled();
+    }
+    // It opens like any plan, and there its meals can still be cooked.
+    const detail = { plan_id: 5, start_date: "2026-07-18", confirmed: true, days: [], shopping_list: [] };
+    mockedFetchPlan.mockResolvedValueOnce(detail);
+    await userEvent.click(within(row).getByRole("button", { name: /^From Jul 18/ }));
+    await waitFor(() => expect(onOpenPlan).toHaveBeenCalledWith(detail, undefined));
   });
 
   it("opens a draft through the same open as any plan, into its review", async () => {

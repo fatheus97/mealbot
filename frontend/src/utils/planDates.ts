@@ -161,6 +161,23 @@ export function isUpcoming(
   return isConfirmed(plan) && plan.cooked_meals === 0 && plan.start_date != null && plan.start_date > today;
 }
 
+/** A confirmed plan whose last day is before today: over, but nobody finished
+ *  it. A plan with no date has no last day, so it is never one. */
+export function isPast(
+  plan: { status: string; start_date?: string | null; days: number },
+  today: string,
+): boolean {
+  return isConfirmed(plan) && plan.start_date != null && addDaysISO(plan.start_date, plan.days) <= today;
+}
+
+/** The confirmed plans that are neither still to start nor over. */
+export function isInProgress(
+  plan: { status: string; start_date?: string | null; days: number; cooked_meals: number },
+  today: string,
+): boolean {
+  return isConfirmed(plan) && !isUpcoming(plan, today) && !isPast(plan, today);
+}
+
 /** A single ISO date as a short human label, e.g. "Jul 21, 2026". */
 export function formatISODate(iso: string, locale: Locale): string {
   return parseISODateLocal(iso).toLocaleDateString(localeTags(locale), {

@@ -22,7 +22,9 @@ struct CapacitorApp: App {
                 // dark): change the two together.
                 .background(Color("Ground"))
                 // The launch screen stays until the first page is there. The site comes
-                // over the network, and until then the web view is an empty sheet.
+                // over the network, and until then the web view is an empty sheet. It leaves
+                // after 10 seconds in any case: one picture that hangs keeps a page "loading"
+                // although everything else on it is ready.
                 .overlay {
                     if !loaded {
                         ZStack {
@@ -30,6 +32,10 @@ struct CapacitorApp: App {
                             Image("Splash")
                         }
                         .ignoresSafeArea()
+                        .task {
+                            try? await Task.sleep(for: .seconds(10))
+                            loaded = true
+                        }
                     }
                 }
                 .onOpenURL { url in

@@ -55,6 +55,22 @@ function ReopenTarget({
   );
 }
 
+/** Beside the running timers, here and in cook mode, when the app may not send
+ *  notifications: they will not ring on a locked phone. Nothing in a browser. */
+export function LockNote() {
+  const { lockNote, hideLockNote } = useCookTimers();
+  const { t } = useI18n();
+  if (!lockNote) return null;
+  return (
+    <div className={styles.note}>
+      <p>{t("cook.lockNote")}</p>
+      <button type="button" className={styles.button} onClick={hideLockNote} aria-label={t("cook.dismiss")}>
+        ✕
+      </button>
+    </div>
+  );
+}
+
 export function FloatingTimers() {
   const { timers, bubbleVisible, toggle, dismiss, getReopen } = useCookTimers();
   const isMobile = useIsMobile();
@@ -129,6 +145,7 @@ export function FloatingTimers() {
           </button>
         </div>
       ))}
+      <LockNote />
     </div>,
     document.body,
   );

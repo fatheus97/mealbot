@@ -10,6 +10,7 @@
   "dependencies": {
     "@capacitor/core": "^9.2.0",
     "@capacitor/ios": "^9.2.0",
+    "@capacitor/local-notifications": "^9.0.1",
     "@mealbot/meal-health": "file:./meal-health",
     "@mealbot/meal-store": "file:./meal-store"
   },

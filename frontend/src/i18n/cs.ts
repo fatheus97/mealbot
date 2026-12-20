@@ -943,6 +943,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cook.timerFor": "Časovač: {label}",
   "cook.dismissTimer": "Skrýt časovač: {label}",
   "cook.cancelTimer": "Zrušit časovač: {label}",
+  "cook.notificationTitle": "Časovač na {duration} doběhl",
+  "cook.lockNote":
+    "Na zamčeném telefonu časovače nezazvoní, dokud v nastavení telefonu nepovolíte oznámení pro Mealbot.",
 
   // ─── Meal editor ──────────────────────────────────────────────────────────
   "editor.header": "Úprava: {mealType} — typ jídla nelze změnit",
@@ -1252,6 +1255,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "plans.retry": "Zkusit znovu",
   "plans.inProgress": "Probíhá",
   "plans.upcoming": "Naplánováno",
+  "plans.ended": "Skončilo",
   "plans.drafts": "Návrh",
   "plans.finished": "Dokončené",
   "plans.draft": "Návrh",
@@ -1314,6 +1318,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nav.mealPlans": "Jídelníčky",
   "nav.allPlans": "Všechny jídelníčky",
   "nav.planInProgress": "Probíhá · {cooked} z {total} uvařeno",
+  "nav.planEnded": "Skončil · {cooked} z {total} uvařeno",
   "nav.planFinished": "Dokončeno",
   "nav.calendar": "Kalendář",
   "nav.cookbook": "Kuchařka",

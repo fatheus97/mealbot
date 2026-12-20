@@ -35,6 +35,9 @@ updates:
       # together by hand.
       - dependency-name: "@capacitor/core"
         update-types: ["version-update:semver-major"]
+      # The same goes for the plugin's two halves.
+      - dependency-name: "@capacitor/local-notifications"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directory: /backend

@@ -16,6 +16,8 @@ Health? it does) and is being made ready for the App Store, step by step, as pla
   nothing.
 - `meal-store/` is the second local plugin, `MealbotStore`: the subscription through the App Store.
   What each method has to do is in `docs/mobile-apps.md`, "The MealbotStore plugin".
+- A cooking timer rings on a locked phone as a local notification, which the site schedules
+  (`frontend/src/contexts/timerNotifications.ts`). The sound is `www/timer.wav`.
 - Without a connection the app shows `www/offline.html`, which ships inside it
   (`server.errorPath`).
 - Only addresses under `/app` open inside the app. Everything else, the privacy policy for
@@ -35,7 +37,10 @@ show it as an exact number and understate the day.
 `gh workflow run ios.yml --ref <branch>` builds the app on a Mac at GitHub, starts it in the
 simulator and saves screenshots as `ios-screenshots`: the launch screen, the site in both
 languages, dark mode, and the offline screen. It also buys in Xcode's test App Store, where nobody
-pays (`simulator/store`). It cannot check Health, the camera or a purchase that reaches our server.
+pays (`simulator/store`), and runs `simulator/timer.html` in the app: the launch screen leaves after
+10 seconds although a picture hangs, the app may send notifications, and of three timers only the
+one that ends on the locked phone rings. It cannot check Health, the camera or a purchase that
+reaches our server.
 
 ## Running it on your iPhone
 
