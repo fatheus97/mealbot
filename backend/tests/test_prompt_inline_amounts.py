@@ -100,3 +100,15 @@ def test_portions_are_for_adults_and_never_for_an_infant_plan(template: str) -> 
     baby = _render(template, "Czech", (DietType.BABY_FOOD,))
     assert "— PORTIONS:" not in baby
     assert "Salt: about 1 g" not in baby
+
+
+@pytest.mark.parametrize("template", TEMPLATES)
+def test_kitchen_rules_reach_both_prompts(template: str) -> None:
+    czech, english = _render(template, "Czech"), _render(template, "English")
+    for prompt in (czech, english):
+        assert "5 times as much as the dry grain" in prompt
+        assert "soak them overnight" in prompt
+    assert '"konzervovaná"' in czech and '"konzervovaná"' not in english
+    # Canned beans are salted: never suggested for an infant.
+    infant = _render(template, "Czech", (DietType.BABY_FOOD,))
+    assert "come from a can" not in infant and "5 times as much" in infant

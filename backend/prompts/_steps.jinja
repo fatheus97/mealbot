@@ -9,3 +9,13 @@
 {% endif %}
 — For these inline amounts use {% if measurement_system == "none" %}units natural for that language/country{% else %}the {{ measurement_system }} system{% endif %}{% if not include_spices %} (spoons/splashes for is_spice items per the rule above){% endif %}; the structured "ingredients" quantities stay in grams.
 — When a step involves cooking, simmering, baking, chilling, or resting for a set time, phrase the duration explicitly as a whole number followed by the word for minutes in the plan's language (e.g. {% if czech %}"vařte 20 minut", "pečte 25 minut", "nechte 5 minut odpočinout"{% else %}in English "simmer for 10 minutes", "bake 25 minutes", "rest 5 minutes"{% endif %}) so it can be timed.
+{# Faults counted in 270 generated meals (2026-12-20): most porridges got 3 to 4
+   times the grain's weight in liquid and set hard, "chickpeas" did not say dry or
+   canned, whole potatoes boiled for 20 minutes. No grain and no bean is named, because the
+   small model tends to cook what its prompt names. #}
+— AMOUNTS AND TIMES MUST WORK IN A REAL KITCHEN:
+  — Porridge: the liquid weighs 5 times as much as the dry grain or flakes. 120 g dry takes 600 ml, 60 g takes 300 ml.
+{% if "baby_food" not in diet_types %}
+  — Legumes other than lentils and split peas come from a can, and the ingredient's name says so ({% if czech %}"konzervovaná"{% else %}"canned"{% endif %}), unless the user has dry ones at home: then the first step says to soak them overnight. Lentils and split peas are cooked from dry, without soaking.
+{% endif %}
+  — Potatoes boiled whole in their skins: {% if czech %}"vařte 30 minut"{% else %}"boil for 30 minutes"{% endif %}. Cut into pieces: {% if czech %}"vařte 20 minut"{% else %}"boil for 20 minutes"{% endif %}.
