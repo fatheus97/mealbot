@@ -55,6 +55,11 @@ class TestCorrection:
     def test_each_pair_seen(self, name: str, name_en: str, right: str) -> None:
         assert _corrected(_meal({name: name_en}))[0] == [right]
 
+    def test_a_correction_is_logged(self, caplog: pytest.LogCaptureFixture) -> None:
+        with caplog.at_level("INFO"):
+            _corrected(_meal({"cizrna": "parsnip", "čočka": "lentils"}))
+        assert [r.message for r in caplog.records] == ["Czech slip corrected: cizrna / pastinák"]
+
     def test_the_steps_stay_when_the_meal_has_real_chickpeas_too(self) -> None:
         steps = ["Nasekejte 100 g cibule.", "Přidejte 240 g cizrny v konzervě."]
         names, after = _corrected(_meal({"cizrna v konzervě": "canned chickpeas", "cizrna": "onion"}, *steps))
