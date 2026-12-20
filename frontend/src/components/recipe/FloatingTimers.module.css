@@ -33,6 +33,27 @@
   color: var(--accent-text);
 }
 
+.note {
+  width: 100%;
+  max-width: 32rem;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 19px;
+  pointer-events: auto;
+}
+
+.note p {
+  margin: 0;
+}
+
 /* The clock and the name; a button when there is somewhere to go back to.
    No `flex: 1`: a flex-basis of 0 adds nothing to the bubble's intrinsic
    width, and the fixed, content-sized bubble would collapse to its buttons.
