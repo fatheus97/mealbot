@@ -225,7 +225,7 @@ _SAFE_COMPOUNDS: dict[Allergen, frozenset[str]] = {
         "cream of tartar",
         # non-dairy yoghurts
         "coconut yoghurt", "coconut yogurt", "soy yoghurt", "soy yogurt",
-        "oat yoghurt", "oat yogurt",
+        "oat yoghurt", "oat yogurt", "coconut kefir", "water kefir",
     }),
     Allergen.MOLLUSCS: frozenset({
         # a fungus named after the shellfish it resembles — not a mollusc
@@ -254,8 +254,11 @@ _SAFE_COMPOUNDS: dict[Allergen, frozenset[str]] = {
         "rice noodles", "glass noodles", "shirataki noodles", "kelp noodles",
         "rice pasta", "corn pasta", "chickpea pasta", "lentil pasta",
         "rice bread", "corn tortilla", "rice paper", "rice cracker",
-        "rice cake", "rice cakes",
+        "rice cake", "rice cakes", "rice vermicelli", "rice noodle",
+        "lettuce wrap", "ginger beer", "root beer",
+        "corn cake", "potatoes for dumpling", "potatoes for gnocchi",
     }),
+    Allergen.EGGS: frozenset({"custard apple"}),
 }
 
 
@@ -431,7 +434,9 @@ def screen_meals_for_allergens(
         return []
 
     english = is_english_language(language)
-    terms_by_allergen = resolve_dietary_context([], screenable).allergen_terms()
+    context = resolve_dietary_context([], screenable)
+    terms_by_allergen = context.allergen_terms()
+    ingredient_terms = context.allergen_terms(products=True)
     violations: list[AllergenViolation] = []
     for meal in meals:
         for ing in meal.ingredients:
@@ -457,7 +462,7 @@ def screen_meals_for_allergens(
 
             # Qualifier suppression is evaluated per name: "vegan" in the
             # localized name says nothing about the English one, and vice versa.
-            for allergen, terms in terms_by_allergen.items():
+            for allergen, terms in ingredient_terms.items():
                 safe = _SAFE_COMPOUNDS.get(allergen, frozenset())
                 for candidate in candidates:
                     if allergen in _qualifier_suppressed(candidate.lower()):
@@ -558,9 +563,11 @@ def edit_warnings(meal: PlannedMeal, allergens: Sequence[Allergen]) -> list[Alle
     Its honest limit: a word on neither list is not recognised, so nothing typed
     in a third language is.
     """
-    terms_by_allergen = resolve_dietary_context(
-        [], [a for a in allergens if a != Allergen.SULPHITES]
-    ).allergen_terms()
+    context = resolve_dietary_context([], [a for a in allergens if a != Allergen.SULPHITES])
+    terms_for = {
+        "ingredient": context.allergen_terms(products=True),
+        "step": context.allergen_terms(),
+    }
     texts = [("ingredient", ing.name) for ing in meal.ingredients]
     texts += [("step", step) for step in meal.steps]
 
@@ -569,7 +576,7 @@ def edit_warnings(meal: PlannedMeal, allergens: Sequence[Allergen]) -> list[Alle
         # NFC because some keyboards send an accent as a character of its own.
         typed = " ".join(unicodedata.normalize("NFC", text).lower().split())
         free_in_english = _qualifier_suppressed(typed)
-        for allergen, terms in terms_by_allergen.items():
+        for allergen, terms in terms_for[source].items():
             czech_terms, czech_safe = _CZECH_RULES[allergen]
             rest = typed
             for safe in czech_safe:
