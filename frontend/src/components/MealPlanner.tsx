@@ -34,7 +34,7 @@ import type { MealPlanRequest, MealPlanResponse, FrozenMeal, PlannedMeal } from 
 import { ConflictError } from "../utils/httpError";
 import { dayDateLabel, dayTitleLabel, planDayIndex, todayISO } from "../utils/planDates";
 import { Generating, type AskedRow } from "./Generating";
-import { focusIfLost, useWaitScreen } from "../hooks/useWait";
+import { focusIfLost, planCalls, useWaitScreen } from "../hooks/useWait";
 import { FinishPlan } from "./FinishPlan";
 import { plannableNames } from "../utils/expiry";
 import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, storageOf } from "../utils/leftovers";
@@ -1084,7 +1084,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
                   rows={askedPlan(sentPlan)}
                   note={t("generating.planNote")}
                   startedAt={generatePlanMutation.submittedAt}
-                  calls={sentPlan.days}
+                  calls={planCalls(sentPlan.days, sentPlan.request.stock_only === true)}
                   done={wait.done}
                 />
               )}
