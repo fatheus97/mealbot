@@ -91,8 +91,8 @@ jobs:
           sleep 2
           picture timer-3-locked-phone
           screencapture shots/mac.png
-          tap 511 600 # the notification
-          sleep 4
+          # The notification. A lock screen that has just lit up can miss a tap.
+          for _ in 1 2 3; do tap 511 587; sleep 4; done
           picture timer-4-tapped
           # One ring for three timers: not the one that ended in front, not the cancelled one.
           rings=$(xcrun simctl spawn "$phone" log show --last 3m --predicate 'process == "SpringBoard" AND eventMessage BEGINSWITH "Play sound for notification" AND eventMessage CONTAINS "timer.wav"' | grep -c "Play sound")
