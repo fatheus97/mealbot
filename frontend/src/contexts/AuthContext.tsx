@@ -216,6 +216,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setHealthConsent(false);
     setHealthConsentAt(null);
     window.localStorage.removeItem("mealbot_health_consent");
+    // AskBeforeAi's yes: its text says that signing out takes it back, and the
+    // privacy policy that what we keep on the device is cleared then.
+    window.localStorage.removeItem("mealbot_ai_yes");
     clearSessionHints();
 
     // Prevent cross-account leakage: drop cached server data and reset
