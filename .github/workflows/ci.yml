@@ -385,7 +385,7 @@ jobs:
       # The sign-up walk lives in this job, not in one of its own, because only a
       # REQUIRED check holds a merge, and this job already is one and builds the
       # image the walk needs.
-      - name: Sign up, confirm the email and make a plan in a real browser
+      - name: Sign up, confirm the email, start a trial and make a plan in a real browser
         run: |
           # Made up per run: secret scanners report literals here.
           cat > .env <<EOF
@@ -398,6 +398,8 @@ jobs:
           HF_TOKEN=
           REGISTRATION_ENABLED=true
           COOKIE_SECURE=false
+          BILLING_ENABLED=true
+          STRIPE_PRICE_ID_ANNUAL=price_not_real
           EOF
           docker compose -f docker-compose.yml up -d --build --wait frontend
           npm install --no-save --no-package-lock playwright-core@1.66.1

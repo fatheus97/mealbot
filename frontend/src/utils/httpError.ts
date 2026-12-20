@@ -1,3 +1,5 @@
+import { getI18n } from "../i18n";
+
 // Turn a non-OK Response into the sentence a user should read.
 //
 // Lives in utils/, not api.ts, for a mechanical reason: most component and hook
@@ -62,3 +64,17 @@ export async function extractErrorDetail(
 /** A write refused because what it acts on changed since it was read (409).
  *  The message is the server's localized sentence. */
 export class ConflictError extends Error {}
+
+// Thrown by the generation calls when the backend gates them with 402 (billing
+// on + not entitled). A distinct type so the UI can render the friendly
+// "subscription required" copy instead of a raw "…failed: 402" string; the
+// paywall modal itself is opened globally via the `mealbot:paywall` event that
+// authFetch dispatches, so callers don't have to wire it up. The "New" forms show
+// nothing of their own for it: the modal has said it all, and whoever closed it
+// with "Not now" made no error.
+export class PaywallError extends Error {
+  constructor(message = getI18n().t("error.subscriptionRequired")) {
+    super(message);
+    this.name = "PaywallError";
+  }
+}
