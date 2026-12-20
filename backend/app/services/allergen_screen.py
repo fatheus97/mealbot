@@ -38,14 +38,21 @@ doesn't spell out its allergen still slips. Marketing must stay "screened agains
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from app.core.allergen_terms_cs import (
+    CZECH_CLEARED,
+    CZECH_SAFE,
+    CZECH_TERMS,
+    CZECH_WITHOUT,
+)
 from app.core.dietary import Allergen
 from app.core.dietary_reference import ALLERGEN_INFO, resolve_dietary_context
 from app.core.error_copy import ERROR_COPY
 from app.core.i18n import Locale, render
-from app.models.plan_models import IngredientAmount, PlannedMeal
+from app.models.plan_models import AllergenWarning, IngredientAmount, PlannedMeal
 
 #: Czech names for the refusal below; the English ones are ALLERGEN_INFO labels.
 _LABELS_CS: dict[Allergen, str] = {
@@ -218,7 +225,7 @@ _SAFE_COMPOUNDS: dict[Allergen, frozenset[str]] = {
         "cream of tartar",
         # non-dairy yoghurts
         "coconut yoghurt", "coconut yogurt", "soy yoghurt", "soy yogurt",
-        "oat yoghurt", "oat yogurt",
+        "oat yoghurt", "oat yogurt", "coconut kefir", "water kefir",
     }),
     Allergen.MOLLUSCS: frozenset({
         # a fungus named after the shellfish it resembles — not a mollusc
@@ -247,8 +254,11 @@ _SAFE_COMPOUNDS: dict[Allergen, frozenset[str]] = {
         "rice noodles", "glass noodles", "shirataki noodles", "kelp noodles",
         "rice pasta", "corn pasta", "chickpea pasta", "lentil pasta",
         "rice bread", "corn tortilla", "rice paper", "rice cracker",
-        "rice cake", "rice cakes",
+        "rice cake", "rice cakes", "rice vermicelli", "rice noodle",
+        "lettuce wrap", "ginger beer", "root beer",
+        "corn cake", "corn wrap", "corn tortilla wrap", "potatoes for dumpling", "potatoes for gnocchi",
     }),
+    Allergen.EGGS: frozenset({"custard apple"}),
 }
 
 
@@ -424,7 +434,9 @@ def screen_meals_for_allergens(
         return []
 
     english = is_english_language(language)
-    terms_by_allergen = resolve_dietary_context([], screenable).allergen_terms()
+    context = resolve_dietary_context([], screenable)
+    terms_by_allergen = context.allergen_terms()
+    ingredient_terms = context.allergen_terms(products=True)
     violations: list[AllergenViolation] = []
     for meal in meals:
         for ing in meal.ingredients:
@@ -450,7 +462,7 @@ def screen_meals_for_allergens(
 
             # Qualifier suppression is evaluated per name: "vegan" in the
             # localized name says nothing about the English one, and vice versa.
-            for allergen, terms in terms_by_allergen.items():
+            for allergen, terms in ingredient_terms.items():
                 safe = _SAFE_COMPOUNDS.get(allergen, frozenset())
                 for candidate in candidates:
                     if allergen in _qualifier_suppressed(candidate.lower()):
@@ -492,3 +504,96 @@ def screen_meals_for_allergens(
                 )
                 break  # one violation per (step, allergen)
     return violations
+
+
+#: What each letter of a Czech entry written without an accent stands for.
+_CZECH_LETTERS = {
+    letter: f"[{letter}{accented}]"
+    for letter, accented in {
+        "a": "áä", "c": "č", "d": "ď", "e": "éěèê", "i": "íî", "l": "ľĺ", "n": "ň",
+        "o": "óôö", "r": "řŕ", "s": "š", "t": "ť", "u": "úůü", "y": "ý", "z": "ž",
+    }.items()
+}
+
+
+def _czech_pattern(entry: str) -> re.Pattern[str]:
+    """One `allergen_terms_cs` entry, matched at the start of a word."""
+    letters = "".join(_CZECH_LETTERS.get(char, char) for char in entry)
+    return re.compile(rf"(?<!\w)(?:{letters})")
+
+
+def _czech_rules(allergen: Allergen) -> tuple[re.Pattern[str], list[re.Pattern[str]]]:
+    """The allergen's Czech terms, and the phrases that hold one and are safe."""
+    terms = "|".join(CZECH_TERMS[allergen])
+    safe = list(CZECH_SAFE.get(allergen, ()))
+    for adjectives, nouns in CZECH_CLEARED.get(allergen, ()):
+        noun = rf"(?:{nouns or terms})\w*"
+        safe += [
+            # "kokosové mléko", "veganský strouhaný sýr". A word in between has to
+            # end like the adjective, or "veganský chléb máslem" would pass. Not for
+            # "-ou", which nouns have too ("mandlovou moukou smetanu"). And "ne
+            # veganský sýr" is not vegan.
+            rf"(?<!\bne )(?:{adjectives})"
+            rf"(?:(?!ou )(\w+) (?:\w+\1 ){{1,2}}|\w* ){noun}",
+            # "mléko (kokosové)", but not the butter of "máslem veganský chléb".
+            rf"{noun} \(?(?:{adjectives})\w*\b(?! \w{{3}})",
+        ]
+    if allergen in CZECH_WITHOUT:
+        safe.append(rf"(?:(?:{terms})\w* )+\(?bez (?:{CZECH_WITHOUT[allergen]})\w*")
+    safe.append(rf"bez (?:pridan\w+ )?(?:{terms})\w*")
+    return _czech_pattern(terms), [_czech_pattern(entry) for entry in safe]
+
+
+_CZECH_RULES = {allergen: _czech_rules(allergen) for allergen in CZECH_TERMS}
+
+
+def edit_warnings(meal: PlannedMeal, allergens: Sequence[Allergen]) -> list[AllergenWarning]:
+    """What a user's own edit of a meal or a Cook Now recipe brought back, to
+    warn about, never to block (AllergenWarning).
+
+    Reads the typed words against the English lists AND the Czech ones, whatever
+    language the recipe is in. A Cook Now edit does not say its language, a plan
+    says only the one it was generated in, and people mix them ("cottage sýr").
+
+    This cannot be the generation screen with the plan's language: a renamed or
+    added ingredient has no `name_en` and never can (the editor has no field for
+    it, and no LLM call here backfills one), so that screen would mark every such
+    ingredient UNSCREENABLE and find nothing.
+
+    Its honest limit: a word on neither list is not recognised, so nothing typed
+    in a third language is.
+    """
+    context = resolve_dietary_context([], [a for a in allergens if a != Allergen.SULPHITES])
+    terms_for = {
+        "ingredient": context.allergen_terms(products=True),
+        "step": context.allergen_terms(),
+    }
+    texts = [("ingredient", ing.name) for ing in meal.ingredients]
+    texts += [("step", step) for step in meal.steps]
+
+    warnings: list[AllergenWarning] = []
+    for source, text in texts:
+        # NFC because some keyboards send an accent as a character of its own.
+        typed = " ".join(unicodedata.normalize("NFC", text).lower().split())
+        free_in_english = _qualifier_suppressed(typed)
+        for allergen, terms in terms_for[source].items():
+            czech_terms, czech_safe = _CZECH_RULES[allergen]
+            rest = typed
+            for safe in czech_safe:
+                # ";" so the words around a removed phrase do not become neighbours.
+                rest = safe.sub(";", rest)
+            safe_english = _SAFE_COMPOUNDS.get(allergen, frozenset())
+            if czech_terms.search(rest) or (
+                allergen not in free_in_english
+                and _find_violation_term(rest, terms, safe_english)
+            ):
+                warnings.append(
+                    AllergenWarning(
+                        allergen=allergen.value,
+                        label=ALLERGEN_INFO[allergen].label,
+                        # A step can be 1000 characters long.
+                        ingredient=text[:80] if source == "step" else text,
+                        source=source,
+                    )
+                )
+    return warnings

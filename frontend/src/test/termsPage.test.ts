@@ -81,7 +81,7 @@ describe.skipIf(!built)("terms of service (built dist/terms.html)", () => {
       // the user's language — so on a non-English recipe the defence is the
       // prompt rule, not the check. Claiming steps are simply "checked" would
       // overstate it for exactly the users the i18n work was for.
-      expect(html).toMatch(/Cooking steps are checked in English only/i);
+      expect(html).toMatch(/steps of a generated recipe are checked in English only/i);
       expect(html).toMatch(/never to use anything\s+in a step that isn't in the ingredient list/i);
     });
 
@@ -90,10 +90,11 @@ describe.skipIf(!built)("terms of service (built dist/terms.html)", () => {
       // the user's own recipe and their own declared allergy.
       expect(html).toMatch(/Edits you make are checked, but not blocked/i);
       expect(html).toMatch(/we still save it/i);
-      // The edit path has no name_en to screen against, so it matches English
-      // names only. Claiming an unqualified "we tell you clearly" would be a
-      // promise the code cannot keep for non-English users.
-      expect(html).toMatch(/reads English ingredient names/i);
+      // The edit path has no name_en to screen against, so it knows the words
+      // on its English and Czech lists only. Claiming an unqualified "we tell
+      // you clearly" would be a promise the code cannot keep.
+      expect(html).toMatch(/knows the English and Czech words on our lists/i);
+      expect(html).toMatch(/typed in another language, it\s+will not recognise/i);
     });
 
     it("states what the baby-food check does AND cannot do", () => {
