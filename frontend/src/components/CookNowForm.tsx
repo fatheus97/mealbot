@@ -8,6 +8,7 @@ import { useView } from "../navigation/view";
 import {
   useFridge,
   useGenerateRecipe,
+  useCheckEditedRecipe,
   useCookRecipe,
   useFavoriteRecipe,
   useRemoveFromCookbook,
@@ -16,6 +17,7 @@ import { IngredientChipInput } from "./IngredientChipInput";
 import { InfoHint } from "./InfoHint";
 import { FIELD_LIMITS } from "../constants/fieldLimits";
 import { FavoriteHeart } from "./FavoriteHeart";
+import { AllergenEditWarning } from "./AllergenEditWarning";
 import { FloatingAlert } from "./FloatingAlert";
 import { IngredientsList } from "./recipe/IngredientsList";
 import { RecipeSteps } from "./recipe/RecipeSteps";
@@ -72,6 +74,7 @@ export function CookNowForm() {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const introRef = useRef<HTMLParagraphElement>(null);
   const wait = useWaitScreen(generateMutation, generateRef, titleRef);
+  const checkEditMutation = useCheckEditedRecipe();
   const cookMutation = useCookRecipe();
   const favoriteRecipeMutation = useFavoriteRecipe();
   const removeFromCookbookMutation = useRemoveFromCookbook();
@@ -179,6 +182,7 @@ export function CookNowForm() {
     // (Same reasoning as the `cookMutation.reset()` on entering cook mode.)
     favoriteRecipeMutation.reset();
     removeFromCookbookMutation.reset();
+    checkEditMutation.reset();
     // Drop any half-finished checklist from a previous recipe.
     try {
       localStorage.removeItem(COOKNOW_COOK_KEY);
@@ -202,6 +206,15 @@ export function CookNowForm() {
     flushSync(() => setShowResult(false));
     introRef.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
+  };
+
+  const handleSaveEdit = (updated: PlannedMeal) => {
+    setRecipe(updated);
+    setEditing(false);
+    // Nothing to check against, and "not checked" would alarm for nothing.
+    if (!pendingRequest || (!pendingRequest.allergens?.length && eaterChoice.members.length < 2)) return;
+    const { meal_type, allergens, eaters } = pendingRequest;
+    checkEditMutation.mutate({ meal_type, allergens, eaters, recipe: updated });
   };
 
   const handleCook = () => {
@@ -480,15 +493,19 @@ export function CookNowForm() {
               </FloatingAlert>
             )}
 
+            <AllergenEditWarning
+              recipe
+              warnings={checkEditMutation.data ?? []}
+              unchecked={checkEditMutation.isError}
+              onDismiss={checkEditMutation.reset}
+            />
+
             {pastDatedLeftOut > 0 && <p className={card.notice}>{tn("expired.leftOut", pastDatedLeftOut)}</p>}
 
             {editing ? (
               <MealEditor
                 meal={recipe}
-                onSave={(updated) => {
-                  setRecipe(updated);
-                  setEditing(false);
-                }}
+                onSave={handleSaveEdit}
                 onCancel={() => setEditing(false)}
               />
             ) : (

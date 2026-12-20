@@ -22,7 +22,6 @@ from app.api.deps import (
 )
 from app.core.config import settings
 from app.core.country_whitelist import normalize_country
-from app.core.dietary_reference import ALLERGEN_INFO
 from app.core.errors import LocalizedHTTPException, resolve_locale
 from app.core.language_whitelist import normalize_language
 from app.core.nutrition_reference import NutritionReference, nutrition_reference, sorted_form
@@ -67,11 +66,7 @@ from app.models.plan_models import (
     StockItemDTO,
     validate_plan_start_date,
 )
-from app.services.allergen_screen import (
-    UNSCREENABLE_TERM,
-    ScreenError,
-    screen_meals_for_allergens,
-)
+from app.services.allergen_screen import ScreenError, edit_warnings
 from app.services.fridge_service import (
     MAX_FRIDGE_ITEMS,
     get_fridge_items,
@@ -1557,44 +1552,7 @@ def _screen_edited_meal(
         )
         return []
 
-    if not original.allergens:
-        return []
-
-    # language=None (English matching) deliberately, NOT the plan's language.
-    #
-    # A renamed or added ingredient has no `name_en` and never can: the editor
-    # has no field for it, this path makes no LLM call to backfill one, and only
-    # an unchanged ingredient keeps the stored one (_keep_english_keys). Passing
-    # a non-English language would therefore mark every such ingredient
-    # UNSCREENABLE, and
-    # the filter below drops those — so on a Czech or Spanish plan the user
-    # could type "cream" straight back in and get no warning at all. The feature
-    # would have been silently dead for exactly the users #341 was about.
-    #
-    # English matching instead checks the typed name against the English terms.
-    # Its honest limit: a Czech user typing "smetana" still gets no warning
-    # (nothing to translate it) — but that is the pre-existing gap, not a
-    # regression, and "cream" now warns where before nothing did.
-    violations = screen_meals_for_allergens(
-        [meal], original.allergens, language=None,
-    )
-    return [
-        AllergenWarning(
-            allergen=v.allergen.value,
-            label=(
-                ALLERGEN_INFO[v.allergen].label
-                if v.allergen in ALLERGEN_INFO
-                else v.allergen.value.replace("_", " ")
-            ),
-            ingredient=v.ingredient,
-            source=v.source,
-        )
-        for v in violations
-        # An UNSCREENABLE tag means "we could not check", not "we found this".
-        # Surfacing it as an allergen warning would name one that was never
-        # detected — the same mistake the fail-closed 422 message had to fix.
-        if v.matched_term != UNSCREENABLE_TERM
-    ]
+    return edit_warnings(meal, original.allergens)
 
 
 def _keep_english_keys(

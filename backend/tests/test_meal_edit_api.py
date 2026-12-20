@@ -965,7 +965,7 @@ class TestEditAllergenWarning:
         LLM call on this path. Screening it with the PLAN's language therefore
         tagged every edited ingredient UNSCREENABLE, and the warning filter
         dropped it, so a Czech user could type "cream" back into a milk-free
-        plan and be told nothing. `_screen_edited_meal` passes language=None for
+        plan and be told nothing. `edit_warnings` passes language=None for
         exactly this reason; without this test, reverting that would pass CI in
         silence.
         """
