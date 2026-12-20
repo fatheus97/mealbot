@@ -12,6 +12,7 @@ import {
   WAIT_TICK_MS,
   useFocusAfterWait,
   usePendingFor,
+  planCalls,
   useWaitFill,
   useWaitScreen,
   waitFill,
@@ -153,6 +154,13 @@ describe('waitFill', () => {
     expect(waitFill(150_000, TYPICAL_CALL_MS)).toBeGreaterThan(89);
     // A clock that reads before the start does not run the bar backwards.
     expect(waitFill(-5_000, 10_000)).toBe(0);
+  });
+});
+
+describe('planCalls', () => {
+  it('waits for rounds of four days, or for each day of a fridge-only plan', () => {
+    expect([1, 2, 4, 5, 7].map((days) => planCalls(days, false))).toEqual([1, 1.5, 1.5, 2.5, 2.5]);
+    expect([1, 7].map((days) => planCalls(days, true))).toEqual([1, 7.5]);
   });
 });
 

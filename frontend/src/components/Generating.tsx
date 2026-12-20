@@ -24,7 +24,7 @@ export function Generating({ title, explainer, rows, note, startedAt, calls, don
   note: string;
   /** When the request went out (Date.now()), so a remount carries on. */
   startedAt: number;
-  /** How many model calls the run makes: one per plan day, one per recipe. */
+  /** How many model calls the run waits for, one after another (planCalls). */
   calls: number;
   /** The answer is in: the bar fills up (useWaitScreen). */
   done: boolean;

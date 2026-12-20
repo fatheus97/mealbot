@@ -238,6 +238,7 @@ docs/               # dietary reference, landing-page plan
 | `USAGE_CAP_ENABLED` | No | Per-user monthly LLM cost ceiling. Default `true` |
 | `LEFTOVERS_ENABLED` | No | Kill switch for leftover linking. Default `true` |
 | `WEEK_OUTLINE_ENABLED` | No | Kill switch for the short call that drafts the week before its days are written. Default `true` |
+| `PLAN_PARALLEL_DAYS` | No | How many days of one plan are written at the same time once the week is drafted (1 to 7). `1` is one after another. Default `4` |
 | `HOUSEHOLDS_ENABLED` | No | Shared households (`docs/household-design.md`). Default `false`. No effect until the consent text covers households (`HOUSEHOLD_CONSENT_VERSION`); set before that, the backend logs an ERROR at startup |
 | `COOKIE_SECURE` / `CSRF_ENABLED` | No | Both default `true`; only relax for local HTTP |
 | `DOMAIN` / `ALLOWED_ORIGINS` | Prod | Caddy HTTPS domain and CORS origins |
