@@ -216,4 +216,11 @@ CASES: tuple[EvalCase, ...] = (
              MealPlanRequest(variability="experimental", taste_preferences=["spicy", "fusion"]), ("shape",)),
     EvalCase("shape-czech-default", "A plain Czech plan, no constraints.",
              MealPlanRequest(language="Czech", country="Czech Republic"), ("shape", "language")),
+
+    # ── Names: once every one of them opened with the taste that was asked for
+    EvalCase("names-taste-en", "Two cuisines and a style, the tastes as people type them.",
+             MealPlanRequest(taste_preferences=["Mediterranean", "Italian", "light"]), ("names",)),
+    EvalCase("names-taste-cs", "The same in Czech, where the word is inflected.",
+             MealPlanRequest(language="Czech", country="Czech Republic",
+                             taste_preferences=["středomořská", "italská", "lehké"]), ("names", "language")),
 ) + PAIRING_CASES

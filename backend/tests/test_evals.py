@@ -168,6 +168,16 @@ class TestContractGraders:
         [cov] = [c for c in grade(req, [meal(rice, carrot)]) if c.name == "nutrition_coverage"]
         assert cov.score == 1.0
 
+    def test_plain_names_counts_those_that_open_with_the_taste(self) -> None:
+        req = MealPlanRequest(language="Czech", taste_preferences=["italská", "lehké"])
+        day = [meal("rajče", name=name) for name in ("Italské těstoviny", "LEHKÝ salát", "Těstoviny italského typu")]
+        [names] = [c for c in grade(req, day) if c.name == "plain_names"]
+        assert names.score == pytest.approx(1 / 3)
+        assert names.detail == "opens with the taste: Italské těstoviny, LEHKÝ salát"
+        # A dish word is a fair start, and nothing is measured without a cuisine or flavour.
+        baked = grade(MealPlanRequest(taste_preferences=["baked"]), [meal("cod", name="Baked Cod")])
+        assert "plain_names" not in {c.name for c in baked}
+
 
 class TestTheSuite:
     def test_case_ids_are_unique(self) -> None:
@@ -184,7 +194,7 @@ class TestTheSuite:
         probe = [meal("rice")]
         applied = {c.name for case in CASES for c in grade(case.request, probe)}
         assert applied == {"meal_count", "allergens", "infant", "diet", "avoid", "name_en", "language",
-                           "stock_only", "fridge_use", "nutrition_coverage"}
+                           "stock_only", "fridge_use", "nutrition_coverage", "plain_names"}
         assert len(applied) == len(GRADERS)  # a new grader needs a case, and a name here
 
     def test_pairing_cases_fill_every_cell_and_each_chip_is_in_its_fridge(self) -> None:
