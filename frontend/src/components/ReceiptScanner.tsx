@@ -4,9 +4,11 @@ import { useScanReceipt, useMergeFridge } from "../hooks/useServerState";
 import { useAuth } from "../contexts/AuthContext";
 import { useBilling } from "../hooks/useBilling";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { focusIfLost } from "../hooks/useWait";
 import type { DateKind, FridgeUnit, ScanSource, ScannedItem, ScannedItemType, StockItem } from "../types";
 import { InfoHint } from "./InfoHint";
 import { DateKindHint } from "./DateKindHint";
+import { TAB_BAR_TOP_EDGE } from "./nav/Navigation";
 import demoReceiptUrl from "../assets/demo-receipt.svg";
 import { useI18n, type TranslationKey } from "../i18n";
 import { isExpired } from "../utils/expiry";
@@ -161,6 +163,14 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
   const { isDemo, isSubscribed, emailVerified, refreshProfile } = useAuth();
   const { openPaywall } = useBilling();
   const isMobile = useIsMobile();
+  // A listed review took the place of the button that opened it, at the end of
+  // a long list on a phone: start at its first line, not in its middle.
+  const introRef = useRef<HTMLParagraphElement>(null);
+  const opensListed = listed !== undefined;
+  useEffect(() => {
+    if (opensListed) focusIfLost(introRef.current, isMobile);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it opens
+  }, []);
   // A listed review is a list from its first render, as after one scan. Its
   // totals read the fridge as it is then; the merge itself sums on the server.
   const [state, setState] = useState<ScannerState>(listed ? "review" : "idle");
@@ -836,7 +846,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
         <div className={styles.review}>
           {/* The expiry hint rides on the intro line, once, rather than on
               every row's date. */}
-          <p className={styles.intro}>
+          <p ref={introRef} tabIndex={-1} className={styles.intro}>
             {listed ? listed.intro : (
               <>
                 {t("receipt.reviewIntro")}{" "}
@@ -868,7 +878,12 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
           )}
           {/* Sticks to the bottom of the screen while the list scrolls. A failed
               Add says why right over it: below the list it could be off screen. */}
-          <div className={styles.footer}>
+          <div
+            className={styles.footer}
+            // Shopping keeps the phone's tab bar, which would cover Cancel and
+            // Add: they stick above it, left of the feedback bubble.
+            style={listed && isMobile ? { bottom: TAB_BAR_TOP_EDGE, paddingRight: 56 } : undefined}
+          >
             {confirmError && <p role="alert" className={`${ui.alert} ${styles.footerAlert}`}>{confirmError}</p>}
             {/* Not while a scan or camera is in flight: it would land after the
                 list is gone and reopen a review of the discarded scan. */}
