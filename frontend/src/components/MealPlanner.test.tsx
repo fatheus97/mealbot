@@ -41,10 +41,11 @@ vi.mock('../api', () => ({
 
 // The iPhone shell's Apple Health write; in jsdom there is no shell to reach.
 vi.mock('../health/appleHealth', () => ({
+  canSaveMeals: vi.fn().mockReturnValue(false),
   saveCookedMeal: vi.fn().mockResolvedValue(false),
   removeCookedMeal: vi.fn().mockResolvedValue(undefined),
 }));
-import { removeCookedMeal, saveCookedMeal } from '../health/appleHealth';
+import { canSaveMeals, removeCookedMeal, saveCookedMeal } from '../health/appleHealth';
 const mockedSaveCookedMeal = saveCookedMeal as ReturnType<typeof vi.fn>;
 
 import { authFetch, fetchHousehold, fetchPlanNutrition, fetchUserProfile, recordWaste, updateMeal } from '../api';
@@ -3422,8 +3423,13 @@ describe('MealPlanner nutrition (opt-in)', () => {
     expect(screen.queryByRole('button', { name: /kcal/ })).not.toBeInTheDocument();
   });
 
-  it('hands a meal just marked cooked to Apple Health, with its own figure', async () => {
-    withProfile(true);
+  it.each([
+    ['with the figures on screen', true, false],
+    ['in the app also with the figures switched off', false, true],
+  ])('hands a meal just marked cooked to Apple Health, with its own figure, %s', async (_, shown, inApp) => {
+    withProfile(shown);
+    vi.mocked(canSaveMeals).mockReturnValue(inApp);
+    mockedFetchNutrition.mockClear();
     mockedFetchNutrition.mockResolvedValue(figure(540));
     mockedSaveCookedMeal.mockClear();
     const entry = {
@@ -3441,11 +3447,14 @@ describe('MealPlanner nutrition (opt-in)', () => {
     const user = userEvent.setup();
     render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
 
-    await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
+    await waitFor(() => expect(mockedFetchNutrition).toHaveBeenCalled());
+    if (shown) await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
     expect(mockedSaveCookedMeal).not.toHaveBeenCalled();
     await user.click(await screen.findByRole('button', { name: 'Cooked', pressed: false }));
     await waitFor(() => expect(mockedSaveCookedMeal).toHaveBeenCalledTimes(1));
     expect(mockedSaveCookedMeal).toHaveBeenCalledWith(5, 'Opened Meal', figure(540).days[0].meals[0]);
+    expect(screen.queryAllByRole('button', { name: /kcal/ }).length > 0).toBe(shown);
+    vi.mocked(canSaveMeals).mockReturnValue(false);
   });
 
   it.each([

@@ -83,7 +83,8 @@ com.apple.developer.healthkit.access entitlement", delete the two `healthkit.acc
 
 ## Trying it
 
-1. Log in. In Settings, turn on "Show nutrition" (the figures come from it).
+1. Log in. In Settings, turn on "Show nutrition" to see the figures. The app writes them to Health
+   with the setting off too.
 2. Open a confirmed plan and press Cook on a meal whose chip shows a figure without "At least".
 3. The first time, iOS asks which data Mealbot may write to Health. Allow all four.
 4. Open the Health app: Browse, Nutrition, Energy (Dietary Energy). The meal is there with this
