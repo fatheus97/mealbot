@@ -86,7 +86,7 @@ async def _drain() -> None:
     await asyncio.gather(*list(owner_alert._tasks))
 
 
-async def _fail_chain() -> None:
+async def _fail_chain(code: int = 429) -> None:
     with patch("app.llm.client.settings") as llm_settings:
         llm_settings.llm_mock = False
         llm_settings.model_chain = [
@@ -98,7 +98,7 @@ async def _fail_chain() -> None:
         client = LLMClient()
         gemini = MagicMock()
         gemini.chat.completions.create_with_completion = AsyncMock(
-            side_effect=GeminiClientError(429, {"error": {"message": "exhausted"}})
+            side_effect=GeminiClientError(code, {"error": {"message": "exhausted"}})
         )
         client.gemini_client = gemini
         with pytest.raises(HTTPException) as exc_info:
@@ -122,6 +122,25 @@ async def test_a_failed_llm_chain_pings_once(http: _FakeHttp) -> None:
     assert payload["priority"] == "high"
     assert "ClientError" in payload["body"]
     assert "text call" in payload["body"]
+
+
+@pytest.mark.parametrize("code", [402, 404])
+async def test_a_model_that_is_off_for_good_pings_even_though_another_answers(
+    http: _FakeHttp, code: int
+) -> None:
+    await _fail_chain(code)
+    await _fail_chain(code)
+    await _drain()
+    kinds = [p["json"]["dedupe_key"].rsplit("-", 1)[0] for p in http.notify_posts]
+    # Its own kind: the chain's ping must not be the only one to mention it.
+    assert kinds == ["llm-model-off", "llm-chain-failed"]
+    assert "gemini/gemini-a" in http.notify_posts[0]["json"]["body"]
+
+
+async def test_a_busy_model_is_not_reported_as_off(http: _FakeHttp) -> None:
+    await _fail_chain(429)
+    await _drain()
+    assert all("llm-model-off" not in p["json"]["dedupe_key"] for p in http.notify_posts)
 
 
 @pytest.mark.parametrize(

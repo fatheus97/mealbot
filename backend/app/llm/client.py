@@ -410,6 +410,15 @@ class LLMClient:
                         elapsed,
                         e,
                     )
+                    # The user gets an answer from the next model, so nothing else
+                    # would say that this one is gone (2026-12-20: the Gemini
+                    # credit ran out and only a test noticed).
+                    alert_owner(
+                        "llm-model-off",
+                        f"{entry.provider.value}/{entry.model} refuses every call: no "
+                        "credit left (402) or the model was retired (404). The other "
+                        "models in LLM_MODELS take over.",
+                    )
                     continue
                 # %r, not %s: str() of a bare TimeoutError is empty. (Wrapped by
                 # instructor it still prints little; "timed out" + elapsed say it.)
