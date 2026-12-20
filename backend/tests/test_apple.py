@@ -361,6 +361,20 @@ async def test_an_old_transaction_does_not_bring_back_a_refunded_subscription(
     assert not stripe_service.is_entitled(test_user)
 
 
+async def test_the_same_purchase_posted_twice_is_one_subscription(
+    client: AsyncClient, test_user: User, apple: FakeApple
+) -> None:
+    """The app relies on it: a purchase it could not finish at Apple comes back at
+    every launch, and two screens may post the same one at once."""
+    apple.subscription(token=test_user.apple_app_account_token)
+    signed = apple.purchase()
+    assert (await _post(client, signed)).status_code == 204
+    first = (test_user.apple_original_transaction_id, test_user.apple_status)
+    assert (await _post(client, signed)).status_code == 204
+    assert (test_user.apple_original_transaction_id, test_user.apple_status) == first
+    assert stripe_service.is_entitled(test_user)
+
+
 # --- Apple not answering ---
 
 

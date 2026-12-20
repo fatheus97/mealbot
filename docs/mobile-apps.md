@@ -2,9 +2,9 @@
 
 Status: go. On 2026-12-19 the owner decided to build the iPhone app first and to sell the
 subscription in it through Apple In-App Purchase, route A below (ledger Q83). Built are the server
-side of that subscription ("Step 1" at the end) and the web half of selling it ("Selling in the
-app"). Nothing is sold until the `APPLE_*` settings are filled in and the Swift half, "The
-MealbotStore plugin", exists. There is no App Store Connect account yet. The owner pays Apple when
+side of that subscription ("Step 1" at the end), the web half of selling it ("Selling in the app")
+and the Swift half ("The MealbotStore plugin"). Nothing is sold until the `APPLE_*` settings are
+filled in. There is no App Store Connect account yet. The owner pays Apple when
 the app is ready to submit.
 
 The research is from 2026-12-17. The only native code is the Apple Health spike in `mobile/`
@@ -202,7 +202,8 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
    built, see "Step 1" below.**
 2. iPhone shell ready for the store. Icon, launch screen and offline screen are in (#813). **The web
    half of the subscription is built, see "Selling in the app" below: inside the app nobody sees
-   Stripe, and a test holds that.** Left: the `MealbotStore` plugin in Swift, the Health write from
+   Stripe, and a test holds that.** **The `MealbotStore` plugin in Swift is built too, and buys in
+   Xcode's test App Store on every run of `ios.yml`.** Left: a purchase in Apple's sandbox on a phone, the Health write from
    the spike, privacy policy naming Apple Health and Apple as seller of in-app subscriptions.
 3. Cooking-timer notifications, iPhone and Android.
 4. Native camera for the scans, if the web file picker falls short in the shell.
@@ -310,12 +311,13 @@ How a purchase reaches the account:
 
 A double tap buys once. Closing the dialog does not stop what is under way.
 
-### The MealbotStore plugin (Swift, to be written)
+### The MealbotStore plugin (Swift)
 
-A local Capacitor plugin on StoreKit 2, set up like `mobile/meal-health`, with `jsName`
-`MealbotStore`. The app also needs the In-App Purchase capability. The same contract for the compiler
+`mobile/meal-store`, a local Capacitor plugin on StoreKit 2, set up like `mobile/meal-health`, with
+`jsName` `MealbotStore`. The app also needs the In-App Purchase capability. The same contract for the compiler
 is in `frontend/src/appstore/mealbotStore.ts`. It was written from Apple's documentation on
-2026-12-19 and no phone has run it yet. If StoreKit asks for something else, change both.
+2026-12-19 and has run in the simulator only, not on a phone. If StoreKit asks for something else,
+change both.
 
 Six methods, all `CAPPluginReturnPromise`:
 
@@ -393,13 +395,16 @@ Everything that shows a sheet has to run on the main actor. `resolve`, `reject` 
 `notifyListeners` may be called from any thread. The page runs one purchase or restore at a time,
 but `currentTransactions` and `finish` can come in between.
 
-Without a Mac, `ios.yml` compiles it at GitHub (`mobile/README.md`), but cannot buy. To try it
-without an App Store account: a StoreKit configuration file in Xcode with two products in one group.
-The page only asks for products when the server sends their ids and a token, so a test server needs
-the `APPLE_*` settings. It will refuse what such a local purchase signs, because Apple's library
-checks no signature in the Xcode environment and our settings therefore do not allow it. What can be
-seen that way is the prices, the sheet, the cancelled and the pending purchase, and the unfinished
-transaction coming back. A purchase to the end needs Apple's sandbox.
+`mobile/simulator/store` tests it without an App Store account, on GitHub's Mac (`ios.yml`, step
+"Purchases"): `StoreTests.swift` runs inside the app and calls the plugin from its web page, against
+Xcode's test App Store with two products in one group. It covers the prices and lengths, a purchase
+that stays unfinished until `finish`, Ask to Buy approved later with its event, and a cancelled, a
+refused and an impossible purchase. `add-tests.rb` adds the test target for that run only.
+
+Not covered: Apple's own purchase sheet, `restore`, `manageSubscriptions`, and our server. The server
+refuses what such a local purchase signs, because Apple's library checks no signature in the Xcode
+environment and our settings therefore do not allow it. A purchase to the end needs Apple's
+sandbox.
 
 ### Set up in App Store Connect
 
