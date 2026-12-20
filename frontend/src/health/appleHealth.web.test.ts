@@ -8,7 +8,7 @@ import { saveCookedMeal } from "./appleHealth";
 describe("saveCookedMeal with the real Capacitor core", () => {
   it("does nothing in a browser", async () => {
     const warn = vi.spyOn(console, "warn");
-    await expect(saveCookedMeal("Porridge", {
+    await expect(saveCookedMeal(5, "Porridge", {
       day_index: 0, meal_index: 0, withheld_reason: null, servings: 1, complete: true, coverage: 1,
       per_serving: { kcal: 540, kj: 2259, protein: 21, fat: 12, carbohydrate: 80 },
       ingredients: [], leftover_of: null, sources: ["ciqual"],
