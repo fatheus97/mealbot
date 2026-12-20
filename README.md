@@ -43,7 +43,7 @@ Live at **[trymealbot.com](https://trymealbot.com)** — open to everybody, paid
 - **Per-user LLM cost cap** — spend is metered per user against a monthly ceiling, so a runaway account can't burn the budget.
 - **In-app feedback** — report a bug or request a feature; accepted reports can mint a real invoice credit and open a ticket.
 - **Demo mode** — one-click "Try Demo" session with per-user mocked LLM calls, so demo traffic never spends tokens while real accounts on the same server still hit the provider.
-- **Invite links** — single-use, expiring, comp-by-default links that let hand-picked testers self-register while public registration stays closed.
+- **Invite links** — single-use, expiring, comp-by-default links that let hand-picked testers register without paying, also when public registration is switched off.
 
 ### Admin and operations
 
