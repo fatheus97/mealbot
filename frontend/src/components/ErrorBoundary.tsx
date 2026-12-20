@@ -1,6 +1,8 @@
 import { Component } from "react";
 import type { ErrorInfo, ReactNode } from "react";
+import { getI18n } from "../i18n";
 import ui from "../theme/ui.module.css";
+import { reportCrash } from "../utils/crashReport";
 import styles from "./ErrorBoundary.module.css";
 
 interface Props {
@@ -24,16 +26,18 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error("ErrorBoundary caught:", error, info.componentStack);
+    void reportCrash(error);
   }
 
   render(): ReactNode {
     if (this.state.hasError) {
+      const { t } = getI18n();
       return this.props.fallback ?? (
         <div className={styles.fallback}>
-          <h2>Something went wrong</h2>
-          <p className={styles.text}>Please refresh the page and try again.</p>
+          <h2>{t("crash.title")}</h2>
+          <p className={styles.text}>{t("crash.body")}</p>
           <button type="button" className={ui.primary} onClick={() => window.location.reload()}>
-            Reload
+            {t("crash.reload")}
           </button>
         </div>
       );

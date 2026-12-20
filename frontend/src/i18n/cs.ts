@@ -1406,6 +1406,12 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.editUncheckedBody":
     "Typy stravy a alergie, pro které jídelníček vznikl, byly odstraněny, takže úpravu nebylo s čím porovnat. Změnu jsme uložili.",
 
+  // ─── The crash screen (ErrorBoundary) ─────────────────────────────────────
+  "crash.title": "Něco se pokazilo",
+  "crash.body":
+    "Aplikace se na téhle obrazovce zastavila. Co jste si uložili, zůstalo. Načtěte prosím stránku znovu, a když se to bude opakovat, napište nám na info@trymealbot.com.",
+  "crash.reload": "Načíst znovu",
+
   // ─── The same two notices on an edited Cook Now recipe ────────────────────
   "cookNow.editAllergenRecipe": "Tomu se měl tento recept vyhnout.",
   "cookNow.editUncheckedBody":
