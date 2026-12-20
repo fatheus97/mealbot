@@ -772,3 +772,45 @@ class TestProductTerms:
     def test_an_edit_warns_about_it_too(self) -> None:
         warnings = edit_warnings(_meal("skyr"), [Allergen.MILK])
         assert [w.allergen for w in warnings] == ["milk"]
+
+
+class TestCzechNamesOfAPlan:
+    """A Czech plan's ingredient names are read in Czech too, unless the English
+    name clears the food itself."""
+
+    @staticmethod
+    def _found(name: str, name_en: str, allergen: Allergen, language: str = "Czech") -> bool:
+        meal = _meal()
+        meal.ingredients = [IngredientAmount(name=name, quantity_grams=100, name_en=name_en)]
+        return bool(screen_meals_for_allergens([meal], [allergen], language=language))
+
+    @pytest.mark.parametrize(
+        ("name", "name_en", "allergen"),
+        [
+            # seen in recorded plans
+            ("kořenová zelenina (mrkev, petržel, celer)", "root vegetables", Allergen.CELERY),
+            # the model now and then translates another food
+            ("arašídy", "onion", Allergen.PEANUTS),
+            ("směs sýrů a smetany", "topping", Allergen.MILK),
+            ("černé pivo", "dark ale", Allergen.CEREALS_WITH_GLUTEN),
+        ],
+    )
+    def test_is_refused(self, name: str, name_en: str, allergen: Allergen) -> None:
+        assert self._found(name, name_en, allergen)
+        # The words are Czech, so another language is not read against them.
+        assert not self._found(name, name_en, allergen, language="Polish")
+
+    @pytest.mark.parametrize(
+        ("name", "name_en", "allergen"),
+        [
+            # An edit warns about the first four, to be on the safe side.
+            ("kokosový jogurt", "coconut yoghurt", Allergen.MILK),
+            ("rostlinná šlehačka", "plant-based whipping cream", Allergen.MILK),
+            ("bramborové knedlíky", "gluten-free potato dumplings", Allergen.CEREALS_WITH_GLUTEN),
+            ("nudle", "rice noodles", Allergen.CEREALS_WITH_GLUTEN),
+            ("hlíva ustricová", "oyster mushroom", Allergen.MOLLUSCS),
+            ("máslová dýně", "butternut squash", Allergen.MILK),
+        ],
+    )
+    def test_is_not_refused(self, name: str, name_en: str, allergen: Allergen) -> None:
+        assert not self._found(name, name_en, allergen)

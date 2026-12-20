@@ -561,7 +561,7 @@ export const en = {
   "staples.hintIncludeSpices": "Include spices",
   "staples.matchHintLabel": "How staples are matched",
   "staples.matchHint":
-    "Only hides an ingredient whose name matches exactly (capital letters aside).",
+    "Also hides the same food written another way: \"black pepper\" covers \"ground black pepper\". A different kind stays on the list, such as red onion when your staple is onion.",
   "staples.loading": "Loading staples…",
   "staples.connecting": "Connecting to server…",
   "staples.placeholder": "Add a staple (e.g. olive oil)",
@@ -1007,7 +1007,7 @@ export const en = {
     "Generate one recipe for what you're cooking right now. Mark it cooked to debit your fridge.",
   "cookNow.markCookedHintLabel": "About marking as cooked",
   "cookNow.markCookedHint":
-    "Subtracts these amounts, except spices, from fridge items with the same name; ingredients with no matching fridge item are skipped. There is no undo.",
+    "Subtracts these amounts, except spices, from the same food in your fridge, even if it is written a little differently; ingredients with no matching fridge item are skipped. There is no undo.",
   "cookNow.mealType": "Meal type",
   "cookNow.people": "People",
   "cookNow.stockOnly": "Only use what's in the fridge",
