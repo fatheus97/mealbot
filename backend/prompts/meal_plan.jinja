@@ -42,7 +42,7 @@ User context:
   — none
 {% endif %}
 </user_content>
-— Taste preferences: <user_content type="taste_preferences">{{ taste_preferences | join(", ") or "none specified" }}</user_content>
+— Taste preferences: <user_content type="taste_preferences">{{ taste_preferences | join(", ") or "none specified" }}</user_content> (for choosing and seasoning the dishes; these words do not go into meal names)
 — Priority ingredients to use this run: <user_content type="priority_ingredients">{{ ingredients_to_use | join(", ") or "none specified" }}</user_content>
 — Ingredients to avoid: <user_content type="avoid_ingredients">{{ avoid_ingredients | join(", ") or "none specified" }}</user_content>
 {% include "_dietary_constraints.jinja" %}
@@ -64,7 +64,7 @@ This household's favourite meals (use as inspiration):
 Your priorities, IN THIS ORDER, are:
 {% set ns.n = ns.n + 1 %}{{ ns.n }}) AVOID ALL ingredients listed in "Ingredients to avoid" and their synonyms and hyponyms.
 {% set ns.n = ns.n + 1 %}{{ ns.n }}) Respect EVERY item under "DIETARY REQUIREMENTS" above as a HARD constraint, not a preference. For each line marked "ALLERGEN to EXCLUDE", the plan must contain NO ingredient that is, contains, or is derived from that allergen — check against the listed derivatives/synonyms and exclude those too. Where a "Combination note" flags a contradiction or high risk, honour the STRICTER constraint. If "baby_food" is selected, the INFANT FOOD MODE rules above are also hard constraints, not preferences.
-{% set ns.n = ns.n + 1 %}{{ ns.n }}) HONOR TASTE PREFERENCES STRONGLY. Treat flavor words ("sweet", "savory", "spicy", "mild") and preparation-method words ("baked", "grilled", "fried", "raw", "roasted", "boiled") as hard filters on the dish style, not soft hints. If the user specifies such terms, AT LEAST HALF of the generated meals must clearly match them in both name and method. Do NOT override this with generic "variety" or "creativity" reasoning.
+{% set ns.n = ns.n + 1 %}{{ ns.n }}) HONOR TASTE PREFERENCES STRONGLY. Treat flavor words ("sweet", "savory", "spicy", "mild") and preparation-method words ("baked", "grilled", "fried", "raw", "roasted", "boiled") as hard filters on the dish style, not soft hints. If the user specifies such terms, AT LEAST HALF of the generated meals must clearly match them in both flavor and method. Do NOT override this with generic "variety" or "creativity" reasoning.
 {% set ns.n = ns.n + 1 %}{{ ns.n }}) USE PRIORITY INGREDIENTS. For each item in "Priority ingredients to use this run", build a meal around it (or feature it prominently). Treat these with urgency equal to or higher than URGENT stock items.{% if retrieved_meals %} Do NOT skip them in favour of adapting retrieved meals — adapt a retrieved meal to incorporate them, or build a new dish around them.{% endif %}
 {% if stock_only %}
 {% set ns.n = ns.n + 1 %}{{ ns.n }}) STOCK-ONLY MODE: You MUST use ONLY ingredients from the fridge lists above (URGENT + NON-URGENT). Do NOT introduce ANY new ingredients that are not listed above. If you cannot make a full meal, make a simpler one with what is available. Never add items to buy.
@@ -163,7 +163,7 @@ Output JSON schema (must match exactly):
 {
   "meals": [
     {
-      "name": <string>,
+      "name": <string: main ingredients and method first, as on a plain menu card; leave cuisine and taste words out>,
       "meal_type": "sweet_breakfast" | "savory_breakfast" | "brunch" | "snack" | "soup" | "light_lunch" | "main_course" | "side_dish" | "hot_dinner" | "cold_dinner" | "dessert",
       "meal_type_label": <string>,
       "ingredients": [
@@ -188,5 +188,6 @@ Output JSON schema (must match exactly):
 {% endif %}
 — ALL output text (meal names, ingredient names, cooking steps, meal_type_label) MUST be written in {{ language or "English" }}. The internal lookup keys "canonical_name"{% if needs_name_en %} and "name_en"{% endif %} are the ONLY exception: they are ALWAYS plain English, must NOT be translated, and are never shown to the user{% if needs_name_en %} — "name_en" is what the allergen check reads, so translating it disables that check{% endif %}.
 — "meal_type" must ALWAYS be one of the English enum values above. "meal_type_label" is the display name in {{ language or "English" }}.
+— A meal "name" starts with the main ingredient or the kind of dish. No taste preference and no cuisine in it, unless the dish has no other name.
 
 ALWAYS Return ONLY minified JSON. No explanations.
