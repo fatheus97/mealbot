@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, act } from "@testing-library/react";
+import { render, screen, act, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { untranslatedEnglishIn } from "../../test/i18nAssertions";
 import { useLocaleStore, DEFAULT_LOCALE } from "../../store/useLocaleStore";
@@ -300,6 +300,29 @@ describe("PaywallModal", () => {
     const panel = screen.getByRole("dialog").firstElementChild;
     expect(panel).toHaveClass(ui.dialog);
     expect(panel).not.toHaveClass(ui.dialogFull);
+  });
+
+  it("says what the subscription covers where it sells one, not where one exists", () => {
+    const { unmount } = render(<PaywallModal />);
+    firePaywall();
+    expect(within(screen.getByRole("list")).getAllByRole("listitem")).toHaveLength(4);
+    unmount();
+
+    authState.subscriptionStatus = "unpaid";
+    render(<PaywallModal />);
+    firePaywall();
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [true, ["Start free trial", "Maybe later"]],
+    [false, ["Maybe later", "Start free trial"]],
+  ])("phone %s: the buttons read in the order they show", (phone, order) => {
+    setMobileViewport(phone);
+    render(<PaywallModal />);
+    firePaywall();
+    const names = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(names.filter((name) => order.includes(name ?? ""))).toEqual(order);
   });
 
   it("puts a failed checkout's error under the buttons, where it moves none of them", () => {
