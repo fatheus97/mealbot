@@ -24,6 +24,7 @@ from app.services.allergen_screen import (
     is_english_language,
     screen_meals_for_allergens,
 )
+from app.services.czech_slips import correct_czech_slips
 from app.services.infant_screen import (
     InfantScreenError,
     InfantViolation,
@@ -155,6 +156,7 @@ async def _generate_and_screen(
         # alone would have shipped the infant screen inert.
         baby = DietType.BABY_FOOD in diet_types
         if mock or (not allergens and not baby):
+            correct_czech_slips(response.meals)
             return response
 
         last = screen_meals_for_allergens(response.meals, allergens, language=language)
@@ -162,6 +164,7 @@ async def _generate_and_screen(
             screen_meals_for_infant(response.meals, language=language) if baby else []
         )
         if not last and not last_infant:
+            correct_czech_slips(response.meals)
             return response
         logger.warning(
             "Screen rejected %s attempt %d/%d: allergens=%s infant=%s",
