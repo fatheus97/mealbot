@@ -2,16 +2,11 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 /**
- * UI locales the app actually ships translations for.
- *
- * Deliberately NOT the same list as the backend's SUPPORTED_LANGUAGES (33
- * entries, see backend/app/core/language_whitelist.py). That list controls what
- * language the LLM WRITES RECIPES IN — the model can write Japanese without
- * anyone translating a single button. This list is what the app's own chrome
- * has been translated into by hand, so it grows one careful PR at a time.
- *
- * Keeping them separate is the point: a user can read Japanese recipes through
- * an English UI today, and nothing here has to lie about that.
+ * The app's languages: its own text, the plans and recipes made in it, and the
+ * emails to its account. One choice for all of them (owner, 2026-12-20; recipes
+ * had a setting of their own before). The server writes in the locale the
+ * request names (`app_language` in backend/app/api/deps.py), and the account
+ * follows the app (AuthContext).
  */
 export const UI_LOCALES = ['en', 'cs'] as const;
 export type Locale = (typeof UI_LOCALES)[number];
@@ -29,6 +24,13 @@ export const LOCALE_ALIASES: Readonly<Partial<Record<string, Locale>>> = { sk: '
 export const LOCALE_NAMES: Record<Locale, string> = {
   en: 'English',
   cs: 'Čeština',
+};
+
+/** Each locale as the account and the prompts spell it: `_LOCALE_TO_LANGUAGE`
+ *  in backend/app/core/i18n.py. */
+export const ACCOUNT_LANGUAGE: Record<Locale, string> = {
+  en: 'English',
+  cs: 'Czech',
 };
 
 function isLocale(value: unknown): value is Locale {

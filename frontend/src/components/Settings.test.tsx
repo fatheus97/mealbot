@@ -58,8 +58,8 @@ const mockProfile = {
   default_day_layout: null,
 };
 
-// PreferencesForm fetches /countries and /languages, AuthProvider /config and
-// /users, PantryStaples /staples. `canSendFeedback` is the server's audience.
+// PreferencesForm fetches /countries, AuthProvider /config and /users,
+// PantryStaples /staples. `canSendFeedback` is the server's audience.
 function stubAuthFetch({
   canSendFeedback = false,
   logout,
@@ -74,9 +74,6 @@ function stubAuthFetch({
   mockedAuthFetch.mockImplementation((url: string) => {
     if (url === '/countries') {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ entries: [{ code: 'DE', name: 'Germany' }, { code: 'FR', name: 'France' }, { code: 'IT', name: 'Italy' }] }) });
-    }
-    if (url === '/languages') {
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({ entries: [{ code: 'en', name: 'English' }, { code: 'cs', name: 'Czech' }, { code: 'es', name: 'Spanish' }] }) });
     }
     if (url === '/config') return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
     if (url === '/users') {
@@ -230,7 +227,6 @@ describe('Settings on a desktop', () => {
 
     await user.selectOptions(screen.getByRole('combobox', { name: /^country/i }), 'France');
     await user.selectOptions(screen.getByRole('combobox', { name: /^country/i }), '');
-    await user.selectOptions(screen.getByRole('combobox', { name: /^recipe language/i }), 'Czech');
     await user.click(screen.getByRole('radio', { name: /experimental/i }));
     await user.click(screen.getByRole('radio', { name: /imperial/i }));
     await user.click(screen.getByRole('checkbox', { name: /include spices/i }));
@@ -242,12 +238,11 @@ describe('Settings on a desktop', () => {
     // The day layout's buttons fire no change event of their own.
     await user.click(screen.getByRole('button', { name: /add slot/i }));
 
-    await waitFor(() => expect(mockedUpdateProfile).toHaveBeenCalledTimes(12));
+    await waitFor(() => expect(mockedUpdateProfile).toHaveBeenCalledTimes(11));
     expect(patches()).toEqual([
       { country: 'France' },
       // Blank is "no country", stored NULL.
       { country: null },
-      { language: 'Czech' },
       { variability: 'experimental' },
       { measurement_system: 'imperial' },
       { include_spices: false },
@@ -263,13 +258,12 @@ describe('Settings on a desktop', () => {
   // A stored value the whitelist no longer has stays flagged and is never
   // sent: a switch beside it saves on its own.
   it('never sends a stored value the list no longer has, and still saves a switch', async () => {
-    mockedFetchProfile.mockResolvedValue({ ...mockProfile, language: 'Klingon' });
+    mockedFetchProfile.mockResolvedValue({ ...mockProfile, country: 'Atlantis' });
     mockedUpdateProfile.mockResolvedValue(mockProfile);
     const user = userEvent.setup();
     renderSettings();
-    await formReady();
 
-    expect(screen.getByText('Pick a language from the list.')).toBeInTheDocument();
+    expect(await screen.findByText('Pick a country from the list.')).toBeInTheDocument();
     await user.click(piecesSwitch());
 
     expect(patches()).toEqual([{ show_pieces: true }]);
@@ -487,45 +481,30 @@ describe('Settings on a desktop', () => {
 
     expect(useLocaleStore.getState()).toMatchObject({ locale: 'cs', explicit: true });
     expect(screen.getByRole('heading', { level: 2, name: 'Jazyk aplikace' })).toBeInTheDocument();
+    // The account follows (AuthContext), with no setting of its own to find.
+    await waitFor(() => expect(patches()).toEqual([{ language: 'Czech' }]));
   });
 
-  // Two languages, two places: the app's text here, what the plans are
-  // written in under Preferences. The hint links the other one.
-  it('links Preferences for the recipe language, and moves the focus there', async () => {
-    const user = userEvent.setup();
-    window.history.replaceState(null, '', '/app/settings/language');
-    renderSettings();
-    const before = window.history.length;
-
-    expect(screen.getByText(/plans and recipes are written in the language set in/i)).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: 'Preferences' }));
-
-    expect(window.location.pathname).toBe('/app/settings/preferences');
-    expect(window.history.length).toBe(before);
-    // The link hid with its section: the focus follows it, not to the page.
-    expect(screen.getByRole('heading', { level: 2, name: 'Preferences' })).toHaveFocus();
-    expect(await screen.findByRole('combobox', { name: /^recipe language/i })).toBeInTheDocument();
-  });
-
-  it('leaves a modified click on the Preferences link to the browser', () => {
-    window.history.replaceState(null, '', '/app/settings/language');
-    renderSettings();
-    const link = screen.getByRole('link', { name: 'Preferences' });
-
-    expect(link).toHaveAttribute('href', '/app/settings/preferences');
-    fireEvent.click(link, { ctrlKey: true });
-
-    expect(window.location.pathname).toBe('/app/settings/language');
-  });
-
-  it('names the recipe language apart from the app language in Czech', async () => {
-    useLocaleStore.setState({ locale: 'cs', explicit: true });
+  // One language, set in one place (owner, 2026-12-20).
+  it.each([
+    ['en', 'English', /new meal plans and recipes, and our emails are in this language/i],
+    ['cs', 'Czech', /pro celou aplikaci, nové jídelníčky a\u00a0recepty i\u00a0naše e-maily/i],
+  ] as const)('offers no other language setting, and says what this one covers (%s)', async (locale, language, hint) => {
+    useLocaleStore.setState({ locale, explicit: true });
+    mockedFetchProfile.mockResolvedValue({ ...mockProfile, language });
     window.history.replaceState(null, '', '/app/settings/language');
     renderSettings();
 
-    expect(screen.getByRole('link', { name: 'Předvoleb' })).toBeInTheDocument();
-    // Preferences is mounted but hidden behind the open section.
-    expect(await screen.findByRole('combobox', { name: /^jazyk receptů/i, hidden: true })).toBeInTheDocument();
+    expect(screen.getByText((_, node) => node?.tagName === 'P' && hint.test(node.textContent ?? ''))).toBeInTheDocument();
+    // Every section is mounted, hidden ones included: Preferences has loaded.
+    await screen.findByRole('option', { name: locale === 'cs' ? 'Německo' : 'Germany', hidden: true });
+    const pickers = [
+      ...screen.getAllByRole('combobox', { hidden: true }),
+      ...screen.getAllByRole('radiogroup', { hidden: true }),
+    ].map((el) => el.getAttribute('aria-label') ?? el.closest('label')?.textContent ?? '');
+    expect(pickers.filter((name) => /language|jazyk/i.test(name))).toEqual([
+      locale === 'cs' ? 'Jazyk aplikace' : 'App language',
+    ]);
   });
 });
 
@@ -824,7 +803,7 @@ describe('Settings on a phone', () => {
     expect(screen.getByRole('heading', { name: 'Account and subscription' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'App' })).toBeInTheDocument();
     expect(
-      await screen.findByRole('button', { name: 'Preferences Germany, recipes in English, metric units' }),
+      await screen.findByRole('button', { name: 'Preferences Germany, metric units' }),
     ).toBeInTheDocument();
     expect(
       await screen.findByRole('button', { name: 'Pantry 0 items, never on the shopping list' }),
@@ -871,10 +850,9 @@ describe('Settings on a phone', () => {
     expect(
       await screen.findByRole('button', { name: 'Spíž 3 položky, nikdy na nákupním seznamu' }),
     ).toBeInTheDocument();
-    // The stored values are English names; the row names them in Czech, the
-    // language in the case "v" takes (board P-Settings).
+    // The stored country is an English name; the row names it in Czech.
     expect(
-      await screen.findByRole('button', { name: /^Předvolby Německo, recepty v\sangličtině, metrické jednotky$/ }),
+      await screen.findByRole('button', { name: 'Předvolby Německo, metrické jednotky' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Účet test@test.com, heslo' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /^Účet a\spředplatné$/ })).toBeInTheDocument();
@@ -882,17 +860,17 @@ describe('Settings on a phone', () => {
     expect(untranslatedEnglishIn(container)).toEqual([]);
   });
 
-  it('names the stored values as they are while the lists are not there', async () => {
+  it('names the stored country as it is while the list is not there', async () => {
     stubAuthFetch();
     const stubbed = mockedAuthFetch.getMockImplementation() as (url: string) => Promise<unknown>;
     mockedAuthFetch.mockImplementation((url: string) =>
-      url === '/countries' || url === '/languages' ? Promise.reject(new Error('network')) : stubbed(url),
+      url === '/countries' ? Promise.reject(new Error('network')) : stubbed(url),
     );
     useLocaleStore.setState({ locale: 'cs', explicit: true });
     renderSettings();
 
     expect(
-      await screen.findByRole('button', { name: /^Předvolby Germany, recepty v\sEnglish, metrické jednotky$/ }),
+      await screen.findByRole('button', { name: 'Předvolby Germany, metrické jednotky' }),
     ).toBeInTheDocument();
   });
 
@@ -912,22 +890,6 @@ describe('Settings on a phone', () => {
 
     await waitFor(() => expect(window.location.pathname).toBe('/app/settings'));
     expect(screen.getByRole('button', { name: /^Pantry/ })).toHaveFocus();
-  });
-
-  it('opens Preferences from the App language hint, and Back returns to it', async () => {
-    const user = userEvent.setup();
-    window.history.replaceState({ from: 'account' }, '', '/app/settings/language');
-    renderSettings();
-
-    await user.click(screen.getByRole('link', { name: 'Preferences' }));
-
-    expect(window.location.pathname).toBe('/app/settings/preferences');
-    expect(window.history.state).toEqual({ from: 'account' });
-    expect(screen.getByRole('button', { name: 'Back to settings' })).toHaveFocus();
-
-    await user.click(screen.getByRole('button', { name: 'Back to settings' }));
-
-    await waitFor(() => expect(window.location.pathname).toBe('/app/settings/language'));
   });
 
   it('puts the index in place of a section reached by a link', async () => {

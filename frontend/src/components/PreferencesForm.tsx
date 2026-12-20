@@ -1,10 +1,10 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { MeasurementSystem, Variability } from "../types";
 import type { MealType } from "../constants/mealTypes";
-import { useWhitelist, type WhitelistEntry } from "../hooks/useServerState";
+import { useCountries, type Country } from "../hooks/useServerState";
 import { DayLayoutEditor } from "./DayLayoutEditor";
 import { useI18n, type TranslationKey } from "../i18n";
-import { namer, type NameType } from "../i18n/localeFormat";
+import { countryNamer } from "../i18n/localeFormat";
 import type { Locale } from "../store/useLocaleStore";
 import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
@@ -12,7 +12,6 @@ import styles from "./Settings.module.css";
 
 export interface PreferencesFormValues {
   country: string;
-  language: string;
   variability: Variability;
   measurement_system: MeasurementSystem;
   include_spices: boolean;
@@ -43,12 +42,12 @@ interface Option {
   label: string;
 }
 
-/** The entries as options named in the UI language, sorted the way that
+/** The countries as options named in the UI language, sorted the way that
  *  language sorts. The value stays the English name. */
-function localizedOptions(entries: WhitelistEntry[], type: NameType, locale: Locale): Option[] {
-  const label = namer(type, locale);
+function localizedOptions(countries: Country[], locale: Locale): Option[] {
+  const label = countryNamer(locale);
   const collator = new Intl.Collator(locale);
-  return entries
+  return countries
     .map((entry) => ({ value: entry.name, label: label(entry) }))
     .sort((a, b) => collator.compare(a.label, b.label));
 }
@@ -102,8 +101,8 @@ function changeOf<K extends PreferenceField>(field: K, value: PreferencesFormVal
   return change;
 }
 
-// One empty list, so the memos below see the same one until a list loads.
-const NONE: WhitelistEntry[] = [];
+// One empty list, so the memo below sees the same one until the list loads.
+const NONE: Country[] = [];
 
 type SwitchField =
   | "include_spices"
@@ -129,28 +128,19 @@ export function PreferencesForm({
 
   // Not loaded (or failed): no client-side check, the server's validation is
   // all there is, so a failed list never locks the user out.
-  const { data: countries = NONE, isSuccess: countriesLoaded } = useWhitelist("/countries");
-  const { data: languages = NONE, isSuccess: languagesLoaded } = useWhitelist("/languages");
+  const { data: countries = NONE, isSuccess: countriesLoaded } = useCountries();
 
   const countryOptions = useMemo(
-    () => localizedOptions(countries, "region", locale),
+    () => localizedOptions(countries, locale),
     [countries, locale],
   );
-  const languageOptions = useMemo(
-    () => localizedOptions(languages, "language", locale),
-    [languages, locale],
-  );
 
-  // Country is optional (stored NULL when blank). Language is required — the
-  // backend column is NOT NULL with a default, and the LLM needs a value.
-  // Both selects offer only whitelisted values, so a change can never be an
-  // invalid one; these flag a STORED value the list no longer has. Settings
-  // sends only the fields that changed, so such a value is never sent along
-  // with another change.
+  // Optional (stored NULL when blank). The select offers only whitelisted
+  // values, so a change can never be an invalid one; this flags a STORED value
+  // the list no longer has. Settings sends only the fields that changed, so
+  // such a value is never sent along with another change.
   const countryValid =
     !countriesLoaded || values.country === "" || countries.some((c) => c.name === values.country);
-  const languageValid =
-    !languagesLoaded || languages.some((l) => l.name === values.language);
 
   // A group's heading. The save state sits beside it while the last change was
   // one of the group's own fields, so it shows next to the control, wherever
@@ -190,7 +180,7 @@ export function PreferencesForm({
         {status}
       </p>
       <fieldset className={styles.fieldset}>
-        {legend("prefs.groupRecipes", ["country", "language"])}
+        {legend("prefs.groupRecipes", ["country"])}
         <WhitelistSelect
           label={t("prefs.country")}
           hint={t("prefs.countryHint")}
@@ -199,14 +189,6 @@ export function PreferencesForm({
           options={countryOptions}
           emptyLabel={t("prefs.countryNone")}
           error={countryValid ? undefined : t("prefs.countryInvalid")}
-        />
-        <WhitelistSelect
-          label={t("prefs.language")}
-          hint={t("prefs.languageHint")}
-          value={values.language}
-          onChange={(language) => update({ language })}
-          options={languageOptions}
-          error={languageValid ? undefined : t("prefs.languageInvalid")}
         />
       </fieldset>
 

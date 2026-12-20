@@ -414,6 +414,92 @@ describe('AuthContext misc', () => {
   });
 });
 
+// One language, set in one place: the app's. The account follows it, because
+// emails are written from the account (and plans by a request that names none).
+// Through the real api.ts, so what is asserted is what reaches the server.
+describe('the account takes the language of the app', () => {
+  let accountLanguage = 'English';
+  let saveFails = false;
+
+  beforeEach(() => {
+    accountLanguage = 'English';
+    saveFails = false;
+    localStorage.setItem('mealbot_user_id', '1');
+    localStorage.setItem('mealbot_user_email', 'test@test.com');
+    (globalThis.fetch as ReturnType<typeof vi.fn>).mockImplementation((url: string, init?: RequestInit) => {
+      if (!url.endsWith('/users')) return Promise.resolve(okEmpty());
+      if (init?.method === 'PATCH') {
+        if (saveFails) return Promise.resolve({ ...okEmpty(), ok: false, status: 500 } as Response);
+        accountLanguage = (JSON.parse(String(init.body)) as { language: string }).language;
+      }
+      const profile = { id: 1, email: 'test@test.com', language: accountLanguage };
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(profile) } as unknown as Response);
+    });
+  });
+
+  afterEach(() => act(() => useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false })));
+
+  const requests = (method: string) =>
+    (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.filter(
+      ([url, init]) => String(url).endsWith('/users') && (init as RequestInit | undefined)?.method === method,
+    );
+  const saved = () => requests('PATCH').map(([, init]) => JSON.parse(String((init as RequestInit).body)) as unknown);
+
+  // A screen reading the profile, as Fridge and MealPlanner do on every load.
+  const renderScreen = () =>
+    renderHook(() => useUserProfile(useAuth().userId), { wrapper });
+  /** Time for a request nobody should make. */
+  const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+
+  it('on load: an app in Czech over an account in English', async () => {
+    useLocaleStore.setState({ locale: 'cs', explicit: true });
+    const { result } = renderScreen();
+
+    await waitFor(() => expect(result.current.data?.language).toBe('Czech'));
+    await settle();
+    expect(saved()).toEqual([{ language: 'Czech' }]);
+  });
+
+  it('on a switch, and back', async () => {
+    const { result } = renderScreen();
+    await waitFor(() => expect(result.current.data?.language).toBe('English'));
+    await settle();
+    expect(saved()).toEqual([]);
+
+    act(() => useLocaleStore.getState().setLocale('cs'));
+    await waitFor(() => expect(result.current.data?.language).toBe('Czech'));
+    act(() => useLocaleStore.getState().setLocale('en'));
+    await waitFor(() => expect(result.current.data?.language).toBe('English'));
+    expect(saved()).toEqual([{ language: 'Czech' }, { language: 'English' }]);
+  });
+
+  it('ends on the last of two quick switches', async () => {
+    const { result } = renderScreen();
+    await waitFor(() => expect(result.current.data?.language).toBe('English'));
+
+    // The second is made while the first one's save is still out.
+    act(() => useLocaleStore.getState().setLocale('cs'));
+    act(() => useLocaleStore.getState().setLocale('en'));
+
+    await waitFor(() => expect(saved()).toEqual([{ language: 'Czech' }, { language: 'English' }]));
+    await settle();
+    expect(accountLanguage).toBe('English');
+    expect(saved()).toHaveLength(2);
+  });
+
+  it('tries a failed save once, not in a loop', async () => {
+    saveFails = true;
+    useLocaleStore.setState({ locale: 'cs', explicit: true });
+    renderScreen();
+
+    await waitFor(() => expect(saved()).toEqual([{ language: 'Czech' }]));
+    // The failed save reads the profile again, which still says English.
+    await waitFor(() => expect(requests('GET').length).toBeGreaterThan(2));
+    await settle();
+    expect(saved()).toHaveLength(1);
+  });
+});
+
 // Owner, 2026-12-18: a setting switched on another device never reached the
 // iPhone app, a page that stays open for days. Run with the app's own query
 // defaults (main.tsx), since those are what kept the old copy.

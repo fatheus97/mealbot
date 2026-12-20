@@ -131,7 +131,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   // button and RestockPrompt) opens the same dialog.
   const [restockOpen, setRestockOpen] = useState(false);
   // Settings mounts on its first visit, not with the app: its sections fetch
-  // the profile, staples, household and the country and language lists.
+  // the profile, staples, household and the country list.
   // Then it stays mounted like every screen, so unsaved edits survive.
   const [settingsMounted, setSettingsMounted] = useState(view === "account");
   // The screen just left, for focus on the way back from a sub-screen.

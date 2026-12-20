@@ -108,7 +108,7 @@ describe('Welcome', () => {
     expect(screen.getByText('Welcome to Mealbot')).toBeInTheDocument();
     expect(card(/Recommended Scan your shopping/)).toBeInTheDocument();
     expect(card(/Come up with a meal right away/)).toBeInTheDocument();
-    expect(card(/Country, recipe language, units Set preferences/)).toBeInTheDocument();
+    expect(card(/Country, cuisine style, units Set preferences/)).toBeInTheDocument();
     // No forced step: no preferences form, no dialog, nothing saved yet.
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -245,7 +245,7 @@ describe('Welcome in Czech', () => {
       'Vyfoťte účtenku nebo potraviny. Položky zkontrolujete a\u00a0přidáte do lednice.',
       'Rovnou vymyslet jídlo',
       'Jeden recept na teď podle toho, na co máte chuť. Lednici doplníte později.',
-      'Země, jazyk receptů, jednotky',
+      'Země, styl kuchyně, jednotky',
       'Nastavit předvolby',
       'Potvrďte e-mail, než vytvoříte první jídelníček',
       'Odkaz jsme poslali na new@example.test.',
