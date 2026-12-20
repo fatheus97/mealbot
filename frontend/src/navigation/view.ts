@@ -126,6 +126,29 @@ export function navigate(
   notify();
 }
 
+const LEFT_KEY = "mealbot_left_screen";
+
+/** Stripe's pages return to `/app`, whatever screen somebody left: kept for
+ *  this tab, so {@link returnToLeftScreen} can put them back on it. */
+export function rememberScreen(): void {
+  try {
+    window.sessionStorage.setItem(LEFT_KEY, window.location.pathname);
+  } catch {
+    // Not kept: they come back to Today.
+  }
+}
+
+export function returnToLeftScreen(): void {
+  let left: string | null = null;
+  try {
+    left = window.sessionStorage.getItem(LEFT_KEY);
+    window.sessionStorage.removeItem(LEFT_KEY);
+  } catch {
+    // As above.
+  }
+  if (left) navigate(viewFromPath(left), { replace: true });
+}
+
 /** Open a section of Settings, or its index with null. A phone pushes, so the
  *  back button returns to the index; the desktop's section nav replaces, and
  *  keeps the entry's state, so Back still leaves Settings for where it came

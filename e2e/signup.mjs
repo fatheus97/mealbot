@@ -111,7 +111,9 @@ try {
 
   at("a plan is generated in the trial");
   inBackend(START_TRIAL);
-  await page.reload();
+  // Stripe sends everybody back to /app; the app puts them where they were.
+  await page.evaluate(() => sessionStorage.setItem("mealbot_left_screen", location.pathname));
+  await page.goto(`${base}/app?billing=success`);
   await button("Vytvořit jídelníček").click();
   await see("Návrh ke schválení");
 
