@@ -209,7 +209,8 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
 5. Android: shell, Health Connect in Kotlin, Play Billing. On an iPhone every page outside `/app`
    opens in Safari. Android keeps the whole host inside the app, so there the landing page and the
    terms, both with the web's prices, need closing too.
-6. Store listings and screenshots (made-up test accounts only), then submission.
+6. Store listings and screenshots (made-up test accounts only), then submission. **The texts and
+   every answer App Store Connect asks for are in docs/app-store-page.md.**
 
 Running cost: 99 USD a year for Apple, 25 USD once for Google, the store's cut of every
 subscription bought in the app, and the fee for a P.O. box or virtual office if decision 4 picks
