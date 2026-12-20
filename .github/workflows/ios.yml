@@ -60,6 +60,8 @@ jobs:
           shot offline-en en 15
           xcrun simctl terminate "$phone" com.trymealbot.app || true
           xcrun simctl io "$phone" screenshot shots/home-screen.png
+      # The site needs an account and a plan to start a timer, so the app gets a page of its
+      # own that makes the same calls. The taps go to the simulator's window on the Mac.
       - name: A timer rings on the locked phone
         run: |
           phone=$(xcrun simctl list devices booted -j | jq -r '[.devices[][]][0].udid')
@@ -72,23 +74,30 @@ jobs:
           open -a Simulator
           sleep 10
           picture() { xcrun simctl io "$phone" screenshot "shots/$1.png"; }
-          press() { osascript -e "tell application \"System Events\" to tell process \"Simulator\" to $1"; }
+          lock() { osascript -e 'tell application "System Events" to tell process "Simulator" to click menu item "Lock" of menu "Device" of menu bar 1'; }
+          tap() { # x, y on the Mac's screen; 1 and 2 are the left button going down and up
+            osascript -l JavaScript -e "ObjC.import('CoreGraphics'); for (const kind of [1, 2]) { \$.CGEventPost(0, \$.CGEventCreateMouseEvent(null, kind, {x: $1, y: $2}, 0)); delay(0.1); }"
+          }
           xcrun simctl launch "$phone" com.trymealbot.app -AppleLanguages "(cs)"
           sleep 5
           picture timer-1-launch-screen
-          press 'get {position, size} of window 1'
-          press 'click at {561, 463}' || true # Allow
+          sleep 6
+          tap 561 463 # Allow
+          sleep 4
+          picture timer-2-in-front
+          lock
+          sleep 45
+          lock # the simulator does not light up for a notification; this wakes it
           sleep 2
-          picture timer-2-allowed
-          osascript -l JavaScript -e 'ObjC.import("CoreGraphics"); for (const kind of [$.kCGEventLeftMouseDown, $.kCGEventLeftMouseUp]) { $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateMouseEvent(null, kind, {x: 561, y: 463}, $.kCGMouseButtonLeft)); delay(0.1); }' || true
-          sleep 5
-          picture timer-3-in-front
-          press 'click menu item "Lock" of menu "Device" of menu bar 1'
-          sleep 2
-          picture timer-4-locked
-          for i in 5 6 7 8 9 10 11 12; do sleep 3; picture "timer-$i"; done
+          picture timer-3-locked-phone
           screencapture shots/mac.png
-          xcrun simctl spawn "$phone" log show --last 2m --style compact --predicate 'eventMessage CONTAINS[c] "timer.wav" OR (process == "SpringBoard" AND eventMessage CONTAINS[c] "com.trymealbot.app" AND eventMessage CONTAINS[c] "sound")' | tail -40 || true
+          tap 511 600 # the notification
+          sleep 4
+          picture timer-4-tapped
+          # One ring for three timers: not the one that ended in front, not the cancelled one.
+          rings=$(xcrun simctl spawn "$phone" log show --last 3m --predicate 'process == "SpringBoard" AND eventMessage BEGINSWITH "Play sound for notification" AND eventMessage CONTAINS "timer.wav"' | grep -c "Play sound")
+          echo "Rings: $rings"
+          [ "$rings" = 1 ]
       - uses: actions/upload-artifact@v7
         if: always()
         with:
