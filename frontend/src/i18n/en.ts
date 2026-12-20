@@ -871,8 +871,8 @@ export const en = {
     "Let the extra portions cool in small containers, then put them in the freezer within 2 hours of cooking (cooked rice within 1 hour). Thaw them in the fridge, serve within 24 hours and reheat only once. Throw away anything left in the bowl. Sources: UK FSA, Czech Ministry of Agriculture, NHS.",
   // Cook-mode temperature lines (slice 7). The numbers and the sources come
   // from the server's table, so these keys hold no digit (i18n.test.ts).
-  "storage.cookHold": "{food}: cook until the middle reaches at least {core} °C, or {hold} °C for {minutes} minutes.",
-  "storage.cookCore": "{food}: cook until the middle reaches at least {core} °C.",
+  "storage.cookHold": "{food}: cook until the middle reaches at least {core}\u00a0°C, or {hold}\u00a0°C for {minutes} minutes.",
+  "storage.cookCore": "{food}: cook until the middle reaches at least {core}\u00a0°C.",
   "storage.cookSources": "Sources: {sources}.",
   "storage.cookSourceUs": "US guidance. Source: {sources}.",
   "storage.foodPoultry": "Poultry",
