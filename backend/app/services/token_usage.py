@@ -3,7 +3,8 @@
 Pairs with app.llm.usage: the client captures each call's ``LlmCallUsage`` into a
 request-scoped bucket; the route drains that bucket and calls
 ``record_llm_usage`` next to its ``record_generation`` call, so the usage rows
-ride the same transaction (recorded iff the user action commits).
+ride the same transaction. A request that fails has its usage recorded by the
+capture itself, with ``record_failed_usage``.
 
 Same contract as app.services.telemetry — never raises. ``surface`` is a
 server-side constant and ``provider``/``model`` come from our LLM_MODELS config
@@ -15,7 +16,7 @@ unguarded) commit.
 """
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,10 +44,8 @@ def record_llm_usage(
     """Stage one LlmUsage row per captured call on ``session`` (committed by the
     caller). No-op for an empty ``usages``. Never raises.
 
-    Rides the caller's transaction, so if the request raises before it commits,
-    the whole request's usage is dropped — including earlier calls that already
-    succeeded (a multi-day plan batches all days into one bucket). See LlmUsage
-    for the full billing-scope caveat.
+    Rides the caller's transaction: if the request raises before it commits,
+    these rows are gone and ``record_failed_usage`` writes them again.
     """
     try:
         if surface not in USAGE_SURFACES:
@@ -66,3 +65,19 @@ def record_llm_usage(
             )
     except Exception:
         logger.exception("Failed to record LLM usage (surface=%s)", surface)
+
+
+async def record_failed_usage(
+    session: AsyncSession, *, user_id: int, surface: str, usages: Sequence[LlmCallUsage],
+) -> None:
+    """Record the calls of a request that raised. Throws away what the request
+    had not committed, as closing its session would. Never raises: the request's
+    own error is the one the user must get."""
+    if not usages:
+        return
+    try:
+        await session.rollback()
+        record_llm_usage(session, user_id=user_id, surface=surface, usages=usages)
+        await session.commit()
+    except Exception:
+        logger.exception("Failed to record the LLM usage of a failed request (surface=%s)", surface)

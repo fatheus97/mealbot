@@ -1,5 +1,5 @@
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
 
 import jwt
@@ -14,6 +14,7 @@ from app.core.security import ALGORITHM
 from app.db import get_session
 from app.llm.usage import LlmCallUsage, capture_llm_usage
 from app.models.db_models import User
+from app.services.token_usage import USAGE_SURFACES, record_failed_usage
 
 logger = logging.getLogger(__name__)
 
@@ -234,14 +235,33 @@ async def require_generation_budget(
     return current_user
 
 
-async def usage_capture() -> AsyncIterator[list[LlmCallUsage]]:
-    """Request-scoped LLM-usage capture. Every non-mock LLM call made while
-    handling the request appends to the yielded list (see app.llm.usage). The
-    route drains it into ``record_llm_usage`` next to its ``record_generation``.
+def usage_capture(surface: str) -> Callable[..., AsyncIterator[list[LlmCallUsage]]]:
+    """Request-scoped LLM-usage capture: ``Depends(usage_capture("meal_plan"))``.
+    Every non-mock LLM call made while handling the request appends to the
+    yielded list (see app.llm.usage). The route drains it into
+    ``record_llm_usage`` next to its ``record_generation``.
 
     A yield-dependency so the ContextVar is set for the whole handler and reset
     at request teardown; the handler and its awaited LLM calls share the task,
     so the client sees the active bucket.
+
+    When the handler raises, its calls are recorded here: they were paid for, and
+    a request that always fails (a diet the model cannot keep to) would otherwise
+    never reach the monthly cap.
     """
-    with capture_llm_usage() as bucket:
-        yield bucket
+    if surface not in USAGE_SURFACES:
+        raise ValueError(f"unknown usage surface {surface!r}")
+
+    async def capture(
+        current_user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session),
+    ) -> AsyncIterator[list[LlmCallUsage]]:
+        user_id = current_user.id  # now: the rollback below expires the row
+        with capture_llm_usage() as bucket:
+            try:
+                yield bucket
+            except Exception:
+                if user_id is not None:
+                    await record_failed_usage(session, user_id=user_id, surface=surface, usages=bucket)
+                raise
+
+    return capture

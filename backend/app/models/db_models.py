@@ -1210,9 +1210,9 @@ class LlmUsage(SQLModel, table=True):
     non-mock LLM call reached that answered at all: the one that succeeded, and
     any that answered and then failed before the chain moved on.
 
-    Best-effort telemetry with the same contract as MachineGeneration — it rides
-    the user action's transaction (recorded iff the action commits) and a failed
-    write never surfaces to the user. See app.services.token_usage.
+    Best-effort telemetry: it rides the user action's transaction, or its own
+    when the action failed, and a failed write never surfaces to the user. See
+    app.services.token_usage.
     ``surface``/``provider``/``model`` are server-controlled (``surface`` is a
     constant; ``provider``/``model`` come from our LLM_MODELS config), but the
     token counts are **provider-supplied, not server-controlled** — they're
@@ -1227,13 +1227,8 @@ class LlmUsage(SQLModel, table=True):
     billing-relevant figure.
 
     Scope — this is a **lower bound on billed spend, not exact billing**:
-    * Usage rides the user action's transaction, so a request that raises before
-      it commits records nothing — and because a multi-call request (a multi-day
-      plan, a regenerate) accumulates all its calls into one bucket committed at
-      the end, one failed call discards the **whole request's** usage, including
-      the earlier calls that already succeeded and were billed. (A future phase
-      that needs exact billing should record each call in its own transaction so
-      partial-failure spend survives; see ROADMAP.)
+    * A request that raises has its calls recorded too (record_failed_usage),
+      with no ``meal_plan_id``. One killed with the process does not.
     * A row sums every request instructor made to its model, the re-asks after
       invalid output included. A request cut mid-flight (timeout, attempt cap)
       never returned its usage, so it is billed but not captured.
