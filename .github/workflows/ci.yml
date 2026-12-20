@@ -156,8 +156,9 @@ jobs:
     runs-on: ubuntu-latest
     # Belt-and-suspenders alongside the per-curl --max-time below: if nginx
     # somehow hangs in a way curl's own timeout doesn't catch, fail fast
-    # instead of riding out the 6h default.
-    timeout-minutes: 5
+    # instead of riding out the 6h default. The sign-up walk at the end builds
+    # and starts the whole stack, about 3 min.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
@@ -380,6 +381,30 @@ jobs:
             failed=1
           fi
           exit "$failed"
+
+      # The sign-up walk lives in this job, not in one of its own, because only a
+      # REQUIRED check holds a merge, and this job already is one and builds the
+      # image the walk needs.
+      - name: Sign up, confirm the email and make a plan in a real browser
+        run: |
+          cat > .env <<'EOF'
+          POSTGRES_USER=mealbot
+          POSTGRES_PASSWORD=mealbotpw
+          POSTGRES_DB=mealbot
+          SECRET_KEY=ci-only-not-real-64-char-key-not-for-production-0123456789abcdef
+          DEMO_MODE=false
+          LLM_MOCK=true
+          HF_TOKEN=
+          REGISTRATION_ENABLED=true
+          COOKIE_SECURE=false
+          EOF
+          docker compose -f docker-compose.yml up -d --build --wait frontend
+          npm install --no-save --no-package-lock playwright-core@1.66.1
+          node e2e/signup.mjs
+
+      - name: Dump the stack's logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.yml logs --tail=100 || true
 
       - name: Dump nginx and Caddy logs on failure
         if: failure()
