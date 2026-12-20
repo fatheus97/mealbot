@@ -34,7 +34,8 @@ show it as an exact number and understate the day.
 
 `gh workflow run ios.yml --ref <branch>` builds the app on a Mac at GitHub, starts it in the
 simulator and saves screenshots as `ios-screenshots`: the launch screen, the site in both
-languages, dark mode, and the offline screen. It cannot check Health, the camera or a purchase.
+languages, dark mode, and the offline screen. It also buys in Xcode's test App Store, where nobody
+pays (`simulator/store`). It cannot check Health, the camera or a purchase that reaches our server.
 
 ## Running it on your iPhone
 
