@@ -787,8 +787,10 @@ class TestCzechNamesOfAPlan:
     @pytest.mark.parametrize(
         ("name", "name_en", "allergen"),
         [
-            # seen in real plans
+            # seen in recorded plans
             ("kořenová zelenina (mrkev, petržel, celer)", "root vegetables", Allergen.CELERY),
+            # the model now and then translates another food
+            ("arašídy", "onion", Allergen.PEANUTS),
             ("směs sýrů a smetany", "topping", Allergen.MILK),
             ("černé pivo", "dark ale", Allergen.CEREALS_WITH_GLUTEN),
         ],
