@@ -1,0 +1,9 @@
+{# How much one person eats, shared by meal_plan.jinja and meal_plan_partial.jinja.
+   Without it the small model baked a whole batch of buns as breakfast for one
+   and planned dinners under 200 kcal. Not for infants: INFANT FOOD MODE has its
+   own amounts. #}
+{% if "baby_food" not in diet_types %}
+— PORTIONS: the amounts are what the people above eat at that one meal. For one adult a main meal is about 120 to 180 g of raw meat or fish (or 120 to 180 g of eggs, 150 g of curd cheese or tofu, 80 g of dry legumes), with 70 to 90 g of dry rice, pasta or grains or 250 g of potatoes, and at least 150 g of vegetables. A breakfast or a lighter meal is about two thirds of that. Where a diet above leaves the starch out, fill the portion up with more vegetables, cheese, eggs, nuts or oil instead.
+— A dish usually baked or cooked in a big batch (buns, cakes, pancakes, sauces) is scaled down to what these people eat at that meal.
+— Salt: about 1 g per person in a dish, less when it has cheese, ham, stock or another salty ingredient.
+{% endif %}

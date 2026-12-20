@@ -1,0 +1,11 @@
+{# How a step is written, shared by meal_plan.jinja and meal_plan_partial.jinja.
+   The small model copies the examples, so Czech plans get Czech ones: with the
+   English examples, seven amounts in ten came out undeclined ("100 g voda") and
+   one day in ten said "minutes". No example names an EU-14 allergen. #}
+{% if czech %}
+— Write every step to be SELF-CONTAINED: the first time an ingredient is used, state its amount and unit INLINE in the step text, so the cook never has to look back at the ingredient list. Salt and spices get a unit too. After an amount the ingredient is declined, as a Czech cookbook prints it: "Oloupejte 300 g brambor a 150 g mrkve.", "Orestujte 100 g cibule na 15 ml oleje.", "Zalijte 500 ml vody, přidejte 3 g soli a 1 lžičku mleté papriky.", "Vmíchejte 400 g loupaných rajčat a 5 g cukru."
+{% else %}
+— Write every step to be SELF-CONTAINED: the first time an ingredient is used, state its amount and unit INLINE in the step text (e.g. "Add 300 g potatoes and 150 g carrots", "Stir in 1 tsp paprika") so the cook never has to look back at the ingredient list. Salt and spices get a unit too.
+{% endif %}
+— For these inline amounts use {% if measurement_system == "none" %}units natural for that language/country{% else %}the {{ measurement_system }} system{% endif %}{% if not include_spices %} (spoons/splashes for is_spice items per the rule above){% endif %}; the structured "ingredients" quantities stay in grams.
+— When a step involves cooking, simmering, baking, chilling, or resting for a set time, phrase the duration explicitly as a whole number followed by the word for minutes in the plan's language (e.g. {% if czech %}"vařte 20 minut", "pečte 25 minut", "nechte 5 minut odpočinout"{% else %}in English "simmer for 10 minutes", "bake 25 minutes", "rest 5 minutes"{% endif %}) so it can be timed.
