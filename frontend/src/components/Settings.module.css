@@ -344,10 +344,3 @@
   padding: 0 14px;
   font-size: 14px;
 }
-
-/* A link inside a sentence of muted text: underlined, so colour is not the
-   only thing setting it apart. */
-.link {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}

@@ -61,8 +61,8 @@ export function toMealType(mealType: string): MealType {
 // MEAL_TYPE_LABELS survives here — unlike DIET_TYPE_LABELS / ALLERGEN_LABELS,
 // which were deleted in #368 — because it is this function's FALLBACK, not a
 // display table components read. The localized label comes from the model, so
-// it is already in the user's recipe language; English is what remains when a
-// row predates that field.
+// it is already in the plan's language; English is what remains when a row
+// predates that field.
 //
 // A caller with NO server label to pass should read the dictionary directly
 // (the `mealType.*` keys) rather than call this, or it renders English inside

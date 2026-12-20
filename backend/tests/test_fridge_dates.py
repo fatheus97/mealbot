@@ -149,7 +149,7 @@ class TestTableDatesOnScans:
         rows = await _scan(client, _item("kuřecí prsa", 3), bought=BOUGHT)
         assert (rows["kuřecí prsa"]["expiration_date"], rows["kuřecí prsa"]["date_kind"]) == ("2026-03-14", "estimated_table")
 
-    @pytest.mark.parametrize(("language", "name"), [("Czech", "něco z účtenky"), ("Slovak", "kuracie prsia")])
+    @pytest.mark.parametrize(("language", "name"), [("Czech", "něco z účtenky"), ("English", "kuracie prsia")])
     async def test_name_en_reaches_the_table_when_the_name_cannot(
         self, client: AsyncClient, test_user: User, language: str, name: str,
     ) -> None:
@@ -246,9 +246,9 @@ class TestKeepTimeLookup:
     async def test_the_users_language_picks_the_index(self, client: AsyncClient, test_user: User) -> None:
         test_user.language = "Czech"
         assert await self._keeps(client, "kuřecí prsa") == {"low": 4, "high": 9, "unit": "Days", "low_days": 4}
-        test_user.language = "Slovak"
-        # No Slovak index and no name_en by hand: no suggestion, never a guess.
-        assert await self._keeps(client, "kuracie prsia") is None
+        test_user.language = "English"
+        # Not in the English index and no name_en by hand: no suggestion, never a guess.
+        assert await self._keeps(client, "kuřecí prsa") is None
 
     @pytest.mark.parametrize("name", ["", "x" * 101])
     async def test_a_name_out_of_bounds_is_refused(self, client: AsyncClient, name: str) -> None:

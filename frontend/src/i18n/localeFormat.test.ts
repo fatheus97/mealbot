@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { formatDate, formatNumber, languageAfterIn, legalHref, localeTags } from "./localeFormat";
+import { formatDate, formatNumber, legalHref, localeTags } from "./localeFormat";
 import { UI_LOCALES } from "../store/useLocaleStore";
 
 describe("localeTags", () => {
@@ -121,17 +121,5 @@ describe("formatNumber", () => {
 
   it("rounds to whole numbers unless asked for decimals", () => {
     expect(formatNumber(42.6, "en")).toBe("43");
-  });
-});
-
-describe("languageAfterIn", () => {
-  it("puts a Czech language name in the locative", () => {
-    expect(languageAfterIn("čeština", "cs")).toBe("češtině");
-    expect(languageAfterIn("řečtina", "cs")).toBe("řečtině");
-  });
-
-  it("leaves English, and a Czech name it has no rule for, as they are", () => {
-    expect(languageAfterIn("Czech", "en")).toBe("Czech");
-    expect(languageAfterIn("Czech", "cs")).toBe("Czech");
   });
 });

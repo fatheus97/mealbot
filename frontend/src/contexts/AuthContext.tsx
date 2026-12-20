@@ -13,7 +13,8 @@ import {
   withdrawHealthConsentRequest,
 } from "../api.ts";
 import { HEALTH_CONSENT_VERSION } from "../legal";
-import { useUserProfile } from "../hooks/useServerState";
+import { useUpdateUserProfile, useUserProfile } from "../hooks/useServerState";
+import { ACCOUNT_LANGUAGE, useLocaleStore } from "../store/useLocaleStore";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import { useUseUpStore } from "../store/useUseUpStore";
 import { AutoLoginAfterRegisterError, LoginFailedError, RegisterFailedError } from "./authErrors";
@@ -125,6 +126,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (savedProfile) window.localStorage.setItem("mealbot_show_pieces", String(savedProfile.show_pieces));
   }, [savedProfile]);
+
+  // The account takes the language of the app it is open in, on load and on a
+  // switch: emails are written from the account. A plan or a scan does not wait
+  // for this, its own request names the language (authFetch). Keyed on the
+  // stored value, not the profile, so a save that failed is tried again on the
+  // next load or switch, not at once and for ever.
+  const accountLanguage = savedProfile?.language;
+  const appLanguage = ACCOUNT_LANGUAGE[useLocaleStore((s) => s.locale)];
+  const { mutate: saveProfile } = useUpdateUserProfile();
+  useEffect(() => {
+    if (accountLanguage && accountLanguage !== appLanguage) saveProfile({ language: appLanguage });
+  }, [accountLanguage, appLanguage, saveProfile]);
 
   const applyBilling = useCallback((profile: BillingProfile) => {
     // Defensive ?? / Boolean, so a pre-billing cached payload or a test mock

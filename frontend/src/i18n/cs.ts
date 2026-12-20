@@ -23,9 +23,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "lang.label": "Jazyk",
   // Info hints (ROADMAP U-9). Vykání, termíny z UI aplikace; viz en.ts.
   "lang.hint":
-    "Mění jen texty aplikace, a\u00a0to jen v\u00a0tomto prohlížeči. Jídelníčky a\u00a0recepty vznikají v\u00a0jazyce z\u00a0{preferences}.",
-  // Genitiv po „z“.
-  "lang.hint.preferencesLink": "Předvoleb",
+    "Platí pro celou aplikaci, nové jídelníčky a\u00a0recepty i\u00a0naše e-maily. Co už máte uložené, zůstane v\u00a0původním jazyce.",
 
   // ─── Auth panel ───────────────────────────────────────────────────────────
   "auth.login": "Přihlášení",
@@ -283,8 +281,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.summary.healthRenew": "Souhlas je třeba obnovit",
   "settings.summary.data": "Stáhnout data, smazat účet",
   "settings.summary.account": "{email}, heslo",
-  // {language} v 6. pádě (languageAfterIn): „recepty v češtině“.
-  "settings.summary.recipesIn": "recepty v\u00a0{language}",
   "settings.summary.unitsMetric": "metrické jednotky",
   "settings.summary.unitsImperial": "imperiální jednotky",
   "settings.summary.unitsNone": "jednotky podle jazyka",
@@ -433,7 +429,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "welcome.cookTitle": "Rovnou vymyslet jídlo",
   "welcome.cookOne": "Jeden recept na teď podle toho, na co máte chuť.",
   "welcome.cookLater": "Lednici doplníte později.",
-  "welcome.prefsWhat": "Země, jazyk receptů, jednotky",
+  "welcome.prefsWhat": "Země, styl kuchyně, jednotky",
   "welcome.prefsAction": "Nastavit předvolby",
 
   // ─── Preferences form ─────────────────────────────────────────────────────
@@ -441,11 +437,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "prefs.countryHint": "Používá se pro dostupnost surovin a regionální recepty",
   "prefs.countryNone": "Nevybráno",
   "prefs.countryInvalid": "Vyberte zemi ze seznamu.",
-
-  "prefs.language": "Jazyk receptů",
-  "prefs.languageHint":
-    "V tomto jazyce se budou generovat jídelníčky, recepty i názvy surovin",
-  "prefs.languageInvalid": "Vyberte jazyk ze seznamu.",
 
   "prefs.cuisineStyle": "Styl kuchyně",
   "prefs.traditional": "Tradiční",

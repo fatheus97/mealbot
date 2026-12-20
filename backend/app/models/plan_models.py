@@ -492,7 +492,8 @@ class MealPlanRequest(BaseModel):
 
     language: str = Field(
         default="English",
-        description="Language for all LLM output (meal names, steps, ingredient names).",
+        description="Language for all LLM output (meal names, steps, ingredient names). "
+        "Server-owned: the app's when the plan is made, kept with the plan.",
     )
 
     country: str | None = Field(

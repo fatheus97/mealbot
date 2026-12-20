@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
 from app.api.deps import (
+    app_language,
     get_current_user,
     require_active_subscription,
     require_generation_budget,
@@ -483,12 +484,12 @@ def _plan_language(plan: MealPlan) -> str | None:
     return normalize_language(stored or "")
 
 
-async def _recipe_language(session: AsyncSession, user: User, meal_entry_id: int | None) -> str:
+async def _recipe_language(
+    session: AsyncSession, user: User, meal_entry_id: int | None, fallback: str,
+) -> str:
     """The language a dish's ingredient names are written in: its plan's for a
-    planned meal, which a household member or a later setting may not share,
-    else the user's, which Cook Now writes in. Normalised as generation
-    normalises it, so a legacy value such as "cs" reads as English there too."""
-    fallback = normalize_language(user.language or "") or "English"
+    planned meal, which a household member's app or a later switch may not
+    share, else `fallback`: the app's, which Cook Now writes in."""
     if meal_entry_id is None:
         return fallback
     kitchen = Kitchen.of(user)
@@ -558,7 +559,7 @@ async def get_cook_temperatures(
     A category with no figure gives no line. That is whole cuts, whose only
     advice is the FSA's note that they can be served pink: adult advice, and
     cook mode cannot tell a baby's plan from an adult's (design decision 6)."""
-    language = await _recipe_language(session, current_user, body.meal_entry_id)
+    language = await _recipe_language(session, current_user, body.meal_entry_id, app_language(request))
     cook_keys = _cook_keys(storage)
     rules = storage.cook_rules(_cook_category(ing, language, ref, storage, cook_keys) for ing in body.ingredients)
     return CookTemperatures(lines=[
@@ -734,11 +735,12 @@ async def plan_meals_for_user(
     # Before the request is stored or reaches an LLM (app.services.health_consent).
     require_health_consent(current_user, payload)
 
-    # Defense-in-depth: even though PATCH /api/users whitelists both fields,
+    # Defense-in-depth: even though PATCH /api/users whitelists the country,
     # legacy rows (pre-whitelist) may hold arbitrary values. Normalize here
     # before templating into the LLM system prompt.
     payload.country = normalize_country(current_user.country or "")
-    payload.language = normalize_language(current_user.language or "") or "English"
+    # Whatever the body says: server-owned, like everything set here.
+    payload.language = app_language(request)
 
     ms_raw = (current_user.measurement_system or "metric").strip().lower()
     if ms_raw not in ("none", "metric", "imperial"):

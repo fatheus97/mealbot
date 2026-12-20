@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.cookies import ACCESS_COOKIE_NAME
 from app.core.errors import LocalizedHTTPException, resolve_locale
-from app.core.i18n import locale_for_language
+from app.core.i18n import language_for_locale, locale_for_language
 from app.core.security import ALGORITHM
 from app.db import get_session
 from app.llm.usage import LlmCallUsage, capture_llm_usage
@@ -86,6 +86,22 @@ async def get_current_user(
     request.state.locale = locale_for_language(user.language)
 
     return user
+
+
+def app_language(request: Request) -> str:
+    """The language the model writes in for this request, and names are read in:
+    the app's, as ``MealPlanRequest.language`` and the prompts spell it.
+
+    ``resolve_locale``'s precedence, so a recipe comes in the language an error
+    on the same screen would: what the SPA names in Accept-Language, else the
+    account's. Not ``User.language`` alone: it follows the app a round trip
+    later, so a plan asked for right after a login or a switch would come in
+    the old language.
+
+    Only ever one of the app's own languages, so no free text reaches a prompt.
+    A stored plan's language is read from the plan instead (api/plan.py).
+    """
+    return language_for_locale(resolve_locale(request))
 
 
 async def require_admin(

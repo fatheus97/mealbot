@@ -25,19 +25,17 @@
  */
 export const en = {
   // ─── Language switcher ────────────────────────────────────────────────────
-  // Names the UI language only. The language recipes are WRITTEN in is a
-  // separate setting (`User.language`, in preferences) and stays that way — see
-  // store/useLocaleStore.ts for why the two lists are not the same list.
+  // The one language choice: the app, what the model writes and the emails
+  // (store/useLocaleStore.ts).
   "lang.label": "Language",
   // Info hints (ROADMAP U-9) for the user-facing controls whose effect is not
   // visible from the control: each one below is checked against the code it
   // describes. Labels never repeat the control's own name, so a hint and its
   // control never share an accessible name (see planner.mealsPerDayHintLabel).
-  // The App language section's text. The link opens Preferences, where
-  // `User.language` is set; the two are kept apart on purpose.
+  // The App language section's text. A stored plan keeps the language it was
+  // made in, regenerated and edited meals included (backend api/plan.py).
   "lang.hint":
-    "Changes only the app's own text, and only in this browser. Plans and recipes are written in the language set in {preferences}.",
-  "lang.hint.preferencesLink": "Preferences",
+    "The app, new meal plans and recipes, and our emails are in this language. What you already have saved stays in the language it was written in.",
 
   // ─── Auth panel ───────────────────────────────────────────────────────────
   "auth.login": "Login",
@@ -332,9 +330,7 @@ export const en = {
   "settings.summary.feedbackNoReward": "Report a bug or suggest an improvement",
   "settings.summary.feedback": "€1 off for each accepted report, up to €3 a month",
   "settings.summary.account": "{email}, password",
-  // Preferences in one line: "Germany, recipes in English, metric units".
-  // {language} is the recipe language as Intl names it in the UI language.
-  "settings.summary.recipesIn": "recipes in {language}",
+  // Preferences in one line: "Germany, metric units".
   "settings.summary.unitsMetric": "metric units",
   "settings.summary.unitsImperial": "imperial units",
   "settings.summary.unitsNone": "units to match the language",
@@ -483,7 +479,7 @@ export const en = {
   "welcome.cookTitle": "Come up with a meal right away",
   "welcome.cookOne": "One recipe for now, for whatever you fancy.",
   "welcome.cookLater": "You can fill the fridge in later.",
-  "welcome.prefsWhat": "Country, recipe language, units",
+  "welcome.prefsWhat": "Country, cuisine style, units",
   "welcome.prefsAction": "Set preferences",
 
   // ─── Preferences form ─────────────────────────────────────────────────────
@@ -492,11 +488,6 @@ export const en = {
   // The empty option of the country picker: the field may stay blank.
   "prefs.countryNone": "Not set",
   "prefs.countryInvalid": "Pick a country from the list.",
-
-  "prefs.language": "Recipe language",
-  "prefs.languageHint":
-    "Meal plans, recipes, and ingredient names will be generated in this language",
-  "prefs.languageInvalid": "Pick a language from the list.",
 
   "prefs.cuisineStyle": "Cuisine Style",
   "prefs.traditional": "Traditional",

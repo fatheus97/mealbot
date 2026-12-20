@@ -115,9 +115,9 @@ All routes are under `/api`. Interactive docs at `/docs`.
 
 | Area | Routes |
 |------|--------|
-| **Public** | `GET,HEAD /health` · `GET /config` · `GET /countries` · `GET /languages` |
+| **Public** | `GET,HEAD /health` · `GET /config` · `GET /countries` |
 | **Auth** | `POST /users/register` · `/auth/login` · `/auth/logout` · `/auth/logout-all` · `/auth/refresh` · `/auth/password` · `/auth/forgot-password` · `/auth/reset-password` · `/auth/verify-email` · `/auth/resend-verification` · `/auth/demo` |
-| **Profile** | `GET,PATCH /users` — country, language, units, display and generation preferences · `POST /users/terms/accept` — record agreement to a changed Privacy Policy and Terms |
+| **Profile** | `GET,PATCH /users` — country, the app's language, units, display and generation preferences · `POST /users/terms/accept` — record agreement to a changed Privacy Policy and Terms |
 | **Fridge** | `GET,PUT /fridge` · `POST /fridge/scan` · `POST /fridge/merge` |
 | **Staples** | `GET,PUT /staples` |
 | **Plan Ahead** | `GET,POST /plan` · `GET,PATCH,DELETE /plan/{id}` · `/plan/calendar` · `/plan/{id}/regenerate` · `/confirm` · `/unconfirm` · `/finish` · `/reopen` · `/plan/{id}/meals` · `/meals/{id}/cook` · `/uncook` · `/favorite` |

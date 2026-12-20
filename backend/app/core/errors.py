@@ -29,9 +29,11 @@ today's rather than to a 500 or an empty body.
    logged-out paths (failed login, registration, password reset).
 2. ``request.state.locale`` — stamped by ``get_current_user`` from
    ``User.language``, for a signed-in client that is not the SPA. Not first:
-   ``User.language`` is the RECIPE language, and someone with an English app and
-   Czech recipes reads English everywhere else on the screen.
+   the account follows the app's language a round trip later, so right after a
+   switch it still names the one before.
 3. English.
+
+What the model writes follows the same order (``api/deps.app_language``).
 
 ─── Plurals are WHOLE SENTENCES, not a noun with an ending ─────────────────────
 ``PluralErrorKey`` names a base; the copy holds ``{base}_{category}``, and each

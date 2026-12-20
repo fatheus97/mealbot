@@ -66,7 +66,7 @@ export function untranslatedEnglishIn(
    *
    * The usual case is a fixture whose `meal_type_label` is "Soup": the
    * component correctly prefers the server's label over the dictionary — the
-   * model writes it in the user's recipe language — so the match is real but
+   * model writes it in the plan's language — so the match is real but
    * says nothing about translation. Prefer giving the fixture a realistic
    * Czech value; use this only when the fixture is shared with tests that
    * assert on its English form.

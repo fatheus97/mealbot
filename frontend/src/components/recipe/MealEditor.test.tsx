@@ -70,8 +70,8 @@ describe('MealEditor', () => {
     useLocaleStore.setState({ locale: 'cs', explicit: true });
     // The overrides matter: the default fixture carries an ENGLISH
     // meal_type_label ("Soup"), and the component correctly prefers the
-    // server's label over the dictionary — the model writes it in the user's
-    // recipe language, so in production a Czech user's label is Czech. Passing
+    // server's label over the dictionary — the model writes it in the plan's
+    // language, so in production a Czech user's label is Czech. Passing
     // an English one here would make the assertion fail on test data rather
     // than on a missing translation.
     renderEditor({ name: 'Rajská polévka', meal_type_label: 'Polévka' });

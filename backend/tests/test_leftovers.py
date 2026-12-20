@@ -931,8 +931,8 @@ class TestLeftoverTextFollowsThePlanLanguage:
 
     @pytest.mark.parametrize("language", ["German", "Japanese", "", None])
     def test_a_language_without_copy_gets_english(self, language: str | None) -> None:
-        """As server email does: the model writes 33 languages, the copy
-        exists in three."""
+        """As server email does: a stored plan can be in any of 33
+        languages, the copy exists in three."""
         assert leftover_display_name("Guláš", language) == "Leftovers: Guláš"
 
     def test_generated_steps_are_recognised_in_any_language(self) -> None:

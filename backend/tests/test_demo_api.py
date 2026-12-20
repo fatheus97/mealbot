@@ -9,7 +9,7 @@ from sqlmodel import col, select
 
 from app.core.cookies import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME
 from app.core.country_whitelist import COUNTRY_CODES, SUPPORTED_COUNTRIES, normalize_country
-from app.core.language_whitelist import LANGUAGE_CODES, SUPPORTED_LANGUAGES, normalize_language
+from app.core.language_whitelist import normalize_language
 from app.llm.client import LLMClient
 from app.models.db_models import PantryStaple, StockItem, User
 from app.models.plan_models import SingleDayResponse
@@ -90,25 +90,6 @@ class TestCountriesEndpoint:
         codes = list(COUNTRY_CODES.values())
         assert [c for c in codes if not re.fullmatch(r"[A-Z]{2}", c)] == []
         # Two names on one code would show the same label twice.
-        assert len(set(codes)) == len(codes)
-
-
-class TestLanguagesEndpoint:
-    async def test_languages_returns_every_entry_with_its_code(
-        self, unauthed_client: AsyncClient
-    ) -> None:
-        resp = await unauthed_client.get("/api/languages")
-        assert resp.status_code == 200
-        entries = resp.json()["entries"]
-        names = [e["name"] for e in entries]
-        assert set(names) == SUPPORTED_LANGUAGES
-        assert names == sorted(names)
-        assert {e["name"]: e["code"] for e in entries} == LANGUAGE_CODES
-
-    def test_every_language_has_a_distinct_iso639_1_code(self) -> None:
-        assert set(LANGUAGE_CODES) == SUPPORTED_LANGUAGES
-        codes = list(LANGUAGE_CODES.values())
-        assert [c for c in codes if not re.fullmatch(r"[a-z]{2}", c)] == []
         assert len(set(codes)) == len(codes)
 
 

@@ -21,10 +21,9 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
-from app.api.deps import get_current_user, require_generation_budget, usage_capture
+from app.api.deps import app_language, get_current_user, require_generation_budget, usage_capture
 from app.core.country_whitelist import normalize_country
 from app.core.errors import LocalizedHTTPException, resolve_locale
-from app.core.language_whitelist import normalize_language
 from app.core.rate_limit import limiter, user_id_key_func
 from app.db import get_session
 from app.llm.usage import LlmCallUsage
@@ -132,7 +131,7 @@ def _stamp_from_generation(recipe: PlannedMeal, gen: MachineGeneration | None) -
         recipe.grams_basis = stored.grams_basis
 
 
-def _build_plan_request(req: SingleRecipeRequest, user: User) -> MealPlanRequest:
+def _build_plan_request(req: SingleRecipeRequest, user: User, language: str) -> MealPlanRequest:
     """Wrap a Cook Now request in a MealPlanRequest so generate_single_day can
     reuse the same prompt template without a special-case code path.
 
@@ -178,7 +177,7 @@ def _build_plan_request(req: SingleRecipeRequest, user: User) -> MealPlanRequest
         meals_per_day=1,
         people_count=req.people_count,
         past_meals=[],
-        language=normalize_language(user.language or "") or "English",
+        language=language,
         country=normalize_country(user.country or ""),
         measurement_system=measurement_system,
         variability=variability,
@@ -216,7 +215,7 @@ async def generate_recipe(
     # gets payload back as is.
     eaten_for, _ = await resolve_eaters(session, current_user, payload)
 
-    plan_req = _build_plan_request(eaten_for, current_user)
+    plan_req = _build_plan_request(eaten_for, current_user, app_language(request))
     # Pre-load the fridge so the LLM can use available stock. Unlike the plan
     # flow we don't allocate here — just feed the names+grams in so the LLM
     # prefers them. Past-dated food is left out, as for a plan.
