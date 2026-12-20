@@ -262,6 +262,9 @@ This governs how the feature may **present and market** itself.
   open from the Part 1 table: stock and spice mixes (celery), dressings and mayonnaise
   (mustard). Nearly every plan uses them, so refusing them needs the prompt to ask for
   a kind without the allergen first.
+- **A Czech plan's ingredient names** are read against the Czech words as well
+  (`backend/app/core/allergen_terms_cs.py`), because the English name can drop what
+  the Czech one says: "kořenová zelenina (mrkev, celer)" comes as "root vegetables".
 - **The check of a user's own edit** warns and never blocks. What people type has
   no English name, so it reads the words against this table and against the
   Czech words for the same allergens (`backend/app/core/allergen_terms_cs.py`).
