@@ -26,6 +26,7 @@ from sqlmodel import col, select
 
 from app.core.config import settings
 from app.core.errors import LocalizedHTTPException
+from app.core.food_key import food_key
 from app.core.request_context import user_date_var
 from app.core.user_today import users_today
 from app.llm.client import first_choice
@@ -58,7 +59,6 @@ from app.services.fridge_service import (
     restore_consumed_batches,
     shelf_version,
     stock_for_generation,
-    stock_key,
     version_token,
 )
 from app.services.kitchen import HouseholdId, Kitchen, unheld_draft
@@ -574,12 +574,12 @@ async def reopen_plan_fridge(
 
         allocated_by_name: dict[str, float] = {}
         for a in allocations:
-            key = a.name.strip().lower()
+            key = food_key(a.name)
             allocated_by_name[key] = allocated_by_name.get(key, 0.0) + a.quantity_grams
         needed_by_name: dict[str, float] = {}
         display_name: dict[str, str] = {}
         for t in targets:
-            key = t.name.strip().lower()
+            key = food_key(t.name)
             needed_by_name[key] = needed_by_name.get(key, 0.0) + t.quantity_grams
             display_name.setdefault(key, t.name)
         for key, needed in needed_by_name.items():
@@ -606,12 +606,12 @@ _GRAMS_EPSILON: Final = 1e-6
 
 
 def _fridge_grams(meal: PlannedMeal) -> dict[str, float]:
-    """What a meal takes from the fridge, by stock_key: its non-spice
+    """What a meal takes from the fridge, by food_key: its non-spice
     ingredients, as confirm debits them."""
     grams: dict[str, float] = {}
     for ing in meal.ingredients:
         if not ing.is_spice:
-            key = stock_key(ing.name)
+            key = food_key(ing.name)
             grams[key] = grams.get(key, 0.0) + ing.quantity_grams
     return grams
 
@@ -671,8 +671,9 @@ async def rehold_edited_meal(
         if b.at_cook:
             back.append(b)
         else:
-            held_by_key.setdefault(stock_key(b.name), []).append(b)
+            held_by_key.setdefault(food_key(b.name), []).append(b)
     old, new = _fridge_grams(before) if before else {}, _fridge_grams(after)
+    names = {food_key(ing.name): ing.name for ing in after.ingredients}
 
     kept: list[ConsumedBatch] = []
     wanted: list[IngredientAmount] = []
@@ -686,7 +687,7 @@ async def rehold_edited_meal(
             # Constructed, not validated: a sum over a name listed twice may
             # pass the 30 kg cap one ingredient may not, and allocate_fifo
             # reads only these two fields.
-            wanted.append(IngredientAmount.model_construct(name=key, quantity_grams=target - good))
+            wanted.append(IngredientAmount.model_construct(name=names[key], quantity_grams=target - good))
         left = target
         for b in batches:
             keep = min(b.quantity_grams, max(left, 0.0))

@@ -1,5 +1,6 @@
 from collections import defaultdict
 
+from app.core.food_key import food_key, is_water
 from app.models.plan_models import (
     IngredientAmount,
     PlannedMeal,
@@ -7,16 +8,6 @@ from app.models.plan_models import (
     SingleDayResponse,
     StockItemDTO,
 )
-
-
-def shopping_item_key(name: str) -> str:
-    """A shopping-list line's identity: the key compute_shopping_list_from_plan
-    sums under, so no two lines of one list share it. The household list's
-    ticks are stored under it, which keeps a tick when the casing changes
-    ("Eggs" from the fridge, "eggs" without it). The unit is not
-    part of it: every line is grams, and pieces are only how a reader's
-    setting shows them."""
-    return name.lower()
 
 
 def compute_shopping_list_from_plan(
@@ -33,13 +24,16 @@ def compute_shopping_list_from_plan(
     Any ingredient that is fully covered by the fridge will not appear
     in the shopping list.
 
-    ``staples`` is a set of lowercased ingredient names the user "always has"
-    (salt, oil, flour…). They are excluded exactly like spices — dropped before
+    One line per food_key: the recipes' spellings of one food are added up,
+    and its line is named as the fridge names it, else by the spelling most of
+    it is needed under. Water is never on the list.
+
+    ``staples`` are the names of what the user "always has" (salt, oil, flour…),
+    matched by food_key too. They are excluded exactly like spices — dropped before
     aggregation so they never reach the list — because the result is frozen into
     ``response_json`` and never recomputed on read. Passed in (rather than read
     from a global) so the exclusion is applied per-user at generation time and
     older plans, whose lists were already frozen, are never retroactively changed.
-    The keys must be lowercased to match the ``ing.name.lower()`` comparison below.
 
     ``include_spices`` is the user's "Include spices in shopping list" preference,
     honored HERE deterministically rather than trusting the LLM's ``is_spice``
@@ -49,12 +43,12 @@ def compute_shopping_list_from_plan(
     prompt is also branched on include_spices, but that alone is prompt-compliance;
     this is the guarantee.)
     """
-    staples = staples or frozenset()
-    # Sum required grams per ingredient over all days and meals
-    required: dict[str, float] = defaultdict(float)
+    staple_keys = {food_key(name) for name in staples or ()}
+    # Required grams per food over all days and meals, by the recipes' spelling
+    required: dict[str, dict[str, float]] = {}
     # Canonical (English) key per aggregated ingredient, so the shopping list can
     # be shown in pieces. Deliberately FIRST-WINS and dropped on disagreement:
-    # two meals that spell the same localized name but disagree on what it is
+    # two meals that name the same food but disagree on what it is
     # mean we cannot trust either, and showing a confident wrong piece count is
     # worse than showing grams.
     canonical: dict[str, str | None] = {}
@@ -76,11 +70,12 @@ def compute_shopping_list_from_plan(
                 if ing.is_spice and not include_spices:
                     # Seasoning, and the user asked to keep spices OFF the list.
                     continue
-                key = shopping_item_key(ing.name)
-                if key in staples:
-                    # A user "always have" staple — never put it on the list.
+                key = food_key(ing.name)
+                if key in staple_keys or is_water(ing.name, ing.name_en):
+                    # A user "always have" staple, or water: never on the list.
                     continue
-                required[key] += ing.quantity_grams
+                spellings = required.setdefault(key, defaultdict(float))
+                spellings[ing.name.lower()] += ing.quantity_grams
                 if key in canonical:
                     if canonical[key] != ing.canonical_name:
                         canonical_conflict.add(key)
@@ -91,7 +86,7 @@ def compute_shopping_list_from_plan(
     available: dict[str, float] = {}
     pretty_name: dict[str, str] = {}
     for item in initial_fridge:
-        key = shopping_item_key(item.name)
+        key = food_key(item.name)
         available[key] = available.get(key, 0.0) + item.quantity_grams
         # remember original casing
         pretty_name.setdefault(key, item.name)
@@ -103,13 +98,13 @@ def compute_shopping_list_from_plan(
     # just fail here). Normal validating construction is correct now that the
     # type carries the right bounds.
     shopping: list[ShoppingListItem] = []
-    for key, needed in required.items():
+    for key, spellings in required.items():
         have = available.get(key, 0.0)
-        missing = needed - have
+        missing = sum(spellings.values()) - have
         if missing > 1e-6:
             shopping.append(
                 ShoppingListItem(
-                    name=pretty_name.get(key, key),
+                    name=pretty_name.get(key) or max(spellings, key=lambda name: spellings[name]),
                     quantity_grams=missing,
                     canonical_name=None if key in canonical_conflict else canonical.get(key),
                 )
@@ -126,7 +121,8 @@ def subtract_used_from_fridge(
     Subtract the amounts of fridge ingredients used in the given meals.
 
     We only subtract ingredients that are explicitly listed in
-    uses_existing_ingredients for each meal.
+    uses_existing_ingredients for each meal. Matched by food_key, as confirm
+    takes the food (allocate_fifo).
     """
     # Aggregate how much of each fridge ingredient was used
     used_grams: defaultdict[str, float] = defaultdict(float)
@@ -142,13 +138,15 @@ def subtract_used_from_fridge(
         for ing in meal.ingredients:
             if ing.is_spice:
                 continue
-            key = ing.name.lower()
-            used_grams[key] += ing.quantity_grams
+            used_grams[food_key(ing.name)] += ing.quantity_grams
 
     new_fridge: list[StockItemDTO] = []
     for item in fridge:
-        key = item.name.lower()
-        remaining = item.quantity_grams - used_grams.get(key, 0.0)
+        key = food_key(item.name)
+        # Two rows of one food share what was used, rather than each losing it all.
+        taken = min(item.quantity_grams, used_grams[key])
+        used_grams[key] -= taken
+        remaining = item.quantity_grams - taken
         if remaining > 0:
             new_fridge.append(
                 StockItemDTO(
