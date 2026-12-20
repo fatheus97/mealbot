@@ -1,11 +1,14 @@
 """Tests for POST /api/auth/demo — ephemeral user creation and expiry cleanup."""
 import re
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
+import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import col, select
+from sqlmodel import col, select, update
 
 from app.core.cookies import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME
 from app.core.country_whitelist import COUNTRY_CODES, SUPPORTED_COUNTRIES, normalize_country
@@ -13,6 +16,7 @@ from app.core.language_whitelist import normalize_language
 from app.llm.client import LLMClient
 from app.models.db_models import PantryStaple, StockItem, User
 from app.models.plan_models import SingleDayResponse
+from app.scripts import demouser_cleanup
 
 
 class TestPublicConfig:
@@ -216,6 +220,33 @@ class TestDemoSession:
         assert staples.scalars().all() == []
         result2 = await db_session.execute(select(User).where(User.is_demo == True))  # noqa: E712
         assert [u.id for u in result2.scalars().all()] == [resp.json()["id"]]
+
+    async def test_the_scheduled_job_sweeps_without_a_next_visitor(
+        self,
+        unauthed_client: AsyncClient,
+        db_session: AsyncSession,
+        test_user: User,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        with patch("app.core.config.settings.demo_mode", True):
+            expired = (await unauthed_client.post("/api/auth/demo")).json()["id"]
+            fresh = (await unauthed_client.post("/api/auth/demo")).json()["id"]
+        three_hours_ago = datetime.now(UTC) - timedelta(hours=3)
+        await db_session.execute(
+            update(User).where(col(User.id).in_([expired, test_user.id])).values(created_at=three_hours_ago)
+        )
+
+        @asynccontextmanager
+        async def _session() -> AsyncIterator[AsyncSession]:
+            yield db_session
+            # What the job left uncommitted, its own session would lose.
+            assert not db_session.in_transaction()
+
+        monkeypatch.setattr(demouser_cleanup, "async_session_factory", _session)
+        await demouser_cleanup.main()
+
+        left = (await db_session.execute(select(User.id))).scalars().all()
+        assert set(left) == {fresh, test_user.id}
 
     async def test_seeded_preferences_pass_their_own_whitelists(
         self, unauthed_client: AsyncClient, db_session: AsyncSession
