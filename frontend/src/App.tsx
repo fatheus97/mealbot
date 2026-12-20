@@ -5,6 +5,7 @@ import { FloatingTimers } from "./components/recipe/FloatingTimers";
 import { useIsMobile, useIsWide } from "./hooks/useIsMobile";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AppFooter } from "./components/AppFooter";
+import { AskBeforeAi } from "./components/AskBeforeAi";
 import { AuthBar } from "./components/AuthBar";
 import { DEMO_BANNER_HEIGHT, DemoBanner } from "./components/DemoBanner";
 import { Fridge } from "./components/Fridge";
@@ -354,14 +355,15 @@ function AuthRoot() {
   }, [userId]);
   // The `&& isAdmin` guard also means a logout (isAdmin → false) drops out of the
   // admin view immediately.
-  if (view === "admin" && isAdmin) {
-    return <AdminDashboard key={userId ?? "anon"} onExit={() => setView("main")} />;
-  }
+  // Around every screen, so in the iPhone app none of them exists before the yes.
   return (
-    <MainLayout
-      key={userId ?? "anon"}
-      onOpenAdmin={isAdmin ? () => setView("admin") : undefined}
-    />
+    <AskBeforeAi key={userId ?? "anon"}>
+      {view === "admin" && isAdmin ? (
+        <AdminDashboard onExit={() => setView("main")} />
+      ) : (
+        <MainLayout onOpenAdmin={isAdmin ? () => setView("admin") : undefined} />
+      )}
+    </AskBeforeAi>
   );
 }
 

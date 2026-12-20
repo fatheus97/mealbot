@@ -194,6 +194,27 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "healthConsent.failed": "Souhlas se nepodařilo uložit. Zkuste to prosím znovu.",
   "healthConsent.stale": "Text souhlasu se mezitím změnil. Obnovte prosím stránku.",
 
+  // ─── Aplikace se ptá před AI (AskBeforeAi) ────────────────────────────────
+  // Věcně totéž co cs/privacy.html, „Vaše údaje o stravě předáváme společnosti
+  // Google a někdy také OpenAI“; viz en.ts.
+  "aiAsk.title": "Mealbot používá AI od Googlu a\u00a0OpenAI",
+  "aiAsk.does":
+    "AI vám píše jídelníčky a\u00a0recepty, čte účtenky a\u00a0fotky jídla, které naskenujete, a\u00a0třídí vaši zpětnou vazbu.",
+  "aiAsk.sent": "Proto Googlu a\u00a0někdy i\u00a0OpenAI posíláme:",
+  "aiAsk.sentPlan":
+    "co zadáte pro jídelníček nebo recept, třeba chutě, pro kolik lidí vaříte a\u00a0co máte v\u00a0lednici",
+  "aiAsk.sentScan": "samotné účtenky a\u00a0fotky, u\u00a0účtenky navíc položky z\u00a0vašeho nákupního seznamu",
+  "aiAsk.sentFeedback": "text vaší zpětné vazby",
+  "aiAsk.identity": "Vaše jméno ani e-mailovou adresu k\u00a0tomu nikdy nepřidáváme.",
+  "aiAsk.health":
+    "Typy stravy, alergie a\u00a0suroviny, kterým se chcete vyhnout, posíláme, jen když k\u00a0tomu dáte samostatný souhlas.",
+  "aiAsk.healthWhen": "Požádáme vás o\u00a0něj, až něco z\u00a0toho poprvé zadáte.",
+  "aiAsk.more": "Více v\u00a0{privacy}.",
+  "aiAsk.more.privacyLink": "Zásadách ochrany osobních údajů",
+  "aiAsk.needed": "Mealbot se bez toho neobejde, takže pokud nesouhlasíte, můžete se jen odhlásit.",
+  "aiAsk.withdraw": "Souhlas můžete později vzít zpět tím, že se odhlásíte.",
+  "aiAsk.agree": "Souhlasím a\u00a0pokračuji",
+
   "auth.closedAlpha": "Toto je uzavřená alfa verze. O přístup si napište na {supportEmail}.",
 
   // ─── Email verification banner ────────────────────────────────────────────
