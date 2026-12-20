@@ -176,14 +176,15 @@ class LLMClient:
     #     quota dies the same way. Not demoted: these fail in about a second, so
     #     retrying the model first costs little, and demoting would move every
     #     user to a weaker model for minutes over one blip.
-    #   - TERMINAL: permanent for this model (402 billing, 404 model-not-found).
-    #     No point sleeping — the config is wrong, move on immediately.
+    #   - TERMINAL: permanent for this model (401/403 key expired or refused, 402
+    #     billing, 404 model-not-found). No point sleeping — the config is wrong,
+    #     move on immediately. Google says 400 to a bad key, see _classify_error.
     # 500 stays out on purpose: Google documents it as possibly caused by the
     # request itself (e.g. oversized input), so the next model is likely to fail
     # the same way (test_gemini_500_is_not_fallback).
     _TIMEOUT_STATUS_CODES = {504}
     _RETRYABLE_STATUS_CODES = {429, 503, 529}
-    _TERMINAL_FALLBACK_STATUS_CODES = {402, 404}
+    _TERMINAL_FALLBACK_STATUS_CODES = {401, 402, 403, 404}
     _FALLBACK_STATUS_CODES = (
         _TIMEOUT_STATUS_CODES | _RETRYABLE_STATUS_CODES | _TERMINAL_FALLBACK_STATUS_CODES
     )
@@ -235,6 +236,9 @@ class LLMClient:
             code: int | None = None
             if isinstance(current, GeminiAPIError):
                 code = getattr(current, "code", None)
+                # A bad or expired key. Any other 400 is about the request.
+                if code == 400 and "API_KEY_INVALID" in str(current):
+                    return "terminal"
             elif isinstance(current, OpenAIRateLimitError):
                 return "retryable"
             elif isinstance(current, OpenAIAPIStatusError):
@@ -415,9 +419,10 @@ class LLMClient:
                     # credit ran out and only a test noticed).
                     alert_owner(
                         "llm-model-off",
-                        f"{entry.provider.value}/{entry.model} refuses every call: no "
-                        "credit left (402) or the model was retired (404). The other "
-                        "models in LLM_MODELS take over.",
+                        f"{entry.provider.value}/{entry.model} refuses every call: the "
+                        "key expired or was revoked (400, 401, 403), no credit is left "
+                        "(402) or the model was retired (404). The other models in "
+                        "LLM_MODELS take over.",
                     )
                     continue
                 # %r, not %s: str() of a bare TimeoutError is empty. (Wrapped by
