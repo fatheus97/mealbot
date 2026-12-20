@@ -329,7 +329,7 @@ ALLERGEN_INFO: dict[Allergen, AllergenInfo] = {
 # nothing that contains the allergen. ✍️ Curated, erring towards flagging: a
 # muesli or a hoisin sauce without gluten exists, but the name does not tell.
 # Left out because nearly every plan uses it and only some kinds hold the allergen:
-# stock and broth (celery), mayonnaise (mustard).
+# the products in FREE_FROM_PRODUCTS, which are kept and labelled.
 PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
     Allergen.CEREALS_WITH_GLUTEN: (
         "gnocchi", "brioche", "baguette", "ciabatta", "focaccia", "sourdough",
@@ -391,6 +391,21 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
     Allergen.MOLLUSCS: (
         "seafood", "shellfish", "conch",
     ),
+}
+
+
+# Products that one brand makes with the allergen and another without. Refusing
+# them would fail nearly every plan and saying nothing would let the person buy the
+# wrong one, so the meal keeps them under a name that says which to buy: "stock
+# (celery-free)". Regexes over the English name. ✍️ Curated; a label too many only
+# costs a look at the packet.
+_STOCK = r"stock|broth|bouillon"
+_MIXES = r"curry (?:powder|paste)|(?:spice|seasoning) (?:mix|blend)"
+_SAUSAGES = r"sausage|frankfurter|chorizo|salami"
+FREE_FROM_PRODUCTS: dict[Allergen, str] = {
+    Allergen.CELERY: f"{_STOCK}|{_MIXES}|{_SAUSAGES}",
+    Allergen.MUSTARD: f"mayonnaise|mayo|{_MIXES}|{_SAUSAGES}",
+    Allergen.CEREALS_WITH_GLUTEN: f"{_STOCK}|{_MIXES}|{_SAUSAGES}",
 }
 
 

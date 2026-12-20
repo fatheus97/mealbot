@@ -23,6 +23,7 @@ from app.services.allergen_screen import (
     AllergenViolation,
     ScreenError,
     is_english_language,
+    label_free_from_products,
     screen_meals_for_allergens,
 )
 from app.services.czech_slips import correct_czech_slips
@@ -118,6 +119,7 @@ async def _generate_and_screen(
     diet_types: list[DietType],
     mock: bool,
     language: str | None,
+    owned: Sequence[str],
     mock_context: dict[str, object] | None = None,
     max_retries: int = _MAX_ALLERGEN_SCREEN_RETRIES,
 ) -> SingleDayResponse:
@@ -181,6 +183,7 @@ async def _generate_and_screen(
         )
         if not last and not last_infant:
             correct_czech_slips(response.meals)
+            label_free_from_products(response.meals, allergens, language=language, owned=owned)
             return response
         logger.warning(
             "Screen rejected %s attempt %d/%d: allergens=%s infant=%s",
@@ -253,6 +256,7 @@ async def generate_single_day(
             diet_types=req.diet_types,
             mock=mock,
             language=req.language,
+            owned=[item.name for item in req.stock_items],
             mock_context=mock_context,
             max_retries=max_retries,
         )
@@ -316,6 +320,7 @@ async def generate_partial_day(
         diet_types=req.diet_types,
         mock=mock,
         language=req.language,
+        owned=[item.name for item in req.stock_items],
     )
 
     # Validate that returned meals match requested slots. ``.value`` gives the
@@ -454,6 +459,7 @@ async def generate_single_day_with_rag(
         diet_types=req.diet_types,
         mock=mock,
         language=req.language,
+        owned=[item.name for item in req.stock_items],
         # One shot on the RAG path — a screen hit falls back to the standard
         # pipeline (full budget) rather than re-sampling RAG. See the constant.
         max_retries=_RAG_MAX_ALLERGEN_SCREEN_RETRIES,

@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 from app.core.allergen_terms_cs import (
@@ -49,7 +49,7 @@ from app.core.allergen_terms_cs import (
     CZECH_WITHOUT,
 )
 from app.core.dietary import Allergen
-from app.core.dietary_reference import ALLERGEN_INFO, resolve_dietary_context
+from app.core.dietary_reference import ALLERGEN_INFO, FREE_FROM_PRODUCTS, resolve_dietary_context
 from app.core.error_copy import ERROR_COPY
 from app.core.i18n import Locale, locale_for_language, render
 from app.models.plan_models import AllergenWarning, IngredientAmount, PlannedMeal
@@ -587,6 +587,58 @@ def screen_meals_for_allergens(
                 )
                 break  # one violation per (step, allergen)
     return violations
+
+
+_FREE_FROM_LABELS: dict[Locale, dict[Allergen, str]] = {
+    "en": {
+        Allergen.CELERY: "celery-free", Allergen.MUSTARD: "mustard-free",
+        Allergen.CEREALS_WITH_GLUTEN: "gluten-free",
+    },
+    "cs": {
+        Allergen.CELERY: "bez celeru", Allergen.MUSTARD: "bez hořčice",
+        Allergen.CEREALS_WITH_GLUTEN: "bez lepku",
+    },
+}
+
+
+_LABEL = re.compile(
+    r" \((?:{0})(?:, (?:{0}))*\)$".format("|".join(w for words in _FREE_FROM_LABELS.values() for w in words.values()))
+)
+
+
+def without_free_from_label(name: str) -> str:
+    """The plain food, for looking it up in a table."""
+    return _LABEL.sub("", name)
+
+
+def label_free_from_products(
+    meals: Sequence[PlannedMeal], allergens: Sequence[Allergen], *,
+    language: str | None, owned: Collection[str],
+) -> None:
+    """Say on stock, mayonnaise and the like which kind to buy, in place: the
+    screen lets them through because only some brands hold the allergen. Run it on
+    meals that passed the screen.
+
+    ``owned``: names in the fridge. The person already has those, and a changed
+    name would no longer be taken from the stock."""
+    labels = _FREE_FROM_LABELS["cs" if locale_for_language(language) == "cs" else "en"]
+    have = {name.strip().casefold() for name in owned}
+    for meal in meals:
+        for ing in meal.ingredients:
+            english = (ing.name_en or ing.name).lower()
+            said = f"{english} {ing.name.lower()}"
+            missing = [
+                labels[allergen] for allergen, products in FREE_FROM_PRODUCTS.items()
+                if allergen in allergens
+                and re.search(rf"\b(?:{products})s?\b", english)
+                and not any(words[allergen] in said for words in _FREE_FROM_LABELS.values())
+            ]
+            if not missing or ing.name.strip().casefold() in have:
+                continue
+            label = f" ({', '.join(missing)})"
+            # The plain name stays the key for pieces and nutrition.
+            ing.name_en = ing.name_en or ing.name
+            ing.name = ing.name[:100 - len(label)].rstrip() + label
 
 
 def edit_warnings(meal: PlannedMeal, allergens: Sequence[Allergen]) -> list[AllergenWarning]:

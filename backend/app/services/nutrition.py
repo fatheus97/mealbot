@@ -59,7 +59,7 @@ from app.models.plan_models import (
     SingleDayResponse,
     SourceAttribution,
 )
-from app.services.allergen_screen import is_english_language
+from app.services.allergen_screen import is_english_language, without_free_from_label
 
 COVERAGE_FLOOR: Final = 0.8
 FRYING_FAT_PER_100G: Final = 80.0
@@ -119,6 +119,7 @@ class _Language:
         self, name: str, name_en: str | None, ref: NutritionReference, *, spice: bool = False
     ) -> tuple[Lang, str] | None:
         en = (name_en or "").strip()
+        name = without_free_from_label(name)
         # On a Czech plan the Czech name decides when the reviewed Czech index
         # knows it: it is the model's own words, and name_en its translation,
         # which can drop a state or a fat level ("vařené bílé fazole" came
