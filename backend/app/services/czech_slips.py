@@ -14,11 +14,14 @@ word for a wrong one is worse than what this repairs, so a pair not listed is
 left as the model wrote it. Add one when a real plan shows it.
 """
 
+import logging
 import re
 from collections.abc import Iterable
 from typing import Final
 
 from app.models.plan_models import PlannedMeal
+
+logger = logging.getLogger(__name__)
 
 # Nominative, genitive, dative, accusative, instrumental.
 _CHICKPEA: Final = ("cizrna", "cizrny", "cizrně", "cizrnu", "cizrnou")
@@ -40,6 +43,8 @@ _SLIPS: Final[dict[tuple[str, str], tuple[tuple[str, ...], tuple[str, ...]]]] = 
 
 
 def _swap(text: str, wrong: tuple[str, ...], right: tuple[str, ...]) -> str:
+    # Only the noun: an adjective keeps its gender ("uvařená celer"), which reads
+    # badly but names the right food.
     # Two cases can share a form (genitive and dative "kadeřávku"); the first wins.
     forms = dict(reversed(list(zip(wrong, right, strict=True))))
 
@@ -59,6 +64,8 @@ def correct_czech_slips(meals: Iterable[PlannedMeal]) -> None:
             slip = _SLIPS.get((ing.name.strip().lower(), (ing.name_en or "").strip().lower()))
             if slip is None:
                 continue
+            # Shows whether the list still earns its place. Only listed words, no user text.
+            logger.info("Czech slip corrected: %s / %s", slip[0][0], slip[1][0])
             # Beside "cizrna v konzervě" the steps' "cizrna" may be the real one.
             if sum(slip[0][0] in i.name.lower() for i in meal.ingredients) == 1:
                 meal.steps = [_swap(step, *slip) for step in meal.steps]
