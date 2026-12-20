@@ -171,8 +171,8 @@
         inventory and a cookbook.
       </p>
       <p>
-        Access is currently <strong>invitation only</strong>. If you were given an invite link, it
-        works once, expires after about 48 hours, and cannot be transferred once used.
+        Anyone can create an account. If you were given an invite link, it works once, expires after
+        about 48 hours, and cannot be transferred once used.
       </p>
       <p>
         Demo accounts are a preview, not a service: they last about two hours, their data is then
@@ -189,6 +189,12 @@
       </p>
       <p>
         You must be at least 16 to use Mealbot. It is not intended for children.
+      </p>
+      <p>
+        Up to six accounts can <strong>share one kitchen</strong>. Everyone in it can change and
+        delete the fridge, the plans and the cookbook, so share only with people you trust. Each
+        account needs a subscription of its own to make new plans. If you leave, the shared kitchen
+        stays with the others and you start with an empty one.
       </p>
 
       <h2>4. Price and billing</h2>
@@ -213,7 +219,8 @@
       </p>
       <p>
         <strong>Subscriptions renew automatically</strong> at the end of each period until you
-        cancel. Payments are handled by Stripe; we never see or store your card details.
+        cancel. Payments are handled by Stripe; we never see or store your card number. All we keep
+        of the card is a one-way code, to recognise that it has already been used for a trial.
       </p>
 
       <h3>The free trial</h3>
@@ -245,10 +252,10 @@
           distance contract.
         </p>
         <p>
-          The <strong>10-day free trial is the try-before-you-buy period</strong> — nobody is
-          charged without having had the chance to use Mealbot first. We do not offer refunds for
-          periods already started. This does not affect your statutory rights if the service is
-          faulty or not as described.
+          The <strong>10-day free trial is the try-before-you-buy period</strong>: if you are
+          entitled to it, use it to find out whether Mealbot suits you before you pay. We do not
+          offer refunds for periods already started, also when you delete your account.
+          This does not affect your statutory rights if the service is faulty or not as described.
         </p>
       </div>
       <p>
@@ -283,7 +290,8 @@
           </li>
           <li>
             <strong>During a free trial:</strong> roughly €0.75 for the whole trial. This does not
-            reset — if you use it up early, generation stops until you subscribe.
+            reset — if you use it up early, generation stops until the trial ends and your paid
+            period starts.
           </li>
         </ul>
       </div>
@@ -296,13 +304,14 @@
       <div class="card">
         <ul>
           <li>1–7 days per plan, 1–6 meals per day, 1–10 people</li>
-          <li>Up to 20 declared allergens; up to 500 fridge items; up to 200 pantry staples</li>
+          <li>Any of the 14 allergens EU food labels must declare; up to 500 fridge items; up to
+              200 pantry staples</li>
           <li>Receipt uploads: JPEG, PNG or PDF, up to 10&nbsp;MB</li>
           <li>Short free-text entries — long ones may be shortened or dropped</li>
         </ul>
       </div>
       <p>
-        We also apply per-minute request limits to keep the service responsive. If you hit one,
+        We also limit how often you can send requests, to keep the service responsive. If you hit one,
         wait a moment and try again.
       </p>
       <p class="muted">
@@ -337,11 +346,10 @@
       </p>
       <div class="note">
         <p>
-          <strong>Recipes you favourite may help improve suggestions for other users.</strong> When
-          you favourite a recipe, we store a mathematical representation of it that can be used to
-          suggest similar ideas to other people. Nothing identifying you is attached, and it is
-          never shown as "someone else's recipe". Un-favourite a recipe and that representation is
-          removed.
+          <strong>Recipes you favourite can shape the suggestions you get.</strong> When you
+          favourite a recipe, we store a mathematical representation of it. We use it only for
+          suggestions to you and the people who share your kitchen, never for anyone else.
+          Un-favourite a recipe and that representation is removed.
         </p>
       </div>
       <p>
@@ -374,8 +382,8 @@
         Our allergen term lists are written in English. When a recipe is generated in another
         language, the AI must also supply an English name for each ingredient, and we check both
         that name and the one in your language. An ingredient it gives us no English name for
-        cannot be checked at all, so we treat the whole plan as failed and generate a new one
-        rather than showing it to you.
+        cannot be checked at all, so we reject that day and generate it again
+        rather than showing it to you. If that keeps failing, you get no plan.
       </p>
       <p><strong>What that check cannot do — please read this properly:</strong></p>
       <div class="card">
@@ -412,9 +420,14 @@
             reformulated products.</strong> Only the label in your hand can tell you that.
           </li>
           <li>
-            <strong>If you declare no allergens, nothing is screened at all.</strong> Your
+            <strong>If you declare no allergens, we do not check for any.</strong> Your
             declaration is stored in your browser, so clearing site data or switching device can
-            reset it — check it is still set before you rely on it.
+            reset it — check it is still set before you rely on it. When you share a kitchen, we
+            also use the allergies each person eating has saved in Settings.
+          </li>
+          <li>
+            <strong>It looks at a plan when the plan is made.</strong> If you add an allergen later,
+            the plans and recipes you already have are not checked again.
           </li>
         </ul>
       </div>

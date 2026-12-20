@@ -182,8 +182,8 @@
         a kuchařku.
       </p>
       <p>
-        Přístup je v současné době <strong>pouze na pozvánku</strong>. Odkaz s pozvánkou, pokud jste nějaký dostali,
-        funguje jednorázově, vyprší přibližně po 48 hodinách a po použití jej nelze převést na jinou osobu.
+        Účet si může založit kdokoli. Odkaz s pozvánkou, pokud jste nějaký dostali, funguje
+        jednorázově, vyprší přibližně po 48 hodinách a po použití jej nelze převést na jinou osobu.
       </p>
       <p>
         Demo účty jsou ukázka, ne služba: trvají přibližně dvě hodiny, jejich data pak
@@ -200,6 +200,11 @@
       </p>
       <p>
         Mealbot můžete používat, jen pokud je vám alespoň 16 let. Dětem určen není.
+      </p>
+      <p>
+        Až šest účtů může <strong>sdílet jednu kuchyň</strong>. Každý v ní může měnit i mazat lednici,
+        jídelníčky a kuchařku, takže ji sdílejte jen s lidmi, kterým věříte. Na nové jídelníčky
+        potřebuje každý účet vlastní předplatné. Když odejdete, sdílená kuchyň zůstane ostatním a vy začnete s prázdnou.
       </p>
 
       <h2>4. Cena a platby</h2>
@@ -224,7 +229,8 @@
       </p>
       <p>
         <strong>Předplatné se automaticky obnovuje</strong> na konci každého období, dokud jej
-        nezrušíte. Platby zpracovává Stripe; údaje o vaší kartě nikdy nevidíme ani neukládáme.
+        nezrušíte. Platby zpracovává Stripe; číslo vaší karty nikdy nevidíme ani neukládáme. Z karty si
+        necháváme jen jednosměrný kód, abychom poznali, že už byla použita pro zkušební období.
       </p>
 
       <h3>Zkušební období</h3>
@@ -256,10 +262,10 @@
           smlouvu uzavřenou na dálku vztahovalo.
         </p>
         <p>
-          <strong>10denní zkušební období slouží k vyzkoušení před nákupem</strong>: nikomu
-          neúčtujeme, aniž by měl možnost si Mealbot nejprve vyzkoušet. Za již započatá období
-          peníze nevracíme. Tím nejsou dotčena vaše zákonná práva, pokud je služba vadná nebo
-          neodpovídá popisu.
+          <strong>10denní zkušební období slouží k vyzkoušení před nákupem</strong>: pokud na něj
+          máte nárok, zjistěte si během něj, jestli vám Mealbot vyhovuje, než zaplatíte. Za již
+          započatá období peníze nevracíme, ani když si smažete účet. Tím nejsou dotčena
+          vaše zákonná práva, pokud je služba vadná nebo neodpovídá popisu.
         </p>
       </div>
       <p>
@@ -294,7 +300,8 @@
           </li>
           <li>
             <strong>Během zkušebního období:</strong> zhruba 0,75 € za celé zkušební období. Tento limit se
-            neobnovuje: když ho vyčerpáte dřív, generování se zastaví, dokud si nesjednáte předplatné.
+            neobnovuje: když ho vyčerpáte dřív, generování se zastaví, dokud zkušební období neskončí
+            a nezačne placené.
           </li>
         </ul>
       </div>
@@ -307,13 +314,14 @@
       <div class="card">
         <ul>
           <li>1–7 dní na jídelníček, 1–6 jídel denně, 1–10 osob</li>
-          <li>Až 20 deklarovaných alergenů; až 500 položek v lednici; až 200 zásob spíže</li>
+          <li>Kterýkoli ze 14 alergenů, které musí v EU uvádět etikety potravin; až 500 položek
+              v lednici; až 200 zásob spíže</li>
           <li>Nahrávání účtenek: JPEG, PNG nebo PDF, až 10&nbsp;MB</li>
           <li>Krátké volné textové vstupy; dlouhé můžeme zkrátit nebo vypustit</li>
         </ul>
       </div>
       <p>
-        Uplatňujeme také minutové limity počtu požadavků, aby si služba udržela rychlou odezvu. Pokud
+        Omezujeme také, jak často můžete požadavky posílat, aby si služba udržela rychlou odezvu. Pokud
         na některý narazíte, vyčkejte chvíli a požadavek zopakujte.
       </p>
       <p class="muted">
@@ -348,11 +356,10 @@
       </p>
       <div class="note">
         <p>
-          <strong>Recepty, které si oblíbíte, mohou pomoci zlepšit návrhy pro ostatní uživatele.</strong>
-          Když si recept oblíbíte, uložíme si jeho matematickou reprezentaci a podle ní pak můžeme
-          nabídnout podobné nápady dalším lidem. Nepřipojujeme k ní nic, podle čeho by vás šlo
-          poznat, a nikdy se nezobrazuje jako „recept někoho jiného“. Jakmile recept z oblíbených
-          odeberete, reprezentaci smažeme.
+          <strong>Recepty, které si oblíbíte, mohou ovlivnit návrhy, které dostáváte.</strong>
+          Když si recept oblíbíte, uložíme si jeho matematickou reprezentaci. Používáme ji jen
+          k návrhům pro vás a pro lidi, se kterými sdílíte kuchyň, nikdy pro nikoho jiného. Jakmile
+          recept z oblíbených odeberete, reprezentaci smažeme.
         </p>
       </div>
       <p>
@@ -385,8 +392,8 @@
         Seznamy výrazů, podle kterých alergeny hledáme, máme v angličtině. Když recept vznikne v jiném
         jazyce, musí nám AI ke každé surovině dodat i anglický název a my kontrolujeme oba, anglický
         i ten ve vašem jazyce. Surovinu, ke které nám AI anglický název nedodá, nezkontrolujeme
-        vůbec, a tak celý jídelníček považujeme za neúspěšný a vygenerujeme nový, místo abychom
-        vám ho ukázali.
+        vůbec, a tak ten den zahodíme a vygenerujeme ho znovu, místo abychom vám ho ukázali. Když to
+        nevyjde ani opakovaně, jídelníček nedostanete.
       </p>
       <p><strong>Přečtěte si prosím pozorně, co tato kontrola nezachytí:</strong></p>
       <div class="card">
@@ -423,9 +430,14 @@
             změněné složení výrobků.</strong> To zjistíte jen z etikety, kterou držíte v ruce.
           </li>
           <li>
-            <strong>Pokud neuvedete žádné alergeny, nekontroluje se vůbec nic.</strong> Zadání
+            <strong>Pokud neuvedete žádné alergeny, žádné nekontrolujeme.</strong> Zadání
             se ukládá ve vašem prohlížeči, takže je může zrušit vymazání dat webu nebo přechod
-            na jiné zařízení. Než se na ně spolehnete, ověřte si, že pořád platí.
+            na jiné zařízení. Než se na ně spolehnete, ověřte si, že pořád platí. Když s někým
+            sdílíte kuchyň, používáme i alergie, které si každý strávník uložil v Nastavení.
+          </li>
+          <li>
+            <strong>Jídelníček kontrolujeme, když vzniká.</strong> Pokud alergen přidáte později,
+            jídelníčky a recepty, které už máte, znovu nekontrolujeme.
           </li>
         </ul>
       </div>
