@@ -1488,6 +1488,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "billing.paywall.allowanceHintLabel": "O limitu využití AI",
   "billing.paywall.allowanceHint":
     "Na celou zkušební verzi máte jeden limit využití AI, potom jeden na každý kalendářní měsíc. Když ho vyčerpáte, nebudete moci vytvářet nové jídelníčky a recepty ani skenovat až do začátku dalšího období.",
+  "billing.paywall.perks": "S\u00a0předplatným máte:",
+  "billing.paywall.perk.plan": "Jídelníčky na více dní i\u00a0s\u00a0nákupním seznamem",
+  "billing.paywall.perk.recipe": "Recept na teď z\u00a0toho, co máte doma",
+  "billing.paywall.perk.scan": "Skenování účtenek a\u00a0fotek nákupu do lednice",
+  "billing.paywall.perk.repeat": "Opakování hotových jídelníčků",
   "billing.paywall.planGroup": "Varianta předplatného",
   "billing.paywall.monthly": "Měsíčně",
   // Decimal comma, symbol after the number with a non-breaking space.
@@ -1495,7 +1500,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "billing.paywall.monthlySub": "za měsíc",
   "billing.paywall.annual": "Ročně",
   "billing.paywall.annualPrice": "2,99 €",
-  "billing.paywall.annualSub": "za měsíc, účtováno 35,88 € ročně",
+  "billing.paywall.annualSub": "za měsíc, účtováno 35,88\u00a0€ ročně",
   // Czech puts a space before the percent sign.
   "billing.paywall.annualBadge": "Ušetříte 40 %",
   "billing.paywall.later": "Teď ne",
