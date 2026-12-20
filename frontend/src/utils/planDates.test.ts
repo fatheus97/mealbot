@@ -7,6 +7,9 @@ import {
   dayTitleLabel,
   dayShortParts,
   planDayIndex,
+  isConfirmed,
+  isInProgress,
+  isPast,
   isUpcoming,
   formatISODate,
   startOfMonthISO,
@@ -105,6 +108,29 @@ describe("planDates", () => {
       ["is finished", { status: "finished" }, false],
     ])("a plan that %s", (_name, over, expected) => {
       expect(isUpcoming({ ...plan, ...over }, "2026-12-07")).toBe(expected);
+    });
+  });
+
+  describe("isPast", () => {
+    // Three days: 5, 6 and 7 December.
+    const plan = { status: "active", start_date: "2026-12-05", days: 3, cooked_meals: 1 };
+    it.each([
+      ["ended yesterday", {}, "2026-12-08", true],
+      ["has its last day today", {}, "2026-12-07", false],
+      ["starts later", {}, "2026-12-01", false],
+      ["ended with nothing cooked", { status: "planned", cooked_meals: 0 }, "2026-12-08", true],
+      ["ended with every meal cooked", { status: "cooked" }, "2026-12-08", true],
+      ["ran over the new year", { start_date: "2026-12-30" }, "2027-01-02", true],
+      ["still runs over the new year", { start_date: "2026-12-30" }, "2027-01-01", false],
+      ["has no date, so no end", { start_date: null }, "2027-12-08", false],
+      ["is a draft", { status: "draft" }, "2026-12-08", false],
+      ["is finished", { status: "finished" }, "2026-12-08", false],
+    ])("a plan that %s", (_name, over, today, expected) => {
+      const p = { ...plan, ...over };
+      expect(isPast(p, today)).toBe(expected);
+      // A confirmed plan is in exactly one of the three groups, any other in none.
+      const groups = [isPast(p, today), isUpcoming(p, today), isInProgress(p, today)].filter(Boolean);
+      expect(groups).toHaveLength(isConfirmed(p) ? 1 : 0);
     });
   });
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
-import { CookTimerProvider } from "./contexts/CookTimerContext";
+import { CookTimerProvider, useOptionalCookTimerActions } from "./contexts/CookTimerContext";
+import { canNotify } from "./contexts/timerNotifications";
 import { FloatingTimers } from "./components/recipe/FloatingTimers";
 import { useIsMobile, useIsWide } from "./hooks/useIsMobile";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -346,10 +347,16 @@ function AuthRoot() {
   // keeps its screen while the profile resolves. An effect, not the render
   // block above: navigate() re-renders other components.
   const sessionUser = useRef(userId);
+  const clearTimers = useOptionalCookTimerActions()?.clear;
   useEffect(() => {
-    if (sessionUser.current !== null && userId !== sessionUser.current) navigate("today", { replace: true });
+    if (sessionUser.current !== null && userId !== sessionUser.current) {
+      navigate("today", { replace: true });
+      // In the app a timer would still ring on the locked phone, with the name
+      // of a meal from the account that has just signed out.
+      if (canNotify()) clearTimers?.();
+    }
     sessionUser.current = userId;
-  }, [userId]);
+  }, [userId, clearTimers]);
   // The `&& isAdmin` guard also means a logout (isAdmin → false) drops out of the
   // admin view immediately.
   if (view === "admin" && isAdmin) {

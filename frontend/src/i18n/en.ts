@@ -1039,6 +1039,11 @@ export const en = {
   "cook.timerFor": "Timer for {label}",
   "cook.dismissTimer": "Dismiss timer for {label}",
   "cook.cancelTimer": "Cancel the timer for {label}",
+  // The iPhone app only: the notification on a locked phone ("10 min timer is
+  // done"), and the line shown when the app may not send any.
+  "cook.notificationTitle": "{duration} timer is done",
+  "cook.lockNote":
+    "Timers will not ring on a locked phone until you allow notifications for Mealbot in the phone's Settings.",
 
   // ─── Meal editor ──────────────────────────────────────────────────────────
   "editor.header": "Editing {mealType} — meal type is fixed",
@@ -1345,6 +1350,8 @@ export const en = {
   "plans.retry": "Try again",
   "plans.inProgress": "In progress",
   "plans.upcoming": "Planned",
+  // Its last day has passed and nobody finished it. Also the calendar's tag.
+  "plans.ended": "Ended",
   "plans.drafts": "Drafts",
   "plans.finished": "Finished",
   // A draft card's meta line, before its length: "Draft · 7 days".
@@ -1403,6 +1410,7 @@ export const en = {
   "nav.mealPlans": "Meal plans",
   "nav.allPlans": "All plans",
   "nav.planInProgress": "In progress · {cooked} of {total} cooked",
+  "nav.planEnded": "Ended · {cooked} of {total} cooked",
   "nav.planFinished": "Finished",
   "nav.calendar": "Calendar",
   "nav.cookbook": "Cookbook",

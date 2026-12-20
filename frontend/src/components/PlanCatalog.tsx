@@ -18,14 +18,14 @@ import { useOpenPlan, type OnOpenPlan } from "../hooks/useOpenPlan";
 import { usePlanNames } from "../hooks/usePlanNames";
 import { useTodayISO } from "../hooks/useTodayISO";
 import { focusIfLost } from "../hooks/useWait";
-import { isConfirmed, isUpcoming } from "../utils/planDates";
+import { isConfirmed, isInProgress, isPast, isUpcoming } from "../utils/planDates";
 import type { MealPlanSummary } from "../types";
 import { useI18n } from "../i18n";
 import ui from "../theme/ui.module.css";
 import styles from "./PlanCatalog.module.css";
 
 // Literal keys, so the check that every key is used can see them.
-const GROUP_TITLE = { inProgress: "plans.inProgress", upcoming: "plans.upcoming", drafts: "plans.drafts", finished: "plans.finished" } as const;
+const GROUP_TITLE = { inProgress: "plans.inProgress", upcoming: "plans.upcoming", drafts: "plans.drafts", ended: "plans.ended", finished: "plans.finished" } as const;
 
 /**
  * The start date, picked in the menu and applied by its own button. Applied
@@ -207,7 +207,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
           ? null
           : t("plans.cooked", { cooked: plan.cooked_meals, total: plan.total_meals });
     return (
-      <li key={plan.id} data-plan-id={plan.id} className={confirmed && !isUpcoming(plan, today) ? `${styles.card} ${styles.current}` : styles.card}>
+      <li key={plan.id} data-plan-id={plan.id} className={isInProgress(plan, today) ? `${styles.card} ${styles.current}` : styles.card}>
         {/* Not `disabled` while opening: that would drop the focus to <body>.
             A draft opens into its review: the planner shows any plan that is
             not confirmed yet as the draft. */}
@@ -296,9 +296,10 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
         </div>
       )}
 
-      {group("inProgress", plans?.filter((p) => isConfirmed(p) && !isUpcoming(p, today)) ?? [])}
+      {group("inProgress", plans?.filter((p) => isInProgress(p, today)) ?? [])}
       {group("upcoming", plans?.filter((p) => isUpcoming(p, today)) ?? [])}
       {group("drafts", plans?.filter((p) => p.status === "draft") ?? [])}
+      {group("ended", plans?.filter((p) => isPast(p, today)) ?? [])}
       {group("finished", plans?.filter((p) => p.status === "finished") ?? [])}
 
       {finishingId !== null && (
