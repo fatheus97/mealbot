@@ -24,6 +24,18 @@ it("dist/terms.html exists (run `npm run build` first)", () => {
   expect(built).toBe(true);
 });
 
+// Both promises were wrong for days or months without anybody noticing: sign-up
+// had been open since 2026-12-17, and favourites stopped reaching other accounts
+// with #574 (recipe_retriever.py searches the household's own cookbook only).
+it.each([
+  ["terms.html", /invitation only/i, /suggestions for other users|ideas to other people/i],
+  ["cs/terms.html", /na pozvánku/i, /pro ostatní uživatele|dalším lidem/i],
+])("%s does not say sign-up is closed or that favourites reach strangers", (page, closed, shared) => {
+  const text = readFileSync(resolve(import.meta.dirname, "../..", page), "utf8");
+  expect(text).not.toMatch(closed);
+  expect(text).not.toMatch(shared);
+});
+
 describe.skipIf(!built)("terms of service (built dist/terms.html)", () => {
   const html = built ? readFileSync(DIST, "utf8") : "";
 
