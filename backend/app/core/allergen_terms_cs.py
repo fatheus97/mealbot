@@ -89,7 +89,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"vejc(?!it)", r"vajec", r"vajic", r"zloutek", r"zloutk", r"bilek",
         r"bilk(?!ovin)", r"majonez", r"tatark", r"tatarsk\w* omac", r"snih\b",
         r"sneh(?:u|em)\b", r"snehov", r"pusink", r"omelet", r"volsk\w* o(?:k|c)",
-        r"trojobal", r"albumin",
+        r"trojobal", r"albumin", r"brio(?:s|che)", r"piskot",
     ),
     Allergen.FISH: (
         # "Rybíz" is currants; "sled" is a sequence, "sledovat" is to watch.

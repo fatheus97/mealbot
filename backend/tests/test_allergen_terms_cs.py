@@ -11,6 +11,7 @@ from collections import defaultdict
 
 import pytest
 
+from app.core.allergen_terms_cs import CZECH_TERMS
 from app.core.dietary import Allergen
 from app.core.meal_types import MealType
 from app.core.nutrition_reference import load_reference
@@ -52,10 +53,8 @@ QUIET = [
 
 #: (allergen, Czech names, why the Czech check rightly says more)
 LOUD = [
-    ("cereals_with_gluten", r"pivo", "beer is barley malt; the English list lacks it"),
     ("cereals_with_gluten", r"knedlík", "dumplings, or what the food is bought for"),
     ("cereals_with_gluten", r"^(miso|tahini) pasta$", "a paste, but an English dish too"),
-    ("eggs", r"tatar", "mayonnaise; the English list lacks tartar sauce"),
     ("milk", r"pro sýrovou chuť", "yeast, 'for a cheesy taste'"),
 ]
 
@@ -105,21 +104,17 @@ def test_dropping_the_accents_loses_no_warning() -> None:
             assert _warned(alias.key) <= _warned(bare), alias.key
 
 
-#: (allergen, English names, why the Czech list may add to the English one)
-ALSO_IN_ENGLISH = [
-    ("milk", r"^bryndza$", "a sheep's cheese the English list lacks"),
-    ("cereals_with_gluten", r"gnocchi|brioche", "made with wheat flour, also missing there"),
-]
-
-
 def test_the_czech_words_do_not_collide_with_english_names() -> None:
     reference = load_reference()
     names = [food.name for food in reference.foods.values()]
     names += [alias.key for alias in reference.aliases.values() if alias.lang == "en"]
     for name in names:
-        extra = _warned(name.lower()) - _english(name)
-        explained = {a for a, names_, _ in ALSO_IN_ENGLISH if re.search(names_, name.lower())}
-        assert extra <= explained, name
+        assert _warned(name.lower()) <= _english(name), name
+
+
+def test_every_screened_allergen_has_czech_words() -> None:
+    # edit_warnings looks each one up, so a missing one would be a 500.
+    assert set(CZECH_TERMS) == set(SCREENED)
 
 
 @pytest.mark.parametrize(
@@ -253,11 +248,15 @@ def test_a_step_warns(step: str, allergens: str) -> None:
         "Vařte do změknutí, ovšem sledujte teplotu a míchejte.",
         "Opečte dokřupava a podávejte křupavé, s křoupavou zeleninou.",
         "Přilijte šálek vody a snižte plamen, vařte bez smetany.",
-        "Toast the cumin, then strain through muslin.",
     ],
 )
 def test_a_lookalike_does_not_warn(typed: str) -> None:
     assert _warned(typed) == set()
+
+
+def test_an_english_step_with_lookalikes_does_not_warn() -> None:
+    step = "Toast the cumin, then strain through muslin."
+    assert edit_warnings(_meal(steps=[step]), SCREENED) == []
 
 
 def test_one_warning_when_both_lists_find_it() -> None:
