@@ -236,24 +236,28 @@ def day_share(
     )
 
 
-def split_fridge(stock: Sequence[StockItemDTO], week: Sequence[OutlineDay]) -> list[list[StockItemDTO]]:
+def split_fridge(
+    stock: Sequence[StockItemDTO], week: Sequence[OutlineDay], people: int,
+) -> list[list[StockItemDTO]]:
     """The fridge dealt out to the days: a food goes in equal parts to the days
     whose dishes the outline built on it, in whole pieces if it is counted in
-    pieces. One no dish is built on goes whole to a single day, so that no food
-    is ever offered twice, and none is kept for a day after its date. The plan's
-    shopping list still counts the whole fridge."""
+    pieces. A part is never less than a portion for everybody, as far as the
+    fridge holds one: the model cooks with the amount it is shown, and 250 g of
+    cheddar on five days made dinners for four with 50 g. What the days then use
+    above the stock is on the shopping list, which counts the whole fridge.
+
+    Food no dish is built on goes whole to a single day. None is kept for a day
+    after its date."""
     parts: list[list[StockItemDTO]] = [[] for _ in week]
     for item in sorted(stock, key=lambda s: _last_day(s, len(week))):
         good = range(max(1, min(_last_day(item, len(week)), len(week))))
         takers = [d for d in good if _key(item.name) in week[d].foods]
         takers = takers or [min(good, key=lambda d: len(parts[d]))]
         unit = item.piece_grams if item.unit == "ks" and item.piece_grams else 1.0
-        whole = int(item.quantity_grams // unit)
-        takers = takers[: max(1, whole)]
-        each, extra = divmod(whole, len(takers))
-        for n, day in enumerate(takers):
-            grams = (each + (n < extra)) * unit if len(takers) > 1 else item.quantity_grams
-            parts[day].append(item.model_copy(update={"quantity_grams": grams}))
+        part = max(item.quantity_grams / len(takers), _PORTION_GRAMS * people)
+        part = min(item.quantity_grams, math.ceil(part / unit) * unit)
+        for day in takers:
+            parts[day].append(item.model_copy(update={"quantity_grams": part}))
     return parts
 
 
@@ -262,7 +266,7 @@ def briefs_at_once(req: MealPlanRequest, week: Sequence[OutlineDay]) -> list[Day
     see what another cooked, so it gets its own part of the fridge and the other
     days' titles as dishes to stay away from."""
     briefs = []
-    for d, (given, part) in enumerate(zip(week, split_fridge(req.stock_items, week), strict=True)):
+    for d, (given, part) in enumerate(zip(week, split_fridge(req.stock_items, week, req.people_count), strict=True)):
         others = dict.fromkeys(
             title for o, day in enumerate(week) if o != d
             for title in day.dishes if title and title not in given.dishes

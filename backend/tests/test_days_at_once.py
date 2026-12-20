@@ -228,19 +228,27 @@ class TestSplitFridge:
     ]
 
     def _grams(self, item: StockItemDTO) -> list[float]:
-        return [sum(i.quantity_grams for i in part) for part in split_fridge([item], self.WEEK)]
+        return [sum(i.quantity_grams for i in part) for part in split_fridge([item], self.WEEK, people=1)]
 
-    def test_two_days_never_get_the_same_grams(self) -> None:
+    def test_the_days_that_cook_it_get_equal_parts(self) -> None:
         assert self._grams(_item("Chicken", 300)) == [150, 0, 150]
-        assert sum(self._grams(_item("eggs", 100))) == 100
+        assert self._grams(_item("Chicken", 1000)) == [500, 0, 500]
 
     def test_pieces_stay_whole(self) -> None:
-        assert self._grams(_item("eggs", 300, unit="ks", piece_grams=60)) == [120, 120, 60]
-        assert self._grams(_item("eggs", 60, unit="ks", piece_grams=60)) == [60, 0, 0]
+        assert self._grams(_item("eggs", 960, unit="ks", piece_grams=60)) == [360, 360, 360]
+        assert self._grams(_item("eggs", 60, unit="ks", piece_grams=60)) == [60, 60, 60]
+
+    def test_a_part_is_a_portion_for_everybody(self) -> None:
+        """Seen on the real model: 250 g of cheddar on five days, so a dinner for
+        four had 50 g. The shopping list has what is missing."""
+        parts = split_fridge([_item("Chicken", 1000)], self.WEEK, people=4)
+        assert [[i.quantity_grams for i in part] for part in parts] == [[600], [], [600]]
+        parts = split_fridge([_item("Chicken", 250)], self.WEEK, people=4)
+        assert [[i.quantity_grams for i in part] for part in parts] == [[250], [], [250]]
 
     def test_food_no_dish_is_built_on_goes_whole_to_one_day(self) -> None:
         stock = [_item("milk", 500), _item("ham", 200), _item("leek", 150)]
-        parts = split_fridge(stock, self.WEEK)
+        parts = split_fridge(stock, self.WEEK, people=1)
         assert sorted((i.name, i.quantity_grams) for part in parts for i in part) == [
             ("ham", 200), ("leek", 150), ("milk", 500),
         ]
@@ -258,7 +266,7 @@ class TestSplitFridge:
     def test_food_with_a_date_goes_to_a_day_it_is_still_good_on(self) -> None:
         tomorrow = date.today() + timedelta(days=1)
         stock = [_item("milk", 1), _item("rice", 1), *(_item(n, 5, expiration_date=tomorrow) for n in "abcd")]
-        parts = split_fridge(stock, self.WEEK)
+        parts = split_fridge(stock, self.WEEK, people=1)
         assert {i.name for i in parts[0]} | {i.name for i in parts[1]} >= set("abcd")
 
 
