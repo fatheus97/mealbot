@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -43,17 +43,12 @@ const okJson = (body: unknown) => ({
 });
 
 
-/** Day N of the CURRENT month, as YYYY-MM-DD. The calendar opens on it, so the
- *  grid (desktop) and the day cards (phone) show the fixture's meals without
- *  paging; each meal renders once, since the plan rows below carry no names. */
-function thisMonthDay(day: number): string {
-  const now = new Date();
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  return `${now.getFullYear()}-${mm}-${String(day).padStart(2, "0")}`;
-}
-
-const PLAN_START = thisMonthDay(20);
-const PLAN_DAY2 = thisMonthDay(21);
+// Every test runs on day 1 of the plan. The calendar opens on that month, so
+// the grid (desktop) and the day cards (phone) show the fixture's meals without
+// paging; each meal renders once, since the plan rows below carry no names.
+const PLAN_START = "2026-12-20";
+const PLAN_DAY2 = "2026-12-21";
+const TODAY = new Date(2026, 11, 20, 12);
 
 const meal = (name: string, meal_type: string, extra: Partial<CalendarMeal> = {}): CalendarMeal => ({
   name,
@@ -141,10 +136,14 @@ function routeDefault(calendar: unknown = CALENDAR) {
 }
 
 beforeEach(() => {
+  // Only the date is faked: the timers stay real.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(TODAY);
   localStorage.clear();
   mockedAuthFetch.mockReset();
   mockedFetchPlan.mockReset();
 });
+afterEach(() => vi.useRealTimers());
 
 // TEST DATA colliding with UI words, not missed translations: the fixture's
 // meals are named "Tomato Soup" and "Leftovers: Tomato Soup", which hold the
@@ -499,7 +498,7 @@ describe("PlanCalendar", () => {
     expect(leftover.getAttribute("aria-label")).toContain(leftover.title);
   });
 
-  it("cuts a long name with an ellipsis and keeps all of it in the title and the name", async () => {
+  it("wraps a long name to two lines, then an ellipsis, and keeps all of it in the title and the name", async () => {
     const long = "Slow-roasted pork shoulder with caramelised onions, apple and a mustard gravy";
     loginUser();
     routeDefault({
@@ -509,8 +508,33 @@ describe("PlanCalendar", () => {
     const button = await screen.findByRole("button", { name: new RegExp(`: ${long}$`) });
     expect(button).toHaveAttribute("title", long);
     expect(button.querySelector(`.${styles.chipName}`)).toHaveTextContent(long);
-    expect(moduleRule(".chipName")).toMatch(/overflow: hidden;\s+text-overflow: ellipsis;\s+white-space: nowrap;/);
-    expect(moduleRule(".chip")).toMatch(/height: 24px;/);
+    // Two lines on the phone's rows too. One line cut three meals that all
+    // start with "Mediterranean" to the same word. `anywhere` breaks a single
+    // word wider than the cell instead of letting it run out.
+    for (const name of [".chipName", ".rowName"]) {
+      expect(moduleRule(name), name).toMatch(/overflow: hidden;\s+overflow-wrap: anywhere;/);
+      expect(moduleRule(name), name).toMatch(/display: -webkit-box;\s+-webkit-box-orient: vertical;\s+-webkit-line-clamp: 2;/);
+      expect(moduleRule(name), name).not.toMatch(/white-space/);
+    }
+    // One line keeps the board's 24px; a second one makes the chip taller.
+    expect(moduleRule(".chip")).toMatch(/^\s+min-height: 24px;/m);
+    expect(moduleRule(".chip")).not.toMatch(/^\s+height:/m);
+  });
+
+  it("starts the name's first line with the tick or the arrow, so the second line has the whole chip", async () => {
+    // Beside the name, the glyph indented the second line too: at 1280px that
+    // left 60px, and "Mediterranean" alone filled both lines.
+    loginUser();
+    routeDefault();
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const curry = await screen.findByRole("button", { name: /Chicken Curry/ });
+    const leftover = chip(/: Leftovers: Tomato Soup/);
+    for (const [button, glyph] of [[curry, "✓"], [leftover, "↻"]] as const) {
+      const first = button.querySelector(`.${styles.chipName}`)!.firstElementChild;
+      expect(first).toHaveClass(styles.glyph);
+      expect(first).toHaveTextContent(glyph);
+      expect(first).toHaveAttribute("aria-hidden", "true");
+    }
   });
 
   it("draws your draft's chips dashed, and names them a draft, which the dashes cannot", async () => {

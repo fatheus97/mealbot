@@ -311,17 +311,21 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
                               title={meal.title}
                               aria-label={meal.label}
                             >
-                              {meal.state === "cooked" && (
-                                <span className={styles.glyph} aria-hidden>
-                                  ✓
-                                </span>
-                              )}
-                              {m.is_leftover && (
-                                <span className={styles.glyph} aria-hidden>
-                                  ↻
-                                </span>
-                              )}
-                              <span className={styles.chipName}>{m.name}</span>
+                              {/* The glyphs sit in the name, not beside it: the
+                                  second line then has the chip's whole width. */}
+                              <span className={styles.chipName}>
+                                {meal.state === "cooked" && (
+                                  <span className={styles.glyph} aria-hidden>
+                                    ✓
+                                  </span>
+                                )}
+                                {m.is_leftover && (
+                                  <span className={styles.glyph} aria-hidden>
+                                    ↻
+                                  </span>
+                                )}
+                                {m.name}
+                              </span>
                             </button>
                           );
                         })
