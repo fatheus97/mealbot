@@ -74,6 +74,8 @@ async def test_missing_foods_are_dealt_out_and_come_back_when_not_cooked(
     ("cod", _meal("Salad", "avocado"), False),
     ("pohanka", _meal("Pohanková kaše", "voda"), True),
     ("filé z tresky", _meal("Oběd", "treska, filé"), True),
+    ("sýr", _meal("Oběd", "sýr, strouhaný"), True),
+    ("filé z tresky", _meal("Oběd", "treska (filé)"), True),
     ("lentils", _meal("Polévka", "čočka", "lentils"), True),
 ])
 def test_is_cooked(food: str, meal: PlannedMeal, cooked: bool) -> None:
