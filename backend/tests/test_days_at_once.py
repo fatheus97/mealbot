@@ -228,9 +228,9 @@ class TestSplitFridge:
     ]
 
     def _grams(self, item: StockItemDTO) -> list[float]:
-        return [sum(i.quantity_grams for i in part) for part in split_fridge([item], self.WEEK, people=1)]
+        return [sum(i.quantity_grams for i in part) for part in split_fridge([item], self.WEEK, [1] * 3)]
 
-    def test_the_days_that_cook_it_get_equal_parts(self) -> None:
+    def test_days_with_the_same_portions_get_equal_parts(self) -> None:
         assert self._grams(_item("Chicken", 300)) == [150, 0, 150]
         assert self._grams(_item("Chicken", 1000)) == [500, 0, 500]
 
@@ -241,14 +241,33 @@ class TestSplitFridge:
     def test_a_part_is_a_portion_for_everybody(self) -> None:
         """Seen on the real model: 250 g of cheddar on five days, so a dinner for
         four had 50 g. The shopping list has what is missing."""
-        parts = split_fridge([_item("Chicken", 1000)], self.WEEK, people=4)
+        parts = split_fridge([_item("Chicken", 1000)], self.WEEK, [4] * 3)
         assert [[i.quantity_grams for i in part] for part in parts] == [[600], [], [600]]
-        parts = split_fridge([_item("Chicken", 250)], self.WEEK, people=4)
+        parts = split_fridge([_item("Chicken", 250)], self.WEEK, [4] * 3)
         assert [[i.quantity_grams for i in part] for part in parts] == [[250], [], [250]]
+
+    def test_a_day_that_also_cooks_tomorrows_lunch_gets_twice_the_portions(self) -> None:
+        parts = split_fridge([_item("Chicken", 1500)], self.WEEK, [4, 2, 2])
+        assert [[i.quantity_grams for i in part] for part in parts] == [[1000], [], [500]]
+        parts = split_fridge([_item("Chicken", 700)], self.WEEK, [4, 2, 2])
+        assert [[i.quantity_grams for i in part] for part in parts] == [[600], [], [300]]
+
+    def test_two_packs_of_a_food_are_shown_as_one(self) -> None:
+        packs = [_item("Chicken", 500), _item("chicken", 500)]
+        for stock in (packs, [_item("Chicken", 1000)]):
+            parts = split_fridge(stock, self.WEEK, [4] * 3)
+            assert [sum(i.quantity_grams for i in part) for part in parts] == [600, 0, 600]
+
+    def test_urgent_food_planned_after_its_date_is_urgent_on_the_day_that_gets_it(self) -> None:
+        """Seen on the real model: mushrooms good until day 2, planned for day 4."""
+        item = _item("mushrooms", 300, need_to_use=True, expiration_date=date.today() + timedelta(days=1))
+        week = [OutlineDay(dishes=["A"]), OutlineDay(dishes=["B"]), OutlineDay(dishes=["C"], foods={"mushrooms"})]
+        briefs = briefs_at_once(MealPlanRequest(stock_items=[item]), week, [1] * 3)
+        assert [[i.need_to_use for i in b.req.stock_items] for b in briefs] == [[True], [], []]
 
     def test_food_no_dish_is_built_on_goes_whole_to_one_day(self) -> None:
         stock = [_item("milk", 500), _item("ham", 200), _item("leek", 150)]
-        parts = split_fridge(stock, self.WEEK, people=1)
+        parts = split_fridge(stock, self.WEEK, [1] * 3)
         assert sorted((i.name, i.quantity_grams) for part in parts for i in part) == [
             ("ham", 200), ("leek", 150), ("milk", 500),
         ]
@@ -259,14 +278,14 @@ class TestSplitFridge:
         1 and day 7. Day 7 buys its own."""
         item = _item("chicken", 600, expiration_date=date.today() + timedelta(days=1))
         assert self._grams(item) == [600, 0, 0]
-        briefs = briefs_at_once(MealPlanRequest(stock_items=[item]), self.WEEK)
+        briefs = briefs_at_once(MealPlanRequest(stock_items=[item]), self.WEEK, [1] * 3)
         # Its dish is chicken, so it is not told to build no dish on it.
         assert [b.kept for b in briefs] == [[], ["chicken"], []]
 
     def test_food_with_a_date_goes_to_a_day_it_is_still_good_on(self) -> None:
         tomorrow = date.today() + timedelta(days=1)
         stock = [_item("milk", 1), _item("rice", 1), *(_item(n, 5, expiration_date=tomorrow) for n in "abcd")]
-        parts = split_fridge(stock, self.WEEK, people=1)
+        parts = split_fridge(stock, self.WEEK, [1] * 3)
         assert {i.name for i in parts[0]} | {i.name for i in parts[1]} >= set("abcd")
 
 
@@ -289,12 +308,25 @@ async def test_the_days_share_one_fridge(
             }
             for food in ("Cod fillet", "Butter")
         }
-    assert given[4]["Cod fillet"] == {2: 450, 5: 450}
+    # Day 2's dinner also makes day 3's lunch, so it gets twice as much.
+    assert given[4]["Cod fillet"] == {2: 600, 5: 300}
     assert list(given[4]["Butter"].values()) == [250]
     # One after another, each day is offered whatever is left (here: nothing was used).
     assert given[1] == {"Cod fillet": dict.fromkeys(range(1, 8), 900.0), "Butter": dict.fromkeys(range(1, 8), 250.0)}
     # The others know its name: the shopping list finds fridge food by name.
     assert {day for day, p in model.prompts.items() if "Cod fillet" in _fenced("kept_stock", p)} == {1, 3, 4, 6, 7}
+
+
+async def test_a_dinner_that_makes_tomorrows_lunch_is_shown_enough_fish(
+    client: AsyncClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await client.put("/api/fridge", headers=auth_headers, json=[{"name": "Cod fillet", "quantity_grams": 700}])
+    model = SlowModel(uses={"1-hot_dinner": ["Cod fillet"], "7-hot_dinner": ["Cod fillet"]}).install(monkeypatch)
+    resp = await client.post("/api/plan?days=7", headers=auth_headers, json=BODY)
+    assert resp.status_code == 200, resp.text
+    assert "for 4 people" in model.prompts[1] and "for 4 people" not in model.prompts[7]
+    assert "— Cod fillet: 600.0 g" in model.prompts[1]
+    assert "— Cod fillet: 300.0 g" in model.prompts[7]
 
 
 async def test_each_day_knows_the_dishes_of_the_others(
@@ -313,7 +345,7 @@ async def test_each_day_knows_the_dishes_of_the_others(
 
 def test_a_dish_planned_on_two_days_is_not_held_against_itself() -> None:
     week = [OutlineDay(dishes=["Cod", "Soup"]), OutlineDay(dishes=["Cod", None])]
-    assert [b.req.past_meals for b in briefs_at_once(MealPlanRequest(), week)] == [[], ["Soup"]]
+    assert [b.req.past_meals for b in briefs_at_once(MealPlanRequest(), week, [1, 1])] == [[], ["Soup"]]
 
 
 async def test_days_that_pick_a_dish_themselves_know_each_others_choice(

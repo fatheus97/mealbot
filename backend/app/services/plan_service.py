@@ -1100,7 +1100,13 @@ async def generate_plan_days(
     ):
         written = await _write_at_once(
             write_day,
-            briefs_at_once(payload.model_copy(update={"stock_items": remaining_ingredients}), outline),
+            briefs_at_once(
+                payload.model_copy(update={"stock_items": remaining_ingredients}), outline,
+                batches=[
+                    max(portions_for_day(leftover_plan, d, len(day.dishes)), default=1)
+                    for d, day in enumerate(outline)
+                ],
+            ),
             open_slots=[
                 {i for i, dish in enumerate(day.dishes) if dish is None} - leftovers_by_day.get(d, {}).keys()
                 for d, day in enumerate(outline)
