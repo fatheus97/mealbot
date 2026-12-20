@@ -16,9 +16,10 @@ import {
   formatISODate,
   firstDayOfWeek,
   weekdayLabels,
+  isPast,
 } from "../utils/planDates";
 import { calendarLeftoverTitle, lowerFirst } from "../utils/leftovers";
-import type { CalendarMeal, PlanStatus } from "../types";
+import type { CalendarMeal, CalendarPlanEntry, PlanStatus } from "../types";
 import { useI18n, useMealTypeLabel, type TranslationKey } from "../i18n";
 import ui from "../theme/ui.module.css";
 import styles from "./PlanCalendar.module.css";
@@ -131,6 +132,14 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
 
   const today = todayISO();
   const dayLabel = (iso: string) => dayTitleLabel(iso, 0, locale) ?? iso;
+
+  /** The status tag of a scheduled plan. "Planned" and "active" stop being true
+   *  after its last day; "cooked" does not. The server sends every day of a
+   *  plan, those outside the grid too. */
+  const planTag = (p: CalendarPlanEntry) =>
+    p.status !== "cooked" && isPast({ ...p, days: p.days.length }, today)
+      ? { word: lowerFirst(t("plans.ended")), look: styles.notCooked }
+      : { word: t(`planStatus.${p.status}` as const), look: STATUS_CLASS[p.status] };
 
   /** What a meal is called in full: its name, and where a leftover came from. */
   const fullName = (m: CalendarMeal) =>
@@ -311,17 +320,21 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
                               title={meal.title}
                               aria-label={meal.label}
                             >
-                              {meal.state === "cooked" && (
-                                <span className={styles.glyph} aria-hidden>
-                                  ✓
-                                </span>
-                              )}
-                              {m.is_leftover && (
-                                <span className={styles.glyph} aria-hidden>
-                                  ↻
-                                </span>
-                              )}
-                              <span className={styles.chipName}>{m.name}</span>
+                              {/* The glyphs sit in the name, not beside it: the
+                                  second line then has the chip's whole width. */}
+                              <span className={styles.chipName}>
+                                {meal.state === "cooked" && (
+                                  <span className={styles.glyph} aria-hidden>
+                                    ✓
+                                  </span>
+                                )}
+                                {m.is_leftover && (
+                                  <span className={styles.glyph} aria-hidden>
+                                    ↻
+                                  </span>
+                                )}
+                                {m.name}
+                              </span>
                             </button>
                           );
                         })
@@ -362,9 +375,7 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
         )}
         {plans.map((p) => (
           <div key={p.plan_id} className={styles.plan}>
-            <span className={`${styles.status} ${STATUS_CLASS[p.status]}`}>
-              {t(`planStatus.${p.status}` as const)}
-            </span>
+            <span className={`${styles.status} ${planTag(p).look}`}>{planTag(p).word}</span>
             <label className={styles.start}>
               {t("calendar.start")}
               {/* Uncontrolled + keyed on the server value: picking a new
