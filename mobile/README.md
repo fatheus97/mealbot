@@ -100,7 +100,8 @@ allowed; open Health, your profile, Apps, Mealbot to change it).
 - Nobody can subscribe in it yet. Inside the app the site hides Stripe, because Apple asks for that,
   and the App Store has nothing of ours to sell until the account there is set up
   (docs/mobile-apps.md, "Set up in App Store Connect").
-- Unmarking a meal leaves its entry in Health, and cooking it again writes a second one.
+- Unmarking a meal takes its entry out of Health, but only on the phone that wrote it. Unmarked on a
+  computer or on a partner's phone, it stays there.
 - A free Apple ID's app stops opening after 7 days; press Run in Xcode again.
 - The Ultrahuman app reads no nutrition from Health today (checked 2026-12-15), so the ring will
   not see these meals until Ultrahuman adds that.
