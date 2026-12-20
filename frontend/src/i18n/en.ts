@@ -1048,6 +1048,11 @@ export const en = {
   "cook.timerFor": "Timer for {label}",
   "cook.dismissTimer": "Dismiss timer for {label}",
   "cook.cancelTimer": "Cancel the timer for {label}",
+  // The iPhone app only: the notification on a locked phone ("10 min timer is
+  // done"), and the line shown when the app may not send any.
+  "cook.notificationTitle": "{duration} timer is done",
+  "cook.lockNote":
+    "Timers will not ring on a locked phone until you allow notifications for Mealbot in the phone's Settings.",
 
   // ─── Meal editor ──────────────────────────────────────────────────────────
   "editor.header": "Editing {mealType} — meal type is fixed",
