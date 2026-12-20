@@ -256,7 +256,7 @@ _SAFE_COMPOUNDS: dict[Allergen, frozenset[str]] = {
         "rice bread", "corn tortilla", "rice paper", "rice cracker",
         "rice cake", "rice cakes", "rice vermicelli", "rice noodle",
         "lettuce wrap", "ginger beer", "root beer",
-        "corn cake", "corn wrap", "corn tortilla wrap", "potatoes for dumpling",
+        "corn cake", "corn wrap", "corn tortilla wrap", "potatoes for dumpling", "potatoes for gnocchi",
     }),
     Allergen.EGGS: frozenset({"custard apple"}),
 }

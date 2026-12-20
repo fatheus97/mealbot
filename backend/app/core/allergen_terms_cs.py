@@ -154,6 +154,7 @@ CZECH_SAFE: Final[dict[Allergen, tuple[str, ...]]] = {
         r"moucn\w* brambor\w*", r"brambor\w* moucn\w*",
         r"(?:mou(?:k|c)|testovin)\w* ze? (?:cizrn|ryz|pohank|kukuric|mandl|kokos|brambor"
         r"|coc|hrach|vlc)\w*",
+        r"potatoes for gnocchi",
         r"vepr\w* kolink\w*", r"kolink\w* vepr\w*",
     ),
     Allergen.MILK: (
