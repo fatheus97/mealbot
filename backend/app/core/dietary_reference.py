@@ -344,28 +344,34 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "ladyfinger", "graham", "pizza base", "pizza crust", "pie crust", "muesli",
         "granola", "cornflake", "corn flake", "breakfast cereal", "freekeh", "emmer",
         "wheatgerm", "bechamel", "béchamel", "beer", "lager", "stout", "hoisin sauce",
-        "teriyaki", "worcestershire", "ponzu", "gochujang", "tempura",
+        "teriyaki", "worcestershire", "ponzu", "gochujang", "tempura", "surimi",
+        "crab stick", "imitation crab", "fish finger", "liquorice", "licorice",
     ),
     Allergen.CRUSTACEANS: (
-        "seafood", "shellfish", "bisque", "langostino",
+        "seafood", "shellfish", "bisque", "langostino", "kimchi", "xo sauce",
+        # Thai pastes are made with shrimp paste.
+        "curry paste", "laksa paste",
     ),
     Allergen.EGGS: (
         "aioli", "tartar sauce", "tartare sauce", "remoulade", "hollandaise",
         "bearnaise", "béarnaise", "custard", "omelette", "omelet", "frittata", "quiche",
-        "eggnog", "brioche", "ladyfinger", "caesar dressing",
+        "eggnog", "brioche", "ladyfinger", "caesar dressing", "surimi", "crab stick",
+        "imitation crab", "fresh pasta",
     ),
     Allergen.FISH: (
         "carp", "zander", "pike", "perch", "eel", "bream", "turbot", "pangasius",
         "basa", "whitefish", "whiting", "flounder", "grouper", "branzino", "barramundi",
         "sturgeon", "sprat", "pilchard", "kipper", "whitebait", "arctic char", "bonito",
-        "dashi", "furikake", "gravlax", "crab stick", "imitation crab",
+        "dashi", "furikake", "gravlax", "crab stick", "imitation crab", "kimchi",
+        "taramasalata", "tapenade", "puttanesca",
     ),
     Allergen.PEANUTS: (
-        "monkey nut",
+        "monkey nut", "mixed nut", "trail mix",
     ),
     Allergen.SOYBEANS: (
         "teriyaki", "hoisin sauce", "ponzu", "gochujang", "doubanjiang",
-        "black bean sauce", "textured vegetable protein", "yuba", "okara",
+        "black bean sauce", "vegetable protein", "yuba", "okara", "kecap manis",
+        "vegan mince", "plant-based mince",
     ),
     Allergen.MILK: (
         "skyr", "kefir", "creme fraiche", "crème fraîche", "half and half",
@@ -373,13 +379,15 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "alfredo sauce", "caramel sauce", "dulce de leche", "gelato", "edam",
         "pecorino", "manchego", "roquefort", "stilton", "havarti", "raclette", "comte",
         "comté", "asiago", "fontina", "taleggio", "jarlsberg", "bryndza", "cotija",
-        "queso", "grana padano", "monterey jack", "pepper jack",
+        "queso", "grana padano", "monterey jack", "pepper jack", "pesto",
+        "white chocolate", "toffee", "caesar dressing", "ranch dressing", "brioche",
+        "croissant", "naan", "nutella",
     ),
     Allergen.TREE_NUTS: (
         "frangipane", "amaretti", "nutella", "nougat", "dukkah", "baklava", "romesco",
     ),
     Allergen.CELERY: (
-        "mirepoix", "soffritto",
+        "mirepoix", "soffritto", "soup greens", "soup vegetable", "waldorf",
     ),
     Allergen.MUSTARD: (
         "dijon", "piccalilli", "remoulade", "vinaigrette",
@@ -388,8 +396,11 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "gomasio", "zaatar", "za'atar", "dukkah", "houmous", "halvah", "furikake",
         "everything bagel seasoning",
     ),
+    Allergen.LUPIN: (
+        "lupini",
+    ),
     Allergen.MOLLUSCS: (
-        "seafood", "shellfish", "conch",
+        "seafood", "shellfish", "conch", "xo sauce",
     ),
 }
 
@@ -404,7 +415,11 @@ _MIXES = r"curry (?:powder|paste)|(?:spice|seasoning) (?:mix|blend)"
 _SAUSAGES = r"sausage|frankfurter|chorizo|salami"
 FREE_FROM_PRODUCTS: dict[Allergen, str] = {
     Allergen.CELERY: f"{_STOCK}|{_MIXES}|{_SAUSAGES}",
-    Allergen.MUSTARD: f"mayonnaise|mayo|{_MIXES}|{_SAUSAGES}",
+    # Mustard seed is in the brine of most Czech pickled cucumbers.
+    Allergen.MUSTARD: (
+        "mayonnaise|mayo|pickled (?:cucumber|gherkin|onion|vegetable)|pickle|gherkin|"
+        f"coleslaw|(?:salad|caesar|ranch) dressing|barbecue sauce|{_MIXES}|{_SAUSAGES}"
+    ),
     Allergen.CEREALS_WITH_GLUTEN: f"{_STOCK}|{_MIXES}|{_SAUSAGES}",
 }
 
