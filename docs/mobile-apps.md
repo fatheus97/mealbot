@@ -2,9 +2,9 @@
 
 Status: go. On 2026-12-19 the owner decided to build the iPhone app first and to sell the
 subscription in it through Apple In-App Purchase, route A below (ledger Q83). Built are the server
-side of that subscription ("Step 1" at the end) and the web half of selling it ("Selling in the
-app"). Nothing is sold until the `APPLE_*` settings are filled in and the Swift half, "The
-MealbotStore plugin", exists. There is no App Store Connect account yet. The owner pays Apple when
+side of that subscription ("Step 1" at the end), the web half of selling it ("Selling in the app")
+and the Swift half ("The MealbotStore plugin"). Nothing is sold until the `APPLE_*` settings are
+filled in. There is no App Store Connect account yet. The owner pays Apple when
 the app is ready to submit.
 
 The research is from 2026-12-17. The only native code is the Apple Health spike in `mobile/`
@@ -173,7 +173,8 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
    built, see "Step 1" below.**
 2. iPhone shell ready for the store. Icon, launch screen and offline screen are in (#813). **The web
    half of the subscription is built, see "Selling in the app" below: inside the app nobody sees
-   Stripe, and a test holds that.** Left: the `MealbotStore` plugin in Swift, the Health write from
+   Stripe, and a test holds that.** **The `MealbotStore` plugin in Swift is written too, no purchase has run
+   through it yet.** Left: a purchase in Apple's sandbox on a phone, the Health write from
    the spike, privacy policy naming Apple Health and Apple as seller of in-app subscriptions.
 3. Cooking-timer notifications, iPhone and Android.
 4. Native camera for the scans, if the web file picker falls short in the shell.
@@ -281,10 +282,10 @@ How a purchase reaches the account:
 
 A double tap buys once. Closing the dialog does not stop what is under way.
 
-### The MealbotStore plugin (Swift, to be written)
+### The MealbotStore plugin (Swift)
 
-A local Capacitor plugin on StoreKit 2, set up like `mobile/meal-health`, with `jsName`
-`MealbotStore`. The app also needs the In-App Purchase capability. The same contract for the compiler
+`mobile/meal-store`, a local Capacitor plugin on StoreKit 2, set up like `mobile/meal-health`, with
+`jsName` `MealbotStore`. The app also needs the In-App Purchase capability. The same contract for the compiler
 is in `frontend/src/appstore/mealbotStore.ts`. It was written from Apple's documentation on
 2026-12-19 and no phone has run it yet. If StoreKit asks for something else, change both.
 

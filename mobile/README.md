@@ -14,7 +14,8 @@ Health? it does) and is being made ready for the App Store, step by step, as pla
 - `frontend/src/health/appleHealth.ts` calls it after a meal is marked cooked, from the Cook
   button or from the end of cook mode. In a browser the plugin is missing and the call does
   nothing.
-
+- `meal-store/` is the second local plugin, `MealbotStore`: the subscription through the App Store.
+  What each method has to do is in `docs/mobile-apps.md`, "The MealbotStore plugin".
 - Without a connection the app shows `www/offline.html`, which ships inside it
   (`server.errorPath`).
 - Only addresses under `/app` open inside the app. Everything else, the privacy policy for
@@ -91,8 +92,8 @@ allowed; open Health, your profile, Apps, Mealbot to change it).
 ## Known limits
 
 - Nobody can subscribe in it yet. Inside the app the site hides Stripe, because Apple asks for that,
-  and the plugin that sells through the App Store is not written (docs/mobile-apps.md, "The
-  MealbotStore plugin").
+  and the App Store has nothing of ours to sell until the account there is set up
+  (docs/mobile-apps.md, "Set up in App Store Connect").
 - Unmarking a meal leaves its entry in Health, and cooking it again writes a second one.
 - A free Apple ID's app stops opening after 7 days; press Run in Xcode again.
 - The Ultrahuman app reads no nutrition from Health today (checked 2026-12-15), so the ring will
