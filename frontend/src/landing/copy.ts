@@ -39,7 +39,7 @@ export interface LandingCopy {
    * cta.ts — the four places the page states the ACCESS MODEL, replaced once
    * /api/config reports registration is closed.
    *
-   * The static HTML carries the open wording ("Get started", "10-day free
+   * The static HTML carries the open wording ("Try 10 days free", "10-day free
    * trial"), because registration is open and a visitor should not watch the
    * page flip from "request access" to "get started" on every load. A
    * visitor whose /api/config never resolves keeps the open page: the

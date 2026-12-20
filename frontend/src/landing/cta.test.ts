@@ -136,7 +136,7 @@ describe("applyConfig", () => {
     document.documentElement.setAttribute("lang", "en");
     // The static baseline: registration open, the CTA a real link to /app.
     primary = link();
-    primary.textContent = "Get started";
+    primary.textContent = "Try 10 days free";
     primary.href = "/app?utm_source=google";
     demo = link();
     demo.classList.add("cta-reserved");
@@ -144,14 +144,14 @@ describe("applyConfig", () => {
 
   it("config null (pending or failed fetch) leaves the open baseline untouched", () => {
     applyConfig(null, { primaries: [primary], demo });
-    expect(primary.textContent).toBe("Get started");
+    expect(primary.textContent).toBe("Try 10 days free");
     expect(primary.getAttribute("href")).toBe("/app?utm_source=google");
     expect(demo.classList.contains("cta-reserved")).toBe(true);
   });
 
   it("registration_enabled === true leaves the open baseline as-is", () => {
     applyConfig(OPEN, { primaries: [primary], demo });
-    expect(primary.textContent).toBe("Get started");
+    expect(primary.textContent).toBe("Try 10 days free");
     expect(primary.getAttribute("href")).toBe("/app?utm_source=google");
   });
 
@@ -179,7 +179,7 @@ describe("applyConfig", () => {
 
   it("swaps every primary CTA, so an ad landing's repeat at the end says the same", () => {
     const end = link();
-    end.textContent = "Get started";
+    end.textContent = "Try 10 days free";
     end.href = "/app?utm_content=42";
     applyConfig(CLOSED, { primaries: [primary, end], demo });
     for (const cta of [primary, end]) {
@@ -271,7 +271,7 @@ describe("applyRegistrationCopy", () => {
 
   function fixture(answerInMarkup = OPEN_ANSWER): Fixture {
     const note = document.createElement("p");
-    note.textContent = "10-day free trial. Cancel any time.";
+    note.textContent = "Then €4.99 a month. Cancel any time.";
 
     const faqAnswer = document.createElement("div");
     // Wrapped across lines exactly as the markup wraps it, so the test also
@@ -285,7 +285,7 @@ describe("applyRegistrationCopy", () => {
     accessHeading.textContent = "Questions before you start?";
 
     const accessIntro = document.createElement("p");
-    accessIntro.textContent = "Sign-ups are open — use Get started above.";
+    accessIntro.textContent = "Sign-ups are open, use the 'Try 10 days free' button above.";
 
     const faqSchema = document.createElement("script");
     faqSchema.type = "application/ld+json";
@@ -363,7 +363,7 @@ describe("applyRegistrationCopy", () => {
     const f = fixture();
     applyRegistrationCopy({ registration_enabled: true }, f.els);
 
-    expect(f.note.textContent).toBe("10-day free trial. Cancel any time.");
+    expect(f.note.textContent).toBe("Then €4.99 a month. Cancel any time.");
     expect(f.accessHeading.textContent).toBe("Questions before you start?");
     expect(schemaAnswers(f.faqSchema)[1]).toBe(OPEN_ANSWER);
   });

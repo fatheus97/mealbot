@@ -2,14 +2,14 @@ import { landingCopy } from "./copy";
 
 // Registration-aware CTA enhancement for the static marketing landing (`/`).
 // Progressively enhances a static baseline — never the other way around: the
-// HTML already renders the OPEN page, a working "Get started" (a real link to
+// HTML already renders the OPEN page, a working "Try 10 days free" (a real link to
 // /app, where the SPA has its own sign-up form) + "Log in" CTA with no JS at
 // all, and this module only ever mutates it IN PLACE once `GET /api/config`
 // resolves and says registration is closed. A fetch failure or a slow network
 // leaves the open baseline exactly as authored: the register endpoint
 // enforces the flag itself (403), and authApi.ts words that answer. The page
 // ships open because registration is open; a closed baseline made every
-// visitor watch "Request access" turn into "Get started" on load.
+// visitor watch "Request access" turn into "Try 10 days free" on load.
 //
 // Pure logic lives here so it's testable without a real DOM; main.ts (the
 // Vite entry) does the getElementById wiring and calls into these.
