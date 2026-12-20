@@ -172,8 +172,12 @@ function Provenance({ figure }: { figure: MealNutrition }) {
       (ing.status === "counted" || ing.status === "seasoning") && (ing.alim_code !== null || ing.off_id !== null),
   );
   if (rows.length === 0) return null;
+  // Closed at first: people come for the serving, and the sum behind it is six
+  // columns with the source's own English food names. The source and the notices
+  // stay outside, always visible.
   return (
-    <>
+    <details>
+      <summary className={styles.summary}>{t("nutrition.provenanceLabel")}</summary>
       {/* Six columns do not fit 375px; the table scrolls inside the panel.
           The recipe card around it sets overflow-wrap: anywhere (the plan list
           once set word-break: break-word), which lets every cell break between
@@ -229,7 +233,7 @@ function Provenance({ figure }: { figure: MealNutrition }) {
           Each hint explains a kind of row the table lists. */}
       {rows.some((ing) => ing.alim_code !== null) && <p className={styles.muted}>{t("nutrition.confidenceHint")}</p>}
       {rows.some((ing) => ing.off_id !== null) && <p className={styles.muted}>{t("nutrition.labelMedianHint")}</p>}
-    </>
+    </details>
   );
 }
 

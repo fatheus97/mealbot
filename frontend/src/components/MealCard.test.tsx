@@ -598,6 +598,25 @@ describe("MealCard nutrition", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows the serving first and the sum behind it on a tap, with every credit always visible", async () => {
+    const user = userEvent.setup();
+    renderCard({
+      nutrition: { ...FIGURE, ingredients: [ing({}), dumpling()], sources: ["ciqual", "off"] },
+      nutritionSource: SOURCE,
+    });
+    await user.click(screen.getByRole("button", { name: /kcal per serving/ }));
+
+    const matched = screen.getByText("Matched food");
+    expect(screen.getByText("Protein")).toBeVisible();
+    expect(matched).not.toBeVisible();
+    expect(screen.getByText(/Not dietary or medical advice/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Ciqual 2025 (Anses)" })).toBeVisible();
+    for (const [name] of OFF_HREFS) expect(screen.getByRole("link", { name })).toBeVisible();
+
+    await user.click(screen.getByText("Where each value comes from"));
+    expect(matched).toBeVisible();
+  });
+
   it("credits Open Food Facts and counts the products when a row is a label median", async () => {
     const user = userEvent.setup();
     renderCard({
