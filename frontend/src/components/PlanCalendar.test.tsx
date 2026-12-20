@@ -586,7 +586,8 @@ describe("PlanCalendar on a phone", () => {
     expect(container.querySelector(`.${styles.grid}`)).toBeNull();
     expect(container.firstElementChild).toHaveClass(styles.phone);
     const cards = container.querySelectorAll(`.${styles.dayCard}`);
-    expect([...cards].map((c) => c.querySelector("h3")!.textContent)).toEqual([
+    // The date alone: on the 20th and 21st of a month its card also says "Today".
+    expect([...cards].map((c) => c.querySelector(`h3 .${styles.dayName}`)!.textContent)).toEqual([
       dayTitleLabel(PLAN_START, 0, "en"),
       dayTitleLabel(PLAN_DAY2, 0, "en"),
     ]);
