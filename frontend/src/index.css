@@ -35,6 +35,18 @@ body {
   min-height: 100vh;
 }
 
+/* The text in app.html for a page whose script never ran. Late, so a slow
+   phone that is still loading does not see it. */
+#not-started {
+  padding: 32px;
+  text-align: center;
+  visibility: hidden;
+  animation: not-started 0s 15s forwards;
+}
+@keyframes not-started {
+  to { visibility: visible; }
+}
+
 h1 {
   font-size: 3.2em;
   line-height: 1.1;
