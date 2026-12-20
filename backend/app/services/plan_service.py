@@ -76,6 +76,7 @@ from app.services.meal_planner import (
     generate_single_day_with_rag,
 )
 from app.services.pantry_service import load_staple_keys
+from app.services.week_outline import OutlineDay, day_share, draft_week
 from app.utils import compute_shopping_list_from_plan, subtract_used_from_fridge
 
 logger = logging.getLogger(__name__)
@@ -971,12 +972,27 @@ async def generate_plan_days(
     # that model fails and the chain takes over). See app/llm/experiment.py.
     arm = pick_arm()
 
+    # One short call that sees the whole week before any day is written, so a
+    # wanted food or a "once a week" lands on its days instead of on all of
+    # them. None = no outline (one day, demo, switched off, or the call failed):
+    # every day then gets the full request, as before outlines.
+    outline: list[OutlineDay] | None = None
+    if days > 1 and settings.week_outline_enabled and not (user.is_demo or settings.llm_mock):
+        with first_choice(arm):
+            outline = await draft_week(
+                payload, remaining_ingredients, layouts,
+                leftovers={(a.day_index, a.meal_index) for a in leftover_plan},
+            )
+
     for day_index in range(1, days + 1):
         day_req = payload.model_copy()
         day_req.stock_items = remaining_ingredients
         day_req.past_meals = past_meals
 
         day_i0 = day_index - 1
+        planned_dishes: list[str | None] | None = None
+        if outline is not None:
+            day_req, planned_dishes = day_share(day_req, outline, day_i0)
         slot_layout = _resolve_layout(day_i0)
         # Ask for a bigger batch of any slot that feeds a later leftover.
         slot_portions = (
@@ -993,6 +1009,7 @@ async def generate_plan_days(
                         single_day = await generate_single_day_with_rag(
                             day_req, session, kitchen.household_id, mock=user.is_demo,
                             slot_layout=slot_layout, slot_portions=slot_portions,
+                            planned_dishes=planned_dishes,
                         )
                     except ScreenError:
                         # RAG couldn't clear the allergen screen — fall back to a
@@ -1005,12 +1022,14 @@ async def generate_plan_days(
                             "back to the standard pipeline", day_index,
                         )
                         single_day = None
+                        planned_dishes = None  # it had its one try, see generate_single_day
                     if single_day:
                         logger.info("Day %d: used RAG pipeline", day_index)
                 if single_day is None:
                     single_day = await generate_single_day(
                         day_req, day_index=day_index, mock=user.is_demo,
                         slot_layout=slot_layout, slot_portions=slot_portions,
+                        planned_dishes=planned_dishes,
                     )
         except HTTPException:
             raise

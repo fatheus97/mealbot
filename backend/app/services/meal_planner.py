@@ -21,6 +21,7 @@ from app.models.plan_models import (
 from app.services.allergen_screen import (
     AllergenScreenError,
     AllergenViolation,
+    ScreenError,
     is_english_language,
     screen_meals_for_allergens,
 )
@@ -70,11 +71,16 @@ def render_day_prompt(
     slot_layout: list[str] | None,
     slot_portions: list[int] | None,
     retrieved_meals: list[dict[str, object]] | None = None,
+    planned_dishes: list[str | None] | None = None,
 ) -> str:
     """The user prompt for one day, exactly as production sends it.
 
     One function for the standard and the RAG path, and for ``evals/``, which
     grades models on this prompt and must never drift from it.
+
+    ``planned_dishes`` (one per slot, None = the model's choice) is this day's
+    part of the week outline (app/services/week_outline.py). Without it the
+    prompt is the one from before outlines, to the letter.
     """
     extra: dict[str, object] = {}
     if retrieved_meals is not None:
@@ -90,6 +96,7 @@ def render_day_prompt(
         czech=locale_for_language(req.language) == "cs",
         slot_layout=slot_layout,
         slot_portions=slot_portions,
+        planned_dishes=planned_dishes,
         **extra,
     )
 
@@ -188,9 +195,16 @@ async def generate_single_day(
     mock: bool = False,
     slot_layout: list[str] | None = None,
     slot_portions: list[int] | None = None,
+    planned_dishes: list[str | None] | None = None,
 ) -> SingleDayResponse:
     """
     Generates a meal plan for a single day with strict schema enforcement.
+
+    ``planned_dishes`` is the day's part of the week outline. It gets ONE
+    attempt at the screens: a planned dish that cannot be cooked without a
+    declared allergen would fail every retry, so after a rejection the day is
+    asked for without it, with the full retry budget a day always had. An
+    outline can therefore cost one extra call, never a plan.
 
     ``slot_portions`` is parallel to ``slot_layout``: how many servings-worth to
     cook per slot (1 = normal). A value > 1 renders a COOK A LARGER BATCH
@@ -207,8 +221,6 @@ async def generate_single_day(
     surface-only mismatch. Callers that need stricter guarantees can fall back
     to the pre-Phase-3 meals_per_day path by passing ``slot_layout=None``.
     """
-    user_prompt = render_day_prompt(req, slot_layout=slot_layout, slot_portions=slot_portions)
-
     mock_context = {
         "stock_items": [item.name for item in req.stock_items],
         "meals_per_day": len(slot_layout) if slot_layout else req.meals_per_day,
@@ -220,15 +232,27 @@ async def generate_single_day(
     # SingleDayResponse — leftover_of is server-assigned and must not enter the
     # model's schema (see GeneratedMeal). _generate_and_screen wraps the call in
     # the deterministic allergen screen + reject/regenerate loop.
-    response = await _generate_and_screen(
-        template_name="meal_plan.jinja",
-        user_prompt=user_prompt,
-        allergens=req.allergens,
-        diet_types=req.diet_types,
-        mock=mock,
-        language=req.language,
-        mock_context=mock_context,
-    )
+    async def generate(planned: list[str | None] | None, max_retries: int) -> SingleDayResponse:
+        return await _generate_and_screen(
+            template_name="meal_plan.jinja" if planned is None else "meal_plan.jinja (outline)",
+            user_prompt=render_day_prompt(
+                req, slot_layout=slot_layout, slot_portions=slot_portions, planned_dishes=planned,
+            ),
+            allergens=req.allergens,
+            diet_types=req.diet_types,
+            mock=mock,
+            language=req.language,
+            mock_context=mock_context,
+            max_retries=max_retries,
+        )
+
+    try:
+        response = await generate(planned_dishes, 0 if planned_dishes else _MAX_ALLERGEN_SCREEN_RETRIES)
+    except ScreenError:
+        if not planned_dishes:
+            raise
+        logger.warning("Day %d: its planned dishes hit the screen, asking without them", day_index)
+        response = await generate(None, _MAX_ALLERGEN_SCREEN_RETRIES)
 
     if slot_layout is not None:
         returned = [m.meal_type.value for m in response.meals]
@@ -313,6 +337,7 @@ async def generate_single_day_with_rag(
     mock: bool = False,
     slot_layout: list[str] | None = None,
     slot_portions: list[int] | None = None,
+    planned_dishes: list[str | None] | None = None,
 ) -> SingleDayResponse | None:
     """
     Attempt RAG generation using the household's own favourite meals.
@@ -405,7 +430,8 @@ async def generate_single_day_with_rag(
         return None
 
     user_prompt = render_day_prompt(
-        req, slot_layout=slot_layout, slot_portions=slot_portions, retrieved_meals=retrieved_meals
+        req, slot_layout=slot_layout, slot_portions=slot_portions, retrieved_meals=retrieved_meals,
+        planned_dishes=planned_dishes,
     )
 
     logger.info("RAG: using %d retrieved meals for generation", len(retrieved_meals))
