@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from datetime import UTC, datetime
+from typing import Final
 
 from fastapi import (
     APIRouter,
@@ -84,6 +85,11 @@ def _signup_language(request: Request) -> str:
     return language_for_locale(locale_from_accept_language(request.headers.get("accept-language")))
 
 
+#: The country a new account starts with, by its language, so its first recipes
+#: use food sold there. English names no one country. Editable in Preferences.
+_SIGNUP_COUNTRY: Final[dict[str, str]] = {"Czech": "Czech Republic"}
+
+
 # //api/users/register
 @router.post("/register", status_code=status.HTTP_201_CREATED, response_model=MessageResponse)
 # Per IP, like the 5/minute below. Resend's free plan sends 100 mails a day,
@@ -131,6 +137,7 @@ async def register_user(
         terms_accepted_at=datetime.now(UTC),
         terms_version=TERMS_VERSION,
         language=_signup_language(request),
+        country=_SIGNUP_COUNTRY.get(_signup_language(request)),
         # First-touch attribution (already trimmed/truncated by UserCreate).
         signup_utm_source=user.utm_source,
         signup_utm_medium=user.utm_medium,
@@ -212,6 +219,7 @@ async def register_via_invite(
         terms_accepted_at=now,
         terms_version=TERMS_VERSION,
         language=_signup_language(request),
+        country=_SIGNUP_COUNTRY.get(_signup_language(request)),
     )
     session.add(db_user)
     try:

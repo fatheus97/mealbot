@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from app.core.config import settings
+from app.core.country_whitelist import normalize_country
 from app.models.db_models import User
 from tests.conftest import TEST_EMAIL, TEST_PASSWORD
 
@@ -52,6 +53,10 @@ class TestRegister:
             await db_session.execute(select(User).where(User.email == "lang@example.com"))
         ).scalars().one()
         assert user.language == language
+        # A Czech account starts with the food sold here; English names no country.
+        country = "Czech Republic" if language == "Czech" else None
+        assert user.country == country
+        assert normalize_country(country or "") == country
 
     async def test_register_duplicate_email(
         self, unauthed_client: AsyncClient, test_user: User
