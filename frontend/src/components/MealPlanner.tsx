@@ -37,6 +37,7 @@ import { addDaysISO, dayDateLabel, dayTitleLabel, planDayIndex, todayISO } from 
 import { Generating, type AskedRow } from "./Generating";
 import { focusIfLost, planCalls, useWaitScreen } from "../hooks/useWait";
 import { FinishPlan } from "./FinishPlan";
+import { FloatingAlert } from "./FloatingAlert";
 import { plannableNames } from "../utils/expiry";
 import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, storageOf } from "../utils/leftovers";
 import { canSaveMeals, removeCookedMeal, saveCookedMeal } from "../health/appleHealth";
@@ -1067,6 +1068,11 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           setEditUnchecked(false);
         }}
       />
+      {favoriteMutation.isError && (
+        <FloatingAlert dismissLabel={t("cookNow.dismissError")} onDismiss={favoriteMutation.reset}>
+          {t(favoriteMutation.variables.isFavorite ? "cookNow.favoriteFailed" : "cookNow.unfavoriteFailed")}
+        </FloatingAlert>
+      )}
       <div hidden={!showForm}>
         <div className={newForm.screen}>
           <div className={newForm.head}>
