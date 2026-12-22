@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from "vitest";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../test/test-utils";
@@ -93,15 +93,15 @@ describe("HouseholdSettings", () => {
     const user = userEvent.setup();
     expect(isPrivate(await screen.findByRole("list", { name: "Members" }))).toBe(true);
     expect(isPrivate(screen.getByText(/a@example\.com/))).toBe(true);
-    expect(isPrivate(screen.getByLabelText("Invite code"))).toBe(true);
+    expect(isPrivate(screen.getByLabelText("Invite"))).toBe(true);
     await user.type(screen.getByLabelText("Their email address"), "partner@example.com");
-    await user.click(screen.getByRole("button", { name: "Create invite code" }));
-    expect(isPrivate(await screen.findByDisplayValue("the-secret-code"))).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Create invite" }));
+    expect(isPrivate(await screen.findByDisplayValue(/the-secret-code/))).toBe(true);
     expect(isPrivate(screen.getByRole("button", { name: "Revoke" }))).toBe(true);
-    expect(isPrivate(screen.getByRole("button", { name: "Create invite code" }))).toBe(false);
+    expect(isPrivate(screen.getByRole("button", { name: "Create invite" }))).toBe(false);
   });
 
-  it("shows a new invite's code once, with a way to copy it", async () => {
+  it("shows a new invite's link once, with a way to copy and to share it", async () => {
     setUp();
     const create = vi.spyOn(api, "createHouseholdInvite").mockResolvedValue({
       id: 7,
@@ -113,16 +113,22 @@ describe("HouseholdSettings", () => {
     const user = userEvent.setup();
     // After setup: it replaces navigator.clipboard with its own.
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    onTestFinished(() => void Reflect.deleteProperty(navigator, "share"));
+    const link = `${window.location.origin}/app/settings/household?join=the-secret-code`;
 
     await user.type(await screen.findByLabelText("Their email address"), " partner@example.com ");
-    await user.click(screen.getByRole("button", { name: "Create invite code" }));
+    await user.click(screen.getByRole("button", { name: "Create invite" }));
 
     expect(create).toHaveBeenCalledWith("partner@example.com", expect.anything());
-    expect(await screen.findByDisplayValue("the-secret-code")).toBeInTheDocument();
+    expect(await screen.findByDisplayValue(link)).toBeInTheDocument();
     expect(screen.getByText(/You won't see it again/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Copy" }));
-    expect(write).toHaveBeenCalledWith("the-secret-code");
+    expect(write).toHaveBeenCalledWith(link);
     expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    expect(share).toHaveBeenCalledWith({ text: "Join my household in Mealbot:", url: link });
   });
 
   it("says why an invite was refused", async () => {
@@ -133,16 +139,16 @@ describe("HouseholdSettings", () => {
     renderWithProviders(<HouseholdSettings />);
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText("Their email address"), "a@example.com");
-    await user.click(screen.getByRole("button", { name: "Create invite code" }));
+    await user.click(screen.getByRole("button", { name: "Create invite" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("already in your household");
   });
 
   // The section is longer than a phone's screen: at its end, an answer to a
   // button at its start went unseen.
   it.each([
-    ["createHouseholdInvite", "Create invite code", "Their email address", false],
+    ["createHouseholdInvite", "Create invite", "Their email address", false],
     ["revokeHouseholdInvite", "Revoke", null, false],
-    ["joinHousehold", "Join", "Invite code", false],
+    ["joinHousehold", "Join", "Invite", false],
     ["leaveHousehold", "Leave", null, true],
   ] as const)("answers a refused %s under its own button", async (call, name, field, shares) => {
     const invites = [{ id: 5, email: "a@example.com", expires_at: "2026-11-10T10:00:00Z" }];
@@ -196,15 +202,43 @@ describe("HouseholdSettings", () => {
     expect(screen.queryByLabelText("Their email address")).toBeNull();
   });
 
-  it("joins with a code and reloads, since every cache belongs to the old kitchen", async () => {
+  it.each([
+    "  abc123  ",
+    "https://trymealbot.com/app/settings/household?join=abc123&fbclid=x",
+  ])("joins with a pasted invite (%s) and reloads, since every cache belongs to the old kitchen", async (pasted) => {
     setUp();
     const join = vi.spyOn(api, "joinHousehold").mockResolvedValue(undefined);
     renderWithProviders(<HouseholdSettings />);
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText("Invite code"), "  abc123  ");
+    await user.type(await screen.findByLabelText("Invite"), pasted);
     await user.click(screen.getByRole("button", { name: "Join" }));
     expect(join).toHaveBeenCalledWith("abc123", expect.anything());
     await waitFor(() => expect(window.location.reload).toHaveBeenCalledTimes(1));
+  });
+
+  describe("opened from an invite's link", () => {
+    beforeEach(() => window.history.replaceState(null, "", "/app/settings/household?join=abc123"));
+    afterEach(() => window.history.replaceState(null, "", "/"));
+
+    it("puts joining first, needs no typing, and takes the code out of the address", async () => {
+      setUp();
+      const join = vi.spyOn(api, "joinHousehold").mockResolvedValue(undefined);
+      renderWithProviders(<HouseholdSettings />);
+      const button = await screen.findByRole("button", { name: "Join" });
+      const members = screen.getByRole("list", { name: "Members" });
+      expect(button.compareDocumentPosition(members)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(screen.queryByLabelText("Invite")).toBeNull();
+      expect(window.location.pathname + window.location.search).toBe("/app/settings/household");
+      await userEvent.click(button);
+      expect(join).toHaveBeenCalledWith("abc123", expect.anything());
+    });
+
+    it("offers no joining to someone who already shares one", async () => {
+      setUp(authState(), SHARED);
+      renderWithProviders(<HouseholdSettings />);
+      await screen.findByRole("list", { name: "Members" });
+      expect(screen.queryByRole("button", { name: "Join" })).toBeNull();
+    });
   });
 
   it("stays put and says why when a join is refused", async () => {
@@ -212,7 +246,7 @@ describe("HouseholdSettings", () => {
     vi.spyOn(api, "joinHousehold").mockRejectedValue(new Error("This invite no longer exists."));
     renderWithProviders(<HouseholdSettings />);
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText("Invite code"), "abc");
+    await user.type(await screen.findByLabelText("Invite"), "abc");
     await user.click(screen.getByRole("button", { name: "Join" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("This invite no longer exists.");
     expect(window.location.reload).not.toHaveBeenCalled();
@@ -225,7 +259,7 @@ describe("HouseholdSettings", () => {
     renderWithProviders(<HouseholdSettings />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Leave household" }));
-    expect(screen.queryByLabelText("Invite code")).toBeNull();
+    expect(screen.queryByLabelText("Invite")).toBeNull();
     expect(leave).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Leave household" })).toBeNull();
     expect(screen.getByText(/You keep your saved profile/)).toBeInTheDocument();
