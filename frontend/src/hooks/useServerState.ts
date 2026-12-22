@@ -646,6 +646,15 @@ function refreshShopping(queryClient: QueryClient) {
   return read;
 }
 
+/** Reads the list as the app opens, also on a phone that shows another tab: the
+ *  first look at it can be in a shop without a signal. */
+export function useReadShoppingAtStart(userId: number | null) {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (userId !== null) void queryClient.prefetchQuery(sharedShoppingQuery(queryClient, todayISO()));
+  }, [userId, queryClient]);
+}
+
 /** Null asks for nothing: no draft is open. */
 export function useDraftShopping(planId: number | null, today: string) {
   return useQuery({

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { stubLocationReload } from '../test/location';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useFridge, useUserProfile, useUpdateFridge, useGeneratePlan, useRegeneratePlan, useConfirmPlan, useDeletePlan, useRepeatPlan, useUnconfirmPlan, usePlanCalendar, useReschedulePlan, useSaveDietaryProfile, useDeleteDietaryProfile, useHousehold, useRestockStatus, useAnswerRestock, useUpdateStaples, useMergeFridge, useCookRecipe, useCookMeal, useUncookMeal, useReopenPlan, useFinishPlan, useUpdateMeal } from './useServerState';
+import { useFridge, useUserProfile, useUpdateFridge, useGeneratePlan, useRegeneratePlan, useConfirmPlan, useDeletePlan, useRepeatPlan, useUnconfirmPlan, usePlanCalendar, useReschedulePlan, useSaveDietaryProfile, useDeleteDietaryProfile, useHousehold, useRestockStatus, useAnswerRestock, useUpdateStaples, useMergeFridge, useCookRecipe, useCookMeal, useUncookMeal, useReopenPlan, useFinishPlan, useUpdateMeal, useReadShoppingAtStart } from './useServerState';
 import type { ReactNode } from 'react';
 import { keepList, readKeptList } from '../utils/keptShopping';
 
@@ -768,6 +768,23 @@ describe('the shared shopping list follows the meals, the fridge and the staples
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['sharedShopping'] });
     await waitFor(() => expect(readKeptList()).toEqual(list));
+  });
+
+  it('is read and kept as the app opens, before anybody looks at it, and only for a signed-in user', async () => {
+    const list = { items: [{ name: 'rice', quantity_grams: 100 }], ticked: [] };
+    mockedAuthFetch.mockReset().mockResolvedValue(ok(list));
+    const { wrapper } = createWrapper();
+    const { rerender } = renderHook(({ userId }) => useReadShoppingAtStart(userId), {
+      wrapper, initialProps: { userId: null as number | null },
+    });
+    expect(mockedAuthFetch).not.toHaveBeenCalled();
+
+    window.localStorage.setItem('mealbot_user_id', '1');
+    // From yesterday evening: older than what the server has.
+    keepList({ items: [{ name: 'old', quantity_grams: 1 }], ticked: [] });
+    rerender({ userId: 1 });
+    await waitFor(() => expect(readKeptList()).toEqual(list));
+    expect(mockedAuthFetch).toHaveBeenCalledTimes(1);
   });
 
   it('leaves no list from before the change when the new one cannot be read', async () => {
