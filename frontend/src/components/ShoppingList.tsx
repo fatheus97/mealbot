@@ -279,7 +279,6 @@ export function SharedShoppingList() {
   const today = useTodayISO();
   const list = useSharedShopping(today);
   const tick = useTickSharedShopping(today);
-  useSendKeptTicks(list.data !== undefined, tick.mutate);
   const waiting = useTicksWaiting();
   const { userId } = useAuth();
   const fridge = useFridge(userId);
@@ -327,6 +326,7 @@ export function SharedShoppingList() {
       return null;
     }
   };
+  useSendKeptTicks(list.data !== undefined, (kept) => void save(kept, "all"));
 
   // The partner may be unpacking the same shopping: a merge adds, so food both
   // put in would be there twice. Their merge takes its lines off the list, or
@@ -334,7 +334,9 @@ export function SharedShoppingList() {
   // about, once. ponytail: two Adds within the same second still both land; a
   // check inside the merge, if that ever shows up.
   const beforeAdd = async (rows: StockItem[]): Promise<string | null> => {
-    const { data } = await list.refetch();
+    const { data, isError } = await list.refetch();
+    // Unknown, then: the merge would add what a partner has put in already.
+    if (isError) return t("shopping.loadFailed");
     const gone = (review ?? []).map((line) => line.name).filter(
       (name) => !data?.ticked.includes(name) && !told.current.has(name) && rows.some((row) => row.name === name),
     );
@@ -381,7 +383,9 @@ export function SharedShoppingList() {
     );
   }
 
-  if (!list.data) {
+  // The server answered with an error: a list kept from before would look like
+  // today's. Without a signal it shows, and the line under it says so.
+  if (!list.data || (list.notReadYet && list.isError && !list.noSignal)) {
     return (
       <ListScreen eyebrow={eyebrow} hint={hint}>
         <NotLoaded failed={list.isError} retry={() => void list.refetch()} />
@@ -438,7 +442,11 @@ export function SharedShoppingList() {
   return (
     <ListScreen eyebrow={eyebrow} hint={hint} count={t("shopping.inBasket", { done, total: items.length })}>
       <Lines items={items} tick={{ ticked, onTick: (item, on) => void save(lines([item], on), "one") }} />
-      {waiting && <p role="status" className={styles.muted}>{t("shopping.noSignal")}</p>}
+      {(waiting || list.noSignal || list.notReadYet) && (
+        <p role="status" className={styles.muted}>
+          {t(waiting || list.noSignal ? "shopping.noSignal" : "shopping.loading")}
+        </p>
+      )}
       {/* The boxes have already sprung back; this says why. */}
       {failed && (
         <p role="alert" className={ui.alert}>{t(failed === "one" ? "shopping.tickFailed" : "shopping.ticksFailed")}</p>

@@ -13,6 +13,8 @@ import { chromium } from "playwright-core";
 
 const base = process.env.BASE_URL ?? "http://localhost:5173";
 const backend = process.env.BACKEND ?? "mealbot-backend-1";
+const frontend = backend.replace("backend", "frontend");
+const docker = (...args) => execFileSync("docker", args, { stdio: "ignore" });
 const email = `walk${Date.now()}@example.com`;
 // Made up on the spot, and not named after what it is: the secret scanners
 // report a literal, and GitGuardian even this line under its usual name.
@@ -130,15 +132,24 @@ try {
   at("the shopping goes into the fridge");
   await button("Nakoupeno vše").click();
   await button("Ano").click();
+  // All but one, which the last step then looks for.
+  await button("Odebrat položku 1").click();
   await button("Přidat do lednice").click();
   await see("Přidáno do lednice.");
+  await see("V košíku 1 z 1");
 
   at("no error in the browser console");
   if (errors.length) throw new Error(errors.join("\n"));
+
+  at("the app opens without its server, with the shopping list as last read");
+  docker("stop", "-t", "1", frontend);
+  await page.goto(`${base}/app/shopping`);
+  await see("V košíku 1 z 1");
 } catch (error) {
   console.error(`FAILED: ${step}\n${error}\nconsole errors: ${JSON.stringify(errors)}`);
   console.error(`page ${page.url()}:\n${await page.locator("body").innerText().catch(() => "")}`);
   process.exitCode = 1;
 } finally {
+  docker("start", frontend);
   await browser.close();
 }

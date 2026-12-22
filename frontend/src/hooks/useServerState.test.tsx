@@ -4,6 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFridge, useUserProfile, useUpdateFridge, useGeneratePlan, useRegeneratePlan, useConfirmPlan, useDeletePlan, useRepeatPlan, useUnconfirmPlan, usePlanCalendar, useReschedulePlan, useSaveDietaryProfile, useDeleteDietaryProfile, useHousehold, useRestockStatus, useAnswerRestock, useUpdateStaples, useMergeFridge, useCookRecipe, useCookMeal, useUncookMeal, useReopenPlan, useFinishPlan, useUpdateMeal } from './useServerState';
 import type { ReactNode } from 'react';
+import { keepList, readKeptList } from '../utils/keptShopping';
 
 // Mock the api module
 vi.mock('../api', () => ({
@@ -132,14 +133,14 @@ describe('useUpdateFridge', () => {
     const items = [{ name: 'Milk', quantity_grams: 1000, need_to_use: true }];
     const ok = { ok: true, status: 200, json: () => Promise.resolve(items) };
     mockedAuthFetch.mockClear();
-    mockedAuthFetch.mockResolvedValueOnce(ok).mockResolvedValueOnce(ok);
+    mockedAuthFetch.mockResolvedValue(ok);
 
     const { wrapper } = createWrapper();
     const { result } = renderHook(() => useUpdateFridge(), { wrapper });
     await act(() => result.current.mutateAsync({ userId: 1, items, token: '1:3', generationIds: [4, 9] }));
     await act(() => result.current.mutateAsync({ userId: 1, items, token: '1:4', generationIds: [] }));
 
-    expect(mockedAuthFetch.mock.calls.map((c) => c[0])).toEqual([
+    expect(mockedAuthFetch.mock.calls.map((c) => String(c[0])).filter((url) => url.startsWith('/fridge'))).toEqual([
       '/fridge?generation_id=4&generation_id=9',
       '/fridge',
     ]);
@@ -752,7 +753,12 @@ describe('the shared shopping list follows the meals, the fridge and the staples
   ];
 
   it.each(cases)('%s', async (_name, hook, variables, body) => {
-    mockedAuthFetch.mockResolvedValue(ok(body));
+    // On a phone no list is on screen here, and the one kept for a shop without
+    // a signal is from before the change.
+    const list = { items: [{ name: 'rice', quantity_grams: 100 }], ticked: [] };
+    window.localStorage.setItem('mealbot_user_id', '1');
+    keepList({ items: [{ name: 'old', quantity_grams: 1 }], ticked: [] });
+    mockedAuthFetch.mockImplementation((url: string) => Promise.resolve(ok(url.startsWith('/shopping?') ? list : body)));
     const { wrapper, queryClient } = createWrapper();
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
 
@@ -761,5 +767,18 @@ describe('the shared shopping list follows the meals, the fridge and the staples
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['sharedShopping'] });
+    await waitFor(() => expect(readKeptList()).toEqual(list));
+  });
+
+  it('leaves no list from before the change when the new one cannot be read', async () => {
+    window.localStorage.setItem('mealbot_user_id', '1');
+    keepList({ items: [{ name: 'old', quantity_grams: 1 }], ticked: [] });
+    mockedAuthFetch.mockImplementation((url: string) =>
+      url.startsWith('/shopping?') ? Promise.reject(new TypeError('Failed to fetch')) : Promise.resolve(ok([])));
+    const { wrapper } = createWrapper();
+    const { result } = renderHook(() => useConfirmPlan(), { wrapper });
+    act(() => result.current.mutate({ planId: 3 } as never));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(readKeptList()).toBeUndefined();
   });
 });
