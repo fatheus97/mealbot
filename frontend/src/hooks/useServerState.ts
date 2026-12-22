@@ -1,9 +1,10 @@
 import { keepPreviousData, onlineManager, skipToken, useInfiniteQuery, useIsMutating, useMutationState, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastDateAnswer, PlanScheduleResponse, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
 import { acceptAdminFeedback, answerRestockPrompt, authFetch, checkEditedRecipe, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
 import { ConflictError, extractErrorDetail, PaywallError } from '../utils/httpError';
 import { getI18n } from '../i18n';
+import { keepTicks, readKeptTicks } from '../utils/keptTicks';
 
 // --- Queries (Data Fetching) ---
 
@@ -653,6 +654,16 @@ const withTicks = (ticked: string[], lines: ShoppingLine[]) => {
 
 const ticksOnTheWay = { mutationKey: sharedShoppingKey, status: 'pending' } as const;
 
+/** Keeps on the phone what is still on its way. `settled`: a save that has just
+ *  got its answer, and still counts as on its way. */
+function keepTicksOnTheWay(queryClient: QueryClient, settled?: ShoppingLine[]) {
+  const waiting = queryClient.getMutationCache().findAll(ticksOnTheWay)
+    .map((m) => m.state.variables as ShoppingLine[])
+    .filter((lines) => lines !== settled);
+  // One line per name, as last wanted.
+  keepTicks([...new Map(waiting.flat().map((line) => [line.name, line])).values()]);
+}
+
 /** Ticks made here have not reached the server yet for want of a signal. */
 export function useTicksWaiting() {
   return useMutationState({
@@ -693,9 +704,9 @@ export function useSharedShopping(today: string) {
  *  everything" and its Undo). Without a signal (a shop's basement) the save
  *  waits and tries again until it gets through; if the server refuses it, the
  *  lines go back. Each line says the state wanted, never a toggle, so sending
- *  one twice does no harm.
- *  ponytail: what waits lives in this page's memory, so closing it loses it;
- *  store it on the phone if the app ever opens without a connection. */
+ *  one twice does no harm. What waits is kept on the phone too (keptTicks), and
+ *  useSendKeptTicks sends it from the next page.
+ *  ponytail: two tabs waiting at once keep only the later one's ticks. */
 export function useTickSharedShopping(today: string) {
   const queryClient = useQueryClient();
   const key = sharedShoppingDayKey(today);
@@ -720,6 +731,7 @@ export function useTickSharedShopping(today: string) {
     retry: (_failures, err) => err instanceof TypeError || err.name === 'TimeoutError',
     retryDelay: (failures) => Math.min(1000 * 2 ** failures, 15_000),
     onMutate: async (lines) => {
+      keepTicksOnTheWay(queryClient); // first: the page can be closed any moment
       // A read that left before this tick must not land after it and undo it.
       await queryClient.cancelQueries({ queryKey: sharedShoppingKey });
       const ticked = new Set(queryClient.getQueryData<SharedShopping>(key)?.ticked);
@@ -733,10 +745,26 @@ export function useTickSharedShopping(today: string) {
     },
     // The last save in flight reads the truth back; an earlier one would
     // overwrite the later ticks still on their way.
-    onSettled: () => {
+    onSettled: (_data, _err, lines) => {
+      keepTicksOnTheWay(queryClient, lines);
       if (queryClient.isMutating({ mutationKey: sharedShoppingKey }) === 1) refreshShopping(queryClient);
     },
   });
+}
+
+/** Sends, once, the ticks a page closed without a signal left on the phone. Not
+ *  before the list is `read`: a tick stops a read on its way (onMutate). */
+export function useSendKeptTicks(read: boolean, send: (lines: ShoppingLine[]) => void) {
+  const queryClient = useQueryClient();
+  const looked = useRef(false);
+  useEffect(() => {
+    if (!read || looked.current) return;
+    looked.current = true;
+    // The list came back on this page: what is kept is on its way already.
+    if (queryClient.isMutating({ mutationKey: sharedShoppingKey }) > 0) return;
+    const kept = readKeptTicks();
+    if (kept.length > 0) send(kept);
+  }, [read, send, queryClient]);
 }
 
 export function useDeletePlan() {

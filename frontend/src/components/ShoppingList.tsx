@@ -9,6 +9,7 @@ import {
   useFridge,
   usePlanList,
   useSharedShopping,
+  useSendKeptTicks,
   useTicksWaiting,
   useTickSharedShopping,
   type ShoppingLine,
@@ -278,6 +279,7 @@ export function SharedShoppingList() {
   const today = useTodayISO();
   const list = useSharedShopping(today);
   const tick = useTickSharedShopping(today);
+  useSendKeptTicks(list.data !== undefined, tick.mutate);
   const waiting = useTicksWaiting();
   const { userId } = useAuth();
   const fridge = useFridge(userId);

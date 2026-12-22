@@ -722,7 +722,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "shopping.inBasket": "V košíku {done} z {total}",
   "shopping.tickFailed": "Odškrtnutí se nepodařilo uložit. Zkuste to prosím znovu.",
   "shopping.noSignal":
-    "Jste bez signálu. Co odškrtnete, se uloží samo, až se zase připojíte. Do té doby stránku nezavírejte.",
+    "Jste bez signálu. Co odškrtnete, se uloží samo, až se zase připojíte. Když aplikaci mezitím zavřete, stačí ji ještě dnes znovu otevřít.",
   "shopping.forDraftFrom": "K\u00a0návrhu od {date}",
   "shopping.forDraft": "K\u00a0tomuto návrhu",
   "shopping.draftHint":
