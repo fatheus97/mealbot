@@ -52,6 +52,10 @@ describe("loggedInRedirectTarget", () => {
     expect(loggedInRedirectTarget(true, "/", "?utm_source=google")).toBe("/app?utm_source=google");
   });
 
+  it("lets a demo visitor through to the sign-up form", () => {
+    expect(loggedInRedirectTarget(true, "/cs", "?utm_source=meta&register=1")).toBeNull();
+  });
+
   // Every path nginx.conf serves a main landing at: `location = /`, `= /cs`,
   // `= /cs/`, plus the real files the catch-all finds via `try_files $uri`.
   it.each(["/", "/index.html", "/cs", "/cs/", "/cs/index.html"])(

@@ -1570,8 +1570,8 @@ export const en = {
   // ─── Plurals ──────────────────────────────────────────────────────────────
   // ─── Demo banner ──────────────────────────────────────────────────────────
   "demo.banner":
-    "Demo mode — generate plans, cook and rate meals. Your session and all " +
-    "changes are auto-deleted in 2 hours.",
+    "A demo with made-up data. Everything is auto-deleted in 2 hours.",
+  "demo.signUp": "Create account",
 
   // ─── Paywall modal ────────────────────────────────────────────────────────
   "billing.paywall.title": "Subscription required",

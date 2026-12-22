@@ -177,11 +177,11 @@ describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
     );
   }
 
-  async function load(config: Parameters<typeof stubFetch>[0]): Promise<HTMLAnchorElement[]> {
+  async function load(config: Parameters<typeof stubFetch>[0], extra = ""): Promise<HTMLAnchorElement[]> {
     stubFetch(config);
     document.documentElement.lang = "cs";
     document.body.innerHTML = markup;
-    window.history.replaceState({}, "", `${path}?utm_source=facebook&utm_campaign=cs-test-1&utm_content=42`);
+    window.history.replaceState({}, "", `${path}?utm_source=facebook&utm_campaign=cs-test-1&utm_content=42${extra}`);
     vi.resetModules();
     await import("../landing/main");
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/config"));
@@ -237,6 +237,12 @@ describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
     }
     const { getStoredAttribution } = await import("../utils/attribution");
     expect(getStoredAttribution().utm_content).toBe("42");
+  });
+
+  it("opens the register dialog by itself for a visitor sent by the demo", async () => {
+    await load({ registration_enabled: true }, "&register=1");
+    expect(document.getElementById("auth-modal")!.hidden).toBe(false);
+    expect((document.getElementById("auth-register-form") as HTMLFormElement).hidden).toBe(false);
   });
 
   it.each(["network-error", 503] as const)(

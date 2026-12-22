@@ -92,6 +92,9 @@ if (forwardTarget) {
       }
     }
 
+    // The demo's "Create account" (components/DemoBanner.tsx) lands here.
+    if (modal && new URLSearchParams(search).has("register")) modal.open("register");
+
     if (demo) {
       demo.addEventListener(
         "click",
