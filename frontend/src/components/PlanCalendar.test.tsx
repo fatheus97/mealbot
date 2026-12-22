@@ -196,6 +196,20 @@ describe("PlanCalendar", () => {
     useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
   });
 
+  it("a month that did not load is said so, not called empty, and can be read again", async () => {
+    loginUser();
+    mockedAuthFetch.mockRejectedValue(new TypeError("Failed to fetch"));
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't load your plans.");
+    expect(screen.queryByText(/No scheduled plans/)).toBeNull();
+
+    routeDefault();
+    await userEvent.click(within(alert).getByRole("button"));
+    expect(await screen.findByRole("button", { name: /Chicken Curry/ })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("leaves no untranslated English when switched to Czech, populated AND empty", async () => {
     // WITH plans: the chips, the status tag and the open button only exist in
     // that branch, and the tag and button shipped untranslated because this
