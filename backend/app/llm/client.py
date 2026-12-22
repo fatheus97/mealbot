@@ -1277,19 +1277,26 @@ class LLMClient:
         meals_per_day = max(1, min(int(context.get("meals_per_day", 3)), 5))
         slots: list[str] = context.get("slots") or LLMClient._MOCK_MEAL_SLOTS[meals_per_day]
 
-        days = LLMClient._MOCK_MEAL_TEMPLATES
-        start = int(context.get("day_index", 1)) % len(days)
+        turn = int(context.get("day_index", 1))
         unfit = context.get("unfit", ())
-        ordered = [*days[start:], *days[:start], *LLMClient._MOCK_MEALS_FOR_EVERYBODY]
-        dishes = [d for day in ordered for d in day if d["name"] not in unfit]
-        if context.get("language") == "Czech":
-            dishes = [meal_in_czech(dish) for dish in dishes]
+        usual, spare = LLMClient._MOCK_MEAL_TEMPLATES, LLMClient._MOCK_MEALS_FOR_EVERYBODY
+        # Whoever the usual dishes partly do not suit goes round all of them, or
+        # the one breakfast without milk would be the answer every time.
+        pools = [[*usual, *spare]] if unfit else [usual, spare]
+        in_language = meal_in_czech if context.get("language") == "Czech" else dict
 
         taken = set(context.get("past_meals", ()))
         meals: list[dict[str, Any]] = []
         for slot in slots:
             kind = LLMClient._MOCK_DISH_KIND.get(slot, "dinner")
-            fitting = [dish for dish in dishes if dish["meal_type"] == kind]
+            fitting: list[dict[str, Any]] = []
+            for pool in pools:
+                dishes = [
+                    in_language(dish) for day in pool for dish in day
+                    if dish["meal_type"] == kind and dish["name"] not in unfit
+                ]
+                start = turn % max(1, len(dishes))
+                fitting += dishes[start:] + dishes[:start]
             dish = next((d for d in fitting if d["name"] not in taken), fitting[0])
             taken.add(dish["name"])
             meals.append({**dish, "meal_type": slot})
