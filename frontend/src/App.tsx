@@ -43,7 +43,7 @@ import {
 import { SidebarPlans } from "./components/nav/SidebarPlans";
 import { PANEL_WIDTH, RightPanel, type PanelTab } from "./components/nav/RightPanel";
 import { SCREEN_ID, SkipLinks } from "./components/nav/SkipLinks";
-import { usePlanList } from "./hooks/useServerState";
+import { usePlanList, useReadShoppingAtStart } from "./hooks/useServerState";
 import { notePlanOpened, type PlanSpot, type TodayAsk } from "./hooks/useOpenPlan";
 import { navigate, PANEL_VIEWS, useMainView, useView, type View } from "./navigation/view";
 import ui from "./theme/ui.module.css";
@@ -152,6 +152,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   // to the day's own one then (MealPlanner), read from its top, or another day
   // of that one, and turns back to today.
   const { isStale: plansStale, refetch: readPlansAgain } = usePlanList(userId);
+  useReadShoppingAtStart(userId);
   const goToToday = () => {
     const again = mainView === "today" || mainView === "recipe";
     setAsked({ planId: null, again });

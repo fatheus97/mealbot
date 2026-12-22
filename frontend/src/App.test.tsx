@@ -24,9 +24,11 @@ vi.mock("./contexts/AuthContext", () => ({
 let mockPlans: object[] | undefined;
 let mockPlansStale = false;
 const mockRefetchPlans = vi.fn();
+const mockReadShopping = vi.fn();
 vi.mock("./hooks/useServerState", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./hooks/useServerState")>()),
   usePlanList: () => ({ data: mockPlans, isStale: mockPlansStale, refetch: mockRefetchPlans }),
+  useReadShoppingAtStart: (userId: number | null) => mockReadShopping(userId),
 }));
 vi.mock("./components/AuthBar", () => ({ AuthBar: () => <div>AUTHBAR</div> }));
 // Settings stays mounted and hidden when left, so the button it focused on
@@ -439,6 +441,8 @@ describe("MainLayout screens", () => {
     // Settings mounts on its first visit, not with the app (its sections fetch).
     expect(screen.queryByText("SETTINGS")).not.toBeInTheDocument();
     expect(screen.queryByText("AUTHBAR")).not.toBeInTheDocument();
+    // The shopping list does too, but is read now, for a shop without a signal.
+    expect(mockReadShopping).toHaveBeenCalledWith(mockAuth.userId);
   });
 
   it("keeps Settings mounted once visited, as every screen", () => {
