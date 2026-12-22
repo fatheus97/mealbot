@@ -245,7 +245,7 @@ export const en = {
     "The AI writes your meal plans and recipes, reads the receipts and food photos you scan, and sorts your feedback.",
   "aiAsk.sent": "So we send this to Google, and sometimes to OpenAI:",
   "aiAsk.sentPlan":
-    "what you enter for a plan or a recipe, such as your tastes, how many people you cook for and what is in your fridge",
+    "what you enter for a plan or a recipe, such as your tastes, how many people you cook for and what is in your fridge, and the names of the dishes in your recent plans",
   "aiAsk.sentScan": "the receipts and photos themselves, and with a receipt also the items on your shopping list",
   "aiAsk.sentFeedback": "the text of your feedback",
   "aiAsk.identity": "We never add your name or email address.",

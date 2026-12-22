@@ -202,7 +202,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "AI vám píše jídelníčky a\u00a0recepty, čte účtenky a\u00a0fotky jídla, které naskenujete, a\u00a0třídí vaši zpětnou vazbu.",
   "aiAsk.sent": "Proto Googlu a\u00a0někdy i\u00a0OpenAI posíláme:",
   "aiAsk.sentPlan":
-    "co zadáte pro jídelníček nebo recept, třeba chutě, pro kolik lidí vaříte a\u00a0co máte v\u00a0lednici",
+    "co zadáte pro jídelníček nebo recept, třeba chutě, pro kolik lidí vaříte a\u00a0co máte v\u00a0lednici, a\u00a0názvy jídel z\u00a0posledních jídelníčků",
   "aiAsk.sentScan": "samotné účtenky a\u00a0fotky, u\u00a0účtenky navíc položky z\u00a0vašeho nákupního seznamu",
   "aiAsk.sentFeedback": "text vaší zpětné vazby",
   "aiAsk.identity": "Vaše jméno ani e-mailovou adresu k\u00a0tomu nikdy nepřidáváme.",

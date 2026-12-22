@@ -121,6 +121,7 @@ from app.services.plan_service import (
     finish_plan_fridge,
     generate_plan_days,
     preview_finish,
+    recent_dishes,
     rehold_edited_meal,
     reopen_plan_fridge,
     unconfirm_plan_fridge,
@@ -974,7 +975,9 @@ async def regenerate_plan(
     # wanted foods that no kept meal uses. With the full list every new meal was
     # built on a food the week already had.
     past_meals: list[str] = [
-        *original_req.past_meals, *(m.name for d in original_resp.days for m in d.meals),
+        *original_req.past_meals,
+        *await recent_dishes(session, kitchen.household_id),
+        *(m.name for d in original_resp.days for m in d.meals),
     ]
     kept = [original_resp.days[d].meals[m] for d, m in sorted(frozen_set)]
     still_wanted = [f for f in original_req.ingredients_to_use if not is_cooked(f, kept)]
