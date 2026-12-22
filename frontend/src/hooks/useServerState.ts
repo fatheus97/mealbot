@@ -1,4 +1,4 @@
-import { keepPreviousData, skipToken, useInfiniteQuery, useIsMutating, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, onlineManager, skipToken, useInfiniteQuery, useIsMutating, useMutationState, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastDateAnswer, PlanScheduleResponse, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
 import { acceptAdminFeedback, answerRestockPrompt, authFetch, checkEditedRecipe, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
@@ -646,14 +646,38 @@ export function useDraftShopping(planId: number | null, today: string) {
   });
 }
 
+const withTicks = (ticked: string[], lines: ShoppingLine[]) => {
+  const names = new Set(lines.map((l) => l.name));
+  return [...ticked.filter((n) => !names.has(n)), ...lines.filter((l) => l.ticked).map((l) => l.name)];
+};
+
+const ticksOnTheWay = { mutationKey: sharedShoppingKey, status: 'pending' } as const;
+
+/** Ticks made here have not reached the server yet for want of a signal. */
+export function useTicksWaiting() {
+  return useMutationState({
+    filters: ticksOnTheWay,
+    // Paused alone is not enough: a tick behind another waits its turn so too.
+    select: (m) => m.state.failureCount > 0 || (m.state.isPaused && !onlineManager.isOnline()),
+  }).some(Boolean);
+}
+
 export function useSharedShopping(today: string) {
+  const queryClient = useQueryClient();
   const saving = useIsMutating({ mutationKey: sharedShoppingKey }) > 0;
   return useQuery({
     queryKey: sharedShoppingDayKey(today),
     queryFn: async (): Promise<SharedShopping> => {
       const res = await authFetch(`/shopping?today=${today}`);
       if (!res.ok) throw new Error(`Shopping list fetch failed: ${res.status}`);
-      return res.json();
+      const list = (await res.json()) as SharedShopping;
+      // Ticks can wait for a signal for minutes, and coming back to the page
+      // reads the list: what is ticked here stays ticked over that answer.
+      const waiting = queryClient.getMutationCache().findAll(ticksOnTheWay);
+      return {
+        ...list,
+        ticked: waiting.reduce((ticked, m) => withTicks(ticked, m.state.variables as ShoppingLine[]), list.ticked),
+      };
     },
     ...SHARED,
     // Two people tick it off in one shop, each with it open all along, so the
@@ -666,18 +690,17 @@ export function useSharedShopping(today: string) {
 }
 
 /** Ticks or unticks lines at once on screen, one or the whole list ("Bought
- *  everything" and its Undo), and puts them back if the save fails. Each line
- *  says the state wanted, never a toggle. */
+ *  everything" and its Undo). Without a signal (a shop's basement) the save
+ *  waits and tries again until it gets through; if the server refuses it, the
+ *  lines go back. Each line says the state wanted, never a toggle, so sending
+ *  one twice does no harm.
+ *  ponytail: what waits lives in this page's memory, so closing it loses it;
+ *  store it on the phone if the app ever opens without a connection. */
 export function useTickSharedShopping(today: string) {
   const queryClient = useQueryClient();
   const key = sharedShoppingDayKey(today);
   const set = (lines: ShoppingLine[]) =>
-    queryClient.setQueryData<SharedShopping>(key, (old) => {
-      if (!old) return old;
-      const names = new Set(lines.map((l) => l.name));
-      const rest = old.ticked.filter((n) => !names.has(n));
-      return { ...old, ticked: [...rest, ...lines.filter((l) => l.ticked).map((l) => l.name)] };
-    });
+    queryClient.setQueryData<SharedShopping>(key, (old) => old && { ...old, ticked: withTicks(old.ticked, lines) });
   return useMutation({
     mutationKey: sharedShoppingKey,
     // One save at a time, as useUpdateShelf: two quick ticks reach the server
@@ -687,10 +710,15 @@ export function useTickSharedShopping(today: string) {
       const res = await authFetch(`/shopping/ticks?today=${today}`, {
         method: 'PUT',
         body: JSON.stringify({ lines }),
+        // A weak signal can hold a request for minutes before it fails.
+        signal: AbortSignal.timeout(15_000),
       });
       if (!res.ok) throw new Error(`Shopping tick failed: ${res.status}`);
       return (await res.json()) as SharedTickResult;
     },
+    // No answer at all, as authFetch reports it, or the timeout above.
+    retry: (_failures, err) => err instanceof TypeError || err.name === 'TimeoutError',
+    retryDelay: (failures) => Math.min(1000 * 2 ** failures, 15_000),
     onMutate: async (lines) => {
       // A read that left before this tick must not land after it and undo it.
       await queryClient.cancelQueries({ queryKey: sharedShoppingKey });

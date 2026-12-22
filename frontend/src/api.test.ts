@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { getI18n } from './i18n';
 import { ResetLinkDeadError } from './contexts/authErrors';
 import {
   authFetch,
@@ -175,6 +176,26 @@ describe('authFetch', () => {
       window.removeEventListener('mealbot:logout', handler);
     }
     expect(handler).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no connection', () => Promise.reject(new TypeError('Load failed'))],
+    ['a restarting backend', () => Promise.resolve({ ok: false, status: 502, json: () => Promise.resolve({}) })],
+  ])('keeps the session when the refresh meets %s: a dropped connection, not a sign-out', async (_, refresh) => {
+    const fetchMock = globalThis.fetch as ReturnType<typeof vi.fn>;
+    fetchMock
+      .mockResolvedValueOnce({ ok: false, status: 401, json: () => Promise.resolve({}) })
+      .mockImplementationOnce(refresh);
+    const onLogout = vi.fn();
+    window.addEventListener('mealbot:logout', onLogout);
+    try {
+      const failed = await authFetch('/fridge').catch((e: unknown) => e);
+      expect(failed).toBeInstanceOf(TypeError);
+      expect((failed as Error).message).toBe(getI18n().t('error.connection'));
+    } finally {
+      window.removeEventListener('mealbot:logout', onLogout);
+    }
+    expect(onLogout).not.toHaveBeenCalled();
   });
 
   it('single-flight refresh: concurrent 401s share one /auth/refresh call', async () => {

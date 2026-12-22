@@ -714,7 +714,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.share": "Sdílet",
   "planner.shareLabel": "Sdílet nákupní seznam",
   "shopping.inBasket": "V košíku {done} z {total}",
-  "shopping.tickFailed": "Odškrtnutí se nepodařilo uložit. Zkontrolujte připojení a zkuste to znovu.",
+  "shopping.tickFailed": "Odškrtnutí se nepodařilo uložit. Zkuste to prosím znovu.",
+  "shopping.noSignal":
+    "Jste bez signálu. Co odškrtnete, se uloží samo, až se zase připojíte. Do té doby stránku nezavírejte.",
   "shopping.forDraftFrom": "K\u00a0návrhu od {date}",
   "shopping.forDraft": "K\u00a0tomuto návrhu",
   "shopping.draftHint":
@@ -732,7 +734,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "shopping.boughtAll": "Nakoupeno vše",
   "shopping.boughtAllDone": "Vše je odškrtnuté.",
   "shopping.undo": "Vrátit zpět",
-  "shopping.ticksFailed": "Odškrtnutí se nepodařilo uložit. Zkontrolujte připojení a zkuste to znovu.",
+  "shopping.ticksFailed": "Odškrtnutí se nepodařilo uložit. Zkuste to prosím znovu.",
   "shopping.toFridgeAsk": "Přidat je i do lednice?",
   "shopping.toFridgeYes": "Ano",
   "shopping.toFridgeNo": "Ne",
