@@ -348,7 +348,7 @@ describe("MealCard — leftovers", () => {
     // An empty "Ingredients:" list would read as a bug — a leftover has none
     // of its own, they were bought with the source.
     expect(screen.queryByText("Ingredients:")).not.toBeInTheDocument();
-    expect(screen.getByText(/nothing extra to buy/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing extra to buy/)).toBeInTheDocument();
   });
 
   it("hides Lock — the server locks link groups atomically", () => {

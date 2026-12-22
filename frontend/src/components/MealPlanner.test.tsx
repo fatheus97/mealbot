@@ -1948,7 +1948,7 @@ describe('MealPlanner', () => {
     expect(copyBtn).toHaveTextContent(/^Copy$/);
     await user.click(copyBtn);
     expect(writeText).toHaveBeenCalledTimes(1);
-    expect(writeText.mock.calls[0][0]).toBe('Kohlrabi — 200 g\nBulgur — 500 g');
+    expect(writeText.mock.calls[0][0]).toBe('Kohlrabi: 200 g\nBulgur: 500 g');
     // Label flips to the copied affordance once the clipboard promise resolves.
     await waitFor(() => expect(copyBtn).toHaveTextContent(/Copied/));
   });
@@ -1966,7 +1966,7 @@ describe('MealPlanner', () => {
     const { user } = await openDraftList();
     await user.click(screen.getByRole('button', { name: /share shopping list/i }));
     expect(share).toHaveBeenCalledTimes(1);
-    expect(share.mock.calls[0][0]).toEqual({ title: 'Shopping List', text: 'Kohlrabi — 200 g\nBulgur — 500 g' });
+    expect(share.mock.calls[0][0]).toEqual({ title: 'Shopping List', text: 'Kohlrabi: 200 g\nBulgur: 500 g' });
   });
 
   it("dates a draft's list by the form, as the draft is", async () => {
