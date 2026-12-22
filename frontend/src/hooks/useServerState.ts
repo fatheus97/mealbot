@@ -4,7 +4,7 @@ import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, Pa
 import { acceptAdminFeedback, answerRestockPrompt, authFetch, checkEditedRecipe, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
 import { ConflictError, extractErrorDetail, PaywallError } from '../utils/httpError';
 import { getI18n } from '../i18n';
-import { keepTicks, readKeptTicks } from '../utils/keptTicks';
+import { keepList, keepTicks, readKeptList, readKeptTicks } from '../utils/keptShopping';
 
 // --- Queries (Data Fetching) ---
 
@@ -682,6 +682,7 @@ export function useSharedShopping(today: string) {
       const res = await authFetch(`/shopping?today=${today}`);
       if (!res.ok) throw new Error(`Shopping list fetch failed: ${res.status}`);
       const list = (await res.json()) as SharedShopping;
+      keepList(list);
       // Ticks can wait for a signal for minutes, and coming back to the page
       // reads the list: what is ticked here stays ticked over that answer.
       const waiting = queryClient.getMutationCache().findAll(ticksOnTheWay);
@@ -690,6 +691,10 @@ export function useSharedShopping(today: string) {
         ticked: waiting.reduce((ticked, m) => withTicks(ticked, m.state.variables as ShoppingLine[]), list.ticked),
       };
     },
+    // Opened without a signal: the list as last read here. Never fresh, so it
+    // is read again at once.
+    initialData: readKeptList,
+    initialDataUpdatedAt: 0,
     ...SHARED,
     // Two people tick it off in one shop, each with it open all along, so the
     // focus refetch never comes. Not while a tick is being saved: a read from
@@ -704,7 +709,7 @@ export function useSharedShopping(today: string) {
  *  everything" and its Undo). Without a signal (a shop's basement) the save
  *  waits and tries again until it gets through; if the server refuses it, the
  *  lines go back. Each line says the state wanted, never a toggle, so sending
- *  one twice does no harm. What waits is kept on the phone too (keptTicks), and
+ *  one twice does no harm. What waits is kept on the phone too (keptShopping), and
  *  useSendKeptTicks sends it from the next page.
  *  ponytail: two tabs waiting at once keep only the later one's ticks. */
 export function useTickSharedShopping(today: string) {

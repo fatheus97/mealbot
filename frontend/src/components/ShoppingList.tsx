@@ -438,7 +438,7 @@ export function SharedShoppingList() {
   return (
     <ListScreen eyebrow={eyebrow} hint={hint} count={t("shopping.inBasket", { done, total: items.length })}>
       <Lines items={items} tick={{ ticked, onTick: (item, on) => void save(lines([item], on), "one") }} />
-      {waiting && <p role="status" className={styles.muted}>{t("shopping.noSignal")}</p>}
+      {(waiting || list.error instanceof TypeError) && <p role="status" className={styles.muted}>{t("shopping.noSignal")}</p>}
       {/* The boxes have already sprung back; this says why. */}
       {failed && (
         <p role="alert" className={ui.alert}>{t(failed === "one" ? "shopping.tickFailed" : "shopping.ticksFailed")}</p>

@@ -10,7 +10,7 @@ import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
 import { renderWithProviders, setMobileViewport } from '../test/test-utils';
 import { TAB_BAR_TOP_EDGE } from './nav/Navigation';
-import { KEPT_TICKS_KEY } from '../utils/keptTicks';
+import { KEPT_LIST_KEY, KEPT_TICKS_KEY } from '../utils/keptShopping';
 import { addDaysISO, todayISO } from '../utils/planDates';
 import styles from './ShoppingList.module.css';
 import ui from '../theme/ui.module.css';
@@ -252,8 +252,8 @@ type Line = { name: string; quantity_grams: number; ticked: boolean };
 
 /** GET /shopping and PUT /shopping/ticks as the server answers them: a PUT
  *  ticks the lines it names that are on the list, a GET reads it back.
- *  `failPuts` makes the server refuse every save, `noSignal` lets none through; `drop` is a tick the server no longer
- *  keeps (a new plan needs more), from the next read on. */
+ *  `failPuts` makes the server refuse every save, `noSignal` lets nothing
+ *  through; `drop` is a tick the server no longer keeps (a new plan needs more), from the next read on. */
 function sharedServer(
   list = [{ name: 'chicken', quantity_grams: 350 }, { name: 'rice', quantity_grams: 100 }, { name: 'leek', quantity_grams: 50 }],
   ticked: string[] = [],
@@ -271,6 +271,7 @@ function sharedServer(
     const [url, query = ''] = full.split('?');
     if (url.startsWith('/shopping')) days.push(new URLSearchParams(query).get('today'));
     if (url === '/shopping' && init?.method !== 'PUT') {
+      if (net.noSignal) throw new TypeError('Failed to fetch');
       if (net.failGets) return reply(500, { detail: 'down' });
       if (net.getGate) await net.getGate;
       saved.ticked = saved.ticked.filter((n) => n !== net.drop);
@@ -480,11 +481,53 @@ describe('SharedShoppingList', () => {
       expect(window.localStorage.getItem(KEPT_TICKS_KEY)).toBeNull();
     });
 
+    it('opens with the list as last read, ticks it, and says why nothing is saved yet', async () => {
+      const { net, saved } = await closedInTheShop();
+      net.noSignal = true;
+      const { user, unmount } = showShared((ms) => vi.advanceTimersByTime(ms));
+      // At once, with the ticks the last page made on it.
+      expect(await screen.findByRole('checkbox', { name: 'rice 100 g' })).toBeChecked();
+      await user.click(screen.getByRole('checkbox', { name: 'leek 50 g' }));
+      await wait(5000);
+      expect(screen.getByText(/You're without a signal/)).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      unmount();
+      net.noSignal = false;
+      showShared((ms) => vi.advanceTimersByTime(ms));
+      await wait(20_000);
+      expect([...saved.ticked].sort()).toEqual(['leek', 'rice']);
+      expect(screen.queryByText(/without a signal/)).not.toBeInTheDocument();
+    });
+
+    it('says there is no signal before anything is ticked', async () => {
+      const { net } = sharedServer();
+      showShared((ms) => vi.advanceTimersByTime(ms));
+      await screen.findByRole('checkbox', { name: 'rice 100 g' });
+      net.noSignal = true;
+      await wait(20_000);
+      expect(screen.getByText(/You're without a signal/)).toBeInTheDocument();
+    });
+
+    it.each([
+      ['a day later', () => vi.setSystemTime(Date.now() + 25 * 60 * 60 * 1000)],
+      ['to another account', () => window.localStorage.setItem('mealbot_user_id', '99')],
+      ['when it is damaged', () => window.localStorage.setItem(KEPT_LIST_KEY, '{"user":null,"at":1e15,"value":{"items":7}}')],
+    ])('does not show the kept list %s', async (_when, change) => {
+      const { net } = await closedInTheShop();
+      net.noSignal = true;
+      change();
+      showShared((ms) => vi.advanceTimersByTime(ms));
+      await wait(5000);
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent(/Couldn't load the shopping list/);
+    });
+
     it('does not send them again when the list comes back on the same page', async () => {
       const { puts, net } = sharedServer();
-      net.noSignal = true;
       const { user, rerender } = showShared((ms) => vi.advanceTimersByTime(ms));
-      await user.click(await screen.findByRole('checkbox', { name: 'rice 100 g' }));
+      const rice = await screen.findByRole('checkbox', { name: 'rice 100 g' });
+      net.noSignal = true;
+      await user.click(rice);
       rerender(<p>a draft's own list</p>);
       rerender(<SharedShoppingList />);
       expect(await screen.findByRole('checkbox', { name: 'rice 100 g' })).toBeChecked();
@@ -506,8 +549,6 @@ describe('SharedShoppingList', () => {
       await screen.findByRole('checkbox', { name: 'rice 100 g' });
       await wait(1000);
       expect(puts).toEqual([]);
-      window.localStorage.removeItem('mealbot_user_id');
-      window.localStorage.removeItem(KEPT_TICKS_KEY);
     });
   });
 
