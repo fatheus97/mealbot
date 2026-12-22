@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { ResetLinkDeadError } from './contexts/authErrors';
 import {
   authFetch,
   createInvite,
@@ -771,6 +772,11 @@ describe('the sentences this module words itself follow the app language', () =>
     mockFetch(422, { detail: [{ msg: 'Value error, English' }] });
     await expect(resetPassword('t', 'x')).rejects.toThrow('Heslo se nepodařilo změnit. (422)');
     mockFetch(400, { detail: 'Odkaz vypršel.' });
-    await expect(resetPassword('t', 'x')).rejects.toThrow('Odkaz vypršel.');
+    // Its own class: the dialog offers a new link for this one only.
+    const dead = await resetPassword('t', 'x').catch((e: unknown) => e);
+    expect(dead).toBeInstanceOf(ResetLinkDeadError);
+    expect((dead as Error).message).toBe('Odkaz vypršel.');
+    mockFetch(429, {});
+    await expect(resetPassword('t', 'x')).rejects.not.toBeInstanceOf(ResetLinkDeadError);
   });
 });

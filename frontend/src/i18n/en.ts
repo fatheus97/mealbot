@@ -105,7 +105,11 @@ export const en = {
   "auth.reset.saving": "Saving…",
   "auth.reset.done":
     "Your password has been updated, and you've been signed out everywhere " +
-    "for security. Please sign in with your new password.",
+    "for security. Enter your email and we'll sign you in with the new password.",
+  "auth.reset.wrongEmail":
+    "That didn't work. Check that this is the address the link was sent to.",
+  "auth.reset.close": "Close",
+  "auth.reset.newLink": "Send a new link",
   "auth.reset.signIn": "Sign in",
   "auth.reset.failed": "Could not change your password.",
   "auth.reset.cancel": "Cancel",

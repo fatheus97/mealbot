@@ -12,6 +12,7 @@ vi.mock("../api", () => ({
   requestPasswordReset: vi.fn(),
   resetPassword: vi.fn(),
 }));
+vi.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ login: vi.fn() }) }));
 
 import { requestPasswordReset, resetPassword } from "../api";
 const mockedRequest = requestPasswordReset as ReturnType<typeof vi.fn>;
