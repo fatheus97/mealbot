@@ -10,6 +10,7 @@ import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
 import { renderWithProviders, setMobileViewport } from '../test/test-utils';
 import { TAB_BAR_TOP_EDGE } from './nav/Navigation';
+import { KEPT_TICKS_KEY } from '../utils/keptTicks';
 import { addDaysISO, todayISO } from '../utils/planDates';
 import styles from './ShoppingList.module.css';
 import ui from '../theme/ui.module.css';
@@ -449,6 +450,50 @@ describe('SharedShoppingList', () => {
       expect(days.length).toBeGreaterThan(asked);
       expect(rice).toBeChecked();
       focusManager.setFocused(undefined);
+    });
+
+    /** Ticks rice, then chicken twice, without a signal, and closes the page. */
+    async function closedInTheShop() {
+      const server = sharedServer();
+      const { user, unmount } = showShared((ms) => vi.advanceTimersByTime(ms));
+      const chicken = await screen.findByRole('checkbox', { name: 'chicken 350 g' });
+      act(() => onlineManager.setOnline(false));
+      await user.click(screen.getByRole('checkbox', { name: 'rice 100 g' }));
+      await user.click(chicken);
+      await user.click(chicken);
+      unmount();
+      onlineManager.setOnline(true);
+      expect(server.puts).toEqual([]);
+      return server;
+    }
+
+    it('sends what a closed page had waiting, from the next one', async () => {
+      const { puts, saved } = await closedInTheShop();
+      showShared((ms) => vi.advanceTimersByTime(ms));
+      await waitFor(() => expect(screen.getByRole('checkbox', { name: 'rice 100 g' })).toBeChecked());
+      await wait(1000);
+      expect(puts).toEqual([[
+        { name: 'rice', quantity_grams: 100, ticked: true },
+        { name: 'chicken', quantity_grams: 350, ticked: false },
+      ]]);
+      expect(saved.ticked).toEqual(['rice']);
+      expect(window.localStorage.getItem(KEPT_TICKS_KEY)).toBeNull();
+    });
+
+    it.each([
+      ['a day later', () => vi.setSystemTime(Date.now() + 25 * 60 * 60 * 1000)],
+      ['for another account', () => window.localStorage.setItem('mealbot_user_id', '99')],
+      ['when what is kept is damaged', () => window.localStorage.setItem(KEPT_TICKS_KEY, '{"user":')],
+    ])('does not send it %s', async (_when, change) => {
+      const { puts } = await closedInTheShop();
+      expect(window.localStorage.getItem(KEPT_TICKS_KEY)).not.toBeNull();
+      change();
+      showShared((ms) => vi.advanceTimersByTime(ms));
+      await screen.findByRole('checkbox', { name: 'rice 100 g' });
+      await wait(1000);
+      expect(puts).toEqual([]);
+      window.localStorage.removeItem('mealbot_user_id');
+      window.localStorage.removeItem(KEPT_TICKS_KEY);
     });
   });
 

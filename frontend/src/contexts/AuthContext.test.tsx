@@ -149,6 +149,7 @@ describe('AuthContext register', () => {
 
 describe('AuthContext logout', () => {
   it('logout posts to /auth/logout and clears localStorage + state', async () => {
+    localStorage.setItem('mealbot_kept_ticks', '{}');
     localStorage.setItem('mealbot_user_id', '1');
     localStorage.setItem('mealbot_user_email', 'a@b.com');
     localStorage.setItem('mealbot_onboarding', 'true');
@@ -174,6 +175,7 @@ describe('AuthContext logout', () => {
     expect(localStorage.getItem('mealbot_user_id')).toBeNull();
     expect(localStorage.getItem('mealbot_user_email')).toBeNull();
     expect(localStorage.getItem('mealbot_onboarding')).toBeNull();
+    expect(localStorage.getItem('mealbot_kept_ticks')).toBeNull();
   });
 
   it("logout forgets the New forms' use-up chips, which name this account's food", async () => {

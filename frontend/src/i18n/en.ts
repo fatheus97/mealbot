@@ -796,7 +796,7 @@ export const en = {
   "shopping.inBasket": "{done} of {total} in the basket",
   "shopping.tickFailed": "Couldn't save that tick. Please try again.",
   "shopping.noSignal":
-    "You're without a signal. What you tick is saved by itself once you're back online. Keep this page open until then.",
+    "You're without a signal. What you tick is saved by itself once you're back online. If you close the app before that, just open it again later today.",
   // An open draft's own list (B9), on Shopping and in the right panel.
   "shopping.forDraftFrom": "For the draft from {date}",
   "shopping.forDraft": "For this draft",

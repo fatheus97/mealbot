@@ -19,6 +19,7 @@ import { usePreferencesStore } from "../store/usePreferencesStore";
 import { useUseUpStore } from "../store/useUseUpStore";
 import { AutoLoginAfterRegisterError, LoginFailedError, RegisterFailedError } from "./authErrors";
 import { captureAttribution, getStoredAttribution } from "../utils/attribution";
+import { keepTicks } from "../utils/keptTicks";
 import { clearSessionHints, readTermsUpdateHint, storeSessionHints } from "../auth/sessionHints";
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
@@ -219,6 +220,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // AskBeforeAi's yes: its text says that signing out takes it back, and the
     // privacy policy that what we keep on the device is cleared then.
     window.localStorage.removeItem("mealbot_ai_yes");
+    keepTicks([]);
     clearSessionHints();
 
     // Prevent cross-account leakage: drop cached server data and reset
