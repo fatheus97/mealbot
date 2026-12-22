@@ -56,6 +56,7 @@ import type {
   HouseholdInviteCreated,
   RestockStatus,
 } from "./types";
+import { ResetLinkDeadError } from "./contexts/authErrors";
 import { ConflictError, extractErrorDetail, PaywallError } from "./utils/httpError";
 export { PaywallError };
 import { DEFAULT_LOCALE, useLocaleStore } from "./store/useLocaleStore";
@@ -317,7 +318,8 @@ export async function resetPassword(token: string, newPassword: string): Promise
   if (res.status === 429) throw new Error(t("auth.changePassword.rateLimited"));
   // 400 carries a friendly `detail` string (invalid / expired / used link). A
   // 422 is a weak password, which the dialog's own rules stop before this.
-  throw new Error(await extractErrorDetail(res, t("auth.reset.failed")));
+  const detail = await extractErrorDetail(res, t("auth.reset.failed"));
+  throw res.status === 400 ? new ResetLinkDeadError(detail) : new Error(detail);
 }
 
 export async function fetchUserProfile(): Promise<UserProfile> {
