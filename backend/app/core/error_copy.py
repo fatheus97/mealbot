@@ -308,7 +308,7 @@ _EN: Final[dict[str, str]] = {
     "household_invite_not_found": "This invite no longer exists.",
     # One answer for every reason: see join_household.
     "household_code_invalid": (
-        "This code doesn't work. It may have expired, been used or been revoked, or it "
+        "This invite doesn't work. It may have expired, been used or been revoked, or it "
         "may be for another email address than the one on your account."
     ),
     "household_alone": "There is nobody else in this household, so there is nothing to leave.",
@@ -634,7 +634,7 @@ _CS: Final[dict[str, str]] = {
     ),
     "household_invite_not_found": "Tato pozvánka už neexistuje.",
     "household_code_invalid": (
-        "Tento kód neplatí. Možná vypršel, už ho někdo použil nebo zrušil, nebo patří "
+        "Tato pozvánka neplatí. Možná vypršela, už ji někdo použil nebo zrušil, nebo patří "
         "k jiné e-mailové adrese, než jakou máte u účtu."
     ),
     "household_alone": "V této domácnosti není nikdo jiný, takže není z čeho odejít.",

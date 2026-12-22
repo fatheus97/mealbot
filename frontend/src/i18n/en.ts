@@ -48,6 +48,8 @@ export const en = {
   "auth.logout": "Logout",
   "auth.busy": "...",
   "auth.forgotPassword": "Forgot your password?",
+  "auth.householdInvite":
+    "You're invited to share a household. Sign in, or create an account with the email address the invite is for.",
 
   "auth.error.login": "Login failed. Check your credentials.",
   // The 403 branch. Separate from the line above because that advice is
@@ -430,22 +432,26 @@ export const en = {
   "household.members": "Members",
   "household.you": "{email} (you)",
   "household.inviteEmail": "Their email address",
-  "household.inviteButton": "Create invite code",
+  "household.inviteButton": "Create invite",
   "household.inviting": "Creating…",
   "household.full": "This household is full ({maximum} members).",
-  "household.codeFor": "Invite code for {email}",
-  "household.codeLabel": "Invite code",
+  "household.codeFor": "Invite for {email}",
+  "household.codeLabel": "Invite link",
   "household.codeNote":
-    "Send it to them yourself. They enter it in Settings, under Household, and need a subscription or free trial of their own. It works once, only for that address, until {date}. You won't see it again.",
+    "Send them this link yourself. It opens Mealbot, where they sign in or create an account with that address and join. They need a subscription or free trial of their own. It works once, until {date}. You won't see it again.",
   "household.copy": "Copy",
+  "household.share": "Share",
+  "household.shareText": "Join my household in Mealbot:",
   "household.copied": "Copied",
   "household.openInvites": "Open invites",
   "household.inviteUntil": "{email}, until {date}",
   "household.revoke": "Revoke",
   "household.joinTitle": "Join a household",
   "household.joinHint":
-    "Paste the code someone in that household gave you. You need a subscription or free trial of your own. Your plans, cookbook, fridge and staples come with you, and stay there if you leave later.",
-  "household.joinCode": "Invite code",
+    "Open the invite someone in that household sent you, or paste it here. You need a subscription or free trial of your own. Your plans, cookbook, fridge and staples come with you, and stay there if you leave later.",
+  "household.joinInvited":
+    "Someone invited you to share their kitchen. You need a subscription or free trial of your own; if you start one now, open the invite again afterwards. Your plans, cookbook, fridge and staples come with you, and stay there if you leave later.",
+  "household.joinCode": "Invite",
   "household.joinButton": "Join",
   "household.joining": "Joining…",
   "household.leave": "Leave household",
