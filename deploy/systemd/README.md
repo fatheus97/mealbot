@@ -29,7 +29,7 @@ the daemon's build cache / images, so it has no reason to enter a container).
 | `mealbot-unit-sync` | `scripts/sync-systemd-units.sh` — install units from the git checkout, so this table's other rows can't drift (§7) | **every 10 min** | No (`ALERT_*` only for failure mail) |
 | `mealbot-disk-alert` | `scripts/disk-alert.sh` — warn by email before the disk fills | **hourly** | **Yes** (`RESEND_API_KEY`, `ALERT_EMAIL_TO`) |
 | `mealbot-db-backup` | `scripts/db-backup.sh` — nightly `pg_dump` of the live database | daily 02:30 | No (`ALERT_*` only for failure mail) |
-| `mealbot-offsite-backup` | `scripts/offsite-backup.sh` — encrypt the newest dump and copy it to Backblaze B2 | daily 03:00 | **PARKED** — inert until `OFFSITE_BACKUP_ENABLED=true` (§6) |
+| `mealbot-offsite-backup` | `scripts/offsite-backup.sh` — encrypt the newest dump and copy it to Backblaze B2 | daily 03:00 | on since 2026-12-16; inert without `OFFSITE_BACKUP_ENABLED=true` (§6) |
 | `mealbot-billing-alerts` | `app.scripts.billing_alerts` — VAT-threshold + monthly filing-reminder emails (#202) | daily 08:00 | **Yes** (`RESEND_API_KEY`, `ALERT_EMAIL_TO`) |
 | `mealbot-authsession-cleanup` | `app.scripts.authsession_cleanup` — delete long-expired `authsession` rows so the table doesn't grow unbounded | daily 03:30 | No |
 | `mealbot-passwordresettoken-cleanup` | `app.scripts.passwordresettoken_cleanup` — delete long-expired `passwordresettoken` rows so the table doesn't grow unbounded | daily 04:00 | No |
@@ -331,14 +331,25 @@ Expected output: `db-restore: restored N user row(s), M salerecord row(s)`
 then `db-restore: scratch database dropped — rehearsal passed`. It exits
 non-zero if the restored database has no users.
 
-> **Real recovery is destructive and is not the default.** Restoring *over* the
-> live database drops and recreates it, losing everything written since the
-> dump. Stop the backend first, then name the target explicitly:
+> **Real recovery is not the default.** Restoring *over* the live database loses
+> everything written since the dump. The script renames the old database aside
+> and prints its name, so a bad restore can still be undone. Run as `deploy` in
+> `/opt/mealbot`: stop the backend, name the target, start it again.
 >
 > ```bash
 > docker compose -f docker-compose.yml -f docker-compose.prod.yml stop backend
 > TARGET_DB=live I_UNDERSTAND=yes ./scripts/db-restore.sh backups/mealbot-….dump
+> docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --wait backend
 > ```
+>
+> The last command also runs the migrations, so a dump from before a deploy
+> catches up. Once the app is fine, drop the renamed copy with the command the
+> script printed: it holds everybody's data, deleted accounts included, and the
+> privacy policy gives those 14 days.
+>
+> The whole path was rehearsed on 2026-12-22 on a local copy with an account and
+> a confirmed plan: every row and every table, index and constraint came back
+> the same, and the person was still signed in. The restore itself took seconds.
 
 ### Tuning
 
@@ -415,7 +426,9 @@ the day's genuine alert is not suppressed.
 
 ---
 
-## 6. Off-site backup copy (`mealbot-offsite-backup`) — **PARKED**
+## 6. Off-site backup copy (`mealbot-offsite-backup`)
+
+**On since 2026-12-16** (Backblaze B2, EU, 13 days, Object Lock).
 
 `db-backup` writes to `/opt/mealbot/backups`, on the **same disk as the database
 it protects**. That covers the losses that happen weekly (a bad migration, an
@@ -545,6 +558,33 @@ restores into a throwaway database and counts rows precisely so this can be
 rehearsed without touching production.
 
 ---
+
+### 6.5 The whole server is gone
+
+Try them in this order. The first brings everything back, settings included.
+
+1. **Hetzner's own backup** (daily, seven kept, the whole disk). In the Hetzner
+   console: *Rebuild* the server from the newest backup, or *Create new Server*
+   from it if the machine itself is broken. Rebuild overwrites the disk.
+   **Never delete the old server first: its backups are deleted with it.** To
+   keep one, convert it to a snapshot. A new server may get another address;
+   then change the DNS record of `trymealbot.com` and the `DEPLOY_HOST` secret
+   on GitHub.
+2. **The B2 copy**, when Hetzner has nothing either. It holds the database and
+   nothing else, so this is a new server from scratch:
+   - Ubuntu with Docker, a user `deploy` in the `docker` group, this repo in
+     `/opt/mealbot`.
+   - `/opt/mealbot/.env`. **It is in no B2 copy.** Take it from the owner's
+     password manager. Without it, every key has to be made again at its
+     provider (Stripe, Google AI Studio, OpenAI, Resend and the rest of
+     `.env.example`). A new `SECRET_KEY` signs everybody out and, unless
+     `TRIAL_FINGERPRINT_HMAC_SECRET` is set, forgets which cards had a free trial.
+   - Decrypt the newest copy on the laptop (§6.4), copy it to `backups/`, start
+     only the database (`docker compose -f docker-compose.yml -f
+     docker-compose.prod.yml up -d --wait db`), restore over live as in §4, then
+     run `scripts/deploy.sh`.
+   - DNS, `DEPLOY_HOST` and `DEPLOY_SSH_KEY` on GitHub, the deploy shim (its
+     header says how) and the units in this file.
 
 ## 7. Unit sync (`mealbot-unit-sync`) — install this one first
 
