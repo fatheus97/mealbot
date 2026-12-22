@@ -197,6 +197,10 @@ This job caps that automatically. Once a week it runs, in order:
   The running stack keeps its own images, and `deploy.sh` rebuilds fresh, so
   nothing in use is touched.
 
+Between two runs `scripts/deploy.sh` keeps the build cache at 4 GB, at the end
+of every deploy. A week is too long on its own: in December 2026 the disk went
+from 70% after the Sunday run to 82% by Tuesday, and the alert is at 85%.
+
 It **never** touches volumes — no `docker system prune --volumes`, so the
 Postgres and Caddy data volumes are safe. No env vars required.
 
