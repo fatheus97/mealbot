@@ -250,11 +250,17 @@ function webView(f: BillingFields, hasDate: boolean): SubscriptionView | null {
   };
 }
 
+// Read when the app loads: BillingReturnHandler strips the marker right after.
+const returned = /[?&]billing=(success|managed)(&|$)/.test(window.location.search);
+
+/** This visit came back from Stripe, where something was bought or changed. */
+export const backFromStripe = (): boolean => returned;
+
 const DAY_MS = 86_400_000;
 
 /** Calendar days from `todayISO` to the day `endIso` falls on, both local.
  *  Rounded, so a DST change in between cannot shift it by one. */
-function daysUntil(endIso: string, todayISO: string): number {
+export function daysUntil(endIso: string, todayISO: string): number {
   const end = parseISODateLocal(toISODate(new Date(endIso)));
   return Math.round((end.getTime() - parseISODateLocal(todayISO).getTime()) / DAY_MS);
 }
