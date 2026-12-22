@@ -41,6 +41,7 @@ import re
 import unicodedata
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
+from functools import cache
 
 from app.core.allergen_terms_cs import (
     CZECH_CLEARED,
@@ -262,14 +263,24 @@ _SAFE_COMPOUNDS: dict[Allergen, frozenset[str]] = {
 }
 
 
-def _term_pattern(term: str) -> str:
+# Kept for good: with all 14 allergens there are more patterns than the 512 that
+# ``re`` remembers, and it then built every one again for every ingredient, half a
+# second per day of a plan with the server standing still. The terms are our own
+# lists, so there is an end to them.
+@cache
+def _term_pattern(term: str) -> re.Pattern[str]:
     """Whole-word regex for `term`, tolerating a simple English plural:
     regular/-es (mussel→mussels) and consonant-y→-ies (anchovy→anchovies)."""
     esc = re.escape(term)
     if len(term) > 2 and term.endswith("y") and term[-2] not in "aeiou":
         stem = re.escape(term[:-1])
-        return rf"(?<!\w)(?:{esc}|{stem}ies)(?!\w)"
-    return rf"(?<!\w){esc}(?:e?s)?(?!\w)"
+        return re.compile(rf"(?<!\w)(?:{esc}|{stem}ies)(?!\w)")
+    return re.compile(rf"(?<!\w){esc}(?:e?s)?(?!\w)")
+
+
+@cache
+def _safe_pattern(compound: str) -> re.Pattern[str]:
+    return re.compile(rf"(?<!\w){re.escape(compound)}(?:e?s)?(?!\w)")
 
 
 def _safe_spans(lname: str, safe_compounds: frozenset[str]) -> list[tuple[int, int]]:
@@ -287,7 +298,7 @@ def _safe_spans(lname: str, safe_compounds: frozenset[str]) -> list[tuple[int, i
     """
     spans: list[tuple[int, int]] = []
     for compound in safe_compounds:
-        for m in re.finditer(rf"(?<!\w){re.escape(compound)}(?:e?s)?(?!\w)", lname):
+        for m in _safe_pattern(compound).finditer(lname):
             spans.append(m.span())
     return spans
 
@@ -301,7 +312,7 @@ def _find_violation_term(
     lname = ingredient.lower()
     spans = _safe_spans(lname, safe_compounds)
     for term in terms:
-        for m in re.finditer(_term_pattern(term), lname):
+        for m in _term_pattern(term).finditer(lname):
             # "<match>-free" / "<match> free" — an explicit negation, not a hit.
             if re.match(r"[- ]free(?!\w)", lname[m.end():]):
                 continue
