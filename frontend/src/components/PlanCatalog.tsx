@@ -286,7 +286,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
       {isError && (
         <div role="alert" className={ui.alert}>
           {t("plans.loadFailed")}{" "}
-          <button type="button" onClick={() => void refetch()} className={styles.retry}>
+          <button type="button" onClick={() => void refetch()} className={ui.alertButton}>
             {t("plans.retry")}
           </button>
         </div>
