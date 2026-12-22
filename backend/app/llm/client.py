@@ -623,10 +623,11 @@ class LLMClient:
 
         return await self._call_with_fallback(build_kwargs, response_model, "vision")
 
-    # Three-day rotating meal templates using the seeded demo fridge.
-    # Indexed by day_index % 3 → list of (name, meal_type, label, ingredients, steps).
+    # Six rotating days of dishes from the seeded demo fridge. A day starts at
+    # its day_index (6 is the first below) and goes on to the next days' dishes
+    # when it has to avoid its own.
     _MOCK_MEAL_TEMPLATES: list[list[dict[str, Any]]] = [
-        [  # day_index % 3 == 1
+        [  # day 6
             {
                 "name": "Omelette with Greek Yogurt",
                 "meal_type": "breakfast",
@@ -694,7 +695,7 @@ class LLMClient:
                 "total_time_minutes": 3,
             },
         ],
-        [  # day_index % 3 == 2
+        [  # day 1
             {
                 "name": "Scrambled Eggs with Cheddar",
                 "meal_type": "breakfast",
@@ -759,7 +760,7 @@ class LLMClient:
                 "total_time_minutes": 2,
             },
         ],
-        [  # day_index % 3 == 0
+        [  # day 2
             {
                 "name": "Eggs with Greek Yogurt",
                 "meal_type": "breakfast",
@@ -823,6 +824,220 @@ class LLMClient:
                 "total_time_minutes": 2,
             },
         ],
+        [  # day 3
+            {
+                "name": "Baked Eggs with Spinach",
+                "meal_type": "breakfast",
+                "meal_type_label": "Breakfast",
+                "ingredients": [
+                    {"name": "eggs", "quantity_grams": 180, "canonical_name": "egg"},
+                    {"name": "baby spinach", "quantity_grams": 60},
+                    {"name": "cheddar cheese", "quantity_grams": 30},
+                    {"name": "olive oil", "quantity_grams": 10},
+                ],
+                "steps": [
+                    "Preheat oven to 200°C.",
+                    "Wilt spinach in olive oil for 2 minutes and spread it in a small baking dish.",
+                    "Crack the eggs on top, sprinkle with grated cheddar and bake for 12 minutes, until the yolks are firm.",
+                ],
+                "total_time_minutes": 20,
+            },
+            {
+                "name": "Tomato Soup with Rice",
+                "meal_type": "lunch",
+                "meal_type_label": "Lunch",
+                "ingredients": [
+                    {"name": "cherry tomatoes", "quantity_grams": 350},
+                    {"name": "onions", "quantity_grams": 120, "canonical_name": "onion"},
+                    {"name": "rice", "quantity_grams": 80},
+                    {"name": "garlic", "quantity_grams": 10},
+                    {"name": "olive oil", "quantity_grams": 20},
+                ],
+                "steps": [
+                    "Cook rice according to package instructions.",
+                    "Soften chopped onion and garlic in olive oil for 5 minutes.",
+                    "Add tomatoes and 600 ml of water, simmer for 15 minutes and blend.",
+                    "Stir in the rice and season with salt and pepper.",
+                ],
+                "total_time_minutes": 30,
+            },
+            {
+                "name": "Creamy Chicken Pasta with Spinach",
+                "meal_type": "dinner",
+                "meal_type_label": "Dinner",
+                "ingredients": [
+                    {"name": "chicken breast", "quantity_grams": 250},
+                    {"name": "pasta", "quantity_grams": 180},
+                    {"name": "baby spinach", "quantity_grams": 100},
+                    {"name": "greek yogurt", "quantity_grams": 100},
+                    {"name": "garlic", "quantity_grams": 10},
+                    {"name": "olive oil", "quantity_grams": 20},
+                ],
+                "steps": [
+                    "Boil pasta in salted water until al dente.",
+                    "Dice the chicken and fry it in olive oil for 8 minutes, until cooked through.",
+                    "Add garlic and spinach and cook for 2 more minutes.",
+                    "Take the pan off the heat, stir in the yogurt and toss with the pasta.",
+                ],
+                "total_time_minutes": 25,
+            },
+            {
+                "name": "Cherry Tomatoes with Cheddar",
+                "meal_type": "snack",
+                "meal_type_label": "Snack",
+                "ingredients": [
+                    {"name": "cherry tomatoes", "quantity_grams": 100},
+                    {"name": "cheddar cheese", "quantity_grams": 40},
+                ],
+                "steps": [
+                    "Halve the tomatoes and serve them with cubes of cheddar.",
+                ],
+                "total_time_minutes": 3,
+            },
+        ],
+        [  # day 4
+            {
+                "name": "Cheddar and Tomato Omelette",
+                "meal_type": "breakfast",
+                "meal_type_label": "Breakfast",
+                "ingredients": [
+                    {"name": "eggs", "quantity_grams": 180, "canonical_name": "egg"},
+                    {"name": "cheddar cheese", "quantity_grams": 40},
+                    {"name": "cherry tomatoes", "quantity_grams": 80},
+                    {"name": "olive oil", "quantity_grams": 10},
+                ],
+                "steps": [
+                    "Beat eggs with salt and pepper.",
+                    "Cook in a non-stick pan over medium heat until set.",
+                    "Top with halved tomatoes and grated cheddar and fold in half.",
+                ],
+                "total_time_minutes": 12,
+            },
+            {
+                "name": "Fried Rice with Egg and Spinach",
+                "meal_type": "lunch",
+                "meal_type_label": "Lunch",
+                "ingredients": [
+                    {"name": "rice", "quantity_grams": 150},
+                    {"name": "eggs", "quantity_grams": 120, "canonical_name": "egg"},
+                    {"name": "baby spinach", "quantity_grams": 80},
+                    {"name": "onions", "quantity_grams": 60, "canonical_name": "onion"},
+                    {"name": "olive oil", "quantity_grams": 20},
+                ],
+                "steps": [
+                    "Cook rice according to package instructions.",
+                    "Fry chopped onion in olive oil for 3 minutes, then add spinach and let it wilt.",
+                    "Pour in the beaten eggs and stir until they set.",
+                    "Mix in the rice and season with salt and pepper.",
+                ],
+                "total_time_minutes": 25,
+            },
+            {
+                "name": "Yogurt Marinated Chicken with Rice",
+                "meal_type": "dinner",
+                "meal_type_label": "Dinner",
+                "ingredients": [
+                    {"name": "chicken breast", "quantity_grams": 280},
+                    {"name": "greek yogurt", "quantity_grams": 100},
+                    {"name": "lemons", "quantity_grams": 30, "canonical_name": "lemon"},
+                    {"name": "garlic", "quantity_grams": 10},
+                    {"name": "rice", "quantity_grams": 160},
+                    {"name": "olive oil", "quantity_grams": 10},
+                ],
+                "steps": [
+                    "Mix yogurt, lemon juice, crushed garlic and a pinch of salt, coat the chicken in it and leave it in the fridge for 30 minutes.",
+                    "Preheat oven to 200°C.",
+                    "Place the chicken in an oiled baking dish and bake for 25 minutes, until cooked through.",
+                    "Serve with steamed rice.",
+                ],
+                "total_time_minutes": 65,
+            },
+            {
+                "name": "Hard-Boiled Egg with Tomatoes",
+                "meal_type": "snack",
+                "meal_type_label": "Snack",
+                "ingredients": [
+                    {"name": "eggs", "quantity_grams": 60, "canonical_name": "egg"},
+                    {"name": "cherry tomatoes", "quantity_grams": 80},
+                ],
+                "steps": [
+                    "Boil the egg for 10 minutes, peel it and serve it with halved tomatoes.",
+                ],
+                "total_time_minutes": 12,
+            },
+        ],
+        [  # day 5
+            {
+                "name": "Fried Eggs on Garlic Spinach",
+                "meal_type": "breakfast",
+                "meal_type_label": "Breakfast",
+                "ingredients": [
+                    {"name": "eggs", "quantity_grams": 180, "canonical_name": "egg"},
+                    {"name": "baby spinach", "quantity_grams": 120},
+                    {"name": "garlic", "quantity_grams": 5},
+                    {"name": "olive oil", "quantity_grams": 10},
+                ],
+                "steps": [
+                    "Wilt spinach with garlic in olive oil for 3 minutes and move it to a plate.",
+                    "Fry eggs in olive oil over medium heat.",
+                    "Serve them on the spinach.",
+                ],
+                "total_time_minutes": 10,
+            },
+            {
+                "name": "Pasta Salad with Chicken and Tomatoes",
+                "meal_type": "lunch",
+                "meal_type_label": "Lunch",
+                "ingredients": [
+                    {"name": "pasta", "quantity_grams": 160},
+                    {"name": "chicken breast", "quantity_grams": 150},
+                    {"name": "cherry tomatoes", "quantity_grams": 150},
+                    {"name": "greek yogurt", "quantity_grams": 60},
+                    {"name": "lemons", "quantity_grams": 20, "canonical_name": "lemon"},
+                    {"name": "olive oil", "quantity_grams": 10},
+                ],
+                "steps": [
+                    "Boil pasta in salted water until al dente.",
+                    "Dice the chicken and fry it in olive oil for 8 minutes, until cooked through.",
+                    "Mix the yogurt with lemon juice, salt and pepper.",
+                    "Combine the pasta, chicken and halved tomatoes with the dressing.",
+                ],
+                "total_time_minutes": 25,
+            },
+            {
+                "name": "Baked Rice with Tomatoes and Cheddar",
+                "meal_type": "dinner",
+                "meal_type_label": "Dinner",
+                "ingredients": [
+                    {"name": "rice", "quantity_grams": 200},
+                    {"name": "cherry tomatoes", "quantity_grams": 200},
+                    {"name": "onions", "quantity_grams": 100, "canonical_name": "onion"},
+                    {"name": "cheddar cheese", "quantity_grams": 80},
+                    {"name": "olive oil", "quantity_grams": 20},
+                ],
+                "steps": [
+                    "Cook rice according to package instructions.",
+                    "Soften chopped onion in olive oil for 5 minutes, add halved tomatoes and cook for 5 more minutes.",
+                    "Mix with the rice in a baking dish, top with grated cheddar and bake at 200°C for 15 minutes.",
+                ],
+                "total_time_minutes": 45,
+            },
+            {
+                "name": "Yogurt Dip with Tomatoes",
+                "meal_type": "snack",
+                "meal_type_label": "Snack",
+                "ingredients": [
+                    {"name": "greek yogurt", "quantity_grams": 100},
+                    {"name": "garlic", "quantity_grams": 5},
+                    {"name": "lemons", "quantity_grams": 10, "canonical_name": "lemon"},
+                    {"name": "cherry tomatoes", "quantity_grams": 100},
+                ],
+                "steps": [
+                    "Mix the yogurt with crushed garlic, lemon juice and salt and serve it with the tomatoes.",
+                ],
+                "total_time_minutes": 5,
+            },
+        ],
     ]
 
     # Meal types to assign for 1–5 meals per day
@@ -835,30 +1050,37 @@ class LLMClient:
         ["breakfast", "lunch", "dinner", "snack", "snack"],  # 5
     ]
 
+    # Which of the four kinds of canned dish stands in for a slot. The rest,
+    # main courses and sides among them, get a dinner.
+    _MOCK_DISH_KIND = {
+        "breakfast": "breakfast", "sweet_breakfast": "breakfast",
+        "savory_breakfast": "breakfast", "brunch": "breakfast",
+        "lunch": "lunch", "light_lunch": "lunch", "soup": "lunch",
+        "snack": "snack", "dessert": "snack",
+    }
+
     @staticmethod
     def _mock_response(response_model: type[T], mock_context: dict[str, Any] | None = None) -> T:
-        """Deterministic fridge-aware fake response used in demo/dev mode."""
-        meals_per_day = 3
-        day_index = 1
+        """Deterministic fake response used in demo/dev mode: a dish for each slot,
+        none of ``past_meals`` as long as there is another."""
+        context = mock_context or {}
+        meals_per_day = max(1, min(int(context.get("meals_per_day", 3)), 5))
+        slots: list[str] = context.get("slots") or LLMClient._MOCK_MEAL_SLOTS[meals_per_day]
 
-        if mock_context:
-            meals_per_day = int(mock_context.get("meals_per_day", 3))
-            day_index = int(mock_context.get("day_index", 1))
+        days = LLMClient._MOCK_MEAL_TEMPLATES
+        start = int(context.get("day_index", 1)) % len(days)
+        dishes = [dish for day in days[start:] + days[:start] for dish in day]
+        if context.get("language") == "Czech":
+            dishes = [meal_in_czech(dish) for dish in dishes]
 
-        meals_per_day = max(1, min(meals_per_day, 5))
-        template_idx = day_index % 3
-        templates = LLMClient._MOCK_MEAL_TEMPLATES[template_idx]
-        slots = LLMClient._MOCK_MEAL_SLOTS[meals_per_day]
-
-        # Match templates by meal_type slot; fall back to the template at that position.
-        type_to_template: dict[str, dict[str, Any]] = {t["meal_type"]: t for t in templates}
+        taken = set(context.get("past_meals", ()))
         meals: list[dict[str, Any]] = []
         for slot in slots:
-            meal = type_to_template.get(slot, templates[len(meals) % len(templates)])
-            meals.append({**meal, "meal_type": slot})
-
-        if mock_context and mock_context.get("language") == "Czech":
-            meals = [meal_in_czech(meal) for meal in meals]
+            kind = LLMClient._MOCK_DISH_KIND.get(slot, "dinner")
+            fitting = [dish for dish in dishes if dish["meal_type"] == kind]
+            dish = next((d for d in fitting if d["name"] not in taken), fitting[0])
+            taken.add(dish["name"])
+            meals.append({**dish, "meal_type": slot})
 
         return response_model.model_validate({"meals": meals})
 
