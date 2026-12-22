@@ -257,11 +257,12 @@ async def generate_single_day(
     surface-only mismatch. Callers that need stricter guarantees can fall back
     to the pre-Phase-3 meals_per_day path by passing ``slot_layout=None``.
     """
-    mock_context = {
-        "stock_items": [item.name for item in req.stock_items],
-        "meals_per_day": len(slot_layout) if slot_layout else req.meals_per_day,
+    mock_context: dict[str, object] = {
+        "slots": slot_layout,
+        "meals_per_day": req.meals_per_day,
         "day_index": day_index,
         "language": req.language,
+        "past_meals": req.past_meals,
     }
 
     # AI-01: Pass the Pydantic schema as response_model. LlmDayResponse, not
@@ -347,6 +348,9 @@ async def generate_partial_day(
         mock=mock,
         language=req.language,
         owned=[item.name for item in req.stock_items],
+        mock_context={
+            "slots": slots_to_generate, "language": req.language, "past_meals": req.past_meals,
+        },
     )
 
     # Validate that returned meals match requested slots. ``.value`` gives the

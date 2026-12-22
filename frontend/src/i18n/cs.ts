@@ -1462,8 +1462,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // ─── Plurals ──────────────────────────────────────────────────────────────
   // 1 minuta · 2–4 minuty · 1,5 minuty · 0 a 5+ minut.
   "demo.banner":
-    "Ukázkový režim: můžete generovat jídelníčky, vařit a hodnotit jídla. " +
-    "Vaše relace i všechny změny se za 2 hodiny automaticky smažou.",
+    "Ukázka s vymyšlenými daty. Všechno se za 2 hodiny smaže.",
+  "demo.signUp": "Založit účet",
 
   "billing.paywall.title": "Je potřeba předplatné",
   "billing.paywall.titleTrial": "Prvních 10 dní zdarma",

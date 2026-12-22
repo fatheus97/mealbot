@@ -185,11 +185,11 @@ describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
     );
   }
 
-  async function load(config: Parameters<typeof stubFetch>[0]): Promise<HTMLAnchorElement[]> {
+  async function load(config: Parameters<typeof stubFetch>[0], extra = ""): Promise<HTMLAnchorElement[]> {
     stubFetch(config);
     document.documentElement.lang = "cs";
     document.body.innerHTML = markup;
-    window.history.replaceState({}, "", `${path}?utm_source=facebook&utm_campaign=cs-test-1&utm_content=42`);
+    window.history.replaceState({}, "", `${path}?utm_source=facebook&utm_campaign=cs-test-1&utm_content=42${extra}`);
     vi.resetModules();
     await import("../landing/main");
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/config"));
@@ -265,6 +265,14 @@ describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
       expect(document.getElementById("cta-demo")!.classList.contains("cta-reserved")).toBe(true);
     },
   );
+
+  it("opens the register dialog by itself for a visitor sent by the demo", async () => {
+    await load({ registration_enabled: true }, "&register=1");
+    expect(document.getElementById("auth-modal")!.hidden).toBe(false);
+    expect((document.getElementById("auth-register-form") as HTMLFormElement).hidden).toBe(false);
+    // The same visit going on: the ad's landing is not counted twice.
+    expect(steps).toEqual([expect.objectContaining({ step: "register_open", utm_content: "42" })]);
+  });
 
   it.each(["network-error", 503] as const)(
     "a failed /api/config (%s) keeps the open page: the button opens the register dialog",
