@@ -241,9 +241,9 @@ export function applyRegistrationCopy(
  * — so a double-click creates two accounts racing to own one cookie.
  *
  * On failure it still navigates to /app rather than rendering an inline
- * error: the SPA's own Try Demo button lives there with proper error
- * reporting, and an inline message would push the page around under the
- * visitor's cursor (CLS).
+ * error, which would push the page around under the visitor's cursor (CLS):
+ * the login screen has its own Try Demo button, and `demo=failed` has it say
+ * under it what happened (AuthBar).
  *
  * Extracted from the entry module so the guard is actually testable.
  */
@@ -263,7 +263,9 @@ export function createDemoHandler(
       .then(() => deps.navigate(`/app${deps.search}`))
       .catch(() => {
         button.textContent = original;
-        deps.navigate(`/app${deps.search}`);
+        const params = new URLSearchParams(deps.search);
+        params.set("demo", "failed");
+        deps.navigate(`/app?${params}`);
       });
   };
 }

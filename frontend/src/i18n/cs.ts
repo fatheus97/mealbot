@@ -56,7 +56,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Registrace se nezdařila. Pokud už účet máte, přihlaste se. Jinak to prosím zkuste znovu nebo napište na {supportEmail}.",
   "auth.error.tooManyRegisterAttempts":
     "Z vaší sítě přišlo příliš mnoho pokusů o registraci. Zkuste to prosím znovu později.",
-  "auth.error.demo": "Demo není dostupné. Zkuste to prosím znovu.",
+  "auth.error.demo": "Demo se nepodařilo spustit. Zkuste to prosím za minutu znovu.",
 
   "auth.emailPlaceholder": "vas@email.cz",
   "error.subscriptionRequired": "K této funkci potřebujete předplatné.",

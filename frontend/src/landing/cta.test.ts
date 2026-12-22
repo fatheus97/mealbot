@@ -249,10 +249,10 @@ describe("createDemoHandler", () => {
     expect(button.textContent).toBe("Starting…");
   });
 
-  it("still hands off to /app when the demo call fails, restoring the label", async () => {
+  it("hands off to /app when the demo call fails, telling it so and restoring the label", async () => {
     const { button, navigate, handler } = setup(() => Promise.reject(new Error("nope")));
     click(handler);
-    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith("/app?utm_source=x"));
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith("/app?utm_source=x&demo=failed"));
     expect(button.textContent).toBe("Try the demo");
   });
 });
