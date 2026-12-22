@@ -1080,6 +1080,9 @@ async function findLostDraft(known: Set<number>, sentAt: number): Promise<MealPl
   while (Date.now() < until) {
     try {
       const list = await authFetch("/plan");
+      // The session ended (logged out here or elsewhere): stop asking. A
+      // poll would only meet the next account's login with another logout.
+      if (list.status === 401) return null;
       const plans = list.ok ? ((await list.json()) as MealPlanSummary[]) : [];
       const draft = plans.find((p) => p.status === "draft" && !known.has(p.id));
       const res = draft && (await authFetch(`/plan/${draft.id}`));
