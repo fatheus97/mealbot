@@ -235,72 +235,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     useUseUpStore.getState().reset();
   }, [queryClient]);
 
-  useEffect(() => {
-    // Capture first-touch acquisition attribution as early as possible, before
-    // any navigation drops the landing URL's ?utm_* params. No-op once stored.
-    captureAttribution();
-
-    // Gate the "Try Demo" and "Register" buttons on backend feature flags so
-    // we don't advertise features that would 4xx. Failure → resolve both to
-    // false (safer default: hide everything we can't confirm is enabled).
-    // Promise.resolve() wrap keeps tests that replace authFetch with
-    // vi.fn() (returns undefined) safe.
-    Promise.resolve(authFetch("/config"))
-      .then((r) => (r?.ok ? r.json() : null))
-      .then(
-        (
-          data: {
-            demo_mode?: boolean;
-            registration_enabled?: boolean;
-            annual_billing_available?: boolean;
-            households_enabled?: boolean;
-          } | null,
-        ) => {
-          setDemoEnabled(Boolean(data?.demo_mode));
-          setRegistrationEnabled(Boolean(data?.registration_enabled));
-          setAnnualBillingAvailable(Boolean(data?.annual_billing_available));
-          setHouseholdsEnabled(Boolean(data?.households_enabled));
-        },
-      )
-      .catch(() => {
-        setDemoEnabled(false);
-        setRegistrationEnabled(false);
-        setAnnualBillingAvailable(false);
-        setHouseholdsEnabled(false);
-      });
-
-    // Reconcile the localStorage render hint with the server. If we have a
-    // userId hint, validate the cookie still holds. authFetch handles 401
-    // via refresh; if both fail it dispatches mealbot:logout and the
-    // listener below clears UI state.
-    if (window.localStorage.getItem("mealbot_user_id")) {
-      Promise.resolve(authFetch("/users"))
-        .then((r) => (r?.ok ? r.json() : null))
-        .then((profile: AuthLoginResponse | null) => {
-          // Defensive: only apply a payload that *looks like* a user profile.
-          // Guards against a misrouted response (test mocks, future endpoint
-          // moves) clobbering state with garbage.
-          if (profile && typeof profile.id === "number" && typeof profile.email === "string") {
-            // Trust the server's is_demo over the localStorage hint — the
-            // hint can be wiped (privacy mode, selective cookie clearing)
-            // while the cookie survives, and bootstrapping a demo account
-            // as a non-demo skews UI gating.
-            applyProfile(profile, Boolean(profile.is_demo));
-          }
-        })
-        .catch(() => {
-          // Transient network blip — leave the hint in place rather than
-          // bouncing the user to the login screen.
-        });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const refreshProfile = useCallback(async (): Promise<AuthLoginResponse | null> => {
     // Re-sync billing state after a Stripe redirect. The webhook that flips the
     // subscription can land just after the browser returns, so callers may retry.
-    // Swallow network blips (same as the bootstrap effect) — callers use
-    // `void refreshProfile()`, so a throw would surface as an unhandled rejection.
+    // Swallow network blips: callers use `void refreshProfile()`, so a throw
+    // would surface as an unhandled rejection.
     try {
       const r = await authFetch("/users");
       if (!r?.ok) return null;
@@ -314,6 +253,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     return null;
   }, [applyProfile]);
+
+  // Which features this server offers. An answer that does not come leaves the
+  // demo, the annual price and households hidden, but not the sign-up: as on the
+  // landing page, it is closed only when the server says so.
+  const readConfig = useCallback(async (): Promise<boolean> => {
+    try {
+      const r = await authFetch("/config");
+      if (r?.ok) {
+        const data = (await r.json()) as {
+          demo_mode?: boolean;
+          registration_enabled?: boolean;
+          annual_billing_available?: boolean;
+          households_enabled?: boolean;
+        } | null;
+        setDemoEnabled(Boolean(data?.demo_mode));
+        setRegistrationEnabled(Boolean(data?.registration_enabled));
+        setAnnualBillingAvailable(Boolean(data?.annual_billing_available));
+        setHouseholdsEnabled(Boolean(data?.households_enabled));
+        return true;
+      }
+    } catch {
+      // No answer, or one that is not ours.
+    }
+    setRegistrationEnabled((known) => known ?? true);
+    return false;
+  }, []);
+
+  useEffect(() => {
+    // Capture first-touch acquisition attribution as early as possible, before
+    // any navigation drops the landing URL's ?utm_* params. No-op once stored.
+    captureAttribution();
+
+    // Read both until the server answers: the app also opens without a signal
+    // (public/sw.js), and stays open when the signal is back. With a userId
+    // hint the profile says whether the cookie still holds: authFetch handles a
+    // 401 via refresh, and if both fail it dispatches mealbot:logout, which
+    // clears the UI state and the hint.
+    let timer: number | undefined;
+    let left = false;
+    const read = async (haveConfig: boolean, haveProfile: boolean) => {
+      const [config, profile] = await Promise.all([
+        haveConfig || readConfig(),
+        haveProfile || !window.localStorage.getItem("mealbot_user_id") || refreshProfile().then(Boolean),
+      ]);
+      if (!left && !(config && profile)) timer = window.setTimeout(() => void read(config, profile), 10_000);
+    };
+    void read(false, false);
+    return () => {
+      left = true;
+      window.clearTimeout(timer);
+    };
+  }, [readConfig, refreshProfile]);
 
   const resendVerification = useCallback(async (): Promise<void> => {
     await resendVerificationEmail();
