@@ -32,7 +32,7 @@ import { parseList, usePreferencesStore } from "../store/usePreferencesStore";
 import { type MealType } from "../constants/mealTypes";
 import type { MealPlanRequest, MealPlanResponse, FrozenMeal, PlannedMeal } from "../types";
 import { ConflictError, PaywallError } from "../utils/httpError";
-import { dayDateLabel, dayTitleLabel, planDayIndex, todayISO } from "../utils/planDates";
+import { addDaysISO, dayDateLabel, dayTitleLabel, planDayIndex, todayISO } from "../utils/planDates";
 import { Generating, type AskedRow } from "./Generating";
 import { focusIfLost, planCalls, useWaitScreen } from "../hooks/useWait";
 import { FinishPlan } from "./FinishPlan";
@@ -256,9 +256,14 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   const lookForRunning = show === "plan" && !generatePlanMutation.isPending
     && (currentPlan === null
       || (isConfirmed && !covers(currentPlan, today) && !chosen && !held && view !== "recipe"));
+  // Holding nothing, a draft whose days are not over stands in: one made just
+  // before the page was closed or reloaded would look lost.
   const runningId = lookForRunning
-    ? (plans.find((p) => p.status !== "draft" && p.status !== "finished"
-        && planDayIndex(p.start_date, today, p.days) !== null)?.id ?? null)
+    ? ((plans.find((p) => p.status !== "draft" && p.status !== "finished"
+        && planDayIndex(p.start_date, today, p.days) !== null)
+      ?? (currentPlan === null
+        ? plans.find((p) => p.status === "draft" && p.start_date !== null && addDaysISO(p.start_date, p.days) > today)
+        : undefined))?.id ?? null)
     : null;
   // The plan on screen is the server's (useOpenPlanData): confirmed, moved,
   // edited, finished or deleted, here or by a partner. One that is gone,
@@ -268,7 +273,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   const { data: runningPlan, isPending: runningPlanPending } = useOpenPlanData(runningId, null);
   // Chosen from the list, which can be days old on a page left open: one that
   // was finished or un-confirmed since is not taken.
-  const serverPlan = runningPlan && covers(runningPlan, today) ? runningPlan : heldPlan;
+  const serverPlan = runningPlan && (covers(runningPlan, today) || (currentPlan === null && !runningPlan.confirmed))
+    ? runningPlan : heldPlan;
   const takesPlanAway = serverPlan?.confirmed !== isConfirmed;
   if (serverPlan !== undefined && serverPlan !== currentPlan && !(busy && takesPlanAway)) {
     setCurrentPlan(serverPlan);

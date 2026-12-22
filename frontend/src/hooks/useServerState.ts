@@ -1069,16 +1069,50 @@ export function useFinishPlan() {
   });
 }
 
+/** The draft of a Generate whose answer never came. A phone drops the
+ *  connection of a page it put to sleep (locked, another app opened), and the
+ *  server finishes and saves the plan all the same: asking for it again would
+ *  be a second wait and a second paid run. `known`: the plans there were before
+ *  it. Null once the server must be done and has no new draft. */
+async function findLostDraft(known: Set<number>, sentAt: number): Promise<MealPlanResponse | null> {
+  // Ten seconds at least: a phone just woken may not be online again yet.
+  const until = Math.max(sentAt + 60_000, Date.now() + 10_000);
+  while (Date.now() < until) {
+    try {
+      const list = await authFetch("/plan");
+      const plans = list.ok ? ((await list.json()) as MealPlanSummary[]) : [];
+      const draft = plans.find((p) => p.status === "draft" && !known.has(p.id));
+      const res = draft && (await authFetch(`/plan/${draft.id}`));
+      if (res?.ok) return await res.json();
+    } catch {
+      // Still offline: the next look may get through.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
+  return null;
+}
+
 export function useGeneratePlan() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ days, startDate, request }: { userId: number; days: number; startDate?: string | null; request: MealPlanRequest }): Promise<MealPlanResponse> => {
+    mutationFn: async ({ userId, days, startDate, request }: { userId: number; days: number; startDate?: string | null; request: MealPlanRequest }): Promise<MealPlanResponse> => {
       const dateParam = startDate ? `&start_date=${startDate}` : "";
-      const res = await authFetch(`/plan?days=${days}${dateParam}`, {
-        method: "POST",
-        body: JSON.stringify(request),
-      });
+      const before = queryClient.getQueryData<MealPlanSummary[]>(['planList', userId]);
+      const sentAt = Date.now();
+      let res: Response;
+      try {
+        res = await authFetch(`/plan?days=${days}${dateParam}`, {
+          method: "POST",
+          body: JSON.stringify(request),
+        });
+      } catch (err) {
+        // Failed at once: it never left the phone. Say so now.
+        if (!(err instanceof TypeError) || !before || Date.now() - sentAt < 2_000) throw err;
+        const plan = await findLostDraft(new Set(before.map((p) => p.id)), sentAt);
+        if (!plan) throw err;
+        return plan;
+      }
       if (res.status === 402) throw new PaywallError();
       if (!res.ok) {
         // Surface the backend `detail` — including the fail-closed allergen

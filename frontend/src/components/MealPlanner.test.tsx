@@ -2989,6 +2989,21 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     expect(server.reads).toBe(0);
   });
 
+  it('shows a draft still ahead when nothing runs today, so a reload does not lose it', async () => {
+    const draft = plan({ start_date: addDaysISO(today, 1), confirmed: false });
+    serve([draft], [summary({ status: 'draft', start_date: addDaysISO(today, 1) }), summary({ id: 901, start_date: addDaysISO(today, 3) })]);
+    show();
+    expect(await screen.findByRole('button', { name: /confirm plan/i })).toBeVisible();
+    expect(screen.queryByText('NO_PLAN')).not.toBeInTheDocument();
+  });
+
+  it('leaves a draft alone whose days are over', async () => {
+    const server = serve([plan({ confirmed: false })], [summary({ status: 'draft', start_date: addDaysISO(today, -1) })]);
+    show();
+    expect(await screen.findByText('NO_PLAN')).toBeVisible();
+    expect(server.reads).toBe(0);
+  });
+
   it("shows a new user Welcome at once, then the household's plan if one covers today", async () => {
     localStorage.setItem('mealbot_onboarding', 'false');
     serve([plan()]);
