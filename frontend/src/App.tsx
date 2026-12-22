@@ -28,6 +28,7 @@ import { AccountDeletedToast } from "./components/auth/AccountDeletedToast";
 import { InviteRegisterModal } from "./components/InviteRegisterModal";
 import { PlanCalendar } from "./components/PlanCalendar";
 import { Settings } from "./components/Settings";
+import { TodayEmpty } from "./components/TodayEmpty";
 import { Cookbook } from "./components/Cookbook";
 import {
   LAYOUT_MAX_WIDTH,
@@ -45,9 +46,6 @@ import { SCREEN_ID, SkipLinks } from "./components/nav/SkipLinks";
 import { usePlanList } from "./hooks/useServerState";
 import { notePlanOpened, type PlanSpot, type TodayAsk } from "./hooks/useOpenPlan";
 import { navigate, PANEL_VIEWS, useMainView, useView, type View } from "./navigation/view";
-import { T } from "./theme/tokens";
-import ui from "./theme/ui.module.css";
-import { useI18n } from "./i18n";
 import type { MealPlanResponse } from "./types";
 
 interface OpenedPlan {
@@ -55,28 +53,6 @@ interface OpenedPlan {
   /** Counts opens. The planner remounts on each, even onto the same plan id:
    *  by then it may hold another plan, one made on New. */
   seq: number;
-}
-
-function EmptyScreen() {
-  const { t } = useI18n();
-  const { userId } = useAuth();
-  // Nobody can open "one of your plans" before the first one is made.
-  const noPlans = usePlanList(userId).data?.length === 0;
-  return (
-    <div style={{ padding: "2rem 0" }}>
-      <p style={{ margin: "0 0 1.25rem", maxWidth: "32rem", color: T.fg }}>{t(noPlans ? "nav.todayFirst" : "nav.todayEmpty")}</p>
-      <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-        <button type="button" onClick={() => navigate("new")} className={ui.primary}>
-          {t("nav.newMeal")}
-        </button>
-        {!noPlans && (
-          <button type="button" onClick={() => navigate("plans")} className={ui.secondary}>
-            {t("nav.mealPlans")}
-          </button>
-        )}
-      </div>
-    </div>
-  );
 }
 
 /** The screens that show the one MealPlanner (see its `show` prop). */
@@ -232,7 +208,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
           spot={spot}
           asked={asked}
           show={mainView === "today" || mainView === "recipe" ? "plan" : mainView === "shopping" ? "shopping" : "all"}
-          empty={firstRun ? <Welcome onShown={setWelcomeShown} /> : <EmptyScreen />}
+          empty={firstRun ? <Welcome onShown={setWelcomeShown} /> : <TodayEmpty onOpenPlan={openPlan} />}
           panel={shoppingSlot}
         />
       </div>

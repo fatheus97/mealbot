@@ -1,4 +1,5 @@
 """Tests for POST /api/auth/demo — ephemeral user creation and expiry cleanup."""
+import itertools
 import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -13,6 +14,7 @@ from sqlmodel import col, select, update
 from app.core.cookies import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME
 from app.core.country_whitelist import COUNTRY_CODES, SUPPORTED_COUNTRIES, normalize_country
 from app.core.language_whitelist import normalize_language
+from app.core.legal import HEALTH_CONSENT_VERSION
 from app.llm.client import LLMClient
 from app.llm.demo_cs import CS
 from app.models.db_models import MachineGeneration, PantryStaple, StockItem, User
@@ -204,6 +206,31 @@ class TestDemoSession:
         assert [m["meal_type"] for m in after] == [m["meal_type"] for m in before]
         assert not {m["name"] for m in before[1:]} & {m["name"] for m in after}
         assert {m["name"] for m in after} <= set(CS.values())
+
+    @pytest.mark.parametrize("allergens", [[], ["milk", "eggs"]], ids=["anybody", "no milk or eggs"])
+    async def test_cook_now_in_the_demo_does_not_repeat_itself(
+        self, unauthed_client: AsyncClient, allergens: list[str]
+    ) -> None:
+        # Every request was answered with the first dish of the list.
+        with patch("app.core.config.settings.demo_mode", True):
+            await unauthed_client.post("/api/auth/demo", headers={"Accept-Language": "cs"})
+        unauthed_client.headers.update({
+            "X-CSRF-Token": unauthed_client.cookies["mealbot_csrf"], "Accept-Language": "cs",
+        })
+        if allergens:
+            consent = await unauthed_client.post(
+                "/api/users/health-consent", json={"version": HEALTH_CONSENT_VERSION}
+            )
+            assert consent.status_code == 200, consent.text
+        dishes = []
+        for _ in range(4):
+            resp = await unauthed_client.post(
+                "/api/recipe/generate", json={"meal_type": "savory_breakfast", "allergens": allergens}
+            )
+            assert resp.status_code == 200, resp.text
+            dishes.append(resp.json()["recipe"]["name"])
+        assert all(a != b for a, b in itertools.pairwise(dishes)), dishes
+        assert len(set(dishes)) >= 3, dishes
 
     async def test_each_session_creates_distinct_user(
         self, unauthed_client: AsyncClient, db_session: AsyncSession
