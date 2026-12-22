@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { dropTypedEmail, readTypedEmail } from "../auth/sessionHints";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import {
@@ -34,12 +35,13 @@ export function AuthBar() {
   const { email, login, loginDemo, demoEnabled, register, registrationEnabled } = useAuth();
   const isMobile = useIsMobile();
   const { t } = useI18n();
-  const [inputEmail, setInputEmail] = useState(email);
+  const [inputEmail, setInputEmail] = useState(() => email || readTypedEmail());
   const [inputPassword, setInputPassword] = useState("");
   const [loading, setLoading] = useState(false);
   // The landing pages' own dialog has no reset form: it sends people here.
   const [showForgot, setShowForgot] = useState(() => new URLSearchParams(window.location.search).has("forgot"));
   useEffect(() => {
+    dropTypedEmail();
     // Once: a reload, or the login after a later logout, must not ask again.
     const params = new URLSearchParams(window.location.search);
     if (!params.has("forgot")) return;

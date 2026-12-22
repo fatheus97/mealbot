@@ -130,6 +130,35 @@ export function readTermsUpdateHint(): {
   return null;
 }
 
+const TYPED_EMAIL_KEY = "mealbot_typed_email";
+
+/** The address typed into the landing page's sign-in dialog, on its way to the
+ *  app's reset dialog (/app?forgot=1). This tab only, and never in the URL,
+ *  where it would end up in the server log. */
+export function keepTypedEmail(email: string): void {
+  try {
+    window.sessionStorage.setItem(TYPED_EMAIL_KEY, email.trim());
+  } catch {
+    // Storage can be blocked: they type it once more.
+  }
+}
+
+export function readTypedEmail(): string {
+  try {
+    return window.sessionStorage.getItem(TYPED_EMAIL_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function dropTypedEmail(): void {
+  try {
+    window.sessionStorage.removeItem(TYPED_EMAIL_KEY);
+  } catch {
+    // Nothing was kept either.
+  }
+}
+
 /** Drop every hint (logout / account switch). Iterates SESSION_HINT_KEYS so a
  *  key added to the writer above can't be forgotten here. */
 export function clearSessionHints(): void {

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { captureAttribution, __resetAttributionForTests } from '../utils/attribution';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthBar } from './AuthBar';
@@ -476,6 +476,16 @@ describe('AuthBar', () => {
     unmount();
     render(<AuthBar />, { wrapper: createWrapper() });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('takes along the address typed on the landing page, once', async () => {
+    window.sessionStorage.setItem('mealbot_typed_email', 'eva@example.com');
+    window.history.replaceState(null, '', '/app?forgot=1');
+    render(<AuthBar />, { wrapper: createWrapper() });
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('textbox')).toHaveValue('eva@example.com');
+    expect(window.sessionStorage.getItem('mealbot_typed_email')).toBeNull();
     window.history.replaceState(null, '', '/');
   });
 
