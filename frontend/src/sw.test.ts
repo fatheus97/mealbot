@@ -8,20 +8,24 @@ import { resolve } from 'node:path';
 const source = readFileSync(resolve(process.cwd(), 'public/sw.js'), 'utf8');
 const ORIGIN = 'https://mealbot.test';
 const pathOf = (key: string | { url: string }) => new URL(typeof key === 'string' ? key : key.url, ORIGIN).pathname;
-const html = (version: string) => `<script type="module" src="/assets/app-${version}.js"></script><link href="/assets/app-${version}.css">`;
+const sum = (body: string) => `sum-of-${body}`;
+const html = (version: string) => ['src="/assets/app-VERSION.js"', 'href="/assets/app-VERSION.css"']
+  .map((named) => `<x ${named.replace('VERSION', version)} data-integrity="${sum(version)}">`).join('');
 
 interface FakeRequest { url: string; method: string; mode: string }
 
 function browser() {
   /** What the server has, by path. `signal` off fails every request, `slow`
-   *  names the start of the paths that never answer, `full` is the storage. */
+   *  names the start of the paths that never answer, `cut` a file that breaks
+   *  off halfway without an error (Safari), `full` is the storage. */
   const server = new Map<string, string>();
-  const net = { signal: true, slow: null as string | null, full: false };
+  const net = { signal: true, slow: null as string | null, cut: null as string | null, full: false };
   const kept = new Map<string, Response>();
-  const fetch = vi.fn(async (key: string | FakeRequest) => {
+  const fetch = vi.fn(async (key: string | FakeRequest, { integrity }: { integrity?: string } = {}) => {
     if (net.slow !== null && pathOf(key).startsWith(net.slow)) return new Promise<Response>(() => {});
     if (!net.signal) throw new TypeError('Failed to fetch');
-    const body = server.get(pathOf(key));
+    const body = pathOf(key) === net.cut ? 'hal' : server.get(pathOf(key));
+    if (integrity !== undefined && integrity !== sum(body ?? 'gone')) throw new TypeError('Failed integrity check');
     const response = new Response(body ?? 'gone', { status: body === undefined ? 404 : 200, headers: { 'Content-Security-Policy': "default-src 'self'" } });
     // As a browser: a response knows its address, and so does a copy of it.
     const url = new URL(typeof key === 'string' ? key : key.url, ORIGIN).href;
@@ -32,13 +36,10 @@ function browser() {
     });
   });
   const cache = {
-    addAll: async (paths: string[]) => {
+    put: async (key: string, response: Response) => {
       if (net.full) throw new DOMException('full', 'QuotaExceededError');
-      const got = await Promise.all(paths.map((path) => fetch(path)));
-      if (got.some((r) => !r.ok)) throw new TypeError('Request failed');
-      paths.forEach((path, i) => kept.set(path, got[i]));
+      kept.set(pathOf(key), response);
     },
-    put: async (key: string | FakeRequest, response: Response) => { kept.set(pathOf(key), response); },
     keys: async () => [...kept.keys()].map((path) => ({ url: ORIGIN + path })),
     delete: async (key: string) => kept.delete(pathOf(key)),
   };
@@ -117,13 +118,25 @@ describe('the worker that opens the app without a signal', () => {
     expect(kept?.headers.get('Content-Security-Policy')).toBe("default-src 'self'");
   });
 
-  it('keeps the old version whole when a file of the new one cannot be had', async () => {
-    b.deploy('two', { missing: true });
+  it.each([
+    ['cannot be had', true, null],
+    ['breaks off halfway', false, '/assets/app-two.js'],
+  ])('keeps the old version whole when a file of the new one %s', async (_what, missing, cut) => {
+    b.deploy('two', { missing });
+    b.net.cut = cut;
     // Not the new page either: it would open without that file.
     expect(await b.ask('/app')?.text).toBe(html('one'));
     b.net.signal = false;
     expect(await b.ask('/app')?.text).toBe(html('one'));
     expect(await b.ask('/assets/app-one.css', { mode: 'no-cors' })?.text).toBe('one');
+  });
+
+  it('opens the kept app while the server is down behind its proxy', async () => {
+    b.fetch.mockResolvedValueOnce(new Response('Bad Gateway', { status: 502 }));
+    expect(await b.ask('/app')?.text).toBe(html('one'));
+    const fresh = browser();
+    fresh.fetch.mockResolvedValueOnce(new Response('Bad Gateway', { status: 502 }));
+    expect(await fresh.ask('/app')?.text).toBe('Bad Gateway');
   });
 
   it.each([
@@ -142,16 +155,16 @@ describe('the worker that opens the app without a signal', () => {
     b.deploy('two');
     b.net.full = true;
     expect(await b.ask('/app')?.text).toBe(html('two'));
+    b.net.signal = false;
+    expect(await b.ask('/app')?.text).toBe(html('one'));
   });
 
-  it('keeps a file the page does not name once it was asked for', async () => {
-    b.deploy('one');
+  it('gets a file the page does not name from the server, and does not keep it', async () => {
     b.fetch.mockResolvedValueOnce(new Response('font'));
     const font = b.ask('/assets/archivo.woff2', { mode: 'cors' });
     expect(await font?.text).toBe('font');
     await font?.done();
-    b.net.signal = false;
-    expect(await b.ask('/assets/archivo.woff2', { mode: 'cors' })?.text).toBe('font');
+    expect(b.kept.has('/assets/archivo.woff2')).toBe(false);
   });
 
   it.each([

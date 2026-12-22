@@ -1,9 +1,11 @@
 // Opens the app without a signal: keeps the last version of its page and files
 // on the device. Only /app, and never the API, so nothing personal is in here.
 //
-// Two rules keep it from ever showing a broken app:
+// Three rules keep it from ever showing a broken app:
 // - while the server answers in time, the page comes from the server;
-// - a page is kept only once every file it names is, so the two always match.
+// - a page is kept only once every file it names is, so the two always match;
+// - a file is kept only when it is whole. A kept one is used until the next
+//   version, and Safari takes a download that broke off for a finished one.
 //
 // To switch it off for everybody, replace this file's contents with the two
 // lines below. Do not delete it: a browser that gets no file keeps the old one.
@@ -18,23 +20,41 @@ const PAGE = "/app";
 const SLOW_MS = 4000;
 
 const inCache = (key) => caches.match(key, { cacheName: CACHE, ignoreVary: true }).catch(() => undefined);
-const filesOf = (html) => [...new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(([, path]) => path))];
+/** The files a page names, each with its checksum (vite.config.ts writes them). */
+const filesOf = (html) => [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)" data-integrity="([^"]+)"/g)].map(([, path, integrity]) => ({ path, integrity }));
 
+/** Fails for anything but the file the page means, an error page included. */
+async function whole({ path, integrity }) {
+  const response = await fetch(path, { integrity });
+  const file = response.clone();
+  await response.arrayBuffer(); // to its end: only then is the checksum known
+  return [path, file];
+}
+
+/** Fails when the server is down or the new page's files do not arrive. A
+ *  device with no room for them is no failure: the page works, and what is kept
+ *  stays as it was. */
 async function keepPage(response) {
+  if (response.status >= 500) throw new Error(`${PAGE}: ${response.status}`);
   if (!response.ok || response.redirected) return;
   const html = await response.text();
   const files = filesOf(html);
   const before = await (await inCache(PAGE))?.text();
   if (files.length === 0 || html === before) return;
-  const cache = await caches.open(CACHE);
-  await cache.addAll(files); // all of them, or none and the old page stays
-  // A new response: the one from the server carries the address it was asked
-  // under, and that can be a link with a password reset token in it.
-  await cache.put(PAGE, new Response(html, { headers: response.headers }));
-  // The last version's files stay for a page of it that is open or opening.
-  const wanted = [PAGE, ...files, ...filesOf(before ?? "")];
-  for (const { url } of await cache.keys()) {
-    if (!wanted.includes(new URL(url).pathname)) await cache.delete(url);
+  const got = await Promise.all(files.map(whole));
+  try {
+    const cache = await caches.open(CACHE);
+    await Promise.all(got.map(([path, file]) => cache.put(path, file)));
+    // A new response: the one from the server carries the address it was asked
+    // under, and that can be a link with a password reset token in it.
+    await cache.put(PAGE, new Response(html, { headers: response.headers }));
+    // The last version's files stay for a page of it that is open or opening.
+    const wanted = [PAGE, ...[...files, ...filesOf(before ?? "")].map(({ path }) => path)];
+    for (const { url } of await cache.keys()) {
+      if (!wanted.includes(new URL(url).pathname)) await cache.delete(url);
+    }
+  } catch {
+    // No room.
   }
 }
 
@@ -45,22 +65,7 @@ async function page(fresh, ready) {
   const kept = await inCache(PAGE);
   if (!kept) return fresh;
   const slow = new Promise((resolve) => setTimeout(resolve, SLOW_MS, kept));
-  // TypeError: no answer. Anything else is the storage, full for one: then the
-  // server's page, or this device would stay on the old one for good.
-  return Promise.race([ready, slow]).catch((error) => (error instanceof TypeError ? kept : fresh));
-}
-
-// A file's name changes with its contents, so a kept one is never out of date.
-// This also keeps what the page does not name itself, such as the fonts.
-async function file(event) {
-  const kept = await inCache(event.request);
-  if (kept) return kept;
-  const response = await fetch(event.request);
-  if (response.ok) {
-    const copy = response.clone();
-    event.waitUntil(caches.open(CACHE).then((cache) => cache.put(event.request, copy)).catch(() => undefined));
-  }
-  return response;
+  return Promise.race([ready, slow]).catch(() => kept);
 }
 
 // The visit that installs this did not pass through it, so it asks for the page
@@ -89,6 +94,7 @@ self.addEventListener("fetch", (event) => {
     event.waitUntil(ready.catch(() => undefined));
     event.respondWith(page(fresh, ready));
   } else if (pathname.startsWith("/assets/")) {
-    event.respondWith(file(event));
+    // A file's name changes with its contents, so a kept one is never out of date.
+    event.respondWith(inCache(request).then((kept) => kept ?? fetch(request)));
   }
 });
