@@ -92,7 +92,7 @@ try {
 
   at("the confirmation link works");
   await page.goto(`${base}/app${inBackend(MINT_LINK).split("\n").pop()}`);
-  await see("E-mail potvrzen");
+  await see("E-mail je potvrzený");
 
   at("without a subscription the trial is offered, with no error behind it");
   await button("Nové").click();

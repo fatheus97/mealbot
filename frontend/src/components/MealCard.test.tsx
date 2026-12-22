@@ -305,7 +305,7 @@ describe("MealCard — leftovers", () => {
     leftover_of: { day_index: 0, meal_index: 0 },
   };
 
-  const SOURCE_LABEL = "Sun Jul 19 · Hot dinner — Chicken curry";
+  const SOURCE_LABEL = "Sun Jul 19 · Hot dinner: Chicken curry";
 
   it("shows the provenance badge with the full label on desktop", () => {
     renderCard({ meal: LEFTOVER, leftoverSource: SOURCE_LABEL, isMobile: false });
@@ -348,7 +348,7 @@ describe("MealCard — leftovers", () => {
     // An empty "Ingredients:" list would read as a bug — a leftover has none
     // of its own, they were bought with the source.
     expect(screen.queryByText("Ingredients:")).not.toBeInTheDocument();
-    expect(screen.getByText(/nothing extra to buy/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing extra to buy/)).toBeInTheDocument();
   });
 
   it("hides Lock — the server locks link groups atomically", () => {
@@ -400,7 +400,7 @@ describe("MealCard — leftovers", () => {
       // one was missed.
       renderCard({
         meal: LEFTOVER_MEAL,
-        leftoverSource: "Sun Jul 19 · Hot dinner — Chicken curry",
+        leftoverSource: "Sun Jul 19 · Hot dinner: Chicken curry",
         isConfirmed: true,
         entry: ENTRY,
       });
@@ -412,7 +412,7 @@ describe("MealCard — leftovers", () => {
     it("does not fire onFavoriteToggle when the leftover's heart is clicked", async () => {
       const { props } = renderCard({
         meal: LEFTOVER_MEAL,
-        leftoverSource: "Sun Jul 19 · Hot dinner — Chicken curry",
+        leftoverSource: "Sun Jul 19 · Hot dinner: Chicken curry",
         isConfirmed: true,
         entry: ENTRY,
       });

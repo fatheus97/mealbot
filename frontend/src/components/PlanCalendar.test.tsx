@@ -154,6 +154,7 @@ const IGNORED_FIXTURE_KEYS = [
   "meal.leftovers",
   "meal.leftoversShort",
   "meal.leftoversFromTitle",
+  "calendar.leftoverFromName",
 ] as const;
 
 /** The text colour of each meal state's chip against every ground it can sit

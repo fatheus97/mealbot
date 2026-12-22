@@ -159,7 +159,7 @@ describe("VerifyEmailHandler", () => {
 
     renderWithProviders(<VerifyEmailHandler />);
     await waitFor(() =>
-      expect(screen.getByText(/already used — your email is confirmed/i)).toBeInTheDocument(),
+      expect(screen.getByText(/already used. your email is confirmed/i)).toBeInTheDocument(),
     );
   });
 
@@ -264,7 +264,7 @@ describe("VerifyEmailHandler in Czech", () => {
 
     renderWithProviders(<VerifyEmailHandler />);
     const toast = await screen.findByRole("status");
-    expect(toast).toHaveTextContent("E-mail potvrzen");
+    expect(toast).toHaveTextContent("E-mail je potvrzený");
     expect(untranslatedEnglishIn(toast)).toEqual([]);
   });
 

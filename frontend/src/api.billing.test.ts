@@ -67,7 +67,7 @@ describe("generateRecipe error surfacing", () => {
       json: () => Promise.resolve({
         detail:
           "We couldn't generate a meal that avoids Milk (incl. lactose). Very " +
-          "restrictive combinations can be hard to satisfy — try removing an " +
+          "restrictive combinations can be hard to satisfy. Try removing an " +
           "allergen or diet and generating again.",
       }),
     });
@@ -161,7 +161,7 @@ describe("createPortalSession", () => {
   });
 
   it("surfaces the backend detail on 400 (no customer yet)", async () => {
-    mockFetch({ ok: false, status: 400, json: () => Promise.resolve({ detail: "No billing account yet — subscribe first." }) });
+    mockFetch({ ok: false, status: 400, json: () => Promise.resolve({ detail: "No billing account yet. Subscribe first." }) });
     await expect(createPortalSession()).rejects.toThrow(/No billing account yet/);
   });
 });

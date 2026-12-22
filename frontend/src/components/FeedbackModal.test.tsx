@@ -90,12 +90,12 @@ describe("FeedbackModal", () => {
         screenshot_content_type: null,
       }),
     );
-    expect(await screen.findByText(/thanks — we got it/i)).toBeInTheDocument();
+    expect(await screen.findByText(/thanks, we got it/i)).toBeInTheDocument();
   });
 
   it("surfaces a server error and stays on the form", async () => {
     vi.mocked(api.submitFeedback).mockRejectedValue(
-      new Error("You've already sent this — thanks, we have it."),
+      new Error("You've already sent this. Thanks, we have it."),
     );
     const user = userEvent.setup();
     renderWithProviders(<FeedbackModal onClose={() => {}} />);
