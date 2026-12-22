@@ -230,14 +230,14 @@ _EN: Final[dict[str, str]] = {
         "Demo accounts cannot change their email address."
     ),
     "auth_demo_cannot_delete_account": (
-        "Demo accounts delete themselves automatically — there is nothing to do."
+        "Demo accounts delete themselves automatically. There is nothing to do."
     ),
     "auth_admin_cannot_self_delete": (
         "Admin accounts cannot be deleted from Settings. Remove the admin flag first."
     ),
     "auth_delete_billing_unavailable": (
         "We could not cancel your subscription with our payment provider, so we "
-        "stopped before deleting anything — otherwise you would keep being "
+        "stopped before deleting anything. Otherwise you would keep being "
         "charged for an account that no longer exists. Please try again shortly."
     ),
     "auth_reset_link_invalid": (
@@ -267,7 +267,7 @@ _EN: Final[dict[str, str]] = {
     # liability rule forbids (docs/dietary-reference.md Part 4).
     "screen_allergen_found": (
         "We couldn't generate a meal that avoids $allergens. Very restrictive "
-        "combinations can be hard to satisfy — try removing an allergen or "
+        "combinations can be hard to satisfy. Try removing an allergen or "
         "diet and generating again."
     ),
     "screen_allergen_unchecked": (
@@ -390,11 +390,11 @@ _EN: Final[dict[str, str]] = {
     "plan_meal_not_found": "Meal entry not found",
     "plan_meal_not_found_confirmed": "Meal entry not found for confirmed plan.",
     "plan_leftovers_not_cookbookable": (
-        "Leftovers can't be saved to the cookbook — save the original meal instead."
+        "Leftovers can't be saved to the cookbook. Save the original meal instead."
     ),
     "plan_leftovers_no_ingredients": (
         "This meal is leftovers from an earlier meal and carries no ingredients "
-        "of its own — edit the source meal instead."
+        "of its own. Edit the source meal instead."
     ),
     "plan_reopen_shortage": (
         "Not enough $ingredient in fridge to reopen this plan: need ${needed}g, "
@@ -408,7 +408,7 @@ _EN: Final[dict[str, str]] = {
         "Only food with a best-before date can be kept for another week."
     ),
     "recipe_generation_failed": "Recipe generation failed. Please try again.",
-    "recipe_no_meals": "LLM returned no meals — try again.",
+    "recipe_no_meals": "The AI returned no meals. Please try again.",
     # English needs only one/other; Czech's third form is what these exist for.
     "plan_favorites_block_delete_one": (
         "This plan contains $count cookbook recipe. Un-favorite it before "
@@ -427,7 +427,7 @@ _EN: Final[dict[str, str]] = {
         "un-confirming the plan."
     ),
     "user_registration_closed": (
-        "Registration is closed. This is a private alpha — contact the admin "
+        "Registration is closed. This is a private alpha. Contact the admin "
         "for access."
     ),
     "user_registration_daily_limit": (
@@ -452,7 +452,7 @@ _EN: Final[dict[str, str]] = {
     "billing_already_subscribed": (
         "You already have a subscription, so we did not start another one."
     ),
-    "billing_no_account": "No billing account yet — subscribe first.",
+    "billing_no_account": "No billing account yet. Subscribe first.",
     "billing_portal_failed": "Could not open the billing portal.",
     "billing_apple_subscribed": (
         "You already have a subscription through the App Store, so we did not "
@@ -476,7 +476,7 @@ _EN: Final[dict[str, str]] = {
         "Demo accounts can't submit feedback. Please create an account."
     ),
     "feedback_paying_only": "Right now only subscribers can send feedback.",
-    "feedback_duplicate": "You've already sent this — thanks, we have it.",
+    "feedback_duplicate": "You've already sent this. Thanks, we have it.",
     "feedback_too_many_open": (
         "You have several open reports already. Please wait for those to be "
         "reviewed before sending more."
@@ -486,7 +486,7 @@ _EN: Final[dict[str, str]] = {
     ),
     "feedback_no_letters": "Please describe the issue in words.",
     "feedback_low_variety": (
-        "That doesn't look like a real report — please describe the issue."
+        "That doesn't look like a real report. Please describe the issue."
     ),
     "cookbook_recipe_not_found": "Recipe not found in cookbook",
     "fridge_too_many_items": "Too many items ($count_given); maximum is $maximum.",
@@ -529,9 +529,9 @@ _EN: Final[dict[str, str]] = {
     "llm_scan_unavailable": (
         "Scanning is temporarily unavailable. Please try again in a few minutes."
     ),
-    "receipt_pdf_too_many_pages_one": "PDF has $count page — maximum is $maximum.",
+    "receipt_pdf_too_many_pages_one": "The PDF has $count page, the maximum is $maximum.",
     "receipt_pdf_too_many_pages_other": (
-        "PDF has $count pages — maximum is $maximum."
+        "The PDF has $count pages, the maximum is $maximum."
     ),
 }
 
@@ -555,14 +555,14 @@ _CS: Final[dict[str, str]] = {
     "auth_email_taken": "E-mail je už zaregistrovaný",
     "auth_demo_cannot_change_email": "U demo účtů nelze změnit e-mailovou adresu.",
     "auth_demo_cannot_delete_account": (
-        "Demo účty se smažou samy — není co dělat."
+        "Demo účty se smažou samy, nemusíte nic dělat."
     ),
     "auth_admin_cannot_self_delete": (
         "Účty správců nelze smazat z Nastavení. Nejdřív odeberte příznak správce."
     ),
     "auth_delete_billing_unavailable": (
         "Nepodařilo se nám u platební brány zrušit vaše předplatné, takže jsme "
-        "nic nesmazali — jinak by vám dál účtovala platby za účet, který už "
+        "nic nesmazali. Jinak by vám dál účtovala platby za účet, který už "
         "neexistuje. Zkuste to prosím za chvíli znovu."
     ),
     "auth_reset_link_invalid": (
@@ -730,11 +730,11 @@ _CS: Final[dict[str, str]] = {
     "plan_meal_not_found": "Jídlo nenalezeno",
     "plan_meal_not_found_confirmed": "Jídlo v potvrzeném jídelníčku nenalezeno.",
     "plan_leftovers_not_cookbookable": (
-        "Zbytky nelze uložit do kuchařky — uložte místo nich původní jídlo."
+        "Zbytky nelze uložit do kuchařky. Uložte místo nich původní jídlo."
     ),
     "plan_leftovers_no_ingredients": (
-        "Toto jídlo jsou zbytky z dřívějšího jídla a nemá vlastní suroviny — "
-        "upravte původní jídlo."
+        "Toto jídlo jsou zbytky z dřívějšího jídla a nemá vlastní suroviny. "
+        "Upravte původní jídlo."
     ),
     # "$ingredient" arrives from the LLM in the plan's language, so it is left
     # in the nominative and the sentence is built around it rather than
@@ -751,7 +751,7 @@ _CS: Final[dict[str, str]] = {
         "O týden prodloužit jde jen potravina s datem minimální trvanlivosti."
     ),
     "recipe_generation_failed": "Vytvoření receptu se nezdařilo. Zkuste to prosím znovu.",
-    "recipe_no_meals": "Model nevrátil žádná jídla — zkuste to prosím znovu.",
+    "recipe_no_meals": "Umělá inteligence nevrátila žádná jídla. Zkuste to prosím znovu.",
     # The count governs the case of "recept" AND of the pronoun after it, so
     # these are three whole sentences, not one sentence with a swapped ending:
     #   1  → recept   / ho odeberte
@@ -782,7 +782,7 @@ _CS: Final[dict[str, str]] = {
         "potvrzení je odeberte z oblíbených."
     ),
     "user_registration_closed": (
-        "Registrace je uzavřená. Jde o soukromou alfa verzi — o přístup si "
+        "Registrace je uzavřená. Jde o soukromou alfa verzi. O přístup si "
         "napište správci."
     ),
     "user_registration_daily_limit": (
@@ -806,7 +806,7 @@ _CS: Final[dict[str, str]] = {
     "billing_checkout_failed": "Platbu se nepodařilo zahájit.",
     "billing_already_subscribed": "Předplatné už máte, proto jsme další nezačali.",
     "billing_no_account": (
-        "Zatím nemáte platební účet — nejprve si zřiďte předplatné."
+        "Zatím nemáte platební účet. Nejprve si zřiďte předplatné."
     ),
     "billing_portal_failed": "Správu plateb se nepodařilo otevřít.",
     "billing_apple_subscribed": (
@@ -830,7 +830,7 @@ _CS: Final[dict[str, str]] = {
         "Z demo účtu nelze posílat zpětnou vazbu. Založte si prosím účet."
     ),
     "feedback_paying_only": "Zpětnou vazbu teď mohou posílat jen předplatitelé.",
-    "feedback_duplicate": "Tohle už jste nám poslali — díky, máme to.",
+    "feedback_duplicate": "Tohle už jste nám poslali. Díky, máme to.",
     "feedback_too_many_open": (
         "Máte už několik otevřených hlášení. Počkejte prosím, než je "
         "zpracujeme, a teprve pak posílejte další."
@@ -840,7 +840,7 @@ _CS: Final[dict[str, str]] = {
     ),
     "feedback_no_letters": "Popište prosím problém slovy.",
     "feedback_low_variety": (
-        "Tohle nevypadá jako skutečné hlášení — popište prosím problém."
+        "Tohle nevypadá jako skutečné hlášení. Popište prosím problém."
     ),
     "cookbook_recipe_not_found": "Recept v kuchařce nenalezen",
     # "položek" / "surovin" / "bajtů" are genitive plurals governed by "mnoho"
@@ -893,9 +893,9 @@ _CS: Final[dict[str, str]] = {
         "Skenování je dočasně nedostupné. Zkuste to prosím za pár minut znovu."
     ),
     # Here the count DOES govern the noun: 1 strana / 2-4 strany / 5+ stran.
-    "receipt_pdf_too_many_pages_one": "PDF má $count stranu — maximum je $maximum.",
-    "receipt_pdf_too_many_pages_few": "PDF má $count strany — maximum je $maximum.",
-    "receipt_pdf_too_many_pages_other": "PDF má $count stran — maximum je $maximum.",
+    "receipt_pdf_too_many_pages_one": "PDF má $count stranu, maximum je $maximum.",
+    "receipt_pdf_too_many_pages_few": "PDF má $count strany, maximum je $maximum.",
+    "receipt_pdf_too_many_pages_other": "PDF má $count stran, maximum je $maximum.",
 }
 
 ERROR_COPY: Final[dict[Locale, dict[str, str]]] = {"en": _EN, "cs": _CS}

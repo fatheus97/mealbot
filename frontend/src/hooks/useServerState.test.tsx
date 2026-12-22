@@ -219,7 +219,7 @@ describe('useGeneratePlan', () => {
       json: () => Promise.resolve({
         detail:
           "We couldn't generate a meal that avoids Milk (incl. lactose). Very " +
-          "restrictive combinations can be hard to satisfy — try removing an " +
+          "restrictive combinations can be hard to satisfy. Try removing an " +
           "allergen or diet and generating again.",
       }),
     });
@@ -650,7 +650,7 @@ describe('useRegeneratePlan', () => {
       json: () => Promise.resolve({
         detail:
           "We couldn't generate a meal that avoids Fish. Very restrictive " +
-          "combinations can be hard to satisfy — try removing an allergen or " +
+          "combinations can be hard to satisfy. Try removing an allergen or " +
           "diet and generating again.",
       }),
     });

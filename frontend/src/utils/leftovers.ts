@@ -52,7 +52,7 @@ export function leftoverSourceLabel(
     dayDateLabel(startISO, ref.day_index, locale) ??
     t("planner.day", { n: ref.day_index + 1 });
   const slot = mealTypeLabel(source.meal_type, source.meal_type_label);
-  return `${day} · ${slot} — ${source.name}`;
+  return `${day} · ${slot}: ${source.name}`;
 }
 
 /** The keep-and-reheat line for each place leftovers wait. Sources and
