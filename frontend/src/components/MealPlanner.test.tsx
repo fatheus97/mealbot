@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MealPlanner } from './MealPlanner';
+import { TodayEmpty } from './TodayEmpty';
 import { useDeletePlan, useFinishPlan, useReschedulePlan } from '../hooks/useServerState';
 import { AuthProvider } from '../contexts/AuthContext';
 import { CookTimerProvider, useOptionalCookTimerActions } from '../contexts/CookTimerContext';
@@ -3004,6 +3005,29 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     expect(screen.queryByText('NO_PLAN')).not.toBeInTheDocument();
     expect(await screen.findByText('Stew')).toBeVisible();
     expect(screen.getByRole('button', { name: /finish plan/i })).toBeInTheDocument();
+  });
+
+  it.each(['/plan', '/plan/900'])('says when %s cannot be read, asks once, and again only on a tap', async (path) => {
+    serve([plan()]);
+    const answered = mockedAuthFetch.getMockImplementation() as typeof authFetch;
+    let down = true;
+    const asked = vi.fn();
+    mockedAuthFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === path) asked();
+      if (url === path && down) throw new TypeError('Failed to fetch');
+      return answered(url, init);
+    });
+    // The real one: it reads the list too.
+    show({ empty: <TodayEmpty onOpenPlan={() => {}} /> });
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load your plans.");
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 100)); });
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert')).toBeVisible();
+
+    down = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Stew')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('opens nothing when no plan covers today', async () => {
