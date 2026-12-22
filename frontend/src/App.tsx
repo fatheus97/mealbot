@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { CookTimerProvider } from "./contexts/CookTimerContext";
 import { FloatingTimers } from "./components/recipe/FloatingTimers";
@@ -15,7 +15,6 @@ import { Welcome } from "./components/Welcome";
 import { RestockDialog } from "./components/RestockDialog";
 import { RestockPrompt } from "./components/RestockPrompt";
 import { FeedbackWidget } from "./feedback/FeedbackWidget";
-import { AdminDashboard } from "./components/admin/AdminDashboard";
 import { SubscriptionBanner } from "./components/billing/SubscriptionBanner";
 import { inApp } from "./appstore/mealbotStore";
 import { AppStorePaywall } from "./components/billing/AppStorePaywall";
@@ -88,6 +87,10 @@ const SUB_SCREENS: View[] = ["recipe", "fridgeItem", "scan", "account"];
 /** Desktop screens without the sidebar, their own bar on top (D-Scan). */
 const FULL_SCREENS: View[] = ["scan"];
 const PLANS_VIEWS: View[] = ["plans", "calendar", "cookbook"];
+// Its own file: one person opens it, and everyone else would download it.
+const AdminDashboard = lazy(() =>
+  import("./components/admin/AdminDashboard").then((m) => ({ default: m.AdminDashboard })),
+);
 const FRIDGE_VIEWS: View[] = ["fridge", "fridgeItem", "scan"];
 
 function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
@@ -359,7 +362,9 @@ function AuthRoot() {
   return (
     <AskBeforeAi key={userId ?? "anon"}>
       {view === "admin" && isAdmin ? (
-        <AdminDashboard onExit={() => setView("main")} />
+        <Suspense fallback={null}>
+          <AdminDashboard onExit={() => setView("main")} />
+        </Suspense>
       ) : (
         <MainLayout onOpenAdmin={isAdmin ? () => setView("admin") : undefined} />
       )}
