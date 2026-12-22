@@ -23,6 +23,7 @@ import { DayLayoutEditor } from "./DayLayoutEditor";
 import { useI18n } from "../i18n";
 import { CookNowForm } from "./CookNowForm";
 import { EaterPicker } from "./EaterPicker";
+import { EndedPlanNotice } from "./EndedPlanNotice";
 import { useEaterChoice } from "../hooks/useEaterChoice";
 import type { PlanSpot, TodayAsk } from "../hooks/useOpenPlan";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
@@ -1076,6 +1077,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
               ))}
             </div>
           </div>
+          {(effectiveMode === "cook_now" || (!sentPlan && !showResult)) && <EndedPlanNotice plans={plans} />}
           {effectiveMode === "cook_now" ? <CookNowForm /> : (
             <>
               {/* Hidden, not unmounted: a failed run comes back to the form
