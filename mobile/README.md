@@ -18,7 +18,12 @@ Health? it does) and is being made ready for the App Store, step by step, as pla
   What each method has to do is in `docs/mobile-apps.md`, "The MealbotStore plugin".
 - A cooking timer rings on a locked phone as a local notification, which the site schedules
   (`frontend/src/contexts/timerNotifications.ts`). The sound is `www/timer.wav`.
-- Without a connection the app shows `www/offline.html`, which ships inside it
+- Without a connection the app opens as last loaded, with the shopping list (`frontend/public/sw.js`).
+  iOS lets a web view run that worker only on the addresses in `WKAppBoundDomains` in `Info.plist`,
+  and only with `ios.limitsNavigationsToAppBoundDomains` on. The two go together: with the list
+  alone, iOS cuts the site off from the plugins. The web view then opens no other address, so an app
+  pointed at another host (`server.url`) needs that host on the list too.
+- Before the site was ever loaded, the app shows `www/offline.html`, which ships inside it
   (`server.errorPath`).
 - Only addresses under `/app` open inside the app. Everything else, the privacy policy for
   example, opens in Safari.
