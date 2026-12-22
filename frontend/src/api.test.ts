@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { getI18n } from './i18n';
+import { ResetLinkDeadError } from './contexts/authErrors';
 import {
   authFetch,
   createInvite,
@@ -174,6 +176,26 @@ describe('authFetch', () => {
       window.removeEventListener('mealbot:logout', handler);
     }
     expect(handler).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no connection', () => Promise.reject(new TypeError('Load failed'))],
+    ['a restarting backend', () => Promise.resolve({ ok: false, status: 502, json: () => Promise.resolve({}) })],
+  ])('keeps the session when the refresh meets %s: a dropped connection, not a sign-out', async (_, refresh) => {
+    const fetchMock = globalThis.fetch as ReturnType<typeof vi.fn>;
+    fetchMock
+      .mockResolvedValueOnce({ ok: false, status: 401, json: () => Promise.resolve({}) })
+      .mockImplementationOnce(refresh);
+    const onLogout = vi.fn();
+    window.addEventListener('mealbot:logout', onLogout);
+    try {
+      const failed = await authFetch('/fridge').catch((e: unknown) => e);
+      expect(failed).toBeInstanceOf(TypeError);
+      expect((failed as Error).message).toBe(getI18n().t('error.connection'));
+    } finally {
+      window.removeEventListener('mealbot:logout', onLogout);
+    }
+    expect(onLogout).not.toHaveBeenCalled();
   });
 
   it('single-flight refresh: concurrent 401s share one /auth/refresh call', async () => {
@@ -771,6 +793,11 @@ describe('the sentences this module words itself follow the app language', () =>
     mockFetch(422, { detail: [{ msg: 'Value error, English' }] });
     await expect(resetPassword('t', 'x')).rejects.toThrow('Heslo se nepodařilo změnit. (422)');
     mockFetch(400, { detail: 'Odkaz vypršel.' });
-    await expect(resetPassword('t', 'x')).rejects.toThrow('Odkaz vypršel.');
+    // Its own class: the dialog offers a new link for this one only.
+    const dead = await resetPassword('t', 'x').catch((e: unknown) => e);
+    expect(dead).toBeInstanceOf(ResetLinkDeadError);
+    expect((dead as Error).message).toBe('Odkaz vypršel.');
+    mockFetch(429, {});
+    await expect(resetPassword('t', 'x')).rejects.not.toBeInstanceOf(ResetLinkDeadError);
   });
 });

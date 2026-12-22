@@ -7,9 +7,13 @@ import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 
 vi.mock('../api', () => ({
   resetPassword: vi.fn(),
+  requestPasswordReset: vi.fn(),
 }));
+const login = vi.fn();
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ login }) }));
 
 import { resetPassword } from '../api';
+import { LoginFailedError, ResetLinkDeadError } from '../contexts/authErrors';
 const mockedReset = resetPassword as ReturnType<typeof vi.fn>;
 
 function setUrl(search: string) {
@@ -18,6 +22,7 @@ function setUrl(search: string) {
 
 beforeEach(() => {
   mockedReset.mockReset();
+  login.mockReset();
   setUrl('');
 });
 
@@ -110,19 +115,54 @@ describe('ResetPasswordModal', () => {
 
     expect(mockedReset).toHaveBeenCalledWith('tok-xyz', 'ValidPass123');
     expect(await screen.findByText(/your password has been updated/i)).toBeInTheDocument();
-    // Does NOT auto-login — offers a sign-in action instead.
-    expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
+    // The link alone signs nobody in: it never says whose account it was.
+    expect(login).not.toHaveBeenCalled();
     // The reset revoked every session server-side, so stale UI must be cleared.
     expect(onLogout).toHaveBeenCalledTimes(1);
 
     window.removeEventListener('mealbot:logout', onLogout);
   });
 
-  it('surfaces a friendly error for an invalid/expired link and stays on the form', async () => {
+  it('signs in with the address and the password just chosen, without typing it again', async () => {
+    setUrl('?reset_token=tok');
+    mockedReset.mockResolvedValue(undefined);
+    login.mockRejectedValueOnce(new LoginFailedError(401)).mockResolvedValueOnce(undefined);
+    const user = userEvent.setup();
+    const { container } = render(<ResetPasswordModal />);
+    const [pw, confirm] = screen.getAllByPlaceholderText(/password/i);
+    await user.type(pw, 'ValidPass123');
+    await user.type(confirm, 'ValidPass123{Enter}');
+
+    const address = await screen.findByRole('textbox', { name: 'Email' });
+    expect(address).toHaveFocus();
+    // Both in one form, so a password manager saves the pair.
+    expect(address.closest('form')?.querySelector('[autocomplete="current-password"]')).toHaveValue('ValidPass123');
+
+    await user.type(address, 'other@example.com{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/the address the link was sent to/i);
+    await user.clear(address);
+    await user.type(address, 'me@example.com{Enter}');
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+    expect(login.mock.calls).toEqual([['other@example.com', 'ValidPass123'], ['me@example.com', 'ValidPass123']]);
+  });
+
+  it('offers a new link in place when this one is dead', async () => {
     setUrl('?reset_token=stale');
-    mockedReset.mockRejectedValue(
-      new Error('This reset link is invalid or has expired. Please request a new one.'),
-    );
+    mockedReset.mockRejectedValue(new ResetLinkDeadError('This reset link is invalid or has expired.'));
+    const user = userEvent.setup();
+    render(<ResetPasswordModal />);
+    const [pw, confirm] = screen.getAllByPlaceholderText(/password/i);
+    await user.type(pw, 'ValidPass123');
+    await user.type(confirm, 'ValidPass123{Enter}');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/invalid or has expired/i);
+    await user.click(screen.getByRole('button', { name: 'Send a new link' }));
+    expect(screen.getByRole('heading', { name: 'Reset your password' })).toBeInTheDocument();
+  });
+
+  it('stays on the form after any other failure', async () => {
+    setUrl('?reset_token=tok');
+    mockedReset.mockRejectedValue(new Error('Could not change your password.'));
     const user = userEvent.setup();
     render(<ResetPasswordModal />);
 
@@ -131,8 +171,8 @@ describe('ResetPasswordModal', () => {
     await user.type(confirm, 'ValidPass123');
     await user.click(screen.getByRole('button', { name: /set new password/i }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/invalid or has expired/i);
-    expect(screen.queryByText(/your password has been updated/i)).not.toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not change/i);
+    expect(screen.getByRole('button', { name: /set new password/i })).toBeEnabled();
   });
 
   describe('in Czech', () => {

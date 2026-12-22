@@ -85,8 +85,12 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "auth.reset.submit": "Nastavit heslo",
   "auth.reset.saving": "Ukládám…",
   "auth.reset.done":
-    "Heslo bylo změněno. Z bezpečnostních důvodů jsme vás odhlásili na všech " +
-    "zařízeních, přihlaste se prosím novým heslem.",
+    "Heslo bylo změněno a z bezpečnostních důvodů jsme vás odhlásili na všech " +
+    "zařízeních. Napište svůj e-mail a novým heslem vás přihlásíme.",
+  "auth.reset.wrongEmail":
+    "Přihlášení se nepovedlo. Zkontrolujte, jestli je to adresa, na kterou vám odkaz přišel.",
+  "auth.reset.close": "Zavřít",
+  "auth.reset.newLink": "Poslat nový odkaz",
   "auth.reset.signIn": "Přihlásit se",
   "auth.reset.failed": "Heslo se nepodařilo změnit.",
   "auth.reset.cancel": "Zrušit",
