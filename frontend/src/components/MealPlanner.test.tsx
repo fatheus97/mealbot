@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { onTestFinished, describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { stubLocationReload } from '../test/location';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -2158,9 +2158,9 @@ describe('MealPlanner — the finish screen', () => {
   const json = (body: unknown) =>
     Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
 
-  function routeFetch() {
+  function routeFetch(list: () => object[] = () => [summary]) {
     mockedAuthFetch.mockImplementation((url: string) => {
-      if (url === '/plan') return json([summary]);
+      if (url === '/plan') return json(list());
       if (url.startsWith(`/plan/${PLAN_ID}/finish/preview`)) return json({ returned_meals: 1, past_date: [EXPIRED], fridge_version: '1:5' });
       if (url === `/plan/${PLAN_ID}/finish`) {
         return json({ status: 'finished', finished_at: new Date().toISOString(), returned_meals: 1 });
@@ -2182,6 +2182,30 @@ describe('MealPlanner — the finish screen', () => {
 
   const finishCalls = () =>
     mockedAuthFetch.mock.calls.filter((args) => args[0] === `/plan/${PLAN_ID}/finish`);
+
+  it('offers on New, in both modes, to finish a plan that is over and still holds food', async () => {
+    loginUser();
+    setProfile(false);
+    onTestFinished(() => void usePreferencesStore.setState({ mode: 'plan_ahead' })); // remembered across tests
+    const over = { ...summary, start_date: addDaysISO(todayISO(), -3), total_meals: 2, cooked_meals: 1 };
+    let list: object[] = [over, { ...over, id: 901, start_date: addDaysISO(todayISO(), -9), cooked_meals: 2 }];
+    routeFetch(() => list);
+    const user = userEvent.setup();
+    render(<MealPlanner />, { wrapper: createWrapper() });
+
+    expect(await screen.findByText(/has ended\. 1 of 2 cooked/)).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Cook Now' }));
+    expect(screen.getByText(/goes back when you finish it/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Finish' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Finish Plan' });
+    list = [{ ...over, status: 'finished', finished_at: new Date().toISOString() }, list[1]];
+    await user.click(within(dialog).getByRole('button', { name: 'Finish Plan' }));
+    // The older one was cooked whole: it holds nothing, so nothing is said.
+    await waitFor(() => expect(screen.queryByText(/has ended/)).not.toBeInTheDocument());
+    expect(finishCalls()).toHaveLength(1);
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Cook Now' })).toHaveFocus());
+  });
 
   it("Today's Finish opens the screen, and only the screen finishes", async () => {
     loginUser();

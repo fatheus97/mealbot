@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
+import { useFocusAfterFinish } from "../hooks/useFocusAfterFinish";
 import { useOpenPlan, type OnOpenPlan } from "../hooks/useOpenPlan";
 import { usePlanNames } from "../hooks/usePlanNames";
 import { usePlanList } from "../hooks/useServerState";
 import { useTodayISO } from "../hooks/useTodayISO";
-import { focusIfLost } from "../hooks/useWait";
 import { useI18n } from "../i18n";
 import { navigate } from "../navigation/view";
 import { T } from "../theme/tokens";
 import ui from "../theme/ui.module.css";
 import type { MealPlanSummary } from "../types";
-import { isPast, isUpcoming } from "../utils/planDates";
+import { isUpcoming, lastEnded } from "../utils/planDates";
 import { FinishPlan } from "./FinishPlan";
 
 const byStart = (a: MealPlanSummary, b: MealPlanSummary) => (a.start_date ?? "").localeCompare(b.start_date ?? "");
@@ -33,18 +33,11 @@ export function TodayEmpty({ onOpenPlan }: { onOpenPlan: OnOpenPlan }) {
   // Nobody can open "one of your plans" before the first one is made.
   const noPlans = plans?.length === 0;
   const next = plans?.filter((p) => isUpcoming(p, today)).sort(byStart)[0];
-  const ended = next ? undefined : plans?.filter((p) => isPast(p, today)).sort(byStart).at(-1);
+  const ended = next ? undefined : lastEnded(plans, today);
   const plan = next ?? ended;
 
-  // Finishing takes the Finish button away, and the focus with it: it goes to
-  // the first button once the finish screen and the plan are gone.
   const firstButton = useRef<HTMLButtonElement>(null);
-  const finishedId = useRef<number | null>(null);
-  useEffect(() => {
-    if (finishedId.current === null || finishingId !== null || ended?.id === finishedId.current) return;
-    finishedId.current = null;
-    focusIfLost(firstButton.current);
-  }, [ended?.id, finishingId]);
+  const focusAfterFinish = useFocusAfterFinish(ended?.id, finishingId);
 
   const range = (plan && names.range(plan)) ?? "";
   const lines = next
@@ -92,9 +85,7 @@ export function TodayEmpty({ onOpenPlan }: { onOpenPlan: OnOpenPlan }) {
         <FinishPlan
           planId={finishingId}
           onClose={() => setFinishingId(null)}
-          onFinished={() => {
-            finishedId.current = finishingId;
-          }}
+          onFinished={() => focusAfterFinish(firstButton.current)}
         />
       )}
     </div>
