@@ -22,6 +22,13 @@ vi.mock("../../hooks/useBilling", () => ({
 
 vi.mock("../../contexts/AuthContext", () => ({ useAuth: vi.fn() }));
 import { useAuth } from "../../contexts/AuthContext";
+
+// Back from Stripe by default: then every state shows its sentence.
+let returned = true;
+vi.mock("./subscriptionView", async (original) => ({
+  ...(await original<typeof import("./subscriptionView")>()),
+  backFromStripe: () => returned,
+}));
 const mockedUseAuth = useAuth as unknown as ReturnType<typeof vi.fn>;
 
 function authState(overrides: Record<string, unknown> = {}) {
@@ -251,6 +258,55 @@ describe("SubscriptionBanner", () => {
     expect(banner).toHaveClass(ui.banner, surface);
     // The banner's own action is its last child (a trial also holds a hint button).
     expect(banner.lastElementChild).toHaveClass(button, ui.bannerAction);
+  });
+
+  describe("on an ordinary visit", () => {
+    beforeEach(() => {
+      returned = false;
+      vi.useFakeTimers({ now: new Date("2026-12-22T10:00:00Z"), toFake: ["Date"] });
+    });
+    afterEach(() => {
+      returned = true;
+      vi.useRealTimers();
+    });
+    const later = "2026-12-26T10:00:00Z", soon = "2026-12-25T10:00:00Z";
+
+    it.each([
+      ["an active subscription", { subscriptionStatus: "active", currentPeriodEnd: soon }],
+      ["a trial with four days left", { subscriptionStatus: "trialing", currentPeriodEnd: later }],
+      ["a canceled trial with four days left", { subscriptionStatus: "trialing", cancelAtPeriodEnd: true, currentPeriodEnd: later }],
+      ["a canceled subscription with four days left", { subscriptionStatus: "active", cancelAtPeriodEnd: true, currentPeriodEnd: later }],
+    ])("stays quiet about %s", (_label, overrides) => {
+      mockedUseAuth.mockReturnValue(authState({ isSubscribed: true, ...overrides }));
+      const { container } = render(<SubscriptionBanner />);
+      expect(container).toBeEmptyDOMElement();
+    });
+
+    it.each([
+      ["the first charge in three days", { subscriptionStatus: "trialing", currentPeriodEnd: soon }, /free trial, renews/i],
+      ["a trial with no known end", { subscriptionStatus: "trialing" }, /free trial/i],
+      ["access ending in three days", { subscriptionStatus: "active", cancelAtPeriodEnd: true, currentPeriodEnd: soon }, /canceled, ends/i],
+      ["a failed card", { subscriptionStatus: "past_due", currentPeriodEnd: later }, /payment failed/i],
+      ["paused access", { subscriptionStatus: "unpaid", isSubscribed: false, currentPeriodEnd: later }, /payment failed/i],
+      ["nothing bought yet", { isSubscribed: false, trialAvailable: true }, /first 10 days are free/i],
+    ])("speaks up about %s", (_label, overrides, text) => {
+      mockedUseAuth.mockReturnValue(authState({ isSubscribed: true, ...overrides }));
+      render(<SubscriptionBanner />);
+      expect(screen.getByRole("status")).toHaveTextContent(text);
+    });
+  });
+
+  it.each([
+    ["?billing=success&session_id=cs_1", true],
+    ["?billing=managed", true],
+    ["?billing=cancel", false],
+    ["", false],
+  ])("knows a visit that came back from Stripe (%s)", async (search, expected) => {
+    window.history.replaceState(null, "", `/${search}`);
+    vi.resetModules();
+    const { backFromStripe } = await vi.importActual<typeof import("./subscriptionView")>("./subscriptionView");
+    window.history.replaceState(null, "", "/");
+    expect(backFromStripe()).toBe(expected);
   });
 
   describe("in Czech", () => {
