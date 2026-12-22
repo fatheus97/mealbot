@@ -142,7 +142,7 @@ class TestDemoSession:
 
         # The recipes cook from that fridge: every ingredient is in it by name.
         names = {CS[name.lower()] for name, *_ in _FRIDGE_SEED}
-        for day in (1, 2, 3):
+        for day in range(1, 7):
             plan = LLMClient._mock_response(
                 SingleDayResponse, {"meals_per_day": 4, "day_index": day, "language": "Czech"}
             )
@@ -176,6 +176,30 @@ class TestDemoSession:
         assert "Kuřecí prsa" in str(to_buy)  # three days need more than there was
         generated = await db_session.execute(select(MachineGeneration))
         assert generated.scalars().all() == []  # not a person's plan: nothing to learn from
+
+    async def test_regenerate_in_a_czech_demo_gives_other_czech_dishes(
+        self, unauthed_client: AsyncClient
+    ) -> None:
+        # It answered in English, with the same three dishes for every day and
+        # a second breakfast where the lunch was.
+        with patch("app.core.config.settings.demo_mode", True):
+            await unauthed_client.post("/api/auth/demo", headers={"Accept-Language": "cs"})
+        unauthed_client.headers.update({
+            "X-CSRF-Token": unauthed_client.cookies["mealbot_csrf"], "Accept-Language": "cs",
+        })
+        draft = await unauthed_client.post("/api/plan", params={"days": 3}, json={"meals_per_day": 3})
+        assert draft.status_code == 200, draft.text
+        before = [m for d in draft.json()["days"] for m in d["meals"]]
+        again = await unauthed_client.post(
+            f"/api/plan/{draft.json()['plan_id']}/regenerate",
+            json={"frozen_meals": [{"day_index": 0, "meal_index": 0}]},
+        )
+        assert again.status_code == 200, again.text
+        after = [m for d in again.json()["days"] for m in d["meals"]]
+        assert after[0]["name"] == before[0]["name"]  # the locked one
+        assert [m["meal_type"] for m in after] == [m["meal_type"] for m in before]
+        assert len({m["name"] for m in [*before, *after]}) == 17  # eight new dishes
+        assert {m["name"] for m in after} <= set(CS.values())
 
     async def test_each_session_creates_distinct_user(
         self, unauthed_client: AsyncClient, db_session: AsyncSession

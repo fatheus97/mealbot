@@ -39,6 +39,18 @@ CS: Final[dict[str, str]] = {
     "Cheesy Pasta with Spinach": "Sýrové těstoviny se špenátem",
     "Lemon Chicken with Cherry Tomatoes": "Kuře na citronu s cherry rajčaty",
     "Chilled Greek Yogurt": "Vychlazený řecký jogurt",
+    "Baked Eggs with Spinach": "Zapečená vejce se špenátem",
+    "Tomato Soup with Rice": "Rajčatová polévka s rýží",
+    "Creamy Chicken Pasta with Spinach": "Krémové těstoviny s kuřetem a špenátem",
+    "Cherry Tomatoes with Cheddar": "Cherry rajčata s čedarem",
+    "Cheddar and Tomato Omelette": "Omeleta s čedarem a rajčaty",
+    "Fried Rice with Egg and Spinach": "Smažená rýže s vejcem a špenátem",
+    "Yogurt Marinated Chicken with Rice": "Kuře v jogurtové marinádě s rýží",
+    "Hard-Boiled Egg with Tomatoes": "Vejce natvrdo s rajčaty",
+    "Fried Eggs on Garlic Spinach": "Smažená vejce na česnekovém špenátu",
+    "Pasta Salad with Chicken and Tomatoes": "Těstovinový salát s kuřetem a rajčaty",
+    "Baked Rice with Tomatoes and Cheddar": "Rýže zapečená s rajčaty a čedarem",
+    "Yogurt Dip with Tomatoes": "Jogurtový dip s rajčaty",
     # Steps
     "Whisk eggs and season with salt and pepper.": "Vejce rozšlehejte, osolte a opepřete.",
     "Cook in a non-stick pan over medium heat until set.":
@@ -89,6 +101,51 @@ CS: Final[dict[str, str]] = {
     "Add halved cherry tomatoes and cook 3 more minutes.":
         "Přidejte rozpůlená rajčata a opékejte ještě 3 minuty.",
     "Serve with remaining lemon wedges.": "Podávejte se zbylým citronem.",
+    "Wilt spinach in olive oil for 2 minutes and spread it in a small baking dish.":
+        "Na olivovém oleji nechte 2 minuty zavadnout špenát a rozložte ho do malé zapékací misky.",
+    "Crack the eggs on top, sprinkle with grated cheddar and bake for 12 minutes, until the yolks are firm.":
+        "Navrch rozklepněte vejce, posypte strouhaným čedarem a pečte 12 minut, až žloutky ztuhnou.",
+    "Soften chopped onion and garlic in olive oil for 5 minutes.":
+        "Nakrájenou cibuli a česnek opékejte 5 minut na olivovém oleji, až změknou.",
+    "Add tomatoes and 600 ml of water, simmer for 15 minutes and blend.":
+        "Přidejte rajčata a 600 ml vody, 15 minut povařte a rozmixujte.",
+    "Stir in the rice and season with salt and pepper.": "Vmíchejte rýži, osolte a opepřete.",
+    "Dice the chicken and fry it in olive oil for 8 minutes, until cooked through.":
+        "Kuře nakrájejte na kostky a 8 minut opékejte na olivovém oleji, až je propečené.",
+    "Add garlic and spinach and cook for 2 more minutes.":
+        "Přidejte česnek a špenát a opékejte ještě 2 minuty.",
+    "Take the pan off the heat, stir in the yogurt and toss with the pasta.":
+        "Pánev odstavte, vmíchejte jogurt a promíchejte s těstovinami.",
+    "Halve the tomatoes and serve them with cubes of cheddar.":
+        "Rajčata rozpulte a podávejte s kostkami čedaru.",
+    "Top with halved tomatoes and grated cheddar and fold in half.":
+        "Navrch dejte rozpůlená rajčata a strouhaný čedar a omeletu přeložte napůl.",
+    "Fry chopped onion in olive oil for 3 minutes, then add spinach and let it wilt.":
+        "Nakrájenou cibuli 3 minuty opékejte na olivovém oleji, pak přidejte špenát a nechte ho zavadnout.",
+    "Pour in the beaten eggs and stir until they set.":
+        "Vlijte rozšlehaná vejce a míchejte, dokud neztuhnou.",
+    "Mix in the rice and season with salt and pepper.": "Přimíchejte rýži, osolte a opepřete.",
+    "Mix yogurt, lemon juice, crushed garlic and a pinch of salt, coat the chicken in it and leave it in the fridge for 30 minutes.":
+        "Smíchejte jogurt, citronovou šťávu, prolisovaný česnek a špetku soli, obalte v tom kuře "
+        "a dejte ho na 30 minut do lednice.",
+    "Place the chicken in an oiled baking dish and bake for 25 minutes, until cooked through.":
+        "Kuře dejte do pekáče vymazaného olejem a pečte 25 minut, až je propečené.",
+    "Boil the egg for 10 minutes, peel it and serve it with halved tomatoes.":
+        "Vejce vařte 10 minut, oloupejte a podávejte s rozpůlenými rajčaty.",
+    "Wilt spinach with garlic in olive oil for 3 minutes and move it to a plate.":
+        "Špenát s česnekem nechte 3 minuty zavadnout na olivovém oleji a přendejte ho na talíř.",
+    "Serve them on the spinach.": "Podávejte je na špenátu.",
+    "Mix the yogurt with lemon juice, salt and pepper.":
+        "Jogurt smíchejte s citronovou šťávou, solí a pepřem.",
+    "Combine the pasta, chicken and halved tomatoes with the dressing.":
+        "Těstoviny, kuře a rozpůlená rajčata promíchejte se zálivkou.",
+    "Soften chopped onion in olive oil for 5 minutes, add halved tomatoes and cook for 5 more minutes.":
+        "Nakrájenou cibuli opékejte 5 minut na olivovém oleji, přidejte rozpůlená rajčata "
+        "a duste dalších 5 minut.",
+    "Mix with the rice in a baking dish, top with grated cheddar and bake at 200°C for 15 minutes.":
+        "V zapékací míse promíchejte s rýží, posypte strouhaným čedarem a pečte 15 minut na 200 °C.",
+    "Mix the yogurt with crushed garlic, lemon juice and salt and serve it with the tomatoes.":
+        "Jogurt smíchejte s prolisovaným česnekem, citronovou šťávou a solí a podávejte s rajčaty.",
     "Serve Greek yogurt chilled as an afternoon snack.":
         "Řecký jogurt podávejte vychlazený jako odpolední svačinu.",
 }
