@@ -100,7 +100,7 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
   const from = weeks[0][0];
   const to = weeks[5][6];
 
-  const { data: calendar, isLoading } = usePlanCalendar(userId, from, to);
+  const { data: calendar, isLoading, isError, refetch } = usePlanCalendar(userId, from, to);
   // Shares the ['planList'] cache with PlanCatalog: the summary a click needs to
   // open a plan comes from here. Every calendar plan is listed too: the list
   // holds the household's confirmed plans and the drafts you hold, as this does.
@@ -365,7 +365,15 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
       <div className={styles.plans}>
         <h3 className={ui.eyebrow}>{t("calendar.scheduled")}</h3>
         {isLoading && <p className={styles.muted}>{t("calendar.loading")}</p>}
-        {!isLoading && plans.length === 0 && (
+        {isError && !calendar && (
+          <div role="alert" className={ui.alert}>
+            {t("plans.loadFailed")}{" "}
+            <button type="button" onClick={() => void refetch()} className={ui.alertButton}>
+              {t("plans.retry")}
+            </button>
+          </div>
+        )}
+        {calendar && plans.length === 0 && (
           <p className={styles.muted}>
             {/* monthLabelIN, not monthLabelOf: this one sits inside a sentence, and
                 Czech needs the locative there ("V srpnu 2026", not "V srpen

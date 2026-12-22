@@ -2075,6 +2075,8 @@ describe('the fridge in the new look', () => {
     render(<Fridge />, { wrapper: createWrapper() });
     expect(await screen.findByText('Connecting to server…')).toHaveClass(styles.muted);
     expect(screen.queryByRole('alert')).toBeNull();
+    // Not read is not empty.
+    expect(screen.queryByText('Fridge is empty.')).toBeNull();
   });
 
   it('leaves no untranslated English in Czech, packs open and menu included', async () => {

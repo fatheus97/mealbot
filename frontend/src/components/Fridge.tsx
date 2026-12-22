@@ -784,7 +784,7 @@ export function Fridge({
           )}
         </ul>
       )}
-      {fridge.length === 0 && !isLoading && <p className={styles.muted}>{t("fridge.empty")}</p>}
+      {serverFridge && fridge.length === 0 && <p className={styles.muted}>{t("fridge.empty")}</p>}
 
       <div className={styles.footer}>
         {/* Not before the list has loaded: a save would replace the whole
