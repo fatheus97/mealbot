@@ -88,15 +88,10 @@ export function Fridge({
   const nextEditId = useRef(0);
   const assignId = (): number => nextEditId.current++;
   const [fridge, setFridge] = useState<EditableStockItem[]>([]);
-  const [notice, setNotice] = useState("");
-  // A failed save's notice goes after 5 s. The cleanup drops the pending clear
-  // on unmount: a timer left behind fires into a torn-down page (in CI, after
-  // jsdom is gone, as `window is not defined` from react-dom).
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(""), 5000);
-    return () => clearTimeout(timer);
-  }, [notice]);
+  // A save that failed. The edit is still in the list on screen, and only this
+  // says that it is not stored, so it stays until it is, or until dismissed.
+  // `again` sends that list once more; null once a reload took the edit away.
+  const [failed, setFailed] = useState<{ message: string; again: (() => void) | null } | null>(null);
   // A refused save. It stays until dismissed or the next edit: the edit has just
   // vanished from the list, and this is the only thing that says why.
   const [refusal, setRefusal] = useState<{ message: string } | null>(null);
@@ -258,6 +253,7 @@ export function Fridge({
     }));
     setFridge(copy);
     refreshGroupOrder(copy, sortKey, sortDir);
+    setFailed((f) => f && { ...f, again: null });
   // dataUpdatedAt, savesPending and refusal are not read here: they are what
   // re-runs this when a reload or a hold ends. A sort change re-runs it too and
   // stops at the seededFrom check, so it cannot drop a failed edit.
@@ -287,6 +283,7 @@ export function Fridge({
   const persistFridge = (items: EditableStockItem[], onSaved?: () => void, added?: EditableStockItem) => {
     if (!userId) return;
     setRefusal(null);
+    setFailed(null);
     // Strip the client-only _editId before sending to the backend.
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const clean = ({ _editId, ...rest }: EditableStockItem): StockItem => rest;
@@ -294,7 +291,11 @@ export function Fridge({
     // mutateAsync, not mutate's callbacks: those fire only for the observer's
     // latest mutate, so an earlier queued save would succeed or fail unheard.
     updateFridgeMutation.mutateAsync({ userId, items: cleaned, token: seededToken.current }).then(
-      onSaved,
+      () => {
+        // Every save carries the whole list, so also the edit that failed before.
+        setFailed(null);
+        onSaved?.();
+      },
       (err: unknown) => {
         if (err instanceof ShelfChangedError) {
           // Forget the seed, so whatever comes back replaces the refused edit,
@@ -313,7 +314,9 @@ export function Fridge({
           return;
         }
         const msg = err instanceof Error ? err.message : t("fridge.unknownError");
-        setNotice(t("fridge.saveFailed", { message: msg }));
+        // Without `added`: if only the answer got lost, the row is stored, and
+        // adding it to the changed list would double it.
+        setFailed({ message: t("fridge.saveFailed", { message: msg }), again: () => persistFridge(items, onSaved) });
       },
     );
   };
@@ -860,9 +863,14 @@ export function Fridge({
       )}
       {/* Floating, not in the list: a save can fail while the editor is up,
           and the list is hidden then. */}
-      {notice && (
-        <FloatingAlert dismissLabel={t("fridge.dismissNotice")} onDismiss={() => setNotice("")}>
-          <div style={{ flex: 1 }}>{notice}</div>
+      {failed && (
+        <FloatingAlert dismissLabel={t("fridge.dismissNotice")} onDismiss={() => setFailed(null)}>
+          <div style={{ flex: 1 }}>
+            {failed.message}{" "}
+            {failed.again && (
+              <button type="button" onClick={failed.again} className={ui.alertButton}>{t("plans.retry")}</button>
+            )}
+          </div>
         </FloatingAlert>
       )}
 
