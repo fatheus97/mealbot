@@ -70,9 +70,11 @@ describe.each(PAGES)("ad landing $path (source)", ({ file, path, h1, lede }) => 
       expect(html).toMatch(new RegExp(`<a id="${id}" class="btn btn-primary btn-big" href="/app">Vyzkoušet 10 dní zdarma</a>`));
     }
     expect(html).toMatch(/<h2 id="access-heading">Máte otázku, než začnete\?<\/h2>/);
-    // The page has ONE call to action: no login, demo or other primary.
+    // One primary, and one quieter way in for whoever will not sign up yet:
+    // the demo, reserved but invisible until /api/config says it runs.
     expect(html.match(/class="btn btn-primary btn-big"/g)).toHaveLength(2);
-    expect(html).not.toMatch(/id="cta-(login|demo)"/);
+    expect(html).toMatch(/<a id="cta-demo" class="btn btn-tertiary cta-reserved"[^>]*>Projít si ukázku bez registrace<\/a>/);
+    expect(html).not.toMatch(/id="cta-login"/);
   });
 
   it("is served by nginx from its own file, not the app's catch-all", () => {
@@ -156,10 +158,12 @@ describe("ad landings (built dist/)", () => {
 describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
   const markup = body(read(file));
   let posted: unknown[] = [];
+  let steps: unknown[] = [];
 
   /** `config` is the /api/config body, or how that call fails. */
   function stubFetch(config: object | "network-error" | 503): void {
     posted = [];
+    steps = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init?: RequestInit) => {
@@ -172,6 +176,10 @@ describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
           posted.push(JSON.parse(String(init?.body)));
           return new Response("{}", { status: 200 });
         }
+        if (url === "/api/auth/demo") {
+          return new Response(JSON.stringify({ id: 1, email: "demo@example.com", is_demo: true, is_admin: false }), { status: 200 });
+        }
+        if (url === "/api/page-steps") steps.push(JSON.parse(String(init?.body)));
         return new Response("{}", { status: 404 });
       }),
     );
@@ -238,6 +246,25 @@ describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
     const { getStoredAttribution } = await import("../utils/attribution");
     expect(getStoredAttribution().utm_content).toBe("42");
   });
+
+  it("offers the demo when it runs: one tap starts it and counts it for the ad", async () => {
+    await load({ registration_enabled: true, demo_mode: true });
+    const demo = document.getElementById("cta-demo") as HTMLAnchorElement;
+    expect(demo.classList.contains("cta-reserved")).toBe(false);
+    demo.click();
+    await vi.waitFor(() =>
+      expect(steps).toContainEqual({ step: "demo", utm_source: "facebook", utm_campaign: "cs-test-1", utm_content: "42" }),
+    );
+    expect(document.getElementById("auth-modal")!.hidden).toBe(true);
+  });
+
+  it.each([{ registration_enabled: true, demo_mode: false }, "network-error"] as const)(
+    "keeps the demo out of sight when it does not run (%j)",
+    async (config) => {
+      await load(config);
+      expect(document.getElementById("cta-demo")!.classList.contains("cta-reserved")).toBe(true);
+    },
+  );
 
   it.each(["network-error", 503] as const)(
     "a failed /api/config (%s) keeps the open page: the button opens the register dialog",
