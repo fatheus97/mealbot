@@ -112,11 +112,6 @@ function refreshSession(): Promise<RefreshOutcome> {
   return refreshPromise;
 }
 
-/** authFetch's view: anything but "ok" is a dead session, as it always was. */
-async function refreshAccessToken(): Promise<boolean> {
-  return (await refreshSession()) === "ok";
-}
-
 export async function authFetch(
   endpoint: string,
   options: RequestInit = {},
@@ -166,11 +161,15 @@ export async function authFetch(
   // here would either loop (refresh → 401 → refresh) or paper over a real
   // login failure with a refresh attempt.
   if (response.status === 401 && !_retry && !endpoint.startsWith("/auth/")) {
-    const refreshed = await refreshAccessToken();
-    if (refreshed) {
+    const refreshed = await refreshSession();
+    if (refreshed === "ok") {
       return authFetch(endpoint, options, true);
     }
-    // Refresh dead — server-side session is gone. Tell the SPA to drop UI state.
+    // No verdict: a weak signal, or the backend restarting for a deploy. The
+    // session is most likely fine, so it is a dropped connection like the one
+    // above, and nobody is sent to the login form for standing in a cellar.
+    if (refreshed === "unreachable") throw new TypeError(getI18n().t("error.connection"));
+    // The server ended the session. Tell the SPA to drop UI state.
     window.dispatchEvent(new Event("mealbot:logout"));
   }
 
