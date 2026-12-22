@@ -2540,6 +2540,35 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
       await userEvent.click(await cooked());
       expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't mark as not cooked");
     });
+
+    it('says when the heart was not saved, until it is dismissed or saved', async () => {
+      serve([plan()]);
+      const entry = { id: 1, day_index: 1, meal_index: 1, name: 'x', meal_type: 'dinner', cooked_at: null, is_favorite: false };
+      let saved = false;
+      const answers = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+      const json = (body: unknown) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
+      mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) =>
+        url.endsWith('/meals') ? json([{ ...entry, is_favorite: saved }])
+          : url.endsWith('/favorite') ? (saved ? json(entry) : Promise.reject(new TypeError('No connection')))
+            : answers(url, init));
+      show({ initialPlan: plan() });
+
+      await userEvent.click(await screen.findByRole('switch', { name: /cookbook/i }));
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save to your cookbook");
+      await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('switch', { name: /cookbook/i }));
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      saved = true;
+      await userEvent.click(screen.getByRole('switch', { name: /cookbook/i }));
+      await waitFor(() => expect(screen.getByRole('switch', { name: /cookbook/i })).toBeChecked());
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      saved = false;
+      await userEvent.click(screen.getByRole('switch', { name: /cookbook/i }));
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't remove from your cookbook");
+    });
   });
 
   it('un-confirmed, keeps its own date, not the one picked on New for the next plan', async () => {
