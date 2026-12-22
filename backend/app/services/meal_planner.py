@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
+import unicodedata
 from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -14,6 +16,7 @@ from app.core.dietary import Allergen, DietType
 from app.core.dietary_reference import resolve_dietary_context
 from app.core.i18n import locale_for_language
 from app.llm.client import LLMClient, answered_by, llm_client
+from app.llm.demo_cs import CS
 from app.models.plan_models import (
     LlmDayResponse,
     MealPlanRequest,
@@ -161,6 +164,35 @@ def _unfit_demo_dishes(allergens: Sequence[Allergen], diet_types: Sequence[DietT
     return unfit | {d.name for d in _demo_dishes() if any("chicken" in i.name for i in d.ingredients)}
 
 
+#: What people call these besides their name.
+_DEMO_ALSO_CALLED = {"cheddar cheese": "sýr", "chicken breast": "maso meat"}
+
+
+def _plain_words(text: str) -> list[str]:
+    """Without accents: on a phone people often type "cesnek"."""
+    split = unicodedata.normalize("NFKD", text.lower())
+    return re.findall(r"[a-z]+", "".join(c for c in split if not unicodedata.combining(c)))
+
+
+def _demo_dishes_to_avoid(foods: Sequence[str]) -> list[frozenset[str]]:
+    """For each food somebody avoids, the canned dishes with it, in either of the
+    demo's languages. By the start of the word, so "cibuli" and "kuře" find
+    "cibule" and "kuřecí prsa"; it may find one dish too many, and there are others.
+    Olive oil is in most of them and does not count, or "olivy" would rule out all."""
+    names = {
+        dish.name: [
+            word for i in dish.ingredients if i.name != "olive oil"
+            for word in _plain_words(f"{i.name} {CS[i.name]} {_DEMO_ALSO_CALLED.get(i.name, '')}")
+        ]
+        for dish in _demo_dishes()
+    }
+    starts = [tuple(w[:max(3, len(w) - 2)] for w in _plain_words(food) if len(w) > 2) for food in foods]
+    return [
+        frozenset(dish for dish, found in names.items() if any(word.startswith(start) for word in found))
+        for start in starts
+    ]
+
+
 async def _generate_and_screen(
     *,
     template_name: str,
@@ -301,6 +333,7 @@ async def generate_single_day(
         "day_index": day_index,
         "language": req.language,
         "past_meals": req.past_meals,
+        "avoided": _demo_dishes_to_avoid(req.avoid_ingredients) if mock else [],
     }
 
     # AI-01: Pass the Pydantic schema as response_model. LlmDayResponse, not
@@ -388,6 +421,7 @@ async def generate_partial_day(
         owned=[item.name for item in req.stock_items],
         mock_context={
             "slots": slots_to_generate, "language": req.language, "past_meals": req.past_meals,
+            "avoided": _demo_dishes_to_avoid(req.avoid_ingredients) if mock else [],
         },
     )
 

@@ -1272,28 +1272,35 @@ class LLMClient:
     def _mock_response(response_model: type[T], mock_context: dict[str, Any] | None = None) -> T:
         """Deterministic fake response used in demo/dev mode: a dish for each slot,
         none of ``past_meals`` as long as there is another, and never one of
-        ``unfit`` (their English names)."""
+        ``unfit`` (their English names). ``avoided`` has a set of them for each
+        food somebody would rather not have, left out while a dish remains."""
         context = mock_context or {}
         meals_per_day = max(1, min(int(context.get("meals_per_day", 3)), 5))
         slots: list[str] = context.get("slots") or LLMClient._MOCK_MEAL_SLOTS[meals_per_day]
 
         turn = int(context.get("day_index", 1))
-        unfit = context.get("unfit", ())
+        unfit = frozenset(context.get("unfit", ()))
+        avoided: list[frozenset[str]] = [dishes for dishes in context.get("avoided", ()) if dishes]
         usual, spare = LLMClient._MOCK_MEAL_TEMPLATES, LLMClient._MOCK_MEALS_FOR_EVERYBODY
         # Whoever the usual dishes partly do not suit goes round all of them, or
         # the one breakfast without milk would be the answer every time.
-        pools = [[*usual, *spare]] if unfit else [usual, spare]
+        pools = [[*usual, *spare]] if unfit or avoided else [usual, spare]
         in_language = meal_in_czech if context.get("language") == "Czech" else dict
 
         taken = set(context.get("past_meals", ()))
         meals: list[dict[str, Any]] = []
         for slot in slots:
             kind = LLMClient._MOCK_DISH_KIND.get(slot, "dinner")
+            names = {dish["name"] for day in [*usual, *spare] for dish in day if dish["meal_type"] == kind}
+            left_out = unfit
+            for dishes_with_it in avoided:
+                if names - left_out - dishes_with_it:
+                    left_out |= dishes_with_it
             fitting: list[dict[str, Any]] = []
             for pool in pools:
                 dishes = [
                     in_language(dish) for day in pool for dish in day
-                    if dish["meal_type"] == kind and dish["name"] not in unfit
+                    if dish["meal_type"] == kind and dish["name"] not in left_out
                 ]
                 start = turn % max(1, len(dishes))
                 fitting += dishes[start:] + dishes[:start]
