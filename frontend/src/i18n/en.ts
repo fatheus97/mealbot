@@ -303,6 +303,8 @@ export const en = {
   // the control the user should reach for next and branch on whether they are
   // signed in, and the server knows neither of those things.
   "verifyToast.confirmed": "✅ Email confirmed — you're all set.",
+  // Opened in another browser (a mail app's own, mostly), where nobody is signed in.
+  "verifyToast.confirmedLoggedOut": "✅ Email confirmed. Sign in here, or go back to where you signed up.",
   "verifyToast.alreadyUsed": "✅ That link was already used — your email is confirmed.",
   "verifyToast.invalid":
     "That confirmation link is invalid or has expired. Use “Resend link” on " +

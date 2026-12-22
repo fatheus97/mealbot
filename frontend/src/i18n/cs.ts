@@ -252,6 +252,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   // ─── Confirmation-link toast (VerifyEmailHandler) ─────────────────────────
   "verifyToast.confirmed": "✅ E-mail potvrzen — máte hotovo.",
+  "verifyToast.confirmedLoggedOut": "✅ E-mail potvrzen. Přihlaste se tady, nebo se vraťte tam, kde jste se registrovali.",
   "verifyToast.alreadyUsed": "✅ Tento odkaz už byl použit — váš e-mail je potvrzený.",
   // "Resend link" is quoted because it names a button the user must find on
   // screen, so it carries the Czech label from `verify.resend`, not the English.

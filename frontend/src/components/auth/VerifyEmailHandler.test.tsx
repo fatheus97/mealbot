@@ -90,6 +90,8 @@ describe("VerifyEmailHandler", () => {
     await waitFor(() => expect(screen.getByText(/email confirmed/i)).toBeInTheDocument());
     // Nothing to refresh when no one is signed in here.
     expect(refreshProfile).not.toHaveBeenCalled();
+    // An empty login form is all they see behind it, so it says what comes next.
+    expect(screen.getByRole("status")).toHaveTextContent(/sign in here, or go back/i);
   });
 
   it("tells a signed-in unverified user to use the banner Resend control", async () => {
@@ -264,6 +266,14 @@ describe("VerifyEmailHandler in Czech", () => {
     const toast = await screen.findByRole("status");
     expect(toast).toHaveTextContent("E-mail potvrzen");
     expect(untranslatedEnglishIn(toast)).toEqual([]);
+  });
+
+  it("translates the logged-out success toast", async () => {
+    mockAuth({ userId: null });
+    vi.spyOn(api, "verifyEmail").mockResolvedValue(undefined);
+    setUrl("?verify_token=abc");
+    renderWithProviders(<VerifyEmailHandler />);
+    expect(await screen.findByText(cs["verifyToast.confirmedLoggedOut"])).toBeInTheDocument();
   });
 
   it("translates the already-used toast", async () => {
