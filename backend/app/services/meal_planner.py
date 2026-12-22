@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 import logging
+from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -11,7 +13,7 @@ from app.core.config import settings
 from app.core.dietary import Allergen, DietType
 from app.core.dietary_reference import resolve_dietary_context
 from app.core.i18n import locale_for_language
-from app.llm.client import answered_by, llm_client
+from app.llm.client import LLMClient, answered_by, llm_client
 from app.models.plan_models import (
     LlmDayResponse,
     MealPlanRequest,
@@ -126,6 +128,39 @@ def _refused_note(refused: Sequence[str]) -> str:
     )
 
 
+#: What a diet rules out of the demo's dishes, whose only meat is chicken. The
+#: other diets are about amounts, and the demo does not follow those.
+_DEMO_NO_CHICKEN = {DietType.VEGETARIAN, DietType.VEGAN, DietType.PESCATARIAN, DietType.KOSHER}
+_DEMO_DIET_ALLERGENS: dict[DietType, tuple[Allergen, ...]] = {
+    DietType.VEGAN: (Allergen.EGGS, Allergen.MILK),
+    DietType.GLUTEN_FREE: (Allergen.CEREALS_WITH_GLUTEN,),
+    DietType.DAIRY_FREE: (Allergen.MILK,),
+}
+
+
+def _demo_dishes() -> list[PlannedMeal]:
+    days = [*LLMClient._MOCK_MEAL_TEMPLATES, *LLMClient._MOCK_MEALS_FOR_EVERYBODY]
+    return [PlannedMeal.model_validate(dish) for day in days for dish in day]
+
+
+@cache  # the dishes never change, and all 14 allergens take seconds to read
+def _demo_dishes_with(allergen: Allergen) -> frozenset[str]:
+    return frozenset(
+        dish.name for dish in _demo_dishes() if screen_meals_for_allergens([dish], [allergen], language="English")
+    )
+
+
+def _unfit_demo_dishes(allergens: Sequence[Allergen], diet_types: Sequence[DietType]) -> frozenset[str]:
+    """The canned dishes this person must not be offered, by the same screen
+    real answers go through: a demo that serves cheese to a milk allergy shows
+    the opposite of what the app does."""
+    ruled_out = {*allergens, *(a for diet in diet_types for a in _DEMO_DIET_ALLERGENS.get(diet, ()))}
+    unfit = frozenset[str]().union(*(_demo_dishes_with(allergen) for allergen in ruled_out))
+    if _DEMO_NO_CHICKEN.isdisjoint(diet_types):
+        return unfit
+    return unfit | {d.name for d in _demo_dishes() if any("chicken" in i.name for i in d.ingredients)}
+
+
 async def _generate_and_screen(
     *,
     template_name: str,
@@ -159,6 +194,9 @@ async def _generate_and_screen(
     attribution.
     """
     refused = [] if refused is None else refused  # a caller's list keeps it for its next call
+    if mock and (allergens or diet_types):
+        unfit = await asyncio.to_thread(_unfit_demo_dishes, allergens, diet_types)
+        mock_context = {**(mock_context or {}), "unfit": unfit}
     last: list[AllergenViolation] = []
     last_infant: list[InfantViolation] = []
     for attempt in range(max_retries + 1):
@@ -173,8 +211,8 @@ async def _generate_and_screen(
         response = raw.to_planned_day(generated_by=model.label if model else None)
         # The mock LLM is DETERMINISTIC per day, so screening + regenerating it
         # would loop to a guaranteed fail-closed on any canned meal that happens
-        # to contain a declared allergen. Mock output is demo/dev content, not a
-        # real dietary plan and not an allergen-safety surface — skip the screen.
+        # to contain a declared allergen. The demo's dishes went through the
+        # screen before one was picked (_unfit_demo_dishes) — skip it here.
         #
         # Keyed on the `mock` ARGUMENT only, deliberately. Review suggested also
         # testing `settings.llm_mock` (llm/client.py serves fixtures on either),

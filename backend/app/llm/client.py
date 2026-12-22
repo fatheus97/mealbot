@@ -1040,6 +1040,215 @@ class LLMClient:
         ],
     ]
 
+    # For whoever the dishes above do not suit, and for when they run out: no
+    # meat and none of the 14 allergens, so everybody can be offered these. They
+    # need food the demo's fridge does not have, hence not in the rotation.
+    _MOCK_MEALS_FOR_EVERYBODY: list[list[dict[str, Any]]] = [
+        [
+            {
+                "name": "Rice Porridge with Apples",
+                "meal_type": "breakfast",
+                "meal_type_label": "Breakfast",
+                "ingredients": [
+                    {"name": "rice", "quantity_grams": 80},
+                    {"name": "apples", "quantity_grams": 150, "canonical_name": "apple"},
+                    {"name": "cinnamon", "quantity_grams": 2},
+                ],
+                "steps": [
+                    "Cook the rice in 400 ml of water with a pinch of salt over low heat for 25 minutes until creamy.",
+                    "Grate the apples, stir them in and sprinkle with cinnamon.",
+                ],
+                "total_time_minutes": 30,
+            },
+            {
+                "name": "Lentil Soup with Tomatoes",
+                "meal_type": "lunch",
+                "meal_type_label": "Lunch",
+                "ingredients": [
+                    {"name": "red lentils", "quantity_grams": 100, "canonical_name": "red lentil"},
+                    {"name": "cherry tomatoes", "quantity_grams": 150, "canonical_name": "cherry tomato"},
+                    {"name": "onions", "quantity_grams": 60, "canonical_name": "onion"},
+                    {"name": "garlic", "quantity_grams": 5},
+                    {"name": "olive oil", "quantity_grams": 10},
+                ],
+                "steps": [
+                    "Fry the chopped onion and garlic in olive oil for 4 minutes.",
+                    "Add the lentils, halved tomatoes and 500 ml of water and simmer for 20 minutes.",
+                    "Season with salt and pepper and blend half of the soup.",
+                ],
+                "total_time_minutes": 30,
+            },
+            {
+                "name": "Chickpeas with Spinach and Rice",
+                "meal_type": "dinner",
+                "meal_type_label": "Dinner",
+                "ingredients": [
+                    {"name": "chickpeas", "quantity_grams": 240, "canonical_name": "chickpea"},
+                    {"name": "baby spinach", "quantity_grams": 100},
+                    {"name": "rice", "quantity_grams": 150},
+                    {"name": "onions", "quantity_grams": 60, "canonical_name": "onion"},
+                    {"name": "garlic", "quantity_grams": 10},
+                    {"name": "olive oil", "quantity_grams": 15},
+                ],
+                "steps": [
+                    "Cook the rice until tender.",
+                    "Fry the chopped onion and garlic in olive oil, then add the drained chickpeas for 5 minutes.",
+                    "Stir in the spinach until it wilts, season with salt and serve with the rice.",
+                ],
+                "total_time_minutes": 25,
+            },
+            {
+                "name": "Baked Apple with Cinnamon",
+                "meal_type": "snack",
+                "meal_type_label": "Snack",
+                "ingredients": [
+                    {"name": "apples", "quantity_grams": 180, "canonical_name": "apple"},
+                    {"name": "cinnamon", "quantity_grams": 2},
+                ],
+                "steps": [
+                    "Core the apple, fill it with cinnamon and bake at 180 °C for 20 minutes.",
+                ],
+                "total_time_minutes": 25,
+            },
+        ],
+        [
+            {
+                "name": "Fried Potatoes with Spinach and Tomatoes",
+                "meal_type": "breakfast",
+                "meal_type_label": "Breakfast",
+                "ingredients": [
+                    {"name": "potatoes", "quantity_grams": 300, "canonical_name": "potato"},
+                    {"name": "baby spinach", "quantity_grams": 60},
+                    {"name": "cherry tomatoes", "quantity_grams": 100, "canonical_name": "cherry tomato"},
+                    {"name": "olive oil", "quantity_grams": 15},
+                ],
+                "steps": [
+                    "Fry the diced potatoes in olive oil over medium heat for 15 minutes until golden.",
+                    "Add the tomatoes and spinach for 3 minutes and season with salt.",
+                ],
+                "total_time_minutes": 25,
+            },
+            {
+                "name": "Rice Salad with Chickpeas and Lemon",
+                "meal_type": "lunch",
+                "meal_type_label": "Lunch",
+                "ingredients": [
+                    {"name": "rice", "quantity_grams": 120},
+                    {"name": "chickpeas", "quantity_grams": 120, "canonical_name": "chickpea"},
+                    {"name": "cherry tomatoes", "quantity_grams": 120, "canonical_name": "cherry tomato"},
+                    {"name": "lemons", "quantity_grams": 30, "canonical_name": "lemon"},
+                    {"name": "olive oil", "quantity_grams": 15},
+                ],
+                "steps": [
+                    "Cook the rice and let it cool.",
+                    "Mix it with the drained chickpeas and halved tomatoes.",
+                    "Dress with lemon juice, olive oil and salt.",
+                ],
+                "total_time_minutes": 25,
+            },
+            {
+                "name": "Baked Potatoes with White Beans",
+                "meal_type": "dinner",
+                "meal_type_label": "Dinner",
+                "ingredients": [
+                    {"name": "potatoes", "quantity_grams": 400, "canonical_name": "potato"},
+                    {"name": "white beans", "quantity_grams": 240, "canonical_name": "white bean"},
+                    {"name": "cherry tomatoes", "quantity_grams": 150, "canonical_name": "cherry tomato"},
+                    {"name": "garlic", "quantity_grams": 10},
+                    {"name": "olive oil", "quantity_grams": 20},
+                ],
+                "steps": [
+                    "Toss the potato wedges in half of the olive oil and salt and bake at 200 °C for 25 minutes.",
+                    "Add the drained beans, tomatoes, garlic and the rest of the oil and bake for 12 more minutes.",
+                ],
+                "total_time_minutes": 45,
+            },
+            {
+                "name": "Tomatoes with White Bean Dip",
+                "meal_type": "snack",
+                "meal_type_label": "Snack",
+                "ingredients": [
+                    {"name": "white beans", "quantity_grams": 120, "canonical_name": "white bean"},
+                    {"name": "garlic", "quantity_grams": 3},
+                    {"name": "lemons", "quantity_grams": 15, "canonical_name": "lemon"},
+                    {"name": "olive oil", "quantity_grams": 10},
+                    {"name": "cherry tomatoes", "quantity_grams": 100, "canonical_name": "cherry tomato"},
+                ],
+                "steps": [
+                    "Blend the drained beans with garlic, lemon juice, olive oil and salt and serve with the tomatoes.",
+                ],
+                "total_time_minutes": 10,
+            },
+        ],
+        [
+            {
+                "name": "Warm Rice with Pears and Cinnamon",
+                "meal_type": "breakfast",
+                "meal_type_label": "Breakfast",
+                "ingredients": [
+                    {"name": "rice", "quantity_grams": 80},
+                    {"name": "pears", "quantity_grams": 150, "canonical_name": "pear"},
+                    {"name": "cinnamon", "quantity_grams": 2},
+                ],
+                "steps": [
+                    "Cook the rice until soft.",
+                    "Simmer the sliced pears with 50 ml of water and cinnamon for 5 minutes and spoon them over the rice.",
+                ],
+                "total_time_minutes": 20,
+            },
+            {
+                "name": "Potato Soup with Spinach",
+                "meal_type": "lunch",
+                "meal_type_label": "Lunch",
+                "ingredients": [
+                    {"name": "potatoes", "quantity_grams": 300, "canonical_name": "potato"},
+                    {"name": "onions", "quantity_grams": 60, "canonical_name": "onion"},
+                    {"name": "baby spinach", "quantity_grams": 60},
+                    {"name": "garlic", "quantity_grams": 5},
+                    {"name": "olive oil", "quantity_grams": 10},
+                ],
+                "steps": [
+                    "Fry the chopped onion in olive oil for 4 minutes.",
+                    "Add the diced potatoes, garlic and 600 ml of water and cook for 18 minutes.",
+                    "Stir in the spinach, season with salt and mash a few of the potatoes to thicken it.",
+                ],
+                "total_time_minutes": 30,
+            },
+            {
+                "name": "Tomato and Lentil Stew with Rice",
+                "meal_type": "dinner",
+                "meal_type_label": "Dinner",
+                "ingredients": [
+                    {"name": "red lentils", "quantity_grams": 120, "canonical_name": "red lentil"},
+                    {"name": "cherry tomatoes", "quantity_grams": 200, "canonical_name": "cherry tomato"},
+                    {"name": "rice", "quantity_grams": 150},
+                    {"name": "onions", "quantity_grams": 60, "canonical_name": "onion"},
+                    {"name": "garlic", "quantity_grams": 10},
+                    {"name": "olive oil", "quantity_grams": 15},
+                ],
+                "steps": [
+                    "Cook the rice.",
+                    "Fry the chopped onion and garlic in olive oil, add the lentils, tomatoes and 300 ml of water.",
+                    "Simmer for 18 minutes, season with salt and pepper and serve with the rice.",
+                ],
+                "total_time_minutes": 30,
+            },
+            {
+                "name": "Roasted Chickpeas",
+                "meal_type": "snack",
+                "meal_type_label": "Snack",
+                "ingredients": [
+                    {"name": "chickpeas", "quantity_grams": 120, "canonical_name": "chickpea"},
+                    {"name": "olive oil", "quantity_grams": 10},
+                ],
+                "steps": [
+                    "Pat the drained chickpeas dry, toss them in olive oil and salt and roast at 200 °C for 30 minutes.",
+                ],
+                "total_time_minutes": 35,
+            },
+        ],
+    ]
+
     # Meal types to assign for 1–5 meals per day
     _MOCK_MEAL_SLOTS = [
         [],                                             # 0 (unused)
@@ -1062,14 +1271,17 @@ class LLMClient:
     @staticmethod
     def _mock_response(response_model: type[T], mock_context: dict[str, Any] | None = None) -> T:
         """Deterministic fake response used in demo/dev mode: a dish for each slot,
-        none of ``past_meals`` as long as there is another."""
+        none of ``past_meals`` as long as there is another, and never one of
+        ``unfit`` (their English names)."""
         context = mock_context or {}
         meals_per_day = max(1, min(int(context.get("meals_per_day", 3)), 5))
         slots: list[str] = context.get("slots") or LLMClient._MOCK_MEAL_SLOTS[meals_per_day]
 
         days = LLMClient._MOCK_MEAL_TEMPLATES
         start = int(context.get("day_index", 1)) % len(days)
-        dishes = [dish for day in days[start:] + days[:start] for dish in day]
+        unfit = context.get("unfit", ())
+        ordered = [*days[start:], *days[:start], *LLMClient._MOCK_MEALS_FOR_EVERYBODY]
+        dishes = [d for day in ordered for d in day if d["name"] not in unfit]
         if context.get("language") == "Czech":
             dishes = [meal_in_czech(dish) for dish in dishes]
 

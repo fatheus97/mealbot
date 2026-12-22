@@ -150,7 +150,7 @@ class TestMockMode:
         meal_types = {m.meal_type for m in result.meals}
         assert meal_types == {"savory_breakfast", "light_lunch", "hot_dinner"}
 
-    @pytest.mark.parametrize("day", range(1, 7))
+    @pytest.mark.parametrize("day", range(1, len(LLMClient._MOCK_MEAL_TEMPLATES) + 1))
     def test_mock_day_is_the_same_day_in_czech(self, day: int) -> None:
         """The demo's recipes in the visitor's language: another text, the same
         food. ``name_en`` carries the English name, as a real answer does."""
