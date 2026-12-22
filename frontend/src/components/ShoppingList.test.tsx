@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { focusManager, onlineManager } from '@tanstack/react-query';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DraftShoppingList, SharedShoppingList } from './ShoppingList';
@@ -250,7 +251,7 @@ type Line = { name: string; quantity_grams: number; ticked: boolean };
 
 /** GET /shopping and PUT /shopping/ticks as the server answers them: a PUT
  *  ticks the lines it names that are on the list, a GET reads it back.
- *  `failPuts` makes every save fail; `drop` is a tick the server no longer
+ *  `failPuts` makes the server refuse every save, `noSignal` lets none through; `drop` is a tick the server no longer
  *  keeps (a new plan needs more), from the next read on. */
 function sharedServer(
   list = [{ name: 'chicken', quantity_grams: 350 }, { name: 'rice', quantity_grams: 100 }, { name: 'leek', quantity_grams: 50 }],
@@ -261,7 +262,7 @@ function sharedServer(
   // `gate`: PUTs answer only once it resolves (the save is "in flight").
   // `getGate`: the same for the list's reads.
   const net = {
-    failPuts: false, failGets: false, drop: null as string | null,
+    failPuts: false, failGets: false, noSignal: false, drop: null as string | null,
     gate: null as Promise<void> | null, getGate: null as Promise<void> | null,
   };
   const days: (string | null)[] = [];
@@ -278,7 +279,8 @@ function sharedServer(
     const { lines } = JSON.parse(String(init.body)) as { lines: Line[] };
     puts.push(lines);
     if (net.gate) await net.gate;
-    if (net.failPuts) throw new TypeError('Failed to fetch');
+    if (net.noSignal) throw new TypeError('Failed to fetch');
+    if (net.failPuts) return reply(500, null);
     const before = new Set(saved.ticked);
     for (const l of lines) {
       const rest = saved.ticked.filter((n) => n !== l.name);
@@ -396,6 +398,60 @@ describe('SharedShoppingList', () => {
     expect(puts.map((p) => p[0].name)).toEqual(['chicken', 'rice']);
   });
 
+  describe('without a signal', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      onlineManager.setOnline(true);
+    });
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+    // Weak: the phone thinks it is online and requests fail. None: it knows.
+    it.each(['weak', 'none'])('keeps the ticks (%s), says they wait, and saves them in order once it is back', async (signal) => {
+      const { puts, net, saved } = sharedServer();
+      const { user } = showShared((ms) => vi.advanceTimersByTime(ms));
+      const chicken = await screen.findByRole('checkbox', { name: 'chicken 350 g' });
+      const rice = screen.getByRole('checkbox', { name: 'rice 100 g' });
+      net.noSignal = true;
+      if (signal === 'none') act(() => onlineManager.setOnline(false));
+      await user.click(chicken);
+      await user.click(rice);
+      await user.click(chicken); // put back on the shelf
+      await wait(120_000);
+      expect(chicken).not.toBeChecked();
+      expect(rice).toBeChecked();
+      expect(screen.getByText(/You're without a signal/)).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(saved.ticked).toEqual([]);
+
+      const tried = puts.length;
+      net.noSignal = false;
+      act(() => onlineManager.setOnline(true));
+      await wait(20_000);
+      expect(puts.slice(tried).map((p) => [p[0].name, p[0].ticked])).toEqual([['chicken', true], ['rice', true], ['chicken', false]]);
+      expect(saved.ticked).toEqual(['rice']);
+      expect(screen.queryByText(/without a signal/)).not.toBeInTheDocument();
+      expect(rice).toBeChecked();
+    });
+
+    it('keeps a waiting tick when coming back to the page reads the list', async () => {
+      const { net, days } = sharedServer();
+      const { user } = showShared((ms) => vi.advanceTimersByTime(ms));
+      const rice = await screen.findByRole('checkbox', { name: 'rice 100 g' });
+      net.noSignal = true;
+      await user.click(rice);
+      await wait(40_000); // past the list's fresh time
+      const asked = days.length;
+      act(() => { focusManager.setFocused(false); focusManager.setFocused(true); });
+      await wait(100);
+      expect(days.length).toBeGreaterThan(asked);
+      expect(rice).toBeChecked();
+      focusManager.setFocused(undefined);
+    });
+  });
+
   describe('in a partner\'s hand too, with this one left open', () => {
     beforeEach(() => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -447,7 +503,7 @@ describe('SharedShoppingList', () => {
     await screen.findByText('1 of 3 in the basket');
     net.failPuts = true;
     await user.click(screen.getByRole('button', { name: 'Bought everything' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save those ticks. Check your connection and try again.");
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save those ticks. Please try again.");
     expect(screen.getByText('1 of 3 in the basket')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'leek 50 g' })).toBeChecked();
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();

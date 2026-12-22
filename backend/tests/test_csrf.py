@@ -46,6 +46,12 @@ class TestCsrfAllowList:
         # No 403 from CSRF middleware (would short-circuit before the route).
         assert resp.status_code != 403
 
+    async def test_refresh_endpoint_exempt(self, unauthed_client: AsyncClient) -> None:
+        # The app signs out on a 401 from here and on nothing else, so a 403
+        # would leave somebody stuck in an app that cannot load anything.
+        resp = await unauthed_client.post("/api/auth/refresh")
+        assert resp.status_code == 401
+
 
 class TestCsrfRejection:
     async def test_post_without_header_rejected(

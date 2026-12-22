@@ -794,7 +794,9 @@ export const en = {
   "planner.share": "Share",
   "planner.shareLabel": "Share shopping list",
   "shopping.inBasket": "{done} of {total} in the basket",
-  "shopping.tickFailed": "Couldn't save that tick. Check your connection and try again.",
+  "shopping.tickFailed": "Couldn't save that tick. Please try again.",
+  "shopping.noSignal":
+    "You're without a signal. What you tick is saved by itself once you're back online. Keep this page open until then.",
   // An open draft's own list (B9), on Shopping and in the right panel.
   "shopping.forDraftFrom": "For the draft from {date}",
   "shopping.forDraft": "For this draft",
@@ -814,7 +816,7 @@ export const en = {
   "shopping.boughtAll": "Bought everything",
   "shopping.boughtAllDone": "Everything is ticked off.",
   "shopping.undo": "Undo",
-  "shopping.ticksFailed": "Couldn't save those ticks. Check your connection and try again.",
+  "shopping.ticksFailed": "Couldn't save those ticks. Please try again.",
   // Bought food to the fridge, through the scan's review.
   "shopping.toFridgeAsk": "Add them to the fridge too?",
   "shopping.toFridgeYes": "Yes",
