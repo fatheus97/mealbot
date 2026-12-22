@@ -46,6 +46,7 @@ import { SCREEN_ID, SkipLinks } from "./components/nav/SkipLinks";
 import { usePlanList } from "./hooks/useServerState";
 import { notePlanOpened, type PlanSpot, type TodayAsk } from "./hooks/useOpenPlan";
 import { navigate, PANEL_VIEWS, useMainView, useView, type View } from "./navigation/view";
+import ui from "./theme/ui.module.css";
 import type { MealPlanResponse } from "./types";
 
 interface OpenedPlan {
@@ -183,7 +184,9 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
         <header style={{ minHeight: 52, display: "flex", alignItems: "center", marginBottom: "1rem" }}>
           <Wordmark />
         </header>
-        <AuthBar />
+        <main>
+          <AuthBar />
+        </main>
         <AppFooter />
         {dialogs}
       </div>
@@ -240,6 +243,8 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   // The panel link only while the panel takes the focus: not hidden by a
   // full screen, not inert under the fridge editor.
   const panelReachable = isWide && !fullScreen && view !== "fridgeItem";
+  // Neither bar is there, and the page's one h1, the Wordmark, went with it.
+  const noWordmark = fullScreen || (isMobile && SUB_SCREENS.includes(view));
   return (
     <div
       style={
@@ -282,6 +287,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
               : { minWidth: 0, maxWidth: 960, padding: "2rem 2rem 3rem" }
         }
       >
+        {noWordmark && <h1 className={ui.srOnly}>Mealbot</h1>}
         {screens}
       </main>
       {/* After <main>, so the screens keep their slot when a window crosses

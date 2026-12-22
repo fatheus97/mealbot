@@ -459,6 +459,26 @@ describe("MainLayout screens", () => {
     expect(screen.queryByRole("button", { name: "Account and settings" })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["phone", "/app"],
+    ["phone", "/app/settings/pantry"],
+    ["phone", "/app/fridge/scan"],
+    ["phone", "/app/fridge/item"],
+    ["computer", "/app"],
+    ["computer", "/app/fridge/scan"],
+  ])("has exactly one main heading (%s, %s)", (device, path) => {
+    setMobileViewport(device === "phone");
+    window.history.replaceState(null, "", path);
+    render(<App />);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("puts the sign-in form in the page's main part", () => {
+    mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true, isDemo: false };
+    render(<App />);
+    expect(within(screen.getByRole("main")).getByText("AUTHBAR")).toBeVisible();
+  });
+
   // Settings hid the top bar, and the account button with it.
   it("gives the focus back to the account button on the way out of Settings", () => {
     setMobileViewport(true);
@@ -802,7 +822,8 @@ describe("MainLayout screens", () => {
     render(<App />);
     expect(screen.getByText("FRIDGE")).toBeVisible();
     expect(screen.queryByRole("navigation", { name: "Main navigation" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { level: 1, name: /mealbot/i })).not.toBeInTheDocument();
+    // The sidebar's Wordmark went with it, so the heading is for screen readers.
+    expect(screen.getByRole("heading", { level: 1, name: /mealbot/i })).toHaveClass(ui.srOnly);
     // The sidebar's slot stays (empty), so <main> keeps its place in the tree.
     const planner = screen.getByText(/^PLANNER:/);
     act(() => navigate("fridge"));
