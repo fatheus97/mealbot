@@ -721,6 +721,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.shareLabel": "Sdílet nákupní seznam",
   "shopping.inBasket": "V košíku {done} z {total}",
   "shopping.tickFailed": "Odškrtnutí se nepodařilo uložit. Zkuste to prosím znovu.",
+  "app.waitingForSignal":
+    "Jste bez signálu. Odešle se to samo, až se zase připojíte. Do té doby nechte aplikaci otevřenou.",
   "shopping.noSignal":
     "Jste bez signálu. Co odškrtnete, se uloží samo, až se zase připojíte. Když aplikaci mezitím zavřete, stačí ji ještě dnes znovu otevřít.",
   "shopping.forDraftFrom": "K\u00a0návrhu od {date}",
