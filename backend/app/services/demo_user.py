@@ -15,7 +15,11 @@ from sqlmodel import col, delete, select
 from app.core.email_normalize import normalize_email
 from app.core.security import get_password_hash
 from app.llm.demo_cs import CS
-from app.models.db_models import StockItem, User
+from app.models.db_models import MealPlan, StockItem, User
+from app.models.plan_models import MealPlanRequest, MealPlanResponse
+from app.services.fridge_service import lock_kitchen
+from app.services.kitchen import Kitchen
+from app.services.plan_service import confirm_plan_fridge, generate_plan_days
 
 # (name, grams, expiry_offset_days, need_to_use)
 _FRIDGE_SEED: list[tuple[str, float, int | None, bool]] = [
@@ -34,8 +38,41 @@ _FRIDGE_SEED: list[tuple[str, float, int | None, bool]] = [
 ]
 
 
+#: How many days the ready plan covers: as many as there are different mock days.
+_PLAN_DAYS = 3
+
+
+async def _seed_plan(session: AsyncSession, user: User) -> None:
+    """A confirmed plan from today on, so the demo opens on today's meals
+    instead of "you have no plan yet". The mock recipes, no AI call.
+
+    ponytail: "today" is the server's (UTC). A visitor west of it in their
+    evening sees the plan start tomorrow; take their date if that ever matters."""
+    assert user.id is not None and user.household_id is not None
+    request = MealPlanRequest(
+        country=user.country, language=user.language or "English", include_spices=user.include_spices,
+    )
+    days, shopping_list, _ = await generate_plan_days(session, user, request, _PLAN_DAYS)
+    response = MealPlanResponse(plan_id=None, days=days, shopping_list=shopping_list)
+    plan = MealPlan(
+        household_id=user.household_id,
+        created_by_user_id=user.id,
+        days=_PLAN_DAYS,
+        start_date=date.today(),
+        meals_per_day=request.meals_per_day,
+        people_count=request.people_count,
+        request_json=request.model_dump_json(),
+        response_json=response.model_dump_json(),
+    )
+    session.add(plan)
+    await session.flush()  # the entries need plan.id
+    kitchen = Kitchen.of(user)
+    await lock_kitchen(session, kitchen)
+    await confirm_plan_fridge(session, kitchen.household_id, plan, response)
+
+
 async def create_ephemeral_demo_user(session: AsyncSession, language: str = "English") -> User:
-    """Create a fresh demo user with seeded fridge. Caller must commit.
+    """Create a fresh demo user with seeded fridge and plan. Caller must commit.
 
     ``language`` is the language the visitor reads the site in: the recipes, the
     fridge and the country follow it, as they would for an account."""
@@ -78,6 +115,8 @@ async def create_ephemeral_demo_user(session: AsyncSession, language: str = "Eng
             expiration_date=expiry,
             need_to_use=need_to_use,
         ))
+    await session.flush()
+    await _seed_plan(session, user)
     return user
 
 
