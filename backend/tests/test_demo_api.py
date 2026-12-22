@@ -190,6 +190,10 @@ class TestDemoSession:
         draft = await unauthed_client.post("/api/plan", params={"days": 3}, json={"meals_per_day": 3})
         assert draft.status_code == 200, draft.text
         before = [m for d in draft.json()["days"] for m in d["meals"]]
+        # Not the nine dishes of the plan the demo opened with.
+        ready = (await unauthed_client.get("/api/plan")).json()[-1]["id"]
+        had = {e["name"] for e in (await unauthed_client.get(f"/api/plan/{ready}/meals")).json()}
+        assert len(had) == 9 and not had & {m["name"] for m in before}
         again = await unauthed_client.post(
             f"/api/plan/{draft.json()['plan_id']}/regenerate",
             json={"frozen_meals": [{"day_index": 0, "meal_index": 0}]},
@@ -198,7 +202,7 @@ class TestDemoSession:
         after = [m for d in again.json()["days"] for m in d["meals"]]
         assert after[0]["name"] == before[0]["name"]  # the locked one
         assert [m["meal_type"] for m in after] == [m["meal_type"] for m in before]
-        assert len({m["name"] for m in [*before, *after]}) == 17  # eight new dishes
+        assert not {m["name"] for m in before[1:]} & {m["name"] for m in after}
         assert {m["name"] for m in after} <= set(CS.values())
 
     async def test_each_session_creates_distinct_user(

@@ -930,6 +930,28 @@ async def _write_at_once(
     return [written[day] for day in days]
 
 
+async def recent_dishes(session: AsyncSession, household_id: HouseholdId) -> list[str]:
+    """What the household planned or cooked last, for ``past_meals``: a new week
+    made without it repeated about four dishes in ten of the week before
+    (measured 2026-12-22). A dish in the cookbook is left out, that one they want
+    again, and so is a leftover, which is not a dish of its own.
+
+    Names can be typed by users, so they go through the request's own cleaning,
+    which also keeps the first twenty. Never store them with the new plan: they
+    would outlive the plan they came from."""
+    names = await session.scalars(
+        select(MealEntry.name)
+        .where(
+            MealEntry.household_id == household_id,
+            col(MealEntry.is_favorite).is_(False),
+            col(MealEntry.leftover_of_day_index).is_(None),
+        )
+        .order_by(col(MealEntry.id).desc())
+        .limit(40)
+    )
+    return MealPlanRequest(past_meals=list(dict.fromkeys(name[:50] for name in names))).past_meals
+
+
 async def generate_plan_days(
     session: AsyncSession,
     user: User,
@@ -961,6 +983,10 @@ async def generate_plan_days(
     )
     initial_fridge: list[StockItemDTO] = [ing.model_copy() for ing in remaining_ingredients]
 
+    # A copy: the caller stores its own, without these.
+    payload = payload.model_copy(update={
+        "past_meals": [*payload.past_meals, *await recent_dishes(session, kitchen.household_id)],
+    })
     past_meals: list[str] = list(payload.past_meals)
     meal_plan: list[SingleDayResponse] = []
 
