@@ -795,6 +795,8 @@ export const en = {
   "planner.shareLabel": "Share shopping list",
   "shopping.inBasket": "{done} of {total} in the basket",
   "shopping.tickFailed": "Couldn't save that tick. Please try again.",
+  "app.waitingForSignal":
+    "You're without a signal. This is sent by itself once you're back online. Keep the app open until then.",
   "shopping.noSignal":
     "You're without a signal. What you tick is saved by itself once you're back online. If you close the app before that, just open it again later today.",
   // An open draft's own list (B9), on Shopping and in the right panel.

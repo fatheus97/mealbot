@@ -58,6 +58,7 @@ vi.mock("./components/Settings", async () => {
     ),
   };
 });
+vi.mock("./components/WaitingForSignal", () => ({ WaitingForSignal: () => null }));
 vi.mock("./components/DemoBanner", () => ({ DemoBanner: () => null, DEMO_BANNER_HEIGHT: "0px" }));
 // Into the right panel's slot when given one, as the real one does.
 vi.mock("./components/Fridge", async () => {
