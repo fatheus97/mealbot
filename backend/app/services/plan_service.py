@@ -11,10 +11,11 @@ and rewrapping would erase the intended status code. The import of
 HTTPException here is only for that passthrough; the service never
 raises one itself.
 """
+import asyncio
 import json
 import logging
 import math
-from collections.abc import Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Final, NamedTuple
 
@@ -26,6 +27,7 @@ from sqlmodel import col, select
 
 from app.core.config import settings
 from app.core.errors import LocalizedHTTPException
+from app.core.food_key import food_key
 from app.core.request_context import user_date_var
 from app.core.user_today import users_today
 from app.llm.client import first_choice
@@ -58,7 +60,6 @@ from app.services.fridge_service import (
     restore_consumed_batches,
     shelf_version,
     stock_for_generation,
-    stock_key,
     version_token,
 )
 from app.services.kitchen import HouseholdId, Kitchen, unheld_draft
@@ -76,6 +77,13 @@ from app.services.meal_planner import (
     generate_single_day_with_rag,
 )
 from app.services.pantry_service import load_staple_keys
+from app.services.week_outline import (
+    DayBrief,
+    OutlineDay,
+    briefs_at_once,
+    day_share,
+    draft_week,
+)
 from app.utils import compute_shopping_list_from_plan, subtract_used_from_fridge
 
 logger = logging.getLogger(__name__)
@@ -574,12 +582,12 @@ async def reopen_plan_fridge(
 
         allocated_by_name: dict[str, float] = {}
         for a in allocations:
-            key = a.name.strip().lower()
+            key = food_key(a.name)
             allocated_by_name[key] = allocated_by_name.get(key, 0.0) + a.quantity_grams
         needed_by_name: dict[str, float] = {}
         display_name: dict[str, str] = {}
         for t in targets:
-            key = t.name.strip().lower()
+            key = food_key(t.name)
             needed_by_name[key] = needed_by_name.get(key, 0.0) + t.quantity_grams
             display_name.setdefault(key, t.name)
         for key, needed in needed_by_name.items():
@@ -606,12 +614,12 @@ _GRAMS_EPSILON: Final = 1e-6
 
 
 def _fridge_grams(meal: PlannedMeal) -> dict[str, float]:
-    """What a meal takes from the fridge, by stock_key: its non-spice
+    """What a meal takes from the fridge, by food_key: its non-spice
     ingredients, as confirm debits them."""
     grams: dict[str, float] = {}
     for ing in meal.ingredients:
         if not ing.is_spice:
-            key = stock_key(ing.name)
+            key = food_key(ing.name)
             grams[key] = grams.get(key, 0.0) + ing.quantity_grams
     return grams
 
@@ -671,8 +679,9 @@ async def rehold_edited_meal(
         if b.at_cook:
             back.append(b)
         else:
-            held_by_key.setdefault(stock_key(b.name), []).append(b)
+            held_by_key.setdefault(food_key(b.name), []).append(b)
     old, new = _fridge_grams(before) if before else {}, _fridge_grams(after)
+    names = {food_key(ing.name): ing.name for ing in after.ingredients}
 
     kept: list[ConsumedBatch] = []
     wanted: list[IngredientAmount] = []
@@ -686,7 +695,7 @@ async def rehold_edited_meal(
             # Constructed, not validated: a sum over a name listed twice may
             # pass the 30 kg cap one ingredient may not, and allocate_fifo
             # reads only these two fields.
-            wanted.append(IngredientAmount.model_construct(name=key, quantity_grams=target - good))
+            wanted.append(IngredientAmount.model_construct(name=names[key], quantity_grams=target - good))
         left = target
         for b in batches:
             keep = min(b.quantity_grams, max(left, 0.0))
@@ -880,6 +889,69 @@ def _materialise_leftover(
     return original
 
 
+async def _write_at_once(
+    write: Callable[[int, DayBrief], Awaitable[SingleDayResponse]],
+    briefs: Sequence[DayBrief],
+    open_slots: Sequence[set[int]],
+) -> list[SingleDayResponse]:
+    """Every day of the plan, in day order, up to PLAN_PARALLEL_DAYS at a time.
+
+    ``open_slots`` are the slots where the day's call picks the dish itself. Two
+    days picking at the same time tend to pick the same, so the days that have
+    any follow one another, each told what the ones before it chose.
+
+    The first day that fails for good ends the plan with its own error; the
+    calls still running are cancelled and waited for first."""
+    gate = asyncio.Semaphore(settings.plan_parallel_days)
+    written: dict[int, SingleDayResponse] = {}
+
+    async def one_after_another(lane: list[int]) -> None:
+        chosen: list[str] = []
+        for day in lane:
+            req, dishes, kept = briefs[day]
+            brief = DayBrief(
+                req.model_copy(update={"past_meals": [*req.past_meals, *chosen]}), dishes, kept,
+            )
+            await gate.acquire()
+            written[day] = await write(day, brief)
+            # Not released by a day that fails: the place it leaves would start
+            # one more call before the others are cancelled.
+            gate.release()
+            chosen += [m.name for i, m in enumerate(written[day].meals) if i in open_slots[day]]
+
+    days = range(len(briefs))
+    try:
+        async with asyncio.TaskGroup() as group:
+            for lane in [[d for d in days if open_slots[d]], *([d] for d in days if not open_slots[d])]:
+                group.create_task(one_after_another(lane))
+    except ExceptionGroup as failed:
+        first = failed.exceptions[0]
+        raise first from first.__cause__  # the group is only asyncio's wrapping
+    return [written[day] for day in days]
+
+
+async def recent_dishes(session: AsyncSession, household_id: HouseholdId) -> list[str]:
+    """What the household planned or cooked last, for ``past_meals``: a new week
+    made without it repeated about four dishes in ten of the week before
+    (measured 2026-12-22). A dish in the cookbook is left out, that one they want
+    again, and so is a leftover, which is not a dish of its own.
+
+    Names can be typed by users, so they go through the request's own cleaning,
+    which also keeps the first twenty. Never store them with the new plan: they
+    would outlive the plan they came from."""
+    names = await session.scalars(
+        select(MealEntry.name)
+        .where(
+            MealEntry.household_id == household_id,
+            col(MealEntry.is_favorite).is_(False),
+            col(MealEntry.leftover_of_day_index).is_(None),
+        )
+        .order_by(col(MealEntry.id).desc())
+        .limit(40)
+    )
+    return MealPlanRequest(past_meals=list(dict.fromkeys(name[:50] for name in names))).past_meals
+
+
 async def generate_plan_days(
     session: AsyncSession,
     user: User,
@@ -911,6 +983,10 @@ async def generate_plan_days(
     )
     initial_fridge: list[StockItemDTO] = [ing.model_copy() for ing in remaining_ingredients]
 
+    # A copy: the caller stores its own, without these.
+    payload = payload.model_copy(update={
+        "past_meals": [*payload.past_meals, *await recent_dishes(session, kitchen.household_id)],
+    })
     past_meals: list[str] = list(payload.past_meals)
     meal_plan: list[SingleDayResponse] = []
 
@@ -970,12 +1046,21 @@ async def generate_plan_days(
     # that model fails and the chain takes over). See app/llm/experiment.py.
     arm = pick_arm()
 
-    for day_index in range(1, days + 1):
-        day_req = payload.model_copy()
-        day_req.stock_items = remaining_ingredients
-        day_req.past_meals = past_meals
+    # One short call that sees the whole week before any day is written, so a
+    # wanted food or a "once a week" lands on its days instead of on all of
+    # them. None = no outline (one day, demo, switched off, or the call failed):
+    # every day then gets the full request, as before outlines.
+    outline: list[OutlineDay] | None = None
+    if days > 1 and settings.week_outline_enabled and not (user.is_demo or settings.llm_mock):
+        with first_choice(arm):
+            outline = await draft_week(
+                payload, remaining_ingredients, layouts,
+                leftovers={(a.day_index, a.meal_index) for a in leftover_plan},
+            )
 
-        day_i0 = day_index - 1
+    async def write_day(day_i0: int, brief: DayBrief) -> SingleDayResponse:
+        day_index = day_i0 + 1
+        day_req, planned_dishes, kept = brief
         slot_layout = _resolve_layout(day_i0)
         # Ask for a bigger batch of any slot that feeds a later leftover.
         slot_portions = (
@@ -992,6 +1077,7 @@ async def generate_plan_days(
                         single_day = await generate_single_day_with_rag(
                             day_req, session, kitchen.household_id, mock=user.is_demo,
                             slot_layout=slot_layout, slot_portions=slot_portions,
+                            planned_dishes=planned_dishes,
                         )
                     except ScreenError:
                         # RAG couldn't clear the allergen screen — fall back to a
@@ -1004,12 +1090,14 @@ async def generate_plan_days(
                             "back to the standard pipeline", day_index,
                         )
                         single_day = None
+                        planned_dishes = None  # it had its one try, see generate_single_day
                     if single_day:
                         logger.info("Day %d: used RAG pipeline", day_index)
                 if single_day is None:
                     single_day = await generate_single_day(
                         day_req, day_index=day_index, mock=user.is_demo,
                         slot_layout=slot_layout, slot_portions=slot_portions,
+                        planned_dishes=planned_dishes, kept_for_other_days=kept,
                     )
         except HTTPException:
             raise
@@ -1024,6 +1112,43 @@ async def generate_plan_days(
         except Exception as exc:
             logger.exception("Plan generation failed at day %d", day_index)
             raise PlanGenerationError(day_index) from exc
+        return single_day
+
+    # With an outline no day needs another one's answer, so they are written at
+    # the same time. Not with stock_only: there what a day really used must be
+    # gone before the next one cooks. Not with USE_RAG: it reads the cookbook on
+    # this request's session, which two tasks must never share.
+    # ponytail: give that read its own session if USE_RAG is ever switched on.
+    written: list[SingleDayResponse] = []
+    if (
+        outline is not None and settings.plan_parallel_days > 1
+        and not payload.stock_only and not settings.use_rag
+    ):
+        written = await _write_at_once(
+            write_day,
+            briefs_at_once(
+                payload.model_copy(update={"stock_items": remaining_ingredients}), outline,
+                batches=[
+                    max(portions_for_day(leftover_plan, d, len(day.dishes)), default=1)
+                    for d, day in enumerate(outline)
+                ],
+            ),
+            open_slots=[
+                {i for i, dish in enumerate(day.dishes) if dish is None} - leftovers_by_day.get(d, {}).keys()
+                for d, day in enumerate(outline)
+            ],
+        )
+
+    for day_i0 in range(days):
+        if written:
+            single_day = written[day_i0]
+        else:
+            day_req = payload.model_copy()
+            day_req.stock_items = remaining_ingredients
+            day_req.past_meals = past_meals
+            single_day = await write_day(
+                day_i0, DayBrief(*day_share(day_req, outline, day_i0)) if outline is not None else DayBrief(day_req),
+            )
 
         # Replace this day's planned-leftover slots with actual leftover meals.
         # The model generated a normal dish there (it is never told about links);

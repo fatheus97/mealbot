@@ -57,3 +57,11 @@ export class RegisterFailedError extends Error {
     this.status = status;
   }
 }
+
+/** The emailed reset link is used up, expired or unknown: only a new one helps. */
+export class ResetLinkDeadError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ResetLinkDeadError";
+  }
+}

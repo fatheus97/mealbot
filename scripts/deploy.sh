@@ -106,4 +106,12 @@ $COMPOSE exec -T caddy caddy reload --config - --adapter caddyfile < Caddyfile
 echo "==> Pruning old images"
 docker image prune -f
 
+# Every deploy adds to the build cache and the full cleanup is weekly
+# (mealbot-docker-cleanup), so a week with many deploys climbed towards a full
+# disk by Saturday. 4 GB holds one whole build (about 3 GB), so the next deploy
+# still finds its layers. The deploy is already live here: a failed prune must
+# not report it as failed.
+echo "==> Capping the build cache"
+docker builder prune -af --max-used-space 4GB | tail -n 1 || echo "    build cache not capped; the weekly cleanup still runs" >&2
+
 echo "==> Deploy complete"

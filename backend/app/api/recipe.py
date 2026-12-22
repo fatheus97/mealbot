@@ -12,6 +12,7 @@ on favorite) works for free.
 from __future__ import annotations
 
 import contextlib
+import itertools
 import logging
 from datetime import UTC, date, datetime
 from typing import Literal, cast
@@ -187,6 +188,11 @@ def _build_plan_request(req: SingleRecipeRequest, user: User, language: str) -> 
     )
 
 
+#: The demo's answers are a fixed list, so each request takes the next one:
+#: asking again must not bring the same dish.
+_demo_turn = itertools.count(1)
+
+
 @router.post("/generate", response_model=SingleRecipeResponse)
 @limiter.limit("10/minute", key_func=user_id_key_func)
 async def generate_recipe(
@@ -194,7 +200,7 @@ async def generate_recipe(
     payload: SingleRecipeRequest,
     current_user: User = Depends(require_generation_budget),
     session: AsyncSession = Depends(get_session),
-    usages: list[LlmCallUsage] = Depends(usage_capture),
+    usages: list[LlmCallUsage] = Depends(usage_capture("single_recipe")),
 ) -> SingleRecipeResponse:
     """Generate a single recipe. No plan is persisted (preview), but a
     MachineGeneration telemetry row IS written — best-effort with a guarded
@@ -227,7 +233,7 @@ async def generate_recipe(
     try:
         day_response = await generate_single_day(
             plan_req,
-            day_index=1,
+            day_index=next(_demo_turn) if current_user.is_demo else 1,
             mock=current_user.is_demo,
             slot_layout=[payload.meal_type.value],
         )
@@ -277,7 +283,8 @@ async def generate_recipe(
         generation_id = gen.id if gen is not None else None
     except Exception:
         logger.exception(
-            "Failed to persist single_recipe generation for user %s", current_user.id
+            # Not current_user.id: the failed write has expired that row.
+            "Failed to persist single_recipe generation for user %s", kitchen.user_id
         )
         await session.rollback()
 

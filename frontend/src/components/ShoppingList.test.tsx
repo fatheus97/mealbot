@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { focusManager, onlineManager } from '@tanstack/react-query';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DraftShoppingList, SharedShoppingList } from './ShoppingList';
@@ -8,6 +9,8 @@ import { authFetch, lookupKeepTime, mergeFridgeItems } from '../api';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
 import { renderWithProviders, setMobileViewport } from '../test/test-utils';
+import { TAB_BAR_TOP_EDGE } from './nav/Navigation';
+import { KEPT_LIST_KEY, KEPT_TICKS_KEY } from '../utils/keptShopping';
 import { addDaysISO, todayISO } from '../utils/planDates';
 import styles from './ShoppingList.module.css';
 import ui from '../theme/ui.module.css';
@@ -123,7 +126,7 @@ describe('DraftShoppingList', () => {
     draftServer();
     const { user } = show();
     await user.click(await screen.findByRole('button', { name: 'Copy shopping list' }));
-    expect(await navigator.clipboard.readText()).toBe('Eggs — 200 g\nMilk — 500 g\nLeeks — 300 g');
+    expect(await navigator.clipboard.readText()).toBe('Eggs: 200 g\nMilk: 500 g\nLeeks: 300 g');
   });
 
   // An app's built-in browser (a tapped ad opens in one) may refuse the
@@ -144,7 +147,7 @@ describe('DraftShoppingList', () => {
     try {
       await user.click(button);
       await waitFor(() => expect(button).toHaveTextContent(label));
-      expect(text).toBe('Eggs — 200 g\nMilk — 500 g\nLeeks — 300 g');
+      expect(text).toBe('Eggs: 200 g\nMilk: 500 g\nLeeks: 300 g');
       expect(document.querySelector('textarea')).toBeNull();
     } finally {
       refused.mockRestore();
@@ -158,7 +161,7 @@ describe('DraftShoppingList', () => {
     const { user } = show();
     expect(await screen.findByText('8 pcs')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Copy shopping list' }));
-    expect(await navigator.clipboard.readText()).toBe('eggs — 8 pcs');
+    expect(await navigator.clipboard.readText()).toBe('eggs: 8 pcs');
   });
 
   it('ends with Copy, and Share only where the browser can share', async () => {
@@ -249,8 +252,8 @@ type Line = { name: string; quantity_grams: number; ticked: boolean };
 
 /** GET /shopping and PUT /shopping/ticks as the server answers them: a PUT
  *  ticks the lines it names that are on the list, a GET reads it back.
- *  `failPuts` makes every save fail; `drop` is a tick the server no longer
- *  keeps (a new plan needs more), from the next read on. */
+ *  `failPuts` makes the server refuse every save, `noSignal` lets nothing
+ *  through; `drop` is a tick the server no longer keeps (a new plan needs more), from the next read on. */
 function sharedServer(
   list = [{ name: 'chicken', quantity_grams: 350 }, { name: 'rice', quantity_grams: 100 }, { name: 'leek', quantity_grams: 50 }],
   ticked: string[] = [],
@@ -260,7 +263,7 @@ function sharedServer(
   // `gate`: PUTs answer only once it resolves (the save is "in flight").
   // `getGate`: the same for the list's reads.
   const net = {
-    failPuts: false, failGets: false, drop: null as string | null,
+    failPuts: false, failGets: false, noSignal: false, drop: null as string | null,
     gate: null as Promise<void> | null, getGate: null as Promise<void> | null,
   };
   const days: (string | null)[] = [];
@@ -268,6 +271,7 @@ function sharedServer(
     const [url, query = ''] = full.split('?');
     if (url.startsWith('/shopping')) days.push(new URLSearchParams(query).get('today'));
     if (url === '/shopping' && init?.method !== 'PUT') {
+      if (net.noSignal) throw new TypeError('Failed to fetch');
       if (net.failGets) return reply(500, { detail: 'down' });
       if (net.getGate) await net.getGate;
       saved.ticked = saved.ticked.filter((n) => n !== net.drop);
@@ -277,7 +281,8 @@ function sharedServer(
     const { lines } = JSON.parse(String(init.body)) as { lines: Line[] };
     puts.push(lines);
     if (net.gate) await net.gate;
-    if (net.failPuts) throw new TypeError('Failed to fetch');
+    if (net.noSignal) throw new TypeError('Failed to fetch');
+    if (net.failPuts) return reply(500, null);
     const before = new Set(saved.ticked);
     for (const l of lines) {
       const rest = saved.ticked.filter((n) => n !== l.name);
@@ -395,6 +400,226 @@ describe('SharedShoppingList', () => {
     expect(puts.map((p) => p[0].name)).toEqual(['chicken', 'rice']);
   });
 
+  describe('without a signal', () => {
+    beforeEach(() => {
+      window.localStorage.setItem('mealbot_user_id', '1');
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      onlineManager.setOnline(true);
+    });
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+    // Weak: the phone thinks it is online and requests fail. None: it knows.
+    it.each(['weak', 'none'])('keeps the ticks (%s), says they wait, and saves them in order once it is back', async (signal) => {
+      const { puts, net, saved } = sharedServer();
+      const { user } = showShared((ms) => vi.advanceTimersByTime(ms));
+      const chicken = await screen.findByRole('checkbox', { name: 'chicken 350 g' });
+      const rice = screen.getByRole('checkbox', { name: 'rice 100 g' });
+      net.noSignal = true;
+      if (signal === 'none') act(() => onlineManager.setOnline(false));
+      await user.click(chicken);
+      await user.click(rice);
+      await user.click(chicken); // put back on the shelf
+      await wait(120_000);
+      expect(chicken).not.toBeChecked();
+      expect(rice).toBeChecked();
+      expect(screen.getByText(/You're without a signal/)).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(saved.ticked).toEqual([]);
+
+      const tried = puts.length;
+      net.noSignal = false;
+      act(() => onlineManager.setOnline(true));
+      await wait(20_000);
+      expect(puts.slice(tried).map((p) => [p[0].name, p[0].ticked])).toEqual([['chicken', true], ['rice', true], ['chicken', false]]);
+      expect(saved.ticked).toEqual(['rice']);
+      expect(screen.queryByText(/without a signal/)).not.toBeInTheDocument();
+      expect(rice).toBeChecked();
+    });
+
+    it('keeps a waiting tick when coming back to the page reads the list', async () => {
+      const { net, days } = sharedServer();
+      const { user } = showShared((ms) => vi.advanceTimersByTime(ms));
+      const rice = await screen.findByRole('checkbox', { name: 'rice 100 g' });
+      net.noSignal = true;
+      await user.click(rice);
+      await wait(40_000); // past the list's fresh time
+      const asked = days.length;
+      act(() => { focusManager.setFocused(false); focusManager.setFocused(true); });
+      await wait(100);
+      expect(days.length).toBeGreaterThan(asked);
+      expect(rice).toBeChecked();
+      focusManager.setFocused(undefined);
+    });
+
+    /** Ticks rice, then chicken twice, without a signal, and closes the page. */
+    async function closedInTheShop() {
+      const server = sharedServer();
+      const { user, unmount } = showShared((ms) => vi.advanceTimersByTime(ms));
+      const chicken = await screen.findByRole('checkbox', { name: 'chicken 350 g' });
+      act(() => onlineManager.setOnline(false));
+      await user.click(screen.getByRole('checkbox', { name: 'rice 100 g' }));
+      await user.click(chicken);
+      await user.click(chicken);
+      unmount();
+      onlineManager.setOnline(true);
+      expect(server.puts).toEqual([]);
+      return server;
+    }
+
+    it('sends what a closed page had waiting, from the next one', async () => {
+      const { puts, saved } = await closedInTheShop();
+      showShared((ms) => vi.advanceTimersByTime(ms));
+      await waitFor(() => expect(screen.getByRole('checkbox', { name: 'rice 100 g' })).toBeChecked());
+      await wait(1000);
+      expect(puts).toEqual([[
+        { name: 'rice', quantity_grams: 100, ticked: true },
+        { name: 'chicken', quantity_grams: 350, ticked: false },
+      ]]);
+      expect(saved.ticked).toEqual(['rice']);
+      expect(window.localStorage.getItem(KEPT_TICKS_KEY)).toBeNull();
+    });
+
+    it('says so when the server refuses what a closed page had waiting', async () => {
+      const { net } = await closedInTheShop();
+      net.failPuts = true;
+      showShared((ms) => vi.advanceTimersByTime(ms));
+      await wait(1000);
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save those ticks. Please try again.");
+      expect(screen.getByRole('checkbox', { name: 'rice 100 g' })).not.toBeChecked();
+    });
+
+    it('opens with the list as last read, ticks it, and says why nothing is saved yet', async () => {
+      const { net, saved } = await closedInTheShop();
+      net.noSignal = true;
+      const { user, unmount } = showShared((ms) => vi.advanceTimersByTime(ms));
+      // At once, with the ticks the last page made on it.
+      expect(await screen.findByRole('checkbox', { name: 'rice 100 g' })).toBeChecked();
+      await user.click(screen.getByRole('checkbox', { name: 'leek 50 g' }));
+      await wait(5000);
+      expect(screen.getByText(/You're without a signal/)).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      unmount();
+      net.noSignal = false;
+      showShared((ms) => vi.advanceTimersByTime(ms));
+      await wait(20_000);
+      expect([...saved.ticked].sort()).toEqual(['leek', 'rice']);
+      expect(screen.queryByText(/without a signal/)).not.toBeInTheDocument();
+    });
+
+    it('keeps a saved tick on the list it keeps, though no read came after it', async () => {
+      const { net } = sharedServer();
+      const { user, unmount } = showShared((ms) => vi.advanceTimersByTime(ms));
+      const chicken = await screen.findByRole('checkbox', { name: 'chicken 350 g' });
+      net.failGets = true;
+      await user.click(chicken);
+      await wait(100);
+      unmount();
+      net.noSignal = true;
+      showShared((ms) => vi.advanceTimersByTime(ms));
+      expect(await screen.findByRole('checkbox', { name: 'chicken 350 g' })).toBeChecked();
+    });
+
+    it('shows a waiting tick when the list comes back after its copy in memory is gone', async () => {
+      const { net } = sharedServer();
+      const { user, rerender, queryClient } = showShared((ms) => vi.advanceTimersByTime(ms));
+      const rice = await screen.findByRole('checkbox', { name: 'rice 100 g' });
+      net.noSignal = true;
+      await user.click(rice);
+      rerender(<p>another tab</p>);
+      queryClient.removeQueries({ queryKey: ['sharedShopping'] });
+      rerender(<SharedShoppingList />);
+      expect(await screen.findByRole('checkbox', { name: 'rice 100 g' })).toBeChecked();
+    });
+
+    it('does not pass the kept list off as today\'s: an error says so, a slow answer too', async () => {
+      const { net } = await closedInTheShop();
+      net.failGets = true;
+      const first = showShared((ms) => vi.advanceTimersByTime(ms));
+      await wait(5000);
+      expect(screen.getByRole('alert')).toHaveTextContent(/Couldn't load the shopping list/);
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+      first.unmount();
+
+      net.failGets = false;
+      let open = () => {};
+      net.getGate = new Promise((resolve) => { open = resolve; });
+      showShared((ms) => vi.advanceTimersByTime(ms));
+      expect(await screen.findByRole('checkbox', { name: 'leek 50 g' })).toBeInTheDocument();
+      expect(screen.getByText('Loading the shopping list...')).toBeInTheDocument();
+      net.getGate = null;
+      open();
+      await wait(1000);
+      expect(screen.queryByText('Loading the shopping list...')).not.toBeInTheDocument();
+    });
+
+    it('writes nothing back when the answer comes after the sign-out', async () => {
+      const { net } = sharedServer();
+      let open = () => {};
+      net.getGate = new Promise((resolve) => { open = resolve; });
+      showShared((ms) => vi.advanceTimersByTime(ms));
+      await wait(100);
+      window.localStorage.clear();
+      open();
+      await wait(100);
+      expect(window.localStorage.getItem(KEPT_LIST_KEY)).toBeNull();
+    });
+
+    it('says there is no signal before anything is ticked', async () => {
+      const { net } = sharedServer();
+      showShared((ms) => vi.advanceTimersByTime(ms));
+      await screen.findByRole('checkbox', { name: 'rice 100 g' });
+      net.noSignal = true;
+      await wait(20_000);
+      expect(screen.getByText(/You're without a signal/)).toBeInTheDocument();
+    });
+
+    it.each([
+      ['a day later', () => vi.setSystemTime(Date.now() + 25 * 60 * 60 * 1000)],
+      ['to another account', () => window.localStorage.setItem('mealbot_user_id', '99')],
+      ['when it is damaged', () => window.localStorage.setItem(KEPT_LIST_KEY, '{"user":"1","at":1e15,"value":{"items":7}}')],
+    ])('does not show the kept list %s', async (_when, change) => {
+      const { net } = await closedInTheShop();
+      net.noSignal = true;
+      change();
+      showShared((ms) => vi.advanceTimersByTime(ms));
+      await wait(5000);
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent(/Couldn't load the shopping list/);
+    });
+
+    it('does not send them again when the list comes back on the same page', async () => {
+      const { puts, net } = sharedServer();
+      const { user, rerender } = showShared((ms) => vi.advanceTimersByTime(ms));
+      const rice = await screen.findByRole('checkbox', { name: 'rice 100 g' });
+      net.noSignal = true;
+      await user.click(rice);
+      rerender(<p>a draft's own list</p>);
+      rerender(<SharedShoppingList />);
+      expect(await screen.findByRole('checkbox', { name: 'rice 100 g' })).toBeChecked();
+      net.noSignal = false;
+      puts.length = 0;
+      await wait(20_000);
+      expect(puts).toHaveLength(1);
+    });
+
+    it.each([
+      ['a day later', () => vi.setSystemTime(Date.now() + 25 * 60 * 60 * 1000)],
+      ['for another account', () => window.localStorage.setItem('mealbot_user_id', '99')],
+      ['when what is kept is damaged', () => window.localStorage.setItem(KEPT_TICKS_KEY, '{"user":')],
+    ])('does not send it %s', async (_when, change) => {
+      const { puts } = await closedInTheShop();
+      expect(window.localStorage.getItem(KEPT_TICKS_KEY)).not.toBeNull();
+      change();
+      showShared((ms) => vi.advanceTimersByTime(ms));
+      await screen.findByRole('checkbox', { name: 'rice 100 g' });
+      await wait(1000);
+      expect(puts).toEqual([]);
+    });
+  });
+
   describe('in a partner\'s hand too, with this one left open', () => {
     beforeEach(() => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -446,7 +671,7 @@ describe('SharedShoppingList', () => {
     await screen.findByText('1 of 3 in the basket');
     net.failPuts = true;
     await user.click(screen.getByRole('button', { name: 'Bought everything' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save those ticks. Check your connection and try again.");
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save those ticks. Please try again.");
     expect(screen.getByText('1 of 3 in the basket')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'leek 50 g' })).toBeChecked();
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
@@ -457,7 +682,7 @@ describe('SharedShoppingList', () => {
     sharedServer();
     const { user } = showShared();
     await user.click(await screen.findByRole('button', { name: 'Copy shopping list' }));
-    expect(await navigator.clipboard.readText()).toBe('chicken — 350 g\nrice — 100 g\nleek — 50 g');
+    expect(await navigator.clipboard.readText()).toBe('chicken: 350 g\nrice: 100 g\nleek: 50 g');
   });
 
   it('says so when the planned meals need nothing, with nothing to tick or copy', async () => {
@@ -559,6 +784,22 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     await user.click(screen.getByRole('button', { name: 'About these amounts' }));
     expect(await screen.findByText(/start as the shopping list has them/)).toBeInTheDocument();
   });
+
+  it.each([[true, TAB_BAR_TOP_EDGE], [false, '']])(
+    'phone %s: the review opens at its first line, its buttons over the tab bar',
+    async (phone, below) => {
+      setMobileViewport(phone);
+      sharedServer(undefined, ['leek']);
+      const { user } = showShared();
+      await screen.findByText('1 of 3 in the basket');
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+      await user.click(screen.getByRole('button', { name: 'Add ticked to the fridge' }));
+      const intro = await screen.findByText('Check what you bought before adding it to the fridge.');
+      expect(intro).toHaveFocus();
+      expect(scrollTo.mock.calls).toEqual(phone ? [[0, 0]] : []);
+      expect(screen.getByRole('button', { name: 'Add to Fridge' }).parentElement?.style.bottom).toBe(below);
+    },
+  );
 
   it('saves the edited amounts through the scan merge, then reloads the list, with no Undo left', async () => {
     const { saved } = sharedServer([
@@ -729,6 +970,18 @@ describe('SharedShoppingList, bought food to the fridge', () => {
       saved.ticked = ['leek'];
       await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
       await waitFor(() => expect(merged()).toEqual([['leek']]));
+    });
+
+    it('adds nothing while the list cannot be read: the partner may have been here', async () => {
+      const { saved, net } = sharedServer(undefined, ['chicken', 'leek']);
+      fridgeMerge(saved);
+      const { user } = showShared();
+      await user.click(await screen.findByRole('button', { name: 'Add ticked to the fridge' }));
+      net.failGets = true;
+      await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
+      expect(await screen.findByText(/^Couldn't load the shopping list/)).toBeInTheDocument();
+      expect(mergeFridgeItems).not.toHaveBeenCalled();
+      expect(reviewNames()).toEqual(['chicken', 'leek']);
     });
 
     it('adds it all the same on a second tap: both may have bought some', async () => {

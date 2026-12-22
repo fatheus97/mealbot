@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
+from app.core.food_key import food_key
 from app.core.rate_limit import limiter, user_id_key_func
 from app.core.request_context import user_date_var
 from app.core.user_today import users_today
@@ -20,7 +21,6 @@ from app.services.shopping import (
     shared_shopping_list,
     stored_ticks,
 )
-from app.utils import shopping_item_key
 
 router = APIRouter(prefix="/shopping", tags=["shopping"])
 
@@ -69,7 +69,7 @@ async def tick_shopping_list(
     shared = await shared_shopping_list(session, kitchen.household_id, users_today(today or user_date_var.get()))
     before = live_ticks(shared, await stored_ticks(session, kitchen.household_id))
     ticks = live_ticks(shared, apply_lines(shared, before, body.lines))
-    await save_ticks(session, kitchen.household_id, ticks)
+    await save_ticks(session, kitchen.household_id, shared, ticks)
     await session.commit()
     response = shared_response(shared, ticks)
     return SharedTickResult(
@@ -78,6 +78,6 @@ async def tick_shopping_list(
         changed=[
             i.name
             for i in shared.items
-            if (shopping_item_key(i.name) in before) != (shopping_item_key(i.name) in ticks)
+            if (food_key(i.name) in before) != (food_key(i.name) in ticks)
         ],
     )

@@ -1,11 +1,12 @@
 import { useAuth } from "../../contexts/AuthContext";
 import { useBilling } from "../../hooks/useBilling";
+import { useTodayISO } from "../../hooks/useTodayISO";
 import { useI18n } from "../../i18n";
 import { formatDate } from "../../i18n/localeFormat";
 import { InfoHint } from "../InfoHint";
 import ui from "../../theme/ui.module.css";
 import styles from "./SubscriptionBanner.module.css";
-import { isManaged, subscriptionView, type SubscriptionView } from "./subscriptionView";
+import { backFromStripe, daysUntil, isManaged, subscriptionView, type SubscriptionView } from "./subscriptionView";
 
 // Token surfaces, so every variant follows light and dark: the paid states on
 // primarySoft, the ones that need the user (a failed card, a canceled
@@ -16,10 +17,20 @@ const SURFACE: Record<SubscriptionView["tone"], string> = {
   plain: ui.bannerPlain,
 };
 
+// How long before a trial's first charge, or before access ends, it is said here.
+const REMIND_DAYS = 3;
+
+/**
+ * Over every screen, so only for what needs the user or is about to change.
+ * The rest is Settings' Subscription section: a subscription that simply
+ * renews, a trial or a canceled period with days to go. Somebody coming back
+ * from Stripe sees it whatever the state, as the sign that it worked.
+ */
 export function SubscriptionBanner() {
   const auth = useAuth();
   const { openPortal, openPaywall, portalPending, error } = useBilling();
   const { t, locale } = useI18n();
+  const today = useTodayISO();
 
   const periodDate = formatDate(auth.currentPeriodEnd, locale);
   // The state, its sentence and its button, shared with Settings' Subscription
@@ -33,6 +44,12 @@ export function SubscriptionBanner() {
   // In the iPhone app with nothing to sell: a banner on every screen would only
   // nag. Settings and the dialog say it.
   if (!isManaged(view) && view.action !== "paywall") return null;
+
+  const quiet =
+    view.canceling || view.variant === "trialing"
+      ? auth.currentPeriodEnd !== null && daysUntil(auth.currentPeriodEnd, today) > REMIND_DAYS
+      : view.variant === "active";
+  if (quiet && !backFromStripe()) return null;
 
   const message = t(view.messageKey, { date: periodDate });
 

@@ -72,7 +72,8 @@ These are also what Apple's review needs to see (4.2 below).
 - Account deletion must be reachable inside the app (5.1.1(v)); a direct link to a web deletion
   page is accepted. The web app already deletes accounts (`/auth/delete-account`), so the shell
   inherits it. https://developer.apple.com/support/offering-account-deletion-in-your-app/
-- Email and password only, so Sign in with Apple is not required (4.8).
+- Email and password only, so Sign in with Apple is not required (4.8). A Google or Facebook login
+  on the site would change that: see "Sign in with Google, Apple, Facebook, GitHub" in `ROADMAP.md`.
 - Health data (5.1.3, and 3.3.3(H) of the agreement): no advertising or marketing use, the privacy
   policy says which health data the app writes, nothing stored in iCloud. The spike only writes.
   https://developer.apple.com/documentation/healthkit/protecting-user-privacy

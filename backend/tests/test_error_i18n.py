@@ -92,6 +92,11 @@ def test_no_key_is_blank() -> None:
             assert ERROR_COPY[locale][key].strip(), f"{locale}/{key}"
 
 
+def test_no_text_has_a_long_dash() -> None:
+    for locale in UI_LOCALES:
+        assert [k for k, text in ERROR_COPY[locale].items() if "\u2014" in text] == []
+
+
 def test_placeholders_match_across_locales() -> None:
     """Both languages must fill the same blanks.
 

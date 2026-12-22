@@ -38,6 +38,7 @@ import { Generating, type AskedRow } from "./Generating";
 import { useWaitScreen } from "../hooks/useWait";
 import { useI18n, useMealTypeLabel } from "../i18n";
 import { plannableNames } from "../utils/expiry";
+import { PaywallError } from "../utils/httpError";
 import { parseList, usePreferencesStore } from "../store/usePreferencesStore";
 import type {
   CookRecipeRequest,
@@ -433,7 +434,7 @@ export function CookNowForm() {
             >
               {generateMutation.isPending ? t("cookNow.generating") : t("cookNow.generate")}
             </button>
-            {generateMutation.isError && (
+            {generateMutation.isError && !(generateMutation.error instanceof PaywallError) && (
               <div role="alert" className={ui.alert}>
                 {generateMutation.error?.message ?? t("cookNow.generateFailed")}
               </div>

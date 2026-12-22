@@ -19,6 +19,7 @@ password reset.
 """
 
 import logging
+from email.utils import formataddr, parseaddr
 from typing import Literal, NamedTuple
 
 import httpx
@@ -30,6 +31,28 @@ logger = logging.getLogger(__name__)
 
 _RESEND_URL = "https://api.resend.com/emails"
 _TIMEOUT = 15.0
+
+#: Where an answer goes. The mails are sent from noreply@, which nobody reads,
+#: and some of them ask for an answer ("if this wasn't you, reply to this
+#: email"). The legal pages name the same address as our contact.
+_REPLY_TO = "info@trymealbot.com"
+
+#: No text colour on purpose: a mail app in dark mode picks its own. The wrap is
+#: for the link printed in full, which is wider than a phone.
+_LAYOUT = (
+    '<div style="font-family: Arial, Helvetica, sans-serif; font-size: 16px; '
+    'line-height: 1.5; max-width: 480px; overflow-wrap: anywhere;">{}</div>'
+)
+
+
+def _sender() -> str:
+    """The configured sender, with our name in front unless it brings its own.
+
+    With a bare address an inbox shows "noreply" as the sender, which says
+    nothing to somebody looking for the link they were just promised.
+    """
+    name, address = parseaddr(settings.alert_email_from)
+    return formataddr((name or "Mealbot", address))
 
 
 def alerts_configured() -> bool:
@@ -118,10 +141,11 @@ async def _deliver(
                 _RESEND_URL,
                 headers=headers,
                 json={
-                    "from": settings.alert_email_from,
+                    "from": _sender(),
                     "to": [to],
+                    "reply_to": _REPLY_TO,
                     "subject": subject,
-                    "html": html,
+                    "html": _LAYOUT.format(html),
                 },
             )
     except (httpx.ConnectError, httpx.ConnectTimeout) as exc:

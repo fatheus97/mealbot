@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { StrictMode } from "react";
-import { render, waitFor } from "@testing-library/react";
+import { act, render, renderHook, waitFor } from "@testing-library/react";
+import { useBilling } from "../../hooks/useBilling";
 import { BillingReturnHandler } from "./BillingReturnHandler";
 
 const { refreshProfile, confirmCheckout } = vi.hoisted(() => ({
@@ -8,7 +9,11 @@ const { refreshProfile, confirmCheckout } = vi.hoisted(() => ({
   confirmCheckout: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock("../../api", () => ({ confirmCheckout }));
+vi.mock("../../api", () => ({
+  confirmCheckout,
+  createCheckoutSession: vi.fn().mockResolvedValue("#stripe"),
+  createPortalSession: vi.fn().mockResolvedValue("#stripe"),
+}));
 
 vi.mock("../../contexts/AuthContext", () => ({ useAuth: vi.fn() }));
 import { useAuth } from "../../contexts/AuthContext";
@@ -114,6 +119,23 @@ describe("BillingReturnHandler", () => {
     render(<BillingReturnHandler />);
     await waitFor(() => expect(window.location.search).toBe(""));
     expect(refreshProfile).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["success", "startCheckout", "/app/fridge/scan"],
+    ["cancel", "startCheckout", "/app/new"],
+    ["managed", "openPortal", "/app/settings"],
+  ] as const)("%s: comes back to the screen they left, once", async (billing, leave, left) => {
+    window.history.replaceState({}, "", left);
+    const { result } = renderHook(() => useBilling());
+    await act(() => result.current[leave]("monthly"));
+    window.history.replaceState({}, "", `/app?billing=${billing}`);
+    render(<BillingReturnHandler />).unmount();
+    expect(window.location.pathname + window.location.search).toBe(left);
+
+    window.history.replaceState({}, "", `/app?billing=${billing}`);
+    render(<BillingReturnHandler />);
+    expect(window.location.pathname).toBe("/app");
   });
 
   it("does nothing without the billing marker", () => {

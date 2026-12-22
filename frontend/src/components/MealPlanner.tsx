@@ -23,6 +23,7 @@ import { DayLayoutEditor } from "./DayLayoutEditor";
 import { useI18n } from "../i18n";
 import { CookNowForm } from "./CookNowForm";
 import { EaterPicker } from "./EaterPicker";
+import { EndedPlanNotice } from "./EndedPlanNotice";
 import { useEaterChoice } from "../hooks/useEaterChoice";
 import type { PlanSpot, TodayAsk } from "../hooks/useOpenPlan";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
@@ -31,10 +32,10 @@ import { DraftShoppingList, SharedShoppingList } from "./ShoppingList";
 import { parseList, usePreferencesStore } from "../store/usePreferencesStore";
 import { type MealType } from "../constants/mealTypes";
 import type { MealPlanRequest, MealPlanResponse, FrozenMeal, PlannedMeal } from "../types";
-import { ConflictError } from "../utils/httpError";
-import { dayDateLabel, dayTitleLabel, planDayIndex, todayISO } from "../utils/planDates";
+import { ConflictError, PaywallError } from "../utils/httpError";
+import { addDaysISO, dayDateLabel, dayTitleLabel, planDayIndex, todayISO } from "../utils/planDates";
 import { Generating, type AskedRow } from "./Generating";
-import { focusIfLost, useWaitScreen } from "../hooks/useWait";
+import { focusIfLost, planCalls, useWaitScreen } from "../hooks/useWait";
 import { FinishPlan } from "./FinishPlan";
 import { plannableNames } from "../utils/expiry";
 import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, storageOf } from "../utils/leftovers";
@@ -256,19 +257,26 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   const lookForRunning = show === "plan" && !generatePlanMutation.isPending
     && (currentPlan === null
       || (isConfirmed && !covers(currentPlan, today) && !chosen && !held && view !== "recipe"));
+  // Holding nothing, a draft whose days are not over stands in: one made just
+  // before the page was closed or reloaded would look lost.
   const runningId = lookForRunning
-    ? (plans.find((p) => p.status !== "draft" && p.status !== "finished"
-        && planDayIndex(p.start_date, today, p.days) !== null)?.id ?? null)
+    ? ((plans.find((p) => p.status !== "draft" && p.status !== "finished"
+        && planDayIndex(p.start_date, today, p.days) !== null)
+      ?? (currentPlan === null
+        ? plans.find((p) => p.status === "draft" && p.start_date !== null && addDaysISO(p.start_date, p.days) > today)
+        : undefined))?.id ?? null)
     : null;
   // The plan on screen is the server's (useOpenPlanData): confirmed, moved,
   // edited, finished or deleted, here or by a partner. One that is gone,
   // confirmed or no longer confirmed waits while a meal is edited or cooked: it
   // would take what was typed and the steps with it.
   const { data: heldPlan, dataUpdatedAt: heldReadAt, refetch: readHeldAgain } = useOpenPlanData(planId, currentPlan);
-  const { data: runningPlan, isPending: runningPlanPending } = useOpenPlanData(runningId, null);
+  const runningRead = useOpenPlanData(runningId, null);
+  const runningPlan = runningRead.data;
   // Chosen from the list, which can be days old on a page left open: one that
   // was finished or un-confirmed since is not taken.
-  const serverPlan = runningPlan && covers(runningPlan, today) ? runningPlan : heldPlan;
+  const serverPlan = runningPlan && (covers(runningPlan, today) || (currentPlan === null && !runningPlan.confirmed))
+    ? runningPlan : heldPlan;
   const takesPlanAway = serverPlan?.confirmed !== isConfirmed;
   if (serverPlan !== undefined && serverPlan !== currentPlan && !(busy && takesPlanAway)) {
     setCurrentPlan(serverPlan);
@@ -298,7 +306,11 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   useEffect(() => {
     if (listKnowsMore) void readHeldAgain();
   }, [listKnowsMore, readHeldAgain]);
-  const findingPlan = lookForRunning && (planList.isPending || (runningId !== null && runningPlanPending));
+  const findingPlan = lookForRunning && (planList.isPending || (runningId !== null && runningRead.isPending));
+  // Said here, and not as no plan: `empty` reads the list as well, and mounting
+  // a reader of a failed query asks again, which would bring "loading" back in
+  // its place, then `empty`, and so on, twice a second.
+  const planNotRead = lookForRunning && (planList.isLoadingError || runningRead.isLoadingError);
   // A draft too: the sidebar lists your drafts, and opening the one held here
   // must show it as it is, unsaved locks included, not reload it.
   useEffect(() => {
@@ -989,7 +1001,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         >
           {generatePlanMutation.isPending ? t("planner.generating") : t("planner.generate")}
         </button>
-        {generatePlanMutation.isError && (
+        {generatePlanMutation.isError && !(generatePlanMutation.error instanceof PaywallError) && (
           <div role="alert" className={ui.alert}>
             <strong>{t("planner.errorPrefix")}</strong>{" "}
             {generatePlanMutation.error?.message}
@@ -1033,7 +1045,20 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   return (
     <section style={{ marginBottom: "2rem" }}>
       {/* A new user's list is empty: Welcome at once, not a line before it. */}
-      {nothingToShow && (findingPlan && (onboardingCompleted || isDemo) ? <p role="status">{t("plans.loading")}</p> : empty)}
+      {nothingToShow && (!onboardingCompleted && !isDemo ? empty
+        : findingPlan ? <p role="status">{t("plans.loading")}</p>
+        : planNotRead ? (
+          <div role="alert" className={ui.alert}>
+            {t("plans.loadFailed")}{" "}
+            <button
+              type="button"
+              onClick={() => void (planList.isLoadingError ? planList : runningRead).refetch()}
+              className={ui.alertButton}
+            >
+              {t("plans.retry")}
+            </button>
+          </div>
+        ) : empty)}
       <AllergenEditWarning
         warnings={allergenWarnings}
         unchecked={editUnchecked}
@@ -1070,6 +1095,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
               ))}
             </div>
           </div>
+          {(effectiveMode === "cook_now" || (!sentPlan && !showResult)) && <EndedPlanNotice plans={plans} />}
           {effectiveMode === "cook_now" ? <CookNowForm /> : (
             <>
               {/* Hidden, not unmounted: a failed run comes back to the form
@@ -1084,7 +1110,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
                   rows={askedPlan(sentPlan)}
                   note={t("generating.planNote")}
                   startedAt={generatePlanMutation.submittedAt}
-                  calls={sentPlan.days}
+                  calls={planCalls(sentPlan.days, sentPlan.request.stock_only === true)}
                   done={wait.done}
                 />
               )}

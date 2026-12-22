@@ -955,9 +955,10 @@ class TestEditAllergenWarning:
         detail = await client.get(f"/api/plan/{plan_id}", headers=auth_headers)
         assert detail.json()["days"][0]["meals"][0]["name"] == "Creamy Pasta"
 
+    @pytest.mark.parametrize("typed", ["double cream", "zakysaná smetana"])
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
     async def test_warns_on_a_non_english_plan_too(
-        self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str]
+        self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str], typed: str
     ) -> None:
         """The regression that already shipped once in this PR.
 
@@ -965,9 +966,9 @@ class TestEditAllergenWarning:
         LLM call on this path. Screening it with the PLAN's language therefore
         tagged every edited ingredient UNSCREENABLE, and the warning filter
         dropped it, so a Czech user could type "cream" back into a milk-free
-        plan and be told nothing. `edit_warnings` passes language=None for
-        exactly this reason; without this test, reverting that would pass CI in
-        silence.
+        plan and be told nothing. `edit_warnings` reads the typed name itself
+        for exactly this reason, against the English words and the Czech ones;
+        without this test, reverting that would pass CI in silence.
         """
         mock_gen.return_value = _fake_day()
         resp = await client.post(
@@ -988,7 +989,7 @@ class TestEditAllergenWarning:
             headers=auth_headers,
             json={
                 "name": "Smetanova omacka",
-                "ingredients": [{"name": "double cream", "quantity_grams": 100}],
+                "ingredients": [{"name": typed, "quantity_grams": 100}],
                 "steps": ["Michejte"],
                 "total_time_minutes": 10,
             },

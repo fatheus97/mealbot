@@ -51,7 +51,7 @@ from app.models.feedback_schemas import parse_context
 from app.models.user_schemas import UserRead
 from app.services.health_consent import merged_request_json, plan_health_rows, profile_read
 from app.services.kitchen import Kitchen, household_members, unheld_draft
-from app.services.shopping import live_ticks, shared_shopping_list, stored_ticks
+from app.services.shopping import live_ticks, shared_shopping_list, stored_ticks, ticks_by_line
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +59,7 @@ logger = logging.getLogger(__name__)
 #: holding the file can see what is not in it. Keep this list HONEST — if a
 #: section is added above, delete its line here.
 _EXCLUDED = [
-    "Password (stored only as a bcrypt hash — it cannot be exported, by design).",
+    "Password (stored only as a bcrypt hash, which cannot be exported, by design).",
     "Login sessions and reset, verification and invite tokens (stored only as "
     "SHA-256 hashes).",
     "Model-performance telemetry: copies of what was sent to the AI (without "
@@ -67,7 +67,7 @@ _EXCLUDED = [
     "generated fields you edited, and the token/cost accounting for your "
     "generations. Ask us if you want it.",
     "Advisory AI triage notes on your feedback reports, and which admin "
-    "reviewed them — internal moderation state about the report, not your data.",
+    "reviewed them: internal moderation state about the report, not your data.",
     "Records of the service emails we sent you, such as policy-change notices "
     "(which notice, and when). Ask us if you want them.",
     "The admin action log entries about your account (which admin changed what, "
@@ -213,6 +213,11 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
         )
     ).scalars().all()
 
+    shopping = await shared_shopping_list(
+        session, kitchen.household_id, users_today(user_date_var.get())
+    )
+    ticks = live_ticks(shopping, await stored_ticks(session, kitchen.household_id))
+
     return UserDataExport(
         exported_at=datetime.now(UTC),
         profile=profile,
@@ -267,15 +272,8 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
         # stored tick can be left from a line the reader cannot see (a
         # partner's plan since deleted, a time before they joined).
         shopping_ticks=[
-            ExportedShoppingTick(name=key, quantity_grams=tick.missing_grams)
-            for key, tick in sorted(
-                live_ticks(
-                    await shared_shopping_list(
-                        session, kitchen.household_id, users_today(user_date_var.get())
-                    ),
-                    await stored_ticks(session, kitchen.household_id),
-                ).items()
-            )
+            ExportedShoppingTick(name=name, quantity_grams=tick.missing_grams)
+            for name, tick in sorted(ticks_by_line(shopping, ticks).items())
         ],
         feedback_reports=[
             ExportedFeedback(

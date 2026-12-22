@@ -12,6 +12,12 @@ import type { BillingPlan } from "../../types";
 
 // Only the auth state is faked. useBilling, the api module and authFetch are
 // the real ones, so a click is followed down to the request it puts on the wire.
+// The banner is quiet about most states on an ordinary visit. Here it is
+// compared state by state, so every one has to show.
+vi.mock("./subscriptionView", async (original) => ({
+  ...(await original<typeof import("./subscriptionView")>()),
+  backFromStripe: () => true,
+}));
 vi.mock("../../contexts/AuthContext", () => ({ useAuth: vi.fn() }));
 import { useAuth } from "../../contexts/AuthContext";
 const mockedUseAuth = useAuth as unknown as ReturnType<typeof vi.fn>;

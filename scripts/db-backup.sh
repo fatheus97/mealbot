@@ -16,12 +16,10 @@
 # cover losing the box or the disk.
 #
 # The off-box copy is scripts/offsite-backup.sh (encrypted, to Backblaze B2),
-# run by mealbot-offsite-backup.timer half an hour after this one. It SHIPS
-# PARKED — see deploy/systemd/README.md §6 — so until it is switched on, this
-# local dump is still the only copy on its own. Hetzner's server backups (seven
-# daily copies of the whole disk, these dumps included) are the copy that
-# survives a lost disk; the owner switches them on in the Hetzner console. The
-# retention below is sized for them.
+# run by mealbot-offsite-backup.timer half an hour after this one, on since
+# 2026-12-16. Hetzner's server backups (seven daily copies of the whole disk,
+# these dumps included) survive a lost disk too, and the retention below is
+# sized for them. Which one to use when: deploy/systemd/README.md §6.5.
 #
 # The `SaleRecord` VAT/OSS ledger is the reason this is not optional: it is
 # deliberately `ondelete=SET NULL` so it survives user deletion, it is legally
@@ -43,7 +41,7 @@ BACKUP_DIR="${BACKUP_DIR:-/opt/mealbot/backups}"
 # Hetzner disk backup taken on day N+1 still holds it, and Hetzner keeps seven
 # daily backups, so the last copy goes by day N+9. N=5 gives day 14. Raising
 # this breaks the promise while Hetzner backups are on: change the policy first.
-# The parked off-site copy has its own knob, OFFSITE_RETENTION_DAYS in
+# The off-site copy has its own knob, OFFSITE_RETENTION_DAYS in
 # offsite-backup.sh, held to the same 14 days by a guard there.
 BACKUP_RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-5}"
 COMPOSE_FILES="${COMPOSE_FILES:--f docker-compose.yml -f docker-compose.prod.yml}"

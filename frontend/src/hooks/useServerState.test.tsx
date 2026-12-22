@@ -1,9 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { stubLocationReload } from '../test/location';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFridge, useUserProfile, useUpdateFridge, useGeneratePlan, useRegeneratePlan, useConfirmPlan, useDeletePlan, useRepeatPlan, useUnconfirmPlan, usePlanCalendar, useReschedulePlan, useSaveDietaryProfile, useDeleteDietaryProfile, useHousehold, useRestockStatus, useAnswerRestock, useUpdateStaples, useMergeFridge, useCookRecipe, useCookMeal, useUncookMeal, useReopenPlan, useFinishPlan, useUpdateMeal } from './useServerState';
 import type { ReactNode } from 'react';
+import { keepList, readKeptList } from '../utils/keptShopping';
 
 // Mock the api module
 vi.mock('../api', () => ({
@@ -132,14 +133,14 @@ describe('useUpdateFridge', () => {
     const items = [{ name: 'Milk', quantity_grams: 1000, need_to_use: true }];
     const ok = { ok: true, status: 200, json: () => Promise.resolve(items) };
     mockedAuthFetch.mockClear();
-    mockedAuthFetch.mockResolvedValueOnce(ok).mockResolvedValueOnce(ok);
+    mockedAuthFetch.mockResolvedValue(ok);
 
     const { wrapper } = createWrapper();
     const { result } = renderHook(() => useUpdateFridge(), { wrapper });
     await act(() => result.current.mutateAsync({ userId: 1, items, token: '1:3', generationIds: [4, 9] }));
     await act(() => result.current.mutateAsync({ userId: 1, items, token: '1:4', generationIds: [] }));
 
-    expect(mockedAuthFetch.mock.calls.map((c) => c[0])).toEqual([
+    expect(mockedAuthFetch.mock.calls.map((c) => String(c[0])).filter((url) => url.startsWith('/fridge'))).toEqual([
       '/fridge?generation_id=4&generation_id=9',
       '/fridge',
     ]);
@@ -219,7 +220,7 @@ describe('useGeneratePlan', () => {
       json: () => Promise.resolve({
         detail:
           "We couldn't generate a meal that avoids Milk (incl. lactose). Very " +
-          "restrictive combinations can be hard to satisfy — try removing an " +
+          "restrictive combinations can be hard to satisfy. Try removing an " +
           "allergen or diet and generating again.",
       }),
     });
@@ -236,6 +237,80 @@ describe('useGeneratePlan', () => {
     expect(result.current.error?.message).toMatch(/try removing an allergen/i);
     // Not the raw-body format.
     expect(result.current.error?.message).not.toMatch(/^Plan generation failed: 422/);
+  });
+
+  describe('when the answer never comes', () => {
+    const request = {
+      ingredients: [], taste_preferences: [], avoid_ingredients: [], ingredients_to_use: [],
+      diet_type: null, meals_per_day: 1, people_count: 2, past_meals: [],
+    };
+    const ok = (body: unknown) => ({ ok: true, status: 200, json: () => Promise.resolve(body) }) as unknown as Response;
+    const plan = { plan_id: 8, days: [], shopping_list: [] };
+    const old = { id: 7, status: 'draft' };
+    const made = { id: 8, status: 'draft' };
+
+    /** POST fails after `after` ms; each read of the list takes the next of
+     *  `lists` (null: still offline, 401: logged out), the last one for good. */
+    const run = async (after: number, lists: unknown[]) => {
+      mockedAuthFetch.mockImplementation((url: string) => {
+        if (url.startsWith('/plan?')) {
+          return new Promise((_, reject) => setTimeout(() => reject(new TypeError('offline')), after));
+        }
+        if (url === '/plan/8') return Promise.resolve(ok(plan));
+        const next = lists.length > 1 ? lists.shift() : lists[0];
+        if (next === null) return Promise.reject(new TypeError('offline'));
+        return Promise.resolve(next === 401 ? ({ ok: false, status: 401 } as Response) : ok(next));
+      });
+      const { wrapper, queryClient } = createWrapper();
+      queryClient.setQueryData(['planList', 1], [old]);
+      const { result } = renderHook(() => useGeneratePlan(), { wrapper });
+      act(() => result.current.mutate({ userId: 1, days: 1, request }));
+      await act(() => vi.advanceTimersByTimeAsync(after + 10));
+      return { result, queryClient };
+    };
+    const reads = () => mockedAuthFetch.mock.calls.filter(([url]) => url === '/plan').length;
+
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('takes the plan the server made meanwhile, once online again, and asks for no second one', async () => {
+      const { result, queryClient } = await run(5_000, [null, [old], [made, old]]);
+      expect(result.current.isPending).toBe(true);
+      await act(() => vi.advanceTimersByTimeAsync(4_100));
+      expect(result.current.data).toEqual(plan);
+      expect(mockedAuthFetch.mock.calls.filter(([url]) => url.startsWith('/plan?'))).toHaveLength(1);
+      // Like an answered Generate: the lists show the new draft.
+      expect(queryClient.getQueryState(['planList', 1])?.isInvalidated).toBe(true);
+    });
+
+    it('keeps looking until a minute after sending when the connection dropped early', async () => {
+      const { result } = await run(5_000, [[old]]);
+      await act(() => vi.advanceTimersByTimeAsync(52_000));
+      expect(result.current.isPending).toBe(true);
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(result.current.error?.message).toBe('offline');
+      expect(reads()).toBe(28);
+    });
+
+    it('stops looking at once when the session has ended', async () => {
+      const { result } = await run(5_000, [401, [made, old]]);
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      expect(result.current.error?.message).toBe('offline');
+      expect(reads()).toBe(1);
+    });
+
+    it('gives up with the connection error when no new draft turns up', async () => {
+      const { result } = await run(90_000, [[old]]);
+      expect(result.current.isPending).toBe(true);
+      await act(() => vi.advanceTimersByTimeAsync(12_100));
+      expect(result.current.error?.message).toBe('offline');
+    });
+
+    it('says so at once when the request never left', async () => {
+      const { result } = await run(100, [[made, old]]);
+      expect(result.current.error?.message).toBe('offline');
+      expect(mockedAuthFetch).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('surfaces the usage-cap 429 user_detail instead of "Please try again"', async () => {
@@ -576,7 +651,7 @@ describe('useRegeneratePlan', () => {
       json: () => Promise.resolve({
         detail:
           "We couldn't generate a meal that avoids Fish. Very restrictive " +
-          "combinations can be hard to satisfy — try removing an allergen or " +
+          "combinations can be hard to satisfy. Try removing an allergen or " +
           "diet and generating again.",
       }),
     });
@@ -678,7 +753,12 @@ describe('the shared shopping list follows the meals, the fridge and the staples
   ];
 
   it.each(cases)('%s', async (_name, hook, variables, body) => {
-    mockedAuthFetch.mockResolvedValue(ok(body));
+    // On a phone no list is on screen here, and the one kept for a shop without
+    // a signal is from before the change.
+    const list = { items: [{ name: 'rice', quantity_grams: 100 }], ticked: [] };
+    window.localStorage.setItem('mealbot_user_id', '1');
+    keepList({ items: [{ name: 'old', quantity_grams: 1 }], ticked: [] });
+    mockedAuthFetch.mockImplementation((url: string) => Promise.resolve(ok(url.startsWith('/shopping?') ? list : body)));
     const { wrapper, queryClient } = createWrapper();
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
 
@@ -687,5 +767,18 @@ describe('the shared shopping list follows the meals, the fridge and the staples
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['sharedShopping'] });
+    await waitFor(() => expect(readKeptList()).toEqual(list));
+  });
+
+  it('leaves no list from before the change when the new one cannot be read', async () => {
+    window.localStorage.setItem('mealbot_user_id', '1');
+    keepList({ items: [{ name: 'old', quantity_grams: 1 }], ticked: [] });
+    mockedAuthFetch.mockImplementation((url: string) =>
+      url.startsWith('/shopping?') ? Promise.reject(new TypeError('Failed to fetch')) : Promise.resolve(ok([])));
+    const { wrapper } = createWrapper();
+    const { result } = renderHook(() => useConfirmPlan(), { wrapper });
+    act(() => result.current.mutate({ planId: 3 } as never));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(readKeptList()).toBeUndefined();
   });
 });

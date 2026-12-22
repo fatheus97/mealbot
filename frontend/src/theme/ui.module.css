@@ -196,6 +196,19 @@ a.secondary {
   font-size: 0.9rem;
 }
 
+/* Retry inside the alert: a link-like button in the alert's own colour. */
+.alertButton {
+  min-height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* Small label: primarySoft with primaryText (spotřebovat brzy, Ze zbytků). */
 .tag {
   display: inline-block;

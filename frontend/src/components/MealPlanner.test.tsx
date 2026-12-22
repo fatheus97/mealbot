@@ -1,9 +1,10 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { onTestFinished, describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { stubLocationReload } from '../test/location';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MealPlanner } from './MealPlanner';
+import { TodayEmpty } from './TodayEmpty';
 import { useDeletePlan, useFinishPlan, useReschedulePlan } from '../hooks/useServerState';
 import { AuthProvider } from '../contexts/AuthContext';
 import { CookTimerProvider, useOptionalCookTimerActions } from '../contexts/CookTimerContext';
@@ -1701,6 +1702,27 @@ describe('MealPlanner', () => {
     expect(screen.queryByText('Save or cancel the recipe you are editing first.')).not.toBeInTheDocument();
   });
 
+  it.each([
+    [402, null],
+    [503, 'Error: down'],
+  ])('shows its own error for %i only when the paywall does not', async (status, shown) => {
+    loginUser();
+    let asked = 0;
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (!url.startsWith('/plan?days=')) return Promise.resolve(okEmpty());
+      asked += 1;
+      return Promise.resolve({ ok: false, status, json: () => Promise.resolve({ detail: 'down' }) } as unknown as Response);
+    });
+    render(<MealPlanner />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: /plan ahead/i }));
+    await user.click(screen.getByRole('button', { name: /generate plan/i }));
+    await waitFor(() => expect(asked).toBe(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: /generate plan/i })).toBeEnabled());
+    if (shown) expect(screen.getByRole('alert')).toHaveTextContent(shown);
+    else expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('sends /app/recipe to Today when no confirmed plan is there to show', async () => {
     // A reload drops the open plan; on a phone /app/recipe has no bars, so
     // without this it would be a screen with no way out.
@@ -1927,7 +1949,7 @@ describe('MealPlanner', () => {
     expect(copyBtn).toHaveTextContent(/^Copy$/);
     await user.click(copyBtn);
     expect(writeText).toHaveBeenCalledTimes(1);
-    expect(writeText.mock.calls[0][0]).toBe('Kohlrabi — 200 g\nBulgur — 500 g');
+    expect(writeText.mock.calls[0][0]).toBe('Kohlrabi: 200 g\nBulgur: 500 g');
     // Label flips to the copied affordance once the clipboard promise resolves.
     await waitFor(() => expect(copyBtn).toHaveTextContent(/Copied/));
   });
@@ -1945,7 +1967,7 @@ describe('MealPlanner', () => {
     const { user } = await openDraftList();
     await user.click(screen.getByRole('button', { name: /share shopping list/i }));
     expect(share).toHaveBeenCalledTimes(1);
-    expect(share.mock.calls[0][0]).toEqual({ title: 'Shopping List', text: 'Kohlrabi — 200 g\nBulgur — 500 g' });
+    expect(share.mock.calls[0][0]).toEqual({ title: 'Shopping List', text: 'Kohlrabi: 200 g\nBulgur: 500 g' });
   });
 
   it("dates a draft's list by the form, as the draft is", async () => {
@@ -2137,9 +2159,9 @@ describe('MealPlanner — the finish screen', () => {
   const json = (body: unknown) =>
     Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
 
-  function routeFetch() {
+  function routeFetch(list: () => object[] = () => [summary]) {
     mockedAuthFetch.mockImplementation((url: string) => {
-      if (url === '/plan') return json([summary]);
+      if (url === '/plan') return json(list());
       if (url.startsWith(`/plan/${PLAN_ID}/finish/preview`)) return json({ returned_meals: 1, past_date: [EXPIRED], fridge_version: '1:5' });
       if (url === `/plan/${PLAN_ID}/finish`) {
         return json({ status: 'finished', finished_at: new Date().toISOString(), returned_meals: 1 });
@@ -2161,6 +2183,30 @@ describe('MealPlanner — the finish screen', () => {
 
   const finishCalls = () =>
     mockedAuthFetch.mock.calls.filter((args) => args[0] === `/plan/${PLAN_ID}/finish`);
+
+  it('offers on New, in both modes, to finish a plan that is over and still holds food', async () => {
+    loginUser();
+    setProfile(false);
+    onTestFinished(() => void usePreferencesStore.setState({ mode: 'plan_ahead' })); // remembered across tests
+    const over = { ...summary, start_date: addDaysISO(todayISO(), -3), total_meals: 2, cooked_meals: 1 };
+    let list: object[] = [over, { ...over, id: 901, start_date: addDaysISO(todayISO(), -9), cooked_meals: 2 }];
+    routeFetch(() => list);
+    const user = userEvent.setup();
+    render(<MealPlanner />, { wrapper: createWrapper() });
+
+    expect(await screen.findByText(/has ended\. 1 of 2 cooked/)).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Cook Now' }));
+    expect(screen.getByText(/goes back when you finish it/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Finish' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Finish Plan' });
+    list = [{ ...over, status: 'finished', finished_at: new Date().toISOString() }, list[1]];
+    await user.click(within(dialog).getByRole('button', { name: 'Finish Plan' }));
+    // The older one was cooked whole: it holds nothing, so nothing is said.
+    await waitFor(() => expect(screen.queryByText(/has ended/)).not.toBeInTheDocument());
+    expect(finishCalls()).toHaveLength(1);
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Cook Now' })).toHaveFocus());
+  });
 
   it("Today's Finish opens the screen, and only the screen finishes", async () => {
     loginUser();
@@ -2961,8 +3007,46 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     expect(screen.getByRole('button', { name: /finish plan/i })).toBeInTheDocument();
   });
 
+  it.each(['/plan', '/plan/900'])('says when %s cannot be read, asks once, and again only on a tap', async (path) => {
+    serve([plan()]);
+    const answered = mockedAuthFetch.getMockImplementation() as typeof authFetch;
+    let down = true;
+    const asked = vi.fn();
+    mockedAuthFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === path) asked();
+      if (url === path && down) throw new TypeError('Failed to fetch');
+      return answered(url, init);
+    });
+    // The real one: it reads the list too.
+    show({ empty: <TodayEmpty onOpenPlan={() => {}} /> });
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load your plans.");
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 100)); });
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert')).toBeVisible();
+
+    down = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Stew')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('opens nothing when no plan covers today', async () => {
     const server = serve([plan()], [summary({ start_date: addDaysISO(today, 1) }), summary({ id: 901, start_date: addDaysISO(today, -1) })]);
+    show();
+    expect(await screen.findByText('NO_PLAN')).toBeVisible();
+    expect(server.reads).toBe(0);
+  });
+
+  it('shows a draft still ahead when nothing runs today, so a reload does not lose it', async () => {
+    const draft = plan({ start_date: addDaysISO(today, 1), confirmed: false });
+    serve([draft], [summary({ status: 'draft', start_date: addDaysISO(today, 1) }), summary({ id: 901, start_date: addDaysISO(today, 3) })]);
+    show();
+    expect(await screen.findByRole('button', { name: /confirm plan/i })).toBeVisible();
+    expect(screen.queryByText('NO_PLAN')).not.toBeInTheDocument();
+  });
+
+  it('leaves a draft alone whose days are over', async () => {
+    const server = serve([plan({ confirmed: false })], [summary({ status: 'draft', start_date: addDaysISO(today, -1) })]);
     show();
     expect(await screen.findByText('NO_PLAN')).toBeVisible();
     expect(server.reads).toBe(0);

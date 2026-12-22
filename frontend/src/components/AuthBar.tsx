@@ -3,7 +3,6 @@ import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import {
   AutoLoginAfterRegisterError,
-  LoginFailedError,
   RegisterFailedError,
 } from "../contexts/authErrors";
 import { ForgotPasswordModal } from "./ForgotPasswordModal";
@@ -11,30 +10,11 @@ import { DialogError } from "./DialogError";
 import { TermsConsent } from "./auth/TermsConsent";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { useI18n, type TranslationKey } from "../i18n";
+import { loginErrorKey, SUPPORT_EMAIL } from "../utils/loginError";
 import { passwordProblem } from "../utils/passwordRules";
 import { Trans } from "../i18n/Trans";
 import ui from "../theme/ui.module.css";
 import styles from "./AuthBar.module.css";
-
-const SUPPORT_EMAIL = "info@trymealbot.com";
-
-/**
- * Login failures that deserve their own sentence.
- *
- * An allow-list, not a catch-all: a status only earns an entry when there is
- * something specific and useful to say. Everything else — 5xx, a 422, a
- * network drop that never produced a status at all — falls back to the generic
- * message. That fallback is imperfect (it guesses at credentials for what may
- * be a dropped connection) and it stays the default anyway, because the
- * alternative is inventing a diagnosis we do not have.
- */
-const LOGIN_STATUS_MESSAGES: Partial<Record<number, TranslationKey>> = {
-  403: "auth.error.accountDisabled",
-  429: "auth.error.tooManyAttempts",
-};
-
-const loginStatus = (error: unknown): number =>
-  error instanceof LoginFailedError ? error.status : 0;
 
 /** Which button's request failed: its error goes right under that button. */
 type ErrorAt = "signIn" | "register" | "demo";
@@ -74,6 +54,8 @@ export function AuthBar() {
   // the same store-intent-not-output shape EmailVerificationBanner uses.
   const [authError, setAuthError] = useState<{ key: TranslationKey; at: ErrorAt } | null>(null);
   const [acceptTerms, setAcceptTerms] = useState(false);
+  // An invite to a household (HouseholdSettings reads the link after sign-in).
+  const [invited] = useState(() => new URLSearchParams(window.location.search).has("join"));
 
   // supportEmail passed unconditionally — interpolate() leaves the messages
   // that have no such placeholder untouched.
@@ -94,7 +76,7 @@ export function AuthBar() {
       // follows it just repeats the request. 403 is the disabled account (401
       // is the credential failure, so the split is unambiguous); 429 is the
       // 10/minute rate limit, where retrying is actively counterproductive.
-      setAuthError({ key: LOGIN_STATUS_MESSAGES[loginStatus(error)] ?? "auth.error.login", at: "signIn" });
+      setAuthError({ key: loginErrorKey(error, "auth.error.login"), at: "signIn" });
     } finally {
       setLoading(false);
     }
@@ -162,6 +144,7 @@ export function AuthBar() {
         <h2 className={styles.title}>{t("auth.login")}</h2>
         <LanguageSwitcher />
       </div>
+      {invited && <p className={styles.text}>{t("auth.householdInvite")}</p>}
 
       {/* A real <form> so pressing Enter in either field submits (implicit
           submission only works inside a form). Sign In is the only submit

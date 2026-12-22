@@ -37,6 +37,7 @@ from app.llm.client import (
     gemini_instructor,
     openai_instructor,
 )
+from app.llm.demo_cs import CS
 from app.llm.usage import capture_llm_usage
 from app.models.plan_models import SingleDayResponse
 
@@ -149,7 +150,7 @@ class TestMockMode:
         meal_types = {m.meal_type for m in result.meals}
         assert meal_types == {"savory_breakfast", "light_lunch", "hot_dinner"}
 
-    @pytest.mark.parametrize("day", [1, 2, 3])
+    @pytest.mark.parametrize("day", range(1, len(LLMClient._MOCK_MEAL_TEMPLATES) + 1))
     def test_mock_day_is_the_same_day_in_czech(self, day: int) -> None:
         """The demo's recipes in the visitor's language: another text, the same
         food. ``name_en`` carries the English name, as a real answer does."""
@@ -162,6 +163,17 @@ class TestMockMode:
             assert not set(a.steps) & set(b.steps)
             assert [i.name_en for i in b.ingredients] == [i.name for i in a.ingredients]
             assert [i.quantity_grams for i in b.ingredients] == [i.quantity_grams for i in a.ingredients]
+
+    def test_mock_gives_the_slots_asked_for_and_no_dish_twice(self) -> None:
+        context: dict[str, object] = {"slots": ["hot_dinner", "soup", "side_dish"], "language": "Czech"}
+        first = LLMClient._mock_response(SingleDayResponse, context).meals
+        assert [m.meal_type.value for m in first] == context["slots"]
+        past = [m.name for m in first]
+        second = LLMClient._mock_response(SingleDayResponse, {**context, "past_meals": past}).meals
+        assert len({m.name for m in [*first, *second]}) == 6
+        # Told to avoid all of them, it still answers.
+        every = [CS[d["name"]] for day in LLMClient._MOCK_MEAL_TEMPLATES for d in day]
+        assert len(LLMClient._mock_response(SingleDayResponse, {**context, "past_meals": every}).meals) == 3
 
     def test_mock_breakfast_is_not_called_by_the_lunch(self) -> None:
         # The third day's breakfast, eggs and yogurt, was "Garlic Chicken with
@@ -318,7 +330,10 @@ class TestIsFallbackError:
 
     @pytest.mark.parametrize(
         ("status", "expected"),
-        [(429, "retryable"), (529, "retryable"), (404, "terminal"), (400, None), (500, None)],
+        [
+            (429, "retryable"), (529, "retryable"), (401, "terminal"), (403, "terminal"),
+            (404, "terminal"), (400, None), (500, None),
+        ],
     )
     def test_anthropic_status_codes(self, status: int, expected: str | None) -> None:
         """529 is Anthropic's overloaded_error: load, like Google's 503."""
@@ -333,6 +348,25 @@ class TestIsFallbackError:
     def test_anthropic_client_timeout_is_a_timeout(self) -> None:
         err = AnthropicAPITimeoutError(request=httpx.Request("POST", "https://api.anthropic.com"))
         assert LLMClient._classify_error(err) == "timeout"
+
+    @pytest.mark.parametrize("status", [401, 403])
+    def test_a_refused_openai_key_moves_on(self, status: int) -> None:
+        """2026-12-20: an expired key answered 401 and took the whole chain down,
+        with a healthy model next in line."""
+        err = OpenAIAPIStatusError(
+            message="Your API key has expired.", response=MagicMock(status_code=status, headers={}), body=None,
+        )
+        assert LLMClient._classify_error(err) == "terminal"
+
+    def test_a_refused_gemini_key_moves_on_but_a_bad_request_does_not(self) -> None:
+        """Google answers 400 to both; only the reason tells them apart."""
+        bad_key = GeminiClientError(400, {"error": {
+            "code": 400, "message": "API key not valid. Please pass a valid API key.", "status": "INVALID_ARGUMENT",
+            "details": [{"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "API_KEY_INVALID"}],
+        }})
+        bad_request = GeminiClientError(400, {"error": {"message": "Schema too complex", "status": "INVALID_ARGUMENT"}})
+        assert LLMClient._classify_error(bad_key) == "terminal"
+        assert LLMClient._classify_error(bad_request) is None
 
     def test_gemini_500_is_not_fallback(self) -> None:
         """500 Internal Server Error is not a 'try another model' signal — next model likely fails too."""

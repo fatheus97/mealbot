@@ -428,6 +428,70 @@ class TestTicks:
         assert body["shopping_ticks"] == [{"name": "leek", "quantity_grams": 50.0}]
 
 
+class TestOneLinePerFood:
+    """The line is the food's, not the spelling's (app/core/food_key.py)."""
+
+    async def test_two_meals_spellings_are_one_line_with_one_tick(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        tomato, _ = await _plan(
+            db_session, test_user, [[_meal(("rajče", 100)), _meal(("rajčata", 150), ("voda", 700))]]
+        )
+        assert await _read(client) == ({"rajčata": 250}, [])
+        assert await _tick(client, ("rajčata", 250, True)) == ({"rajčata": 250}, ["rajčata"])
+        # Stored under the line's name, which the version before this one reads.
+        assert list(await _stored(db_session, test_user)) == ["rajčata"]
+        # The larger need gone, the line goes by the other spelling, still ticked.
+        await _fridge(db_session, test_user, "Rajče", 60)
+        assert await _read(client) == ({"Rajče": 190}, ["Rajče"])
+        body = (await client.get("/api/users/export")).json()
+        assert body["shopping_ticks"] == [{"name": "rajče", "quantity_grams": 250.0}]
+
+    async def test_ticks_stored_by_spelling_hold_once_both_lines_were_bought(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        one, two = await _plan(db_session, test_user, [[_meal(("rajče", 100)), _meal(("rajčata", 150))]])
+        household = await db_session.get(Household, test_user.household_id)
+        assert household is not None
+        rajce: dict[str, object] = {"missing_grams": 100.0, "meals": {str(one.id): 100.0}}
+        rajcata: dict[str, object] = {"missing_grams": 150.0, "meals": {str(two.id): 150.0}}
+        household.shopping_ticks = {"rajče": rajce, "rajčata": rajcata}
+        await db_session.flush()
+        assert await _read(client) == ({"rajčata": 250}, ["rajčata"])
+        # Only one of the two was bought: the line is not, so it stays open.
+        household.shopping_ticks = {"rajčata": rajcata}
+        await db_session.flush()
+        assert await _read(client) == ({"rajčata": 250}, [])
+
+    async def test_what_was_bought_is_used_up_by_the_recipe_that_spells_it_otherwise(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        # Matched by spelling, the cook would take none of it and the fridge
+        # would keep food that was eaten.
+        entry, _ = await _plan(db_session, test_user, [[_meal(("rajče", 100)), _meal(("rajčata", 150))]])
+        await _fridge(db_session, test_user, "rajčata", 250)
+        assert await _read(client) == ({}, [])
+        resp = await client.post(f"/api/plan/{entry.meal_plan_id}/meals/{entry.id}/cook")
+        assert resp.status_code == 200, resp.text
+        fridge = (await client.get("/api/fridge")).json()
+        assert [(i["name"], i["quantity_grams"]) for i in fridge] == [("rajčata", 150)]
+        assert await _read(client) == ({}, [])
+
+    async def test_a_reopen_takes_the_food_back_under_any_spelling(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        # The fridge's first row is the other spelling: counted by spelling,
+        # the reopen would report a shortage of food that is there.
+        entry, *_ = await _plan(
+            db_session, test_user, [[_meal(("rajče", 100))]], held={(1, 1): [("rajče", 100, None)]}
+        )
+        await _fridge(db_session, test_user, "rajčata", 80)
+        assert (await client.post(f"/api/plan/{entry.meal_plan_id}/finish")).status_code == 200
+        resp = await client.post(f"/api/plan/{entry.meal_plan_id}/reopen")
+        assert resp.status_code == 200, resp.text
+        assert sum(i["quantity_grams"] for i in resp.json()) == 80
+
+
 class TestHeldFood:
     async def test_food_a_meal_took_counts_only_while_in_date(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession

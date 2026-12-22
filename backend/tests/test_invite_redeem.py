@@ -87,6 +87,7 @@ class TestRedeem:
             await db_session.execute(select(User).where(User.email == "cs@example.com"))
         ).scalars().one()
         assert user.language == "Czech"
+        assert user.country == "Czech Republic"
 
     async def test_can_log_in_after_redeem(
         self, unauthed_client: AsyncClient, db_session: AsyncSession,

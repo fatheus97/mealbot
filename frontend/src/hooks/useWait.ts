@@ -46,6 +46,16 @@ export function useFocusAfterWait(pending: boolean, target: RefObject<HTMLElemen
  *  answers a day in 4.3 s at the median (eval of 2026-11-26, 90 days), and a
  *  6-day plan on prod took 23.9 s in all (2026-12-16 logs). */
 export const TYPICAL_CALL_MS = 4500;
+
+/** How many typical calls a plan of `days` days waits for, one after another.
+ *  The server drafts the week first (half a call) and then writes up to four
+ *  days at a time (PLAN_PARALLEL_DAYS); a plan from the fridge only is written
+ *  day by day. Seven days took 9 to 12 s on the real model (2026-12-20). */
+export function planCalls(days: number, stockOnly: boolean): number {
+  if (days === 1) return 1;
+  return 0.5 + (stockOnly ? days : Math.ceil(days / 4));
+}
+
 /** How often the bar moves on; its width glides for as long (the CSS). */
 export const WAIT_TICK_MS = 500;
 

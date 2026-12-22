@@ -19,6 +19,7 @@ from app.models.plan_models import (
 )
 from app.services.kitchen import Kitchen
 from app.services.meal_planner import (
+    _refused_note,
     generate_partial_day,
     generate_single_day,
     generate_single_day_with_rag,
@@ -798,6 +799,65 @@ class TestAllergenScreenWiring:
 
         assert mock_llm.chat_json.await_count == 2  # one reject + one clean
         assert result.meals[0].ingredients[0].name == "chicken breast"
+        first, second = (call.kwargs["user_prompt"] for call in mock_llm.chat_json.await_args_list)
+        assert "refused" not in first
+        assert second == first + _refused_note(["cheddar cheese"])
+
+    @pytest.mark.parametrize(("food", "step", "baby", "told"), [
+        ("rice", "Stir in a large knob of butter and serve.", False, "butter"),
+        ("wild\nhoney", "Cook it", True, "wild honey"),
+    ])
+    @patch("app.services.meal_planner.llm_client")
+    async def test_a_step_is_told_by_its_word_and_baby_food_by_its_ingredient(
+        self, mock_llm: MagicMock, food: str, step: str, baby: bool, told: str,
+    ) -> None:
+        from app.core.dietary import Allergen, DietType
+
+        refused = _llm_day_with_ingredient(food)
+        refused.meals[0].steps = [step]
+        mock_llm.chat_json = AsyncMock(side_effect=[refused, _llm_day_with_ingredient("carrot")])
+        await generate_single_day(_make_request(**(
+            {"diet_types": [DietType.BABY_FOOD]} if baby else {"allergens": [Allergen.MILK]}
+        )))
+        second = mock_llm.chat_json.await_args_list[1].kwargs["user_prompt"]
+        assert f'<user_content type="refused">{told}</user_content>' in second
+
+    @patch("app.services.meal_planner.llm_client")
+    async def test_every_refusal_is_told_also_after_the_planned_dishes_are_dropped(
+        self, mock_llm: MagicMock,
+    ) -> None:
+        from app.core.dietary import Allergen
+
+        mock_llm.chat_json = AsyncMock(side_effect=[
+            _llm_day_with_ingredient(name) for name in ("cheddar <b>cheese", "feta", "chicken breast")
+        ])
+        await generate_single_day(_make_request(allergens=[Allergen.MILK]), planned_dishes=["Pie"])
+        prompts = [call.kwargs["user_prompt"] for call in mock_llm.chat_json.await_args_list]
+        assert "Pie" in prompts[0]
+        assert "Pie" not in prompts[1]
+        assert '<user_content type="refused">cheddar bcheese</user_content>' in prompts[1]
+        assert '<user_content type="refused">cheddar bcheese, feta</user_content>' in prompts[2]
+
+    @pytest.mark.parametrize(("owned", "name"), [
+        ([], "beef stock (celery-free)"), (["Beef stock"], "beef stock"),
+    ])
+    @pytest.mark.parametrize("whole_day", [True, False])
+    @patch("app.services.meal_planner.llm_client")
+    async def test_stock_says_which_kind_to_buy(
+        self, mock_llm: MagicMock, whole_day: bool, owned: list[str], name: str,
+    ) -> None:
+        from app.core.dietary import Allergen
+
+        mock_llm.chat_json = AsyncMock(return_value=_llm_day_with_ingredient("beef stock"))
+        req = _make_request(
+            allergens=[Allergen.CELERY],
+            stock_items=[StockItemDTO(name=n, quantity_grams=500) for n in owned],
+        )
+        result = await (
+            generate_single_day(req) if whole_day
+            else generate_partial_day(req, [], [MealType.MAIN_COURSE.value])
+        )
+        assert result.meals[0].ingredients[0].name == name
 
     @patch("app.services.meal_planner.llm_client")
     async def test_mock_mode_skips_screen_no_infinite_reject(self, mock_llm: MagicMock) -> None:

@@ -158,6 +158,13 @@ describe('AuthBar', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('offers Register, and does not speak of a closed alpha, when the settings did not come', async () => {
+    mockedAuthFetch.mockRejectedValue(new TypeError('Failed to fetch'));
+    render(<AuthBar />, { wrapper: createWrapper() });
+    expect(await screen.findByRole('button', { name: /^register$/i })).toBeInTheDocument();
+    expect(screen.queryByText(/closed alpha/)).not.toBeInTheDocument();
+  });
+
   it('opens the forgot-password modal, carrying over the typed email', async () => {
     // The reset flow must be reachable even in a closed alpha — grandfathered
     // users still forget passwords. Shown regardless of registration_enabled.
@@ -476,6 +483,14 @@ describe('AuthBar', () => {
     unmount();
     render(<AuthBar />, { wrapper: createWrapper() });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('says what a household invite needs, and leaves it in the address for after the sign-in', () => {
+    window.history.replaceState(null, '', '/app/settings/household?join=abc123');
+    render(<AuthBar />, { wrapper: createWrapper() });
+    expect(screen.getByText(/You're invited to share a household/)).toBeInTheDocument();
+    expect(window.location.search).toBe('?join=abc123');
     window.history.replaceState(null, '', '/');
   });
 

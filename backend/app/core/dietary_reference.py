@@ -322,6 +322,108 @@ ALLERGEN_INFO: dict[Allergen, AllergenInfo] = {
 }
 
 
+# Foods made WITH the allergen whose name does not say so. The screen reads these
+# in ingredient names only, never in steps: there the same word is a verb or the
+# dish itself ("toast the nuts", "flip the pancakes" of a rice-flour batter), and a
+# hit refuses the whole day. They are not in the prompt either, which asks for
+# nothing that contains the allergen. ✍️ Curated, erring towards flagging: a
+# muesli or a hoisin sauce without gluten exists, but the name does not tell.
+# Left out because nearly every plan uses it and only some kinds hold the allergen:
+# the products in FREE_FROM_PRODUCTS, which are kept and labelled.
+PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
+    Allergen.CEREALS_WITH_GLUTEN: (
+        "gnocchi", "brioche", "baguette", "ciabatta", "focaccia", "sourdough",
+        "flatbread", "crispbread", "shortbread", "gingerbread", "cornbread",
+        "breadstick", "grissini", "breaded", "roll", "bun", "toast", "rusk", "crouton",
+        "stuffing", "udon", "ramen", "soba", "orzo", "lasagna", "lasagne",
+        "tagliatelle", "tagliolini", "fettuccine", "linguine", "penne", "rigatoni",
+        "fusilli", "farfalle", "bucatini", "pappardelle", "cannelloni", "ravioli",
+        "tortellini", "vermicelli", "dumpling", "pierogi", "gyoza", "wonton",
+        "spaetzle", "pancake", "waffle", "crepe", "filo", "phyllo", "wrap", "matzo",
+        "matzah", "chapati", "roti", "cake", "muffin", "scone", "cookie", "wafer",
+        "ladyfinger", "graham", "pizza base", "pizza crust", "pie crust", "muesli",
+        "granola", "cornflake", "corn flake", "breakfast cereal", "freekeh", "emmer",
+        "wheatgerm", "bechamel", "béchamel", "beer", "lager", "stout", "hoisin sauce",
+        "teriyaki", "worcestershire", "ponzu", "gochujang", "tempura", "surimi",
+        "crab stick", "imitation crab", "fish finger", "liquorice", "licorice",
+    ),
+    Allergen.CRUSTACEANS: (
+        "seafood", "shellfish", "bisque", "langostino", "kimchi", "xo sauce",
+        # Thai pastes are made with shrimp paste.
+        "curry paste", "laksa paste",
+    ),
+    Allergen.EGGS: (
+        "aioli", "tartar sauce", "tartare sauce", "remoulade", "hollandaise",
+        "bearnaise", "béarnaise", "custard", "omelette", "omelet", "frittata", "quiche",
+        "eggnog", "brioche", "ladyfinger", "caesar dressing", "surimi", "crab stick",
+        "imitation crab", "fresh pasta",
+    ),
+    Allergen.FISH: (
+        "carp", "zander", "pike", "perch", "eel", "bream", "turbot", "pangasius",
+        "basa", "whitefish", "whiting", "flounder", "grouper", "branzino", "barramundi",
+        "sturgeon", "sprat", "pilchard", "kipper", "whitebait", "arctic char", "bonito",
+        "dashi", "furikake", "gravlax", "crab stick", "imitation crab", "kimchi",
+        "taramasalata", "tapenade", "puttanesca",
+    ),
+    Allergen.PEANUTS: (
+        "monkey nut", "mixed nut", "trail mix",
+    ),
+    Allergen.SOYBEANS: (
+        "teriyaki", "hoisin sauce", "ponzu", "gochujang", "doubanjiang",
+        "black bean sauce", "vegetable protein", "yuba", "okara", "kecap manis",
+        "vegan mince", "plant-based mince",
+    ),
+    Allergen.MILK: (
+        "skyr", "kefir", "creme fraiche", "crème fraîche", "half and half",
+        "half-and-half", "labneh", "ayran", "lassi", "tzatziki", "bechamel", "béchamel",
+        "alfredo sauce", "caramel sauce", "dulce de leche", "gelato", "edam",
+        "pecorino", "manchego", "roquefort", "stilton", "havarti", "raclette", "comte",
+        "comté", "asiago", "fontina", "taleggio", "jarlsberg", "bryndza", "cotija",
+        "queso", "grana padano", "monterey jack", "pepper jack", "pesto",
+        "white chocolate", "toffee", "caesar dressing", "ranch dressing", "brioche",
+        "croissant", "naan", "nutella",
+    ),
+    Allergen.TREE_NUTS: (
+        "frangipane", "amaretti", "nutella", "nougat", "dukkah", "baklava", "romesco",
+    ),
+    Allergen.CELERY: (
+        "mirepoix", "soffritto", "soup greens", "soup vegetable", "waldorf",
+    ),
+    Allergen.MUSTARD: (
+        "dijon", "piccalilli", "remoulade", "vinaigrette",
+    ),
+    Allergen.SESAME: (
+        "gomasio", "zaatar", "za'atar", "dukkah", "houmous", "halvah", "furikake",
+        "everything bagel seasoning",
+    ),
+    Allergen.LUPIN: (
+        "lupini",
+    ),
+    Allergen.MOLLUSCS: (
+        "seafood", "shellfish", "conch", "xo sauce",
+    ),
+}
+
+
+# Products that one brand makes with the allergen and another without. Refusing
+# them would fail nearly every plan and saying nothing would let the person buy the
+# wrong one, so the meal keeps them under a name that says which to buy: "stock
+# (celery-free)". Regexes over the English name. ✍️ Curated; a label too many only
+# costs a look at the packet.
+_STOCK = r"stock|broth|bouillon"
+_MIXES = r"curry (?:powder|paste)|(?:spice|seasoning) (?:mix|blend)"
+_SAUSAGES = r"sausage|frankfurter|chorizo|salami"
+FREE_FROM_PRODUCTS: dict[Allergen, str] = {
+    Allergen.CELERY: f"{_STOCK}|{_MIXES}|{_SAUSAGES}",
+    # Mustard seed is in the brine of most Czech pickled cucumbers.
+    Allergen.MUSTARD: (
+        "mayonnaise|mayo|pickled (?:cucumber|gherkin|onion|vegetable)|pickle|gherkin|"
+        f"coleslaw|(?:salad|caesar|ranch) dressing|barbecue sauce|{_MIXES}|{_SAUSAGES}"
+    ),
+    Allergen.CEREALS_WITH_GLUTEN: f"{_STOCK}|{_MIXES}|{_SAUSAGES}",
+}
+
+
 # The dietary patterns (docs Part 2). Keyed on the DietType members that ARE
 # recognised dietary patterns — the app-specific DietType values (balanced /
 # high_protein / low_carb / baby_food) have no reference-doc rule and are
@@ -658,14 +760,16 @@ class DietaryContext:
     def is_empty(self) -> bool:
         return not (self.patterns or self.allergens or self.warnings)
 
-    def allergen_terms(self) -> dict[Allergen, tuple[str, ...]]:
+    def allergen_terms(self, *, products: bool = False) -> dict[Allergen, tuple[str, ...]]:
         """For the deterministic screen (slice 4): each declared allergen mapped
         to the lowercase terms to scan generated ingredient names against — its
-        own name plus its derivatives, de-duplicated, order preserved."""
+        own name plus its derivatives, de-duplicated, order preserved. `products`
+        adds PRODUCT_TERMS, for ingredient names only."""
         out: dict[Allergen, tuple[str, ...]] = {}
         for info in self.allergens:
             terms: list[str] = [info.allergen.value.replace("_", " ")]
-            for term in info.derivatives:
+            extra = PRODUCT_TERMS.get(info.allergen, ()) if products else ()
+            for term in info.derivatives + extra:
                 if term not in terms:
                     terms.append(term)
             out[info.allergen] = tuple(terms)

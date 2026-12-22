@@ -35,6 +35,7 @@ const mockedMergeFridge = mergeFridgeItems as ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   localStorage.clear(); // isolate the demo-mode test's mealbot_is_demo hint
+  localStorage.setItem('mealbot_is_subscribed', 'true');
   mockedScanReceipt.mockReset();
   mockedMergeFridge.mockReset();
 });
@@ -435,6 +436,25 @@ describe('ReceiptScanner', () => {
   it('without onSave there is no Empty the fridge button', () => {
     renderWithProviders(<ReceiptScanner currentFridge={[]} />);
     expect(screen.queryByRole('button', { name: 'Empty the fridge' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['without a subscription', 'mealbot_is_subscribed', 1, null],
+    ['with the email unconfirmed', 'mealbot_email_verified', 0, 'Confirm your email address'],
+  ])('%s it says so before the photo, not after it', async (_name, hint, offers, says) => {
+    localStorage.setItem(hint, 'false');
+    const { getUserMedia } = mockCamera('granted');
+    const offered = vi.fn();
+    window.addEventListener('mealbot:paywall', offered);
+    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    await userEvent.setup().click(screen.getByRole('button', { name: /take photo/i }));
+    expect(offered).toHaveBeenCalledTimes(offers);
+    // false: the click was stopped, so the browser opens no file picker.
+    expect(fireEvent.click(document.querySelector('input[type="file"]')!)).toBe(false);
+    expect(offered).toHaveBeenCalledTimes(offers * 2);
+    expect(getUserMedia).not.toHaveBeenCalled();
+    if (says) expect(screen.getByText(new RegExp(says))).toBeInTheDocument();
+    window.removeEventListener('mealbot:paywall', offered);
   });
 
   it('demo scan merges with a null generation_id (no real /scan call)', async () => {
