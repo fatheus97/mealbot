@@ -21,6 +21,7 @@ from app.models.db_models import MachineGeneration, PantryStaple, StockItem, Use
 from app.models.plan_models import SingleDayResponse
 from app.scripts import demouser_cleanup
 from app.services.demo_user import _FRIDGE_SEED
+from app.services.meal_planner import _demo_dishes_to_avoid
 
 
 class TestPublicConfig:
@@ -206,6 +207,55 @@ class TestDemoSession:
         assert [m["meal_type"] for m in after] == [m["meal_type"] for m in before]
         assert not {m["name"] for m in before[1:]} & {m["name"] for m in after}
         assert {m["name"] for m in after} <= set(CS.values())
+
+    @pytest.mark.parametrize(
+        ("avoid", "never"),
+        [
+            (["cibule"], {"cibule"}),
+            (["Cibuli", "rajce"], {"cibule", "cherry rajčata"}),  # as people type it
+            (["kuře"], {"kuřecí prsa"}),
+            (["sýr", "onion"], {"čedar", "cibule"}),  # a kind of food; the other language
+        ],
+    )
+    async def test_the_demo_leaves_out_what_somebody_avoids(
+        self, unauthed_client: AsyncClient, avoid: list[str], never: set[str]
+    ) -> None:
+        # Somebody who typed "cibule" got onion in the next plan.
+        with patch("app.core.config.settings.demo_mode", True):
+            await unauthed_client.post("/api/auth/demo", headers={"Accept-Language": "cs"})
+        unauthed_client.headers.update({
+            "X-CSRF-Token": unauthed_client.cookies["mealbot_csrf"], "Accept-Language": "cs",
+        })
+        consent = await unauthed_client.post(
+            "/api/users/health-consent", json={"version": HEALTH_CONSENT_VERSION}
+        )
+        assert consent.status_code == 200, consent.text
+        draft = await unauthed_client.post(
+            "/api/plan", params={"days": 3}, json={"meals_per_day": 3, "avoid_ingredients": avoid}
+        )
+        assert draft.status_code == 200, draft.text
+        again = await unauthed_client.post(
+            f"/api/plan/{draft.json()['plan_id']}/regenerate",
+            json={"frozen_meals": [{"day_index": 0, "meal_index": 0}]},
+        )
+        assert again.status_code == 200, again.text
+        one = await unauthed_client.post(
+            "/api/recipe/generate", json={"meal_type": "main_course", "avoid_ingredients": avoid}
+        )
+        assert one.status_code == 200, one.text
+        meals = [m for plan in (draft, again) for d in plan.json()["days"] for m in d["meals"]]
+        for meal in [*meals, one.json()["recipe"]]:
+            assert not never & {i["name"] for i in meal["ingredients"]}, meal["name"]
+
+    async def test_a_demo_that_cannot_avoid_everything_still_answers(self) -> None:
+        # Every breakfast has eggs or rice or potatoes. An avoided food is a
+        # wish: the last of them gives way, an allergy never does.
+        avoided = _demo_dishes_to_avoid(["vejce", "rýže", "brambory", "olivový olej", "", "xyz"])
+        assert [bool(dishes) for dishes in avoided] == [True, True, True, False, False, False]
+        plan = LLMClient._mock_response(
+            SingleDayResponse, {"slots": ["breakfast"], "avoided": avoided, "language": "Czech"}
+        )
+        assert not {"vejce", "rýže"} & {i.name for i in plan.meals[0].ingredients}
 
     @pytest.mark.parametrize("allergens", [[], ["milk", "eggs"]], ids=["anybody", "no milk or eggs"])
     async def test_cook_now_in_the_demo_does_not_repeat_itself(
