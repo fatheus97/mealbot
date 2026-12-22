@@ -75,7 +75,12 @@ export function ResetPasswordModal() {
 
   if (token === null) return null;
 
-  const close = () => setToken(null);
+  // Mounted for as long as the app is, so the password does not go by itself.
+  const close = () => {
+    setToken(null);
+    setPassword("");
+    setConfirm("");
+  };
 
   if (askNew) return <ForgotPasswordModal onClose={close} />;
 
