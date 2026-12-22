@@ -479,6 +479,14 @@ describe('AuthBar', () => {
     window.history.replaceState(null, '', '/');
   });
 
+  it('says what a household invite needs, and leaves it in the address for after the sign-in', () => {
+    window.history.replaceState(null, '', '/app/settings/household?join=abc123');
+    render(<AuthBar />, { wrapper: createWrapper() });
+    expect(screen.getByText(/You're invited to share a household/)).toBeInTheDocument();
+    expect(window.location.search).toBe('?join=abc123');
+    window.history.replaceState(null, '', '/');
+  });
+
   it('offers the e-mail keyboard, without a capital first letter', () => {
     render(<AuthBar />, { wrapper: createWrapper() });
     const email = screen.getByPlaceholderText('Email');

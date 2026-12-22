@@ -54,6 +54,8 @@ export function AuthBar() {
   // the same store-intent-not-output shape EmailVerificationBanner uses.
   const [authError, setAuthError] = useState<{ key: TranslationKey; at: ErrorAt } | null>(null);
   const [acceptTerms, setAcceptTerms] = useState(false);
+  // An invite to a household (HouseholdSettings reads the link after sign-in).
+  const [invited] = useState(() => new URLSearchParams(window.location.search).has("join"));
 
   // supportEmail passed unconditionally — interpolate() leaves the messages
   // that have no such placeholder untouched.
@@ -142,6 +144,7 @@ export function AuthBar() {
         <h2 className={styles.title}>{t("auth.login")}</h2>
         <LanguageSwitcher />
       </div>
+      {invited && <p className={styles.text}>{t("auth.householdInvite")}</p>}
 
       {/* A real <form> so pressing Enter in either field submits (implicit
           submission only works inside a form). Sign In is the only submit

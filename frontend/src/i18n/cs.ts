@@ -39,6 +39,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "auth.logout": "Odhlásit se",
   "auth.busy": "...",
   "auth.forgotPassword": "Zapomněli jste heslo?",
+  "auth.householdInvite":
+    "Máte pozvánku do společné domácnosti. Přihlaste se, nebo si založte účet na e-mail, pro který pozvánka platí.",
 
   "auth.error.login": "Přihlášení se nezdařilo. Zkontrolujte přihlašovací údaje.",
   "auth.error.accountDisabled":
@@ -379,22 +381,26 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "household.members": "Členové",
   "household.you": "{email} (vy)",
   "household.inviteEmail": "E-mail toho, koho zvete",
-  "household.inviteButton": "Vytvořit kód pozvánky",
+  "household.inviteButton": "Vytvořit pozvánku",
   "household.inviting": "Vytvářím…",
   "household.full": "Tato domácnost je plná ({maximum} členů).",
-  "household.codeFor": "Kód pozvánky pro {email}",
-  "household.codeLabel": "Kód pozvánky",
+  "household.codeFor": "Pozvánka pro {email}",
+  "household.codeLabel": "Odkaz s pozvánkou",
   "household.codeNote":
-    "Pošlete ho sami. Zadává se v Nastavení v části Domácnost a kdo se připojuje, potřebuje vlastní předplatné nebo zkušební období. Platí jednou, jen pro tuto adresu, do {date}. Znovu ho už neuvidíte.",
+    "Tento odkaz pošlete sami. Otevře Mealbot, kde se pozvaný přihlásí nebo si založí účet na tuto adresu a připojí se. Potřebuje vlastní předplatné nebo zkušební období. Odkaz platí jednou, do {date}. Znovu ho už neuvidíte.",
   "household.copy": "Kopírovat",
+  "household.share": "Sdílet",
+  "household.shareText": "Připojte se k mé domácnosti v Mealbotu:",
   "household.copied": "Zkopírováno",
   "household.openInvites": "Otevřené pozvánky",
   "household.inviteUntil": "{email}, do {date}",
   "household.revoke": "Zrušit",
   "household.joinTitle": "Připojit se k domácnosti",
   "household.joinHint":
-    "Vložte kód, který vám dal někdo z té domácnosti. Potřebujete vlastní předplatné nebo zkušební období. Vaše plány, kuchařka, lednice a zásoby spíže půjdou s vámi a zůstanou tam, i když později odejdete.",
-  "household.joinCode": "Kód pozvánky",
+    "Otevřete pozvánku, kterou vám někdo z té domácnosti poslal, nebo ji vložte sem. Potřebujete vlastní předplatné nebo zkušební období. Vaše plány, kuchařka, lednice a zásoby spíže půjdou s vámi a zůstanou tam, i když později odejdete.",
+  "household.joinInvited":
+    "Někdo vás zve do společné domácnosti. Potřebujete vlastní předplatné nebo zkušební období. Pokud ho teprve začnete, otevřete potom pozvánku znovu. Vaše plány, kuchařka, lednice a zásoby spíže půjdou s vámi a zůstanou tam, i když později odejdete.",
+  "household.joinCode": "Pozvánka",
   "household.joinButton": "Připojit se",
   "household.joining": "Připojuji…",
   "household.leave": "Odejít z domácnosti",
