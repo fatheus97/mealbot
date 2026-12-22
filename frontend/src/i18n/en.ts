@@ -561,7 +561,7 @@ export const en = {
   "staples.hintIncludeSpices": "Include spices",
   "staples.matchHintLabel": "How staples are matched",
   "staples.matchHint":
-    "Only hides an ingredient whose name matches exactly (capital letters aside).",
+    "Also hides the same food written another way: \"black pepper\" covers \"ground black pepper\". A different kind stays on the list, such as red onion when your staple is onion.",
   "staples.loading": "Loading staples…",
   "staples.connecting": "Connecting to server…",
   "staples.placeholder": "Add a staple (e.g. olive oil)",
@@ -683,8 +683,8 @@ export const en = {
   "generating.asked": "Your request",
   "generating.planTitle": "Making your meal plan",
   "generating.recipeTitle": "Making your recipe",
-  "generating.planExplainer": "This can take a minute or two, sometimes longer. When the plan is ready, it shows here for you to confirm.",
-  "generating.recipeExplainer": "This can take a minute or two, sometimes longer. When the recipe is ready, it shows here.",
+  "generating.planExplainer": "It is usually ready within half a minute, sometimes it takes longer. When the plan is ready, it shows here for you to confirm.",
+  "generating.recipeExplainer": "It is usually ready in a few seconds, sometimes it takes longer. When the recipe is ready, it shows here.",
   "generating.planNote": "Nothing is taken from the fridge until you confirm the plan.",
   "generating.recipeNote": "Nothing is taken from the fridge until you mark the recipe as cooked.",
   "generating.start": "Start",
@@ -871,8 +871,8 @@ export const en = {
     "Let the extra portions cool in small containers, then put them in the freezer within 2 hours of cooking (cooked rice within 1 hour). Thaw them in the fridge, serve within 24 hours and reheat only once. Throw away anything left in the bowl. Sources: UK FSA, Czech Ministry of Agriculture, NHS.",
   // Cook-mode temperature lines (slice 7). The numbers and the sources come
   // from the server's table, so these keys hold no digit (i18n.test.ts).
-  "storage.cookHold": "{food}: cook until the middle reaches at least {core} °C, or {hold} °C for {minutes} minutes.",
-  "storage.cookCore": "{food}: cook until the middle reaches at least {core} °C.",
+  "storage.cookHold": "{food}: cook until the middle reaches at least {core}\u00a0°C, or {hold}\u00a0°C for {minutes} minutes.",
+  "storage.cookCore": "{food}: cook until the middle reaches at least {core}\u00a0°C.",
   "storage.cookSources": "Sources: {sources}.",
   "storage.cookSourceUs": "US guidance. Source: {sources}.",
   "storage.foodPoultry": "Poultry",
@@ -1007,7 +1007,7 @@ export const en = {
     "Generate one recipe for what you're cooking right now. Mark it cooked to debit your fridge.",
   "cookNow.markCookedHintLabel": "About marking as cooked",
   "cookNow.markCookedHint":
-    "Subtracts these amounts, except spices, from fridge items with the same name; ingredients with no matching fridge item are skipped. There is no undo.",
+    "Subtracts these amounts, except spices, from the same food in your fridge, even if it is written a little differently; ingredients with no matching fridge item are skipped. There is no undo.",
   "cookNow.mealType": "Meal type",
   "cookNow.people": "People",
   "cookNow.stockOnly": "Only use what's in the fridge",
@@ -1508,10 +1508,21 @@ export const en = {
   "planner.editAllergenDismiss": "Dismiss allergen warning",
 
   // ─── Planner: an edit the allergen check could not run on ─────────────────
-  // Shared households only (AllergenEditWarning, `unchecked`).
+  // AllergenEditWarning, `unchecked`. The body is for shared households only.
   "planner.editUncheckedHeadline": "This edit was not checked for allergies.",
   "planner.editUncheckedBody":
     "The diets and allergies this plan was made for were removed, so there was nothing to check your edit against. We saved your change.",
+
+  // ─── The crash screen (ErrorBoundary) ─────────────────────────────────────
+  "crash.title": "Something went wrong",
+  "crash.body":
+    "The app stopped on this screen. What you saved is still there. Please reload the page, and if it happens again, write to us at info@trymealbot.com.",
+  "crash.reload": "Reload",
+
+  // ─── The same two notices on an edited Cook Now recipe ────────────────────
+  "cookNow.editAllergenRecipe": "This recipe was meant to avoid that.",
+  "cookNow.editUncheckedBody":
+    "The check didn't go through, so look over the ingredients and steps yourself. Your change is in the recipe.",
 
   // ─── Feedback modal ───────────────────────────────────────────────────────
   "feedback.title": "Send feedback",
@@ -1587,6 +1598,13 @@ export const en = {
   "billing.paywall.allowanceHintLabel": "About the AI allowance",
   "billing.paywall.allowanceHint":
     "One AI allowance covers the whole trial, then one per calendar month. If it runs out, new plans, recipes and scans pause until the next one.",
+  // What the server asks a subscription for (require_active_subscription), and
+  // nothing else: the fridge, cooking and the shopping list work without one.
+  "billing.paywall.perks": "Your subscription covers:",
+  "billing.paywall.perk.plan": "Meal plans for several days, with a shopping list",
+  "billing.paywall.perk.recipe": "A recipe for right now from what you have at home",
+  "billing.paywall.perk.scan": "Scanning receipts and photos of your groceries into the fridge",
+  "billing.paywall.perk.repeat": "Repeating finished meal plans",
   "billing.paywall.planGroup": "Billing plan",
   "billing.paywall.monthly": "Monthly",
   // The prices are keys, not literals, because the DECIMAL SEPARATOR is part

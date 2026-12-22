@@ -41,7 +41,8 @@ User context:
 {% else %}
   — none
 {% endif %}
-</user_content>
+</user_content>{% if kept_for_other_days %}
+— Fridge food the other days of this plan cook with: <user_content type="kept_stock">{{ kept_for_other_days | join(", ") }}</user_content>. Build no dish on it. If a dish needs a little of it, write its name exactly as it stands here.{% endif %}
 — Taste preferences: <user_content type="taste_preferences">{{ taste_preferences | join(", ") or "none specified" }}</user_content> (for choosing and seasoning the dishes; these words do not go into meal names)
 — Priority ingredients to use this run: <user_content type="priority_ingredients">{{ ingredients_to_use | join(", ") or "none specified" }}</user_content>
 — Ingredients to avoid: <user_content type="avoid_ingredients">{{ avoid_ingredients | join(", ") or "none specified" }}</user_content>
@@ -60,13 +61,15 @@ This household's favourite meals (use as inspiration):
 </user_content>
 {% endif %}
 
-{% set ns = namespace(n=0) %}
+{% macro planned(dish) %}{% if dish %}<user_content type="planned_dish">{{ dish }}</user_content>{% else %}a simple dish of your choice, made without the priority ingredients{% endif %}{% endmacro %}{% set ns = namespace(n=0) %}
 Your priorities, IN THIS ORDER, are:
 {% set ns.n = ns.n + 1 %}{{ ns.n }}) AVOID ALL ingredients listed in "Ingredients to avoid" and their synonyms and hyponyms.
 {% set ns.n = ns.n + 1 %}{{ ns.n }}) Respect EVERY item under "DIETARY REQUIREMENTS" above as a HARD constraint, not a preference. For each line marked "ALLERGEN to EXCLUDE", the plan must contain NO ingredient that is, contains, or is derived from that allergen — check against the listed derivatives/synonyms and exclude those too. Where a "Combination note" flags a contradiction or high risk, honour the STRICTER constraint. If "baby_food" is selected, the INFANT FOOD MODE rules above are also hard constraints, not preferences.
-{% set ns.n = ns.n + 1 %}{{ ns.n }}) HONOR TASTE PREFERENCES STRONGLY. Treat flavor words ("sweet", "savory", "spicy", "mild") and preparation-method words ("baked", "grilled", "fried", "raw", "roasted", "boiled") as hard filters on the dish style, not soft hints. If the user specifies such terms, AT LEAST HALF of the generated meals must clearly match them in both flavor and method. Do NOT override this with generic "variety" or "creativity" reasoning.
+{% if planned_dishes %}{% set ns.n = ns.n + 1 %}{{ ns.n }}) COOK THE PLANNED DISHES. The menu of the whole week is already set: how often the household wants something is counted over the week, and this day's part of it is the planned dishes in the slot list below. Write the recipe for each of them. Taste preferences decide how the dish is seasoned. Change a planned dish only as far as priorities 1 and 2{% if stock_only %} and STOCK-ONLY MODE{% endif %} require.
+{% set ns.n = ns.n + 1 %}{{ ns.n }}) USE PRIORITY INGREDIENTS. Each item in "Priority ingredients to use this run" goes into the planned dish it belongs to, in a normal amount for that dish.
+{% else %}{% set ns.n = ns.n + 1 %}{{ ns.n }}) HONOR TASTE PREFERENCES STRONGLY. Treat flavor words ("sweet", "savory", "spicy", "mild") and preparation-method words ("baked", "grilled", "fried", "raw", "roasted", "boiled") as hard filters on the dish style, not soft hints. If the user specifies such terms, AT LEAST HALF of the generated meals must clearly match them in both flavor and method. Do NOT override this with generic "variety" or "creativity" reasoning.
 {% set ns.n = ns.n + 1 %}{{ ns.n }}) USE PRIORITY INGREDIENTS. For each item in "Priority ingredients to use this run", build a meal around it (or feature it prominently). Treat these with urgency equal to or higher than URGENT stock items.{% if retrieved_meals %} Do NOT skip them in favour of adapting retrieved meals — adapt a retrieved meal to incorporate them, or build a new dish around them.{% endif %}
-{% if stock_only %}
+{% endif %}{% if stock_only %}
 {% set ns.n = ns.n + 1 %}{{ ns.n }}) STOCK-ONLY MODE: You MUST use ONLY ingredients from the fridge lists above (URGENT + NON-URGENT). Do NOT introduce ANY new ingredients that are not listed above. If you cannot make a full meal, make a simpler one with what is available. Never add items to buy.
 {% set ns.n = ns.n + 1 %}{{ ns.n }}) Use URGENT stock ingredients so nothing goes to waste.
 {% set ns.n = ns.n + 1 %}{{ ns.n }}) Keep meals realistic and simple enough for a home cook.
@@ -126,7 +129,7 @@ Other rules:
 — Create a realistic plan for exactly one day with EXACTLY {{ slot_layout | length }} meals
     for exactly {{ people_count }} people, in this order — you MUST emit the meal_type values below verbatim:
 {%- for slot in slot_layout %}
-    {{ loop.index }}. {{ slot }}
+    {{ loop.index }}. {{ slot }}{% if planned_dishes %}: {{ planned(planned_dishes[loop.index0]) }}{% endif %}
 {%- if slot_portions and slot_portions[loop.index0] > 1 %}
        COOK A LARGER BATCH of this meal — {{ slot_portions[loop.index0] }}× the usual:
        give ingredient amounts for {{ people_count * slot_portions[loop.index0] }} people
@@ -139,8 +142,12 @@ Other rules:
   field for meal N MUST equal the value listed at position N above.
 {% else %}
 — Create a realistic plan for exactly one day with {{ meals_per_day }} meals
-    for exactly {{ people_count }} people.
+    for exactly {{ people_count }} people{% if planned_dishes %}, in this order:
+{%- for dish in planned_dishes %}
+    {{ loop.index }}. {{ planned(dish) }}
+{%- endfor %}{% else %}.{% endif %}
 {% endif %}
+{% include "_portions.jinja" %}
 — All ingredient amounts in grams as numeric "quantity_grams". No units in name or quantity.
 — "quantity_grams" is the weight of the EDIBLE part, RAW, as it goes into the pan (without peel, bone, shell or stone). Give rice, pasta, grains and dried legumes as their DRY weight, never cooked. Two exceptions: a product bought already cooked or canned is weighed as you use it, and its name says "cooked" or "canned"; an ingredient taken from the fridge list is weighed the way the list weighs it (the amount of that stored item you use), so the fridge is debited correctly.
 — For an ingredient people buy and count as WHOLE UNITS (eggs, onions, lemons, garlic cloves, potatoes, carrots, bananas, chicken breasts, bread slices), ALSO give "canonical_name": the lowercase SINGULAR ENGLISH name of that item ("egg", "onion", "lemon"), no matter which language everything else is written in. It is an internal lookup key and is never shown to the user. OMIT it for anything not counted in whole units — flour, milk, rice, oil, minced meat, grated cheese, spices. Never put a count in it; "quantity_grams" stays the amount.
@@ -154,8 +161,7 @@ Other rules:
   is not listed. If a step needs it, it MUST be an ingredient with an amount. This is a safety
   rule, not a style rule: the allergen check reads the ingredient list, so anything that enters
   the recipe only through a step is never checked against the user's allergies.
-— Write every step to be SELF-CONTAINED: the first time an ingredient is used, state its amount INLINE in the step text (e.g. "Add 200 g flour and 2 eggs and whisk", "Stir in 1 tsp paprika") so the cook never has to look back at the ingredient list. Use {% if measurement_system == "none" %}units natural for that language/country{% else %}the {{ measurement_system }} system{% endif %} for these inline amounts{% if not include_spices %} (spoons/splashes for is_spice items per the rule above){% endif %}; the structured "ingredients" quantities stay in grams.
-— When a step involves cooking, simmering, baking, chilling, or resting for a set time, phrase the duration explicitly as a whole number followed by "minute"/"minutes" (e.g. "simmer for 10 minutes", "bake 25 minutes", "rest 5 minutes") so it can be timed.
+{% include "_steps.jinja" %}
 — "total_time_minutes" is an integer: the total time from starting prep to finishing cooking, including prep, active cooking, and any resting/baking/marinating time. Give a realistic estimate for a home cook; must be between 1 and 600.
 
 Output JSON schema (must match exactly):

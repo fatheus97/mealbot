@@ -1,6 +1,7 @@
 import hashlib
 import json
 import logging
+import math
 import unicodedata
 from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta
@@ -22,7 +23,6 @@ from app.api.deps import (
 )
 from app.core.config import settings
 from app.core.country_whitelist import normalize_country
-from app.core.dietary_reference import ALLERGEN_INFO
 from app.core.errors import LocalizedHTTPException, resolve_locale
 from app.core.language_whitelist import normalize_language
 from app.core.nutrition_reference import NutritionReference, nutrition_reference, sorted_form
@@ -67,11 +67,7 @@ from app.models.plan_models import (
     StockItemDTO,
     validate_plan_start_date,
 )
-from app.services.allergen_screen import (
-    UNSCREENABLE_TERM,
-    ScreenError,
-    screen_meals_for_allergens,
-)
+from app.services.allergen_screen import ScreenError, edit_warnings
 from app.services.fridge_service import (
     MAX_FRIDGE_ITEMS,
     get_fridge_items,
@@ -137,6 +133,7 @@ from app.services.telemetry import (
     record_generation,
 )
 from app.services.token_usage import record_llm_usage
+from app.services.week_outline import is_cooked
 from app.utils import (
     compute_shopping_list_from_plan,
     subtract_used_from_fridge,
@@ -737,7 +734,7 @@ async def plan_meals_for_user(
     payload: MealPlanRequest = ...,  # type: ignore[assignment]
     current_user: User = Depends(require_generation_budget),
     session: AsyncSession = Depends(get_session),
-    usages: list[LlmCallUsage] = Depends(usage_capture),
+    usages: list[LlmCallUsage] = Depends(usage_capture("meal_plan")),
 ) -> MealPlanResponse:
     kitchen = Kitchen.of(current_user)
     # Before the request is stored or reaches an LLM (app.services.health_consent).
@@ -879,7 +876,7 @@ async def regenerate_plan(
     body: RegeneratePlanRequest,
     current_user: User = Depends(require_generation_budget),
     session: AsyncSession = Depends(get_session),
-    usages: list[LlmCallUsage] = Depends(usage_capture),
+    usages: list[LlmCallUsage] = Depends(usage_capture("regenerate")),
 ) -> MealPlanResponse:
     """Regenerate unfrozen meals in an existing plan, keeping frozen meals intact."""
 
@@ -972,7 +969,19 @@ async def regenerate_plan(
     )
     initial_fridge: list[StockItemDTO] = [ing.model_copy() for ing in remaining_ingredients]
 
-    past_meals: list[str] = list(original_req.past_meals)
+    # A day is written without seeing the others, so it is told what the whole
+    # plan has, the days after it too: kept dishes not to repeat, and only those
+    # wanted foods that no kept meal uses. With the full list every new meal was
+    # built on a food the week already had.
+    past_meals: list[str] = [
+        *original_req.past_meals, *(m.name for d in original_resp.days for m in d.meals),
+    ]
+    kept = [original_resp.days[d].meals[m] for d, m in sorted(frozen_set)]
+    still_wanted = [f for f in original_req.ingredients_to_use if not is_cooked(f, kept)]
+    days_to_write = sum(
+        any((d, m) not in frozen_set for m in range(len(day.meals)))
+        for d, day in enumerate(original_resp.days)
+    )
     new_days: list[SingleDayResponse] = []
     # One roll per regeneration, as for a new plan (app/llm/experiment.py).
     arm = pick_arm()
@@ -992,13 +1001,11 @@ async def regenerate_plan(
             # All meals frozen — keep day as-is
             new_days.append(day)
             remaining_ingredients = subtract_used_from_fridge(remaining_ingredients, day.meals)
-            past_meals.extend(m.name for m in day.meals)
             continue
 
         # Subtract frozen meals from fridge first
         frozen_only = [m for _, m in frozen_meals_this_day]
         remaining_ingredients = subtract_used_from_fridge(remaining_ingredients, frozen_only)
-        past_meals.extend(m.name for m in frozen_only)
 
         # Determine which meal_type slots to regenerate.
         # ``.value`` unwraps the MealType enum to its plain string form — both
@@ -1010,12 +1017,14 @@ async def regenerate_plan(
         # prompt — both in a dedicated "rejected" block and in past_meals —
         # stops the LLM from returning a near-identical reskin.
         replaced_names: list[str] = [day.meals[i].name for i in unfrozen_indices]
-        past_meals.extend(replaced_names)
 
         # Build request for partial generation
         day_req = original_req.model_copy()
         day_req.stock_items = remaining_ingredients
-        day_req.past_meals = past_meals
+        day_req.past_meals = [*past_meals]
+        # Dealt out over the days still to be written, the rest waits for them.
+        day_req.ingredients_to_use = still_wanted[:math.ceil(len(still_wanted) / days_to_write)]
+        days_to_write -= 1
 
         try:
             with first_choice(arm):
@@ -1052,6 +1061,7 @@ async def regenerate_plan(
         new_only = [merged_meals[i] for i in unfrozen_indices]
         remaining_ingredients = subtract_used_from_fridge(remaining_ingredients, new_only)
         past_meals.extend(m.name for m in new_only)
+        still_wanted = [f for f in still_wanted if not is_cooked(f, new_only)]
 
     # 6b) Reconcile leftover links against what actually got regenerated.
     #
@@ -1565,44 +1575,7 @@ def _screen_edited_meal(
         )
         return []
 
-    if not original.allergens:
-        return []
-
-    # language=None (English matching) deliberately, NOT the plan's language.
-    #
-    # A renamed or added ingredient has no `name_en` and never can: the editor
-    # has no field for it, this path makes no LLM call to backfill one, and only
-    # an unchanged ingredient keeps the stored one (_keep_english_keys). Passing
-    # a non-English language would therefore mark every such ingredient
-    # UNSCREENABLE, and
-    # the filter below drops those — so on a Czech or Spanish plan the user
-    # could type "cream" straight back in and get no warning at all. The feature
-    # would have been silently dead for exactly the users #341 was about.
-    #
-    # English matching instead checks the typed name against the English terms.
-    # Its honest limit: a Czech user typing "smetana" still gets no warning
-    # (nothing to translate it) — but that is the pre-existing gap, not a
-    # regression, and "cream" now warns where before nothing did.
-    violations = screen_meals_for_allergens(
-        [meal], original.allergens, language=None,
-    )
-    return [
-        AllergenWarning(
-            allergen=v.allergen.value,
-            label=(
-                ALLERGEN_INFO[v.allergen].label
-                if v.allergen in ALLERGEN_INFO
-                else v.allergen.value.replace("_", " ")
-            ),
-            ingredient=v.ingredient,
-            source=v.source,
-        )
-        for v in violations
-        # An UNSCREENABLE tag means "we could not check", not "we found this".
-        # Surfacing it as an allergen warning would name one that was never
-        # detected — the same mistake the fail-closed 422 message had to fix.
-        if v.matched_term != UNSCREENABLE_TERM
-    ]
+    return edit_warnings(meal, original.allergens)
 
 
 def _keep_english_keys(

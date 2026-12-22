@@ -2,21 +2,26 @@
 (a real generation persists an LlmUsage row)."""
 
 from types import SimpleNamespace
+from typing import ClassVar
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import instructor
 import pytest
 from httpx import AsyncClient
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from app.api.deps import usage_capture
 from app.core.config import settings
 from app.core.email_normalize import normalize_email
 from app.core.meal_types import MealType
 from app.core.security import get_password_hash
 from app.llm.client import llm_client
+from app.llm.usage import LlmCallUsage
 from app.models.db_models import LlmUsage, User
 from app.models.plan_models import GeneratedMeal, IngredientAmount, LlmDayResponse
+from app.services.token_usage import record_failed_usage
 
 
 def _usage(
@@ -33,7 +38,26 @@ def _usage(
     )
 
 
-def _fake_day() -> LlmDayResponse:
+def _stub_provider(food: str = "chicken breast") -> MagicMock:
+    """A provider client that answers every request with _fake_day, 300 tokens."""
+    completion = SimpleNamespace(
+        usage_metadata=SimpleNamespace(
+            prompt_token_count=30, candidates_token_count=10, total_token_count=300
+        )
+    )
+
+    async def create_with_completion(**kwargs: object) -> tuple[LlmDayResponse, object]:
+        hooks = kwargs["hooks"]
+        assert isinstance(hooks, instructor.hooks.Hooks)
+        hooks.emit_completion_response(completion)  # as instructor does per request
+        return _fake_day(food), completion
+
+    stub = MagicMock()
+    stub.chat.completions.create_with_completion = AsyncMock(side_effect=create_with_completion)
+    return stub
+
+
+def _fake_day(food: str) -> LlmDayResponse:
     # Mirrors what llm_client.chat_json returns for a day generation: the
     # LLM-facing schema (leftover_of is server-assigned and absent from it).
     return LlmDayResponse(
@@ -42,7 +66,7 @@ def _fake_day() -> LlmDayResponse:
                 name="Test Lunch",
                 meal_type=MealType.LIGHT_LUNCH,
                 ingredients=[
-                    IngredientAmount(name="chicken breast", quantity_grams=300),
+                    IngredientAmount(name=food, quantity_grams=300),
                     IngredientAmount(name="rice", quantity_grams=200),
                 ],
                 steps=["Cook chicken", "Serve with rice"],
@@ -158,7 +182,7 @@ class TestUsageRecordedByGenerationRoute:
     mocked, so _call_with_fallback runs and the ContextVar bucket fills) must
     persist an LlmUsage row. Every other route test patches at the service
     layer, leaving the bucket empty — so this is the sole guard on the wiring
-    (Depends(usage_capture) + record_llm_usage in the route)."""
+    (Depends(usage_capture(...)) + record_llm_usage in the route)."""
 
     @patch.object(llm_client, "_get_client")
     async def test_plan_generation_persists_usage_row(
@@ -174,22 +198,7 @@ class TestUsageRecordedByGenerationRoute:
         # LLM_MOCK, and stub whatever provider heads the chain — so this is
         # independent of LLM_MOCK / LLM_MODELS.
         monkeypatch.setattr(settings, "llm_mock", False)
-        completion = SimpleNamespace(
-            usage_metadata=SimpleNamespace(
-                prompt_token_count=30, candidates_token_count=10, total_token_count=300
-            )
-        )
-        async def create_with_completion(**kwargs: object) -> tuple[LlmDayResponse, object]:
-            hooks = kwargs["hooks"]
-            assert isinstance(hooks, instructor.hooks.Hooks)
-            hooks.emit_completion_response(completion)  # as instructor does per request
-            return _fake_day(), completion
-
-        stub_client = MagicMock()
-        stub_client.chat.completions.create_with_completion = AsyncMock(
-            side_effect=create_with_completion
-        )
-        mock_get_client.return_value = stub_client
+        mock_get_client.return_value = _stub_provider()
 
         resp = await client.post(
             "/api/plan?days=1",
@@ -210,3 +219,67 @@ class TestUsageRecordedByGenerationRoute:
         assert row.surface == "meal_plan"
         assert row.total_tokens == 300
         assert row.meal_plan_id is not None
+
+
+class TestUsageOfAFailedRequest:
+    """The calls of a request that ends in an error were paid for as well. Until
+    they were recorded, someone whose diet the model cannot keep to could ask
+    again and again and never reach the monthly cap."""
+
+    #: Every answer has fish in it, so the screen refuses each one.
+    BODY: ClassVar[dict[str, object]] = {"meals_per_day": 1, "people_count": 2, "allergens": ["fish"]}
+
+    @pytest.fixture
+    def asked(self, monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
+        """What the provider was asked."""
+        provider = _stub_provider("cod fillet")
+        monkeypatch.setattr(settings, "llm_mock", False)
+        monkeypatch.setattr(llm_client, "_get_client", lambda *_: provider)
+        asked = provider.chat.completions.create_with_completion
+        assert isinstance(asked, AsyncMock)
+        return asked
+
+    @pytest.mark.parametrize(
+        ("url", "more", "surface"),
+        [("/api/plan?days=1", {}, "meal_plan"), ("/api/recipe/generate", {"meal_type": "light_lunch"}, "single_recipe")],
+    )
+    async def test_a_refused_request_counts_against_the_cap(
+        self, client: AsyncClient, db_session: AsyncSession, asked: AsyncMock,
+        monkeypatch: pytest.MonkeyPatch, url: str, more: dict[str, object], surface: str,
+    ) -> None:
+        body = {**self.BODY, **more}
+        resp = await client.post(url, json=body)
+        assert resp.status_code == 422, resp.text
+        calls = asked.await_count
+        assert calls > 1
+        rows = (await db_session.execute(select(LlmUsage))).scalars().all()
+        assert [(r.surface, r.total_tokens, r.meal_plan_id) for r in rows] == [(surface, 300, None)] * calls
+
+        monkeypatch.setattr(settings, "usage_cap_enabled", True)
+        monkeypatch.setattr(settings, "usage_cap_paid_eur", 0.000001)
+        assert (await client.post(url, json=body)).status_code == 429
+        assert asked.await_count == calls
+
+    async def test_a_failed_write_leaves_the_request_its_own_error(
+        self, client: AsyncClient, asked: AsyncMock, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        commit = AsyncMock(side_effect=SQLAlchemyError("down"))
+        monkeypatch.setattr(AsyncSession, "commit", commit)
+        resp = await client.post("/api/plan?days=1", json=self.BODY)
+        assert resp.status_code == 422, resp.text
+        assert asked.await_count and commit.await_count
+
+    async def test_what_the_request_staged_is_thrown_away_first(
+        self, db_session: AsyncSession, test_user: User,
+    ) -> None:
+        """A request can fail after it staged its own rows: they count once."""
+        uid = test_user.id
+        assert uid is not None
+        db_session.add(_usage(uid, "meal_plan", 1, 1, 2))
+        call = LlmCallUsage(provider="gemini", model="m", prompt_tokens=3, completion_tokens=4, total_tokens=7)
+        await record_failed_usage(db_session, user_id=uid, surface="meal_plan", usages=[call])
+        assert [r.total_tokens for r in (await db_session.execute(select(LlmUsage))).scalars()] == [7]
+
+    def test_an_unknown_surface_fails_at_startup(self) -> None:
+        with pytest.raises(ValueError, match="unknown usage surface"):
+            usage_capture("meal_plans")

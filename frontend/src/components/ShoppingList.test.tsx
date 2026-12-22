@@ -8,6 +8,7 @@ import { authFetch, lookupKeepTime, mergeFridgeItems } from '../api';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
 import { renderWithProviders, setMobileViewport } from '../test/test-utils';
+import { TAB_BAR_TOP_EDGE } from './nav/Navigation';
 import { addDaysISO, todayISO } from '../utils/planDates';
 import styles from './ShoppingList.module.css';
 import ui from '../theme/ui.module.css';
@@ -559,6 +560,22 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     await user.click(screen.getByRole('button', { name: 'About these amounts' }));
     expect(await screen.findByText(/start as the shopping list has them/)).toBeInTheDocument();
   });
+
+  it.each([[true, TAB_BAR_TOP_EDGE], [false, '']])(
+    'phone %s: the review opens at its first line, its buttons over the tab bar',
+    async (phone, below) => {
+      setMobileViewport(phone);
+      sharedServer(undefined, ['leek']);
+      const { user } = showShared();
+      await screen.findByText('1 of 3 in the basket');
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+      await user.click(screen.getByRole('button', { name: 'Add ticked to the fridge' }));
+      const intro = await screen.findByText('Check what you bought before adding it to the fridge.');
+      expect(intro).toHaveFocus();
+      expect(scrollTo.mock.calls).toEqual(phone ? [[0, 0]] : []);
+      expect(screen.getByRole('button', { name: 'Add to Fridge' }).parentElement?.style.bottom).toBe(below);
+    },
+  );
 
   it('saves the edited amounts through the scan merge, then reloads the list, with no Undo left', async () => {
     const { saved } = sharedServer([

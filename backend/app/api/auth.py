@@ -840,8 +840,8 @@ async def demo(
 ) -> UserRead:
     if not settings.demo_mode:
         raise LocalizedHTTPException(status.HTTP_404_NOT_FOUND, "auth_demo_disabled")
-    # Sweep expired demo users before minting a new one. Lazy GC keeps the
-    # demo deployment self-cleaning without a background scheduler.
+    # Sweep expired demo users before minting a new one, so a burst of visitors
+    # never piles up between the scheduled sweeps (app.scripts.demouser_cleanup).
     await cleanup_expired_demo_users(session, settings.demo_session_expire_minutes)
 
     language = language_for_locale(locale_from_accept_language(request.headers.get("accept-language")))

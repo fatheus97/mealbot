@@ -44,7 +44,11 @@ from app.models.plan_models import (
     PlannedMeal,
     ShoppingListItem,
 )
-from app.services.allergen_screen import is_english_language, screen_meals_for_allergens
+from app.services.allergen_screen import (
+    is_english_language,
+    label_free_from_products,
+    screen_meals_for_allergens,
+)
 from app.services.fridge_service import stock_for_generation
 from app.services.health_consent import (
     HealthEntry,
@@ -255,6 +259,12 @@ async def repeat_plan(
     # left out), so the two paths cannot disagree about what the fridge contains.
     fridge, _ = await stock_for_generation(
         session, kitchen.household_id, user.need_to_use_enabled
+    )
+
+    label_free_from_products(
+        [meal for day in original.days for meal in day.meals],
+        [Allergen(a) for a in merge_entries(entries)[1]],
+        language=request.language, owned=[item.name for item in fridge],
     )
 
     staple_keys = await load_staple_keys(session, kitchen.household_id)

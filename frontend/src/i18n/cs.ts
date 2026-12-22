@@ -505,7 +505,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "staples.hintIncludeSpices": "Zahrnout koření",
   "staples.matchHintLabel": "Jak se zásoby spíže porovnávají",
   "staples.matchHint":
-    "Položka ze zásob skryje jen surovinu s\u00a0přesně stejným názvem (na velikosti písmen nezáleží).",
+    "Položka ze zásob skryje tutéž surovinu, i\u00a0když je zapsaná jinak: „černý pepř“ platí i\u00a0pro „mletý černý pepř“. Jiný druh na seznamu zůstane, třeba červená cibule, když máte v\u00a0zásobách cibuli.",
   "staples.loading": "Načítání zásob…",
   "staples.connecting": "Připojování k serveru…",
   "staples.placeholder": "Přidat položku (např. olivový olej)",
@@ -613,8 +613,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "generating.asked": "Vaše zadání",
   "generating.planTitle": "Vytváříme jídelníček",
   "generating.recipeTitle": "Vytváříme recept",
-  "generating.planExplainer": "Může to trvat minutu až dvě, výjimečně déle. Až bude jídelníček hotový, ukážeme vám ho tady ke\u00a0schválení.",
-  "generating.recipeExplainer": "Může to trvat minutu až dvě, výjimečně déle. Až bude recept hotový, ukáže se tady.",
+  "generating.planExplainer": "Většinou je to hotové do půl minuty, výjimečně to trvá déle. Až bude jídelníček hotový, ukážeme vám ho tady ke\u00a0schválení.",
+  "generating.recipeExplainer": "Většinou je to hotové za pár sekund, výjimečně to trvá déle. Až bude recept hotový, ukáže se tady.",
   "generating.planNote": "Z\u00a0lednice se nic neodečte, dokud jídelníček nepotvrdíte.",
   "generating.recipeNote": "Z\u00a0lednice se nic neodečte, dokud recept neoznačíte jako uvařený.",
   "generating.start": "Začátek",
@@ -781,8 +781,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Uchovávejte v lednici a snězte do 2 dnů (vařenou rýži do 24 hodin), nebo dejte do mrazáku. Ohřívejte jen jednou, a to tak, aby bylo horké i uprostřed (aspoň 75 °C). Polévky a omáčky přiveďte k varu. Zdroje: Státní zdravotní ústav (SZÚ), Ministerstvo zemědělství, britská agentura FSA.",
   "storage.leftoversFreezer":
     "Zbylé porce nechte vychladnout v malých nádobách a do 2 hodin od uvaření (vařenou rýži do 1 hodiny) je dejte do mrazáku. Rozmrazujte je v lednici, podejte do 24 hodin a ohřívejte jen jednou. Co dítě v misce nedojí, vyhoďte. Zdroje: Ministerstvo zemědělství, britské úřady FSA a NHS.",
-  "storage.cookHold": "{food}: tepelně upravte tak, aby střed dosáhl aspoň {core} °C, nebo {hold} °C po dobu {minutes} minut.",
-  "storage.cookCore": "{food}: tepelně upravte tak, aby střed dosáhl aspoň {core} °C.",
+  "storage.cookHold": "{food}: tepelně upravte tak, aby střed dosáhl aspoň {core}\u00a0°C, nebo {hold}\u00a0°C po dobu {minutes} minut.",
+  "storage.cookCore": "{food}: tepelně upravte tak, aby střed dosáhl aspoň {core}\u00a0°C.",
   "storage.cookSources": "Zdroje: {sources}.",
   "storage.cookSourceUs": "Doporučení z USA. Zdroj: {sources}.",
   "storage.foodPoultry": "Drůbež",
@@ -874,7 +874,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nutrition.confidenceHint":
     "Spolehlivost: nejhorší hodnocení, které Ciqual dává bílkovinám, tukům a sacharidům dané potraviny, od A (nejspolehlivější) po D (nejméně spolehlivé).",
   "nutrition.captionCalculated":
-    "Spočítáno z tabulky složení potravin Ciqual 2025 podle hmotností surovin v tomto receptu a rozděleno rovným dílem na porce.",
+    "Spočítáno z\u00a0tabulky složení potravin Ciqual 2025 podle hmotností surovin v\u00a0tomto receptu a\u00a0rozděleno rovným dílem na porce.",
   "nutrition.labelMedian_one": "medián z etiket, {count} výrobek",
   "nutrition.labelMedian_few": "medián z etiket, {count} výrobky",
   "nutrition.labelMedian_many": "medián z etiket, {count} výrobku",
@@ -884,9 +884,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nutrition.captionLabels":
     "Řádky označené „medián z etiket“ místo toho vycházejí z mediánu údajů na etiketách balených výrobků.",
   "nutrition.captionRealValues":
-    "Skutečné hodnoty závisí na konkrétním výrobku, kusu masa a způsobu přípravy.",
+    "Skutečné hodnoty závisí na konkrétním výrobku, kusu masa a\u00a0způsobu přípravy.",
   "nutrition.captionNotAdvice":
-    "Nejde o výživové ani lékařské doporučení. Hodnoty nepoužívejte k dávkování inzulinu ani jiných léků.",
+    "Nejde o\u00a0výživové ani lékařské doporučení. Hodnoty nepoužívejte k\u00a0dávkování inzulinu ani jiných léků.",
   "nutrition.source": "Zdroj: {source}, aktualizace {date}",
   "nutrition.offNotice": "Obsahuje informace z databáze {off}, která je zde k dispozici pod licencí {odbl}.",
   "nutrition.offRows": "Hodnoty z etiket, které používáme, zveřejňujeme pod stejnou licencí {folder}.",
@@ -903,7 +903,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Vygenerujte jeden recept na to, co právě vaříte. Označte ho jako uvařený a suroviny se odečtou z lednice.",
   "cookNow.markCookedHintLabel": "O označení jako uvařené",
   "cookNow.markCookedHint":
-    "Odečte tato množství (kromě koření) z položek v lednici se stejným názvem. Suroviny, které v lednici nemáte, se přeskočí. Vrátit to nelze.",
+    "Odečte tato množství (kromě koření) ze stejných surovin v\u00a0lednici, i\u00a0když jsou zapsané trochu jinak. Suroviny, které v lednici nemáte, se přeskočí. Vrátit to nelze.",
   "cookNow.mealType": "Typ jídla",
   "cookNow.people": "Počet osob",
   "cookNow.stockOnly": "Použít jen to, co je v lednici",
@@ -1406,6 +1406,17 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.editUncheckedBody":
     "Typy stravy a alergie, pro které jídelníček vznikl, byly odstraněny, takže úpravu nebylo s čím porovnat. Změnu jsme uložili.",
 
+  // ─── The crash screen (ErrorBoundary) ─────────────────────────────────────
+  "crash.title": "Něco se pokazilo",
+  "crash.body":
+    "Aplikace se na téhle obrazovce zastavila. Co jste si uložili, zůstalo. Načtěte prosím stránku znovu, a když se to bude opakovat, napište nám na info@trymealbot.com.",
+  "crash.reload": "Načíst znovu",
+
+  // ─── The same two notices on an edited Cook Now recipe ────────────────────
+  "cookNow.editAllergenRecipe": "Tomu se měl tento recept vyhnout.",
+  "cookNow.editUncheckedBody":
+    "Kontrola se nepovedla, projděte si proto suroviny a postup sami. Vaše změna v receptu zůstala.",
+
   // ─── Feedback modal ───────────────────────────────────────────────────────
   "feedback.title": "Poslat zpětnou vazbu",
   "feedback.intro": "Našli jste chybu nebo máte nápad? Napište nám — opravdu nám to pomáhá Mealbota zlepšovat.",
@@ -1477,6 +1488,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "billing.paywall.allowanceHintLabel": "O limitu využití AI",
   "billing.paywall.allowanceHint":
     "Na celou zkušební verzi máte jeden limit využití AI, potom jeden na každý kalendářní měsíc. Když ho vyčerpáte, nebudete moci vytvářet nové jídelníčky a recepty ani skenovat až do začátku dalšího období.",
+  "billing.paywall.perks": "S\u00a0předplatným máte:",
+  "billing.paywall.perk.plan": "Jídelníčky na více dní i\u00a0s\u00a0nákupním seznamem",
+  "billing.paywall.perk.recipe": "Recept na teď z\u00a0toho, co máte doma",
+  "billing.paywall.perk.scan": "Skenování účtenek a\u00a0fotek nákupu do lednice",
+  "billing.paywall.perk.repeat": "Opakování hotových jídelníčků",
   "billing.paywall.planGroup": "Varianta předplatného",
   "billing.paywall.monthly": "Měsíčně",
   // Decimal comma, symbol after the number with a non-breaking space.
@@ -1484,7 +1500,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "billing.paywall.monthlySub": "za měsíc",
   "billing.paywall.annual": "Ročně",
   "billing.paywall.annualPrice": "2,99 €",
-  "billing.paywall.annualSub": "za měsíc, účtováno 35,88 € ročně",
+  "billing.paywall.annualSub": "za měsíc, účtováno 35,88\u00a0€ ročně",
   // Czech puts a space before the percent sign.
   "billing.paywall.annualBadge": "Ušetříte 40 %",
   "billing.paywall.later": "Teď ne",

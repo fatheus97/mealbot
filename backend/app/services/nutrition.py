@@ -29,12 +29,12 @@ partial figure is a lower bound because uncounted rows add nothing.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final
 
 from app.core.dietary import DietType
+from app.core.food_key import is_water
 from app.core.i18n import locale_for_language
 from app.core.nutrition_reference import (
     SOURCE,
@@ -59,23 +59,13 @@ from app.models.plan_models import (
     SingleDayResponse,
     SourceAttribution,
 )
-from app.services.allergen_screen import is_english_language
+from app.services.allergen_screen import is_english_language, without_free_from_label
 
 COVERAGE_FLOOR: Final = 0.8
 FRYING_FAT_PER_100G: Final = 80.0
 FRYING_FAT_GRAMS_PER_SERVING: Final = 50.0
 PLACEHOLDER_GRAMS: Final = 1.0
 
-# Water, optionally with what it is for ("water for the rice", "voda na
-# rýži", "water (for the dough)"): a fullmatch, so "water chestnuts" and
-# "coconut water" stay ingredients, and a bracket offering another liquid
-# ("water (or milk)") is not water.
-_WATER = re.compile(
-    r"(?:(?:cold|hot|warm|boiling|lukewarm|tap|ice|filtered)\s+)?water"
-    r"(?:\s+for(?:\s+\w+){1,3}|\s*\((?!\s*or\b)[^)]*\))?"
-    r"|(?:(?:studená|teplá|horká|vroucí|vlažná)\s+)?voda"
-    r"(?:\s+na(?:\s+\w+){1,3}|\s*\((?!\s*nebo\b)[^)]*\))?"
-)
 _ZERO: Final = NutrientValues(kcal=0.0, kj=0.0, protein=0.0, fat=0.0, carbohydrate=0.0)
 
 
@@ -129,6 +119,7 @@ class _Language:
         self, name: str, name_en: str | None, ref: NutritionReference, *, spice: bool = False
     ) -> tuple[Lang, str] | None:
         en = (name_en or "").strip()
+        name = without_free_from_label(name)
         # On a Czech plan the Czech name decides when the reviewed Czech index
         # knows it: it is the model's own words, and name_en its translation,
         # which can drop a state or a fat level ("vařené bílé fazole" came
@@ -150,7 +141,7 @@ def _ingredient(
 ) -> IngredientNutrition:
     key = lang.key(ing, ref)
     base = IngredientNutrition(name=ing.name, grams=ing.quantity_grams, status="not_counted")
-    if key is not None and _WATER.fullmatch(normalize_key(key[1])):
+    if key is not None and is_water(key[1]):
         return base.model_copy(update={"status": "water"})
     if key is None:
         return base.model_copy(update={"reason": "not_recognised"})
@@ -199,7 +190,7 @@ def missing_key(
     if key is None:
         return None
     lang, name = key[0], normalize_key(key[1])
-    if _WATER.fullmatch(name) or ref.lookup(lang, name) is not None:
+    if is_water(name) or ref.lookup(lang, name) is not None:
         return None
     if lang == "cs":
         return lang, name

@@ -23,6 +23,7 @@ import floating from './FloatingAlert.module.css';
 vi.mock('../api', () => ({
   authFetch: vi.fn(),
   generateRecipe: vi.fn(),
+  checkEditedRecipe: vi.fn(),
   cookRecipe: vi.fn(),
   favoriteRecipe: vi.fn(),
   fetchUserProfile: vi.fn(),
@@ -32,8 +33,9 @@ vi.mock('../api', () => ({
   fetchHousehold: vi.fn(),
 }));
 
-import { authFetch, generateRecipe, cookRecipe, favoriteRecipe, fetchHousehold } from '../api';
+import { authFetch, checkEditedRecipe, generateRecipe, cookRecipe, favoriteRecipe, fetchHousehold } from '../api';
 import * as AuthCtx from '../contexts/AuthContext';
+import { PaywallError } from '../utils/httpError';
 import type { AuthState } from '../types';
 
 const mockedAuthFetch = authFetch as ReturnType<typeof vi.fn>;
@@ -787,6 +789,17 @@ describe('CookNowForm', () => {
     expect(screen.queryByRole('button', { name: /mark as cooked/i })).toBeNull();
   });
 
+  it('leaves a missing subscription to the paywall', async () => {
+    loginUser();
+    mockedGenerate.mockRejectedValueOnce(new PaywallError());
+    render(<CookNowForm />, { wrapper: createWrapper() });
+    const generate = screen.getByRole('button', { name: /generate recipe/i });
+    await userEvent.setup().click(generate);
+    await waitFor(() => expect(mockedGenerate).toHaveBeenCalled());
+    await waitFor(() => expect(generate).toBeEnabled());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('hints that the avoid list is not checked, from outside the field label', async () => {
     loginUser();
     const user = userEvent.setup();
@@ -969,6 +982,71 @@ describe('the Cook now result', () => {
     expect(article.lastElementChild).toBe(line);
     expect(within(article).queryByRole('button', { name: 'Start cooking' })).toBeNull();
     expect(within(article).queryByRole('button', { name: 'Edit' })).toBeNull();
+  });
+});
+
+describe('an edited Cook now recipe', () => {
+  const recipe = {
+    name: 'Soup',
+    meal_type: 'soup',
+    meal_type_label: 'Soup',
+    ingredients: [{ name: 'rice', quantity_grams: 100, is_spice: false }],
+    steps: ['Cook'],
+    total_time_minutes: 20,
+  };
+  const check = vi.mocked(checkEditedRecipe);
+
+  async function edit(locale: 'en' | 'cs' = 'en') {
+    loginUser();
+    vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({ userId: 1, healthConsent: true, householdsEnabled: false } as unknown as AuthState);
+    useLocaleStore.setState({ locale, explicit: true });
+    mockedGenerate.mockResolvedValue({ recipe, generation_id: 7 });
+    render(<CookNowForm />, { wrapper: createWrapper() });
+    await userEvent.click(screen.getByRole('button', { name: locale === 'cs' ? 'Vytvořit recept' : 'Generate recipe' }));
+    await userEvent.click(await screen.findByRole('button', { name: locale === 'cs' ? 'Upravit' : 'Edit' }));
+    const name = screen.getByDisplayValue('rice');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'cream');
+    await userEvent.click(screen.getByRole('button', { name: locale === 'cs' ? /^Uložit/ : /^Save/ }));
+  }
+
+  beforeEach(() => {
+    check.mockReset();
+  });
+
+  it('is checked against what it was made for, and warns in the words of a recipe', async () => {
+    usePreferencesStore.setState({ allergens: ['milk'], avoidIngredients: 'okra' });
+    check.mockResolvedValue([{ allergen: 'milk', label: 'Milk', ingredient: 'cream', source: 'ingredient' }]);
+    await edit();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('your edit added Milk / dairy');
+    expect(alert).toHaveTextContent('This recipe was meant to avoid that.');
+    expect(check.mock.calls[0][0]).toEqual({
+      meal_type: 'main_course',
+      allergens: ['milk'],
+      recipe: { ...recipe, ingredients: [{ name: 'cream', quantity_grams: 100, is_spice: false }] },
+    });
+    // The edit counts either way.
+    expect(screen.getByText('cream', { selector: 'article *' })).toBeInTheDocument();
+    await userEvent.click(within(alert).getByRole('button'));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps the edit and says so when the check did not run', async () => {
+    usePreferencesStore.setState({ allergens: ['milk'] });
+    check.mockRejectedValue(new Error('offline'));
+    await edit('cs');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Tato úprava nebyla zkontrolována na alergie.');
+    expect(alert).toHaveTextContent('Kontrola se nepovedla');
+    expect(untranslatedEnglishIn(alert)).toEqual([]);
+    expect(screen.getByText('cream', { selector: 'article *' })).toBeInTheDocument();
+  });
+
+  it('asks nothing when the recipe was made for no allergy', async () => {
+    await edit();
+    expect(await screen.findByText('cream', { selector: 'article *' })).toBeInTheDocument();
+    expect(check).not.toHaveBeenCalled();
   });
 });
 

@@ -19,6 +19,36 @@
   line-height: 22px;
 }
 
+.perks {
+  margin: 0 0 18px;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.perks > p {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.perks > ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.perks li {
+  display: flex;
+  gap: 10px;
+}
+
+.perks svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--primary-text);
+}
+
 /* Monthly and annual side by side (docs/visual-remake-inventory.md,
    D-Paywall: two plan cards, at least 104px tall). */
 .plans {
@@ -87,6 +117,20 @@
 /* The trial hint sits in the button row, centred on the buttons. */
 .actions {
   align-items: center;
+}
+
+/* A phone: the main button takes the row, with its hint, and "later" the next. */
+.stacked > :first-child {
+  flex: 1;
+  text-align: center;
+}
+
+.stacked > :last-child {
+  flex-basis: 100%;
+}
+
+.stacked ~ .legal {
+  text-align: center;
 }
 
 .legal {

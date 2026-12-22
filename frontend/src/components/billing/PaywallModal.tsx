@@ -42,6 +42,13 @@ const PLAN_OPTIONS: {
   },
 ];
 
+const PERKS: TranslationKey[] = [
+  "billing.paywall.perk.plan",
+  "billing.paywall.perk.recipe",
+  "billing.paywall.perk.scan",
+  "billing.paywall.perk.repeat",
+];
+
 /** What the dialog offers: the trial, a plan without one, the way to settle an
  *  unpaid subscription, or to the one they turned out to have. The apple ones
  *  are settled and managed at Apple, never on our Checkout or Portal. */
@@ -182,6 +189,18 @@ export function PaywallModal() {
 
   if (!open) return null;
 
+  const later = (
+    <button
+      ref={laterRef}
+      type="button"
+      onClick={() => setOpen(false)}
+      disabled={pending}
+      className={ui.secondary}
+    >
+      {t("billing.paywall.later")}
+    </button>
+  );
+
   return (
     <div
       ref={dialogRef}
@@ -217,6 +236,22 @@ export function PaywallModal() {
         </div>
         <p className={styles.text}>{t(offer.body)}</p>
 
+        {selling && (
+          <div className={styles.perks}>
+            <p>{t("billing.paywall.perks")}</p>
+            <ul>
+              {PERKS.map((perk) => (
+                <li key={perk}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                  {t(perk)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {annualBillingAvailable && selling && (
           <div role="group" aria-label={t("billing.paywall.planGroup")} className={styles.plans}>
             {PLAN_OPTIONS.map((opt) => (
@@ -239,16 +274,9 @@ export function PaywallModal() {
           </div>
         )}
 
-        <div className={`${ui.dialogActions} ${styles.actions}`}>
-          <button
-            ref={laterRef}
-            type="button"
-            onClick={() => setOpen(false)}
-            disabled={pending}
-            className={ui.secondary}
-          >
-            {t("billing.paywall.later")}
-          </button>
+        {/* On a phone the offer comes first and takes the row (board P-Paywall). */}
+        <div className={`${ui.dialogActions} ${styles.actions}${isMobile ? ` ${styles.stacked}` : ""}`}>
+          {!isMobile && later}
           {toApple ? (
             <a
               href={appleFailed ? APPLE_PAYMENT_URL : APPLE_SUBSCRIPTIONS_URL}
@@ -269,6 +297,7 @@ export function PaywallModal() {
             </button>
           )}
           {selling && <InfoHint label={t("billing.paywall.trialHintLabel")} text={t("billing.paywall.trialHint")} />}
+          {isMobile && later}
         </div>
 
         {/* Under the buttons, as in every dialog: a failed checkout start

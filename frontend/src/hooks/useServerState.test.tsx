@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { stubLocationReload } from '../test/location';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -236,6 +236,80 @@ describe('useGeneratePlan', () => {
     expect(result.current.error?.message).toMatch(/try removing an allergen/i);
     // Not the raw-body format.
     expect(result.current.error?.message).not.toMatch(/^Plan generation failed: 422/);
+  });
+
+  describe('when the answer never comes', () => {
+    const request = {
+      ingredients: [], taste_preferences: [], avoid_ingredients: [], ingredients_to_use: [],
+      diet_type: null, meals_per_day: 1, people_count: 2, past_meals: [],
+    };
+    const ok = (body: unknown) => ({ ok: true, status: 200, json: () => Promise.resolve(body) }) as unknown as Response;
+    const plan = { plan_id: 8, days: [], shopping_list: [] };
+    const old = { id: 7, status: 'draft' };
+    const made = { id: 8, status: 'draft' };
+
+    /** POST fails after `after` ms; each read of the list takes the next of
+     *  `lists` (null: still offline, 401: logged out), the last one for good. */
+    const run = async (after: number, lists: unknown[]) => {
+      mockedAuthFetch.mockImplementation((url: string) => {
+        if (url.startsWith('/plan?')) {
+          return new Promise((_, reject) => setTimeout(() => reject(new TypeError('offline')), after));
+        }
+        if (url === '/plan/8') return Promise.resolve(ok(plan));
+        const next = lists.length > 1 ? lists.shift() : lists[0];
+        if (next === null) return Promise.reject(new TypeError('offline'));
+        return Promise.resolve(next === 401 ? ({ ok: false, status: 401 } as Response) : ok(next));
+      });
+      const { wrapper, queryClient } = createWrapper();
+      queryClient.setQueryData(['planList', 1], [old]);
+      const { result } = renderHook(() => useGeneratePlan(), { wrapper });
+      act(() => result.current.mutate({ userId: 1, days: 1, request }));
+      await act(() => vi.advanceTimersByTimeAsync(after + 10));
+      return { result, queryClient };
+    };
+    const reads = () => mockedAuthFetch.mock.calls.filter(([url]) => url === '/plan').length;
+
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('takes the plan the server made meanwhile, once online again, and asks for no second one', async () => {
+      const { result, queryClient } = await run(5_000, [null, [old], [made, old]]);
+      expect(result.current.isPending).toBe(true);
+      await act(() => vi.advanceTimersByTimeAsync(4_100));
+      expect(result.current.data).toEqual(plan);
+      expect(mockedAuthFetch.mock.calls.filter(([url]) => url.startsWith('/plan?'))).toHaveLength(1);
+      // Like an answered Generate: the lists show the new draft.
+      expect(queryClient.getQueryState(['planList', 1])?.isInvalidated).toBe(true);
+    });
+
+    it('keeps looking until a minute after sending when the connection dropped early', async () => {
+      const { result } = await run(5_000, [[old]]);
+      await act(() => vi.advanceTimersByTimeAsync(52_000));
+      expect(result.current.isPending).toBe(true);
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(result.current.error?.message).toBe('offline');
+      expect(reads()).toBe(28);
+    });
+
+    it('stops looking at once when the session has ended', async () => {
+      const { result } = await run(5_000, [401, [made, old]]);
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      expect(result.current.error?.message).toBe('offline');
+      expect(reads()).toBe(1);
+    });
+
+    it('gives up with the connection error when no new draft turns up', async () => {
+      const { result } = await run(90_000, [[old]]);
+      expect(result.current.isPending).toBe(true);
+      await act(() => vi.advanceTimersByTimeAsync(12_100));
+      expect(result.current.error?.message).toBe('offline');
+    });
+
+    it('says so at once when the request never left', async () => {
+      const { result } = await run(100, [[made, old]]);
+      expect(result.current.error?.message).toBe('offline');
+      expect(mockedAuthFetch).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('surfaces the usage-cap 429 user_detail instead of "Please try again"', async () => {

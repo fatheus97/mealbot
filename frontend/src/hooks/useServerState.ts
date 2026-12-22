@@ -1,8 +1,8 @@
 import { keepPreviousData, skipToken, useInfiniteQuery, useIsMutating, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastDateAnswer, PlanScheduleResponse, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
-import { acceptAdminFeedback, answerRestockPrompt, authFetch, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, PaywallError, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
-import { ConflictError, extractErrorDetail } from '../utils/httpError';
+import { acceptAdminFeedback, answerRestockPrompt, authFetch, checkEditedRecipe, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
+import { ConflictError, extractErrorDetail, PaywallError } from '../utils/httpError';
 import { getI18n } from '../i18n';
 
 // --- Queries (Data Fetching) ---
@@ -350,6 +350,12 @@ export function useRecordWaste() {
 export function useGenerateRecipe() {
   return useMutation({
     mutationFn: (payload: SingleRecipeRequest) => generateRecipe(payload),
+  });
+}
+
+export function useCheckEditedRecipe() {
+  return useMutation({
+    mutationFn: (payload: Parameters<typeof checkEditedRecipe>[0]) => checkEditedRecipe(payload),
   });
 }
 
@@ -1063,16 +1069,53 @@ export function useFinishPlan() {
   });
 }
 
+/** The draft of a Generate whose answer never came. A phone drops the
+ *  connection of a page it put to sleep (locked, another app opened), and the
+ *  server finishes and saves the plan all the same: asking for it again would
+ *  be a second wait and a second paid run. `known`: the plans there were before
+ *  it. Null once the server must be done and has no new draft. */
+async function findLostDraft(known: Set<number>, sentAt: number): Promise<MealPlanResponse | null> {
+  // Ten seconds at least: a phone just woken may not be online again yet.
+  const until = Math.max(sentAt + 60_000, Date.now() + 10_000);
+  while (Date.now() < until) {
+    try {
+      const list = await authFetch("/plan");
+      // The session ended (logged out here or elsewhere): stop asking. A
+      // poll would only meet the next account's login with another logout.
+      if (list.status === 401) return null;
+      const plans = list.ok ? ((await list.json()) as MealPlanSummary[]) : [];
+      const draft = plans.find((p) => p.status === "draft" && !known.has(p.id));
+      const res = draft && (await authFetch(`/plan/${draft.id}`));
+      if (res?.ok) return await res.json();
+    } catch {
+      // Still offline: the next look may get through.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
+  return null;
+}
+
 export function useGeneratePlan() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ days, startDate, request }: { userId: number; days: number; startDate?: string | null; request: MealPlanRequest }): Promise<MealPlanResponse> => {
+    mutationFn: async ({ userId, days, startDate, request }: { userId: number; days: number; startDate?: string | null; request: MealPlanRequest }): Promise<MealPlanResponse> => {
       const dateParam = startDate ? `&start_date=${startDate}` : "";
-      const res = await authFetch(`/plan?days=${days}${dateParam}`, {
-        method: "POST",
-        body: JSON.stringify(request),
-      });
+      const before = queryClient.getQueryData<MealPlanSummary[]>(['planList', userId]);
+      const sentAt = Date.now();
+      let res: Response;
+      try {
+        res = await authFetch(`/plan?days=${days}${dateParam}`, {
+          method: "POST",
+          body: JSON.stringify(request),
+        });
+      } catch (err) {
+        // Failed at once: it never left the phone. Say so now.
+        if (!(err instanceof TypeError) || !before || Date.now() - sentAt < 2_000) throw err;
+        const plan = await findLostDraft(new Set(before.map((p) => p.id)), sentAt);
+        if (!plan) throw err;
+        return plan;
+      }
       if (res.status === 402) throw new PaywallError();
       if (!res.ok) {
         // Surface the backend `detail` — including the fail-closed allergen

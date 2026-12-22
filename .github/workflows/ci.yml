@@ -156,8 +156,9 @@ jobs:
     runs-on: ubuntu-latest
     # Belt-and-suspenders alongside the per-curl --max-time below: if nginx
     # somehow hangs in a way curl's own timeout doesn't catch, fail fast
-    # instead of riding out the 6h default.
-    timeout-minutes: 5
+    # instead of riding out the 6h default. The sign-up walk at the end builds
+    # and starts the whole stack, about 3 min.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
@@ -254,6 +255,22 @@ jobs:
               failed=1
             fi
           done
+          exit "$failed"
+
+      - name: Pages are asked for again, hashed files are kept
+        # frontend/nginx.conf, the $cache_control map. A page kept across a
+        # deploy asks for script files that are gone, and the app stays white.
+        run: |
+          set -u
+          failed=0
+          cache() { curl -sD - --connect-timeout 2 --max-time 5 -o /dev/null "http://localhost:8080$1" | tr -d '\r' | grep -i '^Cache-Control:' | cut -d' ' -f2-; }
+          script="$(curl -s --connect-timeout 2 --max-time 5 http://localhost:8080/app | grep -oE '/assets/app-[^"]+\.js' | head -1)"
+          for route in "/" "/cs" "/app" "/app/fridge" "/privacy" "/site.webmanifest"; do
+            [ "$(cache "$route")" = "no-cache" ] || { echo "::error::${route} must send Cache-Control: no-cache, got '$(cache "$route")'"; failed=1; }
+          done
+          [ -n "$script" ] && [ "$(cache "$script")" = "public, max-age=31536000, immutable" ] || { echo "::error::'${script}' must be kept for a year, got '$(cache "$script")'"; failed=1; }
+          gone="$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 2 --max-time 5 http://localhost:8080/assets/app-gone.js)"
+          [ "$gone" = "404" ] && [ -z "$(cache /assets/app-gone.js)" ] || { echo "::error::a missing asset must be a plain 404, got ${gone}"; failed=1; }
           exit "$failed"
 
       - name: Ad landings and the search page answer from their own file
@@ -388,6 +405,33 @@ jobs:
             failed=1
           fi
           exit "$failed"
+
+      # The sign-up walk lives in this job, not in one of its own, because only a
+      # REQUIRED check holds a merge, and this job already is one and builds the
+      # image the walk needs.
+      - name: Sign up, confirm the email, start a trial and make a plan in a real browser
+        run: |
+          # Made up per run: secret scanners report literals here.
+          cat > .env <<EOF
+          POSTGRES_USER=mealbot
+          POSTGRES_PASSWORD=$(openssl rand -hex 16)
+          POSTGRES_DB=mealbot
+          SECRET_KEY=$(openssl rand -hex 32)
+          DEMO_MODE=false
+          LLM_MOCK=true
+          HF_TOKEN=
+          REGISTRATION_ENABLED=true
+          COOKIE_SECURE=false
+          BILLING_ENABLED=true
+          STRIPE_PRICE_ID_ANNUAL=price_not_real
+          EOF
+          docker compose -f docker-compose.yml up -d --build --wait frontend
+          npm install --no-save --no-package-lock playwright-core@1.66.1
+          node e2e/signup.mjs
+
+      - name: Dump the stack's logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.yml logs --tail=100 || true
 
       - name: Dump nginx and Caddy logs on failure
         if: failure()

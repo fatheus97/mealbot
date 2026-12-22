@@ -318,7 +318,10 @@ class TestIsFallbackError:
 
     @pytest.mark.parametrize(
         ("status", "expected"),
-        [(429, "retryable"), (529, "retryable"), (404, "terminal"), (400, None), (500, None)],
+        [
+            (429, "retryable"), (529, "retryable"), (401, "terminal"), (403, "terminal"),
+            (404, "terminal"), (400, None), (500, None),
+        ],
     )
     def test_anthropic_status_codes(self, status: int, expected: str | None) -> None:
         """529 is Anthropic's overloaded_error: load, like Google's 503."""
@@ -333,6 +336,25 @@ class TestIsFallbackError:
     def test_anthropic_client_timeout_is_a_timeout(self) -> None:
         err = AnthropicAPITimeoutError(request=httpx.Request("POST", "https://api.anthropic.com"))
         assert LLMClient._classify_error(err) == "timeout"
+
+    @pytest.mark.parametrize("status", [401, 403])
+    def test_a_refused_openai_key_moves_on(self, status: int) -> None:
+        """2026-12-20: an expired key answered 401 and took the whole chain down,
+        with a healthy model next in line."""
+        err = OpenAIAPIStatusError(
+            message="Your API key has expired.", response=MagicMock(status_code=status, headers={}), body=None,
+        )
+        assert LLMClient._classify_error(err) == "terminal"
+
+    def test_a_refused_gemini_key_moves_on_but_a_bad_request_does_not(self) -> None:
+        """Google answers 400 to both; only the reason tells them apart."""
+        bad_key = GeminiClientError(400, {"error": {
+            "code": 400, "message": "API key not valid. Please pass a valid API key.", "status": "INVALID_ARGUMENT",
+            "details": [{"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "API_KEY_INVALID"}],
+        }})
+        bad_request = GeminiClientError(400, {"error": {"message": "Schema too complex", "status": "INVALID_ARGUMENT"}})
+        assert LLMClient._classify_error(bad_key) == "terminal"
+        assert LLMClient._classify_error(bad_request) is None
 
     def test_gemini_500_is_not_fallback(self) -> None:
         """500 Internal Server Error is not a 'try another model' signal — next model likely fails too."""

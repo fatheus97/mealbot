@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { inApp } from "../../appstore/mealbotStore";
 import { useAuth } from "../../contexts/AuthContext";
 import { confirmCheckout } from "../../api";
+import { returnToLeftScreen } from "../../navigation/view";
 
 // Waits before each confirm attempt. The server answers an error when its check
 // could not finish (Stripe or the database briefly down); a retry usually can.
@@ -38,6 +39,7 @@ export function BillingReturnHandler() {
       "",
       window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash,
     );
+    returnToLeftScreen();
 
     // `cancel` = the user backed out of Checkout; nothing changed, just clean up.
     // The phone app never sends anyone to Stripe, so there nobody comes back from it.

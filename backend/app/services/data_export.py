@@ -51,7 +51,7 @@ from app.models.feedback_schemas import parse_context
 from app.models.user_schemas import UserRead
 from app.services.health_consent import merged_request_json, plan_health_rows, profile_read
 from app.services.kitchen import Kitchen, household_members, unheld_draft
-from app.services.shopping import live_ticks, shared_shopping_list, stored_ticks
+from app.services.shopping import live_ticks, shared_shopping_list, stored_ticks, ticks_by_line
 
 logger = logging.getLogger(__name__)
 
@@ -213,6 +213,11 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
         )
     ).scalars().all()
 
+    shopping = await shared_shopping_list(
+        session, kitchen.household_id, users_today(user_date_var.get())
+    )
+    ticks = live_ticks(shopping, await stored_ticks(session, kitchen.household_id))
+
     return UserDataExport(
         exported_at=datetime.now(UTC),
         profile=profile,
@@ -267,15 +272,8 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
         # stored tick can be left from a line the reader cannot see (a
         # partner's plan since deleted, a time before they joined).
         shopping_ticks=[
-            ExportedShoppingTick(name=key, quantity_grams=tick.missing_grams)
-            for key, tick in sorted(
-                live_ticks(
-                    await shared_shopping_list(
-                        session, kitchen.household_id, users_today(user_date_var.get())
-                    ),
-                    await stored_ticks(session, kitchen.household_id),
-                ).items()
-            )
+            ExportedShoppingTick(name=name, quantity_grams=tick.missing_grams)
+            for name, tick in sorted(ticks_by_line(shopping, ticks).items())
         ],
         feedback_reports=[
             ExportedFeedback(

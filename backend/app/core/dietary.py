@@ -83,14 +83,8 @@ class Allergen(StrEnum):
     not a preference, and it later drives a deterministic output screen rather
     than a prompt hint.
 
-    ⚠️ No generation behaviour reads this field yet. The deterministic allergen
-    screen — scan every generated ingredient against the declared allergens AND
-    their derivatives ("products thereof", the legal basis), reject → regenerate
-    on a hit — is a LATER slice. Declaring an allergen here does NOT yet filter
-    recipes. Do not wire a user-facing allergen selector to this field until
-    that screen ships (the ROADMAP safety caveat): a field that *looks* like it
-    protects the user but silently doesn't is the exact liability the screen
-    exists to bound.
+    ``app.services.allergen_screen`` reads every generated meal against it and
+    refuses a hit. The sulphites are the exception: only the prompt knows them.
     """
 
     CEREALS_WITH_GLUTEN = "cereals_with_gluten"

@@ -200,18 +200,18 @@ describe("App admin gating (AuthRoot)", () => {
     expect(screen.queryByText("ADMIN_DASHBOARD")).not.toBeInTheDocument();
   });
 
-  it("shows the Admin button for an admin and toggles into/out of the dashboard", () => {
+  it("shows the Admin button for an admin and toggles into/out of the dashboard", async () => {
     mockAuth = { userId: 1, isAdmin: true, onboardingCompleted: true, isDemo: false };
     render(<App />);
 
     fireEvent.click(screen.getByRole("button", { name: /admin/i }));
-    expect(screen.getByText("ADMIN_DASHBOARD")).toBeInTheDocument();
+    expect(await screen.findByText("ADMIN_DASHBOARD")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("stub-back"));
     expect(screen.queryByText("ADMIN_DASHBOARD")).not.toBeInTheDocument();
   });
 
-  it("resets to main view when the active user changes while in the admin view", () => {
+  it("resets to main view when the active user changes while in the admin view", async () => {
     // Regression guard for the fix: view is not keyed to userId, so without the
     // reset a force-logout in the admin view would drop the next admin straight
     // onto the dashboard.
@@ -219,7 +219,7 @@ describe("App admin gating (AuthRoot)", () => {
     const { rerender } = render(<App />);
 
     fireEvent.click(screen.getByRole("button", { name: /admin/i }));
-    expect(screen.getByText("ADMIN_DASHBOARD")).toBeInTheDocument();
+    expect(await screen.findByText("ADMIN_DASHBOARD")).toBeInTheDocument();
 
     // A different admin becomes the active user.
     mockAuth = { userId: 2, isAdmin: true, onboardingCompleted: true, isDemo: false };

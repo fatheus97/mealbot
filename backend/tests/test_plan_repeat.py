@@ -440,3 +440,20 @@ class TestRepeatRefusesWhatIsNotAWeek:
 
         assert resp.status_code == 422
         assert await _plan_count(db_session, hid) == 1
+
+
+async def test_an_old_plan_names_the_stock_to_buy_for_a_new_allergy(
+    client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, test_user: User,
+) -> None:
+    """Stock passes the screen, so the copy says on it and in the list which kind."""
+    plan = await _plan(
+        db_session, test_user, response_json=_response_json().replace('"lentils"', '"beef stock"'),
+    )
+    await db_session.commit()
+    resp = await client.post(
+        f"/api/plan/{plan.id}/repeat", headers=auth_headers, json={"allergens": ["celery"]},
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["days"][0]["meals"][0]["ingredients"][0]["name"] == "beef stock (celery-free)"
+    assert "beef stock (celery-free)" in [item["name"] for item in body["shopping_list"]]

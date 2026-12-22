@@ -1701,6 +1701,27 @@ describe('MealPlanner', () => {
     expect(screen.queryByText('Save or cancel the recipe you are editing first.')).not.toBeInTheDocument();
   });
 
+  it.each([
+    [402, null],
+    [503, 'Error: down'],
+  ])('shows its own error for %i only when the paywall does not', async (status, shown) => {
+    loginUser();
+    let asked = 0;
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (!url.startsWith('/plan?days=')) return Promise.resolve(okEmpty());
+      asked += 1;
+      return Promise.resolve({ ok: false, status, json: () => Promise.resolve({ detail: 'down' }) } as unknown as Response);
+    });
+    render(<MealPlanner />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: /plan ahead/i }));
+    await user.click(screen.getByRole('button', { name: /generate plan/i }));
+    await waitFor(() => expect(asked).toBe(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: /generate plan/i })).toBeEnabled());
+    if (shown) expect(screen.getByRole('alert')).toHaveTextContent(shown);
+    else expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('sends /app/recipe to Today when no confirmed plan is there to show', async () => {
     // A reload drops the open plan; on a phone /app/recipe has no bars, so
     // without this it would be a screen with no way out.
@@ -2963,6 +2984,21 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
 
   it('opens nothing when no plan covers today', async () => {
     const server = serve([plan()], [summary({ start_date: addDaysISO(today, 1) }), summary({ id: 901, start_date: addDaysISO(today, -1) })]);
+    show();
+    expect(await screen.findByText('NO_PLAN')).toBeVisible();
+    expect(server.reads).toBe(0);
+  });
+
+  it('shows a draft still ahead when nothing runs today, so a reload does not lose it', async () => {
+    const draft = plan({ start_date: addDaysISO(today, 1), confirmed: false });
+    serve([draft], [summary({ status: 'draft', start_date: addDaysISO(today, 1) }), summary({ id: 901, start_date: addDaysISO(today, 3) })]);
+    show();
+    expect(await screen.findByRole('button', { name: /confirm plan/i })).toBeVisible();
+    expect(screen.queryByText('NO_PLAN')).not.toBeInTheDocument();
+  });
+
+  it('leaves a draft alone whose days are over', async () => {
+    const server = serve([plan({ confirmed: false })], [summary({ status: 'draft', start_date: addDaysISO(today, -1) })]);
     show();
     expect(await screen.findByText('NO_PLAN')).toBeVisible();
     expect(server.reads).toBe(0);

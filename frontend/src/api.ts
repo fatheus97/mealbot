@@ -15,6 +15,7 @@ import type {
   AdminUserRoleFilter,
   AdminUserStatusFilter,
   AdminUserUpdate,
+  AllergenWarning,
   AuthLoginResponse,
   BillingPlan,
   PolicyNoticePreview,
@@ -55,24 +56,13 @@ import type {
   HouseholdInviteCreated,
   RestockStatus,
 } from "./types";
-import { ConflictError, extractErrorDetail } from "./utils/httpError";
+import { ConflictError, extractErrorDetail, PaywallError } from "./utils/httpError";
+export { PaywallError };
 import { DEFAULT_LOCALE, useLocaleStore } from "./store/useLocaleStore";
 import { getI18n } from "./i18n";
 import { todayISO } from "./utils/planDates";
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? "/api";
-
-// Thrown by the generation calls when the backend gates them with 402 (billing
-// on + not entitled). A distinct type so the UI can render the friendly
-// "subscription required" copy instead of a raw "…failed: 402" string; the
-// paywall modal itself is opened globally via the `mealbot:paywall` event that
-// authFetch dispatches, so callers don't have to wire it up.
-export class PaywallError extends Error {
-  constructor(message = getI18n().t("error.subscriptionRequired")) {
-    super(message);
-    this.name = "PaywallError";
-  }
-}
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const CSRF_COOKIE_NAME = "mealbot_csrf";
@@ -452,6 +442,18 @@ export async function generateRecipe(
     // (422) — rather than dumping the raw JSON body into the alert.
     throw new Error(await extractErrorDetail(res, getI18n().t("cookNow.generateFailed")));
   }
+  return res.json();
+}
+
+/** The allergens an edit brought back into a Cook Now recipe. Nothing is saved. */
+export async function checkEditedRecipe(
+  payload: Pick<CookRecipeRequest, "meal_type" | "allergens" | "eaters" | "recipe">,
+): Promise<AllergenWarning[]> {
+  const res = await authFetch("/recipe/check-edit", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(`Recipe edit check failed: ${res.status}`);
   return res.json();
 }
 

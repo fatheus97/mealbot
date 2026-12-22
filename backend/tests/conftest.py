@@ -1,14 +1,12 @@
 import os
 from collections.abc import AsyncGenerator, Iterator
 from datetime import UTC, datetime
-from typing import cast
 
 import pytest
 from fastapi import Request
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import URL, event, make_url, text
+from sqlalchemy import URL, inspect, make_url, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
-from sqlalchemy.orm import Session, SessionTransaction
 from sqlmodel import SQLModel
 
 from app.api.deps import get_current_user
@@ -217,31 +215,16 @@ def _fast_bcrypt_rounds(monkeypatch: pytest.MonkeyPatch) -> None:
 async def db_session(test_engine: AsyncEngine) -> AsyncGenerator[AsyncSession]:
     """
     Each test gets a session inside a top-level transaction that is always
-    rolled back. Endpoint code that calls session.commit() actually commits
-    a SAVEPOINT, not the real transaction, so test isolation is preserved.
+    rolled back. The session works in SAVEPOINTs of it, so commit() and
+    rollback() in endpoint code do what they do in production: what was
+    committed outlives a later rollback.
     """
     async with test_engine.connect() as conn:
         # Start a real transaction that we will roll back at the end
         await conn.begin()
 
         # Create a session bound to this connection
-        session = AsyncSession(bind=conn, expire_on_commit=False)
-
-        # When the session calls commit(), redirect it to a nested SAVEPOINT
-        # so the outer transaction stays open for rollback.
-        @event.listens_for(session.sync_session, "after_transaction_end")
-        def restart_savepoint(
-            sync_session: Session, transaction: SessionTransaction
-        ) -> None:
-            # ``_parent`` is typed Optional, but a nested transaction always has
-            # one. cast() is a no-op at runtime, so an impossible None still
-            # raises here rather than being silently swallowed by a guard.
-            parent = cast(SessionTransaction, transaction._parent)
-            if transaction.nested and not parent.nested:
-                sync_session.begin_nested()
-
-        # Start the initial SAVEPOINT
-        await session.begin_nested()
+        session = AsyncSession(bind=conn, expire_on_commit=False, join_transaction_mode="create_savepoint")
 
         yield session
 
@@ -270,7 +253,7 @@ async def test_user(db_session: AsyncSession) -> User:
         health_consent_version=HEALTH_CONSENT_VERSION,
     )
     db_session.add(user)
-    await db_session.flush()
+    await db_session.commit()
     return user
 
 
@@ -300,6 +283,10 @@ async def client(
         yield db_session
 
     async def override_get_current_user(request: Request) -> User:
+        # Prod loads the user for every request; this one is shared, and a
+        # rollback in an earlier request has expired it.
+        if inspect(test_user).expired_attributes:
+            await db_session.refresh(test_user)
         # As the real one does: the language of a request that names none.
         request.state.locale = locale_for_language(test_user.language)
         return test_user
