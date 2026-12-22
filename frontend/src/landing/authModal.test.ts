@@ -240,7 +240,7 @@ describe("auth modal", () => {
     // re-runs register against the email that now exists and returns a
     // generic "registration failed" for something that actually worked.
     vi.mocked(landingRegister).mockRejectedValue(
-      new AccountCreatedNeedsLoginError("Account created — please sign in to continue."),
+      new AccountCreatedNeedsLoginError("Account created. Please sign in to continue."),
     );
     els.switchButton.click(); // -> register
     els.register.emailInput.value = "n@b.com";
