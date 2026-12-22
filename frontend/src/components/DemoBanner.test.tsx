@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { DemoBanner } from "./DemoBanner";
+import { __resetAttributionForTests, captureAttribution } from "../utils/attribution";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
 import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
 
@@ -30,14 +31,16 @@ describe("DemoBanner", () => {
     expect(screen.getByText(/auto-deleted in 2 hours/i)).toBeInTheDocument();
   });
 
-  it("leads to the sign-up form, with the ad's tags still in the address", () => {
-    window.history.replaceState(null, "", "/app?utm_source=meta&utm_content=42");
+  it("leads to the sign-up form with the ad's tags, also after the address lost them", () => {
+    window.history.replaceState(null, "", "/app?utm_source=meta&utm_content=42&fbclid=x");
+    captureAttribution();
+    window.history.replaceState(null, "", "/app");
     mockedUseAuth.mockReturnValue({ isDemo: true, registrationEnabled: true });
     render(<DemoBanner />);
     expect(screen.getByRole("link", { name: "Create account" })).toHaveAttribute(
-      "href", "/?utm_source=meta&utm_content=42&register=1",
+      "href", "/?register=1&utm_source=meta&utm_content=42",
     );
-    window.history.replaceState(null, "", "/");
+    __resetAttributionForTests();
   });
 
   it.each([

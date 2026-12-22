@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { inApp } from "../appstore/mealbotStore";
 import { useAuth } from "../contexts/AuthContext";
 import { useI18n } from "../i18n";
+import { getStoredAttribution } from "../utils/attribution";
 import styles from "./DemoBanner.module.css";
 
 /** The banner's height, published so the frame starts below it: on a phone
@@ -9,11 +10,14 @@ import styles from "./DemoBanner.module.css";
  *  fixed offset fits. Unset (0) whenever the banner is not shown. */
 export const DEMO_BANNER_HEIGHT = "var(--demo-banner-h, 0px)";
 
-/** The landing page with its sign-up form open. The ad's tags stay in the
- *  address: they are kept nowhere else (utils/attribution.ts). */
+/** The landing page with its sign-up form open. It gets the ad's tags from
+ *  what this page captured on load: the address loses them on a phone as soon
+ *  as another screen opens. */
 function signUpUrl(locale: string): string {
-  const params = new URLSearchParams(window.location.search);
-  params.set("register", "1");
+  const params = new URLSearchParams({ register: "1" });
+  for (const [name, value] of Object.entries(getStoredAttribution())) {
+    if (name.startsWith("utm_")) params.set(name, value);
+  }
   return `${locale === "cs" ? "/cs" : "/"}?${params}`;
 }
 

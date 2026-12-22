@@ -156,10 +156,12 @@ describe("ad landings (built dist/)", () => {
 describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
   const markup = body(read(file));
   let posted: unknown[] = [];
+  let steps: unknown[] = [];
 
   /** `config` is the /api/config body, or how that call fails. */
   function stubFetch(config: object | "network-error" | 503): void {
     posted = [];
+    steps = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init?: RequestInit) => {
@@ -172,6 +174,7 @@ describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
           posted.push(JSON.parse(String(init?.body)));
           return new Response("{}", { status: 200 });
         }
+        if (url === "/api/page-steps") steps.push(JSON.parse(String(init?.body)));
         return new Response("{}", { status: 404 });
       }),
     );
@@ -243,6 +246,8 @@ describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
     await load({ registration_enabled: true }, "&register=1");
     expect(document.getElementById("auth-modal")!.hidden).toBe(false);
     expect((document.getElementById("auth-register-form") as HTMLFormElement).hidden).toBe(false);
+    // The same visit going on: the ad's landing is not counted twice.
+    expect(steps).toEqual([expect.objectContaining({ step: "register_open", utm_content: "42" })]);
   });
 
   it.each(["network-error", 503] as const)(

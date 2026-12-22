@@ -50,7 +50,10 @@ if (forwardTarget) {
     // from the landing modal never loads /app beforehand — without this their
     // ?utm_* data would be lost before the signup that it's meant to explain.
     captureAttribution();
-    void countStep("landing"); // after the capture: it sends the link's tags
+    // The demo's "Create account" (components/DemoBanner.tsx) comes back here
+    // for the sign-up form: the same visit, so not counted as another landing.
+    const fromDemo = new URLSearchParams(search).has("register");
+    if (!fromDemo) void countStep("landing"); // after the capture: it sends the link's tags
 
     // The ad landings (cs/lednice.html, cs/spotrebovat.html) repeat the
     // primary CTA at the end of the page; the main landings have only the first.
@@ -92,8 +95,7 @@ if (forwardTarget) {
       }
     }
 
-    // The demo's "Create account" (components/DemoBanner.tsx) lands here.
-    if (modal && new URLSearchParams(search).has("register")) modal.open("register");
+    if (modal && fromDemo) modal.open("register");
 
     if (demo) {
       demo.addEventListener(
