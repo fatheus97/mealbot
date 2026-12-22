@@ -791,9 +791,10 @@ async def reset_password(
     (attacker resets) at least leaves the owner logged out and alerted by the
     unrequested mail rather than silently shadowed.
 
-    Deliberately does NOT log the caller in. Auto-login would turn a leaked
-    link into a live session in one click; making them sign in with the new
-    password also confirms it's what they think it is.
+    Deliberately does NOT log the caller in, nor say whose account it was.
+    Auto-login would turn a leaked link into a live session in one click; the
+    app asks for the address and signs in through /login instead, so the link
+    alone is not enough.
     """
     now = datetime.now(UTC)
     token_row = await find_redeemable(session, body.token, now)
