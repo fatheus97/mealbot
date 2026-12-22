@@ -271,7 +271,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // confirmed or no longer confirmed waits while a meal is edited or cooked: it
   // would take what was typed and the steps with it.
   const { data: heldPlan, dataUpdatedAt: heldReadAt, refetch: readHeldAgain } = useOpenPlanData(planId, currentPlan);
-  const { data: runningPlan, isPending: runningPlanPending } = useOpenPlanData(runningId, null);
+  const runningRead = useOpenPlanData(runningId, null);
+  const runningPlan = runningRead.data;
   // Chosen from the list, which can be days old on a page left open: one that
   // was finished or un-confirmed since is not taken.
   const serverPlan = runningPlan && (covers(runningPlan, today) || (currentPlan === null && !runningPlan.confirmed))
@@ -305,7 +306,11 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   useEffect(() => {
     if (listKnowsMore) void readHeldAgain();
   }, [listKnowsMore, readHeldAgain]);
-  const findingPlan = lookForRunning && (planList.isPending || (runningId !== null && runningPlanPending));
+  const findingPlan = lookForRunning && (planList.isPending || (runningId !== null && runningRead.isPending));
+  // Said here, and not as no plan: `empty` reads the list as well, and mounting
+  // a reader of a failed query asks again, which would bring "loading" back in
+  // its place, then `empty`, and so on, twice a second.
+  const planNotRead = lookForRunning && (planList.isLoadingError || runningRead.isLoadingError);
   // A draft too: the sidebar lists your drafts, and opening the one held here
   // must show it as it is, unsaved locks included, not reload it.
   useEffect(() => {
@@ -1040,7 +1045,20 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   return (
     <section style={{ marginBottom: "2rem" }}>
       {/* A new user's list is empty: Welcome at once, not a line before it. */}
-      {nothingToShow && (findingPlan && (onboardingCompleted || isDemo) ? <p role="status">{t("plans.loading")}</p> : empty)}
+      {nothingToShow && (!onboardingCompleted && !isDemo ? empty
+        : findingPlan ? <p role="status">{t("plans.loading")}</p>
+        : planNotRead ? (
+          <div role="alert" className={ui.alert}>
+            {t("plans.loadFailed")}{" "}
+            <button
+              type="button"
+              onClick={() => void (planList.isLoadingError ? planList : runningRead).refetch()}
+              className={ui.alertButton}
+            >
+              {t("plans.retry")}
+            </button>
+          </div>
+        ) : empty)}
       <AllergenEditWarning
         warnings={allergenWarnings}
         unchecked={editUnchecked}

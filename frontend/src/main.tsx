@@ -42,3 +42,9 @@ createRoot(document.getElementById('root')!).render(
     </QueryClientProvider>
   </StrictMode>,
 )
+
+// Opens the app without a signal. Only a built app: in development the files
+// have no hash in their names, so a kept one would hide every change.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('/sw.js', { scope: '/app' }).catch(() => undefined)
+}
