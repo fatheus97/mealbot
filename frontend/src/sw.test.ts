@@ -13,18 +13,27 @@ const html = (version: string) => `<script type="module" src="/assets/app-${vers
 interface FakeRequest { url: string; method: string; mode: string }
 
 function browser() {
-  /** What the server has, by path; `signal` off fails every request, `slow` never answers. */
+  /** What the server has, by path. `signal` off fails every request, `slow`
+   *  names the start of the paths that never answer, `full` is the storage. */
   const server = new Map<string, string>();
-  const net = { signal: true, slow: false };
+  const net = { signal: true, slow: null as string | null, full: false };
   const kept = new Map<string, Response>();
   const fetch = vi.fn(async (key: string | FakeRequest) => {
-    if (net.slow) return new Promise<Response>(() => {});
+    if (net.slow !== null && pathOf(key).startsWith(net.slow)) return new Promise<Response>(() => {});
     if (!net.signal) throw new TypeError('Failed to fetch');
     const body = server.get(pathOf(key));
-    return new Response(body ?? 'gone', { status: body === undefined ? 404 : 200 });
+    const response = new Response(body ?? 'gone', { status: body === undefined ? 404 : 200, headers: { 'Content-Security-Policy': "default-src 'self'" } });
+    // As a browser: a response knows its address, and so does a copy of it.
+    const url = new URL(typeof key === 'string' ? key : key.url, ORIGIN).href;
+    const clone = response.clone.bind(response);
+    return Object.defineProperties(response, {
+      url: { value: url },
+      clone: { value: () => Object.defineProperty(clone(), 'url', { value: url }) },
+    });
   });
   const cache = {
     addAll: async (paths: string[]) => {
+      if (net.full) throw new DOMException('full', 'QuotaExceededError');
       const got = await Promise.all(paths.map((path) => fetch(path)));
       if (got.some((r) => !r.ok)) throw new TypeError('Request failed');
       paths.forEach((path, i) => kept.set(path, got[i]));
@@ -63,9 +72,11 @@ function browser() {
     if (!missing) server.set(`/assets/app-${version}.css`, version);
   };
   const install = async () => {
-    const work: Promise<unknown>[] = [];
-    listeners.get('activate')?.({ waitUntil: (promise: Promise<unknown>) => { work.push(promise); } });
-    await Promise.all(work);
+    for (const step of ['install', 'activate']) {
+      const work: Promise<unknown>[] = [];
+      listeners.get(step)?.({ waitUntil: (promise: Promise<unknown>) => { work.push(promise); } });
+      await Promise.all(work);
+    }
   };
   return { net, kept, deploy, install, ask, fetch };
 }
@@ -85,30 +96,52 @@ describe('the worker that opens the app without a signal', () => {
     expect(await b.ask('/assets/app-one.js', { mode: 'cors' })?.text).toBe('one');
   });
 
-  it('shows a new version at once, keeps it, and drops the old files', async () => {
+  it('shows a new version at once, keeps it, and in the end drops the old files', async () => {
     b.deploy('two');
-    const visit = b.ask('/app?verify=secret');
+    const visit = b.ask('/app');
     expect(await visit?.text).toBe(html('two'));
     await visit?.done();
-    expect([...b.kept.keys()].sort()).toEqual(['/app', '/assets/app-two.css', '/assets/app-two.js']);
+    // The last version's too: a page of it can still be opening.
+    expect([...b.kept.keys()].sort()).toEqual(['/app', '/assets/app-one.css', '/assets/app-one.js', '/assets/app-two.css', '/assets/app-two.js']);
+    b.deploy('three');
+    await b.ask('/app')?.done();
+    expect([...b.kept.keys()].sort()).toEqual(['/app', '/assets/app-three.css', '/assets/app-three.js', '/assets/app-two.css', '/assets/app-two.js']);
+  });
+
+  it('keeps the page with its headers but without the address it was opened under', async () => {
+    b.deploy('two');
+    await b.ask('/app?fbclid=secret')?.done();
+    const kept = b.kept.get('/app');
+    expect(await kept?.clone().text()).toBe(html('two'));
+    expect(kept?.url).toBe('');
+    expect(kept?.headers.get('Content-Security-Policy')).toBe("default-src 'self'");
   });
 
   it('keeps the old version whole when a file of the new one cannot be had', async () => {
     b.deploy('two', { missing: true });
-    const visit = b.ask('/app');
-    expect(await visit?.text).toBe(html('two'));
-    await visit?.done();
+    // Not the new page either: it would open without that file.
+    expect(await b.ask('/app')?.text).toBe(html('one'));
     b.net.signal = false;
     expect(await b.ask('/app')?.text).toBe(html('one'));
     expect(await b.ask('/assets/app-one.css', { mode: 'no-cors' })?.text).toBe('one');
   });
 
-  it('does not wait for a weak signal for minutes', async () => {
+  it.each([
+    ['the page', '/app'],
+    ["a new version's files", '/assets/'],
+  ])('does not wait for minutes when a weak signal holds %s', async (_what, slow) => {
     vi.useFakeTimers();
-    b.net.slow = true;
+    b.deploy('two');
+    b.net.slow = slow;
     const visit = b.ask('/app');
     await vi.advanceTimersByTimeAsync(4000);
     expect(await visit?.text).toBe(html('one'));
+  });
+
+  it("shows the server's page when the device has no room to keep it", async () => {
+    b.deploy('two');
+    b.net.full = true;
+    expect(await b.ask('/app')?.text).toBe(html('two'));
   });
 
   it('keeps a file the page does not name once it was asked for', async () => {
@@ -126,6 +159,7 @@ describe('the worker that opens the app without a signal', () => {
     ['a page outside the app', '/cs', {}],
     ['a page whose name only starts like it', '/apple', {}],
     ['a form sent to the app', '/app', { method: 'POST' }],
+    ['a link that works once', '/app?verify_token=secret', {}],
   ])('leaves %s alone', (_what, path, how) => {
     expect(b.ask(path, how)).toBeNull();
   });

@@ -402,6 +402,7 @@ describe('SharedShoppingList', () => {
 
   describe('without a signal', () => {
     beforeEach(() => {
+      window.localStorage.setItem('mealbot_user_id', '1');
       vi.useFakeTimers({ shouldAdvanceTime: true });
     });
     afterEach(() => {
@@ -481,6 +482,15 @@ describe('SharedShoppingList', () => {
       expect(window.localStorage.getItem(KEPT_TICKS_KEY)).toBeNull();
     });
 
+    it('says so when the server refuses what a closed page had waiting', async () => {
+      const { net } = await closedInTheShop();
+      net.failPuts = true;
+      showShared((ms) => vi.advanceTimersByTime(ms));
+      await wait(1000);
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save those ticks. Please try again.");
+      expect(screen.getByRole('checkbox', { name: 'rice 100 g' })).not.toBeChecked();
+    });
+
     it('opens with the list as last read, ticks it, and says why nothing is saved yet', async () => {
       const { net, saved } = await closedInTheShop();
       net.noSignal = true;
@@ -499,6 +509,64 @@ describe('SharedShoppingList', () => {
       expect(screen.queryByText(/without a signal/)).not.toBeInTheDocument();
     });
 
+    it('keeps a saved tick on the list it keeps, though no read came after it', async () => {
+      const { net } = sharedServer();
+      const { user, unmount } = showShared((ms) => vi.advanceTimersByTime(ms));
+      const chicken = await screen.findByRole('checkbox', { name: 'chicken 350 g' });
+      net.failGets = true;
+      await user.click(chicken);
+      await wait(100);
+      unmount();
+      net.noSignal = true;
+      showShared((ms) => vi.advanceTimersByTime(ms));
+      expect(await screen.findByRole('checkbox', { name: 'chicken 350 g' })).toBeChecked();
+    });
+
+    it('shows a waiting tick when the list comes back after its copy in memory is gone', async () => {
+      const { net } = sharedServer();
+      const { user, rerender, queryClient } = showShared((ms) => vi.advanceTimersByTime(ms));
+      const rice = await screen.findByRole('checkbox', { name: 'rice 100 g' });
+      net.noSignal = true;
+      await user.click(rice);
+      rerender(<p>another tab</p>);
+      queryClient.removeQueries({ queryKey: ['sharedShopping'] });
+      rerender(<SharedShoppingList />);
+      expect(await screen.findByRole('checkbox', { name: 'rice 100 g' })).toBeChecked();
+    });
+
+    it('does not pass the kept list off as today\'s: an error says so, a slow answer too', async () => {
+      const { net } = await closedInTheShop();
+      net.failGets = true;
+      const first = showShared((ms) => vi.advanceTimersByTime(ms));
+      await wait(5000);
+      expect(screen.getByRole('alert')).toHaveTextContent(/Couldn't load the shopping list/);
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+      first.unmount();
+
+      net.failGets = false;
+      let open = () => {};
+      net.getGate = new Promise((resolve) => { open = resolve; });
+      showShared((ms) => vi.advanceTimersByTime(ms));
+      expect(await screen.findByRole('checkbox', { name: 'leek 50 g' })).toBeInTheDocument();
+      expect(screen.getByText('Loading the shopping list...')).toBeInTheDocument();
+      net.getGate = null;
+      open();
+      await wait(1000);
+      expect(screen.queryByText('Loading the shopping list...')).not.toBeInTheDocument();
+    });
+
+    it('writes nothing back when the answer comes after the sign-out', async () => {
+      const { net } = sharedServer();
+      let open = () => {};
+      net.getGate = new Promise((resolve) => { open = resolve; });
+      showShared((ms) => vi.advanceTimersByTime(ms));
+      await wait(100);
+      window.localStorage.clear();
+      open();
+      await wait(100);
+      expect(window.localStorage.getItem(KEPT_LIST_KEY)).toBeNull();
+    });
+
     it('says there is no signal before anything is ticked', async () => {
       const { net } = sharedServer();
       showShared((ms) => vi.advanceTimersByTime(ms));
@@ -511,7 +579,7 @@ describe('SharedShoppingList', () => {
     it.each([
       ['a day later', () => vi.setSystemTime(Date.now() + 25 * 60 * 60 * 1000)],
       ['to another account', () => window.localStorage.setItem('mealbot_user_id', '99')],
-      ['when it is damaged', () => window.localStorage.setItem(KEPT_LIST_KEY, '{"user":null,"at":1e15,"value":{"items":7}}')],
+      ['when it is damaged', () => window.localStorage.setItem(KEPT_LIST_KEY, '{"user":"1","at":1e15,"value":{"items":7}}')],
     ])('does not show the kept list %s', async (_when, change) => {
       const { net } = await closedInTheShop();
       net.noSignal = true;
@@ -902,6 +970,18 @@ describe('SharedShoppingList, bought food to the fridge', () => {
       saved.ticked = ['leek'];
       await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
       await waitFor(() => expect(merged()).toEqual([['leek']]));
+    });
+
+    it('adds nothing while the list cannot be read: the partner may have been here', async () => {
+      const { saved, net } = sharedServer(undefined, ['chicken', 'leek']);
+      fridgeMerge(saved);
+      const { user } = showShared();
+      await user.click(await screen.findByRole('button', { name: 'Add ticked to the fridge' }));
+      net.failGets = true;
+      await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
+      expect(await screen.findByText(/^Couldn't load the shopping list/)).toBeInTheDocument();
+      expect(mergeFridgeItems).not.toHaveBeenCalled();
+      expect(reviewNames()).toEqual(['chicken', 'leek']);
     });
 
     it('adds it all the same on a second tap: both may have bought some', async () => {

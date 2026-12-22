@@ -15,7 +15,11 @@ const userHint = () => window.localStorage.getItem("mealbot_user_id");
 
 function keep(key: string, value: unknown): void {
   try {
-    window.localStorage.setItem(key, JSON.stringify({ user: userHint(), at: Date.now(), value }));
+    const user = userHint();
+    // Signed out, here or in another tab: an answer still on its way then must
+    // not bring back what the sign-out cleared.
+    if (user === null) return;
+    window.localStorage.setItem(key, JSON.stringify({ user, at: Date.now(), value }));
   } catch {
     // Storage blocked or full: it lives in this page's memory alone.
   }
@@ -63,11 +67,18 @@ export function keepList(list: SharedShopping): void {
   keep(KEPT_LIST_KEY, list);
 }
 
+/** Never an empty one: a plan confirmed since, by a partner for one, would make
+ *  "nothing to buy" wrong, and there is nothing to lose by saying it is not read. */
 export function readKeptList(): SharedShopping | undefined {
   const list = read(KEPT_LIST_KEY);
   if (typeof list !== "object" || list === null || !("items" in list && "ticked" in list)) return undefined;
   if (!Array.isArray(list.items) || !Array.isArray(list.ticked)) return undefined;
-  return { items: list.items.filter(isAmount), ticked: list.ticked.filter((name) => typeof name === "string") };
+  const items = list.items.filter(isAmount);
+  return items.length > 0 ? { items, ticked: list.ticked.filter((name) => typeof name === "string") } : undefined;
+}
+
+export function dropKeptList(): void {
+  drop(KEPT_LIST_KEY);
 }
 
 /** At sign-out. */

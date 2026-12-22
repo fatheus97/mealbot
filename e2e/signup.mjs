@@ -132,8 +132,11 @@ try {
   at("the shopping goes into the fridge");
   await button("Nakoupeno vše").click();
   await button("Ano").click();
+  // All but one, which the last step then looks for.
+  await button("Odebrat položku 1").click();
   await button("Přidat do lednice").click();
   await see("Přidáno do lednice.");
+  await see("V košíku 1 z 1");
 
   at("no error in the browser console");
   if (errors.length) throw new Error(errors.join("\n"));
@@ -141,7 +144,7 @@ try {
   at("the app opens without its server, with the shopping list as last read");
   docker("stop", "-t", "1", frontend);
   await page.goto(`${base}/app/shopping`);
-  await see("K naplánovaným jídlům není potřeba nic dokoupit");
+  await see("V košíku 1 z 1");
 } catch (error) {
   console.error(`FAILED: ${step}\n${error}\nconsole errors: ${JSON.stringify(errors)}`);
   console.error(`page ${page.url()}:\n${await page.locator("body").innerText().catch(() => "")}`);
