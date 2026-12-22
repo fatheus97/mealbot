@@ -377,3 +377,7 @@ class TestTheLocaleActuallyReachesTheSendCall:
 
         assert len(sent) == 1
         assert sent[0][1] == COPY["en"]["verify_subject"]
+
+
+def test_no_email_has_a_long_dash() -> None:
+    assert "\u2014" not in repr(COPY) and "&mdash;" not in repr(COPY)

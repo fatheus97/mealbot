@@ -184,7 +184,7 @@ describe("IngredientChipInput", () => {
       await user.keyboard("{Enter}");
 
       expect(screen.getByTestId("state").textContent).toBe("a|b");
-      expect(screen.getByText("Limit of 2 reached — remove one to add another.")).toBeInTheDocument();
+      expect(screen.getByText("Limit of 2 reached. Remove one to add another.")).toBeInTheDocument();
     });
 
     it("accepts only what fits when a paste would overflow", async () => {

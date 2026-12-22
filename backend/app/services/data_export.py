@@ -59,7 +59,7 @@ logger = logging.getLogger(__name__)
 #: holding the file can see what is not in it. Keep this list HONEST — if a
 #: section is added above, delete its line here.
 _EXCLUDED = [
-    "Password (stored only as a bcrypt hash — it cannot be exported, by design).",
+    "Password (stored only as a bcrypt hash, which cannot be exported, by design).",
     "Login sessions and reset, verification and invite tokens (stored only as "
     "SHA-256 hashes).",
     "Model-performance telemetry: copies of what was sent to the AI (without "
@@ -67,7 +67,7 @@ _EXCLUDED = [
     "generated fields you edited, and the token/cost accounting for your "
     "generations. Ask us if you want it.",
     "Advisory AI triage notes on your feedback reports, and which admin "
-    "reviewed them — internal moderation state about the report, not your data.",
+    "reviewed them: internal moderation state about the report, not your data.",
     "Records of the service emails we sent you, such as policy-change notices "
     "(which notice, and when). Ask us if you want them.",
     "The admin action log entries about your account (which admin changed what, "

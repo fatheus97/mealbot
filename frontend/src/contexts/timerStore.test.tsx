@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 // Whether the page runs in the app, where the timers are in localStorage.
@@ -7,6 +7,7 @@ vi.mock("../appstore/mealbotStore", () => ({ inApp: () => app }));
 
 import { CookTimerProvider, useOptionalCookTimerActions, useReopenTarget } from "./CookTimerContext";
 import { FloatingTimers } from "../components/recipe/FloatingTimers";
+import { DEFAULT_LOCALE, useLocaleStore } from "../store/useLocaleStore";
 
 const KEY = "mealbot_timers";
 const SOUP = "cookmode:1:0:0";
@@ -69,8 +70,8 @@ let clicked = false;
 const announced = vi.fn();
 class FakeNotification {
   static permission = "granted";
-  constructor(_title: string, { body }: { body: string }) {
-    announced(body);
+  constructor(title: string, { body }: { body: string }) {
+    announced(title, body);
   }
 }
 
@@ -128,6 +129,15 @@ describe("a timer after a reload", () => {
     reload(MINUTE);
     expect(screen.getByText(/time's up/i)).toBeInTheDocument();
     expect(announced).toHaveBeenCalledTimes(1);
+  });
+
+  it("is announced in the person's language", () => {
+    act(() => useLocaleStore.setState({ locale: "cs", explicit: true }));
+    onTestFinished(() => void useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false }));
+    render(page(1));
+    click("Start soup");
+    tick(10 * MINUTE);
+    expect(announced).toHaveBeenCalledWith(expect.stringMatching(/^Časovač na 10\smin doběhl$/), "Soup");
   });
 
   it("does not come back once it was dismissed", () => {

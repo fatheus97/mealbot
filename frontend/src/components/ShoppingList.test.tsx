@@ -125,7 +125,7 @@ describe('DraftShoppingList', () => {
     draftServer();
     const { user } = show();
     await user.click(await screen.findByRole('button', { name: 'Copy shopping list' }));
-    expect(await navigator.clipboard.readText()).toBe('Eggs — 200 g\nMilk — 500 g\nLeeks — 300 g');
+    expect(await navigator.clipboard.readText()).toBe('Eggs: 200 g\nMilk: 500 g\nLeeks: 300 g');
   });
 
   // An app's built-in browser (a tapped ad opens in one) may refuse the
@@ -146,7 +146,7 @@ describe('DraftShoppingList', () => {
     try {
       await user.click(button);
       await waitFor(() => expect(button).toHaveTextContent(label));
-      expect(text).toBe('Eggs — 200 g\nMilk — 500 g\nLeeks — 300 g');
+      expect(text).toBe('Eggs: 200 g\nMilk: 500 g\nLeeks: 300 g');
       expect(document.querySelector('textarea')).toBeNull();
     } finally {
       refused.mockRestore();
@@ -160,7 +160,7 @@ describe('DraftShoppingList', () => {
     const { user } = show();
     expect(await screen.findByText('8 pcs')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Copy shopping list' }));
-    expect(await navigator.clipboard.readText()).toBe('eggs — 8 pcs');
+    expect(await navigator.clipboard.readText()).toBe('eggs: 8 pcs');
   });
 
   it('ends with Copy, and Share only where the browser can share', async () => {
@@ -514,7 +514,7 @@ describe('SharedShoppingList', () => {
     sharedServer();
     const { user } = showShared();
     await user.click(await screen.findByRole('button', { name: 'Copy shopping list' }));
-    expect(await navigator.clipboard.readText()).toBe('chicken — 350 g\nrice — 100 g\nleek — 50 g');
+    expect(await navigator.clipboard.readText()).toBe('chicken: 350 g\nrice: 100 g\nleek: 50 g');
   });
 
   it('says so when the planned meals need nothing, with nothing to tick or copy', async () => {

@@ -28,7 +28,7 @@ import styles from "./ShoppingList.module.css";
 // aisle should not switch units on the reader.
 function listToText(items: IngredientAmount[], showPieces: boolean, t: I18n["t"]): string {
   return items
-    .map((i) => `${i.name} — ${formatAmount(i.quantity_grams, i.canonical_name, showPieces, t).text}`)
+    .map((i) => `${i.name}: ${formatAmount(i.quantity_grams, i.canonical_name, showPieces, t).text}`)
     .join("\n");
 }
 

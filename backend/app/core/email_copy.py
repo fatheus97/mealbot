@@ -86,9 +86,9 @@ _EN: Final[EmailCopy] = {
         "Click below within $expiry to choose a new one:</p>"
         '<p><a href="$link">Reset your password</a></p>'
         "<p>If the link doesn't work, paste this into your browser:<br>$link</p>"
-        "<p>If you didn't ask for this, you can ignore this email — your "
+        "<p>If you didn't ask for this, you can ignore this email. Your "
         "password won't change until the link above is used.</p>"
-        "<p>— Mealbot</p>"
+        "<p>Mealbot</p>"
     ),
     "reset_expiry": {"one": "$count minute", "other": "$count minutes"},
     "change_notice_subject": "Your Mealbot email address was changed",
@@ -98,23 +98,23 @@ _EN: Final[EmailCopy] = {
         "<p>This address will no longer receive account email, and signing in "
         "now uses the new address.</p>"
         "<p><strong>If this wasn't you</strong>, your password is known to "
-        "someone else — reply to this email straight away. Changing the address "
+        "someone else. Reply to this email straight away. Changing the address "
         "requires the account password, so a change you did not make means the "
         "password is compromised.</p>"
     ),
-    "credit_subject": "Thanks for your feedback — a credit's on the way \U0001f389",
+    "credit_subject": "Thanks for your feedback, a credit's on the way \U0001f389",
     "credit_body": (
         '<div style="font-family: sans-serif; max-width: 480px; color: #111827; '
         'line-height: 1.5;">'
         "<p>Hi,</p>"
-        "<p>Thanks for taking the time to send us feedback — it genuinely helps shape "
+        "<p>Thanks for taking the time to send us feedback. It really helps us improve "
         "Mealbot.</p>"
         "<p>As a thank-you, we've added a <strong>&euro;$credit_eur &lsquo;Feedback "
-        "reward&rsquo; credit</strong> to your next invoice — you'll see it as a line on "
+        "reward&rsquo; credit</strong> to your next invoice. You'll see it as a line on "
         "your next bill, and there's nothing you need to do.</p>"
-        "<p>Spotted something else? Keep it coming — you can earn up to "
+        "<p>Spotted something else? Keep it coming, you can earn up to "
         "<strong>&euro;$max_eur off per month</strong> for accepted reports.</p>"
-        "<p>&mdash; The Mealbot team</p>"
+        "<p>The Mealbot team</p>"
         "</div>"
     ),
     "policy_notice_subject": "We've changed Mealbot's Privacy Policy and Terms",
@@ -165,9 +165,9 @@ _CS: Final[EmailCopy] = {
         "Klikněte během $expiry na odkaz níže a zvolte si nové:</p>"
         '<p><a href="$link">Obnovit heslo</a></p>'
         "<p>Pokud odkaz nefunguje, vložte do prohlížeče tuto adresu:<br>$link</p>"
-        "<p>Pokud jste o obnovení nežádali, můžete tento e-mail ignorovat — "
-        "heslo se nezmění, dokud odkaz výše nepoužijete.</p>"
-        "<p>— Mealbot</p>"
+        "<p>Pokud jste o obnovení nežádali, můžete tento e-mail ignorovat. "
+        "Heslo se nezmění, dokud odkaz výše nepoužijete.</p>"
+        "<p>Mealbot</p>"
     ),
     # Genitive, to follow "během": během 1 minuty / 3 minut / 30 minut.
     "reset_expiry": {
@@ -181,24 +181,24 @@ _CS: Final[EmailCopy] = {
         "<strong>$new_email</strong>.</p>"
         "<p>Na tuto adresu už nebudeme posílat e-maily k účtu a přihlašuje se "
         "nyní novou adresou.</p>"
-        "<p><strong>Pokud jste to nebyli vy</strong>, vaše heslo zná někdo další "
-        "— odpovězte prosím ihned na tento e-mail. Ke změně adresy je potřeba "
+        "<p><strong>Pokud jste to nebyli vy</strong>, vaše heslo zná někdo další. "
+        "Odpovězte prosím ihned na tento e-mail. Ke změně adresy je potřeba "
         "heslo k účtu, takže změna, kterou jste neprovedli, znamená, že heslo "
         "bylo prozrazeno.</p>"
     ),
-    "credit_subject": "Díky za zpětnou vazbu — posíláme vám kredit \U0001f389",
+    "credit_subject": "Díky za zpětnou vazbu, posíláme vám kredit \U0001f389",
     "credit_body": (
         '<div style="font-family: sans-serif; max-width: 480px; color: #111827; '
         'line-height: 1.5;">'
         "<p>Dobrý den,</p>"
-        "<p>Díky, že jste si našli čas nám poslat zpětnou vazbu — opravdu nám "
+        "<p>Díky, že jste si našli čas nám poslat zpětnou vazbu. Opravdu nám "
         "pomáhá Mealbota zlepšovat.</p>"
         "<p>Jako poděkování jsme vám k příští faktuře přidali kredit "
-        "<strong>&euro;$credit_eur &bdquo;Feedback reward&ldquo;</strong> — "
-        "uvidíte ho jako položku na dalším vyúčtování a nemusíte nic dělat.</p>"
-        "<p>Všimli jste si něčeho dalšího? Posílejte to dál — za přijatá hlášení "
+        "<strong>&euro;$credit_eur &bdquo;Feedback reward&ldquo;</strong>. "
+        "Uvidíte ho jako položku na dalším vyúčtování a nemusíte nic dělat.</p>"
+        "<p>Všimli jste si něčeho dalšího? Posílejte to dál, za přijatá hlášení "
         "můžete získat až <strong>&euro;$max_eur měsíčně</strong>.</p>"
-        "<p>&mdash; Tým Mealbot</p>"
+        "<p>Tým Mealbot</p>"
         "</div>"
     ),
     "policy_notice_subject": (

@@ -39,6 +39,14 @@ describe('interpolate', () => {
   });
 });
 
+describe('the texts', () => {
+  it.each(['en', 'cs'] as const)('use no long dashes (%s)', (locale) => {
+    // The disclaimer stays word for word as the landing page and the terms have it.
+    const dashed = Object.entries(DICTIONARIES[locale]).filter(([key, text]) => key !== 'diet.screeningDisclaimer' && text.includes('—'));
+    expect(dashed).toEqual([]);
+  });
+});
+
 describe('t', () => {
   it('returns the English string for the English locale', () => {
     expect(makeI18n('en').t('auth.signIn')).toBe('Sign In');
