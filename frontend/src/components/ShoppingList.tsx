@@ -9,6 +9,7 @@ import {
   useFridge,
   usePlanList,
   useSharedShopping,
+  useTicksWaiting,
   useTickSharedShopping,
   type ShoppingLine,
   type SharedTickResult,
@@ -277,6 +278,7 @@ export function SharedShoppingList() {
   const today = useTodayISO();
   const list = useSharedShopping(today);
   const tick = useTickSharedShopping(today);
+  const waiting = useTicksWaiting();
   const { userId } = useAuth();
   const fridge = useFridge(userId);
   // Nothing confirmed, nothing planned to buy for.
@@ -434,6 +436,7 @@ export function SharedShoppingList() {
   return (
     <ListScreen eyebrow={eyebrow} hint={hint} count={t("shopping.inBasket", { done, total: items.length })}>
       <Lines items={items} tick={{ ticked, onTick: (item, on) => void save(lines([item], on), "one") }} />
+      {waiting && <p role="status" className={styles.muted}>{t("shopping.noSignal")}</p>}
       {/* The boxes have already sprung back; this says why. */}
       {failed && (
         <p role="alert" className={ui.alert}>{t(failed === "one" ? "shopping.tickFailed" : "shopping.ticksFailed")}</p>
