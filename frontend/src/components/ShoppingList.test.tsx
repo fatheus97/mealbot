@@ -480,6 +480,20 @@ describe('SharedShoppingList', () => {
       expect(window.localStorage.getItem(KEPT_TICKS_KEY)).toBeNull();
     });
 
+    it('does not send them again when the list comes back on the same page', async () => {
+      const { puts, net } = sharedServer();
+      net.noSignal = true;
+      const { user, rerender } = showShared((ms) => vi.advanceTimersByTime(ms));
+      await user.click(await screen.findByRole('checkbox', { name: 'rice 100 g' }));
+      rerender(<p>a draft's own list</p>);
+      rerender(<SharedShoppingList />);
+      expect(await screen.findByRole('checkbox', { name: 'rice 100 g' })).toBeChecked();
+      net.noSignal = false;
+      puts.length = 0;
+      await wait(20_000);
+      expect(puts).toHaveLength(1);
+    });
+
     it.each([
       ['a day later', () => vi.setSystemTime(Date.now() + 25 * 60 * 60 * 1000)],
       ['for another account', () => window.localStorage.setItem('mealbot_user_id', '99')],

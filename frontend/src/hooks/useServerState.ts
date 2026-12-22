@@ -755,13 +755,16 @@ export function useTickSharedShopping(today: string) {
 /** Sends, once, the ticks a page closed without a signal left on the phone. Not
  *  before the list is `read`: a tick stops a read on its way (onMutate). */
 export function useSendKeptTicks(read: boolean, send: (lines: ShoppingLine[]) => void) {
+  const queryClient = useQueryClient();
   const looked = useRef(false);
   useEffect(() => {
     if (!read || looked.current) return;
     looked.current = true;
+    // The list came back on this page: what is kept is on its way already.
+    if (queryClient.isMutating({ mutationKey: sharedShoppingKey }) > 0) return;
     const kept = readKeptTicks();
     if (kept.length > 0) send(kept);
-  }, [read, send]);
+  }, [read, send, queryClient]);
 }
 
 export function useDeletePlan() {
