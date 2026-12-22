@@ -6,6 +6,7 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
+from app.core.meal_types import MealType
 from app.models.db_models import MealEntry, MealPlan
 from app.models.plan_models import IngredientAmount, MealPlanRequest, PlannedMeal, SingleDayResponse
 
@@ -13,7 +14,7 @@ from app.models.plan_models import IngredientAmount, MealPlanRequest, PlannedMea
 def _day(*names: str) -> SingleDayResponse:
     return SingleDayResponse(meals=[
         PlannedMeal(
-            name=name, meal_type="hot_dinner", meal_type_label="Dinner",
+            name=name, meal_type=MealType("hot_dinner"), meal_type_label="Dinner",
             ingredients=[IngredientAmount(name="rice", quantity_grams=100)], steps=["Cook."],
         )
         for name in names
@@ -68,4 +69,5 @@ async def test_a_new_plan_is_told_the_last_plans_dishes(
             f"/api/plan/{second}/regenerate", headers=auth_headers, json={"frozen_meals": []},
         )
     assert resp.status_code == 200, resp.text
+    assert model.await_args is not None
     assert {"Pizza", "Goulash", "Risotto", "Stew"} <= set(model.await_args.args[0].past_meals)
