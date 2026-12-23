@@ -1,6 +1,6 @@
 // Drives the app in the emulator for .github/workflows/android.yml: the site inside the shell.
 import { setTimeout as sleep } from "node:timers/promises";
-import { APP, check, finish, inFront, inPage, shell, shot, start, stop, tap, until } from "./phone.mjs";
+import { APP, check, finish, inFront, inPage, onScreen, shell, shot, start, stop, tap, until } from "./phone.mjs";
 
 const SITE = "https://trymealbot.com/app";
 const address = "location.origin + location.pathname + location.search";
@@ -121,7 +121,6 @@ const health = async (method, meal) => {
 const cooked = (kcal) => ({ id: "7", name: "Rajská polévka", kcal, protein: 12.5, fat: 9, carbohydrate: 41 });
 const answer = () => until("window.answer", (a) => Boolean(a));
 const stored = () => shell(`su 0 sh -c 'sqlite3 $(find /data -name healthconnect.db | head -1) "select meal_name, energy, protein, total_fat, total_carbohydrate from nutrition_record_table"'`);
-const words = () => console.log(shell("uiautomator dump /sdcard/screen.xml > /dev/null; cat /sdcard/screen.xml").match(/ text="[^"]+"/g)?.join());
 await health("saveMeal", cooked(480));
 tap("Get started"); // Health Connect introduces itself once per phone
 await sleep(3000);
@@ -144,10 +143,10 @@ shell("am start -a android.health.connect.action.HEALTH_HOME_SETTINGS");
 await sleep(3000);
 tap("Data and access");
 await sleep(3000);
-words();
 tap("Nutrition");
 await sleep(3000);
-words();
+got = onScreen().match(/ text="[^"]+"/g)?.join();
+check("and the phone shows it", /600/.test(got), got);
 shot("health-meal");
 start();
 await health("removeMeal", { id: "7" });
