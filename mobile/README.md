@@ -130,5 +130,6 @@ app, and docs/mobile-apps.md, "Android", says what it still needs. What it does 
 
 `gh workflow run android.yml --ref <branch>` builds it at GitHub, tries it in an emulator
 (`emulator/check.mjs`: links, back, no connection, Czech, dark; `emulator/timer.mjs`: a timer on the
-locked phone) and saves screenshots as `android-screenshots`. No Android Studio is needed. To put it on a real phone, open `android/` in
+locked phone) and saves screenshots as `android-screenshots`. No Android Studio is needed. To put it
+on a real phone, open `android/` in
 Android Studio after `npm ci` and `npx cap sync android`.
