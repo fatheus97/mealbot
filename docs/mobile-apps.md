@@ -199,7 +199,6 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
    - B: Stripe inside the app, EU only, at 10%. Five points cheaper, but it brings the disclosure
      sheet, the monthly reports to Apple, the 12-month lock, and still a third route for any
      country outside the EU.
-   - Price in the app: the same 4.99 EUR (we keep less) or higher in the app.
 3. Payment on Android: Play Billing (10% plus 5%), or the billing choice program to keep Stripe at
    10%. Recommended: Play Billing, for the same reason as A.
 4. Seller details: both stores show the seller's address and phone on their EU pages. **The address
@@ -254,7 +253,9 @@ their own transactions with their own certificates, and Apple's library checks t
   goes ahead, and the delete dialog, the admin dialogs and the audit log say that Apple keeps
   charging until the customer cancels there.
 
-### One subscription, one account
+### One Apple subscription, one Mealbot account
+
+This is about whose purchase it is. Whom it covers is the household of that account (docs/household-design.md).
 
 The app passes `apple_purchase_token` (from `GET /api/users`) to Apple as `appAccountToken`, and
 the purchase comes back with it. E-mail addresses are never compared.
@@ -270,8 +271,8 @@ An account with a running Apple subscription does not take a second one from ano
 answer is a 409 with its own text, also with `move: true`. One whose payment failed gives way to one
 that runs.
 
-Known limit: the monthly AI budget belongs to an account, so a subscription moved around has one on
-each account. Nothing stops that, it only shows in the log (`apple_moved`).
+Known limit: the monthly AI budget belongs to a household, so a subscription moved around has one in
+each household. Nothing stops that, it only shows in the log (`apple_moved`).
 
 ### "I paid and have no access": what the backend log says
 
