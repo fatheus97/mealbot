@@ -109,21 +109,33 @@ async def google_notifications(
     except google_play_service.GoogleUnavailable:
         logger.exception("google_notification_not_settled")
         raise HTTPException(status_code=503, detail="Not settled, retry later.") from None
-    purchase_token = google_play_service.purchase_named_in(body.message.data)
-    if purchase_token is None:
+    named = google_play_service.purchase_named_in(body.message.data)
+    if named is None:
         return WebhookAck(received=True)
+    synced = None
     try:
-        synced = await google_play_service.sync(session, purchase_token)
+        synced = await google_play_service.sync(session, named.purchase_token)
+        if synced is not None:
+            await _after_sync(session, *synced)
     except google_play_service.NotFromGoogle as exc:
         # Google told us about it and does not know it: over for more than 60 days.
         logger.error("google_notification_unknown_purchase reason=%s", exc)
-        return WebhookAck(received=True)
     except google_play_service.GoogleUnavailable:
         logger.exception("google_notification_not_settled")
         raise HTTPException(status_code=503, detail="Not settled, retry later.") from None
-    if synced is None:
-        return WebhookAck(received=True)
-    state, account = synced
+    # Last, and also for one that is long over: a bank can take money back months later.
+    state, account = synced or (None, None)
+    try:
+        await google_play_service.record_orders(session, state, account, named.voided_order)
+    except google_play_service.GoogleUnavailable:
+        logger.exception("google_charge_not_recorded")
+        raise HTTPException(status_code=503, detail="Not settled, retry later.") from None
+    return WebhookAck(received=True)
+
+
+async def _after_sync(
+    session: AsyncSession, state: google_play_service.GoogleState, account: User | None
+) -> None:
     if account is None:
         # Bought without our token, or its account was deleted here while the
         # subscription runs on. A new one is not acknowledged, so Google gives the
@@ -133,7 +145,7 @@ async def google_notifications(
             "google_sync_no_account test=%s status=%s renews=%s acknowledged=%s",
             state.is_test, state.status, state.auto_renew, state.acknowledged,
         )
-        return WebhookAck(received=True)
+        return
     if not account.is_active and google_play_service.will_charge(account):
         logger.error("google_sync_inactive_user_renewing user_id=%s", account.id)
     stripe_service.report_double_subscription(account)
@@ -141,4 +153,3 @@ async def google_notifications(
     if account.google_purchase_token == state.purchase_token:
         await stripe_service.close_own_checkouts(account, state.started_at)
     await stripe_service.close_unneeded_checkouts(session, account)
-    return WebhookAck(received=True)

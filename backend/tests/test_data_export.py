@@ -368,6 +368,7 @@ _TABLE_COVERAGE = {
     "feedbackreport": "feedback_reports",
     "salerecord": "invoices",
     "appletransaction": "apple_transactions",
+    "googleorder": "google_orders",
     "healthconsentevent": "health_consent_history",
     "dietaryprofile": "dietary_profile",
     "authsession": "excluded",

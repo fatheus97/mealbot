@@ -48,6 +48,7 @@ from app.models.db_models import (
 _SET_NULL: set[tuple[str, str]] = {
     ("salerecord", "user_id"),
     ("appletransaction", "user_id"),
+    ("googleorder", "user_id"),
     ("invitetoken", "created_by_admin_id"),
     ("invitetoken", "redeemed_by_user_id"),
     ("mealplan", "created_by_user_id"),

@@ -12,6 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
+from typing import cast
 from urllib.parse import unquote
 from uuid import UUID
 
@@ -93,6 +94,14 @@ def renewed(token: str = TOKEN, kind: int = 2) -> Payload:
     })
 
 
+def voided(order: str = "GPA.1", token: str = TOKEN) -> Payload:
+    return about({
+        "voidedPurchaseNotification": {
+            "purchaseToken": token, "orderId": order, "productType": 1, "refundType": 1
+        }
+    })
+
+
 @dataclass
 class FakeGoogle:
     """The purchases Google knows, and whether it answers."""
@@ -103,6 +112,11 @@ class FakeGoogle:
     ack_status: int | None = None
     reads: int = 0
     acknowledged: list[str] = field(default_factory=list)
+    cancel_status: int | None = None
+    cancelled: list[str] = field(default_factory=list)
+    orders: dict[str, Payload] = field(default_factory=dict)
+    order_status: int | None = None
+    order_reads: list[str] = field(default_factory=list)
     key_requests: int = 0
     before_answer: Callable[[], None] | None = None
 
@@ -118,6 +132,7 @@ class FakeGoogle:
         renews: bool = True,
         acknowledged: bool = False,
         test: bool = False,
+        order: str = "GPA.1",
         **changes: object,
     ) -> str:
         """Put a purchase on Google's books and return its token."""
@@ -127,7 +142,6 @@ class FakeGoogle:
             "startTime": now.isoformat(),
             "regionCode": "CZ",
             "subscriptionState": f"SUBSCRIPTION_STATE_{state}",
-            "latestOrderId": "GPA.1",
             "acknowledgementState": "ACKNOWLEDGEMENT_STATE_"
             + ("ACKNOWLEDGED" if acknowledged else "PENDING"),
             "lineItems": [{
@@ -136,14 +150,33 @@ class FakeGoogle:
                 "expiryTime": (now + ends_in).strftime("%Y-%m-%dT%H:%M:%S.%f") + "789Z",
                 "autoRenewingPlan": {"autoRenewEnabled": True} if renews else {},
                 "offerDetails": {"basePlanId": plan},
+                "latestSuccessfulOrderId": order,
             }],
         }
+        self.orders.setdefault(order, {
+            "orderId": order,
+            "purchaseToken": token,
+            "state": "PROCESSED",
+            "createTime": now.isoformat(),
+            "lastEventTime": now.isoformat(),
+            "buyerAddress": {"buyerCountry": "CZ", "buyerPostcode": "110 00"},
+            "total": {"currencyCode": "CZK", "units": "119", "nanos": 900000000},
+            "tax": {"currencyCode": "CZK", "units": "20", "nanos": 810000000},
+            "lineItems": [{"productId": product, "subscriptionDetails": {"basePlanId": plan}}],
+            "orderHistory": {"processedEvent": {"eventTime": now.isoformat()}},
+        })
         if account is not None:
             payload["externalAccountIdentifiers"] = {"obfuscatedExternalAccountId": str(account)}
         if test:
             payload["testPurchase"] = {}
         self.purchases[token] = payload | changes
         return token
+
+    def ends_by_itself(self, token: str = TOKEN) -> None:
+        """It was cancelled, here or by the customer."""
+        self.purchases[token]["subscriptionState"] = "SUBSCRIPTION_STATE_CANCELED"
+        for item in cast(list[Payload], self.purchases[token]["lineItems"]):
+            item["autoRenewingPlan"] = {}
 
     def answer(
         self, _: requests.Session, method: str, url: str, **options: object
@@ -161,19 +194,38 @@ class FakeGoogle:
                 raise self.error
             body = {"k1": _public_pem("google")}
         else:
-            assert url.startswith(f"{API}{PACKAGE}/purchases/"), url
+            assert url.startswith((f"{API}{PACKAGE}/purchases/", f"{API}{PACKAGE}/orders/")), url
             headers = options.get("headers")
             assert isinstance(headers, dict) and headers["authorization"] == "Bearer access"
             if self.error is not None:
                 raise self.error
             path = url.removeprefix(f"{API}{PACKAGE}/purchases/")
-            if method == "GET":
+            if "/orders/" in url:
+                assert method == "GET"
+                order_id = unquote(url.removeprefix(f"{API}{PACKAGE}/orders/"))
+                self.order_reads.append(order_id)
+                body = self.orders.get(order_id)
+                response.status_code = self.order_status or (200 if body else 404)
+            elif method == "GET":
                 self.reads += 1
                 if self.before_answer is not None:
                     self.before_answer()
                 token = unquote(path.removeprefix("subscriptionsv2/tokens/"))
                 body = self.purchases.get(token)
                 response.status_code = self.status or (200 if body else 404)
+            elif path.endswith(":cancel"):
+                assert options.get("json") == {
+                    "cancellationContext": {
+                        "cancellationType": "DEVELOPER_REQUESTED_STOP_PAYMENTS"
+                    }
+                }
+                token = unquote(
+                    path.removeprefix("subscriptionsv2/tokens/").removesuffix(":cancel")
+                )
+                response.status_code = self.cancel_status or 200
+                if response.status_code == 200:
+                    self.cancelled.append(token)
+                    self.ends_by_itself(token)
             else:
                 token = unquote(
                     path.removeprefix(f"subscriptions/{PRODUCT}/tokens/")

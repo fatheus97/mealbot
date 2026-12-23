@@ -396,6 +396,18 @@ export const en = {
   "settings.subscription.apple.note": "Apple charges you for this subscription. You change or cancel it in your Apple account.",
   "settings.subscription.apple.manage": "Open my Apple account",
   "settings.subscription.apple.fixPayment": "Update payment at Apple",
+  // The same for one bought in the Android app.
+  "settings.subscription.summary.googleRenews": "Google Play, renews {date}",
+  "settings.subscription.summary.googleEnds": "Google Play, ends {date}",
+  "settings.subscription.summary.googleFailed": "Google Play payment failed",
+  "settings.subscription.google.renews": "Your Google Play subscription renews {date}.",
+  "settings.subscription.google.ends": "Your Google Play subscription is canceled and ends {date}.",
+  "settings.subscription.google.failed": "Google could not take the payment for your subscription.",
+  "settings.subscription.google.comped":
+    "Your access is free, but your Google Play subscription is still running and Google will charge you again {date}.",
+  "settings.subscription.google.note": "Google charges you for this subscription. You change or cancel it in Google Play.",
+  "settings.subscription.google.manage": "Open Google Play",
+  "settings.subscription.google.fixPayment": "Fix the payment in Google Play",
   "settings.subscription.demo": "This demo account needs no subscription.",
   "settings.subscription.comped": "Your access is free, so there is nothing to pay.",
   // Another member of the household pays, or has free access: it covers everyone.
@@ -1637,6 +1649,10 @@ export const en = {
     "We did not start another one. Yours is from the App Store, so you manage it in your Apple account.",
   "billing.paywall.bodyAppleFailed":
     "New plans and recipes are paused because Apple could not take the payment for your subscription. Update your payment method in your Apple account. Everything you have saved stays.",
+  "billing.paywall.bodyGoogle":
+    "We did not start another one. Yours is from Google Play, and you manage it there.",
+  "billing.paywall.bodyGoogleFailed":
+    "New plans and recipes are paused because Google could not take the payment for your subscription. You can fix the payment in Google Play. Everything you have saved stays.",
   // No amounts on purpose: the cap is a server setting (usage_budget.py).
   "billing.paywall.allowanceHintLabel": "About the AI allowance",
   "billing.paywall.allowanceHint":

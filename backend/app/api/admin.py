@@ -812,6 +812,11 @@ def _billing_stop_failed(exc: stripe_service.BillingStopFailed, refused: str) ->
             "Stripe isn't configured on this server, but this user has a "
             f"subscription ({exc.stripe_id}) that may still be live."
         )
+    elif exc.reason == "google":
+        why = (
+            "Google Play didn't confirm that their subscription ends. Try again shortly, "
+            "or cancel it in the Play Console."
+        )
     else:
         why = "Stripe couldn't be reached. Try again shortly."
     return HTTPException(

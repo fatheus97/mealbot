@@ -285,16 +285,19 @@ Google. **No real purchase has gone through it yet.**
 - A test purchase is free, so it counts on one account only, `GOOGLE_PLAY_TEST_USER_ID`.
 - `google_account_token` (from `GET /api/users`) goes into the purchase as `obfuscatedAccountId`. It
   is random, because Google blocks purchases with personal data in that field.
-- Deleting an account does not stop a subscription at Google. The audit log says so when an admin
-  deletes it, the log line `account_delete_billing_stopped` when the person does. Google lets a
-  server cancel one, so this can get better than Apple's half. To build before the first sale,
-  together with the texts of the delete dialog.
-- **The website does not know about Google yet.** Before the first sale it has to show
-  `google_subscription` in Settings, the banner, the paywall and the reward for feedback, as it does
-  `apple_subscription`. Until then somebody who pays reads that they have no subscription. The admin
-  dialogs for free access and deactivation have to say `google_will_charge`.
-- There is no row per charge yet, like `appletransaction`. Google's Orders API gives the price, the
-  tax and the country. To build before the first sale.
+- Deleting an account cancels its subscription at Google, and so do free access and deactivation in
+  the admin (`stop_renewal`, called by `stripe_service.stop_billing`). Google charges nothing more,
+  the paid period runs out and nothing is refunded. When Google does not confirm it, the account
+  stays as it is and the person is told to try again. The customer can still cancel in Google Play.
+- The website shows one from Google Play as it shows one from the App Store: in Settings, the paywall,
+  the delete dialog and the admin list (`SHOP` in `subscriptionView.ts`). A phone app names the other
+  store's subscription without a link: both stores turn an app down that leads to another way to pay.
+- Every charge is a row in `googleorder`, as Apple's are in `appletransaction`: what was paid, the
+  tax, the country and what was given back. A notification names the order, and the Orders API is
+  asked about each one once, and again when it is refunded. When it gives no answer the notification
+  gets a 503 and comes again; access does not wait for it. The monthly VAT reminder counts these rows,
+  to check Google's earnings report against them. **How Google's payouts are invoiced and taxed has to
+  be settled before the first sale**, as it was for Apple.
 
 | log line | meaning |
 |---|---|
@@ -302,6 +305,8 @@ Google. **No real purchase has gone through it yet.**
 | `google_unknown_product` | somebody bought a product that is missing from the settings |
 | `google_purchase_refused` | Google does not know the purchase, or it is a test purchase on an ordinary account |
 | `google_purchase_of_other_account` | the subscription is on another Mealbot account; Restore in the app moves it |
+| `google_charge_not_recorded` | the Orders API gave no answer for a charge, so it has no row yet. If it goes on, the service account lacks the permission to view financial data |
+| `google_test_order_not_recorded` | the same for a free test purchase. Google does not say whether those have an order |
 | `google_sync_no_account` | nobody here has the subscription. With `acknowledged=False` Google refunds it. With `acknowledged=True renews=True` it charges somebody whose account was deleted |
 | `google_two_subscriptions` | a second subscription at Google. With `kept=had` and a purchase that was never acknowledged, Google refunds it. Otherwise the customer has to cancel one |
 | `billing_in_two_shops` | one person pays at Google and at Stripe or Apple, and has to cancel one of them |
@@ -319,7 +324,8 @@ Google. **No real purchase has gone through it yet.**
    `GOOGLE_PLAY_SERVICE_ACCOUNT`. The second only signs the notifications and needs no key; its
    e-mail is `GOOGLE_PLAY_PUSH_EMAIL`.
 3. A Pub/Sub topic. Give `google-play-developer-notifications@system.gserviceaccount.com` the role
-   Pub/Sub Publisher on it, and enter the topic in Play Console under Monetization setup.
+   Pub/Sub Publisher on it, and enter the topic in Play Console under Monetization setup, with the
+   notification content "Subscriptions and voided purchases only".
 4. A push subscription on that topic to `https://trymealbot.com/api/billing/google/notifications`,
    with authentication on, the second service account, and a long random text as the audience
    (`GOOGLE_PLAY_PUSH_AUDIENCE`). Google Cloud offers the address itself, which anybody can guess, and
