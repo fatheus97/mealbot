@@ -85,7 +85,7 @@ describe("DeleteAccountModal", () => {
       max_live_invites: 3,
     });
     renderWithProviders(<DeleteAccountModal onClose={vi.fn()} />);
-    expect(await screen.findByText(/Your household keeps the plans/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your household keeps the confirmed plans.*Your unconfirmed drafts are deleted/)).toBeInTheDocument();
     expect(screen.queryByText(/Your plans, recipes, cookbook, fridge/)).toBeNull();
     expect(screen.queryAllByText(/they lose it with your account/)).toHaveLength(covering ? 1 : 0);
   });
@@ -111,7 +111,7 @@ describe("DeleteAccountModal", () => {
     vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState({ householdsEnabled: true }));
     vi.spyOn(api, "fetchHousehold").mockRejectedValue(new Error("down"));
     renderWithProviders(<DeleteAccountModal onClose={vi.fn()} />);
-    expect(await screen.findByText(/Your household keeps the plans/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your household keeps the confirmed plans.*Your unconfirmed drafts are deleted/)).toBeInTheDocument();
     await user.type(screen.getByLabelText(/current password/i), "Secret123");
     expect(screen.getByRole("button", { name: /delete my account/i })).toBeEnabled();
   });
