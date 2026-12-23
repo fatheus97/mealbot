@@ -70,6 +70,7 @@ export function AskBeforeAi({ children }: { children: ReactNode }) {
         <li>{t("aiAsk.sentScan")}</li>
         <li>{t("aiAsk.sentFeedback")}</li>
       </ul>
+      <p>{t("aiAsk.anthropic")}</p>
       <p>{t("aiAsk.identity")}</p>
       <p>
         {t("aiAsk.health")} {t("aiAsk.healthWhen")}

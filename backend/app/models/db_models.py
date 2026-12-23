@@ -424,8 +424,8 @@ class User(SQLModel, table=True):
     #   * ``CASCADE``  — the row is the user's own data and is meaningless without
     #     them (plans, entries, fridge, staples, sessions, tokens, telemetry,
     #     feedback). It dies with the account.
-    #   * ``SET NULL`` — the row must OUTLIVE the account: ``SaleRecord`` (VAT /
-    #     revenue ledger) and ``InviteToken`` (audit trail). Anonymised, not
+    #   * ``SET NULL`` — the row must OUTLIVE the account: ``SaleRecord`` and
+    #     ``AppleTransaction`` (revenue ledgers) and ``InviteToken`` (audit trail). Anonymised, not
     #     deleted.
     # There is no third option. A bare ``foreign_key="user.id"`` means Postgres
     # NO ACTION, which turns a hard-delete into an IntegrityError — which is
@@ -648,7 +648,8 @@ class TrialFingerprint(SQLModel, table=True):
     hard-deleted account (same keep-the-record, decoupled-from-user-lifecycle
     philosophy as ``AdminAuditLog`` / ``SaleRecord``). A later account deletion thus
     leaves a *stale* first_user_id, which still reads as "not the current user" → a
-    reuse on a new account is still caught.
+    reuse on a new account is still caught. A row goes five years after the trial
+    (``trial_guard.sweep_old_fingerprints``): no card lives longer.
     """
 
     id: int | None = Field(default=None, primary_key=True)
@@ -1401,6 +1402,50 @@ class SaleRefund(SQLModel, table=True):
     # When the refund was made (Stripe's ``created``). A refund counts
     # in THIS period, not the sale's: that is how a VAT correction lands.
     occurred_at: datetime = Field(index=True, nullable=False)
+
+
+class AppleTransaction(SQLModel, table=True):
+    """One charge by Apple (a purchase or a renewal), as Apple signed it.
+
+    The source for the books is Apple's monthly financial report; this ledger is
+    what the report is checked against, and what says whose a charge was. Not a
+    ``SaleRecord``: Apple is the seller, so these never count towards the VAT
+    thresholds. Rows with ``environment`` "Sandbox" are free test purchases and
+    not sales.
+
+    A refund fills ``revoked_at`` on the row it is about; no row is ever deleted.
+    What has no column (offer, renewal or first purchase, share of a partial
+    refund) is in ``signed_payload``, which anyone can decode and check.
+    """
+
+    __table_args__ = (
+        # The two App Stores number their transactions on their own.
+        UniqueConstraint("environment", "transaction_id", name="uq_appletransaction_env_id"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    environment: str = Field(nullable=False)
+    transaction_id: str = Field(nullable=False)
+    # The same for every renewal of one subscription.
+    original_transaction_id: str = Field(index=True, nullable=False)
+    # SET NULL: the record outlives the account, like SaleRecord. NULL also when
+    # no account of ours has the subscription.
+    user_id: int | None = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="SET NULL"
+    )
+    product_id: str = Field(nullable=False)
+    purchased_at: datetime = Field(index=True, nullable=False)
+    # What the customer paid, tax included, in thousandths of the currency.
+    price_milliunits: int | None = Field(
+        default=None, sa_column=Column(BigInteger, nullable=True)
+    )
+    currency: str | None = Field(default=None)
+    # The country of the App Store, ISO 3166-1 alpha-3.
+    storefront: str | None = Field(default=None)
+    revoked_at: datetime | None = Field(default=None)
+    # When Apple signed the payload (ms since 1970): a newer one replaces it.
+    signed_ms: int = Field(sa_column=Column(BigInteger, nullable=False))
+    signed_payload: str = Field(sa_column=Column(Text, nullable=False))
 
 
 class FeedbackReport(SQLModel, table=True):

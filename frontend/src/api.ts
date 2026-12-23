@@ -62,6 +62,7 @@ export { PaywallError };
 import { DEFAULT_LOCALE, useLocaleStore } from "./store/useLocaleStore";
 import { getI18n } from "./i18n";
 import { todayISO } from "./utils/planDates";
+import { saveFile } from "./utils/saveFile";
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? "/api";
 
@@ -884,17 +885,11 @@ export async function downloadMyData(copy: RequestCopy): Promise<void> {
   }
   const match = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "");
   const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
   try {
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = match?.[1] ?? "mealbot-export.json";
-    a.click();
-  } finally {
-    // Deferred: revoking synchronously can beat the browser to reading the blob
-    // in some engines, and the object would otherwise be pinned for the life of
-    // the document — an export is the largest thing this app holds in memory.
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+    await saveFile(blob, match?.[1] ?? "mealbot-export.json");
+  } catch (err) {
+    console.warn("Export not saved", err);
+    throw new Error(copy.fallback, { cause: err });
   }
 }
 

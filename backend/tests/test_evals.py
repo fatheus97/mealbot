@@ -9,7 +9,7 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
-import httpx
+import httpx2
 import pytest
 from anthropic import RateLimitError as AnthropicRateLimitError
 from openai import RateLimitError as OpenAIRateLimitError
@@ -312,12 +312,12 @@ class TestRateLimits:
         """The SDKs raise their typed 429 `from None` inside `except HTTPStatusError`.
         httpx's error stays on as a hidden __context__ with no status attribute, so
         following it lost every Anthropic and OpenAI 429."""
-        request = httpx.Request("POST", "https://api.example")
-        response = httpx.Response(429, request=request)
+        request = httpx2.Request("POST", "https://api.example")
+        response = httpx2.Response(429, request=request)
         try:
             try:
                 response.raise_for_status()
-            except httpx.HTTPStatusError:
+            except httpx2.HTTPStatusError:
                 raise sdk_error("Rate limited", response=response, body=None) from None
         except sdk_error as caught:
             gave_up = RuntimeError("chain gave up")

@@ -1,6 +1,7 @@
 """Tests for meal_planner service: prompt generation, partial day, slot validation."""
 
 import logging
+import re
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -788,14 +789,18 @@ class TestAllergenScreenWiring:
         assert result.meals[0].ingredients[0].name == "cheddar cheese"
 
     @patch("app.services.meal_planner.llm_client")
-    async def test_regenerates_until_clean(self, mock_llm: MagicMock) -> None:
+    async def test_regenerates_until_clean(self, mock_llm: MagicMock, caplog: pytest.LogCaptureFixture) -> None:
         from app.core.dietary import Allergen
 
         mock_llm.chat_json = AsyncMock(side_effect=[
             _llm_day_with_ingredient("cheddar cheese"),  # rejected (milk)
             _llm_day_with_ingredient("chicken breast"),  # clean
         ])
-        result = await generate_single_day(_make_request(allergens=[Allergen.MILK]))
+        # From INFO up, as in production: the log counts hits and names no food or allergy.
+        with caplog.at_level("INFO"):
+            result = await generate_single_day(_make_request(allergens=[Allergen.MILK]))
+        assert "allergens 1 hit(s), 0 unreadable; infant 0 hit(s)" in caplog.text
+        assert not re.search("cheddar|cheese|milk", caplog.text, re.IGNORECASE)
 
         assert mock_llm.chat_json.await_count == 2  # one reject + one clean
         assert result.meals[0].ingredients[0].name == "chicken breast"

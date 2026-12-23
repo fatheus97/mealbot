@@ -65,6 +65,7 @@ async def post_transaction(
         account = await apple_service.apply_state(
             session, state, for_user=user_id, move=body.move
         )
+        await apple_service.record_transactions(session, state, account)
     except apple_service.NotFromApple as exc:
         logger.warning("apple_transaction_refused user_id=%s reason=%s", user_id, exc)
         raise LocalizedHTTPException(400, "apple_purchase_invalid") from None
@@ -107,7 +108,10 @@ async def apple_notifications(
     """
     try:
         state = await apple_service.read_notification(body.signedPayload)
-        account = None if state is None else await apple_service.apply_state(session, state)
+        account = None
+        if state is not None:
+            account = await apple_service.apply_state(session, state)
+            await apple_service.record_transactions(session, state, account)
     except apple_service.NotFromApple as exc:
         logger.warning("apple_notification_refused reason=%s", exc)
         raise HTTPException(status_code=400, detail="Invalid notification.") from None

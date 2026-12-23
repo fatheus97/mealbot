@@ -4,7 +4,8 @@ A subscription bought in the iPhone app is sold, charged, renewed, refunded and
 cancelled by Apple. This server only mirrors its state onto the account it
 belongs to (``User.apple_*``), so that ``stripe_service.is_entitled`` stays a
 local read. Nothing here sells, charges or cancels, and nothing goes into our
-``SaleRecord`` ledger: Apple is the seller (docs/mobile-apps.md).
+``SaleRecord`` ledger: Apple is the seller (docs/mobile-apps.md). Each charge we
+hear about is kept in ``AppleTransaction``, see ``record_transactions``.
 
 Two things bring the state in, both through ``_state`` and ``apply_state``: the
 signed-in app posting a transaction, and Apple's notifications. Both carry data
@@ -31,6 +32,9 @@ import requests  # what the library calls Apple with
 from appstoreserverlibrary.api_client import APIException, AppStoreServerAPIClient
 from appstoreserverlibrary.models.AutoRenewStatus import AutoRenewStatus
 from appstoreserverlibrary.models.Environment import Environment
+from appstoreserverlibrary.models.JWSTransactionDecodedPayload import (
+    JWSTransactionDecodedPayload,
+)
 from appstoreserverlibrary.models.NotificationTypeV2 import NotificationTypeV2
 from appstoreserverlibrary.models.Status import Status
 from appstoreserverlibrary.models.StatusResponse import StatusResponse
@@ -40,12 +44,13 @@ from appstoreserverlibrary.signed_data_verifier import (
     VerificationException,
     VerificationStatus,
 )
-from sqlalchemy import or_, text
+from sqlalchemy import or_, text, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
 from app.core.config import settings
-from app.models.db_models import User
+from app.models.db_models import AppleTransaction, User
 
 logger = logging.getLogger(__name__)
 
@@ -110,6 +115,8 @@ class AppleState(NamedTuple):
     environment: AppleEnvironment
     signed_ms: int
     charged_at: datetime | None = None
+    #: Every charge read on the way here, for record_transactions.
+    transactions: tuple[AppleTransaction, ...] = ()
 
 
 # --- Configuration and the local reads ---
@@ -239,6 +246,36 @@ def _utc(epoch_ms: int) -> datetime:
     return datetime.fromtimestamp(epoch_ms / 1000, UTC)
 
 
+def _ledger_row(
+    transaction: JWSTransactionDecodedPayload, signed: str, environment: AppleEnvironment
+) -> tuple[AppleTransaction, ...]:
+    """The charge as we keep it, or nothing: a purchase must not fail on its record."""
+    if (
+        transaction.transactionId is None
+        or transaction.originalTransactionId is None
+        or transaction.productId is None
+        or transaction.purchaseDate is None
+        or transaction.signedDate is None
+    ):
+        logger.error("apple_transaction_not_recorded id=%s", transaction.transactionId)
+        return ()
+    return (
+        AppleTransaction(
+            environment=environment,
+            transaction_id=transaction.transactionId,
+            original_transaction_id=transaction.originalTransactionId,
+            product_id=transaction.productId,
+            purchased_at=_utc(transaction.purchaseDate),
+            price_milliunits=transaction.price,
+            currency=transaction.currency,
+            storefront=transaction.storefront,
+            revoked_at=_utc(transaction.revocationDate) if transaction.revocationDate else None,
+            signed_ms=transaction.signedDate,
+            signed_payload=signed,
+        ),
+    )
+
+
 def _state(
     environment: AppleEnvironment,
     status: Status | None,
@@ -280,6 +317,7 @@ def _state(
         environment=environment,
         signed_ms=signed_ms,
         charged_at=_utc(transaction.purchaseDate) if transaction.purchaseDate else None,
+        transactions=_ledger_row(transaction, signed_transaction, environment),
     )
 
 
@@ -340,7 +378,9 @@ def _read_purchase(signed_transaction: str, environment: AppleEnvironment) -> Ap
         or transaction.originalTransactionId is None
     ):
         raise NotFromApple(f"not a subscription: {transaction.rawType}")
-    return _current_state(transaction.originalTransactionId, environment)
+    current = _current_state(transaction.originalTransactionId, environment)
+    posted = _ledger_row(transaction, signed_transaction, environment)
+    return current._replace(transactions=posted + current.transactions)
 
 
 # Not asyncio.to_thread: its pool also checks passwords, so an Apple that hangs
@@ -379,7 +419,9 @@ def _notified(signed_payload: str, environment: AppleEnvironment) -> AppleState 
         payload.signedDate,
     )
     if payload.notificationType in _ABOUT_ANY_PERIOD:
-        return _current_state(state.original_transaction_id, environment)
+        current = _current_state(state.original_transaction_id, environment)
+        # The refund is on the transaction the notification names, not on this one.
+        return current._replace(transactions=state.transactions + current.transactions)
     return state
 
 
@@ -397,6 +439,47 @@ async def read_notification(signed_payload: str) -> AppleState | None:
     """The subscription state an App Store Server Notification (V2) brings, or
     None when it is not about one."""
     return await _in_thread(_read_notification, signed_payload)
+
+
+# --- The ledger ---
+
+
+async def record_transactions(
+    session: AsyncSession, state: AppleState, account: User | None
+) -> None:
+    """Keep every charge ``state`` was read from, for the account it went to.
+
+    Call it after ``apply_state``, whose lock on the subscription keeps two of
+    these apart. A payload signed later replaces an earlier one, which is how a
+    refund, or its reversal, gets onto the row. The caller commits.
+    """
+    for row in state.transactions:
+        new = insert(AppleTransaction).values(**row.model_dump(exclude={"id", "user_id"}))
+        await session.execute(
+            new.on_conflict_do_update(
+                constraint="uq_appletransaction_env_id",
+                set_={
+                    "revoked_at": new.excluded.revoked_at,
+                    "signed_ms": new.excluded.signed_ms,
+                    "signed_payload": new.excluded.signed_payload,
+                },
+                where=col(AppleTransaction.signed_ms) < new.excluded.signed_ms,
+            )
+        )
+    if account is not None:
+        # Not in the insert: a renewal can be known before its account is, and a
+        # charge stays with the account that had it when the subscription moves.
+        await session.execute(
+            update(AppleTransaction)
+            .where(
+                col(AppleTransaction.environment) == state.environment,
+                col(AppleTransaction.transaction_id).in_(
+                    [row.transaction_id for row in state.transactions]
+                ),
+                col(AppleTransaction.user_id).is_(None),
+            )
+            .values(user_id=account.id)
+        )
 
 
 # --- Writing it onto an account ---

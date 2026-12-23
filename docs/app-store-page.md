@@ -26,9 +26,9 @@ here is true of the app on that day. Read it again before you submit.
 
 **Promotional text** (170 characters, can change without a review)
 
-> Take a photo of your fridge and get a plan for the week that starts with what will not keep. The shopping list holds only what is missing.
+> Take a photo of your fridge and get a plan for the week that starts with what will not keep. The shopping list has what your fridge does not.
 
-> Vyfoťte lednici a dostanete jídelníček na celý týden, který začne tím, co je potřeba sníst nejdřív. Na nákupním seznamu je jen to, co doma chybí.
+> Vyfoťte lednici a dostanete jídelníček na celý týden, který začne tím, co je potřeba sníst nejdřív. Na nákupním seznamu je to, co v lednici nemáte.
 
 **Keywords** (100 bytes, a Czech letter with an accent counts as two; no words from the name)
 
@@ -50,8 +50,8 @@ here is true of the app on that day. Read it again before you submit.
 > WHAT IT DOES
 > • Plans the meals of the day for as many people as are eating
 > • Writes every recipe step by step, with the amounts for your portions
-> • Keeps one shopping list with only what is missing at home
-> • Cooks more at once and plans the leftovers as a later meal
+> • Keeps one shopping list of what your fridge does not have
+> • Can cook more at once and plan the leftovers as a later meal
 > • Guides you through cooking on the whole screen, with timers that ring on a locked phone
 > • Adds a meal you have cooked to Apple Health, if you allow it: energy, protein, fat and carbohydrate of one serving
 > • Shares one kitchen with the people you live with: the fridge, the plans and the shopping list
@@ -75,8 +75,8 @@ here is true of the app on that day. Read it again before you submit.
 > CO UMÍ
 > • Naplánuje jídla na každý den pro tolik lidí, kolik vás bude jíst
 > • Napíše každý recept krok za krokem, s množstvím na vaše porce
-> • Vede jeden nákupní seznam a na něm jen to, co doma chybí
-> • Uvaří víc najednou a ze zbytků naplánuje další jídlo
+> • Vede jeden nákupní seznam toho, co v lednici nemáte
+> • Umí uvařit víc najednou a ze zbytků naplánovat další jídlo
 > • Provede vás vařením na celé obrazovce a časovače zvoní i na zamčeném telefonu
 > • Uvařené jídlo přidá do aplikace Zdraví, když mu to povolíte: energii, bílkoviny, tuky a sacharidy jedné porce
 > • Lidé, se kterými bydlíte, s vámi mohou sdílet lednici, jídelníčky i nákupní seznam
@@ -167,9 +167,9 @@ Type those yourself.
 > 5. Account deletion: Settings, Delete my account. If you delete the test account, please write to us and we will send another.
 > 6. The app works in English and Czech, by the language of the phone or in Settings, App language.
 >
-> AI: recipes are written by AI from Google, and by OpenAI when Google does not answer. The app says so and asks for permission before the first use. Diets and allergies are health data and have a consent of their own, which can be withdrawn in Settings. No name or e-mail address is sent to either company.
+> AI: recipes are written by AI from Google, and sometimes from OpenAI. AI from Anthropic reads the text of feedback we decide to work on. The app says so and asks for permission before the first use. Diets and allergies are health data and have a consent of their own, which can be withdrawn in Settings. No name or e-mail address is added to what these companies get.
 >
-> ALLERGENS: every recipe is checked against the allergens the person entered. The app says that this is an aid and not a guarantee, and it gives no medical advice. The list is the one of Regulation (EU) No 1169/2011.
+> ALLERGENS: every recipe is checked against the allergens the person entered, except sulphites, which cannot be worked out from a recipe. The app says that this is an aid and not a guarantee, and it gives no medical advice. The list is the one of Regulation (EU) No 1169/2011.
 >
 > SIGN-IN is needed because the fridge and the plans belong to an account, which can be shared with the people in the same household.
 >

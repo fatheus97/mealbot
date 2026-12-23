@@ -119,8 +119,8 @@ class ExportedApplePurchase(BaseModel):
     """The App Store subscription on this account, as Apple last reported it.
 
     ``account_token`` is the random id this account has at Apple. Every account
-    has one; the rest is null without a purchase. What was paid is not here:
-    Apple is the seller and has the receipts."""
+    has one; the rest is null without a purchase. The charges are in
+    ``apple_transactions``."""
 
     account_token: UUID
     original_transaction_id: str | None
@@ -130,6 +130,19 @@ class ExportedApplePurchase(BaseModel):
     expires_at: datetime | None
     auto_renew: bool
     reported_at: datetime | None
+
+
+class ExportedAppleTransaction(BaseModel):
+    """One charge by Apple. Apple is the seller and has the receipts; the price is
+    in thousandths of the currency, as Apple reports it."""
+
+    transaction_id: str
+    product_id: str
+    purchased_at: datetime
+    price_milliunits: int | None
+    currency: str | None
+    storefront: str | None
+    revoked_at: datetime | None
 
 
 class ExportedWasteRecord(BaseModel):
@@ -164,6 +177,16 @@ class ExportedSignupAttribution(BaseModel):
     referrer: str | None
 
 
+class ExportedAccount(BaseModel):
+    """What we keep about the account itself and the profile does not show."""
+
+    registered_at: datetime
+    terms_version: str | None
+    terms_accepted_at: datetime | None
+    stripe_customer_id: str | None
+    stripe_subscription_id: str | None
+
+
 class UserDataExport(BaseModel):
     """The whole export, as downloaded.
 
@@ -175,6 +198,7 @@ class UserDataExport(BaseModel):
 
     exported_at: datetime
     profile: UserRead
+    account: ExportedAccount
     plans: list[ExportedPlan]
     meals: list[ExportedMeal]
     fridge: list[ExportedFridgeItem]
@@ -186,6 +210,7 @@ class UserDataExport(BaseModel):
     invoices: list[ExportedInvoice]
     refunds: list[ExportedRefund]
     apple_purchase: ExportedApplePurchase
+    apple_transactions: list[ExportedAppleTransaction]
     health_consent_history: list[ExportedConsentEvent]
     # Null when the signup carried no campaign tags or referrer.
     signup_attribution: ExportedSignupAttribution | None

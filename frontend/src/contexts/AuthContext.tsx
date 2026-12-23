@@ -228,6 +228,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // AskBeforeAi's yes: its text says that signing out takes it back, and the
     // privacy policy that what we keep on the device is cleared then.
     window.localStorage.removeItem("mealbot_ai_yes");
+    // The step reached in each recipe: "cookmode:…", one key per dish.
+    const kept = Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i));
+    for (const key of kept) {
+      if (key?.startsWith("cookmode:")) window.localStorage.removeItem(key);
+    }
     dropKeptShopping();
     clearSessionHints();
 

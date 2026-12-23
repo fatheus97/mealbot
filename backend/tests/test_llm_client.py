@@ -8,7 +8,6 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import httpx
 import httpx2
 import instructor
 import pytest
@@ -314,7 +313,7 @@ class TestIsFallbackError:
         [
             TimeoutError(),
             httpx2.ReadTimeout("read timed out"),
-            OpenAIAPITimeoutError(request=httpx.Request("POST", "https://api.example")),
+            OpenAIAPITimeoutError(request=httpx2.Request("POST", "https://api.example")),
         ],
         ids=["bare", "httpx2", "openai"],
     )
@@ -337,7 +336,7 @@ class TestIsFallbackError:
     )
     def test_anthropic_status_codes(self, status: int, expected: str | None) -> None:
         """529 is Anthropic's overloaded_error: load, like Google's 503."""
-        response = httpx.Response(status, request=httpx.Request("POST", "https://api.anthropic.com"))
+        response = httpx2.Response(status, request=httpx2.Request("POST", "https://api.anthropic.com"))
         cls = AnthropicRateLimitError if status == 429 else AnthropicAPIStatusError
         err = cls("boom", response=response, body=None)
         wrapper = Exception("instructor retry wrapper")
@@ -346,7 +345,7 @@ class TestIsFallbackError:
         assert LLMClient._classify_error(wrapper) == expected
 
     def test_anthropic_client_timeout_is_a_timeout(self) -> None:
-        err = AnthropicAPITimeoutError(request=httpx.Request("POST", "https://api.anthropic.com"))
+        err = AnthropicAPITimeoutError(request=httpx2.Request("POST", "https://api.anthropic.com"))
         assert LLMClient._classify_error(err) == "timeout"
 
     @pytest.mark.parametrize("status", [401, 403])

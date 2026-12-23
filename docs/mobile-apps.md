@@ -120,8 +120,8 @@ These are also what Apple's review needs to see (4.2 below).
 
 Checked on npm 2026-12-17: no Capacitor plugin writes a whole meal (energy, protein, fat,
 carbohydrate) on both platforms. `@capgo/capacitor-health` 9.0.1 writes energy and protein only,
-and on iOS as loose samples rather than one food entry. Keep the spike's own Swift plugin and add a
-Kotlin half that writes a Health Connect `NutritionRecord`.
+and on iOS as loose samples rather than one food entry. So both halves are our own: the spike's
+Swift plugin, and `MealHealth.java`, which writes a Health Connect `NutritionRecord`.
 
 ### Timers on a locked phone
 
@@ -153,15 +153,19 @@ Built for the iPhone with `@capacitor/local-notifications`
   before the app has finished launching, and Capacitor sets it with the web view, maybe later. If
   the tap gets lost, the page rings until the timer is dismissed.
 
-For Android, the site's half stays as it is, except:
+On Android the same file does it another way:
 
-- `silent` works on iOS only, so the phone and the page would both ring in front;
-- Android 13 can answer `prompt-with-rationale`, after a first refusal. `permitted()` asks only on
-  `prompt`, and has to ask on this answer too;
-- the sound belongs to a notification channel, which has to be created first, and the file goes to
-  `res/raw`;
-- `schedule` asks for exact alarms by default and opens the "Alarms & reminders" setting. Pass
-  `isExactNotification: false` unless that is wanted.
+- Android has no `silent`: a notification would ring next to the page. So the phone has the timers
+  only while nobody sees the page. It gets them when the page hides and gives them back when it is
+  seen again. The page's own beep is off for that time, unless the handover failed or the phone may
+  be late (next point): then the page rings too, for as long as Android lets it run.
+- Exact alarms are off after an install (Android 14 and later). Without them the phone may ring a few
+  minutes late, so the timer says that and has a button to Android's setting. The app never opens
+  that setting by itself, which the plugin would do.
+- The sound belongs to a notification channel, "timers". Android keeps a channel as it was first
+  made: another sound needs another channel id. Gradle copies `www/timer.wav` to `res/raw`.
+- `mobile/emulator/timer.mjs` tries it on a locked phone, with exact alarms and without. How long a
+  sleeping phone really puts off an inexact alarm, only a real phone can tell.
 
 ## Already clear: the shell keeps loading the live site
 
@@ -216,15 +220,29 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
    the spike, privacy policy naming Apple Health and Apple as seller of in-app subscriptions.
 3. Cooking-timer notifications, iPhone and Android.
 4. Native camera for the scans, if the web file picker falls short in the shell.
-5. Android: shell, Health Connect in Kotlin, Play Billing. On an iPhone every page outside `/app`
-   opens in Safari. Android keeps the whole host inside the app, so there the landing page and the
-   terms, both with the web's prices, need closing too.
+5. Android. **The shell is built, see "Android" below, and writes cooked meals to Health Connect.** Left: Play Billing, and
+   the small things listed there.
 6. Store listings and screenshots (made-up test accounts only), then submission. **The texts and
    every answer App Store Connect asks for are in docs/app-store-page.md.**
 
 Running cost: 99 USD a year for Apple, 25 USD once for Google, the store's cut of every
 subscription bought in the app, and the fee for a P.O. box or virtual office if decision 4 picks
 one.
+
+## Android
+
+The shell is in `mobile/android` (2026-12-23) and works in an emulator: `mobile/README.md` says what
+it does and how to run the check. It sells nothing. The site hides Stripe in every phone app, and
+without a store plugin the dialog says that the subscription cannot be bought in the app right now.
+
+Left before it can go to Google Play:
+
+- Play Billing and its server side, after decision 3, with the store dialog's texts that name Apple
+  (`billing.app.*`). Without a store plugin the dialog shows none of them.
+- The declaration in Play Console for writing meals to Health Connect, and the privacy policy naming
+  Health Connect. The code is in (`MealHealth.java`). It works from Android 14, where Health Connect is
+  a part of the phone; an older phone writes nothing and shows nothing.
+- The owner's Play Console account, the 12 testers, the listing.
 
 ## Step 1: Apple subscriptions on the server
 
@@ -249,6 +267,13 @@ their own transactions with their own certificates, and Apple's library checks t
 - An account with a live Apple subscription cannot open Stripe Checkout (409), and an account with
   access gets no purchase token for the app. A Stripe payment page opened earlier that day is closed
   when the app posts its purchase.
+- Every charge is one row of `appletransaction`: what it was for, when, the price with tax, the
+  country of the App Store and the text Apple signed. A renewal is a new row, a refund or its
+  reversal is written on the row it is about, and no row is ever deleted. When an account is
+  deleted, the row stays without it. The rows are not `salerecord`s and never count in Revenue &
+  VAT, because Apple is the seller. The books are kept from Apple's monthly financial report. This
+  ledger is there to check the report and to say whose a charge was. Leave out `environment`
+  "Sandbox", those purchases are free.
 - Nothing we do cancels at Apple. Deleting or deactivating an account, or giving it free access,
   goes ahead, and the delete dialog, the admin dialogs and the audit log say that Apple keeps
   charging until the customer cancels there.

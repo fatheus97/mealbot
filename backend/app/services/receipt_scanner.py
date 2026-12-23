@@ -1,6 +1,7 @@
 import asyncio
 import io
 import logging
+import re
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -28,6 +29,11 @@ MIN_EXTRACTABLE_CHARS = 50
 # can't cancel the worker thread (it keeps running), but it stops the request
 # from blocking indefinitely and returns a clean error instead of hanging.
 PDF_PARSE_TIMEOUT_S = 20
+
+# An online shop's receipt carries the buyer's address. The model needs only the
+# food, so this never leaves the server. "2@4.99" is a price and stays. The
+# lookbehind keeps it linear on a page of text without a space.
+_EMAIL = re.compile(r"(?<![^\s@])[^\s@]++@(?=[^\s@]*\.[^\W\d]{2})[^\s@]++")
 
 _prompts_env = SandboxedEnvironment(
     loader=FileSystemLoader(str(Path(__file__).resolve().parents[2] / "prompts")),
@@ -169,7 +175,7 @@ async def extract_items_from_pdf(
     # (bounded + validator-stripped), receipt_text is raw, unbounded, unsanitized
     # PDF text, so a literal </user_content> in it could forge a break-out of the
     # prompt fence. No angle bracket matters for grocery extraction.
-    safe_text = receipt_text.replace("<", "").replace(">", "")
+    safe_text = _EMAIL.sub("", receipt_text.replace("<", "").replace(">", ""))
     user_prompt = template.render(
         receipt_text=safe_text, language=language, shopping_names=_hint_names(shopping_names)
     )
