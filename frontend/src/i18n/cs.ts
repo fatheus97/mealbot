@@ -173,6 +173,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "auth.deleteAccount.pointApple":
     "Předplatné z\u00a0App Storu poběží dál a\u00a0my ho za vás zrušit nemůžeme. Apple vám ho bude účtovat, dokud ho {cancel}.",
   "auth.deleteAccount.pointAppleCancel": "nezrušíte ve svém účtu Apple",
+  "auth.deleteAccount.pointGoogle":
+    "Předplatné z\u00a0Google Play poběží dál a\u00a0my ho za vás zrušit nemůžeme. Google vám ho bude účtovat, dokud ho {cancel}.",
+  "auth.deleteAccount.pointGoogleCancel": "nezrušíte v\u00a0Google Play",
   "auth.deleteAccount.pointInvoices":
     "Záznamy o fakturách zůstávají bez vazby na váš účet, ukládá nám to daňový zákon.",
   "auth.deleteAccount.pointBackups":
@@ -343,6 +346,17 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.subscription.apple.note": "Předplatné vám účtuje Apple. Změníte nebo zrušíte ho ve svém účtu Apple.",
   "settings.subscription.apple.manage": "Otevřít můj účet Apple",
   "settings.subscription.apple.fixPayment": "Opravit platbu u\u00a0Apple",
+  "settings.subscription.summary.googleRenews": "Google Play, obnovuje se {date}",
+  "settings.subscription.summary.googleEnds": "Google Play, končí {date}",
+  "settings.subscription.summary.googleFailed": "Platba v\u00a0Google Play neproběhla",
+  "settings.subscription.google.renews": "Předplatné z\u00a0Google Play se obnovuje {date}.",
+  "settings.subscription.google.ends": "Předplatné z\u00a0Google Play je zrušené a\u00a0končí {date}.",
+  "settings.subscription.google.failed": "Platba za předplatné z\u00a0Google Play neprošla.",
+  "settings.subscription.google.comped":
+    "Přístup máte zdarma, ale předplatné z\u00a0Google Play pořád běží a\u00a0Google vám ho {date} znovu naúčtuje.",
+  "settings.subscription.google.note": "Předplatné vám účtuje Google. Změníte nebo zrušíte ho v\u00a0Google Play.",
+  "settings.subscription.google.manage": "Otevřít Google Play",
+  "settings.subscription.google.fixPayment": "Opravit platbu v\u00a0Google Play",
   "settings.subscription.demo": "Ukázkový účet předplatné nepotřebuje.",
   "settings.subscription.comped": "Přístup máte zdarma, nic neplatíte.",
   "settings.subscription.household": "Přístup pro celou vaši domácnost má {email}, takže nic neplatíte.",
@@ -1517,6 +1531,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Další jsme nezačali. To vaše je z\u00a0App Storu a\u00a0spravujete ho ve svém účtu Apple.",
   "billing.paywall.bodyAppleFailed":
     "Nové jídelníčky a\u00a0recepty jsou pozastavené, protože platba za předplatné z\u00a0App Storu neprošla. Způsob platby upravíte ve svém účtu Apple. Všechno, co máte uložené, vám zůstává.",
+  "billing.paywall.bodyGoogle":
+    "Další jsme nezačali. To vaše je z\u00a0Google Play a\u00a0spravujete ho tam.",
+  "billing.paywall.bodyGoogleFailed":
+    "Nové jídelníčky a\u00a0recepty jsou pozastavené, protože platba za předplatné z\u00a0Google Play neprošla. Opravíte ji v\u00a0Google Play. Všechno, co máte uložené, vám zůstává.",
   "billing.paywall.bodyNoTrial":
     "Generování jídelníčků a receptů vyžaduje aktivní předplatné. Zkušební verze zdarma už pro tento účet není, takže na platební stránce uvidíte plnou cenu dřív, než zaplatíte.",
   // "zkušební verze" as in the body right above, so the dialog uses one term.

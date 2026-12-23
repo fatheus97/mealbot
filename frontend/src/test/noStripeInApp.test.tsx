@@ -50,6 +50,7 @@ const PROFILE = {
   trial_refused: false,
   trial_available: true,
   apple_subscription: null as object | null,
+  google_subscription: null as object | null,
   apple_purchase_token: null as string | null,
   apple_product_ids: [] as string[],
   email_verified: true,
@@ -85,6 +86,9 @@ const STATES: Record<string, { profile: Partial<typeof PROFILE> | null; web: boo
   "free access": { profile: { is_comped: true, is_subscribed: true }, web: true },
   "bought from Apple": { profile: { is_subscribed: true, apple_subscription: APPLE }, web: true },
   "Apple payment failed": { profile: { apple_subscription: { ...APPLE, payment_failed: true } }, web: false },
+  // Its page at Google sells too, so the iPhone app names it and has no link to it.
+  "bought from Google": { profile: { is_subscribed: true, google_subscription: APPLE }, web: true },
+  "Google payment failed": { profile: { google_subscription: { ...APPLE, payment_failed: true } }, web: true },
   "pays both": { profile: { ...PAYING, subscription_status: "active", apple_subscription: APPLE }, web: true },
 };
 
