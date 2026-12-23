@@ -121,6 +121,10 @@ await cook(480);
 await sleep(5000);
 shot("health-question");
 console.log(shell("uiautomator dump /sdcard/screen.xml > /dev/null; cat /sdcard/screen.xml").match(/ text="[^"]+"/g)?.join());
+tap("Get started"); // Health Connect introduces itself once per phone
+await sleep(3000);
+shot("health-question");
+console.log(shell("uiautomator dump /sdcard/screen.xml > /dev/null; cat /sdcard/screen.xml").match(/ text="[^"]+"/g)?.join());
 tap("Allow all");
 await sleep(1000);
 tap("Allow");
