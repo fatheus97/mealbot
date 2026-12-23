@@ -63,8 +63,9 @@ def household_consent_ready() -> bool:
 #: a change that matters to users, and rewrite CHANGE_SUMMARY in the same commit.
 MATERIAL_CHANGE_VERSION: Final = "2026-12-23"
 
-#: What MATERIAL_CHANGE_VERSION changed, as plain text, per locale. Shown in the
-#: in-app banner and in the notice email, so one reviewed text says it in both.
+#: What MATERIAL_CHANGE_VERSION changed, as plain text, per locale, with an empty
+#: line between paragraphs. Shown in the in-app banner and in the notice email,
+#: so one reviewed text says it in both.
 #: The sentences come from the policy itself (the Czech from the hand-edited
 #: cs/privacy.html), so the summary cannot claim more than the policy does.
 #: It still carries the change of 2026-11-08: nobody was mailed about that one,
@@ -74,7 +75,8 @@ CHANGE_SUMMARY: Final[dict[Locale, str]] = {
         "When we decide to work on a report you sent us, Claude, an AI assistant "
         "from Anthropic, reads its text and where in the app you sent it from. "
         "It never gets the picture. We also name Google (Gmail) as the mailbox "
-        "for the emails you write to us. Since 8 November, "
+        "for the emails you write to us.\n\n"
+        "Since 8 November, "
         "you can share a household of up to six accounts. Everyone in it "
         "shares one fridge, pantry staples, meal plans and cookbook, and sees "
         "the others' email addresses; when you join one, your unconfirmed plans "
@@ -97,7 +99,8 @@ CHANGE_SUMMARY: Final[dict[Locale, str]] = {
         "jeho text a místo v aplikaci, odkud jste ho poslali, Claude, asistent "
         "s umělou inteligencí od společnosti Anthropic. Obrázek nikdy nedostane. "
         "Nově také uvádíme, že e-maily, které nám napíšete, máme ve schránce "
-        "u společnosti Google (Gmail). Od 8. listopadu "
+        "u společnosti Google (Gmail).\n\n"
+        "Od 8. listopadu "
         "může domácnost sdílet až šest účtů. Všichni v ní sdílejí lednici, "
         "zásoby spíže, jídelníčky a kuchařku a vidí e-mailové adresy "
         "ostatních; když se k některé připojíte, vaše nepotvrzené jídelníčky se "
