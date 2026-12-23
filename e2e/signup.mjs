@@ -1,4 +1,5 @@
-// Walks a phone-sized browser from the Czech landing page to a confirmed plan:
+// Walks a phone-sized browser through the demo to its sign-up form, and then
+// from the Czech landing page to a confirmed plan:
 // sign up, open the confirmation link, meet the paywall, start a trial, generate
 // (mock AI), confirm, see the shopping list. Stripe's own page is the one part
 // left out: the trial is written the way its webhook would. Every part has its own tests; this one catches the joints
@@ -69,18 +70,23 @@ asyncio.run(main())
 
 const iphone = process.env.ENGINE === "webkit";
 const browser = await (iphone ? webkit.launch() : chromium.launch({ channel: "chrome" }));
-const context = await browser.newContext({
-  ...(iphone ? devices["iPhone 15"] : { viewport: { width: 390, height: 844 } }),
-  locale: "cs-CZ",
-});
-const page = await context.newPage();
-page.setDefaultTimeout(20_000);
 const errors = [];
-page.on("pageerror", (error) => errors.push(String(error)));
-page.on("console", (message) => {
-  // The browser logs the paywall's 402, which the walk asks for.
-  if (message.type() === "error" && !message.text().includes("402 (Payment Required)")) errors.push(message.text());
-});
+// A new visitor: no cookie or storage from the one before.
+async function visitor() {
+  const context = await browser.newContext({
+    ...(iphone ? devices["iPhone 15"] : { viewport: { width: 390, height: 844 } }),
+    locale: "cs-CZ",
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(20_000);
+  page.on("pageerror", (error) => errors.push(String(error)));
+  page.on("console", (message) => {
+    // The browser logs the paywall's 402, which the walk asks for.
+    if (message.type() === "error" && !message.text().includes("402 (Payment Required)")) errors.push(message.text());
+  });
+  return page;
+}
+let page = await visitor();
 
 const button = (name) => page.getByRole("button", { name, exact: true });
 const see = (text) => page.getByText(text).first().waitFor();
@@ -113,6 +119,21 @@ async function scan(screen) {
 }
 
 try {
+  at("the demo opens on today's meals, plans, and leads to the sign-up form");
+  await page.goto(`${base}/cs?utm_source=walk`);
+  await page.click("#cta-demo");
+  await page.waitForURL("**/app**");
+  await see("1. den z 3");
+  await scan("demo");
+  await button("Nové").click();
+  await button("Vytvořit jídelníček").click();
+  await see("Návrh ke schválení");
+  await page.getByRole("link", { name: "Založit účet" }).click();
+  await page.locator("#auth-register-email").waitFor();
+  // Or a sign-up that began in the demo would not count for its ad.
+  if (new URL(page.url()).searchParams.get("utm_source") !== "walk") throw new Error("the ad's name is gone");
+  page = await visitor();
+
   at("landing page opens the sign-up form");
   await page.goto(`${base}/cs?utm_source=walk`);
   await scan("landing page");
