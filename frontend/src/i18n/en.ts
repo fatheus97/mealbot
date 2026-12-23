@@ -1696,26 +1696,34 @@ export const en = {
   // "přečtěte si Podmínky služby", accusative) would need its own labels.
   "billing.paywall.legal": "By subscribing you agree to our {terms} and {privacy}.",
 
-  // ─── The subscription in the iPhone app (AppStorePaywall) ─────────────────
-  // Sold by Apple at Apple's prices. No word here may send anybody to pay on the
+  // ─── The subscription in our phone apps (AppStorePaywall) ─────────────────
+  // Sold by the store at the store's prices. No word here may send anybody to pay on the
   // web (App Review Guidelines 3.1.1 and 3.1.3): where a web subscription is
   // managed is said, and nothing more.
   "billing.app.title": "Mealbot subscription",
   "billing.app.body":
     "Mealbot plans your meals, writes recipes from what you have at home, and reads your fridge and receipts from photos. One subscription covers the app and the website.",
   "billing.app.perYear": "per year",
-  "billing.app.renewal":
+  "billing.app.apple.renewal":
     "You pay through your Apple account. The subscription renews by itself for another month or year until you cancel it there.",
+  "billing.app.google.renewal":
+    "You pay through your Google account. The subscription renews by itself for another month or year until you cancel it in Google Play.",
   "billing.app.allowanceHint":
     "Your household shares one AI allowance per calendar month. If it runs out, new plans, recipes and scans pause until the next month.",
   "billing.app.restore": "Restore purchases",
   "billing.app.unavailable": "The subscription can't be bought in the app right now.",
-  "billing.app.nothingFound": "We found no active Mealbot subscription on your Apple account.",
-  "billing.app.purchaseFailed": "Apple did not complete the purchase. Please try again.",
-  "billing.app.storeUnreachable": "We couldn't reach the App Store. Please try again.",
+  "billing.app.apple.nothingFound": "We found no active Mealbot subscription on your Apple account.",
+  "billing.app.google.nothingFound": "We found no active Mealbot subscription on your Google account.",
+  "billing.app.apple.purchaseFailed": "Apple did not complete the purchase. Please try again.",
+  "billing.app.google.purchaseFailed": "Google Play did not complete the purchase. Please try again.",
+  "billing.app.apple.storeUnreachable": "We couldn't reach the App Store. Please try again.",
+  "billing.app.google.storeUnreachable": "We couldn't reach Google Play. Please try again.",
   // Only when the server gave no reason of its own.
   "billing.app.notSettled": "We couldn't put the purchase on your account just now. Please try again in a moment.",
-  "billing.app.unsettledBody": "Apple has your purchase, but it is not on your Mealbot account yet. You won't lose it.",
+  "billing.app.apple.unsettledBody": "Apple has your purchase, but it is not on your Mealbot account yet. You won't lose it.",
+  // Google gives the money back when our server does not confirm a purchase in three days.
+  "billing.app.google.unsettledBody":
+    "Google has your purchase, but it is not on your Mealbot account yet. If it doesn't get there within three days, Google refunds you.",
   // Ask to Buy in a family, or a bank that wants the payment confirmed.
   "billing.app.waitingTitle": "Waiting for approval",
   "billing.app.waitingBody":

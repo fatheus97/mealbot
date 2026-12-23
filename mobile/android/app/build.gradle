@@ -24,6 +24,7 @@ preBuild.dependsOn timerSound
 dependencies {
     implementation "androidx.appcompat:appcompat:$rootProject.ext.androidxAppCompatVersion"
     implementation "androidx.core:core-splashscreen:$rootProject.ext.coreSplashScreenVersion"
+    implementation "com.android.billingclient:billing:$rootProject.ext.playBillingVersion"
     implementation project(':capacitor-android')
 }
 

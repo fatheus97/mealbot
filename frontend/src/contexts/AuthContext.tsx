@@ -12,6 +12,7 @@ import {
   updateUserProfile,
   withdrawHealthConsentRequest,
 } from "../api.ts";
+import { offerFor } from "../appstore/mealbotStore";
 import { HEALTH_CONSENT_VERSION } from "../legal";
 import { useUpdateUserProfile, useUserProfile } from "../hooks/useServerState";
 import { ACCOUNT_LANGUAGE, useLocaleStore } from "../store/useLocaleStore";
@@ -79,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // everybody else is hinted as subscribed and sees no banner.
   const [appleSubscription, setAppleSubscription] = useState<StoreSubscription | null>(null);
   const [googleSubscription, setGoogleSubscription] = useState<StoreSubscription | null>(null);
-  const [appleProductIds, setAppleProductIds] = useState<string[]>([]);
+  const [storeProductIds, setStoreProductIds] = useState<string[]>([]);
   const [isComped, setIsComped] = useState<boolean>(
     () => window.localStorage.getItem("mealbot_is_comped") === "true"
   );
@@ -160,7 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setTrialAvailable(profile.trial_available ?? true);
     setAppleSubscription(profile.apple_subscription ?? null);
     setGoogleSubscription(profile.google_subscription ?? null);
-    setAppleProductIds(profile.apple_product_ids ?? []);
+    setStoreProductIds(offerFor(profile).ids);
   }, []);
 
   // A subscription is paid for, canceled or fixed on Stripe's page, which may be
@@ -220,7 +221,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setTrialRefused(false);
     setTrialAvailable(true);
     setAppleSubscription(null);
-    setAppleProductIds([]);
+    setStoreProductIds([]);
     setCanSendFeedback(false);
     setEmailVerified(true);
     setTermsUpdate(null);
@@ -510,7 +511,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId, refreshProfile]);
 
   return (
-    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, householdAccessEmail, householdAccessLasts, isComped, hasStripeCustomer, trialRefused, trialAvailable, appleSubscription, googleSubscription, appleProductIds, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, loginDemo, register, registerViaInvite, refreshProfile }}>
+    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, householdAccessEmail, householdAccessLasts, isComped, hasStripeCustomer, trialRefused, trialAvailable, appleSubscription, googleSubscription, storeProductIds, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, loginDemo, register, registerViaInvite, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

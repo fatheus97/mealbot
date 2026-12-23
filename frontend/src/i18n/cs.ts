@@ -1567,23 +1567,30 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // which is why both share the two link labels.
   "billing.paywall.legal": "Předplatným souhlasíte s {terms} a {privacy}.",
 
-  // Aplikace pro iPhone (AppStorePaywall); viz en.ts. Nic tu nesmí posílat
+  // Aplikace v telefonu (AppStorePaywall); viz en.ts. Nic tu nesmí posílat
   // platit na web.
   "billing.app.title": "Předplatné Mealbotu",
   "billing.app.body":
     "Mealbot vám sestaví jídelníček, napíše recepty z\u00a0toho, co máte doma, a\u00a0z\u00a0fotek načte lednici i\u00a0účtenky. Předplatné platí v\u00a0aplikaci i\u00a0na webu.",
   "billing.app.perYear": "za rok",
-  "billing.app.renewal":
+  "billing.app.apple.renewal":
     "Platíte přes svůj účet Apple. Předplatné se samo obnovuje na další měsíc nebo rok, dokud ho tam nezrušíte.",
+  "billing.app.google.renewal":
+    "Platíte přes svůj účet Google. Předplatné se samo obnovuje na další měsíc nebo rok, dokud ho v\u00a0Google Play nezrušíte.",
   "billing.app.allowanceHint":
     "Na každý kalendářní měsíc má vaše domácnost jeden společný limit využití AI. Když ho vyčerpáte, nové jídelníčky, recepty a\u00a0skenování budou zase dostupné od dalšího měsíce.",
   "billing.app.restore": "Obnovit nákupy",
   "billing.app.unavailable": "Předplatné teď v\u00a0aplikaci nejde koupit.",
-  "billing.app.nothingFound": "Na vašem účtu Apple jsme nenašli žádné aktivní předplatné Mealbotu.",
-  "billing.app.purchaseFailed": "Apple nákup nedokončil. Zkuste to prosím znovu.",
-  "billing.app.storeUnreachable": "Nepodařilo se spojit s\u00a0App Storem. Zkuste to prosím znovu.",
+  "billing.app.google.nothingFound": "Na vašem účtu Google jsme nenašli žádné aktivní předplatné Mealbotu.",
+  "billing.app.apple.nothingFound": "Na vašem účtu Apple jsme nenašli žádné aktivní předplatné Mealbotu.",
+  "billing.app.google.purchaseFailed": "Google Play nákup nedokončil. Zkuste to prosím znovu.",
+  "billing.app.apple.purchaseFailed": "Apple nákup nedokončil. Zkuste to prosím znovu.",
+  "billing.app.google.storeUnreachable": "Nepodařilo se spojit s\u00a0Google Play. Zkuste to prosím znovu.",
+  "billing.app.apple.storeUnreachable": "Nepodařilo se spojit s\u00a0App Storem. Zkuste to prosím znovu.",
   "billing.app.notSettled": "Nákup se teď nepodařilo připsat k\u00a0vašemu účtu. Zkuste to prosím za chvíli znovu.",
-  "billing.app.unsettledBody": "Apple o\u00a0vašem nákupu ví, ale na účtu Mealbotu ho zatím nemáte. Nepřijdete o\u00a0něj.",
+  "billing.app.google.unsettledBody":
+    "Google o\u00a0vašem nákupu ví, ale na účtu Mealbotu ho zatím nemáte. Když se to do tří dnů nepovede napravit, Google vám peníze vrátí.",
+  "billing.app.apple.unsettledBody": "Apple o\u00a0vašem nákupu ví, ale na účtu Mealbotu ho zatím nemáte. Nepřijdete o\u00a0něj.",
   "billing.app.waitingTitle": "Čeká se na schválení",
   "billing.app.waitingBody":
     "Nákup musí ještě někdo schválit, nebo ho chce potvrdit vaše banka. Předplatné se pak spustí samo, takže okno můžete zavřít.",
