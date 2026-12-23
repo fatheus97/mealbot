@@ -219,6 +219,15 @@ try {
   await scan("cooking");
   if (unreadable.size) throw new Error([...unreadable].map(([what, where]) => `${what}\n    on: ${where.join("; ")}`).join("\n"));
 
+  at("cook mode fits on a phone turned sideways, the Next button included");
+  const upright = page.viewportSize();
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.waitForFunction(() => {
+    const next = [...document.querySelectorAll("[role=dialog] button")].pop().getBoundingClientRect();
+    return next.height > 0 && next.bottom <= innerHeight;
+  }, null, { timeout: 5000 });
+  await page.setViewportSize(upright);
+
   at("no error in the browser console");
   if (errors.length) throw new Error(errors.join("\n"));
 
