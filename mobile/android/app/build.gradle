@@ -10,8 +10,8 @@ android {
         versionCode((findProperty('appVersionCode') ?: 1) as int)
         versionName "1.0"
     }
-    // The release build is not shrunk (minifyEnabled): it has the same code as the debug build,
-    // the only one the emulator tries.
+    // The release build is not shrunk (minifyEnabled). The emulator tries this very build
+    // (emulator/build.sh), so shrinking would be checked there too.
 }
 
 // The sound of a cooking timer has to be a resource here. One file for both phones: www/timer.wav.
