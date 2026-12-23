@@ -50,6 +50,16 @@ describe("InstallApp", () => {
     expect(add()).toBeNull();
   });
 
+  it("does not come back after a sign-out with an offer the browser has already used", async () => {
+    offer();
+    const first = render(<InstallApp />);
+    await userEvent.click(add()!);
+    first.unmount();
+    clearSessionHints();
+    render(<InstallApp />);
+    expect(add()).toBeNull();
+  });
+
   it("remembers Not now until the next sign-in", async () => {
     const { prompt } = offer();
     const first = render(<InstallApp />);

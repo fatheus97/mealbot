@@ -40,6 +40,7 @@ export function InstallApp() {
             // The browser asks once more. Whatever is chosen there is the answer;
             // an offer can be used once, and a refused call changes nothing.
             void offer.prompt().catch(() => undefined);
+            useInstallOffer.setState({ offer: null });
             answer();
           }}
           className={`${ui.primary} ${ui.bannerAction}`}
