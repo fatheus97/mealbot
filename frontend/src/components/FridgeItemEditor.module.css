@@ -86,12 +86,13 @@
 }
 
 .segmented {
-  display: grid;
-  grid-template-columns: minmax(64px, auto) 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
 .kind {
+  flex: 1 1 0;
   position: relative;
   min-height: 52px;
   display: flex;
@@ -108,6 +109,12 @@
   font-weight: 500;
   text-align: center;
   cursor: pointer;
+}
+
+/* "No" is as wide as it needs, the two answers share the rest. */
+.kind:first-child {
+  flex: none;
+  min-width: 64px;
 }
 
 .kind:has(:checked) {
