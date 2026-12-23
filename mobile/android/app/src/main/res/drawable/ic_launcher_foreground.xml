@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark from frontend/public/favicon.svg. Android shows the middle 72 of 108, so the mark's
+     32 units become 72. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:scaleX="2.25" android:scaleY="2.25" android:translateX="18" android:translateY="21.375">
+        <path
+            android:pathData="M11.5,7.5v3M16,6.5v4M20.5,7.5v3"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="2"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M7,14.5h18a9,9 0,0 1,-18 0z" />
+        <path
+            android:pathData="M12,18l3,3 5,-5"
+            android:strokeColor="@color/brand"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

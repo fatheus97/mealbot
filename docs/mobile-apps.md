@@ -216,15 +216,29 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
    the spike, privacy policy naming Apple Health and Apple as seller of in-app subscriptions.
 3. Cooking-timer notifications, iPhone and Android.
 4. Native camera for the scans, if the web file picker falls short in the shell.
-5. Android: shell, Health Connect in Kotlin, Play Billing. On an iPhone every page outside `/app`
-   opens in Safari. Android keeps the whole host inside the app, so there the landing page and the
-   terms, both with the web's prices, need closing too.
+5. Android. **The shell is built, see "Android" below.** Left: Health Connect, Play Billing, and
+   the small things listed there.
 6. Store listings and screenshots (made-up test accounts only), then submission. **The texts and
    every answer App Store Connect asks for are in docs/app-store-page.md.**
 
 Running cost: 99 USD a year for Apple, 25 USD once for Google, the store's cut of every
 subscription bought in the app, and the fee for a P.O. box or virtual office if decision 4 picks
 one.
+
+## Android
+
+The shell is in `mobile/android` (2026-12-23) and works in an emulator: `mobile/README.md` says what
+it does and how to run the check. It sells nothing. The site hides Stripe in every phone app, and
+without a store plugin the dialog says that the subscription cannot be bought in the app right now.
+
+Left before it can go to Google Play:
+
+- Timers: the four differences under "Timers on a locked phone" above.
+- "Download my data" does nothing: an Android web view does not save a file a page made (`blob:`).
+- Play Billing and its server side, after decision 3.
+- Texts that name Apple where the store is Google.
+- Health Connect, and the declaration that goes with it.
+- The owner's Play Console account, the 12 testers, the listing.
 
 ## Step 1: Apple subscriptions on the server
 
