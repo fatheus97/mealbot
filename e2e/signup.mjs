@@ -9,9 +9,11 @@
 // stack up and the .env of that job:
 //   npm install --no-save playwright-core axe-core
 //   BASE_URL=http://localhost:5173 BACKEND=<backend container> node e2e/signup.mjs
+// With ENGINE=webkit (after `npx playwright-core install webkit`) it walks in
+// Safari's engine: every browser on an iPhone uses it, and so does our app there.
 import { execFileSync } from "node:child_process";
 import axe from "axe-core";
-import { chromium } from "playwright-core";
+import { chromium, devices, webkit } from "playwright-core";
 
 const base = process.env.BASE_URL ?? "http://localhost:5173";
 const backend = process.env.BACKEND ?? "mealbot-backend-1";
@@ -65,8 +67,12 @@ async def main() -> None:
 asyncio.run(main())
 `;
 
-const browser = await chromium.launch({ channel: "chrome" });
-const context = await browser.newContext({ locale: "cs-CZ", viewport: { width: 390, height: 844 } });
+const iphone = process.env.ENGINE === "webkit";
+const browser = await (iphone ? webkit.launch() : chromium.launch({ channel: "chrome" }));
+const context = await browser.newContext({
+  ...(iphone ? devices["iPhone 15"] : { viewport: { width: 390, height: 844 } }),
+  locale: "cs-CZ",
+});
 const page = await context.newPage();
 page.setDefaultTimeout(20_000);
 const errors = [];

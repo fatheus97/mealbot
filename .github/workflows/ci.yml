@@ -417,9 +417,15 @@ jobs:
           BILLING_ENABLED=true
           STRIPE_PRICE_ID_ANNUAL=price_not_real
           EOF
-          docker compose -f docker-compose.yml up -d --build --wait frontend
           npm install --no-save --no-package-lock playwright-core@1.66.1 axe-core@4.14.1
+          # Safari's engine comes down while the images build.
+          npx playwright-core install --with-deps webkit > webkit.log 2>&1 & webkit=$!
+          docker compose -f docker-compose.yml up -d --build --wait frontend
+          wait "$webkit" || { cat webkit.log; exit 1; }
           node e2e/signup.mjs
+          # The walk ends by stopping the frontend and starting it again.
+          curl -sf -o /dev/null --retry 20 --retry-delay 1 --retry-all-errors http://localhost:5173/
+          ENGINE=webkit node e2e/signup.mjs
 
       - name: Dump the stack's logs on failure
         if: failure()
