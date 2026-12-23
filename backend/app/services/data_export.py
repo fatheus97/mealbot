@@ -352,6 +352,7 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
                 currency=a.currency,
                 storefront=a.storefront,
                 revoked_at=a.revoked_at,
+                signed_confirmation=a.signed_payload,
             )
             for a in apple_transactions
         ],
