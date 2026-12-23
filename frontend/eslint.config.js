@@ -20,4 +20,14 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.*'],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: 'Literal[regex.pattern=/\\(\\?<[=!]/]',
+        message: 'Safari before 16.4 cannot read a lookbehind, and one is enough to keep the whole app from starting there.',
+      }],
+    },
+  },
 ])
