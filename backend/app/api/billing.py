@@ -38,6 +38,7 @@ from app.services import (
     stripe_service,
     trial_guard,
 )
+from app.services.owner_alert import alert_owner
 
 logger = logging.getLogger(__name__)
 
@@ -272,8 +273,15 @@ async def stripe_webhook(
             session, dict(invoice), event_created=event_created
         )
         if recorded:
+            new_country = await revenue_service.new_country_outside_eu(session, invoice["id"])
             await session.commit()
             logger.info("sale_recorded invoice=%s", invoice.get("id"))
+            if new_country is not None:
+                alert_owner(
+                    "sale-outside-eu",
+                    f"Country: {new_country}. On the website nobody handles the tax there for you. "
+                    "Look up its rules for foreign sellers before the next sale.",
+                )
     elif event_type.startswith("refund."):
         # refund.created / .updated / .failed all carry the whole Refund, so one
         # path serves them: insert once (idempotent on the refund id), then mirror
