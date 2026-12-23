@@ -25,7 +25,7 @@ from app.core.rate_limit import limiter, user_id_key_func
 from app.db import get_session
 from app.models.db_models import FeedbackReport, User
 from app.models.feedback_schemas import FeedbackCreate, FeedbackSubmitResponse
-from app.services import feedback_intake, feedback_triage
+from app.services import feedback_intake, feedback_triage, stripe_service
 from app.services.feedback_intake import FeedbackAbuse
 
 logger = logging.getLogger(__name__)
@@ -69,7 +69,8 @@ async def submit_feedback(
         )
     if current_user.is_demo:
         raise LocalizedHTTPException(status.HTTP_403_FORBIDDEN, "feedback_demo_blocked")
-    if not feedback_intake.may_send_feedback(current_user):
+    access = await stripe_service.household_access(session, current_user)
+    if not feedback_intake.may_send_feedback(current_user, access):
         raise LocalizedHTTPException(status.HTTP_403_FORBIDDEN, "feedback_paying_only")
     assert current_user.id is not None  # get_current_user only returns persisted users
 

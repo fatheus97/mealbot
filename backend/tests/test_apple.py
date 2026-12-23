@@ -41,6 +41,7 @@ from tests.fake_apple import (
     now_ms,
     sign,
 )
+from tests.test_household_eaters import _member
 
 TRANSACTION = "/api/billing/apple/transaction"
 NOTIFICATIONS = "/api/billing/apple/notifications"
@@ -1062,6 +1063,56 @@ async def test_without_an_annual_product_the_app_is_told_of_the_monthly_one_only
 ) -> None:
     monkeypatch.setattr(settings, "apple_product_id_annual", None)
     assert (await _profile(client))["apple_product_ids"] == [MONTHLY]
+
+
+async def test_one_bought_in_the_app_covers_the_household(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_user: User,
+    apple: FakeApple,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Also one started again in the App Store itself, where the app posts nothing."""
+    stripe = fake_stripe.install(monkeypatch)
+    buyer = await _member(db_session, test_user.household_id, "buyer")
+    test_user.stripe_customer_id = "cus_1"
+    stripe.add_checkout("cs_mine", "cus_1")
+    assert (await _profile(client))["apple_purchase_token"] is not None
+
+    data = apple.subscription(token=buyer.apple_app_account_token)
+    await _notify(client, apple.notification(data, "SUBSCRIBED"))
+
+    profile = await _profile(client)
+    assert (profile["is_subscribed"], profile["household_access_email"]) == (True, buyer.email)
+    assert (profile["apple_purchase_token"], profile["apple_product_ids"]) == (None, [])
+    assert stripe.checkouts["cs_mine"]["status"] == "expired"
+
+
+async def test_an_older_one_moved_here_closes_the_households_payment_pages(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_user: User,
+    other: User,
+    apple: FakeApple,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Apple charged for it days ago; the household has it since now."""
+    stripe = fake_stripe.install(monkeypatch)
+    member = await _member(db_session, test_user.household_id, "member")
+    member.stripe_customer_id = "cus_2"
+    await db_session.commit()
+    stripe.add_checkout("cs_theirs", "cus_2")
+    apple.subscription(
+        token=other.apple_app_account_token, purchaseDate=now_ms() - 3 * 86_400_000
+    )
+
+    assert (await _post(client, apple.purchase(), move=True)).status_code == 204
+    assert stripe.checkouts["cs_theirs"]["status"] == "expired"
+
+    # The app posts it again at every launch.
+    stripe.calls.clear()
+    assert (await _post(client, apple.purchase())).status_code == 204
+    assert stripe.names() == []
 
 
 @pytest.mark.parametrize("stripe_trouble", [None, "down", "refuses"])

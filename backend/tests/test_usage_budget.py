@@ -319,7 +319,10 @@ async def test_window_start_means_utc_whatever_the_session_timezone(
         db_session, test_user.id, 1000, created_at=datetime(2026, 11, 1, 13, 0, tzinfo=UTC)
     )
     used = await llm_cost.compute_window_cost(
-        db_session, user_id=test_user.id, window_start=datetime(2026, 11, 1, 12, 0)
+        db_session,
+        payer_id=test_user.id,
+        household_id=0,
+        window_start=datetime(2026, 11, 1, 12, 0),
     )
     assert used > 0
 
@@ -493,6 +496,7 @@ class TestCapReachedMessage:
             remaining_eur=0.0,
             reset_at=datetime(2026, 9, 1),
             soft_warn=True,
+            shared=False,
         )
         base.update(kwargs)
         return BudgetStatus(**base)  # type: ignore[arg-type]

@@ -282,7 +282,8 @@ each account. Nothing stops that, it only shows in the log (`apple_moved`).
 | `apple_transaction_of_other_account` | the subscription is on another Mealbot account; Restore in the app moves it |
 | `apple_sync_no_account` | Apple charges somebody who has no account here, usually after a deletion. With `environment=Sandbox` it is a test purchase and nobody pays |
 | `apple_two_subscriptions`, `billing_stripe_and_apple` | one person pays twice and has to cancel one of them |
-| `apple_open_checkouts_not_closed` | Stripe did not close a payment page after a purchase in the app, so that person could still pay there |
+| `billing_two_payers_in_household` | two members of one household both pay, and one subscription would cover them. Settings tells them; nothing is cancelled by itself |
+| `open_checkouts_not_closed` | Stripe did not close a payment page after a purchase in the app, or after somebody else's subscription began to cover that person, so they could still pay there |
 | `apple_sync_inactive_user_renewing` | Apple still charges a deactivated account |
 
 ### Selling in the app: the web half

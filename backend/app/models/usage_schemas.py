@@ -25,7 +25,7 @@ class UsageTotals(BaseModel):
 
 
 class BudgetStatus(BaseModel):
-    """The caller's monthly LLM-cost budget snapshot (drives the usage meter).
+    """The monthly LLM-cost budget the caller's household shares (drives the usage meter).
 
     ``cap_eur``/``remaining_eur`` are null for the uncapped (admin/demo) tier.
     ``reset_at`` is naive UTC (serialized ISO, no offset). ``soft_warn`` flips at
@@ -38,6 +38,7 @@ class BudgetStatus(BaseModel):
     remaining_eur: float | None
     reset_at: datetime
     soft_warn: bool
+    shared: bool  # with other members of the household
 
 
 class UsageSummaryResponse(BaseModel):

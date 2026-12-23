@@ -80,6 +80,8 @@ _EXCLUDED = [
     "it carried.",
     "Open household invites: the address invited and a hash of the code. Every "
     "member can see them in Settings, and they are deleted once they expire.",
+    "Which other household member's access covers you, and the members' email "
+    "addresses: you can see them in Settings.",
     "The plans, meals, fridge and staples of a household you have left: they stay "
     "with its members, and your diets and allergies were removed from them. Ask us "
     "if you want what you typed into those plans.",

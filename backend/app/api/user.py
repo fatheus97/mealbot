@@ -40,7 +40,7 @@ from app.models.user_schemas import (
     UserUpdate,
     user_to_read,
 )
-from app.services import email_verification, health_consent
+from app.services import email_verification, health_consent, stripe_service
 from app.services.data_export import build_export
 from app.services.invite import find_redeemable_invite
 from app.services.kitchen import households_enabled
@@ -69,8 +69,12 @@ _ALLOWED_MEASUREMENT = {"none", "metric", "imperial"}
 _ALLOWED_VARIABILITY = {"traditional", "experimental"}
 
 
-def _to_read(u: User) -> UserRead:
-    return user_to_read(u, default_day_layout=_sanitize_layout(u.default_day_layout))
+async def _to_read(session: AsyncSession, u: User) -> UserRead:
+    return user_to_read(
+        u,
+        await stripe_service.household_access(session, u),
+        default_day_layout=_sanitize_layout(u.default_day_layout),
+    )
 
 
 def _signup_language(request: Request) -> str:
@@ -251,12 +255,13 @@ async def register_via_invite(
 
 @router.get(path="", response_model=UserRead)
 async def get_user(
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
 ) -> UserRead:
     """
         Returns the profile of the user identified by the JWT.
     """
-    return _to_read(current_user)
+    return await _to_read(session, current_user)
 
 
 # //api/users/terms/accept
@@ -293,7 +298,7 @@ async def accept_terms(
         logger.info(
             "terms_accepted user_id=%s version=%s", current_user.id, TERMS_VERSION
         )
-    return _to_read(current_user)
+    return await _to_read(session, current_user)
 
 
 # //api/users/health-consent
@@ -314,7 +319,7 @@ async def grant_health_consent(
     (409 when the tab shows an older text). Rules in app.services.health_consent.
     """
     await health_consent.grant(session, current_user, body.version)
-    return _to_read(current_user)
+    return await _to_read(session, current_user)
 
 
 @router.delete("/health-consent", response_model=UserRead)
@@ -329,7 +334,7 @@ async def withdraw_health_consent(
     user's saved plans; until consent is given again, requests carrying them
     are refused."""
     await health_consent.withdraw(session, current_user)
-    return _to_read(current_user)
+    return await _to_read(session, current_user)
 
 
 # //api/users/dietary-profile
@@ -401,7 +406,12 @@ async def export_user_data(
     request reads every plan blob the account owns, which is the heaviest read in
     the app, and nobody needs their own data twelve times a minute.
     """
-    export = await build_export(session, current_user, _to_read(current_user))
+    profile = await _to_read(session, current_user)
+    # The other members' data is theirs to export.
+    profile = profile.model_copy(
+        update={"household_access_email": None, "household_access_lasts": False}
+    )
+    export = await build_export(session, current_user, profile)
     stamp = export.exported_at.strftime("%Y-%m-%d")
     return Response(
         content=export.model_dump_json(indent=2),
@@ -493,4 +503,4 @@ async def update_user(
     session.add(current_user)
     await session.commit()
     await session.refresh(current_user)
-    return _to_read(current_user)
+    return await _to_read(session, current_user)

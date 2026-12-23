@@ -62,6 +62,14 @@ describe("a checkout the server refuses", () => {
     expect(result.current.alreadySubscribed).toBe(false);
   });
 
+  it("403: shows why, and reads the profile, which knows more than this page", async () => {
+    answer(403);
+    const { result } = renderHook(() => useBilling());
+    await act(() => result.current.startCheckout("monthly"));
+    expect(result.current).toMatchObject({ alreadySubscribed: false, checkoutPending: false, error: "No." });
+    expect(refreshProfile).toHaveBeenCalledTimes(1);
+  });
+
   it("502: shows why, and can be tried again", async () => {
     answer(502);
     const { result } = renderHook(() => useBilling());

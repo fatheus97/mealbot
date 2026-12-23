@@ -4,7 +4,7 @@ Status: designed 2026-11-02. Not built. Owner decisions taken that day are marke
 rest carry a recommended default the owner approves or changes before the slice that needs it.
 
 Goal: two or more accounts (first: the owner and his wife) share one plan list, fridge, pantry
-staples and cookbook. Login, billing, consent and preferences stay per person.
+staples and cookbook. Login, consent and preferences stay per person; so did billing until Phase 2.
 
 How this was produced: four read-only mappers listed 212 single-owner assumptions in the code, three
 independent designs (MVP-first, risk-first, long-term-first) were scored, the risk-first one won and
@@ -19,7 +19,7 @@ below; the list at the end says where.
 | I2 | Every fridge, staples or plan-state write of one household serializes on one advisory key. |
 | I3 | Diet and allergy data about a person exists only under a current consent (theirs, or the entering member's for a one-off entry), and a plan whose covering consent is gone is treated as having lost it. |
 | I4 | A member's deletion never deletes another member's kitchen. The last member's deletion deletes the household. |
-| I5 | `is_admin` and `is_demo` are never inherited through a household. |
+| I5 | `is_admin` and `is_demo` are never inherited through a household. Since Phase 2 an admin's access and uncapped AI allowance do cover the other members, as any payer's do. |
 
 ## Phase 1: what the owner and his wife need
 
@@ -280,19 +280,19 @@ each one is a trap for whoever changes it next.
   at most 3 open. The code is a `create_refresh_token()` plaintext (`secrets.token_urlsafe(32)`, 256
   bits), stored only as its hash, because it unlocks a kitchen holding other people's allergy data:
   never a short human-friendly code. Mint and redeem are rate-limited per user, like the consent
-  endpoints. Both the minter and the redeemer must be verified, non-demo, entitled accounts. Asking
+  endpoints. Both the minter and the redeemer must be verified, non-demo accounts, and the minter's
+  household must have access. Asking
   again for the same address replaces its invite, since whoever asks has probably lost the code. An
   address already in the household is refused. `GET /household` shows every member the members and
   the open invites, never the code or its hash, and any member can revoke one: there are no roles.
   Expired rows are deleted daily (`mealbot-householdinvite-cleanup`), with no retention window,
   because each holds a third party's address. Redeeming never creates an account; a partner without
   one gets an admin invite first while registration is closed.
-- **Billing rule for phase 1 (decided: each member on their own):** joining requires the joiner and
-  every member to be entitled independently (subscribed, comped or grandfathered). No billing code
-  changes. AI spend caps stay per person.
+- **Billing:** one member with access, on either side, is enough to join, and then covers everyone;
+  the AI spend cap is the household's (Phase 2). Until 2026-12 each member needed their own.
 - **Join** is allowed only from a household of one. Redeem runs in this order, and the order is the
   point:
-  1. The caller is verified, non-demo and entitled.
+  1. The caller is verified and non-demo.
   2. Look up the invite's `household_id` by `token_hash` (a plain SELECT; a miss is 404). The caller's
      own household is also a 404 (a self-minted code would otherwise delete the household it stands
      in, and fail on its foreign key).
@@ -306,7 +306,7 @@ each one is a trap for whoever changes it next.
      joined during the wait, and moving that person's kitchen would then end in a foreign-key failure.
   6. The email-bound `DELETE ... RETURNING`. Zero rows is the same 404 as an unknown code, so the
      endpoint cannot be used to learn which emails hold invites.
-  7. The cap, then every member being active and entitled (an invite minted while its sole member was
+  7. The cap, then every member being active and one of them entitled (an invite minted while its sole member was
      being deactivated outlives the delete of their invites, so this is what closes that door), then
      consent (check-in Q16): everyone holding carrying
      `planhealth` rows on either household's plans must have current consent, because the join shows
@@ -414,20 +414,36 @@ adversarial review.
 
 ## Phase 2: before strangers use households
 
-Needed before households are offered to paying users who do not each have their own access.
+Owner's decision 2026-12-23 (check-in Q96): one price for the household, however many of its up to
+six members use it.
 
-- **One subscription per household.** `lock_billing` keyed on the household when starting Checkout;
-  Checkout returns 409 `billing_household_covered`. A Checkout session stays open 24 hours, so the
-  webhook also cancels and refunds a second subscription that starts on a covered household, and the
-  join guard rejects a joiner with an open session. Entitlement counts active members only.
-- **Pooled AI spend cap:** stamp `LlmUsage.household_id` at write time with an index on
-  `(household_id, created_at)` and sum by household. Summing current members' rows instead would let
-  a household reset its budget by deleting a throwaway member, and would charge a joiner's pre-join
-  spend to the household.
+- **One subscription per household. (built)** `stripe_service.household_access` says whose access a
+  person uses: any active member's subscription, trial or free access covers everyone while they
+  share the household, the best allowance first. Nothing is stored, so leaving, cancelling and
+  deactivating need no code of their own. Joining needs one member with access on either side, not
+  access of everybody.
+- **Nothing is sold to a covered person. (built)** Checkout returns 403 `billing_household_covered`,
+  read under the member's own `lock_billing`. A Checkout page stays open for 24 hours, so what starts
+  a household's access (webhook, checkout confirm, an App Store purchase, a join, free access from
+  the admin) closes the other members' open pages, under the same lock
+  (`close_unneeded_checkouts`). If two members pay all the same, nothing is cancelled or refunded by
+  itself: which one to keep is theirs to say. Settings and the banner tell both that one is enough,
+  for as long as the other's goes on (`household_access_lasts`), and `billing_two_payers_in_household`
+  is logged. An App Store payer reads it in Settings only.
+- **Pooled AI spend cap. (built)** `LlmUsage.household_id` is stamped at write time and the cap sums
+  the household's rows, whoever made them, plus the payer's own from before. Summing current members'
+  rows instead would let a household reset its budget by deleting a throwaway member, and would
+  charge a joiner's pre-join spend to the household.
+- **Trial: one per household. (built)** When a household splits, both sides count as having had it
+  (`has_used_trial`), or leaving and joining again would start another. Deleting the account that had
+  it clears it for the others: a new account with a new card gets a trial anyway.
+- **No notice about the change (2026-12-23).** `MATERIAL_CHANGE_VERSION` stays: for an account that
+  shares with nobody the price, the trial and the AI limit are what they were, and production had one
+  shared household, the owner's.
 - **Feedback credit** goes to the paying member's Stripe customer, with lock, cap and floor keyed on
   the payer, and only to a customer with a live subscription.
 - **Admin funnel:** members covered by someone else's subscription leave the "paid" denominator.
-- Trial: one per household. Payer deletion: warn, never block.
+- Payer leaving or deleting the account: warn, never block.
 
 ## Decisions with defaults (owner approves or changes)
 

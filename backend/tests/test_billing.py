@@ -24,6 +24,7 @@ from app.core.csrf import _CSRF_EXEMPT_PATHS
 from app.core.email_normalize import normalize_email
 from app.models.db_models import User
 from app.services import stripe_service
+from app.services.stripe_service import access_in
 from tests import fake_stripe
 
 
@@ -362,17 +363,21 @@ def test_billing_configured(monkeypatch: pytest.MonkeyPatch) -> None:
 # --------------------------------------------------------------------------- #
 # require_active_subscription — the FastAPI gate dependency
 # --------------------------------------------------------------------------- #
-async def test_gate_allows_entitled_user(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_gate_allows_entitled_user(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(settings, "billing_enabled", True)
     user = _user(subscription_status="active")
-    assert await require_active_subscription(current_user=user) is user
+    assert await require_active_subscription(current_user=user, session=db_session) is user
 
 
-async def test_gate_blocks_unentitled_user(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_gate_blocks_unentitled_user(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(settings, "billing_enabled", True)
     user = _user(subscription_status="none")
     with pytest.raises(HTTPException) as exc:
-        await require_active_subscription(current_user=user)
+        await require_active_subscription(current_user=user, session=db_session)
     assert exc.value.status_code == 402
 
 
@@ -855,7 +860,7 @@ def test_user_to_read_exposes_subscription(monkeypatch: pytest.MonkeyPatch) -> N
     u = _user(subscription_status="active")
     u.id = 1
     u.cancel_at_period_end = True
-    read = user_to_read(u)
+    read = user_to_read(u, access_in(u, [u]))
     assert read.subscription_status == "active"
     assert read.is_subscribed is True
     assert read.cancel_at_period_end is True
@@ -867,7 +872,7 @@ def test_user_to_read_exposes_is_comped(monkeypatch: pytest.MonkeyPatch) -> None
 
     u = _user(is_comped=True)
     u.id = 2
-    read = user_to_read(u)
+    read = user_to_read(u, access_in(u, [u]))
     assert read.is_comped is True
 
 
@@ -883,7 +888,7 @@ def test_user_to_read_exposes_has_stripe_customer(customer_id: str | None, expec
     u = _user(is_comped=True, subscription_status="active")
     u.id = 3
     u.stripe_customer_id = customer_id
-    assert user_to_read(u).has_stripe_customer is expected
+    assert user_to_read(u, access_in(u, [u])).has_stripe_customer is expected
 
 
 def test_user_to_read_exposes_subscription_plan(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -902,7 +907,7 @@ def test_user_to_read_exposes_subscription_plan(monkeypatch: pytest.MonkeyPatch)
     for i, (price_id, plan) in enumerate(cases.items(), start=1):
         u = _user(subscription_status="active", subscription_price_id=price_id)
         u.id = i
-        assert user_to_read(u).subscription_plan == plan, price_id
+        assert user_to_read(u, access_in(u, [u])).subscription_plan == plan, price_id
 
 
 # --------------------------------------------------------------------------- #

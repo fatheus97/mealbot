@@ -2,8 +2,8 @@
 
 Read-only token totals for the calling user, aggregated in SQL (SUM/COUNT/GROUP
 BY) rather than pulled row-by-row. Admin-wide stats live behind ``require_admin``
-in the admin API (later phase) — this endpoint only ever exposes the caller's
-own usage.
+in the admin API (later phase) — the token totals here are only ever the caller's
+own. The budget is the household's, which shares one.
 """
 
 import logging

@@ -504,6 +504,8 @@ export type BillingProfile = Partial<
     | "current_period_end"
     | "cancel_at_period_end"
     | "is_subscribed"
+    | "household_access_email"
+    | "household_access_lasts"
     | "is_comped"
     | "has_stripe_customer"
     | "trial_refused"
@@ -538,6 +540,11 @@ export interface AuthLoginResponse {
   // trialing/active) — drives "ends" vs "renews" wording.
   cancel_at_period_end: boolean;
   is_subscribed: boolean;
+  // Another member of the household whose access covers this account too. Optional:
+  // an older payload reads as nobody.
+  household_access_email?: string | null;
+  // Such access goes on past the current period: "one subscription is enough".
+  household_access_lasts?: boolean;
   // Complimentary ("friendlist") access — the SPA hides subscription billing UI,
   // unless a subscription of theirs still bills (subscriptionView.ts).
   is_comped: boolean;
@@ -639,6 +646,10 @@ export interface AuthState {
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
   isSubscribed: boolean;
+  /** Another member of the household whose access covers this account too. */
+  householdAccessEmail: string | null;
+  /** Such access goes on past the current period. */
+  householdAccessLasts: boolean;
   isComped: boolean;
   /** A Stripe customer is on record (UserRead.has_stripe_customer): the Portal can open. */
   hasStripeCustomer: boolean;
