@@ -1,7 +1,7 @@
 // A cooking timer on a locked phone, for .github/workflows/android.yml. The app has timer.html in
 // place of the site.
 import { setTimeout as sleep } from "node:timers/promises";
-import { APP, check, finish, inPage, shell, shot, start, stop, until } from "./phone.mjs";
+import { APP, api, check, finish, inPage, shell, shot, start, stop, until } from "./phone.mjs";
 
 const lock = () => shell("input keyevent KEYCODE_SLEEP");
 const unlock = () => shell("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard");
@@ -26,17 +26,19 @@ async function run(kind) {
   check(`${kind}: the phone has the alarm`, got.includes(APP) && got.includes("window=0") === (kind === "exact"), got);
 }
 
-shell(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
+if (api >= 33) shell(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
 shell("locksettings set-disabled false || true");
 
+let got;
 // As after an install: Android 14 and later gives exact alarms to nobody by itself.
-await run("late");
-check("late: Android's settings did not open by themselves", !shell("dumpsys activity activities | grep -m1 ResumedActivity || true").includes("settings"), "settings");
-unlock();
-let got = await until("window.cleared", (c) => c === true);
-check("late: seen again, the page took the timer back", got === true && alarms() === "", alarms());
-
-shell(`appops set ${APP} SCHEDULE_EXACT_ALARM allow`);
+if (api >= 34) {
+  await run("late");
+  check("late: Android's settings did not open by themselves", !shell("dumpsys activity activities | grep -m1 ResumedActivity || true").includes("settings"), "settings");
+  unlock();
+  got = await until("window.cleared", (c) => c === true);
+  check("late: seen again, the page took the timer back", got === true && alarms() === "", alarms());
+  shell(`appops set ${APP} SCHEDULE_EXACT_ALARM allow`);
+}
 await run("exact");
 for (let i = 0; i < 60 && !shown(); i++) await sleep(1000);
 got = shown();

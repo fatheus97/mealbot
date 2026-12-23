@@ -27,7 +27,7 @@
         window.cleared = true;
       }
     } catch (error) {
-      document.getElementById("out").textContent = window.failure = String(error?.message ?? error);
+      document.getElementById("out").textContent = window.failure = String((error && error.message) || error);
     }
   });
 </script>

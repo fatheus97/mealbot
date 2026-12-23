@@ -7,6 +7,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 export const APP = "com.trymealbot.app";
 const adb = (...args) => execFileSync("adb", args, { maxBuffer: 1 << 28 });
 export const shell = (command) => adb("shell", command).toString().trim();
+/** 33 is Android 13, 34 is 14, 36 is 16. */
+export const api = Number(shell("getprop ro.build.version.sdk"));
 
 let failed = 0;
 export function check(what, ok, got) {

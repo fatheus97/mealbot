@@ -4,7 +4,8 @@ name: Android shell
 # change to the shell can be checked without Android Studio. By hand only, for the same reason
 # as ios.yml:
 #   gh workflow run android.yml --ref <branch>
-# An older phone: add -f api=28 (Android 9), 31 (12) or 33 (13).
+# An older phone: add -f api=33 (Android 13), 31 (12) or 28 (9). Of the last two only the timer and
+# the screen that asks for an update get tried, because their web view is too old for the site.
 
 on:
   workflow_dispatch:
