@@ -7,8 +7,6 @@ name: Android shell
 
 on:
   workflow_dispatch:
-  push:
-    branches: [feat/android-shell]
 
 permissions:
   contents: read
