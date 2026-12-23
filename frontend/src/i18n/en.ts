@@ -254,8 +254,9 @@ export const en = {
   "aiAsk.sent": "So we send this to Google, and sometimes to OpenAI:",
   "aiAsk.sentPlan":
     "what you enter for a plan or a recipe, such as your tastes, how many people you cook for and what is in your fridge, and the names of the dishes in your recent plans",
-  "aiAsk.sentScan": "the receipts and photos themselves, and with a receipt also the items on your shopping list",
+  "aiAsk.sentScan": "the receipts and photos themselves, the names of the food in your fridge, and with a receipt also the items on your shopping list",
   "aiAsk.sentFeedback": "the text of your feedback",
+  "aiAsk.anthropic": "If we decide to work on your feedback, AI from Anthropic reads its text too.",
   "aiAsk.identity": "We never add your name or email address.",
   "aiAsk.health": "Diets, allergies and ingredients to avoid are sent only if you give a separate consent.",
   "aiAsk.healthWhen": "We ask for it the first time you add any.",
@@ -1089,6 +1090,12 @@ export const en = {
   "cook.notificationTitle": "{duration} timer is done",
   "cook.lockNote":
     "Timers will not ring on a locked phone until you allow notifications for Mealbot in the phone's Settings.",
+  // Android only: the switch the button opens is called "Alarms & reminders".
+  "cook.lockNoteLate":
+    "On a locked phone a timer can ring several minutes late until you allow alarms and reminders for Mealbot.",
+  "cook.lockNoteAllow": "Allow",
+  // The name of our notifications in Android's settings.
+  "cook.timersChannel": "Cooking timers",
 
   // ─── Meal editor ──────────────────────────────────────────────────────────
   "editor.header": "Editing {mealType} (the meal type stays)",

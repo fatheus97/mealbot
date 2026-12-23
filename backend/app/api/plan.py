@@ -1106,9 +1106,8 @@ async def regenerate_plan(
                 actual = None
             if expected is not None and actual != expected:
                 logger.error(
-                    "Leftover link at day%d.meal%d silently retargeted "
-                    "(%r -> %r) — nulling",
-                    day_index, meal_index, expected, actual,
+                    "Leftover link at day%d.meal%d silently retargeted — nulling",
+                    day_index, meal_index,
                 )
                 m.leftover_of = None
 
@@ -1147,9 +1146,8 @@ async def regenerate_plan(
     if original_req.stock_only:
         if shopping_items:
             logger.warning(
-                "stock_only regenerate produced %d non-stock items — LLM hallucinated ingredients: %s",
+                "stock_only regenerate produced %d non-stock items — LLM hallucinated ingredients",
                 len(shopping_items),
-                [item.name for item in shopping_items],
             )
         shopping_items = []
 

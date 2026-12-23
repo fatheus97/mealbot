@@ -78,5 +78,15 @@ The owner reads the page before it goes out.
 4. One language means no hreflang, neither in the page nor in the sitemap.
 5. Copy `src/test/weeklyPlanPage.test.ts` and add the page to the lists in
    `landingTheme`, `csRegister`, `authDialog`, `langRedirect` and `countStep`.
-6. A few weeks after publishing, look in Search Console: which words bring people,
+6. Once it is live, tell the search engines that take part in IndexNow, Seznam and Bing among them
+   (Google does not, it reads the sitemap):
+
+   ```bash
+   curl -sS -w '%{http_code}\n' https://api.indexnow.org/indexnow -H 'Content-Type: application/json' -d \
+     '{"host":"trymealbot.com","key":"mealbot-indexnow","urlList":["https://trymealbot.com/cs/NEW-PAGE"]}'
+   ```
+
+   200 or 202 is good. The key is public by design: they read it back from
+   `frontend/public/mealbot-indexnow.txt`, so that file has to hold its own name.
+7. A few weeks after publishing, look in Search Console: which words bring people,
    and does Google show the page at all. That decides about page 2.

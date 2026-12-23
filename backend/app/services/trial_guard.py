@@ -39,10 +39,11 @@ rather than forcing card-only entry.
 """
 
 import logging
+from datetime import datetime, timedelta
 from typing import Any
 
 import stripe
-from sqlalchemy import update
+from sqlalchemy import delete, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -55,6 +56,21 @@ from app.models.db_models import TrialFingerprint, User
 from app.services import email_service, stripe_service
 
 logger = logging.getLogger(__name__)
+
+# Cards are issued for up to about five years, so an older row matches no card
+# that still pays. The privacy policy names the period ("How long we keep things").
+CARD_RETENTION_DAYS = 5 * 365
+
+
+async def sweep_old_fingerprints(session: AsyncSession, now: datetime) -> int:
+    """Delete card hashes past CARD_RETENTION_DAYS, account or no account.
+    Returns how many; the caller commits."""
+    result = await session.execute(
+        delete(TrialFingerprint)
+        .where(col(TrialFingerprint.created_at) < now - timedelta(days=CARD_RETENTION_DAYS))
+        .returning(col(TrialFingerprint.id))
+    )
+    return len(result.scalars().all())
 
 
 class TrialRefusalFailed(Exception):

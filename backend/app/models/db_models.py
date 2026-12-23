@@ -648,7 +648,8 @@ class TrialFingerprint(SQLModel, table=True):
     hard-deleted account (same keep-the-record, decoupled-from-user-lifecycle
     philosophy as ``AdminAuditLog`` / ``SaleRecord``). A later account deletion thus
     leaves a *stale* first_user_id, which still reads as "not the current user" → a
-    reuse on a new account is still caught.
+    reuse on a new account is still caught. A row goes five years after the trial
+    (``trial_guard.sweep_old_fingerprints``): no card lives longer.
     """
 
     id: int | None = Field(default=None, primary_key=True)
