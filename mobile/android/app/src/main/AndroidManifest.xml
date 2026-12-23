@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Without it the page never learns that the connection is back (its "online" event). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- A cooked meal goes to Health Connect. Nothing is read from it. -->
+    <uses-permission android:name="android.permission.health.WRITE_NUTRITION" />
 
     <!-- No backup: it would copy the sign-in cookies to Google. -->
     <application
@@ -23,6 +25,17 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".PrivacyPolicy"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
             </intent-filter>
         </activity>
 

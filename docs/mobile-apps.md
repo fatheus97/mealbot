@@ -120,8 +120,8 @@ These are also what Apple's review needs to see (4.2 below).
 
 Checked on npm 2026-12-17: no Capacitor plugin writes a whole meal (energy, protein, fat,
 carbohydrate) on both platforms. `@capgo/capacitor-health` 9.0.1 writes energy and protein only,
-and on iOS as loose samples rather than one food entry. Keep the spike's own Swift plugin and add a
-Kotlin half that writes a Health Connect `NutritionRecord`.
+and on iOS as loose samples rather than one food entry. So both halves are our own: the spike's
+Swift plugin, and `MealHealth.java`, which writes a Health Connect `NutritionRecord`.
 
 ### Timers on a locked phone
 
@@ -220,7 +220,7 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
    the spike, privacy policy naming Apple Health and Apple as seller of in-app subscriptions.
 3. Cooking-timer notifications, iPhone and Android.
 4. Native camera for the scans, if the web file picker falls short in the shell.
-5. Android. **The shell is built, see "Android" below.** Left: Health Connect, Play Billing, and
+5. Android. **The shell is built, see "Android" below, and writes cooked meals to Health Connect.** Left: Play Billing, and
    the small things listed there.
 6. Store listings and screenshots (made-up test accounts only), then submission. **The texts and
    every answer App Store Connect asks for are in docs/app-store-page.md.**
@@ -237,9 +237,11 @@ without a store plugin the dialog says that the subscription cannot be bought in
 
 Left before it can go to Google Play:
 
-- Play Billing and its server side, after decision 3.
-- Texts that name Apple where the store is Google.
-- Health Connect, and the declaration that goes with it.
+- Play Billing and its server side, after decision 3, with the store dialog's texts that name Apple
+  (`billing.app.*`). Without a store plugin the dialog shows none of them.
+- The declaration in Play Console for writing meals to Health Connect, and the privacy policy naming
+  Health Connect. The code is in (`MealHealth.java`). It works from Android 14, where Health Connect is
+  a part of the phone; an older phone writes nothing and shows nothing.
 - The owner's Play Console account, the 12 testers, the listing.
 
 ## Step 1: Apple subscriptions on the server
