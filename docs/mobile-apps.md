@@ -278,6 +278,10 @@ Google. **No real purchase has gone through it yet.**
   the first test purchase whose payment fails.
 - A payment that takes days (cash, a slow bank) answers 202 and gives nothing. The notification that
   it was paid gives access.
+- Whoever has a purchase token can move the subscription to their account, as with Apple. The token
+  is on the buyer's phone, in our database and in their data export, and never in a log.
+- A 502 means "post it again", also when the access is there already and only the acknowledgement
+  failed. The app must not show it as a failed purchase.
 - A test purchase is free, so it counts on one account only, `GOOGLE_PLAY_TEST_USER_ID`.
 - `google_account_token` (from `GET /api/users`) goes into the purchase as `obfuscatedAccountId`. It
   is random, because Google blocks purchases with personal data in that field.
@@ -317,8 +321,10 @@ Google. **No real purchase has gone through it yet.**
 3. A Pub/Sub topic. Give `google-play-developer-notifications@system.gserviceaccount.com` the role
    Pub/Sub Publisher on it, and enter the topic in Play Console under Monetization setup.
 4. A push subscription on that topic to `https://trymealbot.com/api/billing/google/notifications`,
-   with authentication on, the second service account, and an audience of our choice
-   (`GOOGLE_PLAY_PUSH_AUDIENCE`). Set the retry policy to exponential backoff.
+   with authentication on, the second service account, and a long random text as the audience
+   (`GOOGLE_PLAY_PUSH_AUDIENCE`). Google Cloud offers the address itself, which anybody can guess, and
+   every made-up message that names the right audience costs a request to Google. Set the retry
+   policy to exponential backoff.
 5. "Send test notification" in Play Console. The log then has no `google_notification_refused`.
 
 ## Step 1: Apple subscriptions on the server
