@@ -18,6 +18,13 @@ android {
     }
 }
 
+// The sound of a cooking timer has to be a resource here. One file for both phones: www/timer.wav.
+def timerSound = tasks.register('timerSound', Copy) {
+    from '../../www/timer.wav'
+    into 'src/main/res/raw'
+}
+preBuild.dependsOn timerSound
+
 dependencies {
     implementation "androidx.appcompat:appcompat:$rootProject.ext.androidxAppCompatVersion"
     implementation "androidx.core:core-splashscreen:$rootProject.ext.coreSplashScreenVersion"

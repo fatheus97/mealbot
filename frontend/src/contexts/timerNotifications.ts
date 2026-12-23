@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import type { LocalNotificationSchema } from "@capacitor/local-notifications";
-import { useI18n } from "../i18n";
+import { getI18n, useI18n } from "../i18n";
 import type { I18n } from "../i18n";
 import type { CookTimer } from "./CookTimerContext";
 
@@ -17,6 +17,28 @@ import type { CookTimer } from "./CookTimerContext";
  */
 export function canNotify(): boolean {
   return Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("LocalNotifications");
+}
+
+/** Why timers will not ring on time on a locked phone: the app may not send
+ *  notifications, or (Android) may not set an alarm to the minute. */
+export type LockProblem = "silent" | "late" | null;
+
+/** The phone may show our notifications. Known from the first timer on. */
+let allowed = false;
+
+/**
+ * On a page nobody sees, the phone rings instead of it. iOS stops the page then
+ * anyway. Android lets it run, and both would ring.
+ */
+export function phoneRings(): boolean {
+  return allowed && document.hidden;
+}
+
+/** Android's own page of settings, for this app: its switch for exact alarms. */
+export function openExactAlarmSetting(): void {
+  LocalNotifications.changeExactNotificationSetting().catch((err: unknown) =>
+    console.warn("Exact alarm setting not opened", err),
+  );
 }
 
 /** 5400 as "1 hr 30 min", in the app's language. */
@@ -37,6 +59,8 @@ export function finishedTitle({ total }: CookTimer, { t, locale }: I18n): string
   return t("cook.notificationTitle", { duration: duration(total, locale) });
 }
 
+const CHANNEL = "timers";
+
 /** What the phone has to have on its list. Only the timer and the meal's name:
  *  it can be read on the lock screen by anyone. */
 function wantedFor(timers: CookTimer[], i18n: I18n): LocalNotificationSchema[] {
@@ -51,6 +75,8 @@ function wantedFor(timers: CookTimer[], i18n: I18n): LocalNotificationSchema[] {
           sound: "timer.wav",
           // With the app open in front the page rings by itself, and iOS stays quiet.
           silent: true,
+          // Android's: the sound belongs to the channel there.
+          channelId: CHANNEL,
         }]
       : [],
   );
@@ -59,7 +85,8 @@ function wantedFor(timers: CookTimer[], i18n: I18n): LocalNotificationSchema[] {
 /** Asks only a phone that was never asked: "denied" stays the last word. */
 async function permitted(): Promise<boolean> {
   let { display } = await LocalNotifications.checkPermissions();
-  if (display === "prompt") ({ display } = await LocalNotifications.requestPermissions());
+  // Android says prompt-with-rationale after the first refusal, and stops asking after the second.
+  if (display.startsWith("prompt")) ({ display } = await LocalNotifications.requestPermissions());
   return display === "granted";
 }
 
@@ -76,12 +103,12 @@ async function permitted(): Promise<boolean> {
  * ponytail: every notification of this app is a cooking timer. When another
  * kind comes, mark these in `extra` and leave the others alone.
  */
-async function reconcile(getWanted: () => LocalNotificationSchema[], setRefused: (refused: boolean) => void) {
+async function reconcile(getWanted: () => LocalNotificationSchema[], setProblem: (problem: LockProblem) => void) {
+  if (Capacitor.getPlatform() === "android") return reconcileOnAndroid(getWanted, setProblem);
   if (document.hidden) return;
-  let allowed = false;
   if (getWanted().length > 0) {
     allowed = await permitted();
-    setRefused(!allowed);
+    setProblem(allowed ? null : "silent");
   }
   // The page is in front and shows every timer itself.
   await LocalNotifications.removeAllDeliveredNotifications();
@@ -93,17 +120,58 @@ async function reconcile(getWanted: () => LocalNotificationSchema[], setRefused:
   if (allowed && wanted.length > 0) await LocalNotifications.schedule({ notifications: wanted });
 }
 
+/**
+ * Android has no `silent`: a notification also rings with the app in front, over
+ * the page. So the phone has the timers only while nobody sees the page. It gets
+ * them when the page is hidden, which locking the phone does too, and the page
+ * runs on long enough to hand them over.
+ */
+async function reconcileOnAndroid(
+  getWanted: () => LocalNotificationSchema[],
+  setProblem: (problem: LockProblem) => void,
+) {
+  if (document.hidden) {
+    const wanted = getWanted();
+    if (!allowed || wanted.length === 0) return;
+    // The name is what the phone's settings show, in the language of now.
+    await LocalNotifications.createChannel({
+      id: CHANNEL,
+      name: getI18n().t("cook.timersChannel"),
+      importance: 4,
+      visibility: 1,
+      sound: "timer.wav",
+      vibration: true,
+    });
+    // Without the permission it has to be asked for as inexact, or the plugin
+    // opens the phone's settings by itself.
+    const isExactNotification = await exactAlarms();
+    await LocalNotifications.schedule({ notifications: wanted.map((n) => ({ ...n, isExactNotification })) });
+    return;
+  }
+  if (getWanted().length > 0) {
+    allowed = await permitted();
+    setProblem(!allowed ? "silent" : (await exactAlarms()) ? null : "late");
+  }
+  await LocalNotifications.removeAllDeliveredNotifications();
+  const { notifications: pending } = await LocalNotifications.getPending();
+  if (pending.length > 0) await LocalNotifications.cancel({ notifications: pending.map(({ id }) => ({ id })) });
+}
+
+async function exactAlarms(): Promise<boolean> {
+  return (await LocalNotifications.checkExactNotificationSetting()).exact_alarm === "granted";
+}
+
 // One at a time, or a cancel could overtake the schedule it is meant to undo.
 let queue: Promise<void> = Promise.resolve();
 
 /**
  * Keeps the phone's notifications in step with `timers`. `onTap` gets the timer
- * whose notification was tapped. Returns whether the person refused
- * notifications, known from the first timer on.
+ * whose notification was tapped. Returns what is wrong with ringing on a locked
+ * phone, known from the first timer on.
  */
-export function useTimerNotifications(timers: CookTimer[], onTap: (timerId: number) => void): boolean {
+export function useTimerNotifications(timers: CookTimer[], onTap: (timerId: number) => void): LockProblem {
   const i18n = useI18n();
-  const [refused, setRefused] = useState(false);
+  const [problem, setProblem] = useState<LockProblem>(null);
 
   const latest = useRef({ timers, i18n, onTap });
   useEffect(() => {
@@ -112,7 +180,7 @@ export function useTimerNotifications(timers: CookTimer[], onTap: (timerId: numb
 
   const sync = useCallback(() => {
     queue = queue
-      .then(() => reconcile(() => wantedFor(latest.current.timers, latest.current.i18n), setRefused))
+      .then(() => reconcile(() => wantedFor(latest.current.timers, latest.current.i18n), setProblem))
       // The timer itself works without it, as it does in a browser.
       .catch((err: unknown) => console.warn("Timer notifications failed", err));
   }, []);
@@ -127,18 +195,16 @@ export function useTimerNotifications(timers: CookTimer[], onTap: (timerId: numb
   useEffect(() => {
     if (!canNotify()) return;
     // Back in front: maybe from the phone's Settings, with notifications allowed.
-    const onVisible = () => {
-      if (!document.hidden) sync();
-    };
-    document.addEventListener("visibilitychange", onVisible);
+    // Out of sight: only Android has something to do.
+    document.addEventListener("visibilitychange", sync);
     const listener = LocalNotifications.addListener("localNotificationActionPerformed", ({ notification }) => {
       latest.current.onTap(notification.id);
     });
     return () => {
-      document.removeEventListener("visibilitychange", onVisible);
+      document.removeEventListener("visibilitychange", sync);
       void listener.then((handle) => handle.remove());
     };
   }, [sync]);
 
-  return refused;
+  return problem;
 }

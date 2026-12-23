@@ -1089,6 +1089,12 @@ export const en = {
   "cook.notificationTitle": "{duration} timer is done",
   "cook.lockNote":
     "Timers will not ring on a locked phone until you allow notifications for Mealbot in the phone's Settings.",
+  // Android only: the switch the button opens is called "Alarms & reminders".
+  "cook.lockNoteLate":
+    "On a locked phone a timer can ring several minutes late until you allow alarms and reminders for Mealbot.",
+  "cook.lockNoteAllow": "Allow",
+  // The name of our notifications in Android's settings.
+  "cook.timersChannel": "Cooking timers",
 
   // ─── Meal editor ──────────────────────────────────────────────────────────
   "editor.header": "Editing {mealType} (the meal type stays)",
