@@ -1456,6 +1456,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Co se stalo, nebo co byste si přáli? Čím víc podrobností, tím lépe.",
   "feedback.cancel": "Zrušit",
   "feedback.send": "Odeslat",
+  // Věcně totéž co cs/privacy.html o zpětné vazbě: co jde do evidence chyb a kdo to tam čte.
+  "feedback.whoReads":
+    "Když začneme vaše hlášení řešit, čte ho i\u00a0Claude, asistent s\u00a0umělou inteligencí od společnosti Anthropic. Vidí text a\u00a0místo, odkud jste ho poslali, obrázek nikdy. Více v\u00a0{privacy}.",
+  "feedback.whoReads.privacyLink": "Zásadách ochrany osobních údajů",
   "feedback.sending": "Odesílám…",
   "feedback.tooShort": "Napište prosím trochu více podrobností.",
   "feedback.failed": "Zpětnou vazbu se nepodařilo odeslat.",

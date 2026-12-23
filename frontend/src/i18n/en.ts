@@ -1582,6 +1582,10 @@ export const en = {
   "feedback.thanksTitle": "Thanks, we got it. 🙏",
   "feedback.thanksBody": "Your report is on its way to the team. We read every one.",
   "feedback.done": "Done",
+  // The same as privacy.html, "Feedback": what goes to the tracker and who reads it there.
+  "feedback.whoReads":
+    "If we work on your report, Claude, an AI assistant from Anthropic, reads its text and where you sent it from, never the picture. More in our {privacy}.",
+  "feedback.whoReads.privacyLink": "Privacy Policy",
   "feedback.bubbleLabel": "Report a problem or an idea",
   "feedback.pickHint": "Click the thing you want to report, or drag over an area.",
   "feedback.pickHintTouch": "Tap the thing you want to report.",
