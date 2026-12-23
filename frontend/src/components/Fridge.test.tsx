@@ -1481,7 +1481,9 @@ describe('the fridge in the new look', () => {
     expect(within(sort).getByRole('button', { name: /^Date/ })).toHaveTextContent('▼');
     expect(rowNames()).toEqual(['Milk', 'Apple', 'Rice']);
 
-    expect(moduleRule('.sort')).toMatch(/grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+    // Equal thirds; with a phone's largest text the last one moves to a second row.
+    expect(moduleRule('.sort')).toMatch(/flex-wrap: wrap/);
+    expect(moduleRule('.sortOption')).toMatch(/flex: 1 1 0;/);
     expect(moduleRule('.sortOption[aria-pressed="true"]')).toMatch(/background: var\(--fg\);[\s\S]*color: var\(--bg\)/);
   });
 
