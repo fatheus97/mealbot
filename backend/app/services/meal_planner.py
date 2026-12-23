@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import asyncio
 import logging
+import re
+import unicodedata
+from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -11,7 +15,8 @@ from app.core.config import settings
 from app.core.dietary import Allergen, DietType
 from app.core.dietary_reference import resolve_dietary_context
 from app.core.i18n import locale_for_language
-from app.llm.client import answered_by, llm_client
+from app.llm.client import LLMClient, answered_by, llm_client
+from app.llm.demo_cs import CS
 from app.models.plan_models import (
     LlmDayResponse,
     MealPlanRequest,
@@ -126,6 +131,68 @@ def _refused_note(refused: Sequence[str]) -> str:
     )
 
 
+#: What a diet rules out of the demo's dishes, whose only meat is chicken. The
+#: other diets are about amounts, and the demo does not follow those.
+_DEMO_NO_CHICKEN = {DietType.VEGETARIAN, DietType.VEGAN, DietType.PESCATARIAN, DietType.KOSHER}
+_DEMO_DIET_ALLERGENS: dict[DietType, tuple[Allergen, ...]] = {
+    DietType.VEGAN: (Allergen.EGGS, Allergen.MILK),
+    DietType.GLUTEN_FREE: (Allergen.CEREALS_WITH_GLUTEN,),
+    DietType.DAIRY_FREE: (Allergen.MILK,),
+}
+
+
+def _demo_dishes() -> list[PlannedMeal]:
+    days = [*LLMClient._MOCK_MEAL_TEMPLATES, *LLMClient._MOCK_MEALS_FOR_EVERYBODY]
+    return [PlannedMeal.model_validate(dish) for day in days for dish in day]
+
+
+@cache  # the dishes never change, and all 14 allergens take seconds to read
+def _demo_dishes_with(allergen: Allergen) -> frozenset[str]:
+    return frozenset(
+        dish.name for dish in _demo_dishes() if screen_meals_for_allergens([dish], [allergen], language="English")
+    )
+
+
+def _unfit_demo_dishes(allergens: Sequence[Allergen], diet_types: Sequence[DietType]) -> frozenset[str]:
+    """The canned dishes this person must not be offered, by the same screen
+    real answers go through: a demo that serves cheese to a milk allergy shows
+    the opposite of what the app does."""
+    ruled_out = {*allergens, *(a for diet in diet_types for a in _DEMO_DIET_ALLERGENS.get(diet, ()))}
+    unfit = frozenset[str]().union(*(_demo_dishes_with(allergen) for allergen in ruled_out))
+    if _DEMO_NO_CHICKEN.isdisjoint(diet_types):
+        return unfit
+    return unfit | {d.name for d in _demo_dishes() if any("chicken" in i.name for i in d.ingredients)}
+
+
+#: What people call these besides their name.
+_DEMO_ALSO_CALLED = {"cheddar cheese": "sýr", "chicken breast": "maso meat"}
+
+
+def _plain_words(text: str) -> list[str]:
+    """Without accents: on a phone people often type "cesnek"."""
+    split = unicodedata.normalize("NFKD", text.lower())
+    return re.findall(r"[a-z]+", "".join(c for c in split if not unicodedata.combining(c)))
+
+
+def _demo_dishes_to_avoid(foods: Sequence[str]) -> list[frozenset[str]]:
+    """For each food somebody avoids, the canned dishes with it, in either of the
+    demo's languages. By the start of the word, so "cibuli" and "kuře" find
+    "cibule" and "kuřecí prsa"; it may find one dish too many, and there are others.
+    Olive oil is in most of them and does not count, or "olivy" would rule out all."""
+    names = {
+        dish.name: [
+            word for i in dish.ingredients if i.name != "olive oil"
+            for word in _plain_words(f"{i.name} {CS[i.name]} {_DEMO_ALSO_CALLED.get(i.name, '')}")
+        ]
+        for dish in _demo_dishes()
+    }
+    starts = [tuple(w[:max(3, len(w) - 2)] for w in _plain_words(food) if len(w) > 2) for food in foods]
+    return [
+        frozenset(dish for dish, found in names.items() if any(word.startswith(start) for word in found))
+        for start in starts
+    ]
+
+
 async def _generate_and_screen(
     *,
     template_name: str,
@@ -159,6 +226,9 @@ async def _generate_and_screen(
     attribution.
     """
     refused = [] if refused is None else refused  # a caller's list keeps it for its next call
+    if mock and (allergens or diet_types):
+        unfit = await asyncio.to_thread(_unfit_demo_dishes, allergens, diet_types)
+        mock_context = {**(mock_context or {}), "unfit": unfit}
     last: list[AllergenViolation] = []
     last_infant: list[InfantViolation] = []
     for attempt in range(max_retries + 1):
@@ -173,8 +243,8 @@ async def _generate_and_screen(
         response = raw.to_planned_day(generated_by=model.label if model else None)
         # The mock LLM is DETERMINISTIC per day, so screening + regenerating it
         # would loop to a guaranteed fail-closed on any canned meal that happens
-        # to contain a declared allergen. Mock output is demo/dev content, not a
-        # real dietary plan and not an allergen-safety surface — skip the screen.
+        # to contain a declared allergen. The demo's dishes went through the
+        # screen before one was picked (_unfit_demo_dishes) — skip it here.
         #
         # Keyed on the `mock` ARGUMENT only, deliberately. Review suggested also
         # testing `settings.llm_mock` (llm/client.py serves fixtures on either),
@@ -257,11 +327,13 @@ async def generate_single_day(
     surface-only mismatch. Callers that need stricter guarantees can fall back
     to the pre-Phase-3 meals_per_day path by passing ``slot_layout=None``.
     """
-    mock_context = {
-        "stock_items": [item.name for item in req.stock_items],
-        "meals_per_day": len(slot_layout) if slot_layout else req.meals_per_day,
+    mock_context: dict[str, object] = {
+        "slots": slot_layout,
+        "meals_per_day": req.meals_per_day,
         "day_index": day_index,
         "language": req.language,
+        "past_meals": req.past_meals,
+        "avoided": _demo_dishes_to_avoid(req.avoid_ingredients) if mock else [],
     }
 
     # AI-01: Pass the Pydantic schema as response_model. LlmDayResponse, not
@@ -347,6 +419,10 @@ async def generate_partial_day(
         mock=mock,
         language=req.language,
         owned=[item.name for item in req.stock_items],
+        mock_context={
+            "slots": slots_to_generate, "language": req.language, "past_meals": req.past_meals,
+            "avoided": _demo_dishes_to_avoid(req.avoid_ingredients) if mock else [],
+        },
     )
 
     # Validate that returned meals match requested slots. ``.value`` gives the

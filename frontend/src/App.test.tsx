@@ -24,9 +24,11 @@ vi.mock("./contexts/AuthContext", () => ({
 let mockPlans: object[] | undefined;
 let mockPlansStale = false;
 const mockRefetchPlans = vi.fn();
+const mockReadShopping = vi.fn();
 vi.mock("./hooks/useServerState", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./hooks/useServerState")>()),
   usePlanList: () => ({ data: mockPlans, isStale: mockPlansStale, refetch: mockRefetchPlans }),
+  useReadShoppingAtStart: (userId: number | null) => mockReadShopping(userId),
 }));
 vi.mock("./components/AuthBar", () => ({ AuthBar: () => <div>AUTHBAR</div> }));
 // Settings stays mounted and hidden when left, so the button it focused on
@@ -58,6 +60,7 @@ vi.mock("./components/Settings", async () => {
     ),
   };
 });
+vi.mock("./components/WaitingForSignal", () => ({ WaitingForSignal: () => null }));
 vi.mock("./components/DemoBanner", () => ({ DemoBanner: () => null, DEMO_BANNER_HEIGHT: "0px" }));
 // Into the right panel's slot when given one, as the real one does.
 vi.mock("./components/Fridge", async () => {
@@ -439,6 +442,8 @@ describe("MainLayout screens", () => {
     // Settings mounts on its first visit, not with the app (its sections fetch).
     expect(screen.queryByText("SETTINGS")).not.toBeInTheDocument();
     expect(screen.queryByText("AUTHBAR")).not.toBeInTheDocument();
+    // The shopping list does too, but is read now, for a shop without a signal.
+    expect(mockReadShopping).toHaveBeenCalledWith(mockAuth.userId);
   });
 
   it("keeps Settings mounted once visited, as every screen", () => {
@@ -457,6 +462,26 @@ describe("MainLayout screens", () => {
     expect(screen.getByText("SETTINGS")).toBeVisible();
     expect(screen.queryByRole("navigation", { name: "Main navigation" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Account and settings" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["phone", "/app"],
+    ["phone", "/app/settings/pantry"],
+    ["phone", "/app/fridge/scan"],
+    ["phone", "/app/fridge/item"],
+    ["computer", "/app"],
+    ["computer", "/app/fridge/scan"],
+  ])("has exactly one main heading (%s, %s)", (device, path) => {
+    setMobileViewport(device === "phone");
+    window.history.replaceState(null, "", path);
+    render(<App />);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("puts the sign-in form in the page's main part", () => {
+    mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true, isDemo: false };
+    render(<App />);
+    expect(within(screen.getByRole("main")).getByText("AUTHBAR")).toBeVisible();
   });
 
   // Settings hid the top bar, and the account button with it.
@@ -802,7 +827,8 @@ describe("MainLayout screens", () => {
     render(<App />);
     expect(screen.getByText("FRIDGE")).toBeVisible();
     expect(screen.queryByRole("navigation", { name: "Main navigation" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { level: 1, name: /mealbot/i })).not.toBeInTheDocument();
+    // The sidebar's Wordmark went with it, so the heading is for screen readers.
+    expect(screen.getByRole("heading", { level: 1, name: /mealbot/i })).toHaveClass(ui.srOnly);
     // The sidebar's slot stays (empty), so <main> keeps its place in the tree.
     const planner = screen.getByText(/^PLANNER:/);
     act(() => navigate("fridge"));

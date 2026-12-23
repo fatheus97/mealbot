@@ -434,7 +434,10 @@ Needed before households are offered to paying users who do not each have their 
 1. Deploy window: accept seconds of kitchen errors per migration (the alternative is expand/contract).
 2. Every account is always in exactly one household: yes.
 3. Member cap: 6.
-4. Join mechanism: an email-bound code pasted into Settings. A link variant can come later.
+4. Join mechanism: an email-bound code, sent as a link since 2026-12-22
+   (`/app/settings/household?join=<code>`). It opens Settings, Household, after a sign-in or a new
+   account where one is needed; pasting the link or the bare code there works too. The app takes the
+   code out of the address once somebody is signed in, and nginx logs no query strings.
 5. A leaver keeps their profile and their export, nothing from the shared kitchen.
 6. Drafts are per member.
 7. Diet merge: union, shown before Generate. Cook Now eaters: all members by default.

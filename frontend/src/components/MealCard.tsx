@@ -178,8 +178,7 @@ export function MealCard({
         {entry && (
           // Disabled, not hidden, on a leftover. The backend 422s a favorite on
           // one (a content-free "reheat of X" in the RAG corpus would be served
-          // back as a proven recipe), and useFavoriteMeal has no onError, so an
-          // enabled heart would be a control that silently never works.
+          // back as a proven recipe), so an enabled heart would never work.
           <FavoriteHeart
             isFavorite={entry.is_favorite}
             onToggle={onFavoriteToggle}

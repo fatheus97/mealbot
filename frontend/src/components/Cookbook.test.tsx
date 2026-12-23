@@ -633,7 +633,7 @@ describe("Cookbook", () => {
       const { user, dialog } = await cookTheSoup(false);
       await user.click(within(dialog).getByRole("button", { name: "Mark as cooked" }));
       expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-        "Couldn't mark as cooked — check your connection and try again.",
+        "Couldn't mark as cooked. Check your connection and try again.",
       );
       expect(screen.getByRole("dialog", { name: "Tomato Soup" })).toBe(dialog);
       expect(localStorage.getItem(SOUP_KEY)).not.toBeNull();

@@ -458,6 +458,9 @@ class AuthSession(SQLModel, table=True):
         default_factory=lambda: datetime.now(UTC),
         sa_column=Column(DateTime(timezone=True), nullable=False),
     )
+    # The same as created_at until the first request signed with this session,
+    # which is how a refresh knows that its answer arrived. Then the time of that
+    # request, and of the rotation once there is one.
     last_used_at: datetime = Field(
         default_factory=lambda: datetime.now(UTC),
         sa_column=Column(DateTime(timezone=True), nullable=False),

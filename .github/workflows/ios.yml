@@ -61,6 +61,13 @@ jobs:
           xcrun simctl ui "$phone" appearance dark
           shot launch-dark cs 1
           shot site-dark cs 15
+          # The site was open above, so now it opens without a connection too: the
+          # sign-in page from the worker (frontend/public/sw.js), not offline.html.
+          # It stays unreachable for the rest of the job.
+          echo "127.0.0.1 trymealbot.com" | sudo tee -a /etc/hosts
+          sudo dscacheutil -flushcache && sudo killall -HUP mDNSResponder
+          if curl -s --max-time 5 https://trymealbot.com/app > /dev/null; then echo "The site still answers"; exit 1; fi
+          shot no-connection-dark cs 20
           # The same app pointed at an address that does not exist.
           sed -i '' 's#https://trymealbot.com/app#https://offline.invalid/app#' "$app/capacitor.config.json"
           xcrun simctl uninstall "$phone" com.trymealbot.app

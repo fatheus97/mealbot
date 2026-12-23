@@ -293,6 +293,7 @@ describe('PantryStaples — changed on another device', () => {
 
     await waitFor(() => expect(screen.getByText(/staples fetch failed/i)).toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
+    expect(screen.queryByText(/No staples yet/)).toBeNull();
   });
 
   it('a failed background refresh shows no error over a good list', async () => {

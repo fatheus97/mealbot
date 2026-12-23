@@ -4,8 +4,12 @@ import { DialogError } from "./DialogError";
 import { useIsMobile } from "../hooks/useIsMobile";
 import ui from "../theme/ui.module.css";
 import styles from "./auth/AccountDialog.module.css";
+import { ForgotPasswordModal } from "./ForgotPasswordModal";
 import { resetPassword } from "../api";
+import { useAuth } from "../contexts/AuthContext";
+import { ResetLinkDeadError } from "../contexts/authErrors";
 import { useI18n } from "../i18n";
+import { loginErrorKey, SUPPORT_EMAIL } from "../utils/loginError";
 import { passwordProblem } from "../utils/passwordRules";
 
 /**
@@ -18,10 +22,15 @@ import { passwordProblem } from "../utils/passwordRules";
  * (like BillingReturnHandler) — it's a single-use credential, so it must not
  * linger in the address bar, browser history, or a copy-pasted link.
  *
- * On success it does NOT log the user in (mirroring the backend, which
- * deliberately doesn't mint a session on reset) and dispatches `mealbot:logout`
- * to drop any stale logged-in UI — the reset revoked every session server-side,
- * so this browser's cookie, if any, is already dead.
+ * On success the reset itself logs nobody in, and the server does not say whose
+ * link it was: whoever holds only a leaked link stays outside. So the dialog
+ * asks for the address and signs in with the password just chosen, which it
+ * still holds. It dispatches `mealbot:logout` to drop any stale logged-in UI:
+ * the reset revoked every session server-side, so this browser's cookie, if
+ * any, is already dead.
+ *
+ * A dead link offers a new one in place: it would otherwise ask for something
+ * that is two screens away.
  *
  * The ui.dialog panel, as the account dialogs: token surface and text, so it
  * follows light and dark.
@@ -51,7 +60,11 @@ export function ResetPasswordModal() {
   const [confirm, setConfirm] = useState("");
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState(false);
+  const [email, setEmail] = useState("");
+  const [dead, setDead] = useState(false);
+  const [askNew, setAskNew] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { login } = useAuth();
   const isMobile = useIsMobile();
   const { t } = useI18n();
 
@@ -62,7 +75,14 @@ export function ResetPasswordModal() {
 
   if (token === null) return null;
 
-  const close = () => setToken(null);
+  // Mounted for as long as the app is, so the password does not go by itself.
+  const close = () => {
+    setToken(null);
+    setPassword("");
+    setConfirm("");
+  };
+
+  if (askNew) return <ForgotPasswordModal onClose={close} />;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,27 +97,83 @@ export function ResetPasswordModal() {
       // Every session was just revoked server-side; clear any stale UI state.
       window.dispatchEvent(new Event("mealbot:logout"));
     } catch (err) {
+      setDead(err instanceof ResetLinkDeadError);
       setError(err instanceof Error ? err.message : t("auth.genericError"));
     } finally {
       setPending(false);
     }
   };
 
+  const handleSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPending(true);
+    setError(null);
+    try {
+      await login(email, password);
+      close();
+    } catch (err) {
+      setError(t(loginErrorKey(err, "auth.reset.wrongEmail"), { supportEmail: SUPPORT_EMAIL }));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const title = t(done ? "auth.login" : dead ? "auth.forgot.title" : "auth.reset.title");
   return (
     // busy: a reset cannot be called back once sent. Closing mid-request
     // hid the outcome: the password changed and every session ended with no
     // word, or the error landed on a closed dialog whose token was already
     // scrubbed from the URL. Escape and the backdrop wait, as Cancel does.
-    <ModalShell onClose={close} busy={pending} ariaLabel={t("auth.reset.title")} zIndex={1300}>
+    <ModalShell onClose={close} busy={pending} ariaLabel={title} zIndex={1300}>
       <div className={isMobile ? `${ui.dialog} ${ui.dialogFull}` : ui.dialog}>
-        <h3 className={ui.dialogTitle}>{t("auth.reset.title")}</h3>
+        <h3 className={ui.dialogTitle}>{title}</h3>
 
         {done ? (
-          <>
-            <p className={styles.text}>{t("auth.reset.done")}</p>
+          <form onSubmit={handleSignIn}>
+            <p role="status" className={styles.text}>{t("auth.reset.done")}</p>
+            <input
+              type="email"
+              name="email"
+              value={email}
+              onChange={(e) => { setEmail(e.target.value); setError(null); }}
+              placeholder={t("auth.emailPlaceholder")}
+              aria-label={t("auth.email")}
+              autoFocus
+              required
+              autoComplete="username"
+              className={`${ui.field} ${styles.field}`}
+            />
+            {/* For password managers only: they save the address and the new
+                password together from a form that holds both. */}
+            <input
+              type="password"
+              name="current-password"
+              value={password}
+              readOnly
+              tabIndex={-1}
+              aria-hidden="true"
+              autoComplete="current-password"
+              className={ui.srOnly}
+            />
             <div className={ui.dialogActions}>
-              <button type="button" onClick={close} className={ui.primary}>
-                {t("auth.reset.signIn")}
+              <button type="button" onClick={close} disabled={pending} className={ui.secondary}>
+                {t("auth.reset.close")}
+              </button>
+              <button type="submit" disabled={pending || email.length === 0} className={ui.primary}>
+                {pending ? t("auth.busy") : t("auth.reset.signIn")}
+              </button>
+            </div>
+            <DialogError message={error} />
+          </form>
+        ) : dead ? (
+          <>
+            <DialogError message={error} />
+            <div className={ui.dialogActions}>
+              <button type="button" onClick={close} className={ui.secondary}>
+                {t("auth.reset.cancel")}
+              </button>
+              <button type="button" autoFocus onClick={() => setAskNew(true)} className={ui.primary}>
+                {t("auth.reset.newLink")}
               </button>
             </div>
           </>

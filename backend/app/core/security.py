@@ -60,7 +60,8 @@ def create_access_token(
       NOT query the DB on each request to validate sid against revoked_at —
       the short access TTL (15 min default) is the bound on a stolen access
       token. Per-device revocation kicks in at the next refresh, where the
-      session row IS checked.
+      session row IS checked. (get_current_user does mark the row's first use,
+      whatever its state.)
     """
     minutes = expire_minutes if expire_minutes is not None else settings.access_token_expire_minutes
     expire = datetime.now(UTC) + timedelta(minutes=minutes)

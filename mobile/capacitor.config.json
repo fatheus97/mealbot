@@ -7,6 +7,7 @@
     "errorPath": "offline.html"
   },
   "ios": {
-    "contentInset": "never"
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": true
   }
 }

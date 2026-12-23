@@ -37,6 +37,7 @@ from app.llm.client import (
     gemini_instructor,
     openai_instructor,
 )
+from app.llm.demo_cs import CS
 from app.llm.usage import capture_llm_usage
 from app.models.plan_models import SingleDayResponse
 
@@ -149,7 +150,7 @@ class TestMockMode:
         meal_types = {m.meal_type for m in result.meals}
         assert meal_types == {"savory_breakfast", "light_lunch", "hot_dinner"}
 
-    @pytest.mark.parametrize("day", [1, 2, 3])
+    @pytest.mark.parametrize("day", range(1, len(LLMClient._MOCK_MEAL_TEMPLATES) + 1))
     def test_mock_day_is_the_same_day_in_czech(self, day: int) -> None:
         """The demo's recipes in the visitor's language: another text, the same
         food. ``name_en`` carries the English name, as a real answer does."""
@@ -162,6 +163,17 @@ class TestMockMode:
             assert not set(a.steps) & set(b.steps)
             assert [i.name_en for i in b.ingredients] == [i.name for i in a.ingredients]
             assert [i.quantity_grams for i in b.ingredients] == [i.quantity_grams for i in a.ingredients]
+
+    def test_mock_gives_the_slots_asked_for_and_no_dish_twice(self) -> None:
+        context: dict[str, object] = {"slots": ["hot_dinner", "soup", "side_dish"], "language": "Czech"}
+        first = LLMClient._mock_response(SingleDayResponse, context).meals
+        assert [m.meal_type.value for m in first] == context["slots"]
+        past = [m.name for m in first]
+        second = LLMClient._mock_response(SingleDayResponse, {**context, "past_meals": past}).meals
+        assert len({m.name for m in [*first, *second]}) == 6
+        # Told to avoid all of them, it still answers.
+        every = [CS[d["name"]] for day in LLMClient._MOCK_MEAL_TEMPLATES for d in day]
+        assert len(LLMClient._mock_response(SingleDayResponse, {**context, "past_meals": every}).meals) == 3
 
     def test_mock_breakfast_is_not_called_by_the_lunch(self) -> None:
         # The third day's breakfast, eggs and yogurt, was "Garlic Chicken with

@@ -265,7 +265,7 @@ jobs:
           failed=0
           cache() { curl -sD - --connect-timeout 2 --max-time 5 -o /dev/null "http://localhost:8080$1" | tr -d '\r' | grep -i '^Cache-Control:' | cut -d' ' -f2-; }
           script="$(curl -s --connect-timeout 2 --max-time 5 http://localhost:8080/app | grep -oE '/assets/app-[^"]+\.js' | head -1)"
-          for route in "/" "/cs" "/app" "/app/fridge" "/privacy" "/site.webmanifest"; do
+          for route in "/" "/cs" "/app" "/app/fridge" "/privacy" "/site.webmanifest" "/sw.js"; do
             [ "$(cache "$route")" = "no-cache" ] || { echo "::error::${route} must send Cache-Control: no-cache, got '$(cache "$route")'"; failed=1; }
           done
           [ -n "$script" ] && [ "$(cache "$script")" = "public, max-age=31536000, immutable" ] || { echo "::error::'${script}' must be kept for a year, got '$(cache "$script")'"; failed=1; }
@@ -417,7 +417,7 @@ jobs:
           POSTGRES_PASSWORD=$(openssl rand -hex 16)
           POSTGRES_DB=mealbot
           SECRET_KEY=$(openssl rand -hex 32)
-          DEMO_MODE=false
+          DEMO_MODE=true
           LLM_MOCK=true
           HF_TOKEN=
           REGISTRATION_ENABLED=true
@@ -425,9 +425,15 @@ jobs:
           BILLING_ENABLED=true
           STRIPE_PRICE_ID_ANNUAL=price_not_real
           EOF
+          npm install --no-save --no-package-lock playwright-core@1.66.1 axe-core@4.14.1
+          # Safari's engine comes down while the images build.
+          npx playwright-core install --with-deps webkit > webkit.log 2>&1 & webkit=$!
           docker compose -f docker-compose.yml up -d --build --wait frontend
-          npm install --no-save --no-package-lock playwright-core@1.66.1
+          wait "$webkit" || { cat webkit.log; exit 1; }
           node e2e/signup.mjs
+          # The walk ends by stopping the frontend and starting it again.
+          curl -sf -o /dev/null --retry 20 --retry-delay 1 --retry-all-errors http://localhost:5173/
+          ENGINE=webkit node e2e/signup.mjs
 
       - name: Dump the stack's logs on failure
         if: failure()

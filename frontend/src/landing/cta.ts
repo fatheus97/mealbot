@@ -67,6 +67,8 @@ export function loggedInRedirectTarget(
   pathname: string,
   search: string,
 ): string | null {
+  // A demo visitor on the way to a real account carries the demo's hint.
+  if (new URLSearchParams(search).has("register")) return null;
   return hasUserIdHint && MAIN_LANDING_PATHS.has(pathname) ? `/app${search}` : null;
 }
 

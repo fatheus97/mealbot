@@ -16,6 +16,8 @@ from app.services.allergen_screen import (
     UNSCREENABLE_TERM,
     AllergenScreenError,
     AllergenViolation,
+    _safe_pattern,
+    _term_pattern,
     edit_warnings,
     is_english_language,
     label_free_from_products,
@@ -900,3 +902,14 @@ class TestFreeFromProducts:
         label_free_from_products([meal], allergens, language=language, owned=())
         assert [i.name for i in meal.ingredients] == once
         assert screen_meals_for_allergens([meal], allergens, language=language) == []
+
+
+def test_the_patterns_are_built_once_even_for_all_allergens() -> None:
+    """More of them than ``re`` remembers: each one was built again for every
+    ingredient, half a second of a standing server per day of a plan."""
+    meal = _meal_localized(("kari", "curry powder"), ("rýže", "rice"))
+    screen_meals_for_allergens([meal], list(Allergen), language="Czech")
+    built = [f.cache_info().misses for f in (_term_pattern, _safe_pattern)]
+    assert sum(built) > 512
+    screen_meals_for_allergens([meal], list(Allergen), language="Czech")
+    assert [f.cache_info().misses for f in (_term_pattern, _safe_pattern)] == built

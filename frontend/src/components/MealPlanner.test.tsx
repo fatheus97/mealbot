@@ -1,9 +1,10 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { onTestFinished, describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { stubLocationReload } from '../test/location';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MealPlanner } from './MealPlanner';
+import { TodayEmpty } from './TodayEmpty';
 import { useDeletePlan, useFinishPlan, useReschedulePlan } from '../hooks/useServerState';
 import { AuthProvider } from '../contexts/AuthContext';
 import { CookTimerProvider, useOptionalCookTimerActions } from '../contexts/CookTimerContext';
@@ -1948,7 +1949,7 @@ describe('MealPlanner', () => {
     expect(copyBtn).toHaveTextContent(/^Copy$/);
     await user.click(copyBtn);
     expect(writeText).toHaveBeenCalledTimes(1);
-    expect(writeText.mock.calls[0][0]).toBe('Kohlrabi — 200 g\nBulgur — 500 g');
+    expect(writeText.mock.calls[0][0]).toBe('Kohlrabi: 200 g\nBulgur: 500 g');
     // Label flips to the copied affordance once the clipboard promise resolves.
     await waitFor(() => expect(copyBtn).toHaveTextContent(/Copied/));
   });
@@ -1966,7 +1967,7 @@ describe('MealPlanner', () => {
     const { user } = await openDraftList();
     await user.click(screen.getByRole('button', { name: /share shopping list/i }));
     expect(share).toHaveBeenCalledTimes(1);
-    expect(share.mock.calls[0][0]).toEqual({ title: 'Shopping List', text: 'Kohlrabi — 200 g\nBulgur — 500 g' });
+    expect(share.mock.calls[0][0]).toEqual({ title: 'Shopping List', text: 'Kohlrabi: 200 g\nBulgur: 500 g' });
   });
 
   it("dates a draft's list by the form, as the draft is", async () => {
@@ -2158,9 +2159,9 @@ describe('MealPlanner — the finish screen', () => {
   const json = (body: unknown) =>
     Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
 
-  function routeFetch() {
+  function routeFetch(list: () => object[] = () => [summary]) {
     mockedAuthFetch.mockImplementation((url: string) => {
-      if (url === '/plan') return json([summary]);
+      if (url === '/plan') return json(list());
       if (url.startsWith(`/plan/${PLAN_ID}/finish/preview`)) return json({ returned_meals: 1, past_date: [EXPIRED], fridge_version: '1:5' });
       if (url === `/plan/${PLAN_ID}/finish`) {
         return json({ status: 'finished', finished_at: new Date().toISOString(), returned_meals: 1 });
@@ -2182,6 +2183,30 @@ describe('MealPlanner — the finish screen', () => {
 
   const finishCalls = () =>
     mockedAuthFetch.mock.calls.filter((args) => args[0] === `/plan/${PLAN_ID}/finish`);
+
+  it('offers on New, in both modes, to finish a plan that is over and still holds food', async () => {
+    loginUser();
+    setProfile(false);
+    onTestFinished(() => void usePreferencesStore.setState({ mode: 'plan_ahead' })); // remembered across tests
+    const over = { ...summary, start_date: addDaysISO(todayISO(), -3), total_meals: 2, cooked_meals: 1 };
+    let list: object[] = [over, { ...over, id: 901, start_date: addDaysISO(todayISO(), -9), cooked_meals: 2 }];
+    routeFetch(() => list);
+    const user = userEvent.setup();
+    render(<MealPlanner />, { wrapper: createWrapper() });
+
+    expect(await screen.findByText(/has ended\. 1 of 2 cooked/)).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Cook Now' }));
+    expect(screen.getByText(/goes back when you finish it/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Finish' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Finish Plan' });
+    list = [{ ...over, status: 'finished', finished_at: new Date().toISOString() }, list[1]];
+    await user.click(within(dialog).getByRole('button', { name: 'Finish Plan' }));
+    // The older one was cooked whole: it holds nothing, so nothing is said.
+    await waitFor(() => expect(screen.queryByText(/has ended/)).not.toBeInTheDocument());
+    expect(finishCalls()).toHaveLength(1);
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Cook Now' })).toHaveFocus());
+  });
 
   it("Today's Finish opens the screen, and only the screen finishes", async () => {
     loginUser();
@@ -2514,6 +2539,35 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       await userEvent.click(await cooked());
       expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't mark as not cooked");
+    });
+
+    it('says when the heart was not saved, until it is dismissed or saved', async () => {
+      serve([plan()]);
+      const entry = { id: 1, day_index: 1, meal_index: 1, name: 'x', meal_type: 'dinner', cooked_at: null, is_favorite: false };
+      let saved = false;
+      const answers = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+      const json = (body: unknown) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
+      mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) =>
+        url.endsWith('/meals') ? json([{ ...entry, is_favorite: saved }])
+          : url.endsWith('/favorite') ? (saved ? json(entry) : Promise.reject(new TypeError('No connection')))
+            : answers(url, init));
+      show({ initialPlan: plan() });
+
+      await userEvent.click(await screen.findByRole('switch', { name: /cookbook/i }));
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save to your cookbook");
+      await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('switch', { name: /cookbook/i }));
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      saved = true;
+      await userEvent.click(screen.getByRole('switch', { name: /cookbook/i }));
+      await waitFor(() => expect(screen.getByRole('switch', { name: /cookbook/i })).toBeChecked());
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      saved = false;
+      await userEvent.click(screen.getByRole('switch', { name: /cookbook/i }));
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't remove from your cookbook");
     });
   });
 
@@ -2980,6 +3034,29 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     expect(screen.queryByText('NO_PLAN')).not.toBeInTheDocument();
     expect(await screen.findByText('Stew')).toBeVisible();
     expect(screen.getByRole('button', { name: /finish plan/i })).toBeInTheDocument();
+  });
+
+  it.each(['/plan', '/plan/900'])('says when %s cannot be read, asks once, and again only on a tap', async (path) => {
+    serve([plan()]);
+    const answered = mockedAuthFetch.getMockImplementation() as typeof authFetch;
+    let down = true;
+    const asked = vi.fn();
+    mockedAuthFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === path) asked();
+      if (url === path && down) throw new TypeError('Failed to fetch');
+      return answered(url, init);
+    });
+    // The real one: it reads the list too.
+    show({ empty: <TodayEmpty onOpenPlan={() => {}} /> });
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load your plans.");
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 100)); });
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert')).toBeVisible();
+
+    down = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Stew')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('opens nothing when no plan covers today', async () => {

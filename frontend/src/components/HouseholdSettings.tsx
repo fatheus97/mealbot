@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { joinHousehold, leaveHousehold } from "../api";
 import {
@@ -9,6 +9,7 @@ import {
 import { FEEDBACK_PRIVATE } from "../feedback/context";
 import { useI18n } from "../i18n";
 import { formatDate } from "../i18n/localeFormat";
+import { pathFor } from "../navigation/view";
 import type { HouseholdInviteCreated } from "../types";
 import { DialogError } from "./DialogError";
 import { HouseholdProfile } from "./HouseholdProfile";
@@ -18,9 +19,20 @@ import styles from "./Settings.module.css";
 /** Which button a failed request came from: its error goes under that button. */
 type ErrorAt = "invite" | "revoke" | "join" | "leave";
 
+const LINK_PARAM = "join";
+
+/** The link an invite is sent as: it opens this section, after a sign-in or a
+ *  new account where one is needed. The code in it works for the invited
+ *  address only. */
+const inviteLink = (code: string) =>
+  `${window.location.origin}${pathFor("account")}/household?${LINK_PARAM}=${encodeURIComponent(code)}`;
+
+/** The code, from it or from the whole link pasted in its place. */
+const codeIn = (pasted: string) => pasted.trim().split(`${LINK_PARAM}=`).pop()!.split(/[&#]/)[0];
+
 /**
  * The Settings section for sharing a kitchen (docs/household-design.md, "Join
- * and leave"): who is in it, invites, joining with a code, leaving. Hidden
+ * and leave"): who is in it, invites, joining, leaving. Hidden
  * unless the server says households are on, and for demo sessions, which can
  * never share one.
  *
@@ -28,8 +40,8 @@ type ErrorAt = "invite" | "revoke" | "join" | "leave";
  * the page holds belongs to the old one: both reload the page instead of
  * patching caches one by one.
  *
- * A new invite's code is shown once, here, and exists nowhere else afterwards:
- * the server keeps only its hash.
+ * A new invite's link is shown once, here, and exists nowhere else afterwards:
+ * the server keeps only a hash of its code. Opened, it puts joining first.
  *
  * The Household section of Settings, which shows `household.hint` above it.
  */
@@ -43,7 +55,12 @@ export function HouseholdSettings() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [created, setCreated] = useState<HouseholdInviteCreated | null>(null);
   const [copied, setCopied] = useState(false);
-  const [code, setCode] = useState("");
+  const [invited] = useState(() => new URLSearchParams(window.location.search).get(LINK_PARAM));
+  const [code, setCode] = useState(invited ?? "");
+  useEffect(() => {
+    // Read once, above: a code does not stay in the address or the history.
+    if (invited) window.history.replaceState(window.history.state, "", window.location.pathname);
+  }, [invited]);
   const [joining, setJoining] = useState(false);
   const [confirmingLeave, setConfirmingLeave] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -73,12 +90,16 @@ export function HouseholdSettings() {
   const handleCopy = async () => {
     if (!created) return;
     try {
-      await navigator.clipboard.writeText(created.code);
+      await navigator.clipboard.writeText(inviteLink(created.code));
       setCopied(true);
     } catch {
-      // The code stays on screen to copy by hand.
+      // The link stays on screen to copy by hand.
     }
   };
+
+  // Rejections include the user closing the share sheet.
+  const share = (invite: HouseholdInviteCreated) =>
+    void navigator.share({ text: t("household.shareText"), url: inviteLink(invite.code) }).catch(() => undefined);
 
   const handleRevoke = async (id: number) => {
     setFailed(null);
@@ -95,7 +116,7 @@ export function HouseholdSettings() {
     setFailed(null);
     setJoining(true);
     try {
-      await joinHousehold(code.trim(), copy);
+      await joinHousehold(codeIn(code), copy);
       window.location.reload();
     } catch (err) {
       fail("join", err);
@@ -115,6 +136,32 @@ export function HouseholdSettings() {
     }
   };
 
+  const joinForm = (
+    <form onSubmit={(e) => void handleJoin(e)} className={styles.stack}>
+      <h3 className={ui.eyebrow}>{t("household.joinTitle")}</h3>
+      <p className={styles.note}>{t(invited ? "household.joinInvited" : "household.joinHint")}</p>
+      <div className={styles.inline}>
+        {!invited && (
+          <input
+            required
+            maxLength={512}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            aria-label={t("household.joinCode")}
+            placeholder={t("household.joinCode")}
+            {...FEEDBACK_PRIVATE}
+            autoComplete="off"
+            className={`${ui.field} ${styles.mono}`}
+          />
+        )}
+        <button type="submit" disabled={joining} className={invited ? ui.primary : ui.secondary}>
+          {joining ? t("household.joining") : t("household.joinButton")}
+        </button>
+      </div>
+      <DialogError message={errorAt("join")} />
+    </form>
+  );
+
   return (
     <div className={styles.stack}>
       {isError && (
@@ -125,6 +172,8 @@ export function HouseholdSettings() {
 
       {household && (
         <>
+          {invited && members.length === 1 && joinForm}
+
           {/* FEEDBACK_PRIVATE: other people's emails and the invite codes stay
               out of a feedback report's picture and pointing. */}
           <ul aria-label={t("household.members")} {...FEEDBACK_PRIVATE} className={styles.list}>
@@ -165,7 +214,7 @@ export function HouseholdSettings() {
               <div className={styles.inline}>
                 <input
                   readOnly
-                  value={created.code}
+                  value={inviteLink(created.code)}
                   aria-label={t("household.codeLabel")}
                   onFocus={(e) => e.currentTarget.select()}
                   className={`${ui.field} ${styles.mono}`}
@@ -173,6 +222,11 @@ export function HouseholdSettings() {
                 <button type="button" onClick={() => void handleCopy()} className={ui.secondary}>
                   {copied ? t("household.copied") : t("household.copy")}
                 </button>
+                {typeof navigator.share === "function" && (
+                  <button type="button" onClick={() => share(created)} className={ui.primary}>
+                    {t("household.share")}
+                  </button>
+                )}
               </div>
               <p className={styles.note}>
                 {t("household.codeNote", { date: formatDate(created.expires_at, locale) })}
@@ -211,27 +265,7 @@ export function HouseholdSettings() {
           <HouseholdProfile />
 
           {members.length === 1 ? (
-            <form onSubmit={(e) => void handleJoin(e)} className={styles.stack}>
-              <h3 className={ui.eyebrow}>{t("household.joinTitle")}</h3>
-              <p className={styles.note}>{t("household.joinHint")}</p>
-              <div className={styles.inline}>
-                <input
-                  required
-                  maxLength={512}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  aria-label={t("household.joinCode")}
-                  placeholder={t("household.joinCode")}
-                  {...FEEDBACK_PRIVATE}
-                  autoComplete="off"
-                  className={`${ui.field} ${styles.mono}`}
-                />
-                <button type="submit" disabled={joining} className={ui.secondary}>
-                  {joining ? t("household.joining") : t("household.joinButton")}
-                </button>
-              </div>
-              <DialogError message={errorAt("join")} />
-            </form>
+            !invited && joinForm
           ) : (
             // The confirm REPLACES the button in place, so nothing the user
             // might click moves (CLS, .claude/rules/frontend.md).

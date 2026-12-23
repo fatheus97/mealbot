@@ -1,10 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { DemoBanner } from "./DemoBanner";
+import { __resetAttributionForTests, captureAttribution } from "../utils/attribution";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
 import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
 
 vi.mock("../contexts/AuthContext", () => ({ useAuth: vi.fn() }));
+vi.mock("../appstore/mealbotStore", () => ({ inApp: vi.fn(() => false) }));
+import { inApp } from "../appstore/mealbotStore";
 import { useAuth } from "../contexts/AuthContext";
 const mockedUseAuth = useAuth as unknown as ReturnType<typeof vi.fn>;
 
@@ -26,6 +29,29 @@ describe("DemoBanner", () => {
     mockedUseAuth.mockReturnValue({ isDemo: true });
     render(<DemoBanner />);
     expect(screen.getByText(/auto-deleted in 2 hours/i)).toBeInTheDocument();
+  });
+
+  it("leads to the sign-up form with the ad's tags, also after the address lost them", () => {
+    window.history.replaceState(null, "", "/app?utm_source=meta&utm_content=42&fbclid=x");
+    captureAttribution();
+    window.history.replaceState(null, "", "/app");
+    mockedUseAuth.mockReturnValue({ isDemo: true, registrationEnabled: true });
+    render(<DemoBanner />);
+    expect(screen.getByRole("link", { name: "Create account" })).toHaveAttribute(
+      "href", "/?register=1&utm_source=meta&utm_content=42",
+    );
+    __resetAttributionForTests();
+  });
+
+  it.each([
+    ["registration is closed", { registrationEnabled: false }, false],
+    ["the page runs in the iPhone app, which must not show the web's prices", { registrationEnabled: true }, true],
+  ])("offers no sign-up when %s", (_, auth, app) => {
+    vi.mocked(inApp).mockReturnValue(app);
+    mockedUseAuth.mockReturnValue({ isDemo: true, ...auth });
+    render(<DemoBanner />);
+    expect(screen.queryByRole("link")).toBeNull();
+    vi.mocked(inApp).mockReturnValue(false);
   });
 
   it("publishes its height so the frame starts below it, and takes it back", () => {
@@ -52,10 +78,11 @@ describe("DemoBanner", () => {
       useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false }),
     );
 
-    it("renders no English", () => {
-      mockedUseAuth.mockReturnValue({ isDemo: true });
+    it("renders no English and leads to the Czech page", () => {
+      mockedUseAuth.mockReturnValue({ isDemo: true, registrationEnabled: true });
       const { container } = render(<DemoBanner />);
       expect(untranslatedEnglishIn(container)).toEqual([]);
+      expect(screen.getByRole("link", { name: "Založit účet" })).toHaveAttribute("href", "/cs?register=1");
     });
   });
 });

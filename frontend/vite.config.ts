@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -18,6 +20,24 @@ const appRoutesPlugin: Plugin = {
   configurePreviewServer: (server) => void server.middlewares.use(appRoutes),
 }
 
+// Checksums of the files app.html names, for public/sw.js: it keeps only whole
+// ones. Not as `integrity`, which would have the browser refuse a file too: a
+// wrong checksum then costs opening without a signal, and never the app.
+const checksumsPlugin: Plugin = {
+  name: 'mealbot-app-checksums',
+  apply: 'build',
+  writeBundle({ dir = 'dist' }) {
+    const page = resolve(dir, 'app.html')
+    const html = readFileSync(page, 'utf8')
+    const marked = html.replace(/(?:src|href)="(\/assets\/[^"]+)"/g, (tag, path: string) => {
+      const sum = createHash('sha384').update(readFileSync(resolve(dir, `.${path}`))).digest('base64')
+      return `${tag} data-integrity="sha384-${sum}"`
+    })
+    if (marked === html) throw new Error('app.html names no files')
+    writeFileSync(page, marked)
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
@@ -29,7 +49,7 @@ export default defineConfig(({ mode }) => {
   const proxyTarget = env.VITE_PROXY_TARGET || 'http://backend:8000'
 
   return {
-    plugins: [react(), appRoutesPlugin],
+    plugins: [react(), appRoutesPlugin, checksumsPlugin],
     build: {
       rollupOptions: {
         // Multi-page build: index.html (the static marketing landing at `/`)
