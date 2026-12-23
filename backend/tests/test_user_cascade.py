@@ -41,8 +41,9 @@ from app.models.db_models import (
 )
 
 # Rows that must OUTLIVE the account, anonymised rather than deleted: the VAT /
-# revenue ledger, the invite audit trail, and a household's plan (it stays with
-# the other members; the household's own delete takes it with the last one).
+# revenue ledger, the invite audit trail, and a household's plans and AI usage
+# (they stay with the other members; the household's own delete takes them with
+# the last one).
 # Everything else user-owned CASCADEs.
 _SET_NULL: set[tuple[str, str]] = {
     ("salerecord", "user_id"),
@@ -50,6 +51,7 @@ _SET_NULL: set[tuple[str, str]] = {
     ("invitetoken", "redeemed_by_user_id"),
     ("mealplan", "created_by_user_id"),
     ("mealplan", "unconfirmed_by_user_id"),
+    ("llmusage", "user_id"),
 }
 
 
@@ -175,7 +177,7 @@ async def test_bare_user_delete_cascades(db_session: AsyncSession) -> None:
         MachineGeneration(user_id=uid, surface="meal_plan", output_json="{}"),
         MachineCorrection(user_id=uid, surface="meal_edit", after_json="{}"),
         LlmUsage(
-            user_id=uid, surface="meal_plan", provider="gemini",
+            user_id=uid, household_id=hid, surface="meal_plan", provider="gemini",
             model="gemini-2.5-flash", prompt_tokens=10, completion_tokens=5,
             total_tokens=100,
         ),
@@ -202,9 +204,11 @@ async def test_bare_user_delete_cascades(db_session: AsyncSession) -> None:
         )
     for model in (
         AuthSession, PasswordResetToken, EmailVerificationToken, MachineGeneration,
-        MachineCorrection, LlmUsage, DietaryProfile,
+        MachineCorrection, DietaryProfile,
     ):
         assert await _count(db_session, model, uid) == 0, f"{model.__name__} not cascaded"
+    # Alone in the household, so it goes, and the usage with it.
+    assert (await db_session.execute(select(LlmUsage))).scalars().all() == []
 
     # The ledger and the invite audit trail survive, anonymised.
     sale = (

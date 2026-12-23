@@ -20,6 +20,7 @@ from app.core.security import create_refresh_token, hash_refresh_token
 from app.models.db_models import (
     Household,
     HouseholdInvite,
+    LlmUsage,
     MealPlan,
     PantryStaple,
     StockItem,
@@ -254,6 +255,13 @@ async def _bring_kitchen(
         .on_conflict_do_nothing(
             index_elements=[col(PantryStaple.household_id), func.lower(col(PantryStaple.name))]
         )
+    )
+    # Kept, but charged to no household: this one does not pay for what they
+    # spent before.
+    await session.execute(
+        update(LlmUsage)
+        .where(col(LlmUsage.household_id) == kitchen.household_id)
+        .values(household_id=None)
     )
     user.household_id = target
     session.add(user)
