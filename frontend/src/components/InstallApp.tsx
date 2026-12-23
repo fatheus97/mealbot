@@ -23,8 +23,12 @@ export function InstallApp() {
   if (!offer || answered || !isMobile || isDemo || !plans?.length) return null;
 
   const answer = () => {
-    window.localStorage.setItem(INSTALL_LATER_KEY, "true");
     setAnswered(true);
+    try {
+      window.localStorage.setItem(INSTALL_LATER_KEY, "true");
+    } catch {
+      // Storage full: the answer holds until the page is loaded again.
+    }
   };
   return (
     <div className={`${ui.banner} ${ui.bannerPlain}`}>

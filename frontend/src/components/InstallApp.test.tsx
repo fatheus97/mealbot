@@ -64,6 +64,18 @@ describe("InstallApp", () => {
     expect(add()).toBeInTheDocument();
   });
 
+  it("goes on Not now also when the browser's storage is full", async () => {
+    offer();
+    render(<InstallApp />);
+    const full = vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(full).toHaveBeenCalledOnce();
+    full.mockRestore();
+    expect(add()).toBeNull();
+  });
+
   it("goes once the app is on the home screen", () => {
     render(<InstallApp />);
     offer();
