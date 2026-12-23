@@ -114,9 +114,7 @@ class PlanReopenShortageError(Exception):
         self.ingredient_name = ingredient_name
         self.needed = needed
         self.have = have
-        super().__init__(
-            f"Not enough {ingredient_name}: need {needed:g}g, have {have:g}g"
-        )
+        super().__init__("Not enough of one ingredient")  # may be logged: names no food
 
 
 def derive_plan_status(
@@ -1208,9 +1206,8 @@ async def generate_plan_days(
     if payload.stock_only:
         if shopping_items:
             logger.warning(
-                "stock_only plan produced %d non-stock items — LLM hallucinated ingredients: %s",
+                "stock_only plan produced %d non-stock items — LLM hallucinated ingredients",
                 len(shopping_items),
-                [item.name for item in shopping_items],
             )
         shopping_items = []
 

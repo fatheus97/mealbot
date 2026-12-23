@@ -5,12 +5,17 @@ import json
 import logging
 import re
 import sys
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 
 import pytest
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.responses import JSONResponse
 from httpx import ASGITransport, AsyncClient
+from instructor.core import InstructorRetryException
+from pydantic import BaseModel
+from sqlalchemy import text as sql
+from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
 from app.core.executors import run_in_parse_executor
@@ -168,6 +173,18 @@ def test_main_wires_the_500_handler() -> None:
     assert app.exception_handlers[Exception] is unhandled_error_response
 
 
+# By name: a traceback shows the lines of code, so a literal there would be found.
+_FOOD = "peanut butter"
+
+
+class _Dish(BaseModel):
+    grams: int
+
+
+def _raise(exc: Exception) -> None:
+    raise exc
+
+
 class TestJsonFormatter:
     def _record(self, msg: str = "hello %s", args: tuple[object, ...] = ("world",), **extra: object) -> logging.LogRecord:
         record = logging.getLogger("tests.fmt").makeRecord("tests.fmt", logging.WARNING, __file__, 1, msg, args, None, extra=extra)
@@ -199,14 +216,58 @@ class TestJsonFormatter:
 
     def test_an_exception_keeps_its_traceback_on_one_line(self) -> None:
         try:
-            raise ValueError("bad")
-        except ValueError:
+            raise RuntimeError("bad")
+        except RuntimeError:
             record = logging.getLogger("tests.fmt").makeRecord(
                 "tests.fmt", logging.ERROR, __file__, 1, "failed", (), sys.exc_info()
             )
         text = JsonFormatter().format(record)
         assert "\n" not in text
-        assert "ValueError: bad" in json.loads(text)["exc"]
+        assert "RuntimeError: bad" in json.loads(text)["exc"]
+
+    @pytest.mark.parametrize(
+        ("quote", "kept"),
+        [
+            (lambda: _Dish.model_validate({"grams": _FOOD}), "ValidationError: 1 in _Dish: grams int_parsing"),
+            (lambda: int(_FOOD), "ValueError"),
+            (lambda: {"grams": 1}[_FOOD], "KeyError"),
+            (lambda: _raise(InstructorRetryException(_FOOD, n_attempts=2, total_usage=0)), "InstructorRetryException"),
+            (lambda: _raise(HTTPException(409, f"Not enough {_FOOD}")), "HTTPException"),
+            (lambda: _raise(IntegrityError("INSERT", {"name": _FOOD}, Exception())), "IntegrityError"),
+        ],
+    )
+    def test_an_error_never_quotes_what_a_person_eats(self, quote: Callable[[], object], kept: str) -> None:
+        try:
+            try:
+                quote()
+            except Exception as inner:
+                raise RuntimeError("generation failed") from inner
+        except RuntimeError as exc:
+            as_argument = JsonFormatter().format(self._record("Failed: %r", (exc,)))
+            with_traceback = JsonFormatter().format(
+                logging.getLogger("tests.fmt").makeRecord("tests.fmt", logging.ERROR, __file__, 1, "x", (), sys.exc_info())
+            )
+        for line in (as_argument, with_traceback):
+            assert "peanut" not in line
+            assert "RuntimeError: generation failed" in line
+            assert kept in line
+        assert "test_request_context.py" in with_traceback
+
+    async def test_a_database_error_keeps_its_code_and_not_the_value(self, db_session: AsyncSession) -> None:
+        with pytest.raises(DBAPIError) as bad:
+            await db_session.execute(sql(f"SELECT CAST('{_FOOD}' AS integer)"))
+        line = JsonFormatter().format(self._record("Failed: %s", (bad.value,)))
+        assert "InvalidTextRepresentation: 22P02" in line
+        assert "peanut" not in line
+
+    def test_a_group_shows_every_error_in_it(self) -> None:
+        try:
+            raise ExceptionGroup("two", [TimeoutError("slow"), KeyError(_FOOD)])
+        except ExceptionGroup:
+            record = logging.getLogger("tests.fmt").makeRecord("tests.fmt", logging.ERROR, __file__, 1, "x", (), sys.exc_info())
+        out = json.loads(JsonFormatter().format(record))["exc"]
+        assert "TimeoutError: slow" in out and "KeyError" in out
+        assert "peanut" not in out
 
 
 class TestConfiguration:
