@@ -8,7 +8,7 @@ Additive, with a server default: the old backend's INSERTs during the deploy do
 not name the column.
 
 Revision ID: feedback_ai_consent_01
-Revises: google_play_01
+Revises: google_orders_01
 Create Date: 2026-12-23
 """
 from collections.abc import Sequence
@@ -18,7 +18,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "feedback_ai_consent_01"
-down_revision: Union[str, Sequence[str], None] = "google_play_01"
+down_revision: Union[str, Sequence[str], None] = "google_orders_01"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
