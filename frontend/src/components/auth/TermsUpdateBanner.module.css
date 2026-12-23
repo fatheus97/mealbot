@@ -23,6 +23,8 @@
 
 .para {
   margin: 0 0 8px;
+  /* The summary can hold several paragraphs. */
+  white-space: pre-line;
 }
 
 .link {
