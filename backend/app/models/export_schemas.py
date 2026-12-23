@@ -132,6 +132,41 @@ class ExportedApplePurchase(BaseModel):
     reported_at: datetime | None
 
 
+class ExportedGooglePurchase(BaseModel):
+    """The Google Play subscription on this account, as Google last reported it.
+
+    ``account_token`` is the random id this account has at Google. Every account
+    has one; the rest is null without a purchase. The charges are in
+    ``google_orders``."""
+
+    account_token: UUID
+    purchase_token: str | None
+    base_plan_id: str | None
+    test_purchase: bool
+    status: str | None
+    expires_at: datetime | None
+    auto_renew: bool
+    reported_at: datetime | None
+
+
+class ExportedGoogleOrder(BaseModel):
+    """One charge by Google Play. Google has the receipts; amounts are in thousandths
+    of the currency."""
+
+    order_id: str
+    purchase_token: str | None
+    base_plan_id: str | None
+    test_purchase: bool
+    charged_at: datetime
+    total_milliunits: int
+    tax_milliunits: int | None
+    currency: str | None
+    country: str | None
+    state: str
+    refunded_milliunits: int
+    refunded_at: datetime | None
+
+
 class ExportedAppleTransaction(BaseModel):
     """One charge by Apple. Apple is the seller and has the receipts; the price is
     in thousandths of the currency, as Apple reports it."""
@@ -143,6 +178,9 @@ class ExportedAppleTransaction(BaseModel):
     currency: str | None
     storefront: str | None
     revoked_at: datetime | None
+    # The confirmation as Apple signed it (a JWS), with everything else it says:
+    # the subscription's number, an offer, the end of the paid period.
+    signed_confirmation: str
 
 
 class ExportedWasteRecord(BaseModel):
@@ -211,6 +249,8 @@ class UserDataExport(BaseModel):
     refunds: list[ExportedRefund]
     apple_purchase: ExportedApplePurchase
     apple_transactions: list[ExportedAppleTransaction]
+    google_purchase: ExportedGooglePurchase
+    google_orders: list[ExportedGoogleOrder]
     health_consent_history: list[ExportedConsentEvent]
     # Null when the signup carried no campaign tags or referrer.
     signup_attribution: ExportedSignupAttribution | None

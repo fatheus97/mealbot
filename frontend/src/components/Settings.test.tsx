@@ -684,6 +684,11 @@ describe('Settings: feedback section', () => {
       { apple_subscription: { plan: 'monthly', expires_at: '2027-01-03T10:00:00Z', will_renew: true, payment_failed: false } },
       0,
     ],
+    [
+      'a Google Play subscriber',
+      { google_subscription: { plan: 'monthly', expires_at: '2027-01-03T10:00:00Z', will_renew: true, payment_failed: false } },
+      0,
+    ],
   ])('offers the reward only where there is an invoice of ours to take it off: %s', async (_who, over, times) => {
     stubAuthFetch({ canSendFeedback: true, user: over });
     renderSettings();

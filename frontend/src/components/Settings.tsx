@@ -110,6 +110,7 @@ export function Settings() {
     canSendFeedback,
     isComped,
     appleSubscription,
+    googleSubscription,
     householdsEnabled,
     healthConsent,
     healthConsentAt,
@@ -120,7 +121,7 @@ export function Settings() {
   const isMobile = useIsMobile();
   const titleId = useId();
   const householdShown = householdsEnabled && !isDemo;
-  const noReward = isComped || Boolean(appleSubscription) || inApp();
+  const noReward = isComped || Boolean(appleSubscription) || Boolean(googleSubscription) || inApp();
 
   const { data: profile, isLoading } = useUserProfile(userId);
   const { data: staples } = useStaples(userId);

@@ -5,6 +5,8 @@ import { useIsMobile } from "../hooks/useIsMobile";
 import { useSubmitFeedback } from "../hooks/useServerState";
 import type { FeedbackContext, FeedbackKind, FeedbackScreenshotContentType } from "../types";
 import { useI18n, type TranslationKey } from "../i18n";
+import { Trans } from "../i18n/Trans";
+import { legalHref } from "../i18n/localeFormat";
 import { captureScreen } from "../feedback/capture";
 import ui from "../theme/ui.module.css";
 import styles from "./FeedbackModal.module.css";
@@ -49,7 +51,7 @@ export function FeedbackModal({
   /** Go back to pointing; the typed text is lost, so it shows only before typing. */
   onRepick?: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const isMobile = useIsMobile();
   const submit = useSubmitFeedback();
   const [kind, setKind] = useState<FeedbackKind>("bug");
@@ -249,7 +251,7 @@ export function FeedbackModal({
                 }}
                 onPaste={onPaste}
                 placeholder={t("feedback.detailsPlaceholder")}
-                rows={6}
+                rows={4}
                 maxLength={MESSAGE_MAX_LEN}
                 className={`${ui.field} ${styles.message}`}
               />
@@ -312,10 +314,28 @@ export function FeedbackModal({
                       {t("feedback.attachScreenshot")}
                     </button>
                   </div>
-                  <p className={styles.hint}>{t("feedback.pasteHint")}</p>
+                  {!isMobile && <p className={styles.hint}>{t("feedback.pasteHint")}</p>}
                 </>
               )}
             </div>
+
+            <p className={styles.note}>
+              <Trans
+                k="feedback.whoReads"
+                nodes={{
+                  privacy: (
+                    <a
+                      href={legalHref(locale, "privacy")}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={styles.link}
+                    >
+                      {t("feedback.whoReads.privacyLink")}
+                    </a>
+                  ),
+                }}
+              />
+            </p>
 
             <div className={ui.dialogActions}>
               <button type="button" onClick={onClose} className={ui.secondary}>

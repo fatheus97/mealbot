@@ -204,6 +204,18 @@ describe("DeleteAccountModal", () => {
     expect(screen.queryByText(/is cancelled right away/i)).not.toBeInTheDocument();
   });
 
+  it("says that one from Google Play ends with the account, also when it was canceled there", () => {
+    const googleSubscription = { plan: "monthly", expires_at: "2027-01-03T10:00:00Z", will_renew: true, payment_failed: false } as const;
+    const user = vi.spyOn(AuthCtx, "useAuth");
+    for (const will_renew of [true, false]) {
+      user.mockReturnValue(authState({ isSubscribed: true, googleSubscription: { ...googleSubscription, will_renew } }));
+      const { unmount } = renderWithProviders(<DeleteAccountModal onClose={vi.fn()} />);
+      expect(screen.getAllByText(/is cancelled right away/i)).toHaveLength(1);
+      expect(screen.queryByText(/we can't cancel it for you/i)).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
   it("tells the user to export first", () => {
     // The order matters more than the sentence: once this succeeds there is
     // nothing left to export.

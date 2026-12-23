@@ -25,7 +25,7 @@ from sqlmodel import col, select
 
 from app.core.config import settings
 from app.models.db_models import FeedbackReport, User
-from app.services import apple_service, stripe_service
+from app.services import apple_service, google_play_service, stripe_service
 
 logger = logging.getLogger(__name__)
 
@@ -37,11 +37,12 @@ _CREDIT_LOCK_NAMESPACE = 8_472_101
 
 def _takes_credit(user: User) -> bool:
     """An invoice of ours is coming for them, at the monthly price: the annual one is
-    already the discounted tier, and Apple sends its own."""
+    already the discounted tier, and Apple and Google send their own."""
     return (
         user.stripe_customer_id is not None
         and user.subscription_status in stripe_service.LIVE_STATUSES
         and not apple_service.is_live(user)
+        and not google_play_service.is_live(user)
         and not stripe_service.is_annual(user)
     )
 

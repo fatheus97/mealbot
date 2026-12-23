@@ -35,6 +35,7 @@ function mkUser(overrides: Partial<AdminUser> = {}): AdminUser {
     current_period_end: null,
     cancel_at_period_end: false,
     apple_will_charge: false,
+    google_will_charge: false,
     email_verified: true,
     ...overrides,
   };
@@ -159,8 +160,11 @@ describe("UserManagementPanel", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("free access over an App Store subscription: says first that Apple goes on charging", async () => {
-    const u = mkUser({ id: 8, email: "payer@example.com", apple_will_charge: true });
+  it.each([
+    ["Apple goes on charging them until they cancel it there", { apple_will_charge: true }],
+    ["Google doesn't charge them again", { google_will_charge: true }],
+  ])("free access over a subscription from a store: says first that %s", async (said, over) => {
+    const u = mkUser({ id: 8, email: "payer@example.com", ...over });
     vi.mocked(api.fetchAdminUsers).mockResolvedValue(listResp([u]));
     vi.mocked(api.updateAdminUser).mockResolvedValue({ ...u, is_comped: true });
     const user = userEvent.setup();
@@ -169,7 +173,7 @@ describe("UserManagementPanel", () => {
 
     await user.click(screen.getByRole("button", { name: "Comp" }));
     const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent(/Apple goes on charging them until they cancel it there/);
+    expect(dialog).toHaveTextContent(said);
     // Nothing of ours ends here.
     expect(dialog).not.toHaveTextContent(/does not bring the subscription back/i);
     await user.click(within(dialog).getByRole("button", { name: "Give free access" }));
@@ -214,20 +218,25 @@ describe("UserManagementPanel", () => {
     auth.mockRestore();
   });
 
-  it.each(["Deactivate", "Delete"])("says before %s that an App Store subscription keeps charging", async (action) => {
-    const withApple = mkUser({ id: 3, email: "carol@example.com", apple_will_charge: true });
+  it.each([
+    ["Deactivate", "App Store", /Apple goes on charging them until they cancel it there/, { apple_will_charge: true }],
+    ["Delete", "App Store", /Apple goes on charging them until they cancel it there/, { apple_will_charge: true }],
+    ["Deactivate", "Google Play", /Google doesn't charge them again/, { google_will_charge: true }],
+    ["Delete", "Google Play", /Google doesn't charge them again/, { google_will_charge: true }],
+  ])("says before %s what happens to a subscription from %s", async (action, label, what, over) => {
+    const charged = mkUser({ id: 3, email: "carol@example.com", ...over });
     const without = mkUser({ id: 4, email: "dave@example.com" });
-    vi.mocked(api.fetchAdminUsers).mockResolvedValue(listResp([withApple, without]));
+    vi.mocked(api.fetchAdminUsers).mockResolvedValue(listResp([charged, without]));
     const user = userEvent.setup();
     renderWithProviders(<UserManagementPanel />);
-    const badge = await screen.findByText("App Store");
+    const badge = await screen.findByText(label);
     expect(badge.closest("tr")).toHaveTextContent("carol@example.com");
 
     for (const [email, said] of [["carol@example.com", 1], ["dave@example.com", 0]] as const) {
       const row = screen.getByText(email).closest("tr")!;
       await user.click(within(row).getByRole("button", { name: action }));
       const dialog = await screen.findByRole("dialog");
-      expect(within(dialog).queryAllByText(/Apple goes on charging them until they cancel it there/)).toHaveLength(said);
+      expect(within(dialog).queryAllByText(what)).toHaveLength(said);
       await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     }
   });

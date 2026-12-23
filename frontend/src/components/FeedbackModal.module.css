@@ -85,6 +85,7 @@
 
 .pictureButtons > * {
   flex: 1 1 auto;
+  padding-inline: 0.75rem;
 }
 
 /* The picture, small until a tap shows it full size: it can show diet and
@@ -121,6 +122,12 @@
   font-size: 13px;
   line-height: 18px;
   color: var(--fg-muted);
+}
+
+.link {
+  color: var(--primary-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .hint {

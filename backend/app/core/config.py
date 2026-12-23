@@ -257,6 +257,34 @@ class Settings(BaseSettings):
     def _blank_apple_values(cls, v: str | int | None) -> str | int | None:
         return normalize_optional_key(v) if isinstance(v, str) else v
 
+    # --- Billing (Google Play, docs/mobile-apps.md) ---
+    # OFF until every value here is set (the annual plan and the test account are
+    # optional): the two Google endpoints answer 404. A subscription already on an
+    # account keeps its access until it runs out.
+    google_play_package_name: str | None = None
+    # One subscription in the Play Console with a base plan for each period.
+    google_play_product_id: str | None = None
+    google_play_base_plan_monthly: str | None = None
+    google_play_base_plan_annual: str | None = None
+    # The service account's key file, as JSON on one line. A secret.
+    google_play_service_account: str | None = None
+    # What the Pub/Sub push subscription is set to: the audience of its token and
+    # the service account that signs it. Without both checks anyone could post.
+    google_play_push_audience: str | None = None
+    google_play_push_email: str | None = None
+    # The one account whose free test purchases give access, by id.
+    google_play_test_user_id: int | None = None
+
+    @field_validator(
+        "google_play_package_name", "google_play_product_id", "google_play_base_plan_monthly",
+        "google_play_base_plan_annual", "google_play_service_account",
+        "google_play_push_audience", "google_play_push_email", "google_play_test_user_id",
+        mode="before",
+    )
+    @classmethod
+    def _blank_google_play_values(cls, v: str | int | None) -> str | int | None:
+        return normalize_optional_key(v) if isinstance(v, str) else v
+
     # --- Trial-abuse guard (one free trial per physical card) ---
     # Gate A: an account that has had a trial (user.has_used_trial) gets a Checkout
     # with NO trial, where Stripe shows the price before they pay. Gate B: a card

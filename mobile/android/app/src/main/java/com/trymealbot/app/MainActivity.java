@@ -28,6 +28,7 @@ public class MainActivity extends BridgeActivity {
         SplashScreen launchScreen = SplashScreen.installSplashScreen(this);
         registerPlugin(SiteLinks.class);
         registerPlugin(SaveFile.class);
+        registerPlugin(MealbotStore.class);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) registerPlugin(MealHealth.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
