@@ -16,7 +16,7 @@ from sqlmodel import col
 
 from app.core.config import settings
 from app.models.admin_schemas import ThresholdProgress
-from app.models.db_models import AppleTransaction, BillingAlert
+from app.models.db_models import AppleTransaction, BillingAlert, GoogleOrder
 from app.services.revenue_service import compute_revenue_stats
 
 logger = logging.getLogger(__name__)
@@ -78,7 +78,7 @@ def _threshold_email(t: ThresholdProgress, level: float) -> tuple[str, str]:
     return subject, html
 
 
-def _reminder_email(now: datetime, apple_charges: int) -> tuple[str, str]:
+def _reminder_email(now: datetime, apple_charges: int, google_charges: int) -> tuple[str, str]:
     subject = "Mealbot — monthly identifikovaná osoba VAT reminder"
     deadline = f"<strong>by the 25th of {now.month:02d}/{now.year}</strong>"
     html = (
@@ -95,9 +95,15 @@ def _reminder_email(now: datetime, apple_charges: int) -> tuple[str, str]:
             "issue your invoice to Apple, and file the EC sales list (souhrnné "
             f"hlášení) {deadline}.</p>"
         )
+    if google_charges:
+        html += (
+            f"<p>Our records show <strong>{google_charges}</strong> Google Play charge(s) "
+            "last month. Download Google's earnings report from the Play Console and "
+            "check it against them.</p>"
+        )
     html += (
         "<p>See the admin dashboard's Revenue &amp; VAT section for the current "
-        "threshold figures. Sales through Apple are not in them.</p>"
+        "threshold figures. Sales through Apple and Google are not in them.</p>"
     )
     return subject, html
 
@@ -124,6 +130,22 @@ async def _apple_charges(session: AsyncSession, start: datetime, end: datetime) 
     ).scalar_one()
 
 
+async def _google_charges(session: AsyncSession, start: datetime, end: datetime) -> int:
+    """The same for Google Play. A period that cost nothing is no charge."""
+    return (
+        await session.execute(
+            select(func.count())
+            .select_from(GoogleOrder)
+            .where(
+                col(GoogleOrder.is_test).is_(False),
+                col(GoogleOrder.total_milliunits) > 0,
+                col(GoogleOrder.charged_at) >= start,
+                col(GoogleOrder.charged_at) < end,
+            )
+        )
+    ).scalar_one()
+
+
 async def _maybe_send_reminder(
     session: AsyncSession, now: datetime, send_email: SendEmail
 ) -> str | None:
@@ -142,7 +164,10 @@ async def _maybe_send_reminder(
     key = f"vat_reminder:{now.year}-{now.month:02d}"
     if await _already_sent(session, key):
         return None
-    subject, html = _reminder_email(now, await _apple_charges(session, *_previous_month(now)))
+    month = _previous_month(now)
+    subject, html = _reminder_email(
+        now, await _apple_charges(session, *month), await _google_charges(session, *month)
+    )
     if await send_email(subject, html):
         await _record(session, key, "vat_reminder", now)
         return key
