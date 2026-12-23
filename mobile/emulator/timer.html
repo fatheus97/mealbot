@@ -1,13 +1,16 @@
 <!doctype html>
 <!-- Only for the emulator (timer.mjs), which puts it in the app in place of the site: the site
      needs an account and a plan to start a timer. The calls are the ones timerNotifications.ts
-     makes on Android: the phone has the timer only while nobody sees the page. -->
+     makes on Android: the phone has the timer only while nobody sees the page. It has to run in a
+     web view from 2018, and there Capacitor writes itself into the head, so the tag has to be here. -->
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, viewport-fit=cover">
+</head>
 <p id="out" style="font: 20px sans-serif">A timer is running.</p>
 <script>
   const call = (method, options = {}) => Capacitor.nativePromise("LocalNotifications", method, options);
-  const endsAt = Date.now() + 40_000;
+  const endsAt = Date.now() + 40000;
   document.addEventListener("visibilitychange", async () => {
     try {
       if (document.hidden) {
@@ -27,7 +30,7 @@
         window.cleared = true;
       }
     } catch (error) {
-      document.getElementById("out").textContent = window.failure = String(error?.message ?? error);
+      document.getElementById("out").textContent = window.failure = String((error && error.message) || error);
     }
   });
 </script>

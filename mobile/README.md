@@ -132,6 +132,9 @@ app, and docs/mobile-apps.md, "Android", says what it still needs. What it does 
 - Phone backups leave the app out, because they would carry the sign-in cookies.
 - The icon is drawn in `res/drawable/ic_launcher_foreground.xml` and the ground colours are in
   `res/values*/colors.xml`. If the mark or `tokens.json` changes, change them too.
+- A web view older than `android.minWebViewVersion` in `capacitor.config.json` is too old for the site.
+  Capacitor then shows `www/offline.html`, which asks for an update and opens the right page of
+  Google Play. The number is in both files, so change them together.
 
 `gh workflow run android.yml --ref <branch>` builds it at GitHub, tries it in an emulator
 (`emulator/check.mjs`: links, back, no connection, Czech, dark, a saved file, the keyboard, the

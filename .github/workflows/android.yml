@@ -4,9 +4,15 @@ name: Android shell
 # change to the shell can be checked without Android Studio. By hand only, for the same reason
 # as ios.yml:
 #   gh workflow run android.yml --ref <branch>
+# An older phone: add -f api=33 (Android 13), 31 (12) or 28 (9). Of the last two only the timer and
+# the screen that asks for an update get tried, because their web view is too old for the site.
 
 on:
   workflow_dispatch:
+    inputs:
+      api:
+        description: The API level of the phone
+        default: "36"
 
 permissions:
   contents: read
@@ -24,14 +30,10 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: npx cap sync android
-      # The release build only to see that it builds: it is not signed, and nobody installs it.
-      - name: Build
-        working-directory: mobile/android
-        run: |
-          export JAVA_HOME="$JAVA_HOME_21_X64"
-          ./gradlew --console=plain assembleDebug bundleRelease
+      - run: bash emulator/build.sh
       - name: Start a phone
+        env:
+          API: ${{ inputs.api }}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
@@ -39,24 +41,22 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           # Without it the two tools look for the phone in different folders.
           export ANDROID_AVD_HOME="$HOME/avd" && mkdir "$ANDROID_AVD_HOME"
-          image="system-images;android-36;google_apis;x86_64"
+          image="system-images;android-$API;google_apis;x86_64"
           yes | sdkmanager "emulator" "platform-tools" "$image" > /dev/null
           echo no | avdmanager create avd -n phone -k "$image" -d pixel_7
           nohup emulator -avd phone -no-window -no-audio -camera-back emulated -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
-          adb install android/app/build/outputs/apk/debug/app-debug.apk
+          adb install app.apk
       - name: Try the app
         run: node emulator/check.mjs
       # The site needs an account and a plan to start a timer, so the app gets a page of its own.
       - name: A timer on the locked phone
         run: |
-          export JAVA_HOME="$JAVA_HOME_21_X64"
           cp emulator/timer.html www/index.html
           jq 'del(.server)' capacitor.config.json > config.json && mv config.json capacitor.config.json
-          npx cap sync android
-          (cd android && ./gradlew --console=plain -q assembleDebug)
+          bash emulator/build.sh
           adb uninstall com.trymealbot.app
-          adb install android/app/build/outputs/apk/debug/app-debug.apk
+          adb install app.apk
           node emulator/timer.mjs
       - name: The phone's log
         if: failure()
