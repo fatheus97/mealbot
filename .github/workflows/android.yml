@@ -39,17 +39,21 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           export PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          # Without it the two tools look for the phone in different folders.
+          export ANDROID_AVD_HOME="$HOME/avd" && mkdir "$ANDROID_AVD_HOME"
           image="system-images;android-36;google_apis;x86_64"
           yes | sdkmanager "emulator" "platform-tools" "$image" > /dev/null
           echo no | avdmanager create avd -n phone -k "$image" -d pixel_7
           nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
-          timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           adb install android/app/build/outputs/apk/debug/app-debug.apk
       - name: Try the app
         run: node emulator/check.mjs
       - name: The phone's log
         if: failure()
-        run: adb logcat -d | grep -iE "capacitor|chromium|trymealbot|AndroidRuntime" | tail -150
+        run: |
+          tail -40 emulator.log
+          timeout 20 adb logcat -d | grep -iE "capacitor|chromium|trymealbot|AndroidRuntime" | tail -150
       - uses: actions/upload-artifact@v7
         if: always()
         with:
