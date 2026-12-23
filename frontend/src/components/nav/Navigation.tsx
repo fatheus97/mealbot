@@ -91,11 +91,33 @@ const ICONS: Record<"today" | "plans" | "new" | "fridge" | "shopping" | "account
   ),
 };
 
-/** The page's one h1: each layout renders exactly one Wordmark. */
-export function Wordmark() {
+/** Looks like the plain heading around it. The padding is a finger's worth of
+ *  room (44px); the margin takes it back, so nothing around moves. */
+const wordmarkButton: CSSProperties = {
+  display: "block",
+  margin: "-12px 0",
+  padding: "12px 0",
+  border: "none",
+  background: "transparent",
+  color: "inherit",
+  font: "inherit",
+  letterSpacing: "inherit",
+  textTransform: "inherit",
+  cursor: "pointer",
+};
+
+/** The page's one h1: each layout renders exactly one Wordmark. With `onHome`
+ *  a click on it goes to Today; before the sign-in there is nowhere to go. */
+export function Wordmark({ onHome }: { onHome?: () => void }) {
   return (
     <h1 style={{ margin: 0, lineHeight: 1.2, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", fontSize: 17, color: T.fg }}>
-      Mealbot
+      {onHome ? (
+        <button type="button" onClick={onHome} style={wordmarkButton}>
+          Mealbot
+        </button>
+      ) : (
+        "Mealbot"
+      )}
     </h1>
   );
 }
@@ -134,13 +156,15 @@ function AdminButton({ onOpenAdmin }: { onOpenAdmin: () => void }) {
   );
 }
 
-/** Phone: wordmark, and the way to the account screen. */
+/** Phone: wordmark, and the way to the account screen. `onToday` as in TabBar. */
 export function TopBar({
   view,
+  onToday,
   onOpenAdmin,
   focusAccount = false,
 }: {
   view: View;
+  onToday: () => void;
   onOpenAdmin?: () => void;
   /** Back from Settings, which hid this bar: the focus returns to its opener. */
   focusAccount?: boolean;
@@ -190,7 +214,7 @@ export function TopBar({
         borderBottom: `1px solid ${T.line}`,
       }}
     >
-      <Wordmark />
+      <Wordmark onHome={onToday} />
       <div style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
         {onOpenAdmin && <AdminButton onOpenAdmin={onOpenAdmin} />}
         <button
@@ -435,7 +459,7 @@ export function Sidebar({
         color: T.fg,
       }}
     >
-      <Wordmark />
+      <Wordmark onHome={onToday} />
       <button
         type="button"
         aria-current={isActive("new", view) ? "page" : undefined}
