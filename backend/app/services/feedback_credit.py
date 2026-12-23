@@ -1,10 +1,11 @@
 """Feedback credit (6b): the €1 launch-discount grant on admin Accept.
 
-Queues a labeled Stripe invoice-item credit (a "Feedback reward" line on the reporter's
-next invoice — transparent, and it stacks per report) for an accepted feedback report,
-under three caps that together guarantee an invoice can never hit €0:
+Queues a labeled Stripe invoice-item credit (a "Feedback reward" line on the next
+invoice of the reporter's subscription, or of the one that covers their household —
+transparent, and it stacks per report) for an accepted feedback report, under three
+caps that together guarantee an invoice can never hit €0:
   * **idempotent per report** (``credit_granted_at``) — a report is credited at most once;
-  * a **rolling per-user rate cap** (max N credits per window);
+  * a **rolling rate cap** per household (max N credits per window);
   * a **hard floor** — never grant if the customer's outstanding credit balance + this
     credit would reach the configured max, which is kept strictly below the monthly
     Price (3 × €1 = €3 < €4.99).
@@ -28,10 +29,21 @@ from app.services import apple_service, stripe_service
 
 logger = logging.getLogger(__name__)
 
-# Namespace for the per-user credit advisory lock (arbitrary, distinct from conftest's
-# CREATE DATABASE lock). pg_advisory_xact_lock(ns, user_id) serializes credit grants for
-# one user across concurrent Accepts.
+# Namespace for the per-payer credit advisory lock (arbitrary, distinct from conftest's
+# CREATE DATABASE lock). pg_advisory_xact_lock(ns, user_id) serializes credit grants to
+# one paying account across concurrent Accepts.
 _CREDIT_LOCK_NAMESPACE = 8_472_101
+
+
+def _takes_credit(user: User) -> bool:
+    """An invoice of ours is coming for them, at the monthly price: the annual one is
+    already the discounted tier, and Apple sends its own."""
+    return (
+        user.stripe_customer_id is not None
+        and user.subscription_status in stripe_service.LIVE_STATUSES
+        and not apple_service.is_live(user)
+        and not stripe_service.is_annual(user)
+    )
 
 
 async def maybe_grant_credit(
@@ -51,19 +63,22 @@ async def maybe_grant_credit(
         return False
     if report.credit_granted_at is not None:
         return False  # idempotent — this report is already credited
-    if not user.stripe_customer_id:
-        return False  # no Stripe customer to credit
-    if apple_service.is_live(user):
-        return False  # they pay Apple now; no invoice of ours is coming
-    if stripe_service.is_annual(user):
-        return False  # annual is already the discounted tier — excluded
+    # One subscription covers a household, so the reporter's may be another member's.
+    # Their own first.
+    members = await stripe_service.members_now(session, user)
+    payer = next(
+        (m for m in sorted(members, key=lambda m: (m.id != user.id, m.id)) if _takes_credit(m)),
+        None,
+    )
+    if payer is None or payer.stripe_customer_id is None:
+        return False
     assert report.id is not None  # a persisted report always has an id
     now = now or datetime.now(UTC)
 
-    # Serialize per-user credit grants with a Postgres transaction-level ADVISORY lock
-    # (keyed on user_id), so the cap check + never-€0 floor read + grant are atomic per
-    # user — otherwise the check-then-grant is a pure TOCTOU and concurrent Accepts on
-    # DIFFERENT reports for one user could all read the same pre-grant state and all
+    # Serialize credit grants with a Postgres transaction-level ADVISORY lock (keyed on
+    # the payer), so the cap check + never-€0 floor read + grant are atomic per
+    # payer — otherwise the check-then-grant is a pure TOCTOU and concurrent Accepts on
+    # DIFFERENT reports for one payer could all read the same pre-grant state and all
     # grant, blowing the caps. An advisory lock (NOT a User row lock via FOR UPDATE) is
     # deliberate: it can't be exercised by the single-connection test harness (like the
     # invite / last-admin guards), and it does NOT contend with the billing webhook's
@@ -73,7 +88,7 @@ async def maybe_grant_credit(
     # acceptable for this admin-gated, low-volume, default-off path.
     await session.execute(
         text("SELECT pg_advisory_xact_lock(:ns, :uid)"),
-        {"ns": _CREDIT_LOCK_NAMESPACE, "uid": user.id},
+        {"ns": _CREDIT_LOCK_NAMESPACE, "uid": payer.id},
     )
     # Re-check idempotency AFTER the lock: a concurrent Accept of the SAME report may
     # have granted + committed while we waited, so re-read the row and bail if it's now
@@ -83,14 +98,14 @@ async def maybe_grant_credit(
     if report.credit_granted_at is not None:
         return False
 
-    # (1) Rolling per-user rate cap.
+    # (1) Rolling rate cap, over everyone whose credits land on that subscription.
     window_start = now - timedelta(days=settings.feedback_credit_window_days)
     granted_in_window = (
         await session.execute(
             select(func.count())
             .select_from(FeedbackReport)
             .where(
-                col(FeedbackReport.user_id) == user.id,
+                col(FeedbackReport.user_id).in_([m.id for m in members]),
                 col(FeedbackReport.credit_granted_at).is_not(None),
                 col(FeedbackReport.credit_granted_at) >= window_start,
             )
@@ -114,11 +129,11 @@ async def maybe_grant_credit(
     # NB the floor assumes the standard undiscounted monthly price — a future recurring
     # promo code (allow_promotion_codes is on at checkout) would lower the invoice and
     # would need this revisited. The two reads are independent GETs, so run them
-    # concurrently to keep the per-user advisory lock (held across them) short.
+    # concurrently to keep the advisory lock (held across them) short.
     try:
         pending, balance = await asyncio.gather(
-            stripe_service.pending_feedback_credit_cents(user.stripe_customer_id),
-            stripe_service.customer_credit_balance_cents(user.stripe_customer_id),
+            stripe_service.pending_feedback_credit_cents(payer.stripe_customer_id),
+            stripe_service.customer_credit_balance_cents(payer.stripe_customer_id),
         )
     except Exception:
         logger.exception("feedback_credit floor check failed report_id=%s", report.id)
@@ -141,10 +156,10 @@ async def maybe_grant_credit(
     # hardening follow-up, disproportionate for a default-off, admin-gated, low-volume path.
     try:
         await stripe_service.apply_feedback_invoice_credit(
-            user.stripe_customer_id,
+            payer.stripe_customer_id,
             credit_cents,
             idempotency_key=f"feedback_credit_{report.id}",
-            description="Feedback reward (thanks for your report!)",
+            description="Feedback reward (thanks for the report!)",
             metadata={
                 "feedback_report_id": str(report.id),
                 "kind": stripe_service.FEEDBACK_CREDIT_ITEM_KIND,
@@ -158,7 +173,7 @@ async def maybe_grant_credit(
     report.credit_granted_at = now
     session.add(report)
     logger.info(
-        "feedback_credit_granted user_id=%s report_id=%s cents=%s",
-        user.id, report.id, credit_cents,
+        "feedback_credit_granted user_id=%s payer_id=%s report_id=%s cents=%s",
+        user.id, payer.id, report.id, credit_cents,
     )
     return True

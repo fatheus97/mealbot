@@ -198,6 +198,8 @@ export const en = {
     "Your plans, recipes, cookbook, fridge, pantry staples and preferences are deleted.",
   "auth.deleteAccount.pointHousehold":
     "Your preferences are deleted. Your household keeps the plans, recipes, cookbook, fridge and pantry staples you share. Plans made with your diets or allergies keep their meals but lose all their diet and allergy details.",
+  "auth.deleteAccount.pointCovering":
+    "The others in your household use Mealbot through your access, and they lose it with your account.",
   "auth.deleteAccount.pointSubscription":
     "Your subscription is cancelled right away. The rest of the period you've paid for is not refunded.",
   // {cancel} is the link below, to the customer's Apple account.
@@ -460,6 +462,8 @@ export const en = {
   "household.leave": "Leave household",
   "household.leaveConfirm":
     "You'll get a household of your own with an empty fridge. The plans, cookbook, fridge and staples stay here, and your diets and allergies are taken off the plans you leave behind. You keep your saved profile.",
+  "household.leaveCovered": "{email}'s access stops covering you.",
+  "household.leaveCovering": "You keep your access, but it stops covering the others.",
   "household.leaveButton": "Leave",
   "household.leaving": "Leaving…",
   "household.cancel": "Cancel",
@@ -501,7 +505,7 @@ export const en = {
   "settings.deleteAccount": "Delete my account",
   "settings.sendFeedback": "💬 Send feedback",
   "settings.feedbackHintText":
-    "Earn €1 off for every accepted bug report or feature request, up to €3 a month. It shows up as a “Feedback reward” credit on your next invoice, so you'll need to be on the monthly plan (subscribed or on a free trial) to receive it. Annual plans are already discounted.",
+    "Earn €1 off for every accepted bug report or feature request, up to €3 a month. It shows up as a “Feedback reward” credit on the next invoice, so you or someone in your household has to be on the monthly plan (subscribed or on a free trial). Annual plans are already discounted.",
 
   // ─── First run: Welcome (board P-Welcome) ─────────────────────────────────
   "welcome.eyebrow": "Welcome to Mealbot",

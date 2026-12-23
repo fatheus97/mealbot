@@ -46,7 +46,7 @@ const codeIn = (pasted: string) => pasted.trim().split(`${LINK_PARAM}=`).pop()!.
  * The Household section of Settings, which shows `household.hint` above it.
  */
 export function HouseholdSettings() {
-  const { userId, isDemo, householdsEnabled, refreshProfile } = useAuth();
+  const { userId, isDemo, householdsEnabled, isSubscribed, householdAccessEmail, refreshProfile } = useAuth();
   const { t, locale } = useI18n();
   const shown = householdsEnabled && !isDemo;
   const { data: household, isError } = useHousehold(userId, shown);
@@ -281,6 +281,11 @@ export function HouseholdSettings() {
             ) : (
               <div className={styles.stack}>
                 <p>{t("household.leaveConfirm")}</p>
+                {householdAccessEmail ? (
+                  <p>{t("household.leaveCovered", { email: householdAccessEmail })}</p>
+                ) : (
+                  isSubscribed && <p>{t("household.leaveCovering")}</p>
+                )}
                 <div className={styles.inline}>
                   <button
                     type="button"

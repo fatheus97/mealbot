@@ -195,7 +195,7 @@ def access_in(user: User, members: Sequence[User]) -> HouseholdAccess:
     )
 
 
-async def _members_now(session: AsyncSession, user: User) -> Sequence[User]:
+async def members_now(session: AsyncSession, user: User) -> Sequence[User]:
     # The household as it is in the database: ``user`` was read at the start of
     # the request, and may have joined or left one since.
     household = select(col(User.household_id)).where(col(User.id) == user.id).scalar_subquery()
@@ -208,7 +208,7 @@ async def _members_now(session: AsyncSession, user: User) -> Sequence[User]:
 
 async def household_access(session: AsyncSession, user: User) -> HouseholdAccess:
     """Whose access ``user`` uses. A local read, like ``is_entitled``."""
-    return access_in(user, await _members_now(session, user))
+    return access_in(user, await members_now(session, user))
 
 
 def apple_purchase_token(user: User, access: HouseholdAccess) -> UUID | None:
@@ -916,7 +916,7 @@ async def close_unneeded_checkouts(session: AsyncSession, user: User) -> None:
 
     Two members who both pay already are only made loud: which one to cancel is
     theirs to say, and Settings tells them that one is enough."""
-    members = await _members_now(session, user)
+    members = await members_now(session, user)
     payers = [member.id for member in members if has_live_subscription(member)]
     if len(payers) > 1:
         logger.error(

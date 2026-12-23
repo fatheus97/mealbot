@@ -12,8 +12,9 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
-from sqlalchemy import ColumnElement, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, delete, exists, func, not_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 from sqlmodel import col
 
 from app.api.deps import require_admin
@@ -263,7 +264,8 @@ async def stats_funnel(
     ``NOT (is_demo OR is_admin OR is_comped)``, the same set ``is_entitled``
     bypasses. A demo/admin/comped user is structurally incapable of appearing in
     ``paid`` (they get access without paying), so including them would silently
-    depress every conversion rate. Users with no UTM — everyone who predates
+    depress every conversion rate. The same goes for somebody who never subscribed
+    and shares a household with a member whose access covers them. Users with no UTM — everyone who predates
     attribution, plus genuine direct traffic — bucket as ``"direct"``. Overall
     totals are summed from the per-source rows so the two views can never
     disagree. All-time; unbounded like the overview.
@@ -305,6 +307,19 @@ async def stats_funnel(
     paid = paid_sub.c.user_id.is_not(None)
     verified = col(User.email_verified_at).is_not(None)
     subscribed = col(User.stripe_subscription_id).is_not(None)
+    member = aliased(User)
+    covered = and_(
+        not_(subscribed),
+        exists().where(
+            col(member.household_id) == col(User.household_id),
+            col(member.id) != col(User.id),
+            or_(
+                col(member.is_admin),
+                col(member.is_comped),
+                col(member.stripe_subscription_id).is_not(None),
+            ),
+        ),
+    )
     reached_generated = or_(gen, conf, cook, paid)
     reached_confirmed = or_(conf, cook)
     reached_subscribed = or_(subscribed, paid)
@@ -337,6 +352,7 @@ async def stats_funnel(
                 col(User.is_demo).is_(False),
                 col(User.is_admin).is_(False),
                 col(User.is_comped).is_(False),
+                not_(covered),
             )
             .group_by(source_col)
             .order_by(func.count().desc())
