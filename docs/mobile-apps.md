@@ -110,6 +110,24 @@ These are also what Apple's review needs to see (4.2 below).
   In the EEA the billing choice program lets Stripe sit next to Play Billing at 10%
   (https://support.google.com/googleplay/android-developer/answer/17161464). Google's own pages
   disagree on some figures: read them in Play Console before deciding.
+- **Who sells changes on 1 March 2027.** Until then Google is the merchant of record in the EU, as our
+  agent. From that day "you (the developer) will be the merchant of record and direct seller" in the
+  EEA and the UK, read on 2026-12-23.
+  https://support.google.com/googleplay/android-developer/answer/7645364
+  The tax page still says, without a word about that date, that Google determines, charges and remits
+  the VAT of EU customers who pay through Play Billing
+  (https://support.google.com/googleplay/android-developer/answer/138000). Not found on any official
+  page: whether that stays so, who writes the customer's receipt, who answers for refunds and the 14
+  days to withdraw, and what happens to subscriptions sold before. So before the first sale:
+  - read both pages again, and only then write the Android part of the Terms and the privacy policy;
+  - settle invoices and VAT for the new model. `googleorder` was built for the old one, where Google
+    is the seller and its monthly report is the source for the books.
+- A customer cancels at any time before the period ends, with no 24 hours as at Apple, and
+  uninstalling the app cancels nothing. https://support.google.com/googleplay/answer/7018481
+- Deleting an account has to be possible in the app and also from a web link, which goes into the Data
+  safety form and has to name the app. What is kept, and what has to be done first (cancelling a
+  subscription), must be said there.
+  https://support.google.com/googleplay/android-developer/answer/13327111
 - Health Connect: the `WRITE_NUTRITION` permission, a privacy rationale screen, and the Health apps
   declaration in Play Console, reviewed again per version.
   https://developer.android.com/health-and-fitness/guides/health-connect/publish/declare-access
