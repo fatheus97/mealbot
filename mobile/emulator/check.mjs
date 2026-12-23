@@ -112,6 +112,25 @@ check("the phone saves a file the page made", got === "yes", got);
 got = shell("wc -c < /sdcard/Download/mealbot-check.json");
 check("and all of it", got === "1400000", got);
 
+// The keyboard takes its part of the screen, so the page can scroll a field at its end above it.
+shell("settings put secure show_ime_with_hard_keyboard 1");
+const height = await inPage("innerHeight");
+const [x, y] = JSON.parse(await inPage(`(() => {
+  const field = document.querySelector("input").getBoundingClientRect();
+  return JSON.stringify([field.x + field.width / 2, field.y + field.height / 2].map((n) => Math.round(n * devicePixelRatio)));
+})()`));
+// The page starts under the status bar.
+const bar = Number(shell("dumpsys window | grep -m1 -oE 'statusBars.*frame=.0,0..[0-9]+,[0-9]+' | grep -oE '[0-9]+$'"));
+shell(`input tap ${x} ${y + bar}`);
+await sleep(4000);
+got = await inPage("[document.activeElement.tagName, innerHeight].join()");
+check("the keyboard makes the page shorter", got.startsWith("INPUT,") && Number(got.split(",")[1]) < height - 150, `${got} of ${height}, bar ${bar}`);
+shot("keyboard");
+shell("input keyevent KEYCODE_BACK");
+await sleep(2000);
+got = await inPage("innerHeight");
+check("and it is whole again without it", got === height && inFront(), got);
+
 // The camera of the receipt scan, asked for as frontend/src/components/ReceiptScanner.tsx does.
 const answer = () => until("window.answer", (a) => Boolean(a));
 const camera = async () => {
