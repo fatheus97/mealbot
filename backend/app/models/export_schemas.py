@@ -133,6 +133,22 @@ class ExportedApplePurchase(BaseModel):
     reported_at: datetime | None
 
 
+class ExportedGooglePurchase(BaseModel):
+    """The Google Play subscription on this account, as Google last reported it.
+
+    ``account_token`` is the random id this account has at Google. Every account
+    has one; the rest is null without a purchase."""
+
+    account_token: UUID
+    purchase_token: str | None
+    base_plan_id: str | None
+    test_purchase: bool
+    status: str | None
+    expires_at: datetime | None
+    auto_renew: bool
+    reported_at: datetime | None
+
+
 class ExportedAppleTransaction(BaseModel):
     """One charge by Apple. Apple is the seller and has the receipts; the price is
     in thousandths of the currency, as Apple reports it."""
@@ -215,6 +231,7 @@ class UserDataExport(BaseModel):
     refunds: list[ExportedRefund]
     apple_purchase: ExportedApplePurchase
     apple_transactions: list[ExportedAppleTransaction]
+    google_purchase: ExportedGooglePurchase
     health_consent_history: list[ExportedConsentEvent]
     # Null when the signup carried no campaign tags or referrer.
     signup_attribution: ExportedSignupAttribution | None

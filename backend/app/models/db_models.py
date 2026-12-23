@@ -397,6 +397,40 @@ class User(SQLModel, table=True):
         default=None, sa_column=Column(BigInteger, nullable=True)
     )
 
+    # --- Billing (Google Play): the third source of entitlement ---
+    # Written only by google_play_service.apply_state, from what Google answered.
+    #
+    # What the Android app gives Google with a purchase (obfuscatedAccountId), so
+    # the purchase names the account it was made for. Random, no personal data in it.
+    google_account_token: UUID = Field(
+        default_factory=uuid4,
+        unique=True,
+        nullable=False,
+        sa_column_kwargs={"server_default": text("gen_random_uuid()")},
+    )
+    # The purchase as Google knows it now. A plan change or a new subscription
+    # before the old one ran out replaces it. UNIQUE: it entitles one account.
+    google_purchase_token: str | None = Field(default=None, unique=True)
+    google_base_plan_id: str | None = Field(default=None)
+    # Bought by a licence tester, for free. Counts on the test account only.
+    google_is_test: bool = Field(
+        default=False, sa_column_kwargs={"server_default": "false"}, nullable=False
+    )
+    # Google's subscriptionState without its prefix: "active" | "canceled" |
+    # "in_grace_period" | "on_hold" | "paused" | "expired".
+    google_status: str | None = Field(default=None)
+    google_expires_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    google_auto_renew: bool = Field(
+        default=False, sa_column_kwargs={"server_default": "false"}, nullable=False
+    )
+    # When we asked Google for what is above, in epoch milliseconds. An answer
+    # asked for earlier is ignored.
+    google_asked_ms: int | None = Field(
+        default=None, sa_column=Column(BigInteger, nullable=True)
+    )
+
     # --- Acquisition attribution (first-touch, captured once at signup) ---
     # UTM parameters + referrer from the URL that first brought this user to the
     # app, threaded through /users/register. This is the ONLY funnel data that
