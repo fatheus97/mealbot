@@ -8,6 +8,7 @@
     "open": "cap open ios"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
     "@capacitor/core": "^9.2.0",
     "@capacitor/ios": "^9.2.0",
     "@capacitor/local-notifications": "^9.0.1",
