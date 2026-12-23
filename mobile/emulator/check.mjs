@@ -112,29 +112,47 @@ check("the phone saves a file the page made", got === "yes", got);
 got = shell("wc -c < /sdcard/Download/mealbot-check.json");
 check("and all of it", got === "1400000", got);
 
-// A cooked meal goes to Health Connect, after the phone has asked.
-const cook = (kcal) => inPage(`window.meal = undefined; Capacitor.nativePromise('MealHealth', 'saveMeal',
-  { id: '7', name: 'Rajská polévka', kcal: ${kcal}, protein: 12.5, fat: 9, carbohydrate: 41 })
-  .then((r) => { window.meal = String(r.saved); }, (e) => { window.meal = String(e.message); }), 0`);
-const inHealth = () => shell(`su 0 sh -c 'sqlite3 $(find /data -name healthconnect.db | head -1) "select meal_name, energy, protein, total_fat, total_carbohydrate from nutrition_record_table"'`);
-await cook(480);
-await sleep(5000);
-shot("health-question");
-console.log(shell("uiautomator dump /sdcard/screen.xml > /dev/null; cat /sdcard/screen.xml").match(/ text="[^"]+"/g)?.join());
+// A cooked meal goes to Health Connect, once the phone has asked.
+const health = async (method, meal) => {
+  await inPage(`window.answer = undefined; Capacitor.nativePromise('MealHealth', '${method}', ${JSON.stringify(meal)})
+    .then(() => { window.answer = 'done'; }, (e) => { window.answer = e.message; }), 0`);
+  await sleep(5000);
+};
+const cooked = (kcal) => ({ id: "7", name: "Rajská polévka", kcal, protein: 12.5, fat: 9, carbohydrate: 41 });
+const answer = () => until("window.answer", (a) => Boolean(a));
+const stored = () => shell(`su 0 sh -c 'sqlite3 $(find /data -name healthconnect.db | head -1) "select meal_name, energy, protein, total_fat, total_carbohydrate from nutrition_record_table"'`);
+const words = () => console.log(shell("uiautomator dump /sdcard/screen.xml > /dev/null; cat /sdcard/screen.xml").match(/ text="[^"]+"/g)?.join());
+await health("saveMeal", cooked(480));
 tap("Get started"); // Health Connect introduces itself once per phone
 await sleep(3000);
+tap("Don't allow");
+got = await answer();
+check("a no is a no, and the page hears it", got.includes("may not write"), got);
+await health("saveMeal", cooked(480));
 shot("health-question");
-console.log(shell("uiautomator dump /sdcard/screen.xml > /dev/null; cat /sdcard/screen.xml").match(/ text="[^"]+"/g)?.join());
 tap("Allow all");
 await sleep(1000);
 tap("Allow");
-got = await until("window.meal", (s) => Boolean(s));
-check("a cooked meal goes to Health Connect", got === "true", got);
-console.log(inHealth());
+got = await answer();
+check("a cooked meal goes to Health Connect", got === "done", got);
+got = stored();
+check("with its numbers", got === "Rajská polévka|480000.0|12.5|9.0|41.0", got);
+await health("saveMeal", cooked(600));
+got = `${await answer()} ${stored()}`;
+check("cooked again, it replaces the first", got === "done Rajská polévka|600000.0|12.5|9.0|41.0", got);
 shell("am start -a android.health.connect.action.HEALTH_HOME_SETTINGS");
-await sleep(4000);
-shot("health-home");
-console.log(shell("uiautomator dump /sdcard/screen.xml > /dev/null; cat /sdcard/screen.xml").match(/ text="[^"]+"/g)?.join());
+await sleep(3000);
+tap("Data and access");
+await sleep(3000);
+words();
+tap("Nutrition");
+await sleep(3000);
+words();
+shot("health-meal");
+start();
+await health("removeMeal", { id: "7" });
+got = `${await answer()} ${stored()}`;
+check("no longer cooked, it is gone", got === "done ", got);
 
 // The icon, in the list of all apps.
 shell("input keyevent KEYCODE_HOME");
