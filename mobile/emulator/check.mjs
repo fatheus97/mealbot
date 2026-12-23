@@ -63,7 +63,7 @@ await sleep(3000);
 start();
 let got = await until(address, (a) => a === "https://localhost/offline.html");
 check("no connection, first start: the app's own screen", got === "https://localhost/offline.html", got);
-await sleep(1000);
+await sleep(3000);
 shot("offline-en");
 // It comes back by itself.
 network("enable");
@@ -128,6 +128,8 @@ await sleep(5000);
 shell(`cmd locale set-app-locales ${APP} --user 0 --locales cs-CZ`);
 shell("cmd uimode night yes");
 stop();
+shell("input keyevent KEYCODE_HOME");
+await sleep(3000);
 shell(`am start -n ${APP}/.MainActivity`);
 await sleep(700);
 shot("launch-dark");
@@ -144,8 +146,11 @@ check("and light again without a restart", got === false, got);
 await sleep(2000);
 shot("site-cs");
 
+// The icon, in the list of all apps.
 shell("input keyevent KEYCODE_HOME");
-await sleep(2000);
-shot("home-screen");
+await sleep(3000);
+shell("input swipe 540 1900 540 400 200");
+await sleep(3000);
+shot("all-apps");
 console.log(failed ? `${failed} failed` : "All ok");
 process.exit(failed ? 1 : 0);
