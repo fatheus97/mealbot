@@ -54,6 +54,16 @@ describe("FeedbackModal", () => {
     expect(untranslatedEnglishIn(container)).toEqual([]);
   });
 
+  it("says before sending that Claude reads it, and links the policy in the reader's language", () => {
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    renderWithProviders(<FeedbackModal onClose={vi.fn()} />);
+    expect(screen.getByText(/Claude, asistent s umělou inteligencí/)).toHaveTextContent(/obrázek nikdy/);
+    expect(screen.getByRole("link", { name: "Zásadách ochrany osobních údajů" })).toHaveAttribute(
+      "href",
+      "/cs/privacy",
+    );
+  });
+
   it("keeps Send disabled until the message is long enough", async () => {
     const user = userEvent.setup();
     renderWithProviders(<FeedbackModal onClose={() => {}} />);
