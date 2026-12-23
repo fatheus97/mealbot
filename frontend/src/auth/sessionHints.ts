@@ -35,6 +35,10 @@ export interface SessionProfile {
   terms_update?: { version: string; summary: Record<string, string> } | null;
 }
 
+/** "Not now" to the home screen button (InstallApp). Here only to go with the
+ *  rest at sign-out, as the privacy page says of all we keep in the browser. */
+export const INSTALL_LATER_KEY = "mealbot_install_later";
+
 /** Every key this module owns. Exported so `clearSessionHints` and tests can
  *  never drift out of sync with the writer below. */
 export const SESSION_HINT_KEYS = [
@@ -51,6 +55,7 @@ export const SESSION_HINT_KEYS = [
   "mealbot_has_stripe_customer",
   "mealbot_email_verified",
   "mealbot_terms_update",
+  INSTALL_LATER_KEY,
 ] as const;
 
 /** Write `value` when truthy, otherwise remove the key — so a stale hint from
