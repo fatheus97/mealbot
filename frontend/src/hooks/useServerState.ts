@@ -686,8 +686,9 @@ const withTicksOnTheWay = (queryClient: QueryClient, list: SharedShopping): Shar
 
 /** No answer at all, as authFetch reports it, or none in time. */
 const isNoSignal = (err: Error | null) => err instanceof TypeError || err?.name === 'TimeoutError';
-/** A weak signal can hold a request for minutes before it fails. */
-const inTime = () => AbortSignal.timeout(15_000);
+/** A weak signal can hold a request for minutes before it fails. Safari before 16
+ *  has no such function, and waits. */
+const inTime = () => AbortSignal.timeout?.(15_000);
 
 /** Keeps on the phone what is still on its way. `settled`: a save that has just
  *  got its answer, and still counts as on its way. */
