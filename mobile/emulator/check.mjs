@@ -130,6 +130,28 @@ tap("While using the app");
 got = await answer();
 check("the page gets the camera", got === "live", got);
 
+// PROBE
+shell("settings put secure show_ime_with_hard_keyboard 1");
+console.log("share", await inPage("typeof navigator.share + ' ' + typeof navigator.wakeLock + ' ' + ('Notification' in window)"));
+await inPage("window.answer = undefined; navigator.clipboard.writeText('Mléko 1 l').then(() => { window.answer = 'copied'; }, (e) => { window.answer = e.name + ' ' + e.message; }), 0");
+console.log("copy", await answer());
+const box = "[innerHeight, Math.round(visualViewport.height), Math.round(visualViewport.offsetTop), scrollY, Math.round(document.activeElement.getBoundingClientRect().top), Math.round(document.activeElement.getBoundingClientRect().bottom), getComputedStyle(document.documentElement).getPropertyValue('--safe-area-inset-bottom')].join()";
+console.log("before", await inPage(box));
+const spot = JSON.parse(await inPage("(() => { const f = [...document.querySelectorAll('input, select, textarea')].at(-1); f.scrollIntoView({ block: 'end' }); const r = f.getBoundingClientRect(); return JSON.stringify([f.tagName, f.type, (r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio, screen.height * devicePixelRatio, innerHeight * devicePixelRatio, document.querySelectorAll('input').length]); })()"));
+console.log("last field", spot.join());
+await inPage("(() => { const s = document.createElement('div'); s.style.height = '900px'; const i = document.createElement('input'); i.id = 'low'; i.style.cssText = 'position:fixed;bottom:0;left:0;width:100%;height:48px;background:#fff'; document.body.append(i); return 0; })()");
+const at = JSON.parse(await inPage("(() => { const r = document.getElementById('low').getBoundingClientRect(); return JSON.stringify([r.left + r.width / 2, r.top + r.height / 2, devicePixelRatio, innerHeight]); })()"));
+const size = shell("wm size").match(/(\d+)x(\d+)/).slice(1).map(Number);
+const top = size[1] - at[3] * at[2];
+shell(`input tap ${Math.round(at[0] * at[2])} ${Math.round(at[1] * at[2] + top / 2)}`);
+await sleep(4000);
+console.log("typing", await inPage(box), size.join(), top, shell("dumpsys input_method | grep -m1 mInputShown || true"));
+shot("keyboard");
+shell("input keyevent KEYCODE_BACK");
+await sleep(2000);
+await inPage("document.getElementById('low').remove(), 0");
+// END PROBE
+
 // A cooked meal goes to Health Connect, once the phone has asked.
 const health = async (method, meal) => {
   await inPage(`window.answer = undefined; Capacitor.nativePromise('MealHealth', '${method}', ${JSON.stringify(meal)})
