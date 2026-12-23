@@ -35,7 +35,7 @@ the daemon's build cache / images, so it has no reason to enter a container).
 | `mealbot-passwordresettoken-cleanup` | `app.scripts.passwordresettoken_cleanup` — delete long-expired `passwordresettoken` rows so the table doesn't grow unbounded | daily 04:00 | No |
 | `mealbot-embedding-backfill` | `app.scripts.backfill_meal_embeddings` — embed cookbook favourites left without a vector, so RAG can use them (§9) | daily 05:00 | No (`ALERT_*` only for failure mail) |
 | `mealbot-householdinvite-cleanup` | `app.scripts.householdinvite_cleanup` — delete expired household invites, each of which holds a third party's address | daily 05:30 | No |
-| `mealbot-accessrequest-cleanup` | `app.scripts.accessrequest_cleanup` — delete access requests handled or dismissed more than 30 days ago (the privacy policy's retention row) | daily 06:00 | No |
+| `mealbot-accessrequest-cleanup` | `app.scripts.accessrequest_cleanup` — delete access requests handled or dismissed more than 30 days ago, and the trial guard's card hashes after five years (the privacy policy's retention rows) | daily 06:00 | No |
 | `mealbot-demouser-cleanup` | `app.scripts.demouser_cleanup`: delete demo accounts older than 2 hours (the privacy policy's retention row) | **twice an hour** at :15 and :45 | No |
 | `mealbot-confirm-reminder` | `app.scripts.confirm_reminder`: one reminder, once ever, to people who signed up about a day ago and never confirmed their address | daily 17:20 **Prague time** | **Yes** (`RESEND_API_KEY`) |
 | `mealbot-docker-cleanup` | `docker builder prune -af` + `docker image prune -af` — cap the ever-growing BuildKit build cache / unused images so the disk doesn't fill | **weekly** Sun 04:30 | No |
