@@ -10,8 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FORBIDDEN_CS } from "./forbiddenCs";
 
 // h1 and lede: the headline and primary text of the page's ads, word for
-// word (cs-test-1 v2, mealbot-ads/cs-test-1/BUILD-SHEET.md). One exception, since
-// the test ended: planning leftovers is an option, so the page no longer says
+// word (cs-test-1 v2, mealbot-ads/cs-test-1/BUILD-SHEET.md). One exception:
+// planning leftovers is an option, so the page does not say, as the ad did,
 // that every plan counts on them.
 const PAGES = [
   {
