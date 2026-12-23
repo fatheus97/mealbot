@@ -891,11 +891,23 @@ async def test_paying_at_both_is_reported(
     assert f"billing_in_two_shops user_id={test_user.id} shops=stripe+google" in caplog.text
 
 
-@pytest.mark.parametrize("state", ["ACTIVE", "IN_GRACE_PERIOD", "ON_HOLD", "PAUSED"])
+@pytest.mark.parametrize(
+    ("state", "flag"),
+    [
+        ("ACTIVE", True),
+        ("IN_GRACE_PERIOD", True),
+        ("ON_HOLD", True),
+        # As in Google's own example of one on hold: the flag is not there.
+        ("ON_HOLD", False),
+        ("PAUSED", False),
+    ],
+)
 async def test_stop_billing_ends_the_payments_at_google(
-    db_session: AsyncSession, test_user: User, google: FakeGoogle, state: str
+    db_session: AsyncSession, test_user: User, google: FakeGoogle, state: str, flag: bool
 ) -> None:
-    google.purchase(account=test_user.google_account_token, state=state, acknowledged=True)
+    google.purchase(
+        account=test_user.google_account_token, state=state, renews=flag, acknowledged=True
+    )
     await google_play_service.sync(db_session, TOKEN)
     assert google_play_service.will_charge(test_user)
     had_access = google_play_service.has_access(test_user)

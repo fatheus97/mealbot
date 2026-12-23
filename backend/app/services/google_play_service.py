@@ -302,10 +302,10 @@ def _read(purchase_token: str) -> GoogleState | None:
         status=status,
         expires_at=expires_at,
         # Any of them: before a change at the next renewal the coming plan renews and
-        # the current one does not.
-        auto_renew=any(
-            i.autoRenewingPlan is not None and i.autoRenewingPlan.autoRenewEnabled for i in ours
-        ),
+        # the current one does not. While a payment is missing Google may leave the flag
+        # out, and still collects: one that was cancelled has a state of its own.
+        auto_renew=status in ("in_grace_period", "on_hold", "paused")
+        or any(i.autoRenewingPlan is not None and i.autoRenewingPlan.autoRenewEnabled for i in ours),
         is_test=found.testPurchase is not None,
         acknowledged=found.acknowledgementState == "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
         started_at=found.startTime,
