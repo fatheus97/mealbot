@@ -182,6 +182,8 @@ describe("gluten", () => {
   it("says it is an aid, no guarantee, and that nobody has cooked it", () => {
     expect(clean(doc.getElementById("lepek"))).toContain("Je to ale pomůcka, ne záruka.");
     const origin = clean(doc.getElementById("puvod"));
+    // The recipes are not as the app wrote them, and the page has to say so.
+    expect(origin).toContain("opravili v nich množství, časy, pořadí kroků a české názvy");
     expect(origin).toContain("Uvařené je zatím nemáme a nutriční terapeut je neviděl.");
     expect(origin).toContain("Nejde o výživové ani lékařské doporučení.");
   });
@@ -194,6 +196,14 @@ describe("the text and the invitation", () => {
     expect(mainText.match(/„/g)?.length).toBe(mainText.match(/“/g)?.length);
     for (const pattern of FORBIDDEN_CS) expect(mainText).not.toMatch(pattern);
     expect(mainText).not.toMatch(/(^|[^\p{L}])koukn/iu);
+  });
+
+  it("shows its own title and the Czech card when somebody sends the link on", () => {
+    const of = (name: string) => doc.querySelector(`meta[property="${name}"], meta[name="${name}"]`)?.getAttribute("content");
+    expect(of("og:url")).toBe(doc.querySelector('link[rel="canonical"]')?.getAttribute("href"));
+    expect(`${of("og:title")} | Mealbot`).toBe(doc.title);
+    expect(of("og:description")).toBe(of("description"));
+    expect(of("og:image")).toBe("https://trymealbot.com/og-cs.png");
   });
 
   it("invites once, with the button, price and trial of the other landings", () => {
