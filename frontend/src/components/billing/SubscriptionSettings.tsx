@@ -26,6 +26,7 @@ const TONE: Record<SubscriptionView["tone"], string> = {
 const NO_ACTION: Record<NoAction, TranslationKey> = {
   demo: "settings.subscription.demo",
   comped: "settings.subscription.comped",
+  household: "settings.subscription.household",
   notNeeded: "settings.subscription.notNeeded",
 };
 
@@ -36,7 +37,8 @@ const PLAN: Record<BillingPlan, TranslationKey> = {
 
 /** A subscription bought in the iPhone app. Only Apple can change or cancel it,
  *  so there is a link to the customer's Apple account and no button of ours. */
-function AppStoreSubscription({ apple, isComped }: { apple: AppleSubscription; isComped: boolean }) {
+function AppStoreSubscription({ apple }: { apple: AppleSubscription }) {
+  const { isComped, householdAccessEmail, householdAccessLasts } = useAuth();
   const { t, locale } = useI18n();
   const message: TranslationKey = apple.payment_failed
     ? "settings.subscription.apple.failed"
@@ -51,6 +53,9 @@ function AppStoreSubscription({ apple, isComped }: { apple: AppleSubscription; i
         <p className={styles.message}>{t(message, { date: formatDate(apple.expires_at, locale) })}</p>
         {apple.plan && <p className={styles.plan}>{t(PLAN[apple.plan])}</p>}
       </div>
+      {householdAccessEmail && householdAccessLasts && apple.will_renew && !isComped && (
+        <p className={styles.note}>{t("billing.household.both", { email: householdAccessEmail })}</p>
+      )}
       <p className={styles.note}>{t("settings.subscription.apple.note")}</p>
       <div>
         <a
@@ -72,8 +77,9 @@ function AppStoreSubscription({ apple, isComped }: { apple: AppleSubscription; i
  * banner (subscriptionView.ts), through the same useBilling actions: the
  * Customer Portal, or the paywall dialog with both plans. No price: what this
  * person pays (an older Price, a feedback credit) is on the Portal, not in the app.
- * Demo, comped and billing-off accounts read their state with no button, since
- * Checkout refuses a demo account and the Portal needs a Stripe customer. The
+ * Demo, comped, covered (by another member of the household) and billing-off
+ * accounts read their state with no button, since Checkout refuses the demo and
+ * the covered ones and the Portal needs a Stripe customer. The
  * exception is a comped account Stripe still bills: it gets the Portal, to cancel.
  * Once a subscription has ended, its invoices stay one click away, on the Portal.
  * One bought through the App Store is shown on its own, also beside a Stripe one:
@@ -107,16 +113,16 @@ export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | unde
     </div>
   );
 
-  const apple = auth.appleSubscription && (
-    <AppStoreSubscription apple={auth.appleSubscription} isComped={auth.isComped} />
-  );
+  const apple = auth.appleSubscription && <AppStoreSubscription apple={auth.appleSubscription} />;
+  // The member whose access covers this account; only the texts that name them use it.
+  const email = auth.householdAccessEmail ?? "";
 
   if (!view) {
     return (
       <div className={styles.stack}>
         {apple || (
           <div className={`${styles.box} ${styles.good}`}>
-            <p className={styles.message}>{t(NO_ACTION[noAction(auth)])}</p>
+            <p className={styles.message}>{t(NO_ACTION[noAction(auth)], { email })}</p>
           </div>
         )}
         {invoices}
@@ -132,7 +138,7 @@ export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | unde
     <div className={styles.stack}>
       <div className={`${styles.box} ${TONE[view.tone]}`}>
         <p className={styles.message}>
-          {t(view.messageKey, { date: periodDate })}
+          {t(view.messageKey, { date: periodDate, email })}
           {/* As in the banner: "renews" on a trial is the FIRST charge. */}
           {view.variant === "trialing" && !view.canceling && view.action && (
             <>
@@ -143,6 +149,7 @@ export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | unde
         </p>
         {isManage && plan && <p className={styles.plan}>{t(PLAN[plan])}</p>}
       </div>
+      {view.both && <p className={styles.note}>{t("billing.household.both", { email })}</p>}
       {isManage && (
         <p className={styles.note}>{t(inApp() ? "billing.app.webManaged" : "settings.subscription.portalNote")}</p>
       )}

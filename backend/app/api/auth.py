@@ -92,10 +92,10 @@ def _truncate_user_agent(raw: str | None) -> str | None:
     return raw[:256]
 
 
-def _to_read(u: User) -> UserRead:
+async def _to_read(session: AsyncSession, u: User) -> UserRead:
     # Shared mapper (keeps login/demo in sync with GET /users); login responses
     # omit default_day_layout — the full GET /users carries it.
-    return user_to_read(u)
+    return user_to_read(u, await stripe_service.household_access(session, u))
 
 
 async def _issue_session_and_set_cookies(
@@ -190,7 +190,7 @@ async def login(
     )
     await session.commit()
     logger.info("login_success user_id=%s", user.id)
-    return _to_read(user)
+    return await _to_read(session, user)
 
 
 @router.post("/refresh", status_code=status.HTTP_204_NO_CONTENT)
@@ -882,7 +882,7 @@ async def demo(
     await session.commit()
     await session.refresh(user)
     logger.info("demo_session user_id=%s", user.id)
-    return _to_read(user)
+    return await _to_read(session, user)
 
 
 async def _revoke_all_user_sessions(

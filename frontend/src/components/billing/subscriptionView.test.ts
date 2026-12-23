@@ -13,6 +13,8 @@ const COMPED_BILLED: BillingFields = {
   isSubscribed: true,
   cancelAtPeriodEnd: false,
   hasStripeCustomer: true,
+  householdAccessEmail: null,
+  householdAccessLasts: false,
   appleSubscription: null,
 };
 
@@ -23,6 +25,7 @@ describe("a comped account with a subscription that still bills", () => {
         variant: "comped",
         canceling: false,
         messageKey: "billing.banner.compedBilled",
+        both: false,
         action: "portal",
         labelKey: "billing.banner.manage",
         primary: true,
@@ -81,6 +84,7 @@ describe("a subscription Stripe has stopped retrying", () => {
         variant: "unpaid",
         canceling: false,
         messageKey: "billing.banner.unpaid",
+        both: false,
         action: "portal",
         labelKey: "billing.banner.updatePayment",
         primary: true,
@@ -125,6 +129,47 @@ describe("an App Store subscription", () => {
       appleSubscription: APPLE,
     };
     expect(subscriptionView(both, true)?.action).toBe("portal");
+  });
+});
+
+describe("an account another member of the household covers", () => {
+  const COVERED: BillingFields = {
+    ...COMPED_BILLED,
+    isComped: false,
+    householdAccessEmail: "partner@example.com",
+    householdAccessLasts: true,
+  };
+
+  it.each<[string, Partial<BillingFields>]>([
+    ["never subscribed", { subscriptionStatus: "none", hasStripeCustomer: false }],
+    ["subscribed once", { subscriptionStatus: "canceled" }],
+    ["was refused a trial", { subscriptionStatus: "canceled", trialRefused: true }],
+  ])("%s: is sold nothing", (_name, over) => {
+    const fields = { ...COVERED, ...over };
+    expect(subscriptionView(fields, true)).toBeNull();
+    expect(noAction(fields)).toBe("household");
+  });
+
+  it.each(["trialing", "active"])("pays as well (%s): keeps its sentence, and hears that one is enough", (status) => {
+    const view = subscriptionView({ ...COVERED, subscriptionStatus: status }, true);
+    expect(view).toEqual({
+      ...subscriptionView({ ...COVERED, subscriptionStatus: status, householdAccessEmail: null, householdAccessLasts: false }, true),
+      both: true,
+    });
+    // The other one has cancelled: cancelling this one too would leave nobody covered.
+    expect(subscriptionView({ ...COVERED, subscriptionStatus: status, householdAccessLasts: false }, true)?.both).toBe(false);
+    // One that already ends needs no advice.
+    expect(subscriptionView({ ...COVERED, subscriptionStatus: status, cancelAtPeriodEnd: true }, true)?.both).toBe(false);
+  });
+
+  it.each(["past_due", "unpaid"])("has a failed payment (%s): does not claim access is at stake", (status) => {
+    expect(subscriptionView({ ...COVERED, subscriptionStatus: status }, true)).toMatchObject({
+      messageKey: "billing.banner.failedCovered",
+      action: "portal",
+      labelKey: "billing.banner.manage",
+      primary: false,
+      both: false,
+    });
   });
 });
 

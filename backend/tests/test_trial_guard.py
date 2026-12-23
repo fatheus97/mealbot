@@ -22,6 +22,7 @@ from app.core.i18n import UI_LOCALES
 from app.models.db_models import TrialFingerprint, User
 from app.models.user_schemas import user_to_read
 from app.services import email_service, stripe_service, trial_guard
+from app.services.stripe_service import access_in
 from tests import fake_stripe
 
 
@@ -127,7 +128,7 @@ async def test_new_card_records_fingerprint_and_keeps_trial(
     assert user.has_used_trial is True
     assert rec.cancels == [] and rec.mails == []  # an honest first trial is left alone
     assert user.trial_refused_subscription_id is None
-    assert user_to_read(user).trial_refused is False
+    assert user_to_read(user, access_in(user, [user])).trial_refused is False
 
 
 async def test_same_card_second_account_cancels_without_charge(
@@ -153,7 +154,7 @@ async def test_same_card_second_account_cancels_without_charge(
     assert second.trial_refused_subscription_id == "sub_2"
     assert second.stripe_subscription_id == "sub_2"
     assert second.subscription_status == "canceled"
-    read = user_to_read(second)
+    read = user_to_read(second, access_in(second, [second]))
     assert read.trial_refused is True
     assert read.trial_available is False
     # One email, to this person.
@@ -297,7 +298,7 @@ async def test_a_retry_finishes_a_refusal_that_was_cancelled_but_not_recorded(
     assert rec.cancels == []  # already cancelled: not again
     assert user.trial_refused_subscription_id == "sub_lost"
     assert user.subscription_status == "canceled"
-    assert user_to_read(user).trial_refused is True
+    assert user_to_read(user, access_in(user, [user])).trial_refused is True
     assert len(rec.mails) == 1
 
 
@@ -366,7 +367,7 @@ async def test_late_trialing_event_cannot_revive_a_refused_trial(
     assert stripe_service.apply_subscription(
         user, {"id": "sub_paid", "status": "active"}, event_created=2_000_000_001
     )
-    assert user_to_read(user).trial_refused is False
+    assert user_to_read(user, access_in(user, [user])).trial_refused is False
 
 
 async def test_customer_fallback_fingerprint(
@@ -874,7 +875,7 @@ async def test_no_trial_checkout_carries_no_trial_notice(
 
     await stripe_service.create_checkout_session(test_user, db_session)
     assert "custom_text" not in captured
-    assert user_to_read(test_user).trial_available is False
+    assert user_to_read(test_user, access_in(test_user, [test_user])).trial_available is False
 
 
 def test_trial_card_notice_covers_every_ui_locale() -> None:

@@ -46,7 +46,7 @@ const codeIn = (pasted: string) => pasted.trim().split(`${LINK_PARAM}=`).pop()!.
  * The Household section of Settings, which shows `household.hint` above it.
  */
 export function HouseholdSettings() {
-  const { userId, isDemo, householdsEnabled } = useAuth();
+  const { userId, isDemo, householdsEnabled, refreshProfile } = useAuth();
   const { t, locale } = useI18n();
   const shown = householdsEnabled && !isDemo;
   const { data: household, isError } = useHousehold(userId, shown);
@@ -117,6 +117,8 @@ export function HouseholdSettings() {
     setJoining(true);
     try {
       await joinHousehold(codeIn(code), copy);
+      // The page starts from what is remembered here: no offer to somebody covered now.
+      await refreshProfile();
       window.location.reload();
     } catch (err) {
       fail("join", err);
@@ -129,6 +131,7 @@ export function HouseholdSettings() {
     setLeaving(true);
     try {
       await leaveHousehold(copy);
+      await refreshProfile();
       window.location.reload();
     } catch (err) {
       fail("leave", err);

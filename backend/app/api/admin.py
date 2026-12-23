@@ -1021,6 +1021,8 @@ async def update_user(
         record_admin_action(session, actor=actor, action=action, target=target, detail=detail)
 
     await session.commit()
+    if granting_free_access:
+        await stripe_service.close_unneeded_checkouts(session, target)
     await session.refresh(target)
     return _to_admin_user_read(target)
 

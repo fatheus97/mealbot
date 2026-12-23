@@ -63,6 +63,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isSubscribed, setIsSubscribed] = useState<boolean>(
     () => window.localStorage.getItem("mealbot_is_subscribed") === "true"
   );
+  // Not persisted: it is somebody else's address, and until the profile loads the
+  // hints above already read as "nothing to pay".
+  const [householdAccessEmail, setHouseholdAccessEmail] = useState<string | null>(null);
+  const [householdAccessLasts, setHouseholdAccessLasts] = useState(false);
   // Not persisted: the widget simply appears once the profile loads (it is
   // fixed-position, so there is no layout shift to avoid).
   const [canSendFeedback, setCanSendFeedback] = useState(false);
@@ -147,6 +151,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCurrentPeriodEnd(profile.current_period_end ?? null);
     setCancelAtPeriodEnd(Boolean(profile.cancel_at_period_end));
     setIsSubscribed(Boolean(profile.is_subscribed));
+    setHouseholdAccessEmail(profile.household_access_email ?? null);
+    setHouseholdAccessLasts(Boolean(profile.household_access_lasts));
     setIsComped(Boolean(profile.is_comped));
     setHasStripeCustomer(Boolean(profile.has_stripe_customer));
     setTrialRefused(Boolean(profile.trial_refused));
@@ -205,6 +211,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCurrentPeriodEnd(null);
     setCancelAtPeriodEnd(false);
     setIsSubscribed(false);
+    setHouseholdAccessEmail(null);
+    setHouseholdAccessLasts(false);
     setIsComped(false);
     setHasStripeCustomer(false);
     setTrialRefused(false);
@@ -495,7 +503,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId, refreshProfile]);
 
   return (
-    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, isComped, hasStripeCustomer, trialRefused, trialAvailable, appleSubscription, appleProductIds, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, loginDemo, register, registerViaInvite, refreshProfile }}>
+    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, householdAccessEmail, householdAccessLasts, isComped, hasStripeCustomer, trialRefused, trialAvailable, appleSubscription, appleProductIds, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, loginDemo, register, registerViaInvite, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

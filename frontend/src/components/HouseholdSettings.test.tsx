@@ -17,6 +17,7 @@ function authState(over: Partial<AuthState> = {}): AuthState {
     email: "me@example.com",
     isDemo: false,
     householdsEnabled: true,
+    refreshProfile: vi.fn().mockResolvedValue(null),
     ...over,
   } as unknown as AuthState;
 }
@@ -206,7 +207,8 @@ describe("HouseholdSettings", () => {
     "  abc123  ",
     "https://trymealbot.com/app/settings/household?join=abc123&fbclid=x",
   ])("joins with a pasted invite (%s) and reloads, since every cache belongs to the old kitchen", async (pasted) => {
-    setUp();
+    const state = authState();
+    setUp(state);
     const join = vi.spyOn(api, "joinHousehold").mockResolvedValue(undefined);
     renderWithProviders(<HouseholdSettings />);
     const user = userEvent.setup();
@@ -214,6 +216,8 @@ describe("HouseholdSettings", () => {
     await user.click(screen.getByRole("button", { name: "Join" }));
     expect(join).toHaveBeenCalledWith("abc123", expect.anything());
     await waitFor(() => expect(window.location.reload).toHaveBeenCalledTimes(1));
+    // Before it: the next page starts from the hints this writes.
+    expect(state.refreshProfile).toHaveBeenCalledTimes(1);
   });
 
   describe("opened from an invite's link", () => {

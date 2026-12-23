@@ -84,6 +84,48 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("two members of a household who both pay", () => {
+  const ADVICE = /One subscription covers the whole household, and partner@example\.com has access too/;
+  const covered = (over: Record<string, unknown>) =>
+    mockedUseAuth.mockReturnValue(authState({ isSubscribed: true, householdAccessEmail: "partner@example.com", householdAccessLasts: true, ...over }));
+
+  it("hear that one is enough, in Settings and in the banner, beside when theirs renews", () => {
+    covered({ subscriptionStatus: "trialing", currentPeriodEnd: PERIOD_END });
+    const { unmount } = render(<SubscriptionBanner />);
+    expect(screen.getByRole("status")).toHaveTextContent(ADVICE);
+    expect(screen.getByRole("status")).toHaveTextContent(/Free trial, renews/);
+    unmount();
+    render(<SubscriptionSettings plan="monthly" />);
+    expect(screen.getByText(ADVICE)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Manage" })).toBeInTheDocument();
+  });
+
+  it("hear it beside an App Store subscription too, unless it already ends", () => {
+    const apple = { plan: "monthly", expires_at: PERIOD_END, will_renew: true, payment_failed: false };
+    covered({ appleSubscription: apple });
+    const { unmount } = render(<SubscriptionSettings plan={null} />);
+    expect(screen.getByText(ADVICE)).toBeInTheDocument();
+    unmount();
+    for (const over of [{ appleSubscription: { ...apple, will_renew: false } }, { appleSubscription: apple, householdAccessLasts: false }]) {
+      covered(over);
+      const ending = render(<SubscriptionSettings plan={null} />);
+      expect(screen.queryByText(ADVICE)).not.toBeInTheDocument();
+      ending.unmount();
+    }
+  });
+
+  it("reads in Czech", () => {
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    for (const over of [{ subscriptionStatus: "active", currentPeriodEnd: PERIOD_END }, { subscriptionStatus: "past_due" }, {}]) {
+      covered(over);
+      const { container, unmount } = render(<SubscriptionSettings plan={null} />);
+      expect(container).toHaveTextContent("partner@example.com");
+      expect(untranslatedEnglishIn(container)).toEqual([]);
+      unmount();
+    }
+  });
+});
+
 describe("Settings' Subscription section calls exactly what the banner calls", () => {
   // Every state the banner has a button for. Each row: the label both show,
   // and the one request it may send.
@@ -121,6 +163,11 @@ describe("Settings' Subscription section calls exactly what the banner calls", (
       "a comped account, even with a stray failed payment",
       { isComped: true, isSubscribed: true, subscriptionStatus: "past_due" },
       "Your access is free, so there is nothing to pay.",
+    ],
+    [
+      "an account another member of the household covers",
+      { isSubscribed: true, householdAccessEmail: "partner@example.com" },
+      "partner@example.com has access for your whole household, so there is nothing for you to pay.",
     ],
     [
       "billing off or an admin",

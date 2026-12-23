@@ -442,6 +442,22 @@ describe('AuthContext misc', () => {
     const { result } = renderHook(() => useAuth(), { wrapper });
 
     expect(result.current.userId).toBe(1);
+    // Somebody else's address: a dialog that outlives the session must not show it.
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({ id: 1, email: 'a@b.com', household_access_email: 'partner@example.com', household_access_lasts: true }),
+          { status: 200 },
+        ),
+      ),
+    );
+    await act(async () => { await result.current.refreshProfile(); });
+    expect(result.current.householdAccessEmail).toBe('partner@example.com');
+    expect(result.current.householdAccessLasts).toBe(true);
+    fetchMock.mockImplementation((url: string) => {
+      if (url.includes('/auth/logout')) throw new Error('listener should not call /auth/logout');
+      return Promise.resolve(okEmpty());
+    });
 
     act(() => {
       window.dispatchEvent(new Event('mealbot:logout'));
@@ -451,6 +467,8 @@ describe('AuthContext misc', () => {
       expect(result.current.userId).toBeNull();
     });
     expect(localStorage.getItem('mealbot_user_id')).toBeNull();
+    expect(result.current.householdAccessEmail).toBeNull();
+    expect(result.current.householdAccessLasts).toBe(false);
   });
 });
 

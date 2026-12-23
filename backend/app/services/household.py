@@ -179,8 +179,11 @@ async def join_household(session: AsyncSession, user: User, code: str) -> Househ
     if len(members) >= MAX_MEMBERS:
         raise LocalizedHTTPException(409, "household_full", maximum=str(MAX_MEMBERS))
     # An invite minted while its only member was being deactivated outlives the
-    # delete of their invites, so being active is checked here too.
-    if not all(member.is_active and stripe_service.is_entitled(member) for member in rows):
+    # delete of their invites, so being active is checked here too. One of them
+    # with access is enough: it covers everyone once they share.
+    if not all(member.is_active for member in rows) or not any(
+        stripe_service.is_entitled(member) for member in rows
+    ):
         raise LocalizedHTTPException(409, "household_join_no_access")
     # Before the check: a draft that goes in this join shows nobody anything. Like
     # the invite's delete, it relies on a refusal below rolling back, so no caller
@@ -302,6 +305,13 @@ async def move_to_own_household(session: AsyncSession, member: User) -> int:
     )
     await delete_minted_invites(session, kitchen.user_id)
     removed = await remove_leaver_health(session, kitchen.user_id, kitchen.household_id)
+    if (await stripe_service.household_access(session, member)).trial_used:
+        # One trial per household: parting gives neither side a new one.
+        await session.execute(
+            update(User)
+            .where(col(User.household_id) == kitchen.household_id)
+            .values(has_used_trial=True)
+        )
     household = Household()
     session.add(household)
     await session.flush()

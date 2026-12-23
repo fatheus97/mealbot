@@ -18,6 +18,8 @@ const { startCheckout, openPortal, reset, billingState, authState } = vi.hoisted
     trialAvailable: true,
     subscriptionStatus: "none",
     appleSubscription: null as { will_renew: boolean; payment_failed: boolean } | null,
+    householdAccessEmail: null as string | null,
+    householdsEnabled: true,
   },
 }));
 
@@ -58,7 +60,34 @@ describe("PaywallModal", () => {
     authState.trialAvailable = true;
     authState.subscriptionStatus = "none";
     authState.appleSubscription = null;
+    authState.householdAccessEmail = null;
+    authState.householdsEnabled = true;
     setMobileViewport(false);
+  });
+
+  it("sells nothing to somebody whose household turns out to be covered", () => {
+    // Another member subscribed while this dialog was open; the server refused.
+    authState.annualBillingAvailable = true;
+    billingState.error = "Someone in your household already has access.";
+    authState.householdAccessEmail = "partner@example.com";
+    render(<PaywallModal />);
+    firePaywall();
+    const dialog = screen.getByRole("dialog", { name: "You already have access" });
+    expect(dialog).toHaveTextContent(/partner@example\.com has access for your whole household/);
+    // Not a failure to them, so no error under the good news.
+    expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("group", { name: "Billing plan" })).not.toBeInTheDocument();
+    expect(within(dialog).getAllByRole("button").map((b) => b.textContent)).toContain("Close");
+    expect(within(dialog).queryByRole("button", { name: /trial|subscribe|later/i })).not.toBeInTheDocument();
+  });
+
+  it("names the whole household among what it covers, only while households are on", () => {
+    const { rerender } = render(<PaywallModal />);
+    firePaywall();
+    expect(screen.getByText("Everyone in your household, up to 6 accounts")).toBeInTheDocument();
+    authState.householdsEnabled = false;
+    rerender(<PaywallModal />);
+    expect(screen.queryByText(/up to 6 accounts/)).not.toBeInTheDocument();
   });
 
   it("sends an unpaid subscription to the card, not to a second Checkout", async () => {
@@ -305,7 +334,7 @@ describe("PaywallModal", () => {
   it("says what the subscription covers where it sells one, not where one exists", () => {
     const { unmount } = render(<PaywallModal />);
     firePaywall();
-    expect(within(screen.getByRole("list")).getAllByRole("listitem")).toHaveLength(4);
+    expect(within(screen.getByRole("list")).getAllByRole("listitem")).toHaveLength(5);
     unmount();
 
     authState.subscriptionStatus = "unpaid";

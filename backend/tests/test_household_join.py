@@ -141,7 +141,7 @@ class TestWhoCanRedeem:
 
         assert (await client.post(URL, json={"code": code})).status_code == 403
 
-    async def test_an_account_without_access_cannot(
+    async def test_an_account_without_access_can(
         self,
         client: AsyncClient,
         db_session: AsyncSession,
@@ -154,8 +154,9 @@ class TestWhoCanRedeem:
         test_user.is_comped = False
         test_user.is_admin = False
         test_user.subscription_status = "canceled"
+        inviter.subscription_status = "active"
 
-        assert (await client.post(URL, json={"code": code})).status_code == 402
+        assert (await client.post(URL, json={"code": code})).status_code == 204
 
     @pytest.mark.parametrize("code", ["", "x" * 513])
     async def test_a_code_of_no_possible_length_is_a_422(
@@ -256,7 +257,7 @@ class TestRefusals:
 
         assert (await client.post(URL, json={"code": code})).status_code == 204
 
-    async def test_a_member_without_access_is_refused_and_not_named(
+    async def test_nobody_with_access_is_refused_and_not_named(
         self,
         client: AsyncClient,
         db_session: AsyncSession,
@@ -266,9 +267,6 @@ class TestRefusals:
         inviter = await _consenting_inviter(db_session)
         lapsed = await _member(db_session, inviter.household_id, "lapsed")
         monkeypatch.setattr(settings, "billing_enabled", True)
-        test_user.is_comped = True
-        inviter.is_comped = True
-        lapsed.is_comped = False
         lapsed.subscription_status = "canceled"
         code = await _invite(db_session, inviter, test_user.email)
 
@@ -276,6 +274,24 @@ class TestRefusals:
 
         assert resp.status_code == 409
         assert "lapsed" not in resp.text
+
+    @pytest.mark.parametrize("who", ["the one who joins", "the one who invited", "the third"])
+    async def test_one_of_them_with_access_is_enough(
+        self,
+        client: AsyncClient,
+        db_session: AsyncSession,
+        test_user: User,
+        monkeypatch: pytest.MonkeyPatch,
+        who: str,
+    ) -> None:
+        inviter = await _consenting_inviter(db_session)
+        third = await _member(db_session, inviter.household_id, "third")
+        monkeypatch.setattr(settings, "billing_enabled", True)
+        payer = {"the one who joins": test_user, "the one who invited": inviter}.get(who, third)
+        payer.subscription_status = "trialing"
+        code = await _invite(db_session, inviter, test_user.email)
+
+        assert (await client.post(URL, json={"code": code})).status_code == 204
 
     async def test_a_deactivated_member_is_refused(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User
