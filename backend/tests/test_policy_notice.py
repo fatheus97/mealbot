@@ -136,7 +136,9 @@ class TestPreview:
         assert f'href="{settings.frontend_base_url}/cs/privacy"' in cs.html
         assert f'href="{settings.frontend_base_url}/cs/terms"' in cs.html
         # Escaped on the way in (the summary has an apostrophe in English).
-        assert CHANGE_SUMMARY["cs"] in cs.html
+        # Its paragraphs stay paragraphs.
+        assert "</p><p>".join(CHANGE_SUMMARY["cs"].split("\n\n")) in cs.html
+        assert "\n\n" not in en.html + cs.html
         assert "household&#x27;s" in en.html
         assert "$" not in en.html + cs.html  # every placeholder substituted
 
