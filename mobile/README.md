@@ -127,6 +127,7 @@ app, and docs/mobile-apps.md, "Android", says what it still needs. What it does 
   `res/values*/colors.xml`. If the mark or `tokens.json` changes, change them too.
 
 `gh workflow run android.yml --ref <branch>` builds it at GitHub, tries it in an emulator
-(`emulator/check.mjs`: links, back, no connection, Czech, dark) and saves screenshots as
-`android-screenshots`. No Android Studio is needed. To put it on a real phone, open `android/` in
+(`emulator/check.mjs`: links, back, no connection, Czech, dark; `emulator/timer.mjs`: a timer on the
+locked phone) and saves screenshots as `android-screenshots`. No Android Studio is needed. To put it
+on a real phone, open `android/` in
 Android Studio after `npm ci` and `npx cap sync android`.

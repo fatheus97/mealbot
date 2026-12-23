@@ -6,7 +6,7 @@ import type { PlannedMeal } from "../types";
 
 // The phone's side: what is waiting, what was shown, and what it may show.
 const phone = vi.hoisted(() => ({
-  display: "granted" as "granted" | "denied" | "prompt",
+  display: "granted" as "granted" | "denied" | "prompt" | "prompt-with-rationale",
   answer: "granted" as "granted" | "denied",
   pending: [] as LocalNotificationSchema[],
   delivered: [] as { id: number }[],
@@ -19,10 +19,13 @@ const phone = vi.hoisted(() => ({
   tapped: null as { id: number } | null,
   tap: (() => {}) as (id: number) => void,
   inApp: true,
+  platform: "ios" as "ios" | "android",
+  exact: "granted" as "granted" | "denied",
+  channels: [] as { id: string; name: string; sound?: string }[],
 }));
 
 vi.mock("@capacitor/core", () => ({
-  Capacitor: { isNativePlatform: () => phone.inApp, isPluginAvailable: () => phone.inApp, PluginHeaders: [] },
+  Capacitor: { isNativePlatform: () => phone.inApp, isPluginAvailable: () => phone.inApp, getPlatform: () => phone.platform, PluginHeaders: [] },
   registerPlugin: () => ({}),
 }));
 vi.mock("@capacitor/local-notifications", () => ({
@@ -32,6 +35,11 @@ vi.mock("@capacitor/local-notifications", () => ({
       phone.asked += 1;
       phone.display = phone.answer;
       return { display: phone.display };
+    },
+    checkExactNotificationSetting: async () => ({ exact_alarm: phone.exact }),
+    changeExactNotificationSetting: async () => ({ exact_alarm: (phone.exact = "granted") }),
+    createChannel: async (channel: { id: string; name: string; sound?: string }) => {
+      phone.channels = phone.channels.filter((c) => c.id !== channel.id).concat(channel);
     },
     getPending: async () => ({ notifications: [...phone.pending] }),
     schedule: async ({ notifications }: ScheduleOptions) => {
@@ -148,7 +156,7 @@ class FakeAudio {
 }
 
 beforeEach(() => {
-  Object.assign(phone, { display: "granted", answer: "granted", pending: [], delivered: [], scheduled: [], known: [], tapped: null, asked: 0, inApp: true });
+  Object.assign(phone, { display: "granted", answer: "granted", pending: [], delivered: [], scheduled: [], known: [], tapped: null, asked: 0, inApp: true, platform: "ios", exact: "granted", channels: [] });
   useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
   hidden = false;
   beep.mockClear();
@@ -172,6 +180,7 @@ describe("cooking timers on the phone's list", () => {
       schedule: { at: new Date("2026-12-20T17:10:00Z") },
       sound: "timer.wav",
       silent: true,
+      channelId: "timers",
     }]);
     // A 32-bit integer, or Android refuses it.
     expect(phone.pending[0].id).toBe(phone.pending[0].id | 0);
@@ -470,6 +479,100 @@ describe("permission", () => {
     expect(untranslatedEnglishIn(document.body)).toEqual([]);
     await click("Zavřít režim vaření");
     expect(untranslatedEnglishIn(document.body)).toEqual([]);
+  });
+});
+
+// Android rings with the app in front as well, and lets a hidden page run on.
+describe("on Android", () => {
+  const LATE = /can ring several minutes late/;
+  beforeEach(() => {
+    phone.platform = "android";
+  });
+
+  it("the phone has the timers only while nobody sees the page", async () => {
+    await open();
+    await click("10 minutes");
+    expect(phone.pending).toEqual([]);
+    await setHidden(true);
+    expect(phone.pending).toEqual([
+      expect.objectContaining({
+        title: "10 min timer is done",
+        schedule: { at: new Date("2026-12-20T17:10:00Z") },
+        channelId: "timers",
+        isExactNotification: true,
+      }),
+    ]);
+    expect(phone.channels).toEqual([expect.objectContaining({ id: "timers", name: "Cooking timers", sound: "timer.wav" })]);
+    phone.delivered = [{ id: 6 }];
+    await setHidden(false);
+    expect(phone.pending).toEqual([]);
+    expect(phone.delivered).toEqual([]);
+  });
+
+  it("in front, the page rings", async () => {
+    await open();
+    await click("10 minutes");
+    await settle(600_000);
+    expect(beep).toHaveBeenCalled();
+    expect(phone.scheduled).toEqual([]);
+  });
+
+  it("hidden, the phone rings and the page does not, until it is seen again", async () => {
+    await open();
+    await click("10 minutes");
+    await setHidden(true);
+    await settle(660_000);
+    // The page saw the end first and must not take the notification back.
+    expect(phone.pending).toHaveLength(1);
+    expect(beep).not.toHaveBeenCalled();
+    await setHidden(false);
+    await settle(1000);
+    expect(beep).toHaveBeenCalled();
+  });
+
+  it("hidden, the page rings itself when the phone may not", async () => {
+    phone.display = "denied";
+    await open();
+    await click("10 minutes");
+    await setHidden(true);
+    await settle(660_000);
+    expect(phone.scheduled).toEqual([]);
+    expect(beep).toHaveBeenCalled();
+  });
+
+  it("asks once more after the first refusal", async () => {
+    phone.display = "prompt-with-rationale";
+    await open();
+    await click("10 minutes");
+    expect(phone.asked).toBe(1);
+    await setHidden(true);
+    expect(phone.pending).toHaveLength(1);
+  });
+
+  it("without exact alarms says so, and never lets the plugin open the settings by itself", async () => {
+    phone.exact = "denied";
+    await open();
+    await click("10 minutes");
+    expect(screen.getByText(LATE)).toBeInTheDocument();
+    await setHidden(true);
+    expect(phone.pending).toEqual([expect.objectContaining({ isExactNotification: false })]);
+    await setHidden(false);
+    await click("Allow");
+    // The settings cover the page, and closing them brings it back.
+    await setHidden(true);
+    await setHidden(false);
+    expect(screen.queryByText(LATE)).toBeNull();
+  });
+
+  it("says that in Czech too", async () => {
+    phone.exact = "denied";
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    await open();
+    await click("10 minutes");
+    expect(screen.getByText(/až o několik minut později/)).toBeInTheDocument();
+    expect(untranslatedEnglishIn(document.body)).toEqual([]);
+    await setHidden(true);
+    expect(phone.channels.map((c) => c.name)).toEqual(["Časovače při vaření"]);
   });
 });
 

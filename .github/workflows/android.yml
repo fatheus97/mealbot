@@ -47,6 +47,17 @@ jobs:
           adb install android/app/build/outputs/apk/debug/app-debug.apk
       - name: Try the app
         run: node emulator/check.mjs
+      # The site needs an account and a plan to start a timer, so the app gets a page of its own.
+      - name: A timer on the locked phone
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          cp emulator/timer.html www/index.html
+          jq 'del(.server)' capacitor.config.json > config.json && mv config.json capacitor.config.json
+          npx cap sync android
+          (cd android && ./gradlew --console=plain -q assembleDebug)
+          adb uninstall com.trymealbot.app
+          adb install android/app/build/outputs/apk/debug/app-debug.apk
+          node emulator/timer.mjs
       - name: The phone's log
         if: failure()
         run: |

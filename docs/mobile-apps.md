@@ -153,15 +153,18 @@ Built for the iPhone with `@capacitor/local-notifications`
   before the app has finished launching, and Capacitor sets it with the web view, maybe later. If
   the tap gets lost, the page rings until the timer is dismissed.
 
-For Android, the site's half stays as it is, except:
+On Android the same file does it another way:
 
-- `silent` works on iOS only, so the phone and the page would both ring in front;
-- Android 13 can answer `prompt-with-rationale`, after a first refusal. `permitted()` asks only on
-  `prompt`, and has to ask on this answer too;
-- the sound belongs to a notification channel, which has to be created first, and the file goes to
-  `res/raw`;
-- `schedule` asks for exact alarms by default and opens the "Alarms & reminders" setting. Pass
-  `isExactNotification: false` unless that is wanted.
+- Android has no `silent`: a notification would ring next to the page. So the phone has the timers
+  only while nobody sees the page. It gets them when the page hides and gives them back when it is
+  seen again, and the page's own beep is off for that time.
+- Exact alarms are off after an install (Android 14 and later). Without them the phone may ring a few
+  minutes late, so the timer says that and has a button to Android's setting. The app never opens
+  that setting by itself, which the plugin would do.
+- The sound belongs to a notification channel, "timers". Android keeps a channel as it was first
+  made: another sound needs another channel id. Gradle copies `www/timer.wav` to `res/raw`.
+- `mobile/emulator/timer.mjs` tries it on a locked phone, with exact alarms and without. How long a
+  sleeping phone really puts off an inexact alarm, only a real phone can tell.
 
 ## Already clear: the shell keeps loading the live site
 
@@ -233,7 +236,6 @@ without a store plugin the dialog says that the subscription cannot be bought in
 
 Left before it can go to Google Play:
 
-- Timers: the four differences under "Timers on a locked phone" above.
 - "Download my data" does nothing: an Android web view does not save a file a page made (`blob:`).
 - Play Billing and its server side, after decision 3.
 - Texts that name Apple where the store is Google.

@@ -10,13 +10,16 @@ android {
         versionCode 1
         versionName "1.0"
     }
-    buildTypes {
-        release {
-            minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
-        }
-    }
+    // The release build is not shrunk (minifyEnabled): it has the same code as the debug build,
+    // the only one the emulator tries.
 }
+
+// The sound of a cooking timer has to be a resource here. One file for both phones: www/timer.wav.
+def timerSound = tasks.register('timerSound', Copy) {
+    from '../../www/timer.wav'
+    into 'src/main/res/raw'
+}
+preBuild.dependsOn timerSound
 
 dependencies {
     implementation "androidx.appcompat:appcompat:$rootProject.ext.androidxAppCompatVersion"
