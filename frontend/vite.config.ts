@@ -52,7 +52,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), appRoutesPlugin, checksumsPlugin],
     build: {
       rollupOptions: {
-        // Eight-page build: index.html (the static marketing landing at `/`)
+        // Multi-page build: index.html (the static marketing landing at `/`)
         // and cs/index.html (its Czech twin at /cs); app.html (the SPA's own
         // namespace at /app, nginx-routed — see nginx.conf); and the legal
         // pages in both languages at /privacy, /terms, /cs/privacy and
@@ -73,6 +73,8 @@ export default defineConfig(({ mode }) => {
           // ad promise, so a paid click lands on what the ad said.
           csLednice: resolve(import.meta.dirname, 'cs/lednice.html'),
           csSpotrebovat: resolve(import.meta.dirname, 'cs/spotrebovat.html'),
+          // A page for search (indexable, Czech only): docs/search-pages.md.
+          csBezlepkovyJidelnicek: resolve(import.meta.dirname, 'cs/bezlepkovy-jidelnicek.html'),
           privacy: resolve(import.meta.dirname, 'privacy.html'),
           terms: resolve(import.meta.dirname, 'terms.html'),
           brand: resolve(import.meta.dirname, 'brand/index.html'),

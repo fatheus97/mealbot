@@ -13,6 +13,9 @@
   agree on the exact URLs, down to the trailing slash: /cs and /cs/ are
   different URLs to Google, and a mismatch breaks the group.
 
+  A page that exists in one language only (docs/search-pages.md) is not in any
+  cluster: its entry has no alternates, and the page itself has none either.
+
   /app is not listed — it is the SPA behind a login, not a search entry point.
 -->
 <urlset
@@ -66,5 +69,10 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://trymealbot.com/terms" />
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://trymealbot.com/cs/bezlepkovy-jidelnicek</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
   </url>
 </urlset>
