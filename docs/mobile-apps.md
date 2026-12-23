@@ -110,6 +110,10 @@ These are also what Apple's review needs to see (4.2 below).
   In the EEA the billing choice program lets Stripe sit next to Play Billing at 10%
   (https://support.google.com/googleplay/android-developer/answer/17161464). Google's own pages
   disagree on some figures: read them in Play Console before deciding.
+- The Data safety form asks for a web link for deleting an account, on closed test tracks too. Ours is
+  `https://trymealbot.com/privacy#delete-account`: Google accepts a privacy policy when the link goes
+  straight to a prominent section.
+  https://support.google.com/googleplay/android-developer/answer/13327111
 - Health Connect: the `WRITE_NUTRITION` permission, a privacy rationale screen, and the Health apps
   declaration in Play Console, reviewed again per version.
   https://developer.android.com/health-and-fitness/guides/health-connect/publish/declare-access
