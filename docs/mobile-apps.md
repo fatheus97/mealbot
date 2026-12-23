@@ -190,7 +190,8 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
 ## Decisions for the owner
 
 1. Go or no go. **Go, iPhone first (2026-12-19).**
-2. Payment on iPhone. **Route A (2026-12-19). The price in the app is still open.**
+2. Payment on iPhone. **Route A (2026-12-19), at the web's price (2026-12-23): 4.99 EUR a month and
+   35.99 EUR a year, Apple's nearest step to the web's 35.88.**
    - A (recommended): Apple In-App Purchase at 15% through the Small Business Program. Apple
      collects the VAT (unconfirmed for every sales country; check before relying on it) and
      handles refunds; our work is server side, App Store Server Notifications
@@ -201,8 +202,8 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
    - Price in the app: the same 4.99 EUR (we keep less) or higher in the app.
 3. Payment on Android: Play Billing (10% plus 5%), or the billing choice program to keep Stripe at
    10%. Recommended: Play Billing, for the same reason as A.
-4. Seller details: both stores show the seller's address and phone on their EU pages. Use the
-   registered business address, a P.O. box (Apple accepts one with proof), or a virtual office.
+4. Seller details: both stores show the seller's address and phone on their EU pages. **The address
+   from the trade register, the support e-mail and the owner's own phone number (2026-12-23).**
 5. Twelve testers for the 14-day Play closed test: who.
 
 ## Build order after a go (one PR each)
@@ -427,7 +428,8 @@ sandbox.
    the prices.
 4. No free trial or other introductory offer for now. The one-trial-per-card rule and the lower AI
    budget during a trial do not know about Apple's trials.
-5. Family Sharing off. One subscription is one account.
+5. Family Sharing off. One subscription covers the Mealbot household of the account it is on, up to
+   six accounts, so Apple's own sharing would add nothing.
 6. Billing Grace Period on, for renewals in the production environment.
 7. The key: Users and Access, Integrations, In-App Purchase. The `.p8` file can be downloaded once.
    It goes straight into the production `.env`, never into a chat or the repo.
