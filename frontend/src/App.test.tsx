@@ -872,6 +872,15 @@ describe("MainLayout screens", () => {
     expect(screen.getAllByRole("heading", { level: 1, name: /mealbot/i })).toHaveLength(1);
   });
 
+  it.each([["desktop", false], ["phone", true]])("a click on Mealbot goes to Today (%s)", (_layout, phone) => {
+    setMobileViewport(phone);
+    window.history.replaceState(null, "", "/app/fridge");
+    render(<App />);
+    fireEvent.click(within(screen.getByRole("heading", { level: 1 })).getByRole("button", { name: "Mealbot" }));
+    expect(window.location.pathname).toBe("/app");
+    expect(screen.getByRole("button", { name: "Today" })).toHaveAttribute("aria-current", "page");
+  });
+
   it("keeps every screen mounted when the window crosses the phone breakpoint", () => {
     // A phone rotated to landscape is a desktop layout. Only the navigation
     // may change: the same planner node means nothing below it remounted, so
