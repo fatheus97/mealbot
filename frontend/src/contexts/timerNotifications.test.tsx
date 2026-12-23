@@ -485,6 +485,14 @@ describe("permission", () => {
 });
 
 // Android rings with the app in front as well, and lets a hidden page run on.
+it("hidden on an iPhone, the page stays quiet for as long as it still runs", async () => {
+  await open();
+  await click("10 minutes");
+  await setHidden(true);
+  await settle(660_000);
+  expect(beep).not.toHaveBeenCalled();
+});
+
 describe("on Android", () => {
   const LATE = /can ring several minutes late/;
   beforeEach(() => {
@@ -550,6 +558,19 @@ describe("on Android", () => {
     await setHidden(true);
     await settle(660_000);
     expect(phone.pending).toHaveLength(phone.broken ? 0 : 1);
+    expect(beep).toHaveBeenCalled();
+  });
+
+  it("hidden, the page rings when a later handover fails", async () => {
+    await open();
+    await click("10 minutes");
+    await click(/1 hour 30 minutes/);
+    await setHidden(true);
+    expect(phone.pending).toHaveLength(2);
+    // The first timer ends, and the other one is handed over again.
+    phone.broken = true;
+    await settle(600_000);
+    await settle(2000);
     expect(beep).toHaveBeenCalled();
   });
 
