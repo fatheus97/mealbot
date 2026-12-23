@@ -157,7 +157,8 @@ On Android the same file does it another way:
 
 - Android has no `silent`: a notification would ring next to the page. So the phone has the timers
   only while nobody sees the page. It gets them when the page hides and gives them back when it is
-  seen again, and the page's own beep is off for that time.
+  seen again. The page's own beep is off for that time, unless the handover failed or the phone may
+  be late (next point): then the page rings too, for as long as Android lets it run.
 - Exact alarms are off after an install (Android 14 and later). Without them the phone may ring a few
   minutes late, so the timer says that and has a button to Android's setting. The app never opens
   that setting by itself, which the plugin would do.
