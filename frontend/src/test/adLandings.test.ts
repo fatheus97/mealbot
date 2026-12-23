@@ -10,7 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FORBIDDEN_CS } from "./forbiddenCs";
 
 // h1 and lede: the headline and primary text of the page's ads, word for
-// word (cs-test-1 v2, mealbot-ads/cs-test-1/BUILD-SHEET.md).
+// word (cs-test-1 v2, mealbot-ads/cs-test-1/BUILD-SHEET.md). One exception, since
+// the test ended: planning leftovers is an option, so the page no longer says
+// that every plan counts on them.
 const PAGES = [
   {
     file: "cs/lednice.html",
@@ -22,7 +24,7 @@ const PAGES = [
     file: "cs/spotrebovat.html",
     path: "/cs/spotrebovat",
     h1: "Nejdřív to, co je potřeba sníst",
-    lede: "Mealbot sestaví týdenní plán z toho, co už máte v lednici, a se zbytky počítá dopředu. Méně vyhozeného jídla.",
+    lede: "Mealbot sestaví týdenní plán z toho, co už máte v lednici, a umí naplánovat i zbytky. Méně vyhozeného jídla.",
   },
 ] as const;
 
