@@ -25,10 +25,12 @@ from app.core.email_normalize import normalize_email
 from app.core.errors import LocalizedHTTPException
 from app.core.legal import HEALTH_CONSENT_VERSION
 from app.core.security import create_refresh_token, get_password_hash
+from app.llm.usage import LlmCallUsage
 from app.models.db_models import (
     DietaryProfile,
     Household,
     HouseholdInvite,
+    LlmUsage,
     MealEntry,
     MealPlan,
     PantryStaple,
@@ -41,6 +43,7 @@ from app.services import household as household_service
 from app.services.fridge_service import lock_kitchen, lock_kitchen_and, shelf_version
 from app.services.household import MAX_MEMBERS, join_household
 from app.services.kitchen import HouseholdId, Kitchen
+from app.services.token_usage import record_llm_usage
 from tests.conftest import TEST_PASSWORD
 from tests.test_household_eaters import _member
 from tests.test_household_leave import (
@@ -138,7 +141,7 @@ class TestWhoCanRedeem:
 
         assert (await client.post(URL, json={"code": code})).status_code == 403
 
-    async def test_an_account_without_access_cannot(
+    async def test_an_account_without_access_can(
         self,
         client: AsyncClient,
         db_session: AsyncSession,
@@ -151,8 +154,9 @@ class TestWhoCanRedeem:
         test_user.is_comped = False
         test_user.is_admin = False
         test_user.subscription_status = "canceled"
+        inviter.subscription_status = "active"
 
-        assert (await client.post(URL, json={"code": code})).status_code == 402
+        assert (await client.post(URL, json={"code": code})).status_code == 204
 
     @pytest.mark.parametrize("code", ["", "x" * 513])
     async def test_a_code_of_no_possible_length_is_a_422(
@@ -253,7 +257,7 @@ class TestRefusals:
 
         assert (await client.post(URL, json={"code": code})).status_code == 204
 
-    async def test_a_member_without_access_is_refused_and_not_named(
+    async def test_nobody_with_access_is_refused_and_not_named(
         self,
         client: AsyncClient,
         db_session: AsyncSession,
@@ -263,9 +267,6 @@ class TestRefusals:
         inviter = await _consenting_inviter(db_session)
         lapsed = await _member(db_session, inviter.household_id, "lapsed")
         monkeypatch.setattr(settings, "billing_enabled", True)
-        test_user.is_comped = True
-        inviter.is_comped = True
-        lapsed.is_comped = False
         lapsed.subscription_status = "canceled"
         code = await _invite(db_session, inviter, test_user.email)
 
@@ -273,6 +274,24 @@ class TestRefusals:
 
         assert resp.status_code == 409
         assert "lapsed" not in resp.text
+
+    @pytest.mark.parametrize("who", ["the one who joins", "the one who invited", "the third"])
+    async def test_one_of_them_with_access_is_enough(
+        self,
+        client: AsyncClient,
+        db_session: AsyncSession,
+        test_user: User,
+        monkeypatch: pytest.MonkeyPatch,
+        who: str,
+    ) -> None:
+        inviter = await _consenting_inviter(db_session)
+        third = await _member(db_session, inviter.household_id, "third")
+        monkeypatch.setattr(settings, "billing_enabled", True)
+        payer = {"the one who joins": test_user, "the one who invited": inviter}.get(who, third)
+        payer.subscription_status = "trialing"
+        code = await _invite(db_session, inviter, test_user.email)
+
+        assert (await client.post(URL, json={"code": code})).status_code == 204
 
     async def test_a_deactivated_member_is_refused(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User
@@ -489,6 +508,11 @@ class TestBringingTheKitchen:
         db_session.add(PantryStaple(household_id=old, name="Salt"))
         db_session.add(PantryStaple(household_id=old, name="cumin"))
         db_session.add(PantryStaple(household_id=target, name="salt"))
+        usage = LlmCallUsage(
+            provider="gemini", model="gemini-2.5-flash",
+            prompt_tokens=10, completion_tokens=5, total_tokens=15,
+        )
+        record_llm_usage(db_session, user_id=me_id, surface="meal_plan", usages=[usage])
         db_session.add(
             DietaryProfile(
                 user_id=test_user.id, diet_types=[], allergens=["milk"], avoid_ingredients=[]
@@ -520,6 +544,9 @@ class TestBringingTheKitchen:
         assert sorted(s.name.lower() for s in kept) == ["cumin", "salt"]
         assert {s.household_id for s in kept} == {target}
         assert await db_session.get(DietaryProfile, me_id) is not None
+        # Still theirs, but the household they joined is not charged for it.
+        spent = (await db_session.execute(select(LlmUsage))).scalars().one()
+        assert (spent.user_id, spent.household_id) == (me_id, None)
         assert await db_session.get(Household, old) is None
         assert await _invites(db_session) == []
         after = await db_session.get(Household, target)

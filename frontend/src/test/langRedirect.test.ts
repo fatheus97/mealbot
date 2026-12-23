@@ -194,7 +194,7 @@ describe('the language links record the choice', () => {
   // An ad visitor who reads the privacy policy before signing up came back to
   // /cs without the tags, and the sign-up counted as no ad at all. Every static
   // page is a page that visitor can pass through.
-  it.each(['/cs', '/cs/privacy', '/cs/terms', '/', '/privacy', '/terms', '/cs/lednice', '/cs/spotrebovat'])(
+  it.each(['/cs', '/cs/privacy', '/cs/terms', '/', '/privacy', '/terms', '/cs/lednice', '/cs/spotrebovat', '/cs/bezlepkovy-jidelnicek'])(
     'carries the campaign tags over every link of %s that stays on the site',
     (path) => {
       const file = path === '/' ? 'index.html' : path === '/cs' ? 'cs/index.html' : `${path.slice(1)}.html`;

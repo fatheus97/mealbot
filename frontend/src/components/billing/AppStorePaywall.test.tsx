@@ -216,6 +216,22 @@ describe("buying", () => {
     expect(store.purchase).not.toHaveBeenCalled();
   });
 
+  it("does not sell one to somebody whose household is covered since", async () => {
+    const user = await openDialog();
+    profile = {
+      ...profile,
+      is_subscribed: true,
+      household_access_email: "partner@example.com",
+      apple_purchase_token: null,
+      apple_product_ids: [],
+    };
+    await user.click(button("Subscribe"));
+    expect(await screen.findByRole("dialog", { name: "You already have access" })).toHaveTextContent(
+      "partner@example.com has access for your whole household",
+    );
+    expect(store.purchase).not.toHaveBeenCalled();
+  });
+
   it("does not sell when the account cannot be read", async () => {
     const user = await openDialog();
     profile = null;

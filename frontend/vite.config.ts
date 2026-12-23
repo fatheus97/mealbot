@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -18,6 +20,24 @@ const appRoutesPlugin: Plugin = {
   configurePreviewServer: (server) => void server.middlewares.use(appRoutes),
 }
 
+// Checksums of the files app.html names, for public/sw.js: it keeps only whole
+// ones. Not as `integrity`, which would have the browser refuse a file too: a
+// wrong checksum then costs opening without a signal, and never the app.
+const checksumsPlugin: Plugin = {
+  name: 'mealbot-app-checksums',
+  apply: 'build',
+  writeBundle({ dir = 'dist' }) {
+    const page = resolve(dir, 'app.html')
+    const html = readFileSync(page, 'utf8')
+    const marked = html.replace(/(?:src|href)="(\/assets\/[^"]+)"/g, (tag, path: string) => {
+      const sum = createHash('sha384').update(readFileSync(resolve(dir, `.${path}`))).digest('base64')
+      return `${tag} data-integrity="sha384-${sum}"`
+    })
+    if (marked === html) throw new Error('app.html names no files')
+    writeFileSync(page, marked)
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
@@ -29,10 +49,10 @@ export default defineConfig(({ mode }) => {
   const proxyTarget = env.VITE_PROXY_TARGET || 'http://backend:8000'
 
   return {
-    plugins: [react(), appRoutesPlugin],
+    plugins: [react(), appRoutesPlugin, checksumsPlugin],
     build: {
       rollupOptions: {
-        // Eight-page build: index.html (the static marketing landing at `/`)
+        // Multi-page build: index.html (the static marketing landing at `/`)
         // and cs/index.html (its Czech twin at /cs); app.html (the SPA's own
         // namespace at /app, nginx-routed — see nginx.conf); and the legal
         // pages in both languages at /privacy, /terms, /cs/privacy and
@@ -53,6 +73,8 @@ export default defineConfig(({ mode }) => {
           // ad promise, so a paid click lands on what the ad said.
           csLednice: resolve(import.meta.dirname, 'cs/lednice.html'),
           csSpotrebovat: resolve(import.meta.dirname, 'cs/spotrebovat.html'),
+          // A page for search (indexable, Czech only): docs/search-pages.md.
+          csBezlepkovyJidelnicek: resolve(import.meta.dirname, 'cs/bezlepkovy-jidelnicek.html'),
           privacy: resolve(import.meta.dirname, 'privacy.html'),
           terms: resolve(import.meta.dirname, 'terms.html'),
           brand: resolve(import.meta.dirname, 'brand/index.html'),

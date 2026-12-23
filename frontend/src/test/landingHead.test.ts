@@ -87,7 +87,10 @@ describe("landing <head> (built dist/index.html)", () => {
       expect(head).not.toContain('name="twitter:card" content="summary"');
     });
 
-    it("has not edited og-card.svg without regenerating og.png", () => {
+    it.each([
+      ["og-card.svg", "b45fee19b97010f6bf3579a316fcab7627440d2db503f1c263d61b3e6c0a4b87"],
+      ["og-card-cs.svg", "f156a1e22a04185ccee9403a8c4f4ecd53724d7128f74c72619cf28775ae6120"],
+    ])("has not edited %s without regenerating its PNG", (card, drawnFrom) => {
       // The PNG is produced by hand (docker one-liner in index.html's og:image
       // comment), so the two can drift silently: edit the SVG, forget the
       // regen, and every other assertion here still passes because they check
@@ -104,20 +107,20 @@ describe("landing <head> (built dist/index.html)", () => {
       // version of this test pinned the CRLF hash and failed instantly on
       // Linux. The guard is about the card's CONTENT; the file's line endings
       // are not part of it.
-      const svg = readFileSync(resolve(process.cwd(), "og-card.svg"), "utf-8");
+      const svg = readFileSync(resolve(process.cwd(), card), "utf-8");
       const hash = createHash("sha256").update(svg.split("\r\n").join("\n")).digest("hex");
       expect(
         hash,
-        "og-card.svg changed. Regenerate public/og.png (see the og:image " +
+        `${card} changed. Regenerate the cards in public/ (see the og:image ` +
           "comment in index.html), confirm the new card renders, then update " +
           "this hash.",
-      ).toBe("f4b70b18ffa1f2f90a2896740a757d3997f82a048e9959781c9053fa185dcd8a");
+      ).toBe(drawnFrom);
     });
 
-    it("draws the card in the brand's light colours only", () => {
+    it.each(["og-card.svg", "og-card-cs.svg"])("draws %s in the brand's light colours only", (card) => {
       // The card is the first thing a shared link shows, so it wears the
       // brand like the page does: every fill is a light-scheme token value.
-      const svg = readFileSync(resolve(process.cwd(), "og-card.svg"), "utf-8");
+      const svg = readFileSync(resolve(process.cwd(), card), "utf-8");
       const brand = Object.values(tokens.color.light).map((c) => c.value.toLowerCase());
       const fills = [...svg.matchAll(/(?:fill|stroke)="(#[0-9a-fA-F]{3,8})"/g)].map((m) => m[1].toLowerCase());
       expect(fills.length).toBeGreaterThan(0);
@@ -128,13 +131,13 @@ describe("landing <head> (built dist/index.html)", () => {
       expect(families.filter((f) => !f.startsWith("Archivo,"))).toEqual([]);
     });
 
-    it("ships an og.png that is really a 1200x630 PNG", () => {
+    it.each(["og.png", "og-cs.png"])("ships an %s that is really a 1200x630 PNG", (card) => {
       // The tags above are satisfiable by a broken or absent file. Read the
       // actual bytes: PNG magic, then the IHDR width/height at offsets 16..23.
       // A card whose declared dimensions disagree with the file gets laid out
       // wrong in every client that trusted the meta tag.
-      const png = resolve(process.cwd(), "dist/og.png");
-      expect(existsSync(png), "dist/og.png is missing").toBe(true);
+      const png = resolve(process.cwd(), "dist", card);
+      expect(existsSync(png), `dist/${card} is missing`).toBe(true);
       const buf = readFileSync(png);
       expect(buf.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
       expect(buf.readUInt32BE(16)).toBe(1200);

@@ -1,0 +1,1709 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- The page ground of each scheme (the bg token), as on /cs.
+         landingTheme.test.ts pins both. -->
+    <meta name="theme-color" content="#151413" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#EFECE8" media="(prefers-color-scheme: light)" />
+
+    <!-- A page for SEARCH, unlike the ad landings: indexable and in
+         sitemap.xml. Czech only, so no hreflang (it has no English twin).
+         How to make the next one: docs/search-pages.md. The amounts are in the
+         markup twice, as text and as data-g, and weeklyPlanPage.test.ts adds
+         them up: change both, and the shopping list with them. -->
+    <link rel="canonical" href="https://trymealbot.com/cs/bezlepkovy-jidelnicek" />
+
+    <title>Bezlepkový jídelníček na týden s recepty a nákupním seznamem | Mealbot</title>
+    <meta
+      name="description"
+      content="Celý týden bez lepku pro dva: snídaně, obědy a večeře s recepty, gramážemi a jedním nákupním seznamem. Tři jídla uvaříte rovnou na dva dny."
+    />
+
+    <!-- What a chat shows when somebody sends the page on. The card and why
+         its address is absolute: the og:image comment in ../index.html. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Mealbot" />
+    <meta property="og:locale" content="cs_CZ" />
+    <meta property="og:url" content="https://trymealbot.com/cs/bezlepkovy-jidelnicek" />
+    <meta property="og:title" content="Bezlepkový jídelníček na týden s recepty a nákupním seznamem" />
+    <meta
+      property="og:description"
+      content="Celý týden bez lepku pro dva: snídaně, obědy a večeře s recepty, gramážemi a jedním nákupním seznamem. Tři jídla uvaříte rovnou na dva dny."
+    />
+    <meta property="og:image" content="https://trymealbot.com/og-cs.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Mealbot: jídelníčky kontrolované na alergeny, které zadáte"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- BRAND-STYLE: byte-identical to the first style block of
+         cs/index.html (adLandings.test.ts). Edit that page, then copy. -->
+    <style>
+      /* Real CSS @media theming, deliberately NOT the app's inline-style
+         pattern (.claude/rules/frontend.md), which can't reach @media at all.
+         Every colour below is reassigned under the dark query, and every rule
+         that sets a background sets its text colour too, so nothing here pairs
+         a background with an inherited text colour (the white-on-white trap).
+         The brand palette, copied from public/brand/tokens.json because this
+         page must paint its colours before any script runs. landingTheme.test.ts
+         fails if a value here drifts from the tokens, or if any colour is written
+         anywhere else in this sheet. The names are the app's (cssVarName), so a
+         rule reads the same here as in a CSS module. */
+      :root {
+        color-scheme: light dark;
+        --bg: #EFECE8;
+        --surface: #F9F7F4;
+        --line: #D6D1CA;
+        --line-strong: #1C1B1B;
+        --fg: #1C1B1B;
+        --fg-muted: #57534E;
+        --primary: #2F7D3B;
+        --on-primary: #FFFFFF;
+        --primary-soft: #DDEBDD;
+        --primary-text: #24632F;
+        --accent-soft: #F3E2DB;
+        --accent-text: #8F3620;
+        --scrim: rgba(28, 27, 27, 0.55);
+        --font: 'Archivo Variable', 'Archivo', system-ui, sans-serif;
+        --radius: 4px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #151413;
+          --surface: #1E1D1B;
+          --line: #36332F;
+          --line-strong: #EFECE8;
+          --fg: #EFECE8;
+          --fg-muted: #ABA59D;
+          --primary: #76C08A;
+          --on-primary: #0E1A11;
+          --primary-soft: #1F3324;
+          --primary-text: #8FD3A1;
+          --accent-soft: #3A211A;
+          --accent-text: #F4A58F;
+          --scrim: rgba(0, 0, 0, 0.62);
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: var(--font);
+        letter-spacing: 0.01em;
+        line-height: 1.55;
+      }
+      /* Keyboard focus as in the app (src/index.css): an ink ring with a band
+         of the page colour between it and the control, so it shows on any ground. */
+      :focus-visible {
+        outline: 2px solid var(--fg);
+        outline-offset: 2px;
+        box-shadow: 0 0 0 2px var(--bg);
+      }
+      .wrap {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 0 1.25rem;
+      }
+      section {
+        padding: 3rem 0;
+      }
+      section + section {
+        border-top: 1px solid var(--line);
+      }
+      h1 {
+        font-size: 2.125rem;
+        line-height: 1.18;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        margin: 0 0 0.75rem;
+      }
+      h2 {
+        font-size: 1.5rem;
+        line-height: 1.25;
+        font-weight: 600;
+        letter-spacing: 0;
+        margin: 0 0 0.9rem;
+      }
+      /* The wordmark, as the brand manual sets it: the name in capitals,
+         widely tracked. It stands alone; the bowl mark is for icons only. */
+      .site-head {
+        padding-top: 1.5rem;
+      }
+      .wordmark {
+        margin: 0;
+        font-weight: 700;
+        font-size: 0.875rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      p {
+        margin: 0 0 1rem;
+      }
+      .muted {
+        color: var(--fg-muted);
+      }
+      .card {
+        background: var(--surface);
+        color: var(--fg);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 1.25rem 1.5rem;
+      }
+      .disclaimer {
+        background: var(--accent-soft);
+        color: var(--fg);
+        border-radius: var(--radius);
+        padding: 0.9rem 1.1rem;
+        font-size: 0.9rem;
+      }
+      .chip-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin: 0.75rem 0 1.25rem;
+      }
+      .chip {
+        display: inline-block;
+        padding: 0.3rem 0.7rem;
+        font-size: 0.8rem;
+        border-radius: var(--radius);
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--fg);
+      }
+      .steps {
+        display: grid;
+        gap: 1rem;
+        margin-top: 1rem;
+      }
+      .step {
+        display: flex;
+        gap: 1rem;
+        align-items: flex-start;
+      }
+      .step svg {
+        flex: none;
+        width: 40px;
+        height: 40px;
+      }
+      .pricing-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+        margin: 1.25rem 0;
+      }
+      .price-card {
+        text-align: center;
+        position: relative;
+      }
+      .price-amount {
+        font-size: 1.6rem;
+        font-weight: 700;
+        margin: 0.4rem 0 0.15rem;
+      }
+      .badge {
+        position: absolute;
+        top: -0.6rem;
+        right: 0.75rem;
+        background: var(--primary);
+        color: var(--on-primary);
+        font-size: 0.6875rem;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        padding: 0.15rem 0.55rem;
+        border-radius: var(--radius);
+      }
+      details.card {
+        padding: 0;
+        overflow: hidden;
+      }
+      details.card + details.card {
+        margin-top: 0.6rem;
+      }
+      details.card summary {
+        cursor: pointer;
+        padding: 1rem 1.25rem;
+        font-weight: 600;
+        list-style: none;
+      }
+      details.card summary::-webkit-details-marker {
+        display: none;
+      }
+      details.card summary::before {
+        content: "+";
+        display: inline-block;
+        width: 1.1rem;
+        color: var(--primary-text);
+        font-weight: 700;
+      }
+      details.card[open] summary::before {
+        content: "–";
+      }
+      details.card div.answer {
+        padding: 0 1.25rem 1.1rem 2.35rem;
+        color: var(--fg-muted);
+      }
+
+      /* CTA — a reserved container. min-height alone does NOT prevent CLS
+         here: flex-wrap still lays out however many boxes are actually IN
+         the flow, so removing a button (display:none / the `hidden`
+         attribute) changes wrapping and shrinks the container regardless of
+         min-height, which only floors how small it can get, not how large
+         content forces it to grow. The fix is to keep #cta-demo in the flow
+         AT ALL TIMES (via .cta-reserved: visibility:hidden, not display:none)
+         so the number of boxes flex-wrap lays out — and therefore the
+         container's height — never changes; the enhancement script only
+         ever flips that one class, never touching #cta-box itself. */
+      #cta-box {
+        display: flex;
+        align-items: center;
+      }
+      #cta-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        width: 100%;
+      }
+      .btn {
+        display: inline-block;
+        padding: 0.75rem 1.25rem;
+        border-radius: var(--radius);
+        font-weight: 600;
+        text-decoration: none;
+        font-size: 0.95rem;
+        /* Declared, not inherited: .btn is used on both <a> and <button>, and a
+           <button> gets the UA's `font: -webkit-small-control`, whose font
+           shorthand resets line-height to `normal`. A UA declaration beats
+           inheritance, so without this the same class rendered 3.6px shorter on
+           the buttons (42.8 vs 46.3px) — and the two shortest were the submit
+           buttons. Same UA-reset trap .auth-submit / #access-submit already
+           patch with `font-family: inherit`; this is the line-height half. */
+        line-height: 1.55;
+        border: 1px solid transparent;
+      }
+      .btn-primary {
+        background: var(--primary);
+        color: var(--on-primary);
+      }
+      .btn-secondary {
+        background: transparent;
+        color: var(--fg);
+        border-color: var(--line-strong);
+      }
+      /* The third choice reads as a link, so the row keeps one filled and
+         one outlined button, as every screen of the app does. */
+      .btn-tertiary {
+        background: transparent;
+        color: var(--primary-text);
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+      }
+      .cta-reserved {
+        visibility: hidden;
+        pointer-events: none;
+      }
+      /* `.btn` sets display:inline-block, and an author rule beats the UA
+         stylesheet's `[hidden] { display: none }` — so a .btn carrying the
+         hidden attribute would otherwise render anyway. (That exact bug
+         shipped: a no-JS-only fallback button was visible to everyone.)
+         Restore the expected behaviour rather than relying on every future
+         author remembering it. */
+      .btn[hidden] {
+        display: none;
+      }
+      footer {
+        padding: 2rem 0 3rem;
+      }
+      footer a {
+        color: var(--primary-text);
+      }
+
+      /* Auth dialog. position:fixed keeps it out of flow, so showing it can
+         never shift the page behind it (the CLS rule). Hidden via the
+         `hidden` attribute, which is safe here precisely BECAUSE it's out of
+         flow — unlike the in-flow CTA buttons, where display:none would
+         resize the reserved container. */
+      #auth-modal[hidden] {
+        display: none;
+      }
+      #auth-modal {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        background: var(--scrim);
+      }
+      .auth-panel {
+        background: var(--surface);
+        color: var(--fg);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 1.5rem;
+        width: 100%;
+        max-width: 380px;
+        position: relative;
+      }
+      .auth-panel h2 {
+        margin: 0 0 1rem;
+        font-size: 1.25rem;
+      }
+      .auth-field {
+        display: block;
+        margin-bottom: 0.85rem;
+      }
+      .auth-field span {
+        display: block;
+        font-size: 0.82rem;
+        font-weight: 600;
+        margin-bottom: 0.3rem;
+      }
+      .auth-field input {
+        width: 100%;
+        padding: 0.6rem 0.7rem;
+        border-radius: var(--radius);
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        color: var(--fg);
+        font-family: inherit;
+        /* 16px avoids iOS zooming the page on focus. */
+        font-size: 16px;
+      }
+      /* Uses the same matched-pair theme variables as everything else on this
+         page, so it follows dark/light rather than pinning one scheme's colour
+         onto the other's background. */
+      .auth-consent {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+        margin: 0 0 0.85rem;
+        font-size: 0.82rem;
+        line-height: 1.4;
+        color: var(--fg);
+        cursor: pointer;
+      }
+      .auth-consent input {
+        margin-top: 0.15rem;
+        flex-shrink: 0;
+      }
+      .auth-consent a {
+        color: var(--primary-text);
+      }
+      .auth-submit {
+        width: 100%;
+        margin-top: 0.35rem;
+        cursor: pointer;
+        font-family: inherit;
+      }
+      .auth-submit[disabled] {
+        opacity: 0.6;
+        cursor: progress;
+      }
+      #auth-error {
+        background: var(--accent-soft);
+        color: var(--accent-text);
+        border-radius: var(--radius);
+        padding: 0.55rem 0.7rem;
+        font-size: 0.85rem;
+        margin-bottom: 0.85rem;
+      }
+      #auth-error[hidden] {
+        display: none;
+      }
+      /* The password rules under the field, before the first try. */
+      .auth-rules {
+        margin: -0.5rem 0 0.85rem;
+        font-size: 0.82rem;
+        color: var(--fg-muted);
+      }
+      .auth-forgot {
+        margin: -0.35rem 0 0.85rem;
+        font-size: 0.85rem;
+      }
+      /* Grown like .auth-linkbtn below, and for the same reason. */
+      .auth-forgot a {
+        display: inline-block;
+        padding: 0.5rem 0;
+        margin: -0.5rem 0;
+        color: var(--primary-text);
+      }
+      .auth-switch {
+        margin: 0.9rem 0 0;
+        font-size: 0.85rem;
+        color: var(--fg-muted);
+        text-align: center;
+      }
+      /* The modal's only login <-> register switch. `font: inherit` pulls in the
+         parent <p>'s 0.85rem and body's 1.55 line-height, and with no padding
+         that was the whole box: a 21px-tall thumb target for the registration
+         entry point. The padding grows the hit box to ~40px; the equal negative
+         margin keeps the margin box its original height, so the sentence it sits
+         in does not reflow. */
+      .auth-linkbtn {
+        background: none;
+        border: none;
+        padding: 0.6rem 0.3rem;
+        margin: -0.6rem -0.3rem;
+        color: var(--primary-text);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: underline;
+      }
+      /* Smooth-scroll the "Request access" CTA down to the form, but honour a
+         reduced-motion preference (a long jump-scroll is a vestibular trigger). */
+      html {
+        scroll-behavior: smooth;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+      /* Anchor target: don't tuck the heading under the top edge on jump. */
+      #access {
+        scroll-margin-top: 1.5rem;
+      }
+      .access-form {
+        max-width: 420px;
+      }
+      .access-form textarea {
+        width: 100%;
+        padding: 0.6rem 0.7rem;
+        border-radius: var(--radius);
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        color: var(--fg);
+        font-family: inherit;
+        /* 16px, same iOS anti-zoom reason as .auth-field input above. */
+        font-size: 16px;
+        resize: vertical;
+      }
+      #access-submit {
+        width: 100%;
+        cursor: pointer;
+        font-family: inherit;
+      }
+      #access-submit[disabled] {
+        opacity: 0.6;
+        cursor: progress;
+      }
+      .form-status {
+        border-radius: var(--radius);
+        padding: 0.7rem 0.9rem;
+        font-size: 0.9rem;
+        margin-bottom: 0.9rem;
+        max-width: 420px;
+      }
+      .form-status[hidden] {
+        display: none;
+      }
+      .form-status-error {
+        background: var(--accent-soft);
+        color: var(--accent-text);
+      }
+      .form-status-success {
+        background: var(--primary-soft);
+        color: var(--fg);
+      }
+
+      /* Sized in px rather than by padding around the glyph. This is the only
+         button on the page that never pins a font-family (its siblings all set
+         `font-family: inherit`), so its width was the advance of U+00D7 in
+         whatever font the UA picked — 25.9px on Arial, i.e. 1.9px over the WCAG
+         2.2 minimum, decided by a metric the page does not control. */
+      #auth-close {
+        position: absolute;
+        top: 0.5rem;
+        right: 0.6rem;
+        background: none;
+        border: none;
+        color: var(--fg-muted);
+        font-family: inherit;
+        font-size: 1.4rem;
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        cursor: pointer;
+      }
+
+      @media (max-width: 640px) {
+        h1 {
+          font-size: 1.65rem;
+        }
+        .pricing-grid {
+          grid-template-columns: 1fr;
+        }
+        section {
+          padding: 2.25rem 0;
+        }
+        /* Phone floor for form fields, mirroring src/index.css — iOS zooms the
+           whole viewport when a focused field renders below 16px and never
+           zooms back out. The two rules above that already pin 16px
+           (.auth-field input, .access-form textarea) are CONTAINER-scoped, so
+           they cover today's four fields only by markup coincidence: the access
+           form's email input is saved by sitting in a label classed for the
+           *modal*. A <select> anywhere, a <textarea> in .auth-field, or an
+           <input> in .access-form outside that label would match nothing and
+           fall to the UA default (~13.3px) — the exact shape of the bug #365
+           fixed in the SPA. This element-level rule is the backstop.
+
+           NO `!important` here, unlike src/index.css: that one exists only
+           because the React app is 100% inline `style={}` and had to outrank
+           it. Nothing on this page carries an inline style, and this selector
+           already outranks both container rules on specificity anyway. Keeping
+           index.css's the project's only one is deliberate. */
+        input:not([type="checkbox"]):not([type="radio"]),
+        select,
+        textarea {
+          font-size: 16px;
+          min-height: 40px;
+        }
+      }
+    </style>
+    <!-- What only this page has: the week at a glance, the jump bar, the
+         recipes and the print view. Colours only through the brand's variables. -->
+    <style>
+      main ul,
+      main ol {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      main a:not(.btn) {
+        color: var(--primary-text);
+      }
+      .week > li {
+        display: grid;
+        line-height: 1.4;
+        grid-template-columns: 2.5rem 1fr;
+        padding: 0.3rem 0;
+        border-top: 1px solid var(--line);
+      }
+      .week > li > a {
+        font-weight: 600;
+        padding: 0.1rem 0;
+      }
+      main .week ul a {
+        display: block;
+        padding: 0.1rem 0;
+        color: var(--fg);
+        text-decoration: none;
+      }
+      .week ul a:hover {
+        text-decoration: underline;
+      }
+      #hero {
+        padding-top: 1rem;
+      }
+      /* Stays at the top edge while the recipes scroll under it: seven days and
+         the shopping list, each at least 40 px wide and 44 px high at 375 px. */
+      .jump {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: flex;
+        background: var(--bg);
+        border-top: 1px solid var(--line-strong);
+        border-bottom: 1px solid var(--line-strong);
+      }
+      .jump a {
+        flex: 1 1 0;
+        min-height: 44px;
+        line-height: 44px;
+        text-align: center;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .jump a:last-child {
+        flex-grow: 1.6;
+      }
+      .jump + section {
+        border-top: none;
+      }
+      section[id],
+      article[id] {
+        scroll-margin-top: 46px;
+      }
+      h3 {
+        font-size: 1.125rem;
+        line-height: 1.3;
+        margin: 0 0 0.25rem;
+      }
+      .shop h3 {
+        font-size: 1rem;
+        margin-top: 1.25rem;
+      }
+      .shop li,
+      .ing li {
+        padding: 0.2rem 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .recipe {
+        padding: 1.5rem 0 0;
+      }
+      .recipe + .recipe {
+        margin-top: 1.5rem;
+        border-top: 1px solid var(--line);
+      }
+      .recipe p {
+        margin: 0 0 0.75rem;
+      }
+      .recipe .num {
+        margin: 0.75rem 0 0;
+        font-size: 0.9rem;
+      }
+      .ing {
+        align-self: start;
+      }
+      main .method,
+      main .notes {
+        padding-left: 1.4rem;
+      }
+      main .method {
+        list-style: decimal;
+      }
+      main .notes {
+        list-style: disc;
+      }
+      .method li + li,
+      .notes li + li {
+        margin-top: 0.5rem;
+      }
+      .notes + p {
+        margin-top: 1rem;
+      }
+      .cook {
+        display: grid;
+        gap: 1rem;
+      }
+      .btn-big {
+        font-size: 1.125rem;
+        padding: 0.95rem 1.75rem;
+      }
+      @media (min-width: 700px) {
+        .week > li {
+          grid-template-columns: 6rem 1fr;
+        }
+        .week .short,
+        .jump .short {
+          display: none;
+        }
+        .week ul {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 0.75rem;
+        }
+        .shop {
+          columns: 2;
+          column-gap: 2rem;
+        }
+        .shop > div {
+          break-inside: avoid;
+        }
+        .shop > div:first-child h3 {
+          margin-top: 0;
+        }
+        .cook {
+          grid-template-columns: 250px 1fr;
+          gap: 2rem;
+        }
+      }
+      @media (max-width: 699px) {
+        .week .long {
+          display: none;
+        }
+      }
+      /* On paper: the week, the list and the recipes. No bar, button, form or
+         colour, whatever the screen's scheme is. */
+      @media print {
+        :root {
+          color-scheme: light;
+          --bg: Canvas;
+          --surface: Canvas;
+          --line: GrayText;
+          --fg: CanvasText;
+          --fg-muted: CanvasText;
+          --primary-text: CanvasText;
+        }
+        body {
+          font-size: 10.5pt;
+          line-height: 1.4;
+        }
+        .wrap {
+          max-width: none;
+          padding: 0;
+        }
+        .site-head,
+        .jump,
+        #start,
+        #access,
+        footer,
+        #auth-modal {
+          display: none;
+        }
+        main a:not(.btn) {
+          color: var(--fg);
+          text-decoration: none;
+        }
+        section {
+          padding: 1rem 0;
+        }
+        h2,
+        h3 {
+          break-after: avoid;
+        }
+        .recipe,
+        .shop > div,
+        .week > li {
+          break-inside: avoid;
+        }
+        .recipe {
+          padding-top: 0.75rem;
+        }
+        .recipe + .recipe {
+          margin-top: 0.75rem;
+        }
+        .shop {
+          columns: 2;
+          column-gap: 2rem;
+        }
+        .week > li {
+          grid-template-columns: 2rem 1fr;
+        }
+        .week ul {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 0.75rem;
+        }
+        .shop h3 {
+          margin-top: 0.75rem;
+        }
+        .cook {
+          grid-template-columns: 6cm 1fr;
+          gap: 1rem;
+        }
+        .shop li,
+        .ing li {
+          padding: 0.05rem 0;
+          line-height: 1.3;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="wrap site-head">
+      <p class="wordmark">Mealbot</p>
+    </header>
+    <!-- data-count-as: the name the step counter files a visit under when its
+         link has no campaign tags (src/landing/countStep.ts). -->
+    <main class="wrap" data-count-as="bezlepkovy-jidelnicek">
+      <section id="hero">
+        <h1>Bezlepkový jídelníček na&nbsp;týden</h1>
+        <p class="muted">
+          Snídaně, obědy a večeře pro dva. Recepty vymyslela aplikace Mealbot, najdete je níže
+          i&nbsp;s&nbsp;nákupním seznamem.
+        </p>
+        <ol class="week">
+          <li>
+            <a href="#pondeli" aria-label="Pondělí"><span class="short">Po</span><span class="long">Pondělí</span></a>
+            <ul>
+              <li><a href="#michana-vejce">Míchaná vejce se šunkou</a></li>
+              <li><a href="#bramboracka">Bramboračka s houbami</a></li>
+              <li><a href="#kure-testoviny">Kuře, těstoviny, mrkvový salát</a></li>
+            </ul>
+          </li>
+          <li>
+            <a href="#utery" aria-label="Úterý"><span class="short">Út</span><span class="long">Úterý</span></a>
+            <ul>
+              <li><a href="#kukuricna-kase">Kukuřičná kaše s hruškami</a></li>
+              <li><a href="#utery-obed">Kuře z pondělka</a></li>
+              <li><a href="#treska-pohanka">Treska, pohanka, kysané zelí</a></li>
+            </ul>
+          </li>
+          <li>
+            <a href="#streda" aria-label="Středa"><span class="short">St</span><span class="long">Středa</span></a>
+            <ul>
+              <li><a href="#omeleta-houby">Omeleta s houbami a špenátem</a></li>
+              <li><a href="#cockova-polevka">Polévka z červené čočky</a></li>
+              <li><a href="#veprove-zeli">Vepřové se zelím a bramborami</a></li>
+            </ul>
+          </li>
+          <li>
+            <a href="#ctvrtek" aria-label="Čtvrtek"><span class="short">Čt</span><span class="long">Čtvrtek</span></a>
+            <ul>
+              <li><a href="#kase-ryzova-mouka">Kaše z rýžové mouky s banánem</a></li>
+              <li><a href="#ctvrtek-obed">Vepřové ze středy</a></li>
+              <li><a href="#fazole">Fazole s rajčaty a zeleninou</a></li>
+            </ul>
+          </li>
+          <li>
+            <a href="#patek" aria-label="Pátek"><span class="short">Pá</span><span class="long">Pátek</span></a>
+            <ul>
+              <li><a href="#omeleta-rajcata">Omeleta s rajčaty a sýrem</a></li>
+              <li><a href="#polevka-cizrna">Zeleninová polévka s cizrnou</a></li>
+              <li><a href="#gnocchi">Gnocchi s houbovou omáčkou</a></li>
+            </ul>
+          </li>
+          <li>
+            <a href="#sobota" aria-label="Sobota"><span class="short">So</span><span class="long">Sobota</span></a>
+            <ul>
+              <li><a href="#ryzova-kase">Rýžová kaše s jablky</a></li>
+              <li><a href="#hovezi-ryze">Dušené hovězí s rýží</a></li>
+              <li><a href="#tvarohova-pomazanka">Tvarohová pomazánka s okurkou</a></li>
+            </ul>
+          </li>
+          <li>
+            <a href="#nedele" aria-label="Neděle"><span class="short">Ne</span><span class="long">Neděle</span></a>
+            <ul>
+              <li><a href="#jahlova-kase">Jáhlová kaše s tvarohem</a></li>
+              <li><a href="#nedele-obed">Hovězí ze soboty</a></li>
+              <li><a href="#bramborovy-salat">Bramborový salát s vejci</a></li>
+            </ul>
+          </li>
+        </ol>
+      </section>
+
+      <nav class="jump" aria-label="Dny a nákup">
+        <a href="#pondeli" aria-label="Pondělí">Po</a>
+        <a href="#utery" aria-label="Úterý">Út</a>
+        <a href="#streda" aria-label="Středa">St</a>
+        <a href="#ctvrtek" aria-label="Čtvrtek">Čt</a>
+        <a href="#patek" aria-label="Pátek">Pá</a>
+        <a href="#sobota" aria-label="Sobota">So</a>
+        <a href="#nedele" aria-label="Neděle">Ne</a>
+        <a href="#nakup">Nákup</a>
+      </nav>
+
+      <section id="nakup">
+        <h2>Nákupní seznam na celý týden</h2>
+        <p>
+          Pro dvě osoby a všech 21 jídel. Vaříte pro čtyři? Kupte od všeho dvakrát tolik. Nejlépe se
+          nakupuje v neděli nebo v pondělí ráno.
+        </p>
+        <p id="doma">
+          Na seznamu nejsou zásoby, které bývají doma: sůl, pepř, řepkový olej (asi 2,5&nbsp;dl), cukr, drcený kmín, majoránka, sladká paprika, mletá skořice.
+        </p>
+        <div class="shop">
+          <div>
+            <h3>Zelenina a ovoce</h3>
+            <ul>
+              <li data-food="brambory" data-g="2000">brambory, 2&nbsp;kg (varný typ A nebo AB)</li>
+              <li data-food="mrkev" data-g="1300">mrkev, 1,3&nbsp;kg</li>
+              <li data-food="cibule" data-g="1000">cibule, 1&nbsp;kg</li>
+              <li data-food="celer" data-g="500">celer, 1 menší bulva (asi 500&nbsp;g)</li>
+              <li data-food="petrzel" data-g="200">kořenová petržel, 200&nbsp;g</li>
+              <li data-food="cesnek" data-g="40">česnek, 1 palička</li>
+              <li data-food="zampiony" data-g="400">žampiony, 400&nbsp;g</li>
+              <li data-food="rajcata" data-g="300">rajčata, 300&nbsp;g</li>
+              <li data-food="spenat" data-g="100">čerstvý špenát, 100&nbsp;g</li>
+              <li data-food="okurka" data-g="350">salátová okurka, 1 kus</li>
+              <li data-food="pazitka" data-g="15">pažitka, 1 svazek</li>
+              <li data-food="petrzelka" data-g="20">petrželka, 1 svazek</li>
+              <li data-food="jablka" data-g="500">jablka, 4 kusy (500&nbsp;g)</li>
+              <li data-food="hrusky" data-g="300">hrušky, 2 kusy (300&nbsp;g)</li>
+              <li data-food="banany" data-g="200">banány, 2 kusy</li>
+              <li data-food="citron" data-g="40">citron, 1 kus</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Maso a uzeniny</h3>
+            <ul>
+              <li data-food="kureci-prsa" data-g="600">kuřecí prsa, 600&nbsp;g</li>
+              <li data-food="veprova-plec" data-g="700">vepřová plec bez kosti, 700&nbsp;g</li>
+              <li data-food="hovezi" data-g="600">hovězí zadní nebo kližka, 600&nbsp;g</li>
+              <li data-food="sunka" data-g="100">dušená šunka, 100&nbsp;g <span class="muted">(čtěte složení)</span></li>
+            </ul>
+          </div>
+          <div>
+            <h3>Chlazené a vejce</h3>
+            <ul>
+              <li data-food="vejce" data-g="700">vejce, 14 kusů</li>
+              <li data-food="mleko" data-g="2500">mléko, 2,5&nbsp;l</li>
+              <li data-food="maslo" data-g="250">máslo, 250&nbsp;g</li>
+              <li data-food="tvaroh" data-g="500">měkký tvaroh, 2 vaničky po 250&nbsp;g</li>
+              <li data-food="smetana" data-g="200">smetana ke šlehání, 200&nbsp;ml</li>
+              <li data-food="eidam" data-g="100">eidam vcelku, 100&nbsp;g</li>
+            </ul>
+          </div>
+          <div>
+            <h3>S nápisem „bez lepku“</h3>
+            <ul>
+              <li data-food="chleb" data-g="1000" data-label="bez lepku">bezlepkový chléb, 1&nbsp;kg</li>
+              <li data-food="testoviny" data-g="400" data-label="bez lepku">bezlepkové těstoviny, 400&nbsp;g</li>
+              <li data-food="gnocchi" data-g="500" data-label="bez lepku">bezlepkové bramborové gnocchi, 500&nbsp;g</li>
+              <li data-food="ryzova-mouka" data-g="100" data-label="bez lepku">rýžová mouka, 100&nbsp;g</li>
+              <li data-food="krupice" data-g="100" data-label="bez lepku">jemná kukuřičná krupice (předvařená polenta), 100&nbsp;g</li>
+              <li data-food="pohanka" data-g="160" data-label="bez lepku">loupaná pohanka, 160&nbsp;g</li>
+              <li data-food="jahly" data-g="100" data-label="bez lepku">jáhly, 100&nbsp;g</li>
+              <li data-food="bujon" data-g="30" data-label="bez lepku">zeleninový bujón, 3 kostky</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Trvanlivé</h3>
+            <ul>
+              <li data-food="ryze" data-g="420">dlouhozrnná rýže, 420&nbsp;g</li>
+              <li data-food="cocka" data-g="150">červená čočka, 150&nbsp;g</li>
+              <li data-food="fazole" data-g="480">bílé fazole ve slaném nálevu, 2 plechovky po 400&nbsp;g</li>
+              <li data-food="cizrna" data-g="240">cizrna ve slaném nálevu, 1 plechovka (400&nbsp;g)</li>
+              <li data-food="drcena-rajcata" data-g="400">drcená rajčata, 1 plechovka (400&nbsp;g)</li>
+              <li data-food="zeli" data-g="1000">kysané zelí, 1&nbsp;kg</li>
+              <li data-food="kysele-okurky" data-g="100">sterilované okurky, 1 malá sklenice <span class="muted">(čtěte složení)</span></li>
+              <li data-food="majoneza" data-g="100">majonéza, 100&nbsp;g <span class="muted">(čtěte složení)</span></li>
+              <li data-food="horcice" data-g="30">hořčice, 2&nbsp;lžíce <span class="muted">(čtěte složení)</span></li>
+              <li data-food="med" data-g="160">med, 160&nbsp;g</li>
+              <li data-food="susene-houby" data-g="10">sušené houby, 10&nbsp;g</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Mražené</h3>
+            <ul>
+              <li data-food="treska" data-g="400">filé z tresky, neobalované, 400&nbsp;g</li>
+              <li data-food="lesni-ovoce" data-g="150">lesní ovoce, 150&nbsp;g</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="napred">
+        <h2>Co spotřebovat nejdřív</h2>
+        <ul class="notes">
+          <li>Kuřecí prsa přijdou na řadu hned v pondělí.</li>
+          <li>
+            Tresku nechte v mrazáku a v pondělí večer ji přendejte do lednice. Hovězí po nákupu zmrazte
+            a do lednice ho dejte v pátek ráno.
+          </li>
+          <li>
+            Vepřové je na středu. Pokud mu datum na obalu končí dřív, uvařte ho už v úterý. Treska
+            v mrazáku počká.
+          </li>
+          <li>
+            Špenát a žampiony vydrží zhruba do středy. Žampiony na páteční omáčku opečte už ve středu
+            a schovejte je v lednici v krabičce.
+          </li>
+          <li>
+            Chléb nakrájejte a polovinu zmrazte. Bezlepkový rychle tvrdne, krajíce pak rozmrazíte na
+            suché pánvi.
+          </li>
+          <li>Kořenová zelenina, brambory, kysané zelí a konzervy počkají celý týden.</li>
+        </ul>
+        <p>
+          Polévky na pondělí, středu a pátek se dají uvařit už předchozí večer a vzít si s sebou.
+        </p>
+      </section>
+
+      <section id="start">
+        <h2>Jídelníček z toho, co máte doma vy</h2>
+        <p>
+          Nejíte houby, nebo máte plnou lednici něčeho jiného? V aplikaci Mealbot zadáte, co máte
+          doma, pro kolik lidí vaříte a čemu se vyhýbáte, třeba lepku a mléku zároveň. Dostanete
+          jídelníček na týden s recepty a nákupním seznamem.
+          <a href="/cs">Jak Mealbot funguje</a>
+        </p>
+        <!-- Same contract as #cta-primary on /cs: a real link to /app while
+             registration is open (works with no JS) that opens the register
+             dialog; cta.ts makes it an in-page anchor to the request form only
+             when /api/config says registration is closed. -->
+        <a id="cta-primary" class="btn btn-primary btn-big" href="/app">Vyzkoušet 10 dní zdarma</a>
+        <p id="cta-note" class="muted" style="font-size: 0.85rem; margin-top: 0.6rem;">Potom 4,99&nbsp;€ měsíčně, nebo 35,88&nbsp;€ za rok. Kartu zadáte na začátku, první platba se strhne až po zkušební době. Zrušit můžete kdykoli.</p>
+      </section>
+
+      <section id="pondeli">
+        <h2>Pondělí</h2>
+        <article id="michana-vejce" class="recipe">
+          <h3>Míchaná vejce se šunkou a rajčaty</h3>
+          <p class="muted">Snídaně &middot; 2 porce &middot; 15&nbsp;minut</p>
+          <div class="cook">
+            <ul class="ing">
+              <li data-food="vejce" data-g="200">4 vejce</li>
+              <li data-food="sunka" data-g="60">60&nbsp;g dušené šunky</li>
+              <li data-food="rajcata" data-g="150">150&nbsp;g rajčat (2 menší)</li>
+              <li data-food="maslo" data-g="15">15&nbsp;g másla</li>
+              <li data-food="chleb" data-g="100">100&nbsp;g bezlepkového chleba (4 menší krajíce)</li>
+              <li data-home>sůl, pepř</li>
+            </ul>
+            <div>
+              <ol class="method">
+                <li>Rajčata nakrájejte na kostky, šunku na nudličky.</li>
+                <li>Na pánvi rozpusťte máslo a šunku na něm 2&nbsp;minuty opékejte. Přidejte rajčata a další 2&nbsp;minuty je duste, ať se část šťávy odpaří.</li>
+                <li>Přilijte rozšlehaná vejce a na mírném ohni 2–3&nbsp;minuty míchejte, dokud neztuhnou. Osolte a opepřete až nakonec, šunka je slaná sama o sobě. Podávejte s chlebem.</li>
+              </ol>
+              <p class="muted num">1 porce má asi 370&nbsp;kcal, 22&nbsp;g bílkovin, 22&nbsp;g sacharidů a 20&nbsp;g tuků.</p>
+            </div>
+          </div>
+        </article>
+        <article id="bramboracka" class="recipe">
+          <h3>Bramboračka s houbami</h3>
+          <p class="muted">Oběd &middot; 2 porce &middot; 50&nbsp;minut</p>
+          <div class="cook">
+            <ul class="ing">
+              <li data-food="brambory" data-g="400">400&nbsp;g brambor</li>
+              <li data-food="mrkev" data-g="100">100&nbsp;g mrkve (1 větší)</li>
+              <li data-food="celer" data-g="50">50&nbsp;g celeru</li>
+              <li data-food="cibule" data-g="80">1 malá cibule (80&nbsp;g)</li>
+              <li data-food="cesnek" data-g="10">2 stroužky česneku</li>
+              <li data-food="susene-houby" data-g="10">10&nbsp;g sušených hub (malá hrst)</li>
+              <li data-food="maslo" data-g="30">30&nbsp;g másla</li>
+              <li data-food="ryzova-mouka" data-g="25">25&nbsp;g rýžové mouky (2,5&nbsp;lžíce)</li>
+              <li data-food="chleb" data-g="120">120&nbsp;g bezlepkového chleba</li>
+              <li data-home>1&nbsp;lžička majoránky, půl lžičky drceného kmínu, sůl, pepř</li>
+            </ul>
+            <div>
+              <ol class="method">
+                <li>Houby zalijte 200&nbsp;ml horké vody a nechte je 20&nbsp;minut stát.</li>
+                <li>Brambory, mrkev, celer a cibuli oloupejte a nakrájejte na malé kostky.</li>
+                <li>V hrnci rozpusťte máslo a 5&nbsp;minut na něm opékejte cibuli, mrkev a celer. Zaprašte rýžovou moukou a minutu míchejte.</li>
+                <li>Za stálého míchání postupně přilijte 700&nbsp;ml studené vody, ať se neudělají hrudky. Přidejte brambory, kmín,&nbsp;lžičku soli a houby i s vodou, ve které se máčely. Usazeninu ze dna nechte v hrnku.</li>
+                <li>Přiveďte k varu a 20&nbsp;minut vařte na mírném ohni, dokud brambory nezměknou. Vmíchejte utřený česnek a majoránku, opepřete a nechte 5&nbsp;minut odstát. Podávejte s chlebem.</li>
+              </ol>
+              <p class="muted num">1 porce má asi 510&nbsp;kcal, 9&nbsp;g bílkovin, 71&nbsp;g sacharidů a 17&nbsp;g tuků.</p>
+            </div>
+          </div>
+        </article>
+        <article id="kure-testoviny" class="recipe">
+          <h3>Kuřecí prsa na přírodno s těstovinami a mrkvovým salátem</h3>
+          <p class="muted">Večeře &middot; 4 porce, na dnešní večeři a úterní oběd &middot; 35&nbsp;minut</p>
+          <div class="cook">
+            <ul class="ing">
+              <li data-food="kureci-prsa" data-g="600">600&nbsp;g kuřecích prsou</li>
+              <li data-food="testoviny" data-g="400">400&nbsp;g bezlepkových těstovin (200&nbsp;g dnes, 200&nbsp;g v úterý)</li>
+              <li data-food="mrkev" data-g="400">400&nbsp;g mrkve</li>
+              <li data-food="maslo" data-g="40">40&nbsp;g másla</li>
+              <li data-food="citron" data-g="20">půlka citronu</li>
+              <li data-home>2&nbsp;lžíce řepkového oleje</li>
+              <li data-home>1&nbsp;lžička cukru</li>
+              <li data-home>sůl, pepř</li>
+            </ul>
+            <div>
+              <ol class="method">
+                <li>Mrkev nastrouhejte nahrubo, promíchejte s citronovou šťávou, cukrem a špetkou soli a nechte stát, ať pustí šťávu.</li>
+                <li>Dejte vařit osolenou vodu na těstoviny. Maso nakrájejte napříč na plátky silné asi 1,5&nbsp;cm, osolte a opepřete.</li>
+                <li>Uvařte 200&nbsp;g těstovin podle návodu na obalu. Bezlepkové se snadno rozvaří, ke konci je proto ochutnávejte.</li>
+                <li>Na pánvi rozpalte olej a maso po částech opékejte 3–4&nbsp;minuty z každé strany. Uvnitř už nesmí být růžové.</li>
+                <li>Přilijte 150&nbsp;ml vody, seškrábněte, co se připeklo ke dnu, vmíchejte máslo a 2&nbsp;minuty vařte, až šťáva zhoustne.</li>
+                <li>Polovinu masa se šťávou a polovinu salátu nechte vychladnout a nejpozději do dvou hodin uložte do lednice.</li>
+              </ol>
+              <p class="muted num">1 porce má asi 690&nbsp;kcal, 42&nbsp;g bílkovin, 85&nbsp;g sacharidů a 19&nbsp;g tuků.</p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section id="utery">
+        <h2>Úterý</h2>
+        <article id="kukuricna-kase" class="recipe">
+          <h3>Kukuřičná kaše s hruškami</h3>
+          <p class="muted">Snídaně &middot; 2 porce &middot; 15&nbsp;minut</p>
+          <div class="cook">
+            <ul class="ing">
+              <li data-food="krupice" data-g="100">100&nbsp;g jemné kukuřičné krupice (předvařené polenty)</li>
+              <li data-food="mleko" data-g="500">500&nbsp;ml mléka</li>
+              <li data-food="hrusky" data-g="300">2 hrušky (300&nbsp;g)</li>
+              <li data-food="maslo" data-g="20">20&nbsp;g másla</li>
+              <li data-food="med" data-g="40">2&nbsp;lžíce medu (40&nbsp;g)</li>
+              <li data-home>půl lžičky skořice, špetka soli</li>
+            </ul>
+            <div>
+              <ol class="method">
+                <li>Mléko a 200&nbsp;ml vody přiveďte k varu a přidejte špetku soli.</li>
+                <li>Krupici sypte pomalu a přitom metličkou míchejte. Vařte na mírném ohni tak dlouho, jak stojí na obalu. Předvařená je hotová do 10&nbsp;minut, hrubá nepředvařená potřebuje i přes půl hodiny. Kaše při varu prská.</li>
+                <li>Hrušky nakrájejte na kousky a 4&nbsp;minuty je opékejte na másle se skořicí.</li>
+                <li>Do kaše vmíchejte med a navrch dejte hrušky.</li>
+              </ol>
+              <p class="muted num">1 porce má asi 520&nbsp;kcal, 13&nbsp;g bílkovin, 84&nbsp;g sacharidů a 13&nbsp;g tuků.</p>
+            </div>
+          </div>
+        </article>
+        <article id="utery-obed" class="recipe">
+          <h3>Kuře z pondělní večeře</h3>
+          <p class="muted">Oběd &middot; <a href="#kure-testoviny">uvařeno v pondělí večer</a></p>
+          <p>Uvařte zbylých 200&nbsp;g těstovin. Maso přikryjte a ohřejte ve šťávě s lžící vody, až bude horké i uprostřed. Salát podávejte studený.</p>
+          <p>Berete si oběd do práce? Uvařte v pondělí všech 400&nbsp;g těstovin a před ohřátím je pokapejte lžící vody. Bezlepkové těstoviny v lednici tvrdnou.</p>
+        </article>
+        <article id="treska-pohanka" class="recipe">
+          <h3>Treska s pohankou a kysaným zelím</h3>
+          <p class="muted">Večeře &middot; 2 porce &middot; 35&nbsp;minut</p>
+          <div class="cook">
+            <ul class="ing">
+              <li data-food="treska" data-g="400">400&nbsp;g filé z tresky (mražené, neobalované)</li>
+              <li data-food="pohanka" data-g="160">160&nbsp;g loupané pohanky</li>
+              <li data-food="zeli" data-g="300">300&nbsp;g kysaného zelí</li>
+              <li data-food="cibule" data-g="100">1 cibule (100&nbsp;g)</li>
+              <li data-food="citron" data-g="20">půlka citronu</li>
+              <li data-home>3&nbsp;lžíce řepkového oleje</li>
+              <li data-home>špetka cukru</li>
+              <li data-home>půl lžičky drceného kmínu, sůl, pepř</li>
+            </ul>
+            <div>
+              <ol class="method">
+                <li>Rybu přendejte už v pondělí večer z mrazáku do lednice, v misce, aby rozmrzla.</li>
+                <li>Cibuli nakrájejte nadrobno a 5&nbsp;minut opékejte na lžíci oleje. Přidejte zelí i se šťávou, kmín, cukr a 100&nbsp;ml vody a 20&nbsp;minut duste pod pokličkou.</li>
+                <li>Pohanku propláchněte, zalijte 400&nbsp;ml vody, osolte a přiveďte k varu. Přikryjte, 12&nbsp;minut vařte na nejmenší plamen a pak nechte 5&nbsp;minut dojít.</li>
+                <li>Filé osušte papírovou utěrkou, osolte a opepřete. Na zbylém oleji je opékejte 3–4&nbsp;minuty z každé strany. Hotová ryba je bílá a rozpadá se na lupínky.</li>
+                <li>Podávejte s citronem.</li>
+              </ol>
+              <p class="muted num">1 porce má asi 680&nbsp;kcal, 49&nbsp;g bílkovin, 63&nbsp;g sacharidů a 25&nbsp;g tuků.</p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section id="streda">
+        <h2>Středa</h2>
+        <article id="omeleta-houby" class="recipe">
+          <h3>Omeleta s houbami a špenátem</h3>
+          <p class="muted">Snídaně &middot; 2 porce &middot; 20&nbsp;minut</p>
+          <div class="cook">
+            <ul class="ing">
+              <li data-food="vejce" data-g="200">4 vejce</li>
+              <li data-food="zampiony" data-g="100">100&nbsp;g žampionů</li>
+              <li data-food="spenat" data-g="100">100&nbsp;g čerstvého špenátu</li>
+              <li data-food="maslo" data-g="20">20&nbsp;g másla</li>
+              <li data-food="chleb" data-g="100">100&nbsp;g bezlepkového chleba (4 menší krajíce)</li>
+              <li data-home>sůl, pepř</li>
+            </ul>
+            <div>
+              <ol class="method">
+                <li>Žampiony nakrájejte na plátky a 5&nbsp;minut opékejte na polovině másla. Přidejte špenát,&nbsp;minutu až dvě ho nechte zavadnout, osolte a přesuňte na talíř.</li>
+                <li>Vejce rozšlehejte se dvěma špetkami soli a pepřem. Na pánvi rozpusťte zbytek másla, vlijte vejce a asi 4&nbsp;minuty je pod pokličkou nechte na mírném ohni, dokud neztuhnou i navrchu.</li>
+                <li>Houby se špenátem rozložte na půlku omelety, přeložte ji a podávejte s chlebem.</li>
+              </ol>
+              <p class="muted num">1 porce má asi 360&nbsp;kcal, 18&nbsp;g bílkovin, 21&nbsp;g sacharidů a 22&nbsp;g tuků.</p>
+            </div>
+          </div>
+        </article>
+        <article id="cockova-polevka" class="recipe">
+          <h3>Polévka z červené čočky</h3>
+          <p class="muted">Oběd &middot; 2 porce &middot; 35&nbsp;minut</p>
+          <div class="cook">
+            <ul class="ing">
+              <li data-food="cocka" data-g="150">150&nbsp;g červené čočky</li>
+              <li data-food="mrkev" data-g="150">150&nbsp;g mrkve</li>
+              <li data-food="cibule" data-g="100">1 cibule (100&nbsp;g)</li>
+              <li data-food="cesnek" data-g="10">2 stroužky česneku</li>
+              <li data-food="bujon" data-g="10">1 kostka bezlepkového bujónu</li>
+              <li data-home>2&nbsp;lžíce řepkového oleje</li>
+              <li data-food="chleb" data-g="120">120&nbsp;g bezlepkového chleba</li>
+              <li data-home>1&nbsp;lžička majoránky, půl lžičky drceného kmínu, sůl, pepř</li>
+            </ul>
+            <div>
+              <ol class="method">
+                <li>Čočku rozsypte na talíř, přeberte, kdyby se v ní našlo cizí zrno, a propláchněte.</li>
+                <li>Cibuli a mrkev nakrájejte nadrobno a 5&nbsp;minut je opékejte na oleji. Přidejte nasekaný česnek a kmín a půl minuty míchejte.</li>
+                <li>Přisypte čočku, zalijte litrem vody, rozdrobte bujón a 20&nbsp;minut vařte na mírném ohni. Čočka se skoro rozpadne a polévku zahustí, mouku nepotřebujete.</li>
+                <li>Přidejte majoránku a pepř. Ochutnejte, a teprve pak případně přisolte. Podávejte s chlebem.</li>
+              </ol>
+              <p class="muted num">1 porce má asi 580&nbsp;kcal, 26&nbsp;g bílkovin, 65&nbsp;g sacharidů a 19&nbsp;g tuků.</p>
+            </div>
+          </div>
+        </article>
+        <article id="veprove-zeli" class="recipe">
+          <h3>Vepřové na kmíně se zelím a bramborami</h3>
+          <p class="muted">Večeře &middot; 4 porce, na dnešní večeři a čtvrteční oběd &middot; 1&nbsp;hodina 50&nbsp;minut, z toho přes hodinu se dusí samo</p>
+          <div class="cook">
+            <ul class="ing">
+              <li data-food="veprova-plec" data-g="700">700&nbsp;g vepřové plece</li>
+              <li data-food="zeli" data-g="700">700&nbsp;g kysaného zelí</li>
+              <li data-food="brambory" data-g="1000">1&nbsp;kg brambor</li>
+              <li data-food="cibule" data-g="200">2 cibule (200&nbsp;g)</li>
+              <li data-home>3&nbsp;lžíce řepkového oleje</li>
+              <li data-home>1&nbsp;lžička cukru</li>
+              <li data-home>1&nbsp;lžička drceného kmínu, sůl</li>
+            </ul>
+            <div>
+              <ol class="method">
+                <li>Maso nakrájejte na kostky asi 3&nbsp;cm velké, cibuli nadrobno.</li>
+                <li>Cibuli opékejte na oleji 7&nbsp;minut dozlatova. Přidejte maso, kmín a lžičku soli a opékejte 8&nbsp;minut, až se maso ze všech stran zatáhne.</li>
+                <li>Přilijte 400&nbsp;ml vody, přikryjte a hodinu duste na mírném ohni. Kdyby se voda vyvařila, trochu přilijte.</li>
+                <li>Přidejte zelí (hodně kyselé předtím propláchněte), cukr a jednu menší bramboru nastrouhanou najemno. Ta omáčku zahustí místo mouky. Duste ještě 25&nbsp;minut, dokud maso není měkké.</li>
+                <li>Zbylé brambory oloupejte, nakrájejte na kusy a 20&nbsp;minut vařte v osolené vodě.</li>
+                <li>Polovinu nechte vychladnout a nejpozději do dvou hodin uložte do lednice.</li>
+              </ol>
+              <p class="muted num">1 porce má asi 660&nbsp;kcal, 40&nbsp;g bílkovin, 51&nbsp;g sacharidů a 30&nbsp;g tuků.</p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section id="ctvrtek">
+        <h2>Čtvrtek</h2>
+        <article id="kase-ryzova-mouka" class="recipe">
+          <h3>Kaše z rýžové mouky s banánem a lesním ovocem</h3>
+          <p class="muted">Snídaně &middot; 2 porce &middot; 15&nbsp;minut</p>
+          <div class="cook">
+            <ul class="ing">
+              <li data-food="ryzova-mouka" data-g="75">75&nbsp;g rýžové mouky</li>
+              <li data-food="mleko" data-g="700">700&nbsp;ml mléka</li>
+              <li data-food="banany" data-g="200">2 banány</li>
+              <li data-food="lesni-ovoce" data-g="150">150&nbsp;g mraženého lesního ovoce</li>
+              <li data-food="maslo" data-g="15">15&nbsp;g másla</li>
+              <li data-food="med" data-g="40">2&nbsp;lžíce medu (40&nbsp;g)</li>
+            </ul>
+            <div>
+              <ol class="method">
+                <li>Mražené ovoce dejte do malého hrnce s lžící vody, přiveďte k varu a 2&nbsp;minuty povařte. Mražené bobule je bezpečnější povařit než jen rozmrazit.</li>
+                <li>Mouku rozšlehejte ve 150&nbsp;ml studeného mléka. Zbytek mléka přiveďte k varu.</li>
+                <li>Do vroucího mléka za stálého míchání vlijte rozšlehanou mouku a 5&nbsp;minut míchejte na mírném ohni, dokud kaše nezhoustne.</li>
+                <li>Vmíchejte máslo a med. Navrch dejte nakrájený banán a teplé ovoce.</li>
+              </ol>
+              <p class="muted num">1 porce má asi 510&nbsp;kcal, 16&nbsp;g bílkovin, 81&nbsp;g sacharidů a 12&nbsp;g tuků.</p>
+            </div>
+          </div>
+        </article>
+        <article id="ctvrtek-obed" class="recipe">
+          <h3>Vepřové ze středeční večeře</h3>
+          <p class="muted">Oběd &middot; <a href="#veprove-zeli">uvařeno ve středu večer</a></p>
+          <p>Maso se zelím přikryjte, podlijte dvěma lžícemi vody a ohřejte, až bude horké i uprostřed. Brambory přihřejte v téže pánvi nebo je opečte na trošce oleje.</p>
+        </article>
+        <article id="fazole" class="recipe">
+          <h3>Fazole s rajčaty a kořenovou zeleninou</h3>
+          <p class="muted">Večeře &middot; 2 porce &middot; 40&nbsp;minut</p>
+          <div class="cook">
+            <ul class="ing">
+              <li data-food="fazole" data-g="480">2 plechovky bílých fazolí (po scezení asi 480&nbsp;g)</li>
+              <li data-food="drcena-rajcata" data-g="400">1 plechovka drcených rajčat (400&nbsp;g)</li>
+              <li data-food="mrkev" data-g="150">150&nbsp;g mrkve</li>
+              <li data-food="celer" data-g="100">100&nbsp;g celeru</li>
+              <li data-food="cibule" data-g="100">1 cibule (100&nbsp;g)</li>
+              <li data-food="cesnek" data-g="10">2 stroužky česneku</li>
+              <li data-food="chleb" data-g="120">120&nbsp;g bezlepkového chleba</li>
+              <li data-home>2&nbsp;lžíce řepkového oleje</li>
+              <li data-home>1&nbsp;lžička cukru</li>
+              <li data-home>1&nbsp;lžička sladké papriky, sůl, pepř</li>
+            </ul>
+            <div>
+              <ol class="method">
+                <li>Cibuli nakrájejte nadrobno, mrkev a celer na malé kostky. Na oleji 5&nbsp;minut opékejte cibuli, pak přidejte mrkev s celerem a opékejte dalších 5&nbsp;minut.</li>
+                <li>Přidejte nasekaný česnek a papriku a hned, než paprika zhořkne, přilijte rajčata a 100&nbsp;ml vody. Přidejte cukr a půl lžičky soli.</li>
+                <li>Duste 15&nbsp;minut pod pokličkou, dokud mrkev nezměkne. Fazole sceďte, propláchněte, přidejte a 5&nbsp;minut prohřívejte.</li>
+                <li>Opepřete a podávejte s chlebem.</li>
+              </ol>
+              <p class="muted num">1 porce má asi 590&nbsp;kcal, 21&nbsp;g bílkovin, 68&nbsp;g sacharidů a 19&nbsp;g tuků.</p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section id="patek">
+        <h2>Pátek</h2>
+        <article id="omeleta-rajcata" class="recipe">
+          <h3>Omeleta s rajčaty a sýrem</h3>
+          <p class="muted">Snídaně &middot; 2 porce &middot; 15&nbsp;minut</p>
+          <div class="cook">
+            <ul class="ing">
+              <li data-food="vejce" data-g="200">4 vejce</li>
+              <li data-food="rajcata" data-g="150">150&nbsp;g rajčat</li>
+              <li data-food="eidam" data-g="80">80&nbsp;g eidamu</li>
+              <li data-food="maslo" data-g="15">15&nbsp;g másla</li>
+              <li data-food="chleb" data-g="100">100&nbsp;g bezlepkového chleba (4 menší krajíce)</li>
+              <li data-home>sůl, pepř</li>
+            </ul>
+            <div>
+              <ol class="method">
+                <li>Rajčata rozkrojte, vydlabejte z nich řídký střed, aby omeleta nerozmokla, a nakrájejte je na kostky. Sýr nastrouhejte.</li>
+                <li>Vejce rozšlehejte se špetkou soli a pepřem. Na pánvi rozpusťte máslo, vlijte vejce a 3&nbsp;minuty je nechte na mírném ohni.</li>
+                <li>Na půlku omelety dejte rajčata a sýr, přeložte ji a 2&nbsp;minuty nechte pod pokličkou, dokud se sýr nerozteče. Podávejte s chlebem.</li>
+              </ol>
+              <p class="muted num">1 porce má asi 460&nbsp;kcal, 26&nbsp;g bílkovin, 21&nbsp;g sacharidů a 29&nbsp;g tuků.</p>
+            </div>
+          </div>
+        </article>
+        <article id="polevka-cizrna" class="recipe">
+          <h3>Zeleninová polévka s cizrnou</h3>
+          <p class="muted">Oběd &middot; 2 porce &middot; 35&nbsp;minut</p>
+          <div class="cook">
+            <ul class="ing">
+              <li data-food="cizrna" data-g="240">1 plechovka cizrny (po scezení asi 240&nbsp;g)</li>
+              <li data-food="mrkev" data-g="150">150&nbsp;g mrkve</li>
+              <li data-food="celer" data-g="100">100&nbsp;g celeru</li>
+              <li data-food="cibule" data-g="100">1 cibule (100&nbsp;g)</li>
+              <li data-food="bujon" data-g="10">1 kostka bezlepkového bujónu</li>
+              <li data-food="petrzelka" data-g="10">půl svazku petrželky</li>
+              <li data-food="chleb" data-g="120">120&nbsp;g bezlepkového chleba</li>
+              <li data-home>2&nbsp;lžíce řepkového oleje</li>
+              <li data-home>sůl, pepř</li>
+            </ul>
+            <div>
+              <ol class="method">
+                <li>Cibuli, mrkev a celer nakrájejte na malé kostky a 7&nbsp;minut je opékejte na oleji.</li>
+                <li>Přilijte 800&nbsp;ml vody, rozdrobte bujón a 15&nbsp;minut vařte na mírném ohni.</li>
+                <li>Cizrnu sceďte a propláchněte. Třetinu rozmačkejte vidličkou, zahustí polévku. Všechnu ji přidejte do hrnce a 5&nbsp;minut prohřívejte.</li>
+                <li>Vmíchejte nasekanou petrželku, opepřete a podle chuti přisolte. Podávejte s chlebem.</li>
+              </ol>
+              <p class="muted num">1 porce má asi 490&nbsp;kcal, 14&nbsp;g bílkovin, 51&nbsp;g sacharidů a 22&nbsp;g tuků.</p>
+            </div>
+          </div>
+        </article>
+        <article id="gnocchi" class="recipe">
+          <h3>Gnocchi s houbovou omáčkou</h3>
+          <p class="muted">Večeře &middot; 2 porce &middot; 25&nbsp;minut</p>
+          <div class="cook">
+            <ul class="ing">
+              <li data-food="gnocchi" data-g="500">500&nbsp;g bezlepkových bramborových gnocchi</li>
+              <li data-food="zampiony" data-g="300">300&nbsp;g žampionů</li>
+              <li data-food="smetana" data-g="200">200&nbsp;ml smetany ke šlehání</li>
+              <li data-food="cibule" data-g="80">1 malá cibule (80&nbsp;g)</li>
+              <li data-food="cesnek" data-g="5">1 stroužek česneku</li>
+              <li data-food="maslo" data-g="20">20&nbsp;g másla</li>
+              <li data-food="petrzelka" data-g="5">pár lístků petrželky</li>
+              <li data-home>sůl, pepř</li>
+            </ul>
+            <div>
+              <ol class="method">
+                <li>Žampiony nakrájejte na plátky a na másle je na silnějším ohni opékejte 8&nbsp;minut, dokud se nevyvaří voda a nezačnou zlátnout.</li>
+                <li>Přidejte nakrájenou cibuli a česnek a 4&nbsp;minuty opékejte. Osolte, opepřete, přilijte smetanu a 4&nbsp;minuty nechte zvolna probublávat, až omáčka zhoustne.</li>
+                <li>Gnocchi uvařte v osolené vodě podle obalu. Většinou stačí 2–3&nbsp;minuty a hotové vyplavou. Sceďte je, vmíchejte do omáčky a posypte petrželkou.</li>
+              </ol>
+              <p class="muted num">Energii u tohoto jídla neuvádíme, bezlepkové gnocchi v tabulce potravin nejsou.</p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section id="sobota">
+        <h2>Sobota</h2>
+        <article id="ryzova-kase" class="recipe">
+          <h3>Rýžová kaše s jablky a skořicí</h3>
+          <p class="muted">Snídaně &middot; 2 porce &middot; 45&nbsp;minut</p>
+          <div class="cook">
+            <ul class="ing">
+              <li data-food="ryze" data-g="120">120&nbsp;g rýže</li>
+              <li data-food="mleko" data-g="700">700&nbsp;ml mléka</li>
+              <li data-food="jablka" data-g="250">2 jablka (250&nbsp;g)</li>
+              <li data-food="maslo" data-g="20">20&nbsp;g másla</li>
+              <li data-food="med" data-g="40">2&nbsp;lžíce medu (40&nbsp;g)</li>
+              <li data-home>1&nbsp;lžička skořice, špetka soli</li>
+            </ul>
+            <div>
+              <ol class="method">
+                <li>Mléko se špetkou soli přiveďte k varu a vsypte propláchnutou rýži. Nejlepší je kulatozrnná, dobře poslouží i dlouhozrnná, kterou budete vařit k obědu.</li>
+                <li>Na nejmenším plameni vařte 30–35&nbsp;minut a často míchejte, mléko se rádo připálí. Kdyby kaše ztuhla dřív, než rýže změkne, přilijte trochu vody.</li>
+                <li>Jablka nakrájejte na kousky a 5&nbsp;minut je opékejte na másle se skořicí.</li>
+                <li>Do kaše vmíchejte med a navrch dejte jablka.</li>
+              </ol>
+              <p class="muted num">1 porce má asi 580&nbsp;kcal, 17&nbsp;g bílkovin, 95&nbsp;g sacharidů a 14&nbsp;g tuků.</p>
+            </div>
+          </div>
+        </article>
+        <article id="hovezi-ryze" class="recipe">
+          <h3>Dušené hovězí s kořenovou zeleninou a rýží</h3>
+          <p class="muted">Oběd &middot; 4 porce, na sobotní a nedělní oběd &middot; 2&nbsp;hodiny 30&nbsp;minut, z toho dvě hodiny se dusí samo</p>
+          <div class="cook">
+            <ul class="ing">
+              <li data-food="hovezi" data-g="600">600&nbsp;g hovězího zadního nebo kližky</li>
+              <li data-food="mrkev" data-g="200">200&nbsp;g mrkve</li>
+              <li data-food="celer" data-g="150">150&nbsp;g celeru</li>
+              <li data-food="petrzel" data-g="100">100&nbsp;g kořenové petržele</li>
+              <li data-food="cibule" data-g="150">2 menší cibule (150&nbsp;g)</li>
+              <li data-food="ryze" data-g="300">300&nbsp;g dlouhozrnné rýže</li>
+              <li data-food="bujon" data-g="10">1 kostka bezlepkového bujónu</li>
+              <li data-food="horcice" data-g="15">1&nbsp;lžíce hořčice</li>
+              <li data-home>3&nbsp;lžíce řepkového oleje</li>
+              <li data-home>sůl, pepř</li>
+            </ul>
+            <div>
+              <ol class="method">
+                <li>Maso nakrájejte na větší kostky a osušte. Na oleji ho nadvakrát prudce opečte dohněda, asi 4&nbsp;minuty každou dávku, a dejte na talíř.</li>
+                <li>V témže hrnci 5&nbsp;minut opékejte nakrájenou cibuli. Přidejte mrkev, celer a petržel na kostky a opékejte dalších 5&nbsp;minut.</li>
+                <li>Vraťte maso, přilijte 600&nbsp;ml vody, rozdrobte bujón a opepřete. Duste pod pokličkou na mírném ohni 90&nbsp;minut, kližku dvě hodiny.</li>
+                <li>Když je maso měkké, sundejte pokličku a nechte 15&nbsp;minut vařit, ať se omáčka zredukuje. Část zeleniny v ní rozmačkejte, vmíchejte hořčici a podle chuti osolte.</li>
+                <li>Rýži propláchněte, zalijte 600&nbsp;ml vody, osolte, přikryjte a 15&nbsp;minut vařte na nejmenší plamen. Pak ji nechte 10&nbsp;minut dojít.</li>
+                <li>Polovinu schovejte na neděli. Rýži rozprostřete na talíř, aby rychle vychladla, a do hodiny ji dejte do lednice.</li>
+              </ol>
+              <p class="muted num">1 porce má asi 580&nbsp;kcal, 42&nbsp;g bílkovin, 66&nbsp;g sacharidů a 15&nbsp;g tuků.</p>
+            </div>
+          </div>
+        </article>
+        <article id="tvarohova-pomazanka" class="recipe">
+          <h3>Tvarohová pomazánka s pažitkou a okurkou</h3>
+          <p class="muted">Večeře &middot; 2 porce &middot; 15&nbsp;minut</p>
+          <div class="cook">
+            <ul class="ing">
+              <li data-food="tvaroh" data-g="250">250&nbsp;g měkkého tvarohu (1 vanička)</li>
+              <li data-food="maslo" data-g="30">30&nbsp;g změklého másla</li>
+              <li data-food="okurka" data-g="350">1 salátová okurka</li>
+              <li data-food="pazitka" data-g="15">1 svazek pažitky</li>
+              <li data-food="chleb" data-g="180">180&nbsp;g bezlepkového chleba</li>
+              <li data-home>sůl, pepř</li>
+            </ul>
+            <div>
+              <ol class="method">
+                <li>Necelou polovinu okurky nastrouhejte nahrubo, osolte, nechte 5&nbsp;minut stát a v dlaních vymačkejte vodu.</li>
+                <li>Tvaroh utřete s máslem, vmíchejte okurku a nasekanou pažitku, osolte a opepřete.</li>
+                <li>Namažte na chléb a k tomu nakrájejte zbytek okurky.</li>
+              </ol>
+              <p class="muted num">1 porce má asi 480&nbsp;kcal, 18&nbsp;g bílkovin, 43&nbsp;g sacharidů a 23&nbsp;g tuků.</p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section id="nedele">
+        <h2>Neděle</h2>
+        <article id="jahlova-kase" class="recipe">
+          <h3>Jáhlová kaše s tvarohem a jablky</h3>
+          <p class="muted">Snídaně &middot; 2 porce &middot; 40&nbsp;minut</p>
+          <div class="cook">
+            <ul class="ing">
+              <li data-food="jahly" data-g="100">100&nbsp;g jáhel</li>
+              <li data-food="mleko" data-g="500">500&nbsp;ml mléka</li>
+              <li data-food="tvaroh" data-g="250">250&nbsp;g měkkého tvarohu (1 vanička)</li>
+              <li data-food="jablka" data-g="250">2 jablka (250&nbsp;g)</li>
+              <li data-food="med" data-g="40">2&nbsp;lžíce medu (40&nbsp;g)</li>
+              <li data-food="maslo" data-g="15">15&nbsp;g másla</li>
+              <li data-home>půl lžičky skořice, špetka soli</li>
+            </ul>
+            <div>
+              <ol class="method">
+                <li>Jáhly v sítku dvakrát přelijte vroucí vodou, jinak budou hořké.</li>
+                <li>Mléko se špetkou soli přiveďte k varu, vsypte jáhly a 20&nbsp;minut je za občasného míchání vařte na mírném ohni. Přikryjte a nechte 10&nbsp;minut dojít.</li>
+                <li>Jablka nastrouhejte. Do kaše mimo plotnu vmíchejte máslo, med, skořici a tvaroh a nakonec jablka.</li>
+              </ol>
+              <p class="muted num">1 porce má asi 600&nbsp;kcal, 27&nbsp;g bílkovin, 79&nbsp;g sacharidů a 17&nbsp;g tuků.</p>
+            </div>
+          </div>
+        </article>
+        <article id="nedele-obed" class="recipe">
+          <h3>Hovězí ze sobotního oběda</h3>
+          <p class="muted">Oběd &middot; <a href="#hovezi-ryze">uvařeno v sobotu</a></p>
+          <p>Maso s omáčkou pomalu ohřejte, až začne vařit. Rýži podlijte dvěma lžícemi vody, přikryjte a důkladně prohřejte, musí být horká celá. Co z ní zbude, už znovu neschovávejte.</p>
+        </article>
+        <article id="bramborovy-salat" class="recipe">
+          <h3>Bramborový salát s vejci</h3>
+          <p class="muted">Večeře &middot; 2 porce &middot; 50&nbsp;minut a hodina chladnutí</p>
+          <div class="cook">
+            <ul class="ing">
+              <li data-food="brambory" data-g="600">600&nbsp;g brambor (varný typ A nebo AB)</li>
+              <li data-food="mrkev" data-g="100">100&nbsp;g mrkve</li>
+              <li data-food="petrzel" data-g="80">80&nbsp;g kořenové petržele</li>
+              <li data-food="vejce" data-g="100">2 vejce</li>
+              <li data-food="kysele-okurky" data-g="100">100&nbsp;g sterilovaných okurek (3–4 menší)</li>
+              <li data-food="majoneza" data-g="100">100&nbsp;g majonézy</li>
+              <li data-food="horcice" data-g="15">1&nbsp;lžíce hořčice</li>
+              <li data-home>sůl, pepř</li>
+            </ul>
+            <div>
+              <ol class="method">
+                <li>Brambory ve slupce, mrkev a petržel zalijte studenou vodou, osolte a vařte. Mrkev s petrželí vyndejte po 20&nbsp;minutách, brambory podle velikosti po 25–30. Nejlépe je to udělat už dopoledne.</li>
+                <li>Vejce vařte 10&nbsp;minut a zchlaďte ve studené vodě.</li>
+                <li>Vychladlé brambory oloupejte a nakrájejte na kostky, stejně jako zeleninu, okurky a vejce.</li>
+                <li>Majonézu smíchejte s hořčicí a dvěma lžícemi nálevu z okurek, osolte a opepřete. Promíchejte se salátem a nechte v lednici aspoň půl hodiny odležet.</li>
+              </ol>
+              <p class="muted num">1 porce má asi 680&nbsp;kcal, 14&nbsp;g bílkovin, 53&nbsp;g sacharidů a 43&nbsp;g tuků.</p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section id="lepek">
+        <h2>Na co si dát pozor kvůli lepku</h2>
+        <p>
+          Brambory, rýže, luštěniny, zelenina, ovoce, maso, ryby, vejce a mléko lepek přirozeně
+          neobsahují. Dostává se do jídla se zpracovanými potravinami a drobky.
+        </p>
+        <ul class="notes">
+          <li>
+            Chléb, těstoviny, gnocchi, rýžovou mouku, kukuřičnou krupici, pohanku, jáhly a bujón
+            kupujte jen s nápisem „bez lepku“ nebo se symbolem přeškrtnutého klasu. Nápis „bez lepku“
+            znamená nejvýš 20&nbsp;mg lepku na kilogram.
+          </li>
+          <li>
+            U šunky, hořčice, majonézy, sterilovaných okurek, koření a všeho ostatního v obalu čtěte
+            složení. Pšenice, žito, ječmen i oves v něm musí být zvýrazněné.
+          </li>
+          <li>Červenou čočku před vařením přeberte, mohlo se do ní dostat cizí zrno.</li>
+          <li>
+            Vaříte i s běžnou moukou? Na bezlepkové jídlo mějte vlastní prkénko, cedník a topinkovač
+            a máslo, do kterého nikdo nesahá nožem od běžného chleba.
+          </li>
+        </ul>
+        <p>
+          Všechny suroviny jsme kvůli lepku prošli jednu po druhé. Je to ale pomůcka, ne záruka.
+          Rozhoduje etiketa výrobku, který držíte v ruce. Pravidla pro značení vysvětluje
+          <a href="https://www.celiak.cz" rel="noopener">Společnost pro bezlepkovou dietu</a>.
+        </p>
+      </section>
+
+      <section id="puvod">
+        <h2>Jak jídelníček vznikl</h2>
+        <p>
+          Všech osmnáct receptů vymyslela v prosinci 2026 aplikace Mealbot. Vybrali jsme je
+          z několika jejích týdnů a opravili v nich množství, časy, pořadí kroků a české názvy
+          surovin. Uvařené je zatím nemáme a nutriční terapeut je neviděl. Když při vaření narazíte na
+          chybu, napište nám na <a href="mailto:info@trymealbot.com">info@trymealbot.com</a>.
+        </p>
+        <p>
+          Energii a živiny spočítala aplikace z hmotnosti surovin podle tabulky složení potravin
+          <a href="https://doi.org/10.57745/RDMHWY" rel="noopener">Ciqual 2025 (Anses)</a>. Sušené
+          houby, lesní ovoce, kořenová petržel a sterilované okurky v součtech chybějí, protože je
+          tabulka nezná. Tři jídla dají dohromady asi 1&nbsp;550 až 1&nbsp;900&nbsp;kcal na osobu a
+          den. Svačiny
+          v tom nejsou, přidejte si je podle chuti. Skutečné hodnoty závisí na konkrétních výrobcích.
+          Nejde o výživové ani lékařské doporučení.
+        </p>
+      </section>
+
+      <section id="access">
+        <h2 id="access-heading">Máte otázku, než začnete?</h2>
+        <p id="access-intro">
+          Registrace je otevřená, použijte tlačítko „Vyzkoušet 10 dní zdarma“ výše. Pokud se chcete nejdříve na něco zeptat,
+          nechte nám e-mail a ozveme se.
+        </p>
+
+        <!-- No JS: hide the form entirely. Without this it would native-submit
+             to a dead end, and a GET submit would serialize the visitor's
+             email and the allergy/diet details we explicitly ask for into the
+             URL, the nginx access log and their browser history. The
+             always-visible "Prefer email?" line below the form is the no-JS
+             path — no separate fallback button needed. -->
+        <noscript>
+          <style>
+            #access-form { display: none; }
+          </style>
+        </noscript>
+
+        <!-- method=post so that even a JS *error* (rather than JS being off)
+             can't serialize these fields into the query string. -->
+        <form id="access-form" class="card access-form" method="post" action="#access">
+          <label class="auth-field" for="access-email">
+            <span>E-mail</span>
+            <input
+              type="email"
+              id="access-email"
+              name="email"
+              autocomplete="email"
+              required
+              maxlength="254"
+              placeholder="vas@email.cz"
+            />
+          </label>
+          <label class="auth-field" for="access-message">
+            <span>Chcete nám ještě něco sdělit? <span class="muted">(nepovinné)</span></span>
+            <textarea
+              id="access-message"
+              name="message"
+              rows="3"
+              maxlength="2000"
+              placeholder="Třeba kolik vás doma je nebo co rádi vaříte"
+            ></textarea>
+          </label>
+          <button type="submit" id="access-submit" class="btn btn-primary">Odeslat žádost</button>
+          <!-- BELOW the button on purpose: an error appearing above it would
+               shove the button out from under the cursor mid-click (the CLS
+               rule in .claude/rules/frontend.md). -->
+          <div id="access-error" class="form-status form-status-error" role="alert" hidden></div>
+        </form>
+
+        <div id="access-status" class="form-status form-status-success" role="status" tabindex="-1" hidden></div>
+
+        <p class="muted" style="font-size: 0.8rem; margin-top: 0.75rem;">
+          Vaši adresu použijeme jen k odpovědi ohledně přístupu. Raději e-mailem?
+          <a href="mailto:info@trymealbot.com">info@trymealbot.com</a>.
+        </p>
+      </section>
+    </main>
+
+    <footer class="wrap">
+      <p class="muted" style="font-size: 0.85rem;">
+        Kontakt: <a href="mailto:info@trymealbot.com">info@trymealbot.com</a>
+        &middot;
+        <a href="/cs/privacy">Zásady ochrany osobních údajů</a>
+        &middot;
+        <a href="/cs/terms">Obchodní podmínky</a>
+      </p>
+    </footer>
+
+    <!-- Login / register dialog. Inert without JS — the CTAs above are real
+         links to /app, where the SPA's own auth form lives — so this markup
+         being present costs a no-JS visitor nothing. -->
+    <div id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" hidden>
+      <div class="auth-panel">
+        <button type="button" id="auth-close" aria-label="Zavřít">&times;</button>
+        <h2 id="auth-modal-title">Přihlásit se</h2>
+
+        <div id="auth-error" role="alert" hidden></div>
+
+        <!-- Two forms, one per flow, and authModal.ts shows one at a time.
+             Password managers classify a form when the page loads, so one
+             form whose autocomplete flips at runtime stays a "login" to them:
+             Chrome then offers saved passwords on sign-up instead of a new
+             strong one. Chromium's guidance: never combine registration and
+             login in one form. Names and autocomplete are fixed per form. -->
+        <form id="auth-form" novalidate>
+          <label class="auth-field" for="auth-email">
+            <span>E-mail</span>
+            <input type="email" id="auth-email" name="email" autocomplete="username" required />
+          </label>
+          <label class="auth-field" for="auth-password">
+            <span>Heslo</span>
+            <input
+              type="password"
+              id="auth-password"
+              name="current-password"
+              autocomplete="current-password"
+              required
+            />
+          </label>
+          <p class="auth-forgot"><a href="/app?forgot=1">Zapomněli jste heslo?</a></p>
+          <button type="submit" id="auth-submit" class="btn btn-primary auth-submit">Přihlásit se</button>
+        </form>
+        <form id="auth-register-form" novalidate hidden>
+          <label class="auth-field" for="auth-register-email">
+            <span>E-mail</span>
+            <input type="email" id="auth-register-email" name="email" autocomplete="username" required />
+          </label>
+          <label class="auth-field" for="auth-new-password">
+            <span>Heslo</span>
+            <input
+              type="password"
+              id="auth-new-password"
+              name="new-password"
+              autocomplete="new-password"
+              aria-describedby="auth-password-rules"
+              required
+            />
+          </label>
+          <p id="auth-password-rules" class="auth-rules">Aspoň 8 znaků, velké i malé písmeno a číslice.</p>
+          <!-- The affirmative consent the server records. Unticked by
+               default — a pre-ticked box is not consent — and both links open
+               in a new tab so reading them cannot cost a half-filled form. -->
+          <label class="auth-consent" for="auth-accept-terms">
+            <input type="checkbox" id="auth-accept-terms" name="accept_terms" />
+            <span>
+              Souhlasím s
+              <a href="/cs/terms" target="_blank" rel="noopener">Obchodními podmínkami</a>
+              a
+              <a href="/cs/privacy" target="_blank" rel="noopener">Zásadami ochrany osobních údajů</a>.
+            </span>
+          </label>
+          <button type="submit" id="auth-register-submit" class="btn btn-primary auth-submit">Vytvořit účet</button>
+        </form>
+
+        <p class="auth-switch">
+          <span id="auth-switch-prompt">Nemáte účet?</span>
+          <button type="button" id="auth-switch" class="auth-linkbtn">Vytvořte si ho</button>
+        </p>
+      </div>
+    </div>
+
+    <!-- Carries a link's campaign tags over the links within the site. -->
+    <script src="/lang-redirect.js" defer></script>
+    <script type="module" src="/src/landing/main.ts"></script>
+  </body>
+</html>

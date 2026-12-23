@@ -25,6 +25,7 @@ import { EmailVerificationBanner } from "./components/auth/EmailVerificationBann
 import { TermsUpdateBanner } from "./components/auth/TermsUpdateBanner";
 import { VerifyEmailHandler } from "./components/auth/VerifyEmailHandler";
 import { AccountDeletedToast } from "./components/auth/AccountDeletedToast";
+import { WaitingForSignal } from "./components/WaitingForSignal";
 import { InviteRegisterModal } from "./components/InviteRegisterModal";
 import { PlanCalendar } from "./components/PlanCalendar";
 import { Settings } from "./components/Settings";
@@ -43,7 +44,7 @@ import {
 import { SidebarPlans } from "./components/nav/SidebarPlans";
 import { PANEL_WIDTH, RightPanel, type PanelTab } from "./components/nav/RightPanel";
 import { SCREEN_ID, SkipLinks } from "./components/nav/SkipLinks";
-import { usePlanList } from "./hooks/useServerState";
+import { usePlanList, useReadShoppingAtStart } from "./hooks/useServerState";
 import { notePlanOpened, type PlanSpot, type TodayAsk } from "./hooks/useOpenPlan";
 import { navigate, PANEL_VIEWS, useMainView, useView, type View } from "./navigation/view";
 import ui from "./theme/ui.module.css";
@@ -152,6 +153,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   // to the day's own one then (MealPlanner), read from its top, or another day
   // of that one, and turns back to today.
   const { isStale: plansStale, refetch: readPlansAgain } = usePlanList(userId);
+  useReadShoppingAtStart(userId);
   const goToToday = () => {
     const again = mainView === "today" || mainView === "recipe";
     setAsked({ planId: null, again });
@@ -264,7 +266,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       <SkipLinks panel={panelReachable} />
       {isMobile ? (
         !SUB_SCREENS.includes(view) && (
-          <TopBar view={view} onOpenAdmin={onOpenAdmin} focusAccount={leftView === "account"} />
+          <TopBar view={view} onToday={goToToday} onOpenAdmin={onOpenAdmin} focusAccount={leftView === "account"} />
         )
       ) : (
         !fullScreen && (
@@ -386,6 +388,7 @@ export default function App() {
             that already burned the single-use token. */}
         <VerifyEmailHandler />
         <AccountDeletedToast />
+        <WaitingForSignal />
         {/* Invite-link landing (`/?invite=…`). Same pattern — lets a hand-picked
             beta tester self-register while public registration is closed. */}
         <InviteRegisterModal />

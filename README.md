@@ -233,7 +233,7 @@ docs/               # dietary reference, landing-page plan
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_ID` | If billing | Subscription config |
 | `APPLE_*` | iPhone app | In-App Purchase subscriptions (`docs/mobile-apps.md`). Off until all are set |
 | `RESEND_API_KEY` / `ALERT_EMAIL_FROM` | For mail | Verification, password reset, operator alerts |
-| `LIFEOS_NOTIFY_TOKEN` | Prod | Owner phone alerts when an LLM chain or a user mail fails. Unset = no alerts |
+| `LIFEOS_NOTIFY_TOKEN` | Prod | Owner phone alerts when an LLM chain or a user mail fails, the app crashes for somebody, or new feedback comes in. Unset = no alerts |
 | `USE_RAG` | No | Retrieve favourited meals as prompt context. Default `false` |
 | `USAGE_CAP_ENABLED` | No | Per-user monthly LLM cost ceiling. Default `true` |
 | `LEFTOVERS_ENABLED` | No | Kill switch for leftover linking. Default `true` |

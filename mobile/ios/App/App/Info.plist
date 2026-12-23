@@ -28,6 +28,11 @@
 	<string>Mealbot reads nothing from Health. It only adds the meals you mark as cooked.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Mealbot adds the meals you mark as cooked to Health: energy, protein, fat and carbohydrate for one serving.</string>
+	<key>WKAppBoundDomains</key>
+	<array>
+		<string>trymealbot.com</string>
+		<string>localhost</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

@@ -5,18 +5,21 @@ predates this feature must keep working. The migration backfills those rows,
 and `test_conftest_user_is_verified_like_a_backfilled_account` below pins the
 fixture that stands in for them.
 """
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from app.core.config import settings
 from app.core.email_normalize import normalize_email
 from app.core.security import get_password_hash
-from app.models.db_models import EmailVerificationToken, User
+from app.models.db_models import EmailCampaignSend, EmailVerificationToken, User
+from app.scripts import confirm_reminder
 from app.services import email_verification as ev
 
 
@@ -323,6 +326,164 @@ class TestResendEndpoint:
         # Nothing to disclose (the caller knows their own state) and nothing
         # actionable to report.
         assert (await client.post("/api/auth/resend-verification")).status_code == 204
+
+
+Sent = list[tuple[str, str, str]]
+
+
+class TestReminder:
+    # In the past: the links are minted on the real clock, which must not be behind.
+    NOW = datetime(2026, 12, 10, 16, 20, tzinfo=UTC)
+
+    @pytest.fixture
+    def outbox(self, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch) -> Sent:
+        sent: Sent = []
+
+        @asynccontextmanager
+        async def _factory() -> AsyncIterator[AsyncSession]:
+            yield db_session
+
+        async def _send(to: str, subject: str, html: str) -> bool:
+            sent.append((to, subject, html))
+            return True
+
+        monkeypatch.setattr(ev, "session_factory", _factory)
+        monkeypatch.setattr(ev, "send_transactional", _send)
+        monkeypatch.setattr(ev, "transactional_configured", lambda: True)
+        monkeypatch.setattr(ev, "PACE_SECONDS", 0.0)
+        return sent
+
+    @pytest.fixture
+    def signed_up(self, db_session: AsyncSession) -> Callable[..., Awaitable[User]]:
+        async def _make(hours_ago: float, **fields: object) -> User:
+            user = await _unverified(db_session, f"h{hours_ago}@example.com")
+            assert user.id is not None
+            user.created_at = self.NOW - timedelta(hours=hours_ago)
+            for name, value in fields.items():
+                setattr(user, name, value)
+            # The link from the sign-up itself.
+            db_session.add(
+                EmailVerificationToken(
+                    user_id=user.id,
+                    token_hash=f"{hours_ago}".rjust(64, "0"),
+                    created_at=user.created_at,
+                    expires_at=user.created_at + ev.TOKEN_TTL,
+                )
+            )
+            await db_session.flush()
+            return user
+
+        return _make
+
+    async def test_sends_a_link_that_works_in_their_language(
+        self,
+        db_session: AsyncSession,
+        outbox: Sent,
+        signed_up: Callable[..., Awaitable[User]],
+    ) -> None:
+        user = await signed_up(27, language="Czech")
+        assert await ev.remind_unconfirmed(self.NOW) == 1
+        [(to, subject, body)] = outbox
+        assert to == user.email
+        assert subject == "Váš účet v Mealbotu ještě není potvrzený"
+        assert "Znovu už vám to připomínat nebudeme." in body
+
+        token = body.split("verify_token=")[1].split('"')[0]
+        redeemed = await ev.redeem(db_session, token, datetime.now(UTC))
+        assert redeemed is not None and redeemed.id == user.id
+
+    async def test_never_sends_a_second_one(
+        self,
+        db_session: AsyncSession,
+        outbox: Sent,
+        signed_up: Callable[..., Awaitable[User]],
+    ) -> None:
+        user = await signed_up(27)
+        assert await ev.remind_unconfirmed(self.NOW) == 1
+        row = (await db_session.execute(select(EmailCampaignSend))).scalars().one()
+        assert (row.campaign, row.user_id, row.sent_at) == (ev.REMINDER_CAMPAIGN, user.id, self.NOW)
+        # Without the links, only that row can stop the next evening's run.
+        await db_session.execute(delete(EmailVerificationToken))
+        assert await ev.remind_unconfirmed(self.NOW + timedelta(hours=24)) == 0
+        assert len(outbox) == 1
+
+    @pytest.mark.parametrize(
+        ("hours_ago", "fields"),
+        [
+            (5, {}),  # signed up today, tomorrow's run has them
+            (24 * 4, {}),  # out of the blue by now
+            (27, {"email_verified_at": NOW}),
+            (27, {"is_demo": True}),
+            (27, {"is_active": False}),
+        ],
+    )
+    async def test_leaves_everybody_else_alone(
+        self,
+        outbox: Sent,
+        signed_up: Callable[..., Awaitable[User]],
+        hours_ago: float,
+        fields: dict[str, object],
+    ) -> None:
+        await signed_up(hours_ago, **fields)
+        assert await ev.remind_unconfirmed(self.NOW) == 0
+        assert outbox == []
+
+    async def test_waits_a_day_when_they_asked_for_a_new_link_themselves(
+        self,
+        db_session: AsyncSession,
+        outbox: Sent,
+        signed_up: Callable[..., Awaitable[User]],
+    ) -> None:
+        user = await signed_up(27)
+        await ev.void_outstanding_tokens(db_session, user.id, self.NOW)  # type: ignore[arg-type]
+        assert await ev.create_verification_token(
+            db_session, user.id, self.NOW - timedelta(hours=2)  # type: ignore[arg-type]
+        )
+        assert await ev.remind_unconfirmed(self.NOW) == 0
+        assert await ev.remind_unconfirmed(self.NOW + timedelta(hours=24)) == 1
+
+    async def test_a_failed_send_is_not_repeated(
+        self,
+        db_session: AsyncSession,
+        outbox: Sent,
+        signed_up: Callable[..., Awaitable[User]],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        await signed_up(27)
+
+        async def _refuse(to: str, subject: str, html: str) -> bool:
+            return False
+
+        with monkeypatch.context() as broken:
+            broken.setattr(ev, "send_transactional", _refuse)
+            assert await ev.remind_unconfirmed(self.NOW) == 0
+        row = (await db_session.execute(select(EmailCampaignSend))).scalars().one()
+        assert row.sent_at is None
+        assert await ev.remind_unconfirmed(self.NOW + timedelta(hours=1)) == 0
+        assert outbox == []
+
+    async def test_spends_nobody_when_mail_is_not_set_up(
+        self,
+        db_session: AsyncSession,
+        outbox: Sent,
+        signed_up: Callable[..., Awaitable[User]],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        await signed_up(27)
+        monkeypatch.setattr(ev, "transactional_configured", lambda: False)
+        assert await ev.remind_unconfirmed(self.NOW) == 0
+        assert (await db_session.execute(select(EmailCampaignSend))).scalars().first() is None
+
+    async def test_the_scheduled_script_says_how_many_went_out(
+        self,
+        outbox: Sent,
+        signed_up: Callable[..., Awaitable[User]],
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        user = await signed_up(27)
+        user.created_at = datetime.now(UTC) - timedelta(hours=27)
+        await confirm_reminder.main()
+        assert "sent 1 reminder(s)" in capsys.readouterr().out
 
 
 class TestEmailBody:

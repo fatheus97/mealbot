@@ -82,10 +82,17 @@ async def test_send_email_success_posts_expected_payload(monkeypatch: pytest.Mon
     ok = await email_service.send_email("Subject", "<p>Body</p>")
 
     assert ok is True
-    assert captured["json"]["from"] == "alerts@example.com"
+    assert captured["json"]["from"] == "Mealbot <alerts@example.com>"
+    assert captured["json"]["reply_to"] == "info@trymealbot.com"
+    assert "<p>Body</p>" in captured["json"]["html"]
     assert captured["json"]["to"] == ["me@example.com"]
     assert captured["json"]["subject"] == "Subject"
     assert captured["headers"]["Authorization"] == "Bearer re_test"
+
+
+def test_a_sender_that_brings_its_own_name_keeps_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "alert_email_from", "Testbot <alerts@example.com>")
+    assert email_service._sender() == "Testbot <alerts@example.com>"
 
 
 async def test_send_email_returns_false_on_http_error(monkeypatch: pytest.MonkeyPatch) -> None:

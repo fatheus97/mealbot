@@ -135,8 +135,8 @@ class TestCopyCompleteness:
         english = COPY["en"]
         identical = [
             key
-            for key in ("verify_subject", "reset_subject", "change_notice_subject",
-                        "credit_subject")
+            for key in ("verify_subject", "verify_reminder_subject", "reset_subject",
+                        "change_notice_subject", "credit_subject")
             if COPY["cs"][key] == english[key]
         ]
         assert identical == []
@@ -169,6 +169,7 @@ class TestRendering:
         # introduced and the caller never supplies.
         copy = COPY[locale]  # type: ignore[index]
         render(copy["verify_body"], link="L")
+        render(copy["verify_reminder_body"], link="L")
         render(copy["change_notice_body"], new_email="E")
         render(copy["reset_body"], link="L", expiry="X")
         render(copy["credit_body"], credit_eur="1.00", max_eur="3.00")
@@ -178,8 +179,8 @@ class TestRendering:
     def test_subjects_carry_no_placeholders(self, locale: str) -> None:
         # Nothing fills them, so a `$` in a subject line would ship verbatim.
         copy = COPY[locale]  # type: ignore[index]
-        for key in ("verify_subject", "reset_subject", "change_notice_subject",
-                    "credit_subject", "trial_refused_subject"):
+        for key in ("verify_subject", "verify_reminder_subject", "reset_subject",
+                    "change_notice_subject", "credit_subject", "trial_refused_subject"):
             assert not Template(copy[key]).get_identifiers()
 
 

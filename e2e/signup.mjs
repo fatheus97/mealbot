@@ -1,18 +1,25 @@
-// Walks a phone-sized browser from the Czech landing page to a confirmed plan:
+// Walks a phone-sized browser through the demo to its sign-up form, and then
+// from the Czech landing page to a confirmed plan:
 // sign up, open the confirmation link, meet the paywall, start a trial, generate
 // (mock AI), confirm, see the shopping list. Stripe's own page is the one part
 // left out: the trial is written the way its webhook would. Every part has its own tests; this one catches the joints
-// between them (nginx, cookies, the hop to /app, the built bundle).
+// between them (nginx, cookies, the hop to /app, the built bundle). On its way
+// it checks that every screen can be read, in the light and the dark scheme.
 //
 // Run by the "frontend security headers" job in ci.yml. By hand, with the
 // stack up and the .env of that job:
-//   npm install --no-save playwright-core
+//   npm install --no-save playwright-core axe-core
 //   BASE_URL=http://localhost:5173 BACKEND=<backend container> node e2e/signup.mjs
+// With ENGINE=webkit (after `npx playwright-core install webkit`) it walks in
+// Safari's engine: every browser on an iPhone uses it, and so does our app there.
 import { execFileSync } from "node:child_process";
-import { chromium } from "playwright-core";
+import axe from "axe-core";
+import { chromium, devices, webkit } from "playwright-core";
 
 const base = process.env.BASE_URL ?? "http://localhost:5173";
 const backend = process.env.BACKEND ?? "mealbot-backend-1";
+const frontend = backend.replace("backend", "frontend");
+const docker = (...args) => execFileSync("docker", args, { stdio: "ignore" });
 const email = `walk${Date.now()}@example.com`;
 // Made up on the spot, and not named after what it is: the secret scanners
 // report a literal, and GitGuardian even this line under its usual name.
@@ -61,26 +68,77 @@ async def main() -> None:
 asyncio.run(main())
 `;
 
-const browser = await chromium.launch({ channel: "chrome" });
-const context = await browser.newContext({ locale: "cs-CZ", viewport: { width: 390, height: 844 } });
-const page = await context.newPage();
-page.setDefaultTimeout(20_000);
+const iphone = process.env.ENGINE === "webkit";
+const browser = await (iphone ? webkit.launch() : chromium.launch({ channel: "chrome" }));
 const errors = [];
-page.on("pageerror", (error) => errors.push(String(error)));
-page.on("console", (message) => {
-  // The browser logs the paywall's 402, which the walk asks for.
-  if (message.type() === "error" && !message.text().includes("402 (Payment Required)")) errors.push(message.text());
-});
+// A new visitor: no cookie or storage from the one before.
+async function visitor() {
+  const context = await browser.newContext({
+    ...(iphone ? devices["iPhone 15"] : { viewport: { width: 390, height: 844 } }),
+    locale: "cs-CZ",
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(20_000);
+  page.on("pageerror", (error) => errors.push(String(error)));
+  page.on("console", (message) => {
+    // The browser logs the paywall's 402, which the walk asks for.
+    if (message.type() === "error" && !message.text().includes("402 (Payment Required)")) errors.push(message.text());
+  });
+  return page;
+}
+let page = await visitor();
 
 const button = (name) => page.getByRole("button", { name, exact: true });
 const see = (text) => page.getByText(text).first().waitFor();
 let step = "";
 const at = (name) => console.log((step = name));
 
+// White text on white went out more than once: whoever changes a screen looks
+// at it in one scheme. axe measures the contrast, and finds buttons and fields
+// without a name on the way.
+const unreadable = new Map();
+async function scan(screen) {
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await page.waitForTimeout(200);
+    // Not a script tag: the page's Content-Security-Policy refuses it.
+    await page.evaluate(axe.source);
+    const found = await page.evaluate(async () => {
+      const { violations } = await window.axe.run(document, {
+        resultTypes: ["violations"],
+        // The calendar's days speak their date, which is not on the screen.
+        rules: { "label-content-name-mismatch": { enabled: false } },
+      });
+      return violations.flatMap(({ id, nodes }) =>
+        nodes.map((node) => `${id}: ${node.html.slice(0, 200)}\n    ${node.failureSummary.replace(/\s+/g, " ").slice(0, 300)}`),
+      );
+    });
+    for (const what of found) unreadable.set(what, [...(unreadable.get(what) ?? []), `${screen}, ${colorScheme}`]);
+  }
+  await page.emulateMedia({ colorScheme: null, reducedMotion: null });
+}
+
 try {
+  at("the demo opens on today's meals, plans, and leads to the sign-up form");
+  await page.goto(`${base}/cs?utm_source=walk`);
+  await page.click("#cta-demo");
+  await page.waitForURL("**/app**");
+  await see("1. den z 3");
+  await scan("demo");
+  await button("Nové").click();
+  await button("Vytvořit jídelníček").click();
+  await see("Návrh ke schválení");
+  await page.getByRole("link", { name: "Založit účet" }).click();
+  await page.locator("#auth-register-email").waitFor();
+  // Or a sign-up that began in the demo would not count for its ad.
+  if (new URL(page.url()).searchParams.get("utm_source") !== "walk") throw new Error("the ad's name is gone");
+  page = await visitor();
+
   at("landing page opens the sign-up form");
   await page.goto(`${base}/cs?utm_source=walk`);
+  await scan("landing page");
   await page.click("#cta-primary");
+  await scan("sign-up form");
   await page.fill("#auth-register-email", email);
   await page.fill("#auth-new-password", typed);
   await page.check("#auth-accept-terms");
@@ -89,6 +147,7 @@ try {
   at("the app opens signed in and asks for the email to be confirmed");
   await page.waitForURL("**/app**");
   await see("Potvrďte e-mail");
+  await scan("email not confirmed");
 
   at("the confirmation link works");
   await page.goto(`${base}/app${inBackend(MINT_LINK).split("\n").pop()}`);
@@ -96,13 +155,17 @@ try {
 
   at("without a subscription the trial is offered, with no error behind it");
   await button("Nové").click();
+  await scan("plan form");
   await button("Vytvořit jídelníček").click();
   await see("Prvních 10 dní zdarma");
   await see(/4,99/);
+  await scan("trial offer");
   await button("Teď ne").click();
   if (await page.getByText("Chyba:").count()) throw new Error("the form shows an error of its own");
   await button("Lednice").click();
+  await scan("empty fridge");
   await button("Naskenovat do lednice").click();
+  await scan("receipt scan");
   await page.getByText("Vyberte obrázek účtenky").click();
   await see("Prvních 10 dní zdarma");
   await button("Teď ne").click();
@@ -116,6 +179,7 @@ try {
   await page.goto(`${base}/app?billing=success`);
   await button("Vytvořit jídelníček").click();
   await see("Návrh ke schválení");
+  await scan("draft");
 
   at("the draft is still there after the app is opened again");
   await page.goto(`${base}/app`);
@@ -124,21 +188,49 @@ try {
   at("the plan is confirmed and fills the shopping list");
   await button("Potvrdit jídelníček").click();
   await see("1. den z 3");
+  await scan("today");
   await button("Nákup").click();
   await see(/V košíku 0 z [1-9]/);
+  await scan("shopping list");
 
   at("the shopping goes into the fridge");
   await button("Nakoupeno vše").click();
   await button("Ano").click();
+  await button("Přidat do lednice").waitFor();
+  await scan("shopping into the fridge");
+  // All but one, which the last step then looks for.
+  await button("Odebrat položku 1").click();
   await button("Přidat do lednice").click();
   await see("Přidáno do lednice.");
+  await see("V košíku 1 z 1");
+
+  at("every screen can be read, in light and in dark");
+  for (const path of ["fridge", "plans", "plans/calendar", "plans/cookbook", "settings",
+    ...["preferences", "pantry", "health", "account", "subscription", "data", "feedback", "language"].map((s) => `settings/${s}`)]) {
+    await page.goto(`${base}/app/${path}`, { waitUntil: "networkidle" });
+    await scan(path);
+  }
+  await page.goto(`${base}/app`);
+  await page.getByRole("button", { name: /snídaně/i }).first().click();
+  await button("Začít vařit").waitFor();
+  await scan("recipe");
+  await button("Začít vařit").click();
+  await page.getByRole("dialog").waitFor();
+  await scan("cooking");
+  if (unreadable.size) throw new Error([...unreadable].map(([what, where]) => `${what}\n    on: ${where.join("; ")}`).join("\n"));
 
   at("no error in the browser console");
   if (errors.length) throw new Error(errors.join("\n"));
+
+  at("the app opens without its server, with the shopping list as last read");
+  docker("stop", "-t", "1", frontend);
+  await page.goto(`${base}/app/shopping`);
+  await see("V košíku 1 z 1");
 } catch (error) {
   console.error(`FAILED: ${step}\n${error}\nconsole errors: ${JSON.stringify(errors)}`);
   console.error(`page ${page.url()}:\n${await page.locator("body").innerText().catch(() => "")}`);
   process.exitCode = 1;
 } finally {
+  docker("start", frontend);
   await browser.close();
 }

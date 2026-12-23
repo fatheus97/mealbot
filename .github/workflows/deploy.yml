@@ -32,3 +32,8 @@ jobs:
         # authorized_keys, so anything we pass here is ignored — the forced
         # command runs. deploy.sh pulls origin/main itself.
         run: ssh -i ~/.ssh/deploy_key "$DEPLOY_USER@$DEPLOY_HOST" deploy
+
+      # Outside, through Caddy, as a phone gets them. Read the header of the script
+      # before silencing a failure here.
+      - name: The live app opens without a signal
+        run: node e2e/checksums.mjs

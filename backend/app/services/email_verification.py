@@ -12,22 +12,27 @@ resend path (the caller already proved who they are), and redemption verifies
 an address rather than changing a credential, so it does not revoke sessions.
 """
 
+import asyncio
 import html
 import logging
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import update
+from sqlalchemy import exists, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import select
+from sqlmodel import col, select
 
 from app.core.config import settings
 from app.core.email_copy import COPY
 from app.core.i18n import Locale, locale_for_language, render
 from app.core.security import create_refresh_token, hash_refresh_token
 from app.db import async_session_factory
-from app.models.db_models import EmailVerificationToken, User
-from app.services.email_service import alert_user_mail_failed, send_transactional
+from app.models.db_models import EmailCampaignSend, EmailVerificationToken, User
+from app.services.email_service import (
+    alert_user_mail_failed,
+    send_transactional,
+    transactional_configured,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +50,17 @@ _RESEND_COOLDOWN = timedelta(seconds=60)
 #: an inbox overnight, and an expired link means a support round-trip for
 #: something with a much smaller blast radius.
 TOKEN_TTL = timedelta(hours=48)
+
+#: The one reminder an unconfirmed account gets (owner, 2026-12-23). The name is
+#: half of EmailCampaignSend's unique key, so changing it reminds people again.
+REMINDER_CAMPAIGN = "confirm-reminder"
+#: The job runs once a day in the evening, so this decides who waits a day more.
+REMIND_AFTER = timedelta(hours=18)
+#: Past this the mail would come out of the blue. It also keeps the first run
+#: away from accounts that were abandoned long ago.
+REMIND_UNTIL = timedelta(days=3)
+#: Resend allows a couple of requests a second, shared with password resets.
+PACE_SECONDS = 1.0
 
 
 async def void_outstanding_tokens(
@@ -133,12 +149,13 @@ def verification_link(token: str) -> str:
     return f"{settings.frontend_base_url}/app?verify_token={token}"
 
 
-def verification_email_html(link: str, locale: Locale) -> str:
+def verification_email_html(link: str, locale: Locale, *, reminder: bool = False) -> str:
     """Body of the confirmation email. ``link`` is escaped on the way into HTML
     for the same reason as the reset mail — the base URL is operator config and
     escaping shouldn't depend on reasoning about what's upstream."""
     safe = html.escape(link, quote=True)
-    return render(COPY[locale]["verify_body"], link=safe)
+    copy = COPY[locale]
+    return render(copy["verify_reminder_body" if reminder else "verify_body"], link=safe)
 
 
 async def find_redeemable(
@@ -240,8 +257,9 @@ async def dispatch_change_notice(
         logger.exception("email_change_notice_failed")
 
 
-async def dispatch_verification_email(user_id: int) -> None:
-    """Mint a token for `user_id` and mail it. Runs AFTER the response.
+async def dispatch_verification_email(user_id: int, *, reminder: bool = False) -> bool:
+    """Mint a token for `user_id` and mail it. Runs AFTER the response, or from
+    the daily job with `reminder`. True when the mail went out.
 
     Takes a user_id, not an address: the caller has already authenticated or
     just created the account, so unlike the password-reset dispatch there is no
@@ -259,7 +277,7 @@ async def dispatch_verification_email(user_id: int) -> None:
             # Demo accounts have no real inbox; already-verified users have
             # nothing to confirm.
             if user is None or user.is_demo or user.email_verified_at is not None:
-                return
+                return False
 
             token = await create_verification_token(session, user_id, now)
             # Commit BEFORE sending, same ordering (and same reasoning) as
@@ -269,7 +287,7 @@ async def dispatch_verification_email(user_id: int) -> None:
             # the 60s cooldown — bounded and self-healing.
             await session.commit()
             if token is None:  # cooldown, or lost the mint race
-                return
+                return False
 
             # Re-read the address AFTER the commit rather than trusting the copy
             # loaded at the top. POST /auth/email can commit an address change in
@@ -282,17 +300,74 @@ async def dispatch_verification_email(user_id: int) -> None:
             # which is simply correct.
             await session.refresh(user)
             if user.email_verified_at is not None:
-                return  # the change was confirmed by another path meanwhile
+                return False  # the change was confirmed by another path meanwhile
 
             # Read AFTER the refresh above, so a language change committed
             # between the two also lands in the right locale.
             locale = locale_for_language(user.language)
-            if await send_transactional(
+            sent = await send_transactional(
                 user.email,
-                COPY[locale]["verify_subject"],
-                verification_email_html(verification_link(token), locale),
-            ):
-                logger.info("email_verification_sent user_id=%s", user_id)
+                COPY[locale]["verify_reminder_subject" if reminder else "verify_subject"],
+                verification_email_html(verification_link(token), locale, reminder=reminder),
+            )
+            if sent:
+                logger.info("email_verification_sent user_id=%s reminder=%s", user_id, reminder)
+            return sent
     except Exception as exc:
         logger.exception("email_verification_dispatch_failed")
         alert_user_mail_failed(type(exc).__name__)
+        return False
+
+
+async def remind_unconfirmed(now: datetime) -> int:
+    """Mail a fresh link, once ever, to accounts that never confirmed their
+    address. Returns how many went out.
+
+    Once ever, because the address may be a typo: a stranger gets one mail that
+    says it is the last. The row in EmailCampaignSend is written before the
+    send, so a failed one is not tried again either (the owner is alerted).
+    """
+    if not transactional_configured():
+        return 0  # nothing would go out, and the claims would be spent
+    async with session_factory() as session:
+        due = (
+            await session.execute(
+                select(User.id)
+                .where(col(User.email_verified_at).is_(None))
+                .where(col(User.is_demo).is_(False))
+                .where(col(User.is_active).is_(True))
+                .where(col(User.created_at) > now - REMIND_UNTIL)
+                .where(col(User.created_at) <= now - REMIND_AFTER)
+                # Whoever asked for a new link today already has one to click.
+                .where(
+                    ~exists().where(
+                        col(EmailVerificationToken.user_id) == col(User.id),
+                        col(EmailVerificationToken.created_at) > now - REMIND_AFTER,
+                    )
+                )
+                .order_by(col(User.id))
+            )
+        ).scalars().all()
+
+    sent = 0
+    for user_id in due:
+        if user_id is None:
+            continue
+        async with session_factory() as session:
+            claim = EmailCampaignSend(
+                campaign=REMINDER_CAMPAIGN, user_id=user_id, claimed_at=now
+            )
+            session.add(claim)
+            try:
+                await session.commit()
+            except IntegrityError:
+                # Reminded before, or the account was just deleted.
+                await session.rollback()
+                continue
+            if await dispatch_verification_email(user_id, reminder=True):
+                claim.sent_at = now
+                session.add(claim)
+                await session.commit()
+                sent += 1
+        await asyncio.sleep(PACE_SECONDS)
+    return sent

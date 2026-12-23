@@ -37,6 +37,8 @@ function AppStoreDialog() {
   const closeRef = useRef<HTMLButtonElement | null>(null);
 
   const apple = auth.appleSubscription;
+  // Access they have only through somebody else in their household.
+  const coveredBy = apple || hasLiveSubscription(auth) ? null : auth.householdAccessEmail;
   const kind =
     question !== null
       ? "question"
@@ -69,7 +71,7 @@ function AppStoreDialog() {
 
   const TITLE: Record<typeof kind, string> = {
     question: t("billing.app.moveTitle"),
-    active: t("billing.app.activeTitle"),
+    active: t(coveredBy ? "billing.paywall.titleCovered" : "billing.app.activeTitle"),
     appleFailed: t("settings.subscription.summary.appleFailed"),
     webFailed: t("settings.subscription.summary.pastDue"),
     waiting: t("billing.app.waitingTitle"),
@@ -84,7 +86,9 @@ function AppStoreDialog() {
       ? t("settings.subscription.apple.note")
       : hasLiveSubscription(auth)
         ? t("billing.app.webManaged")
-        : t("settings.subscription.notNeeded"),
+        : coveredBy
+          ? t("settings.subscription.household", { email: coveredBy })
+          : t("settings.subscription.notNeeded"),
     appleFailed: t("billing.paywall.bodyAppleFailed"),
     webFailed: t("billing.app.webManaged"),
     waiting: t("billing.app.waitingBody"),

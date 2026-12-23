@@ -30,6 +30,10 @@ export interface BillingFields {
   appleSubscription: AppleSubscription | null;
   /** App Store products this account may buy. Only the iPhone app reads it. */
   appleProductIds?: string[];
+  /** Another member of the household whose access covers this account too. */
+  householdAccessEmail: string | null;
+  /** Such access goes on past the current period, so one's own is not needed. */
+  householdAccessLasts: boolean;
 }
 
 /** Where the customer manages what Apple charges them for: we cannot. */
@@ -58,14 +62,15 @@ export function hasLiveSubscription(
  *  two cannot disagree on which sentence an account sees. A comped account
  *  only gets here with nothing left to charge (see subscriptionView), so its
  *  "nothing to pay" holds. */
-export type NoAction = "demo" | "comped" | "notNeeded";
-export function noAction(f: Pick<BillingFields, "isDemo" | "isComped">): NoAction {
-  return f.isDemo ? "demo" : f.isComped ? "comped" : "notNeeded";
+export type NoAction = "demo" | "comped" | "household" | "notNeeded";
+export function noAction(f: Pick<BillingFields, "isDemo" | "isComped" | "householdAccessEmail">): NoAction {
+  return f.isDemo ? "demo" : f.isComped ? "comped" : f.householdAccessEmail ? "household" : "notNeeded";
 }
 
 const NO_ACTION_SUMMARY: Record<NoAction, TranslationKey> = {
   demo: "settings.subscription.summary.demo",
   comped: "settings.subscription.summary.comped",
+  household: "settings.subscription.summary.household",
   notNeeded: "settings.subscription.summary.notNeeded",
 };
 
@@ -73,8 +78,12 @@ export interface SubscriptionView {
   variant: Variant;
   /** Canceled but running until the period ends: that date ENDS access. */
   canceling: boolean;
-  /** The whole sentence for this state; `{date}` is the period end. */
+  /** The whole sentence for this state; `{date}` is the period end, `{email}`
+   *  the household member whose access covers them. */
   messageKey: TranslationKey;
+  /** It renews although another member's access covers them and goes on: say that
+   *  one subscription is enough ("billing.household.both"). */
+  both: boolean;
   /** The button: the Stripe Customer Portal, or the paywall dialog, which offers
    *  both plans (and explains the trial) before Checkout. In the iPhone app never
    *  the Portal: the dialog, the same one asking Apple for earlier purchases, or
@@ -118,7 +127,11 @@ function appView(view: SubscriptionView, f: BillingFields): SubscriptionView {
       ...view,
       action: null,
       messageKey:
-        view.variant === "comped" ? "billing.app.compedBilled" : failed ? "billing.app.webFailed" : view.messageKey,
+        view.variant === "comped"
+          ? "billing.app.compedBilled"
+          : failed
+            ? "billing.app.webFailed"
+            : view.messageKey,
     };
   }
   const sellable = storeAvailable() && Boolean(f.appleProductIds?.length);
@@ -137,7 +150,8 @@ function appView(view: SubscriptionView, f: BillingFields): SubscriptionView {
 /**
  * null when there is no subscription to show: demo and comped ("friendlist")
  * accounts get their access without one, an App Store subscription is Apple's,
- * and an entitled user with status "none" is billing-off or an admin bypass.
+ * and an entitled user with status "none" is covered by their household, or it is
+ * billing-off or an admin bypass.
  * `hasDate`: the period end is known.
  */
 function webView(f: BillingFields, hasDate: boolean): SubscriptionView | null {
@@ -163,6 +177,7 @@ function webView(f: BillingFields, hasDate: boolean): SubscriptionView | null {
           variant: "comped",
           canceling: false,
           messageKey: "billing.banner.compedBilled",
+          both: false,
           action: "portal",
           labelKey: "billing.banner.manage",
           primary: true,
@@ -183,8 +198,12 @@ function webView(f: BillingFields, hasDate: boolean): SubscriptionView | null {
   // waits for its open invoice. Checkout would start a second one beside it.
   else if (f.subscriptionStatus === "unpaid") variant = "unpaid";
   else if (!f.isSubscribed) variant = "subscribe"; // canceled / none / incomplete while billing is ON
-  // isSubscribed === true && status "none" → billing off or admin/demo bypass.
+  // isSubscribed === true && status "none" → the household's, billing off or
+  // admin/demo bypass.
   if (!variant) return null;
+  const covered = Boolean(f.householdAccessEmail);
+  // Nothing to sell to them, so the refusal is no news either.
+  if (covered && variant === "trialRefused") return null;
 
   // When canceled-but-still-active (cancel_at_period_end), the period end is when
   // access ENDS, not when it renews. A subscription can be past_due AND canceled
@@ -213,6 +232,9 @@ function webView(f: BillingFields, hasDate: boolean): SubscriptionView | null {
         : hasDate
           ? "billing.banner.canceledEnds"
           : "billing.banner.canceled";
+  } else if (covered && (variant === "past_due" || variant === "unpaid")) {
+    // Neither "to keep access" nor "paused" is true of them.
+    messageKey = "billing.banner.failedCovered";
   } else if (variant === "past_due") {
     messageKey = "billing.banner.pastDue";
   } else if (variant === "unpaid") {
@@ -235,15 +257,16 @@ function webView(f: BillingFields, hasDate: boolean): SubscriptionView | null {
     variant,
     canceling,
     messageKey,
+    both: f.householdAccessLasts && !canceling && !isFixCard,
     action: isManage ? "portal" : "paywall",
     labelKey: isManage
-      ? !canceling && isFixCard
+      ? !canceling && isFixCard && !covered
         ? "billing.banner.updatePayment"
         : "billing.banner.manage"
       : offersTrial
         ? "billing.paywall.start"
         : "billing.banner.subscribeAction",
-    primary: !canceling && (variant === "subscribe" || isFixCard || variant === "trialRefused"),
+    primary: !canceling && !covered && (variant === "subscribe" || isFixCard || variant === "trialRefused"),
     // A "canceled, ends {date}" message takes the cautionary surface, so the
     // colour matches the copy.
     tone: canceling ? "warn" : TONE[variant],

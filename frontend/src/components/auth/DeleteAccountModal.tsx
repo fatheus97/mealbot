@@ -94,6 +94,9 @@ export function DeleteAccountModal({ onClose }: { onClose: () => void }) {
           <p className={styles.text}>{t("auth.deleteAccount.body")}</p>
           <ul className={styles.list}>
             <li>{t(shared ? "auth.deleteAccount.pointHousehold" : "auth.deleteAccount.pointData")}</li>
+            {shared && auth.isSubscribed && !auth.householdAccessEmail && (
+              <li>{t("auth.deleteAccount.pointCovering")}</li>
+            )}
             {hasLiveSubscription(auth) && <li>{t("auth.deleteAccount.pointSubscription")}</li>}
             {auth.appleSubscription?.will_renew && (
               <li>
