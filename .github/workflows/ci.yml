@@ -409,7 +409,7 @@ jobs:
           POSTGRES_PASSWORD=$(openssl rand -hex 16)
           POSTGRES_DB=mealbot
           SECRET_KEY=$(openssl rand -hex 32)
-          DEMO_MODE=false
+          DEMO_MODE=true
           LLM_MOCK=true
           HF_TOKEN=
           REGISTRATION_ENABLED=true
