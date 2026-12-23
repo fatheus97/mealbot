@@ -1,0 +1,54 @@
+name: Android release
+
+# Builds the bundle that goes to Play Console, signed with our upload key. By hand only:
+#   gh workflow run android-release.yml
+# Google signs what people install with its own key, so a lost upload key can be replaced.
+# mobile/README.md, "A release for Google Play", says how the key and the two secrets are made.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    # Only what was reviewed and merged gets our signature.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx cap sync android
+      # Google takes every version code once. The number of the run only goes up.
+      - name: Build
+        working-directory: mobile/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          ./gradlew --console=plain bundleRelease -PappVersionCode="$GITHUB_RUN_NUMBER"
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/mealbot-$GITHUB_RUN_NUMBER.aab"
+      # After the build, so that no npm package and no Gradle plugin ever runs next to the key.
+      - name: Sign
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+          PASSWORD: ${{ secrets.ANDROID_UPLOAD_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE" ] && [ -n "$PASSWORD" ] || { echo "::error::The two ANDROID_UPLOAD_ secrets are not set"; exit 1; }
+          cd "$RUNNER_TEMP"
+          trap 'rm -f upload.jks' EXIT
+          base64 -d <<< "$KEYSTORE" > upload.jks
+          "$JAVA_HOME_21_X64/bin/jarsigner" -keystore upload.jks -storepass:env PASSWORD "mealbot-$GITHUB_RUN_NUMBER.aab" upload
+          # jarsigner says "jar is unsigned" and still ends well, so look for the words.
+          "$JAVA_HOME_21_X64/bin/jarsigner" -verify "mealbot-$GITHUB_RUN_NUMBER.aab" | grep "jar verified"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mealbot-android
+          path: ${{ runner.temp }}/mealbot-*.aab
+          if-no-files-found: error

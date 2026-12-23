@@ -7,7 +7,7 @@ android {
         applicationId "com.trymealbot.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
+        versionCode((findProperty('appVersionCode') ?: 1) as int)
         versionName "1.0"
     }
     // The release build is not shrunk (minifyEnabled): it has the same code as the debug build,
