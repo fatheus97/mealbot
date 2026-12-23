@@ -263,7 +263,7 @@ _EN: Final[dict[str, str]] = {
     # every route behind require_generation_budget: plan create, plan
     # regenerate, single recipe and receipt scan.
     "usage_cap_paused": (
-        "New plans, recipes and receipt scanning are paused until then; "
+        "New plans, recipes and scans are paused until then; "
         "everything you have already saved is unaffected."
     ),
     # "avoids", never "free of" or "free from": that is a guarantee the
@@ -289,7 +289,7 @@ _EN: Final[dict[str, str]] = {
     "health_consent_required": (
         "To use your diets, allergies or ingredients to avoid, first give your "
         "consent: tick the box above the Generate button, or give it in Settings "
-        "under Diets and allergies. Or remove them and continue without them."
+        "under Health data. Or remove them and continue without them."
     ),
     "health_consent_version_stale": (
         "The consent text changed while this page was open. Please reload the "
@@ -596,8 +596,8 @@ _CS: Final[dict[str, str]] = {
     "usage_cap_paid_resets": "Limit se obnoví $date.",
     "usage_cap_shared": "Limit máte společný pro celou domácnost.",
     "usage_cap_paused": (
-        "Do té doby nemůžete vytvářet nové jídelníčky a recepty ani skenovat "
-        "účtenky; vše, co už máte uložené, zůstává beze změny."
+        "Do té doby nemůžete vytvářet nové jídelníčky a recepty ani skenovat; "
+        "vše, co už máte uložené, zůstává beze změny."
     ),
     "screen_allergen_found": (
         "Nepodařilo se nám vytvořit jídlo, které by se vyhnulo těmto alergenům: "
@@ -620,8 +620,8 @@ _CS: Final[dict[str, str]] = {
     "health_consent_required": (
         "Abychom mohli použít vaše typy stravy, alergie nebo suroviny, kterým se "
         "chcete vyhnout, udělte nejdříve souhlas: zaškrtněte políčko nad "
-        "tlačítkem pro generování, nebo ho udělte v Nastavení v části Strava "
-        "a alergie. Případně je odeberte a pokračujte bez nich."
+        "tlačítkem pro generování, nebo ho udělte v Nastavení v části Zdravotní "
+        "údaje. Případně je odeberte a pokračujte bez nich."
     ),
     "health_consent_version_stale": (
         "Text souhlasu se mezitím změnil. Obnovte prosím stránku a přečtěte si "
@@ -681,7 +681,7 @@ _CS: Final[dict[str, str]] = {
         "Uložená data jídelníčku nejsou konzistentní, úprava byla zrušena."
     ),
     "plan_repeat_not_repeatable": (
-        "Zopakovat lze jen jídelníček, ne jednotlivý recept z režimu Uvařit teď."
+        "Zopakovat lze jen jídelníček, ne jednotlivý recept z režimu Uvařit hned."
     ),
     "plan_repeat_health_data_removed": (
         "Z tohoto jídelníčku byly odstraněny typy stravy, alergie a suroviny, "

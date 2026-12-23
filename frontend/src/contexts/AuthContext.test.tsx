@@ -187,6 +187,9 @@ describe('AuthContext logout', () => {
   it('logout posts to /auth/logout and clears localStorage + state', async () => {
     localStorage.setItem('mealbot_kept_ticks', '{}');
     localStorage.setItem('mealbot_kept_list', '{}');
+    localStorage.setItem('cookmode:7:0:1', '{"step":3}');
+    localStorage.setItem('cookmode:cooknow', '{"step":1}');
+    localStorage.setItem('mealbot-locale', '{}');
     localStorage.setItem('mealbot_user_id', '1');
     localStorage.setItem('mealbot_user_email', 'a@b.com');
     localStorage.setItem('mealbot_onboarding', 'true');
@@ -214,6 +217,8 @@ describe('AuthContext logout', () => {
     expect(localStorage.getItem('mealbot_onboarding')).toBeNull();
     expect(localStorage.getItem('mealbot_kept_ticks')).toBeNull();
     expect(localStorage.getItem('mealbot_kept_list')).toBeNull();
+    // The privacy policy: of what the page stored, only the language stays.
+    expect(Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))).toEqual(['mealbot-locale']);
   });
 
   it("logout forgets the New forms' use-up chips, which name this account's food", async () => {

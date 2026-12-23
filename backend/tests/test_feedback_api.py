@@ -6,13 +6,14 @@ validation, and that advisory triage is scheduled (only) when enabled.
 """
 
 import base64
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from app.api import feedback as feedback_api
 from app.core.config import settings
 from app.models.db_models import FeedbackReport, User
 from app.models.feedback_schemas import MAX_SCREENSHOT_BYTES, MAX_SCREENSHOT_PIXELS
@@ -76,6 +77,30 @@ class TestSubmitSuccess:
         assert rows[0].message == _GOOD["message"]
         assert rows[0].status == "new"
         assert rows[0].triage_status is None  # triage disabled → not scheduled
+
+    @pytest.mark.parametrize("is_admin", [False, True])
+    async def test_pings_the_owner_without_the_text(
+        self,
+        client: AsyncClient,
+        test_user: User,
+        db_session: AsyncSession,
+        monkeypatch: pytest.MonkeyPatch,
+        is_admin: bool,
+    ) -> None:
+        """A report nobody hears about waits for months. The admin's own is no news."""
+        ping = Mock()
+        monkeypatch.setattr(feedback_api, "alert_owner", ping)
+        test_user.is_admin = is_admin
+        db_session.add(test_user)
+        await db_session.commit()
+
+        assert (await client.post("/api/feedback", json=_GOOD)).status_code == 201
+
+        assert ping.call_count == (0 if is_admin else 1)
+        if not is_admin:
+            kind, body = ping.call_args.args
+            assert kind == "new-feedback"
+            assert "regenerate" not in body
 
     async def test_strips_whitespace(
         self, client: AsyncClient, db_session: AsyncSession

@@ -279,7 +279,7 @@ export function useCountries() {
 //   meals it brings are not the ones shown.
 // * An edit or a regenerate RESETS it (see those hooks), never invalidates.
 // Not fetched while the user's show_nutrition setting is off, except in the
-// iPhone app, which writes cooked meals to Apple Health.
+// phone apps, which write cooked meals to the phone's health data.
 export const planNutritionKey = (planId: number) => ['plan', planId, 'nutrition'] as const;
 
 export function usePlanNutrition(planId: number | null, enabled: boolean) {

@@ -6,6 +6,12 @@
     "url": "https://trymealbot.com/app",
     "errorPath": "offline.html"
   },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_notification",
+      "iconColor": "#2F7D3B"
+    }
+  },
   "ios": {
     "contentInset": "never",
     "limitsNavigationsToAppBoundDomains": true

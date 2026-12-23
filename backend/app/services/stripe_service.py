@@ -195,7 +195,7 @@ def access_in(user: User, members: Sequence[User]) -> HouseholdAccess:
     )
 
 
-async def _members_now(session: AsyncSession, user: User) -> Sequence[User]:
+async def members_now(session: AsyncSession, user: User) -> Sequence[User]:
     # The household as it is in the database: ``user`` was read at the start of
     # the request, and may have joined or left one since.
     household = select(col(User.household_id)).where(col(User.id) == user.id).scalar_subquery()
@@ -208,7 +208,7 @@ async def _members_now(session: AsyncSession, user: User) -> Sequence[User]:
 
 async def household_access(session: AsyncSession, user: User) -> HouseholdAccess:
     """Whose access ``user`` uses. A local read, like ``is_entitled``."""
-    return access_in(user, await _members_now(session, user))
+    return access_in(user, await members_now(session, user))
 
 
 def apple_purchase_token(user: User, access: HouseholdAccess) -> UUID | None:
@@ -916,7 +916,7 @@ async def close_unneeded_checkouts(session: AsyncSession, user: User) -> None:
 
     Two members who both pay already are only made loud: which one to cancel is
     theirs to say, and Settings tells them that one is enough."""
-    members = await _members_now(session, user)
+    members = await members_now(session, user)
     payers = [member.id for member in members if has_live_subscription(member)]
     if len(payers) > 1:
         logger.error(
@@ -1240,42 +1240,3 @@ async def customer_credit_balance_cents(customer_id: str) -> int:
     if not isinstance(balance, int):
         return 0
     return -balance if balance < 0 else 0
-
-
-# Balance-transaction types whose (negative) ``amount`` IS a fee Stripe charged us,
-# rather than money moving through the account. Every other type carries its fee in
-# the transaction's own ``fee`` field (charges, refunds, dispute fees).
-_FEE_TRANSACTION_TYPES = frozenset({"stripe_fee", "stripe_fx_fee", "tax_fee"})
-
-
-def _unix(dt: datetime) -> int:
-    """Unix seconds for a datetime, reading a NAIVE one as UTC: ``naive.timestamp()``
-    would read it as the host's local time instead."""
-    return int((dt if dt.tzinfo else dt.replace(tzinfo=UTC)).timestamp())
-
-
-async def stripe_fees_charged(start: datetime, end: datetime) -> bool:
-    """Whether Stripe charged us ANY fee on balance transactions created in [start, end).
-
-    Feeds the monthly identifikovaná-osoba VAT reminder: the self-assessment base is the
-    Stripe fees of the previous month, so a month with none has nothing to file. Stops
-    at the first fee found, so an active month costs one page, not the whole history.
-    Raises like every call here (``RuntimeError`` without a key, ``StripeError`` from the
-    API); the caller decides what a failed lookup means."""
-    _require_stripe()
-
-    def _any_fee() -> bool:
-        txns = stripe.BalanceTransaction.list(
-            created={"gte": _unix(start), "lt": _unix(end)}, limit=100
-        )
-        for txn in txns.auto_paging_iter():
-            d = txn.to_dict()
-            fee = d.get("fee")
-            if isinstance(fee, int) and fee > 0:
-                return True
-            amount = d.get("amount")
-            if d.get("type") in _FEE_TRANSACTION_TYPES and isinstance(amount, int) and amount < 0:
-                return True
-        return False
-
-    return await asyncio.to_thread(_any_fee)

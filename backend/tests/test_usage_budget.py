@@ -513,7 +513,7 @@ class TestCapReachedMessage:
         assert usage_budget.cap_reached_message(self._status(), "en") == (
             "You have used your €2.00 of AI generation for this month. "
             "Your allowance resets on 1 September 2026. "
-            "New plans, recipes and receipt scanning are paused until then; "
+            "New plans, recipes and scans are paused until then; "
             "everything you have already saved is unaffected."
         )
 
@@ -521,7 +521,7 @@ class TestCapReachedMessage:
         assert usage_budget.cap_reached_message(self._trial(), "en") == (
             "You have used the €0.75 of AI generation included in your free "
             "trial, which runs until 1 September 2026. "
-            "New plans, recipes and receipt scanning are paused until then; "
+            "New plans, recipes and scans are paused until then; "
             "everything you have already saved is unaffected."
         )
 
@@ -529,16 +529,16 @@ class TestCapReachedMessage:
         assert usage_budget.cap_reached_message(self._status(), "cs") == (
             "Vyčerpali jste limit využití AI na tento měsíc ve výši 2,00 €. "
             "Limit se obnoví 1. září 2026. "
-            "Do té doby nemůžete vytvářet nové jídelníčky a recepty ani skenovat "
-            "účtenky; vše, co už máte uložené, zůstává beze změny."
+            "Do té doby nemůžete vytvářet nové jídelníčky a recepty ani skenovat; "
+            "vše, co už máte uložené, zůstává beze změny."
         )
 
     def test_trial_czech_exact(self) -> None:
         assert usage_budget.cap_reached_message(self._trial(), "cs") == (
             "Vyčerpali jste limit využití AI ve výši 0,75 €, který je součástí "
             "vaší zkušební verze zdarma, a ta trvá do 1. září 2026. "
-            "Do té doby nemůžete vytvářet nové jídelníčky a recepty ani skenovat "
-            "účtenky; vše, co už máte uložené, zůstává beze změny."
+            "Do té doby nemůžete vytvářet nové jídelníčky a recepty ani skenovat; "
+            "vše, co už máte uložené, zůstává beze změny."
         )
 
     # ── The facts, per language ───────────────────────────────────────────
@@ -569,12 +569,12 @@ class TestCapReachedMessage:
 
     def test_names_every_gated_surface(self) -> None:
         # require_generation_budget gates plan create, plan regenerate, single
-        # recipe AND receipt scan. Naming only some of them sends the user off to
+        # recipe AND both scans. Naming only some of them sends the user off to
         # the one it did not mention, to find that dead too.
         msg = usage_budget.cap_reached_message(self._status(), "en")
-        assert "plans" in msg and "recipes" in msg and "receipt scanning" in msg
+        assert "plans" in msg and "recipes" in msg and "scans" in msg
         cs = usage_budget.cap_reached_message(self._status(), "cs")
-        assert "jídelníčky" in cs and "recepty" in cs and "skenovat účtenky" in cs
+        assert "jídelníčky" in cs and "recepty" in cs and "skenovat" in cs
 
     def test_says_saved_work_is_safe(self) -> None:
         # A hard stop on generation reads as a total outage otherwise.

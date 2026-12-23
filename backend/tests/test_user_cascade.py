@@ -41,12 +41,13 @@ from app.models.db_models import (
 )
 
 # Rows that must OUTLIVE the account, anonymised rather than deleted: the VAT /
-# revenue ledger, the invite audit trail, and a household's plans and AI usage
+# revenue ledgers, the invite audit trail, and a household's plans and AI usage
 # (they stay with the other members; the household's own delete takes them with
 # the last one).
 # Everything else user-owned CASCADEs.
 _SET_NULL: set[tuple[str, str]] = {
     ("salerecord", "user_id"),
+    ("appletransaction", "user_id"),
     ("invitetoken", "created_by_admin_id"),
     ("invitetoken", "redeemed_by_user_id"),
     ("mealplan", "created_by_user_id"),

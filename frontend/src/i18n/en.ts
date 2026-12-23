@@ -197,7 +197,9 @@ export const en = {
   "auth.deleteAccount.pointData":
     "Your plans, recipes, cookbook, fridge, pantry staples and preferences are deleted.",
   "auth.deleteAccount.pointHousehold":
-    "Your preferences are deleted. Your household keeps the plans, recipes, cookbook, fridge and pantry staples you share. Plans made with your diets or allergies keep their meals but lose all their diet and allergy details.",
+    "Your preferences are deleted. Your household keeps the confirmed plans, recipes, cookbook, fridge and pantry staples you share. Your unconfirmed drafts are deleted. Plans made with your diets or allergies keep their meals but lose all their diet and allergy details.",
+  "auth.deleteAccount.pointCovering":
+    "The others in your household use Mealbot through your access, and they lose it with your account.",
   "auth.deleteAccount.pointSubscription":
     "Your subscription is cancelled right away. The rest of the period you've paid for is not refunded.",
   // {cancel} is the link below, to the customer's Apple account.
@@ -252,8 +254,9 @@ export const en = {
   "aiAsk.sent": "So we send this to Google, and sometimes to OpenAI:",
   "aiAsk.sentPlan":
     "what you enter for a plan or a recipe, such as your tastes, how many people you cook for and what is in your fridge, and the names of the dishes in your recent plans",
-  "aiAsk.sentScan": "the receipts and photos themselves, and with a receipt also the items on your shopping list",
+  "aiAsk.sentScan": "the receipts and photos themselves, the names of the food in your fridge, and with a receipt also the items on your shopping list",
   "aiAsk.sentFeedback": "the text of your feedback",
+  "aiAsk.anthropic": "If we decide to work on your feedback, AI from Anthropic reads its text too.",
   "aiAsk.identity": "We never add your name or email address.",
   "aiAsk.health": "Diets, allergies and ingredients to avoid are sent only if you give a separate consent.",
   "aiAsk.healthWhen": "We ask for it the first time you add any.",
@@ -313,11 +316,9 @@ export const en = {
   "verifyToast.confirmedLoggedOut": "✅ Email confirmed. Sign in here, or go back to where you signed up.",
   "verifyToast.alreadyUsed": "✅ That link was already used. Your email is confirmed.",
   "verifyToast.invalid":
-    "That confirmation link is invalid or has expired. Use “Resend link” on " +
-    "the banner above to get a new one.",
+    "That confirmation link is invalid or has expired. Have a new one sent from the notice at the top of the page.",
   "verifyToast.invalidLoggedOut":
-    "That confirmation link is invalid or has expired. Sign in and use " +
-    "“Resend link” to get a new one.",
+    "That confirmation link is invalid or has expired. Sign in and have a new one sent.",
   "toast.dismiss": "Dismiss",
 
   // ─── Settings modal ───────────────────────────────────────────────────────
@@ -431,7 +432,7 @@ export const en = {
     "{email} hasn't confirmed consent to use their diets and allergies. Untick them to cook without them, or ask them to confirm it in Settings.",
   "household.title": "Household",
   "household.hint":
-    "Everyone in a household shares one fridge, pantry staples, plans and cookbook, and sees each other's saved diets and allergies. Plans made before someone joined don't take theirs into account. Each of you keeps your own account, and one subscription covers everyone.",
+    "Everyone in a household shares one fridge, pantry staples, confirmed plans and cookbook, and sees each other's saved diets and allergies. Plans made before someone joined don't take theirs into account. Each of you keeps your own account, and one subscription covers everyone.",
   "household.members": "Members",
   "household.you": "{email} (you)",
   "household.inviteEmail": "Their email address",
@@ -451,15 +452,17 @@ export const en = {
   "household.revoke": "Revoke",
   "household.joinTitle": "Join a household",
   "household.joinHint":
-    "Open the invite someone in that household sent you, or paste it here. One subscription covers the whole household, so you don't need your own if one of them has it. Your plans, cookbook, fridge and staples come with you, and stay there if you leave later.",
+    "Open the invite someone in that household sent you, or paste it here. One subscription covers the whole household, so you don't need your own if one of them has it. Your confirmed plans, cookbook, fridge and staples come with you, and stay there if you leave later. Your unconfirmed drafts are deleted.",
   "household.joinInvited":
-    "Someone invited you to share their kitchen. One subscription covers the whole household, so you don't need your own if one of them has it. Your plans, cookbook, fridge and staples come with you, and stay there if you leave later.",
+    "Someone invited you to share their kitchen. One subscription covers the whole household, so you don't need your own if one of them has it. Your confirmed plans, cookbook, fridge and staples come with you, and stay there if you leave later. Your unconfirmed drafts are deleted.",
   "household.joinCode": "Invite",
   "household.joinButton": "Join",
   "household.joining": "Joining…",
   "household.leave": "Leave household",
   "household.leaveConfirm":
-    "You'll get a household of your own with an empty fridge. The plans, cookbook, fridge and staples stay here, and your diets and allergies are taken off the plans you leave behind. You keep your saved profile.",
+    "You'll get a household of your own with an empty fridge. The confirmed plans, cookbook, fridge and staples stay here. Your unconfirmed drafts are deleted, and your diets and allergies are taken off the plans you leave behind. You keep your saved profile.",
+  "household.leaveCovered": "{email}'s access stops covering you.",
+  "household.leaveCovering": "You keep your access, but it stops covering the others.",
   "household.leaveButton": "Leave",
   "household.leaving": "Leaving…",
   "household.cancel": "Cancel",
@@ -488,7 +491,7 @@ export const en = {
     "You haven't consented to Mealbot processing diets, allergies or ingredients to avoid. Mealbot asks when you add them, or you can consent here.",
   "settings.healthConsent.withdraw": "Withdraw consent",
   "settings.healthConsent.confirm":
-    "Withdrawing removes your diets, allergies and ingredients to avoid from your saved plans, and saved plans will no longer be checked against your allergies. Withdraw your consent?",
+    "Withdrawing deletes your saved diets, allergies and ingredients to avoid. Plans that used them lose all their diet and allergy details, other people's too. They keep their meals, but can no longer be checked for allergies, regenerated or repeated. Withdraw your consent?",
   "settings.healthConsent.confirmButton": "Withdraw",
   "settings.healthConsent.withdrawing": "Withdrawing…",
   "settings.healthConsent.cancel": "Cancel",
@@ -501,7 +504,7 @@ export const en = {
   "settings.deleteAccount": "Delete my account",
   "settings.sendFeedback": "💬 Send feedback",
   "settings.feedbackHintText":
-    "Earn €1 off for every accepted bug report or feature request, up to €3 a month. It shows up as a “Feedback reward” credit on your next invoice, so you'll need to be on the monthly plan (subscribed or on a free trial) to receive it. Annual plans are already discounted.",
+    "Earn €1 off for every accepted bug report or feature request, up to €3 a month. It shows up as a “Feedback reward” credit on the next invoice, so you or someone in your household has to be on the monthly plan (subscribed or on a free trial). Annual plans are already discounted.",
 
   // ─── First run: Welcome (board P-Welcome) ─────────────────────────────────
   "welcome.eyebrow": "Welcome to Mealbot",
@@ -541,16 +544,16 @@ export const en = {
 
   "prefs.includeSpices": "Include spices in shopping list",
   "prefs.includeSpicesHint":
-    "Seasonings only (salt, pepper, herbs). If off, they won't appear in stock/shopping lists (still in recipe steps). For groceries you always keep (oil, flour, rice), use the Pantry section.",
+    "Seasonings only (salt, pepper, herbs). If off, new plans leave them off the shopping list and don't take them from your fridge (they stay in the recipe steps). For groceries you always keep (oil, flour, rice), use the Pantry section.",
   "prefs.showPieces": "Show pieces instead of grams",
   "prefs.showPiecesHint":
-    "For things you buy whole: \"2 eggs\" rather than \"120g\". Only where the amount matches whole pieces; everything else stays in grams, and the exact grams are always in the tooltip.",
+    "For things you buy whole: \"2 eggs\" rather than \"120g\". Only where the amount matches whole pieces; everything else stays in grams. On a computer, point at the amount to see the exact grams.",
   "prefs.showNutrition": "Show approximate nutrition",
   "prefs.showNutritionHint":
     "Energy, protein, fat and carbohydrate per serving on plan meals, calculated from the Ciqual 2025 food table and, for a few packaged Czech foods, from product labels in Open Food Facts. Meals planned on or before 12 November 2026, and copies of them made with Repeat, may show none.",
   "prefs.trackSnacks": "Track snacks from receipts",
   "prefs.trackSnacksHint":
-    "If off, ready-to-eat items (desserts, snacks, drinks) are excluded when scanning receipts",
+    "If off, ready-to-eat items (desserts, snacks, drinks) are left out when you scan receipts or food photos",
   "prefs.needToUseEnabled": "Enable \"need to use\" tracking",
   "prefs.needToUseEnabledHint":
     "If off, the need-to-use flag is hidden everywhere in the fridge and no longer prioritized when generating meal plans. Turn it back on any time. Nothing is lost.",
@@ -560,7 +563,7 @@ export const en = {
   // not just its logging, so a hint describing only the fridge dialog would
   // understate what turning this off actually switches off.
   "prefs.wasteTrackingHint":
-    "Mealbot asks where food went: when you remove something from the fridge, and when finishing a plan leaves items past their date. Answering is always optional. It is off by default. While it is off, you are never asked and nothing is recorded.",
+    "Mealbot asks where food went: when you remove something from the fridge, and when you finish a plan and food in the fridge is past its date. Answering is always optional. It is off by default. While it is off, you are never asked and nothing is recorded.",
 
   "prefs.dayLayout": "Default day layout",
   "prefs.dayLayoutHint":
@@ -744,7 +747,7 @@ export const en = {
     "Nothing is added to your shopping list. If the fridge won't cover a full meal, you get a simpler one instead, never a list of things to buy.",
   "planner.tastesHintLabel": "About taste preferences",
   "planner.tastesHint":
-    "Treated as a filter, not a suggestion: at least half the meals will match these in both name and cooking method. Only the first 20 are used.",
+    "These decide which dishes you get and how they are seasoned. In a plan for several days they are spread over the days, and a wish like “fish twice a week” is counted over the whole plan. Only the first 20 are used.",
 
   // "Off" is NOT simply "uses the count": with a saved default layout in
   // Settings the count is ignored either way (plan_service._resolve_layout).
@@ -756,6 +759,7 @@ export const en = {
   "planner.dayEmpty": "Nothing is planned for this day.",
   "planner.dayLayoutLabel": "Day {n} layout",
   "planner.startDate": "Start date",
+  "planner.replacesDraft": "A new plan replaces your unconfirmed draft.",
   "planner.generate": "Generate Plan",
   "planner.generating": "Generating Plan (This takes a moment)...",
   "planner.errorPrefix": "Error:",
@@ -779,14 +783,14 @@ export const en = {
   "planner.reopenTitle": "Re-debit ingredients for uncooked meals and return to the active plan",
   "planner.regenerateHintLabel": "About locking and regenerating",
   "planner.regenerateHint":
-    "Lock the meals you want to keep and Regenerate Unlocked appears. It redoes the rest with this plan's original choices, not the form above. Leftovers have no Lock button of their own and are kept when the meal they come from is locked.",
+    "Lock the meals you want to keep, then use Regenerate Unlocked. It redoes the rest with this plan's original choices. Leftovers have no Lock button of their own and are kept when the meal they come from is locked.",
   "planner.frozenCount_one": "1 meal locked.",
   "planner.frozenCount_other": "{count} meals locked.",
   "planner.unfrozenRegenerated": "Unlocked meals will be regenerated.",
   "planner.confirmHintLabel": "About confirming",
   "planner.finishEditFirst": "Save or cancel the recipe you are editing first.",
   "planner.confirmHint":
-    "Saves the plan to My Plans and takes the ingredients you already have, except spices, out of your fridge right away.",
+    "Saves the plan and takes the ingredients you already have out of your fridge right away. Spices are taken too, unless “Include spices in shopping list” is off in Settings.",
   "planner.saveFailed": "Save failed",
 
   "planner.shoppingList": "Shopping List",
@@ -1027,7 +1031,7 @@ export const en = {
     "Generate one recipe for what you're cooking right now. Mark it cooked to debit your fridge.",
   "cookNow.markCookedHintLabel": "About marking as cooked",
   "cookNow.markCookedHint":
-    "Subtracts these amounts, except spices, from the same food in your fridge, even if it is written a little differently; ingredients with no matching fridge item are skipped. There is no undo.",
+    "Subtracts these amounts from the same food in your fridge, even if it is written a little differently. Spices are subtracted too, unless “Include spices in shopping list” is off in Settings. Ingredients with no matching fridge item are skipped. There is no undo.",
   "cookNow.mealType": "Meal type",
   "cookNow.people": "People",
   "cookNow.stockOnly": "Only use what's in the fridge",
@@ -1085,6 +1089,12 @@ export const en = {
   "cook.notificationTitle": "{duration} timer is done",
   "cook.lockNote":
     "Timers will not ring on a locked phone until you allow notifications for Mealbot in the phone's Settings.",
+  // Android only: the switch the button opens is called "Alarms & reminders".
+  "cook.lockNoteLate":
+    "On a locked phone a timer can ring several minutes late until you allow alarms and reminders for Mealbot.",
+  "cook.lockNoteAllow": "Allow",
+  // The name of our notifications in Android's settings.
+  "cook.timersChannel": "Cooking timers",
 
   // ─── Meal editor ──────────────────────────────────────────────────────────
   "editor.header": "Editing {mealType} (the meal type stays)",
@@ -1510,7 +1520,7 @@ export const en = {
   "confirm.delete": "Delete",
   "confirm.deleting": "Deleting…",
   "cookbook.removeBody":
-    "Remove \"{name}\" from your cookbook? You can re-add it later from a meal plan.",
+    "Remove \"{name}\" from your cookbook? A recipe from a meal plan can be added again from that plan. A Cook Now recipe can't be brought back.",
   "cookbook.remove": "Remove",
   "cookbook.removing": "Removing…",
   "cookbook.removeFromCookbook": "Remove from cookbook",

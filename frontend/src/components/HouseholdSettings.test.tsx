@@ -272,6 +272,18 @@ describe("HouseholdSettings", () => {
     await waitFor(() => expect(window.location.reload).toHaveBeenCalledTimes(1));
   });
 
+  it.each([
+    ["covered by another member", { isSubscribed: true, householdAccessEmail: "partner@example.com" }, "partner@example.com's access stops covering you."],
+    ["the one whose access they all use", { isSubscribed: true, householdAccessEmail: null }, "You keep your access, but it stops covering the others."],
+    ["in a household without any", { isSubscribed: false, householdAccessEmail: null }, null],
+  ])("says what leaving does to the subscription: %s", async (_name, who, sentence) => {
+    setUp(authState(who), SHARED);
+    renderWithProviders(<HouseholdSettings />);
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Leave household" }));
+    if (sentence) expect(screen.getByText(sentence)).toBeInTheDocument();
+    else expect(screen.queryByText(/covering/)).toBeNull();
+  });
+
   it("cancelling the leave changes nothing", async () => {
     setUp(authState(), SHARED);
     const leave = vi.spyOn(api, "leaveHousehold").mockResolvedValue(undefined);

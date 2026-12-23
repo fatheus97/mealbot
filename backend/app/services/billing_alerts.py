@@ -9,24 +9,20 @@ import logging
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 
-import stripe
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
 from app.core.config import settings
 from app.models.admin_schemas import ThresholdProgress
-from app.models.db_models import BillingAlert
+from app.models.db_models import AppleTransaction, BillingAlert
 from app.services.revenue_service import compute_revenue_stats
 
 logger = logging.getLogger(__name__)
 
 # subject, html -> sent?
 SendEmail = Callable[[str, str], Awaitable[bool]]
-
-# start, end -> did Stripe charge any fee in [start, end)?
-FeesCharged = Callable[[datetime, datetime], Awaitable[bool]]
 
 # Alert once when a threshold reaches 80%, again at 100%.
 _ALERT_LEVELS: tuple[float, ...] = (0.8, 1.0)
@@ -82,16 +78,26 @@ def _threshold_email(t: ThresholdProgress, level: float) -> tuple[str, str]:
     return subject, html
 
 
-def _reminder_email(now: datetime) -> tuple[str, str]:
+def _reminder_email(now: datetime, apple_charges: int) -> tuple[str, str]:
     subject = "Mealbot — monthly identifikovaná osoba VAT reminder"
+    deadline = f"<strong>by the 25th of {now.month:02d}/{now.year}</strong>"
     html = (
         "<h2>Monthly VAT reminder (identifikovaná osoba)</h2>"
-        "<p>Self-assess 21% Czech VAT on the Stripe fees you were charged last "
-        "month (a service received from an EU business) and file/pay it to the FÚ "
-        f"<strong>by the 25th of {now.month:02d}/{now.year}</strong>. It is not "
+        "<p>Self-assess 21% Czech VAT on every service you bought from a foreign "
+        "business last month (hosting, domains, AI, email, ads, developer tools, "
+        f"Stripe's fees) and file/pay it to the FÚ {deadline}. It is not "
         "reclaimable as a neplátce.</p>"
+    )
+    if apple_charges:
+        html += (
+            f"<p>Our records show <strong>{apple_charges}</strong> App Store charge(s) "
+            "last month. Download Apple's financial report, check it against them, "
+            "issue your invoice to Apple, and file the EC sales list (souhrnné "
+            f"hlášení) {deadline}.</p>"
+        )
+    html += (
         "<p>See the admin dashboard's Revenue &amp; VAT section for the current "
-        "threshold figures.</p>"
+        "threshold figures. Sales through Apple are not in them.</p>"
     )
     return subject, html
 
@@ -102,8 +108,24 @@ def _previous_month(now: datetime) -> tuple[datetime, datetime]:
     return (end - timedelta(days=1)).replace(day=1), end
 
 
+async def _apple_charges(session: AsyncSession, start: datetime, end: datetime) -> int:
+    """App Store charges in [start, end), refunded ones included: Apple's report has
+    both. Sandbox purchases are free, so they are left out."""
+    return (
+        await session.execute(
+            select(func.count())
+            .select_from(AppleTransaction)
+            .where(
+                col(AppleTransaction.environment) == "Production",
+                col(AppleTransaction.purchased_at) >= start,
+                col(AppleTransaction.purchased_at) < end,
+            )
+        )
+    ).scalar_one()
+
+
 async def _maybe_send_reminder(
-    session: AsyncSession, now: datetime, send_email: SendEmail, fees_charged: FeesCharged
+    session: AsyncSession, now: datetime, send_email: SendEmail
 ) -> str | None:
     """Monthly identifikovaná-osoba reminder. Runs independently of the revenue
     aggregation (a stats failure must not suppress it). Fires on/after the configured
@@ -111,10 +133,8 @@ async def _maybe_send_reminder(
     vat_reminder_day to 1..25, so the clamp only matters if that constraint is ever
     bypassed).
 
-    Skipped when Stripe charged no fees in the previous calendar month: those fees
-    are the whole self-assessment base, so there is nothing to file. Not recorded
-    when skipped, so later runs that month look again (a closed month's fees cannot
-    change, so the answer will not either; the cost is one Stripe list call a day)."""
+    Every month, whatever Stripe charged: the server alone is a foreign service
+    bought monthly, so there is always something to file."""
     last_day = calendar.monthrange(now.year, now.month)[1]
     trigger_day = min(settings.vat_reminder_day, last_day)
     if now.day < trigger_day:
@@ -122,17 +142,7 @@ async def _maybe_send_reminder(
     key = f"vat_reminder:{now.year}-{now.month:02d}"
     if await _already_sent(session, key):
         return None
-    start, end = _previous_month(now)
-    try:
-        if not await fees_charged(start, end):
-            logger.info("vat reminder skipped: no Stripe fees in %s", f"{start:%Y-%m}")
-            return None
-    except (stripe.StripeError, RuntimeError):
-        # Fail OPEN. An unneeded reminder costs one email; a skipped one in a month
-        # that DID have fees is a missed filing. RuntimeError is _require_stripe()'s
-        # missing-key error, which is not a StripeError subclass.
-        logger.warning("vat reminder fee lookup failed; sending anyway: %s", key, exc_info=True)
-    subject, html = _reminder_email(now)
+    subject, html = _reminder_email(now, await _apple_charges(session, *_previous_month(now)))
     if await send_email(subject, html):
         await _record(session, key, "vat_reminder", now)
         return key
@@ -141,20 +151,17 @@ async def _maybe_send_reminder(
 
 
 async def run_billing_alerts(
-    session: AsyncSession, now: datetime, send_email: SendEmail, fees_charged: FeesCharged
+    session: AsyncSession, now: datetime, send_email: SendEmail
 ) -> list[str]:
     """Send any due reminder / threshold emails and return the dedupe keys fired.
 
     The reminder runs first and independently of compute_revenue_stats, so a
     threshold-aggregation failure can't suppress it. An email is recorded (deduped)
     only after it's actually sent, so a send failure retries next run.
-
-    ``fees_charged`` is injected like ``send_email`` (production passes
-    ``stripe_service.stripe_fees_charged``), so tests never reach the Stripe API.
     """
     fired: list[str] = []
 
-    reminder_key = await _maybe_send_reminder(session, now, send_email, fees_charged)
+    reminder_key = await _maybe_send_reminder(session, now, send_email)
     if reminder_key:
         fired.append(reminder_key)
 
