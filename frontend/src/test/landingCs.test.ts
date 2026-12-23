@@ -246,6 +246,15 @@ describe("en/cs structural parity", () => {
       expect(count(en)).toBeGreaterThan(0);
     });
 
+    it("both pages say that one subscription covers a household, next to the price and in the FAQ", () => {
+      // backend services/household.py MAX_MEMBERS = 6.
+      const plain = (html: string) => html.replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
+      expect(plain(en)).toContain("One price for the whole household. A subscription covers up to 6 accounts");
+      expect(plain(en).split("one price for a household of up to 6 accounts")).toHaveLength(3);
+      expect(plain(csHtml)).toContain("Jedna cena pro celou domácnost. Předplatné platí až pro 6 účtů");
+      expect(plain(csHtml).split("Cena je jedna pro celou domácnost, až 6 účtů")).toHaveLength(3);
+    });
+
     it("both pages have the same number of allergen chips", () => {
       const count = (html: string) => (html.match(/<span class="chip">/g) ?? []).length;
       expect(count(csHtml)).toBe(14);
