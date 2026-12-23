@@ -166,6 +166,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Vaše jídelníčky, recepty, kuchařka, lednice, zásoby spíže a předvolby se smažou.",
   "auth.deleteAccount.pointHousehold":
     "Vaše předvolby se smažou. Vaše domácnost si ponechá sdílené jídelníčky, recepty, kuchařku, lednici a zásoby spíže. Plány vytvořené s vašimi dietami nebo alergiemi si ponechají jídla, ale přijdou o všechny údaje o dietách a alergiích.",
+  "auth.deleteAccount.pointCovering":
+    "Ostatní v domácnosti používají Mealbot díky vašemu přístupu a s vaším účtem o něj přijdou.",
   "auth.deleteAccount.pointSubscription":
     "Předplatné se hned zruší. Zbytek už zaplaceného období se nevrací.",
   "auth.deleteAccount.pointApple":
@@ -408,6 +410,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "household.leave": "Odejít z domácnosti",
   "household.leaveConfirm":
     "Dostanete vlastní domácnost s prázdnou lednicí. Plány, kuchařka, lednice a zásoby spíže zůstanou tady a vaše diety a alergie se z plánů, které tu necháte, odeberou. Uložený profil vám zůstane.",
+  "household.leaveCovered": "Přístup, který má {email}, pro vás přestane platit.",
+  "household.leaveCovering": "Svůj přístup si necháte, ale ostatním přestane platit.",
   "household.leaveButton": "Odejít",
   "household.leaving": "Odcházím…",
   "household.cancel": "Zrušit",
@@ -449,7 +453,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.deleteAccount": "Smazat můj účet",
   "settings.sendFeedback": "💬 Poslat zpětnou vazbu",
   "settings.feedbackHintText":
-    "Za každé přijaté hlášení chyby nebo návrh funkce získáte slevu 1 €, nejvýš 3 € měsíčně. Objeví se jako kredit „Feedback reward“ na vaší příští faktuře, takže ho můžete dostat jen na měsíčním tarifu (s předplatným nebo ve zkušební době). Roční tarify už jsou zlevněné.",
+    "Za každé přijaté hlášení chyby nebo návrh funkce získáte slevu 1 €, nejvýš 3 € měsíčně. Objeví se jako kredit „Feedback reward“ na příští faktuře, takže ho můžete dostat, jen když máte vy nebo někdo z vaší domácnosti měsíční tarif (předplatné nebo zkušební dobu). Roční tarify už jsou zlevněné.",
 
   // ─── První spuštění: Welcome (board P-Welcome) ────────────────────────────
   "welcome.eyebrow": "Vítejte v\u00a0Mealbotu",

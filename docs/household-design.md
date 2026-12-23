@@ -440,10 +440,11 @@ six members use it.
 - **No notice about the change (2026-12-23).** `MATERIAL_CHANGE_VERSION` stays: for an account that
   shares with nobody the price, the trial and the AI limit are what they were, and production had one
   shared household, the owner's.
-- **Feedback credit** goes to the paying member's Stripe customer, with lock, cap and floor keyed on
-  the payer, and only to a customer with a live subscription.
-- **Admin funnel:** members covered by someone else's subscription leave the "paid" denominator.
-- Payer leaving or deleting the account: warn, never block.
+- **Feedback credit (built)** goes to the paying member's Stripe customer, with lock, cap and floor
+  keyed on the payer, and only to a customer with a live subscription.
+- **Admin funnel: (built)** members covered by someone else's access leave the "paid" denominator.
+- **Payer leaving or deleting the account: (built)** a sentence in the confirm says that the others
+  lose the access, or that the leaver loses theirs. Never blocked.
 
 ## Decisions with defaults (owner approves or changes)
 

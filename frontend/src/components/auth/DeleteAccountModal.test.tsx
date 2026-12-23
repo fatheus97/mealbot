@@ -69,8 +69,12 @@ describe("DeleteAccountModal", () => {
     expect(onClose).toHaveBeenCalledTimes(3);
   });
 
-  it("tells someone who shares a household what stays with it", async () => {
-    vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState({ householdsEnabled: true }));
+  it.each([
+    ["theirs is the only access", { isSubscribed: true, householdAccessEmail: null }, true],
+    ["somebody else has access too", { isSubscribed: true, householdAccessEmail: "partner@example.com" }, false],
+    ["nobody has any", { isSubscribed: false, householdAccessEmail: null }, false],
+  ])("tells someone who shares a household what stays with it: %s", async (_name, who, covering) => {
+    vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState({ householdsEnabled: true, ...who }));
     vi.spyOn(api, "fetchHousehold").mockResolvedValue({
       members: [
         { id: 1, email: "me@example.com", profile: null, needs_consent: false },
@@ -83,6 +87,7 @@ describe("DeleteAccountModal", () => {
     renderWithProviders(<DeleteAccountModal onClose={vi.fn()} />);
     expect(await screen.findByText(/Your household keeps the plans/)).toBeInTheDocument();
     expect(screen.queryByText(/Your plans, recipes, cookbook, fridge/)).toBeNull();
+    expect(screen.queryAllByText(/they lose it with your account/)).toHaveLength(covering ? 1 : 0);
   });
 
   it("waits for the household before it can delete, and only until it arrives", async () => {
