@@ -3,9 +3,9 @@
 Status: go. On 2026-12-19 the owner decided to build the iPhone app first and to sell the
 subscription in it through Apple In-App Purchase, route A below (ledger Q83). Built are the server
 side of that subscription ("Step 1" at the end), the web half of selling it ("Selling in the app")
-and the Swift half ("The MealbotStore plugin"). Nothing is sold until the `APPLE_*` settings are
-filled in. There is no App Store Connect account yet. The owner pays Apple when
-the app is ready to submit.
+and the Swift half ("The MealbotStore plugin"). Android has the same three through Google Play.
+Nothing is sold until the `APPLE_*` or `GOOGLE_PLAY_*` settings are filled in. There is no App Store
+Connect or Play Console account yet. The owner pays Apple when the app is ready to submit.
 
 The research is from 2026-12-17. The only native code is the Apple Health spike in `mobile/`
 (#733). It ran on the owner's iPhone on 2026-12-18 and answered its question (ledger T42, see
@@ -221,8 +221,8 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
 3. Cooking-timer notifications, iPhone and Android.
 4. Native camera for the scans, if the web file picker falls short in the shell.
 5. Android. **The shell is built, see "Android" below, and writes cooked meals to Health Connect.
-   The server side of Play Billing is built too.** Left: the app's half of it, and the small things
-   listed there.
+   Play Billing is built too, on the server and in the app.** Left: a real purchase on a test track,
+   and the small things listed there.
 6. Store listings and screenshots (made-up test accounts only), then submission. **The texts and
    every answer App Store Connect asks for are in docs/app-store-page.md.**
 7. On the day an app is out: suggest an edit of Mealbot's AlternativeTo listing (submitted
@@ -235,14 +235,14 @@ one.
 ## Android
 
 The shell is in `mobile/android` (2026-12-23) and works in an emulator: `mobile/README.md` says what
-it does and how to run the check. It sells nothing. The site hides Stripe in every phone app, and
-without a store plugin the dialog says that the subscription cannot be bought in the app right now.
+it does and how to run the check. The site hides Stripe in every phone app. The subscription is
+Google's there, and until the `GOOGLE_PLAY_*` settings are filled in the dialog says that it cannot be
+bought in the app right now.
 
 Left before it can go to Google Play:
 
-- Play Billing in the app. The server side is built, see "Google Play subscriptions on the server"
-  below. Left: the plugin, and the store dialog's texts that name Apple (`billing.app.*`). Without a
-  store plugin the dialog shows none of them.
+- A real purchase through Play Billing. The server ("Google Play subscriptions on the server" below)
+  and the app ("The MealbotStore plugin", "On Android") are built and have never met the real Google.
 - The declaration in Play Console for writing meals to Health Connect, and the privacy policy naming
   Health Connect. The code is in (`MealHealth.java`). It works from Android 14, where Health Connect is
   a part of the phone; an older phone writes nothing and shows nothing.

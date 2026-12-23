@@ -60,6 +60,12 @@ export const PRODUCTS = [
   { id: "y", price: "999 Kč", period: { unit: "year", value: 1 } },
 ];
 
+/** What Google Play sells: one product, a base plan per length. */
+export const GOOGLE_PRODUCTS = [
+  { ...PRODUCTS[0], id: "mealbot:monthly" },
+  { ...PRODUCTS[1], id: "mealbot:yearly" },
+];
+
 /** "app" is the iPhone's and carries the store plugin, as "android" does; "old app"
  *  is a version without it, "web" is a browser. */
 export function runAs(shell: "app" | "android" | "old app" | "web"): void {
@@ -78,7 +84,7 @@ export function runAs(shell: "app" | "android" | "old app" | "web"): void {
   }
   listeners.clear();
   for (const method of Object.values(store)) method.mockReset();
-  store.getProducts.mockResolvedValue({ products: PRODUCTS });
+  store.getProducts.mockResolvedValue({ products: shell === "android" ? GOOGLE_PRODUCTS : PRODUCTS });
   store.currentTransactions.mockResolvedValue({ transactions: [] });
   store.restore.mockResolvedValue({ transactions: [] });
   store.finish.mockResolvedValue(undefined);

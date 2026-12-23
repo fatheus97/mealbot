@@ -465,10 +465,6 @@ describe("at launch and when Apple has something new", () => {
 describe("in the Android app", () => {
   const PAID = { id: "a-purchase-token", proof: "a-purchase-token" };
   const GOOGLE = APPLE;
-  const PLANS = [
-    { ...PRODUCTS[0], id: "mealbot:monthly" },
-    { ...PRODUCTS[1], id: "mealbot:yearly" },
-  ];
   const nothingToBuy = { google_account_token: null, google_product_id: null, google_base_plan_ids: [] };
   const settle = () => {
     profile = { ...profile, is_subscribed: true, google_subscription: GOOGLE, ...nothingToBuy };
@@ -478,7 +474,6 @@ describe("in the Android app", () => {
   beforeEach(() => {
     runAs("android");
     shop = "google";
-    store.getProducts.mockResolvedValue({ products: PLANS });
     // The Android plugin has no such method.
     store.manageSubscriptions.mockRejectedValue(new Error("not implemented"));
     profile = {
