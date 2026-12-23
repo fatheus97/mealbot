@@ -418,7 +418,7 @@ jobs:
           STRIPE_PRICE_ID_ANNUAL=price_not_real
           EOF
           docker compose -f docker-compose.yml up -d --build --wait frontend
-          npm install --no-save --no-package-lock playwright-core@1.66.1
+          npm install --no-save --no-package-lock playwright-core@1.66.1 axe-core@4.14.1
           node e2e/signup.mjs
 
       - name: Dump the stack's logs on failure
