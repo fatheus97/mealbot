@@ -285,10 +285,10 @@ Google. **No real purchase has gone through it yet.**
 - A test purchase is free, so it counts on one account only, `GOOGLE_PLAY_TEST_USER_ID`.
 - `google_account_token` (from `GET /api/users`) goes into the purchase as `obfuscatedAccountId`. It
   is random, because Google blocks purchases with personal data in that field.
-- Deleting an account does not stop a subscription at Google. The audit log says so when an admin
-  deletes it, the log line `account_delete_billing_stopped` when the person does. Google lets a
-  server cancel one, so this can get better than Apple's half. To build before the first sale,
-  together with the texts of the delete dialog.
+- Deleting an account cancels its subscription at Google, and so do free access and deactivation in
+  the admin (`stop_renewal`, called by `stripe_service.stop_billing`). Google charges nothing more,
+  the paid period runs out and nothing is refunded. When Google does not confirm it, the account
+  stays as it is and the person is told to try again. The customer can still cancel in Google Play.
 - The website shows one from Google Play as it shows one from the App Store: in Settings, the paywall,
   the delete dialog and the admin list (`SHOP` in `subscriptionView.ts`). A phone app names the other
   store's subscription without a link: both stores turn an app down that leads to another way to pay.

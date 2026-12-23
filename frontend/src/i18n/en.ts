@@ -206,9 +206,6 @@ export const en = {
   "auth.deleteAccount.pointApple":
     "Your App Store subscription keeps running, and we can't cancel it for you. Apple will go on charging you until you {cancel}.",
   "auth.deleteAccount.pointAppleCancel": "cancel it in your Apple account",
-  "auth.deleteAccount.pointGoogle":
-    "Your Google Play subscription keeps running, and we can't cancel it for you. Google will go on charging you until you {cancel}.",
-  "auth.deleteAccount.pointGoogleCancel": "cancel it in Google Play",
   "auth.deleteAccount.pointInvoices":
     "Your invoice records are kept without your account attached, because tax law requires it.",
   "auth.deleteAccount.pointBackups":

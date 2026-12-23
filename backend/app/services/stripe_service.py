@@ -881,12 +881,13 @@ class BillingStopFailed(Exception):
       charge. Someone has to look at it in the Stripe dashboard.
     - ``unconfigured``: no secret key on this deployment, but the user holds a
       subscription the local mirror still shows as live.
+    - ``google``: Google Play did not confirm that its subscription ends.
     """
 
     def __init__(
         self,
         stripe_id: str | None,
-        reason: Literal["unreachable", "refused", "unconfigured"],
+        reason: Literal["unreachable", "refused", "unconfigured", "google"],
     ) -> None:
         super().__init__(f"{reason}: {stripe_id}")
         self.stripe_id = stripe_id
@@ -1090,8 +1091,9 @@ def _stop_billing_sync(
 
 
 async def stop_billing(user: User, mode: BillingStopMode) -> str:
-    """Stop everything Stripe could still charge ``user`` for, before an account
-    change that leaves them no way to stop it themselves, or nothing to pay for.
+    """Stop everything Stripe or Google Play could still charge ``user`` for, before
+    an account change that leaves them no way to stop it themselves, or nothing to
+    pay for.
 
     Shared by self-service ``delete-account`` and the admin hard delete
     (``cancel_now``), an admin granting free access (``end_with_paid_period``: as
@@ -1111,7 +1113,9 @@ async def stop_billing(user: User, mode: BillingStopMode) -> str:
     An Apple subscription cannot be stopped from here, only by the customer at
     Apple. The summary says that it is still running, and nobody is blocked over
     it: Apple asks that an account can be deleted with a subscription running.
-    One at Google Play is handled the same way.
+    Google lets us stop the renewal, and it comes first: should Stripe fail after
+    it, the customer still has all they paid for, which is not so the other way
+    round. Whatever the ``mode``, the paid period stays.
 
     Returns a short summary for the audit log ("none" when there was nothing to
     stop). Raises ``BillingStopFailed`` when the caller must not proceed.
@@ -1119,14 +1123,14 @@ async def stop_billing(user: User, mode: BillingStopMode) -> str:
     customer_id = user.stripe_customer_id
     subscription_id = user.stripe_subscription_id
     # Without an id: the admin log outlives the account, the rest of it does not.
-    stores = [
-        f"{store}=NOT_stopped_customer_must_cancel_at_{store}"
-        for store, charges in (
-            ("apple", apple_service.will_charge(user)),
-            ("google", google_play_service.will_charge(user)),
-        )
-        if charges
-    ]
+    stores: list[str] = []
+    if apple_service.will_charge(user):
+        stores.append("apple=NOT_stopped_customer_must_cancel_at_apple")
+    try:
+        if google := await google_play_service.stop_renewal(user):
+            stores.append(f"google={google}")
+    except google_play_service.GoogleUnavailable as exc:
+        raise BillingStopFailed(None, "google") from exc
     if not customer_id and not subscription_id:
         return ",".join(stores) or "none"  # never reached Checkout
     if not settings.stripe_secret_key:

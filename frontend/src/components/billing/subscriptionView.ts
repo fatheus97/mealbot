@@ -57,8 +57,6 @@ export const SHOP = {
     summaryFailed: "settings.subscription.summary.appleFailed",
     alreadyThere: "billing.paywall.bodyApple",
     paused: "billing.paywall.bodyAppleFailed",
-    deletePoint: "auth.deleteAccount.pointApple",
-    deleteCancel: "auth.deleteAccount.pointAppleCancel",
   },
   google: {
     subscriptionsUrl: "https://play.google.com/store/account/subscriptions",
@@ -76,8 +74,6 @@ export const SHOP = {
     summaryFailed: "settings.subscription.summary.googleFailed",
     alreadyThere: "billing.paywall.bodyGoogle",
     paused: "billing.paywall.bodyGoogleFailed",
-    deletePoint: "auth.deleteAccount.pointGoogle",
-    deleteCancel: "auth.deleteAccount.pointGoogleCancel",
   },
 } as const satisfies Record<Shop, Record<string, string>>;
 
