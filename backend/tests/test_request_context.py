@@ -1,11 +1,13 @@
 """Request ids and JSON log lines (app.core.request_context, app.core.log_config)."""
 
+import ast
 import asyncio
 import json
 import logging
 import re
 import sys
 from collections.abc import AsyncGenerator, Callable
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI, HTTPException, Response
@@ -18,6 +20,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
+from app.core import log_config
 from app.core.executors import run_in_parse_executor
 from app.core.log_config import JsonFormatter, configure_logging, request_id_var
 from app.core.request_context import RequestContextMiddleware, unhandled_error_response
@@ -268,6 +271,19 @@ class TestJsonFormatter:
         out = json.loads(JsonFormatter().format(record))["exc"]
         assert "TimeoutError: slow" in out and "KeyError" in out
         assert "peanut" not in out
+
+
+def test_no_log_call_turns_an_error_into_text_itself() -> None:
+    """The formatter strips an exception it is given. str(exc) or an f-string gets
+    past it, with whatever the message quotes."""
+    found = []
+    for path in Path(log_config.__file__).parents[1].rglob("*.py"):
+        for call in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not (isinstance(call, ast.Call) and ast.unparse(call.func).startswith("logger.")):
+                continue
+            if re.search(r"(\{|\b(str|repr)\()(e|exc|err|error)\b", ast.unparse(call)):
+                found.append(f"{path.name}:{call.lineno}")
+    assert found == []
 
 
 class TestConfiguration:

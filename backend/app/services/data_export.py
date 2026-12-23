@@ -34,6 +34,7 @@ from app.models.db_models import (
     WasteRecord,
 )
 from app.models.export_schemas import (
+    ExportedAccount,
     ExportedApplePurchase,
     ExportedConsentEvent,
     ExportedFeedback,
@@ -223,6 +224,13 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
     return UserDataExport(
         exported_at=datetime.now(UTC),
         profile=profile,
+        account=ExportedAccount(
+            registered_at=user.created_at,
+            terms_version=user.terms_version,
+            terms_accepted_at=user.terms_accepted_at,
+            stripe_customer_id=user.stripe_customer_id,
+            stripe_subscription_id=user.stripe_subscription_id,
+        ),
         plans=[
             ExportedPlan(
                 id=p.id,  # type: ignore[arg-type]  # persisted row

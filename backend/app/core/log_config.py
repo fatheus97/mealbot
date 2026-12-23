@@ -48,7 +48,8 @@ _installed = False
 
 
 # Whose messages say what went wrong and not what a person sent: the AI, mail and
-# payment clients, Python itself and our own classes.
+# payment clients, Python itself and our own classes. So an exception of ours keeps
+# food, allergies and addresses in its attributes, never in its message.
 _SPEAKING = frozenset({"anthropic", "app", "builtins", "google", "httpcore", "httpx", "openai", "stripe"})
 
 

@@ -164,6 +164,16 @@ class ExportedSignupAttribution(BaseModel):
     referrer: str | None
 
 
+class ExportedAccount(BaseModel):
+    """What we keep about the account itself and the profile does not show."""
+
+    registered_at: datetime
+    terms_version: str | None
+    terms_accepted_at: datetime | None
+    stripe_customer_id: str | None
+    stripe_subscription_id: str | None
+
+
 class UserDataExport(BaseModel):
     """The whole export, as downloaded.
 
@@ -175,6 +185,7 @@ class UserDataExport(BaseModel):
 
     exported_at: datetime
     profile: UserRead
+    account: ExportedAccount
     plans: list[ExportedPlan]
     meals: list[ExportedMeal]
     fridge: list[ExportedFridgeItem]
