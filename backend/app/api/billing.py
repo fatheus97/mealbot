@@ -31,7 +31,13 @@ from app.models.billing_schemas import (
     WebhookAck,
 )
 from app.models.db_models import User
-from app.services import apple_service, revenue_service, stripe_service, trial_guard
+from app.services import (
+    apple_service,
+    google_play_service,
+    revenue_service,
+    stripe_service,
+    trial_guard,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +101,9 @@ async def create_checkout(
     if apple_service.is_live(current_user):
         logger.info("checkout_refused_apple_subscription user_id=%s", current_user.id)
         raise LocalizedHTTPException(409, "billing_apple_subscribed")
+    if google_play_service.is_live(current_user):
+        logger.info("checkout_refused_google_subscription user_id=%s", current_user.id)
+        raise LocalizedHTTPException(409, "billing_google_subscribed")
     try:
         url = await stripe_service.create_checkout_session(
             current_user, session, body.plan, _checkout_locale(request)

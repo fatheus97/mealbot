@@ -1088,6 +1088,17 @@ async def test_one_bought_in_the_app_covers_the_household(
     assert stripe.checkouts["cs_mine"]["status"] == "expired"
 
 
+async def test_buying_in_the_app_store_itself_closes_the_buyers_own_payment_page(
+    client: AsyncClient, test_user: User, apple: FakeApple, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stripe = fake_stripe.install(monkeypatch)
+    test_user.stripe_customer_id = "cus_1"
+    stripe.add_checkout("cs_mine", "cus_1")
+    data = apple.subscription(token=test_user.apple_app_account_token)
+    await _notify(client, apple.notification(data, "SUBSCRIBED"))
+    assert stripe.checkouts["cs_mine"]["status"] == "expired"
+
+
 async def test_an_older_one_moved_here_closes_the_households_payment_pages(
     client: AsyncClient,
     db_session: AsyncSession,
@@ -1125,15 +1136,17 @@ async def test_a_payment_page_left_open_is_closed_by_a_purchase_in_the_app(
 ) -> None:
     stripe = fake_stripe.install(monkeypatch)
     stripe.add_checkout("cs_old", "cus_1")
-    if stripe_trouble == "refuses":
-        stripe.stuck_checkout = "cs_old"
-    elif stripe_trouble == "down":
-        stripe.fail["checkout.Session.list"] = APIConnectionError("down")  # type: ignore[no-untyped-call]
+    down = APIConnectionError("down")  # type: ignore[no-untyped-call]
+    stripe.fail["checkout.Session.list"] = down
     test_user.stripe_customer_id = "cus_1"
     data = apple.subscription(token=test_user.apple_app_account_token)
-    # Apple's own message can be here before the app's.
+    # Apple's own message can be here before the app's, with Stripe down just then.
     await _notify(client, apple.notification(data, "SUBSCRIBED"))
-    assert stripe.names() == []
+    assert stripe.checkouts["cs_old"]["status"] == "open"
+    if stripe_trouble != "down":
+        del stripe.fail["checkout.Session.list"]
+    if stripe_trouble == "refuses":
+        stripe.stuck_checkout = "cs_old"
     assert (await _post(client, apple.purchase())).status_code == 204
     assert stripe.checkouts["cs_old"]["status"] == ("open" if stripe_trouble else "expired")
 
@@ -1154,7 +1167,10 @@ async def test_paying_at_both_is_reported(
     apple.subscription(token=test_user.apple_app_account_token)
     with caplog.at_level(logging.ERROR):
         assert (await _post(client, apple.purchase())).status_code == 204
-    assert f"billing_stripe_and_apple user_id={test_user.id} stripe=sub_1 apple=1000" in caplog.text
+    assert (
+        f"billing_in_two_shops user_id={test_user.id} shops=stripe+apple stripe=sub_1 apple=1000"
+        in caplog.text
+    )
 
 
 # --- Account changes: we cannot stop Apple ---

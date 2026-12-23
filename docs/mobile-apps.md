@@ -220,10 +220,13 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
    the spike, privacy policy naming Apple Health and Apple as seller of in-app subscriptions.
 3. Cooking-timer notifications, iPhone and Android.
 4. Native camera for the scans, if the web file picker falls short in the shell.
-5. Android. **The shell is built, see "Android" below, and writes cooked meals to Health Connect.** Left: Play Billing, and
-   the small things listed there.
+5. Android. **The shell is built, see "Android" below, and writes cooked meals to Health Connect.
+   The server side of Play Billing is built too.** Left: the app's half of it, and the small things
+   listed there.
 6. Store listings and screenshots (made-up test accounts only), then submission. **The texts and
    every answer App Store Connect asks for are in docs/app-store-page.md.**
+7. On the day an app is out: suggest an edit of Mealbot's AlternativeTo listing (submitted
+   2026-12-23 as Online and SaaS only). Add the platform, iPhone or Android, and the store link.
 
 Running cost: 99 USD a year for Apple, 25 USD once for Google, the store's cut of every
 subscription bought in the app, and the fee for a P.O. box or virtual office if decision 4 picks
@@ -237,12 +240,86 @@ without a store plugin the dialog says that the subscription cannot be bought in
 
 Left before it can go to Google Play:
 
-- Play Billing and its server side, after decision 3, with the store dialog's texts that name Apple
-  (`billing.app.*`). Without a store plugin the dialog shows none of them.
+- Play Billing in the app. The server side is built, see "Google Play subscriptions on the server"
+  below. Left: the plugin, and the store dialog's texts that name Apple (`billing.app.*`). Without a
+  store plugin the dialog shows none of them.
 - The declaration in Play Console for writing meals to Health Connect, and the privacy policy naming
   Health Connect. The code is in (`MealHealth.java`). It works from Android 14, where Health Connect is
   a part of the phone; an older phone writes nothing and shows nothing.
 - The owner's Play Console account, the 12 testers, the listing.
+
+### Google Play subscriptions on the server
+
+Code: `backend/app/services/google_play_service.py` and `backend/app/api/google_play.py`. Everything
+is off until the `GOOGLE_PLAY_*` settings are filled in (`.env.example`). It follows the Apple half
+below; this is what differs. Written from Google's documentation and tested against a made-up
+Google. **No real purchase has gone through it yet.**
+
+- `POST /api/billing/google/purchase` takes the purchase token from the app, after a purchase or a
+  restore. `POST /api/billing/google/notifications` takes Google's real-time notifications, pushed
+  by Pub/Sub. A token only says which subscription it is, so the server asks Google
+  (`purchases.subscriptionsv2.get`) for the state every time. Nothing the app or a notification says
+  about the state is used.
+- Anybody can post to the notifications address, so it checks the token Pub/Sub sends along: signed
+  by Google, for our audience, from our service account.
+- An answer asked for earlier than the stored one is thrown away and Google is asked again.
+- **A purchase is acknowledged after an account here has it.** Google refunds what nobody
+  acknowledges within three days (minutes for a test purchase). So a purchase that finds no account,
+  or a second subscription on an account that has one, goes back to the customer by itself.
+- A plan change, or buying again before the old one ran out, gives a new token. It names the old one,
+  and the account goes over to the new one. If the purchase names another account of ours, it is that
+  account's: Google counts by the Google account on the phone, and two people can use one phone.
+- Before a second subscription is refused, Google is asked about the first one again. Two plan
+  changes in a row look the same until then.
+- Access: active, cancelled and grace period yes, each to the end Google gives. On hold, paused and
+  expired (also: refunded) no. One set to renew keeps its access two days past its end: after a
+  declined card Google tries for at least a day before it says so. One in the grace period keeps it
+  until Google says more, 30 days at most: Google can move that end without telling us. To check on
+  the first test purchase whose payment fails.
+- A payment that takes days (cash, a slow bank) answers 202 and gives nothing. The notification that
+  it was paid gives access.
+- A test purchase is free, so it counts on one account only, `GOOGLE_PLAY_TEST_USER_ID`.
+- `google_account_token` (from `GET /api/users`) goes into the purchase as `obfuscatedAccountId`. It
+  is random, because Google blocks purchases with personal data in that field.
+- Deleting an account does not stop a subscription at Google. The audit log says so when an admin
+  deletes it, the log line `account_delete_billing_stopped` when the person does. Google lets a
+  server cancel one, so this can get better than Apple's half. To build before the first sale,
+  together with the texts of the delete dialog.
+- **The website does not know about Google yet.** Before the first sale it has to show
+  `google_subscription` in Settings, the banner, the paywall and the reward for feedback, as it does
+  `apple_subscription`. Until then somebody who pays reads that they have no subscription. The admin
+  dialogs for free access and deactivation have to say `google_will_charge`.
+- There is no row per charge yet, like `appletransaction`. Google's Orders API gives the price, the
+  tax and the country. To build before the first sale.
+
+| log line | meaning |
+|---|---|
+| `google_purchase_not_settled`, `google_notification_not_settled` | Google did not answer, or the key, its permissions or the product id are wrong. The reason is in the traceback. The app and Pub/Sub both try again. |
+| `google_unknown_product` | somebody bought a product that is missing from the settings |
+| `google_purchase_refused` | Google does not know the purchase, or it is a test purchase on an ordinary account |
+| `google_purchase_of_other_account` | the subscription is on another Mealbot account; Restore in the app moves it |
+| `google_sync_no_account` | nobody here has the subscription. With `acknowledged=False` Google refunds it. With `acknowledged=True renews=True` it charges somebody whose account was deleted |
+| `google_two_subscriptions` | a second subscription at Google. With `kept=had` and a purchase that was never acknowledged, Google refunds it. Otherwise the customer has to cancel one |
+| `billing_in_two_shops` | one person pays at Google and at Stripe or Apple, and has to cancel one of them |
+| `google_notification_refused` | somebody else posted to the address, or the audience or the e-mail in the settings is wrong |
+| `google_sync_inactive_user_renewing` | Google still charges a deactivated account |
+
+#### Set up in Play Console
+
+1. A subscription with two base plans that renew by themselves, monthly and yearly, at the web's
+   prices. The ids go into `GOOGLE_PLAY_PRODUCT_ID` and `GOOGLE_PLAY_BASE_PLAN_*`. Leave the grace
+   period on, and switch pausing off: the site has no words for a paused subscription.
+2. In Google Cloud a project with the Google Play Developer API and Pub/Sub switched on, and two
+   service accounts. The first reads purchases: invite its e-mail in Play Console under Users and
+   permissions, with "View financial data" and "Manage orders and subscriptions". Its key file is
+   `GOOGLE_PLAY_SERVICE_ACCOUNT`. The second only signs the notifications and needs no key; its
+   e-mail is `GOOGLE_PLAY_PUSH_EMAIL`.
+3. A Pub/Sub topic. Give `google-play-developer-notifications@system.gserviceaccount.com` the role
+   Pub/Sub Publisher on it, and enter the topic in Play Console under Monetization setup.
+4. A push subscription on that topic to `https://trymealbot.com/api/billing/google/notifications`,
+   with authentication on, the second service account, and an audience of our choice
+   (`GOOGLE_PLAY_PUSH_AUDIENCE`). Set the retry policy to exponential backoff.
+5. "Send test notification" in Play Console. The log then has no `google_notification_refused`.
 
 ## Step 1: Apple subscriptions on the server
 
@@ -308,7 +385,7 @@ each household. Nothing stops that, it only shows in the log (`apple_moved`).
 | `apple_transaction_refused` | not signed by Apple for this app, or a sandbox purchase on the live server |
 | `apple_transaction_of_other_account` | the subscription is on another Mealbot account; Restore in the app moves it |
 | `apple_sync_no_account` | Apple charges somebody who has no account here, usually after a deletion. With `environment=Sandbox` it is a test purchase and nobody pays |
-| `apple_two_subscriptions`, `billing_stripe_and_apple` | one person pays twice and has to cancel one of them |
+| `apple_two_subscriptions`, `billing_in_two_shops` | one person pays twice and has to cancel one of them |
 | `billing_two_payers_in_household` | two members of one household both pay, and one subscription would cover them. Settings tells them; nothing is cancelled by itself |
 | `open_checkouts_not_closed` | Stripe did not close a payment page after a purchase in the app, or after somebody else's subscription began to cover that person, so they could still pay there |
 | `apple_sync_inactive_user_renewing` | Apple still charges a deactivated account |
