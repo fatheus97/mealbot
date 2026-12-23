@@ -14,10 +14,10 @@
 
   <text x="96" y="296"
         font-family="Archivo, Archivo SemiBold" font-size="68" font-weight="600" letter-spacing="-0.7"
-        fill="#1C1B1B">Meal plans screened against</text>
+        fill="#1C1B1B">Meal plans checked against</text>
   <text x="96" y="380"
         font-family="Archivo, Archivo SemiBold" font-size="68" font-weight="600" letter-spacing="-0.7"
-        fill="#1C1B1B">the 14 EU-regulated allergens</text>
+        fill="#1C1B1B">the allergens you declare</text>
 
   <rect x="96" y="452" width="120" height="8" rx="2" fill="#2F7D3B"/>
   <text x="96" y="540"

@@ -14,4 +14,6 @@ export const FORBIDDEN_CS: RegExp[] = [
   /\bzaručujeme\b/i,
   /\bgarantujeme\b/i,
   /\b(léčí|vyléčí|předchází nemocem)\b/i,
+  // Kontrolují se jen zadané alergeny, a siřičitany nikdy.
+  /kontrol\S*\s+(na|proti)\s+14/i,
 ];

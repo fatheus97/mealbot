@@ -30,6 +30,8 @@ const FORBIDDEN_PHRASES: RegExp[] = [
   /medically\s+approved/i,
   /\bprescribed\b/i,
   /\b(cures|treats|prevents)\b/i,
+  // Only the allergens a person declares are checked, and never sulphites.
+  /(screened|checked)\s+against\s+the\s+(14|EU-14)/i,
 ];
 
 describe("landing body copy (built dist/index.html)", () => {

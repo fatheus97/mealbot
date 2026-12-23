@@ -17,7 +17,7 @@
         fill="#1C1B1B">Jídelníčky kontrolované</text>
   <text x="96" y="380"
         font-family="Archivo, Archivo SemiBold" font-size="68" font-weight="600" letter-spacing="-0.7"
-        fill="#1C1B1B">proti 14 alergenům EU</text>
+        fill="#1C1B1B">na alergeny, které zadáte</text>
 
   <rect x="96" y="452" width="120" height="8" rx="2" fill="#2F7D3B"/>
   <text x="96" y="540"
