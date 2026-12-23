@@ -352,8 +352,7 @@ class Settings(BaseSettings):
 
     # --- Alert emails (Resend) ---
     # The scheduled billing-alerts job emails the operator at 80%/100% of a VAT
-    # threshold and once a month (identifikovaná-osoba reminder, skipped when the
-    # previous month had no Stripe fees). All optional —
+    # threshold and once a month (identifikovaná-osoba reminder). All optional —
     # alerts are a no-op until an API key + recipient are set.
     resend_api_key: str | None = None
     # Default sender works without domain verification (Resend's shared domain);
@@ -361,7 +360,7 @@ class Settings(BaseSettings):
     alert_email_from: str = "onboarding@resend.dev"
     alert_email_to: str | None = None
     # Day of month to send the monthly identifikovaná-osoba reminder — ahead of
-    # the FÚ 25th deadline for self-assessing VAT on Stripe's foreign-service fees.
+    # the FÚ 25th deadline for self-assessing VAT on services bought abroad.
     # Bounded to 1..25 so the reminder can never fire after the 25th it references.
     vat_reminder_day: int = Field(default=20, ge=1, le=25)
     # Cap on bulk notice emails (services/policy_notice) per rolling 24 hours.
