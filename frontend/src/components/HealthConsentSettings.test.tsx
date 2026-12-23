@@ -39,7 +39,7 @@ describe("HealthConsentSettings", () => {
     await user.click(screen.getByRole("button", { name: "Withdraw consent" }));
     expect(state.withdrawHealthConsent).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Withdraw consent" })).toBeNull();
-    expect(screen.getByText(/removes your diets, allergies and ingredients to avoid/i)).toBeInTheDocument();
+    expect(screen.getByText(/deletes your saved diets, allergies and ingredients to avoid.*other people's too.*regenerated or repeated/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Withdraw" }));
     expect(state.withdrawHealthConsent).toHaveBeenCalledTimes(1);
   });
