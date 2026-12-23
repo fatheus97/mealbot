@@ -27,6 +27,7 @@ from app.models.db_models import FeedbackReport, User
 from app.models.feedback_schemas import FeedbackCreate, FeedbackSubmitResponse
 from app.services import feedback_intake, feedback_triage, stripe_service
 from app.services.feedback_intake import FeedbackAbuse
+from app.services.owner_alert import alert_owner
 
 logger = logging.getLogger(__name__)
 
@@ -116,6 +117,11 @@ async def submit_feedback(
     # latency/failure never touches the user's submit. Only scheduled when enabled.
     if schedule_triage:
         background_tasks.add_task(feedback_triage.run_triage_bg, report.id)
+
+    # The ping leaves for another service, so it says that something waits and
+    # nothing of what it says. The admin's own report is no news to him.
+    if not current_user.is_admin:
+        alert_owner("new-feedback", f"Somebody sent a report ({body.kind}). It waits in the admin, under Feedback.")
 
     logger.info(
         "feedback_submitted report_id=%s user_id=%s kind=%s",

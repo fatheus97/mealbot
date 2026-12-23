@@ -266,7 +266,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       <SkipLinks panel={panelReachable} />
       {isMobile ? (
         !SUB_SCREENS.includes(view) && (
-          <TopBar view={view} onOpenAdmin={onOpenAdmin} focusAccount={leftView === "account"} />
+          <TopBar view={view} onToday={goToToday} onOpenAdmin={onOpenAdmin} focusAccount={leftView === "account"} />
         )
       ) : (
         !fullScreen && (
