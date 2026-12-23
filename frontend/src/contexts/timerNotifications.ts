@@ -26,12 +26,16 @@ export type LockProblem = "silent" | "late" | null;
 /** The phone may show our notifications. Known from the first timer on. */
 let allowed = false;
 
+/** Android: it has taken the timers over, and it rings on time. */
+let handedOver = false;
+
 /**
- * On a page nobody sees, the phone rings instead of it. iOS stops the page then
- * anyway. Android lets it run, and both would ring.
+ * On a page nobody sees, the phone rings instead of it. iOS has the timers all
+ * the time and soon stops the page. Android lets the page run and gets the
+ * timers only then: when that failed, or it may be late, the page rings too.
  */
 export function phoneRings(): boolean {
-  return allowed && document.hidden;
+  return document.hidden && (Capacitor.getPlatform() === "android" ? handedOver : allowed);
 }
 
 /** Android's own page of settings, for this app: its switch for exact alarms. */
@@ -132,22 +136,30 @@ async function reconcileOnAndroid(
 ) {
   if (document.hidden) {
     const wanted = getWanted();
+    // None is left to hand over: the phone may be ringing the last one now.
     if (!allowed || wanted.length === 0) return;
-    // The name is what the phone's settings show, in the language of now.
-    await LocalNotifications.createChannel({
-      id: CHANNEL,
-      name: getI18n().t("cook.timersChannel"),
-      importance: 4,
-      visibility: 1,
-      sound: "timer.wav",
-      vibration: true,
-    });
-    // Without the permission it has to be asked for as inexact, or the plugin
-    // opens the phone's settings by itself.
-    const isExactNotification = await exactAlarms();
-    await LocalNotifications.schedule({ notifications: wanted.map((n) => ({ ...n, isExactNotification })) });
+    try {
+      // The name is what the phone's settings show, in the language of now.
+      await LocalNotifications.createChannel({
+        id: CHANNEL,
+        name: getI18n().t("cook.timersChannel"),
+        importance: 4,
+        visibility: 1,
+        sound: "timer.wav",
+        vibration: true,
+      });
+      // Without the permission it has to be asked for as inexact, or the plugin
+      // opens the phone's settings by itself.
+      const isExactNotification = await exactAlarms();
+      await LocalNotifications.schedule({ notifications: wanted.map((n) => ({ ...n, isExactNotification })) });
+      handedOver = isExactNotification;
+    } catch (err) {
+      handedOver = false;
+      throw err;
+    }
     return;
   }
+  handedOver = false;
   if (getWanted().length > 0) {
     allowed = await permitted();
     setProblem(!allowed ? "silent" : (await exactAlarms()) ? null : "late");
