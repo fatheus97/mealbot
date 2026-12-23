@@ -90,11 +90,12 @@ Health Connect before the app leaves internal testing.
 
 | what | size | state |
 |---|---|---|
-| Icon | 512 x 512, 32-bit PNG, up to 1 MB | from `frontend/public/icon-512.png`, which has no alpha channel, so it has to be saved again with one |
-| Feature graphic | 1024 x 500, no transparency | to be made |
-| Phone screenshots | 2 to 8, no side more than 2.3 times the other | to be made the way `scripts/capture_store.py` in the mealbot-marketing repo makes the iPhone ones, with the Android layout and Health Connect |
+| Icon | 512 x 512, 32-bit PNG, up to 1 MB | `icon.png` |
+| Feature graphic | 1024 x 500, no transparency | `cs/feature.png`, `en/feature.png` |
+| Phone screenshots | 2 to 8, no side more than 2.3 times the other | six in each language, `cs/1-plan.png` to `cs/6-nutrition.png` |
 
-A made-up account only.
+All of them are in `store/android` of the mealbot-marketing repo, made by `scripts/capture_store.py` from a
+made-up account.
 
 ## App content
 

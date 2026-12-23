@@ -245,7 +245,7 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
    and the small things listed there.
 6. Store listings and screenshots (made-up test accounts only), then submission. **The texts and
    every answer App Store Connect asks for are in docs/app-store-page.md, those for Play Console in
-   docs/play-store-page.md.** Left for Google: the pictures and a signed release.
+   docs/play-store-page.md.**
 7. On the day an app is out: suggest an edit of Mealbot's AlternativeTo listing (submitted
    2026-12-23 as Online and SaaS only). Add the platform, iPhone or Android, and the store link.
 
