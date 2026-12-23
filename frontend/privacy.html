@@ -237,6 +237,11 @@
         bought, whether it was a real or a test purchase, its status, when the paid period ends,
         whether it renews, and the time of Apple's last message about it.
       </p>
+      <p>
+        We also keep a record of each payment in the app: what you bought and when, the price and
+        currency, the country of your App Store, the numbers Apple gave the payment and the
+        subscription, and whether it was refunded. We need it for our accounts.
+      </p>
 
       <h3>Apple Health</h3>
       <p>
@@ -532,7 +537,7 @@
                 and can withdraw in the Health app at any time</td>
             </tr>
             <tr>
-              <td>Invoice records, and your customer record at Stripe</td>
+              <td>Invoice records, the record of payments in the iPhone app, and your customer record at Stripe</td>
               <td>Our obligations under tax and accounting law (Art. 6(1)(c))</td>
             </tr>
             <tr>
@@ -638,7 +643,7 @@
             <tr><td>What Apple tells us about a subscription bought in the iPhone app</td><td>Until the
               account is deleted, or until you move the subscription to another Mealbot account</td></tr>
             <tr><td>The card fingerprint</td><td>Deleted five years after the trial, whether or not the account still exists</td></tr>
-            <tr><td>Invoice and refund records (VAT)</td><td>Kept after deletion, as tax law requires</td></tr>
+            <tr><td>Invoice and refund records (VAT), and the record of payments in the iPhone app</td><td>Kept after deletion, as tax law requires</td></tr>
           </tbody>
         </table>
       </div>
@@ -665,6 +670,7 @@
             <strong>The export contains what you put in.</strong> Your profile and preferences,
             your meal plans and their recipes, your cookbook, your fridge and pantry staples,
             the bug reports you sent us with their pictures, your paid invoices and refunds,
+            your payments in the iPhone app,
             the history of your consent, and what you recorded about food you ate or threw out.
             The file lists its own omissions, so you can see what is not in it. Among them are
             your password (we only ever store a hash), session tokens, the card fingerprint, the
@@ -689,9 +695,10 @@
             account.
           </li>
           <li>
-            <strong>Deletion is not absolute.</strong> Your invoice and refund records are kept
-            because tax law requires it, with your account no longer attached but with your
-            customer number at Stripe; the card fingerprint stays until its five years are over;
+            <strong>Deletion is not absolute.</strong> Your invoice and refund records and the
+            record of your payments in the iPhone app are kept because tax law requires it, with
+            your account no longer attached but with your customer number at Stripe, or your
+            subscription number and random identifier at Apple; the card fingerprint stays until its five years are over;
             your customer record at Stripe and any bug report already filed with our issue tracker are not removed
             automatically; and you will remain in database backups for up to 14 days. Any action
             we have taken on your account, such as deleting it on your behalf, stays in our
