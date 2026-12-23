@@ -10,7 +10,7 @@ import { useHousehold } from "../../hooks/useServerState";
 import { deleteAccount } from "../../api";
 import { useI18n } from "../../i18n";
 import { Trans } from "../../i18n/Trans";
-import { hasLiveSubscription, SHOP, storeSubscriptions } from "../billing/subscriptionView";
+import { hasLiveSubscription, SHOP } from "../billing/subscriptionView";
 
 /**
  * "Delete my account" modal.
@@ -97,29 +97,29 @@ export function DeleteAccountModal({ onClose }: { onClose: () => void }) {
             {shared && auth.isSubscribed && !auth.householdAccessEmail && (
               <li>{t("auth.deleteAccount.pointCovering")}</li>
             )}
-            {hasLiveSubscription(auth) && <li>{t("auth.deleteAccount.pointSubscription")}</li>}
-            {storeSubscriptions(auth).map(({ shop, will_renew }) => will_renew && (
-              <li key={shop}>
+            {(hasLiveSubscription(auth) || auth.googleSubscription) && <li>{t("auth.deleteAccount.pointSubscription")}</li>}
+            {auth.appleSubscription?.will_renew && (
+              <li>
                 <Trans
-                  k={SHOP[shop].deletePoint}
+                  k="auth.deleteAccount.pointApple"
                   nodes={{
-                    cancel: mayLinkTo(shop) ? (
+                    cancel: mayLinkTo("apple") ? (
                       <a
-                        href={SHOP[shop].subscriptionsUrl}
-                        onClick={shop === "apple" ? manageAtApple : undefined}
+                        href={SHOP.apple.subscriptionsUrl}
+                        onClick={manageAtApple}
                         target="_blank"
                         rel="noopener noreferrer"
                         className={styles.link}
                       >
-                        {t(SHOP[shop].deleteCancel)}
+                        {t("auth.deleteAccount.pointAppleCancel")}
                       </a>
                     ) : (
-                      t(SHOP[shop].deleteCancel)
+                      t("auth.deleteAccount.pointAppleCancel")
                     ),
                   }}
                 />
               </li>
-            ))}
+            )}
             <li>{t("auth.deleteAccount.pointInvoices")}</li>
             <li>{t("auth.deleteAccount.pointBackups")}</li>
           </ul>

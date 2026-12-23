@@ -173,9 +173,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "auth.deleteAccount.pointApple":
     "Předplatné z\u00a0App Storu poběží dál a\u00a0my ho za vás zrušit nemůžeme. Apple vám ho bude účtovat, dokud ho {cancel}.",
   "auth.deleteAccount.pointAppleCancel": "nezrušíte ve svém účtu Apple",
-  "auth.deleteAccount.pointGoogle":
-    "Předplatné z\u00a0Google Play poběží dál a\u00a0my ho za vás zrušit nemůžeme. Google vám ho bude účtovat, dokud ho {cancel}.",
-  "auth.deleteAccount.pointGoogleCancel": "nezrušíte v\u00a0Google Play",
   "auth.deleteAccount.pointInvoices":
     "Záznamy o fakturách zůstávají bez vazby na váš účet, ukládá nám to daňový zákon.",
   "auth.deleteAccount.pointBackups":

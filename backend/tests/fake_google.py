@@ -12,6 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
+from typing import cast
 from urllib.parse import unquote
 from uuid import UUID
 
@@ -103,6 +104,8 @@ class FakeGoogle:
     ack_status: int | None = None
     reads: int = 0
     acknowledged: list[str] = field(default_factory=list)
+    cancel_status: int | None = None
+    cancelled: list[str] = field(default_factory=list)
     key_requests: int = 0
     before_answer: Callable[[], None] | None = None
 
@@ -145,6 +148,12 @@ class FakeGoogle:
         self.purchases[token] = payload | changes
         return token
 
+    def ends_by_itself(self, token: str = TOKEN) -> None:
+        """It was cancelled, here or by the customer."""
+        self.purchases[token]["subscriptionState"] = "SUBSCRIPTION_STATE_CANCELED"
+        for item in cast(list[Payload], self.purchases[token]["lineItems"]):
+            item["autoRenewingPlan"] = {}
+
     def answer(
         self, _: requests.Session, method: str, url: str, **options: object
     ) -> requests.Response:
@@ -174,6 +183,19 @@ class FakeGoogle:
                 token = unquote(path.removeprefix("subscriptionsv2/tokens/"))
                 body = self.purchases.get(token)
                 response.status_code = self.status or (200 if body else 404)
+            elif path.endswith(":cancel"):
+                assert options.get("json") == {
+                    "cancellationContext": {
+                        "cancellationType": "DEVELOPER_REQUESTED_STOP_PAYMENTS"
+                    }
+                }
+                token = unquote(
+                    path.removeprefix("subscriptionsv2/tokens/").removesuffix(":cancel")
+                )
+                response.status_code = self.cancel_status or 200
+                if response.status_code == 200:
+                    self.cancelled.append(token)
+                    self.ends_by_itself(token)
             else:
                 token = unquote(
                     path.removeprefix(f"subscriptions/{PRODUCT}/tokens/")

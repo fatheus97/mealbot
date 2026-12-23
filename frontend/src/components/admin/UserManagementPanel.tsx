@@ -29,13 +29,14 @@ const PAGE_SIZE = 25;
  */
 const DISABLED_ADMIN_TEXT = "#9ca3af";
 
-/** Nothing an admin does here stops a store from charging. Empty when none will. */
-function keepsCharging(u: AdminUser): string {
+/** What an account change does to a subscription from a store. Empty when none
+ *  will charge them. */
+function storeBilling(u: AdminUser): string {
   return [
     u.apple_will_charge &&
       "Their App Store subscription keeps running: Apple goes on charging them until they cancel it there. We can't cancel it.",
     u.google_will_charge &&
-      "Their Google Play subscription keeps running: Google goes on charging them until they cancel it there. We don't cancel it.",
+      "Their Google Play subscription is canceled: Google doesn't charge them again, and nothing is refunded.",
   ]
     .filter(Boolean)
     .join(" ");
@@ -231,7 +232,7 @@ export function UserManagementPanel() {
           (householdsEnabled
             ? " If they share a household, they're moved into one of their own, and their diets and allergies are taken off its plans."
             : "") +
-          (keepsCharging(u) && ` ${keepsCharging(u)}`),
+          (storeBilling(u) && ` ${storeBilling(u)}`),
         confirmLabel: "Deactivate",
         run: (cb) => updateMut.mutate({ id: u.id, update: { is_active: false } }, cb),
       });
@@ -255,13 +256,13 @@ export function UserManagementPanel() {
 
   function toggleComp(u: AdminUser): void {
     const ends = u.is_comped ? null : freeAccessEnds(u);
-    if (ends || (!u.is_comped && keepsCharging(u))) {
+    if (ends || (!u.is_comped && storeBilling(u))) {
       askConfirm({
         title: "Give free access",
         message:
           `Give ${u.email} free access?` +
           (ends ? ` ${ends} Taking free access away later does not bring the subscription back.` : "") +
-          (keepsCharging(u) && ` ${keepsCharging(u)}`),
+          (storeBilling(u) && ` ${storeBilling(u)}`),
         confirmLabel: "Give free access",
         run: (cb) => updateMut.mutate({ id: u.id, update: { is_comped: true } }, cb),
       });
@@ -698,8 +699,8 @@ function DeleteUserModal({ user, onClose }: { user: AdminUser; onClose: () => vo
           sessions). Sales records are kept but anonymised, for tax. <strong>This
           cannot be undone.</strong>
         </p>
-        {keepsCharging(user) && (
-          <p style={{ margin: "0 0 1rem", fontSize: 14, color: colors.textBody }}>{keepsCharging(user)}</p>
+        {storeBilling(user) && (
+          <p style={{ margin: "0 0 1rem", fontSize: 14, color: colors.textBody }}>{storeBilling(user)}</p>
         )}
         <form onSubmit={submit}>
           <label style={formLabel}>

@@ -161,9 +161,9 @@ describe("UserManagementPanel", () => {
   });
 
   it.each([
-    ["Apple", { apple_will_charge: true }],
-    ["Google", { google_will_charge: true }],
-  ])("free access over a subscription from a store: says first that %s goes on charging", async (shop, over) => {
+    ["Apple goes on charging them until they cancel it there", { apple_will_charge: true }],
+    ["Google doesn't charge them again", { google_will_charge: true }],
+  ])("free access over a subscription from a store: says first that %s", async (said, over) => {
     const u = mkUser({ id: 8, email: "payer@example.com", ...over });
     vi.mocked(api.fetchAdminUsers).mockResolvedValue(listResp([u]));
     vi.mocked(api.updateAdminUser).mockResolvedValue({ ...u, is_comped: true });
@@ -173,7 +173,7 @@ describe("UserManagementPanel", () => {
 
     await user.click(screen.getByRole("button", { name: "Comp" }));
     const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent(`${shop} goes on charging them until they cancel it there`);
+    expect(dialog).toHaveTextContent(said);
     // Nothing of ours ends here.
     expect(dialog).not.toHaveTextContent(/does not bring the subscription back/i);
     await user.click(within(dialog).getByRole("button", { name: "Give free access" }));
@@ -219,11 +219,11 @@ describe("UserManagementPanel", () => {
   });
 
   it.each([
-    ["Deactivate", "App Store", "Apple", { apple_will_charge: true }],
-    ["Delete", "App Store", "Apple", { apple_will_charge: true }],
-    ["Deactivate", "Google Play", "Google", { google_will_charge: true }],
-    ["Delete", "Google Play", "Google", { google_will_charge: true }],
-  ])("says before %s that a subscription from %s keeps charging", async (action, label, shop, over) => {
+    ["Deactivate", "App Store", /Apple goes on charging them until they cancel it there/, { apple_will_charge: true }],
+    ["Delete", "App Store", /Apple goes on charging them until they cancel it there/, { apple_will_charge: true }],
+    ["Deactivate", "Google Play", /Google doesn't charge them again/, { google_will_charge: true }],
+    ["Delete", "Google Play", /Google doesn't charge them again/, { google_will_charge: true }],
+  ])("says before %s what happens to a subscription from %s", async (action, label, what, over) => {
     const charged = mkUser({ id: 3, email: "carol@example.com", ...over });
     const without = mkUser({ id: 4, email: "dave@example.com" });
     vi.mocked(api.fetchAdminUsers).mockResolvedValue(listResp([charged, without]));
@@ -236,7 +236,7 @@ describe("UserManagementPanel", () => {
       const row = screen.getByText(email).closest("tr")!;
       await user.click(within(row).getByRole("button", { name: action }));
       const dialog = await screen.findByRole("dialog");
-      expect(within(dialog).queryAllByText(new RegExp(`${shop} goes on charging them until they cancel it there`))).toHaveLength(said);
+      expect(within(dialog).queryAllByText(what)).toHaveLength(said);
       await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     }
   });

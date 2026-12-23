@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 from itertools import chain, repeat
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock
 from uuid import UUID, uuid4
 
 import pytest
@@ -889,18 +890,103 @@ async def test_paying_at_both_is_reported(
     assert f"billing_in_two_shops user_id={test_user.id} shops=stripe+google" in caplog.text
 
 
-NOT_STOPPED = "google=NOT_stopped_customer_must_cancel_at_google"
-
-
-@pytest.mark.parametrize(("renews", "summary"), [(True, NOT_STOPPED), (False, "none")])
-async def test_stop_billing_says_that_google_goes_on(
-    db_session: AsyncSession, test_user: User, renews: bool, summary: str
+@pytest.mark.parametrize("state", ["ACTIVE", "IN_GRACE_PERIOD", "ON_HOLD", "PAUSED"])
+async def test_stop_billing_ends_the_payments_at_google(
+    db_session: AsyncSession, test_user: User, google: FakeGoogle, state: str
 ) -> None:
-    await _subscribed(db_session, test_user, renews)
-    assert await stripe_service.stop_billing(test_user, "cancel_now") == summary
+    google.purchase(account=test_user.google_account_token, state=state, acknowledged=True)
+    await google_play_service.sync(db_session, TOKEN)
+    assert google_play_service.will_charge(test_user)
+    had_access = google_play_service.has_access(test_user)
+
+    assert await stripe_service.stop_billing(test_user, "cancel_now") == "google=renewal_stopped"
+    assert google.cancelled == [TOKEN]
+    assert not google_play_service.will_charge(test_user)
+    if state == "ACTIVE":  # what they paid for stays
+        assert had_access and google_play_service.has_access(test_user)
 
 
-async def test_an_account_can_be_deleted_with_google_still_charging(
+async def test_stop_billing_goes_by_google_and_not_by_our_copy(
+    db_session: AsyncSession, test_user: User, google: FakeGoogle
+) -> None:
+    # Cancelled by the customer a moment ago: nothing to cancel.
+    google.purchase(account=test_user.google_account_token, acknowledged=True)
+    await _subscribed(db_session, test_user)
+    google.ends_by_itself()
+    assert await stripe_service.stop_billing(test_user, "cancel_now") == "google=already_ending"
+    # Taken back a moment ago: our copy says it ends, and Google would charge.
+    google.purchase(account=test_user.google_account_token, acknowledged=True)
+    assert await stripe_service.stop_billing(test_user, "cancel_now") == "google=renewal_stopped"
+    # Google has forgotten it.
+    google.purchases.clear()
+    assert await stripe_service.stop_billing(test_user, "cancel_now") == "google=not_found"
+
+
+async def test_stop_billing_asks_google_nothing_about_one_that_is_over(
+    db_session: AsyncSession, test_user: User, google: FakeGoogle
+) -> None:
+    await _subscribed(db_session, test_user)
+    test_user.google_status = "expired"
+    google.error = OSError("not to be asked")
+    assert await stripe_service.stop_billing(test_user, "cancel_now") == "none"
+
+
+async def test_a_cancel_refused_because_it_was_cancelled_meanwhile_is_fine(
+    db_session: AsyncSession, test_user: User, google: FakeGoogle
+) -> None:
+    google.purchase(account=test_user.google_account_token, acknowledged=True)
+    await _subscribed(db_session, test_user)
+    google.cancel_status = 400
+
+    def second_read() -> None:
+        if google.reads == 2:
+            google.ends_by_itself()
+
+    google.before_answer = second_read
+    assert await stripe_service.stop_billing(test_user, "cancel_now") == "google=renewal_stopped"
+
+
+@pytest.mark.parametrize("failure", ["no answer", "no permission"])
+async def test_nothing_is_deleted_while_google_may_still_charge(
+    unauthed_client: AsyncClient,
+    db_session: AsyncSession,
+    test_user: User,
+    google: FakeGoogle,
+    failure: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    google.purchase(account=test_user.google_account_token, acknowledged=True)
+    test_user.stripe_customer_id = "cus_1"
+    await _subscribed(db_session, test_user)
+    if failure == "no answer":
+        google.error = requests.ConnectionError("down")
+    else:
+        google.cancel_status = 403
+    at_stripe = Mock(return_value=[])
+    monkeypatch.setattr(stripe_service, "_stop_billing_sync", at_stripe)
+    monkeypatch.setattr(settings, "stripe_secret_key", "sk_test_x")
+    await unauthed_client.post(
+        "/api/auth/login", json={"email": TEST_EMAIL, "password": TEST_PASSWORD}
+    )
+    resp = await unauthed_client.post(
+        "/api/auth/delete-account", json={"current_password": TEST_PASSWORD}
+    )
+    assert resp.status_code == 503
+    assert "stopped before deleting anything" in resp.json()["detail"]
+    at_stripe.assert_not_called()  # it comes first, see stop_billing
+    assert await db_session.get(User, test_user.id, populate_existing=True) is not None
+
+    # Cancelled in Google Play, and the account can go.
+    google.error = google.cancel_status = None
+    google.ends_by_itself()
+    resp = await unauthed_client.post(
+        "/api/auth/delete-account", json={"current_password": TEST_PASSWORD}
+    )
+    assert resp.status_code == 204
+    at_stripe.assert_called_once()
+
+
+async def test_deleting_an_account_ends_its_subscription_at_google(
     unauthed_client: AsyncClient,
     db_session: AsyncSession,
     test_user: User,
@@ -917,25 +1003,49 @@ async def test_an_account_can_be_deleted_with_google_still_charging(
             "/api/auth/delete-account", json={"current_password": TEST_PASSWORD}
         )
     assert resp.status_code == 204
-    assert NOT_STOPPED in caplog.text
-    # Its renewals find nobody, and are not sent again for a week.
+    assert google.cancelled == [TOKEN]
+    assert "billing=google=renewal_stopped" in caplog.text
+    # What Google still says about it finds nobody, and is not sent again for a week.
     assert (await _notify(unauthed_client)).status_code == 200
     assert "google_sync_no_account" in caplog.text
 
 
-async def test_the_admin_sees_that_google_goes_on_charging(
-    client: AsyncClient, db_session: AsyncSession, test_user: User, other: User
+@pytest.mark.parametrize("change", [{"is_comped": True}, {"is_active": False}, None])
+async def test_an_admin_ends_the_payments_too(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_user: User,
+    other: User,
+    google: FakeGoogle,
+    change: dict[str, bool] | None,
 ) -> None:
     test_user.is_admin = True
+    google.purchase(account=other.google_account_token, acknowledged=True)
     await _subscribed(db_session, other)
     users = (await client.get("/api/admin/users")).json()["users"]
     assert {u["id"]: u["google_will_charge"] for u in users} == {
         test_user.id: False,
         other.id: True,
     }
-    assert (await client.delete(f"/api/admin/users/{other.id}")).status_code == 204
+
+    async def change_it() -> Response:
+        url = f"/api/admin/users/{other.id}"
+        return await (client.delete(url) if change is None else client.patch(url, json=change))
+
+    google.cancel_status = 503
+    refused = await change_it()
+    assert refused.status_code == 503
+    assert "Google Play didn't confirm" in refused.json()["detail"]
+    assert google.cancelled == []
+
+    google.cancel_status = None
+    changed = await change_it()
+    assert changed.status_code == (204 if change is None else 200)
+    if change is not None:
+        assert changed.json()["google_will_charge"] is False
+    assert google.cancelled == [TOKEN]
     logged = (await db_session.execute(select(AdminAuditLog))).scalars().all()
-    assert [NOT_STOPPED in str(entry.detail) for entry in logged] == [True]
+    assert ["google=renewal_stopped" in str(entry.detail) for entry in logged] == [True]
 
 
 async def test_the_export_has_what_we_store_about_the_purchase(

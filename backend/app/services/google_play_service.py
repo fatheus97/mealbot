@@ -3,7 +3,8 @@
 A subscription bought in the Android app is sold, charged, renewed, refunded and
 cancelled by Google. This server only mirrors its state onto the account it
 belongs to (``User.google_*``), so that ``stripe_service.is_entitled`` stays a
-local read. Nothing here sells, charges or cancels.
+local read. Nothing here sells or charges. The one thing it changes at Google is
+``stop_renewal``, when an account goes away or no longer has to pay.
 
 A purchase token says which subscription it is and nothing else. Whoever brings
 one, the signed-in app or a notification, Google is asked for the state, see
@@ -232,7 +233,9 @@ def _credentials(key_file: str) -> service_account.Credentials:
     return credentials
 
 
-def _call(method: Literal["GET", "POST"], path: str) -> requests.Response:
+def _call(
+    method: Literal["GET", "POST"], path: str, body: dict[str, object] | None = None
+) -> requests.Response:
     """One call to the Play Developer API. The purchase token is in the address,
     and requests puts the address into its errors, so none of them goes on."""
     try:
@@ -241,7 +244,7 @@ def _call(method: Literal["GET", "POST"], path: str) -> requests.Response:
             response: requests.Response = session.request(  # type: ignore[no-untyped-call]
                 method,
                 f"{_API}/{quote(settings.google_play_package_name or '', safe='')}/{path}",
-                json={} if method == "POST" else None,
+                json=(body or {}) if method == "POST" else None,
                 timeout=_TIMEOUT_SECONDS,
             )
             return response
@@ -327,6 +330,28 @@ def _acknowledge(purchase_token: str) -> None:
         raise GoogleUnavailable(f"not acknowledged: HTTP {response.status_code}")
 
 
+def _stop_renewal(purchase_token: str) -> str:
+    try:
+        found = _read(purchase_token)
+    except NotFromGoogle:
+        return "not_found"
+    if found is None or found.status == "expired" or not found.auto_renew:
+        return "already_ending"
+    response = _call(
+        "POST",
+        f"purchases/subscriptionsv2/tokens/{quote(purchase_token, safe='')}:cancel",
+        # The customer cannot take this one back in Google Play. The other kind would
+        # let them start the payments again for an account that is gone.
+        {"cancellationContext": {"cancellationType": "DEVELOPER_REQUESTED_STOP_PAYMENTS"}},
+    )
+    if not response.ok:
+        # They may have cancelled it themselves in between. What counts is that it ends.
+        now = _read(purchase_token)
+        if now is not None and now.auto_renew and now.status != "expired":
+            raise GoogleUnavailable(f"not cancelled: HTTP {response.status_code}")
+    return "renewal_stopped"
+
+
 # Not asyncio.to_thread: its pool also checks passwords, so a Google that hangs
 # would hold up every login.
 _threads: Final = ThreadPoolExecutor(max_workers=2, thread_name_prefix="google-play")
@@ -336,6 +361,22 @@ async def _in_thread[T](call: Callable[[str], T], argument: str) -> T:
     # In a copy of the context, as to_thread does: log lines keep the request id.
     context = contextvars.copy_context()
     return await asyncio.get_running_loop().run_in_executor(_threads, context.run, call, argument)
+
+
+async def stop_renewal(user: User) -> str | None:
+    """Have Google stop charging for this account's subscription. What was paid for
+    runs to its end, and nothing is refunded. Says how it went, or None when there
+    is nothing to stop. ``GoogleUnavailable`` when it may still charge.
+
+    Google is asked what is true, not our copy of it: a notification can be late.
+    """
+    if user.google_purchase_token is None or not is_live(user):
+        return None
+    done = await _in_thread(_stop_renewal, user.google_purchase_token)
+    if done == "not_found":
+        logger.warning("google_stop_not_found user_id=%s", user.id)
+    user.google_auto_renew = False  # the admin sees it before the notification comes
+    return done
 
 
 # --- Who sent the notification ---
