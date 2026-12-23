@@ -1,39 +1,44 @@
 /**
- * The App Store subscription in the iPhone app: the web half. The native half is
- * the MealbotStore plugin (StoreKit 2), which only the app carries. The contract
- * it has to keep, errors and threads included, is in docs/mobile-apps.md, "The
- * MealbotStore plugin"; the types here are the same thing for the compiler.
+ * The subscription in our phone apps: the web half. The native half is the
+ * MealbotStore plugin, which only the apps carry: StoreKit 2 on the iPhone, Play
+ * Billing on Android. The contract both have to keep, errors and threads included,
+ * is in docs/mobile-apps.md, "The MealbotStore plugin"; the types here are the same
+ * thing for the compiler.
  */
 import type { MouseEvent } from "react";
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
-import { AppleTransactionError, postAppleTransaction } from "../api";
+import { StoreTransactionError, postStoreTransaction } from "../api";
+import type { AuthLoginResponse } from "../types";
 
 export interface StoreProduct {
+  /** Google has a product with base plans: both, as "product:base-plan". */
   id: string;
-  /** Apple's own text in the customer's currency, never ours. */
+  /** The store's own text in the customer's currency, never ours. */
   price: string;
   period: { unit: "day" | "week" | "month" | "year"; value: number };
 }
 
 export interface StoreTransaction {
   id: string;
-  /** Signed by Apple. Only the server reads it. */
-  jws: string;
+  /** What our server asks the store with: Apple's signed text, or Google's
+   *  purchase token. Only the server reads it. */
+  proof: string;
 }
 
 type PurchaseResult =
   | { status: "purchased"; transaction: StoreTransaction }
   | { status: "cancelled" }
-  /** Ask to Buy, or the bank wants a confirmation. The transaction comes later, with the event. */
+  /** Ask to Buy, or the money is still on its way. The transaction comes later, with the event. */
   | { status: "pending" };
 
 interface MealbotStorePlugin {
   getProducts(options: { ids: string[] }): Promise<{ products: StoreProduct[] }>;
   purchase(options: { productId: string; appAccountToken: string }): Promise<PurchaseResult>;
   currentTransactions(): Promise<{ transactions: StoreTransaction[] }>;
-  /** Asks for the Apple account password, so only after a tap. Code CANCELLED when it is dismissed. */
+  /** Apple asks for the account password, so only after a tap. Code CANCELLED when it is dismissed. */
   restore(): Promise<{ transactions: StoreTransaction[] }>;
   finish(options: { transactionId: string }): Promise<void>;
+  /** iPhone only. Google's page is a link that opens Google Play. */
   manageSubscriptions(): Promise<void>;
   /** No payload: something changed, read currentTransactions() again. */
   addListener(event: "transactionsChanged", listener: () => void): Promise<PluginListenerHandle>;
@@ -54,13 +59,37 @@ export function inApp(): boolean {
   return Capacitor.isNativePlatform() && "PluginHeaders" in Capacitor;
 }
 
+/** The store of the phone this page runs on. Says nothing in a browser. */
+export function thisShop(): "apple" | "google" {
+  return Capacitor.getPlatform() === "android" ? "google" : "apple";
+}
+
+/** What this account may buy in the phone's store: the ids, and the token a purchase
+ *  is tied to the account with. Nothing when the server gave no token. */
+export function offerFor(
+  profile: Pick<
+    AuthLoginResponse,
+    "apple_purchase_token" | "apple_product_ids" | "google_account_token" | "google_product_id" | "google_base_plan_ids"
+  >,
+): { token: string | null; ids: string[] } {
+  const google = thisShop() === "google";
+  const token = (google ? profile.google_account_token : profile.apple_purchase_token) ?? null;
+  if (!token) return { token, ids: [] };
+  return {
+    token,
+    ids: google
+      ? (profile.google_base_plan_ids ?? []).map((plan) => `${profile.google_product_id}:${plan}`)
+      : (profile.apple_product_ids ?? []),
+  };
+}
+
 /** Whether a link to that store may be shown. In a browser yes. In a phone app only
  *  to its own: both stores turn an app down that leads to another way to pay. */
 export function mayLinkTo(shop: "apple" | "google"): boolean {
-  return !inApp() || Capacitor.getPlatform() === (shop === "apple" ? "ios" : "android");
+  return !inApp() || thisShop() === shop;
 }
 
-/** Whether this version of the app can talk to the App Store. */
+/** Whether this version of the app can talk to its store. */
 export function storeAvailable(): boolean {
   return inApp() && Capacitor.isPluginAvailable("MealbotStore");
 }
@@ -68,7 +97,7 @@ export function storeAvailable(): boolean {
 /**
  * What can be offered, in the order of `ids`. Only a whole month or year: the
  * dialog says "per month" or "per year", and any other length would make that
- * wrong. Empty when the App Store has nothing to say.
+ * wrong. Empty when the store has nothing to say.
  */
 export async function loadProducts(ids: string[]): Promise<StoreProduct[]> {
   if (ids.length === 0 || !storeAvailable()) return [];
@@ -80,32 +109,34 @@ export async function loadProducts(ids: string[]): Promise<StoreProduct[]> {
       ),
     );
   } catch (err) {
-    console.warn("App Store: products not loaded", err);
+    console.warn("Store: products not loaded", err);
     return [];
   }
 }
 
-/** A transaction the server did not take. It stays unfinished at Apple. */
+/** A transaction the server did not take. The store gives it to us again. */
 export interface Unsettled {
   transaction: StoreTransaction;
   error: unknown;
 }
 
-/** Posting the same transaction again may work: no answer, too many tries, or Apple was down. */
+/** Posting the same transaction again may work: no answer, too many tries, the store
+ *  was down, or Google still waits for the money (202). */
 export function canRetry({ error }: Unsettled): boolean {
-  return !(error instanceof AppleTransactionError) || error.status === 429 || error.status >= 500;
+  return !(error instanceof StoreTransactionError) || [202, 429].includes(error.status) || error.status >= 500;
 }
 
 /**
  * Posts each transaction to the server, and finishes it at Apple only once the
  * server has it: an unfinished one is what StoreKit hands back at the next
- * launch. Returns the ones the server did not take; never throws.
+ * launch. (At Google the server does that itself.) Returns the ones the server did
+ * not take; never throws.
  */
 export async function settle(transactions: StoreTransaction[], move = false): Promise<Unsettled[]> {
   const left: Unsettled[] = [];
   for (const transaction of transactions) {
     try {
-      await postAppleTransaction(transaction.jws, move);
+      await postStoreTransaction(thisShop(), transaction.proof, move);
     } catch (error) {
       left.push({ transaction, error });
       continue;
@@ -116,12 +147,12 @@ export async function settle(transactions: StoreTransaction[], move = false): Pr
   return left;
 }
 
-/** What Apple has for this phone, to the server: at launch and on the plugin's event. */
+/** What the store has for this phone, to the server: at launch and on the plugin's event. */
 export async function syncTransactions(): Promise<Unsettled[]> {
   try {
     return await settle((await MealbotStore.currentTransactions()).transactions);
   } catch (err) {
-    console.warn("App Store: transactions not read", err);
+    console.warn("Store: transactions not read", err);
     return [];
   }
 }

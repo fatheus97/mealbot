@@ -7,17 +7,18 @@ import { untranslatedEnglishIn } from "../../test/i18nAssertions";
 import { renderWithProviders } from "../../test/test-utils";
 import { AppStorePaywall } from "./AppStorePaywall";
 
-// Everything of ours is real, down to fetch and the plugin call. Only Apple and
+// Everything of ours is real, down to fetch and the plugin call. Only the store and
 // the server are played here.
 const TOKEN = "00000000-0000-4000-8000-000000000001";
-const SOLD = { id: "2000000123", jws: "signed.by.apple" };
+const SOLD = { id: "2000000123", proof: "signed.by.apple" };
 const APPLE = { plan: "monthly", expires_at: "2027-01-19T10:00:00Z", will_renew: true, payment_failed: false };
 const OTHER_ACCOUNT = "This App Store subscription belongs to another Mealbot account.";
 
+let shop: "apple" | "google";
 let profile: Record<string, unknown> | null;
 /** What the server answers to the next transactions; after the last one, 204. */
 let answers: (() => Response | Promise<Response>)[];
-let posted: { signed_transaction: string; move: boolean }[];
+let posted: { signed_transaction?: string; purchase_token?: string; move: boolean }[];
 /** Posts and finishes in the order they came. */
 let order: string[];
 
@@ -29,6 +30,7 @@ const accept = () => {
 
 beforeEach(() => {
   runAs("app");
+  shop = "apple";
   answers = [];
   posted = [];
   order = [];
@@ -53,7 +55,7 @@ beforeEach(() => {
         if (!profile) throw new TypeError("Failed to fetch");
         return Response.json(profile);
       }
-      if (url.endsWith("/billing/apple/transaction")) {
+      if (url.endsWith(shop === "google" ? "/billing/google/purchase" : "/billing/apple/transaction")) {
         posted.push(JSON.parse(String(init?.body)));
         const answer = await (answers.shift() ?? accept)();
         order.push(`post ${answer.status}`);
@@ -173,7 +175,7 @@ describe("buying", () => {
 
     expect(await screen.findByRole("dialog", { name: "Your subscription is active" })).toBeInTheDocument();
     expect(store.purchase.mock.calls).toEqual([[{ productId: "y", appAccountToken: "a-new-token" }]]);
-    expect(posted).toEqual([{ signed_transaction: SOLD.jws, move: false }]);
+    expect(posted).toEqual([{ signed_transaction: SOLD.proof, move: false }]);
     expect(order).toEqual(["post 204", `finish ${SOLD.id}`]);
   });
 
@@ -427,7 +429,7 @@ describe("restoring", () => {
 
 describe("at launch and when Apple has something new", () => {
   it("posts what Apple has without a word, and never moves it", async () => {
-    store.currentTransactions.mockResolvedValue({ transactions: [SOLD, { id: "2", jws: "two" }] });
+    store.currentTransactions.mockResolvedValue({ transactions: [SOLD, { id: "2", proof: "two" }] });
     answers = [refuse(409, OTHER_ACCOUNT)];
     renderWithProviders(<AppStorePaywall />);
     await waitFor(() => expect(order).toEqual(["post 409", "post 204", "finish 2"]));
@@ -457,5 +459,138 @@ describe("at launch and when Apple has something new", () => {
     act(transactionsChanged);
     await settled();
     expect(store.currentTransactions).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("in the Android app", () => {
+  const PAID = { id: "a-purchase-token", proof: "a-purchase-token" };
+  const GOOGLE = APPLE;
+  const PLANS = [
+    { ...PRODUCTS[0], id: "mealbot:monthly" },
+    { ...PRODUCTS[1], id: "mealbot:yearly" },
+  ];
+  const nothingToBuy = { google_account_token: null, google_product_id: null, google_base_plan_ids: [] };
+  const settle = () => {
+    profile = { ...profile, is_subscribed: true, google_subscription: GOOGLE, ...nothingToBuy };
+    return new Response(null, { status: 204 });
+  };
+
+  beforeEach(() => {
+    runAs("android");
+    shop = "google";
+    store.getProducts.mockResolvedValue({ products: PLANS });
+    // The Android plugin has no such method.
+    store.manageSubscriptions.mockRejectedValue(new Error("not implemented"));
+    profile = {
+      ...profile,
+      google_subscription: null,
+      google_account_token: TOKEN,
+      google_product_id: "mealbot",
+      google_base_plan_ids: ["monthly", "yearly"],
+      // What only the iPhone app may read.
+      apple_purchase_token: "for-apple",
+      apple_product_ids: ["m", "y"],
+    };
+  });
+
+  it("sells Google's plans through Google, and names nobody else", async () => {
+    const user = await openDialog();
+    expect(store.getProducts).toHaveBeenCalledWith({ ids: ["mealbot:monthly", "mealbot:yearly"] });
+    expect(screen.getByRole("dialog")).toHaveTextContent("until you cancel it in Google Play.");
+    expect(screen.getByRole("dialog")).not.toHaveTextContent(/Apple|App Store/);
+
+    store.purchase.mockResolvedValue({ status: "purchased", transaction: PAID });
+    answers = [settle];
+    await user.click(button("Annual999 Kčper year"));
+    await user.click(button("Subscribe"));
+    expect(await screen.findByRole("dialog", { name: "Your subscription is active" })).toHaveTextContent(
+      "Google charges you for this subscription.",
+    );
+    expect(store.purchase.mock.calls).toEqual([[{ productId: "mealbot:yearly", appAccountToken: TOKEN }]]);
+    expect(posted).toEqual([{ purchase_token: "a-purchase-token", move: false }]);
+    // Google Play itself, which the link opens. Nothing of the plugin's is asked.
+    const link = screen.getByRole("link", { name: "Open Google Play" });
+    expect(link).toHaveAttribute("href", "https://play.google.com/store/account/subscriptions");
+    expect(fireEvent.click(link)).toBe(true);
+    expect(store.manageSubscriptions).not.toHaveBeenCalled();
+  });
+
+  it("offers nothing without Google's token, whatever Apple's half says", async () => {
+    profile = { ...profile, ...nothingToBuy };
+    renderWithProviders(<AppStorePaywall />);
+    paywall();
+    expect(await screen.findByText("The subscription can't be bought in the app right now.")).toBeInTheDocument();
+    expect(store.getProducts).not.toHaveBeenCalled();
+  });
+
+  it("says that Google still waits for the money, and tries again", async () => {
+    const user = await openDialog();
+    store.purchase.mockResolvedValue({ status: "purchased", transaction: PAID });
+    answers = [() => new Response(null, { status: 202 }), settle];
+    await user.click(button("Subscribe"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't put the purchase on your account just now.");
+    expect(screen.getByRole("dialog")).toHaveTextContent("within three days, Google refunds you");
+    await user.click(button("Try again"));
+    expect(await screen.findByRole("dialog", { name: "Your subscription is active" })).toBeInTheDocument();
+    expect(store.purchase).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves one from another account after the question, unless this one has its own", async () => {
+    const elsewhere = "This Google Play subscription belongs to another Mealbot account.";
+    const user = await openDialog();
+    store.restore.mockResolvedValue({ transactions: [PAID] });
+    answers = [refuse(409, elsewhere), settle];
+    await user.click(button("Restore purchases"));
+    expect(await screen.findByRole("dialog", { name: /Move the subscription/ })).toHaveTextContent(elsewhere);
+    await user.click(button("Cancel"));
+
+    profile = { ...profile, google_subscription: GOOGLE };
+    answers = [refuse(409, "This account already has another Google Play subscription.")];
+    await user.click(button("Restore purchases"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("already has another Google Play subscription");
+
+    // One at Apple does not stand in the way.
+    profile = { ...profile, google_subscription: null, apple_subscription: { ...APPLE, payment_failed: true } };
+    answers = [refuse(409, elsewhere), settle];
+    await user.click(button("Restore purchases"));
+    await user.click(await screen.findByRole("button", { name: "Move it here" }));
+    expect(await screen.findByRole("dialog", { name: "Your subscription is active" })).toBeInTheDocument();
+    expect(posted.map((p) => p.move)).toEqual([false, false, false, true]);
+  });
+
+  it("names Google when something does not work, in both languages", async () => {
+    const user = await openDialog();
+    const says = async (name: string, words: string) => {
+      await user.click(button(name));
+      expect(await screen.findByRole("alert")).toHaveTextContent(words);
+    };
+    await says("Restore purchases", "no active Mealbot subscription on your Google account");
+    store.restore.mockRejectedValue(new Error("offline"));
+    await says("Restore purchases", "We couldn't reach Google Play.");
+    store.purchase.mockRejectedValue(new Error("refused"));
+    await says("Subscribe", "Google Play did not complete the purchase.");
+
+    act(() => useLocaleStore.setState({ locale: "cs" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent(/dokud ho v.Google Play nezrušíte/);
+    await says("Obnovit nákupy", "Nepodařilo se spojit");
+    expect(untranslatedEnglishIn(document.body)).toEqual([]);
+    expect(screen.getByRole("dialog")).not.toHaveTextContent(/Apple|App Store/);
+  });
+
+  it.each([
+    ["one from the App Store", { apple_subscription: APPLE, is_subscribed: true }, "Your subscription is active", []],
+    [
+      "a failed payment",
+      { google_subscription: { ...GOOGLE, payment_failed: true } },
+      "Google Play payment failed",
+      ["https://play.google.com/store/account/subscriptions"],
+    ],
+  ])("shows %s, and links only to Google", async (_what, state, title, links) => {
+    profile = { ...profile, ...nothingToBuy, ...state };
+    renderWithProviders(<AppStorePaywall />);
+    await settled();
+    paywall();
+    const dialog = await screen.findByRole("dialog", { name: title });
+    expect(within(dialog).queryAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(links);
   });
 });

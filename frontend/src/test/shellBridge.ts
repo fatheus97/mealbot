@@ -1,7 +1,8 @@
 /**
- * The iPhone app's side of Capacitor, for tests with the real @capacitor/core:
+ * Our phone apps' side of Capacitor, for tests with the real @capacitor/core:
  * what the native half puts on the window before the page's first script (the
- * "bridge" message handler, the plugin list, nativePromise and nativeCallback).
+ * "bridge" message handler or Android's own object, the plugin list, nativePromise
+ * and nativeCallback).
  * Import it FIRST: a plugin takes its method list when its module loads.
  */
 import { vi } from "vitest";
@@ -18,7 +19,7 @@ const STORE = {
 /** In every version of the app, with or without our own plugins. */
 const CORE = { name: "CapacitorCookies", methods: [] };
 
-/** What StoreKit would do. A test gives a method its answer with mockImplementation. */
+/** What StoreKit or Play Billing would do. A test gives a method its answer with mockImplementation. */
 export const store = {
   getProducts: vi.fn(),
   purchase: vi.fn(),
@@ -49,6 +50,7 @@ const native = {
 
 const win = window as unknown as {
   webkit?: object;
+  androidBridge?: object;
   Capacitor: Record<string, unknown>;
 };
 win.Capacitor = { ...native };
@@ -58,14 +60,17 @@ export const PRODUCTS = [
   { id: "y", price: "999 Kč", period: { unit: "year", value: 1 } },
 ];
 
-/** "app" carries the store plugin, "old app" is a version without it, "web" is a browser. */
-export function runAs(shell: "app" | "old app" | "web"): void {
+/** "app" is the iPhone's and carries the store plugin, as "android" does; "old app"
+ *  is a version without it, "web" is a browser. */
+export function runAs(shell: "app" | "android" | "old app" | "web"): void {
+  delete win.webkit;
+  delete win.androidBridge;
   if (shell === "web") {
-    delete win.webkit;
     delete win.Capacitor.PluginHeaders;
   } else {
-    win.webkit = { messageHandlers: { bridge: {} } };
-    const headers = shell === "app" ? [CORE, STORE] : [CORE];
+    if (shell === "android") win.androidBridge = {};
+    else win.webkit = { messageHandlers: { bridge: {} } };
+    const headers = shell === "old app" ? [CORE] : [CORE, STORE];
     win.Capacitor.PluginHeaders = headers;
     // The core remembers a plugin it has once seen, and a test file loads it
     // once. A page in the old app never saw it, so it would answer this.

@@ -513,7 +513,11 @@ export type BillingProfile = Partial<
     | "trial_available"
     | "apple_subscription"
     | "google_subscription"
+    | "apple_purchase_token"
     | "apple_product_ids"
+    | "google_account_token"
+    | "google_product_id"
+    | "google_base_plan_ids"
   >
 >;
 
@@ -569,6 +573,10 @@ export interface AuthLoginResponse {
   // is read from a fresh profile right before buying and is not kept in AuthState.
   apple_purchase_token?: string | null;
   apple_product_ids?: string[];
+  // The same for the Android app. Google has one product with a base plan per length.
+  google_account_token?: string | null;
+  google_product_id?: string | null;
+  google_base_plan_ids?: string[];
   // Whether the address has been confirmed. Drives the confirm-your-email
   // banner and the disabled generate controls; the server's 403 on
   // generation/checkout is only the backstop, exactly as is_subscribed relates
@@ -663,8 +671,8 @@ export interface AuthState {
   trialAvailable: boolean;
   appleSubscription: StoreSubscription | null;
   googleSubscription: StoreSubscription | null;
-  /** App Store products this account may buy in the iPhone app; empty: none. */
-  appleProductIds: string[];
+  /** What this account may buy in the phone's store, in our apps; empty: nothing. */
+  storeProductIds: string[];
   /** Show the feedback widget (server-computed, see UserRead.can_send_feedback). */
   canSendFeedback: boolean;
   // False only once the profile has resolved AND says unconfirmed — defaults
