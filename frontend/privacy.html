@@ -240,7 +240,10 @@
       <p>
         We also keep a record of each payment in the app: what you bought and when, the price and
         currency, the country of your App Store, the numbers Apple gave the payment and the
-        subscription, and whether it was refunded. We need it for our accounts.
+        subscription, and whether it was refunded. The record includes the payment confirmation
+        that Apple signed. It repeats these details and adds, for example, whether an offer applied,
+        the date you have paid up to, and the random identifier of your account. We need the record
+        for our accounts.
       </p>
 
       <h3>Apple Health</h3>
@@ -664,7 +667,10 @@
             <tr><td>What Apple tells us about a subscription bought in the iPhone app</td><td>Until the
               account is deleted, or until you move the subscription to another Mealbot account</td></tr>
             <tr><td>The card fingerprint</td><td>Deleted five years after the trial, whether or not the account still exists</td></tr>
-            <tr><td>Invoice and refund records (VAT), and the record of payments in the iPhone app</td><td>Kept after deletion, as tax law requires</td></tr>
+            <tr>
+              <td>Invoice and refund records (VAT), and the record of payments in the iPhone app</td>
+              <td>Kept after deletion, as tax law requires</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -719,9 +725,9 @@
             <strong>Deletion is not absolute.</strong> Your invoice and refund records and the
             record of your payments in the iPhone app are kept because tax law requires it, with
             your account no longer attached but with your customer number at Stripe, or your
-            subscription number and random identifier at Apple; the card fingerprint stays until its five years are over;
-            your customer record at Stripe and any bug report already filed with our issue tracker are not removed
-            automatically; and you will remain in database backups for up to 14 days. Any action
+            subscription number and random identifier at Apple; the card fingerprint stays until its
+            five years are over; your customer record at Stripe and any bug report already filed
+            with our issue tracker are not removed automatically; and you will remain in database backups for up to 14 days. Any action
             we have taken on your account, such as deleting it on your behalf, stays in our
             internal admin log with your email address as the record that we did; deleting the
             account yourself adds no such entry.
