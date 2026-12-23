@@ -211,8 +211,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "aiAsk.sent": "Proto Googlu a\u00a0někdy i\u00a0OpenAI posíláme:",
   "aiAsk.sentPlan":
     "co zadáte pro jídelníček nebo recept, třeba chutě, pro kolik lidí vaříte a\u00a0co máte v\u00a0lednici, a\u00a0názvy jídel z\u00a0posledních jídelníčků",
-  "aiAsk.sentScan": "samotné účtenky a\u00a0fotky, u\u00a0účtenky navíc položky z\u00a0vašeho nákupního seznamu",
+  "aiAsk.sentScan": "samotné účtenky a\u00a0fotky, názvy potravin z\u00a0vaší lednice a\u00a0u\u00a0účtenky i\u00a0položky z\u00a0vašeho nákupního seznamu",
   "aiAsk.sentFeedback": "text vaší zpětné vazby",
+  "aiAsk.anthropic": "Když se vaši zpětnou vazbu rozhodneme řešit, čte její text i\u00a0AI od Anthropicu.",
   "aiAsk.identity": "Vaše jméno ani e-mailovou adresu k\u00a0tomu nikdy nepřidáváme.",
   "aiAsk.health":
     "Typy stravy, alergie a\u00a0suroviny, kterým se chcete vyhnout, posíláme, jen když k\u00a0tomu dáte samostatný souhlas.",
