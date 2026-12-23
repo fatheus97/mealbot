@@ -366,6 +366,7 @@ _TABLE_COVERAGE = {
     "wasterecord": "waste_records",
     "feedbackreport": "feedback_reports",
     "salerecord": "invoices",
+    "appletransaction": "apple_transactions",
     "healthconsentevent": "health_consent_history",
     "dietaryprofile": "dietary_profile",
     "authsession": "excluded",

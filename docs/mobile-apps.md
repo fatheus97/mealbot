@@ -267,6 +267,13 @@ their own transactions with their own certificates, and Apple's library checks t
 - An account with a live Apple subscription cannot open Stripe Checkout (409), and an account with
   access gets no purchase token for the app. A Stripe payment page opened earlier that day is closed
   when the app posts its purchase.
+- Every charge is one row of `appletransaction`: what it was for, when, the price with tax, the
+  country of the App Store and the text Apple signed. A renewal is a new row, a refund or its
+  reversal is written on the row it is about, and no row is ever deleted. When an account is
+  deleted, the row stays without it. The rows are not `salerecord`s and never count in Revenue &
+  VAT, because Apple is the seller. The books are kept from Apple's monthly financial report. This
+  ledger is there to check the report and to say whose a charge was. Leave out `environment`
+  "Sandbox", those purchases are free.
 - Nothing we do cancels at Apple. Deleting or deactivating an account, or giving it free access,
   goes ahead, and the delete dialog, the admin dialogs and the audit log say that Apple keeps
   charging until the customer cancels there.
