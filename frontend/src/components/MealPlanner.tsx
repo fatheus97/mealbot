@@ -993,6 +993,9 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
 
       <div className={newForm.footer}>
         <HealthConsentCheckbox active={needsConsent} />
+        {/* The server deletes the drafts this account holds when it saves the
+            new plan (clear_unconfirmed_plans); the list holds exactly those. */}
+        {plans.some((p) => p.status === "draft") && <p className={newForm.note}>{t("planner.replacesDraft")}</p>}
         <button
           ref={generateRef}
           type="button"

@@ -2062,9 +2062,9 @@ describe('MealPlanner info hints (U-9)', () => {
     await screen.findByText('Egg Scramble');
 
     await user.click(screen.getByRole('button', { name: 'About confirming' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent(/except spices, out of your fridge right away/i);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/out of your fridge right away\. Spices are taken too/i);
     await user.click(screen.getByRole('button', { name: 'About locking and regenerating' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent(/original choices, not the form above/i);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/this plan's original choices/i);
     // An empty shopping list renders no card, so no hint for it either.
     expect(screen.queryByRole('button', { name: 'About the shopping list' })).not.toBeInTheDocument();
 
@@ -2843,6 +2843,19 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
       await userEvent.click(screen.getByRole('button', { name: /^confirm/i, hidden: true }));
       await waitFor(() => expect(bodiesOf('/confirm').map((b) => b.content_version)).toEqual(['v2']));
     });
+  });
+
+  it.each([
+    ['draft', true],
+    ['active', false],
+  ] as const)('a plan that is %s: the form says a new one replaces it: %s', async (status, said) => {
+    // No start date, so the draft does not stand in for the open plan.
+    serve([], [summary({ status, start_date: null })]);
+    window.history.replaceState(null, '', '/app/new');
+    render(<AppPlanner />, { wrapper: createWrapper() });
+    await userEvent.click(await screen.findByRole('tab', { name: /plan ahead/i }));
+    await screen.findByRole('button', { name: /generate plan/i });
+    await waitFor(() => expect(screen.queryAllByText('A new plan replaces your unconfirmed draft.')).toHaveLength(said ? 1 : 0));
   });
 
   it('says why a plan was not confirmed', async () => {
