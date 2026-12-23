@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- A cooked meal goes to Health Connect. Nothing is read from it. -->
     <uses-permission android:name="android.permission.health.WRITE_NUTRITION" />
+    <!-- Scanning a receipt or food: the page asks for the camera, and without this it always gets a no. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- No backup: it would copy the sign-in cookies to Google. -->
     <application
