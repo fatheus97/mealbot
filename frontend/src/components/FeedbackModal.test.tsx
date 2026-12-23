@@ -7,6 +7,7 @@ import { renderWithProviders } from "../test/test-utils";
 import { FeedbackModal } from "./FeedbackModal";
 import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
+import { clearSessionHints } from "../auth/sessionHints";
 import * as api from "../api";
 import { captureScreen } from "../feedback/capture";
 import type { FeedbackContext } from "../types";
@@ -54,14 +55,48 @@ describe("FeedbackModal", () => {
     expect(untranslatedEnglishIn(container)).toEqual([]);
   });
 
-  it("says before sending that Claude reads it, and links the policy in the reader's language", () => {
+  it("asks before it lets Claude read the report, and links the policy in the reader's language", () => {
     useLocaleStore.setState({ locale: "cs", explicit: true });
     renderWithProviders(<FeedbackModal onClose={vi.fn()} />);
-    expect(screen.getByText(/Claude, asistent s umělou inteligencí/)).toHaveTextContent(/obrázek nikdy/);
+    expect(screen.getByRole("checkbox", { name: /Claude.*Anthropic.*trénování.*alergii/ })).not.toBeChecked();
+    expect(screen.getByText(/Hlášení nám přijde i bez souhlasu/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Zásadách ochrany osobních údajů" })).toHaveAttribute(
       "href",
       "/cs/privacy",
     );
+  });
+
+  it("sends the answer with the report and asks only once, until the sign-out", async () => {
+    vi.mocked(api.submitFeedback).mockResolvedValue({ id: 7, status: "new" });
+    const user = userEvent.setup();
+    const box = () => screen.getByRole("checkbox", { name: /Claude/ });
+    const send = async () => {
+      await user.type(screen.getByPlaceholderText(/what happened/i), "The nut warning is missing.");
+      await user.click(screen.getByRole("button", { name: "Send" }));
+      await screen.findByText(/thanks, we got it/i);
+      return vi.mocked(api.submitFeedback).mock.lastCall![0].ai_consent;
+    };
+
+    const first = renderWithProviders(<FeedbackModal onClose={() => {}} />);
+    await user.click(box());
+    expect(await send()).toBe(true);
+    first.unmount();
+
+    const second = renderWithProviders(<FeedbackModal onClose={() => {}} />);
+    expect(box()).toBeChecked();
+    await user.click(box());
+    expect(await send()).toBe(false);
+    second.unmount();
+
+    const third = renderWithProviders(<FeedbackModal onClose={() => {}} />);
+    expect(box()).not.toBeChecked();
+    await user.click(box());
+    expect(await send()).toBe(true);
+    third.unmount();
+
+    clearSessionHints();
+    renderWithProviders(<FeedbackModal onClose={() => {}} />);
+    expect(box()).not.toBeChecked();
   });
 
   it("keeps Send disabled until the message is long enough", async () => {
@@ -98,6 +133,7 @@ describe("FeedbackModal", () => {
         context: null,
         screenshot_base64: null,
         screenshot_content_type: null,
+        ai_consent: false,
       }),
     );
     expect(await screen.findByText(/thanks, we got it/i)).toBeInTheDocument();

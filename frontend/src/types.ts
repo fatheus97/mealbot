@@ -1096,6 +1096,8 @@ export interface FeedbackCreateRequest {
   screenshot_base64?: string | null;
   screenshot_content_type?: FeedbackScreenshotContentType | null;
   context?: FeedbackContext | null;
+  /** The box in the form: Claude may read it and Anthropic train on it. */
+  ai_consent: boolean;
 }
 
 export interface FeedbackSubmitResponse {
@@ -1165,6 +1167,7 @@ export interface AdminFeedbackDetail {
   credit_cents: number | null;
   credit_granted_at: string | null;
   ticket_url: string | null;
+  ai_consent: boolean;
 }
 
 /** Status filter for the admin feedback list. "accepted" is read-only here (the

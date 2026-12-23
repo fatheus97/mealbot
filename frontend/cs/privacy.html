@@ -148,7 +148,7 @@
       <a class="back" href="/cs">&larr; Zpět na Mealbot</a>
 
       <h1>Zásady ochrany osobních údajů</h1>
-      <p class="muted">Poslední aktualizace: <time datetime="2026-12-23">23. prosince 2026</time></p>
+      <p class="muted">Poslední aktualizace: <time datetime="2026-12-24">24. prosince 2026</time></p>
 
       <p>
         Popisujeme zde, co Mealbot s vašimi údaji skutečně dělá. Psali jsme to podle
@@ -250,9 +250,19 @@
         uložíme i to, na co jste ukázali: popisek tlačítka nebo textu a nejbližší nadpis. Co jste napsali do formulářových polí, nikdy nečteme.
       </p>
       <p>
-        Když se rozhodneme vaše hlášení řešit, založíme jeho text a místo, odkud jste ho poslali,
-        do naší soukromé evidence chyb na GitHubu, pod číslem vašeho účtu. Tam ho čte Claude,
-        asistent s umělou inteligencí od společnosti Anthropic, a pomáhá nám chybu opravit.
+        Ve formuláři je políčko, které je prázdné, dokud ho nezaškrtnete. Vaše odpověď platí i pro
+        další hlášení z téhož prohlížeče, dokud ji nezměníte nebo se neodhlásíte. Když políčko
+        zaškrtnete a my se rozhodneme vaše hlášení řešit, založíme jeho text a místo, odkud jste ho
+        poslali, do naší soukromé evidence chyb na GitHubu, pod číslem vašeho účtu. Tam ho čte
+        Claude, asistent s umělou inteligencí od společnosti Anthropic, a pomáhá nám chybu opravit. Anthropic ho
+        také může použít k trénování svých modelů umělé inteligence a uchovávat ho až pět let. Váš
+        souhlas platí i pro to, co v hlášení píšete o svém zdraví, třeba o alergii. Bez zaškrtnutí
+        hlášení na GitHub nezaložíme a Claude ho nikdy nedostane.
+      </p>
+      <p>
+        Můžete si to rozmyslet: políčko odškrtněte, a pokud jde o hlášení, které jste už
+        poslali, napište nám a z evidence ho smažeme. Co už Anthropic k trénování použil, vzít zpět
+        nejde.
       </p>
       <p>
         Pokud k hlášení přidáte obrázek, ať už vložený, vybraný, nebo snímek obrazovky, který
@@ -404,13 +414,13 @@
             </tr>
             <tr>
               <td>GitHub</td>
-              <td>Text zpětné vazby, kterou odešlete, a místo v aplikaci, odkud jste ji poslali (obrazovka, na co jste ukázali, nedávné chyby stránky), zakládaný do soukromého repozitáře pod číselným ID. Nikdy obrázek.</td>
+              <td>Text zpětné vazby, kterou odešlete, a místo v aplikaci, odkud jste ji poslali (obrazovka, na co jste ukázali, nedávné chyby stránky), zakládaný do soukromého repozitáře pod číselným ID, jen když jste zaškrtli, že ho může číst Claude. Nikdy obrázek.</td>
               <td>Sledování nahlášených chyb</td>
             </tr>
             <tr>
               <td>Anthropic (Claude)</td>
-              <td>To, co je o hlášení na GitHubu, jakmile se ho rozhodneme řešit. Nikdy obrázek.</td>
-              <td>Oprava toho, co nahlásíte, s pomocí umělé inteligence</td>
+              <td>To, co je o hlášení na GitHubu, tedy jen když jste políčko zaškrtli. Nikdy obrázek.</td>
+              <td>Oprava toho, co nahlásíte, s pomocí umělé inteligence. Anthropic na tom také může trénovat své modely umělé inteligence.</td>
             </tr>
             <tr>
               <td>Hetzner</td>
@@ -575,6 +585,10 @@
               <td>Náš oprávněný zájem vyřizovat vaše hlášení a zlepšovat Mealbot (čl. 6 odst. 1 písm. f))</td>
             </tr>
             <tr>
+              <td>Předání hlášení asistentovi Claude a jeho použití společností Anthropic k trénování modelů umělé inteligence</td>
+              <td>Váš výslovný souhlas, který dáváte zaškrtnutím políčka ve formuláři (čl. 6 odst. 1 písm. a) a u toho, co v hlášení píšete o svém zdraví, čl. 9 odst. 2 písm. a)). Odvolat ho můžete odškrtnutím políčka, a u hlášení, které jste už poslali, tím, že nám napíšete.</td>
+            </tr>
+            <tr>
               <td>Obrázek přidaný k hlášení, na kterém je vidět vaše nastavení stravy nebo alergenů</td>
               <td>Váš výslovný souhlas, který dáváte tím, že se ho rozhodnete přidat (čl. 9 odst. 2 písm. a)). Odvolat ho můžete žádostí o smazání hlášení.</td>
             </tr>
@@ -616,7 +630,7 @@
       <p>
         Váš prohlížeč si navíc pár věcí ukládá u sebe, aby aplikace fungovala: pod jakým
         účtem jste přihlášeni, vaše uložené předvolby i s typy stravy a alergiemi, kde jste skončili v receptu, který právě
-        vaříte, vaše časovače a kopii nákupního seznamu i s tím, co v něm odškrtnete, než to dorazí
+        vaříte, vaše časovače, vaši odpověď ve formuláři zpětné vazby a kopii nákupního seznamu i s tím, co v něm odškrtnete, než to dorazí
         na náš server, aby šel seznam otevřít i v obchodě bez signálu. Zůstává to ve vašem zařízení a při odhlášení se to smaže.
         V prohlížeči pak zbude jen jazyk, který jste si vybrali, a kopie souborů samotné aplikace, aby
         šla otevřít i bez připojení. O vás v nich nic není.

@@ -287,6 +287,7 @@ function FeedbackDetailModal({ id, onClose }: { id: number; onClose: () => void 
               ) : d.status === "accepted" ? (
                 <Pill text="no ticket" bg="#f3f4f6" fg="#6b7280" />
               ) : null}
+              {!d.ai_consent && <Pill text="not for Claude" bg="#fef3c7" fg="#92400e" />}
             </div>
 
             <div style={messageBox}>{d.message}</div>
@@ -372,10 +373,18 @@ function FeedbackDetailModal({ id, onClose }: { id: number; onClose: () => void 
                   ? "Accepting…"
                   : d.status === "accepted"
                     ? "Re-run credit / ticket"
-                    : "✓ Accept — €1 credit + ticket"}
+                    : d.ai_consent
+                      ? "✓ Accept — €1 credit + ticket"
+                      : "✓ Accept — €1 credit, no ticket"}
               </button>
               {/* Only while a credit can still land: none granted yet, and the
                   button is live (rejected/spam must be reopened first). */}
+              {!d.ai_consent && (
+                <InfoHint
+                  label="About reports not for Claude"
+                  text="This person did not tick the AI box, or sent the report before the box existed. No ticket is filed. Read it here, and do not copy it to Claude."
+                />
+              )}
               {!d.credit_granted_at && d.status !== "rejected" && d.status !== "spam" && (
                 <InfoHint
                   label="About the €1 credit"

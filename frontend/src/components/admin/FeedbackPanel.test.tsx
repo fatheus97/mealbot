@@ -63,6 +63,7 @@ const detailResp: AdminFeedbackDetail = {
   credit_cents: null,
   credit_granted_at: null,
   ticket_url: null,
+  ai_consent: true,
 };
 
 beforeEach(() => {
@@ -121,6 +122,18 @@ describe("FeedbackPanel", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Reviewing" }));
     await waitFor(() => expect(api.updateAdminFeedback).toHaveBeenCalledWith(1, "reviewing"));
+  });
+
+  it("marks a report that must not reach Claude, and says it gets no ticket", async () => {
+    vi.mocked(api.fetchAdminFeedbackDetail).mockResolvedValue({ ...detailResp, ai_consent: false });
+    const user = userEvent.setup();
+    renderWithProviders(<FeedbackPanel />);
+    await screen.findByText("Plan crash on regenerate");
+
+    await user.click(screen.getByRole("button", { name: "View" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("not for Claude")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /no ticket/ })).toBeEnabled();
   });
 
   it("accepts a report (credit + ticket) in ONE click — no confirm step", async () => {

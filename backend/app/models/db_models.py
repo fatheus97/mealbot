@@ -1495,6 +1495,13 @@ class FeedbackReport(SQLModel, table=True):
     # FeedbackContext as JSON text (like triage_json): where on the screen the
     # report was made. Validated on the way in, re-validated on every read.
     context_json: str | None = Field(default=None)
+    # The box in the form: Claude (Anthropic) may read the report and Anthropic may
+    # train on it (GDPR Art. 6(1)(a), and Art. 9(2)(a) for health the text mentions).
+    # Without it the report is never filed as a ticket (services.feedback_ticket).
+    # created_at says when; the wording is ``feedback.aiConsent`` in the frontend.
+    ai_consent: bool = Field(
+        default=False, sa_column_kwargs={"server_default": "false"}, nullable=False
+    )
     # Moderation lifecycle: "new" (unmoderated) | "reviewing" | "accepted" |
     # "rejected" | "spam". Loose str (not an enum column) so a new state needs no
     # migration; allowed transitions are enforced in the admin API. This tracks the

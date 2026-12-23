@@ -26,7 +26,7 @@ from app.core.i18n import Locale
 
 #: Keep in sync with the "Last updated" line in frontend/terms.html and
 #: frontend/privacy.html — pinned by tests/test_legal_version.py.
-TERMS_VERSION = "2026-12-23"
+TERMS_VERSION = "2026-12-24"
 
 #: The version of the explicit consent (GDPR Art. 9(2)(a)) to process diets,
 #: allergens and ingredients to avoid: the sentence the SPA shows next to the
@@ -61,7 +61,7 @@ def household_consent_ready() -> bool:
 #: TERMS_VERSION (the CI job pins it to the printed date), so tying the notice
 #: to it would make every user re-agree after a typo fix. Move THIS one only for
 #: a change that matters to users, and rewrite CHANGE_SUMMARY in the same commit.
-MATERIAL_CHANGE_VERSION: Final = "2026-12-23"
+MATERIAL_CHANGE_VERSION: Final = "2026-12-24"
 
 #: What MATERIAL_CHANGE_VERSION changed, as plain text, per locale, with an empty
 #: line between paragraphs. Shown in the in-app banner and in the notice email,
@@ -72,9 +72,11 @@ MATERIAL_CHANGE_VERSION: Final = "2026-12-23"
 #: and some accounts have not agreed to it in the app yet.
 CHANGE_SUMMARY: Final[dict[Locale, str]] = {
     "en": (
-        "When we decide to work on a report you sent us, Claude, an AI assistant "
-        "from Anthropic, reads its text and where in the app you sent it from. "
-        "It never gets the picture. We also name Google (Gmail) as the mailbox "
+        "The feedback form has a new box. If you tick it, Claude, an AI assistant "
+        "from Anthropic, reads your report and helps us fix the problem, and "
+        "Anthropic may use it to train its AI models. That covers what the report "
+        "says about your health too, such as an allergy. Without your tick, Claude "
+        "never gets the report. It never gets a picture. We also name Google (Gmail) as the mailbox "
         "for the emails you write to us.\n\n"
         "Since 8 November, "
         "you can share a household of up to six accounts. Everyone in it "
@@ -95,9 +97,12 @@ CHANGE_SUMMARY: Final[dict[Locale, str]] = {
         "shared kitchen stays with the others."
     ),
     "cs": (
-        "Když se rozhodneme řešit hlášení, které jste nám poslali, přečte si "
-        "jeho text a místo v aplikaci, odkud jste ho poslali, Claude, asistent "
-        "s umělou inteligencí od společnosti Anthropic. Obrázek nikdy nedostane. "
+        "Ve formuláři zpětné vazby je nové políčko. Když ho zaškrtnete, vaše "
+        "hlášení čte a pomáhá řešit Claude, asistent s umělou inteligencí od "
+        "společnosti Anthropic, a Anthropic ho může použít k trénování svých "
+        "modelů umělé inteligence. Platí to i pro to, co v hlášení píšete o svém "
+        "zdraví, třeba o alergii. Bez zaškrtnutí ho Claude nikdy nedostane. "
+        "Obrázek nedostane nikdy. "
         "Nově také uvádíme, že e-maily, které nám napíšete, máme ve schránce "
         "u společnosti Google (Gmail).\n\n"
         "Od 8. listopadu "
