@@ -237,7 +237,6 @@ without a store plugin the dialog says that the subscription cannot be bought in
 
 Left before it can go to Google Play:
 
-- "Download my data" does nothing: an Android web view does not save a file a page made (`blob:`).
 - Play Billing and its server side, after decision 3.
 - Texts that name Apple where the store is Google.
 - Health Connect, and the declaration that goes with it.
