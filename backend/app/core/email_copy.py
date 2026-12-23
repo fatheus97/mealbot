@@ -39,6 +39,9 @@ class EmailCopy(TypedDict):
 
     verify_subject: str
     verify_body: str  # $link
+    # The one reminder about a day later (email_verification.remind_unconfirmed).
+    verify_reminder_subject: str
+    verify_reminder_body: str  # $link
 
     reset_subject: str
     reset_body: str  # $link, $expiry
@@ -83,6 +86,17 @@ _EN: Final[EmailCopy] = {
         "<p>If the button doesn't work, paste this into your browser:<br>"
         "$link</p>"
         "<p>The link is valid for 48 hours. If you didn't create a Mealbot "
+        "account, you can ignore this email.</p>"
+    ),
+    "verify_reminder_subject": "Your Mealbot account isn't confirmed yet",
+    "verify_reminder_body": (
+        "<p>You created a Mealbot account, but this email address isn't "
+        "confirmed yet. Once it is, you can create your meal plan.</p>"
+        f'<p><a href="$link" style="{_BUTTON}">Confirm my email address</a></p>'
+        "<p>If the button doesn't work, paste this into your browser:<br>"
+        "$link</p>"
+        "<p>The link is valid for 48 hours and replaces the one we sent you "
+        "before. We won't remind you again. If you didn't create a Mealbot "
         "account, you can ignore this email.</p>"
     ),
     "reset_subject": "Reset your Mealbot password",
@@ -160,6 +174,17 @@ _CS: Final[EmailCopy] = {
         "$link</p>"
         "<p>Odkaz platí 48 hodin. Pokud jste si účet v Mealbotu nezakládali, "
         "můžete tento e-mail ignorovat.</p>"
+    ),
+    "verify_reminder_subject": "Váš účet v Mealbotu ještě není potvrzený",
+    "verify_reminder_body": (
+        "<p>Založili jste si účet v Mealbotu, ale tato e-mailová adresa ještě "
+        "není potvrzená. Jakmile ji potvrdíte, můžete si vytvořit jídelníček.</p>"
+        f'<p><a href="$link" style="{_BUTTON}">Potvrdit e-mailovou adresu</a></p>'
+        "<p>Pokud tlačítko nefunguje, vložte do prohlížeče tuto adresu:<br>"
+        "$link</p>"
+        "<p>Odkaz platí 48 hodin a nahrazuje ten, který jsme vám poslali "
+        "předtím. Znovu už vám to připomínat nebudeme. Pokud jste si účet "
+        "v Mealbotu nezakládali, můžete tento e-mail ignorovat.</p>"
     ),
     "reset_subject": "Obnovení hesla k účtu Mealbot",
     "reset_body": (
