@@ -7,6 +7,7 @@ cross-account reuse by cancelling it uncharged. Stripe is mocked at the
 stripe_service seam (and, for the cancel itself, at the SDK) — no real calls.
 """
 
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -106,6 +107,18 @@ async def _seed_card(session: AsyncSession, raw: str, first_user_id: int | None)
         )
     )
     await session.flush()
+
+
+async def test_a_card_hash_goes_after_five_years(db_session: AsyncSession) -> None:
+    now = datetime(2032, 1, 1, tzinfo=UTC)
+    kept = timedelta(days=trial_guard.CARD_RETENTION_DAYS)
+    for raw, age in (("old", kept + timedelta(days=1)), ("young", kept - timedelta(days=1))):
+        await _seed_card(db_session, raw, first_user_id=-1)
+        row = (await _rows(db_session))[-1]
+        row.created_at = now - age
+    await db_session.flush()
+    assert await trial_guard.sweep_old_fingerprints(db_session, now) == 1
+    assert [r.fingerprint_hash for r in await _rows(db_session)] == [stripe_service.hmac_fingerprint("young")]
 
 
 # --------------------------------------------------------------------------- #
