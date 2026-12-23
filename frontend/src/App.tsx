@@ -25,9 +25,11 @@ import { EmailVerificationBanner } from "./components/auth/EmailVerificationBann
 import { TermsUpdateBanner } from "./components/auth/TermsUpdateBanner";
 import { VerifyEmailHandler } from "./components/auth/VerifyEmailHandler";
 import { AccountDeletedToast } from "./components/auth/AccountDeletedToast";
+import { WaitingForSignal } from "./components/WaitingForSignal";
 import { InviteRegisterModal } from "./components/InviteRegisterModal";
 import { PlanCalendar } from "./components/PlanCalendar";
 import { Settings } from "./components/Settings";
+import { TodayEmpty } from "./components/TodayEmpty";
 import { Cookbook } from "./components/Cookbook";
 import {
   LAYOUT_MAX_WIDTH,
@@ -42,12 +44,10 @@ import {
 import { SidebarPlans } from "./components/nav/SidebarPlans";
 import { PANEL_WIDTH, RightPanel, type PanelTab } from "./components/nav/RightPanel";
 import { SCREEN_ID, SkipLinks } from "./components/nav/SkipLinks";
-import { usePlanList } from "./hooks/useServerState";
+import { usePlanList, useReadShoppingAtStart } from "./hooks/useServerState";
 import { notePlanOpened, type PlanSpot, type TodayAsk } from "./hooks/useOpenPlan";
 import { navigate, PANEL_VIEWS, useMainView, useView, type View } from "./navigation/view";
-import { T } from "./theme/tokens";
 import ui from "./theme/ui.module.css";
-import { useI18n } from "./i18n";
 import type { MealPlanResponse } from "./types";
 
 interface OpenedPlan {
@@ -55,28 +55,6 @@ interface OpenedPlan {
   /** Counts opens. The planner remounts on each, even onto the same plan id:
    *  by then it may hold another plan, one made on New. */
   seq: number;
-}
-
-function EmptyScreen() {
-  const { t } = useI18n();
-  const { userId } = useAuth();
-  // Nobody can open "one of your plans" before the first one is made.
-  const noPlans = usePlanList(userId).data?.length === 0;
-  return (
-    <div style={{ padding: "2rem 0" }}>
-      <p style={{ margin: "0 0 1.25rem", maxWidth: "32rem", color: T.fg }}>{t(noPlans ? "nav.todayFirst" : "nav.todayEmpty")}</p>
-      <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-        <button type="button" onClick={() => navigate("new")} className={ui.primary}>
-          {t("nav.newMeal")}
-        </button>
-        {!noPlans && (
-          <button type="button" onClick={() => navigate("plans")} className={ui.secondary}>
-            {t("nav.mealPlans")}
-          </button>
-        )}
-      </div>
-    </div>
-  );
 }
 
 /** The screens that show the one MealPlanner (see its `show` prop). */
@@ -175,6 +153,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   // to the day's own one then (MealPlanner), read from its top, or another day
   // of that one, and turns back to today.
   const { isStale: plansStale, refetch: readPlansAgain } = usePlanList(userId);
+  useReadShoppingAtStart(userId);
   const goToToday = () => {
     const again = mainView === "today" || mainView === "recipe";
     setAsked({ planId: null, again });
@@ -207,7 +186,9 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
         <header style={{ minHeight: 52, display: "flex", alignItems: "center", marginBottom: "1rem" }}>
           <Wordmark />
         </header>
-        <AuthBar />
+        <main>
+          <AuthBar />
+        </main>
         <AppFooter />
         {dialogs}
       </div>
@@ -232,7 +213,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
           spot={spot}
           asked={asked}
           show={mainView === "today" || mainView === "recipe" ? "plan" : mainView === "shopping" ? "shopping" : "all"}
-          empty={firstRun ? <Welcome onShown={setWelcomeShown} /> : <EmptyScreen />}
+          empty={firstRun ? <Welcome onShown={setWelcomeShown} /> : <TodayEmpty onOpenPlan={openPlan} />}
           panel={shoppingSlot}
         />
       </div>
@@ -264,6 +245,8 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   // The panel link only while the panel takes the focus: not hidden by a
   // full screen, not inert under the fridge editor.
   const panelReachable = isWide && !fullScreen && view !== "fridgeItem";
+  // Neither bar is there, and the page's one h1, the Wordmark, went with it.
+  const noWordmark = fullScreen || (isMobile && SUB_SCREENS.includes(view));
   return (
     <div
       style={
@@ -306,6 +289,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
               : { minWidth: 0, maxWidth: 960, padding: "2rem 2rem 3rem" }
         }
       >
+        {noWordmark && <h1 className={ui.srOnly}>Mealbot</h1>}
         {screens}
       </main>
       {/* After <main>, so the screens keep their slot when a window crosses
@@ -404,6 +388,7 @@ export default function App() {
             that already burned the single-use token. */}
         <VerifyEmailHandler />
         <AccountDeletedToast />
+        <WaitingForSignal />
         {/* Invite-link landing (`/?invite=…`). Same pattern — lets a hand-picked
             beta tester self-register while public registration is closed. */}
         <InviteRegisterModal />

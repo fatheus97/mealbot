@@ -259,18 +259,16 @@ describe("en/cs structural parity", () => {
       expect(csHtml).toContain('<a href="/" hreflang="en" lang="en">English</a>');
     });
 
-    it("both pages point at the SAME og:image but translate its alt text", () => {
-      // One asset by design (see the og:image comment in index.html). The alt
-      // is the one part a Czech reader actually receives — a screen reader, or
-      // a client that failed to fetch the image — so it is translated even
-      // though the picture is not.
+    it("each page shows a card in its own language, alt text included", () => {
+      // A Czech link shared in a chat came with a Czech title and an English
+      // picture.
       const image = (html: string) =>
         html.match(/property="og:image"\s+content="([^"]+)"/)?.[1];
       const alt = (html: string) =>
         html.match(/property="og:image:alt"\s+content="([^"]+)"/)?.[1];
 
       expect(image(en)).toBe("https://trymealbot.com/og.png");
-      expect(image(csHtml)).toBe(image(en));
+      expect(image(csHtml)).toBe("https://trymealbot.com/og-cs.png");
 
       expect(alt(en)).toBeDefined();
       expect(alt(csHtml)).toBeDefined();

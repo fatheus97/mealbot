@@ -50,6 +50,42 @@ describe('AuthContext bootstrap', () => {
     expect(result.current.userId).toBeNull();
   });
 
+  it('reads the settings and the account until the server answers, then no more', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      localStorage.setItem('mealbot_user_id', '42');
+      let signal = false;
+      const asked: string[] = [];
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+        const path = url.replace(/^.*\/api/, '');
+        asked.push(path);
+        if (!signal) throw new TypeError('Failed to fetch');
+        return Response.json(path === '/config'
+          ? { registration_enabled: false, households_enabled: true, annual_billing_available: true }
+          : { id: 42, email: 'test@x.com', onboarding_completed: true, can_send_feedback: true });
+      }));
+      const { result } = renderHook(() => useAuth(), { wrapper });
+
+      // Closed only when the server says so: this one has said nothing.
+      await waitFor(() => expect(result.current.registrationEnabled).toBe(true));
+      expect(result.current.userId).toBe(42);
+      expect(result.current.householdsEnabled).toBe(false);
+
+      signal = true;
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(result.current.registrationEnabled).toBe(false);
+      expect(result.current.householdsEnabled).toBe(true);
+      expect(result.current.annualBillingAvailable).toBe(true);
+      expect(result.current.canSendFeedback).toBe(true);
+
+      const before = asked.length;
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(asked).toHaveLength(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('useAuth throws outside provider', () => {
     expect(() => renderHook(() => useAuth())).toThrow(
       'useAuth must be used within an AuthProvider',
@@ -149,6 +185,8 @@ describe('AuthContext register', () => {
 
 describe('AuthContext logout', () => {
   it('logout posts to /auth/logout and clears localStorage + state', async () => {
+    localStorage.setItem('mealbot_kept_ticks', '{}');
+    localStorage.setItem('mealbot_kept_list', '{}');
     localStorage.setItem('mealbot_user_id', '1');
     localStorage.setItem('mealbot_user_email', 'a@b.com');
     localStorage.setItem('mealbot_onboarding', 'true');
@@ -174,6 +212,8 @@ describe('AuthContext logout', () => {
     expect(localStorage.getItem('mealbot_user_id')).toBeNull();
     expect(localStorage.getItem('mealbot_user_email')).toBeNull();
     expect(localStorage.getItem('mealbot_onboarding')).toBeNull();
+    expect(localStorage.getItem('mealbot_kept_ticks')).toBeNull();
+    expect(localStorage.getItem('mealbot_kept_list')).toBeNull();
   });
 
   it("logout forgets the New forms' use-up chips, which name this account's food", async () => {

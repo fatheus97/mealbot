@@ -148,6 +148,78 @@ CS: Final[dict[str, str]] = {
         "Jogurt smíchejte s prolisovaným česnekem, citronovou šťávou a solí a podávejte s rajčaty.",
     "Serve Greek yogurt chilled as an afternoon snack.":
         "Řecký jogurt podávejte vychlazený jako odpolední svačinu.",
+    # LLMClient._MOCK_MEALS_FOR_EVERYBODY
+    "apples": "jablka",
+    "cinnamon": "skořice",
+    "red lentils": "červená čočka",
+    "chickpeas": "cizrna",
+    "potatoes": "brambory",
+    "white beans": "bílé fazole",
+    "pears": "hrušky",
+    "Rice Porridge with Apples": "Rýžová kaše s jablky",
+    "Lentil Soup with Tomatoes": "Čočková polévka s rajčaty",
+    "Chickpeas with Spinach and Rice": "Cizrna se špenátem a rýží",
+    "Baked Apple with Cinnamon": "Pečené jablko se skořicí",
+    "Fried Potatoes with Spinach and Tomatoes": "Opékané brambory se špenátem a rajčaty",
+    "Rice Salad with Chickpeas and Lemon": "Rýžový salát s cizrnou a citronem",
+    "Baked Potatoes with White Beans": "Pečené brambory s bílými fazolemi",
+    "Tomatoes with White Bean Dip": "Rajčata s fazolovou pomazánkou",
+    "Warm Rice with Pears and Cinnamon": "Teplá rýže s hruškami a skořicí",
+    "Potato Soup with Spinach": "Bramborová polévka se špenátem",
+    "Tomato and Lentil Stew with Rice": "Dušená čočka s rajčaty a rýží",
+    "Roasted Chickpeas": "Pečená cizrna",
+    "Cook the rice in 400 ml of water with a pinch of salt over low heat for 25 minutes until creamy.":
+        "Rýži vařte ve 400 ml vody se špetkou soli na mírném ohni 25 minut, dokud nebude krémová.",
+    "Grate the apples, stir them in and sprinkle with cinnamon.":
+        "Vmíchejte nastrouhaná jablka a posypte skořicí.",
+    "Fry the chopped onion and garlic in olive oil for 4 minutes.":
+        "Nakrájenou cibuli a česnek opékejte 4 minuty na olivovém oleji.",
+    "Add the lentils, halved tomatoes and 500 ml of water and simmer for 20 minutes.":
+        "Přidejte čočku, půlky rajčat a 500 ml vody a vařte 20 minut.",
+    "Season with salt and pepper and blend half of the soup.":
+        "Osolte, opepřete a polovinu polévky rozmixujte.",
+    "Cook the rice until tender.":
+        "Rýži uvařte doměkka.",
+    "Fry the chopped onion and garlic in olive oil, then add the drained chickpeas for 5 minutes.":
+        "Nakrájenou cibuli a česnek opečte na olivovém oleji a na 5 minut přidejte scezenou cizrnu.",
+    "Stir in the spinach until it wilts, season with salt and serve with the rice.":
+        "Vmíchejte špenát, nechte ho zavadnout, osolte a podávejte s rýží.",
+    "Core the apple, fill it with cinnamon and bake at 180 °C for 20 minutes.":
+        "Jablko zbavte jádřince, vysypte skořicí a pečte 20 minut na 180 °C.",
+    "Fry the diced potatoes in olive oil over medium heat for 15 minutes until golden.":
+        "Brambory nakrájené na kostky opékejte na olivovém oleji na středním ohni 15 minut dozlatova.",
+    "Add the tomatoes and spinach for 3 minutes and season with salt.":
+        "Na 3 minuty přidejte rajčata a špenát a osolte.",
+    "Cook the rice and let it cool.":
+        "Rýži uvařte a nechte vychladnout.",
+    "Mix it with the drained chickpeas and halved tomatoes.":
+        "Smíchejte ji se scezenou cizrnou a půlkami rajčat.",
+    "Dress with lemon juice, olive oil and salt.":
+        "Zakápněte citronovou šťávou a olivovým olejem a osolte.",
+    "Toss the potato wedges in half of the olive oil and salt and bake at 200 °C for 25 minutes.":
+        "Měsíčky brambor promíchejte s půlkou oleje a solí a pečte 25 minut na 200 °C.",
+    "Add the drained beans, tomatoes, garlic and the rest of the oil and bake for 12 more minutes.":
+        "Přidejte scezené fazole, rajčata, česnek a zbytek oleje a pečte dalších 12 minut.",
+    "Blend the drained beans with garlic, lemon juice, olive oil and salt and serve with the tomatoes.":
+        "Scezené fazole rozmixujte s česnekem, citronovou šťávou, olivovým olejem a solí a podávejte s rajčaty.",
+    "Cook the rice until soft.":
+        "Rýži uvařte doměkka.",
+    "Simmer the sliced pears with 50 ml of water and cinnamon for 5 minutes and spoon them over the rice.":
+        "Hrušky nakrájené na plátky poduste 5 minut s 50 ml vody a skořicí a dejte je na rýži.",
+    "Fry the chopped onion in olive oil for 4 minutes.":
+        "Nakrájenou cibuli opékejte 4 minuty na olivovém oleji.",
+    "Add the diced potatoes, garlic and 600 ml of water and cook for 18 minutes.":
+        "Přidejte brambory na kostky, česnek a 600 ml vody a vařte 18 minut.",
+    "Stir in the spinach, season with salt and mash a few of the potatoes to thicken it.":
+        "Vmíchejte špenát, osolte a pár brambor rozmačkejte, aby polévka zhoustla.",
+    "Cook the rice.":
+        "Uvařte rýži.",
+    "Fry the chopped onion and garlic in olive oil, add the lentils, tomatoes and 300 ml of water.":
+        "Nakrájenou cibuli a česnek opečte na olivovém oleji, přidejte čočku, rajčata a 300 ml vody.",
+    "Simmer for 18 minutes, season with salt and pepper and serve with the rice.":
+        "Duste 18 minut, osolte, opepřete a podávejte s rýží.",
+    "Pat the drained chickpeas dry, toss them in olive oil and salt and roast at 200 °C for 30 minutes.":
+        "Scezenou cizrnu osušte, promíchejte s olivovým olejem a solí a pečte 30 minut na 200 °C.",
 }
 
 

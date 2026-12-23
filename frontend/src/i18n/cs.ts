@@ -35,10 +35,12 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // registers a device, not one that signs YOU up.
   "auth.register": "Zaregistrovat se",
   "auth.tryDemo": "Vyzkoušet demo",
-  "auth.demoTitle": "Bez registrace — prozkoumejte aplikaci s ukázkovými daty.",
+  "auth.demoTitle": "Prohlédněte si aplikaci s ukázkovými daty, bez registrace.",
   "auth.logout": "Odhlásit se",
   "auth.busy": "...",
   "auth.forgotPassword": "Zapomněli jste heslo?",
+  "auth.householdInvite":
+    "Máte pozvánku do společné domácnosti. Přihlaste se, nebo si založte účet na e-mail, pro který pozvánka platí.",
 
   "auth.error.login": "Přihlášení se nezdařilo. Zkontrolujte přihlašovací údaje.",
   "auth.error.accountDisabled":
@@ -49,7 +51,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "auth.error.passwordTooShort": "Heslo musí mít alespoň 8 znaků.",
   "auth.error.acceptTerms":
     "Pro vytvoření účtu prosím potvrďte souhlas s Podmínkami služby a Zásadami ochrany osobních údajů.",
-  "auth.error.accountCreated": "Účet byl vytvořen — pokračujte přihlášením.",
+  "auth.error.accountCreated": "Účet je vytvořený. Pokračujte přihlášením.",
   "auth.error.register":
     "Registrace se nezdařila. Pokud už účet máte, přihlaste se. Jinak to prosím zkuste znovu nebo napište na {supportEmail}.",
   "auth.error.tooManyRegisterAttempts":
@@ -85,8 +87,12 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "auth.reset.submit": "Nastavit heslo",
   "auth.reset.saving": "Ukládám…",
   "auth.reset.done":
-    "Heslo bylo změněno. Z bezpečnostních důvodů jsme vás odhlásili na všech " +
-    "zařízeních, přihlaste se prosím novým heslem.",
+    "Heslo bylo změněno a z bezpečnostních důvodů jsme vás odhlásili na všech " +
+    "zařízeních. Napište svůj e-mail a novým heslem vás přihlásíme.",
+  "auth.reset.wrongEmail":
+    "Přihlášení se nepovedlo. Zkontrolujte, jestli je to adresa, na kterou vám odkaz přišel.",
+  "auth.reset.close": "Zavřít",
+  "auth.reset.newLink": "Poslat nový odkaz",
   "auth.reset.signIn": "Přihlásit se",
   "auth.reset.failed": "Heslo se nepodařilo změnit.",
   "auth.reset.cancel": "Zrušit",
@@ -166,11 +172,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Předplatné z\u00a0App Storu poběží dál a\u00a0my ho za vás zrušit nemůžeme. Apple vám ho bude účtovat, dokud ho {cancel}.",
   "auth.deleteAccount.pointAppleCancel": "nezrušíte ve svém účtu Apple",
   "auth.deleteAccount.pointInvoices":
-    "Záznamy o fakturách zůstávají bez vazby na váš účet — ukládá nám to daňový zákon.",
+    "Záznamy o fakturách zůstávají bez vazby na váš účet, ukládá nám to daňový zákon.",
   "auth.deleteAccount.pointBackups":
     "V zálohách databáze zůstanete až 14 dní, pak se zálohy samy smažou.",
   "auth.deleteAccount.exportFirst":
-    "Jestli chcete něco z účtu mít u sebe, stáhněte si nejdřív svoje data — potom už to nepůjde.",
+    "Jestli chcete něco z účtu mít u sebe, stáhněte si nejdřív svoje data. Potom už to nepůjde.",
   "auth.deleteAccount.currentPassword": "Současné heslo",
   "auth.deleteAccount.submit": "Smazat můj účet",
   "auth.deleteAccount.deleting": "Mažeme…",
@@ -202,7 +208,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "AI vám píše jídelníčky a\u00a0recepty, čte účtenky a\u00a0fotky jídla, které naskenujete, a\u00a0třídí vaši zpětnou vazbu.",
   "aiAsk.sent": "Proto Googlu a\u00a0někdy i\u00a0OpenAI posíláme:",
   "aiAsk.sentPlan":
-    "co zadáte pro jídelníček nebo recept, třeba chutě, pro kolik lidí vaříte a\u00a0co máte v\u00a0lednici",
+    "co zadáte pro jídelníček nebo recept, třeba chutě, pro kolik lidí vaříte a\u00a0co máte v\u00a0lednici, a\u00a0názvy jídel z\u00a0posledních jídelníčků",
   "aiAsk.sentScan": "samotné účtenky a\u00a0fotky, u\u00a0účtenky navíc položky z\u00a0vašeho nákupního seznamu",
   "aiAsk.sentFeedback": "text vaší zpětné vazby",
   "aiAsk.identity": "Vaše jméno ani e-mailovou adresu k\u00a0tomu nikdy nepřidáváme.",
@@ -220,7 +226,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // ─── Email verification banner ────────────────────────────────────────────
   "verify.title": "Potvrďte svou e-mailovou adresu",
   "verify.body":
-    "{title}, abyste mohli začít vytvářet jídelníčky. Odkaz jsme poslali na {email} — zkontrolujte doručenou poštu (i spam).",
+    "{title}, abyste mohli začít vytvářet jídelníčky. Odkaz jsme poslali na {email}. Zkontrolujte doručenou poštu (i spam).",
   "verify.sent": "Odesláno ✓",
   "verify.sending": "Odesílání…",
   "verify.resend": "Poslat odkaz znovu",
@@ -228,7 +234,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "verify.resendHint":
     "Každé nové odeslání zruší předchozí odkazy, takže funguje jen odkaz z nejnovějšího e-mailu.",
   "verify.wrongAddress": "Špatná adresa?",
-  "verify.resendFailed": "Odeslání se teď nepovedlo — zkuste to prosím za minutu.",
+  "verify.resendFailed": "Odeslání se teď nepovedlo. Zkuste to prosím za minutu.",
   "verify.cardTitle": "Potvrďte e-mail, než vytvoříte první jídelníček",
   "verify.cardSentTo": "Odkaz jsme poslali na {email}.",
   "verify.cardSpam": "Podívejte se i\u00a0do spamu.",
@@ -251,8 +257,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Dokumenty se mezitím znovu změnily. Přečtěte si prosím aktualizované shrnutí.",
 
   // ─── Confirmation-link toast (VerifyEmailHandler) ─────────────────────────
-  "verifyToast.confirmed": "✅ E-mail potvrzen — máte hotovo.",
-  "verifyToast.alreadyUsed": "✅ Tento odkaz už byl použit — váš e-mail je potvrzený.",
+  "verifyToast.confirmed": "✅ E-mail je potvrzený, máte hotovo.",
+  "verifyToast.confirmedLoggedOut": "✅ E-mail potvrzen. Přihlaste se tady, nebo se vraťte tam, kde jste se registrovali.",
+  "verifyToast.alreadyUsed": "✅ Tento odkaz už byl použit. Váš e-mail je potvrzený.",
   // "Resend link" is quoted because it names a button the user must find on
   // screen, so it carries the Czech label from `verify.resend`, not the English.
   "verifyToast.invalid":
@@ -374,22 +381,26 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "household.members": "Členové",
   "household.you": "{email} (vy)",
   "household.inviteEmail": "E-mail toho, koho zvete",
-  "household.inviteButton": "Vytvořit kód pozvánky",
+  "household.inviteButton": "Vytvořit pozvánku",
   "household.inviting": "Vytvářím…",
   "household.full": "Tato domácnost je plná ({maximum} členů).",
-  "household.codeFor": "Kód pozvánky pro {email}",
-  "household.codeLabel": "Kód pozvánky",
+  "household.codeFor": "Pozvánka pro {email}",
+  "household.codeLabel": "Odkaz s pozvánkou",
   "household.codeNote":
-    "Pošlete ho sami. Zadává se v Nastavení v části Domácnost a kdo se připojuje, potřebuje vlastní předplatné nebo zkušební období. Platí jednou, jen pro tuto adresu, do {date}. Znovu ho už neuvidíte.",
+    "Tento odkaz pošlete sami. Otevře Mealbot, kde se pozvaný přihlásí nebo si založí účet na tuto adresu a připojí se. Potřebuje vlastní předplatné nebo zkušební období. Odkaz platí jednou, do {date}. Znovu ho už neuvidíte.",
   "household.copy": "Kopírovat",
+  "household.share": "Sdílet",
+  "household.shareText": "Připojte se k mé domácnosti v Mealbotu:",
   "household.copied": "Zkopírováno",
   "household.openInvites": "Otevřené pozvánky",
   "household.inviteUntil": "{email}, do {date}",
   "household.revoke": "Zrušit",
   "household.joinTitle": "Připojit se k domácnosti",
   "household.joinHint":
-    "Vložte kód, který vám dal někdo z té domácnosti. Potřebujete vlastní předplatné nebo zkušební období. Vaše plány, kuchařka, lednice a zásoby spíže půjdou s vámi a zůstanou tam, i když později odejdete.",
-  "household.joinCode": "Kód pozvánky",
+    "Otevřete pozvánku, kterou vám někdo z té domácnosti poslal, nebo ji vložte sem. Potřebujete vlastní předplatné nebo zkušební období. Vaše plány, kuchařka, lednice a zásoby spíže půjdou s vámi a zůstanou tam, i když později odejdete.",
+  "household.joinInvited":
+    "Někdo vás zve do společné domácnosti. Potřebujete vlastní předplatné nebo zkušební období. Pokud ho teprve začnete, otevřete potom pozvánku znovu. Vaše plány, kuchařka, lednice a zásoby spíže půjdou s vámi a zůstanou tam, i když později odejdete.",
+  "household.joinCode": "Pozvánka",
   "household.joinButton": "Připojit se",
   "household.joining": "Připojuji…",
   "household.leave": "Odejít z domácnosti",
@@ -436,7 +447,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.deleteAccount": "Smazat můj účet",
   "settings.sendFeedback": "💬 Poslat zpětnou vazbu",
   "settings.feedbackHintText":
-    "Za každé přijaté hlášení chyby nebo návrh funkce získáte slevu 1 €, nejvýš 3 € měsíčně. Objeví se jako kredit „Feedback reward“ na vaší příští faktuře, takže ho můžete dostat jen na měsíčním tarifu (s předplatným nebo ve zkušební době) — roční tarify už jsou zlevněné.",
+    "Za každé přijaté hlášení chyby nebo návrh funkce získáte slevu 1 €, nejvýš 3 € měsíčně. Objeví se jako kredit „Feedback reward“ na vaší příští faktuře, takže ho můžete dostat jen na měsíčním tarifu (s předplatným nebo ve zkušební době). Roční tarify už jsou zlevněné.",
 
   // ─── První spuštění: Welcome (board P-Welcome) ────────────────────────────
   "welcome.eyebrow": "Vítejte v\u00a0Mealbotu",
@@ -475,10 +486,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   "prefs.includeSpices": "Zahrnout koření do nákupního seznamu",
   "prefs.includeSpicesHint":
-    "Jen dochucovadla (sůl, pepř, bylinky). Když je volba vypnutá, nebudou se objevovat v zásobách ani v nákupním seznamu (v postupu zůstávají). Na potraviny, které máte doma vždy — olej, mouku, rýži — použijte oddíl Spíž.",
+    "Jen dochucovadla (sůl, pepř, bylinky). Když je volba vypnutá, nebudou se objevovat v zásobách ani v nákupním seznamu (v postupu zůstávají). Na potraviny, které máte doma vždy (olej, mouku, rýži), použijte oddíl Spíž.",
   "prefs.showPieces": "Zobrazovat kusy místo gramů",
   "prefs.showPiecesHint":
-    "U věcí, které kupujete celé — „2 vejce“ místo „120 g“. Jen tam, kde množství odpovídá celým kusům; jinde zůstávají gramy a přesná gramáž je vždy v popisku.",
+    "U věcí, které kupujete celé: „2 vejce“ místo „120 g“. Jen tam, kde množství odpovídá celým kusům; jinde zůstávají gramy a přesná gramáž je vždy v popisku.",
   "prefs.showNutrition": "Zobrazovat přibližné výživové hodnoty",
   "prefs.showNutritionHint":
     "Energie, bílkoviny, tuky a sacharidy na porci u jídel v jídelníčku, spočítané z tabulky potravin Ciqual 2025 a u několika balených českých potravin z etiket výrobků v Open Food Facts. Jídla naplánovaná do 12. listopadu 2026 včetně a jejich kopie vytvořené přes Zopakovat hodnoty mít nemusí.",
@@ -487,11 +498,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Když je volba vypnutá, hotové výrobky (dezerty, snacky, nápoje) se při skenování účtenek přeskočí",
   "prefs.needToUseEnabled": "Zapnout sledování „spotřebovat brzy“",
   "prefs.needToUseEnabledHint":
-    "Když je volba vypnutá, příznak „spotřebovat brzy“ se nikde v lednici nezobrazuje a při generování jídelníčku se už nezohledňuje. Kdykoliv ji můžete znovu zapnout — nic se neztratí.",
+    "Když je volba vypnutá, příznak „spotřebovat brzy“ se nikde v lednici nezobrazuje a při generování jídelníčku se už nezohledňuje. Kdykoliv ji můžete znovu zapnout, nic se neztratí.",
 
   "prefs.wasteTracking": "Ptát se, kam potravina zmizela",
   "prefs.wasteTrackingHint":
-    "Mealbot se ptá, kam potravina zmizela: když něco odeberete z lednice a když po dokončení jídelníčku zůstanou v lednici položky po uvedeném datu. Odpověď je vždy dobrovolná. Ve výchozím stavu vypnuto — dokud to nezapnete, nikdo se vás na nic neptá a nic se nezaznamenává.",
+    "Mealbot se ptá, kam potravina zmizela: když něco odeberete z lednice a když po dokončení jídelníčku zůstanou v lednici položky po uvedeném datu. Odpověď je vždy dobrovolná. Ve výchozím stavu je to vypnuté. Dokud to nezapnete, nikdo se vás na nic neptá a nic se nezaznamenává.",
 
   "prefs.dayLayout": "Výchozí rozvržení dne",
   "prefs.dayLayoutHint":
@@ -501,7 +512,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // ─── Pantry staples ───────────────────────────────────────────────────────
   "staples.title": "Zásoby spíže",
   "staples.hint":
-    "Potraviny, které máte doma vždy — olej, mouku, rýži, cukr — vynecháme z generovaných nákupních seznamů, ať je nekupujete znovu. Dochucovadla (sůl, pepř, bylinky) řeší nastavení {includeSpices} v\u00a0Předvolbách.",
+    "Potraviny, které máte doma vždy (olej, mouku, rýži, cukr), vynecháme z generovaných nákupních seznamů, ať je nekupujete znovu. Dochucovadla (sůl, pepř, bylinky) řeší nastavení {includeSpices} v\u00a0Předvolbách.",
   "staples.hintIncludeSpices": "Zahrnout koření",
   "staples.matchHintLabel": "Jak se zásoby spíže porovnávají",
   "staples.matchHint":
@@ -514,7 +525,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "staples.saving": "Ukládání…",
   "staples.saved": "Uloženo",
   "staples.saveFailed": "Uložení se nezdařilo",
-  "staples.empty": "Zatím žádné položky — přidejte věci, které nikdy nemusíte kupovat.",
+  "staples.empty": "Zatím žádné položky. Přidejte věci, které nikdy nemusíte kupovat.",
   // 1 položku / 2-4 položky / 5+ položek
   "staples.max_one": "Můžete mít nejvýše {count} položku.",
   "staples.max_few": "Můžete mít nejvýše {count} položky.",
@@ -522,7 +533,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "staples.max_other": "Můžete mít nejvýše {count} položek.",
 
   // ─── Day layout editor ────────────────────────────────────────────────────
-  "layout.empty": "Není nastaveno — plány místo toho použijí počet z „Jídel denně“.",
+  "layout.empty": "Není nastaveno. Plány místo toho použijí počet z „Jídel denně“.",
   "layout.addSlot": "+ Přidat jídlo",
   "layout.addSlotMax": "+ Přidat jídlo (max {max})",
   "layout.slot": "Jídlo {n}",
@@ -551,7 +562,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "diet.sectionAllergies": "Alergeny, kterým se vyhnout",
   "diet.sulphiteHintLabel": "O kontrole siřičitanů",
   "diet.sulphiteHintText":
-    "Se siřičitany zacházíme jinak. Umělé inteligenci říkáme, aby se jim vyhnula, ale na rozdíl od ostatních 13 alergenů neprobíhá žádná následná automatická kontrola — jestli se siřičitany musí uvádět, závisí na tom, kolik jich zůstane v hotovém výrobku, což z receptu spočítat nelze. Etikety na víně, octu a sušeném ovoci si zkontrolujte sami.",
+    "Se siřičitany zacházíme jinak. Umělé inteligenci říkáme, aby se jim vyhnula, ale na rozdíl od ostatních 13 alergenů neprobíhá žádná následná automatická kontrola. Jestli se siřičitany musí uvádět, závisí na tom, kolik jich zůstane v hotovém výrobku, což z receptu spočítat nelze. Etikety na víně, octu a sušeném ovoci si zkontrolujte sami.",
 
   "diet.vegetarian": "Vegetariánská",
   "diet.vegan": "Veganská",
@@ -648,10 +659,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // numeral onto a noun.
   "planner.mealsPerDayHintLabel": "Nápověda: jídel denně",
   "planner.mealsPerDayHint":
-    "Tento počet se nepoužije vždy, když platí rozvržení po dnech — buď je zapnuté „Vlastní typy jídel po dnech“, nebo máte v Nastavení uložené výchozí rozvržení dne.",
+    "Tento počet se nepoužije vždy, když platí rozvržení po dnech: buď je zapnuté „Vlastní typy jídel po dnech“, nebo máte v Nastavení uložené výchozí rozvržení dne.",
   "planner.stockOnlyHintLabel": "Nápověda: jen ze zásob",
   "planner.stockOnlyHint":
-    "Do nákupního seznamu se nic nepřidá. Když zásoby nestačí na plnohodnotné jídlo, dostanete jednodušší — nikdy seznam věcí k nákupu.",
+    "Do nákupního seznamu se nic nepřidá. Když zásoby nestačí na plnohodnotné jídlo, dostanete jednodušší, nikdy seznam věcí k nákupu.",
   "planner.tastesHintLabel": "Nápověda: chuťové preference",
   "planner.tastesHint":
     "Bere se jako filtr, ne jako námět: nejméně polovina jídel jim bude odpovídat názvem i způsobem přípravy. Použije se prvních 20.",
@@ -709,7 +720,12 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.share": "Sdílet",
   "planner.shareLabel": "Sdílet nákupní seznam",
   "shopping.inBasket": "V košíku {done} z {total}",
-  "shopping.tickFailed": "Odškrtnutí se nepodařilo uložit. Zkontrolujte připojení a zkuste to znovu.",
+  "shopping.tickFailed": "Odškrtnutí se nepodařilo uložit. Zkuste to prosím znovu.",
+  "app.waitingToRead": "Jste bez signálu. Načte se to samo, až se zase připojíte.",
+  "app.waitingToSend":
+    "Jste bez signálu. Odešle se to samo, až se zase připojíte. Do té doby nechte aplikaci otevřenou.",
+  "shopping.noSignal":
+    "Jste bez signálu. Co odškrtnete, se uloží samo, až se zase připojíte. Když aplikaci mezitím zavřete, stačí ji ještě dnes znovu otevřít.",
   "shopping.forDraftFrom": "K\u00a0návrhu od {date}",
   "shopping.forDraft": "K\u00a0tomuto návrhu",
   "shopping.draftHint":
@@ -727,7 +743,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "shopping.boughtAll": "Nakoupeno vše",
   "shopping.boughtAllDone": "Vše je odškrtnuté.",
   "shopping.undo": "Vrátit zpět",
-  "shopping.ticksFailed": "Odškrtnutí se nepodařilo uložit. Zkontrolujte připojení a zkuste to znovu.",
+  "shopping.ticksFailed": "Odškrtnutí se nepodařilo uložit. Zkuste to prosím znovu.",
   "shopping.toFridgeAsk": "Přidat je i do lednice?",
   "shopping.toFridgeYes": "Ano",
   "shopping.toFridgeNo": "Ne",
@@ -744,7 +760,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   "chips.remove": "Odebrat {chip}",
   "chips.count": "{count} z {max}",
-  "chips.limitReached": "Dosažen limit {max} — jednu položku odeberte, abyste mohli přidat další.",
+  "chips.limitReached": "Víc než {max} položek přidat nejde. Jednu odeberte, abyste mohli přidat další.",
   "fields.tastesOverLimit": "Použije se jen prvních {max}. Zadali jste {count}.",
   "fields.avoidHintLabel": "O surovinách k vynechání",
   "fields.avoidHint":
@@ -760,7 +776,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "meal.notCooked": "Neuvařeno",
   "meal.markCooked": "Označit jako uvařené",
   "meal.markNotCooked": "Označit jako neuvařené",
-  "meal.cookFailed": "Nepodařilo se označit jako uvařené — zkontrolujte připojení a zkuste to znovu.",
+  "meal.cookFailed": "Nepodařilo se označit jako uvařené. Zkontrolujte připojení a zkuste to znovu.",
   "meal.uncookFailed": "Nepodařilo se označit jako neuvařené. Zkontrolujte připojení a zkuste to znovu.",
   "meal.edit": "Upravit",
   "meal.editTitle": "Upravit tento recept",
@@ -775,8 +791,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "meal.leftoverFavoriteTitle":
     "Zbytky nelze uložit do kuchařky. Uložte místo nich původní jídlo.",
   // "z jídla „X“" — název jídla zůstává nesklonovaný v uvozovkách.
-  "meal.leftoverFrom": "Využívá zbytky z jídla „{source}“ — není potřeba nic dokupovat.",
-  "meal.leftoverFromUnknown": "Využívá zbytky z dřívějšího jídla — není potřeba nic dokupovat.",
+  "meal.leftoverFrom": "Využívá zbytky z jídla „{source}“, není potřeba nic dokupovat.",
+  "meal.leftoverFromUnknown": "Využívá zbytky z dřívějšího jídla, není potřeba nic dokupovat.",
   "storage.leftoversFridge":
     "Uchovávejte v lednici a snězte do 2 dnů (vařenou rýži do 24 hodin), nebo dejte do mrazáku. Ohřívejte jen jednou, a to tak, aby bylo horké i uprostřed (aspoň 75 °C). Polévky a omáčky přiveďte k varu. Zdroje: Státní zdravotní ústav (SZÚ), Ministerstvo zemědělství, britská agentura FSA.",
   "storage.leftoversFreezer":
@@ -921,10 +937,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cookNow.newRecipe": "Nový recept",
   "cookNow.saveFailed": "Recept se nepodařilo uložit.",
   "cookNow.dismissError": "Zavřít",
-  "cookNow.favoriteFailed": "Nepodařilo se uložit do kuchařky — zkontrolujte připojení a zkuste to znovu.",
-  "cookNow.unfavoriteFailed": "Nepodařilo se odebrat z kuchařky — zkontrolujte připojení a zkuste to znovu.",
+  "cookNow.favoriteFailed": "Nepodařilo se uložit do kuchařky. Zkontrolujte připojení a zkuste to znovu.",
+  "cookNow.unfavoriteFailed": "Nepodařilo se odebrat z kuchařky. Zkontrolujte připojení a zkuste to znovu.",
   "cookNow.saving": "Ukládám…",
-  "cookNow.cookFailed": "Nepodařilo se uložit — zkontrolujte připojení a zkuste to znovu.",
+  "cookNow.cookFailed": "Nepodařilo se uložit. Zkontrolujte připojení a zkuste to znovu.",
 
   // ─── Cook mode ────────────────────────────────────────────────────────────
   "cook.done": "Dovařeno",
@@ -960,7 +976,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Na zamčeném telefonu časovače nezazvoní, dokud v nastavení telefonu nepovolíte oznámení pro Mealbot.",
 
   // ─── Meal editor ──────────────────────────────────────────────────────────
-  "editor.header": "Úprava: {mealType} — typ jídla nelze změnit",
+  "editor.header": "Úprava: {mealType} (typ jídla nelze změnit)",
   "editor.nameLabel": "Název",
   "editor.name": "Název jídla",
   "editor.totalTime": "Celkový čas (v minutách, nepovinné)",
@@ -1027,7 +1043,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridge.wasteQuestion": "Kam to zmizelo?",
   "fridge.wasteEaten": "Snědli jsme to",
   "fridge.wasteThrownOut": "Vyhodili jsme to",
-  "fridge.wasteOptionalHint": "Nepovinné — odebrat jde i bez odpovědi.",
+  "fridge.wasteOptionalHint": "Nepovinné, odebrat jde i bez odpovědi.",
   "fridge.saveFailed": "Uložení se nezdařilo: {message}",
   "fridge.unknownError": "Neznámá chyba",
   "fridge.dismissNotice": "Zavřít",
@@ -1156,10 +1172,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "receipt.itemQty": "Množství položky {n}",
   "receipt.itemExpiration": "Datum položky {n}",
   "receipt.itemNeedToUse": "Položku {n} spotřebovat brzy",
-  "receipt.cameraDenied": "Přístup k fotoaparátu byl odepřen — můžete místo toho nahrát fotku.",
-  "receipt.cameraNotFound": "Fotoaparát nebyl nalezen — můžete místo toho nahrát fotku.",
-  "receipt.cameraFailed": "Fotoaparát se nepodařilo otevřít — můžete místo toho nahrát fotku.",
-  "receipt.captureFailed": "Fotku se nepodařilo pořídit — zkuste ji nahrát.",
+  "receipt.cameraDenied": "Přístup k fotoaparátu byl odepřen. Můžete místo toho nahrát fotku.",
+  "receipt.cameraNotFound": "Fotoaparát nebyl nalezen. Můžete místo toho nahrát fotku.",
+  "receipt.cameraFailed": "Fotoaparát se nepodařilo otevřít. Můžete místo toho nahrát fotku.",
+  "receipt.captureFailed": "Fotku se nepodařilo pořídit. Zkuste nějakou nahrát.",
   "receipt.scanFailed": "Účtenku se nepodařilo naskenovat.",
   "receipt.mergeFailed": "Položky se nepodařilo sloučit.",
   "receipt.cancel": "Zrušit",
@@ -1337,6 +1353,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nav.account": "Účet a nastavení",
   "nav.todayEmpty": "Žádný jídelníček není otevřený. Otevřete některý ze svých plánů, nebo vytvořte nový.",
   "nav.todayFirst": "Zatím nemáte žádný jídelníček. Vytvořte si první a\u00a0dnešní jídla uvidíte tady.",
+  "today.ended": "Jídelníček na {range} skončil. Uvařeno {cooked}\u00a0z\u00a0{total}.",
+  "today.endedFood": "Co si na neuvařená jídla vzal z lednice, se do ní vrátí, až ho dokončíte. Další jídelníček s tím pak bude počítat.",
+  "today.notStarted": "Jídelníček na {range} ještě nezačal.",
+  "today.planNext": "Naplánovat další",
+  "today.openPlan": "Otevřít jídelníček",
   "today.planFrom": "Jídelníček od {date}",
   "today.dayOf": "{n}. den z {total}",
   "today.prevDay": "Předchozí den",
@@ -1419,7 +1440,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   // ─── Feedback modal ───────────────────────────────────────────────────────
   "feedback.title": "Poslat zpětnou vazbu",
-  "feedback.intro": "Našli jste chybu nebo máte nápad? Napište nám — opravdu nám to pomáhá Mealbota zlepšovat.",
+  "feedback.intro": "Našli jste chybu nebo máte nápad? Napište nám. Opravdu nám to pomáhá Mealbota zlepšovat.",
   "feedback.type": "Typ",
   "feedback.details": "Podrobnosti",
   "feedback.detailsPlaceholder":
@@ -1437,7 +1458,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "feedback.screenshotTooLarge": "Tento obrázek je příliš velký (max. 3 MB). Zkuste menší screenshot.",
   "feedback.screenshotEmpty": "Tento obrázkový soubor je prázdný. Zkuste ho přiložit znovu.",
   "feedback.screenshotReadFailed": "Obrázek se nepodařilo načíst. Zkuste ho přiložit znovu.",
-  "feedback.thanksTitle": "Díky — máme to. 🙏",
+  "feedback.thanksTitle": "Díky, máme to. 🙏",
   "feedback.thanksBody": "Vaše hlášení míří k týmu. Čteme každé.",
   "feedback.done": "Hotovo",
   "feedback.bubbleLabel": "Nahlásit problém nebo nápad",

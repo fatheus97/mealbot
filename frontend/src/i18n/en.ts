@@ -44,10 +44,12 @@ export const en = {
   "auth.signIn": "Sign In",
   "auth.register": "Register",
   "auth.tryDemo": "Try Demo",
-  "auth.demoTitle": "No signup needed — explore with mocked data.",
+  "auth.demoTitle": "Look around with sample data. No signup needed.",
   "auth.logout": "Logout",
   "auth.busy": "...",
   "auth.forgotPassword": "Forgot your password?",
+  "auth.householdInvite":
+    "You're invited to share a household. Sign in, or create an account with the email address the invite is for.",
 
   "auth.error.login": "Login failed. Check your credentials.",
   // The 403 branch. Separate from the line above because that advice is
@@ -63,7 +65,7 @@ export const en = {
   "auth.error.passwordTooShort": "Password must be at least 8 characters.",
   "auth.error.acceptTerms":
     "Please accept the Terms of Service and Privacy Policy to create an account.",
-  "auth.error.accountCreated": "Account created — please sign in to continue.",
+  "auth.error.accountCreated": "Account created. Please sign in to continue.",
   "auth.error.register":
     "Registration failed. If you already have an account, sign in. Otherwise please try again or contact {supportEmail}.",
   // Register's 429. "Later", not "a minute": the limits are 5 a minute and 20
@@ -91,7 +93,7 @@ export const en = {
   // The address is bolded mid-sentence, so this is one key read by <Trans>.
   "auth.forgot.sent":
     "If an account exists for {email}, we've sent it a link to reset the " +
-    "password. Check your inbox — and your spam folder, just in case. The " +
+    "password. Check your inbox, and your spam folder just in case. The " +
     "link expires in 30 minutes.",
   "auth.forgot.done": "Done",
   "auth.forgot.failed": "Could not send the reset email.",
@@ -105,7 +107,11 @@ export const en = {
   "auth.reset.saving": "Saving…",
   "auth.reset.done":
     "Your password has been updated, and you've been signed out everywhere " +
-    "for security. Please sign in with your new password.",
+    "for security. Enter your email and we'll sign you in with the new password.",
+  "auth.reset.wrongEmail":
+    "That didn't work. Check that this is the address the link was sent to.",
+  "auth.reset.close": "Close",
+  "auth.reset.newLink": "Send a new link",
   "auth.reset.signIn": "Sign in",
   "auth.reset.failed": "Could not change your password.",
   "auth.reset.cancel": "Cancel",
@@ -153,7 +159,7 @@ export const en = {
   "auth.changeEmail.doneTitle": "Check your new inbox",
   // Bolded address mid-sentence → <Trans>.
   "auth.changeEmail.doneBody":
-    "Your account now uses {email}. We've sent a confirmation link there — " +
+    "Your account now uses {email}. We've sent a confirmation link there: " +
     "open it to finish. You'll sign in with the new address from now on, and " +
     "any other devices have been signed out.",
   "auth.changeEmail.done": "Done",
@@ -199,11 +205,11 @@ export const en = {
     "Your App Store subscription keeps running, and we can't cancel it for you. Apple will go on charging you until you {cancel}.",
   "auth.deleteAccount.pointAppleCancel": "cancel it in your Apple account",
   "auth.deleteAccount.pointInvoices":
-    "Your invoice records are kept without your account attached — tax law requires it.",
+    "Your invoice records are kept without your account attached, because tax law requires it.",
   "auth.deleteAccount.pointBackups":
     "You stay in our database backups for up to 14 days, after which they age out.",
   "auth.deleteAccount.exportFirst":
-    "If you want a copy of anything, download your data first — you can't afterwards.",
+    "If you want a copy of anything, download your data first. You can't afterwards.",
   "auth.deleteAccount.currentPassword": "Current password",
   "auth.deleteAccount.submit": "Delete my account",
   "auth.deleteAccount.deleting": "Deleting…",
@@ -245,7 +251,7 @@ export const en = {
     "The AI writes your meal plans and recipes, reads the receipts and food photos you scan, and sorts your feedback.",
   "aiAsk.sent": "So we send this to Google, and sometimes to OpenAI:",
   "aiAsk.sentPlan":
-    "what you enter for a plan or a recipe, such as your tastes, how many people you cook for and what is in your fridge",
+    "what you enter for a plan or a recipe, such as your tastes, how many people you cook for and what is in your fridge, and the names of the dishes in your recent plans",
   "aiAsk.sentScan": "the receipts and photos themselves, and with a receipt also the items on your shopping list",
   "aiAsk.sentFeedback": "the text of your feedback",
   "aiAsk.identity": "We never add your name or email address.",
@@ -262,14 +268,14 @@ export const en = {
   // ─── Email verification banner ────────────────────────────────────────────
   "verify.title": "Confirm your email address",
   "verify.body":
-    "{title} to start generating plans. We've sent a link to {email} — check your inbox (and spam).",
+    "{title} to start generating plans. We've sent a link to {email}. Check your inbox (and spam).",
   "verify.sent": "Sent ✓",
   "verify.sending": "Sending…",
   "verify.resend": "Resend link",
   "verify.resendHintLabel": "About older links",
   "verify.resendHint": "Each resend cancels the earlier links, so only the newest email works.",
   "verify.wrongAddress": "Wrong address?",
-  "verify.resendFailed": "Couldn't resend just now — please try again in a minute.",
+  "verify.resendFailed": "Couldn't resend just now. Please try again in a minute.",
   // The same prompt as a card on the first-run Welcome screen (board P-Welcome).
   "verify.cardTitle": "Confirm your email before you create your first meal plan",
   "verify.cardSentTo": "We sent the link to {email}.",
@@ -302,8 +308,10 @@ export const en = {
   // `auth_confirm_link_invalid`, which is deliberate: the sentences below name
   // the control the user should reach for next and branch on whether they are
   // signed in, and the server knows neither of those things.
-  "verifyToast.confirmed": "✅ Email confirmed — you're all set.",
-  "verifyToast.alreadyUsed": "✅ That link was already used — your email is confirmed.",
+  "verifyToast.confirmed": "✅ Email confirmed, you're all set.",
+  // Opened in another browser (a mail app's own, mostly), where nobody is signed in.
+  "verifyToast.confirmedLoggedOut": "✅ Email confirmed. Sign in here, or go back to where you signed up.",
+  "verifyToast.alreadyUsed": "✅ That link was already used. Your email is confirmed.",
   "verifyToast.invalid":
     "That confirmation link is invalid or has expired. Use “Resend link” on " +
     "the banner above to get a new one.",
@@ -424,22 +432,26 @@ export const en = {
   "household.members": "Members",
   "household.you": "{email} (you)",
   "household.inviteEmail": "Their email address",
-  "household.inviteButton": "Create invite code",
+  "household.inviteButton": "Create invite",
   "household.inviting": "Creating…",
   "household.full": "This household is full ({maximum} members).",
-  "household.codeFor": "Invite code for {email}",
-  "household.codeLabel": "Invite code",
+  "household.codeFor": "Invite for {email}",
+  "household.codeLabel": "Invite link",
   "household.codeNote":
-    "Send it to them yourself. They enter it in Settings, under Household, and need a subscription or free trial of their own. It works once, only for that address, until {date}. You won't see it again.",
+    "Send them this link yourself. It opens Mealbot, where they sign in or create an account with that address and join. They need a subscription or free trial of their own. It works once, until {date}. You won't see it again.",
   "household.copy": "Copy",
+  "household.share": "Share",
+  "household.shareText": "Join my household in Mealbot:",
   "household.copied": "Copied",
   "household.openInvites": "Open invites",
   "household.inviteUntil": "{email}, until {date}",
   "household.revoke": "Revoke",
   "household.joinTitle": "Join a household",
   "household.joinHint":
-    "Paste the code someone in that household gave you. You need a subscription or free trial of your own. Your plans, cookbook, fridge and staples come with you, and stay there if you leave later.",
-  "household.joinCode": "Invite code",
+    "Open the invite someone in that household sent you, or paste it here. You need a subscription or free trial of your own. Your plans, cookbook, fridge and staples come with you, and stay there if you leave later.",
+  "household.joinInvited":
+    "Someone invited you to share their kitchen. You need a subscription or free trial of your own; if you start one now, open the invite again afterwards. Your plans, cookbook, fridge and staples come with you, and stay there if you leave later.",
+  "household.joinCode": "Invite",
   "household.joinButton": "Join",
   "household.joining": "Joining…",
   "household.leave": "Leave household",
@@ -486,7 +498,7 @@ export const en = {
   "settings.deleteAccount": "Delete my account",
   "settings.sendFeedback": "💬 Send feedback",
   "settings.feedbackHintText":
-    "Earn €1 off for every accepted bug report or feature request — up to €3/month. It shows up as a “Feedback reward” credit on your next invoice, so you'll need to be on the monthly plan (subscribed or on a free trial) to receive it — annual plans are already discounted.",
+    "Earn €1 off for every accepted bug report or feature request, up to €3 a month. It shows up as a “Feedback reward” credit on your next invoice, so you'll need to be on the monthly plan (subscribed or on a free trial) to receive it. Annual plans are already discounted.",
 
   // ─── First run: Welcome (board P-Welcome) ─────────────────────────────────
   "welcome.eyebrow": "Welcome to Mealbot",
@@ -526,10 +538,10 @@ export const en = {
 
   "prefs.includeSpices": "Include spices in shopping list",
   "prefs.includeSpicesHint":
-    "Seasonings only (salt, pepper, herbs). If off, they won't appear in stock/shopping lists (still in recipe steps). For groceries you always keep — oil, flour, rice — use the Pantry section.",
+    "Seasonings only (salt, pepper, herbs). If off, they won't appear in stock/shopping lists (still in recipe steps). For groceries you always keep (oil, flour, rice), use the Pantry section.",
   "prefs.showPieces": "Show pieces instead of grams",
   "prefs.showPiecesHint":
-    "For things you buy whole — \"2 eggs\" rather than \"120g\". Only where the amount matches whole pieces; everything else stays in grams, and the exact grams are always in the tooltip.",
+    "For things you buy whole: \"2 eggs\" rather than \"120g\". Only where the amount matches whole pieces; everything else stays in grams, and the exact grams are always in the tooltip.",
   "prefs.showNutrition": "Show approximate nutrition",
   "prefs.showNutritionHint":
     "Energy, protein, fat and carbohydrate per serving on plan meals, calculated from the Ciqual 2025 food table and, for a few packaged Czech foods, from product labels in Open Food Facts. Meals planned on or before 12 November 2026, and copies of them made with Repeat, may show none.",
@@ -538,14 +550,14 @@ export const en = {
     "If off, ready-to-eat items (desserts, snacks, drinks) are excluded when scanning receipts",
   "prefs.needToUseEnabled": "Enable \"need to use\" tracking",
   "prefs.needToUseEnabledHint":
-    "If off, the need-to-use flag is hidden everywhere in the fridge and no longer prioritized when generating meal plans. Turn it back on any time — nothing is lost.",
+    "If off, the need-to-use flag is hidden everywhere in the fridge and no longer prioritized when generating meal plans. Turn it back on any time. Nothing is lost.",
 
   "prefs.wasteTracking": "Ask where food went",
   // Names BOTH surfaces. The preference gates the finish-plan review entirely,
   // not just its logging, so a hint describing only the fridge dialog would
   // understate what turning this off actually switches off.
   "prefs.wasteTrackingHint":
-    "Mealbot asks where food went: when you remove something from the fridge, and when finishing a plan leaves items past their date. Answering is always optional. Off by default — with this off you are never asked, and nothing is recorded.",
+    "Mealbot asks where food went: when you remove something from the fridge, and when finishing a plan leaves items past their date. Answering is always optional. It is off by default. While it is off, you are never asked and nothing is recorded.",
 
   "prefs.dayLayout": "Default day layout",
   "prefs.dayLayoutHint":
@@ -555,7 +567,7 @@ export const en = {
   // ─── Pantry staples ───────────────────────────────────────────────────────
   "staples.title": "Pantry staples",
   "staples.hint":
-    "Groceries you always keep in — oil, flour, rice, sugar — left off your generated shopping lists so you don't re-buy them. Seasonings (salt, pepper, herbs) are handled by the {includeSpices} setting in Preferences.",
+    "Groceries you always keep in (oil, flour, rice, sugar) are left off your generated shopping lists, so you don't buy them again. Seasonings (salt, pepper, herbs) are handled by the {includeSpices} setting in Preferences.",
   // The setting is referred to by its short name here, not its full label —
   // a quoted control name inside a sentence, scoped to this sentence.
   "staples.hintIncludeSpices": "Include spices",
@@ -570,12 +582,12 @@ export const en = {
   "staples.saving": "Saving…",
   "staples.saved": "Saved",
   "staples.saveFailed": "Save failed",
-  "staples.empty": "No staples yet — add the things you never need to buy.",
+  "staples.empty": "No staples yet. Add the things you never need to buy.",
   "staples.max_one": "You can have at most {count} staple.",
   "staples.max_other": "You can have at most {count} staples.",
 
   // ─── Day layout editor ────────────────────────────────────────────────────
-  "layout.empty": "No default set — plans will use the \"Meals per day\" count instead.",
+  "layout.empty": "No default set. Plans will use the \"Meals per day\" count instead.",
   "layout.addSlot": "+ Add slot",
   "layout.addSlotMax": "+ Add slot (max {max})",
   "layout.slot": "Slot {n}",
@@ -610,7 +622,7 @@ export const en = {
   "diet.sectionAllergies": "Allergies to avoid",
   "diet.sulphiteHintLabel": "About sulphite screening",
   "diet.sulphiteHintText":
-    "Sulphites are handled differently. We tell the AI to avoid them, but unlike the other 13 allergens there is no automatic check afterwards — whether sulphites must be declared depends on how much is left in the finished product, which can't be worked out from a recipe. Check labels on wine, vinegar and dried fruit yourself.",
+    "Sulphites are handled differently. We tell the AI to avoid them, but unlike the other 13 allergens there is no automatic check afterwards. Whether sulphites must be declared depends on how much is left in the finished product, which can't be worked out from a recipe. Check labels on wine, vinegar and dried fruit yourself.",
 
   // Diets and allergens mirror constants/dietary.ts, which mirrors the backend
   // enums. i18n.test.ts asserts all four lists stay in step.
@@ -723,10 +735,10 @@ export const en = {
   // decline the interpolated noun.
   "planner.mealsPerDayHintLabel": "About meals per day",
   "planner.mealsPerDayHint":
-    "Ignored whenever a per-day layout applies — either because \"Customize meal types per day\" is on, or because you saved a default day layout in Settings.",
+    "Ignored whenever a per-day layout applies: either because \"Customize meal types per day\" is on, or because you saved a default day layout in Settings.",
   "planner.stockOnlyHintLabel": "About stock-only mode",
   "planner.stockOnlyHint":
-    "Nothing is added to your shopping list. If the fridge won't cover a full meal, you get a simpler one instead — never a list of things to buy.",
+    "Nothing is added to your shopping list. If the fridge won't cover a full meal, you get a simpler one instead, never a list of things to buy.",
   "planner.tastesHintLabel": "About taste preferences",
   "planner.tastesHint":
     "Treated as a filter, not a suggestion: at least half the meals will match these in both name and cooking method. Only the first 20 are used.",
@@ -782,7 +794,12 @@ export const en = {
   "planner.share": "Share",
   "planner.shareLabel": "Share shopping list",
   "shopping.inBasket": "{done} of {total} in the basket",
-  "shopping.tickFailed": "Couldn't save that tick. Check your connection and try again.",
+  "shopping.tickFailed": "Couldn't save that tick. Please try again.",
+  "app.waitingToRead": "You're without a signal. This loads by itself once you're back online.",
+  "app.waitingToSend":
+    "You're without a signal. This is sent by itself once you're back online. Keep the app open until then.",
+  "shopping.noSignal":
+    "You're without a signal. What you tick is saved by itself once you're back online. If you close the app before that, just open it again later today.",
   // An open draft's own list (B9), on Shopping and in the right panel.
   "shopping.forDraftFrom": "For the draft from {date}",
   "shopping.forDraft": "For this draft",
@@ -802,7 +819,7 @@ export const en = {
   "shopping.boughtAll": "Bought everything",
   "shopping.boughtAllDone": "Everything is ticked off.",
   "shopping.undo": "Undo",
-  "shopping.ticksFailed": "Couldn't save those ticks. Check your connection and try again.",
+  "shopping.ticksFailed": "Couldn't save those ticks. Please try again.",
   // Bought food to the fridge, through the scan's review.
   "shopping.toFridgeAsk": "Add them to the fridge too?",
   "shopping.toFridgeYes": "Yes",
@@ -820,7 +837,7 @@ export const en = {
 
   "chips.remove": "Remove {chip}",
   "chips.count": "{count} of {max}",
-  "chips.limitReached": "Limit of {max} reached — remove one to add another.",
+  "chips.limitReached": "Limit of {max} reached. Remove one to add another.",
   "fields.tastesOverLimit": "Only the first {max} will be used. You entered {count}.",
   // Shared by Cook Now and Plan Ahead: the same field, never both on screen.
   "fields.avoidHintLabel": "About the avoid list",
@@ -839,7 +856,7 @@ export const en = {
   "meal.notCooked": "Not cooked",
   "meal.markCooked": "Mark as cooked",
   "meal.markNotCooked": "Mark as not cooked",
-  "meal.cookFailed": "Couldn't mark as cooked — check your connection and try again.",
+  "meal.cookFailed": "Couldn't mark as cooked. Check your connection and try again.",
   "meal.uncookFailed": "Couldn't mark as not cooked. Check your connection and try again.",
   "meal.edit": "Edit",
   "meal.editTitle": "Edit this recipe",
@@ -859,8 +876,8 @@ export const en = {
   // The source is an LLM-written meal NAME, so it cannot be inflected. Czech
   // quotes it as an appositive after "z jídla" rather than trying to decline
   // it — "z Guláš" would be wrong and "z Guláše" is unknowable from here.
-  "meal.leftoverFrom": "Uses leftovers from {source} — nothing extra to buy.",
-  "meal.leftoverFromUnknown": "Uses leftovers from an earlier meal — nothing extra to buy.",
+  "meal.leftoverFrom": "Uses leftovers from {source}. Nothing extra to buy.",
+  "meal.leftoverFromUnknown": "Uses leftovers from an earlier meal. Nothing extra to buy.",
   // Keep-and-reheat lines (docs/food-storage-design.md, slice 3): the
   // strictest figure of the UK FSA, SZÚ and the Czech Ministry of
   // Agriculture, sources on the same line. Every storage.* key passes the
@@ -919,9 +936,9 @@ export const en = {
   // glued from "Leftovers" + "from {date}" + "— {name}": the server can fail to
   // resolve either half independently, and Czech needs "z" + a genitive date,
   // which no shared prefix can carry. The bare case reuses `meal.leftovers`.
-  "calendar.leftoverFromDateAndName": "Leftovers from {date} — {name}",
+  "calendar.leftoverFromDateAndName": "Leftovers from {date}: {name}",
   "calendar.leftoverFromDate": "Leftovers from {date}",
-  "calendar.leftoverFromName": "Leftovers — {name}",
+  "calendar.leftoverFromName": "Leftovers: {name}",
 
   // ─── Nutrition (MealNutrition.tsx; docs/nutrition-design.md) ─────────────
   // Words the design allows: "≈", approximate, calculated from, at least, not
@@ -1026,10 +1043,10 @@ export const en = {
   "cookNow.newRecipe": "New recipe",
   "cookNow.saveFailed": "Failed to save recipe.",
   "cookNow.dismissError": "Dismiss",
-  "cookNow.favoriteFailed": "Couldn't save to your cookbook — check your connection and try again.",
-  "cookNow.unfavoriteFailed": "Couldn't remove from your cookbook — check your connection and try again.",
+  "cookNow.favoriteFailed": "Couldn't save to your cookbook. Check your connection and try again.",
+  "cookNow.unfavoriteFailed": "Couldn't remove from your cookbook. Check your connection and try again.",
   "cookNow.saving": "Saving…",
-  "cookNow.cookFailed": "Couldn't save — check your connection and try again.",
+  "cookNow.cookFailed": "Couldn't save. Check your connection and try again.",
 
   // ─── Cook mode ────────────────────────────────────────────────────────────
   "cook.done": "Done cooking",
@@ -1060,14 +1077,14 @@ export const en = {
   "cook.timerFor": "Timer for {label}",
   "cook.dismissTimer": "Dismiss timer for {label}",
   "cook.cancelTimer": "Cancel the timer for {label}",
-  // The iPhone app only: the notification on a locked phone ("10 min timer is
-  // done"), and the line shown when the app may not send any.
+  // The notification of a timer that is done, the browser's and the iPhone
+  // app's, and the line shown when the app may not send any.
   "cook.notificationTitle": "{duration} timer is done",
   "cook.lockNote":
     "Timers will not ring on a locked phone until you allow notifications for Mealbot in the phone's Settings.",
 
   // ─── Meal editor ──────────────────────────────────────────────────────────
-  "editor.header": "Editing {mealType} — meal type is fixed",
+  "editor.header": "Editing {mealType} (the meal type stays)",
   "editor.nameLabel": "Name",
   "editor.name": "Meal name",
   "editor.totalTime": "Total time (minutes, optional)",
@@ -1133,7 +1150,7 @@ export const en = {
   "fridge.wasteQuestion": "Where did it go?",
   "fridge.wasteEaten": "Ate it",
   "fridge.wasteThrownOut": "Threw it out",
-  "fridge.wasteOptionalHint": "Optional — removing works either way.",
+  "fridge.wasteOptionalHint": "Optional. Removing works either way.",
   "fridge.saveFailed": "Failed to save: {message}",
   "fridge.unknownError": "Unknown error",
   "fridge.dismissNotice": "Dismiss",
@@ -1265,10 +1282,10 @@ export const en = {
   "receipt.itemQty": "Item {n} quantity",
   "receipt.itemExpiration": "Item {n} date",
   "receipt.itemNeedToUse": "Item {n} need to use soon",
-  "receipt.cameraDenied": "Camera permission denied — you can upload a photo instead.",
-  "receipt.cameraNotFound": "No camera found — you can upload a photo instead.",
-  "receipt.cameraFailed": "Couldn't open the camera — you can upload a photo instead.",
-  "receipt.captureFailed": "Couldn't capture the photo — try uploading instead.",
+  "receipt.cameraDenied": "Camera permission denied. You can upload a photo instead.",
+  "receipt.cameraNotFound": "No camera found. You can upload a photo instead.",
+  "receipt.cameraFailed": "Couldn't open the camera. You can upload a photo instead.",
+  "receipt.captureFailed": "Couldn't take the photo. Try uploading one instead.",
   "receipt.scanFailed": "Failed to scan receipt.",
   "receipt.mergeFailed": "Failed to merge items.",
   // Demo receipt contents. Translated because a Czech user scanning a REAL
@@ -1438,6 +1455,11 @@ export const en = {
   "nav.account": "Account and settings",
   "nav.todayEmpty": "No plan is open. Open one of your plans, or make a new one.",
   "nav.todayFirst": "You have no meal plan yet. Make your first one and today's meals will show here.",
+  "today.ended": "Your plan for {range} has ended. {cooked} of {total} cooked.",
+  "today.endedFood": "What it took from the fridge for the meals you didn't cook goes back when you finish it. Your next plan can then use it.",
+  "today.notStarted": "Your plan for {range} hasn't started yet.",
+  "today.planNext": "Plan the next one",
+  "today.openPlan": "Open the plan",
   "today.planFrom": "Plan from {date}",
   "today.dayOf": "Day {n} of {total}",
   "today.prevDay": "Previous day",
@@ -1501,9 +1523,9 @@ export const en = {
   "planner.heading": "New meal",
 
   // ─── Planner: an edit that brought a declared allergen back ───────────────
-  "planner.editAllergenHeadline": "Heads up — your edit added {allergens}.",
+  "planner.editAllergenHeadline": "Heads up: your edit added {allergens}.",
   "planner.editAllergenPlan": "This plan was meant to avoid that.",
-  "planner.editAllergenSaved": "We saved your change — it's your recipe — but wanted you to know.",
+  "planner.editAllergenSaved": "It's your recipe, so we saved your change, but we wanted you to know.",
   "planner.editAllergenInStep": "In a step: {text}",
   "planner.editAllergenDismiss": "Dismiss allergen warning",
 
@@ -1526,7 +1548,7 @@ export const en = {
 
   // ─── Feedback modal ───────────────────────────────────────────────────────
   "feedback.title": "Send feedback",
-  "feedback.intro": "Found a bug or have an idea? Tell us — it genuinely helps shape Mealbot.",
+  "feedback.intro": "Found a bug or have an idea? Tell us. It really helps us improve Mealbot.",
   "feedback.type": "Type",
   "feedback.details": "Details",
   "feedback.detailsPlaceholder":
@@ -1544,7 +1566,7 @@ export const en = {
   "feedback.screenshotTooLarge": "That image is too large (max 3 MB). Try a smaller screenshot.",
   "feedback.screenshotEmpty": "That image file is empty. Try attaching it again.",
   "feedback.screenshotReadFailed": "Could not read that image. Try attaching it again.",
-  "feedback.thanksTitle": "Thanks — we got it. 🙏",
+  "feedback.thanksTitle": "Thanks, we got it. 🙏",
   "feedback.thanksBody": "Your report is on its way to the team. We read every one.",
   "feedback.done": "Done",
   "feedback.bubbleLabel": "Report a problem or an idea",
@@ -1579,7 +1601,7 @@ export const en = {
   "billing.paywall.titleTrial": "Your first 10 days are free",
   "billing.paywall.body":
     "Generating meal plans and recipes needs an active subscription. Start a " +
-    "10-day free trial — no charge until it ends, cancel anytime.",
+    "10-day free trial: no charge until it ends, cancel anytime.",
   // For an account that has had its one trial (Gate A): its Checkout has none.
   "billing.paywall.bodyNoTrial":
     "Generating meal plans and recipes needs an active subscription. There is no free trial left for this account, so the checkout page shows the full price before you pay.",
@@ -1677,17 +1699,17 @@ export const en = {
   // dated and undated forms are separate keys here rather than one with an
   // optional hole.
   "billing.banner.trial": "🎉 Free trial.",
-  "billing.banner.trialRenews": "🎉 Free trial — renews {date}.",
+  "billing.banner.trialRenews": "🎉 Free trial, renews {date}.",
   "billing.banner.trialHintLabel": "About the first payment",
   "billing.banner.trialHint":
     "When the trial ends you're charged for your plan, a whole year at once on annual. Cancel under Manage before then to pay nothing.",
   "billing.banner.trialCanceled": "🚫 Trial canceled.",
-  "billing.banner.trialCanceledEnds": "🚫 Trial canceled — ends {date}.",
+  "billing.banner.trialCanceledEnds": "🚫 Trial canceled, ends {date}.",
   "billing.banner.active": "✓ Subscribed.",
   "billing.banner.activeRenews": "✓ Subscribed · renews {date}.",
   "billing.banner.canceled": "🚫 Subscription canceled.",
-  "billing.banner.canceledEnds": "🚫 Subscription canceled — ends {date}.",
-  "billing.banner.pastDue": "⚠️ Payment failed — update your card to keep access.",
+  "billing.banner.canceledEnds": "🚫 Subscription canceled, ends {date}.",
+  "billing.banner.pastDue": "⚠️ Payment failed. Update your card to keep access.",
   // Stripe has given up on the card: nothing renews until the invoice is paid.
   "billing.banner.unpaid":
     "⚠️ Payment failed, so new plans and recipes are paused. Update your card and pay the open invoice.",

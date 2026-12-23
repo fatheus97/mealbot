@@ -74,7 +74,7 @@ export function VerifyEmailHandler() {
   return (
     <Toast success={success} onClose={() => setDismissed(true)}>
       {ok
-        ? t("verifyToast.confirmed")
+        ? t(userId ? "verifyToast.confirmed" : "verifyToast.confirmedLoggedOut")
         : alreadyDone
           ? t("verifyToast.alreadyUsed")
           : userId

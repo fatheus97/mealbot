@@ -162,7 +162,7 @@ export function PantryStaples() {
           ))}
         </div>
       ) : (
-        !isLoading && <p className={styles.note}>{t("staples.empty")}</p>
+        serverStaples && <p className={styles.note}>{t("staples.empty")}</p>
       )}
 
       <div className={styles.inline}>

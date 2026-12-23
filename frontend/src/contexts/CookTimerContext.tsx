@@ -5,7 +5,8 @@ import {
   deadlineIn,
   secondsUntil,
 } from "../components/recipe/cookMode.utils";
-import { useTimerNotifications } from "./timerNotifications";
+import { getI18n } from "../i18n";
+import { finishedTitle, useTimerNotifications } from "./timerNotifications";
 import { loadTimers, packTimers, saveTimers } from "./timerStore";
 
 // App-level cooking timers.
@@ -188,10 +189,10 @@ export function CookTimerProvider({ owner = null, children }: { owner?: number |
     }
   }, [beep, wakeAudio]);
 
-  const notify = useCallback((body: string) => {
+  const notify = useCallback((timer: CookTimer) => {
     try {
       if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-        new Notification("Cooking timer", { body });
+        new Notification(finishedTitle(timer, getI18n()), { body: timer.label });
       }
     } catch {
       // notification blocked — non-fatal
@@ -371,7 +372,7 @@ export function CookTimerProvider({ owner = null, children }: { owner?: number |
     for (const t of timers) {
       if (t.finished && !notifiedRef.current.has(t.id)) {
         notifiedRef.current.add(t.id);
-        notify(`Timer finished — ${t.label}`);
+        notify(t);
       }
     }
   }, [timers, notify]);

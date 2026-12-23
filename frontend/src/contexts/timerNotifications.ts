@@ -32,14 +32,19 @@ function duration(seconds: number, locale: string): string {
     .join(" ");
 }
 
+/** "10 min timer is done", for the phone's notification and the browser's. */
+export function finishedTitle({ total }: CookTimer, { t, locale }: I18n): string {
+  return t("cook.notificationTitle", { duration: duration(total, locale) });
+}
+
 /** What the phone has to have on its list. Only the timer and the meal's name:
  *  it can be read on the lock screen by anyone. */
-function wantedFor(timers: CookTimer[], { t, locale }: I18n): LocalNotificationSchema[] {
+function wantedFor(timers: CookTimer[], i18n: I18n): LocalNotificationSchema[] {
   return timers.flatMap((timer) =>
     timer.running && timer.endsAt != null && timer.endsAt > Date.now()
       ? [{
           id: timer.id,
-          title: t("cook.notificationTitle", { duration: duration(timer.total, locale) }),
+          title: finishedTitle(timer, i18n),
           body: timer.label,
           schedule: { at: new Date(timer.endsAt) },
           // mobile/www/timer.wav. Left out, iOS would show it without a sound.

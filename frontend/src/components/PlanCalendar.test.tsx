@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { PlanCalendar } from "./PlanCalendar";
 import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
@@ -154,6 +154,7 @@ const IGNORED_FIXTURE_KEYS = [
   "meal.leftovers",
   "meal.leftoversShort",
   "meal.leftoversFromTitle",
+  "calendar.leftoverFromName",
 ] as const;
 
 /** The text colour of each meal state's chip against every ground it can sit
@@ -193,6 +194,33 @@ const chip = (name: RegExp) => screen.getByRole("button", { name });
 describe("PlanCalendar", () => {
   beforeEach(() => {
     useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
+  });
+
+  it("a month that did not load is said so, not called empty, and can be read again", async () => {
+    loginUser();
+    mockedAuthFetch.mockRejectedValue(new TypeError("Failed to fetch"));
+    render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't load your plans.");
+    expect(screen.queryByText(/No scheduled plans/)).toBeNull();
+
+    routeDefault();
+    await userEvent.click(within(alert).getByRole("button"));
+    expect(await screen.findByRole("button", { name: /Chicken Curry/ })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    // A later read that fails keeps the month, and says nothing over it.
+    const failed = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    mockedAuthFetch.mockImplementation(failed);
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() => expect(failed).toHaveBeenCalledWith(expect.stringContaining("/plan/calendar")));
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    focusManager.setFocused(undefined);
+    expect(screen.getByRole("button", { name: /Chicken Curry/ })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("leaves no untranslated English when switched to Czech, populated AND empty", async () => {

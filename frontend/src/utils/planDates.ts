@@ -170,6 +170,14 @@ export function isPast(
   return isConfirmed(plan) && plan.start_date != null && addDaysISO(plan.start_date, plan.days) <= today;
 }
 
+/** The plan that ended last among those nobody finished. */
+export function lastEnded<P extends Parameters<typeof isPast>[0]>(plans: P[] | undefined, today: string): P | undefined {
+  return plans
+    ?.filter((p) => isPast(p, today))
+    .sort((a, b) => (a.start_date ?? "").localeCompare(b.start_date ?? ""))
+    .at(-1);
+}
+
 /** The confirmed plans that are neither still to start nor over. */
 export function isInProgress(
   plan: { status: string; start_date?: string | null; days: number; cooked_meals: number },

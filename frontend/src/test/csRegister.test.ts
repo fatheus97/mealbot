@@ -30,7 +30,7 @@ const hasBuild = [...LEGAL, ...MARKETING].every((p) => existsSync(resolve(proces
  * NOT every Czech surface wants the same register, and pretending otherwise
  * would make this guard wrong rather than strict.
  *
- * A toast that says "Tohle už jste nám poslali — díky, máme to." is warm and
+ * A toast that says "Tohle už jste nám poslali. Díky, máme to." is warm and
  * correct for an app. The same sentence in a contract is not. So the strict
  * list below applies to the LEGAL pages; the marketing page gets only the
  * subset that is obecná čeština by MORPHOLOGY — forms like `radši` and

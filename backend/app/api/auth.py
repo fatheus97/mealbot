@@ -205,6 +205,8 @@ async def refresh(
     Reuse detection: if the presented refresh hash is found but its row is
     already revoked, treat it as theft — revoke every session for that user
     and bump token_version so any in-flight access tokens die immediately.
+    Unless the session that replaced it was never used: then the answer got
+    lost on the way, and the rotation is done over.
     """
     refresh_token = request.cookies.get(REFRESH_COOKIE_NAME)
     if not refresh_token:
@@ -225,6 +227,7 @@ async def refresh(
     now = datetime.now(UTC)
     expires_at = _ensure_aware(auth_session.expires_at)
     revoked_at = _ensure_aware(auth_session.revoked_at) if auth_session.revoked_at else None
+    lost: AuthSession | None = None
 
     if revoked_at is not None:
         # A revoked row splits two ways by whether it was ever rotated:
@@ -241,7 +244,7 @@ async def refresh(
         #
         #  * replaced_by_id IS NOT NULL — rotated and superseded, so a replay is
         #    genuine refresh-token reuse: a benign multi-tab race inside the grace
-        #    window (mint a parallel session), or theft outside it.
+        #    window (mint a parallel session); outside it a lost answer or theft.
         if auth_session.replaced_by_id is None:
             clear_auth_cookies(response)
             raise LocalizedHTTPException(401, "auth_session_ended")
@@ -274,23 +277,39 @@ async def refresh(
             )
             return None
 
-        # Outside the grace window — treat as theft. Revoke everything for
-        # this user and bump token_version so in-flight access tokens die
-        # too.
-        logger.warning(
-            "refresh_reuse_detected user_id=%s session_id=%s",
-            auth_session.user_id, auth_session.id,
-        )
-        await _revoke_all_user_sessions(session, auth_session.user_id, now)
-        user_obj = await session.get(User, auth_session.user_id)
-        if user_obj is not None:
-            user_obj.token_version += 1
-            session.add(user_obj)
-        await session.commit()
-        # NOTE: HTTPException does not carry the cookies we set on `response`,
-        # so we can't clear cookies via the dep-injected Response here. Client
-        # will see the 401 and clear its own state via the mealbot:logout flow.
-        raise LocalizedHTTPException(401, "auth_refresh_reuse")
+        # A phone that loses its signal between our rotation and the answer keeps
+        # the old cookie, and comes back with it minutes or hours later. Nobody
+        # ever got the new session, so it was never used (get_current_user marks
+        # the first use, which follows a refresh at once). Rotate again below.
+        # Had somebody got it, whoever refreshes second ends in the branch after.
+        replacement = await session.get(AuthSession, auth_session.replaced_by_id)
+        if (
+            replacement is not None
+            and replacement.revoked_at is None
+            and replacement.last_used_at == replacement.created_at
+        ):
+            lost = replacement
+            logger.info(
+                "refresh_answer_lost user_id=%s old_sid=%s lost_sid=%s",
+                auth_session.user_id, auth_session.id, lost.id,
+            )
+        else:
+            # Theft. Revoke everything for this user and bump token_version so
+            # in-flight access tokens die too.
+            logger.warning(
+                "refresh_reuse_detected user_id=%s session_id=%s",
+                auth_session.user_id, auth_session.id,
+            )
+            await _revoke_all_user_sessions(session, auth_session.user_id, now)
+            user_obj = await session.get(User, auth_session.user_id)
+            if user_obj is not None:
+                user_obj.token_version += 1
+                session.add(user_obj)
+            await session.commit()
+            # NOTE: HTTPException does not carry the cookies we set on `response`,
+            # so we can't clear cookies via the dep-injected Response here. Client
+            # will see the 401 and clear its own state via the mealbot:logout flow.
+            raise LocalizedHTTPException(401, "auth_refresh_reuse")
 
     if expires_at <= now:
         clear_auth_cookies(response)
@@ -323,6 +342,10 @@ async def refresh(
     auth_session.replaced_by_id = new_session.id
     auth_session.last_used_at = now
     session.add(auth_session)
+    if lost is not None:
+        lost.revoked_at = now
+        lost.replaced_by_id = new_session.id
+        session.add(lost)
     await session.commit()
     logger.info(
         "refresh_rotate user_id=%s old_sid=%s new_sid=%s",
@@ -791,9 +814,10 @@ async def reset_password(
     (attacker resets) at least leaves the owner logged out and alerted by the
     unrequested mail rather than silently shadowed.
 
-    Deliberately does NOT log the caller in. Auto-login would turn a leaked
-    link into a live session in one click; making them sign in with the new
-    password also confirms it's what they think it is.
+    Deliberately does NOT log the caller in, nor say whose account it was.
+    Auto-login would turn a leaked link into a live session in one click; the
+    app asks for the address and signs in through /login instead, so the link
+    alone is not enough.
     """
     now = datetime.now(UTC)
     token_row = await find_redeemable(session, body.token, now)
