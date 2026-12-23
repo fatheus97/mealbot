@@ -149,6 +149,23 @@ tap("While using the app");
 got = await answer();
 check("the page gets the camera", got === "live", got);
 
+// The subscription. The emulator has no Google Play, so this only shows that the plugin is there,
+// that it answers each of several calls at once, and that a phone without Google gets a plain no.
+const token = "00000000-0000-4000-8000-000000000001";
+got = await inPage(`Promise.all([
+  ["getProducts", { ids: ["mealbot:monthly", "mealbot:yearly"] }],
+  ["currentTransactions", {}],
+  ["restore", {}],
+  ["purchase", { productId: "mealbot:monthly", appAccountToken: "${token}" }],
+  ["getProducts", { ids: ["monthly"] }],
+  ["purchase", { productId: "mealbot:monthly", appAccountToken: "me" }],
+  ["finish", { transactionId: "x" }],
+].map(([method, options]) => Capacitor.nativePromise("MealbotStore", method, options)
+  .then(() => "done", (e) => { console.warn(method, e.message); return e.code; }))).then((all) => all.join())`);
+check("the store answers without Google Play", got === "FAILED,FAILED,FAILED,FAILED,BAD_INPUT,BAD_INPUT,done", got);
+check("and the app is still there", inFront(), "gone");
+console.log(shell(`dumpsys package ${APP} | sed -n '/requested permissions/,/install permissions/p'`));
+
 // A cooked meal goes to Health Connect, once the phone has asked.
 const health = async (method, meal) => {
   await inPage(`window.answer = undefined; Capacitor.nativePromise('MealHealth', '${method}', ${JSON.stringify(meal)})
