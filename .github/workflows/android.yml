@@ -8,7 +8,7 @@ name: Android shell
 on:
   workflow_dispatch:
   push:
-    branches: [feat/android-timers]
+    branches: [feat/android-download]
 
 permissions:
   contents: read

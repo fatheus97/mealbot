@@ -26,6 +26,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         SplashScreen launchScreen = SplashScreen.installSplashScreen(this);
         registerPlugin(SiteLinks.class);
+        registerPlugin(SaveFile.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         if (bridge == null) return; // a phone without a web view: Capacitor shows its own message

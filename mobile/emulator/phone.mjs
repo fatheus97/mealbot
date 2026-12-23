@@ -50,6 +50,15 @@ export const inFront = () => shell("dumpsys activity activities | grep -m1 Resum
 export const stop = () => shell(`am force-stop ${APP}`);
 export const start = () => shell(`am start -W -n ${APP}/.MainActivity`);
 
+/** Taps what says so in the window in front, for windows that are not ours. */
+export function tap(label) {
+  const screen = shell("uiautomator dump /sdcard/screen.xml > /dev/null; cat /sdcard/screen.xml");
+  const node = screen.match(/<node [^>]*>/g)?.find((n) => n.toLowerCase().includes(` text="${label.toLowerCase()}"`));
+  const [x1, y1, x2, y2] = node?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)?.slice(1).map(Number) ?? [];
+  if (x2) shell(`input tap ${(x1 + x2) / 2} ${(y1 + y2) / 2}`);
+  else check(`a button that says ${label}`, false, screen.match(/ text="[^"]+"/g));
+}
+
 export function finish() {
   console.log(failed ? `${failed} failed` : "All ok");
   process.exit(failed ? 1 : 0);

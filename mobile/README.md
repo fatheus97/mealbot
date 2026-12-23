@@ -122,6 +122,8 @@ app, and docs/mobile-apps.md, "Android", says what it still needs. What it does 
   browser. iOS does that alone, Android would keep the whole host inside the app.
 - Back goes back in the page. On the first page it leaves the app without ending it.
 - The launch screen stays until the page is there, for 4 seconds at most.
+- `SaveFile.java` saves the file of "Download my data", which an Android web view would not do. The
+  person picks the place in Android's own window.
 - Phone backups leave the app out, because they would carry the sign-in cookies.
 - The icon is drawn in `res/drawable/ic_launcher_foreground.xml` and the ground colours are in
   `res/values*/colors.xml`. If the mark or `tokens.json` changes, change them too.

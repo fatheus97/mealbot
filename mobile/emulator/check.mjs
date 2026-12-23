@@ -1,6 +1,6 @@
 // Drives the app in the emulator for .github/workflows/android.yml: the site inside the shell.
 import { setTimeout as sleep } from "node:timers/promises";
-import { APP, check, finish, inFront, inPage, shell, shot, start, stop, until } from "./phone.mjs";
+import { APP, check, finish, inFront, inPage, shell, shot, start, stop, tap, until } from "./phone.mjs";
 
 const SITE = "https://trymealbot.com/app";
 const address = "location.origin + location.pathname + location.search";
@@ -98,6 +98,19 @@ got = await until("matchMedia('(prefers-color-scheme: dark)').matches", (d) => d
 check("and light again without a restart", got === false, got);
 await sleep(2000);
 shot("site-cs");
+
+// A file the page made, as "Download my data" does. Over a megabyte, which Android's own
+// memory of an app in the background would not take.
+const saved = "'ř'.repeat(700_000)";
+await inPage(`Capacitor.nativePromise('SaveFile', 'save', { name: 'mealbot-check.json', type: 'application/json', text: ${saved} })
+  .then(() => { window.saved = 'yes'; }, (e) => { window.saved = String(e.message); }), 0`);
+await sleep(5000);
+shot("save-file");
+tap("SAVE");
+got = await until("window.saved", (s) => Boolean(s));
+check("the phone saves a file the page made", got === "yes", got);
+got = shell("wc -c < /sdcard/Download/mealbot-check.json");
+check("and all of it", got === "1400000", got);
 
 // The icon, in the list of all apps.
 shell("input keyevent KEYCODE_HOME");
