@@ -55,7 +55,7 @@ const start = () => shell(`am start -W -n ${APP}/.MainActivity`);
 const network = (state) => shell(`svc wifi ${state}; svc data ${state}`);
 
 shell("settings put global window_animation_scale 0");
-console.log(shell("dumpsys webviewupdate | grep -m1 'Current WebView'"));
+console.log(shell("dumpsys webviewupdate | grep -m1 'Current WebView package'"));
 
 // Never opened and no connection: the screen the app carries.
 network("disable");
