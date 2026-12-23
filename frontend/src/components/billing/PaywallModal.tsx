@@ -48,11 +48,18 @@ const PERKS: TranslationKey[] = [
   "billing.paywall.perk.scan",
   "billing.paywall.perk.repeat",
 ];
+/** Last, and only while households are on. */
+const HOUSEHOLD_PERK: TranslationKey = "billing.paywall.perk.household";
 
 /** What the dialog offers: the trial, a plan without one, the way to settle an
  *  unpaid subscription, or to the one they turned out to have. The apple ones
- *  are settled and managed at Apple, never on our Checkout or Portal. */
-const OFFER: Record<"trial" | "plan" | "unpaid" | "subscribed" | "appleFailed" | "apple", { title: TranslationKey; body: TranslationKey; action: TranslationKey }> = {
+ *  are settled and managed at Apple, never on our Checkout or Portal. Covered by
+ *  their household, there is nothing to do (null). */
+const OFFER: Record<
+  "covered" | "trial" | "plan" | "unpaid" | "subscribed" | "appleFailed" | "apple",
+  { title: TranslationKey; body: TranslationKey; action: TranslationKey | null }
+> = {
+  covered: { title: "billing.paywall.titleCovered", body: "settings.subscription.household", action: null },
   trial: { title: "billing.paywall.titleTrial", body: "billing.paywall.body", action: "billing.paywall.start" },
   // Never promise a trial the checkout page will not show.
   plan: { title: "billing.paywall.title", body: "billing.paywall.bodyNoTrial", action: "billing.paywall.subscribe" },
@@ -90,27 +97,30 @@ export function PaywallModal() {
   const [open, setOpen] = useState(false);
   const { startCheckout, openPortal, checkoutPending, portalPending, error, alreadySubscribed, reset } = useBilling();
   const auth = useAuth();
-  const { annualBillingAvailable, trialAvailable, appleSubscription } = auth;
+  const { annualBillingAvailable, trialAvailable, appleSubscription, householdAccessEmail, householdsEnabled } = auth;
   // An unpaid subscription still exists at Stripe: the way on is its card and
   // open invoice on the Portal, and a plan sold here would be a second one.
   const unpaid = subscriptionView(auth, false)?.variant === "unpaid";
   const appleFailed = Boolean(appleSubscription?.payment_failed);
-  const kind = unpaid
-    ? "unpaid"
-    : // A 402 over a subscription Apple is still trying to collect for.
-      appleFailed
-      ? "appleFailed"
-      : alreadySubscribed
-        ? appleSubscription
-          ? "apple"
-          : "subscribed"
-        : trialAvailable
-          ? "trial"
-          : "plan";
+  // Another member subscribed, or they joined, while this page was open.
+  const kind = householdAccessEmail
+    ? "covered"
+    : unpaid
+      ? "unpaid"
+      : // A 402 over a subscription Apple is still trying to collect for.
+        appleFailed
+        ? "appleFailed"
+        : alreadySubscribed
+          ? appleSubscription
+            ? "apple"
+            : "subscribed"
+          : trialAvailable
+            ? "trial"
+            : "plan";
   const offer = OFFER[kind];
   const toPortal = kind === "unpaid" || kind === "subscribed";
   const toApple = kind === "apple" || kind === "appleFailed";
-  const selling = !toApple && !toPortal;
+  const selling = kind === "trial" || kind === "plan";
   const pending = checkoutPending || portalPending;
   const { t, locale } = useI18n();
   const isMobile = useIsMobile();
@@ -197,7 +207,7 @@ export function PaywallModal() {
       disabled={pending}
       className={ui.secondary}
     >
-      {t("billing.paywall.later")}
+      {t(offer.action ? "billing.paywall.later" : "restock.close")}
     </button>
   );
 
@@ -234,13 +244,13 @@ export function PaywallModal() {
           </h3>
           <InfoHint label={t("billing.paywall.allowanceHintLabel")} text={t("billing.paywall.allowanceHint")} />
         </div>
-        <p className={styles.text}>{t(offer.body)}</p>
+        <p className={styles.text}>{t(offer.body, { email: householdAccessEmail ?? "" })}</p>
 
         {selling && (
           <div className={styles.perks}>
             <p>{t("billing.paywall.perks")}</p>
             <ul>
-              {PERKS.map((perk) => (
+              {(householdsEnabled ? [...PERKS, HOUSEHOLD_PERK] : PERKS).map((perk) => (
                 <li key={perk}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M5 12.5l4.5 4.5L19 7.5" />
@@ -277,7 +287,7 @@ export function PaywallModal() {
         {/* On a phone the offer comes first and takes the row (board P-Paywall). */}
         <div className={`${ui.dialogActions} ${styles.actions}${isMobile ? ` ${styles.stacked}` : ""}`}>
           {!isMobile && later}
-          {toApple ? (
+          {!offer.action ? null : toApple ? (
             <a
               href={appleFailed ? APPLE_PAYMENT_URL : APPLE_SUBSCRIPTIONS_URL}
               target="_blank"
@@ -302,7 +312,7 @@ export function PaywallModal() {
 
         {/* Under the buttons, as in every dialog: a failed checkout start
             moves nothing the user is about to click again. */}
-        <DialogError message={error} />
+        <DialogError message={kind === "covered" ? null : error} />
 
         {/* The paywall is where money starts changing hands, and it linked to
             neither legal document. Both open in a new tab so reading them does

@@ -27,6 +27,7 @@ def make_engine(url: str | URL) -> AsyncEngine:
         pool_recycle=3600,          # Recycle connections to prevent stale handles
         pool_pre_ping=True,         # Health check connections before handing them out
         connect_args=SESSION_UTC,
+        hide_parameters=True,       # An error message names no values: they are people's data
     )
 
 

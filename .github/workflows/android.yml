@@ -1,0 +1,70 @@
+name: Android shell
+
+# Builds mobile/ for Android and tries it in the emulator (mobile/emulator/check.mjs), so a
+# change to the shell can be checked without Android Studio. By hand only, for the same reason
+# as ios.yml:
+#   gh workflow run android.yml --ref <branch>
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx cap sync android
+      # The release build only to see that it builds: it is not signed, and nobody installs it.
+      - name: Build
+        working-directory: mobile/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          ./gradlew --console=plain assembleDebug bundleRelease
+      - name: Start a phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          # Without it the two tools look for the phone in different folders.
+          export ANDROID_AVD_HOME="$HOME/avd" && mkdir "$ANDROID_AVD_HOME"
+          image="system-images;android-36;google_apis;x86_64"
+          yes | sdkmanager "emulator" "platform-tools" "$image" > /dev/null
+          echo no | avdmanager create avd -n phone -k "$image" -d pixel_7
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          adb install android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Try the app
+        run: node emulator/check.mjs
+      # The site needs an account and a plan to start a timer, so the app gets a page of its own.
+      - name: A timer on the locked phone
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          cp emulator/timer.html www/index.html
+          jq 'del(.server)' capacitor.config.json > config.json && mv config.json capacitor.config.json
+          npx cap sync android
+          (cd android && ./gradlew --console=plain -q assembleDebug)
+          adb uninstall com.trymealbot.app
+          adb install android/app/build/outputs/apk/debug/app-debug.apk
+          node emulator/timer.mjs
+      - name: The phone's log
+        if: failure()
+        run: |
+          tail -40 emulator.log
+          timeout 20 adb logcat -d | grep -iE "capacitor|chromium|trymealbot|AndroidRuntime" | tail -150
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-screenshots
+          path: mobile/shots

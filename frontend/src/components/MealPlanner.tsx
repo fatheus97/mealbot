@@ -37,6 +37,7 @@ import { addDaysISO, dayDateLabel, dayTitleLabel, planDayIndex, todayISO } from 
 import { Generating, type AskedRow } from "./Generating";
 import { focusIfLost, planCalls, useWaitScreen } from "../hooks/useWait";
 import { FinishPlan } from "./FinishPlan";
+import { FloatingAlert } from "./FloatingAlert";
 import { plannableNames } from "../utils/expiry";
 import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, storageOf } from "../utils/leftovers";
 import { canSaveMeals, removeCookedMeal, saveCookedMeal } from "../health/appleHealth";
@@ -324,7 +325,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   }, [onDraftShopping, panel, draftLines]);
   const { data: mealEntries } = useMealEntries(isConfirmed ? planId : null, cookingMeal === null);
   // Opt-in (Settings): while off, nothing renders, and the query runs only in
-  // the iPhone app, where a cooked meal goes to Apple Health either way. Read
+  // the phone apps, where a cooked meal goes to the phone's health data either way. Read
   // from the profile query, not an AuthContext mirror, so a Settings save shows
   // on the open plan without a reload.
   const showNutrition = profile?.show_nutrition ?? false;
@@ -566,7 +567,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     favoriteMutation.mutate({ planId, mealEntryId: entry.id, isFavorite: next });
   };
 
-  // In the iPhone shell a cooked serving goes to Apple Health; in a browser
+  // In the phone apps a cooked serving goes to Apple Health or Health Connect; in a browser
   // this does nothing (health/appleHealth.ts).
   const recordCooked = (dayIdx: number, mealIdx: number, entry: { id: number; name: string }) => {
     void saveCookedMeal(entry.id, entry.name, mealFigures?.[dayIdx]?.meals[mealIdx] ?? null);
@@ -1067,6 +1068,11 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           setEditUnchecked(false);
         }}
       />
+      {favoriteMutation.isError && (
+        <FloatingAlert dismissLabel={t("cookNow.dismissError")} onDismiss={favoriteMutation.reset}>
+          {t(favoriteMutation.variables.isFavorite ? "cookNow.favoriteFailed" : "cookNow.unfavoriteFailed")}
+        </FloatingAlert>
+      )}
       <div hidden={!showForm}>
         <div className={newForm.screen}>
           <div className={newForm.head}>

@@ -1,12 +1,13 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import '@fontsource-variable/archivo'
 import './index.css'
 import App from './App.tsx'
 import { syncDocumentLang } from './i18n/documentLang'
 import { installErrorCapture } from './feedback/context'
 import { installTheme } from './theme/tokens'
+import { createQueryClient } from './queryClient'
 
 // index.css paints with custom properties only; this sets them for the OS
 // colour scheme and follows it when it changes. Before the first render, so no
@@ -24,16 +25,7 @@ syncDocumentLang()
 // during the first render is kept too.
 installErrorCapture()
 
-// Define a stable client with pragmatic cache boundaries
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 1, // Only retry once to avoid hiding systemic backend failures
-      refetchOnWindowFocus: false, // Prevents aggressive polling
-      staleTime: 1000 * 60 * 5, // Data remains fresh for 5 minutes
-    },
-  },
-})
+const queryClient = createQueryClient()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

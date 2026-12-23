@@ -18,6 +18,9 @@
       content="Combine multiple diets and allergies in one plan. Every recipe is screened against the 14 EU-regulated allergens, grounded in cited public-health sources."
     />
     <link rel="canonical" href="https://trymealbot.com/" />
+    <!-- Google Search Console: proves the owner's account may see this site's
+         search data. Google checks it again from time to time, so it stays. -->
+    <meta name="google-site-verification" content="-36hb7Wpb6unIea_Udd_4q648JRxIy0ysVlMbd2dlpk" />
 
     <!-- hreflang cluster. Every page in the set must list EVERY page in the
          set INCLUDING ITSELF, and each must point back — Google discards the
@@ -47,36 +50,34 @@
          which never sees this site's headers. An external og:image would work
          fine on Facebook; it just should not.
 
-         /og.png is generated from ../og-card.svg — edit the SVG, never the PNG,
-         then regenerate (from the repo root):
+         /og.png is generated from ../og-card.svg, and the Czech page's
+         /og-cs.png from ../og-card-cs.svg. Edit the SVG, never the PNG, then
+         regenerate both (from the repo root):
 
            docker run --rm -v "$PWD/frontend:/w" node:26.4.0 bash -c \
              "apt-get update -qq \
               && apt-get install -y -qq fontconfig python3-fonttools python3-brotli \
               && cd /tmp && npm i --no-save sharp @fontsource-variable/archivo@5.3.1 \
               && mkdir -p /usr/share/fonts/archivo \
-              && python3 -m fontTools.ttLib.woff2 decompress \
-                   -o /usr/share/fonts/archivo/archivo.ttf \
-                   node_modules/@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2 \
+              && for s in latin latin-ext; do python3 -m fontTools.ttLib.woff2 decompress \
+                   -o /usr/share/fonts/archivo/\$s.ttf \
+                   node_modules/@fontsource-variable/archivo/files/archivo-\$s-wght-normal.woff2; done \
               && fc-cache -f \
               && node -e \"const s=require('sharp'),f=require('fs'); \
-                 s(f.readFileSync('/w/og-card.svg'),{density:144}) \
+                 for(const [c,p] of [['og-card','og'],['og-card-cs','og-cs']]) \
+                  s(f.readFileSync('/w/'+c+'.svg'),{density:144}) \
                   .resize(1200,630).png({compressionLevel:9}) \
-                  .toFile('/w/public/og.png')\""
+                  .toFile('/w/public/'+p+'.png')\""
 
          The card is set in Archivo, the brand font, taken from the same
-         package the page loads (keep the version in step with package.json).
+         package the page loads (keep the version in step with package.json);
+         the Czech letters are in its latin-ext file.
          Two traps, both silent: sharp's own libvips cannot read WOFF2, so the
          font is unpacked to TTF first; and the file names its family
          "Archivo SemiBold" (a quirk of the package's subset), which is why the
          SVG asks for "Archivo, Archivo SemiBold". Get either wrong and libvips
          falls back to DejaVu, wider, so the headline runs off the card, and
-         nothing errors. Read the PNG back after regenerating.
-
-         /cs uses this same image deliberately: one asset, English wordmark and
-         claim. A Czech card is a cheap follow-up if the Czech page ever carries
-         its own share traffic; it needs its own og:image line there, not a
-         second file here. -->
+         nothing errors. Read the PNG back after regenerating. -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Mealbot" />
     <meta property="og:locale" content="en_US" />

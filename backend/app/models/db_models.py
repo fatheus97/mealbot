@@ -648,7 +648,8 @@ class TrialFingerprint(SQLModel, table=True):
     hard-deleted account (same keep-the-record, decoupled-from-user-lifecycle
     philosophy as ``AdminAuditLog`` / ``SaleRecord``). A later account deletion thus
     leaves a *stale* first_user_id, which still reads as "not the current user" → a
-    reuse on a new account is still caught.
+    reuse on a new account is still caught. A row goes five years after the trial
+    (``trial_guard.sweep_old_fingerprints``): no card lives longer.
     """
 
     id: int | None = Field(default=None, primary_key=True)
@@ -1240,9 +1241,15 @@ class LlmUsage(SQLModel, table=True):
     """
 
     id: int | None = Field(default=None, primary_key=True)
-    # CASCADE: usage is scoped to a user; demo-user cleanup takes it along.
-    user_id: int = Field(
-        foreign_key="user.id", index=True, nullable=False, ondelete="CASCADE"
+    # SET NULL: the household's allowance still counts what a deleted member spent.
+    user_id: int | None = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="SET NULL"
+    )
+    # The household it was spent in, not the one the person is in today. CASCADE:
+    # a person alone, and a demo, takes the rows along. NULL once they joined
+    # another household, which does not pay for what they spent before.
+    household_id: int | None = Field(
+        default=None, foreign_key="household.id", ondelete="CASCADE"
     )
     # Which flow the call served: "meal_plan" | "single_recipe" | "receipt_scan"
     # | "regenerate". Loose str, server-set from token_usage.USAGE_SURFACES.
@@ -1269,6 +1276,8 @@ class LlmUsage(SQLModel, table=True):
         # Serves the per-user windowed cost SUM behind the usage budget cap
         # (user_id AND created_at >= window); the single-column indexes don't.
         Index("ix_llmusage_user_created", "user_id", "created_at"),
+        # The same sum over a household.
+        Index("ix_llmusage_household_created", "household_id", "created_at"),
     )
 
 

@@ -15,6 +15,7 @@ from app.api.deps import require_admin
 from app.core.email_normalize import normalize_email
 from app.models.db_models import User
 from app.models.user_schemas import user_to_read
+from app.services.stripe_service import access_in
 
 
 class TestUserToReadMapper:
@@ -30,7 +31,7 @@ class TestUserToReadMapper:
             hashed_password="h",
             is_admin=True,
         )
-        assert user_to_read(admin).is_admin is True
+        assert user_to_read(admin, access_in(admin, [admin])).is_admin is True
 
     def test_maps_is_admin_false(self) -> None:
         plain = User(
@@ -40,7 +41,7 @@ class TestUserToReadMapper:
             hashed_password="h",
             is_admin=False,
         )
-        assert user_to_read(plain).is_admin is False
+        assert user_to_read(plain, access_in(plain, [plain])).is_admin is False
 
 
 class TestRequireAdmin:

@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- Only for the emulator (timer.mjs), which puts it in the app in place of the site: the site
+     needs an account and a plan to start a timer. The calls are the ones timerNotifications.ts
+     makes on Android: the phone has the timer only while nobody sees the page. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, viewport-fit=cover">
+<p id="out" style="font: 20px sans-serif">A timer is running.</p>
+<script>
+  const call = (method, options = {}) => Capacitor.nativePromise("LocalNotifications", method, options);
+  const endsAt = Date.now() + 40_000;
+  document.addEventListener("visibilitychange", async () => {
+    try {
+      if (document.hidden) {
+        await call("createChannel", {
+          id: "timers", name: "Časovače při vaření", importance: 4, visibility: 1, sound: "timer.wav", vibration: true,
+        });
+        await call("schedule", { notifications: [{
+          id: 1, title: "Časovač na 10 min doběhl", body: "Rajská polévka", sound: "timer.wav", silent: true,
+          channelId: "timers", schedule: { at: new Date(endsAt) },
+          isExactNotification: (await call("checkExactNotificationSetting")).exact_alarm === "granted",
+        }] });
+        window.handedOver = true;
+      } else {
+        await call("removeAllDeliveredNotifications");
+        const { notifications } = await call("getPending");
+        if (notifications.length > 0) await call("cancel", { notifications });
+        window.cleared = true;
+      }
+    } catch (error) {
+      document.getElementById("out").textContent = window.failure = String(error?.message ?? error);
+    }
+  });
+</script>

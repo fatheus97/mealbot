@@ -57,6 +57,7 @@ async def post_transaction(
         raise LocalizedHTTPException(403, "billing_demo_cannot_subscribe")
     user_id = current_user.id
     environment = apple_service.environment_for(current_user)
+    had_access = stripe_service.is_entitled(current_user)
     # Gives the database connection back while Apple answers.
     await session.commit()
     try:
@@ -85,6 +86,10 @@ async def post_transaction(
         # "if it was not live before": Apple's notification can be here first.
         await stripe_service.expire_open_checkouts(account)
     stripe_service.report_double_subscription(account)
+    if not had_access:
+        # However old the charge: one moved here from another account is new to the
+        # household. The app posts at every launch, so not each time.
+        await stripe_service.close_unneeded_checkouts(session, account)
     return Response(status_code=204)
 
 
@@ -127,4 +132,6 @@ async def apple_notifications(
             account.id, state.original_transaction_id,
         )
     stripe_service.report_double_subscription(account)
+    # Somebody can subscribe again in the App Store itself, without the app.
+    await stripe_service.close_unneeded_checkouts(session, account)
     return WebhookAck(received=True)

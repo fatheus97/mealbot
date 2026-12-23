@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlreadySubscribedError, createCheckoutSession, createPortalSession } from "../api";
+import { AlreadySubscribedError, CheckoutRefusedError, createCheckoutSession, createPortalSession } from "../api";
 import { inApp } from "../appstore/mealbotStore";
 import { useAuth } from "../contexts/AuthContext";
 import { getI18n } from "../i18n";
@@ -60,6 +60,7 @@ export function useBilling() {
         await refreshProfile();
         setAlreadySubscribed(true);
       } else {
+        if (e instanceof CheckoutRefusedError) await refreshProfile();
         setError(e instanceof Error ? e.message : getI18n().t("error.checkout"));
       }
       setCheckoutPending(false);

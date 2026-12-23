@@ -84,6 +84,7 @@ ErrorKey = Literal[
     "usage_cap_trial_used",  # $amount, $date
     "usage_cap_paid_used",  # $amount
     "usage_cap_paid_resets",  # $date
+    "usage_cap_shared",
     "usage_cap_paused",
     # ── Safety screens (app/services/allergen_screen.py, infant_screen.py) ──
     "screen_allergen_found",  # $allergens
@@ -158,6 +159,7 @@ ErrorKey = Literal[
     "billing_annual_unavailable",
     "billing_checkout_failed",
     "billing_already_subscribed",
+    "billing_household_covered",
     "billing_no_account",
     "billing_portal_failed",
     "billing_apple_subscribed",
@@ -255,6 +257,7 @@ _EN: Final[dict[str, str]] = {
     ),
     "usage_cap_paid_used": "You have used your $amount of AI generation for this month.",
     "usage_cap_paid_resets": "Your allowance resets on $date.",
+    "usage_cap_shared": "Everyone in your household shares it.",
     # Retrying is the natural instinct and the one thing that cannot work, so
     # say so, and say what still does, or this reads as an outage. It names
     # every route behind require_generation_budget: plan create, plan
@@ -314,8 +317,8 @@ _EN: Final[dict[str, str]] = {
     "household_alone": "There is nobody else in this household, so there is nothing to leave.",
     "household_join_not_alone": "You already share a household. Leave it before joining another.",
     "household_join_no_access": (
-        "You can't join this household yet: one of its members doesn't have an active "
-        "account or subscription."
+        "You can't join this household yet: one of you needs an active subscription, "
+        "and all its accounts have to be active."
     ),
     "household_join_consent": (
         "You can't join yet: everyone with diets or allergies saved on these plans, you "
@@ -452,6 +455,10 @@ _EN: Final[dict[str, str]] = {
     "billing_already_subscribed": (
         "You already have a subscription, so we did not start another one."
     ),
+    "billing_household_covered": (
+        "Someone in your household already has access, and it covers you too, so there "
+        "is nothing to pay."
+    ),
     "billing_no_account": "No billing account yet. Subscribe first.",
     "billing_portal_failed": "Could not open the billing portal.",
     "billing_apple_subscribed": (
@@ -587,6 +594,7 @@ _CS: Final[dict[str, str]] = {
         "Vyčerpali jste limit využití AI na tento měsíc ve výši $amount."
     ),
     "usage_cap_paid_resets": "Limit se obnoví $date.",
+    "usage_cap_shared": "Limit máte společný pro celou domácnost.",
     "usage_cap_paused": (
         "Do té doby nemůžete vytvářet nové jídelníčky a recepty ani skenovat "
         "účtenky; vše, co už máte uložené, zůstává beze změny."
@@ -640,8 +648,8 @@ _CS: Final[dict[str, str]] = {
     "household_alone": "V této domácnosti není nikdo jiný, takže není z čeho odejít.",
     "household_join_not_alone": "Už sdílíte domácnost. Než se připojíte k jiné, musíte z ní odejít.",
     "household_join_no_access": (
-        "K této domácnosti se zatím nemůžete připojit: některý z jejích členů nemá aktivní "
-        "účet nebo předplatné."
+        "K této domácnosti se zatím nemůžete připojit: aspoň jeden z vás musí mít aktivní "
+        "předplatné a všechny účty v ní musí být aktivní."
     ),
     "household_join_consent": (
         "Zatím se nemůžete připojit: všichni, kdo mají u těchto plánů uložené diety nebo "
@@ -805,6 +813,9 @@ _CS: Final[dict[str, str]] = {
     "billing_annual_unavailable": "Roční předplatné není k dispozici.",
     "billing_checkout_failed": "Platbu se nepodařilo zahájit.",
     "billing_already_subscribed": "Předplatné už máte, proto jsme další nezačali.",
+    "billing_household_covered": (
+        "Někdo z vaší domácnosti už přístup má a platí i pro vás, takže není co platit."
+    ),
     "billing_no_account": (
         "Zatím nemáte platební účet. Nejprve si zřiďte předplatné."
     ),

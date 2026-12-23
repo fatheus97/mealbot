@@ -1,8 +1,9 @@
-# Mealbot on iPhone
+# Mealbot on iPhone and Android
 
 The iPhone app around trymealbot.com. It began as a spike (does a cooked meal arrive in Apple
 Health? it does) and is being made ready for the App Store, step by step, as planned in
-[docs/mobile-apps.md](../docs/mobile-apps.md). It is not in the store yet.
+[docs/mobile-apps.md](../docs/mobile-apps.md). It is not in the store yet. Most of this page is about
+the iPhone; what differs on Android is in its own part at the end.
 
 ## How it works
 
@@ -18,7 +19,12 @@ Health? it does) and is being made ready for the App Store, step by step, as pla
   What each method has to do is in `docs/mobile-apps.md`, "The MealbotStore plugin".
 - A cooking timer rings on a locked phone as a local notification, which the site schedules
   (`frontend/src/contexts/timerNotifications.ts`). The sound is `www/timer.wav`.
-- Without a connection the app shows `www/offline.html`, which ships inside it
+- Without a connection the app opens as last loaded, with the shopping list (`frontend/public/sw.js`).
+  iOS lets a web view run that worker only on the addresses in `WKAppBoundDomains` in `Info.plist`,
+  and only with `ios.limitsNavigationsToAppBoundDomains` on. The two go together: with the list
+  alone, iOS cuts the site off from the plugins. The web view then opens no other address, so an app
+  pointed at another host (`server.url`) needs that host on the list too.
+- Before the site was ever loaded, the app shows `www/offline.html`, which ships inside it
   (`server.errorPath`).
 - Only addresses under `/app` open inside the app. Everything else, the privacy policy for
   example, opens in Safari.
@@ -93,7 +99,7 @@ com.apple.developer.healthkit.access entitlement", delete the two `healthkit.acc
 If nothing arrives, read the page's console. Once: on the iPhone, Settings, Apps, Safari,
 Advanced, Web Inspector, on; on the Mac, Safari, Settings, Advanced, "Show features for web
 developers". Then with the phone plugged in: Safari's Develop menu, your iPhone, the Mealbot
-page, and look for "Apple Health: meal not saved". The error says why (DENIED means a type was not
+page, and look for "Health: meal not saved". The error says why (DENIED means a type was not
 allowed; open Health, your profile, Apps, Mealbot to change it).
 
 ## Known limits
@@ -106,3 +112,27 @@ allowed; open Health, your profile, Apps, Mealbot to change it).
 - A free Apple ID's app stops opening after 7 days; press Run in Xcode again.
 - The Ultrahuman app reads no nutrition from Health today (checked 2026-12-15), so the ring will
   not see these meals until Ultrahuman adds that.
+
+## Android
+
+`android/` is the same shell around the same address. Nobody has it yet: it comes after the iPhone
+app, and docs/mobile-apps.md, "Android", says what it still needs. What it does by itself:
+
+- `SiteLinks.java` sends the front page, the terms and everything else outside `/app` to the
+  browser. iOS does that alone, Android would keep the whole host inside the app.
+- Back goes back in the page. On the first page it leaves the app without ending it.
+- The launch screen stays until the page is there, for 4 seconds at most.
+- `SaveFile.java` saves the file of "Download my data", which an Android web view would not do. The
+  person picks the place in Android's own window.
+- `MealHealth.java` is the Android half of `meal-health`: one serving of a cooked meal goes to Health
+  Connect, on Android 14 and later. The link to our privacy policy in Android's question opens
+  `PrivacyPolicy.java`, which hands it to the browser; Health Connect asks no app that has none.
+- Phone backups leave the app out, because they would carry the sign-in cookies.
+- The icon is drawn in `res/drawable/ic_launcher_foreground.xml` and the ground colours are in
+  `res/values*/colors.xml`. If the mark or `tokens.json` changes, change them too.
+
+`gh workflow run android.yml --ref <branch>` builds it at GitHub, tries it in an emulator
+(`emulator/check.mjs`: links, back, no connection, Czech, dark, a saved file, a cooked meal in Health
+Connect; `emulator/timer.mjs`: a timer on the locked phone) and saves screenshots as
+`android-screenshots`. No Android Studio is needed. To put it on a real phone, open `android/` in
+Android Studio after `npm ci` and `npx cap sync android`.

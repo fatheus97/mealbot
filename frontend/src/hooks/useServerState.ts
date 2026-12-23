@@ -1,5 +1,5 @@
-import { keepPreviousData, onlineManager, queryOptions, skipToken, useInfiniteQuery, useIsMutating, useMutationState, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { keepPreviousData, matchMutation, notifyManager, onlineManager, queryOptions, skipToken, useInfiniteQuery, useIsMutating, useMutationState, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastDateAnswer, PlanScheduleResponse, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
 import { acceptAdminFeedback, answerRestockPrompt, authFetch, checkEditedRecipe, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
 import { ConflictError, extractErrorDetail, PaywallError } from '../utils/httpError';
@@ -279,7 +279,7 @@ export function useCountries() {
 //   meals it brings are not the ones shown.
 // * An edit or a regenerate RESETS it (see those hooks), never invalidates.
 // Not fetched while the user's show_nutrition setting is off, except in the
-// iPhone app, which writes cooked meals to Apple Health.
+// phone apps, which write cooked meals to the phone's health data.
 export const planNutritionKey = (planId: number) => ['plan', planId, 'nutrition'] as const;
 
 export function usePlanNutrition(planId: number | null, enabled: boolean) {
@@ -646,6 +646,15 @@ function refreshShopping(queryClient: QueryClient) {
   return read;
 }
 
+/** Reads the list as the app opens, also on a phone that shows another tab: the
+ *  first look at it can be in a shop without a signal. */
+export function useReadShoppingAtStart(userId: number | null) {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (userId !== null) void queryClient.prefetchQuery(sharedShoppingQuery(queryClient, todayISO()));
+  }, [userId, queryClient]);
+}
+
 /** Null asks for nothing: no draft is open. */
 export function useDraftShopping(planId: number | null, today: string) {
   return useQuery({
@@ -697,6 +706,22 @@ export function useTicksWaiting() {
     // Paused alone is not enough: a tick behind another waits its turn so too.
     select: (m) => m.state.failureCount > 0 || (m.state.isPaused && !onlineManager.isOnline()),
   }).some(Boolean);
+}
+
+/** What is held back until the phone is online again: something else to send, or
+ *  a screen with nothing to show yet. A request that fails on a weak signal is
+ *  not held back: its own screen says so. */
+export function useWaitingForSignal(): 'send' | 'read' | null {
+  const send = useMutationState({
+    filters: { status: 'pending', predicate: (m) => !matchMutation(ticksOnTheWay, m) },
+    select: (m) => m.state.isPaused && !onlineManager.isOnline(),
+  }).some(Boolean);
+  const queries = useQueryClient().getQueryCache();
+  const read = useSyncExternalStore(
+    useCallback((onChange) => queries.subscribe(notifyManager.batchCalls(onChange)), [queries]),
+    () => queries.findAll({ type: 'active', fetchStatus: 'paused' }).some((q) => q.state.data === undefined),
+  );
+  return send ? 'send' : read ? 'read' : null;
 }
 
 const sharedShoppingQuery = (queryClient: QueryClient, today: string) => queryOptions({

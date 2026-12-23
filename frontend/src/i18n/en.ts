@@ -198,6 +198,8 @@ export const en = {
     "Your plans, recipes, cookbook, fridge, pantry staples and preferences are deleted.",
   "auth.deleteAccount.pointHousehold":
     "Your preferences are deleted. Your household keeps the plans, recipes, cookbook, fridge and pantry staples you share. Plans made with your diets or allergies keep their meals but lose all their diet and allergy details.",
+  "auth.deleteAccount.pointCovering":
+    "The others in your household use Mealbot through your access, and they lose it with your account.",
   "auth.deleteAccount.pointSubscription":
     "Your subscription is cancelled right away. The rest of the period you've paid for is not refunded.",
   // {cancel} is the link below, to the customer's Apple account.
@@ -381,6 +383,7 @@ export const en = {
   "settings.subscription.summary.comped": "Free access",
   "settings.subscription.summary.compedBilled": "Free, subscription still running",
   "settings.subscription.summary.demo": "Demo account",
+  "settings.subscription.summary.household": "Covered by your household",
   "settings.subscription.summary.notNeeded": "No subscription needed",
   // Bought in the iPhone app: Apple charges for it and manages it.
   "settings.subscription.summary.appleRenews": "App Store, renews {date}",
@@ -396,6 +399,8 @@ export const en = {
   "settings.subscription.apple.fixPayment": "Update payment at Apple",
   "settings.subscription.demo": "This demo account needs no subscription.",
   "settings.subscription.comped": "Your access is free, so there is nothing to pay.",
+  // Another member of the household pays, or has free access: it covers everyone.
+  "settings.subscription.household": "{email} has access for your whole household, so there is nothing for you to pay.",
   // Billing off, or an admin: entitled without a subscription.
   "settings.subscription.notNeeded": "Your account has full access without a subscription.",
   "settings.subscription.confirmFirst": "Confirm your email address first.",
@@ -428,7 +433,7 @@ export const en = {
     "{email} hasn't confirmed consent to use their diets and allergies. Untick them to cook without them, or ask them to confirm it in Settings.",
   "household.title": "Household",
   "household.hint":
-    "Everyone in a household shares one fridge, pantry staples, plans and cookbook, and sees each other's saved diets and allergies. Plans made before someone joined don't take theirs into account. Each of you keeps your own account and subscription.",
+    "Everyone in a household shares one fridge, pantry staples, plans and cookbook, and sees each other's saved diets and allergies. Plans made before someone joined don't take theirs into account. Each of you keeps your own account, and one subscription covers everyone.",
   "household.members": "Members",
   "household.you": "{email} (you)",
   "household.inviteEmail": "Their email address",
@@ -438,7 +443,7 @@ export const en = {
   "household.codeFor": "Invite for {email}",
   "household.codeLabel": "Invite link",
   "household.codeNote":
-    "Send them this link yourself. It opens Mealbot, where they sign in or create an account with that address and join. They need a subscription or free trial of their own. It works once, until {date}. You won't see it again.",
+    "Send them this link yourself. It opens Mealbot, where they sign in or create an account with that address and join. They don't need a subscription of their own: one covers the whole household. The link works once, until {date}. You won't see it again.",
   "household.copy": "Copy",
   "household.share": "Share",
   "household.shareText": "Join my household in Mealbot:",
@@ -448,15 +453,17 @@ export const en = {
   "household.revoke": "Revoke",
   "household.joinTitle": "Join a household",
   "household.joinHint":
-    "Open the invite someone in that household sent you, or paste it here. You need a subscription or free trial of your own. Your plans, cookbook, fridge and staples come with you, and stay there if you leave later.",
+    "Open the invite someone in that household sent you, or paste it here. One subscription covers the whole household, so you don't need your own if one of them has it. Your plans, cookbook, fridge and staples come with you, and stay there if you leave later.",
   "household.joinInvited":
-    "Someone invited you to share their kitchen. You need a subscription or free trial of your own; if you start one now, open the invite again afterwards. Your plans, cookbook, fridge and staples come with you, and stay there if you leave later.",
+    "Someone invited you to share their kitchen. One subscription covers the whole household, so you don't need your own if one of them has it. Your plans, cookbook, fridge and staples come with you, and stay there if you leave later.",
   "household.joinCode": "Invite",
   "household.joinButton": "Join",
   "household.joining": "Joining…",
   "household.leave": "Leave household",
   "household.leaveConfirm":
     "You'll get a household of your own with an empty fridge. The plans, cookbook, fridge and staples stay here, and your diets and allergies are taken off the plans you leave behind. You keep your saved profile.",
+  "household.leaveCovered": "{email}'s access stops covering you.",
+  "household.leaveCovering": "You keep your access, but it stops covering the others.",
   "household.leaveButton": "Leave",
   "household.leaving": "Leaving…",
   "household.cancel": "Cancel",
@@ -498,7 +505,7 @@ export const en = {
   "settings.deleteAccount": "Delete my account",
   "settings.sendFeedback": "💬 Send feedback",
   "settings.feedbackHintText":
-    "Earn €1 off for every accepted bug report or feature request, up to €3 a month. It shows up as a “Feedback reward” credit on your next invoice, so you'll need to be on the monthly plan (subscribed or on a free trial) to receive it. Annual plans are already discounted.",
+    "Earn €1 off for every accepted bug report or feature request, up to €3 a month. It shows up as a “Feedback reward” credit on the next invoice, so you or someone in your household has to be on the monthly plan (subscribed or on a free trial). Annual plans are already discounted.",
 
   // ─── First run: Welcome (board P-Welcome) ─────────────────────────────────
   "welcome.eyebrow": "Welcome to Mealbot",
@@ -795,6 +802,9 @@ export const en = {
   "planner.shareLabel": "Share shopping list",
   "shopping.inBasket": "{done} of {total} in the basket",
   "shopping.tickFailed": "Couldn't save that tick. Please try again.",
+  "app.waitingToRead": "You're without a signal. This loads by itself once you're back online.",
+  "app.waitingToSend":
+    "You're without a signal. This is sent by itself once you're back online. Keep the app open until then.",
   "shopping.noSignal":
     "You're without a signal. What you tick is saved by itself once you're back online. If you close the app before that, just open it again later today.",
   // An open draft's own list (B9), on Shopping and in the right panel.
@@ -1079,6 +1089,12 @@ export const en = {
   "cook.notificationTitle": "{duration} timer is done",
   "cook.lockNote":
     "Timers will not ring on a locked phone until you allow notifications for Mealbot in the phone's Settings.",
+  // Android only: the switch the button opens is called "Alarms & reminders".
+  "cook.lockNoteLate":
+    "On a locked phone a timer can ring several minutes late until you allow alarms and reminders for Mealbot.",
+  "cook.lockNoteAllow": "Allow",
+  // The name of our notifications in Android's settings.
+  "cook.timersChannel": "Cooking timers",
 
   // ─── Meal editor ──────────────────────────────────────────────────────────
   "editor.header": "Editing {mealType} (the meal type stays)",
@@ -1607,6 +1623,7 @@ export const en = {
     "New plans and recipes are paused because your last payment did not go through. On Stripe's secure page you can update your card and pay the open invoice. Everything you have saved stays.",
   // Checkout found a running subscription this page did not know of.
   "billing.paywall.titleSubscribed": "You already have a subscription",
+  "billing.paywall.titleCovered": "You already have access",
   "billing.paywall.bodySubscribed":
     "We did not start another one. You manage your subscription, invoices and payment card on Stripe's secure page.",
   "billing.paywall.bodyApple":
@@ -1616,7 +1633,7 @@ export const en = {
   // No amounts on purpose: the cap is a server setting (usage_budget.py).
   "billing.paywall.allowanceHintLabel": "About the AI allowance",
   "billing.paywall.allowanceHint":
-    "One AI allowance covers the whole trial, then one per calendar month. If it runs out, new plans, recipes and scans pause until the next one.",
+    "Your household shares one AI allowance for the whole trial, then one per calendar month. If it runs out, new plans, recipes and scans pause until the next one.",
   // What the server asks a subscription for (require_active_subscription), and
   // nothing else: the fridge, cooking and the shopping list work without one.
   "billing.paywall.perks": "Your subscription covers:",
@@ -1624,6 +1641,8 @@ export const en = {
   "billing.paywall.perk.recipe": "A recipe for right now from what you have at home",
   "billing.paywall.perk.scan": "Scanning receipts and photos of your groceries into the fridge",
   "billing.paywall.perk.repeat": "Repeating finished meal plans",
+  // The number is MAX_MEMBERS (backend services/household.py).
+  "billing.paywall.perk.household": "Everyone in your household, up to 6 accounts",
   "billing.paywall.planGroup": "Billing plan",
   "billing.paywall.monthly": "Monthly",
   // The prices are keys, not literals, because the DECIMAL SEPARATOR is part
@@ -1643,7 +1662,7 @@ export const en = {
   "billing.paywall.starting": "Starting…",
   "billing.paywall.trialHintLabel": "About the free trial",
   "billing.paywall.trialHint":
-    "One free trial per account and per payment card. If your account has had one, the checkout page shows the full price before you pay. If your card was used for a trial on another account, no trial starts and nothing is charged.",
+    "One free trial per account, household and payment card. If you or someone in your household has had one, the checkout page shows the full price before you pay. If your card was used for a trial on another account, no trial starts and nothing is charged.",
   // Its own sentence, but it REUSES `auth.acceptTerms.{terms,privacy}Link` for
   // the two labels. The warning recorded on those keys — that their Czech
   // values are inflected to fit their carrier and so are not general-purpose —
@@ -1665,7 +1684,7 @@ export const en = {
   "billing.app.renewal":
     "You pay through your Apple account. The subscription renews by itself for another month or year until you cancel it there.",
   "billing.app.allowanceHint":
-    "You have one AI allowance per calendar month. If it runs out, new plans, recipes and scans pause until the next month.",
+    "Your household shares one AI allowance per calendar month. If it runs out, new plans, recipes and scans pause until the next month.",
   "billing.app.restore": "Restore purchases",
   "billing.app.unavailable": "The subscription can't be bought in the app right now.",
   "billing.app.nothingFound": "We found no active Mealbot subscription on your Apple account.",
@@ -1704,6 +1723,11 @@ export const en = {
   "billing.banner.trialCanceledEnds": "🚫 Trial canceled, ends {date}.",
   "billing.banner.active": "✓ Subscribed.",
   "billing.banner.activeRenews": "✓ Subscribed · renews {date}.",
+  // Two members with access of their own: under or after that state's sentence.
+  "billing.household.both":
+    "One subscription covers the whole household, and {email} has access too. If you both pay, one of you can cancel.",
+  "billing.banner.failedCovered":
+    "⚠️ Payment failed. You keep your access through {email}, so you can update your card or cancel.",
   "billing.banner.canceled": "🚫 Subscription canceled.",
   "billing.banner.canceledEnds": "🚫 Subscription canceled, ends {date}.",
   "billing.banner.pastDue": "⚠️ Payment failed. Update your card to keep access.",

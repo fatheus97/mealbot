@@ -62,6 +62,7 @@ export { PaywallError };
 import { DEFAULT_LOCALE, useLocaleStore } from "./store/useLocaleStore";
 import { getI18n } from "./i18n";
 import { todayISO } from "./utils/planDates";
+import { saveFile } from "./utils/saveFile";
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? "/api";
 
@@ -175,7 +176,9 @@ export async function authFetch(
 
   // 402 = paywall (billing on + caller not entitled). Open the modal globally so
   // any current or future gated call surfaces it without per-call-site wiring.
-  // Callers still see the 402 response and throw their own (Paywall)Error.
+  // Callers still see the 402 response and throw their own (Paywall)Error. The
+  // profile is re-read below as well: it may still say that somebody in the
+  // household covers them, and the dialog would then sell them nothing.
   if (response.status === 402) {
     window.dispatchEvent(new Event("mealbot:paywall"));
   }
@@ -185,7 +188,7 @@ export async function authFetch(
   // device, a newer consent text deployed), which would leave the consent
   // checkbox hidden while the server keeps refusing. AuthContext re-reads the
   // profile on this event, so the UI catches up with whatever the server said.
-  if (response.status === 403) {
+  if (response.status === 402 || response.status === 403) {
     window.dispatchEvent(new Event("mealbot:forbidden"));
   }
 
@@ -231,6 +234,10 @@ async function authFetchWithFreshSession(
 /** Stripe knows a running subscription of theirs, so the server sold nothing. */
 export class AlreadySubscribedError extends Error {}
 
+/** They may not buy, for a reason this page does not know of yet: their household
+ *  is covered, the account has free access now, the address is not confirmed. */
+export class CheckoutRefusedError extends Error {}
+
 export async function createCheckoutSession(plan: BillingPlan): Promise<string> {
   const res = await authFetch("/billing/checkout", {
     method: "POST",
@@ -238,7 +245,8 @@ export async function createCheckoutSession(plan: BillingPlan): Promise<string> 
   });
   if (res.status === 409) throw new AlreadySubscribedError();
   if (!res.ok) {
-    throw new Error(await extractErrorDetail(res, getI18n().t("error.checkout")));
+    const detail = await extractErrorDetail(res, getI18n().t("error.checkout"));
+    throw res.status === 403 ? new CheckoutRefusedError(detail) : new Error(detail);
   }
   const data = (await res.json()) as { url: string };
   return data.url;
@@ -877,17 +885,11 @@ export async function downloadMyData(copy: RequestCopy): Promise<void> {
   }
   const match = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "");
   const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
   try {
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = match?.[1] ?? "mealbot-export.json";
-    a.click();
-  } finally {
-    // Deferred: revoking synchronously can beat the browser to reading the blob
-    // in some engines, and the object would otherwise be pinned for the life of
-    // the document — an export is the largest thing this app holds in memory.
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+    await saveFile(blob, match?.[1] ?? "mealbot-export.json");
+  } catch (err) {
+    console.warn("Export not saved", err);
+    throw new Error(copy.fallback, { cause: err });
   }
 }
 

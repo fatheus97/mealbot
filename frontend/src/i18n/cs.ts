@@ -166,6 +166,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Vaše jídelníčky, recepty, kuchařka, lednice, zásoby spíže a předvolby se smažou.",
   "auth.deleteAccount.pointHousehold":
     "Vaše předvolby se smažou. Vaše domácnost si ponechá sdílené jídelníčky, recepty, kuchařku, lednici a zásoby spíže. Plány vytvořené s vašimi dietami nebo alergiemi si ponechají jídla, ale přijdou o všechny údaje o dietách a alergiích.",
+  "auth.deleteAccount.pointCovering":
+    "Ostatní v domácnosti používají Mealbot díky vašemu přístupu a s vaším účtem o něj přijdou.",
   "auth.deleteAccount.pointSubscription":
     "Předplatné se hned zruší. Zbytek už zaplaceného období se nevrací.",
   "auth.deleteAccount.pointApple":
@@ -330,6 +332,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.subscription.summary.comped": "Přístup zdarma",
   "settings.subscription.summary.compedBilled": "Zdarma, předplatné stále běží",
   "settings.subscription.summary.demo": "Ukázkový účet",
+  "settings.subscription.summary.household": "V\u00a0rámci domácnosti",
   "settings.subscription.summary.notNeeded": "Předplatné není potřeba",
   "settings.subscription.summary.appleRenews": "App Store, obnovuje se {date}",
   "settings.subscription.summary.appleEnds": "App Store, končí {date}",
@@ -344,6 +347,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.subscription.apple.fixPayment": "Opravit platbu u\u00a0Apple",
   "settings.subscription.demo": "Ukázkový účet předplatné nepotřebuje.",
   "settings.subscription.comped": "Přístup máte zdarma, nic neplatíte.",
+  "settings.subscription.household": "Přístup pro celou vaši domácnost má {email}, takže nic neplatíte.",
   "settings.subscription.notNeeded": "Váš účet má plný přístup i\u00a0bez předplatného.",
   "settings.subscription.confirmFirst": "Nejdřív potvrďte svou e-mailovou adresu.",
   "settings.subscription.invoices": "Zobrazit moje faktury",
@@ -377,7 +381,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "U {email} chybí potvrzený souhlas s použitím diet a alergií. Zrušte zaškrtnutí, chcete-li vařit bez nich, nebo požádejte o potvrzení v Nastavení.",
   "household.title": "Domácnost",
   "household.hint":
-    "Všichni v domácnosti sdílejí jednu lednici, zásoby spíže, plány a kuchařku a vidí navzájem své uložené diety a alergie. Plány vytvořené dřív, než se někdo připojil, s jeho dietami a alergiemi nepočítají. Každý má dál svůj vlastní účet a předplatné.",
+    "Všichni v domácnosti sdílejí jednu lednici, zásoby spíže, plány a kuchařku a vidí navzájem své uložené diety a alergie. Plány vytvořené dřív, než se někdo připojil, s jeho dietami a alergiemi nepočítají. Každý má dál svůj vlastní účet a jedno předplatné platí pro všechny.",
   "household.members": "Členové",
   "household.you": "{email} (vy)",
   "household.inviteEmail": "E-mail toho, koho zvete",
@@ -387,7 +391,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "household.codeFor": "Pozvánka pro {email}",
   "household.codeLabel": "Odkaz s pozvánkou",
   "household.codeNote":
-    "Tento odkaz pošlete sami. Otevře Mealbot, kde se pozvaný přihlásí nebo si založí účet na tuto adresu a připojí se. Potřebuje vlastní předplatné nebo zkušební období. Odkaz platí jednou, do {date}. Znovu ho už neuvidíte.",
+    "Tento odkaz pošlete sami. Otevře Mealbot, kde se pozvaný přihlásí nebo si založí účet na tuto adresu a připojí se. Vlastní předplatné nepotřebuje, jedno platí pro celou domácnost. Odkaz platí jednou, do {date}. Znovu ho už neuvidíte.",
   "household.copy": "Kopírovat",
   "household.share": "Sdílet",
   "household.shareText": "Připojte se k mé domácnosti v Mealbotu:",
@@ -397,15 +401,17 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "household.revoke": "Zrušit",
   "household.joinTitle": "Připojit se k domácnosti",
   "household.joinHint":
-    "Otevřete pozvánku, kterou vám někdo z té domácnosti poslal, nebo ji vložte sem. Potřebujete vlastní předplatné nebo zkušební období. Vaše plány, kuchařka, lednice a zásoby spíže půjdou s vámi a zůstanou tam, i když později odejdete.",
+    "Otevřete pozvánku, kterou vám někdo z té domácnosti poslal, nebo ji vložte sem. Jedno předplatné platí pro celou domácnost, takže když ho někdo z ní má, vy už vlastní nepotřebujete. Vaše plány, kuchařka, lednice a zásoby spíže půjdou s vámi a zůstanou tam, i když později odejdete.",
   "household.joinInvited":
-    "Někdo vás zve do společné domácnosti. Potřebujete vlastní předplatné nebo zkušební období. Pokud ho teprve začnete, otevřete potom pozvánku znovu. Vaše plány, kuchařka, lednice a zásoby spíže půjdou s vámi a zůstanou tam, i když později odejdete.",
+    "Někdo vás zve do společné domácnosti. Jedno předplatné platí pro celou domácnost, takže když ho někdo z ní má, vy už vlastní nepotřebujete. Vaše plány, kuchařka, lednice a zásoby spíže půjdou s vámi a zůstanou tam, i když později odejdete.",
   "household.joinCode": "Pozvánka",
   "household.joinButton": "Připojit se",
   "household.joining": "Připojuji…",
   "household.leave": "Odejít z domácnosti",
   "household.leaveConfirm":
     "Dostanete vlastní domácnost s prázdnou lednicí. Plány, kuchařka, lednice a zásoby spíže zůstanou tady a vaše diety a alergie se z plánů, které tu necháte, odeberou. Uložený profil vám zůstane.",
+  "household.leaveCovered": "Přístup, který má {email}, pro vás přestane platit.",
+  "household.leaveCovering": "Svůj přístup si necháte, ale ostatním přestane platit.",
   "household.leaveButton": "Odejít",
   "household.leaving": "Odcházím…",
   "household.cancel": "Zrušit",
@@ -447,7 +453,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.deleteAccount": "Smazat můj účet",
   "settings.sendFeedback": "💬 Poslat zpětnou vazbu",
   "settings.feedbackHintText":
-    "Za každé přijaté hlášení chyby nebo návrh funkce získáte slevu 1 €, nejvýš 3 € měsíčně. Objeví se jako kredit „Feedback reward“ na vaší příští faktuře, takže ho můžete dostat jen na měsíčním tarifu (s předplatným nebo ve zkušební době). Roční tarify už jsou zlevněné.",
+    "Za každé přijaté hlášení chyby nebo návrh funkce získáte slevu 1 €, nejvýš 3 € měsíčně. Objeví se jako kredit „Feedback reward“ na příští faktuře, takže ho můžete dostat, jen když máte vy nebo někdo z vaší domácnosti měsíční tarif (předplatné nebo zkušební dobu). Roční tarify už jsou zlevněné.",
 
   // ─── První spuštění: Welcome (board P-Welcome) ────────────────────────────
   "welcome.eyebrow": "Vítejte v\u00a0Mealbotu",
@@ -721,6 +727,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.shareLabel": "Sdílet nákupní seznam",
   "shopping.inBasket": "V košíku {done} z {total}",
   "shopping.tickFailed": "Odškrtnutí se nepodařilo uložit. Zkuste to prosím znovu.",
+  "app.waitingToRead": "Jste bez signálu. Načte se to samo, až se zase připojíte.",
+  "app.waitingToSend":
+    "Jste bez signálu. Odešle se to samo, až se zase připojíte. Do té doby nechte aplikaci otevřenou.",
   "shopping.noSignal":
     "Jste bez signálu. Co odškrtnete, se uloží samo, až se zase připojíte. Když aplikaci mezitím zavřete, stačí ji ještě dnes znovu otevřít.",
   "shopping.forDraftFrom": "K\u00a0návrhu od {date}",
@@ -971,6 +980,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cook.notificationTitle": "Časovač na {duration} doběhl",
   "cook.lockNote":
     "Na zamčeném telefonu časovače nezazvoní, dokud v nastavení telefonu nepovolíte oznámení pro Mealbot.",
+  "cook.lockNoteLate":
+    "Na zamčeném telefonu může časovač zazvonit až o několik minut později, dokud pro Mealbot nepovolíte budíky a připomenutí.",
+  "cook.lockNoteAllow": "Povolit",
+  "cook.timersChannel": "Časovače při vaření",
 
   // ─── Meal editor ──────────────────────────────────────────────────────────
   "editor.header": "Úprava: {mealType} (typ jídla nelze změnit)",
@@ -1494,6 +1507,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "billing.paywall.bodyUnpaid":
     "Nové jídelníčky a recepty jsou pozastavené, protože poslední platba neproběhla. Na zabezpečené stránce Stripe můžete aktualizovat kartu a\u00a0uhradit nezaplacenou fakturu. Všechno, co máte uložené, vám zůstává.",
   "billing.paywall.titleSubscribed": "Předplatné už máte",
+  "billing.paywall.titleCovered": "Přístup už máte",
   "billing.paywall.bodySubscribed":
     "Další jsme nezačali. Předplatné, faktury a\u00a0platební kartu spravujete na zabezpečené stránce Stripe.",
   "billing.paywall.bodyApple":
@@ -1505,12 +1519,13 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // "zkušební verze" as in the body right above, so the dialog uses one term.
   "billing.paywall.allowanceHintLabel": "O limitu využití AI",
   "billing.paywall.allowanceHint":
-    "Na celou zkušební verzi máte jeden limit využití AI, potom jeden na každý kalendářní měsíc. Když ho vyčerpáte, nebudete moci vytvářet nové jídelníčky a recepty ani skenovat až do začátku dalšího období.",
+    "Na celou zkušební verzi má vaše domácnost jeden společný limit využití AI, potom jeden na každý kalendářní měsíc. Když ho vyčerpáte, nebudete moci vytvářet nové jídelníčky a recepty ani skenovat až do začátku dalšího období.",
   "billing.paywall.perks": "S\u00a0předplatným máte:",
   "billing.paywall.perk.plan": "Jídelníčky na více dní i\u00a0s\u00a0nákupním seznamem",
   "billing.paywall.perk.recipe": "Recept na teď z\u00a0toho, co máte doma",
   "billing.paywall.perk.scan": "Skenování účtenek a\u00a0fotek nákupu do lednice",
   "billing.paywall.perk.repeat": "Opakování hotových jídelníčků",
+  "billing.paywall.perk.household": "Přístup pro celou domácnost, až 6\u00a0účtů",
   "billing.paywall.planGroup": "Varianta předplatného",
   "billing.paywall.monthly": "Měsíčně",
   // Decimal comma, symbol after the number with a non-breaking space.
@@ -1527,7 +1542,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "billing.paywall.starting": "Spouštím…",
   "billing.paywall.trialHintLabel": "O zkušební verzi zdarma",
   "billing.paywall.trialHint":
-    "Zkušební verze zdarma je jen jedna na účet a na platební kartu. Pokud ji váš účet už měl, platební stránka vám před zaplacením ukáže plnou cenu. Pokud byla vaše karta použita pro zkušební verzi na jiném účtu, žádná nezačne a nic vám nenaúčtujeme.",
+    "Zkušební verze zdarma je jen jedna na účet, na domácnost a na platební kartu. Pokud ji už měl váš účet nebo někdo z vaší domácnosti, platební stránka vám před zaplacením ukáže plnou cenu. Pokud byla vaše karta použita pro zkušební verzi na jiném účtu, žádná nezačne a nic vám nenaúčtujeme.",
   // "souhlasit s" + instrumental, the same government as `auth.acceptTerms`,
   // which is why both share the two link labels.
   "billing.paywall.legal": "Předplatným souhlasíte s {terms} a {privacy}.",
@@ -1541,7 +1556,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "billing.app.renewal":
     "Platíte přes svůj účet Apple. Předplatné se samo obnovuje na další měsíc nebo rok, dokud ho tam nezrušíte.",
   "billing.app.allowanceHint":
-    "Na každý kalendářní měsíc máte jeden limit využití AI. Když ho vyčerpáte, nové jídelníčky, recepty a\u00a0skenování budou zase dostupné od dalšího měsíce.",
+    "Na každý kalendářní měsíc má vaše domácnost jeden společný limit využití AI. Když ho vyčerpáte, nové jídelníčky, recepty a\u00a0skenování budou zase dostupné od dalšího měsíce.",
   "billing.app.restore": "Obnovit nákupy",
   "billing.app.unavailable": "Předplatné teď v\u00a0aplikaci nejde koupit.",
   "billing.app.nothingFound": "Na vašem účtu Apple jsme nenašli žádné aktivní předplatné Mealbotu.",
@@ -1574,6 +1589,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "billing.banner.trialCanceledEnds": "🚫 Zkušební období zrušeno, končí {date}.",
   "billing.banner.active": "✓ Předplatné aktivní.",
   "billing.banner.activeRenews": "✓ Předplatné aktivní, obnovuje se {date}.",
+  "billing.household.both":
+    "Jedno předplatné platí pro celou domácnost a\u00a0přístup má i\u00a0{email}. Pokud platíte oba, jeden z\u00a0vás může svoje zrušit.",
+  "billing.banner.failedCovered":
+    "⚠️ Platba neproběhla. Přístup vám zůstává díky {email}, takže můžete aktualizovat kartu, nebo předplatné zrušit.",
   "billing.banner.canceled": "🚫 Předplatné zrušeno.",
   "billing.banner.canceledEnds": "🚫 Předplatné zrušeno, končí {date}.",
   "billing.banner.pastDue":

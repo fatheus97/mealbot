@@ -34,6 +34,7 @@ from app.models.db_models import (
     WasteRecord,
 )
 from app.models.export_schemas import (
+    ExportedAccount,
     ExportedApplePurchase,
     ExportedConsentEvent,
     ExportedFeedback,
@@ -80,6 +81,8 @@ _EXCLUDED = [
     "it carried.",
     "Open household invites: the address invited and a hash of the code. Every "
     "member can see them in Settings, and they are deleted once they expire.",
+    "Which other household member's access covers you, and the members' email "
+    "addresses: you can see them in Settings.",
     "The plans, meals, fridge and staples of a household you have left: they stay "
     "with its members, and your diets and allergies were removed from them. Ask us "
     "if you want what you typed into those plans.",
@@ -221,6 +224,13 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
     return UserDataExport(
         exported_at=datetime.now(UTC),
         profile=profile,
+        account=ExportedAccount(
+            registered_at=user.created_at,
+            terms_version=user.terms_version,
+            terms_accepted_at=user.terms_accepted_at,
+            stripe_customer_id=user.stripe_customer_id,
+            stripe_subscription_id=user.stripe_subscription_id,
+        ),
         plans=[
             ExportedPlan(
                 id=p.id,  # type: ignore[arg-type]  # persisted row
