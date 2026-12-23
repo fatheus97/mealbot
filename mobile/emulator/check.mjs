@@ -112,6 +112,24 @@ check("the phone saves a file the page made", got === "yes", got);
 got = shell("wc -c < /sdcard/Download/mealbot-check.json");
 check("and all of it", got === "1400000", got);
 
+// The camera of the receipt scan, asked for as frontend/src/components/ReceiptScanner.tsx does.
+const answer = () => until("window.answer", (a) => Boolean(a));
+const camera = async () => {
+  await inPage(`window.answer = undefined; navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then((s) => {
+    window.answer = s.getVideoTracks()[0].readyState; s.getTracks().forEach((t) => t.stop());
+  }, (e) => { window.answer = e.name; }), 0`);
+  await sleep(4000);
+};
+await camera();
+shot("camera-question");
+tap("Don’t allow");
+got = await answer();
+check("no camera, and the page hears it", got === "NotAllowedError", got);
+await camera();
+tap("While using the app");
+got = await answer();
+check("the page gets the camera", got === "live", got);
+
 // A cooked meal goes to Health Connect, once the phone has asked.
 const health = async (method, meal) => {
   await inPage(`window.answer = undefined; Capacitor.nativePromise('MealHealth', '${method}', ${JSON.stringify(meal)})
@@ -119,7 +137,6 @@ const health = async (method, meal) => {
   await sleep(5000);
 };
 const cooked = (kcal) => ({ id: "7", name: "Rajská polévka", kcal, protein: 12.5, fat: 9, carbohydrate: 41 });
-const answer = () => until("window.answer", (a) => Boolean(a));
 const stored = () => shell(`su 0 sh -c 'sqlite3 $(find /data -name healthconnect.db | head -1) "select meal_name, energy, protein, total_fat, total_carbohydrate from nutrition_record_table"'`);
 await health("saveMeal", cooked(480));
 tap("Get started"); // Health Connect introduces itself once per phone
