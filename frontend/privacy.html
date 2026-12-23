@@ -239,6 +239,11 @@
         We never read what you typed into a form field.
       </p>
       <p>
+        If we decide to work on your report, we file its text and where you sent it from in our
+        private issue tracker at GitHub, under the number of your account. Claude, an AI assistant
+        from Anthropic, reads it there and helps us fix the problem.
+      </p>
+      <p>
         If you add a picture to a report, one you paste or pick or one the app takes of your
         screen when you ask it to, we store it with the report. It shows whatever was on your
         screen, which can include your diet and allergy settings, so look at it before you
@@ -333,9 +338,9 @@
         The same applies if you use the scanner. We send the photo of the receipt or of the food,
         or the text of a PDF receipt; a shop may have printed your name or address on it, so look
         before you send. We remove email addresses from the text of a PDF. With a receipt we also
-        send the names on your shopping list, to help read it, and the names of the food in your
-        fridge, to match what you bought with what you have. It applies to feedback you submit too
-        (the text is sent, to categorise it automatically).
+        send the names on your shopping list, to help read it. After every scan we send the names
+        of the food in your fridge too, to match what you scanned with what you have. The same
+        applies to feedback you submit (the text is sent, to categorise it automatically).
       </p>
       <p>
         After generation, we run our own deterministic check against your declared allergens and
@@ -387,6 +392,11 @@
               <td>Tracking reported bugs</td>
             </tr>
             <tr>
+              <td>Anthropic (Claude)</td>
+              <td>What GitHub holds about a report, once we decide to work on it. Never a picture.</td>
+              <td>Fixing what you report, with an AI assistant</td>
+            </tr>
+            <tr>
               <td>Hetzner</td>
               <td>Everything, as our hosting provider</td>
               <td>Running the servers</td>
@@ -400,6 +410,11 @@
               <td>Cloudflare</td>
               <td>DNS lookups for our domain, and the emails you write to our address, which it forwards to our mailbox</td>
               <td>Domain name resolution and incoming email</td>
+            </tr>
+            <tr>
+              <td>Google (Gmail)</td>
+              <td>The emails you write to us, our replies, and the email that tells us about an access request</td>
+              <td>Our mailbox</td>
             </tr>
           </tbody>
         </table>
@@ -417,6 +432,12 @@
         the EU Standard Contractual Clauses or a European Commission adequacy decision, as its
         <a href="https://openai.com/policies/data-processing-addendum/" rel="noopener">data
         processing addendum</a> provides.
+      </p>
+      <p class="muted">
+        Anthropic Ireland, Limited receives the reports under its own terms, as a company
+        responsible for that data itself: how long it keeps them, and how it protects them when it
+        moves them outside the EU, is in its
+        <a href="https://www.anthropic.com/legal/privacy" rel="noopener">privacy policy</a>.
       </p>
 
       <h2>Sharing a household</h2>

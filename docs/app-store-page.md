@@ -167,7 +167,7 @@ Type those yourself.
 > 5. Account deletion: Settings, Delete my account. If you delete the test account, please write to us and we will send another.
 > 6. The app works in English and Czech, by the language of the phone or in Settings, App language.
 >
-> AI: recipes are written by AI from Google, and by OpenAI when Google does not answer. The app says so and asks for permission before the first use. Diets and allergies are health data and have a consent of their own, which can be withdrawn in Settings. No name or e-mail address is sent to either company.
+> AI: recipes are written by AI from Google, and sometimes from OpenAI. AI from Anthropic reads the text of feedback we decide to work on. The app says so and asks for permission before the first use. Diets and allergies are health data and have a consent of their own, which can be withdrawn in Settings. No name or e-mail address is added to what these companies get.
 >
 > ALLERGENS: every recipe is checked against the allergens the person entered. The app says that this is an aid and not a guarantee, and it gives no medical advice. The list is the one of Regulation (EU) No 1169/2011.
 >
