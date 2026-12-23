@@ -41,6 +41,7 @@ from app.models.export_schemas import (
     ExportedConsentEvent,
     ExportedFeedback,
     ExportedFridgeItem,
+    ExportedGooglePurchase,
     ExportedInvoice,
     ExportedMeal,
     ExportedPlan,
@@ -356,6 +357,20 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
             )
             for a in apple_transactions
         ],
+        google_purchase=ExportedGooglePurchase(
+            account_token=user.google_account_token,
+            purchase_token=user.google_purchase_token,
+            base_plan_id=user.google_base_plan_id,
+            test_purchase=user.google_is_test,
+            status=user.google_status,
+            expires_at=user.google_expires_at,
+            auto_renew=user.google_auto_renew,
+            reported_at=(
+                None
+                if user.google_asked_ms is None
+                else datetime.fromtimestamp(user.google_asked_ms / 1000, UTC)
+            ),
+        ),
         health_consent_history=[
             ExportedConsentEvent(granted=e.granted, version=e.version, created_at=e.created_at)
             for e in consent_events

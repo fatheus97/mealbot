@@ -84,6 +84,7 @@ from app.services import (
     feedback_notify,
     feedback_ticket,
     feedback_triage,
+    google_play_service,
     policy_notice,
     revenue_service,
     stripe_service,
@@ -211,6 +212,18 @@ async def stats_overview(
     )
 
 
+def _ever_subscribed(user: type[User]) -> ColumnElement[bool]:
+    """At Stripe or in an app store, now or before. Free test purchases do not count."""
+    return or_(
+        col(user.stripe_subscription_id).is_not(None),
+        and_(
+            col(user.apple_original_transaction_id).is_not(None),
+            col(user.apple_environment) == "Production",
+        ),
+        and_(col(user.google_purchase_token).is_not(None), not_(col(user.google_is_test))),
+    )
+
+
 @router.get("/stats/funnel", response_model=FunnelStatsResponse)
 async def stats_funnel(
     session: AsyncSession = Depends(get_session),
@@ -236,8 +249,8 @@ async def stats_funnel(
       and everything after it, and until now the funnel could not see it: a
       bounced or typo'd address rendered as "signed up but never activated",
       indistinguishable from disinterest.
-    - **subscribed** — ``stripe_subscription_id`` set, i.e. Checkout completed
-      and the webhook mirrored a subscription. Distinct from ``paid`` on purpose,
+    - **subscribed** — a subscription at Stripe (``stripe_subscription_id`` set, i.e.
+      Checkout completed and the webhook mirrored it) or in an app store. Distinct from ``paid`` on purpose,
       and the distinction is not cosmetic: the trial-opening invoice is
       zero-amount and ``revenue_service`` rejects it by design, so **no launch
       cohort can produce a single ``paid`` row for its first 10 days**. Without
@@ -306,7 +319,7 @@ async def stats_funnel(
     cook = cooked_sub.c.user_id.is_not(None)
     paid = paid_sub.c.user_id.is_not(None)
     verified = col(User.email_verified_at).is_not(None)
-    subscribed = col(User.stripe_subscription_id).is_not(None)
+    subscribed = _ever_subscribed(User)
     member = aliased(User)
     covered = and_(
         not_(subscribed),
@@ -316,7 +329,7 @@ async def stats_funnel(
             or_(
                 col(member.is_admin),
                 col(member.is_comped),
-                col(member.stripe_subscription_id).is_not(None),
+                _ever_subscribed(member),
             ),
         ),
     )
@@ -685,6 +698,7 @@ def _to_admin_user_read(u: User) -> AdminUserRead:
         current_period_end=u.current_period_end,
         cancel_at_period_end=u.cancel_at_period_end,
         apple_will_charge=apple_service.will_charge(u),
+        google_will_charge=google_play_service.will_charge(u),
         # Same derivation as user_schemas.user_to_read — demo accounts have a
         # server-generated address with no inbox, so they are never "stuck".
         email_verified=u.is_demo or u.email_verified_at is not None,

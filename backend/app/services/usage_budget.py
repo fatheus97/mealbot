@@ -23,7 +23,7 @@ from app.core.error_copy import ERROR_COPY, ErrorKey
 from app.core.i18n import Locale, format_date, format_eur, render
 from app.models.db_models import User
 from app.models.usage_schemas import BudgetStatus
-from app.services import llm_cost, stripe_service
+from app.services import apple_service, google_play_service, llm_cost, stripe_service
 
 TIER_UNLIMITED = "unlimited"
 TIER_TRIAL = "trial"
@@ -99,7 +99,13 @@ def resolve_budget(user: User) -> Budget:
     # trial_end − the *new* setting lands a few days late and under-counts their
     # first days. Bounded to one trial cap (~€0.75), self-heals when that trial
     # expires, and hits only users trialing at the exact deploy moment.
-    if user.subscription_status == "trialing" and user.current_period_end is not None:
+    # Not for somebody who pays in an app store already.
+    pays_in_a_store = apple_service.has_access(user) or google_play_service.has_access(user)
+    if (
+        user.subscription_status == "trialing"
+        and user.current_period_end is not None
+        and not pays_in_a_store
+    ):
         trial_end = _as_naive(user.current_period_end)
         window_start = max(
             _as_naive(user.created_at),
