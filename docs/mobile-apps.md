@@ -237,8 +237,8 @@ without a store plugin the dialog says that the subscription cannot be bought in
 
 Left before it can go to Google Play:
 
-- Play Billing and its server side, after decision 3.
-- Texts that name Apple where the store is Google.
+- Play Billing and its server side, after decision 3, with the store dialog's texts that name Apple
+  (`billing.app.*`). Without a store plugin the dialog shows none of them.
 - The declaration in Play Console for writing meals to Health Connect, and the privacy policy naming
   Health Connect. The code is in (`MealHealth.java`). It works from Android 14, where Health Connect is
   a part of the phone; an older phone writes nothing and shows nothing.
