@@ -23,6 +23,7 @@ from app.models.db_models import (
     AppleTransaction,
     DietaryProfile,
     FeedbackReport,
+    GoogleOrder,
     HealthConsentEvent,
     MealEntry,
     MealPlan,
@@ -41,6 +42,7 @@ from app.models.export_schemas import (
     ExportedConsentEvent,
     ExportedFeedback,
     ExportedFridgeItem,
+    ExportedGoogleOrder,
     ExportedGooglePurchase,
     ExportedInvoice,
     ExportedMeal,
@@ -211,6 +213,13 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
             .order_by(col(AppleTransaction.purchased_at))
         )
     ).scalars().all()
+    google_orders = (
+        await session.execute(
+            select(GoogleOrder)
+            .where(col(GoogleOrder.user_id) == user_id)
+            .order_by(col(GoogleOrder.charged_at))
+        )
+    ).scalars().all()
     waste = (
         await session.execute(
             select(WasteRecord)
@@ -371,6 +380,23 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
                 else datetime.fromtimestamp(user.google_asked_ms / 1000, UTC)
             ),
         ),
+        google_orders=[
+            ExportedGoogleOrder(
+                order_id=g.order_id,
+                purchase_token=g.purchase_token,
+                base_plan_id=g.base_plan_id,
+                test_purchase=g.is_test,
+                charged_at=g.charged_at,
+                total_milliunits=g.total_milliunits,
+                tax_milliunits=g.tax_milliunits,
+                currency=g.currency,
+                country=g.country,
+                state=g.state,
+                refunded_milliunits=g.refunded_milliunits,
+                refunded_at=g.refunded_at,
+            )
+            for g in google_orders
+        ],
         health_consent_history=[
             ExportedConsentEvent(granted=e.granted, version=e.version, created_at=e.created_at)
             for e in consent_events

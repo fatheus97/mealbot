@@ -459,8 +459,8 @@ class User(SQLModel, table=True):
     #     them (plans, entries, fridge, staples, sessions, tokens, telemetry,
     #     feedback). It dies with the account.
     #   * ``SET NULL`` — the row must OUTLIVE the account: ``SaleRecord`` and
-    #     ``AppleTransaction`` (revenue ledgers) and ``InviteToken`` (audit trail). Anonymised, not
-    #     deleted.
+    #     ``AppleTransaction`` and ``GoogleOrder`` (revenue ledgers) and ``InviteToken``
+    #     (audit trail). Anonymised, not deleted.
     # There is no third option. A bare ``foreign_key="user.id"`` means Postgres
     # NO ACTION, which turns a hard-delete into an IntegrityError — which is
     # exactly how #337 wedged ``POST /api/auth/demo`` in production when
@@ -1480,6 +1480,46 @@ class AppleTransaction(SQLModel, table=True):
     # When Apple signed the payload (ms since 1970): a newer one replaces it.
     signed_ms: int = Field(sa_column=Column(BigInteger, nullable=False))
     signed_payload: str = Field(sa_column=Column(Text, nullable=False))
+
+
+class GoogleOrder(SQLModel, table=True):
+    """One charge by Google Play (a purchase or a renewal), as its Orders API gives it.
+
+    The source for the books is Google's monthly earnings report; this ledger is
+    what the report is checked against, and what says whose a charge was. Not a
+    ``SaleRecord``, for the reason ``AppleTransaction`` is not one. Rows with
+    ``is_test`` are free test purchases and not sales.
+
+    A refund fills ``refunded_*`` on the row it is about; no row is ever deleted.
+    Money is in thousandths of ``currency``, as in ``AppleTransaction``.
+    """
+
+    id: int | None = Field(default=None, primary_key=True)
+    order_id: str = Field(unique=True, nullable=False)
+    # The same for every renewal of one subscription.
+    purchase_token: str | None = Field(default=None)
+    # SET NULL: the record outlives the account, like SaleRecord. NULL also when
+    # no account of ours has the subscription.
+    user_id: int | None = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="SET NULL"
+    )
+    is_test: bool = Field(default=False, nullable=False)
+    base_plan_id: str | None = Field(default=None)
+    charged_at: datetime = Field(index=True, nullable=False)
+    # What the customer paid, tax included.
+    total_milliunits: int = Field(sa_column=Column(BigInteger, nullable=False))
+    tax_milliunits: int | None = Field(default=None, sa_column=Column(BigInteger, nullable=True))
+    currency: str | None = Field(default=None)
+    # ISO 3166-1 alpha-2. Google can have more of the address; we keep none of it.
+    country: str | None = Field(default=None)
+    # Google's word for it: PROCESSED, REFUNDED, PARTIALLY_REFUNDED and so on.
+    state: str = Field(nullable=False)
+    refunded_milliunits: int = Field(
+        default=0, sa_column=Column(BigInteger, nullable=False, server_default="0")
+    )
+    refunded_at: datetime | None = Field(default=None)
+    # When we asked Google (ms since 1970): a later answer replaces an earlier one.
+    asked_ms: int = Field(sa_column=Column(BigInteger, nullable=False))
 
 
 class FeedbackReport(SQLModel, table=True):

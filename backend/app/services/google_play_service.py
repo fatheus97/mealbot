@@ -12,7 +12,8 @@ one, the signed-in app or a notification, Google is asked for the state, see
 
 Google refunds a purchase nobody acknowledges within three days. It is
 acknowledged only once an account of ours has it, so money for nothing goes back
-by itself.
+by itself. Every charge we hear about is kept in ``GoogleOrder``, see
+``record_orders``.
 """
 
 import asyncio
@@ -36,12 +37,13 @@ from google.auth.exceptions import GoogleAuthError, TransportError
 from google.auth.transport.requests import AuthorizedSession, Request
 from google.oauth2 import id_token, service_account
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import or_, text
+from sqlalchemy import func, or_, text
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
 from app.core.config import settings
-from app.models.db_models import User
+from app.models.db_models import GoogleOrder, User
 
 logger = logging.getLogger(__name__)
 
@@ -104,6 +106,8 @@ class GoogleState(NamedTuple):
     acknowledged: bool
     started_at: datetime | None
     asked_ms: int
+    #: The last charge that went through, by its order number.
+    orders: tuple[str, ...] = ()
 
 
 class Synced(NamedTuple):
@@ -196,6 +200,7 @@ class _LineItem(BaseModel):
     expiryTime: datetime | None = None
     autoRenewingPlan: _AutoRenewingPlan | None = None
     offerDetails: _OfferDetails | None = None
+    latestSuccessfulOrderId: str | None = None
 
 
 class _AccountIdentifiers(BaseModel):
@@ -297,14 +302,15 @@ def _read(purchase_token: str) -> GoogleState | None:
         status=status,
         expires_at=expires_at,
         # Any of them: before a change at the next renewal the coming plan renews and
-        # the current one does not.
-        auto_renew=any(
-            i.autoRenewingPlan is not None and i.autoRenewingPlan.autoRenewEnabled for i in ours
-        ),
+        # the current one does not. While a payment is missing Google may leave the flag
+        # out, and still collects: one that was cancelled has a state of its own.
+        auto_renew=status in ("in_grace_period", "on_hold", "paused")
+        or any(i.autoRenewingPlan is not None and i.autoRenewingPlan.autoRenewEnabled for i in ours),
         is_test=found.testPurchase is not None,
         acknowledged=found.acknowledgementState == "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
         started_at=found.startTime,
         asked_ms=asked_ms,
+        orders=tuple({i.latestSuccessfulOrderId for i in ours if i.latestSuccessfulOrderId}),
     )
 
 
@@ -344,12 +350,13 @@ def _stop_renewal(purchase_token: str) -> str:
         # let them start the payments again for an account that is gone.
         {"cancellationContext": {"cancellationType": "DEVELOPER_REQUESTED_STOP_PAYMENTS"}},
     )
-    if not response.ok:
-        # They may have cancelled it themselves in between. What counts is that it ends.
-        now = _read(purchase_token)
-        if now is not None and now.auto_renew and now.status != "expired":
-            raise GoogleUnavailable(f"not cancelled: HTTP {response.status_code}")
-    return "renewal_stopped"
+    if response.ok:
+        return "renewal_stopped"
+    # They may have cancelled it themselves in between. What counts is that it ends.
+    now = _read(purchase_token)
+    if now is not None and now.auto_renew and now.status != "expired":
+        raise GoogleUnavailable(f"not cancelled: HTTP {response.status_code}")
+    return "already_ending"
 
 
 # Not asyncio.to_thread: its pool also checks passwords, so a Google that hangs
@@ -415,9 +422,16 @@ async def check_sender(authorization: str | None) -> None:
     await _in_thread(_check_sender, bearer)
 
 
+class Named(NamedTuple):
+    purchase_token: str
+    #: The charge that was given back, or None when it is about something else.
+    voided_order: str | None = None
+
+
 class _Purchase(BaseModel):
     purchaseToken: str
     productType: int | None = None
+    orderId: str | None = None
 
 
 class _DeveloperNotification(BaseModel):
@@ -426,9 +440,9 @@ class _DeveloperNotification(BaseModel):
     voidedPurchaseNotification: _Purchase | None = None
 
 
-def purchase_named_in(data: str) -> str | None:
-    """The purchase token a notification is about, or None when it is about nothing
-    of ours: a test, a one-time product, another app. Its type is not read, because
+def purchase_named_in(data: str) -> Named | None:
+    """The purchase a notification is about, or None when it is about nothing of
+    ours: a test, a one-time product, another app. Its type is not read, because
     the answer to every one is to ask Google. Call it after ``check_sender``."""
     try:
         about = _DeveloperNotification.model_validate_json(base64.b64decode(data, validate=True))
@@ -440,9 +454,149 @@ def purchase_named_in(data: str) -> str | None:
         logger.warning("google_notification_other_app")
         return None
     if about.subscriptionNotification is not None:
-        return about.subscriptionNotification.purchaseToken
+        return Named(about.subscriptionNotification.purchaseToken)
     voided = about.voidedPurchaseNotification
-    return voided.purchaseToken if voided is not None and voided.productType == 1 else None
+    if voided is None or voided.productType != 1:
+        return None
+    return Named(voided.purchaseToken, voided.orderId)
+
+
+# --- The ledger ---
+
+
+class _Money(BaseModel):
+    # Google writes the units as a string and leaves out what is zero.
+    currencyCode: str | None = None
+    units: int = 0
+    nanos: int = 0
+
+    @property
+    def milliunits(self) -> int:
+        return self.units * 1000 + self.nanos // 1_000_000
+
+
+class _RefundDetails(BaseModel):
+    total: _Money = _Money()
+
+
+class _OrderEvent(BaseModel):
+    eventTime: datetime | None = None
+    refundDetails: _RefundDetails = _RefundDetails()
+
+
+class _PartialRefund(BaseModel):
+    state: str | None = None
+    processTime: datetime | None = None
+    refundDetails: _RefundDetails = _RefundDetails()
+
+
+class _OrderHistory(BaseModel):
+    processedEvent: _OrderEvent | None = None
+    refundEvent: _OrderEvent | None = None
+    partialRefundEvents: list[_PartialRefund] = []
+
+
+class _BuyerAddress(BaseModel):
+    # There can be more of the address. It is not read, so it cannot be kept.
+    buyerCountry: str | None = None
+
+
+class _OrderLine(BaseModel):
+    subscriptionDetails: _OfferDetails | None = None
+
+
+class _Order(BaseModel):
+    purchaseToken: str | None = None
+    state: str
+    createTime: datetime
+    total: _Money
+    tax: _Money | None = None
+    lineItems: list[_OrderLine] = []
+    buyerAddress: _BuyerAddress = _BuyerAddress()
+    orderHistory: _OrderHistory = _OrderHistory()
+
+
+def _read_order(order_id: str) -> GoogleOrder:
+    asked_ms = int(time.time() * 1000)
+    response = _call("GET", f"orders/{quote(order_id, safe='')}")
+    # Also when Google does not know it: it named the order itself, so it may only
+    # be too early.
+    if response.status_code != 200:
+        raise GoogleUnavailable(f"order: HTTP {response.status_code}")
+    try:
+        order = _Order.model_validate_json(response.content)
+    except ValidationError:
+        raise GoogleUnavailable("Google's order is not readable") from None
+    history = order.orderHistory
+    refunds = [
+        (r.refundDetails.total.milliunits, r.processTime)
+        for r in history.partialRefundEvents
+        if r.state == "PROCESSED_SUCCESSFULLY"
+    ]
+    if history.refundEvent is not None:
+        # The whole order, whatever was given back before.
+        amount = history.refundEvent.refundDetails.total.milliunits or order.total.milliunits
+        refunds = [(amount, history.refundEvent.eventTime)]
+    return GoogleOrder(
+        order_id=order_id,
+        purchase_token=order.purchaseToken,
+        base_plan_id=next(
+            (d.basePlanId for i in order.lineItems if (d := i.subscriptionDetails)), None
+        ),
+        charged_at=(history.processedEvent and history.processedEvent.eventTime) or order.createTime,
+        total_milliunits=order.total.milliunits,
+        tax_milliunits=order.tax.milliunits if order.tax else None,
+        currency=order.total.currencyCode,
+        country=order.buyerAddress.buyerCountry,
+        state=order.state,
+        refunded_milliunits=sum(amount for amount, _ in refunds),
+        refunded_at=max((at for _, at in refunds if at is not None), default=None),
+        asked_ms=asked_ms,
+    )
+
+
+async def record_orders(
+    session: AsyncSession, state: GoogleState | None, account: User | None, voided: str | None
+) -> None:
+    """Keep the charges a notification was about, for the account that has the
+    subscription, and commit. One we have is not asked about again, unless it is
+    ``voided``. ``GoogleUnavailable`` when Google has to be asked later.
+    """
+    named = set(state.orders) if state is not None else set()
+    known = (
+        await session.execute(select(GoogleOrder.order_id).where(col(GoogleOrder.order_id).in_(named)))
+    ).scalars().all()
+    await session.commit()  # gives the connection back while Google answers
+    is_test = state is not None and state.is_test
+    for order_id in sorted(named.difference(known) | ({voided} if voided else set())):
+        try:
+            order = await _in_thread(_read_order, order_id)
+        except GoogleUnavailable as exc:
+            if not is_test:
+                raise
+            # Google does not say whether it keeps an order for a free test.
+            logger.warning("google_test_order_not_recorded reason=%s", exc)
+            continue
+        new = insert(GoogleOrder).values(
+            **order.model_dump(exclude={"id", "user_id", "is_test"}),
+            user_id=account.id if account is not None else None,
+            is_test=is_test,
+        )
+        await session.execute(
+            new.on_conflict_do_update(
+                index_elements=[col(GoogleOrder.order_id)],
+                set_={
+                    "state": new.excluded.state,
+                    "refunded_milliunits": new.excluded.refunded_milliunits,
+                    "refunded_at": new.excluded.refunded_at,
+                    "asked_ms": new.excluded.asked_ms,
+                    # A charge stays with the account that had it.
+                    "user_id": func.coalesce(col(GoogleOrder.user_id), new.excluded.user_id),
+                },
+                where=col(GoogleOrder.asked_ms) <= new.excluded.asked_ms,
+            )
+        )
+        await session.commit()
 
 
 # --- Writing it onto an account ---
