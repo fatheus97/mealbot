@@ -4,9 +4,14 @@ name: Android shell
 # change to the shell can be checked without Android Studio. By hand only, for the same reason
 # as ios.yml:
 #   gh workflow run android.yml --ref <branch>
+# An older phone: add -f api=28 (Android 9), 31 (12) or 33 (13).
 
 on:
   workflow_dispatch:
+    inputs:
+      api:
+        description: The API level of the phone
+        default: "36"
 
 permissions:
   contents: read
@@ -32,6 +37,8 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           ./gradlew --console=plain assembleDebug bundleRelease
       - name: Start a phone
+        env:
+          API: ${{ inputs.api }}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
@@ -39,7 +46,7 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           # Without it the two tools look for the phone in different folders.
           export ANDROID_AVD_HOME="$HOME/avd" && mkdir "$ANDROID_AVD_HOME"
-          image="system-images;android-36;google_apis;x86_64"
+          image="system-images;android-$API;google_apis;x86_64"
           yes | sdkmanager "emulator" "platform-tools" "$image" > /dev/null
           echo no | avdmanager create avd -n phone -k "$image" -d pixel_7
           nohup emulator -avd phone -no-window -no-audio -camera-back emulated -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
