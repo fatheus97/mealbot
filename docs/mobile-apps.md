@@ -265,6 +265,8 @@ Left before it can go to Google Play:
   Health Connect. The code is in (`MealHealth.java`). It works from Android 14, where Health Connect is
   a part of the phone; an older phone writes nothing and shows nothing.
 - The owner's Play Console account, the 12 testers, the listing.
+- Our upload key. The signed build is there (`android-release.yml`), mobile/README.md says how the key is
+  made.
 
 ### Google Play subscriptions on the server
 
