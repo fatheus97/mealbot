@@ -108,7 +108,7 @@ describe("Cookbook", () => {
       expect(untranslatedEnglishIn(container, 4, IGNORED_FIXTURE_KEYS)).toEqual([]);
 
       await user.click(screen.getByRole("button", { name: "Odebrat Chicken Curry z kuchařky" }));
-      await waitFor(() => expect(screen.getByText(/Později ho můžete přidat zpět/)).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText(/Recept z režimu Uvařit hned už vrátit nepůjde/)).toBeInTheDocument());
       expect(untranslatedEnglishIn(document.body, 4, IGNORED_FIXTURE_KEYS)).toEqual([]);
       await user.click(screen.getByRole("button", { name: "Zrušit" }));
 

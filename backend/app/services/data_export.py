@@ -20,6 +20,7 @@ from sqlmodel import col, select
 from app.core.request_context import user_date_var
 from app.core.user_today import users_today
 from app.models.db_models import (
+    AppleTransaction,
     DietaryProfile,
     FeedbackReport,
     HealthConsentEvent,
@@ -34,7 +35,9 @@ from app.models.db_models import (
     WasteRecord,
 )
 from app.models.export_schemas import (
+    ExportedAccount,
     ExportedApplePurchase,
+    ExportedAppleTransaction,
     ExportedConsentEvent,
     ExportedFeedback,
     ExportedFridgeItem,
@@ -80,6 +83,8 @@ _EXCLUDED = [
     "it carried.",
     "Open household invites: the address invited and a hash of the code. Every "
     "member can see them in Settings, and they are deleted once they expire.",
+    "Which other household member's access covers you, and the members' email "
+    "addresses: you can see them in Settings.",
     "The plans, meals, fridge and staples of a household you have left: they stay "
     "with its members, and your diets and allergies were removed from them. Ask us "
     "if you want what you typed into those plans.",
@@ -198,6 +203,13 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
             .order_by(col(SaleRefund.occurred_at))
         )
     ).scalars().all()
+    apple_transactions = (
+        await session.execute(
+            select(AppleTransaction)
+            .where(col(AppleTransaction.user_id) == user_id)
+            .order_by(col(AppleTransaction.purchased_at))
+        )
+    ).scalars().all()
     waste = (
         await session.execute(
             select(WasteRecord)
@@ -221,6 +233,13 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
     return UserDataExport(
         exported_at=datetime.now(UTC),
         profile=profile,
+        account=ExportedAccount(
+            registered_at=user.created_at,
+            terms_version=user.terms_version,
+            terms_accepted_at=user.terms_accepted_at,
+            stripe_customer_id=user.stripe_customer_id,
+            stripe_subscription_id=user.stripe_subscription_id,
+        ),
         plans=[
             ExportedPlan(
                 id=p.id,  # type: ignore[arg-type]  # persisted row
@@ -324,6 +343,18 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
                 else datetime.fromtimestamp(user.apple_signed_ms / 1000, UTC)
             ),
         ),
+        apple_transactions=[
+            ExportedAppleTransaction(
+                transaction_id=a.transaction_id,
+                product_id=a.product_id,
+                purchased_at=a.purchased_at,
+                price_milliunits=a.price_milliunits,
+                currency=a.currency,
+                storefront=a.storefront,
+                revoked_at=a.revoked_at,
+            )
+            for a in apple_transactions
+        ],
         health_consent_history=[
             ExportedConsentEvent(granted=e.granted, version=e.version, created_at=e.created_at)
             for e in consent_events

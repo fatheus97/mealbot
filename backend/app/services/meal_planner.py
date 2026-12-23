@@ -28,6 +28,7 @@ from app.services.allergen_screen import (
     AllergenScreenError,
     AllergenViolation,
     ScreenError,
+    hit_counts,
     is_english_language,
     label_free_from_products,
     screen_meals_for_allergens,
@@ -273,10 +274,16 @@ async def _generate_and_screen(
             label_free_from_products(response.meals, allergens, language=language, owned=owned)
             return response
         logger.warning(
-            "Screen rejected %s attempt %d/%d: allergens=%s infant=%s",
+            "Screen rejected %s attempt %d/%d: allergens %s; infant %s",
             template_name,
             attempt + 1,
             max_retries + 1,
+            hit_counts([v.matched_term for v in last]),
+            hit_counts([v.matched_term for v in last_infant]),
+        )
+        # Which food and which allergen is health data. Production logs from INFO up.
+        logger.debug(
+            "Screen hits: allergens=%s infant=%s",
             [f"{v.ingredient}->{v.allergen.value}({v.matched_term})" for v in last],
             [f"{v.ingredient}->{v.rule.value}({v.matched_term})" for v in last_infant],
         )

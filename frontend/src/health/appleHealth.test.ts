@@ -55,7 +55,7 @@ describe("saveCookedMeal", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     saveMeal.mockRejectedValue(Object.assign(new Error("Mealbot may not write meals to Apple Health"), { code: "DENIED" }));
     await expect(saveCookedMeal(5, "Porridge", nutrition())).resolves.toBe(false);
-    expect(warn).toHaveBeenCalledWith("Apple Health: meal not saved", expect.any(Error));
+    expect(warn).toHaveBeenCalledWith("Health: meal not saved", expect.any(Error));
     warn.mockRestore();
   });
 });
@@ -76,7 +76,7 @@ describe("removeCookedMeal", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     removeMeal.mockRejectedValue(Object.assign(new Error("not implemented"), { code: "UNIMPLEMENTED" }));
     await expect(removeCookedMeal(5)).resolves.toBeUndefined();
-    expect(warn).toHaveBeenCalledWith("Apple Health: meal not removed", expect.any(Error));
+    expect(warn).toHaveBeenCalledWith("Health: meal not removed", expect.any(Error));
     warn.mockRestore();
   });
 });

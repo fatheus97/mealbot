@@ -1,0 +1,28 @@
+# mealbot: email-confirmation reminder job.
+#
+# Runs `app.scripts.confirm_reminder` once, then exits (Type=oneshot).
+# Scheduled by mealbot-confirm-reminder.timer; installable/testable on its
+# own via `systemctl start mealbot-confirm-reminder.service`.
+#
+# Deliberately has NO [Install] section: it must run ONLY when the timer (or an
+# operator) triggers it, never at boot. Enable the .timer, not this unit.
+#
+# See deploy/systemd/README.md.
+
+[Unit]
+Description=mealbot email-confirmation reminder job
+Documentation=https://github.com/fatheus97/mealbot/blob/main/deploy/systemd/README.md
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+# Type=oneshot means a failure otherwise lands in the journal and nowhere else.
+OnFailure=mealbot-alert@%n.service
+
+[Service]
+Type=oneshot
+User=deploy
+WorkingDirectory=/opt/mealbot
+# A one-off container, for the same reasons as the cleanup jobs: it still runs
+# mid-deploy, and the tables it needs are there, so --no-deps.
+ExecStart=/usr/bin/docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm --no-deps -T backend python -m app.scripts.confirm_reminder
+TimeoutStartSec=300

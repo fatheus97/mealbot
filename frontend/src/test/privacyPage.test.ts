@@ -78,6 +78,9 @@ describe.skipIf(!built)("privacy policy (built dist/privacy.html)", () => {
       const text = (page: string) => readFileSync(page, "utf8").replace(/\s+/g, " ");
       expect(text(DIST)).toMatch(/count how many times a day our home page/);
       expect(text(DIST)).toMatch(/keep only daily totals/);
+      // A page that names itself (data-count-as) is counted by that name.
+      expect(text(DIST)).toMatch(/for a page with recipes opened without them, the name of the page/);
+      expect(text(DIST_CS)).toMatch(/u stránky s recepty otevřené bez nich podle jejího názvu/);
       expect(text(DIST)).toMatch(/no IP address and nothing else about you/);
       expect(text(DIST_CS)).toMatch(/kolikrát za den někdo otevře naši úvodní stránku/);
       expect(text(DIST_CS)).toMatch(/jen denní součty/);

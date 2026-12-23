@@ -107,7 +107,7 @@ class FakeStripe:
         assert status == "all", "finished subscriptions are filtered by the caller"
         return _Page([_Obj(s) for s in self.subs.values() if s["customer"] == customer])
 
-    def sub_retrieve(self, sub_id: str) -> _Obj:
+    def sub_retrieve(self, sub_id: str, **_: Any) -> _Obj:
         self._call("Subscription.retrieve", sub_id)
         if sub_id not in self.subs:
             raise _refuse("No such subscription", code="resource_missing")

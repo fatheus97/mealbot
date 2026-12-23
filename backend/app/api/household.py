@@ -101,16 +101,12 @@ def _require_flag() -> None:
 
 
 def _require_can_share(user: User) -> None:
-    """Who can invite someone into a kitchen holding other people's allergy
-    data. In the handler rather than a dependency, so a flag-off 404 comes first."""
+    """Who can share a kitchen holding other people's allergy data. In the
+    handler rather than a dependency, so a flag-off 404 comes first."""
     if user.is_demo:
         raise LocalizedHTTPException(status.HTTP_403_FORBIDDEN, "household_demo")
     if user.email_verified_at is None:
         raise LocalizedHTTPException(status.HTTP_403_FORBIDDEN, "gate_confirm_email")
-    if not stripe_service.is_entitled(user):
-        raise LocalizedHTTPException(
-            status.HTTP_402_PAYMENT_REQUIRED, "gate_subscription_required"
-        )
 
 
 # /api/household
@@ -153,12 +149,14 @@ async def join(
     """Join the household an invite leads to, bringing this person's kitchen. To
     someone alone in their household, a wrong code and someone else's code answer
     alike. Someone already sharing one hears that first, which tells them only that
-    the code exists. The client reloads afterwards, which drops every cache."""
+    the code exists. Whoever joins needs no subscription, the household does. The
+    client reloads afterwards, which drops every cache."""
     _require_flag()
     _require_can_share(current_user)
     household_id = await join_household(session, current_user, body.code)
     await session.commit()
     logger.info("household_joined user_id=%s household_id=%s", current_user.id, household_id)
+    await stripe_service.close_unneeded_checkouts(session, current_user)
 
 
 # /api/household/leave
@@ -199,6 +197,10 @@ async def create_household_invite(
     _require_can_share(current_user)
     kitchen = Kitchen.of(current_user)
     await lock_kitchen(session, kitchen)
+    if (await stripe_service.household_access(session, current_user)).by is None:
+        raise LocalizedHTTPException(
+            status.HTTP_402_PAYMENT_REQUIRED, "gate_subscription_required"
+        )
     invite, code = await mint_invite(session, kitchen, body.email)
     created = HouseholdInviteCreated(**HouseholdInviteRead.of(invite).model_dump(), code=code)
     await session.commit()

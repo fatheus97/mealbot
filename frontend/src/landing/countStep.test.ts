@@ -14,6 +14,7 @@ const PAGES = [
   { file: "cs/index.html", path: "/cs", lang: "cs", demo: true },
   { file: "cs/lednice.html", path: "/cs/lednice", lang: "cs", demo: false },
   { file: "cs/spotrebovat.html", path: "/cs/spotrebovat", lang: "cs", demo: false },
+  { file: "cs/bezlepkovy-jidelnicek.html", path: "/cs/bezlepkovy-jidelnicek", lang: "cs", demo: false },
 ] as const;
 
 let sent: { body: Record<string, unknown>; init: RequestInit }[] = [];
@@ -139,4 +140,20 @@ it("sends no tags for a plain visit", async () => {
   stubFetch();
   await load(PAGES[0], "");
   expect(sent.map((s) => s.body)).toEqual([{ step: "landing" }]);
+});
+
+// People find the search page without a tagged link, so it would drown in the
+// "no tags" row of the admin's table. A tag in the link still wins (above).
+it("counts a plain visit to the search page under the page's own name", async () => {
+  stubFetch();
+  await load(PAGES[4], "");
+  $("cta-primary").click();
+  const utm_content = "bezlepkovy-jidelnicek";
+  expect(sent.map((s) => s.body)).toEqual([
+    { step: "landing", utm_content },
+    { step: "register_open", utm_content },
+  ]);
+  // backend page_steps._TAG: anything else would be filed as "other".
+  expect(utm_content).toMatch(/^[a-z0-9][a-z0-9._-]{0,63}$/);
+  expect(window.localStorage).toHaveLength(0);
 });

@@ -35,7 +35,7 @@ export function SubscriptionBanner() {
   const periodDate = formatDate(auth.currentPeriodEnd, locale);
   // The state, its sentence and its button, shared with Settings' Subscription
   // section (subscriptionView.ts). null: demo, comped with nothing still
-  // billing, billing off or bypass.
+  // billing, covered by the household, billing off or bypass.
   const view = subscriptionView(auth, Boolean(periodDate));
   if (!view) return null;
   // Checkout refuses an unconfirmed address, and EmailVerificationBanner is
@@ -45,18 +45,25 @@ export function SubscriptionBanner() {
   // nag. Settings and the dialog say it.
   if (!isManaged(view) && view.action !== "paywall") return null;
 
+  // Their household keeps its access, so an end they chose needs no reminder.
+  const endsForNobody = view.canceling && auth.householdAccessLasts;
+  // Two who both pay: nothing is cancelled for them, so it is said until one does.
   const quiet =
-    view.canceling || view.variant === "trialing"
-      ? auth.currentPeriodEnd !== null && daysUntil(auth.currentPeriodEnd, today) > REMIND_DAYS
-      : view.variant === "active";
+    !view.both &&
+    (endsForNobody ||
+      (view.canceling || view.variant === "trialing"
+        ? auth.currentPeriodEnd !== null && daysUntil(auth.currentPeriodEnd, today) > REMIND_DAYS
+        : view.variant === "active"));
   if (quiet && !backFromStripe()) return null;
 
-  const message = t(view.messageKey, { date: periodDate });
+  const email = auth.householdAccessEmail ?? "";
+  const message = t(view.messageKey, { date: periodDate, email });
 
   return (
     <div role="status" className={`${ui.banner} ${SURFACE[view.tone]}`}>
       <span>
         {message}
+        {view.both && ` ${t("billing.household.both", { email })}`}
         {/* "Renews" on a trial is the FIRST charge, which the label does not
             say. aria-live="off": this banner is a polite live region, and the
             hint's bubble mounting inside it would be announced as a status. */}

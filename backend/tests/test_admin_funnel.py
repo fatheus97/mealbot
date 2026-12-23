@@ -8,6 +8,7 @@ sale records) and assert the aggregation — not a mock.
 from datetime import UTC, datetime
 from unittest.mock import patch
 
+import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -271,6 +272,41 @@ class TestFunnelAggregation:
         assert stages["signed_up"] == 3
         assert stages["subscribed"] == 3
         assert stages["paid"] == 0
+
+    @pytest.mark.parametrize("how", ["subscription", "free"])
+    async def test_somebody_a_household_member_covers_is_not_an_unpaid_one(
+        self,
+        client: AsyncClient,
+        auth_headers: dict[str, str],
+        db_session: AsyncSession,
+        test_user: User,
+        how: str,
+    ) -> None:
+        await _make_admin(db_session, test_user)
+        has_it = await db_session.get(
+            User,
+            await _user(
+                db_session,
+                "has-it@x.com",
+                is_comped=how == "free",
+                subscription_id="sub_1" if how == "subscription" else None,
+            ),
+        )
+        covered = await db_session.get(User, await _user(db_session, "covered@x.com"))
+        assert has_it is not None and covered is not None
+        alone = await client.get("/api/admin/stats/funnel", headers=auth_headers)
+        covered.household_id = has_it.household_id
+        await db_session.flush()
+        shared = await client.get("/api/admin/stats/funnel", headers=auth_headers)
+
+        signed_up = [resp.json()["stages"][0]["count"] for resp in (alone, shared)]
+        assert signed_up == ([1, 0] if how == "free" else [2, 1])
+        # Whoever subscribed stays, also once two of them have.
+        if how == "subscription":
+            covered.stripe_subscription_id = "sub_2"
+            await db_session.flush()
+            both = await client.get("/api/admin/stats/funnel", headers=auth_headers)
+            assert both.json()["stages"][0]["count"] == 2
 
     async def test_verified_rolls_up_for_a_user_with_no_verification_stamp(
         self,

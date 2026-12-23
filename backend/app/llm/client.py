@@ -1418,19 +1418,19 @@ def _warn_if_no_tool_call(model: str, response: object) -> None:
         for item in output
     ):
         return
-    refusals = [
-        str(getattr(part, "refusal", ""))
+    # Whether, not the words: the model may repeat the request in them.
+    refused = any(
+        getattr(part, "type", None) == "refusal"
         for item in output
         if getattr(item, "type", None) == "message"
         for part in getattr(item, "content", None) or []
-        if getattr(part, "type", None) == "refusal"
-    ]
+    )
     logger.warning(
-        "OpenAI %s answered without a usable tool call: status=%s reason=%s refusal=%.200r",
+        "OpenAI %s answered without a usable tool call: status=%s reason=%s refused=%s",
         model,
         status,
         getattr(getattr(response, "incomplete_details", None), "reason", None),
-        " ".join(refusals),
+        refused,
     )
 
 

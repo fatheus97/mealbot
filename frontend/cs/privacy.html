@@ -148,7 +148,7 @@
       <a class="back" href="/cs">&larr; Zpět na Mealbot</a>
 
       <h1>Zásady ochrany osobních údajů</h1>
-      <p class="muted">Poslední aktualizace: <time datetime="2026-12-22">22. prosince 2026</time></p>
+      <p class="muted">Poslední aktualizace: <time datetime="2026-12-23">23. prosince 2026</time></p>
 
       <p>
         Popisujeme zde, co Mealbot s vašimi údaji skutečně dělá. Psali jsme to podle
@@ -185,14 +185,16 @@
       <p>
         Vaši e-mailovou adresu a hash hesla (bcrypt, samotné heslo nikdy neukládáme ani
         nezaznamenáváme). Dále stav, který potřebujeme k provozu vašeho účtu: kdy jste se
-        zaregistrovali, zda máte potvrzený e-mail a v jakém stavu je vaše předplatné.
+        zaregistrovali, zda máte potvrzený e-mail, kterou verzi podmínek jste přijali a kdy,
+        která oznámení jsme vám poslali e-mailem a v jakém stavu je vaše předplatné.
       </p>
 
       <h3>Co v aplikaci vytvoříte</h3>
       <p>
         Vaše předvolby vaření (země, jazyk, jednotky, zda zahrnovat koření), obsah vaší
-        lednice a zásoby ve spíži, vaše jídelníčky a recepty a to, kdy jste jídlo označili jako
-        uvařené. Textová pole, která vyplníte (chuťové preference, suroviny, kterým se chcete
+        lednice a zásoby ve spíži, vaše jídelníčky a recepty, kdy jste jídlo označili jako
+        uvařené a co jste odškrtli v nákupním seznamu. Pokud si to v Nastavení zapnete, i to, jak
+        dopadlo jídlo z lednice: jestli jste ho snědli, vyhodili, nebo jestli bylo i po datu ještě dobré. Textová pole, která vyplníte (chuťové preference, suroviny, kterým se chcete
         vyhnout, poznámky), ukládáme přesně tak, jak jste je napsali. Údaje o zdraví prosím
         uvádějte jen v polích pro typy stravy, alergie a suroviny, kterým se chcete vyhnout, na
         která se vztahuje váš souhlas (viz níže), nikoli v chuťových preferencích, poznámkách ani
@@ -230,22 +232,27 @@
         zákaznické ID a ID předplatného u Stripe, zda je předplatné aktivní a kdy končí období.
       </p>
       <p>
-        U každé platby uchováváme záznam o vyúčtování: částku, měnu, vaši zemi a to, zda šlo o
-        firemní nákup. Potřebujeme to kvůli DPH.
+        U každé platby uchováváme záznam o vyúčtování: částku, měnu, vaši zemi, zda šlo o
+        firemní nákup, a čísla, která Stripe přidělil faktuře a vám jako zákazníkovi. Vrácenou
+        platbu zaznamenáváme s částkou a fakturou, ke které patří. Potřebujeme to kvůli DPH.
       </p>
       <p class="muted">
         Ukládáme také jednosměrný klíčovaný otisk, který z vaší karty odvodí Stripe. Není to
         číslo karty a nelze jej zpětně převést. Existuje jen proto, aby jedna a tatáž karta
-        nemohla otevírat neomezeně mnoho zkušebních období.
+        nemohla otevírat neomezeně mnoho zkušebních období. Smažeme ho pět let po zkušebním období.
       </p>
 
       <h3>Podpora a žádosti o přístup</h3>
       <p>
         Pokud nám zašlete zpětnou vazbu, uložíme vaši zprávu, druh hlášení, který jste
-        zvolili, a obrazovku, ze které jste ji poslali. Pokud na obrazovce na něco ukážete,
-        uložíme i to, na co jste ukázali: popisek tlačítka nebo textu, nejbližší nadpis,
-        velikost okna, jazyk a verzi aplikace a posledních několik chyb, které stránka
-        zaznamenala. Co jste napsali do formulářových polí, nikdy nečteme.
+        zvolili, obrazovku, ze které jste ji poslali, velikost okna, jazyk a verzi aplikace
+        a posledních několik chyb, které stránka zaznamenala. Pokud na obrazovce na něco ukážete,
+        uložíme i to, na co jste ukázali: popisek tlačítka nebo textu a nejbližší nadpis. Co jste napsali do formulářových polí, nikdy nečteme.
+      </p>
+      <p>
+        Když se rozhodneme vaše hlášení řešit, založíme jeho text a místo, odkud jste ho poslali,
+        do naší soukromé evidence chyb na GitHubu, pod číslem vašeho účtu. Tam ho čte Claude,
+        asistent s umělou inteligencí od společnosti Anthropic, a pomáhá nám chybu opravit.
       </p>
       <p>
         Pokud k hlášení přidáte obrázek, ať už vložený, vybraný, nebo snímek obrazovky, který
@@ -281,9 +288,10 @@
         v datech, která si stáhnete v Nastavení.
       </p>
       <p>
-        Počítáme také, kolikrát za den někdo otevře naši úvodní stránku nebo stránku, na kterou
-        vede naše reklama, kolikrát otevře nebo odešle registrační formulář a kolikrát spustí
-        demo. Ukládáme z toho jen denní součty podle kampaňových štítků v odkazu a jazyka
+        Počítáme také, kolikrát za den někdo otevře naši úvodní stránku, stránku, na kterou
+        vede naše reklama, nebo stránku s recepty, kolikrát otevře nebo odešle registrační
+        formulář a kolikrát spustí demo. Ukládáme z toho jen denní součty podle kampaňových
+        štítků v odkazu (u stránky s recepty otevřené bez nich podle jejího názvu) a jazyka
         stránky. Není v nich vaše IP adresa ani nic dalšího o vás; počítání nepoužívá cookies
         a do vašeho zařízení nic neukládá.
       </p>
@@ -301,8 +309,10 @@
         nelze vypnout, ale můžete proti ní vznést námitku (viz níže).
       </p>
       <p>
-        Náš webový server zapisuje standardní access logy, ve kterých je vaše IP adresa, vyžádaná
-        stránka a váš user-agent. IP adresy neukládáme do naší databáze a nepoužíváme je
+        Naše servery zapisují standardní access logy, ve kterých je vaše IP adresa, vyžádaná
+        stránka nebo adresa a váš user-agent. U řádků o tom, co jste udělali ve svém účtu, může být
+        číslo účtu a neúspěšné přihlášení se zapíše s krátkým jednosměrným otiskem zadané
+        e-mailové adresy. IP adresy neukládáme do naší databáze a nepoužíváme je
         k analytice.
       </p>
       <p>
@@ -321,11 +331,14 @@
           požadavek obsahuje vaše <strong>deklarované alergeny, vaše typy stravy</strong> (včetně
           halal, košer, diabetické, low-FODMAP a dětské stravy), volný text se surovinami,
           kterým se chcete vyhnout, chuťové preference, velikost domácnosti, obsah
-          lednice a názvy jídel z vašich posledních jídelníčků, aby nový nabídl jiná.
+          lednice a názvy jídel z vašich posledních jídelníčků, aby nový nabídl jiná. Obsahuje
+          i vaši zemi, jazyk a jednotky, délku a rozvržení jídelníčku, co chcete spotřebovat,
+          a pokud měníte jen část jídelníčku, i jídla, která v něm už jsou.
         </p>
         <p>
-          <strong>Nepředáváme vaši e-mailovou adresu, jméno ani žádný identifikátor účtu.</strong>
-          Google i OpenAI dostávají obsah, ne to, kdo jste.
+          <strong>Nepředáváme s ním vaši e-mailovou adresu, jméno ani žádný identifikátor účtu.</strong>
+          Google i OpenAI dostávají obsah, ne to, kdo jste, pokud jste to do něj nenapsali sami nebo
+          to není vytištěné na účtence, kterou skenujete.
         </p>
       </div>
       <p>
@@ -336,8 +349,13 @@
         služeb sestavuje lepší jídelníčky.
       </p>
       <p>
-        Totéž platí pro fotografii účtenky nebo jídla, pokud použijete skener (odesílá se obrázek a u účtenky k jeho přečtení i názvy z vašeho nákupního seznamu), a pro
-        zpětnou vazbu, kterou odešlete (odesílá se text, aby se automaticky zařadil do kategorie).
+        Totéž platí, když použijete skener. Odesíláme fotografii účtenky nebo jídla, případně text
+        účtenky v PDF. Obchod na ni mohl vytisknout vaše jméno nebo adresu, takže se na ni před
+        odesláním podívejte. E-mailové adresy z textu PDF odstraňujeme. S účtenkou odesíláme
+        i názvy z vašeho nákupního seznamu, aby se líp přečetla. Po každém skenování odesíláme také
+        názvy potravin ve vaší lednici, aby se naskenované spárovalo s tím, co už máte. Platí to
+        i pro zpětnou vazbu, kterou odešlete
+        (odesílá se text, aby se automaticky zařadil do kategorie).
       </p>
       <p>
         Hotový jídelníček pak sami deterministicky kontrolujeme proti vašim deklarovaným
@@ -366,12 +384,12 @@
           <tbody>
             <tr>
               <td>Google (Gemini API)</td>
-              <td>Váš požadavek na jídelníček včetně dietních omezení, obsahu lednice, fotografií účtenek a jídla a textu zpětné vazby. Žádné údaje o totožnosti.</td>
+              <td>Váš požadavek na jídelníček včetně dietních omezení, obsahu lednice, fotografií účtenek a jídla, textu účtenek v PDF a textu zpětné vazby. Žádné údaje o totožnosti kromě toho, co je vidět na účtence.</td>
               <td>Generování jídelníčků a receptů</td>
             </tr>
             <tr>
               <td>OpenAI (API)</td>
-              <td>Totéž co Google, u požadavků, které posíláme společnosti OpenAI (viz výše). Žádné údaje o totožnosti.</td>
+              <td>Totéž co Google, u požadavků, které posíláme společnosti OpenAI (viz výše).</td>
               <td>Generování jídelníčků a receptů</td>
             </tr>
             <tr>
@@ -381,13 +399,18 @@
             </tr>
             <tr>
               <td>Resend</td>
-              <td>Vaši e-mailovou adresu a obsah e-mailu, který vám posíláme</td>
-              <td>Odesílání e-mailů pro přihlášení, obnovu hesla a ověření</td>
+              <td>Vaši e-mailovou adresu a obsah e-mailu, který vám posíláme. Pokud požádáte o přístup, i vaši adresu a zprávu v e-mailu, kterým se o žádosti dozvíme.</td>
+              <td>Odesílání e-mailů: potvrzení adresy (a jedna připomínka), obnova hesla, změna adresy a oznámení o zkušebním období, kreditu nebo změně těchto zásad</td>
             </tr>
             <tr>
               <td>GitHub</td>
               <td>Text zpětné vazby, kterou odešlete, a místo v aplikaci, odkud jste ji poslali (obrazovka, na co jste ukázali, nedávné chyby stránky), zakládaný do soukromého repozitáře pod číselným ID. Nikdy obrázek.</td>
               <td>Sledování nahlášených chyb</td>
+            </tr>
+            <tr>
+              <td>Anthropic (Claude)</td>
+              <td>To, co je o hlášení na GitHubu, jakmile se ho rozhodneme řešit. Nikdy obrázek.</td>
+              <td>Oprava toho, co nahlásíte, s pomocí umělé inteligence</td>
             </tr>
             <tr>
               <td>Hetzner</td>
@@ -401,8 +424,13 @@
             </tr>
             <tr>
               <td>Cloudflare</td>
-              <td>DNS dotazy na naši doménu</td>
-              <td>Překlad doménových jmen</td>
+              <td>DNS dotazy na naši doménu a e-maily, které nám napíšete; ty přeposílá do naší schránky</td>
+              <td>Překlad doménových jmen a příchozí pošta</td>
+            </tr>
+            <tr>
+              <td>Google (Gmail)</td>
+              <td>E-maily, které nám napíšete, naše odpovědi a e-mail, kterým se dozvíme o žádosti o přístup</td>
+              <td>Naše e-mailová schránka</td>
             </tr>
           </tbody>
         </table>
@@ -423,12 +451,22 @@
         <a href="https://openai.com/policies/data-processing-addendum/" rel="noopener">dodatek
         o zpracování údajů</a> s touto společností.
       </p>
+      <p class="muted">
+        Společnost Anthropic Ireland, Limited dostává hlášení podle svých vlastních podmínek a za
+        tyto údaje odpovídá sama. Jak dlouho je uchovává a jak je chrání, když je předává mimo EU,
+        popisují její
+        <a href="https://www.anthropic.com/legal/privacy" rel="noopener">zásady ochrany osobních
+        údajů</a>.
+      </p>
 
       <h2>Sdílená domácnost</h2>
       <p>
         Domácnost může mít nejvýše šest účtů včetně vašeho a do té své můžete pozvat další lidi.
         Všichni v domácnosti sdílejí jednu kuchyň: lednici, zásoby spíže, jídelníčky i s recepty
-        a kuchařku. Každý člen to vše vidí a může měnit a členové vidí e-mailové adresy ostatních.
+        a kuchařku. Každý člen to vše vidí a může měnit, kromě jídelníčku, který ještě není
+        potvrzený: ten vidí jen člen, který ho vytvořil nebo zrušil jeho potvrzení. Členové vidí
+        e-mailové adresy ostatních.
+        Jedno předplatné platí pro celou domácnost, takže členové, pro které platí, vidí i to, čí přístup používají.
         Vaše předvolby vaření a jídlo, které označíte jako vyhozené, zůstávají jen vaše.
       </p>
       <p>
@@ -493,7 +531,7 @@
               <td>Váš výslovný souhlas (čl. 9 odst. 2 písm. a) a čl. 6 odst. 1 písm. a)), který můžete kdykoli odvolat v Nastavení</td>
             </tr>
             <tr>
-              <td>Sdílení lednice, zásob spíže, jídelníčků a kuchařky vaší domácnosti s jejími členy a zobrazování jejich e-mailových adres ostatním členům</td>
+              <td>Sdílení lednice, zásob spíže, jídelníčků a kuchařky vaší domácnosti s jejími členy a zobrazování jejich e-mailových adres a toho, čí předplatné pro ně platí, ostatním členům</td>
               <td>Naše smlouva s vámi (čl. 6 odst. 1 písm. b)), protože jste o sdílení požádali</td>
             </tr>
             <tr>
@@ -572,14 +610,16 @@
         </table>
       </div>
       <p>
-        <strong>Pokud se nikdy nepřihlásíte, nenastavíme vůbec žádné cookies.</strong> Nikde na tomto
+        <strong>Pokud se nikdy nepřihlásíte ani nespustíte demo, nenastavíme vůbec žádné cookies.</strong> Nikde na tomto
         webu není žádná analytická cookie, žádná reklamní cookie ani žádný skript pro záznam relace.
       </p>
       <p>
         Váš prohlížeč si navíc pár věcí ukládá u sebe, aby aplikace fungovala: pod jakým
-        účtem jste přihlášeni, vaše uložené předvolby, kde jste skončili v receptu, který právě
+        účtem jste přihlášeni, vaše uložené předvolby i s typy stravy a alergiemi, kde jste skončili v receptu, který právě
         vaříte, vaše časovače a kopii nákupního seznamu i s tím, co v něm odškrtnete, než to dorazí
         na náš server, aby šel seznam otevřít i v obchodě bez signálu. Zůstává to ve vašem zařízení a při odhlášení se to smaže.
+        V prohlížeči pak zbude jen jazyk, který jste si vybrali, a kopie souborů samotné aplikace, aby
+        šla otevřít i bez připojení. O vás v nich nic není.
       </p>
 
       <h2>Jak dlouho údaje uchováváme</h2>
@@ -601,7 +641,8 @@
             <tr><td>Pozvánky do domácnosti</td><td>Dokud je nikdo nepoužije nebo nezruší; nepoužité smaže denní úklid po vypršení (48 hodin)</td></tr>
             <tr><td>Kopie požadavků na AI a záznam o vašem souhlasu</td><td>Dokud není účet smazán</td></tr>
             <tr><td>Administrátorský log úkonů, které provádíme s účty</td><td>Bez pevně stanoveného konce, abychom mohli doložit, co jsme udělali</td></tr>
-            <tr><td>Faktury (DPH)</td><td>Uchovávány i po smazání, jak vyžadují daňové předpisy</td></tr>
+            <tr><td>Otisk karty</td><td>Smazán pět let po zkušebním období, ať už účet existuje, nebo ne</td></tr>
+            <tr><td>Záznamy o fakturách a vrácených platbách (DPH)</td><td>Uchovávány i po smazání, jak vyžadují daňové předpisy</td></tr>
           </tbody>
         </table>
       </div>
@@ -627,10 +668,12 @@
           <li>
             <strong>Export obsahuje to, co jste do aplikace vložili.</strong> Váš profil
             a předvolby, jídelníčky i s recepty, kuchařku, lednici a zásoby spíže, hlášení,
-            která jste nám poslali, i s obrázky, a vaše zaplacené faktury. Soubor sám
-            vypisuje, co v něm není, ať to vidíte: vaše heslo (ukládáme z něj jen otisk),
-            tokeny přihlášení a telemetrii o kvalitě modelu popsanou výše; o tu si napište
-            a pošleme vám ji.
+            která jste nám poslali, i s obrázky, vaše zaplacené faktury a vrácené platby,
+            historii vašeho souhlasu a to, co jste si zapsali o jídle, které jste snědli nebo
+            vyhodili. Soubor sám vypisuje, co v něm není, ať to vidíte. Patří tam vaše heslo
+            (ukládáme z něj jen otisk), tokeny přihlášení, otisk karty, záznamy o vašem účtu
+            v administrátorském logu, seznam oznámení, která jsme vám poslali e-mailem,
+            a telemetrie o kvalitě modelu popsaná výše. O poslední tři si napište a pošleme vám je.
           </li>
           <li>
             <strong>Ve sdílené domácnosti export uvádí, co je sdílené.</strong> Obsahuje
@@ -647,8 +690,10 @@
             období se nevrací, takže si nejdřív vyexportujte, co si chcete nechat.
           </li>
           <li>
-            <strong>Smazání není úplné.</strong> Záznamy o fakturách uchováváme, už bez vazby
-            na váš účet, protože nám to ukládá daňový zákon; váš zákaznický záznam u Stripe
+            <strong>Smazání není úplné.</strong> Záznamy o fakturách a vrácených platbách
+            uchováváme, protože nám to ukládá daňový zákon, už bez vazby na váš účet, ale s vaším
+            zákaznickým číslem u Stripe; otisk karty zůstává, dokud neuplyne jeho pět let; váš
+            zákaznický záznam u Stripe
             a jakékoli hlášení chyby, které už doputovalo do našeho issue trackeru, se
             automaticky neodstraňují; a v zálohách databáze zůstanete až 14 dní. Každý úkon,
             který jsme s vaším účtem provedli, například jeho smazání za vás, zůstává i s vaší
@@ -674,8 +719,9 @@
       <h2>Zabezpečení</h2>
       <p>
         Hesla hashujeme pomocí bcrypt. Tokeny relací, tokeny pro obnovu hesla a ověřovací tokeny ukládáme jen
-        jako SHA-256 hashe; jsou jednorázové a jejich platnost vyprší. Web běží výhradně přes HTTPS. Cookies jsou
-        HttpOnly, Secure a SameSite. Používáme přísnou Content-Security-Policy, která blokuje
+        jako SHA-256 hashe a jejich platnost vyprší. Odkaz pro obnovu hesla nebo ověření funguje jednou
+        a token relace se vymění při každém jejím obnovení. Web běží výhradně přes HTTPS. Cookies jsou
+        Secure a SameSite a ty dvě, které vás drží přihlášené, i HttpOnly. Používáme přísnou Content-Security-Policy, která blokuje
         skripty třetích stran. Údaje o platebních kartách se na naše servery nikdy nedostanou.
       </p>
       <p class="muted">
@@ -692,7 +738,8 @@
       <h2>Změny</h2>
       <p>
         Pokud tyto zásady změníme, aktualizujeme datum nahoře. Pokud změna podstatně
-        ovlivní to, jak vaše osobní údaje používáme, dáme vám o tom vědět e-mailem.
+        ovlivní to, jak vaše osobní údaje používáme, ukážeme vám to v aplikaci a dáme vám vědět
+        i e-mailem, pokud máte potvrzenou adresu.
       </p>
 
       <footer>

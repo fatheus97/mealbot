@@ -120,8 +120,8 @@ These are also what Apple's review needs to see (4.2 below).
 
 Checked on npm 2026-12-17: no Capacitor plugin writes a whole meal (energy, protein, fat,
 carbohydrate) on both platforms. `@capgo/capacitor-health` 9.0.1 writes energy and protein only,
-and on iOS as loose samples rather than one food entry. Keep the spike's own Swift plugin and add a
-Kotlin half that writes a Health Connect `NutritionRecord`.
+and on iOS as loose samples rather than one food entry. So both halves are our own: the spike's
+Swift plugin, and `MealHealth.java`, which writes a Health Connect `NutritionRecord`.
 
 ### Timers on a locked phone
 
@@ -153,15 +153,19 @@ Built for the iPhone with `@capacitor/local-notifications`
   before the app has finished launching, and Capacitor sets it with the web view, maybe later. If
   the tap gets lost, the page rings until the timer is dismissed.
 
-For Android, the site's half stays as it is, except:
+On Android the same file does it another way:
 
-- `silent` works on iOS only, so the phone and the page would both ring in front;
-- Android 13 can answer `prompt-with-rationale`, after a first refusal. `permitted()` asks only on
-  `prompt`, and has to ask on this answer too;
-- the sound belongs to a notification channel, which has to be created first, and the file goes to
-  `res/raw`;
-- `schedule` asks for exact alarms by default and opens the "Alarms & reminders" setting. Pass
-  `isExactNotification: false` unless that is wanted.
+- Android has no `silent`: a notification would ring next to the page. So the phone has the timers
+  only while nobody sees the page. It gets them when the page hides and gives them back when it is
+  seen again. The page's own beep is off for that time, unless the handover failed or the phone may
+  be late (next point): then the page rings too, for as long as Android lets it run.
+- Exact alarms are off after an install (Android 14 and later). Without them the phone may ring a few
+  minutes late, so the timer says that and has a button to Android's setting. The app never opens
+  that setting by itself, which the plugin would do.
+- The sound belongs to a notification channel, "timers". Android keeps a channel as it was first
+  made: another sound needs another channel id. Gradle copies `www/timer.wav` to `res/raw`.
+- `mobile/emulator/timer.mjs` tries it on a locked phone, with exact alarms and without. How long a
+  sleeping phone really puts off an inexact alarm, only a real phone can tell.
 
 ## Already clear: the shell keeps loading the live site
 
@@ -190,7 +194,8 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
 ## Decisions for the owner
 
 1. Go or no go. **Go, iPhone first (2026-12-19).**
-2. Payment on iPhone. **Route A (2026-12-19). The price in the app is still open.**
+2. Payment on iPhone. **Route A (2026-12-19), at the web's price (2026-12-23): 4.99 EUR a month and
+   35.99 EUR a year, Apple's nearest step to the web's 35.88.**
    - A (recommended): Apple In-App Purchase at 15% through the Small Business Program. Apple
      collects the VAT (unconfirmed for every sales country; check before relying on it) and
      handles refunds; our work is server side, App Store Server Notifications
@@ -198,11 +203,10 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
    - B: Stripe inside the app, EU only, at 10%. Five points cheaper, but it brings the disclosure
      sheet, the monthly reports to Apple, the 12-month lock, and still a third route for any
      country outside the EU.
-   - Price in the app: the same 4.99 EUR (we keep less) or higher in the app.
 3. Payment on Android: Play Billing (10% plus 5%), or the billing choice program to keep Stripe at
    10%. Recommended: Play Billing, for the same reason as A.
-4. Seller details: both stores show the seller's address and phone on their EU pages. Use the
-   registered business address, a P.O. box (Apple accepts one with proof), or a virtual office.
+4. Seller details: both stores show the seller's address and phone on their EU pages. **The address
+   from the trade register, the support e-mail and the owner's own phone number (2026-12-23).**
 5. Twelve testers for the 14-day Play closed test: who.
 
 ## Build order after a go (one PR each)
@@ -216,15 +220,29 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
    the spike, privacy policy naming Apple Health and Apple as seller of in-app subscriptions.
 3. Cooking-timer notifications, iPhone and Android.
 4. Native camera for the scans, if the web file picker falls short in the shell.
-5. Android: shell, Health Connect in Kotlin, Play Billing. On an iPhone every page outside `/app`
-   opens in Safari. Android keeps the whole host inside the app, so there the landing page and the
-   terms, both with the web's prices, need closing too.
+5. Android. **The shell is built, see "Android" below, and writes cooked meals to Health Connect.** Left: Play Billing, and
+   the small things listed there.
 6. Store listings and screenshots (made-up test accounts only), then submission. **The texts and
    every answer App Store Connect asks for are in docs/app-store-page.md.**
 
 Running cost: 99 USD a year for Apple, 25 USD once for Google, the store's cut of every
 subscription bought in the app, and the fee for a P.O. box or virtual office if decision 4 picks
 one.
+
+## Android
+
+The shell is in `mobile/android` (2026-12-23) and works in an emulator: `mobile/README.md` says what
+it does and how to run the check. It sells nothing. The site hides Stripe in every phone app, and
+without a store plugin the dialog says that the subscription cannot be bought in the app right now.
+
+Left before it can go to Google Play:
+
+- Play Billing and its server side, after decision 3, with the store dialog's texts that name Apple
+  (`billing.app.*`). Without a store plugin the dialog shows none of them.
+- The declaration in Play Console for writing meals to Health Connect, and the privacy policy naming
+  Health Connect. The code is in (`MealHealth.java`). It works from Android 14, where Health Connect is
+  a part of the phone; an older phone writes nothing and shows nothing.
+- The owner's Play Console account, the 12 testers, the listing.
 
 ## Step 1: Apple subscriptions on the server
 
@@ -249,11 +267,20 @@ their own transactions with their own certificates, and Apple's library checks t
 - An account with a live Apple subscription cannot open Stripe Checkout (409), and an account with
   access gets no purchase token for the app. A Stripe payment page opened earlier that day is closed
   when the app posts its purchase.
+- Every charge is one row of `appletransaction`: what it was for, when, the price with tax, the
+  country of the App Store and the text Apple signed. A renewal is a new row, a refund or its
+  reversal is written on the row it is about, and no row is ever deleted. When an account is
+  deleted, the row stays without it. The rows are not `salerecord`s and never count in Revenue &
+  VAT, because Apple is the seller. The books are kept from Apple's monthly financial report. This
+  ledger is there to check the report and to say whose a charge was. Leave out `environment`
+  "Sandbox", those purchases are free.
 - Nothing we do cancels at Apple. Deleting or deactivating an account, or giving it free access,
   goes ahead, and the delete dialog, the admin dialogs and the audit log say that Apple keeps
   charging until the customer cancels there.
 
-### One subscription, one account
+### One Apple subscription, one Mealbot account
+
+This is about whose purchase it is. Whom it covers is the household of that account (docs/household-design.md).
 
 The app passes `apple_purchase_token` (from `GET /api/users`) to Apple as `appAccountToken`, and
 the purchase comes back with it. E-mail addresses are never compared.
@@ -269,8 +296,8 @@ An account with a running Apple subscription does not take a second one from ano
 answer is a 409 with its own text, also with `move: true`. One whose payment failed gives way to one
 that runs.
 
-Known limit: the monthly AI budget belongs to an account, so a subscription moved around has one on
-each account. Nothing stops that, it only shows in the log (`apple_moved`).
+Known limit: the monthly AI budget belongs to a household, so a subscription moved around has one in
+each household. Nothing stops that, it only shows in the log (`apple_moved`).
 
 ### "I paid and have no access": what the backend log says
 
@@ -282,7 +309,8 @@ each account. Nothing stops that, it only shows in the log (`apple_moved`).
 | `apple_transaction_of_other_account` | the subscription is on another Mealbot account; Restore in the app moves it |
 | `apple_sync_no_account` | Apple charges somebody who has no account here, usually after a deletion. With `environment=Sandbox` it is a test purchase and nobody pays |
 | `apple_two_subscriptions`, `billing_stripe_and_apple` | one person pays twice and has to cancel one of them |
-| `apple_open_checkouts_not_closed` | Stripe did not close a payment page after a purchase in the app, so that person could still pay there |
+| `billing_two_payers_in_household` | two members of one household both pay, and one subscription would cover them. Settings tells them; nothing is cancelled by itself |
+| `open_checkouts_not_closed` | Stripe did not close a payment page after a purchase in the app, or after somebody else's subscription began to cover that person, so they could still pay there |
 | `apple_sync_inactive_user_renewing` | Apple still charges a deactivated account |
 
 ### Selling in the app: the web half
@@ -426,7 +454,8 @@ sandbox.
    the prices.
 4. No free trial or other introductory offer for now. The one-trial-per-card rule and the lower AI
    budget during a trial do not know about Apple's trials.
-5. Family Sharing off. One subscription is one account.
+5. Family Sharing off. One subscription covers the Mealbot household of the account it is on, up to
+   six accounts, so Apple's own sharing would add nothing.
 6. Billing Grace Period on, for renewals in the production environment.
 7. The key: Users and Access, Integrations, In-App Purchase. The `.p8` file can be downloaded once.
    It goes straight into the production `.env`, never into a chat or the repo.

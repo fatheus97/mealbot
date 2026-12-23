@@ -15,6 +15,7 @@ from app.core.meal_types import MealType
 
 if TYPE_CHECKING:
     from app.models.db_models import User
+    from app.services.stripe_service import HouseholdAccess
 
 # These are pure Pydantic/SQLModel schemas for API communication
 # They do NOT have table=True because they aren't database tables
@@ -338,7 +339,13 @@ class UserRead(UserBase):
     # ("Monthly, renews ..."); None before there is one. Display only: read by
     # is_annual(), the same test the monthly-only feedback credit applies.
     subscription_plan: Literal["monthly", "annual"] | None = None
+    # One subscription covers a household, so it is true for all its members.
     is_subscribed: bool = False
+    # The member whose access covers them besides their own, or instead of it.
+    # Settings says so, and that one subscription is enough when both pay.
+    household_access_email: str | None = None
+    # That access goes on past the current period, theirs or a third member's.
+    household_access_lasts: bool = False
     # Complimentary ("friendlist") access — the SPA hides subscription billing UI
     # for these users (their entitlement comes from comp, not a subscription),
     # unless a subscription of theirs still bills (see has_stripe_customer).
@@ -384,16 +391,16 @@ class UserRead(UserBase):
 
 
 def user_to_read(
-    u: User, default_day_layout: list[MealType] | None = None
+    u: User, access: HouseholdAccess, default_day_layout: list[MealType] | None = None
 ) -> UserRead:
     """Single mapping of a User row → UserRead, so every producer (profile,
     login, demo) stays in sync when a field is added. Previously duplicated in
     api/user.py and api/auth.py, which is how `is_admin` was missed on the login
-    response. Callers pass the already-sanitized ``default_day_layout`` (login
+    response. ``access`` is their household's (stripe_service.household_access).
+    Callers pass the already-sanitized ``default_day_layout`` (login
     responses omit it → None)."""
     # Local import: keeps the schemas layer free of a module-load dependency on
-    # the services layer, and is_entitled is the one source of truth for the
-    # entitlement rule (billing-off / admin / demo bypass all live there).
+    # the services layer.
     from app.core.config import settings
     from app.services import apple_service
     from app.services.feedback_intake import may_send_feedback
@@ -401,12 +408,11 @@ def user_to_read(
     from app.services.stripe_service import (
         apple_purchase_token,
         is_annual,
-        is_entitled,
         trial_available,
     )
 
     assert u.id is not None  # always populated post-flush
-    purchase_token = apple_purchase_token(u)
+    purchase_token = apple_purchase_token(u, access)
     product_ids = (settings.apple_product_id_monthly, settings.apple_product_id_annual)
     return UserRead(
         id=u.id,
@@ -431,7 +437,9 @@ def user_to_read(
         subscription_plan=(
             None if u.subscription_price_id is None else "annual" if is_annual(u) else "monthly"
         ),
-        is_subscribed=is_entitled(u),
+        is_subscribed=access.by is not None,
+        household_access_email=None if access.other is None else access.other.email,
+        household_access_lasts=access.other_lasts,
         is_comped=u.is_comped,
         # The portal endpoint's own test, so the button never offers a 400.
         has_stripe_customer=bool(u.stripe_customer_id),
@@ -439,7 +447,7 @@ def user_to_read(
             u.trial_refused_subscription_id is not None
             and u.stripe_subscription_id == u.trial_refused_subscription_id
         ),
-        trial_available=trial_available(u),
+        trial_available=trial_available(access),
         apple_subscription=(
             AppleSubscriptionRead(
                 plan=apple_service.plan_of(u.apple_product_id),
@@ -464,7 +472,7 @@ def user_to_read(
         # Raw, even for an older consent text: Settings must offer withdrawal
         # of any consent on record, not only of a current one.
         health_consent_at=u.health_consent_at,
-        can_send_feedback=settings.feedback_enabled and may_send_feedback(u),
+        can_send_feedback=settings.feedback_enabled and may_send_feedback(u, access),
     )
 
 class UserUpdate(SQLModel):

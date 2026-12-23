@@ -105,7 +105,7 @@ def render_notice(locale: Locale) -> PolicyNoticeEmail:
     copy = COPY[locale]
     body = render(
         copy["policy_notice_body"],
-        summary=html.escape(CHANGE_SUMMARY[locale]),
+        summary=html.escape(CHANGE_SUMMARY[locale]).replace("\n\n", "</p><p>"),
         privacy_link=html.escape(legal_link(locale, "privacy"), quote=True),
         terms_link=html.escape(legal_link(locale, "terms"), quote=True),
     )

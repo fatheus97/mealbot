@@ -6,7 +6,8 @@ import {
   secondsUntil,
 } from "../components/recipe/cookMode.utils";
 import { getI18n } from "../i18n";
-import { finishedTitle, useTimerNotifications } from "./timerNotifications";
+import { finishedTitle, phoneRings, useTimerNotifications } from "./timerNotifications";
+import type { LockProblem } from "./timerNotifications";
 import { loadTimers, packTimers, saveTimers } from "./timerStore";
 
 // App-level cooking timers.
@@ -79,9 +80,8 @@ interface CookTimerActions {
 interface CookTimerState {
   timers: CookTimer[];
   bubbleVisible: boolean;
-  /** Say that these timers stay silent on a locked phone: the app may not send
-   *  notifications. Never in a browser. */
-  lockNote: boolean;
+  /** What to say about these timers on a locked phone. Never in a browser. */
+  lockNote: LockProblem;
   /**
    * The live way back for `reopenKey`, or undefined when nothing can currently
    * show it. Resolved at call time — see `CookTimer.reopenKey`.
@@ -157,7 +157,7 @@ export function CookTimerProvider({ owner = null, children }: { owner?: number |
     const ctx = audioCtxRef.current;
     // Its clock stands still until it runs, so the beeps of a whole minute
     // would all sound at once when it starts.
-    if (!ctx || ctx.state !== "running") return;
+    if (!ctx || ctx.state !== "running" || phoneRings()) return;
     try {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -291,7 +291,7 @@ export function CookTimerProvider({ owner = null, children }: { owner?: number |
   // A tap on the phone's notification is the answer to it. The page opens where
   // it was left, and goes on to that timer's recipe as the bubble would, unless
   // cook mode is open: its bar lists every timer already.
-  const refused = useTimerNotifications(timers, (id) => {
+  const lockProblem = useTimerNotifications(timers, (id) => {
     setTimers((prev) => prev.map((t) => (t.id === id ? { ...t, heard: true } : t)));
     const key = timers.find((t) => t.id === id)?.reopenKey;
     if (!key || suppressCount > 0) return;
@@ -398,10 +398,10 @@ export function CookTimerProvider({ owner = null, children }: { owner?: number |
     () => ({
       timers,
       bubbleVisible: suppressCount === 0 && timers.length > 0,
-      lockNote: refused && !lockNoteHidden && timers.length > 0,
+      lockNote: lockNoteHidden || timers.length === 0 ? null : lockProblem,
       getReopen,
     }),
-    [timers, suppressCount, refused, lockNoteHidden, getReopen],
+    [timers, suppressCount, lockProblem, lockNoteHidden, getReopen],
   );
 
   return (
