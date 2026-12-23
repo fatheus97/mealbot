@@ -12,10 +12,10 @@
     <meta name="theme-color" content="#151413" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#EFECE8" media="(prefers-color-scheme: light)" />
 
-    <title>Mealbot — Meal Plans Screened Against the EU-14 Allergens</title>
+    <title>Mealbot — Meal Plans Checked Against Your Allergens</title>
     <meta
       name="description"
-      content="Combine multiple diets and allergies in one plan. Every recipe is screened against the 14 EU-regulated allergens, grounded in cited public-health sources."
+      content="Combine multiple diets and allergies in one plan. Every recipe is checked against the allergens you declare. Sulphites are the one exception."
     />
     <link rel="canonical" href="https://trymealbot.com/" />
     <!-- Google Search Console: proves the owner's account may see this site's
@@ -82,10 +82,10 @@
     <meta property="og:site_name" content="Mealbot" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:url" content="https://trymealbot.com/" />
-    <meta property="og:title" content="Mealbot — Meal Plans Screened Against the EU-14 Allergens" />
+    <meta property="og:title" content="Mealbot — Meal Plans Checked Against Your Allergens" />
     <meta
       property="og:description"
-      content="Combine multiple diets and allergies in one plan. Every recipe is screened against the 14 EU-regulated allergens, grounded in cited public-health sources."
+      content="Combine multiple diets and allergies in one plan. Every recipe is checked against the allergens you declare. Sulphites are the one exception."
     />
     <meta property="og:image" content="https://trymealbot.com/og.png" />
     <meta property="og:image:type" content="image/png" />
@@ -96,7 +96,7 @@
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="Mealbot — meal plans screened against the 14 EU-regulated allergens"
+      content="Mealbot — meal plans checked against the allergens you declare"
     />
 
     <!-- summary_large_image, not summary: the small variant crops a 1200x630
@@ -104,10 +104,10 @@
          carry. X reads og:image as its fallback, so no separate twitter:image
          is needed. -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Mealbot — Meal Plans Screened Against the EU-14 Allergens" />
+    <meta name="twitter:title" content="Mealbot — Meal Plans Checked Against Your Allergens" />
     <meta
       name="twitter:description"
-      content="Combine multiple diets and allergies in one plan. Every recipe is screened against the 14 EU-regulated allergens, grounded in cited public-health sources."
+      content="Combine multiple diets and allergies in one plan. Every recipe is checked against the allergens you declare. Sulphites are the one exception."
     />
 
     <!-- Organization + SoftwareApplication + FAQPage (mirrors the on-page FAQ
@@ -131,7 +131,7 @@
             "applicationCategory": "LifestyleApplication",
             "operatingSystem": "Web",
             "url": "https://trymealbot.com/",
-            "description": "Combinable dietary-restriction and allergen-aware meal planning, with every recipe screened against the 14 EU-regulated allergens."
+            "description": "Combinable dietary-restriction and allergen-aware meal planning. Every recipe is checked against the allergens you declare, except sulphites."
           },
           {
             "@type": "FAQPage",
@@ -141,7 +141,7 @@
                 "name": "Is this medical or dietary advice?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "No. Mealbot screens recipes against your declared allergens and grounds dietary patterns in cited public-health sources, but it is not a substitute for medical or dietetic advice. Always check product labels yourself, and consult a professional about a diagnosed condition or allergy."
+                  "text": "No. AI writes the recipes and Mealbot checks them against your declared allergens, but it is not a substitute for medical or dietetic advice. Always check product labels yourself, and consult a professional about a diagnosed condition or allergy."
                 }
               },
               {
@@ -149,7 +149,7 @@
                 "name": "Which allergens does it screen for?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "You can declare all 14 major allergens EU food-labelling law requires (Regulation (EU) No 1169/2011): gluten (cereals), crustaceans, eggs, fish, peanuts, soy, milk/dairy, tree nuts, celery, mustard, sesame, sulphites, lupin, and molluscs. Thirteen of those are then checked by a deterministic screen against the generated ingredients and their common derivatives. Sulphites are the exception: whether they have to be declared depends on the amount left in the finished product, which can't be computed from a recipe, so they are handled by the recipe instructions only and not by that screen."
+                  "text": "You can declare all 14 major allergens EU food-labelling law requires (Regulation (EU) No 1169/2011): gluten (cereals), crustaceans, eggs, fish, peanuts, soy, milk/dairy, tree nuts, celery, mustard, sesame, sulphites, lupin, and molluscs. Thirteen of those are then checked by a deterministic screen against the generated ingredients and their common derivatives. Sulphites are the exception: whether they have to be declared depends on the amount left in the finished product, which can't be computed from a recipe, so we only tell the AI to avoid them, and that screen does not check them."
                 }
               },
               {
@@ -727,9 +727,9 @@
           <div>
             <h1>Meal plans that respect every diet and allergen you combine</h1>
             <p class="muted">
-              Vegan, gluten-free, low-FODMAP, a peanut allergy — plan for all of it at once. Every recipe is
-              screened against the 14 EU-regulated allergens and their common derivatives, with dietary
-              guidance grounded in cited public-health sources.
+              Vegan, gluten-free, low-FODMAP, a peanut allergy — plan for all of it at once. AI writes the
+              recipes, and every one is checked against the allergens you declare and their common
+              derivatives. Sulphites are the one exception.
             </p>
           </div>
         </div>
@@ -760,7 +760,7 @@
       <section id="differentiator">
         <h2>Combine restrictions instead of picking one</h2>
         <p>
-          Most meal-planning apps ask you to pick a single diet. Real households stack them — vegan
+          Real households stack restrictions: vegan
           <em>and</em> gluten-free, keto <em>and</em> a shellfish allergy, low-FODMAP <em>and</em> halal.
           Mealbot's diets are combinable, and allergens are handled as a distinct, safety-focused field,
           separate from taste preferences.
@@ -784,8 +784,8 @@
         </div>
         <p>
           Every generated recipe is checked against your declared allergens and their common derivatives
-          before it reaches you. A combination that's unusually difficult — a strict vegan diet plus a
-          tree-nut allergy, say — is taken into account when the plan is generated. For a diagnosed
+          before it reaches you. A combination that's unusually difficult, say a strict vegan diet plus soy
+          and nut allergies, is taken into account when the plan is generated. For a diagnosed
           condition or allergy, talk to a professional: this is guidance, not a medical determination.
         </p>
         <div class="disclaimer">
@@ -796,12 +796,11 @@
 
       <!-- EVIDENCE-GROUNDED PILLAR -->
       <section id="evidence">
-        <h2>Grounded in cited sources, not a guess</h2>
+        <h2>Where the rules come from</h2>
         <p>
           The allergen list follows EU FIC Regulation (EU) No 1169/2011 — the same 14 allergens food labels
-          are legally required to declare. Dietary patterns like low-FODMAP, DASH, and Mediterranean are
-          defined the way the Monash University FODMAP program and NHLBI define them, not invented on
-          the fly. This is a foundation the recipes are grounded in, not a substitute for medical or
+          are legally required to declare. AI writes the recipes. We describe low-FODMAP to it by the Monash
+          University FODMAP program and DASH by the American NHLBI. This is not a substitute for medical or
           dietetic advice.
         </p>
       </section>
@@ -834,8 +833,8 @@
             <div>
               <strong>Shop</strong>
               <p class="muted" style="margin: 0.2rem 0 0;">
-                A shopping list is generated automatically — pantry staples and spices you already have are
-                excluded, so you're not buying salt every week.
+                A shopping list is generated automatically. It leaves out what is in your fridge and the
+                staples you list in Settings. Spices can be switched off.
               </p>
             </div>
           </div>
@@ -848,7 +847,7 @@
             <div>
               <strong>Cook</strong>
               <p class="muted" style="margin: 0.2rem 0 0;">
-                Follow along in a full-screen, tick-box cooking mode — no app-hunting mid-recipe.
+                Follow the recipe step by step on the full screen, with timers.
               </p>
             </div>
           </div>
@@ -871,8 +870,8 @@
           </div>
         </div>
         <p class="muted">
-          The first 10 days are free. You enter a card at the start, nothing is charged until the trial
-          ends, and you can cancel anytime. Stripe's checkout page shows the exact, up-to-date figure.
+          The first 10 days are free, once per person, household and card. You enter a card at the start,
+          nothing is charged until the trial ends, and you can cancel anytime. Stripe's checkout page shows the exact, up-to-date figure.
         </p>
         <p class="muted" style="font-size: 0.85rem;">
           Launch bonus: earn €1 off for every accepted bug report or feature suggestion, up to €3/month, on
@@ -886,8 +885,8 @@
         <details class="card">
           <summary>Is this medical or dietary advice?</summary>
           <div class="answer">
-            No. Mealbot screens recipes against your declared allergens and grounds dietary patterns in
-            cited public-health sources, but it isn't a substitute for medical or dietetic advice. Always
+            No. AI writes the recipes and Mealbot checks them against your declared allergens, but it isn't
+            a substitute for medical or dietetic advice. Always
             check product labels yourself, and consult a professional about a diagnosed condition or
             allergy.
           </div>
@@ -900,8 +899,8 @@
             celery, mustard, sesame, sulphites, lupin, and molluscs. Thirteen of those are then checked
             by a deterministic screen against the generated ingredients and their common derivatives.
             Sulphites are the exception: whether they have to be declared depends on the amount left in
-            the finished product, which can't be computed from a recipe, so they are handled by the
-            recipe instructions only and not by that screen.
+            the finished product, which can't be computed from a recipe, so we only tell the AI to avoid
+            them, and that screen does not check them.
           </div>
         </details>
         <details class="card">
@@ -968,7 +967,7 @@
               name="message"
               rows="3"
               maxlength="2000"
-              placeholder="Diets or allergies you're juggling, household size, …"
+              placeholder="For example how many of you there are or what you like to cook"
             ></textarea>
           </label>
           <button type="submit" id="access-submit" class="btn btn-primary">Send request</button>
@@ -989,8 +988,7 @@
 
     <footer class="wrap">
       <p class="muted" style="font-size: 0.85rem;">
-        Mealbot screens recipes against declared allergens and grounds dietary guidance in cited sources —
-        it's a helper, not medical or dietary advice, and not a guarantee. Always check product labels
+        Mealbot checks recipes against declared allergens. It's a helper, not medical or dietary advice, and not a guarantee. Always check product labels
         yourself.
       </p>
       <p class="muted" style="font-size: 0.85rem;">
