@@ -23,13 +23,22 @@ from app.core.config import settings
 from app.core.email_normalize import normalize_email
 from app.core.legal import HEALTH_CONSENT_VERSION
 from app.core.security import create_refresh_token, get_password_hash
-from app.models.db_models import Household, HouseholdInvite, MealPlan, PlanHealth, User
+from app.llm.usage import LlmCallUsage
+from app.models.db_models import (
+    Household,
+    HouseholdInvite,
+    LlmUsage,
+    MealPlan,
+    PlanHealth,
+    User,
+)
 from app.services import stripe_service
 from app.services.fridge_service import lock_kitchen
 from app.services.health_consent import forget_before_delete, merged_request_json
 from app.services.household import lock_member_rows, move_to_own_household
 from app.services.kitchen import Kitchen
 from app.services.stripe_service import BillingStopFailed
+from app.services.token_usage import record_llm_usage
 from tests.conftest import TEST_PASSWORD
 from tests.test_household_eaters import _member
 from tests.test_household_leave import (
@@ -92,6 +101,26 @@ class TestWhatTheDeleteLeaves:
         assert await _rows(db_session, plan) == []
         assert await _removed(db_session, plan)
         assert json.loads(merged_request_json(plan, []))["health_data_removed"] is True
+
+    async def test_the_household_keeps_what_they_spent_on_ai(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        # Or a household could reset its allowance by swapping a member.
+        partner = await _member(db_session, test_user.household_id, "partner")
+        assert partner.id is not None
+        usage = LlmCallUsage(
+            provider="gemini", model="gemini-2.5-flash",
+            prompt_tokens=10, completion_tokens=5, total_tokens=15,
+        )
+        record_llm_usage(db_session, user_id=partner.id, surface="meal_plan", usages=[usage])
+        await db_session.flush()
+        household = test_user.household_id
+
+        await self._delete(client, db_session, test_user, partner)
+
+        db_session.expire_all()
+        row = (await db_session.execute(select(LlmUsage))).scalars().one()
+        assert (row.user_id, row.household_id, row.total_tokens) == (None, household, 15)
 
     async def test_someone_whose_only_row_was_about_them_loses_the_plan_too(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User

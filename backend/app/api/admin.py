@@ -532,13 +532,14 @@ async def stats_usage_by_user(
     top_rows = (
         await session.execute(
             select(
-                col(LlmUsage.user_id),
+                col(User.id),
                 col(User.email),
                 func.count(),
                 func.coalesce(func.sum(col(LlmUsage.total_tokens)), 0),
             )
+            .select_from(LlmUsage)
             .join(User, col(User.id) == col(LlmUsage.user_id))
-            .group_by(col(LlmUsage.user_id), col(User.email))
+            .group_by(col(User.id), col(User.email))
             .order_by(func.coalesce(func.sum(col(LlmUsage.total_tokens)), 0).desc())
             .limit(limit)
         )
@@ -549,7 +550,7 @@ async def stats_usage_by_user(
             select(
                 func.count(func.distinct(col(LlmUsage.user_id))),
                 func.coalesce(func.sum(col(LlmUsage.total_tokens)), 0),
-            )
+            ).where(col(LlmUsage.user_id).is_not(None))  # not a deleted member's
         )
     ).one()
     users_with_usage = int(agg[0])
@@ -561,7 +562,7 @@ async def stats_usage_by_user(
         avg_tokens_per_user=avg_per_user,
         top_users=[
             UserUsageAgg(
-                user_id=int(row[0]),
+                user_id=int(row[0] or 0),
                 email=str(row[1]),
                 calls=int(row[2]),
                 total_tokens=int(row[3]),

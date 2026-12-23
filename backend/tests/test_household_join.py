@@ -25,10 +25,12 @@ from app.core.email_normalize import normalize_email
 from app.core.errors import LocalizedHTTPException
 from app.core.legal import HEALTH_CONSENT_VERSION
 from app.core.security import create_refresh_token, get_password_hash
+from app.llm.usage import LlmCallUsage
 from app.models.db_models import (
     DietaryProfile,
     Household,
     HouseholdInvite,
+    LlmUsage,
     MealEntry,
     MealPlan,
     PantryStaple,
@@ -41,6 +43,7 @@ from app.services import household as household_service
 from app.services.fridge_service import lock_kitchen, lock_kitchen_and, shelf_version
 from app.services.household import MAX_MEMBERS, join_household
 from app.services.kitchen import HouseholdId, Kitchen
+from app.services.token_usage import record_llm_usage
 from tests.conftest import TEST_PASSWORD
 from tests.test_household_eaters import _member
 from tests.test_household_leave import (
@@ -489,6 +492,11 @@ class TestBringingTheKitchen:
         db_session.add(PantryStaple(household_id=old, name="Salt"))
         db_session.add(PantryStaple(household_id=old, name="cumin"))
         db_session.add(PantryStaple(household_id=target, name="salt"))
+        usage = LlmCallUsage(
+            provider="gemini", model="gemini-2.5-flash",
+            prompt_tokens=10, completion_tokens=5, total_tokens=15,
+        )
+        record_llm_usage(db_session, user_id=me_id, surface="meal_plan", usages=[usage])
         db_session.add(
             DietaryProfile(
                 user_id=test_user.id, diet_types=[], allergens=["milk"], avoid_ingredients=[]
@@ -520,6 +528,9 @@ class TestBringingTheKitchen:
         assert sorted(s.name.lower() for s in kept) == ["cumin", "salt"]
         assert {s.household_id for s in kept} == {target}
         assert await db_session.get(DietaryProfile, me_id) is not None
+        # Still theirs, but the household they joined is not charged for it.
+        spent = (await db_session.execute(select(LlmUsage))).scalars().one()
+        assert (spent.user_id, spent.household_id) == (me_id, None)
         assert await db_session.get(Household, old) is None
         assert await _invites(db_session) == []
         after = await db_session.get(Household, target)

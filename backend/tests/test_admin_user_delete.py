@@ -154,7 +154,7 @@ class TestDeletePurgesDataAndPreservesLedger:
             ),
             MachineGeneration(user_id=vid, surface="meal_plan", output_json="{}"),
             LlmUsage(
-                user_id=vid, surface="meal_plan", provider="gemini",
+                user_id=vid, household_id=vhid, surface="meal_plan", provider="gemini",
                 model="gemini-2.5-flash", prompt_tokens=10, completion_tokens=5,
                 total_tokens=100,
             ),
@@ -181,7 +181,7 @@ class TestDeletePurgesDataAndPreservesLedger:
         assert await _count(db_session, AuthSession, vid) == 0
         assert await _count(db_session, PasswordResetToken, vid) == 0
         assert await _count(db_session, MachineGeneration, vid) == 0  # ON DELETE CASCADE
-        assert await _count(db_session, LlmUsage, vid) == 0  # ON DELETE CASCADE
+        assert (await db_session.execute(select(LlmUsage))).scalars().all() == []
         assert await _count(db_session, MachineCorrection, vid) == 0  # ON DELETE CASCADE
 
         # The revenue ledger row SURVIVES, anonymised (user_id → NULL).
