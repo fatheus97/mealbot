@@ -55,6 +55,14 @@ describe.each(PAGES)("ad landing $path (source)", ({ file, path, h1, lede }) => 
     expect(read("public/sitemap.xml")).not.toContain(path);
   });
 
+  it("shows its own title and the Czech card when somebody sends the link on", () => {
+    const of = (name: string) => html.match(new RegExp(`(?:property|name)="${name}"\\s+content="([^"]+)"`))?.[1];
+    expect(of("og:url")).toBe(`https://trymealbot.com${path}`);
+    expect(`${of("og:title")} | Mealbot`).toBe(html.match(/<title>(.*)<\/title>/)?.[1]);
+    expect(of("og:description")).toBe(of("description"));
+    expect(of("og:image")).toBe("https://trymealbot.com/og-cs.png");
+  });
+
   it("is a Czech page", () => {
     expect(html).toMatch(/<html lang="cs">/);
   });
