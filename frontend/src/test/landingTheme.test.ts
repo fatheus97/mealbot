@@ -12,8 +12,9 @@ import { contrastRatio } from "./contrast";
 import { landingCss, landingHtml, mediaBlock } from "./landingCss";
 
 const DARK = "@media (prefers-color-scheme: dark)";
-/** Every static marketing page: both landings and the two Czech ad landings. */
-const PAGES = ["index.html", "cs/index.html", "cs/lednice.html", "cs/spotrebovat.html"];
+/** Every static marketing page: both landings, the two Czech ad landings and
+ *  the Czech search page. */
+const PAGES = ["index.html", "cs/index.html", "cs/lednice.html", "cs/spotrebovat.html", "cs/bezlepkovy-jidelnicek.html"];
 const SCHEMES: Scheme[] = ["light", "dark"];
 
 /** `--name: value;` declarations of the first top-level `:root { }` in `css`. */

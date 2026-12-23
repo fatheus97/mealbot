@@ -1,0 +1,82 @@
+# Pages for search
+
+Nobody who does not know our name can find us: until December 2026 every page we
+had was about Mealbot itself. This file says which few pages are worth having and
+how to make one. First page: `/cs/bezlepkovy-jidelnicek`.
+
+## What people look for, ranked
+
+What this rests on: sixteen Czech pages opened and read on 20 December 2026.
+We have no search volumes and no Search Console data yet, so the order is a
+judgement about how weak today's answers are and how well the app can do better.
+
+1. **Bezlepkový jídelníček na týden** (built). We read seven pages and none that is
+   free can be cooked from: dish names without amounts, no shopping list, one of
+   them lists barley as gluten-free. Gluten is exactly what the app checks for.
+2. **Jídelníček bez lepku a bez mléka na týden.** We found only a paid e-book and
+   filler text. The app combines diets, and half of page 1 can be reused.
+3. **Vegetariánský jídelníček na týden.** Outlines without amounts and a shop's
+   basket. Nobody is hurt by a mistake, so it is the cheapest one to check.
+4. **Týdenní jídelníček pro rodinu s nákupním seznamem.** Probably the most asked
+   and the best answered (toprecepty.cz, rohlik.cz, kucharkaprodceru.cz). Do it
+   only once the first pages show that Google lists us at all.
+5. **Co uvařit z toho, co mám doma.** People want a tool here, and sites with
+   thousands of recipes have one. Our answer is the app and `/cs/lednice`, not a
+   static page.
+
+Left out on purpose: low FODMAP (a diet led by a therapist, and its portion data
+belongs to Monash), and everything about diabetes, losing weight, pregnancy and
+babies. We do not give medical advice.
+
+## Rules for a page
+
+**It must be useful to somebody who never signs up.**
+
+- A whole week: every meal, every recipe in full, amounts for a stated number of
+  people, one shopping list by shop section, some dishes cooked for two days, what
+  to use first, rough energy per portion where the app knows it.
+- The week is on the first screen of a phone. No introduction, no repeated search
+  phrase, no price of food (it is wrong within a month).
+- One invitation to the app, with the price next to the button.
+
+**The recipes come from the app and are then corrected by hand.**
+
+- Generate several weeks on a local copy with a made-up account and pick the best
+  dishes. One week as it comes is not good enough: the same food returns daily.
+- Read each recipe as the person who will cook it: amounts, order, times, whether
+  the pot has enough liquid, whether the beans were ever soaked, whether bread is
+  on the list. The shop must sell the food in that size.
+- Say on the page how it came to be. Never claim that somebody cooked it, that a
+  specialist saw it, or how many people use Mealbot, unless it is true.
+- Get the energy figures again from the corrected amounts (`day_nutrition` in
+  `backend/app/services/nutrition.py`), name what the table does not know, and
+  credit the table.
+- Weigh the spoons: a level spoon is 13.6 g of oil, 21 g of honey, 15 g of mustard
+  or 10 g of rice flour, a teaspoon of sugar 4 g. The table only has prepared
+  stock, so count a cube as half a litre of it.
+
+**A diet page is checked ingredient by ingredient.**
+
+- Run `screen_meals_for_allergens` over the corrected week, keep the list of
+  forbidden words in the page's test, and say which packaged foods must carry the
+  label. Write that it is an aid, not a guarantee. No medical advice.
+
+**Text and links.** Czech in the formal "vy", through the humanizer, with Czech
+quotes and no dashes except in ranges. Facts about a diet link to their source.
+The owner reads the page before it goes out.
+
+## Making the next one
+
+1. Copy `frontend/cs/bezlepkovy-jidelnicek.html`. Leave the first `<style>` block
+   alone, it is the brand's. Write each amount twice, as text and as `data-g`.
+2. Give `<main>` its own `data-count-as`. A visit without campaign tags is counted
+   under that name (daily totals only). A sign-up is not: its name would have to
+   be stored with the account, which is a decision for the owner.
+3. Add the page to `vite.config.ts`, `nginx.conf` (its own `location =`, otherwise
+   the app answers with 200), `public/sitemap.xml`, the footer of `/cs` and the
+   three checks in `.github/workflows/ci.yml`.
+4. One language means no hreflang, neither in the page nor in the sitemap.
+5. Copy `src/test/weeklyPlanPage.test.ts` and add the page to the lists in
+   `landingTheme`, `csRegister`, `authDialog`, `langRedirect` and `countStep`.
+6. A few weeks after publishing, look in Search Console: which words bring people,
+   and does Google show the page at all. That decides about page 2.

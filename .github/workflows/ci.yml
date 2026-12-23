@@ -208,7 +208,7 @@ jobs:
           # re-matches into `location /`, which masks a broken
           # `location = /app` block if only the prefix form were tested —
           # confirmed by hand while building this job.
-          routes=("/" "/app" "/app/" "/privacy" "/terms" "/brand" "/brand/" "/brand/tokens.json" "/cs/lednice" "/cs/spotrebovat")
+          routes=("/" "/app" "/app/" "/privacy" "/terms" "/brand" "/brand/" "/brand/tokens.json" "/cs/lednice" "/cs/spotrebovat" "/cs/bezlepkovy-jidelnicek")
           failed=0
           for route in "${routes[@]}"; do
             echo "--- ${route} ---"
@@ -248,7 +248,7 @@ jobs:
               failed=1
             fi
           done
-          for route in "/" "/cs" "/privacy" "/terms" "/brandnew"; do
+          for route in "/" "/cs" "/privacy" "/terms" "/brandnew" "/cs/bezlepkovy-jidelnicek"; do
             headers="$(curl -sD - --connect-timeout 2 --max-time 5 -o /dev/null "http://localhost:8080${route}")"
             if grep -qi '^X-Robots-Tag:' <<<"$headers"; then
               echo "::error::${route} must stay indexable but sends X-Robots-Tag"
@@ -273,7 +273,7 @@ jobs:
           [ "$gone" = "404" ] && [ -z "$(cache /assets/app-gone.js)" ] || { echo "::error::a missing asset must be a plain 404, got ${gone}"; failed=1; }
           exit "$failed"
 
-      - name: Ad landings answer from their own file
+      - name: Ad landings and the search page answer from their own file
         # The paid ads link to /cs/lednice and /cs/spotrebovat. Without their
         # exact locations in frontend/nginx.conf the catch-all answers them
         # with app.html, still a 200, so the status alone proves nothing: the
@@ -292,6 +292,14 @@ jobs:
               failed=1
             fi
           done
+          # The search page fails the same silent way, and must never carry the
+          # ad landings' noindex (it is a copy of their markup).
+          route="/cs/bezlepkovy-jidelnicek"
+          body="$(curl -sf --connect-timeout 2 --max-time 5 "http://localhost:8080${route}")" || body=""
+          if ! grep -q '<link rel="canonical" href="https://trymealbot.com/cs/bezlepkovy-jidelnicek"' <<<"$body" || grep -q 'name="robots"' <<<"$body"; then
+            echo "::error::${route} must be served from its own file and stay indexable"
+            failed=1
+          fi
           exit "$failed"
 
       - name: Access log must not record emailed secrets
