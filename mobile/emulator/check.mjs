@@ -116,15 +116,15 @@ check("and all of it", got === "1400000", got);
 shell("settings put secure show_ime_with_hard_keyboard 1");
 const height = await inPage("innerHeight");
 const [x, y] = JSON.parse(await inPage(`(() => {
-  const field = document.querySelector("input[type=email]").getBoundingClientRect();
+  const field = document.querySelector("input").getBoundingClientRect();
   return JSON.stringify([field.x + field.width / 2, field.y + field.height / 2].map((n) => Math.round(n * devicePixelRatio)));
 })()`));
 // The page starts under the status bar.
 const bar = Number(shell("dumpsys window | grep -m1 -oE 'statusBars.*frame=.0,0..[0-9]+,[0-9]+' | grep -oE '[0-9]+$'"));
 shell(`input tap ${x} ${y + bar}`);
 await sleep(4000);
-got = await inPage("[document.activeElement.type, innerHeight].join()");
-check("the keyboard makes the page shorter", got.startsWith("email,") && Number(got.split(",")[1]) < height - 150, `${got} of ${height}, bar ${bar}`);
+got = await inPage("[document.activeElement.tagName, innerHeight].join()");
+check("the keyboard makes the page shorter", got.startsWith("INPUT,") && Number(got.split(",")[1]) < height - 150, `${got} of ${height}, bar ${bar}`);
 shot("keyboard");
 shell("input keyevent KEYCODE_BACK");
 await sleep(2000);
