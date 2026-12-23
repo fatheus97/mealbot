@@ -21,6 +21,7 @@ const phone = vi.hoisted(() => ({
   inApp: true,
   platform: "ios" as "ios" | "android",
   exact: "granted" as "granted" | "denied",
+  broken: false,
   channels: [] as { id: string; name: string; sound?: string }[],
 }));
 
@@ -43,6 +44,7 @@ vi.mock("@capacitor/local-notifications", () => ({
     },
     getPending: async () => ({ notifications: [...phone.pending] }),
     schedule: async ({ notifications }: ScheduleOptions) => {
+      if (phone.broken) throw new Error("the phone said no");
       phone.scheduled.push(...notifications);
       phone.known.push(...notifications.map((n) => n.id));
       // One with the same id takes the place of the one that waits.
@@ -156,7 +158,7 @@ class FakeAudio {
 }
 
 beforeEach(() => {
-  Object.assign(phone, { display: "granted", answer: "granted", pending: [], delivered: [], scheduled: [], known: [], tapped: null, asked: 0, inApp: true, platform: "ios", exact: "granted", channels: [] });
+  Object.assign(phone, { display: "granted", answer: "granted", pending: [], delivered: [], scheduled: [], known: [], tapped: null, asked: 0, inApp: true, platform: "ios", exact: "granted", broken: false, channels: [] });
   useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
   hidden = false;
   beep.mockClear();
@@ -537,6 +539,17 @@ describe("on Android", () => {
     await setHidden(true);
     await settle(660_000);
     expect(phone.scheduled).toEqual([]);
+    expect(beep).toHaveBeenCalled();
+  });
+
+  it.each(["the handover failed", "the phone may be late"])("hidden, the page rings too when %s", async (why) => {
+    if (why === "the phone may be late") phone.exact = "denied";
+    else phone.broken = true;
+    await open();
+    await click("10 minutes");
+    await setHidden(true);
+    await settle(660_000);
+    expect(phone.pending).toHaveLength(phone.broken ? 0 : 1);
     expect(beep).toHaveBeenCalled();
   });
 

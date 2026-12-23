@@ -26,12 +26,15 @@ export type LockProblem = "silent" | "late" | null;
 /** The phone may show our notifications. Known from the first timer on. */
 let allowed = false;
 
+let handedOver = false;
+
 /**
- * On a page nobody sees, the phone rings instead of it. iOS stops the page then
- * anyway. Android lets it run, and both would ring.
+ * Android: the phone has taken the timers over and rings on time, so the page,
+ * which runs on where nobody sees it, stays quiet. When the handover failed, or
+ * the phone may be late, the page rings too. iOS stops a page nobody sees.
  */
 export function phoneRings(): boolean {
-  return allowed && document.hidden;
+  return handedOver;
 }
 
 /** Android's own page of settings, for this app: its switch for exact alarms. */
@@ -146,8 +149,10 @@ async function reconcileOnAndroid(
     // opens the phone's settings by itself.
     const isExactNotification = await exactAlarms();
     await LocalNotifications.schedule({ notifications: wanted.map((n) => ({ ...n, isExactNotification })) });
+    handedOver = isExactNotification;
     return;
   }
+  handedOver = false;
   if (getWanted().length > 0) {
     allowed = await permitted();
     setProblem(!allowed ? "silent" : (await exactAlarms()) ? null : "late");
