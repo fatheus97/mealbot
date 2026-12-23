@@ -1,7 +1,7 @@
 # The Google Play page: what to type in
 
 Everything Play Console asks for, ready to copy, for the closed test and for the release. It needs the
-account first (ledger Q105). The rules are from Google's pages, read on 2026-12-23. The iPhone twin is
+account first (ledger T88, an organization account: docs/mobile-apps.md, "Google Play"). The rules are from Google's pages, read on 2026-12-23. The iPhone twin is
 docs/app-store-page.md: a change to one text usually belongs in the other too. Everything said here is
 true of the app on that day. Read it again before you send it.
 
@@ -13,8 +13,8 @@ Health Connect before the app leaves internal testing.
 
 1. **Internal testing:** the owner's own phone, at most 100 people, no Data safety form. A first
    purchase can be tried here with a test card.
-2. **Closed testing:** a new personal account needs at least 12 testers, opted in for 14 days in a row
-   up to the day it applies for production. Everything on this page has to be filled in by then. A
+2. **Closed testing:** only a personal account has to do this and step 3. It needs at least 12 testers,
+   opted in for 14 days in a row up to the day it applies for production. Everything on this page has to be filled in by then. A
    tester needs a Google account and joins through a link. The app cannot be found by searching.
    https://support.google.com/googleplay/android-developer/answer/14151465
 3. **Applying for production:** Google asks how the testers were found, what they used, what they
