@@ -429,10 +429,10 @@ class FakeProvider:
 
 
 def _too_many() -> Exception:
-    import httpx
+    import httpx2
     from openai import RateLimitError
 
-    return RateLimitError("429", response=httpx.Response(429, request=httpx.Request("POST", "http://x")), body=None)
+    return RateLimitError("429", response=httpx2.Response(429, request=httpx2.Request("POST", "http://x")), body=None)
 
 
 @pytest.mark.parametrize(("error", "one_after_another", "at_once"), [
