@@ -138,3 +138,24 @@ app, and docs/mobile-apps.md, "Android", says what it still needs. What it does 
 camera, a cooked meal in Health Connect; `emulator/timer.mjs`: a timer on the locked phone) and saves
 screenshots as `android-screenshots`. No Android Studio is needed. To put it on a real phone, open `android/` in
 Android Studio after `npm ci` and `npx cap sync android`.
+
+### A release for Google Play
+
+`gh workflow run android-release.yml` builds `main` and signs it. The bundle is the artifact
+`mealbot-android` of the run, and Play Console takes it as it is. The number of the run is the version
+code.
+
+It needs our upload key once. In PowerShell, in a folder outside the repo (`keytool` comes with Android
+Studio, in `jbr\bin`; it asks for a password, which goes into the password manager with the file):
+
+```powershell
+keytool -genkeypair -keystore upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Mealbot"
+```
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\upload.jks")) | gh secret set ANDROID_UPLOAD_KEYSTORE --repo fatheus97/mealbot
+```
+
+```powershell
+gh secret set ANDROID_UPLOAD_PASSWORD --repo fatheus97/mealbot
+```
