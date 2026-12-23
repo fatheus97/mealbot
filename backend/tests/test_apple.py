@@ -1320,6 +1320,7 @@ async def test_each_charge_is_one_row_and_a_renewal_another(
 
     body = (await client.get("/api/users/export")).json()
     assert [t["transaction_id"] for t in body["apple_transactions"]] == ["1000", "1001"]
+    assert body["apple_transactions"][0]["signed_confirmation"] == first.signed_payload
 
 
 async def test_a_refund_is_written_on_the_charge_it_is_about(

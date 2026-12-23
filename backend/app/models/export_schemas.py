@@ -143,6 +143,9 @@ class ExportedAppleTransaction(BaseModel):
     currency: str | None
     storefront: str | None
     revoked_at: datetime | None
+    # The confirmation as Apple signed it (a JWS), with everything else it says:
+    # the subscription's number, an offer, the end of the paid period.
+    signed_confirmation: str
 
 
 class ExportedWasteRecord(BaseModel):
