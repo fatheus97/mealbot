@@ -29,8 +29,8 @@ export interface BillingFields {
   hasStripeCustomer: boolean;
   appleSubscription: StoreSubscription | null;
   googleSubscription: StoreSubscription | null;
-  /** App Store products this account may buy. Only the iPhone app reads it. */
-  appleProductIds?: string[];
+  /** What this account may buy in the phone's store. Only our apps read it. */
+  storeProductIds?: string[];
   /** Another member of the household whose access covers this account too. */
   householdAccessEmail: string | null;
   /** Such access goes on past the current period, so one's own is not needed. */
@@ -57,6 +57,12 @@ export const SHOP = {
     summaryFailed: "settings.subscription.summary.appleFailed",
     alreadyThere: "billing.paywall.bodyApple",
     paused: "billing.paywall.bodyAppleFailed",
+    // In the store's own app.
+    terms: "billing.app.apple.renewal",
+    nothingFound: "billing.app.apple.nothingFound",
+    purchaseFailed: "billing.app.apple.purchaseFailed",
+    unreachable: "billing.app.apple.storeUnreachable",
+    unsettled: "billing.app.apple.unsettledBody",
   },
   google: {
     subscriptionsUrl: "https://play.google.com/store/account/subscriptions",
@@ -74,6 +80,11 @@ export const SHOP = {
     summaryFailed: "settings.subscription.summary.googleFailed",
     alreadyThere: "billing.paywall.bodyGoogle",
     paused: "billing.paywall.bodyGoogleFailed",
+    terms: "billing.app.google.renewal",
+    nothingFound: "billing.app.google.nothingFound",
+    purchaseFailed: "billing.app.google.purchaseFailed",
+    unreachable: "billing.app.google.storeUnreachable",
+    unsettled: "billing.app.google.unsettledBody",
   },
 } as const satisfies Record<Shop, Record<string, string>>;
 
@@ -132,9 +143,9 @@ export interface SubscriptionView {
    *  one subscription is enough ("billing.household.both"). */
   both: boolean;
   /** The button: the Stripe Customer Portal, or the paywall dialog, which offers
-   *  both plans (and explains the trial) before Checkout. In the iPhone app never
-   *  the Portal: the dialog, the same one asking Apple for earlier purchases, or
-   *  no button (null). */
+   *  both plans (and explains the trial) before Checkout. In our phone apps never
+   *  the Portal: the dialog, the same one asking the store for earlier purchases,
+   *  or no button (null). */
   action: "portal" | "paywall" | "restore" | null;
   labelKey: TranslationKey;
   /** The button needs the user (subscribe, fix a card): primary look. */
@@ -163,9 +174,9 @@ export function subscriptionView(f: BillingFields, hasDate: boolean): Subscripti
 }
 
 /**
- * The same state inside the iPhone app, where nothing may lead to Stripe (App
+ * The same state inside our phone apps, where nothing may lead to Stripe (App
  * Review Guidelines 3.1.1). What is managed on the web keeps its sentence and
- * loses its button; a new subscription is Apple's, or cannot be had right now.
+ * loses its button; a new subscription is the store's, or cannot be had right now.
  */
 function appView(view: SubscriptionView, f: BillingFields): SubscriptionView {
   if (isManaged(view)) {
@@ -181,7 +192,7 @@ function appView(view: SubscriptionView, f: BillingFields): SubscriptionView {
             : view.messageKey,
     };
   }
-  const sellable = storeAvailable() && Boolean(f.appleProductIds?.length);
+  const sellable = storeAvailable() && Boolean(f.storeProductIds?.length);
   return {
     ...view,
     // Not "trialRefused": the app has no trial to refuse.

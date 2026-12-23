@@ -127,6 +127,8 @@ app, and docs/mobile-apps.md, "Android", says what it still needs. What it does 
 - `MealHealth.java` is the Android half of `meal-health`: one serving of a cooked meal goes to Health
   Connect, on Android 14 and later. The link to our privacy policy in Android's question opens
   `PrivacyPolicy.java`, which hands it to the browser; Health Connect asks no app that has none.
+- `MealbotStore.java` is the Android half of `meal-store`: the subscription through Google Play. The
+  emulator run has no Google Play and only shows that it answers.
 - Phone backups leave the app out, because they would carry the sign-in cookies.
 - The icon is drawn in `res/drawable/ic_launcher_foreground.xml` and the ground colours are in
   `res/values*/colors.xml`. If the mark or `tokens.json` changes, change them too.

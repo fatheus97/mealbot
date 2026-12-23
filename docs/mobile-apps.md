@@ -3,9 +3,9 @@
 Status: go. On 2026-12-19 the owner decided to build the iPhone app first and to sell the
 subscription in it through Apple In-App Purchase, route A below (ledger Q83). Built are the server
 side of that subscription ("Step 1" at the end), the web half of selling it ("Selling in the app")
-and the Swift half ("The MealbotStore plugin"). Nothing is sold until the `APPLE_*` settings are
-filled in. There is no App Store Connect account yet. The owner pays Apple when
-the app is ready to submit.
+and the Swift half ("The MealbotStore plugin"). Android has the same three through Google Play.
+Nothing is sold until the `APPLE_*` or `GOOGLE_PLAY_*` settings are filled in. There is no App Store
+Connect or Play Console account yet. The owner pays Apple when the app is ready to submit.
 
 The research is from 2026-12-17. The only native code is the Apple Health spike in `mobile/`
 (#733). It ran on the owner's iPhone on 2026-12-18 and answered its question (ledger T42, see
@@ -221,8 +221,8 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
 3. Cooking-timer notifications, iPhone and Android.
 4. Native camera for the scans, if the web file picker falls short in the shell.
 5. Android. **The shell is built, see "Android" below, and writes cooked meals to Health Connect.
-   The server side of Play Billing is built too.** Left: the app's half of it, and the small things
-   listed there.
+   Play Billing is built too, on the server and in the app.** Left: a real purchase on a test track,
+   and the small things listed there.
 6. Store listings and screenshots (made-up test accounts only), then submission. **The texts and
    every answer App Store Connect asks for are in docs/app-store-page.md.**
 7. On the day an app is out: suggest an edit of Mealbot's AlternativeTo listing (submitted
@@ -235,14 +235,14 @@ one.
 ## Android
 
 The shell is in `mobile/android` (2026-12-23) and works in an emulator: `mobile/README.md` says what
-it does and how to run the check. It sells nothing. The site hides Stripe in every phone app, and
-without a store plugin the dialog says that the subscription cannot be bought in the app right now.
+it does and how to run the check. The site hides Stripe in every phone app. The subscription is
+Google's there, and until the `GOOGLE_PLAY_*` settings are filled in the dialog says that it cannot be
+bought in the app right now.
 
 Left before it can go to Google Play:
 
-- Play Billing in the app. The server side is built, see "Google Play subscriptions on the server"
-  below. Left: the plugin, and the store dialog's texts that name Apple (`billing.app.*`). Without a
-  store plugin the dialog shows none of them.
+- A real purchase through Play Billing. The server ("Google Play subscriptions on the server" below)
+  and the app ("The MealbotStore plugin", "On Android") are built and have never met the real Google.
 - The declaration in Play Console for writing meals to Health Connect, and the privacy policy naming
   Health Connect. The code is in (`MealHealth.java`). It works from Android 14, where Health Connect is
   a part of the phone; an older phone writes nothing and shows nothing.
@@ -438,9 +438,11 @@ How a purchase reaches the account:
 
 A double tap buys once. Closing the dialog does not stop what is under way.
 
-### The MealbotStore plugin (Swift)
+### The MealbotStore plugin
 
-`mobile/meal-store`, a local Capacitor plugin on StoreKit 2, set up like `mobile/meal-health`, with
+Both apps have one under this name, with the same methods, so the page needs to know the store only
+for its ids, its token and its texts. This is the iPhone's; what Android does differently is at the
+end. `mobile/meal-store` is a local Capacitor plugin on StoreKit 2, set up like `mobile/meal-health`, with
 `jsName` `MealbotStore`. The app also needs the In-App Purchase capability. The same contract for the compiler
 is in `frontend/src/appstore/mealbotStore.ts`. It was written from Apple's documentation on
 2026-12-19 and has run in the simulator only, not on a phone. If StoreKit asks for something else,
@@ -459,14 +461,14 @@ Six methods, all `CAPPluginReturnPromise`:
 
 ```ts
 Product     = { id: string, price: string, period: { unit: "day" | "week" | "month" | "year", value: number } }
-Transaction = { id: string, jws: string }
+Transaction = { id: string, proof: string }
 ```
 
 - `price` is `Product.displayPrice`, untouched. The page shows it as it comes.
 - `period` is `Product.subscription.subscriptionPeriod`. The page offers one month and one year and
   leaves out anything else.
 - `Transaction.id` is `transaction.id` as a string, because a UInt64 does not fit a JavaScript number.
-- `jws` is `VerificationResult.jwsRepresentation`. Pass it on for `.verified` and `.unverified`
+- `proof` is `VerificationResult.jwsRepresentation`. Pass it on for `.verified` and `.unverified`
   alike: our server checks the signature itself and asks Apple about the subscription. The app
   decides nothing from it.
 
@@ -532,6 +534,30 @@ Not covered: Apple's own purchase sheet, `restore`, `manageSubscriptions`, and o
 refuses what such a local purchase signs, because Apple's library checks no signature in the Xcode
 environment and our settings therefore do not allow it. A purchase to the end needs Apple's
 sandbox.
+
+#### On Android
+
+`MealbotStore.java` in the app itself, on Play Billing 9 (new apps may use version 9 until
+31 August 2028). From Google's documentation on 2026-12-23.
+
+- An id is `product:base-plan`, because Google has one product with a base plan per length. The page
+  puts it together from `google_product_id` and `google_base_plan_ids`. A plan with an offer id is a
+  discount and is left out: we have none.
+- `proof` and `id` are both the purchase token. The page posts it to `/api/billing/google/purchase`.
+- `appAccountToken` is `google_account_token` and goes to Google as `obfuscatedAccountId`.
+- `purchase` answers `purchased` also when this Google account has the subscription already. Our
+  server then says whose it is, and the page offers to move it. `pending` is a payment that is still
+  on its way (cash, a slow bank). It comes later with `transactionsChanged`.
+- `currentTransactions` gives only what is paid for and running. One on hold or paused is not in it,
+  as it gives no access.
+- `restore` is the same thing, because Google Play asks for no password. `finish` does nothing: our
+  server confirms the purchase at Google, and one it does not confirm in three days Google refunds.
+- There is no `manageSubscriptions`. The page's link to Google Play opens the Play Store.
+- Codes: `BAD_INPUT`, `NOT_FOUND` and `FAILED`. The number in the message is Google's own.
+
+The emulator run (`android.yml`) has no Google Play, so it only shows that every method answers and
+that nothing breaks without it. A real purchase needs the app in Play Console on a test track, a
+license tester's account and a phone or an emulator with the Play Store.
 
 ### Set up in App Store Connect
 

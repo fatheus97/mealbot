@@ -1,8 +1,9 @@
 /**
- * Apple turns an app down for showing another way to pay than its own (App Review
- * Guidelines 3.1.1). Inside the iPhone app nobody may ever see a Stripe purchase.
+ * Both stores turn an app down for showing another way to pay than their own (App
+ * Review Guidelines 3.1.1, Google Play's payments policy). Inside our phone apps
+ * nobody may ever see a Stripe purchase, nor a link to the other store.
  *
- * So the whole app is rendered as that app shows it, in every state a
+ * So the whole app is rendered as those apps show it, in every state a
  * subscription can be in, everything on the subscription screens is pressed, and
  * one sight of Stripe fails the run. "The walk itself" does the same as a
  * browser, where Stripe has to turn up: that is how we know the walk would see it.
@@ -14,7 +15,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
-import { inApp } from "../appstore/mealbotStore";
+import { inApp, thisShop } from "../appstore/mealbotStore";
 import { useBilling } from "../hooks/useBilling";
 import { AuthProvider } from "../contexts/AuthContext";
 import { navigate, openSettings } from "../navigation/view";
@@ -53,19 +54,28 @@ const PROFILE = {
   google_subscription: null as object | null,
   apple_purchase_token: null as string | null,
   apple_product_ids: [] as string[],
+  google_account_token: null as string | null,
+  google_product_id: null as string | null,
+  google_base_plan_ids: [] as string[],
   email_verified: true,
   // Its reward is money off the Stripe invoice.
   can_send_feedback: true,
 };
-const TOKEN = { apple_purchase_token: "00000000-0000-4000-8000-000000000001", apple_product_ids: ["m", "y"] };
+const TOKEN = {
+  apple_purchase_token: "00000000-0000-4000-8000-000000000001",
+  apple_product_ids: ["m", "y"],
+  google_account_token: "00000000-0000-4000-8000-000000000001",
+  google_product_id: "mealbot",
+  google_base_plan_ids: ["monthly", "yearly"],
+};
 const PAYING = { has_stripe_customer: true, is_subscribed: true, current_period_end: PERIOD_END, subscription_plan: "monthly" };
 const APPLE = { plan: "monthly", expires_at: PERIOD_END, will_renew: true, payment_failed: false };
 
 /** Every state of an account. `web`: in a browser its dialog or page shows Stripe. */
 const STATES: Record<string, { profile: Partial<typeof PROFILE> | null; web: boolean }> = {
   "signed out": { profile: null, web: true },
-  "new, may buy from Apple": { profile: TOKEN, web: true },
-  "new, nothing to buy from Apple": { profile: {}, web: true },
+  "new, may buy from the store": { profile: TOKEN, web: true },
+  "new, nothing to buy from the store": { profile: {}, web: true },
   "had a trial": { profile: { ...TOKEN, trial_available: false }, web: true },
   "unconfirmed address": { profile: { email_verified: false }, web: true },
   trial: { profile: { ...PAYING, subscription_status: "trialing" }, web: true },
@@ -86,16 +96,17 @@ const STATES: Record<string, { profile: Partial<typeof PROFILE> | null; web: boo
   "free access": { profile: { is_comped: true, is_subscribed: true }, web: true },
   "bought from Apple": { profile: { is_subscribed: true, apple_subscription: APPLE }, web: true },
   "Apple payment failed": { profile: { apple_subscription: { ...APPLE, payment_failed: true } }, web: false },
-  // Its page at Google sells too, so the iPhone app names it and has no link to it.
+  // A store's page sells too, so the other phone's app names it and has no link to it.
   "bought from Google": { profile: { is_subscribed: true, google_subscription: APPLE }, web: true },
   "Google payment failed": { profile: { google_subscription: { ...APPLE, payment_failed: true } }, web: true },
   "pays both": { profile: { ...PAYING, subscription_status: "active", apple_subscription: APPLE }, web: true },
 };
 
-// A price in euros is the web's. Apple's comes from the fake App Store in crowns.
+// A price in euros is the web's. The store's comes from the fake one in crowns.
 const FORBIDDEN = /stripe|€|checkout|platební stránk/i;
-// Ours or Apple's. Anything else, "/" with its prices included, is a finding.
-const ALLOWED_LINK = /^(#|mailto:|\/app|\/(cs\/)?(terms|privacy)$|https:\/\/apps\.apple\.com\/account\/)/;
+// Ours or this phone's store. Anything else, "/" with its prices included, is a finding.
+const OURS = /^(#|mailto:|\/app|\/(cs\/)?(terms|privacy)$)/;
+const STORE_PAGE = { apple: "https://apps.apple.com/account/", google: "https://play.google.com/store/account/" };
 
 // The buttons that lead to Stripe's page. In the app one would do nothing.
 const PORTAL_BUTTONS = ["billing.banner.manage", "billing.banner.updatePayment", "settings.subscription.invoices"] as const;
@@ -124,7 +135,7 @@ async function walk(profile: Partial<typeof PROFILE> | null): Promise<string[]> 
     if (hit) found.add(`text ${text.slice(Math.max(0, hit.index - 40), hit.index + 40)}`);
     for (const a of document.querySelectorAll("a[href]")) {
       const href = a.getAttribute("href") ?? "";
-      if (!ALLOWED_LINK.test(href)) found.add(`link ${href}`);
+      if (!OURS.test(href) && !href.startsWith(STORE_PAGE[thisShop()])) found.add(`link ${href}`);
     }
     for (const b of document.querySelectorAll("button")) {
       if (PORTAL_BUTTONS.some((key) => b.textContent === getI18n().t(key))) found.add(`button ${b.textContent}`);
@@ -194,7 +205,7 @@ vi.mock("../components/MealPlanner", () => ({ MealPlanner: () => null }));
 vi.mock("../components/PlanCatalog", () => ({ PlanCatalog: () => null }));
 vi.mock("../components/PlanCalendar", () => ({ PlanCalendar: () => null }));
 
-describe.each(["app", "old app"] as const)("in the %s nobody sees a Stripe purchase", (shell) => {
+describe.each(["app", "android", "old app"] as const)("in the %s nobody sees a Stripe purchase", (shell) => {
   it.each(Object.entries(STATES))("%s", async (_name, { profile }) => {
     runAs(shell);
     setMobileViewport(true);
@@ -204,7 +215,7 @@ describe.each(["app", "old app"] as const)("in the %s nobody sees a Stripe purch
       cleanup();
     }
     // The way to pay that is left, and only where there is one.
-    expect(store.purchase.mock.calls.length > 0).toBe(shell === "app" && Boolean(profile?.apple_purchase_token));
+    expect(store.purchase.mock.calls.length > 0).toBe(shell !== "old app" && Boolean(profile?.apple_purchase_token));
   });
 });
 
