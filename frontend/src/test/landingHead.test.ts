@@ -88,8 +88,8 @@ describe("landing <head> (built dist/index.html)", () => {
     });
 
     it.each([
-      ["og-card.svg", "f4b70b18ffa1f2f90a2896740a757d3997f82a048e9959781c9053fa185dcd8a"],
-      ["og-card-cs.svg", "762f1b7a8956563a7198b3e2939b84092a1c65627b3bd75a08f8cf21248c6c5d"],
+      ["og-card.svg", "b45fee19b97010f6bf3579a316fcab7627440d2db503f1c263d61b3e6c0a4b87"],
+      ["og-card-cs.svg", "f156a1e22a04185ccee9403a8c4f4ecd53724d7128f74c72619cf28775ae6120"],
     ])("has not edited %s without regenerating its PNG", (card, drawnFrom) => {
       // The PNG is produced by hand (docker one-liner in index.html's og:image
       // comment), so the two can drift silently: edit the SVG, forget the

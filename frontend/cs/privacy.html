@@ -274,6 +274,11 @@
         uložíme i to, na co jste ukázali: popisek tlačítka nebo textu a nejbližší nadpis. Co jste napsali do formulářových polí, nikdy nečteme.
       </p>
       <p>
+        Když se rozhodneme vaše hlášení řešit, založíme jeho text a místo, odkud jste ho poslali,
+        do naší soukromé evidence chyb na GitHubu, pod číslem vašeho účtu. Tam ho čte Claude,
+        asistent s umělou inteligencí od společnosti Anthropic, a pomáhá nám chybu opravit.
+      </p>
+      <p>
         Pokud k hlášení přidáte obrázek, ať už vložený, vybraný, nebo snímek obrazovky, který
         aplikace pořídí na vaši žádost, uložíme ho spolu s hlášením. Je na něm vše, co bylo na
         obrazovce, třeba i vaše nastavení stravy a alergenů, proto si ho před odesláním
@@ -371,8 +376,9 @@
         Totéž platí, když použijete skener. Odesíláme fotografii účtenky nebo jídla, případně text
         účtenky v PDF. Obchod na ni mohl vytisknout vaše jméno nebo adresu, takže se na ni před
         odesláním podívejte. E-mailové adresy z textu PDF odstraňujeme. S účtenkou odesíláme
-        i názvy z vašeho nákupního seznamu, aby se líp přečetla, a názvy potravin ve vaší lednici,
-        aby se nákup spároval s tím, co už máte. Platí to i pro zpětnou vazbu, kterou odešlete
+        i názvy z vašeho nákupního seznamu, aby se líp přečetla. Po každém skenování odesíláme také
+        názvy potravin ve vaší lednici, aby se naskenované spárovalo s tím, co už máte. Platí to
+        i pro zpětnou vazbu, kterou odešlete
         (odesílá se text, aby se automaticky zařadil do kategorie).
       </p>
       <p>
@@ -432,6 +438,11 @@
               <td>Sledování nahlášených chyb</td>
             </tr>
             <tr>
+              <td>Anthropic (Claude)</td>
+              <td>To, co je o hlášení na GitHubu, jakmile se ho rozhodneme řešit. Nikdy obrázek.</td>
+              <td>Oprava toho, co nahlásíte, s pomocí umělé inteligence</td>
+            </tr>
+            <tr>
               <td>Hetzner</td>
               <td>Vše, jako náš poskytovatel hostingu</td>
               <td>Provoz serverů</td>
@@ -445,6 +456,11 @@
               <td>Cloudflare</td>
               <td>DNS dotazy na naši doménu a e-maily, které nám napíšete; ty přeposílá do naší schránky</td>
               <td>Překlad doménových jmen a příchozí pošta</td>
+            </tr>
+            <tr>
+              <td>Google (Gmail)</td>
+              <td>E-maily, které nám napíšete, naše odpovědi a e-mail, kterým se dozvíme o žádosti o přístup</td>
+              <td>Naše e-mailová schránka</td>
             </tr>
           </tbody>
         </table>
@@ -466,6 +482,13 @@
         o zpracování údajů</a> s touto společností.
         Pro lidi v EU je Apple irská společnost Apple Distribution International Limited, která za
         údaje, které o vás vede, odpovídá sama.
+      </p>
+      <p class="muted">
+        Společnost Anthropic Ireland, Limited dostává hlášení podle svých vlastních podmínek a za
+        tyto údaje odpovídá sama. Jak dlouho je uchovává a jak je chrání, když je předává mimo EU,
+        popisují její
+        <a href="https://www.anthropic.com/legal/privacy" rel="noopener">zásady ochrany osobních
+        údajů</a>.
       </p>
 
       <h2>Sdílená domácnost</h2>

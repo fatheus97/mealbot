@@ -5,12 +5,12 @@ jinja2~=3.1
 python-multipart~=0.0.32
 
 # For LLM
-instructor~=1.17
-openai~=2.53
-# Claude. Held at the version instructor's `anthropic` extra pins (==0.93.0 up to
-# instructor 1.17), which is what its Anthropic handlers are tested against; the
-# 1.x/2.x SDKs moved to httpx2. TestAnthropicStackContract runs the real stack.
-anthropic~=0.93.0
+instructor~=1.18
+openai~=3.76
+# Claude. Held at the version instructor's `anthropic` extra pins (==2.3.0 in
+# instructor 1.18), which is what its Anthropic handlers are tested against.
+# TestAnthropicStackContract runs the real stack.
+anthropic~=2.3.0
 # 3.x defaults to the v1 API, where the -latest model aliases our chains name
 # do not exist; gemini_instructor pins v1beta (test_requests_use_the_v1beta_api).
 # CI mocks the LLM: on a genai bump, run the evals with --repeats 1 against
