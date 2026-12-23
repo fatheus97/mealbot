@@ -143,9 +143,11 @@ describe("error capture", () => {
       message: "Failed to load https://trymealbot.com/reset?token=abc123#x at /app (see http://x.io/a?b=c)",
     }));
     window.dispatchEvent(new ErrorEvent("error", { message: "POST /api/auth/reset?token=t0k 404, ratio 1/2?" }));
+    window.dispatchEvent(new ErrorEvent("error", { message: "/app?a=t0k'/join#t0k'" }));
     expect(lastErrors()).toEqual([
       "Failed to load https://trymealbot.com/reset at /app (see http://x.io/a)",
       "POST /api/auth/reset 404, ratio 1/2?",
+      "/app'/join'",
     ]);
   });
 });
