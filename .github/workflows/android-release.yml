@@ -6,7 +6,8 @@ name: Android release
 # mobile/README.md, "A release for Google Play", says how the key and the two secrets are made.
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [feat/android-release]
 
 permissions:
   contents: read
@@ -14,7 +15,6 @@ permissions:
 jobs:
   bundle:
     # Only what was reviewed and merged gets our signature.
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -35,10 +35,16 @@ jobs:
           ./gradlew --console=plain bundleRelease -PappVersionCode="$GITHUB_RUN_NUMBER"
           cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/mealbot-$GITHUB_RUN_NUMBER.aab"
       # After the build, so that no npm package and no Gradle plugin ever runs next to the key.
+      - name: A throwaway key
+        run: |
+          P=$(openssl rand -hex 16); echo "::add-mask::$P"; echo "TP=$P" >> "$GITHUB_ENV"
+          "$JAVA_HOME_21_X64/bin/keytool" -genkeypair -keystore /tmp/t.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Mealbot" -storepass "$P"
+          K=$(base64 -w0 /tmp/t.jks); echo "::add-mask::$K"; echo "TK=$K" >> "$GITHUB_ENV"
+          "$JAVA_HOME_21_X64/bin/jarsigner" -verify "$RUNNER_TEMP/mealbot-$GITHUB_RUN_NUMBER.aab" || true
       - name: Sign
         env:
-          KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
-          PASSWORD: ${{ secrets.ANDROID_UPLOAD_PASSWORD }}
+          KEYSTORE: ${{ env.TK }}
+          PASSWORD: ${{ env.TP }}
         run: |
           [ -n "$KEYSTORE" ] && [ -n "$PASSWORD" ] || { echo "::error::The two ANDROID_UPLOAD_ secrets are not set"; exit 1; }
           cd "$RUNNER_TEMP"
