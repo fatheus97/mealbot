@@ -112,6 +112,26 @@ check("the phone saves a file the page made", got === "yes", got);
 got = shell("wc -c < /sdcard/Download/mealbot-check.json");
 check("and all of it", got === "1400000", got);
 
+// A cooked meal goes to Health Connect, after the phone has asked.
+const cook = (kcal) => inPage(`window.meal = undefined; Capacitor.nativePromise('MealHealth', 'saveMeal',
+  { id: '7', name: 'Rajská polévka', kcal: ${kcal}, protein: 12.5, fat: 9, carbohydrate: 41 })
+  .then((r) => { window.meal = String(r.saved); }, (e) => { window.meal = String(e.message); }), 0`);
+const inHealth = () => shell(`su 0 sh -c 'sqlite3 $(find /data -name healthconnect.db | head -1) "select meal_name, energy, protein, total_fat, total_carbohydrate from nutrition_record_table"'`);
+await cook(480);
+await sleep(5000);
+shot("health-question");
+console.log(shell("uiautomator dump /sdcard/screen.xml > /dev/null; cat /sdcard/screen.xml").match(/ text="[^"]+"/g)?.join());
+tap("Allow all");
+await sleep(1000);
+tap("Allow");
+got = await until("window.meal", (s) => Boolean(s));
+check("a cooked meal goes to Health Connect", got === "true", got);
+console.log(inHealth());
+shell("am start -a android.health.connect.action.HEALTH_HOME_SETTINGS");
+await sleep(4000);
+shot("health-home");
+console.log(shell("uiautomator dump /sdcard/screen.xml > /dev/null; cat /sdcard/screen.xml").match(/ text="[^"]+"/g)?.join());
+
 // The icon, in the list of all apps.
 shell("input keyevent KEYCODE_HOME");
 await sleep(3000);
