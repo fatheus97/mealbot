@@ -2,9 +2,9 @@
   "name": "mealbot-mobile",
   "private": true,
   "version": "0.0.0",
-  "description": "The iPhone shell around trymealbot.com, with the MealHealth plugin that writes cooked meals to Apple Health. See README.md.",
+  "description": "The iPhone and Android shell around trymealbot.com. See README.md.",
   "scripts": {
-    "sync": "cap sync ios",
+    "sync": "cap sync",
     "open": "cap open ios"
   },
   "dependencies": {
