@@ -314,14 +314,15 @@ class TestFixReviewRegressions:
 
 
 class TestAllergenScreenError:
-    def test_error_carries_violations_and_summary(self) -> None:
+    def test_error_carries_violations_and_its_text_names_no_food(self) -> None:
         v = [AllergenViolation(
             meal_name="X", ingredient="milk", allergen=Allergen.MILK,
             matched_term="milk",
         )]
         err = AllergenScreenError(v)
         assert err.violations == v
-        assert "milk" in str(err)
+        assert "milk" not in str(err)
+        assert "1 hit(s), 0 unreadable" in str(err)
 
     def test_offending_allergens_distinct_first_seen_order(self) -> None:
         # Two ingredients trip MILK, one trips FISH — the user-facing list must
@@ -593,16 +594,16 @@ class TestUnscreenableUserMessage:
         assert err.offending_allergens() == [Allergen.PEANUTS]
 
     def test_the_sentinel_reaches_the_log_summary(self) -> None:
-        # Without matched_term in the message, a missing translation is
-        # indistinguishable from a real allergen hit in production logs — which
-        # is the only signal that the prompt contract has broken.
+        # Not counted apart, a missing translation is indistinguishable from a
+        # real allergen hit in production logs — which is the only signal that
+        # the prompt contract has broken.
         err = AllergenScreenError([
             AllergenViolation(
                 meal_name="Jídlo", ingredient="mléko", allergen=Allergen.MILK,
                 matched_term=UNSCREENABLE_TERM,
             )
         ])
-        assert UNSCREENABLE_TERM in str(err)
+        assert "1 hit(s), 1 unreadable" in str(err)
 
 
 class TestLanguageIsRequired:
