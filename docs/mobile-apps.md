@@ -289,10 +289,9 @@ Google. **No real purchase has gone through it yet.**
   deletes it, the log line `account_delete_billing_stopped` when the person does. Google lets a
   server cancel one, so this can get better than Apple's half. To build before the first sale,
   together with the texts of the delete dialog.
-- **The website does not know about Google yet.** Before the first sale it has to show
-  `google_subscription` in Settings, the banner, the paywall and the reward for feedback, as it does
-  `apple_subscription`. Until then somebody who pays reads that they have no subscription. The admin
-  dialogs for free access and deactivation have to say `google_will_charge`.
+- The website shows one from Google Play as it shows one from the App Store: in Settings, the paywall,
+  the delete dialog and the admin list (`SHOP` in `subscriptionView.ts`). A phone app names the other
+  store's subscription without a link: both stores turn an app down that leads to another way to pay.
 - There is no row per charge yet, like `appletransaction`. Google's Orders API gives the price, the
   tax and the country. To build before the first sale.
 

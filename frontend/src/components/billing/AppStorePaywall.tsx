@@ -12,7 +12,7 @@ import { DialogError } from "../DialogError";
 import { InfoHint } from "../InfoHint";
 import { ModalShell } from "../ModalShell";
 import styles from "./PaywallModal.module.css";
-import { APPLE_PAYMENT_URL, APPLE_SUBSCRIPTIONS_URL, hasLiveSubscription } from "./subscriptionView";
+import { SHOP, hasLiveSubscription, storeSubscriptions } from "./subscriptionView";
 
 /**
  * The paywall inside the iPhone app, in place of PaywallModal (App.tsx picks).
@@ -38,7 +38,7 @@ function AppStoreDialog() {
 
   const apple = auth.appleSubscription;
   // Access they have only through somebody else in their household.
-  const coveredBy = apple || hasLiveSubscription(auth) ? null : auth.householdAccessEmail;
+  const coveredBy = storeSubscriptions(auth).length > 0 || hasLiveSubscription(auth) ? null : auth.householdAccessEmail;
   const kind =
     question !== null
       ? "question"
@@ -84,7 +84,9 @@ function AppStoreDialog() {
     question: question ?? "",
     active: apple
       ? t("settings.subscription.apple.note")
-      : hasLiveSubscription(auth)
+      : auth.googleSubscription
+        ? t("settings.subscription.google.note")
+        : hasLiveSubscription(auth)
         ? t("billing.app.webManaged")
         : coveredBy
           ? t("settings.subscription.household", { email: coveredBy })
@@ -120,7 +122,7 @@ function AppStoreDialog() {
   } else if (kind === "active" && apple) {
     primary = (
       <a
-        href={APPLE_SUBSCRIPTIONS_URL}
+        href={SHOP.apple.subscriptionsUrl}
         onClick={manageAtApple}
         target="_blank"
         rel="noopener noreferrer"
@@ -131,7 +133,7 @@ function AppStoreDialog() {
     );
   } else if (kind === "appleFailed") {
     primary = (
-      <a href={APPLE_PAYMENT_URL} target="_blank" rel="noopener noreferrer" className={ui.primary}>
+      <a href={SHOP.apple.paymentUrl} target="_blank" rel="noopener noreferrer" className={ui.primary}>
         {t("settings.subscription.apple.fixPayment")}
       </a>
     );

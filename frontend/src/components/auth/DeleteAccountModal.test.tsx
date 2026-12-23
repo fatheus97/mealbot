@@ -204,6 +204,21 @@ describe("DeleteAccountModal", () => {
     expect(screen.queryByText(/is cancelled right away/i)).not.toBeInTheDocument();
   });
 
+  it("says that Google goes on charging, and where to stop it", () => {
+    const googleSubscription = { plan: "monthly", expires_at: "2027-01-03T10:00:00Z", will_renew: true, payment_failed: false } as const;
+    const user = vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState({ isSubscribed: true, googleSubscription }));
+    const { unmount } = renderWithProviders(<DeleteAccountModal onClose={vi.fn()} />);
+    expect(screen.getByText(/Google will go on charging you/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "cancel it in Google Play" })).toHaveAttribute(
+      "href",
+      "https://play.google.com/store/account/subscriptions",
+    );
+    unmount();
+    user.mockReturnValue(authState({ isSubscribed: true, googleSubscription: { ...googleSubscription, will_renew: false } }));
+    renderWithProviders(<DeleteAccountModal onClose={vi.fn()} />);
+    expect(screen.queryByText(/we can't cancel it for you/i)).not.toBeInTheDocument();
+  });
+
   it("tells the user to export first", () => {
     // The order matters more than the sentence: once this succeeds there is
     // nothing left to export.

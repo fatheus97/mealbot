@@ -486,13 +486,14 @@ export type SubscriptionStatus =
   | "canceled"
   | string;
 
-/** A live App Store subscription (mirrors AppleSubscriptionRead). Apple sells,
- *  charges and cancels it; neither we nor Stripe can. */
-export interface AppleSubscription {
+/** A live subscription from the App Store or Google Play (mirrors
+ *  StoreSubscriptionRead). The store sells, charges and cancels it; neither we
+ *  nor Stripe can. */
+export interface StoreSubscription {
   plan: BillingPlan | null;
   expires_at: string;
   will_renew: boolean;
-  /** Apple could not collect the renewal and is trying again. */
+  /** The store could not collect the renewal and is trying again. */
   payment_failed: boolean;
 }
 
@@ -511,6 +512,7 @@ export type BillingProfile = Partial<
     | "trial_refused"
     | "trial_available"
     | "apple_subscription"
+    | "google_subscription"
     | "apple_product_ids"
   >
 >;
@@ -558,7 +560,9 @@ export interface AuthLoginResponse {
   // older payload reads as true, the paywall's original copy.
   trial_available?: boolean;
   // Set while the account has a live App Store subscription.
-  apple_subscription?: AppleSubscription | null;
+  apple_subscription?: StoreSubscription | null;
+  // The same for Google Play.
+  google_subscription?: StoreSubscription | null;
   // For the iPhone app: what a purchase is bought with, and what it can buy.
   // Null and empty when the app must not offer one (has access already, demo,
   // unconfirmed address, or a server without Apple). The token can change, so it
@@ -657,7 +661,8 @@ export interface AuthState {
   trialRefused: boolean;
   /** Whether Checkout would offer the free trial (one per account). */
   trialAvailable: boolean;
-  appleSubscription: AppleSubscription | null;
+  appleSubscription: StoreSubscription | null;
+  googleSubscription: StoreSubscription | null;
   /** App Store products this account may buy in the iPhone app; empty: none. */
   appleProductIds: string[];
   /** Show the feedback widget (server-computed, see UserRead.can_send_feedback). */
@@ -969,6 +974,8 @@ export interface AdminUser {
   cancel_at_period_end: boolean;
   /** Apple goes on charging them unless they cancel it there; no action here can. */
   apple_will_charge: boolean;
+  /** The same at Google Play. */
+  google_will_charge: boolean;
   /** Confirmed email address. False ⇒ the user is 403'd out of generation and
    *  checkout until they follow the link (or an admin force-verifies them).
    *  Demo accounts always read true — no inbox to confirm. */

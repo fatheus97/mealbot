@@ -54,6 +54,12 @@ export function inApp(): boolean {
   return Capacitor.isNativePlatform() && "PluginHeaders" in Capacitor;
 }
 
+/** Whether a link to that store may be shown. In a browser yes. In a phone app only
+ *  to its own: both stores turn an app down that leads to another way to pay. */
+export function mayLinkTo(shop: "apple" | "google"): boolean {
+  return !inApp() || Capacitor.getPlatform() === (shop === "apple" ? "ios" : "android");
+}
+
 /** Whether this version of the app can talk to the App Store. */
 export function storeAvailable(): boolean {
   return inApp() && Capacitor.isPluginAvailable("MealbotStore");

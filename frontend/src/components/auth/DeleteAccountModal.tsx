@@ -4,13 +4,13 @@ import { useIsMobile } from "../../hooks/useIsMobile";
 import ui from "../../theme/ui.module.css";
 import styles from "./AccountDialog.module.css";
 import { DialogError } from "../DialogError";
-import { manageAtApple } from "../../appstore/mealbotStore";
+import { manageAtApple, mayLinkTo } from "../../appstore/mealbotStore";
 import { useAuth } from "../../contexts/AuthContext";
 import { useHousehold } from "../../hooks/useServerState";
 import { deleteAccount } from "../../api";
 import { useI18n } from "../../i18n";
 import { Trans } from "../../i18n/Trans";
-import { APPLE_SUBSCRIPTIONS_URL, hasLiveSubscription } from "../billing/subscriptionView";
+import { hasLiveSubscription, SHOP, storeSubscriptions } from "../billing/subscriptionView";
 
 /**
  * "Delete my account" modal.
@@ -98,26 +98,28 @@ export function DeleteAccountModal({ onClose }: { onClose: () => void }) {
               <li>{t("auth.deleteAccount.pointCovering")}</li>
             )}
             {hasLiveSubscription(auth) && <li>{t("auth.deleteAccount.pointSubscription")}</li>}
-            {auth.appleSubscription?.will_renew && (
-              <li>
+            {storeSubscriptions(auth).map(({ shop, will_renew }) => will_renew && (
+              <li key={shop}>
                 <Trans
-                  k="auth.deleteAccount.pointApple"
+                  k={SHOP[shop].deletePoint}
                   nodes={{
-                    cancel: (
+                    cancel: mayLinkTo(shop) ? (
                       <a
-                        href={APPLE_SUBSCRIPTIONS_URL}
-                        onClick={manageAtApple}
+                        href={SHOP[shop].subscriptionsUrl}
+                        onClick={shop === "apple" ? manageAtApple : undefined}
                         target="_blank"
                         rel="noopener noreferrer"
                         className={styles.link}
                       >
-                        {t("auth.deleteAccount.pointAppleCancel")}
+                        {t(SHOP[shop].deleteCancel)}
                       </a>
+                    ) : (
+                      t(SHOP[shop].deleteCancel)
                     ),
                   }}
                 />
               </li>
-            )}
+            ))}
             <li>{t("auth.deleteAccount.pointInvoices")}</li>
             <li>{t("auth.deleteAccount.pointBackups")}</li>
           </ul>
