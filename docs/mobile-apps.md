@@ -660,7 +660,8 @@ They also have to say that their price table is the website's and that the price
 Apple's: the paywall in the app links to them.
 
 Both pages are written on the branch `docs/legal-iphone-app`, as a draft pull request. Merge it
-together with the app's release, with that day's date on all four pages and in `TERMS_VERSION`. No
+right before the app is submitted, because Apple reads the policy during the review, with that day's
+date on all four pages and in `TERMS_VERSION`. No
 in-app notice: nothing changes for somebody who does not buy in the app, and who does reads the
 terms on the purchase screen and gets the iPhone's own question before anything goes to Health. A
 notice would also push out the one about households, which not everybody has confirmed yet.
