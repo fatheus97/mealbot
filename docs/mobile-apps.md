@@ -638,7 +638,7 @@ license tester's account and a phone or an emulator with the Play Store.
    It goes straight into the production `.env`, never into a chat or the repo.
 8. App Store Server Notifications, version 2. Production URL:
    `https://trymealbot.com/api/billing/apple/notifications`. Put the same address in as the sandbox
-   URL once `APPLE_REVIEW_USER_ID` is set. Before that the live server refuses what the sandbox
+   URL once `APPLE_ACCEPT_SANDBOX=true` is set. Before that the live server refuses what the sandbox
    sends, so leave it empty or point it at a test server with `APPLE_ENVIRONMENT=Sandbox`. Then use
    "Request a Test Notification".
 9. One check only Apple's sandbox can give, on that test server: buy, cancel, then restore on a
@@ -646,28 +646,27 @@ license tester's account and a phone or an emulator with the Play Store.
    API and note whether `signedDate` changes. The code works either way, the documentation does not
    say.
 
-### Before submission: the account for App Review
+### Before submission: purchases in the sandbox, and the account for App Review
 
-App Review and TestFlight make sandbox purchases. They are free, so the live server refuses them.
-`APPLE_REVIEW_USER_ID` names the one account whose sandbox purchases it takes. Everybody else is
-still refused, also with a TestFlight build, and so is an attempt to move the reviewer's
-subscription to another account.
+App Review and TestFlight make sandbox purchases. They are free, so the live server refuses them
+until `APPLE_ACCEPT_SANDBOX=true`. Then they count on every account, because a reviewer may register
+one of their own instead of taking ours. Real purchases go on as before. If both turn up on one
+account, the real one wins, and a sandbox one never replaces it.
 
-1. Register a new account for the reviewer, with a password used nowhere else, and confirm its
-   address. Give it no free access and no admin rights, or the app has nothing to sell it. Do not
-   take an account somebody uses: a real App Store purchase does not count on this one.
-2. Put its id (`user.id` in the database) into the production `.env` and restart the backend. An id
-   and not an e-mail address, because a stranger could register the address again after the account
-   is deleted.
+Who can buy there: App Review, people we invite to TestFlight, and builds signed for our own phones.
+An app from the App Store always buys for real. A sandbox subscription runs out by itself, a month
+lasts minutes there, and it brings one household's monthly AI budget at most.
+
+1. Put `APPLE_ACCEPT_SANDBOX=true` into the production `.env` and restart the backend.
+2. Register a new account for the reviewer, with a password used nowhere else, and confirm its
+   address. Give it no free access and no admin rights, or the app has nothing to sell it.
 3. Set the sandbox URL for notifications, see point 8 above. Otherwise the server does not hear that
    a test subscription has ended.
 4. Before every submission, sign in with it and check that Settings shows no App Store subscription,
-   so the reviewer can buy one. A sandbox subscription runs out by itself, a month lasts minutes
-   there.
-5. A reviewer may try out deleting the account. Then register a new one and change the id.
+   so the reviewer can buy one.
+5. A reviewer may try out deleting the account. Then register a new one.
 
-Knowing the id gives nobody anything. Whoever has the password gets that one account and its monthly
-AI budget. Empty the setting and restart the backend, and its access is over.
+Take the setting away and restart the backend, and all sandbox access is over at once.
 
 ### What the privacy policy must say before this is switched on
 
