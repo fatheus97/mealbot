@@ -109,8 +109,15 @@ Connect". No free trial, Family Sharing off.
 | Description of both | Meal plans, recipes and photo scans | Jídelníčky, recepty a skenování z fotky | 45 characters |
 
 Price: the same as on the web (owner, 2026-12-23), 4.99 € a month and 35.99 € a year. The web
-charges 35.88 € a year; 35.99 € is Apple's nearest step. Each product also needs a picture for the review, a screenshot of the purchase
-screen. Both products go to review together with the first version of the app.
+charges 35.88 € a year; 35.99 € is Apple's nearest step.
+
+Each product needs an "App Review Screenshot". They are ready in the mealbot-marketing repo,
+`store/review/monthly.png` and `yearly.png`. The promotional image stays empty.
+
+The first subscription is only reviewed together with an app version
+([Apple](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase),
+read on 2026-12-24). So "Add for Review" on all four, into the same submission, before "Submit for
+Review": the version, the subscription group and both products.
 
 ## Pictures
 
@@ -213,7 +220,14 @@ Type those yourself.
 ## Before you press Submit
 
 - [ ] The points in docs/mobile-apps.md, "Before submission", are done.
-- [ ] The app asks before it uses AI, and the privacy policy and the terms name Apple.
+- [ ] The app asks before it uses AI.
+- [ ] A purchase, a cancellation and a restore went through in Apple's sandbox, in the TestFlight build on
+      the owner's phone. The first real purchase then only confirms it.
+- [ ] **The privacy policy and the terms that name Apple are live on the site**, dated the day they went
+      up (draft #828, merged right before this step). Apple reads the policy during the review
+      (Guideline 5.1.1), so it cannot wait for the release.
+- [ ] Version release: "Manually release this version". An approved app then waits for us, and the list
+      below is done on the same day.
 - [ ] The test account has a confirmed plan with a meal that has complete figures. Without a
       subscription it cannot make one: give it free access, make the plan, take the access away.
 - [ ] "Other declarations" above are filled in.
@@ -237,3 +251,13 @@ Type those yourself.
         [Apple](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information).
       - Everywhere: look into the Paid Apps agreement for the countries where Apple does not pay the
         sales tax itself. It needs the account.
+
+## On the day it is out
+
+1. Release the version in App Store Connect and wait until its page opens in the store.
+2. The website: the store link on both front pages and on `/support`, and Apple's banner for people who
+   open them in Safari on an iPhone (`<meta name="apple-itunes-app" content="app-id=...">`).
+3. One purchase with real money on the owner's phone, to see that the server gives access (ledger T71).
+4. AlternativeTo: suggest an edit of Mealbot's listing (submitted 2026-12-23 as Online and SaaS only).
+   Add iPhone and the store link. The same for Android on its day.
+5. A post on Facebook and Instagram.

@@ -285,8 +285,7 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
 6. Store listings and screenshots (made-up test accounts only), then submission. **The texts and
    every answer App Store Connect asks for are in docs/app-store-page.md, those for Play Console in
    docs/play-store-page.md.**
-7. On the day an app is out: suggest an edit of Mealbot's AlternativeTo listing (submitted
-   2026-12-23 as Online and SaaS only). Add the platform, iPhone or Android, and the store link.
+7. The day an app is out: the list at the end of docs/app-store-page.md.
 
 Running cost: 99 USD a year for Apple, 25 USD once for Google, the store's cut of every
 subscription bought in the app, and the fee for a P.O. box or virtual office if decision 4 picks
@@ -627,8 +626,9 @@ license tester's account and a phone or an emulator with the Play Store.
    cannot be sold before it is active. Then apply for the Small Business Program (15%).
 2. The app record, with the bundle id. Its numeric Apple ID goes into `APPLE_APP_ID`.
 3. One subscription group with two products, monthly and annual, on the same level, so switching
-   between them happens at the next renewal. The product ids go into the settings. The owner sets
-   the prices.
+   between them happens at the next renewal. The product ids are `mealbot.monthly` and
+   `mealbot.annual`. Apple never lets us change one, or use it again after deleting the product, so
+   check the spelling before Save. They go into the settings. The owner sets the prices.
 4. No free trial or other introductory offer for now. The one-trial-per-card rule and the lower AI
    budget during a trial do not know about Apple's trials.
 5. Family Sharing off. One subscription covers the Mealbot household of the account it is on, up to
@@ -667,7 +667,8 @@ lasts minutes there, and it brings one household's monthly AI budget at most.
    a test subscription has ended.
 4. Before every submission, sign in with it and check two things. Settings shows no App Store
    subscription, so the reviewer can buy one. And the plan still runs for the next days, or Today
-   only says that it has ended. If not, make a new one as in point 2.
+   only says that it has ended. If not, make a new one as in point 2. Then follow our own directions in
+   docs/app-store-page.md, "Notes for the reviewer", from the first to the last, deletion included.
 5. A reviewer may try out deleting the account. Then register a new one.
 
 Take the setting away and restart the backend, and all sandbox access is over at once.
