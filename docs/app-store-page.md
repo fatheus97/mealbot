@@ -157,6 +157,29 @@ Not: Medical or Treatment Information, because the app gives none. Unrestricted 
 pages outside the app open in Safari. User-Generated Content, because a shared kitchen is private
 and nothing is spread further.
 
+## Other declarations
+
+Read in App Store Connect help on 2026-12-24.
+
+- **Regulated Medical Devices** (General, App Compliance): **No.** The question is required because the
+  second category is Health & Fitness. A "yes" is for apps with a medical purpose or an approval as a
+  medical device, and Mealbot has neither. So no text of ours may say that it treats, prevents or
+  monitors an illness.
+  https://developer.apple.com/help/app-store-connect/manage-app-information/declare-regulated-medical-device-status
+- **Digital Goods and Services** (General, App Information): yes, customers use digital goods in the
+  app, and it uses **Apple In-App Purchase exclusively**. The app has no other way to pay and no link to
+  one. **The choice for the EU cannot be changed for 12 months**, so read it twice before Save. If the
+  question is not there, nothing has to be done.
+  https://developer.apple.com/help/app-store-connect/manage-app-information/complete-the-digital-goods-and-services-questionnaire
+- **Tax category** (Pricing and Availability): leave it on App Store software, which is the default.
+  "Fitness and health" is for fitness classes and apps that focus on healthy living.
+  https://developer.apple.com/help/app-store-connect/manage-app-information/set-a-tax-category
+- **Accessibility labels** (App Accessibility): voluntary, and they can be published only once the app is
+  in the store. Leave them empty for the first version. Each one is a promise for every common task,
+  the purchase included, and nobody has gone through the app on a real iPhone with VoiceOver or larger
+  text yet. The likely first ones are Dark Interface, Sufficient Contrast and Reduced Motion.
+  https://developer.apple.com/help/app-store-connect/manage-app-accessibility/overview-of-accessibility-nutrition-labels
+
 ## Notes for the reviewer
 
 English only, 4000 bytes at most. The name and password of the test account go into their own fields.
@@ -192,6 +215,7 @@ Type those yourself.
 - [ ] The app asks before it uses AI, and the privacy policy and the terms name Apple.
 - [ ] The test account has a confirmed plan with a meal that has complete figures. Without a
       subscription it cannot make one: give it free access, make the plan, take the access away.
+- [ ] "Other declarations" above are filled in.
 - [ ] The test list for a real iPhone (ledger T72) is done.
 - [ ] Trader details (owner, 2026-12-23): the address from the trade register, the support e-mail and
       the owner's own phone number, which he types in himself. It never goes into this repo.
