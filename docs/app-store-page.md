@@ -157,7 +157,7 @@ Type those yourself.
 
 > Mealbot plans meals from the food a person has at home, with a shopping list and step by step cooking.
 >
-> TEST ACCOUNT: in the sign-in fields. It has a plan and a fridge, but no subscription, so you can buy one in the sandbox. Planning is blocked until then. The account works with sandbox purchases only.
+> TEST ACCOUNT: in the sign-in fields. On the first screen, tap "I already have an account". It has a plan and a fridge, but no subscription, so you can buy one in the sandbox. Planning is blocked until then. The account works with sandbox purchases only.
 >
 > WHERE TO FIND IT
 > 1. Subscription: Plan a meal, or Settings, Subscription. Monthly and yearly, with Restore purchases, the terms and the privacy policy on the same screen.
