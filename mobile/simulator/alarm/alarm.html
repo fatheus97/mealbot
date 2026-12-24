@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- Only for the simulator run (.github/workflows/ios.yml), which puts it in the app in place
+     of the site: the site needs an account and a plan to start a timer. The calls are the ones
+     timerNotifications.ts makes. AlarmTests.swift presses the buttons. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<style>button { display: block; margin: 16px; font: 20px sans-serif; }</style>
+<button id="front">Start two, cancel one</button>
+<button id="dismiss">Dismiss</button>
+<button id="locked">Start one</button>
+<p id="out" style="font: 20px sans-serif">The page is ready.</p>
+<script>
+  const timer = (id, title, seconds) => ({ id, title, stop: "Zastavit", at: Date.now() + seconds * 1000 });
+  const set = async (said, timers, keep = []) => {
+    let answer;
+    try { answer = JSON.stringify(await Capacitor.nativePromise("MealTimer", "setAlarms", { timers, keep })); }
+    catch (error) { answer = `${error.code} ${error.message}`; }
+    document.getElementById("out").textContent = `${said}: ${answer}`;
+  };
+  const press = (id, run) => { document.getElementById(id).onclick = run; };
+  press("front", async () => {
+    const first = timer(1, "Rajská polévka: časovač na 10 min doběhl", 15);
+    await set("Asked", [first, timer(2, "CANCELLED, MUST NOT RING", 15)]);
+    await set("Two set, one cancelled", [first]);
+    // The page's own timer ends a moment before the alarm. It must not take the alarm away.
+    setTimeout(() => set("Ended", [], [1]), first.at - Date.now() - 500);
+  });
+  press("dismiss", () => set("Dismissed", []));
+  press("locked", () => set("Locked", [timer(3, "Svíčková: časovač na 1 h 30 min doběhl", 20)]));
+</script>
