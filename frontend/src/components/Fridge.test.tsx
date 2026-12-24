@@ -1214,7 +1214,7 @@ describe('Fridge — changed on another device', () => {
     const { wrapper } = setup();
     render(<Fridge />, { wrapper });
 
-    await waitFor(() => expect(screen.getByText(/fridge fetch failed/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/wrong on our side/)).toBeInTheDocument());
     expect(addButton()).toBeDisabled();
   });
 
@@ -1230,7 +1230,7 @@ describe('Fridge — changed on another device', () => {
     await reload(queryClient);
 
     expect(queryClient.getQueryState(['fridge', 1])?.status).toBe('error');
-    expect(screen.queryByText(/fridge fetch failed/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/wrong on our side/)).not.toBeInTheDocument();
     expect(screen.getByText('Milk')).toBeInTheDocument();
     expect(addButton()).toBeEnabled();
   });
@@ -2113,7 +2113,7 @@ describe('the fridge in the new look', () => {
   it('says a failed load out loud, and an unreachable server quietly', async () => {
     mockedAuthFetch.mockResolvedValue({ ok: false, status: 500, json: () => Promise.resolve({}) });
     const failed = render(<Fridge />, { wrapper: createWrapper() });
-    expect(await screen.findByRole('alert')).toHaveTextContent('Error: Fridge fetch failed: 500');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Error: Something went wrong on our side. Please try again in a moment. (500)');
     expect(screen.getByRole('alert')).toHaveClass(ui.alert);
     failed.unmount();
 

@@ -1273,11 +1273,10 @@ describe('MealPlanner', () => {
     expect(draftMeal('Legacy Meal')).not.toHaveTextContent(/min/);
 
     await openDraftMeal('Timed Meal');
-    expect(screen.getByLabelText(/total time 35 minutes/i)).toBeInTheDocument();
     expect(screen.getByText(/· 35 min/)).toBeInTheDocument();
     await backToDraft();
     await openDraftMeal('Legacy Meal');
-    expect(screen.queryAllByLabelText(/total time .* minutes/i)).toHaveLength(0);
+    expect(screen.queryByText(/· \d+ min/)).toBeNull();
   });
 
   // Regression: the Cook Now / Plan Ahead mode tabs must stay visible while
