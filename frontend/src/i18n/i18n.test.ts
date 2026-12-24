@@ -163,6 +163,7 @@ describe('translation parity', () => {
       'nutrition.chipShort', // "≈ {kcal} kcal" — symbol, placeholder and unit only
       'nutrition.kcalUnit', // "kcal" — unit symbol, identical in every language
       'nutrition.kjUnit', // "kJ" — SI unit symbol
+      'phoneHealth.google.title', // "Health Connect", a name Android does not translate
       'unit.g', // "g" — SI unit symbol, a fridge item's unit
       'unit.ml', // "ml" — SI unit symbol, a fridge item's unit
     ];
