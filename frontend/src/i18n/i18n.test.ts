@@ -443,6 +443,7 @@ describe('enum-backed label sets', () => {
         if (prefix === 'allergen') return !(ALLERGENS as readonly string[]).includes(value);
         // Non-enum diet.* keys are the copy block, listed explicitly.
         const copy = [
+          'askDoctor',
           'screeningDisclaimer',
           'sulphiteHintLabel',
           'sulphiteHintText',
