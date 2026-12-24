@@ -77,6 +77,16 @@ jobs:
           xcrun simctl ui "$phone" appearance dark
           shot launch-dark cs 1
           shot site-dark cs 15
+          # The App Store sells iPhone apps to iPads too, and App Review may open it on one.
+          ipad=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPad"))][-1].udid')
+          xcrun simctl list devices available | grep "$ipad"
+          xcrun simctl boot "$ipad"
+          xcrun simctl bootstatus "$ipad"
+          xcrun simctl install "$ipad" "$app"
+          xcrun simctl launch "$ipad" com.trymealbot.app -AppleLanguages "(en)"
+          sleep 25
+          xcrun simctl io "$ipad" screenshot shots/ipad.png
+          xcrun simctl shutdown "$ipad"
           # The site was open above, so now it opens without a connection too: the
           # sign-in page from the worker (frontend/public/sw.js), not offline.html.
           # It stays unreachable for the rest of the job.
@@ -140,9 +150,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { ios: iOS-26, runs-on: macos-26, xcode: "26.6" }
-          - { ios: iOS-18, runs-on: macos-15, xcode: "26.3" }
-    name: alarms (${{ matrix.ios }})
+          - { ios: iOS-26, device: iPhone, runs-on: macos-26, xcode: "26.6" }
+          - { ios: iOS-26, device: iPad, runs-on: macos-26, xcode: "26.6" }
+          - { ios: iOS-18, device: iPhone, runs-on: macos-15, xcode: "26.3" }
+    name: alarms (${{ matrix.device }}, ${{ matrix.ios }})
     runs-on: ${{ matrix.runs-on }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
@@ -163,7 +174,7 @@ jobs:
           jq 'del(.server)' ios/App/App/capacitor.config.json > config.json && mv config.json ios/App/App/capacitor.config.json
           gem list -i xcodeproj > /dev/null || gem install xcodeproj --user-install --no-document
           ruby simulator/alarm/add-tests.rb
-          phone=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("${{ matrix.ios }}")) | .value[] | select(.name | startswith("iPhone"))][-1].udid')
+          phone=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("${{ matrix.ios }}")) | .value[] | select(.name | startswith("${{ matrix.device }}"))][-1].udid')
           xcrun simctl list devices available | grep "$phone"
           set -o pipefail
           xcodebuild -project ios/App/App.xcodeproj -scheme AlarmTests -configuration Debug \
@@ -177,7 +188,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: alarm-screenshots-${{ matrix.ios }}
+          name: alarm-screenshots-${{ matrix.device }}-${{ matrix.ios }}
           path: |
             mobile/shots
             mobile/alarms.log
