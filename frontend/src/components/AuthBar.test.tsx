@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { captureAttribution, __resetAttributionForTests } from '../utils/attribution';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -1022,6 +1024,16 @@ describe('AuthBar in the phone app', () => {
     expect(intro()).toBeInTheDocument();
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(screen.queryByPlaceholderText('Email')).toBeNull();
+  });
+
+  it('draws the brand mark itself, as in its file, so it is there without a connection', () => {
+    const { container } = render(<AuthBar />, { wrapper: createWrapper() });
+    const file = readFileSync(resolve(import.meta.dirname, '../../public/brand/mark-full.svg'), 'utf8');
+    const brand = new DOMParser().parseFromString(file, 'image/svg+xml');
+    const drawing = (root: ParentNode) => ['rect', 'path'].flatMap((tag) => [...root.querySelectorAll(tag)].map((shape) => shape.getAttribute('d') ?? shape.getAttribute('fill')));
+    expect(drawing(brand)).toHaveLength(4);
+    expect(drawing(container)).toEqual(drawing(brand));
+    expect(container.querySelector('img')).toBeNull();
   });
 
   it('never shows the intro on the web', () => {
