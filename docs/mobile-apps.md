@@ -105,7 +105,8 @@ These are also what Apple's review needs to see (4.2 below).
   that must use it are named there too, without saying whether a nutrition app is one of them. It needs
   a D-U-N-S number (free, up to 30 days), the extract from the trade register and an ID card. The number,
   the name, the address, the phone and the email are public on Google Play. Google does not say
-  whether a sole trader gets through: if not, the personal way below is the fallback.
+  whether a sole trader gets through: if not, the personal way below is the fallback, with a new
+  account and another 25 USD.
   https://support.google.com/googleplay/android-developer/answer/13634885 and
   https://support.google.com/googleplay/android-developer/answer/13628312. The type cannot be changed
   later (https://support.google.com/googleplay/android-developer/answer/14177239, written for older

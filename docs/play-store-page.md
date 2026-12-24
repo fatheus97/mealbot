@@ -1,9 +1,9 @@
 # The Google Play page: what to type in
 
-Everything Play Console asks for, ready to copy, for the closed test and for the release. It needs the
-account first (ledger T88, an organization account: docs/mobile-apps.md, "Google Play"). The rules are from Google's pages, read on 2026-12-23. The iPhone twin is
-docs/app-store-page.md: a change to one text usually belongs in the other too. Everything said here is
-true of the app on that day. Read it again before you send it.
+Everything Play Console asks for, ready to copy. It needs the account first (ledger T88, an
+organization account: docs/mobile-apps.md, "Google Play"). The rules are from Google's pages, read on
+2026-12-23. The iPhone twin is docs/app-store-page.md: a change to one text usually belongs in the
+other too. Everything said here is true of the app on that day. Read it again before you send it.
 
 **Two things wait for others.** Nothing is sold before the rules of 1 March 2027 are clear
 (docs/mobile-apps.md, "Google Play"). And the privacy policy and the terms have to name Google Play and
@@ -13,13 +13,17 @@ Health Connect before the app leaves internal testing.
 
 1. **Internal testing:** the owner's own phone, at most 100 people, no Data safety form. A first
    purchase can be tried here with a test card.
-2. **Closed testing:** only a personal account has to do this and step 3. It needs at least 12 testers,
-   opted in for 14 days in a row up to the day it applies for production. Everything on this page has to be filled in by then. A
-   tester needs a Google account and joins through a link. The app cannot be found by searching.
+2. **Closed testing (personal account only):** at least 12 testers, opted in for 14 days in a row up
+   to the day it applies for production. A tester needs a Google account and joins through a link. The
+   app cannot be found by searching.
    https://support.google.com/googleplay/android-developer/answer/14151465
-3. **Applying for production:** Google asks how the testers were found, what they used, what they
-   said and what was changed because of it. So keep notes from the first day. The answer usually comes
-   within 7 days.
+3. **Applying for production (personal account only):** Google asks how the testers were found, what
+   they used, what they said and what was changed because of it. So keep notes from the first day. The
+   answer usually comes within 7 days.
+4. **Production:** the app goes to Google's review, and then to everybody.
+
+Everything on this page has to be filled in before the app leaves internal testing: before step 2 on a
+personal account, before step 4 on an organization one.
 
 ## Store listing
 
@@ -90,11 +94,12 @@ Health Connect before the app leaves internal testing.
 
 | what | size | state |
 |---|---|---|
-| Icon | 512 x 512, 32-bit PNG, up to 1 MB | from `frontend/public/icon-512.png`, which has no alpha channel, so it has to be saved again with one |
-| Feature graphic | 1024 x 500, no transparency | to be made |
-| Phone screenshots | 2 to 8, no side more than 2.3 times the other | to be made the way `scripts/capture_store.py` in the mealbot-marketing repo makes the iPhone ones, with the Android layout and Health Connect |
+| Icon | 512 x 512, 32-bit PNG, up to 1 MB | `icon.png` |
+| Feature graphic | 1024 x 500, no transparency | `feature.png`, one per language |
+| Phone screenshots | 2 to 8, no side more than 2.3 times the other | six per language, 1320 x 2868 |
 
-A made-up account only.
+They are in the mealbot-marketing repo under `store/android`, made by `scripts/capture_store.py` from a
+made-up account. Make them again when a screen on them changes.
 
 ## App content
 
