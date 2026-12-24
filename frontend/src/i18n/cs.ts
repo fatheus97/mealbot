@@ -213,7 +213,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "co zadáte pro jídelníček nebo recept, třeba chutě, pro kolik lidí vaříte a\u00a0co máte v\u00a0lednici, a\u00a0názvy jídel z\u00a0posledních jídelníčků",
   "aiAsk.sentScan": "samotné účtenky a\u00a0fotky, názvy potravin z\u00a0vaší lednice a\u00a0u\u00a0účtenky i\u00a0položky z\u00a0vašeho nákupního seznamu",
   "aiAsk.sentFeedback": "text vaší zpětné vazby",
-  "aiAsk.anthropic": "Když se vaši zpětnou vazbu rozhodneme řešit, čte její text i\u00a0AI od Anthropicu.",
+  "aiAsk.anthropic": "Text zpětné vazby čte i\u00a0AI od Anthropicu, ale jen když to ve formuláři dovolíte.",
   "aiAsk.identity": "Vaše jméno ani e-mailovou adresu k\u00a0tomu nikdy nepřidáváme.",
   "aiAsk.health":
     "Typy stravy, alergie a\u00a0suroviny, kterým se chcete vyhnout, posíláme, jen když k\u00a0tomu dáte samostatný souhlas.",
@@ -343,6 +343,17 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.subscription.apple.note": "Předplatné vám účtuje Apple. Změníte nebo zrušíte ho ve svém účtu Apple.",
   "settings.subscription.apple.manage": "Otevřít můj účet Apple",
   "settings.subscription.apple.fixPayment": "Opravit platbu u\u00a0Apple",
+  "settings.subscription.summary.googleRenews": "Google Play, obnovuje se {date}",
+  "settings.subscription.summary.googleEnds": "Google Play, končí {date}",
+  "settings.subscription.summary.googleFailed": "Platba v\u00a0Google Play neproběhla",
+  "settings.subscription.google.renews": "Předplatné z\u00a0Google Play se obnovuje {date}.",
+  "settings.subscription.google.ends": "Předplatné z\u00a0Google Play je zrušené a\u00a0končí {date}.",
+  "settings.subscription.google.failed": "Platba za předplatné z\u00a0Google Play neprošla.",
+  "settings.subscription.google.comped":
+    "Přístup máte zdarma, ale předplatné z\u00a0Google Play pořád běží a\u00a0Google vám ho {date} znovu naúčtuje.",
+  "settings.subscription.google.note": "Předplatné vám účtuje Google. Změníte nebo zrušíte ho v\u00a0Google Play.",
+  "settings.subscription.google.manage": "Otevřít Google Play",
+  "settings.subscription.google.fixPayment": "Opravit platbu v\u00a0Google Play",
   "settings.subscription.demo": "Ukázkový účet předplatné nepotřebuje.",
   "settings.subscription.comped": "Přístup máte zdarma, nic neplatíte.",
   "settings.subscription.household": "Přístup pro celou vaši domácnost má {email}, takže nic neplatíte.",
@@ -1459,6 +1470,12 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Co se stalo, nebo co byste si přáli? Čím víc podrobností, tím lépe.",
   "feedback.cancel": "Zrušit",
   "feedback.send": "Odeslat",
+  // Věcně totéž co cs/privacy.html o zpětné vazbě: co jde do evidence chyb a kdo to tam čte.
+  "feedback.aiConsent":
+    "Souhlasím, aby hlášení, která odsud pošlu, četl a\u00a0pomáhal řešit Claude, asistent s\u00a0umělou inteligencí od společnosti Anthropic, a\u00a0aby je Anthropic mohl použít k\u00a0trénování své umělé inteligence. Platí to i\u00a0pro to, co v\u00a0nich napíšu o\u00a0svém zdraví, třeba o\u00a0alergii.",
+  "feedback.aiConsentNote":
+    "Je to na vás a\u00a0kdykoli to tady můžete změnit. Hlášení nám přijde i\u00a0bez souhlasu, jen ho nedostane Claude. Obrázek nedostane nikdy. Více v\u00a0{privacy}.",
+  "feedback.aiConsentNote.privacyLink": "Zásadách ochrany osobních údajů",
   "feedback.sending": "Odesílám…",
   "feedback.tooShort": "Napište prosím trochu více podrobností.",
   "feedback.failed": "Zpětnou vazbu se nepodařilo odeslat.",
@@ -1516,6 +1533,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Další jsme nezačali. To vaše je z\u00a0App Storu a\u00a0spravujete ho ve svém účtu Apple.",
   "billing.paywall.bodyAppleFailed":
     "Nové jídelníčky a\u00a0recepty jsou pozastavené, protože platba za předplatné z\u00a0App Storu neprošla. Způsob platby upravíte ve svém účtu Apple. Všechno, co máte uložené, vám zůstává.",
+  "billing.paywall.bodyGoogle":
+    "Další jsme nezačali. To vaše je z\u00a0Google Play a\u00a0spravujete ho tam.",
+  "billing.paywall.bodyGoogleFailed":
+    "Nové jídelníčky a\u00a0recepty jsou pozastavené, protože platba za předplatné z\u00a0Google Play neprošla. Opravíte ji v\u00a0Google Play. Všechno, co máte uložené, vám zůstává.",
   "billing.paywall.bodyNoTrial":
     "Generování jídelníčků a receptů vyžaduje aktivní předplatné. Zkušební verze zdarma už pro tento účet není, takže na platební stránce uvidíte plnou cenu dřív, než zaplatíte.",
   // "zkušební verze" as in the body right above, so the dialog uses one term.
@@ -1549,23 +1570,30 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // which is why both share the two link labels.
   "billing.paywall.legal": "Předplatným souhlasíte s {terms} a {privacy}.",
 
-  // Aplikace pro iPhone (AppStorePaywall); viz en.ts. Nic tu nesmí posílat
+  // Aplikace v telefonu (AppStorePaywall); viz en.ts. Nic tu nesmí posílat
   // platit na web.
   "billing.app.title": "Předplatné Mealbotu",
   "billing.app.body":
     "Mealbot vám sestaví jídelníček, napíše recepty z\u00a0toho, co máte doma, a\u00a0z\u00a0fotek načte lednici i\u00a0účtenky. Předplatné platí v\u00a0aplikaci i\u00a0na webu.",
   "billing.app.perYear": "za rok",
-  "billing.app.renewal":
+  "billing.app.apple.renewal":
     "Platíte přes svůj účet Apple. Předplatné se samo obnovuje na další měsíc nebo rok, dokud ho tam nezrušíte.",
+  "billing.app.google.renewal":
+    "Platíte přes svůj účet Google. Předplatné se samo obnovuje na další měsíc nebo rok, dokud ho v\u00a0Google Play nezrušíte.",
   "billing.app.allowanceHint":
     "Na každý kalendářní měsíc má vaše domácnost jeden společný limit využití AI. Když ho vyčerpáte, nové jídelníčky, recepty a\u00a0skenování budou zase dostupné od dalšího měsíce.",
   "billing.app.restore": "Obnovit nákupy",
   "billing.app.unavailable": "Předplatné teď v\u00a0aplikaci nejde koupit.",
-  "billing.app.nothingFound": "Na vašem účtu Apple jsme nenašli žádné aktivní předplatné Mealbotu.",
-  "billing.app.purchaseFailed": "Apple nákup nedokončil. Zkuste to prosím znovu.",
-  "billing.app.storeUnreachable": "Nepodařilo se spojit s\u00a0App Storem. Zkuste to prosím znovu.",
+  "billing.app.google.nothingFound": "Na vašem účtu Google jsme nenašli žádné aktivní předplatné Mealbotu.",
+  "billing.app.apple.nothingFound": "Na vašem účtu Apple jsme nenašli žádné aktivní předplatné Mealbotu.",
+  "billing.app.google.purchaseFailed": "Google Play nákup nedokončil. Zkuste to prosím znovu.",
+  "billing.app.apple.purchaseFailed": "Apple nákup nedokončil. Zkuste to prosím znovu.",
+  "billing.app.google.storeUnreachable": "Nepodařilo se spojit s\u00a0Google Play. Zkuste to prosím znovu.",
+  "billing.app.apple.storeUnreachable": "Nepodařilo se spojit s\u00a0App Storem. Zkuste to prosím znovu.",
   "billing.app.notSettled": "Nákup se teď nepodařilo připsat k\u00a0vašemu účtu. Zkuste to prosím za chvíli znovu.",
-  "billing.app.unsettledBody": "Apple o\u00a0vašem nákupu ví, ale na účtu Mealbotu ho zatím nemáte. Nepřijdete o\u00a0něj.",
+  "billing.app.google.unsettledBody":
+    "Google o\u00a0vašem nákupu ví, ale na účtu Mealbotu ho zatím nemáte. Když se to do tří dnů nepovede napravit, Google vám peníze vrátí.",
+  "billing.app.apple.unsettledBody": "Apple o\u00a0vašem nákupu ví, ale na účtu Mealbotu ho zatím nemáte. Nepřijdete o\u00a0něj.",
   "billing.app.waitingTitle": "Čeká se na schválení",
   "billing.app.waitingBody":
     "Nákup musí ještě někdo schválit, nebo ho chce potvrdit vaše banka. Předplatné se pak spustí samo, takže okno můžete zavřít.",

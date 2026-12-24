@@ -273,9 +273,9 @@ export async function createPortalSession(): Promise<string> {
   return data.url;
 }
 
-/** The server did not take an App Store transaction; the status says whether
+/** The server did not take a purchase from a store; the status says whether
  *  posting it again can help (docs/mobile-apps.md). */
-export class AppleTransactionError extends Error {
+export class StoreTransactionError extends Error {
   readonly status: number;
   constructor(message: string, status: number) {
     super(message);
@@ -285,13 +285,20 @@ export class AppleTransactionError extends Error {
 
 /** `move`: take the subscription off the Mealbot account it is on now. Only
  *  after the person has agreed that the other account loses access. */
-export async function postAppleTransaction(signedTransaction: string, move: boolean): Promise<void> {
-  const res = await authFetch("/billing/apple/transaction", {
-    method: "POST",
-    body: JSON.stringify({ signed_transaction: signedTransaction, move }),
-  });
-  if (!res.ok) {
-    throw new AppleTransactionError(
+export async function postStoreTransaction(shop: "apple" | "google", proof: string, move: boolean): Promise<void> {
+  const res =
+    shop === "google"
+      ? await authFetch("/billing/google/purchase", {
+          method: "POST",
+          body: JSON.stringify({ purchase_token: proof, move }),
+        })
+      : await authFetch("/billing/apple/transaction", {
+          method: "POST",
+          body: JSON.stringify({ signed_transaction: proof, move }),
+        });
+  // Not res.ok: a 202 is Google still waiting for the money, so there is no access yet.
+  if (res.status !== 204) {
+    throw new StoreTransactionError(
       await extractErrorDetail(res, getI18n().t("billing.app.notSettled")),
       res.status,
     );

@@ -154,6 +154,33 @@ async def record_sale_from_invoice(
     return result.scalars().first() is not None
 
 
+async def new_country_outside_eu(session: AsyncSession, invoice_id: str) -> str | None:
+    """The country of this recorded sale if it lies outside the EU and nothing was
+    sold there before, else None.
+
+    Stripe leaves the tax to the seller, and a country like Britain wants a
+    foreign seller registered from the first sale, so the owner has to hear of
+    it. A sale without a country says nothing here; the admin lists it.
+    """
+    country = (
+        await session.execute(
+            select(col(SaleRecord.country)).where(
+                col(SaleRecord.stripe_invoice_id) == invoice_id
+            )
+        )
+    ).scalar_one_or_none()
+    if country is None or country in EU_COUNTRIES:
+        return None
+    sales = (
+        await session.execute(
+            select(func.count()).select_from(SaleRecord).where(
+                col(SaleRecord.country) == country
+            )
+        )
+    ).scalar_one()
+    return country if sales == 1 else None
+
+
 async def record_refund(session: AsyncSession, refund: dict[str, Any]) -> bool:
     """Record a Stripe Refund object against the sale it refunds, and mirror its
     status. Returns True if a row exists for it afterwards (commit needed).

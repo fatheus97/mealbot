@@ -257,6 +257,34 @@ class Settings(BaseSettings):
     def _blank_apple_values(cls, v: str | int | None) -> str | int | None:
         return normalize_optional_key(v) if isinstance(v, str) else v
 
+    # --- Billing (Google Play, docs/mobile-apps.md) ---
+    # OFF until every value here is set (the annual plan and the test account are
+    # optional): the two Google endpoints answer 404. A subscription already on an
+    # account keeps its access until it runs out.
+    google_play_package_name: str | None = None
+    # One subscription in the Play Console with a base plan for each period.
+    google_play_product_id: str | None = None
+    google_play_base_plan_monthly: str | None = None
+    google_play_base_plan_annual: str | None = None
+    # The service account's key file, as JSON on one line. A secret.
+    google_play_service_account: str | None = None
+    # What the Pub/Sub push subscription is set to: the audience of its token and
+    # the service account that signs it. Without both checks anyone could post.
+    google_play_push_audience: str | None = None
+    google_play_push_email: str | None = None
+    # The one account whose free test purchases give access, by id.
+    google_play_test_user_id: int | None = None
+
+    @field_validator(
+        "google_play_package_name", "google_play_product_id", "google_play_base_plan_monthly",
+        "google_play_base_plan_annual", "google_play_service_account",
+        "google_play_push_audience", "google_play_push_email", "google_play_test_user_id",
+        mode="before",
+    )
+    @classmethod
+    def _blank_google_play_values(cls, v: str | int | None) -> str | int | None:
+        return normalize_optional_key(v) if isinstance(v, str) else v
+
     # --- Trial-abuse guard (one free trial per physical card) ---
     # Gate A: an account that has had a trial (user.has_used_trial) gets a Checkout
     # with NO trial, where Stripe shows the price before they pay. Gate B: a card
@@ -352,8 +380,7 @@ class Settings(BaseSettings):
 
     # --- Alert emails (Resend) ---
     # The scheduled billing-alerts job emails the operator at 80%/100% of a VAT
-    # threshold and once a month (identifikovaná-osoba reminder, skipped when the
-    # previous month had no Stripe fees). All optional —
+    # threshold and once a month (identifikovaná-osoba reminder). All optional —
     # alerts are a no-op until an API key + recipient are set.
     resend_api_key: str | None = None
     # Default sender works without domain verification (Resend's shared domain);
@@ -361,7 +388,7 @@ class Settings(BaseSettings):
     alert_email_from: str = "onboarding@resend.dev"
     alert_email_to: str | None = None
     # Day of month to send the monthly identifikovaná-osoba reminder — ahead of
-    # the FÚ 25th deadline for self-assessing VAT on Stripe's foreign-service fees.
+    # the FÚ 25th deadline for self-assessing VAT on services bought abroad.
     # Bounded to 1..25 so the reminder can never fire after the 25th it references.
     vat_reminder_day: int = Field(default=20, ge=1, le=25)
     # Cap on bulk notice emails (services/policy_notice) per rolling 24 hours.

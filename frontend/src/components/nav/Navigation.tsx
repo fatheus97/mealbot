@@ -277,7 +277,7 @@ export function TabBar({ view, onToday }: { view: View; onToday: () => void }) {
         bottom: TAB_BAR_BOTTOM,
         zIndex: 60,
         display: "grid",
-        gridTemplateColumns: "repeat(5, 1fr)",
+        gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
         height: TAB_BAR_HEIGHT,
         padding: 4,
         boxSizing: "border-box",
@@ -323,7 +323,8 @@ export function TabBar({ view, onToday }: { view: View; onToday: () => void }) {
               // Same box as the + square, so every label sits on one line.
               <span style={{ display: "inline-flex", alignItems: "center", height: 28 }}>{ICONS[tab.icon]}</span>
             )}
-            {t(tab.label)}
+            {/* An Android phone set to large text draws the label up to twice this size. */}
+            <span style={{ maxWidth: "100%", overflowX: "clip", textOverflow: "ellipsis" }}>{t(tab.label)}</span>
           </button>
         );
       })}
@@ -341,7 +342,7 @@ const SECTIONS: { view: View; label: TranslationKey }[] = [
 export function PlanSections({ view }: { view: View }) {
   const { t } = useI18n();
   return (
-    <nav aria-label={t("nav.planSections")} style={{ display: "flex", marginBottom: "1rem", border: `1px solid ${T.lineStrong}`, borderRadius: "var(--radius)", overflow: "hidden" }}>
+    <nav aria-label={t("nav.planSections")} style={{ display: "flex", flexWrap: "wrap", marginBottom: "1rem", border: `1px solid ${T.lineStrong}`, borderRadius: "var(--radius)", overflow: "hidden" }}>
       {SECTIONS.map((section) => {
         const active = section.view === view;
         return (

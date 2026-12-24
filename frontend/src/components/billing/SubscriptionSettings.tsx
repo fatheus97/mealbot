@@ -1,17 +1,17 @@
-import { inApp, manageAtApple } from "../../appstore/mealbotStore";
+import { inApp, manageAtApple, mayLinkTo } from "../../appstore/mealbotStore";
 import { useAuth } from "../../contexts/AuthContext";
 import { useBilling } from "../../hooks/useBilling";
 import { useI18n, type TranslationKey } from "../../i18n";
 import { formatDate } from "../../i18n/localeFormat";
-import type { AppleSubscription, BillingPlan } from "../../types";
+import type { BillingPlan } from "../../types";
 import { InfoHint } from "../InfoHint";
 import ui from "../../theme/ui.module.css";
 import styles from "./SubscriptionSettings.module.css";
 import {
-  APPLE_PAYMENT_URL,
-  APPLE_SUBSCRIPTIONS_URL,
   isManaged,
   noAction,
+  SHOP,
+  storeSubscriptions,
   subscriptionView,
   type NoAction,
   type SubscriptionView,
@@ -35,39 +35,37 @@ const PLAN: Record<BillingPlan, TranslationKey> = {
   annual: "billing.paywall.annual",
 };
 
-/** A subscription bought in the iPhone app. Only Apple can change or cancel it,
- *  so there is a link to the customer's Apple account and no button of ours. */
-function AppStoreSubscription({ apple }: { apple: AppleSubscription }) {
+/** A subscription bought in a phone app. Only the store can change or cancel it,
+ *  so there is a link to the customer's account there and no button of ours. */
+function BoughtInApp({ bought }: { bought: ReturnType<typeof storeSubscriptions>[number] }) {
   const { isComped, householdAccessEmail, householdAccessLasts } = useAuth();
   const { t, locale } = useI18n();
-  const message: TranslationKey = apple.payment_failed
-    ? "settings.subscription.apple.failed"
-    : !apple.will_renew
-      ? "settings.subscription.apple.ends"
-      : isComped
-        ? "settings.subscription.apple.comped"
-        : "settings.subscription.apple.renews";
+  const text = SHOP[bought.shop];
+  const failed = bought.payment_failed;
+  const message = failed ? text.failed : !bought.will_renew ? text.ends : isComped ? text.comped : text.renews;
   return (
     <>
-      <div className={`${styles.box} ${apple.will_renew && !apple.payment_failed && !isComped ? styles.good : styles.warn}`}>
-        <p className={styles.message}>{t(message, { date: formatDate(apple.expires_at, locale) })}</p>
-        {apple.plan && <p className={styles.plan}>{t(PLAN[apple.plan])}</p>}
+      <div className={`${styles.box} ${bought.will_renew && !failed && !isComped ? styles.good : styles.warn}`}>
+        <p className={styles.message}>{t(message, { date: formatDate(bought.expires_at, locale) })}</p>
+        {bought.plan && <p className={styles.plan}>{t(PLAN[bought.plan])}</p>}
       </div>
-      {householdAccessEmail && householdAccessLasts && apple.will_renew && !isComped && (
+      {householdAccessEmail && householdAccessLasts && bought.will_renew && !isComped && (
         <p className={styles.note}>{t("billing.household.both", { email: householdAccessEmail })}</p>
       )}
-      <p className={styles.note}>{t("settings.subscription.apple.note")}</p>
-      <div>
-        <a
-          href={apple.payment_failed ? APPLE_PAYMENT_URL : APPLE_SUBSCRIPTIONS_URL}
-          onClick={apple.payment_failed ? undefined : manageAtApple}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={apple.payment_failed ? ui.primary : ui.secondary}
-        >
-          {t(apple.payment_failed ? "settings.subscription.apple.fixPayment" : "settings.subscription.apple.manage")}
-        </a>
-      </div>
+      <p className={styles.note}>{t(text.note)}</p>
+      {mayLinkTo(bought.shop) && (
+        <div>
+          <a
+            href={failed ? text.paymentUrl : text.subscriptionsUrl}
+            onClick={bought.shop === "apple" && !failed ? manageAtApple : undefined}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={failed ? ui.primary : ui.secondary}
+          >
+            {t(failed ? text.fixPayment : text.manage)}
+          </a>
+        </div>
+      )}
     </>
   );
 }
@@ -82,8 +80,8 @@ function AppStoreSubscription({ apple }: { apple: AppleSubscription }) {
  * the covered ones and the Portal needs a Stripe customer. The
  * exception is a comped account Stripe still bills: it gets the Portal, to cancel.
  * Once a subscription has ended, its invoices stay one click away, on the Portal.
- * One bought through the App Store is shown on its own, also beside a Stripe one:
- * then both are charging, and the customer has to cancel one of them.
+ * One bought in a phone app is shown on its own, also beside a Stripe one: then
+ * both are charging, and the customer has to cancel one of them.
  * In the iPhone app nothing here opens Stripe: one from the web is told about in
  * words only, and the one to buy is Apple's.
  */
@@ -113,14 +111,14 @@ export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | unde
     </div>
   );
 
-  const apple = auth.appleSubscription && <AppStoreSubscription apple={auth.appleSubscription} />;
+  const bought = storeSubscriptions(auth).map((one) => <BoughtInApp key={one.shop} bought={one} />);
   // The member whose access covers this account; only the texts that name them use it.
   const email = auth.householdAccessEmail ?? "";
 
   if (!view) {
     return (
       <div className={styles.stack}>
-        {apple || (
+        {bought.length > 0 ? bought : (
           <div className={`${styles.box} ${styles.good}`}>
             <p className={styles.message}>{t(NO_ACTION[noAction(auth)], { email })}</p>
           </div>
@@ -167,7 +165,7 @@ export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | unde
           </button>
         </div>
       )}
-      {apple}
+      {bought}
       {invoices}
       {status}
     </div>

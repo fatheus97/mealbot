@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { describe, it, expect, onTestFinished, vi, afterEach, beforeEach } from 'vitest';
 import { stubLocationReload } from '../test/location';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -785,6 +785,17 @@ describe('the shared shopping list follows the meals, the fridge and the staples
     rerender({ userId: 1 });
     await waitFor(() => expect(readKeptList()).toEqual(list));
     expect(mockedAuthFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('is read in a browser without AbortSignal.timeout, as Safari before 16 is', async () => {
+    const list = { items: [{ name: 'rice', quantity_grams: 100 }], ticked: [] };
+    window.localStorage.setItem('mealbot_user_id', '1');
+    mockedAuthFetch.mockReset().mockResolvedValue(ok(list));
+    vi.stubGlobal('AbortSignal', {});
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    const { wrapper } = createWrapper();
+    renderHook(() => useReadShoppingAtStart(1), { wrapper });
+    await waitFor(() => expect(readKeptList()).toEqual(list));
   });
 
   it('leaves no list from before the change when the new one cannot be read', async () => {

@@ -5,7 +5,10 @@ import { useIsMobile } from "../hooks/useIsMobile";
 import { useSubmitFeedback } from "../hooks/useServerState";
 import type { FeedbackContext, FeedbackKind, FeedbackScreenshotContentType } from "../types";
 import { useI18n, type TranslationKey } from "../i18n";
+import { Trans } from "../i18n/Trans";
+import { legalHref } from "../i18n/localeFormat";
 import { captureScreen } from "../feedback/capture";
+import { FEEDBACK_AI_KEY } from "../auth/sessionHints";
 import ui from "../theme/ui.module.css";
 import styles from "./FeedbackModal.module.css";
 
@@ -21,6 +24,15 @@ const KIND_OPTIONS: FeedbackKind[] = ["bug", "feature", "other"];
 // client to bounce off a 422 — same reasoning as MESSAGE_MIN_LEN above.
 const MAX_SCREENSHOT_BYTES = 3 * 1024 * 1024;
 const ALLOWED_SCREENSHOT_TYPES = new Set<string>(["image/png", "image/jpeg"]);
+
+/** The last answer on this phone, or no. */
+function saidYes(): boolean {
+  try {
+    return window.localStorage.getItem(FEEDBACK_AI_KEY) === "yes";
+  } catch {
+    return false;
+  }
+}
 
 interface Screenshot {
   base64: string;
@@ -49,7 +61,7 @@ export function FeedbackModal({
   /** Go back to pointing; the typed text is lost, so it shows only before typing. */
   onRepick?: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const isMobile = useIsMobile();
   const submit = useSubmitFeedback();
   const [kind, setKind] = useState<FeedbackKind>("bug");
@@ -61,6 +73,7 @@ export function FeedbackModal({
   const cardRef = useRef<HTMLDivElement>(null);
   const [capturing, setCapturing] = useState(false);
   const [pictureLarge, setPictureLarge] = useState(false);
+  const [aiConsent, setAiConsent] = useState(saidYes);
 
   const trimmedLen = message.trim().length;
   const tooShort = trimmedLen < MESSAGE_MIN_LEN;
@@ -169,6 +182,11 @@ export function FeedbackModal({
   function onSubmit(e: React.FormEvent): void {
     e.preventDefault();
     setError(null);
+    try {
+      window.localStorage.setItem(FEEDBACK_AI_KEY, aiConsent ? "yes" : "no");
+    } catch {
+      // Not kept: the box is empty again next time.
+    }
     submit.mutate(
       {
         kind,
@@ -177,6 +195,7 @@ export function FeedbackModal({
         context: context ?? null,
         screenshot_base64: screenshot?.base64 ?? null,
         screenshot_content_type: screenshot?.contentType ?? null,
+        ai_consent: aiConsent,
       },
       {
         onSuccess: () => setDone(true),
@@ -249,7 +268,7 @@ export function FeedbackModal({
                 }}
                 onPaste={onPaste}
                 placeholder={t("feedback.detailsPlaceholder")}
-                rows={6}
+                rows={4}
                 maxLength={MESSAGE_MAX_LEN}
                 className={`${ui.field} ${styles.message}`}
               />
@@ -312,10 +331,37 @@ export function FeedbackModal({
                       {t("feedback.attachScreenshot")}
                     </button>
                   </div>
-                  <p className={styles.hint}>{t("feedback.pasteHint")}</p>
+                  {!isMobile && <p className={styles.hint}>{t("feedback.pasteHint")}</p>}
                 </>
               )}
             </div>
+
+            <label className={styles.consent}>
+              <input
+                type="checkbox"
+                checked={aiConsent}
+                onChange={(e) => setAiConsent(e.target.checked)}
+                className={styles.box}
+              />
+              <span>{t("feedback.aiConsent")}</span>
+            </label>
+            <p className={styles.note}>
+              <Trans
+                k="feedback.aiConsentNote"
+                nodes={{
+                  privacy: (
+                    <a
+                      href={legalHref(locale, "privacy")}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={styles.link}
+                    >
+                      {t("feedback.aiConsentNote.privacyLink")}
+                    </a>
+                  ),
+                }}
+              />
+            </p>
 
             <div className={ui.dialogActions}>
               <button type="button" onClick={onClose} className={ui.secondary}>

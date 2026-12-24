@@ -256,7 +256,7 @@ export const en = {
     "what you enter for a plan or a recipe, such as your tastes, how many people you cook for and what is in your fridge, and the names of the dishes in your recent plans",
   "aiAsk.sentScan": "the receipts and photos themselves, the names of the food in your fridge, and with a receipt also the items on your shopping list",
   "aiAsk.sentFeedback": "the text of your feedback",
-  "aiAsk.anthropic": "If we decide to work on your feedback, AI from Anthropic reads its text too.",
+  "aiAsk.anthropic": "AI from Anthropic reads the text of your feedback too, but only if you allow it in the feedback form.",
   "aiAsk.identity": "We never add your name or email address.",
   "aiAsk.health": "Diets, allergies and ingredients to avoid are sent only if you give a separate consent.",
   "aiAsk.healthWhen": "We ask for it the first time you add any.",
@@ -396,6 +396,18 @@ export const en = {
   "settings.subscription.apple.note": "Apple charges you for this subscription. You change or cancel it in your Apple account.",
   "settings.subscription.apple.manage": "Open my Apple account",
   "settings.subscription.apple.fixPayment": "Update payment at Apple",
+  // The same for one bought in the Android app.
+  "settings.subscription.summary.googleRenews": "Google Play, renews {date}",
+  "settings.subscription.summary.googleEnds": "Google Play, ends {date}",
+  "settings.subscription.summary.googleFailed": "Google Play payment failed",
+  "settings.subscription.google.renews": "Your Google Play subscription renews {date}.",
+  "settings.subscription.google.ends": "Your Google Play subscription is canceled and ends {date}.",
+  "settings.subscription.google.failed": "Google could not take the payment for your subscription.",
+  "settings.subscription.google.comped":
+    "Your access is free, but your Google Play subscription is still running and Google will charge you again {date}.",
+  "settings.subscription.google.note": "Google charges you for this subscription. You change or cancel it in Google Play.",
+  "settings.subscription.google.manage": "Open Google Play",
+  "settings.subscription.google.fixPayment": "Fix the payment in Google Play",
   "settings.subscription.demo": "This demo account needs no subscription.",
   "settings.subscription.comped": "Your access is free, so there is nothing to pay.",
   // Another member of the household pays, or has free access: it covers everyone.
@@ -1585,6 +1597,13 @@ export const en = {
   "feedback.thanksTitle": "Thanks, we got it. 🙏",
   "feedback.thanksBody": "Your report is on its way to the team. We read every one.",
   "feedback.done": "Done",
+  // A consent (GDPR Art. 9(2)(a) for the allergy somebody mentions): the box starts empty, and a
+  // report without it never reaches Claude (feedback_ticket.py). Same as privacy.html, "Support".
+  "feedback.aiConsent":
+    "Claude, an AI assistant from Anthropic, may read the reports I send here and help fix the problems, and Anthropic may train its AI on them. That includes anything I write about my health, such as an allergy.",
+  "feedback.aiConsentNote":
+    "Your choice, and you can change it here any time. We get your report without it too, only Claude does not. Claude never gets the picture. More in our {privacy}.",
+  "feedback.aiConsentNote.privacyLink": "Privacy Policy",
   "feedback.bubbleLabel": "Report a problem or an idea",
   "feedback.pickHint": "Click the thing you want to report, or drag over an area.",
   "feedback.pickHintTouch": "Tap the thing you want to report.",
@@ -1633,6 +1652,10 @@ export const en = {
     "We did not start another one. Yours is from the App Store, so you manage it in your Apple account.",
   "billing.paywall.bodyAppleFailed":
     "New plans and recipes are paused because Apple could not take the payment for your subscription. Update your payment method in your Apple account. Everything you have saved stays.",
+  "billing.paywall.bodyGoogle":
+    "We did not start another one. Yours is from Google Play, and you manage it there.",
+  "billing.paywall.bodyGoogleFailed":
+    "New plans and recipes are paused because Google could not take the payment for your subscription. You can fix the payment in Google Play. Everything you have saved stays.",
   // No amounts on purpose: the cap is a server setting (usage_budget.py).
   "billing.paywall.allowanceHintLabel": "About the AI allowance",
   "billing.paywall.allowanceHint":
@@ -1676,26 +1699,34 @@ export const en = {
   // "přečtěte si Podmínky služby", accusative) would need its own labels.
   "billing.paywall.legal": "By subscribing you agree to our {terms} and {privacy}.",
 
-  // ─── The subscription in the iPhone app (AppStorePaywall) ─────────────────
-  // Sold by Apple at Apple's prices. No word here may send anybody to pay on the
+  // ─── The subscription in our phone apps (AppStorePaywall) ─────────────────
+  // Sold by the store at the store's prices. No word here may send anybody to pay on the
   // web (App Review Guidelines 3.1.1 and 3.1.3): where a web subscription is
   // managed is said, and nothing more.
   "billing.app.title": "Mealbot subscription",
   "billing.app.body":
     "Mealbot plans your meals, writes recipes from what you have at home, and reads your fridge and receipts from photos. One subscription covers the app and the website.",
   "billing.app.perYear": "per year",
-  "billing.app.renewal":
+  "billing.app.apple.renewal":
     "You pay through your Apple account. The subscription renews by itself for another month or year until you cancel it there.",
+  "billing.app.google.renewal":
+    "You pay through your Google account. The subscription renews by itself for another month or year until you cancel it in Google Play.",
   "billing.app.allowanceHint":
     "Your household shares one AI allowance per calendar month. If it runs out, new plans, recipes and scans pause until the next month.",
   "billing.app.restore": "Restore purchases",
   "billing.app.unavailable": "The subscription can't be bought in the app right now.",
-  "billing.app.nothingFound": "We found no active Mealbot subscription on your Apple account.",
-  "billing.app.purchaseFailed": "Apple did not complete the purchase. Please try again.",
-  "billing.app.storeUnreachable": "We couldn't reach the App Store. Please try again.",
+  "billing.app.apple.nothingFound": "We found no active Mealbot subscription on your Apple account.",
+  "billing.app.google.nothingFound": "We found no active Mealbot subscription on your Google account.",
+  "billing.app.apple.purchaseFailed": "Apple did not complete the purchase. Please try again.",
+  "billing.app.google.purchaseFailed": "Google Play did not complete the purchase. Please try again.",
+  "billing.app.apple.storeUnreachable": "We couldn't reach the App Store. Please try again.",
+  "billing.app.google.storeUnreachable": "We couldn't reach Google Play. Please try again.",
   // Only when the server gave no reason of its own.
   "billing.app.notSettled": "We couldn't put the purchase on your account just now. Please try again in a moment.",
-  "billing.app.unsettledBody": "Apple has your purchase, but it is not on your Mealbot account yet. You won't lose it.",
+  "billing.app.apple.unsettledBody": "Apple has your purchase, but it is not on your Mealbot account yet. You won't lose it.",
+  // Google gives the money back when our server does not confirm a purchase in three days.
+  "billing.app.google.unsettledBody":
+    "Google has your purchase, but it is not on your Mealbot account yet. If it doesn't get there within three days, Google refunds you.",
   // Ask to Buy in a family, or a bank that wants the payment confirmed.
   "billing.app.waitingTitle": "Waiting for approval",
   "billing.app.waitingBody":

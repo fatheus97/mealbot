@@ -23,6 +23,7 @@ from app.models.db_models import (
     AppleTransaction,
     DietaryProfile,
     FeedbackReport,
+    GoogleOrder,
     HealthConsentEvent,
     MealEntry,
     MealPlan,
@@ -41,6 +42,8 @@ from app.models.export_schemas import (
     ExportedConsentEvent,
     ExportedFeedback,
     ExportedFridgeItem,
+    ExportedGoogleOrder,
+    ExportedGooglePurchase,
     ExportedInvoice,
     ExportedMeal,
     ExportedPlan,
@@ -210,6 +213,13 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
             .order_by(col(AppleTransaction.purchased_at))
         )
     ).scalars().all()
+    google_orders = (
+        await session.execute(
+            select(GoogleOrder)
+            .where(col(GoogleOrder.user_id) == user_id)
+            .order_by(col(GoogleOrder.charged_at))
+        )
+    ).scalars().all()
     waste = (
         await session.execute(
             select(WasteRecord)
@@ -304,6 +314,7 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
                 screenshot_base64=r.screenshot_base64,
                 screenshot_content_type=r.screenshot_content_type,
                 context=parse_context(r.context_json),
+                ai_consent=r.ai_consent,
             )
             for r in reports
         ],
@@ -352,8 +363,40 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
                 currency=a.currency,
                 storefront=a.storefront,
                 revoked_at=a.revoked_at,
+                signed_confirmation=a.signed_payload,
             )
             for a in apple_transactions
+        ],
+        google_purchase=ExportedGooglePurchase(
+            account_token=user.google_account_token,
+            purchase_token=user.google_purchase_token,
+            base_plan_id=user.google_base_plan_id,
+            test_purchase=user.google_is_test,
+            status=user.google_status,
+            expires_at=user.google_expires_at,
+            auto_renew=user.google_auto_renew,
+            reported_at=(
+                None
+                if user.google_asked_ms is None
+                else datetime.fromtimestamp(user.google_asked_ms / 1000, UTC)
+            ),
+        ),
+        google_orders=[
+            ExportedGoogleOrder(
+                order_id=g.order_id,
+                purchase_token=g.purchase_token,
+                base_plan_id=g.base_plan_id,
+                test_purchase=g.is_test,
+                charged_at=g.charged_at,
+                total_milliunits=g.total_milliunits,
+                tax_milliunits=g.tax_milliunits,
+                currency=g.currency,
+                country=g.country,
+                state=g.state,
+                refunded_milliunits=g.refunded_milliunits,
+                refunded_at=g.refunded_at,
+            )
+            for g in google_orders
         ],
         health_consent_history=[
             ExportedConsentEvent(granted=e.granted, version=e.version, created_at=e.created_at)

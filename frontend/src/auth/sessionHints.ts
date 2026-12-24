@@ -35,6 +35,10 @@ export interface SessionProfile {
   terms_update?: { version: string; summary: Record<string, string> } | null;
 }
 
+/** The last answer to the AI box in the feedback form, so it asks once. Written
+ *  by FeedbackModal; the server keeps the answer with each report. */
+export const FEEDBACK_AI_KEY = "mealbot_feedback_ai";
+
 /** "Not now" to the home screen button (InstallApp). Here only to go with the
  *  rest at sign-out, as the privacy page says of all we keep in the browser. */
 export const INSTALL_LATER_KEY = "mealbot_install_later";
@@ -55,6 +59,7 @@ export const SESSION_HINT_KEYS = [
   "mealbot_has_stripe_customer",
   "mealbot_email_verified",
   "mealbot_terms_update",
+  FEEDBACK_AI_KEY,
   INSTALL_LATER_KEY,
 ] as const;
 

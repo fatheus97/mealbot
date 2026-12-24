@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { AppleSubscription, AuthLoginResponse, AuthState, BillingProfile, TermsUpdate, UserProfile } from "../types";
+import type { StoreSubscription, AuthLoginResponse, AuthState, BillingProfile, TermsUpdate, UserProfile } from "../types";
 import {
   acceptTermsVersion,
   authFetch,
@@ -12,6 +12,7 @@ import {
   updateUserProfile,
   withdrawHealthConsentRequest,
 } from "../api.ts";
+import { offerFor } from "../appstore/mealbotStore";
 import { HEALTH_CONSENT_VERSION } from "../legal";
 import { useUpdateUserProfile, useUserProfile } from "../hooks/useServerState";
 import { ACCOUNT_LANGUAGE, useLocaleStore } from "../store/useLocaleStore";
@@ -77,8 +78,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // ponytail: no render hint, so someone whose App Store payment failed sees the
   // "subscribe" banner until the profile loads. Add one if that ever bothers anyone;
   // everybody else is hinted as subscribed and sees no banner.
-  const [appleSubscription, setAppleSubscription] = useState<AppleSubscription | null>(null);
-  const [appleProductIds, setAppleProductIds] = useState<string[]>([]);
+  const [appleSubscription, setAppleSubscription] = useState<StoreSubscription | null>(null);
+  const [googleSubscription, setGoogleSubscription] = useState<StoreSubscription | null>(null);
+  const [storeProductIds, setStoreProductIds] = useState<string[]>([]);
   const [isComped, setIsComped] = useState<boolean>(
     () => window.localStorage.getItem("mealbot_is_comped") === "true"
   );
@@ -158,7 +160,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setTrialRefused(Boolean(profile.trial_refused));
     setTrialAvailable(profile.trial_available ?? true);
     setAppleSubscription(profile.apple_subscription ?? null);
-    setAppleProductIds(profile.apple_product_ids ?? []);
+    setGoogleSubscription(profile.google_subscription ?? null);
+    setStoreProductIds(offerFor(profile).ids);
   }, []);
 
   // A subscription is paid for, canceled or fixed on Stripe's page, which may be
@@ -218,7 +221,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setTrialRefused(false);
     setTrialAvailable(true);
     setAppleSubscription(null);
-    setAppleProductIds([]);
+    setStoreProductIds([]);
     setCanSendFeedback(false);
     setEmailVerified(true);
     setTermsUpdate(null);
@@ -508,7 +511,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId, refreshProfile]);
 
   return (
-    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, householdAccessEmail, householdAccessLasts, isComped, hasStripeCustomer, trialRefused, trialAvailable, appleSubscription, appleProductIds, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, loginDemo, register, registerViaInvite, refreshProfile }}>
+    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, householdAccessEmail, householdAccessLasts, isComped, hasStripeCustomer, trialRefused, trialAvailable, appleSubscription, googleSubscription, storeProductIds, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, loginDemo, register, registerViaInvite, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );
