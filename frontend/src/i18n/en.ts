@@ -353,7 +353,7 @@ export const en = {
   "settings.group.account": "Account and subscription",
   "settings.group.app": "App",
   "settings.section.preferences": "Preferences",
-  "settings.section.health": "Health data",
+  "settings.section.health": "Diet and allergy data",
   "settings.section.account": "Account",
   "settings.section.feedback": "Feedback",
   "settings.section.language": "App language",
@@ -503,11 +503,27 @@ export const en = {
   "household.profileSavedOn": "Last saved {date}.",
   "household.profileRemove": "Remove saved diets and allergies",
   "household.profileRemoveConfirm":
-    "Your saved diets and allergies are deleted. Plans already made keep what they were made with; to take it off them too, withdraw your consent in Settings, under Health data.",
+    "Your saved diets and allergies are deleted. Plans already made keep what they were made with; to take it off them too, withdraw your consent in Settings, under Diet and allergy data.",
   "household.profileRemoveButton": "Remove",
   "household.profileRemoving": "Removing…",
   "household.profileFailed": "Couldn't save your diets and allergies. Please try again.",
   "household.profileLoadFailed": "Couldn't load your saved diets and allergies.",
+  // Apple Health and Health Connect, only in the phone apps.
+  "phoneHealth.apple.title": "Apple Health",
+  "phoneHealth.google.title": "Health Connect",
+  "phoneHealth.summary": "Meals you mark as cooked are added there",
+  "phoneHealth.apple.text":
+    "When you mark a meal as cooked, Mealbot adds one serving of it to Apple Health: energy, protein, fat and carbohydrate. If you unmark it on the same iPhone, the entry is removed. Meals with incomplete figures are not added. Mealbot reads nothing from Apple Health.",
+  "phoneHealth.google.text":
+    "When you mark a meal as cooked, Mealbot adds one serving of it to Health Connect: energy, protein, fat and carbohydrate. If you unmark it on the same phone, the entry is removed. Meals with incomplete figures are not added. Mealbot reads nothing from Health Connect.",
+  "phoneHealth.apple.change":
+    "Your iPhone asks the first time. To change it later, open the Health app, tap your profile, then Apps, then Mealbot.",
+  "phoneHealth.google.change":
+    "Your phone asks the first time. To change it later, search for Health Connect in the phone's settings, then open App permissions and Mealbot.",
+  "phoneHealth.apple.added":
+    "One serving of this meal is now in Apple Health. Mealbot does this when you mark a meal as cooked. More about it in Settings.",
+  "phoneHealth.google.added":
+    "One serving of this meal is now in Health Connect. Mealbot does this when you mark a meal as cooked. More about it in Settings.",
   "settings.healthConsent.givenOn":
     "On {date} you consented to Mealbot processing your diets, allergies and ingredients to avoid.",
   "settings.healthConsent.given":

@@ -299,7 +299,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.group.account": "Účet a\u00a0předplatné",
   "settings.group.app": "Aplikace",
   "settings.section.preferences": "Předvolby",
-  "settings.section.health": "Zdravotní údaje",
+  "settings.section.health": "Údaje o dietách a\u00a0alergiích",
   "settings.section.account": "Účet",
   "settings.section.feedback": "Zpětná vazba",
   "settings.section.language": "Jazyk aplikace",
@@ -446,11 +446,26 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "household.profileSavedOn": "Naposledy uloženo {date}.",
   "household.profileRemove": "Smazat uložené diety a alergie",
   "household.profileRemoveConfirm":
-    "Vaše uložené diety a alergie se smažou. Plány, které už vznikly, si ponechají to, s čím byly vytvořené; chcete-li to odebrat i z nich, odvolejte svůj souhlas v Nastavení v části Zdravotní údaje.",
+    "Vaše uložené diety a alergie se smažou. Plány, které už vznikly, si ponechají to, s čím byly vytvořené; chcete-li to odebrat i z nich, odvolejte svůj souhlas v Nastavení v části Údaje o dietách a\u00a0alergiích.",
   "household.profileRemoveButton": "Smazat",
   "household.profileRemoving": "Mažu…",
   "household.profileFailed": "Diety a alergie se nepodařilo uložit. Zkuste to prosím znovu.",
   "household.profileLoadFailed": "Uložené diety a alergie se nepodařilo načíst.",
+  "phoneHealth.apple.title": "Aplikace Zdraví",
+  "phoneHealth.google.title": "Health Connect",
+  "phoneHealth.summary": "Přidávají se tam uvařená jídla",
+  "phoneHealth.apple.text":
+    "Když označíte jídlo jako uvařené, Mealbot přidá jednu jeho porci do aplikace Zdraví od Applu: energii, bílkoviny, tuky a\u00a0sacharidy. Když označení na stejném iPhonu zrušíte, záznam zmizí. Jídla s\u00a0neúplnými údaji se nepřidávají. Mealbot z\u00a0aplikace Zdraví nic nečte.",
+  "phoneHealth.google.text":
+    "Když označíte jídlo jako uvařené, Mealbot přidá jednu jeho porci do Health Connect: energii, bílkoviny, tuky a\u00a0sacharidy. Když označení na stejném telefonu zrušíte, záznam zmizí. Jídla s\u00a0neúplnými údaji se nepřidávají. Mealbot z\u00a0Health Connect nic nečte.",
+  "phoneHealth.apple.change":
+    "Poprvé se vás iPhone zeptá. Později to změníte v\u00a0aplikaci Zdraví: klepněte na svůj profil, pak na Aplikace a\u00a0na Mealbot.",
+  "phoneHealth.google.change":
+    "Poprvé se vás telefon zeptá. Později to změníte tak, že v\u00a0nastavení telefonu vyhledáte Health Connect a\u00a0otevřete Oprávnění aplikací a\u00a0Mealbot.",
+  "phoneHealth.apple.added":
+    "Jedna porce tohoto jídla je teď v\u00a0aplikaci Zdraví. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Víc najdete v\u00a0Nastavení.",
+  "phoneHealth.google.added":
+    "Jedna porce tohoto jídla je teď v\u00a0Health Connect. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Víc najdete v\u00a0Nastavení.",
   "settings.healthConsent.givenOn":
     "Dne {date} jste souhlasili se zpracováním svých typů stravy, alergií a surovin, kterým se chcete vyhnout.",
   "settings.healthConsent.given":
