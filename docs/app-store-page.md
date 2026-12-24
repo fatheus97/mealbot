@@ -171,10 +171,10 @@ Type those yourself.
 >
 > WHERE TO FIND IT
 > 1. Subscription: Plan a meal, or Settings, Subscription. Monthly and yearly, with Restore purchases, the terms and the privacy policy on the same screen.
-> 2. Apple Health: open the confirmed plan and mark a meal as cooked. The app asks for permission and writes energy, protein, fat and carbohydrate of one serving. Mark it as not cooked and the entry goes away. The app reads nothing from Health. A meal whose figures are incomplete is not written.
-> 3. Timers: open a recipe, Start cooking, Start a timer, and allow alarms. Lock the phone. It rings when the time is up. Before iOS 26, or without that permission, it is a notification.
+> 2. Apple Health: open a meal of the plan and tap Cooked. The app asks for permission and writes energy, protein, fat and carbohydrate of one serving. Tap Cooked again and the entry goes away. The app reads nothing from Health. A meal whose figures are incomplete is not written.
+> 3. Timers: open a meal, tap Start cooking, type minutes, tap Set timer and allow alarms. Lock the phone. It rings when the time is up. Before iOS 26, or without that permission, it is a notification.
 > 4. Camera: Fridge, Scan into fridge. Photograph a receipt or some food and check the list before it is saved. This needs the subscription too.
-> 5. Account deletion: Settings, Delete my account. If you delete the test account, please write to us and we will send another.
+> 5. Account deletion: Settings, Your data, Delete my account. If you delete the test account, please write to us and we will send another.
 > 6. The app works in English and Czech, by the language of the phone or in Settings, App language.
 >
 > AI: recipes are written by AI from Google, and sometimes from OpenAI, which also read the photos. The app says so and asks for permission before the first use. "Not now" opens the app without AI, and it asks again before a plan, a recipe, a scan or feedback. Diets and allergies are health data and have a consent of their own, which can be withdrawn in Settings. No name or e-mail address is added to what these companies get. AI from Anthropic reads feedback only if the person ticks a box in the feedback form, which is empty at first and says that Anthropic may train on it.
