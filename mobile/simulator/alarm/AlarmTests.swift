@@ -7,7 +7,17 @@ import XCTest
 final class AlarmTests: XCTestCase {
     private let ios = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
-    func testATimerRingsInFrontAndOnTheLockedPhone() {
+    func testAnIPhoneBeforeIOS26OpensTheAppAndHasNoAlarms() throws {
+        if #available(iOS 26.0, *) { throw XCTSkip("This one has alarms") }
+        let app = XCUIApplication()
+        app.launch()
+        press(app, "Start one")
+        says(app, "One set: {\"allowed\":false}")
+        picture("alarm-none")
+    }
+
+    func testATimerRingsInFrontAndOnTheLockedPhone() throws {
+        guard #available(iOS 26.0, *) else { throw XCTSkip("This one has no alarms") }
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()

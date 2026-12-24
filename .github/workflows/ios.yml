@@ -31,6 +31,19 @@ jobs:
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug
           -sdk iphonesimulator -destination "generic/platform=iOS Simulator"
           -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -60
+      # What goes to Apple is another build: Release, and for a real phone. Not signed here.
+      - name: The build for the App Store
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination "generic/platform=iOS" -derivedDataPath build-release \
+            -archivePath App.xcarchive CODE_SIGNING_ALLOWED=NO archive | tail -5
+          app=App.xcarchive/Products/Applications/App.app
+          du -sh "$app"
+          find "$app" -type f | sed "s#$app/##" | sort
+          otool -L "$app/App" | grep Frameworks
+          # iPhones before iOS 26 have no AlarmKit. Linked hard, the app would close as it opens.
+          otool -l "$app/App" | grep -A2 LC_LOAD_WEAK_DYLIB | grep AlarmKit
       # In Xcode's test App Store, so it needs no Apple account and nobody pays.
       - name: Purchases
         run: |
@@ -117,8 +130,19 @@ jobs:
           path: mobile/shots
 
   # Its own job, because the tests start the app with a page of its own in place of the site.
+  # Once on an iPhone that has alarms and once on one from before iOS 26, where the app has to
+  # open too and say that it has none.
   alarms:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ios: iOS-26, runs-on: macos-26, xcode: "26.6" }
+          - { ios: iOS-18, runs-on: macos-15, xcode: "26.3" }
+    name: alarms (${{ matrix.ios }})
+    runs-on: ${{ matrix.runs-on }}
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
     timeout-minutes: 40
     defaults:
       run:
@@ -136,7 +160,7 @@ jobs:
           jq 'del(.server)' ios/App/App/capacitor.config.json > config.json && mv config.json ios/App/App/capacitor.config.json
           gem list -i xcodeproj > /dev/null || gem install xcodeproj --user-install --no-document
           ruby simulator/alarm/add-tests.rb
-          phone=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][-1].udid')
+          phone=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("${{ matrix.ios }}")) | .value[] | select(.name | startswith("iPhone"))][-1].udid')
           xcrun simctl list devices available | grep "$phone"
           set -o pipefail
           xcodebuild -project ios/App/App.xcodeproj -scheme AlarmTests -configuration Debug \
@@ -150,7 +174,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: alarm-screenshots
+          name: alarm-screenshots-${{ matrix.ios }}
           path: |
             mobile/shots
             mobile/alarms.log
