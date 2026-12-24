@@ -42,7 +42,9 @@ final class AlarmTests: XCTestCase {
         // As patient as above: on 2026-12-24 the recording of a failed run showed the simulator's
         // screen standing still for half a minute, and the alarm ringing once it moved again.
         for locked in [false, true] {
-            press(app, "Start one", "One set: {\"allowed\":true}")
+            // The locked phone gets a longer one. On 2026-12-24 the simulator stood still for 17 s, and
+            // the lock button only came through when the alarm was due.
+            press(app, locked ? "Start one for later" : "Start one", "One set: {\"allowed\":true}")
             if locked { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")) }
             let one = rings("Svíčková: časovač na 1 h 30 min doběhl", within: 90)
             sleep(2)
