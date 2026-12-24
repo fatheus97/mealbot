@@ -95,7 +95,7 @@ describe("the offer", () => {
     expect(plans.map((p) => p.textContent)).toEqual(["Monthly129 Kčper month", "Annual999 Kčper year"]);
     const dialog = screen.getByRole("dialog", { name: "Mealbot subscription" });
     expect(dialog).toHaveTextContent(
-      /plans your meals.*shares one AI allowance per calendar month.*renews by itself.*until you cancel it/,
+      /plans your meals.*work without a subscription too.*shares one AI allowance per calendar month.*renews by itself.*until you cancel it/,
     );
     expect(screen.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
     expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");

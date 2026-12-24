@@ -1600,7 +1600,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // platit na web.
   "billing.app.title": "Předplatné Mealbotu",
   "billing.app.body":
-    "Mealbot vám sestaví jídelníček, napíše recepty z\u00a0toho, co máte doma, a\u00a0z\u00a0fotek načte lednici i\u00a0účtenky. Předplatné platí v\u00a0aplikaci i\u00a0na webu.",
+    "Mealbot vám sestaví jídelníček, napíše recepty z\u00a0toho, co máte doma, a\u00a0z\u00a0fotek načte lednici i\u00a0účtenky. Lednice, nákupní seznam a\u00a0uložené jídelníčky i\u00a0recepty fungují i\u00a0bez předplatného. Předplatné platí v\u00a0aplikaci i\u00a0na webu.",
   "billing.app.perYear": "za rok",
   "billing.app.apple.renewal":
     "Platíte přes svůj účet Apple. Předplatné se samo obnovuje na další měsíc nebo rok, dokud ho tam nezrušíte.",
