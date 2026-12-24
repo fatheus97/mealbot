@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { stubLocationReload } from '../test/location';
 import { setMobileViewport } from '../test/media';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -30,6 +30,9 @@ vi.mock('../api', () => ({
   createCheckoutSession: vi.fn(),
   createPortalSession: vi.fn(),
 }));
+
+vi.mock('../health/appleHealth', () => ({ canSaveMeals: vi.fn(() => false) }));
+import { canSaveMeals } from '../health/appleHealth';
 
 import {
   authFetch,
@@ -151,7 +154,7 @@ describe('Settings on a desktop', () => {
     expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Preferences',
       'Pantry',
-      'Health data',
+      'Diet and allergy data',
       'Account',
       'Subscription',
       'Your data',
@@ -508,6 +511,24 @@ describe('Settings on a desktop', () => {
   });
 });
 
+describe('Settings: Apple Health in the phone app', () => {
+  beforeEach(() => vi.mocked(canSaveMeals).mockReturnValue(true));
+  afterEach(() => vi.mocked(canSaveMeals).mockReturnValue(false));
+
+  it('says what goes there and where to stop it', async () => {
+    renderSettings();
+    await userEvent.click(await screen.findByRole('button', { name: 'Apple Health' }));
+    expect(screen.getByText(/energy, protein, fat and carbohydrate/)).toBeVisible();
+    expect(screen.getByText(/then Apps, then Mealbot/)).toBeVisible();
+  });
+
+  it('is not there in the demo, whose meals never go to Health', async () => {
+    await asDemo();
+    renderSettings();
+    expect(screen.queryByRole('button', { name: 'Apple Health' })).not.toBeInTheDocument();
+  });
+});
+
 describe('Settings: account section', () => {
   beforeEach(() => window.history.replaceState(null, '', '/app/settings/account'));
 
@@ -844,7 +865,7 @@ describe('Settings on a phone', () => {
     stubAuthFetch({ user: { health_consent: false, health_consent_at: '2026-04-03T10:00:00Z' } });
     renderSettings();
 
-    expect(await screen.findByRole('button', { name: 'Health data Consent needs renewing' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Diet and allergy data Consent needs renewing' })).toBeInTheDocument();
   });
 
   it('reads all Czech on the index, plural forms included', async () => {

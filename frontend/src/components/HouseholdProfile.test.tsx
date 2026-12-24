@@ -267,7 +267,7 @@ describe("HouseholdProfile", () => {
 
     await user.click(await screen.findByRole("button", { name: "Remove saved diets and allergies" }));
     expect(remove).not.toHaveBeenCalled();
-    expect(screen.getByText(/withdraw your consent in Settings, under Health data/)).toBeInTheDocument();
+    expect(screen.getByText(/withdraw your consent in Settings, under Diet and allergy data/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Remove" }));
 
     expect(remove).toHaveBeenCalledTimes(1);
