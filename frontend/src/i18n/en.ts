@@ -660,6 +660,9 @@ export const en = {
   // transparency-not-endorsement rule (docs/dietary-reference.md Part 4).
   // A translation must NEVER promise safety — no "safe", "allergen-free",
   // "guaranteed". "Helper, not a guarantee" is the claim, in every language.
+  // Under the diets, some of which doctors prescribe. The terms say the same in section 8.
+  "diet.askDoctor":
+    "If you eat this way because of a health condition, or cook for a baby, follow your doctor's advice. Mealbot gives no medical advice.",
   "diet.screeningDisclaimer":
     "Recipes are screened against your selected allergens and their common derivatives — this is a helper, not a guarantee. Always check product labels yourself.",
   "diet.sectionDiets": "Diets (combine any)",
