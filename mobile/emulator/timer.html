@@ -19,7 +19,7 @@
         });
         await call("schedule", { notifications: [{
           id: 1, title: "Časovač na 10 min doběhl", body: "Rajská polévka", sound: "timer.wav", silent: true,
-          channelId: "timers", schedule: { at: new Date(endsAt) },
+          channelId: "timers", schedule: { at: new Date(endsAt), allowWhileIdle: true },
           isExactNotification: (await call("checkExactNotificationSetting")).exact_alarm === "granted",
         }] });
         window.handedOver = true;
