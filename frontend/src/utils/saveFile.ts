@@ -18,6 +18,9 @@ export async function saveFile(blob: Blob, name: string): Promise<void> {
   }
   if (inApp()) {
     // The iPhone's share sheet, which has "Save to Files".
+    // ponytail: iOS opens it only for some seconds after the tap (4 s worked, 8 s was refused:
+    // NotAllowedError, shown as a failed download). If exports ever take that long, keep the
+    // file and open the sheet from a second tap.
     try {
       await navigator.share({ files: [new File([blob], name, { type: blob.type })] });
     } catch (err) {

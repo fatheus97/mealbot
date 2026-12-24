@@ -8,9 +8,7 @@
 <button id="front">Start two, cancel one</button>
 <button id="dismiss">Dismiss</button>
 <button id="one">Start one</button>
-<button id="save1">Save after 1 s</button>
-<button id="save4">Save after 4 s</button>
-<button id="save8">Save after 8 s</button>
+<button id="save">Save after 4 s</button>
 <p id="out" style="font: 20px sans-serif">The page is ready.</p>
 <script>
   const timer = (id, title, seconds) => ({ id, title, stop: "Zastavit", at: Date.now() + seconds * 1000 });
@@ -31,13 +29,13 @@
   });
   press("dismiss", () => set("Dismissed", []));
   // What utils/saveFile.ts does, once the server has sent the file. iOS opens the sheet only for a
-  // while after a tap, so the wait matters.
-  for (const wait of [1, 4, 8]) press(`save${wait}`, async () => {
-    await new Promise((done) => setTimeout(done, wait * 1000));
+  // while after a tap: 4 s worked on iOS 18 and 26, 8 s was refused (2026-12-24).
+  press("save", async () => {
+    await new Promise((done) => setTimeout(done, 4000));
     let answer = "saved";
     try { await navigator.share({ files: [new File(['{"a":"ř"}'], "mealbot-export.json", { type: "application/json" })] }); }
     catch (error) { answer = `${error.name} ${error.message}`; }
-    document.getElementById("out").textContent = `Saved after ${wait}: ${answer}`;
+    document.getElementById("out").textContent = `Saved: ${answer}`;
   });
   press("one", () => set("One set", [timer(3, "Svíčková: časovač na 1 h 30 min doběhl", 15)]));
 </script>

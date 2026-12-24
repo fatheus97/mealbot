@@ -58,14 +58,13 @@ final class AlarmTests: XCTestCase {
 
     /// "Download my data". A download would vanish in the app's web view.
     func testTheShareSheetTakesAFile() {
-        for wait in [1, 4, 8] {
-            let app = XCUIApplication()
-            app.launch()
-            press(app, "Save after \(wait) s")
-            sleep(UInt32(wait) + 5)
-            picture("save-\(wait)")
-            print("SAVE \(wait):", app.debugDescription)
-        }
+        let app = XCUIApplication()
+        app.launch()
+        press(app, "Save after 4 s")
+        let files = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Save to Files'")).firstMatch
+        XCTAssertTrue(files.waitForExistence(timeout: 40), app.debugDescription)
+        sleep(1)
+        picture("save")
     }
 
     private func rings(_ title: String, within seconds: TimeInterval) -> XCUIElement {
