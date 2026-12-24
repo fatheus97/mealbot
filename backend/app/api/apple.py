@@ -55,12 +55,11 @@ async def post_transaction(
     if current_user.is_demo:
         raise LocalizedHTTPException(403, "billing_demo_cannot_subscribe")
     user_id = current_user.id
-    environment = apple_service.environment_for(current_user)
     had_access = stripe_service.is_entitled(current_user)
     # Gives the database connection back while Apple answers.
     await session.commit()
     try:
-        state = await apple_service.read_purchase(body.signed_transaction, environment)
+        state = await apple_service.read_purchase(body.signed_transaction)
         account = await apple_service.apply_state(
             session, state, for_user=user_id, move=body.move
         )
