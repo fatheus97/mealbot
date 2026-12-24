@@ -79,9 +79,12 @@ These are also what Apple's review needs to see (4.2 below).
   https://developer.apple.com/documentation/healthkit/protecting-user-privacy
 - Third-party AI (5.1.2(i), read on 2026-12-20): an app "must clearly disclose where personal data
   will be shared with third parties, including with third-party AI, and obtain explicit permission
-  before doing so". 5.1.1(ii) adds an easy way to withdraw consent. So the app asks every signed-in
-  account, demo included, before it shows any screen (`frontend/src/components/AskBeforeAi.tsx`):
-  what Google and OpenAI get, then agree or log out. Apple does not ask for a record of the yes, so
+  before doing so". 5.1.1(ii) adds an easy way to withdraw consent, and 5.1.1(iv) a way on for
+  people who say no. So the app asks every account before it shows any screen
+  (`frontend/src/components/AskBeforeAi.tsx`): what Google and OpenAI get, then agree or "Not now".
+  After "Not now" the rest of the app works, and the same question comes back before a plan, a
+  recipe, a scan or feedback is sent (`frontend/src/aiYes.ts`). A demo is not asked: nothing in it
+  reaches an AI. Apple does not ask for a record of the yes, so
   it stays on the phone, for one account and one version of the text (`AI_ASK_VERSION` in
   `frontend/src/legal.ts`: bump it when who gets what changes). Logging out takes it back. The
   consent to diets and allergies is another one, kept and checked by the server.

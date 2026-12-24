@@ -63,7 +63,7 @@ here is true of the app on that day. Read it again before you submit.
 > AI writes the plans and the recipes and reads the photos. Before you start, the app says which companies process your data and asks for your consent.
 >
 > SUBSCRIPTION
-> New plans, recipes and scans need a subscription, monthly or yearly. One subscription covers a whole household, up to 6 accounts. You pay through your Apple account. The subscription renews by itself unless you cancel it at least 24 hours before the end of the paid period, in the settings of your Apple account. The same account works on trymealbot.com as well.
+> New plans, recipes and scans need a subscription, monthly or yearly. One subscription covers a whole household, up to 6 accounts, which shares one AI allowance per calendar month. You pay through your Apple account. The subscription renews by itself unless you cancel it at least 24 hours before the end of the paid period, in the settings of your Apple account. The same account works on trymealbot.com as well.
 >
 > Terms of service: https://trymealbot.com/terms.html
 > Privacy policy: https://trymealbot.com/privacy.html
@@ -88,7 +88,7 @@ here is true of the app on that day. Read it again before you submit.
 > Umělá inteligence píše jídelníčky i recepty a čte fotky. Než začnete, aplikace vám řekne, které firmy vaše údaje zpracují, a požádá vás o souhlas.
 >
 > PŘEDPLATNÉ
-> Na nové jídelníčky, recepty a skenování je potřeba předplatné, měsíční nebo roční. Jedno předplatné platí pro celou domácnost, až pro 6 účtů. Platíte přes svůj účet Apple. Předplatné se samo obnovuje, pokud ho nezrušíte v nastavení účtu Apple aspoň 24 hodin před koncem zaplaceného období. Stejný účet funguje i na trymealbot.com.
+> Na nové jídelníčky, recepty a skenování je potřeba předplatné, měsíční nebo roční. Jedno předplatné platí pro celou domácnost, až pro 6 účtů, které mají na každý kalendářní měsíc jeden společný limit využití AI. Platíte přes svůj účet Apple. Předplatné se samo obnovuje, pokud ho nezrušíte v nastavení účtu Apple aspoň 24 hodin před koncem zaplaceného období. Stejný účet funguje i na trymealbot.com.
 >
 > Podmínky služby: https://trymealbot.com/cs/terms.html
 > Zásady ochrany osobních údajů: https://trymealbot.com/cs/privacy.html
@@ -167,7 +167,7 @@ Type those yourself.
 > 5. Account deletion: Settings, Delete my account. If you delete the test account, please write to us and we will send another.
 > 6. The app works in English and Czech, by the language of the phone or in Settings, App language.
 >
-> AI: recipes are written by AI from Google, and sometimes from OpenAI. AI from Anthropic reads the text of feedback we decide to work on. The app says so and asks for permission before the first use. Diets and allergies are health data and have a consent of their own, which can be withdrawn in Settings. No name or e-mail address is added to what these companies get.
+> AI: recipes are written by AI from Google, and sometimes from OpenAI. AI from Anthropic reads the text of feedback we decide to work on. The app says so and asks for permission before the first use. "Not now" opens the app without AI, and it asks again before a plan, a recipe, a scan or feedback. Diets and allergies are health data and have a consent of their own, which can be withdrawn in Settings. No name or e-mail address is added to what these companies get.
 >
 > ALLERGENS: every recipe is checked against the allergens the person entered, except sulphites, which cannot be worked out from a recipe. The app says that this is an aid and not a guarantee, and it gives no medical advice. The list is the one of Regulation (EU) No 1169/2011.
 >
