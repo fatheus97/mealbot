@@ -109,8 +109,15 @@ Connect". No free trial, Family Sharing off.
 | Description of both | Meal plans, recipes and photo scans | Jídelníčky, recepty a skenování z fotky | 45 characters |
 
 Price: the same as on the web (owner, 2026-12-23), 4.99 € a month and 35.99 € a year. The web
-charges 35.88 € a year; 35.99 € is Apple's nearest step. Each product also needs a picture for the review, a screenshot of the purchase
-screen. Both products go to review together with the first version of the app.
+charges 35.88 € a year; 35.99 € is Apple's nearest step.
+
+Each product needs an "App Review Screenshot". They are ready in the mealbot-marketing repo,
+`store/ios/review/monthly.png` and `yearly.png`. The promotional image stays empty.
+
+The first subscription is only reviewed together with an app version
+([Apple](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase),
+read on 2026-12-24). So "Add for Review" on all four, into the same submission, before "Submit for
+Review": the version, the subscription group and both products.
 
 ## Pictures
 
