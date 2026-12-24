@@ -4,7 +4,7 @@ Usage: python3 .github/scripts/check-lang-routing.py [base_url]
 (default http://localhost:8080, the "frontend security headers" CI job's port).
 
 nginx sends a visitor arriving from OUTSIDE the site, whose browser prefers
-Czech or Slovak, from /, /privacy and /terms to the Czech editions
+Czech or Slovak, from /, /privacy, /terms and /support to the Czech editions
 ($lang_to_czech in frontend/nginx.conf). The browser cases come from
 frontend/src/test/fixtures/accept-language.json, the same table Vitest holds
 detectLocale() to, so the server and the app cannot disagree about who gets
@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 
 BASE = urlsplit(sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8080")
 FIXTURE = Path(__file__).resolve().parents[2] / "frontend/src/test/fixtures/accept-language.json"
-PAGES = {"/": "/cs", "/privacy": "/cs/privacy", "/terms": "/cs/terms"}
+PAGES = {"/": "/cs", "/privacy": "/cs/privacy", "/terms": "/cs/terms", "/support": "/cs/support"}
 CZECH = {"Accept-Language": "cs-CZ,cs;q=0.9,en;q=0.8"}
 SELF = f"{BASE.scheme}://{BASE.netloc}"
 

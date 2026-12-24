@@ -28,6 +28,7 @@ const MARKETING = [
   "dist/cs/lednice.html",
   "dist/cs/spotrebovat.html",
   "dist/cs/bezlepkovy-jidelnicek.html",
+  "dist/cs/support.html",
 ];
 const hasBuild = [...LEGAL, ...MARKETING].every((p) => existsSync(resolve(process.cwd(), p)));
 
