@@ -72,7 +72,7 @@ describe('browser language (decided by nginx, which this fixture also drives)', 
   });
 
   it('the script never redirects on the browser language alone', () => {
-    for (const path of ['/', '/privacy', '/terms', '/cs', '/cs/privacy', '/cs/terms']) {
+    for (const path of ['/', '/privacy', '/terms', '/support', '/cs', '/cs/privacy', '/cs/terms', '/cs/support']) {
       expect(visit(path)).toBeNull();
     }
   });
@@ -85,6 +85,7 @@ describe('a choice the visitor made', () => {
     ['/privacy', '/cs/privacy'],
     ['/privacy.html', '/cs/privacy'],
     ['/terms/', '/cs/terms'],
+    ['/support', '/cs/support'],
   ])('Czech: %s -> %s', (path, target) => {
     choose('cs');
     expect(visit(path)).toBe(`${target}?lang=cs`);
@@ -96,6 +97,7 @@ describe('a choice the visitor made', () => {
     ['/cs/index.html', '/'],
     ['/cs/privacy', '/privacy'],
     ['/cs/terms.html', '/terms'],
+    ['/cs/support', '/support'],
   ])('English: %s -> %s', (path, target) => {
     choose('en');
     expect(visit(path)).toBe(`${target}?lang=en`);
@@ -194,7 +196,7 @@ describe('the language links record the choice', () => {
   // An ad visitor who reads the privacy policy before signing up came back to
   // /cs without the tags, and the sign-up counted as no ad at all. Every static
   // page is a page that visitor can pass through.
-  it.each(['/cs', '/cs/privacy', '/cs/terms', '/', '/privacy', '/terms', '/cs/lednice', '/cs/spotrebovat', '/cs/bezlepkovy-jidelnicek'])(
+  it.each(['/cs', '/cs/privacy', '/cs/terms', '/', '/privacy', '/terms', '/support', '/cs/support', '/cs/lednice', '/cs/spotrebovat', '/cs/bezlepkovy-jidelnicek'])(
     'carries the campaign tags over every link of %s that stays on the site',
     (path) => {
       const file = path === '/' ? 'index.html' : path === '/cs' ? 'cs/index.html' : `${path.slice(1)}.html`;
