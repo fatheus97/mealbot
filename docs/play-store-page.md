@@ -182,7 +182,9 @@ No photo permission: pictures come from the phone's own picker, so that form is 
 - [ ] The app was tried on a real Android phone: camera, a timer on a locked phone, Health Connect, a
       test purchase. How late does a timer ring without exact alarms, on a phone that has slept for
       an hour? And in the phone's settings, take the updates off Android System WebView: Mealbot has
-      to ask for the update, and its button has to open Google Play there.
+      to ask for the update, and its button has to open Google Play on the page of that app. (On an
+      emulator with Google Play the button opened the store on 2026-12-24, which then asked to sign
+      in.)
 - [ ] Trader status is declared (by 1 February 2027). The owner types his address and phone himself.
       They never go into this repo.
 - [ ] Countries: Czechia and the rest of the EU, as on the iPhone.
