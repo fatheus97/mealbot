@@ -50,7 +50,9 @@ pays (`simulator/store`), and runs `simulator/timer.html` in the app: the launch
 10 seconds although a picture hangs, the app may send notifications, and of three timers only the
 one that ends on the locked phone rings. The job `alarms` presses the buttons of
 `simulator/alarm/alarm.html` and waits for the alarm, in the app and on the locked phone
-(`alarm-screenshots`). None of it can check Health, the camera, the silent switch or a purchase that
+(`alarm-screenshots-iOS-26`); on an iPhone with iOS 18, which has no alarms, the app has to open and say
+so. The build for the App Store is made too, unsigned, and has to work without the parts of iOS that
+older iPhones lack. None of it can check Health, the camera, the silent switch or a purchase that
 reaches our server.
 
 ## Running it on your iPhone
@@ -106,6 +108,27 @@ Advanced, Web Inspector, on; on the Mac, Safari, Settings, Advanced, "Show featu
 developers". Then with the phone plugged in: Safari's Develop menu, your iPhone, the Mealbot
 page, and look for "Health: meal not saved". The error says why (DENIED means a type was not
 allowed; open Health, your profile, Apps, Mealbot to change it).
+
+## A release for the App Store
+
+Needs the paid developer account and the app record (docs/mobile-apps.md, "Set up in App Store
+Connect"). On the Mac, on `main`:
+
+1. `git pull`, then in `mobile`: `npm ci`, `npx cap sync ios`, `npx cap open ios`.
+2. The **App** target, **Signing & Capabilities**: pick the paid team, not "Personal Team".
+3. Same target, **General**: raise **Build** by one. App Store Connect tells uploads of one version
+   apart by that number.
+4. At the top pick **Any iOS Device** in place of a phone. Then Product, Archive.
+5. The window with the archive opens by itself (Window, Organizer). **Validate App** first: it finds
+   what Apple would turn down without sending anything. Then **Distribute App**, App Store Connect.
+6. Apple sends an e-mail when the build is processed. It is then in TestFlight, for 90 days, and can
+   be picked for the version that goes to review (docs/app-store-page.md).
+
+Checked against Apple's pages on 2026-12-24: Xcode 26 is enough for an upload. The app needs no
+privacy manifest of its own, because neither it nor its plugins call an API that wants a stated
+reason, and Capacitor brings its own. A new native plugin has to be checked for both.
+https://developer.apple.com/news/upcoming-requirements/ and
+https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api
 
 ## Known limits
 
