@@ -184,5 +184,11 @@ Type those yourself.
 - [ ] The test list for a real iPhone (ledger T72) is done.
 - [ ] Trader details (owner, 2026-12-23): the address from the trade register, the support e-mail and
       the owner's own phone number, which he types in himself. It never goes into this repo.
-- [ ] Countries: Czechia and the rest of the EU for the first version. The app speaks English and
-      Czech, the privacy policy is written for the GDPR, and more countries can be added any time.
+- [ ] Countries: every country where Apple collects and pays the sales tax itself, except China
+      mainland. The owner sells everywhere (2026-12-23, ledger Q104, said about the website), and in
+      a store the tax is the store's work. Which countries those are should be in the Paid Apps
+      agreement (not seen yet, it needs the account): look before ticking, leave the others out. China
+      mainland asks some apps for a filing number from its ministry (ICP), which we do not have
+      ([Apple](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information),
+      read 2026-12-24). In South Korea and Vietnam the same page asks for more only from games, and
+      in Korea also from some entertainment and adult apps. More countries can be added any time.
