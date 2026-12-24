@@ -128,20 +128,26 @@ can change an answer here.
 | Health | diets and allergies a person enters. What the app writes into Apple Health stays on the phone and does not count | App Functionality |
 | Sensitive Info | halal and kosher can show a religion | App Functionality |
 | Photos or Videos | receipts and food photos for the scan, which Google and OpenAI keep for up to 55 days, and a picture added to feedback | App Functionality |
-| Customer Support | feedback | App Functionality |
-| Other User Content | fridge, plans, recipes, shopping list, tastes and notes | App Functionality |
+| Customer Support | feedback. With the person's tick in the form Claude reads it, and Anthropic may train its models on it: that is the other purpose | App Functionality, Other Purposes |
+| Other User Content | fridge, plans, recipes, shopping list, tastes and notes. We also keep a copy of what went to the AI and what came back, without diets and allergies, to find its mistakes: that is the analytics | App Functionality, Analytics |
 | User ID | the number of the account | App Functionality |
 | Purchase History | the state of the subscription | App Functionality |
 | Product Interaction | the changes people make to what the AI wrote, cooked meals, and daily totals of opened sign-ups | Analytics, App Functionality |
-| Other Diagnostic Data | the last errors of the page, sent only with feedback | App Functionality |
+| Other Diagnostic Data | the last errors of the page, sent only with feedback, and the server's access log with the IP address. Apple wants an IP address declared by what it is used for, and ours keeps the service running and safe | App Functionality |
 
 Not collected: name, address and phone, payment data (Apple takes the payment), location, contacts,
-browsing and search history, device id, advertising data. The server's access log holds the IP
-address. Apple has no type for that, and it is not used to find out where somebody is.
+browsing and search history, device id, advertising data.
+
+Health has no second purpose, although a report can mention an allergy. Apple counts whatever people
+write into a free text field as the type of that field (app-privacy-details, "Additional guidance").
 
 ## Age rating
 
-Everything is "none" or "no", except:
+Under "Age Categories and Override" choose **Override to Higher Age Rating, 16+**. Our terms ask for an
+age of at least 16, and Apple then requires a rating that is not lower (App Store Connect help, "Set an
+app age rating", read on 2026-12-24).
+
+In the questions everything is "none" or "no", except:
 
 - Health or Wellness Topics: yes (diets, energy and nutrients of a meal).
 - Alcohol, Tobacco or Drug Use References: infrequent. A recipe can have wine in it.
@@ -159,15 +165,19 @@ Type those yourself.
 >
 > TEST ACCOUNT: in the sign-in fields. On the first screen, tap "I already have an account". It has a plan and a fridge, but no subscription, so you can buy one in the sandbox. Planning is blocked until then. The account works with sandbox purchases only.
 >
+> WHAT THE APP DOES ON THE PHONE: cooking timers are iPhone alarms and ring on a locked phone, cooked meals go to Apple Health, the camera reads receipts and food, the subscription is an in-app purchase, and the shopping list opens and can be ticked without a signal.
+>
+> DEMO: "Try Demo" on the first screen opens a sample kitchen without an account. Its answers are prepared in advance, so nothing goes to an AI company and there is nothing to buy.
+>
 > WHERE TO FIND IT
 > 1. Subscription: Plan a meal, or Settings, Subscription. Monthly and yearly, with Restore purchases, the terms and the privacy policy on the same screen.
 > 2. Apple Health: open the confirmed plan and mark a meal as cooked. The app asks for permission and writes energy, protein, fat and carbohydrate of one serving. Mark it as not cooked and the entry goes away. The app reads nothing from Health. A meal whose figures are incomplete is not written.
 > 3. Timers: open a recipe, Start cooking, Start a timer, and allow alarms. Lock the phone. It rings when the time is up. Before iOS 26, or without that permission, it is a notification.
-> 4. Camera: Fridge, Scan. Photograph a receipt or some food and check the list before it is saved.
+> 4. Camera: Fridge, Scan into fridge. Photograph a receipt or some food and check the list before it is saved. This needs the subscription too.
 > 5. Account deletion: Settings, Delete my account. If you delete the test account, please write to us and we will send another.
 > 6. The app works in English and Czech, by the language of the phone or in Settings, App language.
 >
-> AI: recipes are written by AI from Google, and sometimes from OpenAI. AI from Anthropic reads the text of feedback we decide to work on. The app says so and asks for permission before the first use. "Not now" opens the app without AI, and it asks again before a plan, a recipe, a scan or feedback. Diets and allergies are health data and have a consent of their own, which can be withdrawn in Settings. No name or e-mail address is added to what these companies get.
+> AI: recipes are written by AI from Google, and sometimes from OpenAI, which also read the photos. The app says so and asks for permission before the first use. "Not now" opens the app without AI, and it asks again before a plan, a recipe, a scan or feedback. Diets and allergies are health data and have a consent of their own, which can be withdrawn in Settings. No name or e-mail address is added to what these companies get. AI from Anthropic reads feedback only if the person ticks a box in the feedback form, which is empty at first and says that Anthropic may train on it.
 >
 > ALLERGENS: every recipe is checked against the allergens the person entered, except sulphites, which cannot be worked out from a recipe. The app says that this is an aid and not a guarantee, and it gives no medical advice. The list is the one of Regulation (EU) No 1169/2011.
 >
