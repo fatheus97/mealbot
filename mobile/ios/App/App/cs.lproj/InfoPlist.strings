@@ -4,3 +4,4 @@
 "NSCameraUsageDescription" = "Mealbot vyfotí účtenku nebo jídlo, aby mohl potraviny přidat do vaší lednice.";
 "NSHealthShareUsageDescription" = "Mealbot ze Zdraví nic nečte. Jen do něj přidává jídla, která označíte jako uvařená.";
 "NSHealthUpdateUsageDescription" = "Mealbot přidá do Zdraví jídla, která označíte jako uvařená: energii, bílkoviny, tuky a sacharidy jedné porce.";
+"NSPhotoLibraryAddUsageDescription" = "Mealbot přidá obrázek do Fotek, jen když ho sami uložíte.";
