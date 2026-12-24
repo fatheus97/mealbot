@@ -192,3 +192,6 @@ Type those yourself.
       ([Apple](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information),
       read 2026-12-24). In South Korea and Vietnam the same page asks for more only from games, and
       in Korea also from some entertainment and adult apps. More countries can be added any time.
+- [ ] Privacy outside the EU: the policy is written for the GDPR. Nobody has checked yet what other
+      laws ask of a seller this small, Britain's first (it may want a representative there, and we
+      keep health data). The website sells there already, so this is not only about the app.
