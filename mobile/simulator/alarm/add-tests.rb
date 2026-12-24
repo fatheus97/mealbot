@@ -4,7 +4,7 @@ require "xcodeproj"
 
 project = Xcodeproj::Project.open("ios/App/App.xcodeproj")
 app = project.targets.find { |t| t.name == "App" }
-tests = project.new_target(:ui_test_bundle, "AlarmTests", :ios, "26.0")
+tests = project.new_target(:ui_test_bundle, "AlarmTests", :ios, "16.0")
 tests.add_dependency(app)
 group = project.new_group("AlarmTests", File.expand_path(__dir__))
 tests.add_file_references([group.new_reference("AlarmTests.swift")])
