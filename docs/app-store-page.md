@@ -184,5 +184,20 @@ Type those yourself.
 - [ ] The test list for a real iPhone (ledger T72) is done.
 - [ ] Trader details (owner, 2026-12-23): the address from the trade register, the support e-mail and
       the owner's own phone number, which he types in himself. It never goes into this repo.
-- [ ] Countries: Czechia and the rest of the EU for the first version. The app speaks English and
-      Czech, the privacy policy is written for the GDPR, and more countries can be added any time.
+- [ ] Countries: the EU and the EEA for the first version (ledger Q106, the owner may decide
+      otherwise). The website sells everywhere (2026-12-23), but there a page in euros is only
+      reachable from abroad, and by recital 23 of the GDPR that alone is not offering a service in a
+      country (that it is in English can be counted the other way). In a store we tick each country
+      and sell in its currency, which is hard to call anything else. Read on 2026-12-24, for the
+      day we add more:
+      - Britain: a [representative there](https://www.legislation.gov.uk/eur/2016/679/article/27),
+        appointed in writing. No exception for a small seller, and health data (diets, allergies)
+        makes the only other one unlikely.
+      - USA: [Washington state](https://app.leg.wa.gov/RCW/default.aspx?cite=19.373&full=true) wants
+        a policy for health data of its own, linked from the front page, also from a small business.
+        Whether allergies are such data is not said there. Other states were not read.
+      - Switzerland: may want a representative too, its law was not readable.
+      - China mainland: some apps need a filing number from the ministry (ICP), see
+        [Apple](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information).
+      - Everywhere: look into the Paid Apps agreement for the countries where Apple does not pay the
+        sales tax itself. It needs the account.
