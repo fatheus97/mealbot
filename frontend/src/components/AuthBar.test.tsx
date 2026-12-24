@@ -1086,6 +1086,21 @@ describe('AuthBar in the phone app', () => {
     expect(screen.getByPlaceholderText('Email')).toHaveValue('test@x.com');
   });
 
+  it('takes its history entry back once somebody is signed in, so Back leaves the app', async () => {
+    const view = render(<AuthBar />, { wrapper: createWrapper() });
+    await press('I already have an account');
+    expect(window.history.state).toEqual({ auth: 'signIn' });
+    view.unmount();
+    await waitFor(() => expect(window.history.state).toBeNull());
+  });
+
+  it('leaves the history alone when it goes away from the intro', async () => {
+    const back = vi.spyOn(window.history, 'back');
+    render(<AuthBar />, { wrapper: createWrapper() }).unmount();
+    expect(back).not.toHaveBeenCalled();
+    back.mockRestore();
+  });
+
   it('offers no account while registration is closed, and no demo where there is none', async () => {
     settings = { registration_enabled: false, demo_mode: false, demo_enabled: false };
     render(<AuthBar />, { wrapper: createWrapper() });
