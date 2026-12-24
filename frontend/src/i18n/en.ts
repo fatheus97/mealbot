@@ -1736,8 +1736,9 @@ export const en = {
   // web (App Review Guidelines 3.1.1 and 3.1.3): where a web subscription is
   // managed is said, and nothing more.
   "billing.app.title": "Mealbot subscription",
+  // What works without paying has to be said here: Google Play's rule on subscriptions.
   "billing.app.body":
-    "Mealbot plans your meals, writes recipes from what you have at home, and reads your fridge and receipts from photos. One subscription covers the app and the website.",
+    "Mealbot plans your meals, writes recipes from what you have at home, and reads your fridge and receipts from photos. The fridge, the shopping list and the plans and recipes you have saved work without a subscription too. One subscription covers the app and the website.",
   "billing.app.perYear": "per year",
   "billing.app.apple.renewal":
     "You pay through your Apple account. The subscription renews by itself for another month or year until you cancel it there.",
