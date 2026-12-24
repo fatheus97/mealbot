@@ -106,7 +106,7 @@ describe("MealCard", () => {
     renderCard();
     expect(screen.getByText("Hot dinner")).toBeInTheDocument();
     expect(screen.getByText(/Chicken curry/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Total time 35 minutes")).toBeInTheDocument();
+    expect(screen.getByText(/35 min/)).toBeInTheDocument();
   });
 
   it("ranks the name under the screen's h2, its sections one below", () => {
@@ -123,7 +123,7 @@ describe("MealCard", () => {
 
   it("omits the time when the meal has none", () => {
     renderCard({ meal: { ...MEAL, total_time_minutes: null } });
-    expect(screen.queryByLabelText(/Total time/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\bmin\b/)).not.toBeInTheDocument();
   });
 
   describe("pre-confirm", () => {

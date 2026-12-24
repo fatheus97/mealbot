@@ -36,6 +36,7 @@ function authState(overrides: Record<string, unknown> = {}) {
     trialRefused: false,
     trialAvailable: false,
     appleSubscription: null,
+    googleSubscription: null,
     emailVerified: true,
     ...overrides,
   };
@@ -84,6 +85,48 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("two members of a household who both pay", () => {
+  const ADVICE = /One subscription covers the whole household, and partner@example\.com has access too/;
+  const covered = (over: Record<string, unknown>) =>
+    mockedUseAuth.mockReturnValue(authState({ isSubscribed: true, householdAccessEmail: "partner@example.com", householdAccessLasts: true, ...over }));
+
+  it("hear that one is enough, in Settings and in the banner, beside when theirs renews", () => {
+    covered({ subscriptionStatus: "trialing", currentPeriodEnd: PERIOD_END });
+    const { unmount } = render(<SubscriptionBanner />);
+    expect(screen.getByRole("status")).toHaveTextContent(ADVICE);
+    expect(screen.getByRole("status")).toHaveTextContent(/Free trial, renews/);
+    unmount();
+    render(<SubscriptionSettings plan="monthly" />);
+    expect(screen.getByText(ADVICE)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Manage" })).toBeInTheDocument();
+  });
+
+  it("hear it beside an App Store subscription too, unless it already ends", () => {
+    const apple = { plan: "monthly", expires_at: PERIOD_END, will_renew: true, payment_failed: false };
+    covered({ appleSubscription: apple });
+    const { unmount } = render(<SubscriptionSettings plan={null} />);
+    expect(screen.getByText(ADVICE)).toBeInTheDocument();
+    unmount();
+    for (const over of [{ appleSubscription: { ...apple, will_renew: false } }, { appleSubscription: apple, householdAccessLasts: false }]) {
+      covered(over);
+      const ending = render(<SubscriptionSettings plan={null} />);
+      expect(screen.queryByText(ADVICE)).not.toBeInTheDocument();
+      ending.unmount();
+    }
+  });
+
+  it("reads in Czech", () => {
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    for (const over of [{ subscriptionStatus: "active", currentPeriodEnd: PERIOD_END }, { subscriptionStatus: "past_due" }, {}]) {
+      covered(over);
+      const { container, unmount } = render(<SubscriptionSettings plan={null} />);
+      expect(container).toHaveTextContent("partner@example.com");
+      expect(untranslatedEnglishIn(container)).toEqual([]);
+      unmount();
+    }
+  });
+});
+
 describe("Settings' Subscription section calls exactly what the banner calls", () => {
   // Every state the banner has a button for. Each row: the label both show,
   // and the one request it may send.
@@ -121,6 +164,11 @@ describe("Settings' Subscription section calls exactly what the banner calls", (
       "a comped account, even with a stray failed payment",
       { isComped: true, isSubscribed: true, subscriptionStatus: "past_due" },
       "Your access is free, so there is nothing to pay.",
+    ],
+    [
+      "an account another member of the household covers",
+      { isSubscribed: true, householdAccessEmail: "partner@example.com" },
+      "partner@example.com has access for your whole household, so there is nothing for you to pay.",
     ],
     [
       "billing off or an admin",
@@ -289,6 +337,30 @@ describe("an App Store subscription", () => {
     expect(screen.getByRole("link")).toHaveAttribute("href", APPLE_SUBSCRIPTIONS);
   });
 
+  it.each([
+    ["renews", {}, /Your Google Play subscription renews/, "Open Google Play", /^Google Play, renews/],
+    ["ends", { will_renew: false }, /is canceled and ends/, "Open Google Play", /^Google Play, ends/],
+    ["failed", { payment_failed: true }, /Google could not take/, "Fix the payment in Google Play", /^Google Play payment failed/],
+  ])("shows one from Google Play and where it is managed: %s", (_state, over, sentence, link, summary) => {
+    mockedUseAuth.mockReturnValue(authState({ googleSubscription: { ...APPLE, ...over } }));
+    const { unmount } = render(<SubscriptionSettings plan={null} />);
+    expect(screen.getByText(sentence)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: link })).toHaveAttribute(
+      "href",
+      "https://play.google.com/store/account/subscriptions",
+    );
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    unmount();
+    render(<Summary plan={null} />);
+    expect(screen.getByText(summary)).toBeInTheDocument();
+  });
+
+  it("shows both when somebody bought it in both stores", () => {
+    mockedUseAuth.mockReturnValue(authState({ isSubscribed: true, appleSubscription: APPLE, googleSubscription: APPLE }));
+    render(<SubscriptionSettings plan={null} />);
+    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Open my Apple account", "Open Google Play"]);
+  });
+
   it("keeps the old Stripe invoices within reach", () => {
     mockedUseAuth.mockReturnValue(
       authState({ isSubscribed: true, hasStripeCustomer: true, subscriptionStatus: "canceled", appleSubscription: APPLE }),
@@ -298,18 +370,21 @@ describe("an App Store subscription", () => {
     expect(screen.getByRole("link")).toBeInTheDocument();
   });
 
-  it("leaves no English in Czech, in every state", () => {
+  it.each([
+    ["appleSubscription", "App Stor"], // it declines: "z App Storu"
+    ["googleSubscription", "Google Play"],
+  ])("leaves no English in Czech, in every state: %s", (field, name) => {
     useLocaleStore.setState({ locale: "cs", explicit: true });
     for (const over of [
-      { appleSubscription: APPLE },
-      { appleSubscription: { ...APPLE, will_renew: false } },
-      { appleSubscription: { ...APPLE, payment_failed: true } },
-      { appleSubscription: APPLE, isComped: true },
+      { [field]: APPLE },
+      { [field]: { ...APPLE, will_renew: false } },
+      { [field]: { ...APPLE, payment_failed: true } },
+      { [field]: APPLE, isComped: true },
     ]) {
       mockedUseAuth.mockReturnValue(authState(over));
       for (const ui of [<SubscriptionSettings plan={null} />, <Summary plan={null} />]) {
         const { container, unmount } = render(ui);
-        expect(container.textContent).toContain("App Stor"); // it declines: "z App Storu"
+        expect(container.textContent?.replaceAll("\u00a0", " ")).toContain(name);
         expect(untranslatedEnglishIn(container)).toEqual([]);
         unmount();
       }

@@ -1,9 +1,11 @@
-import { keepPreviousData, onlineManager, skipToken, useInfiniteQuery, useIsMutating, useMutationState, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
-import { useRef } from 'react';
+import { keepPreviousData, matchMutation, notifyManager, onlineManager, queryOptions, skipToken, useInfiniteQuery, useIsMutating, useMutationState, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastDateAnswer, PlanScheduleResponse, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
 import { acceptAdminFeedback, answerRestockPrompt, authFetch, checkEditedRecipe, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
 import { ConflictError, extractErrorDetail, PaywallError } from '../utils/httpError';
 import { getI18n } from '../i18n';
+import { dropKeptList, keepList, keepTicks, readKeptList, readKeptTicks } from '../utils/keptShopping';
+import { todayISO } from '../utils/planDates';
 
 // --- Queries (Data Fetching) ---
 
@@ -17,8 +19,8 @@ const SHARED = { refetchOnWindowFocus: true, staleTime: 30_000 } as const;
 // counts every write and hands out a version token, `<household>:<count>`; a
 // PUT carrying an old one is refused with 409 and writes nothing.
 const SHELVES = {
-  fridge: { path: '/fridge', header: 'X-Fridge-Version', label: 'Fridge' },
-  staples: { path: '/staples', header: 'X-Staples-Version', label: 'Staples' },
+  fridge: { path: '/fridge', header: 'X-Fridge-Version' },
+  staples: { path: '/staples', header: 'X-Staples-Version' },
 } as const;
 type Shelf = keyof typeof SHELVES;
 
@@ -53,13 +55,13 @@ function itemsOf<T>(data: ShelfData<T>): T[] {
 }
 
 function useShelf<T>(shelf: Shelf, userId: number | null) {
-  const { path, header, label } = SHELVES[shelf];
+  const { path, header } = SHELVES[shelf];
   return useQuery({
     queryKey: [shelf, userId],
     queryFn: async (): Promise<ShelfData<T>> => {
       const res = await authFetch(path);
       if (res.status === 404) return { items: [], token: null };
-      if (!res.ok) throw new Error(`${label} fetch failed: ${res.status}`);
+      if (!res.ok) throw new Error(await extractErrorDetail(res));
       // Optional chaining: test doubles of Response often carry no headers.
       return { items: (await res.json()) as T[], token: res.headers?.get(header) ?? null };
     },
@@ -80,7 +82,7 @@ interface ShelfSave<T> {
 
 function useUpdateShelf<T>(shelf: Shelf) {
   const queryClient = useQueryClient();
-  const { path, header, label } = SHELVES[shelf];
+  const { path, header } = SHELVES[shelf];
   // This caller's last accepted save. A save it made from the same list before
   // that one returned carries that one's edits too (the caller's copy has them),
   // so it follows it, with the token that save got back. It is per caller on
@@ -104,9 +106,9 @@ function useUpdateShelf<T>(shelf: Shelf) {
         ...(sent !== null ? { headers: { [header]: sent } } : {}),
       });
       if (res.status === 409) {
-        throw new ShelfChangedError(await extractErrorDetail(res, `${label} update refused`));
+        throw new ShelfChangedError(await extractErrorDetail(res));
       }
-      if (!res.ok) throw new Error(`${label} update failed: ${res.status}`);
+      if (!res.ok) throw new Error(await extractErrorDetail(res));
       return { items: (await res.json()) as T[], token: res.headers?.get(header) ?? null };
     },
     onSuccess: async (data, { userId, token }) => {
@@ -277,7 +279,7 @@ export function useCountries() {
 //   meals it brings are not the ones shown.
 // * An edit or a regenerate RESETS it (see those hooks), never invalidates.
 // Not fetched while the user's show_nutrition setting is off, except in the
-// iPhone app, which writes cooked meals to Apple Health.
+// phone apps, which write cooked meals to the phone's health data.
 export const planNutritionKey = (planId: number) => ['plan', planId, 'nutrition'] as const;
 
 export function usePlanNutrition(planId: number | null, enabled: boolean) {
@@ -568,7 +570,7 @@ export function useRepeatPlan() {
         body: JSON.stringify({ start_date: startDate, ...(eaters !== null && { eaters }), ...now }),
       });
       if (res.status === 402 || res.status === 403 || res.status === 409) {
-        throw new PlanActionRefusedError(await extractErrorDetail(res, "Repeat failed"));
+        throw new PlanActionRefusedError(await extractErrorDetail(res));
       }
       if (res.status === 422) {
         // The server's own 422s carry a sentence; a body-validation 422 (a bad
@@ -625,11 +627,32 @@ export interface ShoppingLine { name: string; quantity_grams: number; ticked: bo
 export const draftShoppingKey = (planId: number) => ['draftShopping', planId] as const;
 
 /** Settles once the lists on screen are read again. */
-function refreshShopping(queryClient: QueryClient) {
+function readShoppingAgain(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: sharedShoppingKey }),
     queryClient.invalidateQueries({ queryKey: ['draftShopping'] }),
   ]);
+}
+
+/** After a change to the meals, the fridge or the staples. The list kept on the
+ *  phone is out of date with it, so a new one is read even when none is on
+ *  screen: on a phone it has a tab of its own, and the next look at it can be in
+ *  a shop without a signal. */
+function refreshShopping(queryClient: QueryClient) {
+  dropKeptList();
+  const read = readShoppingAgain(queryClient);
+  // The same request as the one above when a list is on screen.
+  void queryClient.prefetchQuery({ ...sharedShoppingQuery(queryClient, todayISO()), staleTime: 0 });
+  return read;
+}
+
+/** Reads the list as the app opens, also on a phone that shows another tab: the
+ *  first look at it can be in a shop without a signal. */
+export function useReadShoppingAtStart(userId: number | null) {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (userId !== null) void queryClient.prefetchQuery(sharedShoppingQuery(queryClient, todayISO()));
+  }, [userId, queryClient]);
 }
 
 /** Null asks for nothing: no draft is open. */
@@ -653,6 +676,30 @@ const withTicks = (ticked: string[], lines: ShoppingLine[]) => {
 
 const ticksOnTheWay = { mutationKey: sharedShoppingKey, status: 'pending' } as const;
 
+/** Ticks can wait for a signal for minutes, and coming back to the page reads
+ *  the list: what is ticked here stays ticked over that answer. */
+const withTicksOnTheWay = (queryClient: QueryClient, list: SharedShopping): SharedShopping => ({
+  ...list,
+  ticked: queryClient.getMutationCache().findAll(ticksOnTheWay)
+    .reduce((ticked, m) => withTicks(ticked, m.state.variables as ShoppingLine[]), list.ticked),
+});
+
+/** No answer at all, as authFetch reports it, or none in time. */
+const isNoSignal = (err: Error | null) => err instanceof TypeError || err?.name === 'TimeoutError';
+/** A weak signal can hold a request for minutes before it fails. Safari before 16
+ *  has no such function, and waits. */
+const inTime = () => AbortSignal.timeout?.(15_000);
+
+/** Keeps on the phone what is still on its way. `settled`: a save that has just
+ *  got its answer, and still counts as on its way. */
+function keepTicksOnTheWay(queryClient: QueryClient, settled?: ShoppingLine[]) {
+  const waiting = queryClient.getMutationCache().findAll(ticksOnTheWay)
+    .map((m) => m.state.variables as ShoppingLine[])
+    .filter((lines) => lines !== settled);
+  // One line per name, as last wanted.
+  keepTicks([...new Map(waiting.flat().map((line) => [line.name, line])).values()]);
+}
+
 /** Ticks made here have not reached the server yet for want of a signal. */
 export function useTicksWaiting() {
   return useMutationState({
@@ -662,23 +709,46 @@ export function useTicksWaiting() {
   }).some(Boolean);
 }
 
+/** What is held back until the phone is online again: something else to send, or
+ *  a screen with nothing to show yet. A request that fails on a weak signal is
+ *  not held back: its own screen says so. */
+export function useWaitingForSignal(): 'send' | 'read' | null {
+  const send = useMutationState({
+    filters: { status: 'pending', predicate: (m) => !matchMutation(ticksOnTheWay, m) },
+    select: (m) => m.state.isPaused && !onlineManager.isOnline(),
+  }).some(Boolean);
+  const queries = useQueryClient().getQueryCache();
+  const read = useSyncExternalStore(
+    useCallback((onChange) => queries.subscribe(notifyManager.batchCalls(onChange)), [queries]),
+    () => queries.findAll({ type: 'active', fetchStatus: 'paused' }).some((q) => q.state.data === undefined),
+  );
+  return send ? 'send' : read ? 'read' : null;
+}
+
+const sharedShoppingQuery = (queryClient: QueryClient, today: string) => queryOptions({
+  queryKey: sharedShoppingDayKey(today),
+  queryFn: async ({ signal }): Promise<SharedShopping> => {
+    const res = await authFetch(`/shopping?today=${today}`, { signal: inTime() });
+    if (!res.ok) throw new Error(`Shopping list fetch failed: ${res.status}`);
+    const list = (await res.json()) as SharedShopping;
+    // Cancelled: by a tick made since, or by the sign-out.
+    if (!signal.aborted) keepList(list);
+    return withTicksOnTheWay(queryClient, list);
+  },
+  // Opened without a signal: the list as last read here. From no time at all,
+  // so it is read again at once, and `notReadYet` tells it from an answer.
+  initialData: () => {
+    const kept = readKeptList();
+    return kept && withTicksOnTheWay(queryClient, kept);
+  },
+  initialDataUpdatedAt: 0,
+});
+
 export function useSharedShopping(today: string) {
   const queryClient = useQueryClient();
   const saving = useIsMutating({ mutationKey: sharedShoppingKey }) > 0;
-  return useQuery({
-    queryKey: sharedShoppingDayKey(today),
-    queryFn: async (): Promise<SharedShopping> => {
-      const res = await authFetch(`/shopping?today=${today}`);
-      if (!res.ok) throw new Error(`Shopping list fetch failed: ${res.status}`);
-      const list = (await res.json()) as SharedShopping;
-      // Ticks can wait for a signal for minutes, and coming back to the page
-      // reads the list: what is ticked here stays ticked over that answer.
-      const waiting = queryClient.getMutationCache().findAll(ticksOnTheWay);
-      return {
-        ...list,
-        ticked: waiting.reduce((ticked, m) => withTicks(ticked, m.state.variables as ShoppingLine[]), list.ticked),
-      };
-    },
+  const list = useQuery({
+    ...sharedShoppingQuery(queryClient, today),
     ...SHARED,
     // Two people tick it off in one shop, each with it open all along, so the
     // focus refetch never comes. Not while a tick is being saved: a read from
@@ -687,20 +757,31 @@ export function useSharedShopping(today: string) {
     // Fridge tab, so it asks there too; hand the tab down if that load shows.
     refetchInterval: saving ? false : 15_000,
   });
+  return {
+    ...list,
+    /** What shows is the list kept on the phone: nothing was read here yet. */
+    notReadYet: list.data !== undefined && list.dataUpdatedAt === 0,
+    noSignal: isNoSignal(list.error) || isNoSignal(list.failureReason) || list.fetchStatus === 'paused',
+  };
 }
 
 /** Ticks or unticks lines at once on screen, one or the whole list ("Bought
  *  everything" and its Undo). Without a signal (a shop's basement) the save
  *  waits and tries again until it gets through; if the server refuses it, the
  *  lines go back. Each line says the state wanted, never a toggle, so sending
- *  one twice does no harm.
- *  ponytail: what waits lives in this page's memory, so closing it loses it;
- *  store it on the phone if the app ever opens without a connection. */
+ *  one twice does no harm. What waits is kept on the phone too (keptShopping), and
+ *  useSendKeptTicks sends it from the next page.
+ *  ponytail: two tabs waiting at once keep only the later one's ticks. */
 export function useTickSharedShopping(today: string) {
   const queryClient = useQueryClient();
   const key = sharedShoppingDayKey(today);
   const set = (lines: ShoppingLine[]) =>
-    queryClient.setQueryData<SharedShopping>(key, (old) => old && { ...old, ticked: withTicks(old.ticked, lines) });
+    queryClient.setQueryData<SharedShopping>(
+      key,
+      (old) => old && { ...old, ticked: withTicks(old.ticked, lines) },
+      // A tick is not a read of the list: it stays as old as it was.
+      { updatedAt: queryClient.getQueryState(key)?.dataUpdatedAt },
+    );
   return useMutation({
     mutationKey: sharedShoppingKey,
     // One save at a time, as useUpdateShelf: two quick ticks reach the server
@@ -710,16 +791,15 @@ export function useTickSharedShopping(today: string) {
       const res = await authFetch(`/shopping/ticks?today=${today}`, {
         method: 'PUT',
         body: JSON.stringify({ lines }),
-        // A weak signal can hold a request for minutes before it fails.
-        signal: AbortSignal.timeout(15_000),
+        signal: inTime(),
       });
       if (!res.ok) throw new Error(`Shopping tick failed: ${res.status}`);
       return (await res.json()) as SharedTickResult;
     },
-    // No answer at all, as authFetch reports it, or the timeout above.
-    retry: (_failures, err) => err instanceof TypeError || err.name === 'TimeoutError',
+    retry: (_failures, err) => isNoSignal(err),
     retryDelay: (failures) => Math.min(1000 * 2 ** failures, 15_000),
     onMutate: async (lines) => {
+      keepTicksOnTheWay(queryClient); // first: the page can be closed any moment
       // A read that left before this tick must not land after it and undo it.
       await queryClient.cancelQueries({ queryKey: sharedShoppingKey });
       const ticked = new Set(queryClient.getQueryData<SharedShopping>(key)?.ticked);
@@ -733,10 +813,28 @@ export function useTickSharedShopping(today: string) {
     },
     // The last save in flight reads the truth back; an earlier one would
     // overwrite the later ticks still on their way.
-    onSettled: () => {
-      if (queryClient.isMutating({ mutationKey: sharedShoppingKey }) === 1) refreshShopping(queryClient);
+    onSettled: (saved, _err, lines) => {
+      // Before they leave the kept ticks: the page can be closed right after.
+      if (saved) keepList({ items: saved.items, ticked: saved.ticked });
+      keepTicksOnTheWay(queryClient, lines);
+      if (queryClient.isMutating({ mutationKey: sharedShoppingKey }) === 1) void readShoppingAgain(queryClient);
     },
   });
+}
+
+/** Sends, once, the ticks a page closed without a signal left on the phone. Not
+ *  before the list is `read`: a tick stops a read on its way (onMutate). */
+export function useSendKeptTicks(read: boolean, send: (lines: ShoppingLine[]) => void) {
+  const queryClient = useQueryClient();
+  const looked = useRef(false);
+  useEffect(() => {
+    if (!read || looked.current) return;
+    looked.current = true;
+    // The list came back on this page: what is kept is on its way already.
+    if (queryClient.isMutating({ mutationKey: sharedShoppingKey }) > 0) return;
+    const kept = readKeptTicks();
+    if (kept.length > 0) send(kept);
+  }, [read, send, queryClient]);
 }
 
 export function useDeletePlan() {
@@ -749,7 +847,7 @@ export function useDeletePlan() {
       // cookbook entries. Use extractErrorDetail (same as useUnconfirmPlan /
       // useReopenPlan) so the user sees "This plan contains N cookbook
       // recipes…" instead of a bare status code.
-      if (!res.ok) throw new Error(await extractErrorDetail(res, "Plan delete failed"));
+      if (!res.ok) throw new Error(await extractErrorDetail(res));
     },
     onSuccess: (_data, planId) => {
       changeOpenPlan(queryClient, planId, () => null);
@@ -785,7 +883,7 @@ export function useConfirmPlan() {
         body: JSON.stringify({ start_date: startDate || null, content_version: contentVersion }),
       });
       if (!res.ok) {
-        const detail = await extractErrorDetail(res, "Confirm failed");
+        const detail = await extractErrorDetail(res);
         throw res.status === 409 ? new ConflictError(detail) : new Error(detail);
       }
       return res.json();
@@ -986,7 +1084,7 @@ export function useUnconfirmPlan() {
   return useMutation({
     mutationFn: async (planId: number): Promise<StockItem[]> => {
       const res = await authFetch(`/plan/${planId}/unconfirm`, { method: "POST" });
-      if (!res.ok) throw new Error(await extractErrorDetail(res, "Un-confirm failed"));
+      if (!res.ok) throw new Error(await extractErrorDetail(res));
       return res.json();
     },
     onSuccess: (_, planId) => {
@@ -1011,7 +1109,7 @@ export function useReopenPlan() {
   return useMutation({
     mutationFn: async (planId: number): Promise<StockItem[]> => {
       const res = await authFetch(`/plan/${planId}/reopen`, { method: "POST" });
-      if (!res.ok) throw new Error(await extractErrorDetail(res, "Reopen failed"));
+      if (!res.ok) throw new Error(await extractErrorDetail(res));
       return res.json();
     },
     onSuccess: (_, planId) => {
@@ -1038,7 +1136,7 @@ export function useFinishPreview(planId: number, today: string, enabled = true) 
     queryKey: ['finishPreview', planId, today],
     queryFn: async (): Promise<FinishPreview> => {
       const res = await authFetch(`/plan/${planId}/finish/preview?today=${today}`);
-      if (!res.ok) throw new Error(await extractErrorDetail(res, "Finish preview failed"));
+      if (!res.ok) throw new Error(await extractErrorDetail(res));
       return res.json();
     },
     enabled,
@@ -1077,7 +1175,7 @@ export function useFinishPlan() {
       // A refusal (a draft, a plan a partner deleted) is the server's own
       // localized sentence, safe to show as is.
       if (res.status === 404 || res.status === 409) {
-        throw new PlanActionRefusedError(await extractErrorDetail(res, "Finish plan failed"));
+        throw new PlanActionRefusedError(await extractErrorDetail(res));
       }
       if (!res.ok) throw new Error(`Finish plan failed: ${res.status}`);
       return res.json();

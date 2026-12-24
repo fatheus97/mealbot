@@ -1214,7 +1214,7 @@ describe('Fridge — changed on another device', () => {
     const { wrapper } = setup();
     render(<Fridge />, { wrapper });
 
-    await waitFor(() => expect(screen.getByText(/fridge fetch failed/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/wrong on our side/)).toBeInTheDocument());
     expect(addButton()).toBeDisabled();
   });
 
@@ -1230,7 +1230,7 @@ describe('Fridge — changed on another device', () => {
     await reload(queryClient);
 
     expect(queryClient.getQueryState(['fridge', 1])?.status).toBe('error');
-    expect(screen.queryByText(/fridge fetch failed/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/wrong on our side/)).not.toBeInTheDocument();
     expect(screen.getByText('Milk')).toBeInTheDocument();
     expect(addButton()).toBeEnabled();
   });
@@ -1257,6 +1257,50 @@ describe('Fridge — changed on another device', () => {
 
     await waitFor(() => expect(screen.getByText('Apple')).toBeInTheDocument());
     expect(screen.getByText(/failed to save/i)).toBeInTheDocument();
+    // The edit is not in this list any more, so there is nothing to send again.
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('a failed edit is said until it is stored, and Try again stores it', async () => {
+    const server = mockServer([MILK]);
+    const { wrapper } = setup();
+    const user = userEvent.setup();
+    render(<Fridge />, { wrapper });
+    await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
+
+    server.failPut = true;
+    await user.click(screen.getByRole('button', { name: /^edit /i }));
+    await rename(user, 'Milk', 'Cream');
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(puts()).toHaveLength(2));
+    // Failed again: said again, and the edit is still there to send.
+    const again = await screen.findByRole('button', { name: 'Try again' });
+
+    server.failPut = false;
+    await user.click(again);
+    await waitFor(() => expect(puts()).toHaveLength(3));
+    await waitFor(() => expect(screen.queryByText(/failed to save/i)).not.toBeInTheDocument());
+    expect(screen.getByText('Cream')).toBeInTheDocument();
+    expect(screen.queryByText('Milk')).not.toBeInTheDocument();
+  });
+
+  it('the next edit that is stored takes the message of the failed one with it', async () => {
+    const server = mockServer([MILK]);
+    const { wrapper } = setup();
+    const user = userEvent.setup();
+    render(<Fridge />, { wrapper });
+    await waitFor(() => expect(screen.getByText('Milk')).toBeInTheDocument());
+
+    server.failPut = true;
+    await user.click(screen.getByRole('button', { name: /^edit /i }));
+    await rename(user, 'Milk', 'Cream');
+    await waitFor(() => expect(screen.getByText(/failed to save/i)).toBeInTheDocument());
+
+    server.failPut = false;
+    await user.click(screen.getByRole('button', { name: /^edit /i }));
+    await rename(user, 'Cream', 'Sour cream');
+    await waitFor(() => expect(screen.getByText('Sour cream')).toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(/failed to save/i)).not.toBeInTheDocument());
   });
 
   it('a sort does not re-seed: a failed edit stays on screen, ready to go out with the next save', async () => {
@@ -1437,7 +1481,9 @@ describe('the fridge in the new look', () => {
     expect(within(sort).getByRole('button', { name: /^Date/ })).toHaveTextContent('▼');
     expect(rowNames()).toEqual(['Milk', 'Apple', 'Rice']);
 
-    expect(moduleRule('.sort')).toMatch(/grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+    // Equal thirds; with a phone's largest text the last one moves to a second row.
+    expect(moduleRule('.sort')).toMatch(/flex-wrap: wrap/);
+    expect(moduleRule('.sortOption')).toMatch(/flex: 1 1 0;/);
     expect(moduleRule('.sortOption[aria-pressed="true"]')).toMatch(/background: var\(--fg\);[\s\S]*color: var\(--bg\)/);
   });
 
@@ -2067,7 +2113,7 @@ describe('the fridge in the new look', () => {
   it('says a failed load out loud, and an unreachable server quietly', async () => {
     mockedAuthFetch.mockResolvedValue({ ok: false, status: 500, json: () => Promise.resolve({}) });
     const failed = render(<Fridge />, { wrapper: createWrapper() });
-    expect(await screen.findByRole('alert')).toHaveTextContent('Error: Fridge fetch failed: 500');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Error: Something went wrong on our side. Please try again in a moment. (500)');
     expect(screen.getByRole('alert')).toHaveClass(ui.alert);
     failed.unmount();
 
@@ -2075,6 +2121,8 @@ describe('the fridge in the new look', () => {
     render(<Fridge />, { wrapper: createWrapper() });
     expect(await screen.findByText('Connecting to server…')).toHaveClass(styles.muted);
     expect(screen.queryByRole('alert')).toBeNull();
+    // Not read is not empty.
+    expect(screen.queryByText('Fridge is empty.')).toBeNull();
   });
 
   it('leaves no untranslated English in Czech, packs open and menu included', async () => {
@@ -2155,19 +2203,11 @@ describe('the fridge in the new look', () => {
       await waitFor(() => expect(window.location.pathname).toBe('/app/fridge'));
     }
 
-    it('a failed save is said for 5 s', async () => {
+    it('a failed save is still said a minute later', async () => {
       const { user } = await showOnFakeTimers();
       await failASave(user);
-      act(() => { vi.advanceTimersByTime(5000); });
-      expect(screen.queryByText(/failed to save/i)).not.toBeInTheDocument();
-    });
-
-    it('unmounting while a failed save is said leaves no pending timer', async () => {
-      const { user, unmount } = await showOnFakeTimers();
-      await failASave(user);
-      unmount();
-      flushZeroDelay();
-      expect(vi.getTimerCount()).toBe(0);
+      act(() => { vi.advanceTimersByTime(60_000); });
+      expect(screen.getByText(/failed to save/i)).toBeInTheDocument();
     });
 
     it('"Items added" is said for 3 s', async () => {

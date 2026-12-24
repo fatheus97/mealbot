@@ -20,7 +20,7 @@ from app.models.db_models import FeedbackReport, User
 from app.models.feedback_schemas import FeedbackContext, parse_context
 from app.services import feedback_ticket
 from app.services.feedback_intake import may_send_feedback
-from app.services.stripe_service import is_paying
+from app.services.stripe_service import access_in, is_paying
 
 _GOOD = {"kind": "bug", "message": "The lock button does nothing on the second day."}
 _CONTEXT: dict[str, Any] = {
@@ -44,6 +44,10 @@ def _triage_off(monkeypatch: pytest.MonkeyPatch) -> None:
 def _user(**kw: Any) -> User:
     base: dict[str, Any] = {"email": "x@example.com", "hashed_password": "x"}
     return User(**(base | kw))
+
+
+def _may(user: User, *members: User) -> bool:
+    return may_send_feedback(user, access_in(user, [user, *members]))
 
 
 class TestIsPaying:
@@ -75,19 +79,19 @@ class TestMaySendFeedback:
     def test_registered_lets_in_a_trial(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(settings, "billing_enabled", True)
         monkeypatch.setattr(settings, "feedback_audience", "registered")
-        assert may_send_feedback(_user(subscription_status="trialing"))
-        assert may_send_feedback(_user(subscription_status="none"))
+        assert _may(_user(subscription_status="trialing"))
+        assert _may(_user(subscription_status="none"))
 
     def test_paying_shuts_out_a_trial_only(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(settings, "billing_enabled", True)
         monkeypatch.setattr(settings, "feedback_audience", "paying")
-        assert not may_send_feedback(_user(subscription_status="trialing"))
-        assert may_send_feedback(_user(subscription_status="active"))
-        assert may_send_feedback(_user(subscription_status="none", is_comped=True))
+        assert not _may(_user(subscription_status="trialing"))
+        assert _may(_user(subscription_status="active"))
+        assert _may(_user(subscription_status="none", is_comped=True))
 
     def test_demo_never(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(settings, "feedback_audience", "registered")
-        assert not may_send_feedback(_user(is_demo=True))
+        assert not _may(_user(is_demo=True))
 
 
 async def _set(db_session: AsyncSession, user: User, **fields: Any) -> None:

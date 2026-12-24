@@ -25,8 +25,9 @@ from app.core.rate_limit import limiter, user_id_key_func
 from app.db import get_session
 from app.models.db_models import FeedbackReport, User
 from app.models.feedback_schemas import FeedbackCreate, FeedbackSubmitResponse
-from app.services import feedback_intake, feedback_triage
+from app.services import feedback_intake, feedback_triage, stripe_service
 from app.services.feedback_intake import FeedbackAbuse
+from app.services.owner_alert import alert_owner
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +70,8 @@ async def submit_feedback(
         )
     if current_user.is_demo:
         raise LocalizedHTTPException(status.HTTP_403_FORBIDDEN, "feedback_demo_blocked")
-    if not feedback_intake.may_send_feedback(current_user):
+    access = await stripe_service.household_access(session, current_user)
+    if not feedback_intake.may_send_feedback(current_user, access):
         raise LocalizedHTTPException(status.HTTP_403_FORBIDDEN, "feedback_paying_only")
     assert current_user.id is not None  # get_current_user only returns persisted users
 
@@ -101,6 +103,7 @@ async def submit_feedback(
         screenshot_base64=body.screenshot_base64,
         screenshot_content_type=body.screenshot_content_type,
         context_json=body.context.model_dump_json() if body.context else None,
+        ai_consent=body.ai_consent,
         status="new",
         # Mark "pending" up front so the queue shows triage is coming even before the
         # background task lands; the task flips it to done/failed.
@@ -115,6 +118,11 @@ async def submit_feedback(
     # latency/failure never touches the user's submit. Only scheduled when enabled.
     if schedule_triage:
         background_tasks.add_task(feedback_triage.run_triage_bg, report.id)
+
+    # The ping leaves for another service, so it says that something waits and
+    # nothing of what it says. The admin's own report is no news to him.
+    if not current_user.is_admin:
+        alert_owner("new-feedback", f"Somebody sent a report ({body.kind}). It waits in the admin, under Feedback.")
 
     logger.info(
         "feedback_submitted report_id=%s user_id=%s kind=%s",

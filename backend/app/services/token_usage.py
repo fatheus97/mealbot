@@ -17,11 +17,13 @@ unguarded) commit.
 
 import logging
 from collections.abc import Iterable, Sequence
+from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import col, select
 
 from app.llm.usage import LlmCallUsage
-from app.models.db_models import LlmUsage
+from app.models.db_models import LlmUsage, User
 
 logger = logging.getLogger(__name__)
 
@@ -50,10 +52,16 @@ def record_llm_usage(
     try:
         if surface not in USAGE_SURFACES:
             raise ValueError(f"unknown usage surface {surface!r}")
+        # Read by the INSERT itself, so no caller has to know it. The ORM takes an
+        # expression for a column's value; the field's type cannot say so.
+        household = cast(
+            int, select(col(User.household_id)).where(col(User.id) == user_id).scalar_subquery()
+        )
         for usage in usages:
             session.add(
                 LlmUsage(
                     user_id=user_id,
+                    household_id=household,
                     surface=surface,
                     provider=usage.provider,
                     model=usage.model,

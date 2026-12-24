@@ -2,8 +2,11 @@
 
 The code repo is PUBLIC and reports carry PII, so an accepted report becomes an Issue
 in a SEPARATE PRIVATE repo (``feedback_ticket_repo``) via a token with issues:write —
-which also sets up a future scheduled Claude-Code auto-fix job. A direct httpx call (no
-SDK, per the project's simple-function bias), modelled on ``email_service``.
+where Claude reads it and helps fix it. A direct httpx call (no SDK, per the project's
+simple-function bias), modelled on ``email_service``.
+
+Only a report whose sender ticked the box in the form (``ai_consent``) gets there: what
+Claude reads, Anthropic may also use for training. The admin reads the others himself.
 
 Env-gated + best-effort: a no-op (returns None) when unconfigured, and never raises — a
 ticket failure must never block or reverse the money-critical Accept/credit. The issue
@@ -99,12 +102,12 @@ async def create_issue_for_report(
     report: FeedbackReport, triage: FeedbackTriage | None
 ) -> str | None:
     """Create a GitHub Issue for an accepted report; return its ``html_url`` on
-    success, or None (unconfigured / failed). Never raises.
+    success, or None (no consent / unconfigured / failed). Never raises.
 
     The report message can contain user PII, so the response body is NOT logged on a
     4xx/5xx (GitHub can echo request content back) — only the status code.
     """
-    if not ticket_configured():
+    if not report.ai_consent or not ticket_configured():
         return None
     title = _build_title(report, triage)
     body = _build_body(report, triage)

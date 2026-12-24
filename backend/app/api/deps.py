@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 import jwt
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import col, update
 
 from app.core.config import settings
 from app.core.cookies import ACCESS_COOKIE_NAME
@@ -13,7 +14,7 @@ from app.core.i18n import language_for_locale, locale_for_language
 from app.core.security import ALGORITHM
 from app.db import get_session
 from app.llm.usage import LlmCallUsage, capture_llm_usage
-from app.models.db_models import User
+from app.models.db_models import AuthSession, User
 from app.services.token_usage import USAGE_SURFACES, record_failed_usage
 
 logger = logging.getLogger(__name__)
@@ -79,6 +80,18 @@ async def get_current_user(
     # bumps token_version, so the refresh path can't re-mint — belt and braces.)
     if not user.is_active:
         raise credentials_exception
+
+    # The first use of this session: its cookies did arrive. /auth/refresh tells a
+    # stolen refresh token from a lost answer by it. A lookup by primary key on
+    # every other request, and nothing is written.
+    first_use = await session.execute(
+        update(AuthSession)
+        .where(col(AuthSession.id) == sid, col(AuthSession.last_used_at) == col(AuthSession.created_at))
+        .values(last_used_at=datetime.now(UTC))
+        .returning(col(AuthSession.id))
+    )
+    if first_use.scalar_one_or_none() is not None:
+        await session.commit()
 
     # Stamp the locale for the error handler: the fallback for every localized
     # error raised from here on when the request names no UI language (the SPA
@@ -161,8 +174,10 @@ async def require_verified_email(
 
 async def require_active_subscription(
     current_user: User = Depends(require_verified_email),
+    session: AsyncSession = Depends(get_session),
 ) -> User:
-    """Gate paid (generation) features. 402 when the caller isn't entitled.
+    """Gate paid (generation) features. 402 when nobody in the caller's household
+    is entitled: one subscription covers all of it.
 
     Entitlement (see stripe_service.is_entitled): a no-op while ``billing_enabled``
     is false, and always bypassed for admins + demo users. 402 (Payment Required)
@@ -173,7 +188,10 @@ async def require_active_subscription(
     """
     from app.services import stripe_service
 
-    if not stripe_service.is_entitled(current_user):
+    if (
+        not stripe_service.is_entitled(current_user)
+        and (await stripe_service.household_access(session, current_user)).by is None
+    ):
         raise LocalizedHTTPException(
             status.HTTP_402_PAYMENT_REQUIRED, "gate_subscription_required",
         )
@@ -185,7 +203,7 @@ async def require_generation_budget(
     current_user: User = Depends(require_active_subscription),
     session: AsyncSession = Depends(get_session),
 ) -> User:
-    """Gate generation endpoints on the per-user monthly LLM-cost budget.
+    """Gate generation endpoints on the household's monthly LLM-cost budget.
 
     Layered ON TOP of require_active_subscription, so an unentitled caller still
     gets 402 first (never a cap detail leaked to a non-subscriber); an entitled
@@ -194,7 +212,7 @@ async def require_generation_budget(
     Admin/demo bypass and the kill switch are handled in usage_budget.
 
     This is a check-then-act SOFT cap, deliberately not serialized: concurrent
-    requests from the same user can each pass the pre-check against the same
+    requests from the same household can each pass the pre-check against the same
     committed spend and overshoot by up to (concurrent burst × per-request cost).
     That is bounded by the per-route rate limits and acceptable for a fuzzy safety
     valve — an advisory lock would add contention for no meaningful protection.

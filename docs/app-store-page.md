@@ -26,9 +26,9 @@ here is true of the app on that day. Read it again before you submit.
 
 **Promotional text** (170 characters, can change without a review)
 
-> Take a photo of your fridge and get a plan for the week that starts with what will not keep. The shopping list holds only what is missing.
+> Take a photo of your fridge and get a plan for the week that starts with what will not keep. The shopping list has what your fridge does not.
 
-> Vyfoťte lednici a dostanete jídelníček na celý týden, který začne tím, co je potřeba sníst nejdřív. Na nákupním seznamu je jen to, co doma chybí.
+> Vyfoťte lednici a dostanete jídelníček na celý týden, který začne tím, co je potřeba sníst nejdřív. Na nákupním seznamu je to, co v lednici nemáte.
 
 **Keywords** (100 bytes, a Czech letter with an accent counts as two; no words from the name)
 
@@ -50,8 +50,8 @@ here is true of the app on that day. Read it again before you submit.
 > WHAT IT DOES
 > • Plans the meals of the day for as many people as are eating
 > • Writes every recipe step by step, with the amounts for your portions
-> • Keeps one shopping list with only what is missing at home
-> • Cooks more at once and plans the leftovers as a later meal
+> • Keeps one shopping list of what your fridge does not have
+> • Can cook more at once and plan the leftovers as a later meal
 > • Guides you through cooking on the whole screen, with timers that ring on a locked phone
 > • Adds a meal you have cooked to Apple Health, if you allow it: energy, protein, fat and carbohydrate of one serving
 > • Shares one kitchen with the people you live with: the fridge, the plans and the shopping list
@@ -63,7 +63,7 @@ here is true of the app on that day. Read it again before you submit.
 > AI writes the plans and the recipes and reads the photos. Before you start, the app says which companies process your data and asks for your consent.
 >
 > SUBSCRIPTION
-> New plans, recipes and scans need a subscription, monthly or yearly. You pay through your Apple account. The subscription renews by itself unless you cancel it at least 24 hours before the end of the paid period, in the settings of your Apple account. The same account works on trymealbot.com as well.
+> New plans, recipes and scans need a subscription, monthly or yearly. One subscription covers a whole household, up to 6 accounts. You pay through your Apple account. The subscription renews by itself unless you cancel it at least 24 hours before the end of the paid period, in the settings of your Apple account. The same account works on trymealbot.com as well.
 >
 > Terms of service: https://trymealbot.com/terms.html
 > Privacy policy: https://trymealbot.com/privacy.html
@@ -75,8 +75,8 @@ here is true of the app on that day. Read it again before you submit.
 > CO UMÍ
 > • Naplánuje jídla na každý den pro tolik lidí, kolik vás bude jíst
 > • Napíše každý recept krok za krokem, s množstvím na vaše porce
-> • Vede jeden nákupní seznam a na něm jen to, co doma chybí
-> • Uvaří víc najednou a ze zbytků naplánuje další jídlo
+> • Vede jeden nákupní seznam toho, co v lednici nemáte
+> • Umí uvařit víc najednou a ze zbytků naplánovat další jídlo
 > • Provede vás vařením na celé obrazovce a časovače zvoní i na zamčeném telefonu
 > • Uvařené jídlo přidá do aplikace Zdraví, když mu to povolíte: energii, bílkoviny, tuky a sacharidy jedné porce
 > • Lidé, se kterými bydlíte, s vámi mohou sdílet lednici, jídelníčky i nákupní seznam
@@ -88,7 +88,7 @@ here is true of the app on that day. Read it again before you submit.
 > Umělá inteligence píše jídelníčky i recepty a čte fotky. Než začnete, aplikace vám řekne, které firmy vaše údaje zpracují, a požádá vás o souhlas.
 >
 > PŘEDPLATNÉ
-> Na nové jídelníčky, recepty a skenování je potřeba předplatné, měsíční nebo roční. Platíte přes svůj účet Apple. Předplatné se samo obnovuje, pokud ho nezrušíte v nastavení účtu Apple aspoň 24 hodin před koncem zaplaceného období. Stejný účet funguje i na trymealbot.com.
+> Na nové jídelníčky, recepty a skenování je potřeba předplatné, měsíční nebo roční. Jedno předplatné platí pro celou domácnost, až pro 6 účtů. Platíte přes svůj účet Apple. Předplatné se samo obnovuje, pokud ho nezrušíte v nastavení účtu Apple aspoň 24 hodin před koncem zaplaceného období. Stejný účet funguje i na trymealbot.com.
 >
 > Podmínky služby: https://trymealbot.com/cs/terms.html
 > Zásady ochrany osobních údajů: https://trymealbot.com/cs/privacy.html
@@ -107,7 +107,8 @@ Connect". No free trial, Family Sharing off.
 | Yearly, name | Mealbot yearly | Mealbot ročně | 30 characters |
 | Description of both | Meal plans, recipes and photo scans | Jídelníčky, recepty a skenování z fotky | 45 characters |
 
-Price: ledger Q91. Each product also needs a picture for the review, a screenshot of the purchase
+Price: the same as on the web (owner, 2026-12-23), 4.99 € a month and 35.99 € a year. The web
+charges 35.88 € a year; 35.99 € is Apple's nearest step. Each product also needs a picture for the review, a screenshot of the purchase
 screen. Both products go to review together with the first version of the app.
 
 ## Pictures
@@ -156,19 +157,19 @@ Type those yourself.
 
 > Mealbot plans meals from the food a person has at home, with a shopping list and step by step cooking.
 >
-> TEST ACCOUNT: in the sign-in fields. It has a plan and a fridge, but no subscription, so you can buy one in the sandbox. Planning is blocked until then. The account works with sandbox purchases only.
+> TEST ACCOUNT: in the sign-in fields. On the first screen, tap "I already have an account". It has a plan and a fridge, but no subscription, so you can buy one in the sandbox. Planning is blocked until then. The account works with sandbox purchases only.
 >
 > WHERE TO FIND IT
 > 1. Subscription: Plan a meal, or Settings, Subscription. Monthly and yearly, with Restore purchases, the terms and the privacy policy on the same screen.
 > 2. Apple Health: open the confirmed plan and mark a meal as cooked. The app asks for permission and writes energy, protein, fat and carbohydrate of one serving. Mark it as not cooked and the entry goes away. The app reads nothing from Health. A meal whose figures are incomplete is not written.
-> 3. Notifications: open a recipe, Start cooking, Start a timer. Lock the phone. It rings when the time is up, and a tap opens the recipe.
+> 3. Timers: open a recipe, Start cooking, Start a timer, and allow alarms. Lock the phone. It rings when the time is up. Before iOS 26, or without that permission, it is a notification.
 > 4. Camera: Fridge, Scan. Photograph a receipt or some food and check the list before it is saved.
 > 5. Account deletion: Settings, Delete my account. If you delete the test account, please write to us and we will send another.
 > 6. The app works in English and Czech, by the language of the phone or in Settings, App language.
 >
-> AI: recipes are written by AI from Google, and by OpenAI when Google does not answer. The app says so and asks for permission before the first use. Diets and allergies are health data and have a consent of their own, which can be withdrawn in Settings. No name or e-mail address is sent to either company.
+> AI: recipes are written by AI from Google, and sometimes from OpenAI. AI from Anthropic reads the text of feedback we decide to work on. The app says so and asks for permission before the first use. Diets and allergies are health data and have a consent of their own, which can be withdrawn in Settings. No name or e-mail address is added to what these companies get.
 >
-> ALLERGENS: every recipe is checked against the allergens the person entered. The app says that this is an aid and not a guarantee, and it gives no medical advice. The list is the one of Regulation (EU) No 1169/2011.
+> ALLERGENS: every recipe is checked against the allergens the person entered, except sulphites, which cannot be worked out from a recipe. The app says that this is an aid and not a guarantee, and it gives no medical advice. The list is the one of Regulation (EU) No 1169/2011.
 >
 > SIGN-IN is needed because the fridge and the plans belong to an account, which can be shared with the people in the same household.
 >
@@ -181,5 +182,7 @@ Type those yourself.
 - [ ] The test account has a confirmed plan with a meal that has complete figures. Without a
       subscription it cannot make one: give it free access, make the plan, take the access away.
 - [ ] The test list for a real iPhone (ledger T72) is done.
+- [ ] Trader details (owner, 2026-12-23): the address from the trade register, the support e-mail and
+      the owner's own phone number, which he types in himself. It never goes into this repo.
 - [ ] Countries: Czechia and the rest of the EU for the first version. The app speaks English and
       Czech, the privacy policy is written for the GDPR, and more countries can be added any time.

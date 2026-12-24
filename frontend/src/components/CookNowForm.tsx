@@ -5,6 +5,7 @@ import { useReopenTarget } from "../contexts/CookTimerContext";
 import { useIsMobile, useIsWide } from "../hooks/useIsMobile";
 import { useUseUpChips } from "../hooks/useUseUpChips";
 import { useView } from "../navigation/view";
+import { formatDuration } from "../utils/duration";
 import {
   useFridge,
   useGenerateRecipe,
@@ -466,7 +467,7 @@ export function CookNowForm() {
           <article className={isMobile ? card.article : `${card.article} ${card.wide}`}>
             <p className={card.meta}>
               <span>{mealTypeLabel(recipe.meal_type, recipe.meal_type_label)}</span>
-              {recipe.total_time_minutes != null && <span>· {recipe.total_time_minutes} min</span>}
+              {recipe.total_time_minutes != null && <span>· {formatDuration(recipe.total_time_minutes)}</span>}
             </p>
             <div className={card.titleRow}>
               <h3 ref={titleRef} tabIndex={-1} className={isMobile ? card.title : `${card.title} ${card.titleWide}`}>{recipe.name}</h3>

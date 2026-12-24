@@ -26,7 +26,7 @@ from app.core.i18n import Locale
 
 #: Keep in sync with the "Last updated" line in frontend/terms.html and
 #: frontend/privacy.html — pinned by tests/test_legal_version.py.
-TERMS_VERSION = "2026-12-22"
+TERMS_VERSION = "2026-12-24"
 
 #: The version of the explicit consent (GDPR Art. 9(2)(a)) to process diets,
 #: allergens and ingredients to avoid: the sentence the SPA shows next to the
@@ -61,15 +61,25 @@ def household_consent_ready() -> bool:
 #: TERMS_VERSION (the CI job pins it to the printed date), so tying the notice
 #: to it would make every user re-agree after a typo fix. Move THIS one only for
 #: a change that matters to users, and rewrite CHANGE_SUMMARY in the same commit.
-MATERIAL_CHANGE_VERSION: Final = "2026-11-08"
+MATERIAL_CHANGE_VERSION: Final = "2026-12-24"
 
-#: What MATERIAL_CHANGE_VERSION changed, as plain text, per locale. Shown in the
-#: in-app banner and in the notice email, so one reviewed text says it in both.
+#: What MATERIAL_CHANGE_VERSION changed, as plain text, per locale, with an empty
+#: line between paragraphs. Shown in the in-app banner and in the notice email,
+#: so one reviewed text says it in both.
 #: The sentences come from the policy itself (the Czech from the hand-edited
 #: cs/privacy.html), so the summary cannot claim more than the policy does.
+#: It still carries the change of 2026-11-08: nobody was mailed about that one,
+#: and some accounts have not agreed to it in the app yet.
 CHANGE_SUMMARY: Final[dict[Locale, str]] = {
     "en": (
-        "You can now share a household of up to six accounts. Everyone in it "
+        "The feedback form has a new box. If you tick it, Claude, an AI assistant "
+        "from Anthropic, reads your report and helps us fix the problem, and "
+        "Anthropic may use it to train its AI models. That covers what the report "
+        "says about your health too, such as an allergy. Without your tick, Claude "
+        "never gets the report. It never gets a picture. We also name Google (Gmail) as the mailbox "
+        "for the emails you write to us.\n\n"
+        "Since 8 November, "
+        "you can share a household of up to six accounts. Everyone in it "
         "shares one fridge, pantry staples, meal plans and cookbook, and sees "
         "the others' email addresses; when you join one, your unconfirmed plans "
         "are deleted and your other plans, cookbook, fridge and staples become "
@@ -87,7 +97,16 @@ CHANGE_SUMMARY: Final[dict[Locale, str]] = {
         "shared kitchen stays with the others."
     ),
     "cs": (
-        "Domácnost teď může sdílet až šest účtů. Všichni v ní sdílejí lednici, "
+        "Ve formuláři zpětné vazby je nové políčko. Když ho zaškrtnete, vaše "
+        "hlášení čte a pomáhá řešit Claude, asistent s umělou inteligencí od "
+        "společnosti Anthropic, a Anthropic ho může použít k trénování svých "
+        "modelů umělé inteligence. Platí to i pro to, co v hlášení píšete o svém "
+        "zdraví, třeba o alergii. Bez zaškrtnutí ho Claude nikdy nedostane. "
+        "Obrázek nedostane nikdy. "
+        "Nově také uvádíme, že e-maily, které nám napíšete, máme ve schránce "
+        "u společnosti Google (Gmail).\n\n"
+        "Od 8. listopadu "
+        "může domácnost sdílet až šest účtů. Všichni v ní sdílejí lednici, "
         "zásoby spíže, jídelníčky a kuchařku a vidí e-mailové adresy "
         "ostatních; když se k některé připojíte, vaše nepotvrzené jídelníčky se "
         "smažou a ostatní jídelníčky, kuchařka, lednice a zásoby spíže se "

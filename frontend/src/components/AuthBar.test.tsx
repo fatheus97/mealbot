@@ -3,6 +3,13 @@ import { captureAttribution, __resetAttributionForTests } from '../utils/attribu
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+// Whether the page runs in the phone app.
+let app = false;
+vi.mock('../appstore/mealbotStore', async (original) => ({
+  ...(await original<typeof import('../appstore/mealbotStore')>()),
+  inApp: () => app,
+}));
+
 import { AuthBar } from './AuthBar';
 import { AuthProvider } from '../contexts/AuthContext';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
@@ -156,6 +163,13 @@ describe('AuthBar', () => {
     expect(
       screen.queryByRole('button', { name: /^register$/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it('offers Register, and does not speak of a closed alpha, when the settings did not come', async () => {
+    mockedAuthFetch.mockRejectedValue(new TypeError('Failed to fetch'));
+    render(<AuthBar />, { wrapper: createWrapper() });
+    expect(await screen.findByRole('button', { name: /^register$/i })).toBeInTheDocument();
+    expect(screen.queryByText(/closed alpha/)).not.toBeInTheDocument();
   });
 
   it('opens the forgot-password modal, carrying over the typed email', async () => {
@@ -980,5 +994,129 @@ describe('AuthBar layout', () => {
     render(<AuthBar />, { wrapper: createWrapper() });
     expect(screen.getByRole('button', { name: /sign in/i })).toHaveClass(ui.primary);
     expect(screen.getByRole('button', { name: /sign in/i })).not.toHaveClass(ui.tall);
+  });
+});
+
+describe('AuthBar in the phone app', () => {
+  const answer = (status: number, body: unknown) =>
+    ({ ok: status < 400, status, json: () => Promise.resolve(body) }) as unknown as Response;
+  let settings: Record<string, unknown>;
+  let loginStatus: number;
+
+  beforeEach(() => {
+    app = true;
+    window.history.replaceState(null, '', '/app');
+    settings = { registration_enabled: true, demo_mode: true, demo_enabled: true };
+    loginStatus = 200;
+    mockedAuthFetch.mockImplementation((url: string) => {
+      if (url === '/config') return Promise.resolve(answer(200, settings));
+      if (url === '/users') return Promise.resolve(okEmpty());
+      if (url === '/users/register') return Promise.resolve(answer(201, { message: 'Registered' }));
+      if (url === '/auth/login') return Promise.resolve(answer(loginStatus, loginStatus < 400 ? profile() : {}));
+      return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
+    });
+  });
+  afterEach(() => {
+    app = false;
+  });
+
+  const intro = () => screen.getByRole('heading', { name: 'Dinner from your own fridge' });
+  const press = async (name: string) => {
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name }));
+    return user;
+  };
+
+  it('opens with what Mealbot does, and no form', () => {
+    render(<AuthBar />, { wrapper: createWrapper() });
+    expect(intro()).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.queryByPlaceholderText('Email')).toBeNull();
+  });
+
+  it('never shows the intro on the web', () => {
+    app = false;
+    render(<AuthBar />, { wrapper: createWrapper() });
+    expect(screen.queryByText('Dinner from your own fridge')).toBeNull();
+    expect(screen.getByPlaceholderText('Email')).toBeInTheDocument();
+  });
+
+  it('creates an account on a screen of its own, sent with Enter', async () => {
+    render(<AuthBar />, { wrapper: createWrapper() });
+    const user = await press('Create account');
+    expect(screen.getByRole('heading', { name: 'Create your account' })).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Sign In' })).toBeNull();
+    const password = screen.getByPlaceholderText('Password');
+    expect(password).toHaveAttribute('autocomplete', 'new-password');
+    expect(password).toHaveAccessibleDescription(/at least 8 characters/i);
+
+    await user.type(screen.getByPlaceholderText('Email'), 'new@x.com');
+    await user.click(screen.getByRole('checkbox', { name: /i accept the/i }));
+    await user.type(password, 'Correct-horse1{Enter}');
+    await waitFor(() => expect(localStorage.getItem('mealbot_user_id')).toBe('1'));
+    expect(mockedAuthFetch).toHaveBeenCalledWith('/users/register', expect.anything());
+  });
+
+  it('does not create an account without the terms, and says so', async () => {
+    render(<AuthBar />, { wrapper: createWrapper() });
+    const user = await press('Create account');
+    await user.type(screen.getByPlaceholderText('Email'), 'new@x.com');
+    await user.type(screen.getByPlaceholderText('Password'), 'Correct-horse1{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/terms/i);
+    expect(mockedAuthFetch).not.toHaveBeenCalledWith('/users/register', expect.anything());
+  });
+
+  it('turns to signing in when the account was made but the sign-in after it failed', async () => {
+    loginStatus = 429;
+    render(<AuthBar />, { wrapper: createWrapper() });
+    const user = await press('Create account');
+    await user.type(screen.getByPlaceholderText('Email'), 'new@x.com');
+    await user.click(screen.getByRole('checkbox', { name: /i accept the/i }));
+    await user.type(screen.getByPlaceholderText('Password'), 'Correct-horse1{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/account created/i);
+    expect(screen.getByRole('button', { name: 'Sign In' })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Email')).toHaveValue('new@x.com');
+  });
+
+  it('signs in on a screen of its own, and goes back to the intro', async () => {
+    loginStatus = 401;
+    render(<AuthBar />, { wrapper: createWrapper() });
+    const user = await press('I already have an account');
+    expect(screen.getByRole('heading', { name: 'Login' })).toHaveFocus();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try Demo' })).toBeNull();
+    await user.type(screen.getByPlaceholderText('Email'), 'test@x.com');
+    await user.type(screen.getByPlaceholderText('Password'), 'wrong{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/login failed/i);
+
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(intro()).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'I already have an account' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByPlaceholderText('Email')).toHaveValue('test@x.com');
+  });
+
+  it('takes its history entry back once somebody is signed in, so Back leaves the app', async () => {
+    const view = render(<AuthBar />, { wrapper: createWrapper() });
+    await press('I already have an account');
+    expect(window.history.state).toEqual({ auth: 'signIn' });
+    view.unmount();
+    await waitFor(() => expect(window.history.state).toBeNull());
+  });
+
+  it('leaves the history alone when it goes away from the intro', async () => {
+    const back = vi.spyOn(window.history, 'back');
+    render(<AuthBar />, { wrapper: createWrapper() }).unmount();
+    expect(back).not.toHaveBeenCalled();
+    back.mockRestore();
+  });
+
+  it('offers no account while registration is closed, and no demo where there is none', async () => {
+    settings = { registration_enabled: false, demo_mode: false, demo_enabled: false };
+    render(<AuthBar />, { wrapper: createWrapper() });
+    expect(await screen.findByText(/closed alpha/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create account' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try Demo' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'I already have an account' })).toBeInTheDocument();
   });
 });

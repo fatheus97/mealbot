@@ -20,10 +20,52 @@
 }
 
 .title {
+  flex: 1;
   margin: 0;
   font-size: 22px;
   line-height: 28px;
   font-weight: 600;
+}
+
+/* The phone app's intro: what the landing page says on the web, in one screen. */
+.promise {
+  margin: 0;
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.steps li {
+  display: flex;
+  gap: 12px;
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step);
+  flex: 0 0 1ch;
+  color: var(--primary-text);
+  font-weight: 600;
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .form {

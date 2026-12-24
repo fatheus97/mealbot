@@ -20,8 +20,10 @@ from sqlmodel import col, select
 from app.core.request_context import user_date_var
 from app.core.user_today import users_today
 from app.models.db_models import (
+    AppleTransaction,
     DietaryProfile,
     FeedbackReport,
+    GoogleOrder,
     HealthConsentEvent,
     MealEntry,
     MealPlan,
@@ -34,10 +36,14 @@ from app.models.db_models import (
     WasteRecord,
 )
 from app.models.export_schemas import (
+    ExportedAccount,
     ExportedApplePurchase,
+    ExportedAppleTransaction,
     ExportedConsentEvent,
     ExportedFeedback,
     ExportedFridgeItem,
+    ExportedGoogleOrder,
+    ExportedGooglePurchase,
     ExportedInvoice,
     ExportedMeal,
     ExportedPlan,
@@ -80,6 +86,8 @@ _EXCLUDED = [
     "it carried.",
     "Open household invites: the address invited and a hash of the code. Every "
     "member can see them in Settings, and they are deleted once they expire.",
+    "Which other household member's access covers you, and the members' email "
+    "addresses: you can see them in Settings.",
     "The plans, meals, fridge and staples of a household you have left: they stay "
     "with its members, and your diets and allergies were removed from them. Ask us "
     "if you want what you typed into those plans.",
@@ -198,6 +206,20 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
             .order_by(col(SaleRefund.occurred_at))
         )
     ).scalars().all()
+    apple_transactions = (
+        await session.execute(
+            select(AppleTransaction)
+            .where(col(AppleTransaction.user_id) == user_id)
+            .order_by(col(AppleTransaction.purchased_at))
+        )
+    ).scalars().all()
+    google_orders = (
+        await session.execute(
+            select(GoogleOrder)
+            .where(col(GoogleOrder.user_id) == user_id)
+            .order_by(col(GoogleOrder.charged_at))
+        )
+    ).scalars().all()
     waste = (
         await session.execute(
             select(WasteRecord)
@@ -221,6 +243,13 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
     return UserDataExport(
         exported_at=datetime.now(UTC),
         profile=profile,
+        account=ExportedAccount(
+            registered_at=user.created_at,
+            terms_version=user.terms_version,
+            terms_accepted_at=user.terms_accepted_at,
+            stripe_customer_id=user.stripe_customer_id,
+            stripe_subscription_id=user.stripe_subscription_id,
+        ),
         plans=[
             ExportedPlan(
                 id=p.id,  # type: ignore[arg-type]  # persisted row
@@ -285,6 +314,7 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
                 screenshot_base64=r.screenshot_base64,
                 screenshot_content_type=r.screenshot_content_type,
                 context=parse_context(r.context_json),
+                ai_consent=r.ai_consent,
             )
             for r in reports
         ],
@@ -324,6 +354,50 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
                 else datetime.fromtimestamp(user.apple_signed_ms / 1000, UTC)
             ),
         ),
+        apple_transactions=[
+            ExportedAppleTransaction(
+                transaction_id=a.transaction_id,
+                product_id=a.product_id,
+                purchased_at=a.purchased_at,
+                price_milliunits=a.price_milliunits,
+                currency=a.currency,
+                storefront=a.storefront,
+                revoked_at=a.revoked_at,
+                signed_confirmation=a.signed_payload,
+            )
+            for a in apple_transactions
+        ],
+        google_purchase=ExportedGooglePurchase(
+            account_token=user.google_account_token,
+            purchase_token=user.google_purchase_token,
+            base_plan_id=user.google_base_plan_id,
+            test_purchase=user.google_is_test,
+            status=user.google_status,
+            expires_at=user.google_expires_at,
+            auto_renew=user.google_auto_renew,
+            reported_at=(
+                None
+                if user.google_asked_ms is None
+                else datetime.fromtimestamp(user.google_asked_ms / 1000, UTC)
+            ),
+        ),
+        google_orders=[
+            ExportedGoogleOrder(
+                order_id=g.order_id,
+                purchase_token=g.purchase_token,
+                base_plan_id=g.base_plan_id,
+                test_purchase=g.is_test,
+                charged_at=g.charged_at,
+                total_milliunits=g.total_milliunits,
+                tax_milliunits=g.tax_milliunits,
+                currency=g.currency,
+                country=g.country,
+                state=g.state,
+                refunded_milliunits=g.refunded_milliunits,
+                refunded_at=g.refunded_at,
+            )
+            for g in google_orders
+        ],
         health_consent_history=[
             ExportedConsentEvent(granted=e.granted, version=e.version, created_at=e.created_at)
             for e in consent_events

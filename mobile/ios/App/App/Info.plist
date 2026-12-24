@@ -22,12 +22,19 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Mealbot sets an alarm for the end of a cooking timer, so you hear it also when your iPhone is on silent.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Mealbot takes a photo of your receipt or of your food, so it can add the food to your fridge list.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Mealbot reads nothing from Health. It only adds the meals you mark as cooked.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Mealbot adds the meals you mark as cooked to Health: energy, protein, fat and carbohydrate for one serving.</string>
+	<key>WKAppBoundDomains</key>
+	<array>
+		<string>trymealbot.com</string>
+		<string>localhost</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

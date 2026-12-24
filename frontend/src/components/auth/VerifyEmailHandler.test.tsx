@@ -94,7 +94,7 @@ describe("VerifyEmailHandler", () => {
     expect(screen.getByRole("status")).toHaveTextContent(/sign in here, or go back/i);
   });
 
-  it("tells a signed-in unverified user to use the banner Resend control", async () => {
+  it("sends a signed-in unverified user to the notice that can send a new link", async () => {
     mockAuth({ userId: 1, emailVerified: false });
     vi.spyOn(api, "verifyEmail").mockRejectedValue(new Error("expired"));
     setUrl("?verify_token=stale");
@@ -103,7 +103,8 @@ describe("VerifyEmailHandler", () => {
     await waitFor(() =>
       expect(screen.getByText(/invalid or has expired/i)).toBeInTheDocument(),
     );
-    expect(screen.getByText(/banner above/i)).toBeInTheDocument();
+    // No button name: the banner and the first-run screen call it differently.
+    expect(screen.getByText(/from the notice at the top of the page/i)).toBeInTheDocument();
   });
 
   it("redeems ONCE under a real StrictMode double-invoke", async () => {
@@ -172,7 +173,7 @@ describe("VerifyEmailHandler", () => {
 
     renderWithProviders(<VerifyEmailHandler />);
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
-    expect(screen.getByText(/sign in and use/i)).toBeInTheDocument();
+    expect(screen.getByText(/sign in and have a new one sent/i)).toBeInTheDocument();
   });
 
   it("announces a failure assertively (role=alert), not politely", async () => {
@@ -287,17 +288,14 @@ describe("VerifyEmailHandler in Czech", () => {
     expect(untranslatedEnglishIn(toast)).toEqual([]);
   });
 
-  it("translates the invalid-link toast, naming the Czech Resend label", async () => {
+  it("translates the invalid-link toast", async () => {
     mockAuth({ userId: 1, emailVerified: false });
     vi.spyOn(api, "verifyEmail").mockRejectedValue(new Error("expired"));
     setUrl("?verify_token=stale");
 
     renderWithProviders(<VerifyEmailHandler />);
     const toast = await screen.findByRole("alert");
-    // The sentence quotes a BUTTON the user has to find on screen, so it must
-    // carry that button's Czech label — quoting the English one would send
-    // them looking for a control that does not exist in this UI.
-    expect(toast).toHaveTextContent(cs["verify.resend"]);
+    expect(toast).toHaveTextContent("z upozornění nahoře na stránce");
     expect(untranslatedEnglishIn(toast)).toEqual([]);
   });
 

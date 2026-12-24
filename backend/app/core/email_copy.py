@@ -39,6 +39,9 @@ class EmailCopy(TypedDict):
 
     verify_subject: str
     verify_body: str  # $link
+    # The one reminder about a day later (email_verification.remind_unconfirmed).
+    verify_reminder_subject: str
+    verify_reminder_body: str  # $link
 
     reset_subject: str
     reset_body: str  # $link, $expiry
@@ -68,15 +71,32 @@ class EmailCopy(TypedDict):
 #: `test_verification_ttl_matches_the_copy` fails if TOKEN_TTL and this drift.
 VERIFY_TTL_HOURS: Final = 48
 
+#: The one thing to click in a mail. Inline, because mail apps drop stylesheets.
+_BUTTON: Final = (
+    "display: inline-block; padding: 12px 20px; border-radius: 4px; "
+    "background: #2F7D3B; color: #FFFFFF; font-weight: bold; text-decoration: none;"
+)
+
 _EN: Final[EmailCopy] = {
     "verify_subject": "Confirm your Mealbot email address",
     "verify_body": (
-        "<p>Welcome to Mealbot! Please confirm this email address so we can "
-        "reach you about your account.</p>"
-        '<p><a href="$link">Confirm my email address</a></p>'
-        "<p>If the link doesn't work, paste this into your browser:<br>"
+        "<p>Welcome to Mealbot! Please confirm this email address. After that "
+        "you can create your meal plan.</p>"
+        f'<p><a href="$link" style="{_BUTTON}">Confirm my email address</a></p>'
+        "<p>If the button doesn't work, paste this into your browser:<br>"
         "$link</p>"
         "<p>The link is valid for 48 hours. If you didn't create a Mealbot "
+        "account, you can ignore this email.</p>"
+    ),
+    "verify_reminder_subject": "Your Mealbot account isn't confirmed yet",
+    "verify_reminder_body": (
+        "<p>You created a Mealbot account, but this email address isn't "
+        "confirmed yet. Once it is, you can create your meal plan.</p>"
+        f'<p><a href="$link" style="{_BUTTON}">Confirm my email address</a></p>'
+        "<p>If the button doesn't work, paste this into your browser:<br>"
+        "$link</p>"
+        "<p>The link is valid for 48 hours and replaces the one we sent you "
+        "before. We won't remind you again. If you didn't create a Mealbot "
         "account, you can ignore this email.</p>"
     ),
     "reset_subject": "Reset your Mealbot password",
@@ -84,8 +104,8 @@ _EN: Final[EmailCopy] = {
         "<p>Hi,</p>"
         "<p>Someone asked to reset the password for your Mealbot account. "
         "Click below within $expiry to choose a new one:</p>"
-        '<p><a href="$link">Reset your password</a></p>'
-        "<p>If the link doesn't work, paste this into your browser:<br>$link</p>"
+        f'<p><a href="$link" style="{_BUTTON}">Reset your password</a></p>'
+        "<p>If the button doesn't work, paste this into your browser:<br>$link</p>"
         "<p>If you didn't ask for this, you can ignore this email. Your "
         "password won't change until the link above is used.</p>"
         "<p>Mealbot</p>"
@@ -104,18 +124,16 @@ _EN: Final[EmailCopy] = {
     ),
     "credit_subject": "Thanks for your feedback, a credit's on the way \U0001f389",
     "credit_body": (
-        '<div style="font-family: sans-serif; max-width: 480px; color: #111827; '
-        'line-height: 1.5;">'
         "<p>Hi,</p>"
         "<p>Thanks for taking the time to send us feedback. It really helps us improve "
         "Mealbot.</p>"
         "<p>As a thank-you, we've added a <strong>&euro;$credit_eur &lsquo;Feedback "
-        "reward&rsquo; credit</strong> to your next invoice. You'll see it as a line on "
-        "your next bill, and there's nothing you need to do.</p>"
+        "reward&rsquo; credit</strong> to the next invoice for your Mealbot subscription, or "
+        "for the one in your household that covers you. It's a line on that bill, and "
+        "there's nothing you need to do.</p>"
         "<p>Spotted something else? Keep it coming, you can earn up to "
         "<strong>&euro;$max_eur off per month</strong> for accepted reports.</p>"
         "<p>The Mealbot team</p>"
-        "</div>"
     ),
     "policy_notice_subject": "We've changed Mealbot's Privacy Policy and Terms",
     "policy_notice_body": (
@@ -150,21 +168,32 @@ _EN: Final[EmailCopy] = {
 _CS: Final[EmailCopy] = {
     "verify_subject": "Potvrďte svou e-mailovou adresu v Mealbotu",
     "verify_body": (
-        "<p>Vítejte v Mealbotu! Potvrďte prosím tuto e-mailovou adresu, "
-        "abychom vás mohli kontaktovat ohledně vašeho účtu.</p>"
-        '<p><a href="$link">Potvrdit e-mailovou adresu</a></p>'
-        "<p>Pokud odkaz nefunguje, vložte do prohlížeče tuto adresu:<br>"
+        "<p>Vítejte v Mealbotu! Potvrďte prosím tuto e-mailovou adresu. Pak si "
+        "můžete vytvořit jídelníček.</p>"
+        f'<p><a href="$link" style="{_BUTTON}">Potvrdit e-mailovou adresu</a></p>'
+        "<p>Pokud tlačítko nefunguje, vložte do prohlížeče tuto adresu:<br>"
         "$link</p>"
         "<p>Odkaz platí 48 hodin. Pokud jste si účet v Mealbotu nezakládali, "
         "můžete tento e-mail ignorovat.</p>"
+    ),
+    "verify_reminder_subject": "Váš účet v Mealbotu ještě není potvrzený",
+    "verify_reminder_body": (
+        "<p>Založili jste si účet v Mealbotu, ale tato e-mailová adresa ještě "
+        "není potvrzená. Jakmile ji potvrdíte, můžete si vytvořit jídelníček.</p>"
+        f'<p><a href="$link" style="{_BUTTON}">Potvrdit e-mailovou adresu</a></p>'
+        "<p>Pokud tlačítko nefunguje, vložte do prohlížeče tuto adresu:<br>"
+        "$link</p>"
+        "<p>Odkaz platí 48 hodin a nahrazuje ten, který jsme vám poslali "
+        "předtím. Znovu už vám to připomínat nebudeme. Pokud jste si účet "
+        "v Mealbotu nezakládali, můžete tento e-mail ignorovat.</p>"
     ),
     "reset_subject": "Obnovení hesla k účtu Mealbot",
     "reset_body": (
         "<p>Dobrý den,</p>"
         "<p>Někdo požádal o obnovení hesla k vašemu účtu v Mealbotu. "
-        "Klikněte během $expiry na odkaz níže a zvolte si nové:</p>"
-        '<p><a href="$link">Obnovit heslo</a></p>'
-        "<p>Pokud odkaz nefunguje, vložte do prohlížeče tuto adresu:<br>$link</p>"
+        "Klikněte během $expiry na tlačítko níže a zvolte si nové:</p>"
+        f'<p><a href="$link" style="{_BUTTON}">Obnovit heslo</a></p>'
+        "<p>Pokud tlačítko nefunguje, vložte do prohlížeče tuto adresu:<br>$link</p>"
         "<p>Pokud jste o obnovení nežádali, můžete tento e-mail ignorovat. "
         "Heslo se nezmění, dokud odkaz výše nepoužijete.</p>"
         "<p>Mealbot</p>"
@@ -188,18 +217,16 @@ _CS: Final[EmailCopy] = {
     ),
     "credit_subject": "Díky za zpětnou vazbu, posíláme vám kredit \U0001f389",
     "credit_body": (
-        '<div style="font-family: sans-serif; max-width: 480px; color: #111827; '
-        'line-height: 1.5;">'
         "<p>Dobrý den,</p>"
         "<p>Díky, že jste si našli čas nám poslat zpětnou vazbu. Opravdu nám "
         "pomáhá Mealbota zlepšovat.</p>"
-        "<p>Jako poděkování jsme vám k příští faktuře přidali kredit "
-        "<strong>&euro;$credit_eur &bdquo;Feedback reward&ldquo;</strong>. "
-        "Uvidíte ho jako položku na dalším vyúčtování a nemusíte nic dělat.</p>"
+        "<p>Jako poděkování jsme přidali kredit "
+        "<strong>&euro;$credit_eur &bdquo;Feedback reward&ldquo;</strong> k příští faktuře za "
+        "vaše předplatné, nebo za to, které pro vás platí v domácnosti. Je to položka na "
+        "vyúčtování a nemusíte nic dělat.</p>"
         "<p>Všimli jste si něčeho dalšího? Posílejte to dál, za přijatá hlášení "
         "můžete získat až <strong>&euro;$max_eur měsíčně</strong>.</p>"
         "<p>Tým Mealbot</p>"
-        "</div>"
     ),
     "policy_notice_subject": (
         "Změnili jsme zásady ochrany osobních údajů a obchodní podmínky Mealbotu"

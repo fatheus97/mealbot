@@ -1,0 +1,23 @@
+# Schedules mealbot-confirm-reminder.service once a day.
+#
+# This is the unit you enable:
+#   systemctl enable --now mealbot-confirm-reminder.timer
+#
+# (In practice sync-systemd-units.sh enables it for you the first time the file
+# lands on the box. The command above is for a box rebuild.)
+#
+# See deploy/systemd/README.md.
+
+[Unit]
+Description=Schedule the mealbot email-confirmation reminder job
+Documentation=https://github.com/fatheus97/mealbot/blob/main/deploy/systemd/README.md
+
+[Timer]
+# Early evening in Prague: people read this mail, unlike the sweeps at night.
+OnCalendar=*-*-* 17:20:00 Europe/Prague
+# If the box was off then, run as soon as it is back up.
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

@@ -12,6 +12,7 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
+from app.api import billing
 from app.core.config import settings
 from app.models.db_models import SaleRecord, SaleRefund, User
 from app.services import revenue_service, stripe_service
@@ -286,6 +287,42 @@ async def test_webhook_invoice_paid_records_sale(
     assert row is not None
     assert row.amount_cents == 1500
     assert row.country == "FR"
+
+
+async def test_webhook_pings_the_owner_once_per_country_outside_the_eu(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pings: list[tuple[str, str]] = []
+    monkeypatch.setattr(billing, "alert_owner", lambda kind, body: pings.append((kind, body)))
+
+    async def pay(invoice_id: str, country: str | None) -> None:
+        event = stripe.Event.construct_from({
+            "id": f"evt_{invoice_id}",
+            "object": "event",
+            "type": "invoice.paid",
+            "created": 1_700_000_000,
+            "data": {"object": _invoice(id=invoice_id, country=country)},
+        }, "sk_test")
+        monkeypatch.setattr(stripe_service, "construct_event", lambda p, s: event)
+        resp = await client.post(
+            "/api/billing/webhook", content=b"{}", headers={"stripe-signature": "sig"}
+        )
+        assert resp.status_code == 200
+
+    await pay("in_cz", "CZ")
+    await pay("in_sk", "SK")
+    await pay("in_none", None)
+    assert pings == []
+
+    await pay("in_gb", "gb")
+    await pay("in_gb", "gb")  # Stripe delivers the same event again
+    await pay("in_gb_2", "GB")  # the renewal
+    assert len(pings) == 1
+    assert pings[0][0] == "sale-outside-eu"
+    assert "GB" in pings[0][1]
+
+    await pay("in_us", "US")
+    assert len(pings) == 2
 
 
 # --------------------------------------------------------------------------- #

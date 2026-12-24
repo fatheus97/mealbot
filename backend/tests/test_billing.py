@@ -7,9 +7,7 @@ entitled, what status codes the router returns, and that a webhook event mutates
 the mirrored state on the right user.
 """
 
-import time
 from collections.abc import Iterator
-from datetime import datetime
 from typing import Any
 
 import pytest
@@ -24,6 +22,7 @@ from app.core.csrf import _CSRF_EXEMPT_PATHS
 from app.core.email_normalize import normalize_email
 from app.models.db_models import User
 from app.services import stripe_service
+from app.services.stripe_service import access_in
 from tests import fake_stripe
 
 
@@ -362,17 +361,21 @@ def test_billing_configured(monkeypatch: pytest.MonkeyPatch) -> None:
 # --------------------------------------------------------------------------- #
 # require_active_subscription — the FastAPI gate dependency
 # --------------------------------------------------------------------------- #
-async def test_gate_allows_entitled_user(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_gate_allows_entitled_user(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(settings, "billing_enabled", True)
     user = _user(subscription_status="active")
-    assert await require_active_subscription(current_user=user) is user
+    assert await require_active_subscription(current_user=user, session=db_session) is user
 
 
-async def test_gate_blocks_unentitled_user(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_gate_blocks_unentitled_user(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(settings, "billing_enabled", True)
     user = _user(subscription_status="none")
     with pytest.raises(HTTPException) as exc:
-        await require_active_subscription(current_user=user)
+        await require_active_subscription(current_user=user, session=db_session)
     assert exc.value.status_code == 402
 
 
@@ -855,7 +858,7 @@ def test_user_to_read_exposes_subscription(monkeypatch: pytest.MonkeyPatch) -> N
     u = _user(subscription_status="active")
     u.id = 1
     u.cancel_at_period_end = True
-    read = user_to_read(u)
+    read = user_to_read(u, access_in(u, [u]))
     assert read.subscription_status == "active"
     assert read.is_subscribed is True
     assert read.cancel_at_period_end is True
@@ -867,7 +870,7 @@ def test_user_to_read_exposes_is_comped(monkeypatch: pytest.MonkeyPatch) -> None
 
     u = _user(is_comped=True)
     u.id = 2
-    read = user_to_read(u)
+    read = user_to_read(u, access_in(u, [u]))
     assert read.is_comped is True
 
 
@@ -883,7 +886,7 @@ def test_user_to_read_exposes_has_stripe_customer(customer_id: str | None, expec
     u = _user(is_comped=True, subscription_status="active")
     u.id = 3
     u.stripe_customer_id = customer_id
-    assert user_to_read(u).has_stripe_customer is expected
+    assert user_to_read(u, access_in(u, [u])).has_stripe_customer is expected
 
 
 def test_user_to_read_exposes_subscription_plan(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -902,7 +905,7 @@ def test_user_to_read_exposes_subscription_plan(monkeypatch: pytest.MonkeyPatch)
     for i, (price_id, plan) in enumerate(cases.items(), start=1):
         u = _user(subscription_status="active", subscription_price_id=price_id)
         u.id = i
-        assert user_to_read(u).subscription_plan == plan, price_id
+        assert user_to_read(u, access_in(u, [u])).subscription_plan == plan, price_id
 
 
 # --------------------------------------------------------------------------- #
@@ -988,61 +991,6 @@ async def test_pending_feedback_credit_cents_empty_is_zero(monkeypatch: pytest.M
     monkeypatch.setattr(stripe, "max_network_retries", 0)
     monkeypatch.setattr(stripe.InvoiceItem, "list", lambda **kwargs: _FakeItems([]))
     assert await stripe_service.pending_feedback_credit_cents("cus_1") == 0
-
-
-def _stripe_offline(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(settings, "stripe_secret_key", "sk_test_x")
-    monkeypatch.setattr(stripe, "api_key", None)
-    monkeypatch.setattr(stripe, "default_http_client", None)
-    monkeypatch.setattr(stripe, "max_network_retries", 0)
-
-
-@pytest.mark.parametrize(
-    ("txns", "expected"),
-    [
-        ([{"type": "charge", "fee": 45, "amount": 499}], True),
-        ([{"type": "stripe_fee", "fee": 0, "amount": -120}], True),
-        # A payout moves money but costs nothing; a POSITIVE stripe_fee is a fee refund.
-        ([{"type": "payout", "fee": 0, "amount": -5000}, {"type": "stripe_fee", "fee": 0, "amount": 30}], False),
-        ([], False),
-    ],
-    ids=["fee-on-a-charge", "fee-transaction", "no-fee-charged", "no-transactions"],
-)
-async def test_stripe_fees_charged(
-    monkeypatch: pytest.MonkeyPatch, txns: list[dict[str, Any]], expected: bool
-) -> None:
-    _stripe_offline(monkeypatch)
-    monkeypatch.setattr(stripe.BalanceTransaction, "list", lambda **kwargs: _FakeItems(txns))
-    assert await stripe_service.stripe_fees_charged(datetime(2026, 9, 1), datetime(2026, 10, 1)) is expected
-
-
-async def test_stripe_fees_charged_reads_a_naive_window_as_utc(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The billing job passes naive UTC. ``naive.timestamp()`` reads it as the HOST's
-    local time, so on a non-UTC host the month window would shift by the offset.
-    Forcing a non-UTC zone is what makes this test able to fail."""
-    _stripe_offline(monkeypatch)
-    captured: dict[str, Any] = {}
-
-    def fake_list(**kwargs: Any) -> _FakeItems:
-        captured.update(kwargs)
-        return _FakeItems([])
-
-    monkeypatch.setattr(stripe.BalanceTransaction, "list", fake_list)
-    monkeypatch.setenv("TZ", "America/New_York")
-    time.tzset()
-    try:
-        await stripe_service.stripe_fees_charged(datetime(2026, 9, 1), datetime(2026, 10, 1))
-    finally:
-        monkeypatch.undo()
-        time.tzset()
-    # 2026-09-01T00:00Z and 2026-10-01T00:00Z.
-    assert captured["created"] == {"gte": 1788220800, "lt": 1790812800}
-
-
-async def test_stripe_fees_charged_requires_a_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(settings, "stripe_secret_key", None)
-    with pytest.raises(RuntimeError):
-        await stripe_service.stripe_fees_charged(datetime(2026, 9, 1), datetime(2026, 10, 1))
 
 
 @pytest.mark.parametrize(

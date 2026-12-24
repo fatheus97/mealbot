@@ -29,12 +29,17 @@ describe("402 paywall handling", () => {
   it("generateRecipe throws PaywallError and dispatches mealbot:paywall on 402", async () => {
     mockFetch({ ok: false, status: 402, text: () => Promise.resolve(""), json: () => Promise.resolve({}) });
     const onPaywall = vi.fn();
+    // The profile is re-read too: it may still name a member whose access has ended.
+    const onForbidden = vi.fn();
     window.addEventListener("mealbot:paywall", onPaywall);
+    window.addEventListener("mealbot:forbidden", onForbidden);
     try {
       await expect(generateRecipe(recipeReq)).rejects.toBeInstanceOf(PaywallError);
       expect(onPaywall).toHaveBeenCalledTimes(1);
+      expect(onForbidden).toHaveBeenCalledTimes(1);
     } finally {
       window.removeEventListener("mealbot:paywall", onPaywall);
+      window.removeEventListener("mealbot:forbidden", onForbidden);
     }
   });
 });

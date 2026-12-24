@@ -259,7 +259,7 @@ describe('PantryStaples — changed on another device', () => {
 
     await add(user, 'Flour');
 
-    await waitFor(() => expect(screen.getByText(/update failed/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/wrong on our side/)).toBeInTheDocument());
     await waitFor(() => expect(screen.queryByText('Flour')).not.toBeInTheDocument());
     expect(server.items).toEqual([{ name: 'Salt' }]);
 
@@ -291,8 +291,9 @@ describe('PantryStaples — changed on another device', () => {
     const { wrapper } = setup();
     render(<PantryStaples />, { wrapper });
 
-    await waitFor(() => expect(screen.getByText(/staples fetch failed/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/wrong on our side/)).toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
+    expect(screen.queryByText(/No staples yet/)).toBeNull();
   });
 
   it('a failed background refresh shows no error over a good list', async () => {
@@ -309,7 +310,7 @@ describe('PantryStaples — changed on another device', () => {
     });
 
     expect(queryClient.getQueryState(['staples', 1])?.status).toBe('error');
-    expect(screen.queryByText(/staples fetch failed/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/wrong on our side/)).not.toBeInTheDocument();
     expect(screen.getByText('Salt')).toBeInTheDocument();
   });
 

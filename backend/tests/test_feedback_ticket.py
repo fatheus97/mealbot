@@ -1,6 +1,6 @@
 """Feedback ticket (6b) — GitHub Issue creation, httpx mocked (no real network).
 
-Covers the configured gate, the success payload (title/body from the report + triage),
+Covers the configured gate, the sender's consent, the success payload (title/body from the report + triage),
 PII minimization (user_id not email), and that HTTP/transport errors return None
 without raising (a ticket failure must never break the Accept).
 """
@@ -9,9 +9,11 @@ from typing import Any
 
 import httpx
 import pytest
+from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.models.db_models import FeedbackReport
+from app.models.db_models import FeedbackReport, User
 from app.models.feedback_schemas import FeedbackTriage
 from app.services import feedback_ticket
 
@@ -70,6 +72,7 @@ def _report(
         user_id=7,
         kind="bug",
         message="Regenerate crashes\nsecond line",
+        ai_consent=True,
         screenshot_base64=screenshot_base64,
         screenshot_content_type=screenshot_content_type,
     )
@@ -158,6 +161,38 @@ async def test_body_omits_screenshot_note_when_none_attached(
     _install_fake_httpx(monkeypatch, captured=captured)
     await feedback_ticket.create_issue_for_report(_report(), _triage())
     assert "screenshot" not in captured["json"]["body"].lower()
+
+
+@pytest.mark.parametrize(
+    ("sent", "filed"),
+    [({"ai_consent": True}, True), ({"ai_consent": False}, False), ({}, False)],
+    ids=["ticked", "unticked", "older client"],
+)
+async def test_only_a_report_with_consent_leaves_for_the_tracker(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_user: User,
+    monkeypatch: pytest.MonkeyPatch,
+    sent: dict[str, bool],
+    filed: bool,
+) -> None:
+    """From the form to the admin's Accept: what is filed there, Claude reads."""
+    monkeypatch.setattr(settings, "feedback_llm_triage_enabled", False)
+    captured: dict[str, Any] = {}
+    _install_fake_httpx(monkeypatch, captured=captured)
+    test_user.is_admin = True
+    await db_session.commit()
+
+    message = {"kind": "bug", "message": "The nut warning is missing and I am allergic."}
+    report = await client.post("/api/feedback", json=message | sent)
+    assert report.status_code == 201
+    accepted = await client.post(f"/api/admin/feedback/{report.json()['id']}/accept")
+
+    assert accepted.status_code == 200
+    body = accepted.json()
+    assert (body["status"], body["ai_consent"]) == ("accepted", filed)
+    assert (body["ticket_url"] is not None) is filed
+    assert ("json" in captured) is filed
 
 
 async def test_http_error_returns_none(monkeypatch: pytest.MonkeyPatch) -> None:

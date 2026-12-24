@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { AppleSubscription, AuthLoginResponse, AuthState, BillingProfile, TermsUpdate, UserProfile } from "../types";
+import type { StoreSubscription, AuthLoginResponse, AuthState, BillingProfile, TermsUpdate, UserProfile } from "../types";
 import {
   acceptTermsVersion,
   authFetch,
@@ -12,6 +12,7 @@ import {
   updateUserProfile,
   withdrawHealthConsentRequest,
 } from "../api.ts";
+import { offerFor } from "../appstore/mealbotStore";
 import { HEALTH_CONSENT_VERSION } from "../legal";
 import { useUpdateUserProfile, useUserProfile } from "../hooks/useServerState";
 import { ACCOUNT_LANGUAGE, useLocaleStore } from "../store/useLocaleStore";
@@ -19,6 +20,7 @@ import { usePreferencesStore } from "../store/usePreferencesStore";
 import { useUseUpStore } from "../store/useUseUpStore";
 import { AutoLoginAfterRegisterError, LoginFailedError, RegisterFailedError } from "./authErrors";
 import { captureAttribution, getStoredAttribution } from "../utils/attribution";
+import { dropKeptShopping } from "../utils/keptShopping";
 import { clearSessionHints, readTermsUpdateHint, storeSessionHints } from "../auth/sessionHints";
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
@@ -62,6 +64,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isSubscribed, setIsSubscribed] = useState<boolean>(
     () => window.localStorage.getItem("mealbot_is_subscribed") === "true"
   );
+  // Not persisted: it is somebody else's address, and until the profile loads the
+  // hints above already read as "nothing to pay".
+  const [householdAccessEmail, setHouseholdAccessEmail] = useState<string | null>(null);
+  const [householdAccessLasts, setHouseholdAccessLasts] = useState(false);
   // Not persisted: the widget simply appears once the profile loads (it is
   // fixed-position, so there is no layout shift to avoid).
   const [canSendFeedback, setCanSendFeedback] = useState(false);
@@ -72,8 +78,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // ponytail: no render hint, so someone whose App Store payment failed sees the
   // "subscribe" banner until the profile loads. Add one if that ever bothers anyone;
   // everybody else is hinted as subscribed and sees no banner.
-  const [appleSubscription, setAppleSubscription] = useState<AppleSubscription | null>(null);
-  const [appleProductIds, setAppleProductIds] = useState<string[]>([]);
+  const [appleSubscription, setAppleSubscription] = useState<StoreSubscription | null>(null);
+  const [googleSubscription, setGoogleSubscription] = useState<StoreSubscription | null>(null);
+  const [storeProductIds, setStoreProductIds] = useState<string[]>([]);
   const [isComped, setIsComped] = useState<boolean>(
     () => window.localStorage.getItem("mealbot_is_comped") === "true"
   );
@@ -146,12 +153,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCurrentPeriodEnd(profile.current_period_end ?? null);
     setCancelAtPeriodEnd(Boolean(profile.cancel_at_period_end));
     setIsSubscribed(Boolean(profile.is_subscribed));
+    setHouseholdAccessEmail(profile.household_access_email ?? null);
+    setHouseholdAccessLasts(Boolean(profile.household_access_lasts));
     setIsComped(Boolean(profile.is_comped));
     setHasStripeCustomer(Boolean(profile.has_stripe_customer));
     setTrialRefused(Boolean(profile.trial_refused));
     setTrialAvailable(profile.trial_available ?? true);
     setAppleSubscription(profile.apple_subscription ?? null);
-    setAppleProductIds(profile.apple_product_ids ?? []);
+    setGoogleSubscription(profile.google_subscription ?? null);
+    setStoreProductIds(offerFor(profile).ids);
   }, []);
 
   // A subscription is paid for, canceled or fixed on Stripe's page, which may be
@@ -204,12 +214,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCurrentPeriodEnd(null);
     setCancelAtPeriodEnd(false);
     setIsSubscribed(false);
+    setHouseholdAccessEmail(null);
+    setHouseholdAccessLasts(false);
     setIsComped(false);
     setHasStripeCustomer(false);
     setTrialRefused(false);
     setTrialAvailable(true);
     setAppleSubscription(null);
-    setAppleProductIds([]);
+    setStoreProductIds([]);
     setCanSendFeedback(false);
     setEmailVerified(true);
     setTermsUpdate(null);
@@ -219,6 +231,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // AskBeforeAi's yes: its text says that signing out takes it back, and the
     // privacy policy that what we keep on the device is cleared then.
     window.localStorage.removeItem("mealbot_ai_yes");
+    // The step reached in each recipe: "cookmode:…", one key per dish.
+    const kept = Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i));
+    for (const key of kept) {
+      if (key?.startsWith("cookmode:")) window.localStorage.removeItem(key);
+    }
+    dropKeptShopping();
     clearSessionHints();
 
     // Prevent cross-account leakage: drop cached server data and reset
@@ -233,72 +251,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     useUseUpStore.getState().reset();
   }, [queryClient]);
 
-  useEffect(() => {
-    // Capture first-touch acquisition attribution as early as possible, before
-    // any navigation drops the landing URL's ?utm_* params. No-op once stored.
-    captureAttribution();
-
-    // Gate the "Try Demo" and "Register" buttons on backend feature flags so
-    // we don't advertise features that would 4xx. Failure → resolve both to
-    // false (safer default: hide everything we can't confirm is enabled).
-    // Promise.resolve() wrap keeps tests that replace authFetch with
-    // vi.fn() (returns undefined) safe.
-    Promise.resolve(authFetch("/config"))
-      .then((r) => (r?.ok ? r.json() : null))
-      .then(
-        (
-          data: {
-            demo_mode?: boolean;
-            registration_enabled?: boolean;
-            annual_billing_available?: boolean;
-            households_enabled?: boolean;
-          } | null,
-        ) => {
-          setDemoEnabled(Boolean(data?.demo_mode));
-          setRegistrationEnabled(Boolean(data?.registration_enabled));
-          setAnnualBillingAvailable(Boolean(data?.annual_billing_available));
-          setHouseholdsEnabled(Boolean(data?.households_enabled));
-        },
-      )
-      .catch(() => {
-        setDemoEnabled(false);
-        setRegistrationEnabled(false);
-        setAnnualBillingAvailable(false);
-        setHouseholdsEnabled(false);
-      });
-
-    // Reconcile the localStorage render hint with the server. If we have a
-    // userId hint, validate the cookie still holds. authFetch handles 401
-    // via refresh; if both fail it dispatches mealbot:logout and the
-    // listener below clears UI state.
-    if (window.localStorage.getItem("mealbot_user_id")) {
-      Promise.resolve(authFetch("/users"))
-        .then((r) => (r?.ok ? r.json() : null))
-        .then((profile: AuthLoginResponse | null) => {
-          // Defensive: only apply a payload that *looks like* a user profile.
-          // Guards against a misrouted response (test mocks, future endpoint
-          // moves) clobbering state with garbage.
-          if (profile && typeof profile.id === "number" && typeof profile.email === "string") {
-            // Trust the server's is_demo over the localStorage hint — the
-            // hint can be wiped (privacy mode, selective cookie clearing)
-            // while the cookie survives, and bootstrapping a demo account
-            // as a non-demo skews UI gating.
-            applyProfile(profile, Boolean(profile.is_demo));
-          }
-        })
-        .catch(() => {
-          // Transient network blip — leave the hint in place rather than
-          // bouncing the user to the login screen.
-        });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const refreshProfile = useCallback(async (): Promise<AuthLoginResponse | null> => {
     // Re-sync billing state after a Stripe redirect. The webhook that flips the
     // subscription can land just after the browser returns, so callers may retry.
-    // Swallow network blips (same as the bootstrap effect) — callers use
-    // `void refreshProfile()`, so a throw would surface as an unhandled rejection.
+    // Swallow network blips: callers use `void refreshProfile()`, so a throw
+    // would surface as an unhandled rejection.
     try {
       const r = await authFetch("/users");
       if (!r?.ok) return null;
@@ -312,6 +269,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     return null;
   }, [applyProfile]);
+
+  // Which features this server offers. An answer that does not come leaves the
+  // demo, the annual price and households hidden, but not the sign-up: as on the
+  // landing page, it is closed only when the server says so.
+  const readConfig = useCallback(async (): Promise<boolean> => {
+    try {
+      const r = await authFetch("/config");
+      if (r?.ok) {
+        const data = (await r.json()) as {
+          demo_mode?: boolean;
+          registration_enabled?: boolean;
+          annual_billing_available?: boolean;
+          households_enabled?: boolean;
+        } | null;
+        setDemoEnabled(Boolean(data?.demo_mode));
+        setRegistrationEnabled(Boolean(data?.registration_enabled));
+        setAnnualBillingAvailable(Boolean(data?.annual_billing_available));
+        setHouseholdsEnabled(Boolean(data?.households_enabled));
+        return true;
+      }
+    } catch {
+      // No answer, or one that is not ours.
+    }
+    setRegistrationEnabled((known) => known ?? true);
+    return false;
+  }, []);
+
+  useEffect(() => {
+    // Capture first-touch acquisition attribution as early as possible, before
+    // any navigation drops the landing URL's ?utm_* params. No-op once stored.
+    captureAttribution();
+
+    // Read both until the server answers: the app also opens without a signal
+    // (public/sw.js), and stays open when the signal is back. With a userId
+    // hint the profile says whether the cookie still holds: authFetch handles a
+    // 401 via refresh, and if both fail it dispatches mealbot:logout, which
+    // clears the UI state and the hint.
+    let timer: number | undefined;
+    let left = false;
+    const read = async (haveConfig: boolean, haveProfile: boolean) => {
+      const [config, profile] = await Promise.all([
+        haveConfig || readConfig(),
+        haveProfile || !window.localStorage.getItem("mealbot_user_id") || refreshProfile().then(Boolean),
+      ]);
+      if (!left && !(config && profile)) timer = window.setTimeout(() => void read(config, profile), 10_000);
+    };
+    void read(false, false);
+    return () => {
+      left = true;
+      window.clearTimeout(timer);
+    };
+  }, [readConfig, refreshProfile]);
 
   const resendVerification = useCallback(async (): Promise<void> => {
     await resendVerificationEmail();
@@ -502,7 +511,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId, refreshProfile]);
 
   return (
-    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, isComped, hasStripeCustomer, trialRefused, trialAvailable, appleSubscription, appleProductIds, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, loginDemo, register, registerViaInvite, refreshProfile }}>
+    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, householdAccessEmail, householdAccessLasts, isComped, hasStripeCustomer, trialRefused, trialAvailable, appleSubscription, googleSubscription, storeProductIds, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, loginDemo, register, registerViaInvite, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

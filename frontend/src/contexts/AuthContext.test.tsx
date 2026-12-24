@@ -50,6 +50,42 @@ describe('AuthContext bootstrap', () => {
     expect(result.current.userId).toBeNull();
   });
 
+  it('reads the settings and the account until the server answers, then no more', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      localStorage.setItem('mealbot_user_id', '42');
+      let signal = false;
+      const asked: string[] = [];
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+        const path = url.replace(/^.*\/api/, '');
+        asked.push(path);
+        if (!signal) throw new TypeError('Failed to fetch');
+        return Response.json(path === '/config'
+          ? { registration_enabled: false, households_enabled: true, annual_billing_available: true }
+          : { id: 42, email: 'test@x.com', onboarding_completed: true, can_send_feedback: true });
+      }));
+      const { result } = renderHook(() => useAuth(), { wrapper });
+
+      // Closed only when the server says so: this one has said nothing.
+      await waitFor(() => expect(result.current.registrationEnabled).toBe(true));
+      expect(result.current.userId).toBe(42);
+      expect(result.current.householdsEnabled).toBe(false);
+
+      signal = true;
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(result.current.registrationEnabled).toBe(false);
+      expect(result.current.householdsEnabled).toBe(true);
+      expect(result.current.annualBillingAvailable).toBe(true);
+      expect(result.current.canSendFeedback).toBe(true);
+
+      const before = asked.length;
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(asked).toHaveLength(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('useAuth throws outside provider', () => {
     expect(() => renderHook(() => useAuth())).toThrow(
       'useAuth must be used within an AuthProvider',
@@ -149,6 +185,11 @@ describe('AuthContext register', () => {
 
 describe('AuthContext logout', () => {
   it('logout posts to /auth/logout and clears localStorage + state', async () => {
+    localStorage.setItem('mealbot_kept_ticks', '{}');
+    localStorage.setItem('mealbot_kept_list', '{}');
+    localStorage.setItem('cookmode:7:0:1', '{"step":3}');
+    localStorage.setItem('cookmode:cooknow', '{"step":1}');
+    localStorage.setItem('mealbot-locale', '{}');
     localStorage.setItem('mealbot_user_id', '1');
     localStorage.setItem('mealbot_user_email', 'a@b.com');
     localStorage.setItem('mealbot_onboarding', 'true');
@@ -174,6 +215,10 @@ describe('AuthContext logout', () => {
     expect(localStorage.getItem('mealbot_user_id')).toBeNull();
     expect(localStorage.getItem('mealbot_user_email')).toBeNull();
     expect(localStorage.getItem('mealbot_onboarding')).toBeNull();
+    expect(localStorage.getItem('mealbot_kept_ticks')).toBeNull();
+    expect(localStorage.getItem('mealbot_kept_list')).toBeNull();
+    // The privacy policy: of what the page stored, only the language stays.
+    expect(Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))).toEqual(['mealbot-locale']);
   });
 
   it("logout forgets the New forms' use-up chips, which name this account's food", async () => {
@@ -402,6 +447,22 @@ describe('AuthContext misc', () => {
     const { result } = renderHook(() => useAuth(), { wrapper });
 
     expect(result.current.userId).toBe(1);
+    // Somebody else's address: a dialog that outlives the session must not show it.
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({ id: 1, email: 'a@b.com', household_access_email: 'partner@example.com', household_access_lasts: true }),
+          { status: 200 },
+        ),
+      ),
+    );
+    await act(async () => { await result.current.refreshProfile(); });
+    expect(result.current.householdAccessEmail).toBe('partner@example.com');
+    expect(result.current.householdAccessLasts).toBe(true);
+    fetchMock.mockImplementation((url: string) => {
+      if (url.includes('/auth/logout')) throw new Error('listener should not call /auth/logout');
+      return Promise.resolve(okEmpty());
+    });
 
     act(() => {
       window.dispatchEvent(new Event('mealbot:logout'));
@@ -411,6 +472,8 @@ describe('AuthContext misc', () => {
       expect(result.current.userId).toBeNull();
     });
     expect(localStorage.getItem('mealbot_user_id')).toBeNull();
+    expect(result.current.householdAccessEmail).toBeNull();
+    expect(result.current.householdAccessLasts).toBe(false);
   });
 });
 

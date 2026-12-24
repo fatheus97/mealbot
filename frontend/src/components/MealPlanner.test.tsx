@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MealPlanner } from './MealPlanner';
+import { TodayEmpty } from './TodayEmpty';
 import { useDeletePlan, useFinishPlan, useReschedulePlan } from '../hooks/useServerState';
 import { AuthProvider } from '../contexts/AuthContext';
 import { CookTimerProvider, useOptionalCookTimerActions } from '../contexts/CookTimerContext';
@@ -1272,11 +1273,10 @@ describe('MealPlanner', () => {
     expect(draftMeal('Legacy Meal')).not.toHaveTextContent(/min/);
 
     await openDraftMeal('Timed Meal');
-    expect(screen.getByLabelText(/total time 35 minutes/i)).toBeInTheDocument();
     expect(screen.getByText(/· 35 min/)).toBeInTheDocument();
     await backToDraft();
     await openDraftMeal('Legacy Meal');
-    expect(screen.queryAllByLabelText(/total time .* minutes/i)).toHaveLength(0);
+    expect(screen.queryByText(/· \d+ min/)).toBeNull();
   });
 
   // Regression: the Cook Now / Plan Ahead mode tabs must stay visible while
@@ -2061,9 +2061,9 @@ describe('MealPlanner info hints (U-9)', () => {
     await screen.findByText('Egg Scramble');
 
     await user.click(screen.getByRole('button', { name: 'About confirming' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent(/except spices, out of your fridge right away/i);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/out of your fridge right away\. Spices are taken too/i);
     await user.click(screen.getByRole('button', { name: 'About locking and regenerating' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent(/original choices, not the form above/i);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/this plan's original choices/i);
     // An empty shopping list renders no card, so no hint for it either.
     expect(screen.queryByRole('button', { name: 'About the shopping list' })).not.toBeInTheDocument();
 
@@ -2539,6 +2539,35 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
       await userEvent.click(await cooked());
       expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't mark as not cooked");
     });
+
+    it('says when the heart was not saved, until it is dismissed or saved', async () => {
+      serve([plan()]);
+      const entry = { id: 1, day_index: 1, meal_index: 1, name: 'x', meal_type: 'dinner', cooked_at: null, is_favorite: false };
+      let saved = false;
+      const answers = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+      const json = (body: unknown) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
+      mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) =>
+        url.endsWith('/meals') ? json([{ ...entry, is_favorite: saved }])
+          : url.endsWith('/favorite') ? (saved ? json(entry) : Promise.reject(new TypeError('No connection')))
+            : answers(url, init));
+      show({ initialPlan: plan() });
+
+      await userEvent.click(await screen.findByRole('switch', { name: /cookbook/i }));
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save to your cookbook");
+      await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('switch', { name: /cookbook/i }));
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      saved = true;
+      await userEvent.click(screen.getByRole('switch', { name: /cookbook/i }));
+      await waitFor(() => expect(screen.getByRole('switch', { name: /cookbook/i })).toBeChecked());
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      saved = false;
+      await userEvent.click(screen.getByRole('switch', { name: /cookbook/i }));
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't remove from your cookbook");
+    });
   });
 
   it('un-confirmed, keeps its own date, not the one picked on New for the next plan', async () => {
@@ -2815,6 +2844,19 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     });
   });
 
+  it.each([
+    ['draft', true],
+    ['active', false],
+  ] as const)('a plan that is %s: the form says a new one replaces it: %s', async (status, said) => {
+    // No start date, so the draft does not stand in for the open plan.
+    serve([], [summary({ status, start_date: null })]);
+    window.history.replaceState(null, '', '/app/new');
+    render(<AppPlanner />, { wrapper: createWrapper() });
+    await userEvent.click(await screen.findByRole('tab', { name: /plan ahead/i }));
+    await screen.findByRole('button', { name: /generate plan/i });
+    await waitFor(() => expect(screen.queryAllByText('A new plan replaces your unconfirmed draft.')).toHaveLength(said ? 1 : 0));
+  });
+
   it('says why a plan was not confirmed', async () => {
     const draft = plan({ confirmed: false });
     serve([draft], [summary({ status: 'draft' })]);
@@ -3004,6 +3046,29 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     expect(screen.queryByText('NO_PLAN')).not.toBeInTheDocument();
     expect(await screen.findByText('Stew')).toBeVisible();
     expect(screen.getByRole('button', { name: /finish plan/i })).toBeInTheDocument();
+  });
+
+  it.each(['/plan', '/plan/900'])('says when %s cannot be read, asks once, and again only on a tap', async (path) => {
+    serve([plan()]);
+    const answered = mockedAuthFetch.getMockImplementation() as typeof authFetch;
+    let down = true;
+    const asked = vi.fn();
+    mockedAuthFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === path) asked();
+      if (url === path && down) throw new TypeError('Failed to fetch');
+      return answered(url, init);
+    });
+    // The real one: it reads the list too.
+    show({ empty: <TodayEmpty onOpenPlan={() => {}} /> });
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load your plans.");
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 100)); });
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert')).toBeVisible();
+
+    down = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Stew')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('opens nothing when no plan covers today', async () => {

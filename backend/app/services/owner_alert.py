@@ -1,10 +1,12 @@
-"""Ping the owner's phone when a failure would silently lose a user.
+"""Ping the owner's phone when something needs him and would otherwise stay silent.
 
-Through his life-os notify service (a Telegram message within seconds). Four
+Through his life-os notify service (a Telegram message within seconds). Six
 kinds: the whole LLM chain failed, so a user got an error instead of a plan; one
 model of the chain is off for good (no credit, or retired), so the users are down
-to the rest of it; a user mail (confirmation, password reset) did not go out; and
-the app crashed in somebody's browser (api/crash_report).
+to the rest of it; a user mail (confirmation, password reset) did not go out;
+the app crashed in somebody's browser (api/crash_report); somebody sent
+feedback, which otherwise waits until he happens to open the admin; and the
+website sold to a new country outside the EU, where the tax is his to handle.
 
 Not the Resend operator-alert path the scheduled jobs use
 (``email_service.send_email``): a failed user mail usually means Resend itself is
@@ -33,7 +35,7 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-AlertKind = Literal["llm-chain-failed", "llm-model-off", "user-mail-failed", "app-crashed"]
+AlertKind = Literal["llm-chain-failed", "llm-model-off", "user-mail-failed", "app-crashed", "new-feedback", "sale-outside-eu"]
 
 _URL = "https://life-os-notify.fatheus97.workers.dev/send"
 # Off the request path already; short so a hung service cannot pile up tasks.
@@ -46,6 +48,8 @@ _TITLES: dict[AlertKind, str] = {
     "llm-model-off": "Mealbot: an AI model stopped, check its credit",
     "user-mail-failed": "Mealbot: user mail failing",
     "app-crashed": "Mealbot: the app crashed for somebody",
+    "new-feedback": "Mealbot: new feedback in the admin",
+    "sale-outside-eu": "Mealbot: first sale to a country outside the EU",
 }
 
 # kind -> the UTC hour it last pinged in.
@@ -98,7 +102,7 @@ async def _send(token: str, kind: AlertKind, body: str, dedupe_key: str) -> None
                     "title": _TITLES[kind],
                     "body": body,
                     "dedupe_key": dedupe_key,
-                    "priority": "high",
+                    "priority": "normal" if kind == "new-feedback" else "high",
                 },
             )
     except Exception:

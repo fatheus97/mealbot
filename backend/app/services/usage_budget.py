@@ -1,9 +1,10 @@
-"""Per-user monthly LLM-cost budget: tier resolution, spend window, and status.
+"""Per-household monthly LLM-cost budget: tier resolution, spend window, and status.
 
 Pairs with app.services.llm_cost (the EUR cost of usage) and the
-require_generation_budget dependency (enforcement). The cap bounds LLM spend per
-user per month so a power user, a trial farmer, or a runaway-generation bug can't
-burn the box's provider budget — without scary token metering for the user.
+require_generation_budget dependency (enforcement). One subscription covers a
+household, so its members share one cap, that of the member whose access they use
+(stripe_service.household_access). It bounds LLM spend per month so a power user,
+a trial farmer, or a runaway-generation bug can't burn the box's provider budget — without scary token metering for the user.
 
 All datetimes here are NAIVE UTC, a convention of this module: User.created_at
 and User.current_period_end come back aware and are made naive via _as_naive,
@@ -22,7 +23,7 @@ from app.core.error_copy import ERROR_COPY, ErrorKey
 from app.core.i18n import Locale, format_date, format_eur, render
 from app.models.db_models import User
 from app.models.usage_schemas import BudgetStatus
-from app.services import llm_cost
+from app.services import apple_service, google_play_service, llm_cost, stripe_service
 
 TIER_UNLIMITED = "unlimited"
 TIER_TRIAL = "trial"
@@ -98,7 +99,13 @@ def resolve_budget(user: User) -> Budget:
     # trial_end − the *new* setting lands a few days late and under-counts their
     # first days. Bounded to one trial cap (~€0.75), self-heals when that trial
     # expires, and hits only users trialing at the exact deploy moment.
-    if user.subscription_status == "trialing" and user.current_period_end is not None:
+    # Not for somebody who pays in an app store already.
+    pays_in_a_store = apple_service.has_access(user) or google_play_service.has_access(user)
+    if (
+        user.subscription_status == "trialing"
+        and user.current_period_end is not None
+        and not pays_in_a_store
+    ):
         trial_end = _as_naive(user.current_period_end)
         window_start = max(
             _as_naive(user.created_at),
@@ -114,12 +121,14 @@ def resolve_budget(user: User) -> Budget:
 
 
 async def get_budget_status(session: AsyncSession, user: User) -> BudgetStatus:
-    """Compute the user's current spend against their budget for this window.
+    """Compute what the user's household has spent of its budget for this window.
 
     Used by both the enforcement dependency and GET /usage/me. Unlimited tiers
     skip the query and report null caps.
     """
-    budget = resolve_budget(user)
+    access = await stripe_service.household_access(session, user)
+    payer = access.by or user  # nobody has access: GET /usage/me still answers
+    budget = resolve_budget(payer)
     if budget.tier == TIER_UNLIMITED:
         return BudgetStatus(
             tier=budget.tier,
@@ -128,10 +137,14 @@ async def get_budget_status(session: AsyncSession, user: User) -> BudgetStatus:
             remaining_eur=None,
             reset_at=budget.reset_at,
             soft_warn=False,
+            shared=False,
         )
-    assert user.id is not None  # persisted users always have an id
+    assert payer.id is not None and payer.household_id is not None  # a persisted user has both
     used = await llm_cost.compute_window_cost(
-        session, user_id=user.id, window_start=budget.window_start
+        session,
+        payer_id=payer.id,
+        household_id=payer.household_id,
+        window_start=budget.window_start,
     )
     remaining = max(0.0, budget.cap_eur - used)
     soft_warn = used >= settings.usage_soft_warn_ratio * budget.cap_eur
@@ -142,6 +155,7 @@ async def get_budget_status(session: AsyncSession, user: User) -> BudgetStatus:
         remaining_eur=remaining,
         reset_at=budget.reset_at,
         soft_warn=soft_warn,
+        shared=access.shared,
     )
 
 
@@ -187,5 +201,7 @@ def cap_reached_message(status: BudgetStatus, locale: Locale) -> str:
             _sentence(locale, "usage_cap_paid_used", amount=amount),
             _sentence(locale, "usage_cap_paid_resets", date=when),
         ]
+    if status.shared:
+        sentences.insert(1, _sentence(locale, "usage_cap_shared"))
     sentences.append(_sentence(locale, "usage_cap_paused"))
     return " ".join(sentences)

@@ -7,7 +7,6 @@ cancellations, refunds. Without Apple in the settings both routes answer 404.
 """
 
 import logging
-from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -57,6 +56,7 @@ async def post_transaction(
         raise LocalizedHTTPException(403, "billing_demo_cannot_subscribe")
     user_id = current_user.id
     environment = apple_service.environment_for(current_user)
+    had_access = stripe_service.is_entitled(current_user)
     # Gives the database connection back while Apple answers.
     await session.commit()
     try:
@@ -64,6 +64,7 @@ async def post_transaction(
         account = await apple_service.apply_state(
             session, state, for_user=user_id, move=body.move
         )
+        await apple_service.record_transactions(session, state, account)
     except apple_service.NotFromApple as exc:
         logger.warning("apple_transaction_refused user_id=%s reason=%s", user_id, exc)
         raise LocalizedHTTPException(400, "apple_purchase_invalid") from None
@@ -80,11 +81,13 @@ async def post_transaction(
         raise LocalizedHTTPException(409, "apple_used_elsewhere")
     if account.apple_original_transaction_id != state.original_transaction_id:
         raise LocalizedHTTPException(409, "apple_second_subscription")
-    if state.charged_at and datetime.now(UTC) - state.charged_at < timedelta(days=1):
-        # A Stripe page opened before the purchase stays payable for a day. Not
-        # "if it was not live before": Apple's notification can be here first.
-        await stripe_service.expire_open_checkouts(account)
+    # Not "if it was not live before": Apple's notification can be here first.
+    await stripe_service.close_own_checkouts(account, state.charged_at)
     stripe_service.report_double_subscription(account)
+    if not had_access:
+        # However old the charge: one moved here from another account is new to the
+        # household. The app posts at every launch, so not each time.
+        await stripe_service.close_unneeded_checkouts(session, account)
     return Response(status_code=204)
 
 
@@ -102,7 +105,10 @@ async def apple_notifications(
     """
     try:
         state = await apple_service.read_notification(body.signedPayload)
-        account = None if state is None else await apple_service.apply_state(session, state)
+        account = None
+        if state is not None:
+            account = await apple_service.apply_state(session, state)
+            await apple_service.record_transactions(session, state, account)
     except apple_service.NotFromApple as exc:
         logger.warning("apple_notification_refused reason=%s", exc)
         raise HTTPException(status_code=400, detail="Invalid notification.") from None
@@ -127,4 +133,8 @@ async def apple_notifications(
             account.id, state.original_transaction_id,
         )
     stripe_service.report_double_subscription(account)
+    # Somebody can subscribe again in the App Store itself, without the app.
+    if account.apple_original_transaction_id == state.original_transaction_id:
+        await stripe_service.close_own_checkouts(account, state.charged_at)
+    await stripe_service.close_unneeded_checkouts(session, account)
     return WebhookAck(received=True)

@@ -1,36 +1,40 @@
 import { useEffect, useRef, useState } from "react";
-import { AppleTransactionError } from "../api";
+import { StoreTransactionError } from "../api";
 import {
   canRetry,
   loadProducts,
   MealbotStore,
+  offerFor,
   settle,
   storeAvailable,
   syncTransactions,
+  thisShop,
   type StoreProduct,
   type StoreTransaction,
   type Unsettled,
 } from "../appstore/mealbotStore";
+import { SHOP } from "../components/billing/subscriptionView";
 import { useAuth } from "../contexts/AuthContext";
 import { useI18n } from "../i18n";
 
 /**
- * The subscription in the iPhone app, behind AppStorePaywall: what can be bought,
- * the purchase, and putting what Apple sold on the Mealbot account.
+ * The subscription in our phone apps, behind AppStorePaywall: what can be bought,
+ * the purchase, and putting what the store sold on the Mealbot account.
  *
  * The dialog may be closed at any moment; what is under way goes on. Nothing is
- * lost by it, because a purchase the server has not taken stays unfinished at
- * Apple, and the next launch or the next opening of the dialog posts it again.
+ * lost by it, because the store gives us a purchase the server has not taken
+ * again, and the next launch or the next opening of the dialog posts it.
  */
 export function useAppStore() {
   const { userId, isDemo, refreshProfile } = useAuth();
   const { t } = useI18n();
+  const text = SHOP[thisShop()];
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  /** null until the App Store has answered. */
+  /** null until the store has answered. */
   const [products, setProducts] = useState<StoreProduct[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /** Apple has sold it, but somebody still has to approve or confirm it. */
+  /** The store has sold it, but somebody still has to approve or confirm it. */
   const [waiting, setWaiting] = useState(false);
   /** Paid for, but the server could not take it yet. */
   const [unsettled, setUnsettled] = useState<StoreTransaction[]>([]);
@@ -54,7 +58,7 @@ export function useAppStore() {
   };
 
   const messageOf = ({ error: e }: Unsettled) =>
-    e instanceof AppleTransactionError ? e.message : t("error.connection");
+    e instanceof StoreTransactionError ? e.message : t("error.connection");
 
   /** Offers to post again what may still go through. Whether there was any. */
   const offerRetry = (left: Unsettled[]) => {
@@ -73,15 +77,15 @@ export function useAppStore() {
     // Access is what they came for; the dialog says they have it.
     if (profile?.is_subscribed || offerRetry(left)) return;
     if (left.length === 0) {
-      setError(t(profile ? "billing.app.nothingFound" : "error.connection"));
+      setError(t(profile ? text.nothingFound : "error.connection"));
       return;
     }
     const [{ transaction, error: refusal }] = left;
     // Moving takes it off the other account. It cannot help an account that has
-    // a running App Store subscription of its own, which is also a 409.
-    const apple = profile?.apple_subscription;
+    // a running subscription of its own at the same store, which is also a 409.
+    const own = thisShop() === "google" ? profile?.google_subscription : profile?.apple_subscription;
     const canMove =
-      !move && refusal instanceof AppleTransactionError && refusal.status === 409 && (!apple || apple.payment_failed);
+      !move && refusal instanceof StoreTransactionError && refusal.status === 409 && (!own || own.payment_failed);
     if (canMove) setQuestion({ transaction, text: refusal.message });
     else setError(messageOf(left[0]));
   };
@@ -91,16 +95,16 @@ export function useAppStore() {
     const profile = await refreshProfile();
     if (!profile) setError(t("error.connection"));
     else if (!profile.is_subscribed) offerRetry(left);
-    setProducts(await loadProducts(profile?.apple_purchase_token ? (profile.apple_product_ids ?? []) : []));
+    setProducts(await loadProducts(profile ? offerFor(profile).ids : []));
   };
 
-  const askApple = async () => {
+  const askStore = async () => {
     let transactions: StoreTransaction[];
     try {
       ({ transactions } = await MealbotStore.restore());
     } catch (err) {
       // Dismissing Apple's sign-in is an answer, not a failure.
-      if ((err as { code?: unknown }).code !== "CANCELLED") setError(t("billing.app.storeUnreachable"));
+      if ((err as { code?: unknown }).code !== "CANCELLED") setError(t(text.unreachable));
       return;
     }
     await post(transactions);
@@ -115,7 +119,7 @@ export function useAppStore() {
         setError(t("error.connection"));
         return;
       }
-      const appAccountToken = profile.apple_purchase_token;
+      const { token: appAccountToken } = offerFor(profile);
       if (!appAccountToken) {
         setProducts([]);
         return;
@@ -124,8 +128,8 @@ export function useAppStore() {
       try {
         result = await MealbotStore.purchase({ productId, appAccountToken });
       } catch (err) {
-        console.warn("App Store: purchase failed", err);
-        setError(t("billing.app.purchaseFailed"));
+        console.warn("Store: purchase failed", err);
+        setError(t(text.purchaseFailed));
         return;
       }
       if (result.status === "pending") setWaiting(true);
@@ -137,7 +141,7 @@ export function useAppStore() {
   useEffect(() => {
     const onPaywall = (e: Event) => {
       setOpen(true);
-      // Closed and opened again while Apple or the server is still at it.
+      // Closed and opened again while the store or the server is still at it.
       if (running.current) return;
       setProducts(null);
       setWaiting(false);
@@ -145,14 +149,14 @@ export function useAppStore() {
       setQuestion(null);
       void run(async () => {
         await load();
-        if (e instanceof CustomEvent && e.detail === "restore" && storeAvailable()) await askApple();
+        if (e instanceof CustomEvent && e.detail === "restore" && storeAvailable()) await askStore();
       });
     };
     window.addEventListener("mealbot:paywall", onPaywall);
     return () => window.removeEventListener("mealbot:paywall", onPaywall);
   });
 
-  // At launch, and whenever Apple has something new (a renewal, an approved Ask to
+  // At launch, and whenever the store has something new (a renewal, an approved Ask to
   // Buy, a purchase on another device). Silent: nobody asked, and what does not go
   // through now is posted at the next launch.
   useEffect(() => {
@@ -173,7 +177,7 @@ export function useAppStore() {
     unsettled: unsettled.length > 0,
     question: question?.text ?? null,
     buy,
-    restore: () => run(askApple),
+    restore: () => run(askStore),
     retry: () => run(() => post(unsettled)),
     move: () => run(async () => (question ? post([question.transaction], true) : undefined)),
     keep: () => setQuestion(null),

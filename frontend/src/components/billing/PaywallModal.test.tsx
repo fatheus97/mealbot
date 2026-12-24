@@ -18,6 +18,9 @@ const { startCheckout, openPortal, reset, billingState, authState } = vi.hoisted
     trialAvailable: true,
     subscriptionStatus: "none",
     appleSubscription: null as { will_renew: boolean; payment_failed: boolean } | null,
+    googleSubscription: null as { will_renew: boolean; payment_failed: boolean } | null,
+    householdAccessEmail: null as string | null,
+    householdsEnabled: true,
   },
 }));
 
@@ -45,6 +48,8 @@ function firePaywall() {
   });
 }
 
+const GOOGLE_PLAY = "https://play.google.com/store/account/subscriptions";
+
 describe("PaywallModal", () => {
   beforeEach(() => {
     startCheckout.mockClear();
@@ -58,7 +63,35 @@ describe("PaywallModal", () => {
     authState.trialAvailable = true;
     authState.subscriptionStatus = "none";
     authState.appleSubscription = null;
+    authState.googleSubscription = null;
+    authState.householdAccessEmail = null;
+    authState.householdsEnabled = true;
     setMobileViewport(false);
+  });
+
+  it("sells nothing to somebody whose household turns out to be covered", () => {
+    // Another member subscribed while this dialog was open; the server refused.
+    authState.annualBillingAvailable = true;
+    billingState.error = "Someone in your household already has access.";
+    authState.householdAccessEmail = "partner@example.com";
+    render(<PaywallModal />);
+    firePaywall();
+    const dialog = screen.getByRole("dialog", { name: "You already have access" });
+    expect(dialog).toHaveTextContent(/partner@example\.com has access for your whole household/);
+    // Not a failure to them, so no error under the good news.
+    expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("group", { name: "Billing plan" })).not.toBeInTheDocument();
+    expect(within(dialog).getAllByRole("button").map((b) => b.textContent)).toContain("Close");
+    expect(within(dialog).queryByRole("button", { name: /trial|subscribe|later/i })).not.toBeInTheDocument();
+  });
+
+  it("names the whole household among what it covers, only while households are on", () => {
+    const { rerender } = render(<PaywallModal />);
+    firePaywall();
+    expect(screen.getByText("Everyone in your household, up to 6 accounts")).toBeInTheDocument();
+    authState.householdsEnabled = false;
+    rerender(<PaywallModal />);
+    expect(screen.queryByText(/up to 6 accounts/)).not.toBeInTheDocument();
   });
 
   it("sends an unpaid subscription to the card, not to a second Checkout", async () => {
@@ -144,6 +177,24 @@ describe("PaywallModal", () => {
       "https://apps.apple.com/account/subscriptions",
     );
     expect(screen.queryByRole("button", { name: "Manage" })).not.toBeInTheDocument();
+  });
+
+  it("leads somebody who pays at Google to Google Play, never to a Checkout beside it", () => {
+    authState.googleSubscription = { will_renew: true, payment_failed: true };
+    const { unmount } = render(<PaywallModal />);
+    firePaywall();
+    expect(screen.getByRole("dialog", { name: "Google Play payment failed" })).toHaveTextContent(/Google could not take/);
+    expect(screen.getByRole("link", { name: "Fix the payment in Google Play" })).toHaveAttribute("href", GOOGLE_PLAY);
+    expect(screen.queryByRole("button", { name: /start free trial|subscribe|manage/i })).not.toBeInTheDocument();
+    unmount();
+
+    // A 409 at Checkout, and the profile read again.
+    billingState.alreadySubscribed = true;
+    authState.googleSubscription = { will_renew: true, payment_failed: false };
+    render(<PaywallModal />);
+    firePaywall();
+    expect(screen.getByRole("dialog", { name: "You already have a subscription" })).toHaveTextContent(/from Google Play/);
+    expect(screen.getByRole("link", { name: "Open Google Play" })).toHaveAttribute("href", GOOGLE_PLAY);
   });
 
   it("promises no trial to an account that has had one", async () => {
@@ -305,7 +356,7 @@ describe("PaywallModal", () => {
   it("says what the subscription covers where it sells one, not where one exists", () => {
     const { unmount } = render(<PaywallModal />);
     firePaywall();
-    expect(within(screen.getByRole("list")).getAllByRole("listitem")).toHaveLength(4);
+    expect(within(screen.getByRole("list")).getAllByRole("listitem")).toHaveLength(5);
     unmount();
 
     authState.subscriptionStatus = "unpaid";

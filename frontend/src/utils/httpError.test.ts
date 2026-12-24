@@ -1,5 +1,10 @@
-import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { afterEach, describe, it, expect } from "vitest";
+import { DEFAULT_LOCALE, useLocaleStore } from "../store/useLocaleStore";
 import { extractErrorDetail } from "./httpError";
+
+afterEach(() => useLocaleStore.setState({ locale: DEFAULT_LOCALE }));
 
 function res(status: number, body: unknown, { json = true } = {}): Response {
   return {
@@ -9,6 +14,21 @@ function res(status: number, body: unknown, { json = true } = {}): Response {
 }
 
 describe("extractErrorDetail", () => {
+  it("has a sentence of its own, in the app's language, for a server that is restarting", async () => {
+    useLocaleStore.setState({ locale: "cs" });
+    expect(await extractErrorDetail(res(502, null, { json: false }))).toBe(
+      "Něco se u\u00a0nás pokazilo. Zkuste to prosím za chvíli znovu. (502)",
+    );
+  });
+
+  // Written in English in the code, a fallback stays English in the Czech app.
+  // The admin panel is English for good and has its own helper.
+  it.each(["../api.ts", "../hooks/useServerState.ts"])("gets no fallback in English from %s", (file) => {
+    const source = readFileSync(resolve(import.meta.dirname, file), "utf8");
+    expect(source.match(/extractErrorDetail\(res, ["'`].*/g) ?? []).toEqual([]);
+    expect(source).toContain("extractErrorDetail(res)");
+  });
+
   it("returns a string detail as-is", async () => {
     const out = await extractErrorDetail(res(409, { detail: "Not enough chicken." }), "fb");
     expect(out).toBe("Not enough chicken.");

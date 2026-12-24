@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { dropTypedEmail, readTypedEmail } from "../auth/sessionHints";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { inApp } from "../appstore/mealbotStore";
 import {
   AutoLoginAfterRegisterError,
   RegisterFailedError,
@@ -19,6 +20,14 @@ import styles from "./AuthBar.module.css";
 
 /** Which button's request failed: its error goes right under that button. */
 type ErrorAt = "signIn" | "register" | "demo";
+
+/**
+ * What the panel shows. On the web everything at once: whoever is here comes
+ * from a landing page, which says what Mealbot is and has a sign-up form. The
+ * phone app has no page before this one, so there it opens with an intro, and
+ * signing in and creating an account are screens of their own behind it.
+ */
+type Step = "all" | "intro" | "signIn" | "register";
 
 /**
  * The login panel. Signed in, the account lives in Settings.
@@ -58,6 +67,38 @@ export function AuthBar() {
   const [acceptTerms, setAcceptTerms] = useState(false);
   // An invite to a household (HouseholdSettings reads the link after sign-in).
   const [invited] = useState(() => new URLSearchParams(window.location.search).has("join"));
+  const [step, setStep] = useState<Step>(() => (inApp() ? "intro" : "all"));
+  // An entry in the history for each, so Android's Back returns to the intro
+  // and does not close the app.
+  const open = (next: "signIn" | "register") => {
+    window.history.pushState({ auth: next }, "");
+    setAuthError(null);
+    setStep(next);
+  };
+  useEffect(() => {
+    if (!inApp()) return;
+    const onPopState = () => {
+      setAuthError(null);
+      setStep("intro");
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      // Signed in from a step: its entry goes too, or the first Back from the
+      // app would do nothing that can be seen.
+      const entry = window.history.state as { auth?: string } | null;
+      if (entry?.auth) window.history.back();
+    };
+  }, []);
+  // The button that changed the step went with it: a screen reader goes on
+  // from the new step's title.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const titled = useRef(step);
+  useEffect(() => {
+    if (titled.current === step) return;
+    titled.current = step;
+    titleRef.current?.focus();
+  }, [step]);
 
   // supportEmail passed unconditionally — interpolate() leaves the messages
   // that have no such placeholder untouched.
@@ -110,7 +151,9 @@ export function AuthBar() {
         // Crucial distinction: the account was created. Telling the user
         // "registration failed" here would get them to submit again and
         // hit a 409 on the duplicate email.
-        setAuthError({ key: "auth.error.accountCreated", at: "register" });
+        const alone = step === "register";
+        if (alone) setStep("signIn");
+        setAuthError({ key: "auth.error.accountCreated", at: alone ? "signIn" : "register" });
       } else if (error instanceof RegisterFailedError && error.status === 429) {
         // The per-IP limit: "try again" would walk straight back into it. The
         // server words it per limit (a minute, or tomorrow), but this panel
@@ -138,13 +181,110 @@ export function AuthBar() {
     }
   };
 
+  const consent = (
+    <TermsConsent
+      checked={acceptTerms}
+      // Clears only the error the box answers, "accept the terms". A
+      // sign-in error sits ABOVE this box: clearing it here would pull
+      // Register and the demo up under the pointer mid-reach. And
+      // "account created, please sign in" must survive an untick, or a
+      // user who loses it can tick again, register a second time and
+      // meet a 409 on their own address.
+      onChange={(next) => {
+        setAcceptTerms(next);
+        setAuthError((e) => (e?.key === "auth.error.acceptTerms" ? null : e));
+      }}
+      disabled={loading}
+    />
+  );
+
+  const closed = (
+    // The sentence is a paragraph INSIDE the block, never the block
+    // itself: .block is a flex column, and <Trans> returns bare text runs
+    // around the link, so each run would become a flex item of its own,
+    // on its own line.
+    <p className={styles.text}>
+      <Trans
+        k="auth.closedAlpha"
+        nodes={{
+          supportEmail: (
+            <a href={`mailto:${SUPPORT_EMAIL}`} className={styles.mail}>
+              {SUPPORT_EMAIL}
+            </a>
+          ),
+        }}
+      />
+    </p>
+  );
+
+  const demo = (
+    <>
+      <button
+        type="button"
+        onClick={() => void handleDemo()}
+        disabled={loading}
+        aria-describedby="auth-demo-note"
+        className={`${ui.secondary} ${button}`}
+      >
+        {loading ? t("auth.busy") : t("auth.tryDemo")}
+      </button>
+      {/* Shown, as the boards draw it, rather than hidden in a title
+          tooltip that a phone never shows. */}
+      <p id="auth-demo-note" className={styles.note}>{t("auth.demoTitle")}</p>
+      <DialogError message={errorAt("demo")} />
+    </>
+  );
+
+  if (step === "intro") {
+    return (
+      <section className={styles.panel}>
+        <div className={styles.head}>
+          <img src="/brand/mark-full.svg" alt="" width={48} height={48} />
+          <LanguageSwitcher />
+        </div>
+        <h2 ref={titleRef} tabIndex={-1} className={styles.promise}>{t("intro.title")}</h2>
+        <ol role="list" className={styles.steps}>
+          <li>{t("intro.stepFridge")}</li>
+          <li>{t("intro.stepPlan")}</li>
+          <li>{t("intro.stepShopping")}</li>
+        </ol>
+        <div className={styles.choices}>
+          {/* Not known yet reads as open: a button that came later would push
+              the ones below it down under a finger. */}
+          {registrationEnabled === false ? closed : (
+            <button type="button" onClick={() => open("register")} className={`${ui.primary} ${button}`}>
+              {t("auth.invite.submit")}
+            </button>
+          )}
+          <button type="button" onClick={() => open("signIn")} className={`${ui.secondary} ${button}`}>
+            {t("intro.haveAccount")}
+          </button>
+          {/* Last, because it comes when the server has said there is one. */}
+          {demoEnabled && demo}
+        </div>
+      </section>
+    );
+  }
+
+  const registering = step === "register";
   return (
     <section className={styles.panel}>
       {/* The switcher rides on the heading's own row rather than adding one, so
           it costs no vertical space and cannot shift the form below it. */}
       <div className={styles.head}>
-        <h2 className={styles.title}>{t("auth.login")}</h2>
-        <LanguageSwitcher />
+        {step !== "all" && (
+          <button
+            type="button"
+            onClick={() => window.history.back()}
+            aria-label={t("settings.back")}
+            className={ui.iconButton}
+          >
+            ‹
+          </button>
+        )}
+        <h2 ref={titleRef} tabIndex={-1} className={styles.title}>{t(registering ? "auth.invite.title" : "auth.login")}</h2>
+        {/* The app's intro, one step back, has it too. */}
+        {step === "all" && <LanguageSwitcher />}
       </div>
       {invited && <p className={styles.text}>{t("auth.householdInvite")}</p>}
 
@@ -154,10 +294,11 @@ export function AuthBar() {
           accidental submit) can't trigger them. The fields say "username" and
           "current-password", so password managers fill this as the login it
           is. Register reuses them, so no manager suggests a new password
-          there; the landing page's own sign-up form is where that works. */}
+          there; the landing page's own sign-up form is where that works, and
+          the phone app's own step, which is a form for a new account only. */}
       <form
         className={styles.form}
-        onSubmit={e => { e.preventDefault(); void handleLogin(); }}
+        onSubmit={e => { e.preventDefault(); void (registering ? handleRegister() : handleLogin()); }}
       >
         <input
           name="email"
@@ -171,41 +312,32 @@ export function AuthBar() {
         />
         <input
           type="password"
-          name="current-password"
-          autoComplete="current-password"
+          name={registering ? "new-password" : "current-password"}
+          autoComplete={registering ? "new-password" : "current-password"}
+          aria-describedby={registering ? "auth-password-rules" : undefined}
           value={inputPassword}
           onChange={e => { setInputPassword(e.target.value); setAuthError(null); }}
           placeholder={t("auth.password")}
           className={`${ui.field} ${styles.input}`}
         />
-        <button type="button" onClick={() => setShowForgot(true)} className={styles.link}>
-          {t("auth.forgotPassword")}
-        </button>
+        {registering && <p id="auth-password-rules" className={styles.note}>{t("auth.password.rules")}</p>}
+        {registering ? consent : (
+          <button type="button" onClick={() => setShowForgot(true)} className={styles.link}>
+            {t("auth.forgotPassword")}
+          </button>
+        )}
         <button type="submit" disabled={loading} className={`${ui.primary} ${button}`}>
-          {loading ? t("auth.busy") : t("auth.signIn")}
+          {loading ? t("auth.busy") : t(registering ? "auth.invite.submit" : "auth.signIn")}
         </button>
-        <DialogError message={errorAt("signIn")} />
+        <DialogError message={errorAt(registering ? "register" : "signIn")} />
       </form>
 
       {/* Only where an account can actually be created — the Register button is
           gated on the same flag, and a consent checkbox with nothing to consent
           to would just be clutter on a login form. */}
-      {registrationEnabled && (
+      {step === "all" && registrationEnabled && (
         <div className={styles.block}>
-          <TermsConsent
-            checked={acceptTerms}
-            // Clears only the error the box answers, "accept the terms". A
-            // sign-in error sits ABOVE this box: clearing it here would pull
-            // Register and the demo up under the pointer mid-reach. And
-            // "account created, please sign in" must survive an untick, or a
-            // user who loses it can tick again, register a second time and
-            // meet a 409 on their own address.
-            onChange={(next) => {
-              setAcceptTerms(next);
-              setAuthError((e) => (e?.key === "auth.error.acceptTerms" ? null : e));
-            }}
-            disabled={loading}
-          />
+          {consent}
           <button
             type="button"
             onClick={() => void handleRegister()}
@@ -217,44 +349,9 @@ export function AuthBar() {
           <DialogError message={errorAt("register")} />
         </div>
       )}
-      {registrationEnabled === false && (
-        // The sentence is a paragraph INSIDE the block, never the block
-        // itself: .block is a flex column, and <Trans> returns bare text runs
-        // around the link, so each run would become a flex item of its own,
-        // on its own line.
-        <div className={styles.block}>
-          <p className={styles.text}>
-            <Trans
-              k="auth.closedAlpha"
-              nodes={{
-                supportEmail: (
-                  <a href={`mailto:${SUPPORT_EMAIL}`} className={styles.mail}>
-                    {SUPPORT_EMAIL}
-                  </a>
-                ),
-              }}
-            />
-          </p>
-        </div>
-      )}
+      {step === "all" && registrationEnabled === false && <div className={styles.block}>{closed}</div>}
 
-      {demoEnabled && (
-        <div className={styles.block}>
-          <button
-            type="button"
-            onClick={() => void handleDemo()}
-            disabled={loading}
-            aria-describedby="auth-demo-note"
-            className={`${ui.secondary} ${button}`}
-          >
-            {loading ? t("auth.busy") : t("auth.tryDemo")}
-          </button>
-          {/* Shown, as the boards draw it, rather than hidden in a title
-              tooltip that a phone never shows. */}
-          <p id="auth-demo-note" className={styles.note}>{t("auth.demoTitle")}</p>
-          <DialogError message={errorAt("demo")} />
-        </div>
-      )}
+      {step === "all" && demoEnabled && <div className={styles.block}>{demo}</div>}
 
       {showForgot && (
         <ForgotPasswordModal

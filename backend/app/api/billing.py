@@ -31,7 +31,14 @@ from app.models.billing_schemas import (
     WebhookAck,
 )
 from app.models.db_models import User
-from app.services import apple_service, revenue_service, stripe_service, trial_guard
+from app.services import (
+    apple_service,
+    google_play_service,
+    revenue_service,
+    stripe_service,
+    trial_guard,
+)
+from app.services.owner_alert import alert_owner
 
 logger = logging.getLogger(__name__)
 
@@ -95,10 +102,18 @@ async def create_checkout(
     if apple_service.is_live(current_user):
         logger.info("checkout_refused_apple_subscription user_id=%s", current_user.id)
         raise LocalizedHTTPException(409, "billing_apple_subscribed")
+    if google_play_service.is_live(current_user):
+        logger.info("checkout_refused_google_subscription user_id=%s", current_user.id)
+        raise LocalizedHTTPException(409, "billing_google_subscribed")
     try:
         url = await stripe_service.create_checkout_session(
             current_user, session, body.plan, _checkout_locale(request)
         )
+    except stripe_service.HouseholdCovered:
+        # A paywall left open from before the other member subscribed, or before
+        # they joined: nothing to sell them.
+        logger.info("checkout_refused_household_covered user_id=%s", current_user.id)
+        raise LocalizedHTTPException(403, "billing_household_covered") from None
     except stripe_service.CheckoutBlocked:
         # Not an outage: an admin locked the account out or made its access free,
         # or it was deleted, while this request waited on the billing lock.
@@ -112,6 +127,8 @@ async def create_checkout(
             session.add(user)
         await session.commit()
         logger.info("checkout_refused_already_subscribed user_id=%s", current_user.id)
+        # The webhook that comes late is older than this read, and closes nothing.
+        await stripe_service.close_unneeded_checkouts(session, current_user)
         raise LocalizedHTTPException(409, "billing_already_subscribed") from None
     except Exception:
         logger.exception("Checkout creation failed for user %s", current_user.id)
@@ -219,6 +236,7 @@ async def stripe_webhook(
                         "billing_sync_inactive_user_renewing user_id=%s sub=%s status=%s",
                         user.id, obj.get("id"), obj.get("status"),
                     )
+                had_access = stripe_service.is_entitled(user)
                 applied = (
                     stripe_service.apply_subscription(
                         user, dict(obj), event_created=event_created
@@ -236,6 +254,8 @@ async def stripe_webhook(
                         user.id, user.subscription_status, event_type,
                     )
                     stripe_service.report_double_subscription(user)
+                    if stripe_service.is_entitled(user) and not had_access:
+                        await stripe_service.close_unneeded_checkouts(session, user)
                 else:
                     # An older event than the last applied, or a refused trial.
                     logger.info(
@@ -253,8 +273,15 @@ async def stripe_webhook(
             session, dict(invoice), event_created=event_created
         )
         if recorded:
+            new_country = await revenue_service.new_country_outside_eu(session, invoice["id"])
             await session.commit()
             logger.info("sale_recorded invoice=%s", invoice.get("id"))
+            if new_country is not None:
+                alert_owner(
+                    "sale-outside-eu",
+                    f"Country: {new_country}. On the website nobody handles the tax there for you. "
+                    "Look up its rules for foreign sellers before the next sale.",
+                )
     elif event_type.startswith("refund."):
         # refund.created / .updated / .failed all carry the whole Refund, so one
         # path serves them: insert once (idempotent on the refund id), then mirror
@@ -362,4 +389,6 @@ async def _mirror_new_subscription(
             "billing_sync user_id=%s status=%s event=checkout_confirm",
             user.id, user.subscription_status,
         )
+        await session.commit()
+        await stripe_service.close_unneeded_checkouts(session, user)
     await session.commit()

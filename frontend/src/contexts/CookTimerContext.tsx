@@ -6,7 +6,8 @@ import {
   secondsUntil,
 } from "../components/recipe/cookMode.utils";
 import { getI18n } from "../i18n";
-import { finishedTitle, useTimerNotifications } from "./timerNotifications";
+import { finishedTitle, phoneRings, useTimerNotifications } from "./timerNotifications";
+import type { LockProblem } from "./timerNotifications";
 import { loadTimers, packTimers, saveTimers } from "./timerStore";
 
 // App-level cooking timers.
@@ -39,7 +40,8 @@ export interface CookTimer {
   finished: boolean;
   /** Epoch ms when it was paused or ended, so an old one does not come back. */
   stoppedAt?: number;
-  /** Its notification was tapped on the phone, so the page does not ring too. */
+  /** The page does not ring for it: its notification was tapped on the phone, or
+   *  the phone rings for it as an alarm. */
   heard?: boolean;
   /**
    * Identifies the surface this timer was started from, so the bubble can be a
@@ -79,9 +81,8 @@ interface CookTimerActions {
 interface CookTimerState {
   timers: CookTimer[];
   bubbleVisible: boolean;
-  /** Say that these timers stay silent on a locked phone: the app may not send
-   *  notifications. Never in a browser. */
-  lockNote: boolean;
+  /** What to say about these timers on a locked phone. Never in a browser. */
+  lockNote: LockProblem;
   /**
    * The live way back for `reopenKey`, or undefined when nothing can currently
    * show it. Resolved at call time — see `CookTimer.reopenKey`.
@@ -157,7 +158,7 @@ export function CookTimerProvider({ owner = null, children }: { owner?: number |
     const ctx = audioCtxRef.current;
     // Its clock stands still until it runs, so the beeps of a whole minute
     // would all sound at once when it starts.
-    if (!ctx || ctx.state !== "running") return;
+    if (!ctx || ctx.state !== "running" || phoneRings()) return;
     try {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -291,14 +292,24 @@ export function CookTimerProvider({ owner = null, children }: { owner?: number |
   // A tap on the phone's notification is the answer to it. The page opens where
   // it was left, and goes on to that timer's recipe as the bubble would, unless
   // cook mode is open: its bar lists every timer already.
-  const refused = useTimerNotifications(timers, (id) => {
+  const onTap = (id: number) => {
     setTimers((prev) => prev.map((t) => (t.id === id ? { ...t, heard: true } : t)));
     const key = timers.find((t) => t.id === id)?.reopenKey;
     if (!key || suppressCount > 0) return;
     const reopen = getReopen(key);
     if (reopen) reopen();
     else tappedRef.current = { key, until: Date.now() + TAP_WAIT_MS };
-  });
+  };
+  // A running timer the phone has no alarm for (any more) is the page's to ring.
+  const onAlarms = (ids: number[]) =>
+    setTimers((prev) => {
+      const next = prev.map((t) => {
+        const heard = ids.includes(t.id) || (!t.running && t.heard === true);
+        return heard === (t.heard === true) ? t : { ...t, heard };
+      });
+      return next.some((t, i) => t !== prev[i]) ? next : prev;
+    });
+  const lockProblem = useTimerNotifications(timers, onTap, onAlarms);
   const [lockNoteHidden, setLockNoteHidden] = useState(false);
   const hideLockNote = useCallback(() => setLockNoteHidden(true), []);
 
@@ -398,10 +409,10 @@ export function CookTimerProvider({ owner = null, children }: { owner?: number |
     () => ({
       timers,
       bubbleVisible: suppressCount === 0 && timers.length > 0,
-      lockNote: refused && !lockNoteHidden && timers.length > 0,
+      lockNote: lockNoteHidden || timers.length === 0 ? null : lockProblem,
       getReopen,
     }),
-    [timers, suppressCount, refused, lockNoteHidden, getReopen],
+    [timers, suppressCount, lockProblem, lockNoteHidden, getReopen],
   );
 
   return (
