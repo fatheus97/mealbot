@@ -80,7 +80,13 @@ export function AuthBar() {
       setStep("intro");
     };
     window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      // Signed in from a step: its entry goes too, or the first Back from the
+      // app would do nothing that can be seen.
+      const entry = window.history.state as { auth?: string } | null;
+      if (entry?.auth) window.history.back();
+    };
   }, []);
   // The button that changed the step went with it: a screen reader goes on
   // from the new step's title.
