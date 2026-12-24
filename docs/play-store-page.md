@@ -54,7 +54,7 @@ personal account, before step 4 on an organization one.
 > • Shares one kitchen with the people you live with: the fridge, the plans and the shopping list
 >
 > Diets and allergies
-> Put diets together, for example vegan and gluten-free, and enter any of the 14 allergens that food labels in the EU have to name. Mealbot checks every recipe against the allergens you entered and the usual foods made from them. Sulphites are the exception, because they cannot be worked out from a recipe. This is an aid and not a guarantee. Always read the labels yourself, and talk to a professional about a diagnosed allergy or illness. Mealbot gives no medical advice.
+> Put diets together, for example vegan and gluten-free, and enter any of the 14 allergens that food labels in the EU have to name. Mealbot checks every recipe against the allergens you entered and the usual foods made from them. Sulphites are the exception, because they cannot be worked out from a recipe. This is an aid and not a guarantee. Always read the labels yourself, and ask a healthcare professional for medical advice, diagnosis or treatment. Mealbot is not a medical device and does not diagnose, treat, cure, or prevent any medical condition.
 >
 > Recipes written by AI
 > AI writes the plans and the recipes and reads the photos. Before you start, the app says which companies process your data and asks for your consent.
@@ -79,7 +79,7 @@ personal account, before step 4 on an organization one.
 > • Lidé, se kterými bydlíte, s vámi mohou sdílet lednici, jídelníčky i nákupní seznam
 >
 > Diety a alergie
-> Diety se dají kombinovat, třeba veganská s bezlepkovou, a zadat můžete kterýkoli ze 14 alergenů, které v EU musí být na etiketách potravin. Mealbot porovná každý recept s alergeny, které zadáte, i s potravinami, které se z nich běžně vyrábějí. Výjimkou jsou siřičitany, ty se z receptu spočítat nedají. Je to pomůcka, ne záruka. Etikety si vždy přečtěte sami a s diagnostikovanou alergií nebo nemocí se poraďte s odborníkem. Mealbot nedává lékařské rady.
+> Diety se dají kombinovat, třeba veganská s bezlepkovou, a zadat můžete kterýkoli ze 14 alergenů, které v EU musí být na etiketách potravin. Mealbot porovná každý recept s alergeny, které zadáte, i s potravinami, které se z nich běžně vyrábějí. Výjimkou jsou siřičitany, ty se z receptu spočítat nedají. Je to pomůcka, ne záruka. Etikety si vždy přečtěte sami a s diagnózou, léčbou i každou zdravotní otázkou se obraťte na lékaře. Mealbot není zdravotnický prostředek a žádnou nemoc nediagnostikuje, neléčí ani jí nepředchází.
 >
 > Recepty píše umělá inteligence
 > Umělá inteligence píše jídelníčky i recepty a čte fotky. Než začnete, aplikace vám řekne, které firmy vaše údaje zpracují, a požádá vás o souhlas.
@@ -89,6 +89,11 @@ personal account, before step 4 on an organization one.
 >
 > Podmínky služby: https://trymealbot.com/cs/terms.html
 > Zásady ochrany osobních údajů: https://trymealbot.com/cs/privacy.html
+
+The sentence "not a medical device and does not diagnose, treat, cure, or prevent any medical condition" is
+Google's own and has to stay in the description as it is. Every app that declares a health feature needs
+it (https://support.google.com/googleplay/android-developer/answer/12261419, read on 2026-12-24). In the
+app the reminder to follow a doctor's advice stands under the diets (`diet.askDoctor`).
 
 **Pictures** (https://support.google.com/googleplay/android-developer/answer/9866151)
 
