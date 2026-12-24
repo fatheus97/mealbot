@@ -659,11 +659,15 @@ lasts minutes there, and it brings one household's monthly AI budget at most.
 
 1. Put `APPLE_ACCEPT_SANDBOX=true` into the production `.env` and restart the backend.
 2. Register a new account for the reviewer, with a password used nowhere else, and confirm its
-   address. Give it no free access and no admin rights, or the app has nothing to sell it.
+   address. Fill it, because planning is blocked without a subscription: give it free access in the
+   admin panel (Comp), make and confirm a plan of 7 days with it on the website, and put the shopping into
+   the fridge. Then **take the free access away again** (Un-comp), or the app has nothing to sell the reviewer.
+   No admin rights.
 3. Set the sandbox URL for notifications, see point 8 above. Otherwise the server does not hear that
    a test subscription has ended.
-4. Before every submission, sign in with it and check that Settings shows no App Store subscription,
-   so the reviewer can buy one.
+4. Before every submission, sign in with it and check two things. Settings shows no App Store
+   subscription, so the reviewer can buy one. And the plan still runs for the next days, or Today
+   only says that it has ended. If not, make a new one as in point 2.
 5. A reviewer may try out deleting the account. Then register a new one.
 
 Take the setting away and restart the backend, and all sandbox access is over at once.
