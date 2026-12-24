@@ -42,8 +42,11 @@ jobs:
           du -sh "$app"
           find "$app" -type f | sed "s#$app/##" | sort
           otool -L "$app/App" | grep Frameworks
-          # iPhones before iOS 26 have no AlarmKit. Linked hard, the app would close as it opens.
-          otool -l "$app/App" | grep -A2 LC_LOAD_WEAK_DYLIB | grep AlarmKit
+          # iPhones before iOS 26 have no AlarmKit, and iOS 16.0 has no ActivityKit. Linked hard,
+          # the app would close there as it opens.
+          weak=$(otool -l "$app/App" | grep -A2 LC_LOAD_WEAK_DYLIB)
+          grep AlarmKit <<< "$weak"
+          grep ActivityKit <<< "$weak"
       # In Xcode's test App Store, so it needs no Apple account and nobody pays.
       - name: Purchases
         run: |
