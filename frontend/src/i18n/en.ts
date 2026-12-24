@@ -44,6 +44,13 @@ export const en = {
   "auth.signIn": "Sign In",
   "auth.register": "Register",
   "auth.tryDemo": "Try Demo",
+  // The phone app's first screen. The title is the subtitle in the App Store
+  // (docs/app-store-page.md).
+  "intro.title": "Dinner from your own fridge",
+  "intro.stepFridge": "Take a photo of your fridge or a receipt, or type in what you have.",
+  "intro.stepPlan": "Get a plan for a day or a week. It starts with what will not keep.",
+  "intro.stepShopping": "Buy only what is missing, from one shopping list.",
+  "intro.haveAccount": "I already have an account",
   "auth.demoTitle": "Look around with sample data. No signup needed.",
   "auth.logout": "Logout",
   "auth.busy": "...",
@@ -124,6 +131,8 @@ export const en = {
   // ("obsahovat číslici"), and the required form differs per fragment, so no
   // single translation of the carrier sentence is correct for all of them.
   // `auth.error.passwordTooShort` above already covers the < 8 case.
+  // As under the field of the landing page's sign-up form.
+  "auth.password.rules": "At least 8 characters, with an upper-case letter, a lower-case letter and a digit.",
   "auth.password.tooLong": "Password must be 128 characters or fewer.",
   "auth.password.needsUpper": "Password must contain an upper-case letter.",
   "auth.password.needsLower": "Password must contain a lower-case letter.",

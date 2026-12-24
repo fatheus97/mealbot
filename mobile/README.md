@@ -8,7 +8,8 @@ the iPhone; what differs on Android is in its own part at the end.
 ## How it works
 
 - `capacitor.config.json` makes a Capacitor shell that loads `https://trymealbot.com/app`, the
-  live site. You log in as on the web.
+  live site. Signed out, it opens with an intro in place of the landing page nobody saw, and creating
+  an account and signing in are screens behind it (`frontend/src/components/AuthBar.tsx`).
 - `meal-health/` is a local Capacitor plugin in Swift, `MealHealth.saveMeal`. It asks Health for
   write access to energy, protein, fat and carbohydrate, then saves one food entry (an
   `HKCorrelation` of type food) named after the meal. It reads nothing from Health.
