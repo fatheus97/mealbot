@@ -168,7 +168,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       <DemoBanner />
       {!welcomeShown && <EmailVerificationBanner />}
       <TermsUpdateBanner />
-      {userId && <SubscriptionBanner />}
+      {userId && <SubscriptionBanner inSettings={view === "account"} />}
     </>
   );
 

@@ -180,7 +180,9 @@ function AppStoreDialog() {
           </>
         )}
 
-        <div className={`${ui.dialogActions} ${styles.actions}`}>
+        {/* On a phone the main button comes first and takes the row, as on the website. */}
+        <div className={`${ui.dialogActions} ${styles.actions}${isMobile ? ` ${styles.mainFirst}` : ""}`}>
+          {isMobile && primary}
           {canRestore && (
             <button type="button" onClick={() => void store.restore()} disabled={busy} className={ui.secondary}>
               {t("billing.app.restore")}
@@ -196,7 +198,7 @@ function AppStoreDialog() {
               {t(kind === "selling" ? "billing.paywall.later" : "restock.close")}
             </button>
           )}
-          {primary}
+          {!isMobile && primary}
         </div>
 
         <DialogError message={error} />
