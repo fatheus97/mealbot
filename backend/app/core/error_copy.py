@@ -167,6 +167,11 @@ ErrorKey = Literal[
     "apple_unreachable",
     "apple_used_elsewhere",
     "apple_second_subscription",
+    "billing_google_subscribed",
+    "google_purchase_invalid",
+    "google_unreachable",
+    "google_used_elsewhere",
+    "google_second_subscription",
     # ── Feedback (app/api/feedback.py) ─────────────────────────────────────
     "feedback_disabled",
     "feedback_demo_blocked",
@@ -263,7 +268,7 @@ _EN: Final[dict[str, str]] = {
     # every route behind require_generation_budget: plan create, plan
     # regenerate, single recipe and receipt scan.
     "usage_cap_paused": (
-        "New plans, recipes and receipt scanning are paused until then; "
+        "New plans, recipes and scans are paused until then; "
         "everything you have already saved is unaffected."
     ),
     # "avoids", never "free of" or "free from": that is a guarantee the
@@ -289,7 +294,7 @@ _EN: Final[dict[str, str]] = {
     "health_consent_required": (
         "To use your diets, allergies or ingredients to avoid, first give your "
         "consent: tick the box above the Generate button, or give it in Settings "
-        "under Diets and allergies. Or remove them and continue without them."
+        "under Health data. Or remove them and continue without them."
     ),
     "health_consent_version_stale": (
         "The consent text changed while this page was open. Please reload the "
@@ -478,6 +483,23 @@ _EN: Final[dict[str, str]] = {
         "This account already has another App Store subscription, so we did not "
         "add this one. If you pay for both, cancel one of them in your Apple account."
     ),
+    "billing_google_subscribed": (
+        "You already have a subscription through Google Play, so we did not "
+        "start another one."
+    ),
+    "google_purchase_invalid": "Google Play did not confirm this purchase.",
+    "google_unreachable": (
+        "We could not check your purchase with Google just now. If you paid, "
+        "nothing is lost. Please try again in a moment."
+    ),
+    "google_used_elsewhere": (
+        "This Google Play subscription belongs to another Mealbot account. You can "
+        "move it here, and the other account then loses access."
+    ),
+    "google_second_subscription": (
+        "This account already has another Google Play subscription, so we did not "
+        "add this one. If you pay for both, cancel one of them in Google Play."
+    ),
     "feedback_disabled": "Feedback is not being accepted right now.",
     "feedback_demo_blocked": (
         "Demo accounts can't submit feedback. Please create an account."
@@ -596,8 +618,8 @@ _CS: Final[dict[str, str]] = {
     "usage_cap_paid_resets": "Limit se obnoví $date.",
     "usage_cap_shared": "Limit máte společný pro celou domácnost.",
     "usage_cap_paused": (
-        "Do té doby nemůžete vytvářet nové jídelníčky a recepty ani skenovat "
-        "účtenky; vše, co už máte uložené, zůstává beze změny."
+        "Do té doby nemůžete vytvářet nové jídelníčky a recepty ani skenovat; "
+        "vše, co už máte uložené, zůstává beze změny."
     ),
     "screen_allergen_found": (
         "Nepodařilo se nám vytvořit jídlo, které by se vyhnulo těmto alergenům: "
@@ -620,8 +642,8 @@ _CS: Final[dict[str, str]] = {
     "health_consent_required": (
         "Abychom mohli použít vaše typy stravy, alergie nebo suroviny, kterým se "
         "chcete vyhnout, udělte nejdříve souhlas: zaškrtněte políčko nad "
-        "tlačítkem pro generování, nebo ho udělte v Nastavení v části Strava "
-        "a alergie. Případně je odeberte a pokračujte bez nich."
+        "tlačítkem pro generování, nebo ho udělte v Nastavení v části Zdravotní "
+        "údaje. Případně je odeberte a pokračujte bez nich."
     ),
     "health_consent_version_stale": (
         "Text souhlasu se mezitím změnil. Obnovte prosím stránku a přečtěte si "
@@ -681,7 +703,7 @@ _CS: Final[dict[str, str]] = {
         "Uložená data jídelníčku nejsou konzistentní, úprava byla zrušena."
     ),
     "plan_repeat_not_repeatable": (
-        "Zopakovat lze jen jídelníček, ne jednotlivý recept z režimu Uvařit teď."
+        "Zopakovat lze jen jídelníček, ne jednotlivý recept z režimu Uvařit hned."
     ),
     "plan_repeat_health_data_removed": (
         "Z tohoto jídelníčku byly odstraněny typy stravy, alergie a suroviny, "
@@ -835,6 +857,22 @@ _CS: Final[dict[str, str]] = {
     "apple_second_subscription": (
         "Tento účet už má jiné předplatné z App Storu, proto jsme toto nepřidali. "
         "Pokud platíte obě, jedno z nich zrušte ve svém účtu Apple."
+    ),
+    "billing_google_subscribed": (
+        "Předplatné už máte přes Google Play, proto jsme další nezačali."
+    ),
+    "google_purchase_invalid": "Google Play tento nákup nepotvrdil.",
+    "google_unreachable": (
+        "Nákup se nám teď nepodařilo ověřit u společnosti Google. Pokud jste "
+        "zaplatili, o nic nepřijdete. Zkuste to prosím za chvíli znovu."
+    ),
+    "google_used_elsewhere": (
+        "Toto předplatné z Google Play patří k jinému účtu Mealbotu. Můžete ho "
+        "převést sem, druhý účet tím ale přístup ztratí."
+    ),
+    "google_second_subscription": (
+        "Tento účet už má jiné předplatné z Google Play, proto jsme toto nepřidali. "
+        "Pokud platíte obě, jedno z nich zrušte v Google Play."
     ),
     "feedback_disabled": "Zpětnou vazbu teď nepřijímáme.",
     "feedback_demo_blocked": (

@@ -25,7 +25,7 @@ from stripe import APIConnectionError
 from app.core.config import Settings, settings
 from app.core.email_normalize import normalize_email
 from app.core.log_config import request_id_var
-from app.models.db_models import AdminAuditLog, SaleRecord, User
+from app.models.db_models import AdminAuditLog, AppleTransaction, SaleRecord, User
 from app.services import apple_service, stripe_service
 from app.services.apple_service import AppleState
 from tests import fake_apple, fake_stripe
@@ -1088,6 +1088,17 @@ async def test_one_bought_in_the_app_covers_the_household(
     assert stripe.checkouts["cs_mine"]["status"] == "expired"
 
 
+async def test_buying_in_the_app_store_itself_closes_the_buyers_own_payment_page(
+    client: AsyncClient, test_user: User, apple: FakeApple, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stripe = fake_stripe.install(monkeypatch)
+    test_user.stripe_customer_id = "cus_1"
+    stripe.add_checkout("cs_mine", "cus_1")
+    data = apple.subscription(token=test_user.apple_app_account_token)
+    await _notify(client, apple.notification(data, "SUBSCRIBED"))
+    assert stripe.checkouts["cs_mine"]["status"] == "expired"
+
+
 async def test_an_older_one_moved_here_closes_the_households_payment_pages(
     client: AsyncClient,
     db_session: AsyncSession,
@@ -1125,15 +1136,17 @@ async def test_a_payment_page_left_open_is_closed_by_a_purchase_in_the_app(
 ) -> None:
     stripe = fake_stripe.install(monkeypatch)
     stripe.add_checkout("cs_old", "cus_1")
-    if stripe_trouble == "refuses":
-        stripe.stuck_checkout = "cs_old"
-    elif stripe_trouble == "down":
-        stripe.fail["checkout.Session.list"] = APIConnectionError("down")  # type: ignore[no-untyped-call]
+    down = APIConnectionError("down")  # type: ignore[no-untyped-call]
+    stripe.fail["checkout.Session.list"] = down
     test_user.stripe_customer_id = "cus_1"
     data = apple.subscription(token=test_user.apple_app_account_token)
-    # Apple's own message can be here before the app's.
+    # Apple's own message can be here before the app's, with Stripe down just then.
     await _notify(client, apple.notification(data, "SUBSCRIBED"))
-    assert stripe.names() == []
+    assert stripe.checkouts["cs_old"]["status"] == "open"
+    if stripe_trouble != "down":
+        del stripe.fail["checkout.Session.list"]
+    if stripe_trouble == "refuses":
+        stripe.stuck_checkout = "cs_old"
     assert (await _post(client, apple.purchase())).status_code == 204
     assert stripe.checkouts["cs_old"]["status"] == ("open" if stripe_trouble else "expired")
 
@@ -1154,7 +1167,10 @@ async def test_paying_at_both_is_reported(
     apple.subscription(token=test_user.apple_app_account_token)
     with caplog.at_level(logging.ERROR):
         assert (await _post(client, apple.purchase())).status_code == 204
-    assert f"billing_stripe_and_apple user_id={test_user.id} stripe=sub_1 apple=1000" in caplog.text
+    assert (
+        f"billing_in_two_shops user_id={test_user.id} shops=stripe+apple stripe=sub_1 apple=1000"
+        in caplog.text
+    )
 
 
 # --- Account changes: we cannot stop Apple ---
@@ -1279,6 +1295,104 @@ async def test_the_admin_sees_that_apple_goes_on_charging(
     assert (await client.delete(f"/api/admin/users/{other.id}")).status_code == 204
     logged = (await db_session.execute(select(AdminAuditLog))).scalars().all()
     assert [NOT_STOPPED in str(entry.detail) for entry in logged] == [True, True]
+
+
+# --- The ledger ---
+
+
+async def _ledger(session: AsyncSession) -> list[AppleTransaction]:
+    return list(
+        (
+            await session.execute(
+                select(AppleTransaction)
+                .order_by(col(AppleTransaction.purchased_at))
+                .execution_options(populate_existing=True)
+            )
+        ).scalars()
+    )
+
+
+async def test_each_charge_is_one_row_and_a_renewal_another(
+    client: AsyncClient, db_session: AsyncSession, test_user: User, apple: FakeApple
+) -> None:
+    token = test_user.apple_app_account_token
+    bought = now_ms() - 30 * DAY_MS
+    price: dict[str, Any] = {"price": 4990, "currency": "EUR", "storefront": "CZE"}
+    apple.subscription(token=token, transactionId="1000", purchaseDate=bought, **price)
+    for _ in range(2):  # the app posts it at every launch
+        assert (await _post(client, apple.purchase())).status_code == 204
+    renewed = apple.subscription(token=token, transactionId="1001", **price)
+    for _ in range(2):  # Apple repeats itself too
+        await _notify(client, apple.notification(renewed))
+
+    first, second = await _ledger(db_session)
+    assert (first.transaction_id, second.transaction_id) == ("1000", "1001")
+    assert first.original_transaction_id == second.original_transaction_id == "1000"
+    assert first.user_id == second.user_id == test_user.id
+    assert (first.price_milliunits, first.currency, first.storefront) == (4990, "EUR", "CZE")
+    assert first.purchased_at.timestamp() * 1000 == pytest.approx(bought)
+    assert first.signed_payload.count(".") == 2  # as Apple signed it
+    assert first.revoked_at is None
+
+    body = (await client.get("/api/users/export")).json()
+    assert [t["transaction_id"] for t in body["apple_transactions"]] == ["1000", "1001"]
+    assert body["apple_transactions"][0]["signed_confirmation"] == first.signed_payload
+
+
+async def test_a_refund_is_written_on_the_charge_it_is_about(
+    client: AsyncClient, db_session: AsyncSession, test_user: User, apple: FakeApple
+) -> None:
+    token = test_user.apple_app_account_token
+    then, now = now_ms() - 30 * DAY_MS, now_ms()
+    bought: dict[str, Any] = {"transactionId": "1000", "purchaseDate": then}
+    apple.subscription(token=token, signedDate=then, **bought)
+    await _post(client, apple.purchase())
+    refunded = apple.subscription(token=token, signedDate=now, revocationDate=now, **bought)
+    # What runs now is the renewal, and that is what the API answers with.
+    apple.subscription(token=token, transactionId="1001", signedDate=now)
+    await _notify(client, apple.notification(refunded, "REFUND"))
+
+    first, second = await _ledger(db_session)
+    assert first.revoked_at is not None and second.revoked_at is None
+
+    # The app still holds the transaction from before the refund.
+    late = sign(apple.transaction(appAccountToken=str(token), signedDate=then, **bought))
+    assert (await _post(client, late)).status_code == 204
+    assert (await _ledger(db_session))[0].revoked_at is not None
+
+    back = apple.transaction(appAccountToken=str(token), signedDate=now + 1, **bought)
+    data = apple.subscriptions["1000"] | {"signedTransactionInfo": sign(back)}
+    await _notify(client, apple.notification(data, "REFUND_REVERSED"))
+    assert [row.revoked_at for row in await _ledger(db_session)] == [None, None]
+
+
+async def test_a_charge_nobody_here_made_is_kept_and_finds_its_account_later(
+    client: AsyncClient, db_session: AsyncSession, test_user: User, apple: FakeApple
+) -> None:
+    await _notify(client, apple.notification(apple.subscription()))
+    assert [row.user_id for row in await _ledger(db_session)] == [None]
+    await _post(client, apple.purchase())
+    assert [row.user_id for row in await _ledger(db_session)] == [test_user.id]
+
+
+async def test_a_moved_subscription_leaves_the_old_charges_where_they_were(
+    client: AsyncClient, db_session: AsyncSession, test_user: User, other: User, apple: FakeApple
+) -> None:
+    bought = now_ms() - 30 * DAY_MS
+    sold = apple.subscription(token=other.apple_app_account_token, purchaseDate=bought)
+    await _notify(client, apple.notification(sold))
+    assert (await _post(client, apple.purchase(), move=True)).status_code == 204
+    renewed = apple.subscription(token=test_user.apple_app_account_token, transactionId="1001")
+    await _notify(client, apple.notification(renewed))
+    assert [row.user_id for row in await _ledger(db_session)] == [other.id, test_user.id]
+
+
+async def test_a_sandbox_charge_says_so(
+    client: AsyncClient, db_session: AsyncSession, reviewer: User, apple: FakeApple
+) -> None:
+    _in_sandbox(apple, reviewer)
+    assert (await _post(client, apple.purchase())).status_code == 204
+    assert [row.environment for row in await _ledger(db_session)] == ["Sandbox"]
 
 
 async def test_the_export_has_what_we_store_about_the_purchase(

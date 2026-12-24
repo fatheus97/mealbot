@@ -61,6 +61,8 @@ _CSRF_EXEMPT_PATHS = frozenset({
     "/api/billing/webhook",
     # Apple, the same way: the payload carries its own signature.
     "/api/billing/apple/notifications",
+    # Google's Pub/Sub, by the token it signs into the Authorization header.
+    "/api/billing/google/notifications",
     # The landing page's "Request access" form is submitted by an anonymous
     # visitor who has never had a session, so there is no CSRF cookie to
     # double-submit. Not a meaningful CSRF target either: it takes no action on

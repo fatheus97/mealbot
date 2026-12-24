@@ -43,14 +43,15 @@
 
 /* Sort: a segmented control, the chosen order in ink. */
 .sort {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
 /* Tighter than the other labels: "MNOŽSTVÍ" fits a third of the right
    panel's 232px column only at this padding and spacing. */
 .sortOption {
+  flex: 1 1 0;
   min-height: 44px;
   padding: 0 4px;
   border: 1px solid var(--line-strong);

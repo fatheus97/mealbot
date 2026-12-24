@@ -474,3 +474,84 @@
   line-height: 24px;
   padding: 10px 0;
 }
+
+/* A phone on its side: all but the step gets smaller, so Next is on the screen
+   without scrolling. With several timers the whole screen still scrolls.
+   min-width keeps an upright phone out while its keyboard is open. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .overlay .head {
+    flex-wrap: nowrap;
+    padding: 4px 16px;
+    border-bottom: 0;
+  }
+
+  .overlay .title {
+    font-size: 16px;
+    line-height: 20px;
+  }
+
+  .overlay .progressRow {
+    padding: 0 16px;
+  }
+
+  .overlay .progressRow .stepOf {
+    margin: 0 0 4px;
+    font-size: 14px;
+    line-height: 18px;
+  }
+
+  .overlay .body {
+    min-height: 120px;
+    gap: 14px 24px;
+    padding: 12px 16px;
+  }
+
+  .overlay .stepColumn {
+    flex-basis: 320px;
+  }
+
+  .overlay .side {
+    flex-basis: 240px;
+  }
+
+  .overlay .step {
+    font-size: 26px;
+    line-height: 38px;
+  }
+
+  .overlay .inlineTimer {
+    min-height: 44px;
+    vertical-align: middle;
+  }
+
+  .overlay .foot {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+  }
+
+  .overlay .timerArea {
+    flex: 1 1 auto;
+  }
+
+  /* The field has its own label for screen readers. */
+  .overlay .customHint {
+    display: none;
+  }
+
+  .overlay .nav {
+    flex-wrap: nowrap;
+    margin-left: auto;
+  }
+
+  .overlay .nav > button {
+    min-height: 48px;
+    font-size: 16px;
+  }
+
+  .overlay .nav > :first-child,
+  .overlay .nav > :last-child {
+    flex: none;
+  }
+}

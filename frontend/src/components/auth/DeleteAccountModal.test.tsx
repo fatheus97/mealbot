@@ -85,7 +85,7 @@ describe("DeleteAccountModal", () => {
       max_live_invites: 3,
     });
     renderWithProviders(<DeleteAccountModal onClose={vi.fn()} />);
-    expect(await screen.findByText(/Your household keeps the plans/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your household keeps the confirmed plans.*Your unconfirmed drafts are deleted/)).toBeInTheDocument();
     expect(screen.queryByText(/Your plans, recipes, cookbook, fridge/)).toBeNull();
     expect(screen.queryAllByText(/they lose it with your account/)).toHaveLength(covering ? 1 : 0);
   });
@@ -111,7 +111,7 @@ describe("DeleteAccountModal", () => {
     vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState({ householdsEnabled: true }));
     vi.spyOn(api, "fetchHousehold").mockRejectedValue(new Error("down"));
     renderWithProviders(<DeleteAccountModal onClose={vi.fn()} />);
-    expect(await screen.findByText(/Your household keeps the plans/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your household keeps the confirmed plans.*Your unconfirmed drafts are deleted/)).toBeInTheDocument();
     await user.type(screen.getByLabelText(/current password/i), "Secret123");
     expect(screen.getByRole("button", { name: /delete my account/i })).toBeEnabled();
   });
@@ -202,6 +202,18 @@ describe("DeleteAccountModal", () => {
     else expect(link).not.toBeInTheDocument();
     // Never the sentence that promises we cancel it.
     expect(screen.queryByText(/is cancelled right away/i)).not.toBeInTheDocument();
+  });
+
+  it("says that one from Google Play ends with the account, also when it was canceled there", () => {
+    const googleSubscription = { plan: "monthly", expires_at: "2027-01-03T10:00:00Z", will_renew: true, payment_failed: false } as const;
+    const user = vi.spyOn(AuthCtx, "useAuth");
+    for (const will_renew of [true, false]) {
+      user.mockReturnValue(authState({ isSubscribed: true, googleSubscription: { ...googleSubscription, will_renew } }));
+      const { unmount } = renderWithProviders(<DeleteAccountModal onClose={vi.fn()} />);
+      expect(screen.getAllByText(/is cancelled right away/i)).toHaveLength(1);
+      expect(screen.queryByText(/we can't cancel it for you/i)).not.toBeInTheDocument();
+      unmount();
+    }
   });
 
   it("tells the user to export first", () => {

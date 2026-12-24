@@ -127,12 +127,38 @@ app, and docs/mobile-apps.md, "Android", says what it still needs. What it does 
 - `MealHealth.java` is the Android half of `meal-health`: one serving of a cooked meal goes to Health
   Connect, on Android 14 and later. The link to our privacy policy in Android's question opens
   `PrivacyPolicy.java`, which hands it to the browser; Health Connect asks no app that has none.
+- `MealbotStore.java` is the Android half of `meal-store`: the subscription through Google Play. The
+  emulator run has no Google Play and only shows that it answers.
 - Phone backups leave the app out, because they would carry the sign-in cookies.
 - The icon is drawn in `res/drawable/ic_launcher_foreground.xml` and the ground colours are in
   `res/values*/colors.xml`. If the mark or `tokens.json` changes, change them too.
+- A web view older than `android.minWebViewVersion` in `capacitor.config.json` is too old for the site.
+  Capacitor then shows `www/offline.html`, which asks for an update and opens the right page of
+  Google Play. The number is in both files, so change them together.
 
 `gh workflow run android.yml --ref <branch>` builds it at GitHub, tries it in an emulator
 (`emulator/check.mjs`: links, back, no connection, Czech, dark, a saved file, the keyboard, the
 camera, a cooked meal in Health Connect; `emulator/timer.mjs`: a timer on the locked phone) and saves
 screenshots as `android-screenshots`. No Android Studio is needed. To put it on a real phone, open `android/` in
 Android Studio after `npm ci` and `npx cap sync android`.
+
+### A release for Google Play
+
+`gh workflow run android-release.yml` builds `main` and signs it. The bundle is the artifact
+`mealbot-android` of the run, and Play Console takes it as it is. The number of the run is the version
+code.
+
+It needs our upload key once. In PowerShell, in a folder outside the repo (`keytool` comes with Android
+Studio, in `jbr\bin`; it asks for a password, which goes into the password manager with the file):
+
+```powershell
+keytool -genkeypair -keystore upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Mealbot"
+```
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\upload.jks")) | gh secret set ANDROID_UPLOAD_KEYSTORE --repo fatheus97/mealbot
+```
+
+```powershell
+gh secret set ANDROID_UPLOAD_PASSWORD --repo fatheus97/mealbot
+```

@@ -8,6 +8,7 @@ ext {
     androidxCoreVersion = '1.19.1'
     androidxFragmentVersion = '1.9.1'
     coreSplashScreenVersion = '1.2.0'
+    playBillingVersion = '9.2.1'
     androidxWebkitVersion = '1.17.1'
     androidxWindowVersion = '1.5.1'
     junitVersion = '4.13.2'

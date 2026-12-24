@@ -36,8 +36,11 @@ RUN adduser --disabled-password --no-create-home appuser
 
 # HuggingFace / fastembed caches. appuser has no $HOME, so pin to /tmp.
 # Without this, HF's xet downloader hits Permission denied on first use.
+# ONNX Runtime, which runs the model, reports to Microsoft (the machine, the
+# model's name, run times, error texts) unless it is told not to before it loads.
 ENV HF_HOME=/tmp/hf_cache \
-    FASTEMBED_CACHE_PATH=/tmp/fastembed_cache
+    FASTEMBED_CACHE_PATH=/tmp/fastembed_cache \
+    ORT_DISABLE_TELEMETRY=1
 
 # 6. Pre-download the embedding model into the image. Keeps first API call
 #    fast (no 30s HuggingFace fetch on cold start) and makes the cache part

@@ -261,9 +261,10 @@ class AdminUserRead(BaseModel):
     current_period_end: datetime | None
     # With the two above: whether free access would end a subscription, and when.
     cancel_at_period_end: bool
-    # An App Store subscription that goes on charging. Unlike a Stripe one, no
-    # admin action stops it: only the customer can, at Apple.
+    # An App Store or Google Play subscription that goes on charging. Unlike a
+    # Stripe one, no admin action stops it: the customer has to, in that store.
     apple_will_charge: bool
+    google_will_charge: bool
     # Whether the address is confirmed — the same derivation ``user_to_read``
     # uses for ``UserRead.email_verified`` (demo accounts have no inbox to
     # confirm, so they read as verified rather than as stuck). A bool, not the

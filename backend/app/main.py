@@ -19,6 +19,7 @@ from app.api.feed import router as feed_router
 from app.api.feedback import router as feedback_router
 from app.api.fridge import VERSION_HEADER as FRIDGE_VERSION_HEADER
 from app.api.fridge import router as fridge_router
+from app.api.google_play import router as google_play_router
 from app.api.history import router as history_router
 from app.api.household import router as household_router
 from app.api.page_steps import router as page_steps_router
@@ -205,6 +206,7 @@ app.include_router(usage_router, prefix="/api")
 app.include_router(admin_router, prefix="/api")
 app.include_router(billing_router, prefix="/api")
 app.include_router(apple_router, prefix="/api")
+app.include_router(google_play_router, prefix="/api")
 app.include_router(feedback_router, prefix="/api")
 app.include_router(access_request_router, prefix="/api")
 app.include_router(feed_router, prefix="/api")

@@ -222,6 +222,8 @@ class FeedbackCreate(BaseModel):
     screenshot_content_type: FeedbackScreenshotContentType | None = Field(default=None)
     # Sent by the feedback widget; older clients omit it.
     context: FeedbackContext | None = None
+    # The unticked box in the form. A client that does not know it means no.
+    ai_consent: bool = False
 
     @field_validator("message", "page")
     @classmethod
@@ -340,6 +342,7 @@ class AdminFeedbackDetail(BaseModel):
     screenshot_base64: str | None
     screenshot_content_type: str | None
     context: FeedbackContext | None
+    ai_consent: bool  # False: never filed as a ticket, the admin reads it here
     status: str
     created_at: datetime
     triage_status: str | None

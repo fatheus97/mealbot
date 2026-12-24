@@ -68,8 +68,8 @@
 
 .modes {
   flex: 1 1 100%;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
@@ -79,6 +79,7 @@
 
 /* A mode is a choice: outlined, ink fill when chosen (Q64). */
 .mode {
+  flex: 1 1 0;
   min-height: 44px;
   padding: 0 8px;
   border: 1px solid var(--line-strong);
@@ -147,8 +148,8 @@
 }
 
 .rowLabel {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 1 1 0;
+  min-width: min-content;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -193,6 +194,11 @@
 /* A select or a date on the right of a row sizes to its content. */
 .inline {
   width: auto;
+}
+
+/* With an Android phone's largest text a date does not fit beside its label. */
+.row:has(> .inline) {
+  flex-wrap: wrap;
 }
 
 /* A block under a row: eaters, ingredient chips, the extra wishes. */

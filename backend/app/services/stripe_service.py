@@ -9,7 +9,8 @@ stays sync.
 Entitlement is a **local** read on ``user.subscription_status`` — kept current by
 the webhook handler — so gating never round-trips to Stripe. Stripe remains the
 source of truth; the mirror is eventually-consistent. A subscription bought in
-the iPhone app is the second source, mirrored by ``apple_service``.
+the iPhone app is the second source, mirrored by ``apple_service``, the Android app
+the third, mirrored by ``google_play_service``.
 """
 
 import asyncio
@@ -19,7 +20,7 @@ import json
 import logging
 import time
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal, NamedTuple
 from uuid import UUID
 
@@ -32,7 +33,7 @@ from sqlmodel import col, select
 from app.core.config import settings
 from app.core.i18n import DEFAULT_LOCALE, Locale
 from app.models.db_models import User
-from app.services import apple_service
+from app.services import apple_service, google_play_service
 
 logger = logging.getLogger(__name__)
 
@@ -113,7 +114,7 @@ def is_entitled(user: User) -> bool:
 
     Billing off → everyone in (paywall not enforced). Admins and demo users
     always bypass. Otherwise entitlement follows the mirrored subscription, at
-    Stripe or at Apple.
+    Stripe, at Apple or at Google.
     """
     if not settings.billing_enabled:
         return True
@@ -121,7 +122,11 @@ def is_entitled(user: User) -> bool:
     # the paywall regardless of subscription state.
     if user.is_admin or user.is_demo or user.is_comped:
         return True
-    return user.subscription_status in ENTITLED_STATUSES or apple_service.has_access(user)
+    return (
+        user.subscription_status in ENTITLED_STATUSES
+        or apple_service.has_access(user)
+        or google_play_service.has_access(user)
+    )
 
 
 def is_paying(user: User) -> bool:
@@ -134,16 +139,23 @@ def is_paying(user: User) -> bool:
         return True
     if user.is_admin or user.is_comped:
         return True
-    # Apple's "active" is a paid period too: we offer no free trial there.
-    return user.subscription_status in PAYING_STATUSES or (
-        user.apple_status == "active" and apple_service.has_access(user)
+    # The app stores' "active" is a paid period too: we offer no free trial there.
+    # Google calls one that will not renew "canceled", also while it is paid for.
+    return (
+        user.subscription_status in PAYING_STATUSES
+        or (user.apple_status == "active" and apple_service.has_access(user))
+        or (user.google_status in ("active", "canceled") and google_play_service.has_access(user))
     )
 
 
 def has_live_subscription(user: User) -> bool:
-    """One that can charge them again, at Stripe or at Apple, whether or not it
+    """One that can charge them again, at Stripe, Apple or Google, whether or not it
     gives access right now."""
-    return user.subscription_status in LIVE_STATUSES or apple_service.is_live(user)
+    return (
+        user.subscription_status in LIVE_STATUSES
+        or apple_service.is_live(user)
+        or google_play_service.is_live(user)
+    )
 
 
 def access_lasts(user: User) -> bool:
@@ -153,6 +165,7 @@ def access_lasts(user: User) -> bool:
         or user.is_comped
         or (user.subscription_status in ("trialing", "active") and not user.cancel_at_period_end)
         or (apple_service.has_access(user) and user.apple_auto_renew)
+        or (google_play_service.has_access(user) and user.google_auto_renew)
     )
 
 
@@ -211,32 +224,50 @@ async def household_access(session: AsyncSession, user: User) -> HouseholdAccess
     return access_in(user, await members_now(session, user))
 
 
-def apple_purchase_token(user: User, access: HouseholdAccess) -> UUID | None:
-    """What the iPhone app passes to Apple with a purchase, or None when it must
-    not sell one: the household already has access, or the account a subscription
-    that can still charge (``unpaid`` at Stripe, billing retry at Apple), or it
-    could not start a Stripe Checkout either (demo, unconfirmed address). None on
-    every server without Apple in its settings."""
-    if (
-        not apple_service.configured()
-        or user.is_demo
+def _app_may_sell(user: User, access: HouseholdAccess) -> bool:
+    """Not when the household already has access, or the account a subscription
+    that can still charge (``unpaid`` at Stripe, billing retry at Apple, on hold at
+    Google), or it could not start a Stripe Checkout either (demo, unconfirmed
+    address)."""
+    return not (
+        user.is_demo
         or user.email_verified_at is None
         or access.by is not None
         or has_live_subscription(user)
-    ):
+    )
+
+
+def apple_purchase_token(user: User, access: HouseholdAccess) -> UUID | None:
+    """What the iPhone app passes to Apple with a purchase, or None when it must
+    not sell one. None on every server without Apple in its settings."""
+    if not apple_service.configured() or not _app_may_sell(user, access):
         return None
     return user.apple_app_account_token
 
 
+def google_account_token(user: User, access: HouseholdAccess) -> UUID | None:
+    """The same for the Android app and Google."""
+    if not google_play_service.configured() or not _app_may_sell(user, access):
+        return None
+    return user.google_account_token
+
+
 def report_double_subscription(user: User) -> None:
-    """Make it loud when one account pays at Stripe and at Apple. Both shops
-    check before they sell, so this takes a race, a purchase made for another
+    """Make it loud when one account pays in two shops. Each of them
+    checks before it sells, so this takes a race, a purchase made for another
     account, or a payment page that ``expire_open_checkouts`` could not close.
     Nothing is cancelled here: which one to keep is the customer's call."""
-    if user.subscription_status in LIVE_STATUSES and apple_service.is_live(user):
+    shops = {
+        "stripe": user.subscription_status in LIVE_STATUSES,
+        "apple": apple_service.is_live(user),
+        "google": google_play_service.is_live(user),
+    }
+    paid = [shop for shop, live in shops.items() if live]
+    if len(paid) > 1:
         logger.error(
-            "billing_stripe_and_apple user_id=%s stripe=%s apple=%s",
-            user.id, user.stripe_subscription_id, user.apple_original_transaction_id,
+            "billing_in_two_shops user_id=%s shops=%s stripe=%s apple=%s",
+            user.id, "+".join(paid), user.stripe_subscription_id,
+            user.apple_original_transaction_id,
         )
 
 
@@ -850,12 +881,13 @@ class BillingStopFailed(Exception):
       charge. Someone has to look at it in the Stripe dashboard.
     - ``unconfigured``: no secret key on this deployment, but the user holds a
       subscription the local mirror still shows as live.
+    - ``google``: Google Play did not confirm that its subscription ends.
     """
 
     def __init__(
         self,
         stripe_id: str | None,
-        reason: Literal["unreachable", "refused", "unconfigured"],
+        reason: Literal["unreachable", "refused", "unconfigured", "google"],
     ) -> None:
         super().__init__(f"{reason}: {stripe_id}")
         self.stripe_id = stripe_id
@@ -904,6 +936,16 @@ async def expire_open_checkouts(user: User) -> None:
         await asyncio.to_thread(_expire_sync)
     except (stripe.StripeError, BillingStopFailed):
         logger.warning("open_checkouts_not_closed user_id=%s", user.id, exc_info=True)
+
+
+async def close_own_checkouts(user: User, bought_at: datetime | None) -> bool:
+    """After a purchase in an app store. A payment page ``user`` opened here before it
+    stays payable for a day, so close it if the purchase is that new. Says whether it
+    is."""
+    new = bought_at is not None and datetime.now(UTC) - bought_at < timedelta(days=1)
+    if new:
+        await expire_open_checkouts(user)
+    return new
 
 
 async def close_unneeded_checkouts(session: AsyncSession, user: User) -> None:
@@ -1049,8 +1091,9 @@ def _stop_billing_sync(
 
 
 async def stop_billing(user: User, mode: BillingStopMode) -> str:
-    """Stop everything Stripe could still charge ``user`` for, before an account
-    change that leaves them no way to stop it themselves, or nothing to pay for.
+    """Stop everything Stripe or Google Play could still charge ``user`` for, before
+    an account change that leaves them no way to stop it themselves, or nothing to
+    pay for.
 
     Shared by self-service ``delete-account`` and the admin hard delete
     (``cancel_now``), an admin granting free access (``end_with_paid_period``: as
@@ -1070,26 +1113,32 @@ async def stop_billing(user: User, mode: BillingStopMode) -> str:
     An Apple subscription cannot be stopped from here, only by the customer at
     Apple. The summary says that it is still running, and nobody is blocked over
     it: Apple asks that an account can be deleted with a subscription running.
+    Google lets us stop the renewal, and it comes first: should Stripe fail after
+    it, the customer still has all they paid for, which is not so the other way
+    round. Whatever the ``mode``, the paid period stays.
 
     Returns a short summary for the audit log ("none" when there was nothing to
     stop). Raises ``BillingStopFailed`` when the caller must not proceed.
     """
     customer_id = user.stripe_customer_id
     subscription_id = user.stripe_subscription_id
-    # Without its id: the admin log outlives the account, the rest of it does not.
-    apple = (
-        ["apple=NOT_stopped_customer_must_cancel_at_apple"]
-        if apple_service.will_charge(user)
-        else []
-    )
+    # Without an id: the admin log outlives the account, the rest of it does not.
+    stores: list[str] = []
+    if apple_service.will_charge(user):
+        stores.append("apple=NOT_stopped_customer_must_cancel_at_apple")
+    try:
+        if google := await google_play_service.stop_renewal(user):
+            stores.append(f"google={google}")
+    except google_play_service.GoogleUnavailable as exc:
+        raise BillingStopFailed(None, "google") from exc
     if not customer_id and not subscription_id:
-        return ",".join(apple) or "none"  # never reached Checkout
+        return ",".join(stores) or "none"  # never reached Checkout
     if not settings.stripe_secret_key:
         # Billing was dropped from this deployment. The mirror is all there is
         # to go on, and anything it still shows as live could be charging.
         if subscription_id and user.subscription_status not in FINISHED_STATUSES:
             raise BillingStopFailed(subscription_id, "unconfigured")
-        return ",".join(apple) or "none"
+        return ",".join(stores) or "none"
     try:
         _require_stripe()
         done = await asyncio.to_thread(_stop_billing_sync, customer_id, subscription_id, mode)
@@ -1105,7 +1154,7 @@ async def stop_billing(user: User, mode: BillingStopMode) -> str:
         f"{subscription_id}={how}" in done for how in ("renewal_stopped", "already_ending", "cancelled")
     ):
         user.cancel_at_period_end = True  # admin view is right before the webhook
-    return ",".join([*done, *apple]) or "none"
+    return ",".join([*done, *stores]) or "none"
 
 
 # Left on a subscription Gate B cancelled, so a later run can tell its own
@@ -1240,42 +1289,3 @@ async def customer_credit_balance_cents(customer_id: str) -> int:
     if not isinstance(balance, int):
         return 0
     return -balance if balance < 0 else 0
-
-
-# Balance-transaction types whose (negative) ``amount`` IS a fee Stripe charged us,
-# rather than money moving through the account. Every other type carries its fee in
-# the transaction's own ``fee`` field (charges, refunds, dispute fees).
-_FEE_TRANSACTION_TYPES = frozenset({"stripe_fee", "stripe_fx_fee", "tax_fee"})
-
-
-def _unix(dt: datetime) -> int:
-    """Unix seconds for a datetime, reading a NAIVE one as UTC: ``naive.timestamp()``
-    would read it as the host's local time instead."""
-    return int((dt if dt.tzinfo else dt.replace(tzinfo=UTC)).timestamp())
-
-
-async def stripe_fees_charged(start: datetime, end: datetime) -> bool:
-    """Whether Stripe charged us ANY fee on balance transactions created in [start, end).
-
-    Feeds the monthly identifikovaná-osoba VAT reminder: the self-assessment base is the
-    Stripe fees of the previous month, so a month with none has nothing to file. Stops
-    at the first fee found, so an active month costs one page, not the whole history.
-    Raises like every call here (``RuntimeError`` without a key, ``StripeError`` from the
-    API); the caller decides what a failed lookup means."""
-    _require_stripe()
-
-    def _any_fee() -> bool:
-        txns = stripe.BalanceTransaction.list(
-            created={"gte": _unix(start), "lt": _unix(end)}, limit=100
-        )
-        for txn in txns.auto_paging_iter():
-            d = txn.to_dict()
-            fee = d.get("fee")
-            if isinstance(fee, int) and fee > 0:
-                return True
-            amount = d.get("amount")
-            if d.get("type") in _FEE_TRANSACTION_TYPES and isinstance(amount, int) and amount < 0:
-                return True
-        return False
-
-    return await asyncio.to_thread(_any_fee)
