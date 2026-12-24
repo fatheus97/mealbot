@@ -102,6 +102,17 @@ describe("the offer", () => {
     expect(button("Maybe later")).toHaveFocus();
   });
 
+  it("puts the main button first on a phone", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+    await openDialog();
+    const actions = button("Maybe later").parentElement!;
+    expect(within(actions).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Subscribe",
+      "Restore purchases",
+      "Maybe later",
+    ]);
+  });
+
   it("is all in Czech", async () => {
     useLocaleStore.setState({ locale: "cs" });
     renderWithProviders(<AppStorePaywall />);

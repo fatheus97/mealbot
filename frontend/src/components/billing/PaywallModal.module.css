@@ -129,8 +129,20 @@
   flex-basis: 100%;
 }
 
-.stacked ~ .legal {
+.stacked ~ .legal,
+.mainFirst ~ .legal {
   text-align: center;
+}
+
+/* The same in the phone app, which has one more button: restoring a purchase
+   and leaving share the second row. */
+.mainFirst > * {
+  flex: 1;
+  text-align: center;
+}
+
+.mainFirst > :first-child {
+  flex-basis: 100%;
 }
 
 .legal {
