@@ -35,6 +35,10 @@ export interface SessionProfile {
   terms_update?: { version: string; summary: Record<string, string> } | null;
 }
 
+/** The last answer to the AI box in the feedback form, so it asks once. Written
+ *  by FeedbackModal; the server keeps the answer with each report. */
+export const FEEDBACK_AI_KEY = "mealbot_feedback_ai";
+
 /** Every key this module owns. Exported so `clearSessionHints` and tests can
  *  never drift out of sync with the writer below. */
 export const SESSION_HINT_KEYS = [
@@ -51,6 +55,7 @@ export const SESSION_HINT_KEYS = [
   "mealbot_has_stripe_customer",
   "mealbot_email_verified",
   "mealbot_terms_update",
+  FEEDBACK_AI_KEY,
 ] as const;
 
 /** Write `value` when truthy, otherwise remove the key — so a stale hint from

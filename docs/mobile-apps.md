@@ -138,7 +138,9 @@ These are also what Apple's review needs to see (4.2 below).
   uninstalling the app cancels nothing. https://support.google.com/googleplay/answer/7018481
 - Deleting an account has to be possible in the app and also from a web link, which goes into the Data
   safety form and has to name the app. What is kept, and what has to be done first (cancelling a
-  subscription), must be said there.
+  subscription), must be said there. Ours is `https://trymealbot.com/privacy.html#delete-account`: Google
+  accepts a privacy policy when the link goes straight to a prominent section. Closed test tracks need it
+  too.
   https://support.google.com/googleplay/android-developer/answer/13327111
 - Health Connect: the `WRITE_NUTRITION` permission, a privacy rationale screen, and the Health apps
   declaration in Play Console, reviewed again per version.
@@ -255,7 +257,7 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
    and the small things listed there.
 6. Store listings and screenshots (made-up test accounts only), then submission. **The texts and
    every answer App Store Connect asks for are in docs/app-store-page.md, those for Play Console in
-   docs/play-store-page.md.** Left for Google: the pictures and a signed release.
+   docs/play-store-page.md.**
 7. On the day an app is out: suggest an edit of Mealbot's AlternativeTo listing (submitted
    2026-12-23 as Online and SaaS only). Add the platform, iPhone or Android, and the store link.
 
