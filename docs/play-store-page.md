@@ -141,7 +141,7 @@ Entry 1, "Everything in the app":
 > 2. Notifications: open a meal, tap Start cooking, type minutes, tap Set timer, and lock the phone.
 > 3. Camera: Fridge, Scan into fridge.
 > 4. Reporting something the AI wrote: the round button "Report a problem or an idea" on every screen, then tap the recipe. It reaches us without leaving the app.
-> 5. Deleting the account: Settings, Your data, Delete my account. To try it, please register an account of your own (Register). It can be deleted right away, and this one keeps working.
+> 5. Deleting the account: Settings, Your data, Delete my account. To try it, please make an account of your own ("Create account" on the first screen). It can be deleted right away, without confirming its e-mail address, and this one keeps working.
 > The app works in English and Czech.
 
 Entry 2, "The subscription":
@@ -199,7 +199,7 @@ No photo permission: pictures come from the phone's own picker, so that form is 
       which can be replaced if it is lost.
       https://support.google.com/googleplay/android-developer/answer/9842756
 - [ ] Both test accounts still exist and work, their addresses are confirmed, only the first one has free
-      access, and neither is an admin.
+      access, and neither is an admin (all of it is in the user list of the admin panel).
 - [ ] The app was tried on a real Android phone: camera, a timer on a locked phone, Health Connect, a
       test purchase. How late does a timer ring without exact alarms, on a phone that has slept for
       an hour? And in the phone's settings, take the updates off Android System WebView: Mealbot has
