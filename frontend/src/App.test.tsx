@@ -60,6 +60,11 @@ vi.mock("./components/Settings", async () => {
     ),
   };
 });
+let mockInApp = false;
+vi.mock("./appstore/mealbotStore", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./appstore/mealbotStore")>()),
+  inApp: () => mockInApp,
+}));
 vi.mock("./components/WaitingForSignal", () => ({ WaitingForSignal: () => null }));
 vi.mock("./components/DemoBanner", () => ({ DemoBanner: () => null, DEMO_BANNER_HEIGHT: "0px" }));
 // Into the right panel's slot when given one, as the real one does.
@@ -189,6 +194,7 @@ import App from "./App";
 
 beforeEach(() => {
   mockAuth = { userId: 1, isAdmin: false, onboardingCompleted: true, isDemo: false };
+  mockInApp = false;
   mockPlannerEmpty = false;
   mockAsks = [];
   mockPlansStale = false;
@@ -476,6 +482,22 @@ describe("MainLayout screens", () => {
     window.history.replaceState(null, "", path);
     render(<App />);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("has the legal links on every screen of the website, and only under Settings in the phone apps", () => {
+    const links = () => screen.queryAllByRole("link", { name: "Privacy Policy" });
+    const { unmount } = render(<App />);
+    expect(links()).toHaveLength(1);
+    unmount();
+
+    // A demo, which the app does not ask about AI first.
+    mockAuth = { ...mockAuth, isDemo: true };
+    mockInApp = true;
+    render(<App />);
+    expect(screen.getByText("PLANNER:plan:none")).toBeVisible();
+    expect(links()).toHaveLength(0);
+    act(() => navigate("account"));
+    expect(links()).toHaveLength(1);
   });
 
   it("puts the sign-in form in the page's main part", () => {

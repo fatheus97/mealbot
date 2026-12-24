@@ -41,12 +41,13 @@ final class AlarmTests: XCTestCase {
         says(app, "Dismissed: {\"allowed\":true}")
         XCTAssertTrue(first.waitForNonExistence(timeout: 10), ios.debugDescription)
 
-        // Now the simulator is warm, an alarm that comes late is ours to explain.
+        // As patient as above: on 2026-12-24 the recording of a failed run showed the simulator's
+        // screen standing still for half a minute, and the alarm ringing once it moved again.
         for locked in [false, true] {
             press(app, "Start one")
             says(app, "One set: {\"allowed\":true}")
             if locked { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")) }
-            let one = rings("Svíčková: časovač na 1 h 30 min doběhl", within: 30)
+            let one = rings("Svíčková: časovač na 1 h 30 min doběhl", within: 90)
             sleep(2)
             picture(locked ? "alarm-4-locked" : "alarm-3-in-front-again")
             if !locked {
@@ -54,6 +55,17 @@ final class AlarmTests: XCTestCase {
                 XCTAssertTrue(one.waitForNonExistence(timeout: 10), ios.debugDescription)
             }
         }
+    }
+
+    /// "Download my data". A download would vanish in the app's web view.
+    func testTheShareSheetTakesAFile() {
+        let app = XCUIApplication()
+        app.launch()
+        press(app, "Save after 4 s")
+        let files = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Save to Files'")).firstMatch
+        XCTAssertTrue(files.waitForExistence(timeout: 40), app.debugDescription)
+        sleep(1)
+        picture("save")
     }
 
     private func rings(_ title: String, within seconds: TimeInterval) -> XCUIElement {
