@@ -596,6 +596,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   // ─── Dietary selector ─────────────────────────────────────────────────────
   // ⚠️ Nikdy neslibovat bezpečnost — "pomůcka, ne záruka". Viz en.ts.
+  "diet.askDoctor":
+    "Pokud takhle jíte kvůli zdravotnímu stavu nebo vaříte pro miminko, řiďte se radami svého lékaře. Mealbot neposkytuje lékařské rady.",
   "diet.screeningDisclaimer":
     "Recepty kontrolujeme proti vámi zvoleným alergenům a jejich běžným derivátům — je to pomůcka, ne záruka. Vždy si sami zkontrolujte etikety výrobků.",
   "diet.sectionDiets": "Diety (lze kombinovat)",
