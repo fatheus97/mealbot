@@ -13,7 +13,8 @@
     "@capacitor/ios": "^9.2.0",
     "@capacitor/local-notifications": "^9.0.1",
     "@mealbot/meal-health": "file:./meal-health",
-    "@mealbot/meal-store": "file:./meal-store"
+    "@mealbot/meal-store": "file:./meal-store",
+    "@mealbot/meal-timer": "file:./meal-timer"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0"

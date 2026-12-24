@@ -115,3 +115,42 @@ jobs:
         with:
           name: ios-screenshots
           path: mobile/shots
+
+  # Its own job, because the tests start the app with a page of its own in place of the site.
+  alarms:
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx cap sync ios
+      - name: Timers as alarms
+        run: |
+          cp simulator/alarm/alarm.html ios/App/App/public/index.html
+          jq 'del(.server)' ios/App/App/capacitor.config.json > config.json && mv config.json ios/App/App/capacitor.config.json
+          gem list -i xcodeproj > /dev/null || gem install xcodeproj --user-install --no-document
+          ruby simulator/alarm/add-tests.rb
+          phone=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][-1].udid')
+          xcrun simctl list devices available | grep "$phone"
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme AlarmTests -configuration Debug \
+            -destination "id=$phone" -derivedDataPath build -resultBundlePath alarms.xcresult \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test > alarms.log 2>&1 && ok=1
+          grep -E "error:|warning: .*(MealTimer|AlarmTests)|Test Case|Executed|\*\*|XCTAssert" alarms.log | cut -c1-400
+          [ "$ok" = 1 ]
+      - name: Pictures
+        if: always()
+        run: xcrun xcresulttool export attachments --path alarms.xcresult --output-path shots || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: alarm-screenshots
+          path: |
+            mobile/shots
+            mobile/alarms.log
