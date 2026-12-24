@@ -179,7 +179,7 @@ describe("cooking timers on the phone's list", () => {
       id: expect.any(Number),
       title: "10 min timer is done",
       body: "Minestrone",
-      schedule: { at: new Date("2026-12-20T17:10:00Z") },
+      schedule: { at: new Date("2026-12-20T17:10:00Z"), allowWhileIdle: true },
       sound: "timer.wav",
       silent: true,
       channelId: "timers",
@@ -494,7 +494,7 @@ it("hidden on an iPhone, the page stays quiet for as long as it still runs", asy
 });
 
 describe("on Android", () => {
-  const LATE = /can ring several minutes late/;
+  const LATE = /can ring up to an hour late/;
   beforeEach(() => {
     phone.platform = "android";
   });
@@ -507,7 +507,7 @@ describe("on Android", () => {
     expect(phone.pending).toEqual([
       expect.objectContaining({
         title: "10 min timer is done",
-        schedule: { at: new Date("2026-12-20T17:10:00Z") },
+        schedule: { at: new Date("2026-12-20T17:10:00Z"), allowWhileIdle: true },
         channelId: "timers",
         isExactNotification: true,
       }),
@@ -603,7 +603,7 @@ describe("on Android", () => {
     useLocaleStore.setState({ locale: "cs", explicit: true });
     await open();
     await click("10 minutes");
-    expect(screen.getByText(/až o několik minut později/)).toBeInTheDocument();
+    expect(screen.getByText(/až o hodinu později/)).toBeInTheDocument();
     expect(untranslatedEnglishIn(document.body)).toEqual([]);
     await setHidden(true);
     expect(phone.channels.map((c) => c.name)).toEqual(["Časovače při vaření"]);
