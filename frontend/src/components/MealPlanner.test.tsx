@@ -2889,7 +2889,10 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^lock/i }));
     await userEvent.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
     expect(await screen.findByText('No regenerate now.')).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: /^confirm/i }));
+    // Off until the refused request has ended, a moment after its message shows.
+    const confirm = screen.getByRole('button', { name: /^confirm/i });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await userEvent.click(confirm);
     expect(await screen.findByText('No confirm now.')).toBeVisible();
     expect(screen.queryByText('No regenerate now.')).not.toBeInTheDocument();
   });
@@ -2906,6 +2909,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     const confirm = await screen.findByRole('button', { name: /^confirm/i });
     await userEvent.click(confirm);
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many requests.');
+    await waitFor(() => expect(confirm).toBeEnabled()); // as in the test above
     refuse = false;
     server.plans = [plan()];
     server.list = [summary()];
