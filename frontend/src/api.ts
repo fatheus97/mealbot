@@ -57,6 +57,7 @@ import type {
   RestockStatus,
 } from "./types";
 import { ResetLinkDeadError } from "./contexts/authErrors";
+import { allowAi } from "./aiYes";
 import { ConflictError, extractErrorDetail, PaywallError } from "./utils/httpError";
 export { PaywallError };
 import { DEFAULT_LOCALE, useLocaleStore } from "./store/useLocaleStore";
@@ -359,6 +360,7 @@ export async function scanReceipt(
   source: ScanSource,
   copy: RequestCopy,
 ): Promise<ScannedItemsResponse> {
+  await allowAi();
   const formData = new FormData();
   formData.append("file", file);
 
@@ -448,6 +450,7 @@ export async function fetchCookTemperatures(
 export async function generateRecipe(
   payload: SingleRecipeRequest,
 ): Promise<SingleRecipeResponse> {
+  await allowAi();
   const res = await authFetch("/recipe/generate", {
     method: "POST",
     body: JSON.stringify(payload),
@@ -1008,6 +1011,7 @@ export async function redeemInvite(
 export async function submitFeedback(
   body: FeedbackCreateRequest,
 ): Promise<FeedbackSubmitResponse> {
+  await allowAi();
   const res = await authFetch("/feedback", {
     method: "POST",
     body: JSON.stringify(body),

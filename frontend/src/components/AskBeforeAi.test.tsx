@@ -1,12 +1,14 @@
 /**
- * App Review Guideline 5.1.2(i): in the iPhone app a signed-in account learns that
- * Google and OpenAI get what it enters, and says yes, before any screen exists.
- * The real App and AuthProvider; only the screens are stand-ins.
+ * App Review Guidelines 5.1.2(i) and 5.1.1(iv): in the phone apps an account learns that
+ * Google and OpenAI get what it enters before any screen exists, and nothing goes there
+ * without a yes. A no opens the rest of the app. The real App, AuthProvider and requests;
+ * only the screens are stand-ins.
  */
 import { runAs } from "../test/shellBridge";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { generateRecipe, scanReceipt, submitFeedback } from "../api";
 import App from "../App";
 import { getI18n } from "../i18n";
 import { AI_ASK_VERSION } from "../legal";
@@ -17,7 +19,23 @@ import { createTestQueryClient, setMobileViewport } from "../test/test-utils";
 
 vi.mock("../feedback/FeedbackWidget", () => ({ FeedbackWidget: () => <button>FEEDBACK</button> }));
 vi.mock("./Fridge", () => ({ Fridge: () => <button>SCAN</button> }));
-vi.mock("./MealPlanner", () => ({ MealPlanner: () => <button>GENERATE</button> }));
+vi.mock("./MealPlanner", async () => {
+  const { useGeneratePlan, useRegeneratePlan } = await import("../hooks/useServerState");
+  const request = {} as never;
+  return {
+    MealPlanner: () => {
+      const plan = useGeneratePlan();
+      const again = useRegeneratePlan();
+      return (
+        <>
+          <button onClick={() => plan.mutate({ userId: 1, days: 3, request })}>GENERATE</button>
+          <button onClick={() => again.mutate({ planId: 7, request })}>REGENERATE</button>
+          <p>{plan.error?.message ?? again.error?.message}</p>
+        </>
+      );
+    },
+  };
+});
 vi.mock("./PlanCatalog", () => ({ PlanCatalog: () => null }));
 
 const PROFILE = {
@@ -46,7 +64,10 @@ async function launch() {
 
 const signedInAs = (id: number) => localStorage.setItem("mealbot_user_id", String(id));
 const question = () => screen.queryByRole("heading", { name: getI18n().t("aiAsk.title") });
-const press = async (key: "aiAsk.agree" | "auth.logout") => {
+/** What left the phone, apart from reading. */
+const sent = () =>
+  fetchMock.mock.calls.filter(([, init]) => (init?.method ?? "GET") !== "GET").map(([url]) => String(url));
+const press = async (key: "aiAsk.agree" | "aiAsk.later") => {
   fireEvent.click(screen.getByRole("button", { name: getI18n().t(key) }));
   await act(async () => {});
 };
@@ -90,7 +111,7 @@ describe("the question before any AI", () => {
     const main = screen.getByRole("main");
     expect(main).toHaveTextContent(/Google.*OpenAI.*photos.*fridge.*shopping list.*feedback.*never add your name or email/);
     // The whole page, not only the question: no screen, no bar, no feedback bubble.
-    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Agree and continue", "Logout"]);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Agree and continue", "Not now"]);
     expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/privacy"]);
     expect(screen.queryByRole("navigation")).toBeNull();
     // Read out first.
@@ -111,12 +132,13 @@ describe("the question before any AI", () => {
     expect(screen.getByRole("button", { name: "I already have an account" })).toBeInTheDocument();
   });
 
-  it("comes up for a demo, as soon as it starts", async () => {
+  it("does not come up in a demo, where nothing reaches an AI", async () => {
     localStorage.removeItem("mealbot_user_id");
     await launch();
     fireEvent.click(screen.getByRole("button", { name: "Try Demo" }));
-    await waitFor(() => expect(question()).toBeInTheDocument());
-    expect(screen.queryByText("GENERATE")).toBeNull();
+    fireEvent.click(await screen.findByText("GENERATE"));
+    await waitFor(() => expect(sent().at(-1)).toContain("/plan?days=3"));
+    expect(question()).toBeNull();
   });
 
   it("a yes opens the screen that was asked for and survives a reload", async () => {
@@ -147,13 +169,80 @@ describe("the question before any AI", () => {
     expect(localStorage.getItem(KEY)).toBe(`1 ${AI_ASK_VERSION}`);
   });
 
-  it("the other way out signs out", async () => {
+  it("a not now opens the app, for the next launches too", async () => {
     await launch();
-    await press("auth.logout");
-    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/auth/logout"))).toHaveLength(1);
+    await press("aiAsk.later");
     expect(question()).toBeNull();
-    expect(screen.getByRole("button", { name: "I already have an account" })).toBeInTheDocument();
-    expect(localStorage.getItem("mealbot_user_id")).toBeNull();
+    expect(screen.getByText("GENERATE")).toBeVisible();
+
+    await launch();
+    expect(question()).toBeNull();
+    expect(screen.getByText("GENERATE")).toBeVisible();
+  });
+
+  describe("after a not now", () => {
+    beforeEach(async () => {
+      localStorage.setItem(KEY, `1 ${AI_ASK_VERSION} later`);
+      await launch();
+    });
+
+    it("comes back over the screen before a plan is sent, and a no sends nothing", async () => {
+      const button = screen.getByText("GENERATE");
+      button.focus();
+      fireEvent.click(button);
+      await waitFor(() => expect(question()).toHaveFocus());
+      expect(screen.getByRole("dialog", { name: getI18n().t("aiAsk.title") })).toBeInTheDocument();
+      expect(button).toBeInTheDocument();
+      expect(sent()).toEqual([]);
+
+      await press("aiAsk.later");
+      expect(await screen.findByText(getI18n().t("aiAsk.declined"))).toBeInTheDocument();
+      expect(question()).toBeNull();
+      expect(button).toHaveFocus();
+      expect(sent()).toEqual([]);
+    });
+
+    it("a yes there sends it, and nothing asks again", async () => {
+      fireEvent.click(screen.getByText("GENERATE"));
+      await waitFor(() => expect(question()).toBeInTheDocument());
+      await press("aiAsk.agree");
+      await waitFor(() => expect(sent()).toHaveLength(1));
+      expect(sent()[0]).toContain("/plan?days=3");
+
+      fireEvent.click(screen.getByText("REGENERATE"));
+      await waitFor(() => expect(sent()).toHaveLength(2));
+      expect(sent()[1]).toContain("/plan/7/regenerate");
+      expect(question()).toBeNull();
+    });
+
+    it("Escape is a no", async () => {
+      fireEvent.click(screen.getByText("REGENERATE"));
+      await waitFor(() => expect(question()).toBeInTheDocument());
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(await screen.findByText(getI18n().t("aiAsk.declined"))).toBeInTheDocument();
+      expect(sent()).toEqual([]);
+    });
+
+    const copy = { fallback: "failed", rateLimited: "slow down" };
+    it.each([
+      ["a recipe", () => generateRecipe({} as never)],
+      ["a scan", () => scanReceipt(new File(["x"], "r.jpg"), "receipt" as never, copy as never)],
+      ["feedback", () => submitFeedback({} as never)],
+    ])("asks before %s", async (_, send) => {
+      let failed = "";
+      await act(async () => void send().catch((e: Error) => (failed = e.message)));
+      expect(question()).toBeInTheDocument();
+      await press("aiAsk.later");
+      expect(failed).toBe(getI18n().t("aiAsk.declined"));
+      expect(sent()).toEqual([]);
+    });
+
+    it("a sign-out with the question open lets the request go, unsent", async () => {
+      let failed = "";
+      await act(async () => void generateRecipe({} as never).catch((e: Error) => (failed = e.message)));
+      act(() => void window.dispatchEvent(new Event("mealbot:logout")));
+      await waitFor(() => expect(failed).toBe(getI18n().t("aiAsk.declined")));
+    });
   });
 
   // As the screen says, and the privacy policy: what we store on the device "is cleared when you sign out".
