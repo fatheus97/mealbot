@@ -285,8 +285,7 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
 6. Store listings and screenshots (made-up test accounts only), then submission. **The texts and
    every answer App Store Connect asks for are in docs/app-store-page.md, those for Play Console in
    docs/play-store-page.md.**
-7. On the day an app is out: suggest an edit of Mealbot's AlternativeTo listing (submitted
-   2026-12-23 as Online and SaaS only). Add the platform, iPhone or Android, and the store link.
+7. The day an app is out: the list at the end of docs/app-store-page.md.
 
 Running cost: 99 USD a year for Apple, 25 USD once for Google, the store's cut of every
 subscription bought in the app, and the fee for a P.O. box or virtual office if decision 4 picks

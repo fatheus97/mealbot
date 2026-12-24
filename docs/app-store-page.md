@@ -213,7 +213,12 @@ Type those yourself.
 ## Before you press Submit
 
 - [ ] The points in docs/mobile-apps.md, "Before submission", are done.
-- [ ] The app asks before it uses AI, and the privacy policy and the terms name Apple.
+- [ ] The app asks before it uses AI.
+- [ ] **The privacy policy and the terms that name Apple are live** (draft #828). Merge it right before
+      this step, with that day's date. Apple reads the policy during the review (Guideline 5.1.1), so it
+      cannot wait for the release.
+- [ ] Version release: "Manually release this version". An approved app then waits for us, and the list
+      below is done on the same day.
 - [ ] The test account has a confirmed plan with a meal that has complete figures. Without a
       subscription it cannot make one: give it free access, make the plan, take the access away.
 - [ ] "Other declarations" above are filled in.
@@ -237,3 +242,13 @@ Type those yourself.
         [Apple](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information).
       - Everywhere: look into the Paid Apps agreement for the countries where Apple does not pay the
         sales tax itself. It needs the account.
+
+## On the day it is out
+
+1. Release the version in App Store Connect and wait until its page opens in the store.
+2. The website: the store link on both front pages and on `/support`, and Apple's banner for people who
+   open them in Safari on an iPhone (`<meta name="apple-itunes-app" content="app-id=...">`).
+3. One purchase with real money on the owner's phone, to see that the server gives access (ledger T71).
+4. AlternativeTo: suggest an edit of Mealbot's listing (submitted 2026-12-23 as Online and SaaS only).
+   Add iPhone and the store link. The same for Android on its day.
+5. A post on Facebook and Instagram.
