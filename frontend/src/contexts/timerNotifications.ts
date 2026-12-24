@@ -85,7 +85,8 @@ function wantedFor(timers: CookTimer[], i18n: I18n): LocalNotificationSchema[] {
           id: timer.id,
           title: finishedTitle(timer, i18n),
           body: timer.label,
-          schedule: { at: new Date(timer.endsAt) },
+          // Android holds every other alarm back on a phone in deep sleep (Doze), exact ones too.
+          schedule: { at: new Date(timer.endsAt), allowWhileIdle: true },
           // mobile/www/timer.wav. Left out, iOS would show it without a sound.
           sound: "timer.wav",
           // With the app open in front the page rings by itself, and iOS stays quiet.

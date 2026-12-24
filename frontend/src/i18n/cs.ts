@@ -994,7 +994,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cook.lockNote":
     "Na zamčeném telefonu časovače nezazvoní, dokud v nastavení telefonu nepovolíte oznámení pro Mealbot.",
   "cook.lockNoteLate":
-    "Na zamčeném telefonu může časovač zazvonit až o několik minut později, dokud pro Mealbot nepovolíte budíky a připomenutí.",
+    "Na zamčeném telefonu může časovač zazvonit až o hodinu později, dokud pro Mealbot nepovolíte budíky a připomenutí.",
   "cook.lockNoteAllow": "Povolit",
   "cook.timersChannel": "Časovače při vaření",
 

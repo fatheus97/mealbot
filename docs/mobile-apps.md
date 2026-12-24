@@ -160,7 +160,8 @@ Swift plugin, and `MealHealth.java`, which writes a Health Connect `NutritionRec
 
 - Android 14 and later: exact alarms need the user to grant `SCHEDULE_EXACT_ALARM`. Play allows
   `USE_EXACT_ALARM` only for alarm and timer apps, which a meal planner is not. So ask at run time
-  and fall back to an inexact notification, which Doze can delay by minutes.
+  and fall back to an inexact notification, up to an hour late:
+  https://developer.android.com/develop/background-work/services/alarms
   https://developer.android.com/about/versions/14/changes/schedule-exact-alarms and
   https://support.google.com/googleplay/android-developer/answer/13161072
 - iOS: a local notification shows on a locked phone but makes no sound on one that is on silent, and
@@ -210,13 +211,17 @@ On Android the same file does it another way:
   only while nobody sees the page. It gets them when the page hides and gives them back when it is
   seen again. The page's own beep is off for that time, unless the handover failed or the phone may
   be late (next point): then the page rings too, for as long as Android lets it run.
-- Exact alarms are off after an install (Android 14 and later). Without them the phone may ring a few
-  minutes late, so the timer says that and has a button to Android's setting. The app never opens
+- Exact alarms are off after an install (Android 14 and later). Without them the phone may ring up to
+  an hour late, so the timer says that and has a button to Android's setting. The app never opens
   that setting by itself, which the plugin would do.
+- A phone that lies still falls into deep sleep (Doze), and holds back every alarm, exact ones too,
+  that does not have `allowWhileIdle`. Even with it an app may ring only once in about nine minutes
+  there, so the second of two timers that end together can be late.
+  https://developer.android.com/training/monitoring-device-state/doze-standby
 - The sound belongs to a notification channel, "timers". Android keeps a channel as it was first
   made: another sound needs another channel id. Gradle copies `www/timer.wav` to `res/raw`.
-- `mobile/emulator/timer.mjs` tries it on a locked phone, with exact alarms and without. How long a
-  sleeping phone really puts off an inexact alarm, only a real phone can tell.
+- `mobile/emulator/timer.mjs` tries it on a locked phone, with exact alarms and without, and in deep
+  sleep. How long a phone really puts off an inexact alarm, only a real one can tell.
 
 ## Already clear: the shell keeps loading the live site
 
