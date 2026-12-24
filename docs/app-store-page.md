@@ -221,9 +221,11 @@ Type those yourself.
 
 - [ ] The points in docs/mobile-apps.md, "Before submission", are done.
 - [ ] The app asks before it uses AI.
-- [ ] **The privacy policy and the terms that name Apple are live** (draft #828). Merge it right before
-      this step, with that day's date. Apple reads the policy during the review (Guideline 5.1.1), so it
-      cannot wait for the release.
+- [ ] A purchase, a cancellation and a restore went through in Apple's sandbox, in the TestFlight build on
+      the owner's phone. The first real purchase then only confirms it.
+- [ ] **The privacy policy and the terms that name Apple are live on the site**, dated the day they went
+      up (draft #828, merged right before this step). Apple reads the policy during the review
+      (Guideline 5.1.1), so it cannot wait for the release.
 - [ ] Version release: "Manually release this version". An approved app then waits for us, and the list
       below is done on the same day.
 - [ ] The test account has a confirmed plan with a meal that has complete figures. Without a
