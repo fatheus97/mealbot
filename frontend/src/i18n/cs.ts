@@ -1606,7 +1606,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Platíte přes svůj účet Apple. Předplatné se samo obnovuje na další měsíc nebo rok, dokud ho tam nezrušíte.",
   "billing.app.google.renewal":
     "Platíte přes svůj účet Google. Předplatné se samo obnovuje na další měsíc nebo rok, dokud ho v\u00a0Google Play nezrušíte.",
-  "billing.app.allowanceHint":
+  "billing.app.allowance":
     "Na každý kalendářní měsíc má vaše domácnost jeden společný limit využití AI. Když ho vyčerpáte, nové jídelníčky, recepty a\u00a0skenování budou zase dostupné od dalšího měsíce.",
   "billing.app.restore": "Obnovit nákupy",
   "billing.app.unavailable": "Předplatné teď v\u00a0aplikaci nejde koupit.",

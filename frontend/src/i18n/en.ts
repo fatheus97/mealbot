@@ -1743,7 +1743,7 @@ export const en = {
     "You pay through your Apple account. The subscription renews by itself for another month or year until you cancel it there.",
   "billing.app.google.renewal":
     "You pay through your Google account. The subscription renews by itself for another month or year until you cancel it in Google Play.",
-  "billing.app.allowanceHint":
+  "billing.app.allowance":
     "Your household shares one AI allowance per calendar month. If it runs out, new plans, recipes and scans pause until the next month.",
   "billing.app.restore": "Restore purchases",
   "billing.app.unavailable": "The subscription can't be bought in the app right now.",
