@@ -60,6 +60,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   "auth.emailPlaceholder": "vas@email.cz",
   "error.subscriptionRequired": "K této funkci potřebujete předplatné.",
+  "error.server": "Něco se u\u00a0nás pokazilo. Zkuste to prosím za chvíli znovu.",
   "error.connection": "Nepodařilo se spojit s Mealbotem. Zkontrolujte připojení a zkuste to znovu.",
   "error.checkout": "Platbu se nepodařilo otevřít.",
   "error.billingPortal": "Správu předplatného se nepodařilo otevřít.",

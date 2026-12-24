@@ -41,7 +41,7 @@ import { getI18n } from "../i18n";
 // exist in the first place.
 export async function extractErrorDetail(
   res: Response,
-  fallback: string,
+  fallback: string = getI18n().t("error.server"),
   { fieldErrors = false }: { fieldErrors?: boolean } = {},
 ): Promise<string> {
   try {

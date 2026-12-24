@@ -79,6 +79,7 @@ export const en = {
   // Requests (api.ts), whichever screen shows them. A failed one adds its
   // status after the sentence, as in "(504)".
   "error.subscriptionRequired": "A subscription is required to use this feature.",
+  "error.server": "Something went wrong on our side. Please try again in a moment.",
   "error.connection": "We couldn't reach Mealbot. Check your connection and try again.",
   "error.checkout": "Could not start checkout.",
   "error.billingPortal": "Could not open the billing portal.",
