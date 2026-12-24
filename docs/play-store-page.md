@@ -60,7 +60,7 @@ personal account, before step 4 on an organization one.
 > AI writes the plans and the recipes and reads the photos. Before you start, the app says which companies process your data and asks for your consent.
 >
 > Subscription
-> New plans, recipes and scans need a subscription, monthly or yearly. One subscription covers a whole household, up to 6 accounts. You pay through Google Play. The subscription renews by itself until you cancel it in Google Play, under Subscriptions. Uninstalling the app does not cancel it. The same account works on trymealbot.com as well.
+> New plans, recipes and scans need a subscription, monthly or yearly. One subscription covers a whole household, up to 6 accounts, which shares one AI allowance per calendar month. You pay through Google Play. The subscription renews by itself until you cancel it in Google Play, under Subscriptions. Uninstalling the app does not cancel it. The same account works on trymealbot.com as well.
 >
 > Terms of service: https://trymealbot.com/terms.html
 > Privacy policy: https://trymealbot.com/privacy.html
@@ -85,7 +85,7 @@ personal account, before step 4 on an organization one.
 > Umělá inteligence píše jídelníčky i recepty a čte fotky. Než začnete, aplikace vám řekne, které firmy vaše údaje zpracují, a požádá vás o souhlas.
 >
 > Předplatné
-> Na nové jídelníčky, recepty a skenování je potřeba předplatné, měsíční nebo roční. Jedno předplatné platí pro celou domácnost, až pro 6 účtů. Platíte přes Google Play. Předplatné se samo obnovuje, dokud ho nezrušíte v Google Play v části Předplatná. Odinstalováním aplikace se nezruší. Stejný účet funguje i na trymealbot.com.
+> Na nové jídelníčky, recepty a skenování je potřeba předplatné, měsíční nebo roční. Jedno předplatné platí pro celou domácnost, až pro 6 účtů, které mají na každý kalendářní měsíc jeden společný limit využití AI. Platíte přes Google Play. Předplatné se samo obnovuje, dokud ho nezrušíte v Google Play v části Předplatná. Odinstalováním aplikace se nezruší. Stejný účet funguje i na trymealbot.com.
 >
 > Podmínky služby: https://trymealbot.com/cs/terms.html
 > Zásady ochrany osobních údajů: https://trymealbot.com/cs/privacy.html
