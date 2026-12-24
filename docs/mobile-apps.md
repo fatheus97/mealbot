@@ -667,7 +667,8 @@ lasts minutes there, and it brings one household's monthly AI budget at most.
    a test subscription has ended.
 4. Before every submission, sign in with it and check two things. Settings shows no App Store
    subscription, so the reviewer can buy one. And the plan still runs for the next days, or Today
-   only says that it has ended. If not, make a new one as in point 2.
+   only says that it has ended. If not, make a new one as in point 2. Then follow our own directions in
+   docs/app-store-page.md, "Notes for the reviewer", from the first to the last, deletion included.
 5. A reviewer may try out deleting the account. Then register a new one.
 
 Take the setting away and restart the backend, and all sandbox access is over at once.
