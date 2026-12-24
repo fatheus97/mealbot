@@ -227,9 +227,12 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "aiAsk.healthWhen": "Požádáme vás o\u00a0něj, až něco z\u00a0toho poprvé zadáte.",
   "aiAsk.more": "Více v\u00a0{privacy}.",
   "aiAsk.more.privacyLink": "Zásadách ochrany osobních údajů",
-  "aiAsk.needed": "Mealbot se bez toho neobejde, takže pokud nesouhlasíte, můžete se jen odhlásit.",
+  "aiAsk.needed":
+    "Bez vašeho souhlasu tu Mealbot nenapíše jídelníček ani recept, nepřečte fotky a\u00a0nepřijme zpětnou vazbu. Zbytek funguje a\u00a0zeptáme se znovu, až budete něco z\u00a0toho chtít.",
   "aiAsk.withdraw": "Souhlas můžete později vzít zpět tím, že se odhlásíte.",
   "aiAsk.agree": "Souhlasím a\u00a0pokračuji",
+  "aiAsk.later": "Teď ne",
+  "aiAsk.declined": "Nic jsme neodeslali. Tohle potřebuje váš souhlas s\u00a0použitím AI.",
 
   "auth.closedAlpha": "Toto je uzavřená alfa verze. O přístup si napište na {supportEmail}.",
 

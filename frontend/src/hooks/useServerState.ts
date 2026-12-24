@@ -2,6 +2,7 @@ import { keepPreviousData, matchMutation, notifyManager, onlineManager, queryOpt
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastDateAnswer, PlanScheduleResponse, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
 import { acceptAdminFeedback, answerRestockPrompt, authFetch, checkEditedRecipe, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
+import { allowAi } from '../aiYes';
 import { ConflictError, extractErrorDetail, PaywallError } from '../utils/httpError';
 import { getI18n } from '../i18n';
 import { dropKeptList, keepList, keepTicks, readKeptList, readKeptTicks } from '../utils/keptShopping';
@@ -1226,6 +1227,7 @@ export function useGeneratePlan() {
 
   return useMutation({
     mutationFn: async ({ userId, days, startDate, request }: { userId: number; days: number; startDate?: string | null; request: MealPlanRequest }): Promise<MealPlanResponse> => {
+      await allowAi();
       const dateParam = startDate ? `&start_date=${startDate}` : "";
       const before = queryClient.getQueryData<MealPlanSummary[]>(['planList', userId]);
       const sentAt = Date.now();
@@ -1316,6 +1318,7 @@ export function useRegeneratePlan() {
       planId: number;
       request: RegeneratePlanRequest;
     }): Promise<MealPlanResponse> => {
+      await allowAi();
       const res = await authFetch(`/plan/${planId}/regenerate`, {
         method: "POST",
         body: JSON.stringify(request),
