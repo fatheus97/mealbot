@@ -35,6 +35,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // registers a device, not one that signs YOU up.
   "auth.register": "Zaregistrovat se",
   "auth.tryDemo": "Vyzkoušet demo",
+  "intro.title": "Jídelníček z\u00a0vaší lednice",
+  "intro.stepFridge": "Vyfoťte lednici nebo účtenku, nebo napište, co máte doma.",
+  "intro.stepPlan": "Dostanete jídelníček na den nebo na týden. Začne tím, co je potřeba sníst nejdřív.",
+  "intro.stepShopping": "Dokoupíte jen to, co chybí, podle jednoho nákupního seznamu.",
+  "intro.haveAccount": "Už mám účet",
   "auth.demoTitle": "Prohlédněte si aplikaci s ukázkovými daty, bez registrace.",
   "auth.logout": "Odhlásit se",
   "auth.busy": "...",
@@ -101,6 +106,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // "obsahovat" takes the accusative and each noun inflects differently
   // ("velké písmeno" / "číslici"), which is exactly why these are whole
   // sentences rather than fragments dropped into a shared carrier.
+  "auth.password.rules": "Aspoň 8 znaků, velké i malé písmeno a číslice.",
   "auth.password.tooLong": "Heslo může mít nejvýše 128 znaků.",
   "auth.password.needsUpper": "Heslo musí obsahovat velké písmeno.",
   "auth.password.needsLower": "Heslo musí obsahovat malé písmeno.",

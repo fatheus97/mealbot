@@ -108,7 +108,7 @@ describe("the question before any AI", () => {
     localStorage.removeItem("mealbot_user_id");
     await launch();
     expect(question()).toBeNull();
-    expect(screen.getByRole("button", { name: "Sign In" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "I already have an account" })).toBeInTheDocument();
   });
 
   it("comes up for a demo, as soon as it starts", async () => {
@@ -152,7 +152,7 @@ describe("the question before any AI", () => {
     await press("auth.logout");
     expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/auth/logout"))).toHaveLength(1);
     expect(question()).toBeNull();
-    expect(screen.getByRole("button", { name: "Sign In" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "I already have an account" })).toBeInTheDocument();
     expect(localStorage.getItem("mealbot_user_id")).toBeNull();
   });
 
