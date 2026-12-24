@@ -144,11 +144,6 @@ jobs:
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test > alarms.log 2>&1 && ok=1
           grep -E "error:|warning: .*(MealTimer|AlarmTests)|Test Case|Executed|\*\*|XCTAssert" alarms.log | cut -c1-400
           [ "$ok" = 1 ]
-      - name: The phone's log
-        if: always()
-        run: >
-          xcrun simctl spawn booted log show --last 5m --style compact
-          --predicate 'process == "App" OR subsystem CONTAINS[c] "alarm"' | cut -c1-300 | tail -2000 > phone.log
       - name: Pictures
         if: always()
         run: xcrun xcresulttool export attachments --path alarms.xcresult --output-path shots || true
@@ -159,4 +154,3 @@ jobs:
           path: |
             mobile/shots
             mobile/alarms.log
-            mobile/phone.log
