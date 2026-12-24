@@ -79,7 +79,7 @@ personal account, before step 4 on an organization one.
 > • Lidé, se kterými bydlíte, s vámi mohou sdílet lednici, jídelníčky i nákupní seznam
 >
 > Diety a alergie
-> Diety se dají kombinovat, třeba veganská s bezlepkovou, a zadat můžete kterýkoli ze 14 alergenů, které v EU musí být na etiketách potravin. Mealbot porovná každý recept s alergeny, které zadáte, i s potravinami, které se z nich běžně vyrábějí. Výjimkou jsou siřičitany, ty se z receptu spočítat nedají. Je to pomůcka, ne záruka. Etikety si vždy přečtěte sami a s diagnózou, léčbou i každou zdravotní otázkou se obraťte na lékaře. Mealbot není zdravotnický prostředek a žádnou nemoc nediagnostikuje, neléčí ani jí nepředchází.
+> Diety se dají kombinovat, třeba veganská s bezlepkovou, a zadat můžete kterýkoli ze 14 alergenů, které v EU musí být na etiketách potravin. Mealbot porovná každý recept s alergeny, které zadáte, i s potravinami, které se z nich běžně vyrábějí. Výjimkou jsou siřičitany, ty se z receptu spočítat nedají. Je to pomůcka, ne záruka. Etikety si vždy přečtěte sami a s diagnózou, léčbou i každou zdravotní otázkou se obraťte na lékaře nebo jiného zdravotníka. Mealbot není zdravotnický prostředek a žádnou nemoc nediagnostikuje, neléčí ani jí nepředchází.
 >
 > Recepty píše umělá inteligence
 > Umělá inteligence píše jídelníčky i recepty a čte fotky. Než začnete, aplikace vám řekne, které firmy vaše údaje zpracují, a požádá vás o souhlas.
@@ -119,9 +119,12 @@ made-up account.
 | Financial, news, government | none of them |
 | Advertising ID | not used. The app has no `AD_ID` permission |
 
-**Text for Health Connect** (why the app wants to write Nutrition)
+**Text for Health Connect** (why the app wants to write Nutrition). Google allows it only for its approved
+use cases, and ours is "Fitness, wellness and coaching", which names tracking nutrition and personalized
+meal plans (https://support.google.com/googleplay/android-developer/answer/12991134, read on
+2026-12-24). The reason has to say what the person gets from it.
 
-> When a person marks a meal as cooked, Mealbot adds it to Health Connect: the name of the meal, and the energy, protein, fat and carbohydrate of one serving. It asks for permission first, and works without it. When the meal is marked as not cooked, the entry is removed. Mealbot reads nothing from Health Connect, and nothing from it is sent to our server.
+> Mealbot makes personalized meal plans. People who track their nutrition want the meals they cook at home there too, without typing them in. When a person marks a meal as cooked, Mealbot adds it to Health Connect: the name of the meal, and the energy, protein, fat and carbohydrate of one serving. It asks for permission first, and works without it. When the meal is marked as not cooked, the entry is removed. Mealbot reads nothing from Health Connect, and nothing from it is sent to our server.
 
 **Sign-in details, two entries.** Google wants to see everything behind a subscription "fully and
 freely", and details that work at all times
@@ -138,7 +141,7 @@ Entry 1, "Everything in the app":
 > 2. Notifications: open a meal, tap Start cooking, type minutes, tap Set timer, and lock the phone.
 > 3. Camera: Fridge, Scan into fridge.
 > 4. Reporting something the AI wrote: the round button "Report a problem or an idea" on every screen, then tap the recipe. It reaches us without leaving the app.
-> 5. Deleting the account: Settings, Your data, Delete my account. If you delete this one, please write to info@trymealbot.com and we will send another.
+> 5. Deleting the account: Settings, Your data, Delete my account. To try it, please register an account of your own (Register). It can be deleted right away, and this one keeps working.
 > The app works in English and Czech.
 
 Entry 2, "The subscription":
@@ -195,7 +198,8 @@ No photo permission: pictures come from the phone's own picker, so that form is 
 - [ ] The release is a signed app bundle. Google keeps the signing key, we keep only the upload key,
       which can be replaced if it is lost.
       https://support.google.com/googleplay/android-developer/answer/9842756
-- [ ] Both test accounts work, their addresses are confirmed, and the first one still has free access.
+- [ ] Both test accounts still exist and work, their addresses are confirmed, only the first one has free
+      access, and neither is an admin.
 - [ ] The app was tried on a real Android phone: camera, a timer on a locked phone, Health Connect, a
       test purchase. How late does a timer ring without exact alarms, on a phone that has slept for
       an hour? And in the phone's settings, take the updates off Android System WebView: Mealbot has
