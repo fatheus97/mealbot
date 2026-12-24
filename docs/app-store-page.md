@@ -36,8 +36,9 @@ here is true of the app on that day. Read it again before you submit.
 
 > recepty,vaření,nákupní seznam,dieta,alergie,bezlepková,vegan,zbytky,večeře,oběd,rodina
 
-**Support URL** (has to lead to a way to contact us): `https://trymealbot.com/`, Czech
-`https://trymealbot.com/cs/`. The page ends with the e-mail address. Marketing URL: leave empty.
+**Support URL** (has to lead to a way to contact us): `https://trymealbot.com/support`, Czech
+`https://trymealbot.com/cs/support`. It opens with the e-mail address, and has no price and no link
+to a page that sells. Marketing URL: leave empty.
 
 **Copyright:** `2026 František Bláha`
 
