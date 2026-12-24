@@ -157,7 +157,7 @@ Type those yourself.
 
 > Mealbot plans meals from the food a person has at home, with a shopping list and step by step cooking.
 >
-> TEST ACCOUNT: in the sign-in fields. On the first screen, tap "I already have an account". It has a plan and a fridge, but no subscription, so you can buy one in the sandbox. Planning is blocked until then. The account works with sandbox purchases only.
+> TEST ACCOUNT: in the sign-in fields. On the first screen, tap "I already have an account". It has a plan and a fridge, but no subscription, so you can buy one in the sandbox. Planning is blocked until then. An account you register yourself works too, once you confirm its e-mail address.
 >
 > WHERE TO FIND IT
 > 1. Subscription: Plan a meal, or Settings, Subscription. Monthly and yearly, with Restore purchases, the terms and the privacy policy on the same screen.
@@ -177,7 +177,7 @@ Type those yourself.
 
 ## Before you press Submit
 
-- [ ] The points in docs/mobile-apps.md, "Before submission: the account for App Review", are done.
+- [ ] The points in docs/mobile-apps.md, "Before submission", are done.
 - [ ] The app asks before it uses AI, and the privacy policy and the terms name Apple.
 - [ ] The test account has a confirmed plan with a meal that has complete figures. Without a
       subscription it cannot make one: give it free access, make the plan, take the access away.
