@@ -35,7 +35,7 @@ personal account, before step 4 on an organization one.
 - Default language: English. Add Czech.
 - App, not game. Free (the subscription is inside). Category: Food & Drink.
 - Contact e-mail: `info@trymealbot.com`. Website: `https://trymealbot.com`. Privacy policy:
-  `https://trymealbot.com/privacy`.
+  `https://trymealbot.com/privacy.html` (without `.html` a Czech browser is sent on to `/cs/privacy`).
 - Package: `com.trymealbot.app`. It can never change after the first upload.
 
 **Full description** (4000 characters)
@@ -95,11 +95,11 @@ personal account, before step 4 on an organization one.
 | what | size | state |
 |---|---|---|
 | Icon | 512 x 512, 32-bit PNG, up to 1 MB | `icon.png` |
-| Feature graphic | 1024 x 500, no transparency | `feature.png`, one per language |
-| Phone screenshots | 2 to 8, no side more than 2.3 times the other | six per language, 1320 x 2868 |
+| Feature graphic | 1024 x 500, no transparency | `cs/feature.png`, `en/feature.png` |
+| Phone screenshots | 2 to 8, no side more than 2.3 times the other | six in each language, `cs/1-plan.png` to `cs/6-nutrition.png` |
 
-They are in the mealbot-marketing repo under `store/android`, made by `scripts/capture_store.py` from a
-made-up account. Make them again when a screen on them changes.
+All of them are in `store/android` of the mealbot-marketing repo, made by `scripts/capture_store.py` from a
+made-up account.
 
 ## App content
 
@@ -136,7 +136,7 @@ stay at everybody who is registered. Paying people only would break the rule.
 ## Data safety
 
 Collected: yes. Shared: no. Encrypted on the way: yes. People can ask for deletion: yes, at
-`https://trymealbot.com/privacy#delete-account`. It follows frontend/privacy.html, so a change there can
+`https://trymealbot.com/privacy.html#delete-account`. It follows frontend/privacy.html, so a change there can
 change an answer here.
 
 "Shared: no" stands on two of Google's exceptions. Google, OpenAI, Stripe, GitHub and the mail service
@@ -174,6 +174,8 @@ No photo permission: pictures come from the phone's own picker, so that form is 
 ## Before you press Send
 
 - [ ] The privacy policy and the terms name Google Play and Health Connect.
+- [ ] The deletion link opens on "How to delete your Mealbot account", and the feedback form still has its
+      box for Claude, empty at the start. Without the box "Shared: no" is wrong.
 - [ ] The release is a signed app bundle. Google keeps the signing key, we keep only the upload key,
       which can be replaced if it is lost.
       https://support.google.com/googleplay/android-developer/answer/9842756

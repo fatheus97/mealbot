@@ -213,7 +213,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "co zadáte pro jídelníček nebo recept, třeba chutě, pro kolik lidí vaříte a\u00a0co máte v\u00a0lednici, a\u00a0názvy jídel z\u00a0posledních jídelníčků",
   "aiAsk.sentScan": "samotné účtenky a\u00a0fotky, názvy potravin z\u00a0vaší lednice a\u00a0u\u00a0účtenky i\u00a0položky z\u00a0vašeho nákupního seznamu",
   "aiAsk.sentFeedback": "text vaší zpětné vazby",
-  "aiAsk.anthropic": "Když se vaši zpětnou vazbu rozhodneme řešit, čte její text i\u00a0AI od Anthropicu.",
+  "aiAsk.anthropic": "Text zpětné vazby čte i\u00a0AI od Anthropicu, ale jen když to ve formuláři dovolíte.",
   "aiAsk.identity": "Vaše jméno ani e-mailovou adresu k\u00a0tomu nikdy nepřidáváme.",
   "aiAsk.health":
     "Typy stravy, alergie a\u00a0suroviny, kterým se chcete vyhnout, posíláme, jen když k\u00a0tomu dáte samostatný souhlas.",
@@ -1468,9 +1468,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "feedback.cancel": "Zrušit",
   "feedback.send": "Odeslat",
   // Věcně totéž co cs/privacy.html o zpětné vazbě: co jde do evidence chyb a kdo to tam čte.
-  "feedback.whoReads":
-    "Když začneme vaše hlášení řešit, čte ho i\u00a0Claude, asistent s\u00a0umělou inteligencí od společnosti Anthropic. Vidí text a\u00a0místo, odkud jste ho poslali, obrázek nikdy. Více v\u00a0{privacy}.",
-  "feedback.whoReads.privacyLink": "Zásadách ochrany osobních údajů",
+  "feedback.aiConsent":
+    "Souhlasím, aby hlášení, která odsud pošlu, četl a\u00a0pomáhal řešit Claude, asistent s\u00a0umělou inteligencí od společnosti Anthropic, a\u00a0aby je Anthropic mohl použít k\u00a0trénování své umělé inteligence. Platí to i\u00a0pro to, co v\u00a0nich napíšu o\u00a0svém zdraví, třeba o\u00a0alergii.",
+  "feedback.aiConsentNote":
+    "Je to na vás a\u00a0kdykoli to tady můžete změnit. Hlášení nám přijde i\u00a0bez souhlasu, jen ho nedostane Claude. Obrázek nedostane nikdy. Více v\u00a0{privacy}.",
+  "feedback.aiConsentNote.privacyLink": "Zásadách ochrany osobních údajů",
   "feedback.sending": "Odesílám…",
   "feedback.tooShort": "Napište prosím trochu více podrobností.",
   "feedback.failed": "Zpětnou vazbu se nepodařilo odeslat.",

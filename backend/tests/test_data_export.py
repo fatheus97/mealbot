@@ -190,6 +190,7 @@ class TestExportContents:
         ]
         assert body["pantry_staples"] == ["salt"]
         assert body["feedback_reports"][0]["message"] == "the button is upside down"
+        assert body["feedback_reports"][0]["ai_consent"] is False
         assert body["invoices"][0]["amount_cents"] == 499
         assert body["invoices"][0]["currency"] == "eur"
         # A refund has no user column; it is theirs through the invoice it refunds.

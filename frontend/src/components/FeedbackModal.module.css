@@ -117,6 +117,24 @@
   max-height: none;
 }
 
+/* The one box here: may Claude read this. */
+.consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.box {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: 0 0 auto;
+}
+
 .note {
   margin: 6px 0 8px;
   font-size: 13px;

@@ -103,6 +103,7 @@ async def submit_feedback(
         screenshot_base64=body.screenshot_base64,
         screenshot_content_type=body.screenshot_content_type,
         context_json=body.context.model_dump_json() if body.context else None,
+        ai_consent=body.ai_consent,
         status="new",
         # Mark "pending" up front so the queue shows triage is coming even before the
         # background task lands; the task flips it to done/failed.

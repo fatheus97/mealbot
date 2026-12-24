@@ -256,7 +256,7 @@ export const en = {
     "what you enter for a plan or a recipe, such as your tastes, how many people you cook for and what is in your fridge, and the names of the dishes in your recent plans",
   "aiAsk.sentScan": "the receipts and photos themselves, the names of the food in your fridge, and with a receipt also the items on your shopping list",
   "aiAsk.sentFeedback": "the text of your feedback",
-  "aiAsk.anthropic": "If we decide to work on your feedback, AI from Anthropic reads its text too.",
+  "aiAsk.anthropic": "AI from Anthropic reads the text of your feedback too, but only if you allow it in the feedback form.",
   "aiAsk.identity": "We never add your name or email address.",
   "aiAsk.health": "Diets, allergies and ingredients to avoid are sent only if you give a separate consent.",
   "aiAsk.healthWhen": "We ask for it the first time you add any.",
@@ -1594,10 +1594,13 @@ export const en = {
   "feedback.thanksTitle": "Thanks, we got it. 🙏",
   "feedback.thanksBody": "Your report is on its way to the team. We read every one.",
   "feedback.done": "Done",
-  // The same as privacy.html, "Feedback": what goes to the tracker and who reads it there.
-  "feedback.whoReads":
-    "If we work on your report, Claude, an AI assistant from Anthropic, reads its text and where you sent it from, never the picture. More in our {privacy}.",
-  "feedback.whoReads.privacyLink": "Privacy Policy",
+  // A consent (GDPR Art. 9(2)(a) for the allergy somebody mentions): the box starts empty, and a
+  // report without it never reaches Claude (feedback_ticket.py). Same as privacy.html, "Support".
+  "feedback.aiConsent":
+    "Claude, an AI assistant from Anthropic, may read the reports I send here and help fix the problems, and Anthropic may train its AI on them. That includes anything I write about my health, such as an allergy.",
+  "feedback.aiConsentNote":
+    "Your choice, and you can change it here any time. We get your report without it too, only Claude does not. Claude never gets the picture. More in our {privacy}.",
+  "feedback.aiConsentNote.privacyLink": "Privacy Policy",
   "feedback.bubbleLabel": "Report a problem or an idea",
   "feedback.pickHint": "Click the thing you want to report, or drag over an area.",
   "feedback.pickHintTouch": "Tap the thing you want to report.",

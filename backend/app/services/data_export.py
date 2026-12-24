@@ -314,6 +314,7 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
                 screenshot_base64=r.screenshot_base64,
                 screenshot_content_type=r.screenshot_content_type,
                 context=parse_context(r.context_json),
+                ai_consent=r.ai_consent,
             )
             for r in reports
         ],
