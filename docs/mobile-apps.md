@@ -100,9 +100,21 @@ These are also what Apple's review needs to see (4.2 below).
 ### Google Play
 
 - 25 USD once. https://support.google.com/googleplay/android-developer/answer/6112435
+- **The account is an organization account** (2026-12-23, ledger T88). Google's page: personal is for "a
+  student, hobbyist, or amateur developer", organization for whoever does business, and the health apps
+  that must use it are named there too, without saying whether a nutrition app is one of them. It needs
+  a D-U-N-S number (free, up to 30 days), the extract from the trade register and an ID card. The number,
+  the name, the address, the phone and the email are public on Google Play. Google does not say
+  whether a sole trader gets through: if not, the personal way below is the fallback.
+  https://support.google.com/googleplay/android-developer/answer/13634885 and
+  https://support.google.com/googleplay/android-developer/answer/13628312. The type cannot be changed
+  later (https://support.google.com/googleplay/android-developer/answer/14177239, written for older
+  accounts).
 - A new personal account must run a closed test with at least 12 testers opted in for 14 days in a
-  row before it may publish.
-  https://support.google.com/googleplay/android-developer/answer/14151465
+  row before it may publish, and prove that it has a real phone with Android 10 or newer. The page names
+  personal accounts only.
+  https://support.google.com/googleplay/android-developer/answer/14151465,
+  https://support.google.com/googleplay/android-developer/answer/14316361
 - Trader status by 1 Feb 2027; on a personal account the phone and address are public from 1 Mar
   2027. https://support.google.com/googleplay/android-developer/answer/17594752
 - Subscriptions need Google Play Billing unless a program allows otherwise: 10% plus a 5% billing
@@ -267,7 +279,7 @@ Left before it can go to Google Play:
 - The declaration in Play Console for writing meals to Health Connect, and the privacy policy naming
   Health Connect. The code is in (`MealHealth.java`). It works from Android 14, where Health Connect is
   a part of the phone; an older phone writes nothing and shows nothing.
-- The owner's Play Console account, the 12 testers, the listing.
+- The owner's Play Console account (an organization one, "Google Play" above) and the listing.
 - Our upload key. The signed build is there (`android-release.yml`), mobile/README.md says how the key is
   made.
 

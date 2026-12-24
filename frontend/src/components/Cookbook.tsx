@@ -13,6 +13,7 @@ import { useIsMobile } from "../hooks/useIsMobile";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import type { CookbookItem, CookRecipeRequest } from "../types";
 import { useI18n } from "../i18n";
+import { formatDuration } from "../utils/duration";
 import ui from "../theme/ui.module.css";
 import card from "./MealCard.module.css";
 import styles from "./Cookbook.module.css";
@@ -279,7 +280,7 @@ export function Cookbook() {
     >
       <p className={card.meta}>
         <span>{mealTypeLabel(shown.meal_type, shown.meal_type_label)}</span>
-        {shown.total_time_minutes != null && <span>· {shown.total_time_minutes} min</span>}
+        {shown.total_time_minutes != null && <span>· {formatDuration(shown.total_time_minutes)}</span>}
       </p>
       <h3 id={titleId} className={isMobile ? card.title : `${card.title} ${card.titleWide}`}>
         {shown.name}
@@ -418,7 +419,7 @@ export function Cookbook() {
                 >
                   <span className={styles.name}>{item.name}</span>
                   {item.total_time_minutes != null && (
-                    <span className={styles.meta}>{item.total_time_minutes} min</span>
+                    <span className={styles.meta}>{formatDuration(item.total_time_minutes)}</span>
                   )}
                 </button>
                 <button

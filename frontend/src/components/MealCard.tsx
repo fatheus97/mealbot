@@ -10,6 +10,7 @@ import { useReopenTarget } from "../contexts/CookTimerContext";
 import { useI18n, useMealTypeLabel } from "../i18n";
 import type { LeftoverStorage, MealEntrySummary, MealNutrition, PlannedMeal, SourceAttribution } from "../types";
 import { LEFTOVER_KEEP_KEY } from "../utils/leftovers";
+import { formatDuration } from "../utils/duration";
 import ui from "../theme/ui.module.css";
 import styles from "./MealCard.module.css";
 
@@ -154,7 +155,7 @@ export function MealCard({
       <p className={styles.meta}>
         <span>{mealTypeLabel(meal.meal_type, meal.meal_type_label)}</span>
         {meal.total_time_minutes != null && (
-          <span aria-label={`Total time ${meal.total_time_minutes} minutes`}>· {meal.total_time_minutes} min</span>
+          <span aria-label={`Total time ${meal.total_time_minutes} minutes`}>· {formatDuration(meal.total_time_minutes)}</span>
         )}
         {isLeftover && (
           // Short form on a phone: the full label eats a whole line at 375px.
