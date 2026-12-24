@@ -184,14 +184,20 @@ Type those yourself.
 - [ ] The test list for a real iPhone (ledger T72) is done.
 - [ ] Trader details (owner, 2026-12-23): the address from the trade register, the support e-mail and
       the owner's own phone number, which he types in himself. It never goes into this repo.
-- [ ] Countries: every country where Apple collects and pays the sales tax itself, except China
-      mainland. The owner sells everywhere (2026-12-23, ledger Q104, said about the website), and in
-      a store the tax is the store's work. Which countries those are should be in the Paid Apps
-      agreement (not seen yet, it needs the account): look before ticking, leave the others out. China
-      mainland asks some apps for a filing number from its ministry (ICP), which we do not have
-      ([Apple](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information),
-      read 2026-12-24). In South Korea and Vietnam the same page asks for more only from games, and
-      in Korea also from some entertainment and adult apps. More countries can be added any time.
-- [ ] Privacy outside the EU: the policy is written for the GDPR. Nobody has checked yet what other
-      laws ask of a seller this small, Britain's first (it may want a representative there, and we
-      keep health data). The website sells there already, so this is not only about the app.
+- [ ] Countries: the EU and the EEA for the first version (ledger Q106, the owner may decide
+      otherwise). The website sells everywhere (2026-12-23), but there a page in euros is only
+      reachable from abroad, and by recital 23 of the GDPR that alone is not offering a service in a
+      country (that it is in English can be counted the other way). In a store we tick each country
+      and sell in its currency, which is hard to call anything else. Read on 2026-12-24, for the
+      day we add more:
+      - Britain: a [representative there](https://www.legislation.gov.uk/eur/2016/679/article/27),
+        appointed in writing. No exception for a small seller, and health data (diets, allergies)
+        makes the only other one unlikely.
+      - USA: [Washington state](https://app.leg.wa.gov/RCW/default.aspx?cite=19.373&full=true) wants
+        a policy for health data of its own, linked from the front page, also from a small business.
+        Whether allergies are such data is not said there. Other states were not read.
+      - Switzerland: may want a representative too, its law was not readable.
+      - China mainland: some apps need a filing number from the ministry (ICP), see
+        [Apple](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information).
+      - Everywhere: look into the Paid Apps agreement for the countries where Apple does not pay the
+        sales tax itself. It needs the account.

@@ -187,5 +187,6 @@ No photo permission: pictures come from the phone's own picker, so that form is 
       in.)
 - [ ] Trader status is declared (by 1 February 2027). The owner types his address and phone himself.
       They never go into this repo.
-- [ ] Countries: as on the iPhone, every country where Google collects and pays the sales tax itself
-      (docs/app-store-page.md, last point). Google's own list was not readable without an account.
+- [ ] Countries: as on the iPhone, the EU and the EEA first (docs/app-store-page.md, last point, with
+      what other countries ask for). In which countries Google pays the sales tax itself was not
+      readable without an account.
