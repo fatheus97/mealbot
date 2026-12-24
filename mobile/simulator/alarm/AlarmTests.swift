@@ -13,8 +13,9 @@ final class AlarmTests: XCTestCase {
         app.launch()
         press(app, "Start two, cancel one")
         let allow = ios.buttons["Allow"]
-        XCTAssertTrue(allow.waitForExistence(timeout: 20), ios.debugDescription)
+        let asked = allow.waitForExistence(timeout: 20)
         picture("alarm-1-question")
+        XCTAssertTrue(asked, "\(app.debugDescription)\n\(ios.debugDescription)")
         allow.tap()
         says(app, "Two set, one cancelled: {\"allowed\":true}")
 

@@ -13,6 +13,7 @@
   const timer = (id, title, seconds) => ({ id, title, stop: "Zastavit", at: Date.now() + seconds * 1000 });
   const set = async (said, timers, keep = []) => {
     let answer;
+    document.getElementById("out").textContent = `${said}?`;
     try { answer = JSON.stringify(await Capacitor.nativePromise("MealTimer", "setAlarms", { timers, keep })); }
     catch (error) { answer = `${error.code} ${error.message}`; }
     document.getElementById("out").textContent = `${said}: ${answer}`;
