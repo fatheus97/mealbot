@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import type { LocalNotificationSchema } from "@capacitor/local-notifications";
 import { getI18n, useI18n } from "../i18n";
@@ -10,6 +10,17 @@ import type { CookTimer } from "./CookTimerContext";
 // stops when the phone locks, so the app (mobile/) hands the end of every
 // running timer to the phone as a local notification. In a browser, and in an
 // app built before it carried the plugin, nothing here calls anything.
+
+/** mobile/meal-timer: alarms of iOS 26 and later, which ring on silent and in a
+ *  Focus mode too. A notification does not. */
+interface MealTimerPlugin {
+  /** Makes the phone's alarms match `timers`. One in `keep` stays as it is, every other one goes. */
+  setAlarms(options: {
+    timers: { id: number; at: number; title: string; stop: string }[];
+    keep: number[];
+  }): Promise<{ allowed: boolean }>;
+}
+const MealTimer = registerPlugin<MealTimerPlugin>("MealTimer");
 
 /**
  * Both questions are needed. The package registers a web implementation, so
@@ -86,6 +97,38 @@ function wantedFor(timers: CookTimer[], i18n: I18n): LocalNotificationSchema[] {
   );
 }
 
+/**
+ * Resolves the timers the phone rings for as alarms, or null when it can't: an
+ * older iPhone, an older app, or the person said no.
+ *
+ * iOS shows the alarm with the app open in front as well, so the page is quiet
+ * for these timers all the time.
+ */
+async function setAlarms(timers: CookTimer[], i18n: I18n): Promise<number[] | null> {
+  if (!Capacitor.isPluginAvailable("MealTimer")) return null;
+  const waiting = timers.filter((timer) => timer.running && timer.endsAt != null && timer.endsAt > Date.now());
+  // Ended and not dismissed: it may be ringing, or about to, as the page rounds to the second.
+  const ended = timers.filter((timer) => (timer.running || timer.finished) && !waiting.includes(timer));
+  try {
+    const { allowed } = await MealTimer.setAlarms({
+      timers: waiting.map((timer) => ({
+        id: timer.id,
+        at: timer.endsAt!,
+        title: i18n.t("cook.alarmTitle", {
+          label: timer.label.slice(0, 200),
+          duration: duration(timer.total, i18n.locale),
+        }),
+        stop: i18n.t("cook.alarmStop"),
+      })),
+      keep: ended.map((timer) => timer.id),
+    });
+    return allowed ? waiting.map((timer) => timer.id) : null;
+  } catch (err) {
+    console.warn("Alarms not set", err);
+    return null;
+  }
+}
+
 /** Asks only a phone that was never asked: "denied" stays the last word. */
 async function permitted(): Promise<boolean> {
   let { display } = await LocalNotifications.checkPermissions();
@@ -107,9 +150,18 @@ async function permitted(): Promise<boolean> {
  * ponytail: every notification of this app is a cooking timer. When another
  * kind comes, mark these in `extra` and leave the others alone.
  */
-async function reconcile(getWanted: () => LocalNotificationSchema[], setProblem: (problem: LockProblem) => void) {
+async function reconcile(
+  getWanted: () => LocalNotificationSchema[],
+  setProblem: (problem: LockProblem) => void,
+  handToAlarms: () => Promise<boolean>,
+) {
   if (Capacitor.getPlatform() === "android") return reconcileOnAndroid(getWanted, setProblem);
   if (document.hidden) return;
+  if (await handToAlarms()) {
+    // Then no notification is wanted, and any that waits goes below.
+    getWanted = () => [];
+    setProblem(null);
+  }
   if (getWanted().length > 0) {
     allowed = await permitted();
     setProblem(allowed ? null : "silent");
@@ -177,29 +229,43 @@ async function exactAlarms(): Promise<boolean> {
 let queue: Promise<void> = Promise.resolve();
 
 /**
- * Keeps the phone's notifications in step with `timers`. `onTap` gets the timer
- * whose notification was tapped. Returns what is wrong with ringing on a locked
- * phone, known from the first timer on.
+ * Keeps the phone's alarms or notifications in step with `timers`. `onTap` gets
+ * the timer whose notification was tapped, `onAlarms` the timers the phone rings
+ * for by itself. Returns what is wrong with ringing on a locked phone, known from
+ * the first timer on.
  */
-export function useTimerNotifications(timers: CookTimer[], onTap: (timerId: number) => void): LockProblem {
+export function useTimerNotifications(
+  timers: CookTimer[],
+  onTap: (timerId: number) => void,
+  onAlarms: (timerIds: number[]) => void,
+): LockProblem {
   const i18n = useI18n();
   const [problem, setProblem] = useState<LockProblem>(null);
 
-  const latest = useRef({ timers, i18n, onTap });
+  const latest = useRef({ timers, i18n, onTap, onAlarms });
   useEffect(() => {
-    latest.current = { timers, i18n, onTap };
+    latest.current = { timers, i18n, onTap, onAlarms };
   });
 
   const sync = useCallback(() => {
     queue = queue
-      .then(() => reconcile(() => wantedFor(latest.current.timers, latest.current.i18n), setProblem))
+      .then(() =>
+        reconcile(() => wantedFor(latest.current.timers, latest.current.i18n), setProblem, async () => {
+          const alarms = await setAlarms(latest.current.timers, latest.current.i18n);
+          latest.current.onAlarms(alarms ?? []);
+          return alarms !== null;
+        }),
+      )
       // The timer itself works without it, as it does in a browser.
       .catch((err: unknown) => console.warn("Timer notifications failed", err));
   }, []);
 
-  // Changes when a deadline does, not on every tick. It runs on mount too, which
-  // clears what an earlier page left and no longer has.
-  const deadlines = timers.map((timer) => (timer.running ? `${timer.id} ${timer.endsAt}` : "")).join();
+  // Changes when a deadline does and when one that ended is dismissed, not on
+  // every tick. It runs on mount too, which clears what an earlier page left and
+  // no longer has.
+  const deadlines = timers
+    .map((timer) => (timer.running || timer.finished ? `${timer.id} ${timer.endsAt}` : ""))
+    .join();
   useEffect(() => {
     if (canNotify()) sync();
   }, [deadlines, i18n.locale, sync]);
