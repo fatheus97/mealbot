@@ -13,14 +13,14 @@ final class AlarmTests: XCTestCase {
         app.launch()
         press(app, "Start two, cancel one")
         let allow = ios.buttons["Allow"]
-        let asked = allow.waitForExistence(timeout: 20)
+        // A simulator that has just started takes its time with the first alarm.
+        let asked = allow.waitForExistence(timeout: 90)
         picture("alarm-1-question")
         XCTAssertTrue(asked, "\(app.debugDescription)\n\(ios.debugDescription)")
         allow.tap()
         says(app, "Two set, one cancelled: {\"allowed\":true}")
 
-        let first = alert("Rajská polévka: časovač na 10 min doběhl")
-        XCTAssertTrue(first.waitForExistence(timeout: 40), ios.debugDescription)
+        let first = rings("Rajská polévka: časovač na 10 min doběhl", within: 90)
         sleep(2)
         picture("alarm-2-in-front")
         XCTAssertFalse(alert("CANCELLED, MUST NOT RING").exists)
@@ -31,14 +31,25 @@ final class AlarmTests: XCTestCase {
         says(app, "Dismissed: {\"allowed\":true}")
         XCTAssertTrue(first.waitForNonExistence(timeout: 10), ios.debugDescription)
 
-        press(app, "Start one")
-        says(app, "Locked: {\"allowed\":true}")
-        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
-        let second = alert("Svíčková: časovač na 1 h 30 min doběhl")
-        XCTAssertTrue(second.waitForExistence(timeout: 60), ios.debugDescription)
-        sleep(2)
-        picture("alarm-3-locked")
-        print(ios.debugDescription)
+        // Now the simulator is warm, an alarm that comes late is ours to explain.
+        for locked in [false, true] {
+            press(app, "Start one")
+            says(app, "One set: {\"allowed\":true}")
+            if locked { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")) }
+            let one = rings("Svíčková: časovač na 1 h 30 min doběhl", within: 30)
+            sleep(2)
+            picture(locked ? "alarm-4-locked" : "alarm-3-in-front-again")
+            if !locked {
+                press(app, "Dismiss")
+                XCTAssertTrue(one.waitForNonExistence(timeout: 10), ios.debugDescription)
+            }
+        }
+    }
+
+    private func rings(_ title: String, within seconds: TimeInterval) -> XCUIElement {
+        let found = alert(title)
+        XCTAssertTrue(found.waitForExistence(timeout: seconds), ios.debugDescription)
+        return found
     }
 
     private func press(_ app: XCUIApplication, _ button: String) {

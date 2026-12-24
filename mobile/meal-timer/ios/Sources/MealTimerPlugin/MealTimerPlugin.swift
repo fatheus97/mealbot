@@ -94,8 +94,9 @@ extension MealTimerPlugin {
                     schedule: .fixed(max(timer.at, Date(timeIntervalSinceNow: 1))),
                     attributes: AlarmAttributes(
                         presentation: AlarmPresentation(alert: alert), metadata: Nothing(),
-                        // The brand's green, frontend/public/brand/tokens.json.
-                        tintColor: Color(red: 0x2F / 255, green: 0x7D / 255, blue: 0x3B / 255)),
+                        // The brand's green text on dark, frontend/public/brand/tokens.json: iOS
+                        // writes the title with it on a dark strip when the app is open.
+                        tintColor: Color(red: 0x8F / 255, green: 0xD3 / 255, blue: 0xA1 / 255)),
                     stopIntent: nil,
                     secondaryIntent: nil,
                     sound: .default))

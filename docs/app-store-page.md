@@ -162,7 +162,7 @@ Type those yourself.
 > WHERE TO FIND IT
 > 1. Subscription: Plan a meal, or Settings, Subscription. Monthly and yearly, with Restore purchases, the terms and the privacy policy on the same screen.
 > 2. Apple Health: open the confirmed plan and mark a meal as cooked. The app asks for permission and writes energy, protein, fat and carbohydrate of one serving. Mark it as not cooked and the entry goes away. The app reads nothing from Health. A meal whose figures are incomplete is not written.
-> 3. Notifications: open a recipe, Start cooking, Start a timer. Lock the phone. It rings when the time is up, and a tap opens the recipe.
+> 3. Timers: open a recipe, Start cooking, Start a timer, and allow alarms. Lock the phone. It rings when the time is up. Before iOS 26, or without that permission, it is a notification.
 > 4. Camera: Fridge, Scan. Photograph a receipt or some food and check the list before it is saved.
 > 5. Account deletion: Settings, Delete my account. If you delete the test account, please write to us and we will send another.
 > 6. The app works in English and Czech, by the language of the phone or in Settings, App language.

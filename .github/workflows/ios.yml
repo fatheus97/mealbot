@@ -145,11 +145,10 @@ jobs:
           grep -E "error:|warning: .*(MealTimer|AlarmTests)|Test Case|Executed|\*\*|XCTAssert" alarms.log | cut -c1-400
           [ "$ok" = 1 ]
       - name: The phone's log
-        if: failure()
+        if: always()
         run: >
           xcrun simctl spawn booted log show --last 5m --style compact
-          --predicate 'process == "App" OR eventMessage CONTAINS[c] "alarmkit" OR subsystem CONTAINS[c] "alarm"'
-          | cut -c1-300 | tail -400 > phone.log
+          --predicate 'process == "App" OR subsystem CONTAINS[c] "alarm"' | cut -c1-300 | tail -2000 > phone.log
       - name: Pictures
         if: always()
         run: xcrun xcresulttool export attachments --path alarms.xcresult --output-path shots || true

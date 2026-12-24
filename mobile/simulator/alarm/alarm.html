@@ -7,7 +7,7 @@
 <style>button { display: block; margin: 16px; font: 20px sans-serif; }</style>
 <button id="front">Start two, cancel one</button>
 <button id="dismiss">Dismiss</button>
-<button id="locked">Start one</button>
+<button id="one">Start one</button>
 <p id="out" style="font: 20px sans-serif">The page is ready.</p>
 <script>
   const timer = (id, title, seconds) => ({ id, title, stop: "Zastavit", at: Date.now() + seconds * 1000 });
@@ -27,5 +27,5 @@
     setTimeout(() => set("Ended", [], [1]), first.at - Date.now() - 500);
   });
   press("dismiss", () => set("Dismissed", []));
-  press("locked", () => set("Locked", [timer(3, "Svíčková: časovač na 1 h 30 min doběhl", 20)]));
+  press("one", () => set("One set", [timer(3, "Svíčková: časovač na 1 h 30 min doběhl", 15)]));
 </script>

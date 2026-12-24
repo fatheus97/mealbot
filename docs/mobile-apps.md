@@ -163,12 +163,30 @@ Swift plugin, and `MealHealth.java`, which writes a Health Connect `NutritionRec
   and fall back to an inexact notification, which Doze can delay by minutes.
   https://developer.android.com/about/versions/14/changes/schedule-exact-alarms and
   https://support.google.com/googleplay/android-developer/answer/13161072
-- iOS: a scheduled local notification shows on a locked phone; whether its sound plays through the
-  silent switch is unconfirmed. AlarmKit (iOS 26) rings through silent mode but needs a native
-  extension, and no Capacitor plugin wraps it. Start with notifications.
+- iOS: a local notification shows on a locked phone but makes no sound on one that is on silent, and
+  a Focus mode holds it back. AlarmKit (iOS 26 and later) rings in both, so there a timer is an
+  alarm. Older iPhones keep the notification.
+  https://developer.apple.com/design/human-interface-guidelines/managing-notifications and
+  https://developer.apple.com/documentation/alarmkit
 
-Built for the iPhone with `@capacitor/local-notifications`
-(`frontend/src/contexts/timerNotifications.ts`):
+The alarm is our own plugin, `mobile/meal-timer`, called from
+`frontend/src/contexts/timerNotifications.ts`:
+
+- One method, `setAlarms`: the page says which alarms there should be, and the plugin makes the
+  phone's match. An alarm and its timer share one id, also after a reload.
+- A timer that ended is named in `keep` until it is dismissed: the page rounds to the second, so its
+  end can come before the alarm rings, and must not take the alarm away.
+- `{ allowed: false }` means an older iPhone or a person who said no. Then everything below about
+  notifications holds, and only then does the app ask about notifications.
+- The page is silent for a timer the phone has an alarm for.
+- `NSAlarmKitUsageDescription` in `Info.plist` is the text of iOS's question. Without it no alarm can
+  be set. AlarmKit needs no entitlement, so a free Apple ID is enough to try it.
+- `mobile/simulator/alarm` tries it on GitHub's Mac. The simulator has no silent switch.
+- For iPhones before iOS 26, once the developer account exists: the Time Sensitive Notifications
+  capability gets a notification through a Focus mode, not through the silent switch. A free Apple
+  ID cannot sign an app that has it, so it must not go in before.
+
+The notification, `@capacitor/local-notifications` in the same file:
 
 - The page keeps the phone's list of notifications equal to its running timers. A timer
   and its notification share one id, also after a reload, so the phone never has it twice. What a

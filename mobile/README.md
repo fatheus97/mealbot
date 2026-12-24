@@ -17,8 +17,10 @@ the iPhone; what differs on Android is in its own part at the end.
   nothing.
 - `meal-store/` is the second local plugin, `MealbotStore`: the subscription through the App Store.
   What each method has to do is in `docs/mobile-apps.md`, "The MealbotStore plugin".
-- A cooking timer rings on a locked phone as a local notification, which the site schedules
-  (`frontend/src/contexts/timerNotifications.ts`). The sound is `www/timer.wav`.
+- `meal-timer/` is the third, `MealTimer.setAlarms`: a cooking timer as an alarm of iOS 26 and
+  later, which rings on silent and in a Focus mode too. On an older iPhone, or without the
+  permission, a timer is a local notification with the sound `www/timer.wav`. The site sets both
+  (`frontend/src/contexts/timerNotifications.ts`).
 - Without a connection the app opens as last loaded, with the shopping list (`frontend/public/sw.js`).
   iOS lets a web view run that worker only on the addresses in `WKAppBoundDomains` in `Info.plist`,
   and only with `ios.limitsNavigationsToAppBoundDomains` on. The two go together: with the list
@@ -45,7 +47,9 @@ simulator and saves screenshots as `ios-screenshots`: the launch screen, the sit
 languages, dark mode, and the offline screen. It also buys in Xcode's test App Store, where nobody
 pays (`simulator/store`), and runs `simulator/timer.html` in the app: the launch screen leaves after
 10 seconds although a picture hangs, the app may send notifications, and of three timers only the
-one that ends on the locked phone rings. It cannot check Health, the camera or a purchase that
+one that ends on the locked phone rings. The job `alarms` presses the buttons of
+`simulator/alarm/alarm.html` and waits for the alarm, in the app and on the locked phone
+(`alarm-screenshots`). None of it can check Health, the camera, the silent switch or a purchase that
 reaches our server.
 
 ## Running it on your iPhone
