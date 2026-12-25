@@ -738,18 +738,25 @@ export function Fridge({
             <InfoHint label={t("fridge.titleHintLabel")} text={t("fridge.titleHint")} />
           </div>
         </div>
-        {/* The demo never scans for real. Start fresh waits for the first
-            load like Add: the dialog captures the list's token. */}
-        {onStartRestock && !isDemo && (
-          <Menu label={t("fridge.actions")}>
-            <div className={ui.menuRow}>
-              <button type="button" onClick={onStartRestock} disabled={!serverFridge} className={ui.menuItem}>
-                {t("fridge.startFresh")}
-              </button>
-              <InfoHint label={t("fridge.startFreshHintLabel")} text={t("fridge.startFreshHint")} />
-            </div>
-          </Menu>
-        )}
+        {/* Up here, not after a possibly long list, so it never needs a
+            scroll to reach (feedback report #19). */}
+        <div className={styles.headActions}>
+          <button type="button" ref={scanButton} onClick={openScan} aria-label={t("fridge.scan")} className={ui.primary}>
+            {t("fridge.scanShort")}
+          </button>
+          {/* The demo never scans for real. Start fresh waits for the first
+              load like Add: the dialog captures the list's token. */}
+          {onStartRestock && !isDemo && (
+            <Menu label={t("fridge.actions")}>
+              <div className={ui.menuRow}>
+                <button type="button" onClick={onStartRestock} disabled={!serverFridge} className={ui.menuItem}>
+                  {t("fridge.startFresh")}
+                </button>
+                <InfoHint label={t("fridge.startFreshHintLabel")} text={t("fridge.startFreshHint")} />
+              </div>
+            </Menu>
+          )}
+        </div>
       </div>
 
       {fridge.length > 0 && (
@@ -793,11 +800,6 @@ export function Fridge({
         {/* Not before the list has loaded: a save would replace the whole
             fridge with what was added, with no version to refuse it by. */}
         <div className={styles.actions}>
-          {/* The name stays the full label when a narrow row shows the short one. */}
-          <button type="button" ref={scanButton} onClick={openScan} aria-label={t("fridge.scan")} className={`${ui.primary} ${styles.scan}${tall}`}>
-            <span className={styles.scanFull}>{t("fridge.scan")}</span>
-            <span className={styles.scanShort}>{t("fridge.scanShort")}</span>
-          </button>
           <button type="button" onClick={openAddModal} disabled={!serverFridge} className={`${ui.secondary}${tall}`}>
             {t("fridge.addIngredient")}
           </button>
