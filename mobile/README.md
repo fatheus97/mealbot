@@ -122,18 +122,33 @@ Needs the paid developer account and the app record (docs/mobile-apps.md, "Set u
 Connect"). On the Mac, on `main`:
 
 1. `git pull`, then in `mobile`: `npm ci`, `npx cap sync ios`, `npx cap open ios`.
-2. The **App** target, **Signing & Capabilities**: pick the paid team, not "Personal Team".
+2. The **App** target, **Signing & Capabilities**: pick the paid team, not "Personal Team". The first
+   time on a Mac also Xcode, Settings, Apple Accounts, Manage Certificates, **+**, **Apple
+   Distribution**, see below.
 3. Same target, **General**: raise **Build** by one. App Store Connect tells uploads of one version
    apart by that number.
 4. At the top pick **Any iOS Device** in place of a phone. Then Product, Archive.
-5. The window with the archive opens by itself (Window, Organizer). **Validate App** first: it finds
-   what Apple would turn down without sending anything. Then **Distribute App**, App Store Connect.
+5. The window with the archive opens by itself (Window, Organizer). **Validate App** first: Apple checks
+   the build and says what it would turn down, and no build appears in App Store Connect. Then
+   **Distribute App**, App Store Connect.
 6. Apple sends an e-mail when the build is processed. It is then in TestFlight, for 90 days, and can
    be picked for the version that goes to review (docs/app-store-page.md).
 7. To get it on a phone, the first time only: App Store Connect, the app, TestFlight, **+** next to
    Internal Testing. Name the group, leave automatic distribution on, and add the people. Only users
    of our App Store Connect can be in it. They get an e-mail and install the build from Apple's
    TestFlight app. Purchases there are free, see docs/mobile-apps.md, "Before submission".
+
+**Why the certificate has to be on the Mac.** Without one Xcode signs with a certificate that Apple
+keeps in its cloud, and the build comes back with "Invalid Signature ... not properly signed". The
+account's name has accents, Xcode writes them into the signature in another Unicode form than the
+certificate has, and the two do not match (2026-12-25, Xcode 27.3; the same report:
+https://developer.apple.com/forums/thread/843700). With the certificate on the Mac the same archive
+passed. Another Mac needs its own, or this one moved over with its key. It is valid until
+2027-12-25. To see the fault before Apple does, run `codesign --verify --strict -vvv` on the app: it
+has to say "satisfies its Designated Requirement". Without `-vvv` it finds nothing wrong.
+
+From the command line `xcodebuild -exportArchive` with the method `validation` wants the destination
+`upload` in the export options. That is still only the check.
 
 Checked against Apple's pages on 2026-12-24: Xcode 26 is enough for an upload. The app needs no
 privacy manifest of its own, because neither it nor its plugins call an API that wants a stated
