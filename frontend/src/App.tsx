@@ -13,6 +13,7 @@ import { PlanCatalog } from "./components/PlanCatalog";
 import { MealPlanner } from "./components/MealPlanner";
 import { Welcome } from "./components/Welcome";
 import { RestockDialog } from "./components/RestockDialog";
+import { InstallApp } from "./components/InstallApp";
 import { RestockPrompt } from "./components/RestockPrompt";
 import { FeedbackWidget } from "./feedback/FeedbackWidget";
 import { SubscriptionBanner } from "./components/billing/SubscriptionBanner";
@@ -216,6 +217,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
           empty={firstRun ? <Welcome onShown={setWelcomeShown} /> : <TodayEmpty onOpenPlan={openPlan} />}
           panel={shoppingSlot}
         />
+        {mainView === "today" && <InstallApp />}
       </div>
       <div hidden={!PLANS_VIEWS.includes(view)}>
         {isMobile && <PlanSections view={view} />}
