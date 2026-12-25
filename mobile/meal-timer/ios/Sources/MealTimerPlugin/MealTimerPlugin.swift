@@ -68,29 +68,14 @@ private struct CookingTimer {
     let open: String
 }
 
-/// The alarm's second button. The locked phone has no other way from the alarm into the app.
+/// What the alarm's second button runs. App.swift sets it at the start: the action has to be
+/// in the app itself. iOS does not find one that is in this package, the tap then does nothing
+/// and the alarm rings on ("LNPerformActionErrorCodeActionNotFound" in its log).
 @available(iOS 26.0, *)
-struct OpenTimer: LiveActivityIntent {
-    static let title: LocalizedStringResource = "Open Mealbot"
-    /// Only for the alarm: not in Shortcuts, not for Siri.
-    static let isDiscoverable = false
-    static let supportedModes: IntentModes = .foreground(.immediate)
-
-    @Parameter(title: "Alarm") var alarm: String
-
-    init() {}
-    init(alarm: UUID) { self.alarm = alarm.uuidString }
-
-    func perform() async throws -> some IntentResult {
-        // Gone already is no error.
-        if let id = UUID(uuidString: alarm) { try? AlarmManager.shared.stop(id: id) }
-        return .result()
-    }
+public enum OpenButton {
+    /// Set once, before anything can set an alarm.
+    nonisolated(unsafe) public static var action: ((UUID) -> any LiveActivityIntent)?
 }
-
-/// Tells the app, in App.swift, that this package has an intent.
-@available(iOS 17.0, *)
-public struct MealTimerIntents: AppIntentsPackage {}
 
 @available(iOS 26.0, *)
 extension MealTimerPlugin {
@@ -129,7 +114,7 @@ extension MealTimerPlugin {
                         // writes the title with it on a dark strip when the app is open.
                         tintColor: Color(red: 0x8F / 255, green: 0xD3 / 255, blue: 0xA1 / 255)),
                     stopIntent: nil,
-                    secondaryIntent: OpenTimer(alarm: id),
+                    secondaryIntent: OpenButton.action?(id),
                     sound: .default))
         }
         return true
