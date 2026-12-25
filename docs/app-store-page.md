@@ -53,7 +53,7 @@ to a page that sells. Marketing URL: leave empty.
 > • Writes every recipe step by step, with the amounts for your portions
 > • Keeps one shopping list of what your fridge does not have
 > • Can cook more at once and plan the leftovers as a later meal
-> • Guides you through cooking on the whole screen, with timers that ring on a locked phone
+> • Guides you through cooking on the whole screen, with timers that ring on a locked phone, from iOS 26 also on silent
 > • Adds a meal you have cooked to Apple Health, if you allow it: energy, protein, fat and carbohydrate of one serving
 > • Shares one kitchen with the people you live with: the fridge, the plans and the shopping list
 >
@@ -78,7 +78,7 @@ to a page that sells. Marketing URL: leave empty.
 > • Napíše každý recept krok za krokem, s množstvím na vaše porce
 > • Vede jeden nákupní seznam toho, co v lednici nemáte
 > • Umí uvařit víc najednou a ze zbytků naplánovat další jídlo
-> • Provede vás vařením na celé obrazovce a časovače zvoní i na zamčeném telefonu
+> • Provede vás vařením na celé obrazovce a časovače zvoní i na zamčeném telefonu, od iOS 26 i v tichém režimu
 > • Uvařené jídlo přidá do aplikace Zdraví, když mu to povolíte: energii, bílkoviny, tuky a sacharidy jedné porce
 > • Lidé, se kterými bydlíte, s vámi mohou sdílet lednici, jídelníčky i nákupní seznam
 >
