@@ -60,6 +60,7 @@ final class AlarmTests: XCTestCase {
                 ios.descendants(matching: .button).matching(NSPredicate(format: "label CONTAINS 'Otevřít'")).firstMatch.tap()
                 XCTAssertTrue(app.wait(for: .runningForeground, timeout: 40), ios.debugDescription)
                 XCTAssertTrue(app.webViews.buttons["Dismiss"].waitForExistence(timeout: 40), app.debugDescription)
+                sleep(2) // The page is there a moment before it is drawn.
                 picture("alarm-\(round)-opened")
             } else {
                 press(app, "Dismiss", "Dismissed: {\"allowed\":true}")

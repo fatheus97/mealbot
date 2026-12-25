@@ -100,8 +100,9 @@ extension MealTimerPlugin {
                 title: LocalizedStringResource(stringLiteral: timer.title),
                 stopButton: AlarmButton(
                     text: LocalizedStringResource(stringLiteral: timer.stop), textColor: .white, systemImageName: "stop.circle"),
+                // Black: the locked phone draws this button in the light tint below.
                 secondaryButton: AlarmButton(
-                    text: LocalizedStringResource(stringLiteral: timer.open), textColor: .white, systemImageName: "arrow.up.forward.app"),
+                    text: LocalizedStringResource(stringLiteral: timer.open), textColor: .black, systemImageName: "arrow.up.forward.app"),
                 secondaryButtonBehavior: .custom)
             _ = try await manager.schedule(
                 id: id,
