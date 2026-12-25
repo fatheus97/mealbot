@@ -168,8 +168,8 @@ Swift plugin, and `MealHealth.java`, which writes a Health Connect `NutritionRec
   https://developer.android.com/about/versions/14/changes/schedule-exact-alarms and
   https://support.google.com/googleplay/android-developer/answer/13161072
 - iOS: a local notification shows on a locked phone but makes no sound on one that is on silent, and
-  a Focus mode holds it back unless it is Time Sensitive. AlarmKit (iOS 26 and later) rings in both, so there a timer is an
-  alarm. Older iPhones keep the notification.
+  a Focus mode holds it back unless it is Time Sensitive. AlarmKit (iOS 26 and later) rings in both,
+  so there a timer is an alarm. Older iPhones keep the notification.
   https://developer.apple.com/design/human-interface-guidelines/managing-notifications and
   https://developer.apple.com/documentation/alarmkit
 
@@ -641,8 +641,17 @@ license tester's account and a phone or an emulator with the Play Store.
 4. No free trial or other introductory offer for now. The one-trial-per-card rule and the lower AI
    budget during a trial do not know about Apple's trials.
 5. Family Sharing off. One subscription covers the Mealbot household of the account it is on, up to
-   six accounts, so Apple's own sharing would add nothing.
-6. Billing Grace Period on, for renewals in the production environment.
+   six accounts, so Apple's own sharing would add nothing. **Multiseat Purchases off** for the same
+   reason, on each product under Purchase Options, sold only in the App Store. Apple switches it on
+   by itself. Each seat is paid for and covers one person, and our server does not read how many there
+   are. Do it before the approval: later only the Account Holder can take Apple Business away.
+   https://developer.apple.com/help/app-store-connect/manage-subscriptions/manage-purchase-options-for-auto-renewable-subscriptions/
+   Streamlined Purchasing (buying in the App Store itself) stays on: it is about win-back offers and
+   contingent pricing, which we do not have, and can be switched off only after the first approval. A
+   purchase made there carries no account token. It is logged as `apple_sync_no_account` and goes to
+   whoever signs in to the app on that phone.
+6. Billing Grace Period: 16 days, all renewals. Apple wants it on in the sandbox first and in
+   production once it was tried there.
 7. The key: Users and Access, Integrations, In-App Purchase. The `.p8` file can be downloaded once.
    It goes straight into the production `.env`, never into a chat or the repo.
 8. App Store Server Notifications, version 2. Production URL:

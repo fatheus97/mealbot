@@ -16,8 +16,8 @@ here is true of the app on that day. Read it again before you submit.
 - Primary language: English. Add Czech as a second one.
 - Category: Food & Drink. Second category: Health & Fitness.
 - Bundle id: `com.trymealbot.app`. iPhone only, so no iPad pictures.
-- On 2026-12-20 the App Store search found no app called Mealbot in the Czech, German, British and
-  American store. A name can also be reserved without showing there. App Store Connect tells.
+- Created 2026-12-25: the name is ours, Apple ID 6852156242, SKU `mealbot-ios`, primary language
+  English (U.S.).
 - Content rights: yes, it shows content of others (the food tables behind the nutrition figures) and
   has the right to.
 - Licence agreement: Apple's standard one. The link to our terms stands in the description.
@@ -99,7 +99,8 @@ to a page that sells. Marketing URL: leave empty.
 ## The subscription
 
 One group with two products on the same level, as in docs/mobile-apps.md, "Set up in App Store
-Connect". No free trial, Family Sharing off.
+Connect". No free trial, Family Sharing off. Created 2026-12-25: group 22757317, `mealbot.monthly`
+6852157513, `mealbot.annual` 6852157816.
 
 | field | English | Czech | limit |
 |---|---|---|---|
@@ -109,7 +110,11 @@ Connect". No free trial, Family Sharing off.
 | Description of both | Meal plans, recipes and photo scans | Jídelníčky, recepty a skenování z fotky | 45 characters |
 
 Price: the same as on the web (owner, 2026-12-23), 4.99 € a month and 35.99 € a year. The web
-charges 35.88 € a year; 35.99 € is Apple's nearest step.
+charges 35.88 € a year; 35.99 € is Apple's nearest step. Apple works out the other currencies itself,
+and not by the exchange rate: it offers 99 and 799 Kč, while the web's euros were 122 and 879 Kč on
+2026-12-24. So look at the Czech price before Save. A lower price later reaches everybody by itself, a
+higher one has to be announced or agreed to
+([Apple](https://developer.apple.com/help/app-store-connect/manage-subscriptions/manage-pricing-for-auto-renewable-subscriptions/)).
 
 Each product needs an "App Review Screenshot". They are ready in the mealbot-marketing repo,
 `store/review/monthly.png` and `yearly.png`. The promotional image stays empty.
@@ -249,6 +254,8 @@ Type those yourself.
       - Switzerland: may want a representative too, its law was not readable.
       - China mainland: some apps need a filing number from the ministry (ICP), see
         [Apple](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information).
+        App Store Connect also asks there for a security assessment and a declaration about AI
+        content (seen 2026-12-25).
       - Everywhere: look into the Paid Apps agreement for the countries where Apple does not pay the
         sales tax itself. It needs the account.
 
