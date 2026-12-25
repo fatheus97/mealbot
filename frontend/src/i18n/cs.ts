@@ -35,6 +35,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // registers a device, not one that signs YOU up.
   "auth.register": "Zaregistrovat se",
   "auth.tryDemo": "Vyzkoušet demo",
+  "intro.title": "Jídelníček z\u00a0vaší lednice",
+  "intro.stepFridge": "Vyfoťte lednici nebo účtenku, nebo napište, co máte doma.",
+  "intro.stepPlan": "Dostanete jídelníček na den nebo na týden. Začne tím, co je potřeba sníst nejdřív.",
+  "intro.stepShopping": "Dokoupíte jen to, co chybí, podle jednoho nákupního seznamu.",
+  "intro.haveAccount": "Už mám účet",
   "auth.demoTitle": "Prohlédněte si aplikaci s ukázkovými daty, bez registrace.",
   "auth.logout": "Odhlásit se",
   "auth.busy": "...",
@@ -60,6 +65,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   "auth.emailPlaceholder": "vas@email.cz",
   "error.subscriptionRequired": "K této funkci potřebujete předplatné.",
+  "error.server": "Něco se u\u00a0nás pokazilo. Zkuste to prosím za chvíli znovu.",
   "error.connection": "Nepodařilo se spojit s Mealbotem. Zkontrolujte připojení a zkuste to znovu.",
   "error.checkout": "Platbu se nepodařilo otevřít.",
   "error.billingPortal": "Správu předplatného se nepodařilo otevřít.",
@@ -100,6 +106,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // "obsahovat" takes the accusative and each noun inflects differently
   // ("velké písmeno" / "číslici"), which is exactly why these are whole
   // sentences rather than fragments dropped into a shared carrier.
+  "auth.password.rules": "Aspoň 8 znaků, velké i malé písmeno a číslice.",
   "auth.password.tooLong": "Heslo může mít nejvýše 128 znaků.",
   "auth.password.needsUpper": "Heslo musí obsahovat velké písmeno.",
   "auth.password.needsLower": "Heslo musí obsahovat malé písmeno.",
@@ -213,16 +220,19 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "co zadáte pro jídelníček nebo recept, třeba chutě, pro kolik lidí vaříte a\u00a0co máte v\u00a0lednici, a\u00a0názvy jídel z\u00a0posledních jídelníčků",
   "aiAsk.sentScan": "samotné účtenky a\u00a0fotky, názvy potravin z\u00a0vaší lednice a\u00a0u\u00a0účtenky i\u00a0položky z\u00a0vašeho nákupního seznamu",
   "aiAsk.sentFeedback": "text vaší zpětné vazby",
-  "aiAsk.anthropic": "Když se vaši zpětnou vazbu rozhodneme řešit, čte její text i\u00a0AI od Anthropicu.",
+  "aiAsk.anthropic": "Text zpětné vazby čte i\u00a0AI od Anthropicu, ale jen když to ve formuláři dovolíte.",
   "aiAsk.identity": "Vaše jméno ani e-mailovou adresu k\u00a0tomu nikdy nepřidáváme.",
   "aiAsk.health":
     "Typy stravy, alergie a\u00a0suroviny, kterým se chcete vyhnout, posíláme, jen když k\u00a0tomu dáte samostatný souhlas.",
   "aiAsk.healthWhen": "Požádáme vás o\u00a0něj, až něco z\u00a0toho poprvé zadáte.",
   "aiAsk.more": "Více v\u00a0{privacy}.",
   "aiAsk.more.privacyLink": "Zásadách ochrany osobních údajů",
-  "aiAsk.needed": "Mealbot se bez toho neobejde, takže pokud nesouhlasíte, můžete se jen odhlásit.",
+  "aiAsk.needed":
+    "Bez vašeho souhlasu tu Mealbot nenapíše jídelníček ani recept, nepřečte fotky a\u00a0nepřijme zpětnou vazbu. Zbytek funguje a\u00a0zeptáme se znovu, až budete něco z\u00a0toho chtít.",
   "aiAsk.withdraw": "Souhlas můžete později vzít zpět tím, že se odhlásíte.",
   "aiAsk.agree": "Souhlasím a\u00a0pokračuji",
+  "aiAsk.later": "Teď ne",
+  "aiAsk.declined": "Nic jsme neodeslali. Tohle potřebuje váš souhlas s\u00a0použitím AI.",
 
   "auth.closedAlpha": "Toto je uzavřená alfa verze. O přístup si napište na {supportEmail}.",
 
@@ -289,7 +299,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.group.account": "Účet a\u00a0předplatné",
   "settings.group.app": "Aplikace",
   "settings.section.preferences": "Předvolby",
-  "settings.section.health": "Zdravotní údaje",
+  "settings.section.health": "Údaje o dietách a\u00a0alergiích",
   "settings.section.account": "Účet",
   "settings.section.feedback": "Zpětná vazba",
   "settings.section.language": "Jazyk aplikace",
@@ -436,11 +446,26 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "household.profileSavedOn": "Naposledy uloženo {date}.",
   "household.profileRemove": "Smazat uložené diety a alergie",
   "household.profileRemoveConfirm":
-    "Vaše uložené diety a alergie se smažou. Plány, které už vznikly, si ponechají to, s čím byly vytvořené; chcete-li to odebrat i z nich, odvolejte svůj souhlas v Nastavení v části Zdravotní údaje.",
+    "Vaše uložené diety a alergie se smažou. Plány, které už vznikly, si ponechají to, s čím byly vytvořené; chcete-li to odebrat i z nich, odvolejte svůj souhlas v Nastavení v části Údaje o dietách a\u00a0alergiích.",
   "household.profileRemoveButton": "Smazat",
   "household.profileRemoving": "Mažu…",
   "household.profileFailed": "Diety a alergie se nepodařilo uložit. Zkuste to prosím znovu.",
   "household.profileLoadFailed": "Uložené diety a alergie se nepodařilo načíst.",
+  "phoneHealth.apple.title": "Aplikace Zdraví",
+  "phoneHealth.google.title": "Health Connect",
+  "phoneHealth.summary": "Přidávají se tam uvařená jídla",
+  "phoneHealth.apple.text":
+    "Když označíte jídlo jako uvařené, Mealbot přidá jednu jeho porci do aplikace Zdraví od Applu: energii, bílkoviny, tuky a\u00a0sacharidy. Když označení na stejném iPhonu zrušíte, záznam zmizí. Jídla s\u00a0neúplnými údaji se nepřidávají. Mealbot z\u00a0aplikace Zdraví nic nečte.",
+  "phoneHealth.google.text":
+    "Když označíte jídlo jako uvařené, Mealbot přidá jednu jeho porci do Health Connect: energii, bílkoviny, tuky a\u00a0sacharidy. Když označení na stejném telefonu zrušíte, záznam zmizí. Jídla s\u00a0neúplnými údaji se nepřidávají. Mealbot z\u00a0Health Connect nic nečte.",
+  "phoneHealth.apple.change":
+    "Poprvé se vás iPhone zeptá. Později to změníte v\u00a0aplikaci Zdraví: klepněte na svůj profil, pak na Aplikace a\u00a0na Mealbot.",
+  "phoneHealth.google.change":
+    "Poprvé se vás telefon zeptá. Později to změníte tak, že v\u00a0nastavení telefonu vyhledáte Health Connect a\u00a0otevřete Oprávnění aplikací a\u00a0Mealbot.",
+  "phoneHealth.apple.added":
+    "Jedna porce tohoto jídla je teď v\u00a0aplikaci Zdraví. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Víc najdete v\u00a0Nastavení.",
+  "phoneHealth.google.added":
+    "Jedna porce tohoto jídla je teď v\u00a0Health Connect. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Víc najdete v\u00a0Nastavení.",
   "settings.healthConsent.givenOn":
     "Dne {date} jste souhlasili se zpracováním svých typů stravy, alergií a surovin, kterým se chcete vyhnout.",
   "settings.healthConsent.given":
@@ -571,6 +596,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   // ─── Dietary selector ─────────────────────────────────────────────────────
   // ⚠️ Nikdy neslibovat bezpečnost — "pomůcka, ne záruka". Viz en.ts.
+  "diet.askDoctor":
+    "Pokud takhle jíte kvůli zdravotnímu stavu nebo vaříte pro miminko, řiďte se radami svého lékaře. Mealbot neposkytuje lékařské rady.",
   "diet.screeningDisclaimer":
     "Recepty kontrolujeme proti vámi zvoleným alergenům a jejich běžným derivátům — je to pomůcka, ne záruka. Vždy si sami zkontrolujte etikety výrobků.",
   "diet.sectionDiets": "Diety (lze kombinovat)",
@@ -988,10 +1015,12 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cook.dismissTimer": "Skrýt časovač: {label}",
   "cook.cancelTimer": "Zrušit časovač: {label}",
   "cook.notificationTitle": "Časovač na {duration} doběhl",
+  "cook.alarmTitle": "{label}: časovač na {duration} doběhl",
+  "cook.alarmStop": "Zastavit",
   "cook.lockNote":
     "Na zamčeném telefonu časovače nezazvoní, dokud v nastavení telefonu nepovolíte oznámení pro Mealbot.",
   "cook.lockNoteLate":
-    "Na zamčeném telefonu může časovač zazvonit až o několik minut později, dokud pro Mealbot nepovolíte budíky a připomenutí.",
+    "Na zamčeném telefonu může časovač zazvonit až o hodinu později, dokud pro Mealbot nepovolíte budíky a připomenutí.",
   "cook.lockNoteAllow": "Povolit",
   "cook.timersChannel": "Časovače při vaření",
 
@@ -1468,9 +1497,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "feedback.cancel": "Zrušit",
   "feedback.send": "Odeslat",
   // Věcně totéž co cs/privacy.html o zpětné vazbě: co jde do evidence chyb a kdo to tam čte.
-  "feedback.whoReads":
-    "Když začneme vaše hlášení řešit, čte ho i\u00a0Claude, asistent s\u00a0umělou inteligencí od společnosti Anthropic. Vidí text a\u00a0místo, odkud jste ho poslali, obrázek nikdy. Více v\u00a0{privacy}.",
-  "feedback.whoReads.privacyLink": "Zásadách ochrany osobních údajů",
+  "feedback.aiConsent":
+    "Souhlasím, aby hlášení, která odsud pošlu, četl a\u00a0pomáhal řešit Claude, asistent s\u00a0umělou inteligencí od společnosti Anthropic, a\u00a0aby je Anthropic mohl použít k\u00a0trénování své umělé inteligence. Platí to i\u00a0pro to, co v\u00a0nich napíšu o\u00a0svém zdraví, třeba o\u00a0alergii.",
+  "feedback.aiConsentNote":
+    "Je to na vás a\u00a0kdykoli to tady můžete změnit. Hlášení nám přijde i\u00a0bez souhlasu, jen ho nedostane Claude. Obrázek nedostane nikdy. Více v\u00a0{privacy}.",
+  "feedback.aiConsentNote.privacyLink": "Zásadách ochrany osobních údajů",
   "feedback.sending": "Odesílám…",
   "feedback.tooShort": "Napište prosím trochu více podrobností.",
   "feedback.failed": "Zpětnou vazbu se nepodařilo odeslat.",
@@ -1569,13 +1600,13 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // platit na web.
   "billing.app.title": "Předplatné Mealbotu",
   "billing.app.body":
-    "Mealbot vám sestaví jídelníček, napíše recepty z\u00a0toho, co máte doma, a\u00a0z\u00a0fotek načte lednici i\u00a0účtenky. Předplatné platí v\u00a0aplikaci i\u00a0na webu.",
+    "Mealbot vám sestaví jídelníček, napíše recepty z\u00a0toho, co máte doma, a\u00a0z\u00a0fotek načte lednici i\u00a0účtenky. Lednice, nákupní seznam a\u00a0uložené jídelníčky i\u00a0recepty fungují i\u00a0bez předplatného. Předplatné platí v\u00a0aplikaci i\u00a0na webu.",
   "billing.app.perYear": "za rok",
   "billing.app.apple.renewal":
     "Platíte přes svůj účet Apple. Předplatné se samo obnovuje na další měsíc nebo rok, dokud ho tam nezrušíte.",
   "billing.app.google.renewal":
     "Platíte přes svůj účet Google. Předplatné se samo obnovuje na další měsíc nebo rok, dokud ho v\u00a0Google Play nezrušíte.",
-  "billing.app.allowanceHint":
+  "billing.app.allowance":
     "Na každý kalendářní měsíc má vaše domácnost jeden společný limit využití AI. Když ho vyčerpáte, nové jídelníčky, recepty a\u00a0skenování budou zase dostupné od dalšího měsíce.",
   "billing.app.restore": "Obnovit nákupy",
   "billing.app.unavailable": "Předplatné teď v\u00a0aplikaci nejde koupit.",

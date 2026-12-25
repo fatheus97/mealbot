@@ -79,6 +79,8 @@ export default defineConfig(({ mode }) => {
           csSpotrebovat: resolve(import.meta.dirname, 'cs/spotrebovat.html'),
           // A page for search (indexable, Czech only): docs/search-pages.md.
           csBezlepkovyJidelnicek: resolve(import.meta.dirname, 'cs/bezlepkovy-jidelnicek.html'),
+          support: resolve(import.meta.dirname, 'support.html'),
+          csSupport: resolve(import.meta.dirname, 'cs/support.html'),
           privacy: resolve(import.meta.dirname, 'privacy.html'),
           terms: resolve(import.meta.dirname, 'terms.html'),
           brand: resolve(import.meta.dirname, 'brand/index.html'),

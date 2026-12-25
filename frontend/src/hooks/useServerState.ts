@@ -2,6 +2,7 @@ import { keepPreviousData, matchMutation, notifyManager, onlineManager, queryOpt
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastDateAnswer, PlanScheduleResponse, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
 import { acceptAdminFeedback, answerRestockPrompt, authFetch, checkEditedRecipe, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
+import { allowAi } from '../aiYes';
 import { ConflictError, extractErrorDetail, PaywallError } from '../utils/httpError';
 import { getI18n } from '../i18n';
 import { dropKeptList, keepList, keepTicks, readKeptList, readKeptTicks } from '../utils/keptShopping';
@@ -19,8 +20,8 @@ const SHARED = { refetchOnWindowFocus: true, staleTime: 30_000 } as const;
 // counts every write and hands out a version token, `<household>:<count>`; a
 // PUT carrying an old one is refused with 409 and writes nothing.
 const SHELVES = {
-  fridge: { path: '/fridge', header: 'X-Fridge-Version', label: 'Fridge' },
-  staples: { path: '/staples', header: 'X-Staples-Version', label: 'Staples' },
+  fridge: { path: '/fridge', header: 'X-Fridge-Version' },
+  staples: { path: '/staples', header: 'X-Staples-Version' },
 } as const;
 type Shelf = keyof typeof SHELVES;
 
@@ -55,13 +56,13 @@ function itemsOf<T>(data: ShelfData<T>): T[] {
 }
 
 function useShelf<T>(shelf: Shelf, userId: number | null) {
-  const { path, header, label } = SHELVES[shelf];
+  const { path, header } = SHELVES[shelf];
   return useQuery({
     queryKey: [shelf, userId],
     queryFn: async (): Promise<ShelfData<T>> => {
       const res = await authFetch(path);
       if (res.status === 404) return { items: [], token: null };
-      if (!res.ok) throw new Error(`${label} fetch failed: ${res.status}`);
+      if (!res.ok) throw new Error(await extractErrorDetail(res));
       // Optional chaining: test doubles of Response often carry no headers.
       return { items: (await res.json()) as T[], token: res.headers?.get(header) ?? null };
     },
@@ -82,7 +83,7 @@ interface ShelfSave<T> {
 
 function useUpdateShelf<T>(shelf: Shelf) {
   const queryClient = useQueryClient();
-  const { path, header, label } = SHELVES[shelf];
+  const { path, header } = SHELVES[shelf];
   // This caller's last accepted save. A save it made from the same list before
   // that one returned carries that one's edits too (the caller's copy has them),
   // so it follows it, with the token that save got back. It is per caller on
@@ -106,9 +107,9 @@ function useUpdateShelf<T>(shelf: Shelf) {
         ...(sent !== null ? { headers: { [header]: sent } } : {}),
       });
       if (res.status === 409) {
-        throw new ShelfChangedError(await extractErrorDetail(res, `${label} update refused`));
+        throw new ShelfChangedError(await extractErrorDetail(res));
       }
-      if (!res.ok) throw new Error(`${label} update failed: ${res.status}`);
+      if (!res.ok) throw new Error(await extractErrorDetail(res));
       return { items: (await res.json()) as T[], token: res.headers?.get(header) ?? null };
     },
     onSuccess: async (data, { userId, token }) => {
@@ -570,7 +571,7 @@ export function useRepeatPlan() {
         body: JSON.stringify({ start_date: startDate, ...(eaters !== null && { eaters }), ...now }),
       });
       if (res.status === 402 || res.status === 403 || res.status === 409) {
-        throw new PlanActionRefusedError(await extractErrorDetail(res, "Repeat failed"));
+        throw new PlanActionRefusedError(await extractErrorDetail(res));
       }
       if (res.status === 422) {
         // The server's own 422s carry a sentence; a body-validation 422 (a bad
@@ -847,7 +848,7 @@ export function useDeletePlan() {
       // cookbook entries. Use extractErrorDetail (same as useUnconfirmPlan /
       // useReopenPlan) so the user sees "This plan contains N cookbook
       // recipes…" instead of a bare status code.
-      if (!res.ok) throw new Error(await extractErrorDetail(res, "Plan delete failed"));
+      if (!res.ok) throw new Error(await extractErrorDetail(res));
     },
     onSuccess: (_data, planId) => {
       changeOpenPlan(queryClient, planId, () => null);
@@ -883,7 +884,7 @@ export function useConfirmPlan() {
         body: JSON.stringify({ start_date: startDate || null, content_version: contentVersion }),
       });
       if (!res.ok) {
-        const detail = await extractErrorDetail(res, "Confirm failed");
+        const detail = await extractErrorDetail(res);
         throw res.status === 409 ? new ConflictError(detail) : new Error(detail);
       }
       return res.json();
@@ -1084,7 +1085,7 @@ export function useUnconfirmPlan() {
   return useMutation({
     mutationFn: async (planId: number): Promise<StockItem[]> => {
       const res = await authFetch(`/plan/${planId}/unconfirm`, { method: "POST" });
-      if (!res.ok) throw new Error(await extractErrorDetail(res, "Un-confirm failed"));
+      if (!res.ok) throw new Error(await extractErrorDetail(res));
       return res.json();
     },
     onSuccess: (_, planId) => {
@@ -1109,7 +1110,7 @@ export function useReopenPlan() {
   return useMutation({
     mutationFn: async (planId: number): Promise<StockItem[]> => {
       const res = await authFetch(`/plan/${planId}/reopen`, { method: "POST" });
-      if (!res.ok) throw new Error(await extractErrorDetail(res, "Reopen failed"));
+      if (!res.ok) throw new Error(await extractErrorDetail(res));
       return res.json();
     },
     onSuccess: (_, planId) => {
@@ -1136,7 +1137,7 @@ export function useFinishPreview(planId: number, today: string, enabled = true) 
     queryKey: ['finishPreview', planId, today],
     queryFn: async (): Promise<FinishPreview> => {
       const res = await authFetch(`/plan/${planId}/finish/preview?today=${today}`);
-      if (!res.ok) throw new Error(await extractErrorDetail(res, "Finish preview failed"));
+      if (!res.ok) throw new Error(await extractErrorDetail(res));
       return res.json();
     },
     enabled,
@@ -1175,7 +1176,7 @@ export function useFinishPlan() {
       // A refusal (a draft, a plan a partner deleted) is the server's own
       // localized sentence, safe to show as is.
       if (res.status === 404 || res.status === 409) {
-        throw new PlanActionRefusedError(await extractErrorDetail(res, "Finish plan failed"));
+        throw new PlanActionRefusedError(await extractErrorDetail(res));
       }
       if (!res.ok) throw new Error(`Finish plan failed: ${res.status}`);
       return res.json();
@@ -1226,6 +1227,7 @@ export function useGeneratePlan() {
 
   return useMutation({
     mutationFn: async ({ userId, days, startDate, request }: { userId: number; days: number; startDate?: string | null; request: MealPlanRequest }): Promise<MealPlanResponse> => {
+      await allowAi();
       const dateParam = startDate ? `&start_date=${startDate}` : "";
       const before = queryClient.getQueryData<MealPlanSummary[]>(['planList', userId]);
       const sentAt = Date.now();
@@ -1316,6 +1318,7 @@ export function useRegeneratePlan() {
       planId: number;
       request: RegeneratePlanRequest;
     }): Promise<MealPlanResponse> => {
+      await allowAi();
       const res = await authFetch(`/plan/${planId}/regenerate`, {
         method: "POST",
         body: JSON.stringify(request),

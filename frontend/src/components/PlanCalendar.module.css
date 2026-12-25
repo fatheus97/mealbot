@@ -267,8 +267,8 @@
    večeře"): two short lines instead of a cut word; the row is 44px anyway. */
 .rowType {
   flex: none;
-  width: 80px;
-  overflow-wrap: anywhere;
+  width: min-content;
+  min-width: 80px;
   font-size: 11px;
   line-height: 13px;
   font-weight: 600;

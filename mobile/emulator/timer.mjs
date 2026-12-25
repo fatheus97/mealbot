@@ -40,9 +40,18 @@ if (api >= 34) {
   shell(`appops set ${APP} SCHEDULE_EXACT_ALARM allow`);
 }
 await run("exact");
+// A phone that lies still on the counter falls into deep sleep (Doze) after a while, and Android
+// then holds back every alarm that was not set for it, exact ones too.
+shell("dumpsys battery unplug; dumpsys deviceidle enable all");
+shell("dumpsys deviceidle force-idle");
+got = shell("dumpsys deviceidle get deep");
+check("the phone is in deep sleep", got === "IDLE", got);
 for (let i = 0; i < 60 && !shown(); i++) await sleep(1000);
 got = shown();
-check("the locked phone shows the timer", got.includes("channel=timers"), got);
+check("the sleeping phone shows the timer", got.includes("channel=timers"), got);
+got = shell("dumpsys deviceidle get deep");
+check("it was asleep all the time", got === "IDLE", got);
+shell("dumpsys deviceidle unforce; dumpsys battery reset");
 got = shell("dumpsys notification --noredact | grep -m1 \"mId='timers'\" || true");
 check("with our sound", got.includes(`android.resource://${APP}/raw/timer`), got);
 shell("input keyevent KEYCODE_WAKEUP");

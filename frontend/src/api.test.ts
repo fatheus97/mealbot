@@ -342,9 +342,14 @@ describe('redeemInvite', () => {
     );
   });
 
-  it('maps a 422 Pydantic list to the first message', async () => {
-    mockFetch(422, { detail: [{ msg: 'Password must contain at least one digit' }] });
-    await expect(redeemInvite('tok', 'a@b.com', 'weakpass', true)).rejects.toThrow(/at least one digit/i);
+  it('maps a 422 Pydantic list to the address, in the language of the app', async () => {
+    // The form lets no password through that the server would refuse, and the
+    // server words a field error in English only.
+    useLocaleStore.setState({ locale: 'cs', explicit: true });
+    mockFetch(422, { detail: [{ msg: 'value is not a valid email address' }] });
+    await expect(redeemInvite('tok', 'a@b', 'GoodPass123', true)).rejects.toThrow(
+      /^Zadejte prosím platnou e-mailovou adresu\.$/,
+    );
   });
 
   it('maps a 429 to a rate-limit message', async () => {

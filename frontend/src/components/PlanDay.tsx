@@ -5,6 +5,7 @@ import { useTodayISO } from "../hooks/useTodayISO";
 import { cameFrom, navigate, useView } from "../navigation/view";
 import { Menu } from "./Menu";
 import { dayTitleLabel, formatISODate, planDayIndex } from "../utils/planDates";
+import { formatDuration } from "../utils/duration";
 import type { MealPlanResponse } from "../types";
 import type { PlanSpot } from "../hooks/useOpenPlan";
 import ui from "../theme/ui.module.css";
@@ -197,7 +198,7 @@ export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, d
                   <span className={styles.cardTop}>
                     <span className={ui.eyebrow}>
                       {mealTypeLabel(m.meal_type, m.meal_type_label)}
-                      {m.total_time_minutes != null && ` · ${m.total_time_minutes} min`}
+                      {m.total_time_minutes != null && ` · ${formatDuration(m.total_time_minutes)}`}
                     </span>
                     {cooked && <span className={styles.status}>✓ {t("meal.cooked")}</span>}
                   </span>

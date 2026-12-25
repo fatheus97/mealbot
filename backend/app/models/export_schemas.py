@@ -88,6 +88,7 @@ class ExportedFeedback(BaseModel):
     screenshot_base64: str | None
     screenshot_content_type: str | None
     context: FeedbackContext | None = None  # where on the screen it was sent from
+    ai_consent: bool  # whether they let Claude read it and Anthropic train on it
 
 
 class ExportedInvoice(BaseModel):

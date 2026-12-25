@@ -1465,6 +1465,7 @@ async def _feedback_detail(session: AsyncSession, report: FeedbackReport) -> Adm
         screenshot_base64=report.screenshot_base64,
         screenshot_content_type=report.screenshot_content_type,
         context=parse_context(report.context_json),
+        ai_consent=report.ai_consent,
         status=report.status,
         created_at=report.created_at,
         triage_status=report.triage_status,
@@ -1647,7 +1648,8 @@ async def accept_feedback(
 ) -> AdminFeedbackDetail:
     """Accept a report — the money-moving 6b action. Marks it ``accepted``, grants the
     €1 feedback credit (if eligible), emails the reporter when a credit is actually
-    granted, and opens a private-repo GitHub ticket.
+    granted, and opens a private-repo GitHub ticket if the reporter allowed that
+    (``ai_consent``, checked in ``feedback_ticket``).
 
     A human admin Accept is the SOLE trigger for the credit AND the ticket — the LLM
     never reaches this path. Idempotent + retryable: accepting an already-accepted

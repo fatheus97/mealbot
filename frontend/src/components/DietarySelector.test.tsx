@@ -11,6 +11,19 @@ describe('DietarySelector', () => {
     useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
   });
 
+  it('sends people with a medical diet to their doctor, also where the caller shows the disclaimer', () => {
+    render(
+      <DietarySelector
+        dietTypes={[]}
+        allergens={[]}
+        onToggleDiet={vi.fn()}
+        onToggleAllergen={vi.fn()}
+        disclaimer={false}
+      />,
+    );
+    expect(screen.getByText(/follow your doctor's advice/)).toBeInTheDocument();
+  });
+
   it('translates every string, including the section headings', () => {
     // "Diets (combine any)" and "Allergies to avoid" were missed by the
     // string-extraction pass — they are plain <div> text, not a label or a

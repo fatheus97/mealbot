@@ -185,6 +185,9 @@ async def require_active_subscription(
 
     Chains from require_verified_email so generation inherits both gates in the
     right order — confirm first, then pay.
+
+    The apps' purchase window says what works WITHOUT paying (``billing.app.body``
+    in the frontend's texts). A new gate has to be checked against it.
     """
     from app.services import stripe_service
 

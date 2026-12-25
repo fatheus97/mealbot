@@ -65,6 +65,7 @@ export function DietarySelector({
             />
           ))}
         </div>
+        <p className={styles.disclaimer}>{t("diet.askDoctor")}</p>
       </div>
 
       <div className={styles.group}>
