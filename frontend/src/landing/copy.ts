@@ -139,7 +139,7 @@ const EN: LandingCopy = {
   authNeedEmail: 'Enter your email address.',
   authNeedPassword: 'Enter your password.',
   authNeedTerms:
-    'Please accept the Terms of Service and Privacy Policy to create an account.',
+    'To create an account, please confirm that you are at least 18 and accept the Terms of Service and Privacy Policy.',
   authBusyRegister: 'Creating…',
   authBusyLogin: 'Logging in…',
   authGenericError: 'Something went wrong. Please try again.',
@@ -193,7 +193,7 @@ const CS: LandingCopy = {
   // inflected — Obchodní podmínky → Obchodními podmínkami. This is why the
   // sentence is ONE string and not assembled from the link labels.
   authNeedTerms:
-    'Pro vytvoření účtu prosím potvrďte souhlas s Obchodními podmínkami a Zásadami ochrany osobních údajů.',
+    'Pro vytvoření účtu prosím potvrďte, že je vám alespoň 18 let a souhlasíte s Obchodními podmínkami a Zásadami ochrany osobních údajů.',
   authBusyRegister: 'Vytvářím…',
   authBusyLogin: 'Přihlašuji…',
   authGenericError: 'Něco se pokazilo. Zkuste to prosím znovu.',

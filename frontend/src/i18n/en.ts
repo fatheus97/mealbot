@@ -71,7 +71,7 @@ export const en = {
     "Too many sign-in attempts. Please wait a minute and try again.",
   "auth.error.passwordTooShort": "Password must be at least 8 characters.",
   "auth.error.acceptTerms":
-    "Please accept the Terms of Service and Privacy Policy to create an account.",
+    "To create an account, please confirm that you are at least 18 and accept the Terms of Service and Privacy Policy.",
   "auth.error.accountCreated": "Account created. Please sign in to continue.",
   "auth.error.register":
     "Registration failed. If you already have an account, sign in. Otherwise please try again or contact {supportEmail}.",
@@ -239,7 +239,7 @@ export const en = {
   // reusable as a page heading — a key named `auth.termsOfService` would invite
   // exactly that, and read as a grammatical error wherever it landed. A heading
   // needs its own key with the nominative form.
-  "auth.acceptTerms": "I accept the {terms} and {privacy}.",
+  "auth.acceptTerms": "I am at least 18 and I accept the {terms} and {privacy}.",
   "auth.acceptTerms.termsLink": "Terms of Service",
   "auth.acceptTerms.privacyLink": "Privacy Policy",
 
