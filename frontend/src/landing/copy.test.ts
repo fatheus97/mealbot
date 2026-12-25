@@ -21,9 +21,12 @@ describe("long dashes", () => {
   });
 
   it.each(["index.html", "cs/index.html", "cs/lednice.html", "cs/spotrebovat.html"])("are not in the text of %s", (page) => {
-    const { body } = new DOMParser().parseFromString(readFileSync(join(process.cwd(), page), "utf-8"), "text/html");
+    const { head, body } = new DOMParser().parseFromString(readFileSync(join(process.cwd(), page), "utf-8"), "text/html");
+    // What search engines read: the questions and answers once more.
+    const data = head.querySelector("script[type='application/ld+json']")?.textContent ?? "";
+    expect(data !== "").toBe(page.endsWith("index.html"));
     body.querySelectorAll("script, style, .disclaimer").forEach((el) => el.remove());
-    expect(body.textContent!.split("\n").filter((line) => line.includes("—"))).toEqual([]);
+    expect((data + body.textContent!).split("\n").filter((line) => line.includes("—"))).toEqual([]);
   });
 });
 
