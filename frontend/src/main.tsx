@@ -6,6 +6,7 @@ import './index.css'
 import App from './App.tsx'
 import { syncDocumentLang } from './i18n/documentLang'
 import { installErrorCapture } from './feedback/context'
+import { catchInstallOffer } from './store/useInstallOffer'
 import { installTheme } from './theme/tokens'
 import { createQueryClient } from './queryClient'
 
@@ -24,6 +25,8 @@ syncDocumentLang()
 // broke" message arrives with what broke. Installed before render so an error
 // during the first render is kept too.
 installErrorCapture()
+
+catchInstallOffer()
 
 const queryClient = createQueryClient()
 

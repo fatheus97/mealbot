@@ -341,7 +341,7 @@ describe("applyRegistrationCopy", () => {
     const f = fixture();
     applyRegistrationCopy({ registration_enabled: false }, f.els);
 
-    expect(f.note.textContent).toBe("Private alpha — see Access below.");
+    expect(f.note.textContent).toBe("Private alpha, see Access below.");
     expect(f.faqAnswer.textContent).toBe(CLOSED_ANSWER);
     expect(f.accessHeading.textContent).toBe("Private alpha");
     expect(f.accessIntro.textContent).toBe(
@@ -387,7 +387,7 @@ describe("applyRegistrationCopy", () => {
     applyRegistrationCopy({ registration_enabled: false }, f.els);
 
     expect(f.accessHeading.textContent).toBe("Soukromá alfa verze");
-    expect(f.note.textContent).toBe("Soukromá alfa verze — viz Přístup níže.");
+    expect(f.note.textContent).toBe("Soukromá alfa verze, viz Přístup níže.");
     expect(f.accessIntro.textContent).toBe(
       "Mealbot zatím není otevřený veřejné registraci. Nechte nám e-mail a ozveme se vám s pozvánkou.",
     );
