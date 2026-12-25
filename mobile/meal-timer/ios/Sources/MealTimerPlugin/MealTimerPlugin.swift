@@ -1,5 +1,6 @@
 import ActivityKit
 import AlarmKit
+import AppIntents
 import Capacitor
 import Foundation
 import SwiftUI
@@ -16,9 +17,9 @@ public class MealTimerPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setAlarms", returnType: CAPPluginReturnPromise)
     ]
 
-    /// Makes the phone's alarms match `timers`: `[{ id, at, title, stop }]`, with `at` in
-    /// milliseconds since 1970 and `stop` as the text of the button. An alarm whose id is
-    /// in `keep` stays as it is, it may be ringing. Every other one goes, and falls silent.
+    /// Makes the phone's alarms match `timers`: `[{ id, at, title, stop, open }]`, with `at` in
+    /// milliseconds since 1970, and `stop` and `open` as the texts of the buttons. An alarm whose
+    /// id is in `keep` stays as it is, it may be ringing. Every other one goes, and falls silent.
     ///
     /// Answers `{ allowed }`. False on an older iOS and when the person said no: then the
     /// phone has no alarm and the page has to find another way. Asks only when there is a
@@ -33,12 +34,14 @@ public class MealTimerPlugin: CAPPlugin, CAPBridgedPlugin {
         for case let raw as JSObject in call.getArray("timers") ?? [] {
             guard let id = raw["id"] as? Int, let at = (raw["at"] as? NSNumber)?.doubleValue, at.isFinite,
                 let title = raw["title"] as? String, (1...300).contains(title.count),
-                let stop = raw["stop"] as? String, (1...40).contains(stop.count)
+                let stop = raw["stop"] as? String, (1...40).contains(stop.count),
+                let open = raw["open"] as? String, (1...40).contains(open.count)
             else {
-                call.reject("A timer needs id, at, title and stop", "BAD_INPUT")
+                call.reject("A timer needs id, at, title, stop and open", "BAD_INPUT")
                 return
             }
-            timers[Self.uuid(id)] = CookingTimer(at: Date(timeIntervalSince1970: at / 1000), title: title, stop: stop)
+            timers[Self.uuid(id)] = CookingTimer(
+                at: Date(timeIntervalSince1970: at / 1000), title: title, stop: stop, open: open)
         }
         let keep = Set((call.getArray("keep") ?? []).compactMap { ($0 as? Int).map(Self.uuid) })
         Task {
@@ -62,6 +65,16 @@ private struct CookingTimer {
     let at: Date
     let title: String
     let stop: String
+    let open: String
+}
+
+/// What the alarm's second button runs. App.swift sets it at the start: the action has to be
+/// in the app itself. iOS does not find one that is in this package, the tap then does nothing
+/// and the alarm rings on ("LNPerformActionErrorCodeActionNotFound" in its log).
+@available(iOS 26.0, *)
+public enum OpenButton {
+    /// Set once, before anything can set an alarm.
+    nonisolated(unsafe) public static var action: ((UUID) -> any LiveActivityIntent)?
 }
 
 @available(iOS 26.0, *)
@@ -86,7 +99,11 @@ extension MealTimerPlugin {
             let alert = AlarmPresentation.Alert(
                 title: LocalizedStringResource(stringLiteral: timer.title),
                 stopButton: AlarmButton(
-                    text: LocalizedStringResource(stringLiteral: timer.stop), textColor: .white, systemImageName: "stop.circle"))
+                    text: LocalizedStringResource(stringLiteral: timer.stop), textColor: .white, systemImageName: "stop.circle"),
+                // Black: the locked phone draws this button in the light tint below.
+                secondaryButton: AlarmButton(
+                    text: LocalizedStringResource(stringLiteral: timer.open), textColor: .black, systemImageName: "arrow.up.forward.app"),
+                secondaryButtonBehavior: .custom)
             _ = try await manager.schedule(
                 id: id,
                 configuration: .alarm(
@@ -98,7 +115,7 @@ extension MealTimerPlugin {
                         // writes the title with it on a dark strip when the app is open.
                         tintColor: Color(red: 0x8F / 255, green: 0xD3 / 255, blue: 0xA1 / 255)),
                     stopIntent: nil,
-                    secondaryIntent: nil,
+                    secondaryIntent: OpenButton.action?(id),
                     sound: .default))
         }
         return true

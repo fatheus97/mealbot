@@ -12,7 +12,7 @@
 <button id="save">Save after 4 s</button>
 <p id="out" style="font: 20px sans-serif">The page is ready.</p>
 <script>
-  const timer = (id, title, seconds) => ({ id, title, stop: "Zastavit", at: Date.now() + seconds * 1000 });
+  const timer = (id, title, seconds) => ({ id, title, stop: "Zastavit", open: "Otevřít", at: Date.now() + seconds * 1000 });
   const set = async (said, timers, keep = []) => {
     let answer;
     document.getElementById("out").textContent = `${said}?`;
@@ -22,7 +22,7 @@
   };
   const press = (id, run) => { document.getElementById(id).onclick = run; };
   press("front", async () => {
-    const first = timer(1, "Rajská polévka: časovač na 10 min doběhl", 15);
+    const first = timer(1, "10 min: Rajská polévka s rýží a bazalkou", 15);
     await set("Asked", [first, timer(2, "CANCELLED, MUST NOT RING", 15)]);
     await set("Two set, one cancelled", [first]);
     // The page's own timer ends a moment before the alarm. It must not take the alarm away.
@@ -38,7 +38,7 @@
     catch (error) { answer = `${error.name} ${error.message}`; }
     document.getElementById("out").textContent = `Saved: ${answer}`;
   });
-  const one = (seconds) => () => set("One set", [timer(3, "Svíčková: časovač na 1 h 30 min doběhl", seconds)]);
+  const one = (seconds) => () => set("One set", [timer(3, "1 h 30 min: Svíčková", seconds)]);
   press("one", one(15));
   press("later", one(45));
 </script>

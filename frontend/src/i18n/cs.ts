@@ -1015,8 +1015,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cook.dismissTimer": "Skrýt časovač: {label}",
   "cook.cancelTimer": "Zrušit časovač: {label}",
   "cook.notificationTitle": "Časovač na {duration} doběhl",
-  "cook.alarmTitle": "{label}: časovač na {duration} doběhl",
   "cook.alarmStop": "Zastavit",
+  "cook.alarmOpen": "Otevřít",
   "cook.lockNote":
     "Na zamčeném telefonu časovače nezazvoní, dokud v nastavení telefonu nepovolíte oznámení pro Mealbot.",
   "cook.lockNoteLate":

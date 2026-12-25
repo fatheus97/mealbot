@@ -16,7 +16,7 @@ import type { CookTimer } from "./CookTimerContext";
 interface MealTimerPlugin {
   /** Makes the phone's alarms match `timers`. One in `keep` stays as it is, every other one goes. */
   setAlarms(options: {
-    timers: { id: number; at: number; title: string; stop: string }[];
+    timers: { id: number; at: number; title: string; stop: string; open: string }[];
     keep: number[];
   }): Promise<{ allowed: boolean }>;
 }
@@ -115,11 +115,11 @@ async function setAlarms(timers: CookTimer[], i18n: I18n): Promise<number[] | nu
       timers: waiting.map((timer) => ({
         id: timer.id,
         at: timer.endsAt!,
-        title: i18n.t("cook.alarmTitle", {
-          label: timer.label.slice(0, 200),
-          duration: duration(timer.total, i18n.locale),
-        }),
+        // "10 min: Minestrone". An unlocked iPhone cuts it after about eight letters, next to
+        // the two buttons, so the time comes first and no word stands before it.
+        title: `${duration(timer.total, i18n.locale)}: ${timer.label.slice(0, 200)}`,
         stop: i18n.t("cook.alarmStop"),
+        open: i18n.t("cook.alarmOpen"),
       })),
       keep: ended.map((timer) => timer.id),
     });

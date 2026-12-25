@@ -185,7 +185,14 @@ The alarm is our own plugin, `mobile/meal-timer`, called from
 - The page is silent for a timer the phone has an alarm for.
 - `NSAlarmKitUsageDescription` in `Info.plist` is the text of iOS's question. Without it no alarm can
   be set. AlarmKit needs no entitlement, so a free Apple ID is enough to try it.
-- `mobile/simulator/alarm` tries it on GitHub's Mac. The simulator has no silent switch.
+- The alarm has two buttons, and the page sends their texts. The second one opens the app: from the
+  locked phone there is no other way in. Its action is `OpenTimer` in `App.swift`. It has to stay in
+  the app: from the plugin's package iOS 26 does not find it, also with the `AppIntentsPackage` that
+  Apple asks for (tried in the simulator, 2026-12-25). An unlocked phone shows only the first eight
+  letters or so of the title next to two buttons, so the time comes before the meal.
+- `mobile/simulator/alarm` tries it on GitHub's Mac. The simulator has no silent switch. On the owner's
+  iPhone 17 Pro (iOS 27.2.1, 2026-12-24) the alarm rang on the locked phone, on silent, in a Focus mode
+  and with the app swiped away.
 - For iPhones before iOS 26, once the developer account exists: the Time Sensitive Notifications
   capability gets a notification through a Focus mode, not through the silent switch. A free Apple
   ID cannot sign an app that has it, so it must not go in before.
