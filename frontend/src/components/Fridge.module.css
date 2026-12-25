@@ -22,8 +22,11 @@
   gap: 12px;
 }
 
-/* Scan, and the Fridge actions menu beside it when it's there too. */
+/* Scan, and the Fridge actions menu beside it when it's there too. Does not
+   shrink: the title beside it is one short word in both languages, so it
+   gives way first rather than this squeezing its own button label. */
 .headActions {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;
