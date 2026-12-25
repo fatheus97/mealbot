@@ -825,6 +825,7 @@ describe('Settings: logout', () => {
 
 describe('Settings on a phone', () => {
   beforeEach(() => setMobileViewport(true));
+  afterEach(() => vi.mocked(inApp).mockReturnValue(false));
 
   it('shows the index of sections with their state, and Logout', async () => {
     renderSettings();
@@ -859,7 +860,6 @@ describe('Settings on a phone', () => {
     expect(links.flatMap((link) => [link.textContent!.replace('↗', ''), link.getAttribute('href')])).toEqual(expected);
     // Outside /app, so the phone opens them in its browser.
     links.forEach((link) => expect(link).toHaveAttribute('target', '_blank'));
-    vi.mocked(inApp).mockReturnValue(false);
   });
 
   it('on the website they are not in the list: its footer has them', () => {
