@@ -23,8 +23,12 @@ final class AlarmTests: XCTestCase {
         press(app, "Start two, cancel one")
         let allow = ios.buttons["Allow"]
         // A simulator that has just started takes its time with the first alarm. On a second try
-        // (ios.yml) it may have its answer already, and the page says so below.
-        if allow.waitForExistence(timeout: 90) {
+        // (ios.yml) iOS has its answer already and asks nothing. The page says so, but only until
+        // its first timer ends, so whichever comes first ends the wait.
+        let answered = app.webViews.staticTexts["Two set, one cancelled: {\"allowed\":true}"]
+        let patience = Date(timeIntervalSinceNow: 90)
+        while !allow.exists, !answered.exists, Date() < patience { usleep(300_000) }
+        if allow.exists {
             picture("alarm-1-question")
             allow.tap()
         }
