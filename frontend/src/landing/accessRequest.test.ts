@@ -110,7 +110,7 @@ describe("submitAccessRequest", () => {
 
     document.documentElement.setAttribute("lang", "cs");
     try {
-      await expect(submitAccessRequest("a@b.com", "")).resolves.toBe("Díky — žádost máme.");
+      await expect(submitAccessRequest("a@b.com", "")).resolves.toBe("Díky, žádost máme.");
       expect(vi.mocked(fetch).mock.calls[0][1]!.headers).toMatchObject({
         "Accept-Language": "cs",
       });
