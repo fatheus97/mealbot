@@ -79,7 +79,7 @@ export const en = {
   // a day per network, and the panel cannot tell which one refused.
   "auth.error.tooManyRegisterAttempts":
     "Too many sign-up attempts from your network. Please try again later.",
-  "auth.error.demo": "Demo unavailable. Please try again.",
+  "auth.error.demo": "The demo didn't start. Please try again in a minute.",
 
   // Shared by every modal in the account flow.
   "auth.emailPlaceholder": "you@example.com",
