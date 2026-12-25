@@ -14,7 +14,8 @@ let package = Package(
         .package(name: "capacitor-ios", path: "symlinks/capacitor-ios"),
         .package(name: "CapacitorLocalNotifications", path: "../../../node_modules/@capacitor/local-notifications"),
         .package(name: "MealbotMealHealth", path: "../../../meal-health"),
-        .package(name: "MealbotMealStore", path: "../../../meal-store")
+        .package(name: "MealbotMealStore", path: "../../../meal-store"),
+        .package(name: "MealbotMealTimer", path: "../../../meal-timer")
     ],
     targets: [
         .target(
@@ -23,7 +24,8 @@ let package = Package(
                 .product(name: "Capacitor", package: "capacitor-ios"),
                 .product(name: "CapacitorLocalNotifications", package: "CapacitorLocalNotifications"),
                 .product(name: "MealbotMealHealth", package: "MealbotMealHealth"),
-                .product(name: "MealbotMealStore", package: "MealbotMealStore")
+                .product(name: "MealbotMealStore", package: "MealbotMealStore"),
+                .product(name: "MealbotMealTimer", package: "MealbotMealTimer")
             ]
         )
     ]

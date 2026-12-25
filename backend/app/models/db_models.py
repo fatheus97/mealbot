@@ -378,7 +378,7 @@ class User(SQLModel, table=True):
     # account at a time.
     apple_original_transaction_id: str | None = Field(default=None, unique=True)
     apple_product_id: str | None = Field(default=None)
-    # "Production" | "Sandbox". Only the server's own environment gives access.
+    # "Production" | "Sandbox". Which of them give access: apple_service.environments.
     apple_environment: str | None = Field(default=None)
     # Apple's status, named as in its library: "active" | "expired" |
     # "billing_retry" | "billing_grace_period" | "revoked".

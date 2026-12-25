@@ -54,13 +54,13 @@ personal account, before step 4 on an organization one.
 > • Shares one kitchen with the people you live with: the fridge, the plans and the shopping list
 >
 > Diets and allergies
-> Put diets together, for example vegan and gluten-free, and enter any of the 14 allergens that food labels in the EU have to name. Mealbot checks every recipe against the allergens you entered and the usual foods made from them. Sulphites are the exception, because they cannot be worked out from a recipe. This is an aid and not a guarantee. Always read the labels yourself, and talk to a professional about a diagnosed allergy or illness. Mealbot gives no medical advice.
+> Put diets together, for example vegan and gluten-free, and enter any of the 14 allergens that food labels in the EU have to name. Mealbot checks every recipe against the allergens you entered and the usual foods made from them. Sulphites are the exception, because they cannot be worked out from a recipe. This is an aid and not a guarantee. Always read the labels yourself, and ask a healthcare professional for medical advice, diagnosis or treatment. Mealbot is not a medical device and does not diagnose, treat, cure, or prevent any medical condition.
 >
 > Recipes written by AI
 > AI writes the plans and the recipes and reads the photos. Before you start, the app says which companies process your data and asks for your consent.
 >
 > Subscription
-> New plans, recipes and scans need a subscription, monthly or yearly. One subscription covers a whole household, up to 6 accounts. You pay through Google Play. The subscription renews by itself until you cancel it in Google Play, under Subscriptions. Uninstalling the app does not cancel it. The same account works on trymealbot.com as well.
+> New plans, recipes and scans need a subscription, monthly or yearly. One subscription covers a whole household, up to 6 accounts, which shares one AI allowance per calendar month. You pay through Google Play. The subscription renews by itself until you cancel it in Google Play, under Subscriptions. Uninstalling the app does not cancel it. The same account works on trymealbot.com as well.
 >
 > Terms of service: https://trymealbot.com/terms.html
 > Privacy policy: https://trymealbot.com/privacy.html
@@ -79,16 +79,21 @@ personal account, before step 4 on an organization one.
 > • Lidé, se kterými bydlíte, s vámi mohou sdílet lednici, jídelníčky i nákupní seznam
 >
 > Diety a alergie
-> Diety se dají kombinovat, třeba veganská s bezlepkovou, a zadat můžete kterýkoli ze 14 alergenů, které v EU musí být na etiketách potravin. Mealbot porovná každý recept s alergeny, které zadáte, i s potravinami, které se z nich běžně vyrábějí. Výjimkou jsou siřičitany, ty se z receptu spočítat nedají. Je to pomůcka, ne záruka. Etikety si vždy přečtěte sami a s diagnostikovanou alergií nebo nemocí se poraďte s odborníkem. Mealbot nedává lékařské rady.
+> Diety se dají kombinovat, třeba veganská s bezlepkovou, a zadat můžete kterýkoli ze 14 alergenů, které v EU musí být na etiketách potravin. Mealbot porovná každý recept s alergeny, které zadáte, i s potravinami, které se z nich běžně vyrábějí. Výjimkou jsou siřičitany, ty se z receptu spočítat nedají. Je to pomůcka, ne záruka. Etikety si vždy přečtěte sami a s diagnózou, léčbou i každou zdravotní otázkou se obraťte na lékaře nebo jiného zdravotníka. Mealbot není zdravotnický prostředek a žádnou nemoc nediagnostikuje, neléčí ani jí nepředchází.
 >
 > Recepty píše umělá inteligence
 > Umělá inteligence píše jídelníčky i recepty a čte fotky. Než začnete, aplikace vám řekne, které firmy vaše údaje zpracují, a požádá vás o souhlas.
 >
 > Předplatné
-> Na nové jídelníčky, recepty a skenování je potřeba předplatné, měsíční nebo roční. Jedno předplatné platí pro celou domácnost, až pro 6 účtů. Platíte přes Google Play. Předplatné se samo obnovuje, dokud ho nezrušíte v Google Play v části Předplatná. Odinstalováním aplikace se nezruší. Stejný účet funguje i na trymealbot.com.
+> Na nové jídelníčky, recepty a skenování je potřeba předplatné, měsíční nebo roční. Jedno předplatné platí pro celou domácnost, až pro 6 účtů, které mají na každý kalendářní měsíc jeden společný limit využití AI. Platíte přes Google Play. Předplatné se samo obnovuje, dokud ho nezrušíte v Google Play v části Předplatná. Odinstalováním aplikace se nezruší. Stejný účet funguje i na trymealbot.com.
 >
 > Podmínky služby: https://trymealbot.com/cs/terms.html
 > Zásady ochrany osobních údajů: https://trymealbot.com/cs/privacy.html
+
+The sentence "not a medical device and does not diagnose, treat, cure, or prevent any medical condition" is
+Google's own and has to stay in the description as it is. Every app that declares a health feature needs
+it (https://support.google.com/googleplay/android-developer/answer/12261419, read on 2026-12-24). In the
+app the reminder to follow a doctor's advice stands under the diets (`diet.askDoctor`).
 
 **Pictures** (https://support.google.com/googleplay/android-developer/answer/9866151)
 
@@ -106,7 +111,7 @@ made-up account.
 | declaration | answer |
 |---|---|
 | Ads | No ads in the app |
-| Sign-in details | The app needs an account. Name and password of the test account go into their own fields, the text is below |
+| Sign-in details | The app needs an account. Two entries, one with free access and one without, see below |
 | Target age | 16 to 17, and 18 and over. The terms ask for 16, and nothing in the app is made for children |
 | Content rating | Everything "no", except: recipes can have wine in them, and digital goods can be bought |
 | Data safety | the next section |
@@ -114,22 +119,36 @@ made-up account.
 | Financial, news, government | none of them |
 | Advertising ID | not used. The app has no `AD_ID` permission |
 
-**Text for Health Connect** (why the app wants to write Nutrition)
+**Text for Health Connect** (why the app wants to write Nutrition). Google allows it only for its approved
+use cases, and ours is "Fitness, wellness and coaching", which names tracking nutrition and personalized
+meal plans (https://support.google.com/googleplay/android-developer/answer/12991134, read on
+2026-12-24). The reason has to say what the person gets from it.
 
-> When a person marks a meal as cooked, Mealbot adds it to Health Connect: the name of the meal, and the energy, protein, fat and carbohydrate of one serving. It asks for permission first, and works without it. When the meal is marked as not cooked, the entry is removed. Mealbot reads nothing from Health Connect, and nothing from it is sent to our server.
+> Mealbot makes personalized meal plans. People who track their nutrition want the meals they cook at home there too, without typing them in. When a person marks a meal as cooked, Mealbot adds it to Health Connect: the name of the meal, and the energy, protein, fat and carbohydrate of one serving. It asks for permission first, and works without it. When the meal is marked as not cooked, the entry is removed. Mealbot reads nothing from Health Connect, and nothing from it is sent to our server.
 
-**Text for the reviewer**
+**Sign-in details, two entries.** Google wants to see everything behind a subscription "fully and
+freely", and details that work at all times
+(https://support.google.com/googleplay/android-developer/answer/15748846, read on 2026-12-24). An
+account with free access (Comp in the admin panel) can do everything, but the app offers it no
+subscription. So a second account without free access shows the purchase screen. Neither is an admin,
+and neither is the account Apple gets, which has to be without free access. Free access has the same
+monthly AI allowance as a subscription.
 
-> The account in the sign-in fields has a plan and a fridge.
-> 1. Subscription: Settings, Subscription, or Plan a meal. Restore purchases, the terms and the privacy policy are on the same screen.
-> 2. Health Connect (Android 14 and later): open the confirmed plan and mark a meal as cooked.
-> 3. Notifications: open a recipe, Start cooking, Start a timer, and lock the phone.
-> 4. Camera: Fridge, Scan.
-> 5. Reporting something the AI wrote: the bug button on every screen, then tap the recipe. It reaches us without leaving the app.
-> 6. Deleting the account: Settings, Delete my account.
+Entry 1, "Everything in the app":
+
+> On the first screen, tap "I already have an account". This account has free access to everything, a plan and a fridge. If the plan has ended, make a new one with Plan a meal.
+> 1. Health Connect (Android 14 and later): open a meal of the plan and tap Cooked. Tap it again and the entry is removed.
+> 2. Notifications: open a meal, tap Start cooking, type minutes, tap Set timer, and lock the phone.
+> 3. Camera: Fridge, Scan into fridge.
+> 4. Reporting something the AI wrote: the round button "Report a problem or an idea" on every screen, then tap the recipe. It reaches us without leaving the app.
+> 5. Deleting the account: Settings, Your data, Delete my account. To try it, please make an account of your own ("Create account" on the first screen). It can be deleted right away, without confirming its e-mail address, and this one keeps working.
 > The app works in English and Czech.
 
-Point 5 answers Google's rule on AI content
+Entry 2, "The subscription":
+
+> This account has no subscription. Tap Plan a meal, or open Settings, Subscription. Monthly and yearly, with Restore purchases, the terms and the privacy policy on the same screen.
+
+Point 4 of the first entry answers Google's rule on AI content
 (https://support.google.com/googleplay/android-developer/answer/13985936). So `FEEDBACK_AUDIENCE` has to
 stay at everybody who is registered. Paying people only would break the rule.
 
@@ -152,9 +171,9 @@ https://support.google.com/googleplay/android-developer/answer/10787469
 | Health info | diets and allergies a person enters | no | App functionality, Personalization |
 | Photos | receipts and food for the scan, a picture added to feedback | no | App functionality |
 | Purchase history | the state of the subscription and the record of payments | no | App functionality, Fraud prevention, security, and compliance |
-| Other user-generated content | fridge, plans, recipes, shopping list, tastes, notes, feedback | yes | App functionality, Personalization |
+| Other user-generated content | fridge, plans, recipes, shopping list, tastes, notes, feedback. We also keep a copy of what went to the AI and what came back, without diets and allergies, to find its mistakes: that is the analytics | yes | App functionality, Personalization, Analytics |
 | App interactions | cooked meals, and what people change in what the AI wrote | yes | App functionality, Analytics |
-| Diagnostics | the last errors of the page, sent only with feedback | no | App functionality |
+| Diagnostics | the last errors of the page, sent only with feedback, and the server's access log with the IP address, which is always kept. Google wants an IP address declared by what it is used for, and ours keeps the service running and safe | yes | App functionality, Fraud prevention, security, and compliance |
 
 Not collected: name, address, phone, payment data (Google takes the payment), location, contacts,
 files, calendar, installed apps, device id. What the app writes to Health Connect stays on the phone.
@@ -179,10 +198,16 @@ No photo permission: pictures come from the phone's own picker, so that form is 
 - [ ] The release is a signed app bundle. Google keeps the signing key, we keep only the upload key,
       which can be replaced if it is lost.
       https://support.google.com/googleplay/android-developer/answer/9842756
+- [ ] Both test accounts still exist and work, their addresses are confirmed, only the first one has free
+      access, and neither is an admin (all of it is in the user list of the admin panel).
 - [ ] The app was tried on a real Android phone: camera, a timer on a locked phone, Health Connect, a
       test purchase. How late does a timer ring without exact alarms, on a phone that has slept for
       an hour? And in the phone's settings, take the updates off Android System WebView: Mealbot has
-      to ask for the update, and its button has to open Google Play there.
+      to ask for the update, and its button has to open Google Play on the page of that app. (On an
+      emulator with Google Play the button opened the store on 2026-12-24, which then asked to sign
+      in.)
 - [ ] Trader status is declared (by 1 February 2027). The owner types his address and phone himself.
       They never go into this repo.
-- [ ] Countries: Czechia and the rest of the EU, as on the iPhone.
+- [ ] Countries: as on the iPhone, the EU and the EEA first (docs/app-store-page.md, last point, with
+      what other countries ask for). In which countries Google pays the sales tax itself was not
+      readable without an account.

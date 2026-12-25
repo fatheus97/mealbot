@@ -44,6 +44,13 @@ export const en = {
   "auth.signIn": "Sign In",
   "auth.register": "Register",
   "auth.tryDemo": "Try Demo",
+  // The phone app's first screen. The title is the subtitle in the App Store
+  // (docs/app-store-page.md).
+  "intro.title": "Dinner from your own fridge",
+  "intro.stepFridge": "Take a photo of your fridge or a receipt, or type in what you have.",
+  "intro.stepPlan": "Get a plan for a day or a week. It starts with what will not keep.",
+  "intro.stepShopping": "Buy only what is missing, from one shopping list.",
+  "intro.haveAccount": "I already have an account",
   "auth.demoTitle": "Look around with sample data. No signup needed.",
   "auth.logout": "Logout",
   "auth.busy": "...",
@@ -79,6 +86,7 @@ export const en = {
   // Requests (api.ts), whichever screen shows them. A failed one adds its
   // status after the sentence, as in "(504)".
   "error.subscriptionRequired": "A subscription is required to use this feature.",
+  "error.server": "Something went wrong on our side. Please try again in a moment.",
   "error.connection": "We couldn't reach Mealbot. Check your connection and try again.",
   "error.checkout": "Could not start checkout.",
   "error.billingPortal": "Could not open the billing portal.",
@@ -123,6 +131,8 @@ export const en = {
   // ("obsahovat číslici"), and the required form differs per fragment, so no
   // single translation of the carrier sentence is correct for all of them.
   // `auth.error.passwordTooShort` above already covers the < 8 case.
+  // As under the field of the landing page's sign-up form.
+  "auth.password.rules": "At least 8 characters, with an upper-case letter, a lower-case letter and a digit.",
   "auth.password.tooLong": "Password must be 128 characters or fewer.",
   "auth.password.needsUpper": "Password must contain an upper-case letter.",
   "auth.password.needsLower": "Password must contain a lower-case letter.",
@@ -245,7 +255,7 @@ export const en = {
   "healthConsent.stale": "The consent text changed in the meantime. Please reload the page.",
 
   // ─── The app asks before any AI (AskBeforeAi, App Review Guideline 5.1.2(i)) ──
-  // Only in the iPhone app. Each line repeats privacy.html, "Your dietary data
+  // Only in the phone apps. Each line repeats privacy.html, "Your dietary data
   // goes to Google, and sometimes to OpenAI". Changing who gets what means
   // bumping AI_ASK_VERSION (src/legal.ts), so everybody is asked again.
   "aiAsk.title": "Mealbot uses AI from Google and OpenAI",
@@ -262,9 +272,12 @@ export const en = {
   "aiAsk.healthWhen": "We ask for it the first time you add any.",
   "aiAsk.more": "More in the {privacy}.",
   "aiAsk.more.privacyLink": "Privacy Policy",
-  "aiAsk.needed": "Mealbot needs this to work, so if you do not agree, you can only log out.",
+  "aiAsk.needed":
+    "Without your agreement Mealbot cannot write plans or recipes, read your photos or take feedback here. The rest works, and we ask again when you want one of these.",
   "aiAsk.withdraw": "You can take your agreement back later by logging out.",
   "aiAsk.agree": "Agree and continue",
+  "aiAsk.later": "Not now",
+  "aiAsk.declined": "We sent nothing. This needs your agreement to the use of AI.",
 
   "auth.closedAlpha": "This is a closed alpha. For access, contact {supportEmail}.",
 
@@ -340,7 +353,7 @@ export const en = {
   "settings.group.account": "Account and subscription",
   "settings.group.app": "App",
   "settings.section.preferences": "Preferences",
-  "settings.section.health": "Health data",
+  "settings.section.health": "Diet and allergy data",
   "settings.section.account": "Account",
   "settings.section.feedback": "Feedback",
   "settings.section.language": "App language",
@@ -490,11 +503,27 @@ export const en = {
   "household.profileSavedOn": "Last saved {date}.",
   "household.profileRemove": "Remove saved diets and allergies",
   "household.profileRemoveConfirm":
-    "Your saved diets and allergies are deleted. Plans already made keep what they were made with; to take it off them too, withdraw your consent in Settings, under Health data.",
+    "Your saved diets and allergies are deleted. Plans already made keep what they were made with; to take it off them too, withdraw your consent in Settings, under Diet and allergy data.",
   "household.profileRemoveButton": "Remove",
   "household.profileRemoving": "Removing…",
   "household.profileFailed": "Couldn't save your diets and allergies. Please try again.",
   "household.profileLoadFailed": "Couldn't load your saved diets and allergies.",
+  // Apple Health and Health Connect, only in the phone apps.
+  "phoneHealth.apple.title": "Apple Health",
+  "phoneHealth.google.title": "Health Connect",
+  "phoneHealth.summary": "Meals you mark as cooked are added there",
+  "phoneHealth.apple.text":
+    "When you mark a meal as cooked, Mealbot adds one serving of it to Apple Health: energy, protein, fat and carbohydrate. If you unmark it on the same iPhone, the entry is removed. Meals with incomplete figures are not added. Mealbot reads nothing from Apple Health.",
+  "phoneHealth.google.text":
+    "When you mark a meal as cooked, Mealbot adds one serving of it to Health Connect: energy, protein, fat and carbohydrate. If you unmark it on the same phone, the entry is removed. Meals with incomplete figures are not added. Mealbot reads nothing from Health Connect.",
+  "phoneHealth.apple.change":
+    "Your iPhone asks the first time. To change it later, open the Health app, tap your profile, then Apps, then Mealbot.",
+  "phoneHealth.google.change":
+    "Your phone asks the first time. To change it later, search for Health Connect in the phone's settings, then open App permissions and Mealbot.",
+  "phoneHealth.apple.added":
+    "One serving of this meal is now in Apple Health. Mealbot does this when you mark a meal as cooked. More about it in Settings.",
+  "phoneHealth.google.added":
+    "One serving of this meal is now in Health Connect. Mealbot does this when you mark a meal as cooked. More about it in Settings.",
   "settings.healthConsent.givenOn":
     "On {date} you consented to Mealbot processing your diets, allergies and ingredients to avoid.",
   "settings.healthConsent.given":
@@ -634,6 +663,9 @@ export const en = {
   // transparency-not-endorsement rule (docs/dietary-reference.md Part 4).
   // A translation must NEVER promise safety — no "safe", "allergen-free",
   // "guaranteed". "Helper, not a guarantee" is the claim, in every language.
+  // Under the diets, some of which doctors prescribe. The terms say the same in section 8.
+  "diet.askDoctor":
+    "If you eat this way because of a health condition, or cook for a baby, follow your doctor's advice. Mealbot gives no medical advice.",
   "diet.screeningDisclaimer":
     "Recipes are screened against your selected allergens and their common derivatives — this is a helper, not a guarantee. Always check product labels yourself.",
   "diet.sectionDiets": "Diets (combine any)",
@@ -1099,11 +1131,14 @@ export const en = {
   // The notification of a timer that is done, the browser's and the iPhone
   // app's, and the line shown when the app may not send any.
   "cook.notificationTitle": "{duration} timer is done",
+  // The iPhone's alarm. It has one line of text and a button.
+  "cook.alarmTitle": "{label}: {duration} timer is done",
+  "cook.alarmStop": "Stop",
   "cook.lockNote":
     "Timers will not ring on a locked phone until you allow notifications for Mealbot in the phone's Settings.",
   // Android only: the switch the button opens is called "Alarms & reminders".
   "cook.lockNoteLate":
-    "On a locked phone a timer can ring several minutes late until you allow alarms and reminders for Mealbot.",
+    "On a locked phone a timer can ring up to an hour late until you allow alarms and reminders for Mealbot.",
   "cook.lockNoteAllow": "Allow",
   // The name of our notifications in Android's settings.
   "cook.timersChannel": "Cooking timers",
@@ -1704,14 +1739,15 @@ export const en = {
   // web (App Review Guidelines 3.1.1 and 3.1.3): where a web subscription is
   // managed is said, and nothing more.
   "billing.app.title": "Mealbot subscription",
+  // What works without paying has to be said here: Google Play's rule on subscriptions.
   "billing.app.body":
-    "Mealbot plans your meals, writes recipes from what you have at home, and reads your fridge and receipts from photos. One subscription covers the app and the website.",
+    "Mealbot plans your meals, writes recipes from what you have at home, and reads your fridge and receipts from photos. The fridge, the shopping list and the plans and recipes you have saved work without a subscription too. One subscription covers the app and the website.",
   "billing.app.perYear": "per year",
   "billing.app.apple.renewal":
     "You pay through your Apple account. The subscription renews by itself for another month or year until you cancel it there.",
   "billing.app.google.renewal":
     "You pay through your Google account. The subscription renews by itself for another month or year until you cancel it in Google Play.",
-  "billing.app.allowanceHint":
+  "billing.app.allowance":
     "Your household shares one AI allowance per calendar month. If it runs out, new plans, recipes and scans pause until the next month.",
   "billing.app.restore": "Restore purchases",
   "billing.app.unavailable": "The subscription can't be bought in the app right now.",

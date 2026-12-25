@@ -107,7 +107,7 @@ export function HouseholdProfile() {
     persist(next);
   };
 
-  // Consent given (here, or in the Health data section, which stays mounted
+  // Consent given (here, or in the diet consent section, which stays mounted
   // beside this one) over a held change: it is what the change waited for. It
   // goes once no save is out, so consent given during one sends it when that
   // one is answered. A draft still there with no save out was never sent (an
