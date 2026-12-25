@@ -76,15 +76,17 @@ function ReopenTarget({
   );
 }
 
+const LOCK_NOTES = { silent: "cook.lockNote", late: "cook.lockNoteLate", quiet: "cook.lockNoteQuiet" } as const;
+
 /** Beside the running timers, here and in cook mode, when they will not ring on a
- *  locked phone, or only late (Android). Nothing in a browser. */
+ *  locked phone, or only late (Android), or not on silent (iPhone). Nothing in a browser. */
 export function LockNote() {
   const { lockNote, hideLockNote } = useCookTimers();
   const { t } = useI18n();
   if (!lockNote) return null;
   return (
     <div className={styles.note}>
-      <p>{t(lockNote === "late" ? "cook.lockNoteLate" : "cook.lockNote")}</p>
+      <p>{t(LOCK_NOTES[lockNote])}</p>
       {lockNote === "late" && (
         <button type="button" className={ui.secondary} onClick={openExactAlarmSetting}>
           {t("cook.lockNoteAllow")}

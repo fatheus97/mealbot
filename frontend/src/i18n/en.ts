@@ -1140,6 +1140,9 @@ export const en = {
   "cook.lockNoteLate":
     "On a locked phone a timer can ring up to an hour late until you allow alarms and reminders for Mealbot.",
   "cook.lockNoteAllow": "Allow",
+  // iPhone only, from iOS 26: the person said no to alarms and yes to notifications.
+  "cook.lockNoteQuiet":
+    "On silent or in a Focus mode, timers may not ring on a locked phone until you allow alarms for Mealbot in the phone's Settings.",
   // The name of our notifications in Android's settings.
   "cook.timersChannel": "Cooking timers",
 
