@@ -22,11 +22,12 @@ final class AlarmTests: XCTestCase {
         app.launch()
         press(app, "Start two, cancel one")
         let allow = ios.buttons["Allow"]
-        // A simulator that has just started takes its time with the first alarm.
-        let asked = allow.waitForExistence(timeout: 90)
-        picture("alarm-1-question")
-        XCTAssertTrue(asked, "\(app.debugDescription)\n\(ios.debugDescription)")
-        allow.tap()
+        // A simulator that has just started takes its time with the first alarm. On a second try
+        // (ios.yml) it may have its answer already, and the page says so below.
+        if allow.waitForExistence(timeout: 90) {
+            picture("alarm-1-question")
+            allow.tap()
+        }
         says(app, "Two set, one cancelled: {\"allowed\":true}")
 
         let first = rings("Rajská polévka: časovač na 10 min doběhl", within: 90)
@@ -42,8 +43,8 @@ final class AlarmTests: XCTestCase {
         // As patient as above: on 2026-12-24 the recording of a failed run showed the simulator's
         // screen standing still for half a minute, and the alarm ringing once it moved again.
         for locked in [false, true] {
-            // The locked phone gets a longer one. On 2026-12-24 the simulator stood still for 17 s, and
-            // the lock button only came through when the alarm was due.
+            // The locked phone gets a longer one: the lock button silences an alarm that rings. On
+            // 2026-12-24 the simulator stood still for 17 s and only then took the press.
             press(app, locked ? "Start one for later" : "Start one", "One set: {\"allowed\":true}")
             if locked { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")) }
             let one = rings("Svíčková: časovač na 1 h 30 min doběhl", within: 90)
@@ -79,11 +80,8 @@ final class AlarmTests: XCTestCase {
         found.tap()
     }
 
-    /// The page answers every press. On 2026-12-24 a stalled iPad simulator took 4 s over a tap and
-    /// the page got no click from it, so a press without an answer is repeated once.
     private func press(_ app: XCUIApplication, _ button: String, _ answer: String) {
         press(app, button)
-        if !app.webViews.staticTexts[answer].waitForExistence(timeout: 20) { press(app, button) }
         says(app, answer)
     }
 
