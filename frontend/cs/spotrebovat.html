@@ -19,8 +19,29 @@
     <title>Nejdřív to, co je potřeba sníst | Mealbot</title>
     <meta
       name="description"
-      content="Mealbot sestaví jídelníček z toho, co máte v lednici. Potraviny, kterým se blíží datum, zařadí přednostně a se zbytky počítá dopředu."
+      content="Mealbot sestaví jídelníček z toho, co máte v lednici. Potraviny, kterým se blíží datum, zařadí přednostně a umí naplánovat i zbytky."
     />
+
+    <!-- What a chat shows when somebody sends the page on. The card and why
+         its address is absolute: the og:image comment in ../index.html. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Mealbot" />
+    <meta property="og:locale" content="cs_CZ" />
+    <meta property="og:url" content="https://trymealbot.com/cs/spotrebovat" />
+    <meta property="og:title" content="Nejdřív to, co je potřeba sníst" />
+    <meta
+      property="og:description"
+      content="Mealbot sestaví jídelníček z toho, co máte v lednici. Potraviny, kterým se blíží datum, zařadí přednostně a umí naplánovat i zbytky."
+    />
+    <meta property="og:image" content="https://trymealbot.com/og-cs.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Mealbot: jídelníčky kontrolované proti 14 alergenům regulovaným EU"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/site.webmanifest" />
@@ -663,7 +684,7 @@
                v2, adLandings.test.ts): the click lands on the sentence that
                earned it. -->
           <p class="lede muted">
-            Mealbot sestaví týdenní plán z toho, co už máte v lednici, a se zbytky počítá dopředu.
+            Mealbot sestaví týdenní plán z toho, co už máte v lednici, a umí naplánovat i zbytky.
             Méně vyhozeného jídla.
           </p>
           <!-- Same contract as #cta-primary on /cs: a real link to /app while
@@ -672,6 +693,10 @@
                only when /api/config says registration is closed. -->
           <a id="cta-primary" class="btn btn-primary btn-big" href="/app">Vyzkoušet 10 dní zdarma</a>
           <p id="cta-note" class="muted" style="font-size: 0.85rem; margin-top: 0.6rem;">Potom 4,99&nbsp;€ měsíčně. Zrušit můžete kdykoli.</p>
+          <!-- For whoever is not ready to give an e-mail and a card: none of the
+               191 visitors of the first ad test opened the sign-up. Space is
+               reserved until /api/config says the demo runs (cta.ts). -->
+          <a id="cta-demo" class="btn btn-tertiary cta-reserved" style="padding-left: 0;" href="/app">Projít si ukázku bez registrace</a>
         </div>
         <figure class="demo">
           <div class="frames">
@@ -711,6 +736,7 @@
         <h2>Vyzkoušejte to na vlastní lednici</h2>
         <p class="muted">
           Předplatné stojí 4,99&nbsp;€ měsíčně, nebo 35,88&nbsp;€ za rok (2,99&nbsp;€ měsíčně).
+          Cena je jedna pro celou domácnost, až 6&nbsp;účtů se společnou lednicí a nákupním seznamem.
           Prvních 10 dní je zkušební verze. Kartu zadáte na začátku, první platba se strhne až potom.
         </p>
         <!-- The primary CTA, repeated once. main.ts wires it exactly like

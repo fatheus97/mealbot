@@ -6,7 +6,7 @@ import { useCountries, useHousehold, useStaples, useUpdateUserProfile, useUserPr
 import { downloadMyData } from "../api";
 import { buildContext } from "../feedback/context";
 import { useI18n, type TranslationKey } from "../i18n";
-import { countryName, formatDate } from "../i18n/localeFormat";
+import { countryName, formatDate, legalHref } from "../i18n/localeFormat";
 import {
   cameFrom,
   navigate,
@@ -513,6 +513,21 @@ export function Settings() {
                         ›
                       </span>
                     </button>
+                  ))}
+                  {/* On the website they are in the footer of every screen (App.tsx). */}
+                  {group === "app" && inApp() && (["privacy", "terms"] as const).map((page) => (
+                    <a
+                      key={page}
+                      href={legalHref(locale, page)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={styles.row}
+                    >
+                      <span className={`${styles.rowText} ${styles.rowTitle}`}>{t(`footer.${page}`)}</span>
+                      <span aria-hidden="true" className={styles.chevron}>
+                        ↗
+                      </span>
+                    </a>
                   ))}
                 </div>
               </Fragment>

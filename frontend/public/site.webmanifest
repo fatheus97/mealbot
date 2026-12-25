@@ -1,6 +1,9 @@
 {
   "name": "Mealbot",
   "short_name": "Mealbot",
+  "id": "/app",
+  "start_url": "/app",
+  "scope": "/",
   "icons": [
     {
       "src": "/favicon.svg",

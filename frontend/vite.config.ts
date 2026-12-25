@@ -51,6 +51,10 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), appRoutesPlugin, checksumsPlugin],
     build: {
+      // The oldest the phone apps open on: iOS 16.0 (mobile/ios) and web view 109
+      // (minWebViewVersion). Vite's own default writes media queries that Safari
+      // before 16.4 skips.
+      target: ['chrome109', 'safari16.0'],
       rollupOptions: {
         // Multi-page build: index.html (the static marketing landing at `/`)
         // and cs/index.html (its Czech twin at /cs); app.html (the SPA's own
