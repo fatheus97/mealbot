@@ -6,6 +6,7 @@ import { RecipeSteps } from "./recipe/RecipeSteps";
 import { CookMode } from "./recipe/CookMode";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { InfoHint } from "./InfoHint";
+import { Stepper } from "./NewFormParts";
 import { HEART_PATH } from "./FavoriteHeart";
 import { mealTypeLabel, toMealType } from "../constants/mealTypes";
 import { useReopenTarget } from "../contexts/CookTimerContext";
@@ -21,6 +22,14 @@ import styles from "./Cookbook.module.css";
 
 /** Cook mode's saved step for one saved recipe. */
 const cookKey = (item: CookbookItem) => `cookmode:cookbook:${item.meal_entry_id}`;
+
+// Matches the servings Stepper's own bounds below. A peopleCount outside this
+// range (the store predates the 1-10 validation, or was edited directly)
+// would otherwise start the stepper showing a value its own min/max disagree
+// with.
+const SERVINGS_MIN = 1;
+const SERVINGS_MAX = 10;
+const clampServings = (count: number) => Math.min(SERVINGS_MAX, Math.max(SERVINGS_MIN, count));
 
 /**
  * Cooking a saved recipe is Cook Now with the recipe already written: the same
@@ -147,15 +156,29 @@ export function Cookbook() {
   const shown = isMobile ? (fresh ?? picked) : (fresh ?? groups[0]?.[1][0] ?? null);
   const canCook = shown != null && shown.steps.length > 0;
 
-  const [copied, setCopied] = useState<"cookbook.copied" | "cookbook.copyFailed" | null>(null);
-  // A lingering "Copied" from one recipe must not appear to describe
-  // another, so it resets the moment a different recipe is opened — during
-  // render rather than an effect, as PlanDraft's seenSpot does.
+  // Servings shown for the recipe's ingredients — display only (Start cooking
+  // always debits the recipe's own stored grams, never these). Defaults to
+  // the planner's people count, the household's one notion of "how many this
+  // feeds"; adjusting it just scales what's shown. Both this and a lingering
+  // "Copied" below must not carry from one recipe to the next, so they reset
+  // together, during render rather than an effect (as PlanDraft's seenSpot
+  // does), the moment a different recipe is opened.
+  // clampServings always returns a value in [SERVINGS_MIN, SERVINGS_MAX], so
+  // this is also the scale's denominator below — never the raw peopleCount,
+  // which could be out of that range (or 0) for a stored value that predates
+  // its validation. Using the same clamped number for both keeps "at the
+  // default, scale is exactly 1" true regardless.
+  const defaultServings = clampServings(peopleCount);
   const [seenRecipeId, setSeenRecipeId] = useState(shown?.meal_entry_id ?? null);
+  const [servings, setServings] = useState(defaultServings);
+  const [copied, setCopied] = useState<"cookbook.copied" | "cookbook.copyFailed" | null>(null);
   if ((shown?.meal_entry_id ?? null) !== seenRecipeId) {
     setSeenRecipeId(shown?.meal_entry_id ?? null);
+    setServings(defaultServings);
     setCopied(null);
   }
+  const scale = servings / defaultServings;
+
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(null), 1500);
@@ -351,7 +374,16 @@ export function Cookbook() {
       <div className={isMobile ? undefined : card.columns}>
         <section>
           <h4 className={card.sectionLabel}>{t("cookbook.ingredients")}</h4>
-          <IngredientsList ingredients={shown.ingredients} />
+          <Stepper
+            label={t("cookbook.servings")}
+            value={servings}
+            min={SERVINGS_MIN}
+            max={SERVINGS_MAX}
+            onChange={setServings}
+            fewerLabel={t("cookbook.fewerServings")}
+            moreLabel={t("cookbook.moreServings")}
+          />
+          <IngredientsList ingredients={shown.ingredients} scale={scale} />
         </section>
         <section>
           <h4 className={card.sectionLabel}>{t("cookbook.steps")}</h4>
