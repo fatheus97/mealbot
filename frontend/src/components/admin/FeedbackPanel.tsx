@@ -225,7 +225,10 @@ function FeedbackDetailModal({ id, onClose }: { id: number; onClose: () => void 
   const retriage = useRetriageFeedback();
   const accept = useAcceptFeedback();
   const [error, setError] = useState<string | null>(null);
+  const [typed, setTyped] = useState<string | null>(null);
   const d = detailQuery.data;
+  // Until he types, the saved one: a ticket that failed is retried with it.
+  const comment = typed ?? d?.admin_comment ?? "";
 
   function doModerate(status: FeedbackModerationStatus): void {
     setError(null);
@@ -244,7 +247,7 @@ function FeedbackDetailModal({ id, onClose }: { id: number; onClose: () => void 
 
   function doAccept(): void {
     setError(null);
-    accept.mutate(id, {
+    accept.mutate({ id, comment: comment.trim() || null }, {
       onError: (e) => setError(e instanceof Error ? e.message : "Could not accept the report."),
     });
   }
@@ -347,6 +350,28 @@ function FeedbackDetailModal({ id, onClose }: { id: number; onClose: () => void 
                     : "No triage."}
               </div>
             )}
+
+            {/* Only while it can still reach a ticket; afterwards it is shown as sent. */}
+            {d.ticket_url ? (
+              d.admin_comment && (
+                <div style={{ marginTop: "1.25rem" }}>
+                  <div style={fieldLabel}>Your comment in the ticket</div>
+                  <div style={messageBox}>{d.admin_comment}</div>
+                </div>
+              )
+            ) : d.ai_consent && d.status !== "rejected" && d.status !== "spam" ? (
+              <label style={{ display: "block", marginTop: "1.25rem" }}>
+                <span style={fieldLabel}>Your comment for the ticket (optional)</span>
+                <textarea
+                  value={comment}
+                  onChange={(e) => setTyped(e.target.value)}
+                  maxLength={2000}
+                  rows={3}
+                  placeholder="What to do, what to leave alone, what you think is wrong"
+                  style={commentBox}
+                />
+              </label>
+            ) : null}
 
             {/* Accept — the money-mover: €1 credit + private-repo ticket. Kept apart
                 from the (free) moderation actions, but NOT behind a confirm: the
@@ -503,6 +528,22 @@ const selectStyle: CSSProperties = {
   fontSize: 13,
   background: colors.card,
   color: colors.text,
+};
+
+const fieldLabel: CSSProperties = {
+  display: "block",
+  fontSize: 13,
+  fontWeight: 600,
+  color: colors.text,
+  marginBottom: 4,
+};
+
+const commentBox: CSSProperties = {
+  ...selectStyle,
+  width: "100%",
+  boxSizing: "border-box",
+  fontFamily: "inherit",
+  resize: "vertical",
 };
 
 const secondaryBtn: CSSProperties = {

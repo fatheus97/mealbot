@@ -349,6 +349,7 @@ class AdminFeedbackDetail(BaseModel):
     triage: FeedbackTriage | None
     reviewed_by_admin_id: int | None
     reviewed_at: datetime | None
+    admin_comment: str | None
     # --- 6b: credit + ticket outcomes (set on Accept) ---
     credit_cents: int | None
     credit_granted_at: datetime | None
@@ -361,3 +362,12 @@ class AdminFeedbackUpdate(BaseModel):
     money-moving 6b action and is intentionally not accepted here."""
 
     status: AdminSettableStatus
+
+
+class AdminFeedbackAccept(BaseModel):
+    """Optional body for ``POST /admin/feedback/{id}/accept``."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    # The admin's own words for whoever works on the ticket; blank means none.
+    comment: str | None = Field(default=None, max_length=2000)
