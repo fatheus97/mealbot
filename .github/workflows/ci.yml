@@ -208,7 +208,7 @@ jobs:
           # re-matches into `location /`, which masks a broken
           # `location = /app` block if only the prefix form were tested —
           # confirmed by hand while building this job.
-          routes=("/" "/app" "/app/" "/privacy" "/terms" "/brand" "/brand/" "/brand/tokens.json" "/cs/lednice" "/cs/spotrebovat" "/cs/bezlepkovy-jidelnicek")
+          routes=("/" "/app" "/app/" "/privacy" "/terms" "/support" "/cs/support" "/brand" "/brand/" "/brand/tokens.json" "/cs/lednice" "/cs/spotrebovat" "/cs/bezlepkovy-jidelnicek")
           failed=0
           for route in "${routes[@]}"; do
             echo "--- ${route} ---"
@@ -300,6 +300,13 @@ jobs:
             echo "::error::${route} must be served from its own file and stay indexable"
             failed=1
           fi
+          # The app stores send people and App Review here.
+          for route in "/support" "/cs/support"; do
+            if ! curl -sf --connect-timeout 2 --max-time 5 "http://localhost:8080${route}" | grep -q "<link rel=\"canonical\" href=\"https://trymealbot.com${route}\""; then
+              echo "::error::${route} must be served from its own file"
+              failed=1
+            fi
+          done
           exit "$failed"
 
       - name: Access log must not record emailed secrets

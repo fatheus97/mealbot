@@ -27,6 +27,19 @@ export function canSaveMeals(): boolean {
   return Capacitor.isPluginAvailable("MealHealth");
 }
 
+const TOLD_KEY = "mealbot_health_told";
+
+/** Whether to say that a meal went to Health: true once on this phone, for the first one. */
+export function firstMealSaved(): boolean {
+  try {
+    if (window.localStorage.getItem(TOLD_KEY)) return false;
+    window.localStorage.setItem(TOLD_KEY, "1");
+    return true;
+  } catch {
+    return false; // no storage: better never than after every meal
+  }
+}
+
 /**
  * Writes one serving of a meal just marked cooked. Only a complete figure
  * goes in: an "at least" would sit in Health as an exact number and

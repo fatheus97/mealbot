@@ -51,7 +51,8 @@ await until("document.querySelectorAll('a').length", (n) => n > 0);
 const passwords = "document.querySelectorAll('input[type=password]').length";
 got = await inPage(passwords);
 check("the app opens with its intro, not with a form", got === 0, got);
-await inPage("[...document.querySelectorAll('button')].find((b) => b.textContent === 'I already have an account')?.click(), 0");
+const toSignIn = (button) => inPage(`[...document.querySelectorAll('button')].find((b) => b.textContent === '${button}')?.click(), 0`);
+await toSignIn("I already have an account");
 got = await until(passwords, (n) => n === 1);
 check("signing in is a screen of its own", got === 1, got);
 shell("input keyevent KEYCODE_BACK");
@@ -133,6 +134,8 @@ check("and all of it", got === "1400000", got);
 
 // The keyboard takes its part of the screen, so the page can scroll a field at its end above it.
 shell("settings put secure show_ime_with_hard_keyboard 1");
+await toSignIn("Už mám účet"); // the only fields without an account
+await until(passwords, (n) => n === 1);
 const height = await inPage("innerHeight");
 const [x, y] = JSON.parse(await inPage(`(() => {
   const field = document.querySelector("input").getBoundingClientRect();

@@ -26,7 +26,7 @@ const REMIND_DAYS = 3;
  * renews, a trial or a canceled period with days to go. Somebody coming back
  * from Stripe sees it whatever the state, as the sign that it worked.
  */
-export function SubscriptionBanner() {
+export function SubscriptionBanner({ inSettings = false }: { inSettings?: boolean }) {
   const auth = useAuth();
   const { openPortal, openPaywall, portalPending, error } = useBilling();
   const { t, locale } = useI18n();
@@ -42,8 +42,9 @@ export function SubscriptionBanner() {
   // already asking for that step: one thing at a time.
   if (!auth.emailVerified && !isManaged(view)) return null;
   // In the iPhone app with nothing to sell: a banner on every screen would only
-  // nag. Settings and the dialog say it.
-  if (!isManaged(view) && view.action !== "paywall") return null;
+  // nag. Settings and the dialog say it. And over Settings the offer would only
+  // repeat the Subscription section word for word.
+  if (!isManaged(view) && (view.action !== "paywall" || inSettings)) return null;
 
   // Their household keeps its access, so an end they chose needs no reminder.
   const endsForNobody = view.canceling && auth.householdAccessLasts;

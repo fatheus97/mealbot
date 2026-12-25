@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { dropTypedEmail, readTypedEmail } from "../auth/sessionHints";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { Mark } from "../brand/Mark";
 import { inApp } from "../appstore/mealbotStore";
 import {
   AutoLoginAfterRegisterError,
@@ -239,7 +240,7 @@ export function AuthBar() {
     return (
       <section className={styles.panel}>
         <div className={styles.head}>
-          <img src="/brand/mark-full.svg" alt="" width={48} height={48} />
+          <Mark size={48} />
           <LanguageSwitcher />
         </div>
         <h2 ref={titleRef} tabIndex={-1} className={styles.promise}>{t("intro.title")}</h2>

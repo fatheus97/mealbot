@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Honours a language the visitor chose (nginx handles the browser's). -->
+    <script src="/lang-redirect.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#151413" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#EFECE8" media="(prefers-color-scheme: light)" />
+    <title>Mealbot support</title>
+    <meta name="description" content="How to reach us, cancel a subscription, restore a purchase, sign in and delete your account." />
+
+    <!-- The Support URL of the app stores (docs/app-store-page.md). They open it
+         directly, so it is not for search: noindex and not in sitemap.xml.
+         App Review reads it: it needs a way to reach us (Guideline 1.5), and no
+         prices and no link to where we sell on the web (3.1.1). The labels in it
+         are the app's own; supportPage.test.ts checks them against the app. -->
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href="https://trymealbot.com/support" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      /* The brand colours, copied from public/brand/tokens.json as on the landing
+         page. landingTheme.test.ts pins them. */
+      :root {
+        color-scheme: light dark;
+        --bg: #EFECE8;
+        --surface: #F9F7F4;
+        --line: #D6D1CA;
+        --line-strong: #1C1B1B;
+        --fg: #1C1B1B;
+        --fg-muted: #57534E;
+        --primary: #2F7D3B;
+        --on-primary: #FFFFFF;
+        --primary-soft: #DDEBDD;
+        --primary-text: #24632F;
+        --accent-soft: #F3E2DB;
+        --accent-text: #8F3620;
+        --scrim: rgba(28, 27, 27, 0.55);
+        --font: 'Archivo Variable', 'Archivo', system-ui, sans-serif;
+        --radius: 4px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #151413;
+          --surface: #1E1D1B;
+          --line: #36332F;
+          --line-strong: #EFECE8;
+          --fg: #EFECE8;
+          --fg-muted: #ABA59D;
+          --primary: #76C08A;
+          --on-primary: #0E1A11;
+          --primary-soft: #1F3324;
+          --primary-text: #8FD3A1;
+          --accent-soft: #3A211A;
+          --accent-text: #F4A58F;
+          --scrim: rgba(0, 0, 0, 0.62);
+        }
+      }
+
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: var(--font);
+        letter-spacing: 0.01em;
+        line-height: 1.6;
+      }
+      :focus-visible {
+        outline: 2px solid var(--fg);
+        outline-offset: 2px;
+        box-shadow: 0 0 0 2px var(--bg);
+      }
+      .wrap { max-width: 680px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+      .wordmark {
+        margin: 0 0 2.5rem;
+        font-weight: 700;
+        font-size: 0.875rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      h1 { font-size: 2rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 0.75rem; }
+      h2 {
+        font-size: 1.35rem;
+        line-height: 1.25;
+        font-weight: 600;
+        margin: 2.25rem 0 0;
+        padding-top: 1.75rem;
+        border-top: 1px solid var(--line);
+      }
+      h3 { font-size: 1rem; margin: 1.25rem 0 0.25rem; }
+      p { margin: 0 0 0.75rem; }
+      h2 + p { margin-top: 0.6rem; }
+      a { color: var(--primary-text); }
+      .contact { font-size: 1.15rem; }
+      footer { margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: 0.875rem; }
+      /* Links with room around them for a finger (WCAG 2.5.8). */
+      footer a { display: inline-block; padding: 0.35rem 0; margin-right: 1.25rem; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header><p class="wordmark">Mealbot</p></header>
+      <main>
+        <h1>Help with Mealbot</h1>
+        <p class="contact">Write to <a href="mailto:info@trymealbot.com">info@trymealbot.com</a>, in English or Czech.</p>
+        <p>
+          If something does not work, tell us what you did and what you saw. A screenshot helps.
+          You can also write from the app, under Settings, Feedback.
+        </p>
+
+        <h2>A subscription from the App Store</h2>
+        <h3>How do I cancel it?</h3>
+        <p>
+          Apple takes the payments, so you cancel it with Apple. On your iPhone open Settings, tap
+          your name, then Subscriptions, then Mealbot, then <strong>Cancel Subscription</strong>. Access lasts until
+          the end of the period you have paid for. Deleting the app, or your Mealbot account, does
+          not cancel the subscription.
+        </p>
+        <h3>I have paid, and the app still asks me to subscribe</h3>
+        <p>
+          Check that you are signed in to the Mealbot account you bought it with. Then open the screen
+          where the subscription is offered and tap <strong>Restore purchases</strong>.
+        </p>
+        <h3>Can I get my money back?</h3>
+        <p>
+          Apple decides about purchases made in the App Store. Ask at
+          <a href="https://reportaproblem.apple.com" rel="noopener">reportaproblem.apple.com</a>.
+        </p>
+
+        <h2>A subscription from our website</h2>
+        <p>
+          Sign in on trymealbot.com and open Settings, Subscription. You can cancel it there, change
+          the card and see your invoices.
+        </p>
+
+        <h2>Signing in</h2>
+        <h3>The confirmation email did not come</h3>
+        <p>
+          Look in your spam folder first. If it is not there, tap <strong>Resend link</strong> in the app. Only the
+          newest email works.
+        </p>
+        <h3>I do not know my password</h3>
+        <p>On the sign-in screen tap <strong>Forgot your password?</strong> and we will send you a link to set a new one.</p>
+
+        <h2>Your data</h2>
+        <h3>How do I delete my account?</h3>
+        <p>
+          In Settings, Your data, tap <strong>Delete my account</strong>. It takes effect at once and cannot be undone.
+          Cancel an App Store subscription first, because we cannot do that for you.
+        </p>
+        <h3>How do I get a copy of my data?</h3>
+        <p>
+          In Settings, Your data, tap <strong>Download my data</strong>. If you cannot sign in, write to us from the
+          address your account is on.
+        </p>
+
+        <h2>On your iPhone</h2>
+        <h3>A timer did not ring</h3>
+        <p>
+          Allow alarms and notifications for Mealbot in the iPhone's Settings. From iOS 26 on, a timer
+          rings as an alarm. On an older iPhone it is a notification, which makes no sound in silent
+          mode.
+        </p>
+        <h3>A meal is not in Apple Health</h3>
+        <p>
+          Mealbot adds a meal when you mark it as cooked. It leaves out meals with incomplete nutrition
+          figures. To see whether Mealbot may add them, open the Health app, tap your profile, then
+          Apps, then Mealbot.
+        </p>
+
+        <h2>Allergies</h2>
+        <p>
+          Mealbot checks recipes against the allergens you enter. That is an aid and not a guarantee,
+          so always read the labels yourself. Mealbot gives no medical advice.
+        </p>
+      </main>
+      <footer>
+        <a href="/terms">Terms of Service</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/cs/support" hreflang="cs" lang="cs">Čeština</a>
+      </footer>
+    </div>
+  </body>
+</html>

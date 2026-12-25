@@ -9,7 +9,6 @@ import { legalHref } from "../../i18n/localeFormat";
 import ui from "../../theme/ui.module.css";
 import { trapTab } from "../../utils/focusTrap";
 import { DialogError } from "../DialogError";
-import { InfoHint } from "../InfoHint";
 import { ModalShell } from "../ModalShell";
 import styles from "./PaywallModal.module.css";
 import { SHOP, hasLiveSubscription, storeSubscriptions } from "./subscriptionView";
@@ -145,12 +144,7 @@ function AppStoreDialog() {
   return (
     <ModalShell onClose={store.close} ariaLabel={TITLE[kind]} zIndex={1200}>
       <div className={isMobile ? `${ui.dialog} ${ui.dialogFull}` : ui.dialog} onKeyDown={trapTab}>
-        <div className={styles.titleRow}>
-          <h3 className={ui.dialogTitle}>{TITLE[kind]}</h3>
-          {kind === "selling" && (
-            <InfoHint label={t("billing.paywall.allowanceHintLabel")} text={t("billing.app.allowanceHint")} />
-          )}
-        </div>
+        <h3 className={ui.dialogTitle}>{TITLE[kind]}</h3>
         <p aria-live="polite" className={styles.text}>
           {BODY[kind]}
         </p>
@@ -180,11 +174,15 @@ function AppStoreDialog() {
                 );
               })}
             </div>
+            {/* Said before the purchase, not behind a hint (App Review Guideline 3.1.2(c)). */}
+            <p className={styles.planSub}>{t("billing.app.allowance")}</p>
             <p className={styles.planSub}>{t(text.terms)}</p>
           </>
         )}
 
-        <div className={`${ui.dialogActions} ${styles.actions}`}>
+        {/* On a phone the main button comes first and takes the row, as on the website. */}
+        <div className={`${ui.dialogActions} ${styles.actions}${isMobile ? ` ${styles.mainFirst}` : ""}`}>
+          {isMobile && primary}
           {canRestore && (
             <button type="button" onClick={() => void store.restore()} disabled={busy} className={ui.secondary}>
               {t("billing.app.restore")}
@@ -200,7 +198,7 @@ function AppStoreDialog() {
               {t(kind === "selling" ? "billing.paywall.later" : "restock.close")}
             </button>
           )}
-          {primary}
+          {!isMobile && primary}
         </div>
 
         <DialogError message={error} />
