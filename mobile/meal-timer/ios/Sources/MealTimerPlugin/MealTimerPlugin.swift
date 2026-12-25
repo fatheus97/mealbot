@@ -22,8 +22,9 @@ public class MealTimerPlugin: CAPPlugin, CAPBridgedPlugin {
     /// id is in `keep` stays as it is, it may be ringing. Every other one goes, and falls silent.
     ///
     /// Answers `{ allowed }`. False on an older iOS and when the person said no: then the
-    /// phone has no alarm and the page has to find another way. Asks only when there is a
-    /// timer to ring, and only once, because iOS remembers the answer.
+    /// phone has no alarm and the page has to find another way. `refused: true` comes with
+    /// it only when the person said no. Asks only when there is a timer to ring, and only
+    /// once, because iOS remembers the answer.
     @objc func setAlarms(_ call: CAPPluginCall) {
         guard #available(iOS 26.0, *) else {
             call.resolve(["allowed": false])
@@ -46,7 +47,9 @@ public class MealTimerPlugin: CAPPlugin, CAPBridgedPlugin {
         let keep = Set((call.getArray("keep") ?? []).compactMap { ($0 as? Int).map(Self.uuid) })
         Task {
             do {
-                call.resolve(["allowed": try await Self.match(timers, keep: keep)])
+                let allowed = try await Self.match(timers, keep: keep)
+                let refused = AlarmManager.shared.authorizationState == .denied
+                call.resolve(refused ? ["allowed": allowed, "refused": true] : ["allowed": allowed])
             } catch {
                 // Better none than some: the page now hands all of them to the notifications.
                 Self.clear(except: keep)

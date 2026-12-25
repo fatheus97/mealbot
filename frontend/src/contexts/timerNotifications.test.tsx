@@ -23,9 +23,9 @@ const phone = vi.hoisted(() => ({
   exact: "granted" as "granted" | "denied",
   broken: false,
   channels: [] as { id: string; name: string; sound?: string }[],
-  // iOS 26 and later: what it answered when asked for alarms. An older one and
-  // an older app have no such thing.
-  alarmsAllowed: null as boolean | null,
+  // iOS 26 and later: what it answered when asked for alarms. An older app has
+  // no such thing, and an older iPhone has the plugin but no alarms.
+  alarmsAllowed: null as boolean | "too old" | null,
   alarms: [] as { id: number; at: number; title: string; stop: string; open: string }[],
 }));
 
@@ -36,8 +36,9 @@ vi.mock("@capacitor/core", () => ({
     setAlarms: async ({ timers, keep }: { timers: typeof phone.alarms; keep: number[] }) => {
       if (phone.broken) throw new Error("the phone said no");
       const kept = phone.alarms.filter((a) => keep.includes(a.id));
-      phone.alarms = phone.alarmsAllowed ? [...kept, ...timers] : kept;
-      return { allowed: phone.alarmsAllowed };
+      const allowed = phone.alarmsAllowed === true;
+      phone.alarms = allowed ? [...kept, ...timers] : kept;
+      return phone.alarmsAllowed === false ? { allowed, refused: true } : { allowed };
     },
   }),
 }));
@@ -588,6 +589,41 @@ describe("as alarms, on iOS 26 and later", () => {
     if (!phone.broken) expect(phone.pending).toHaveLength(1);
     await settle(600_000);
     expect(beep).toHaveBeenCalled();
+  });
+});
+
+describe("no alarms, but notifications", () => {
+  const QUIET = /On silent or in a Focus mode, timers may not ring/;
+
+  it("refused: says that a timer may stay quiet, until alarms are allowed", async () => {
+    phone.alarmsAllowed = false;
+    await open();
+    expect(screen.queryByText(QUIET)).toBeNull();
+    await click("10 minutes");
+    expect(phone.pending).toHaveLength(1);
+    expect(screen.getByText(QUIET)).toBeInTheDocument();
+    // To the phone's Settings and back.
+    await setHidden(true);
+    phone.alarmsAllowed = true;
+    await setHidden(false);
+    expect(phone.alarms).toHaveLength(1);
+    expect(screen.queryByText(QUIET)).toBeNull();
+  });
+
+  it("refused both: the missing notifications come first", async () => {
+    Object.assign(phone, { alarmsAllowed: false, display: "denied" });
+    await open();
+    await click("10 minutes");
+    expect(screen.getByText(/will not ring on a locked phone/)).toBeInTheDocument();
+    expect(screen.queryByText(QUIET)).toBeNull();
+  });
+
+  it("an iPhone too old for alarms: nothing to allow, so nothing is said", async () => {
+    phone.alarmsAllowed = "too old";
+    await open();
+    await click("10 minutes");
+    expect(phone.pending).toHaveLength(1);
+    expect(screen.queryByText(QUIET)).toBeNull();
   });
 });
 

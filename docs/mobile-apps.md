@@ -203,9 +203,11 @@ The notification, `@capacitor/local-notifications` in the same file:
   button that stops it. The plugin forgets `silent` when iOS ends the app, so every page load hands
   its timers over again.
 - It is Time Sensitive, for iPhones before iOS 26 and for a person who said no to alarms: iOS shows
-  it at once in a Focus mode too, unless the person turned that off. The silent switch still wins.
-  It needs the entitlement in `App.entitlements`, which a free Apple ID cannot sign. Not tried on a
-  real iPhone yet.
+  it at once in a Focus mode too, if that mode has "Time-Sensitive Notifications" switched on. The
+  silent switch still wins. It needs the entitlement in `App.entitlements`, which a free Apple ID
+  cannot sign. On the owner's iPhone (iOS 27.2.1, 2026-12-25, alarms off, locked) it came within two
+  seconds with sound with that switch on, and not at all with it off, which is how both of his modes
+  were set. So whoever says no to alarms reads next to the timer that it may stay quiet.
   https://developer.apple.com/documentation/usernotifications/unnotificationinterruptionlevel/timesensitive
 - The sound is `mobile/www/timer.wav`, 20 seconds of the site's own beep. iOS allows 30.
 - iOS can end an app that is in the background. The notification still rings, and the timer is

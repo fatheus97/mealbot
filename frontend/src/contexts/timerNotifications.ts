@@ -18,7 +18,7 @@ interface MealTimerPlugin {
   setAlarms(options: {
     timers: { id: number; at: number; title: string; stop: string; open: string }[];
     keep: number[];
-  }): Promise<{ allowed: boolean }>;
+  }): Promise<{ allowed: boolean; refused?: boolean }>;
 }
 const MealTimer = registerPlugin<MealTimerPlugin>("MealTimer");
 
@@ -31,8 +31,9 @@ export function canNotify(): boolean {
 }
 
 /** Why timers will not ring on time on a locked phone: the app may not send
- *  notifications, or (Android) may not set an alarm to the minute. */
-export type LockProblem = "silent" | "late" | null;
+ *  notifications, or (Android) may not set an alarm to the minute, or (iPhone) may
+ *  not set one at all, so a phone on silent or in a Focus mode can stay quiet. */
+export type LockProblem = "silent" | "late" | "quiet" | null;
 
 /** The phone may show our notifications. Known from the first timer on. */
 let allowed = false;
@@ -101,19 +102,19 @@ function wantedFor(timers: CookTimer[], i18n: I18n): LocalNotificationSchema[] {
 }
 
 /**
- * Resolves the timers the phone rings for as alarms, or null when it can't: an
- * older iPhone, an older app, or the person said no.
+ * Resolves the timers the phone rings for as alarms, "refused" when the person
+ * said no, or null when it can't: an older iPhone or an older app.
  *
  * iOS shows the alarm with the app open in front as well, so the page is quiet
  * for these timers all the time.
  */
-async function setAlarms(timers: CookTimer[], i18n: I18n): Promise<number[] | null> {
+async function setAlarms(timers: CookTimer[], i18n: I18n): Promise<number[] | "refused" | null> {
   if (!Capacitor.isPluginAvailable("MealTimer")) return null;
   const waiting = timers.filter((timer) => timer.running && timer.endsAt != null && timer.endsAt > Date.now());
   // Ended and not dismissed: it may be ringing, or about to, as the page rounds to the second.
   const ended = timers.filter((timer) => (timer.running || timer.finished) && !waiting.includes(timer));
   try {
-    const { allowed } = await MealTimer.setAlarms({
+    const { allowed, refused } = await MealTimer.setAlarms({
       timers: waiting.map((timer) => ({
         id: timer.id,
         at: timer.endsAt!,
@@ -125,7 +126,8 @@ async function setAlarms(timers: CookTimer[], i18n: I18n): Promise<number[] | nu
       })),
       keep: ended.map((timer) => timer.id),
     });
-    return allowed ? waiting.map((timer) => timer.id) : null;
+    if (allowed) return waiting.map((timer) => timer.id);
+    return refused ? "refused" : null;
   } catch (err) {
     console.warn("Alarms not set", err);
     return null;
@@ -156,18 +158,19 @@ async function permitted(): Promise<boolean> {
 async function reconcile(
   getWanted: () => LocalNotificationSchema[],
   setProblem: (problem: LockProblem) => void,
-  handToAlarms: () => Promise<boolean>,
+  handToAlarms: () => ReturnType<typeof setAlarms>,
 ) {
   if (Capacitor.getPlatform() === "android") return reconcileOnAndroid(getWanted, setProblem);
   if (document.hidden) return;
-  if (await handToAlarms()) {
+  const alarms = await handToAlarms();
+  if (Array.isArray(alarms)) {
     // Then no notification is wanted, and any that waits goes below.
     getWanted = () => [];
     setProblem(null);
   }
   if (getWanted().length > 0) {
     allowed = await permitted();
-    setProblem(allowed ? null : "silent");
+    setProblem(!allowed ? "silent" : alarms === "refused" ? "quiet" : null);
   }
   // The page is in front and shows every timer itself.
   await LocalNotifications.removeAllDeliveredNotifications();
@@ -255,8 +258,8 @@ export function useTimerNotifications(
       .then(() =>
         reconcile(() => wantedFor(latest.current.timers, latest.current.i18n), setProblem, async () => {
           const alarms = await setAlarms(latest.current.timers, latest.current.i18n);
-          latest.current.onAlarms(alarms ?? []);
-          return alarms !== null;
+          latest.current.onAlarms(Array.isArray(alarms) ? alarms : []);
+          return alarms;
         }),
       )
       // The timer itself works without it, as it does in a browser.
