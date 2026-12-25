@@ -515,7 +515,7 @@ describe("as alarms, on iOS 26 and later", () => {
     await open();
     await click("10 minutes");
     expect(phone.alarms).toEqual([
-      { id: expect.any(Number), at: Date.parse("2026-12-20T17:10:00Z"), title: "10 min timer: Minestrone", stop: "Stop", open: "Open" },
+      { id: expect.any(Number), at: Date.parse("2026-12-20T17:10:00Z"), title: "10 min: Minestrone", stop: "Stop", open: "Open" },
     ]);
     expect(phone.scheduled).toEqual([]);
     expect(phone.asked).toBe(0);
@@ -527,7 +527,7 @@ describe("as alarms, on iOS 26 and later", () => {
     await open();
     await click("10 minutes");
     expect(phone.alarms).toEqual([
-      expect.objectContaining({ title: "Časovač 10 min: Minestrone", stop: "Zastavit", open: "Otevřít" }),
+      expect.objectContaining({ title: "10 min: Minestrone", stop: "Zastavit", open: "Otevřít" }),
     ]);
   });
 

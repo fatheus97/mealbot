@@ -22,7 +22,7 @@
   };
   const press = (id, run) => { document.getElementById(id).onclick = run; };
   press("front", async () => {
-    const first = timer(1, "Časovač 10 min: Rajská polévka s rýží a bazalkou", 15);
+    const first = timer(1, "10 min: Rajská polévka s rýží a bazalkou", 15);
     await set("Asked", [first, timer(2, "CANCELLED, MUST NOT RING", 15)]);
     await set("Two set, one cancelled", [first]);
     // The page's own timer ends a moment before the alarm. It must not take the alarm away.
@@ -38,7 +38,7 @@
     catch (error) { answer = `${error.name} ${error.message}`; }
     document.getElementById("out").textContent = `Saved: ${answer}`;
   });
-  const one = (seconds) => () => set("One set", [timer(3, "Časovač 1 h 30 min: Svíčková", seconds)]);
+  const one = (seconds) => () => set("One set", [timer(3, "1 h 30 min: Svíčková", seconds)]);
   press("one", one(15));
   press("later", one(45));
 </script>

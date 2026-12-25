@@ -34,7 +34,7 @@ final class AlarmTests: XCTestCase {
         }
         says(app, "Two set, one cancelled: {\"allowed\":true}")
 
-        let first = rings("Časovač 10 min: Rajská polévka", within: 90)
+        let first = rings("10 min: Rajská polévka", within: 90)
         sleep(2)
         picture("alarm-2-in-front")
         XCTAssertFalse(alert("CANCELLED, MUST NOT RING").exists)
@@ -52,7 +52,7 @@ final class AlarmTests: XCTestCase {
             press(app, locked ? "Start one for later" : "Start one", "One set: {\"allowed\":true}")
             if closed { app.terminate() }
             if locked { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")) }
-            let one = rings("Časovač 1 h 30 min: Svíčková", within: 90)
+            let one = rings("1 h 30 min: Svíčková", within: 90)
             sleep(2)
             picture("alarm-\(round)")
             if locked {
