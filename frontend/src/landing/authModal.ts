@@ -17,6 +17,7 @@ import {
 } from "./authApi";
 import { landingCopy } from "./copy";
 import { countStep } from "./countStep";
+import { keepTypedEmail } from "../auth/sessionHints";
 
 export type AuthMode = "login" | "register";
 
@@ -257,6 +258,10 @@ export function createAuthModal(
 
   els.login.form.addEventListener("submit", (e) => void submit(e));
   els.register.form.addEventListener("submit", (e) => void submit(e));
+  // The reset form is the app's: take along what was typed here.
+  els.login.form
+    .querySelector(".auth-forgot a")
+    ?.addEventListener("click", () => keepTypedEmail(els.login.emailInput.value));
   els.closeButton.addEventListener("click", close);
   els.switchButton.addEventListener("click", () => {
     // Not mid-request, as close() is not: setBusy acts on the current mode's
