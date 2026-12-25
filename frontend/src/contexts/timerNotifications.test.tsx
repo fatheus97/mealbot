@@ -194,6 +194,7 @@ describe("cooking timers on the phone's list", () => {
       schedule: { at: new Date("2026-12-20T17:10:00Z"), allowWhileIdle: true },
       sound: "timer.wav",
       silent: true,
+      interruptionLevel: "timeSensitive",
       channelId: "timers",
     }]);
     // A 32-bit integer, or Android refuses it.

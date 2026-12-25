@@ -96,6 +96,11 @@ If signing fails with "provisioning profile doesn't include the
 com.apple.developer.healthkit.access entitlement", delete the two `healthkit.access` lines from
 `ios/App/App/App.entitlements` and press Run again.
 
+A personal team also cannot sign `com.apple.developer.usernotifications.time-sensitive`: delete that
+key and the `<true/>` below it, only in your copy. With the paid team Xcode turns the capability on
+by itself. If the profile still lacks it, tick "Time Sensitive Notifications" at
+https://developer.apple.com/account, Identifiers, `com.trymealbot.app`, and press Run again.
+
 ## Trying it
 
 1. Log in. In Settings, turn on "Show nutrition" to see the figures. The app writes them to Health

@@ -168,7 +168,7 @@ Swift plugin, and `MealHealth.java`, which writes a Health Connect `NutritionRec
   https://developer.android.com/about/versions/14/changes/schedule-exact-alarms and
   https://support.google.com/googleplay/android-developer/answer/13161072
 - iOS: a local notification shows on a locked phone but makes no sound on one that is on silent, and
-  a Focus mode holds it back. AlarmKit (iOS 26 and later) rings in both, so there a timer is an
+  a Focus mode holds it back unless it is Time Sensitive. AlarmKit (iOS 26 and later) rings in both, so there a timer is an
   alarm. Older iPhones keep the notification.
   https://developer.apple.com/design/human-interface-guidelines/managing-notifications and
   https://developer.apple.com/documentation/alarmkit
@@ -193,9 +193,6 @@ The alarm is our own plugin, `mobile/meal-timer`, called from
 - `mobile/simulator/alarm` tries it on GitHub's Mac. The simulator has no silent switch. On the owner's
   iPhone 17 Pro (iOS 27.2.1, 2026-12-24) the alarm rang on the locked phone, on silent, in a Focus mode
   and with the app swiped away.
-- For iPhones before iOS 26, once the developer account exists: the Time Sensitive Notifications
-  capability gets a notification through a Focus mode, not through the silent switch. A free Apple
-  ID cannot sign an app that has it, so it must not go in before.
 
 The notification, `@capacitor/local-notifications` in the same file:
 
@@ -205,6 +202,11 @@ The notification, `@capacitor/local-notifications` in the same file:
 - With the app open in front only the page rings (`silent: true`). It shows the timer and has the
   button that stops it. The plugin forgets `silent` when iOS ends the app, so every page load hands
   its timers over again.
+- It is Time Sensitive, for iPhones before iOS 26 and for a person who said no to alarms: iOS shows
+  it at once in a Focus mode too, unless the person turned that off. The silent switch still wins.
+  It needs the entitlement in `App.entitlements`, which a free Apple ID cannot sign. Not tried on a
+  real iPhone yet.
+  https://developer.apple.com/documentation/usernotifications/unnotificationinterruptionlevel/timesensitive
 - The sound is `mobile/www/timer.wav`, 20 seconds of the site's own beep. iOS allows 30.
 - iOS can end an app that is in the background. The notification still rings, and the timer is
   there when the app opens again (`frontend/src/contexts/timerStore.ts`), unless it ended more than

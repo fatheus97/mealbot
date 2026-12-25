@@ -91,6 +91,8 @@ function wantedFor(timers: CookTimer[], i18n: I18n): LocalNotificationSchema[] {
           sound: "timer.wav",
           // With the app open in front the page rings by itself, and iOS stays quiet.
           silent: true,
+          // iOS: through a Focus mode and past the summary, not through the silent switch.
+          interruptionLevel: "timeSensitive",
           // Android's: the sound belongs to the channel there.
           channelId: CHANNEL,
         }]
