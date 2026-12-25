@@ -60,6 +60,7 @@ const detailResp: AdminFeedbackDetail = {
   },
   reviewed_by_admin_id: null,
   reviewed_at: null,
+  admin_comment: null,
   credit_cents: null,
   credit_granted_at: null,
   ticket_url: null,
@@ -145,9 +146,43 @@ describe("FeedbackPanel", () => {
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: /^✓ Accept/ }));
 
-    await waitFor(() => expect(api.acceptAdminFeedback).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(api.acceptAdminFeedback).toHaveBeenCalledWith(1, null));
     // No second dialog to dismiss: the accept fired straight from the button.
     expect(screen.queryByRole("dialog", { name: /accept this report/i })).toBeNull();
+  });
+
+  it("sends the comment typed next to Accept along to the ticket", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<FeedbackPanel />);
+    await user.click(await screen.findByRole("button", { name: "View" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(await within(dialog).findByLabelText(/Your comment for the ticket/), " Only on phones. ");
+    await user.click(within(dialog).getByRole("button", { name: /^✓ Accept/ }));
+    await waitFor(() => expect(api.acceptAdminFeedback).toHaveBeenCalledWith(1, "Only on phones."));
+  });
+
+  it("offers a saved comment again when the ticket failed", async () => {
+    vi.mocked(api.fetchAdminFeedbackDetail).mockResolvedValue({
+      ...detailResp, status: "accepted", admin_comment: "Only on phones.",
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<FeedbackPanel />);
+    await user.click(await screen.findByRole("button", { name: "View" }));
+    expect(await screen.findByLabelText(/Your comment for the ticket/)).toHaveValue("Only on phones.");
+  });
+
+  it.each([
+    ["the ticket is out", { ticket_url: "https://github.com/owner/tickets/issues/3", admin_comment: "Only on phones." }, true],
+    ["no ticket will be filed", { ai_consent: false }, false],
+    ["the report was rejected", { status: "rejected" as const }, false],
+  ])("has no comment field when %s", async (_why, change, shown) => {
+    vi.mocked(api.fetchAdminFeedbackDetail).mockResolvedValue({ ...detailResp, ...change });
+    const user = userEvent.setup();
+    renderWithProviders(<FeedbackPanel />);
+    await user.click(await screen.findByRole("button", { name: "View" }));
+    await screen.findByText(detailResp.message);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByText("Only on phones.") !== null).toBe(shown);
   });
 
   it("explains when the €1 credit is skipped, beside Accept, while a credit can still land", async () => {

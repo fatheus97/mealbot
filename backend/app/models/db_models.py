@@ -1609,6 +1609,9 @@ class FeedbackReport(SQLModel, table=True):
     # Bare id, no FK (survives a later admin hard-delete — see class docstring).
     reviewed_by_admin_id: int | None = Field(default=None)
     reviewed_at: datetime | None = Field(default=None)
+    # What the admin typed next to Accept: goes to the top of the ticket
+    # (services.feedback_ticket). Kept here so a failed ticket can be retried.
+    admin_comment: str | None = Field(default=None)
 
     # --- 6b: credit + ticket (set on admin ACCEPT only; NEVER by the LLM/triage) ---
     # The Stripe invoice-item credit ("Feedback reward" line) queued for this accepted

@@ -1526,7 +1526,8 @@ export function useRetriageFeedback() {
 export function useAcceptFeedback() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => acceptAdminFeedback(id),
+    mutationFn: ({ id, comment }: { id: number; comment: string | null }) =>
+      acceptAdminFeedback(id, comment),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'feedback'] }),
   });
 }

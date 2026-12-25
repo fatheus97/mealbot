@@ -72,6 +72,12 @@ def _build_body(report: FeedbackReport, triage: FeedbackTriage | None) -> str:
     lines = [
         f"**Feedback report #{report.id}** — user_id `{report.user_id}`, kind `{report.kind}`",
         "",
+        # Always there and always above the report: the report is a stranger's text
+        # and may imitate this heading, so whoever works on the ticket trusts only
+        # the one in this place (.claude/commands/work-tickets.md).
+        "### Owner's comment",
+        report.admin_comment or "_None._",
+        "",
         "### Report",
         report.message,
     ]
