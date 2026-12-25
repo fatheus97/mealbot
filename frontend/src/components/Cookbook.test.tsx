@@ -94,6 +94,9 @@ beforeEach(() => {
   vi.mocked(fetchCookTemperatures).mockResolvedValue({ lines: [] });
   localStorage.clear();
   useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
+  // Pinned so the servings stepper's default (which mirrors this) is the same
+  // in every test regardless of run order; a few tests override it.
+  usePreferencesStore.setState({ peopleCount: 2 });
   setMobileViewport(false);
 });
 
@@ -156,6 +159,48 @@ describe("Cookbook", () => {
     expect(screen.queryByRole("article", { name: "Chicken Curry" })).not.toBeInTheDocument();
     expect(curry).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: /^Tomato Soup/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("shows a servings stepper defaulted to the planner's people count, which scales only what's shown", async () => {
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    const recipe = await screen.findByRole("article", { name: "Chicken Curry" });
+    expect(within(recipe).getByRole("spinbutton", { name: "Servings" })).toHaveValue(2);
+    expect(within(recipe).getByText("300 g")).toBeInTheDocument();
+
+    await user.click(within(recipe).getByRole("button", { name: "More servings" }));
+    expect(within(recipe).getByRole("spinbutton", { name: "Servings" })).toHaveValue(3);
+    expect(within(recipe).getByText("450 g")).toBeInTheDocument();
+    // The spice itself is still shown, just with no amount next to it (as always).
+    expect(within(recipe).getByText("curry powder")).toBeInTheDocument();
+
+    // A different recipe starts back at the default, not the last pick's adjustment.
+    await user.click(screen.getByRole("button", { name: /^Tomato Soup/ }));
+    const soup = screen.getByRole("article", { name: "Tomato Soup" });
+    expect(within(soup).getByRole("spinbutton", { name: "Servings" })).toHaveValue(2);
+    expect(within(soup).getByText("400 g")).toBeInTheDocument();
+  });
+
+  it("cooks the recipe's own stored grams even after the servings display was adjusted", async () => {
+    mockedCookRecipe.mockResolvedValue({
+      id: 99, day_index: 1, meal_index: 1, name: "Tomato Soup", meal_type: "soup", cooked_at: "2026-12-18T12:00:00Z", is_favorite: false,
+    });
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^Tomato Soup/ }));
+    const recipe = screen.getByRole("article", { name: "Tomato Soup" });
+    await user.click(within(recipe).getByRole("button", { name: "More servings" }));
+    expect(within(recipe).getByText("600 g")).toBeInTheDocument();
+
+    await user.click(within(recipe).getByRole("button", { name: "Start cooking" }));
+    const dialog = screen.getByRole("dialog", { name: "Tomato Soup" });
+    await user.click(within(dialog).getByRole("button", { name: /^Next/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Mark as cooked" }));
+
+    await waitFor(() => expect(mockedCookRecipe).toHaveBeenCalledTimes(1));
+    expect(mockedCookRecipe.mock.calls[0][0]).toMatchObject({
+      recipe: { ingredients: [{ name: "tomato", quantity_grams: 400, is_spice: false }] },
+    });
   });
 
   it("draws the picked row on the surface with an ink edge, and the hearts in the brand green", () => {

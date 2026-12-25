@@ -6,6 +6,7 @@ import { RecipeSteps } from "./recipe/RecipeSteps";
 import { CookMode } from "./recipe/CookMode";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { InfoHint } from "./InfoHint";
+import { Stepper } from "./NewFormParts";
 import { HEART_PATH } from "./FavoriteHeart";
 import { mealTypeLabel, toMealType } from "../constants/mealTypes";
 import { useReopenTarget } from "../contexts/CookTimerContext";
@@ -109,6 +110,20 @@ export function Cookbook() {
   const fresh = picked && data?.items.find((item) => item.meal_entry_id === picked.meal_entry_id);
   const shown = isMobile ? (fresh ?? picked) : (fresh ?? groups[0]?.[1][0] ?? null);
   const canCook = shown != null && shown.steps.length > 0;
+
+  // Servings shown for the recipe's ingredients — display only (Start cooking
+  // always debits the recipe's own stored grams, never these). Defaults to
+  // the planner's people count, the household's one notion of "how many this
+  // feeds"; adjusting it just scales what's shown. Resets to that default the
+  // moment a different recipe is opened, during render rather than an effect
+  // (as PlanDraft's seenSpot does), so the adjustment never carries over.
+  const [seenRecipeId, setSeenRecipeId] = useState(shown?.meal_entry_id ?? null);
+  const [servings, setServings] = useState(peopleCount);
+  if ((shown?.meal_entry_id ?? null) !== seenRecipeId) {
+    setSeenRecipeId(shown?.meal_entry_id ?? null);
+    setServings(peopleCount);
+  }
+  const scale = servings / peopleCount;
 
   const startCooking = (item: CookbookItem) => {
     cookMutation.reset(); // the last attempt's error belongs to that one
@@ -288,7 +303,16 @@ export function Cookbook() {
       <div className={isMobile ? undefined : card.columns}>
         <section>
           <h4 className={card.sectionLabel}>{t("cookbook.ingredients")}</h4>
-          <IngredientsList ingredients={shown.ingredients} />
+          <Stepper
+            label={t("cookbook.servings")}
+            value={servings}
+            min={1}
+            max={10}
+            onChange={setServings}
+            fewerLabel={t("cookbook.fewerServings")}
+            moreLabel={t("cookbook.moreServings")}
+          />
+          <IngredientsList ingredients={shown.ingredients} scale={scale} />
         </section>
         <section>
           <h4 className={card.sectionLabel}>{t("cookbook.steps")}</h4>

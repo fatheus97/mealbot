@@ -1561,6 +1561,9 @@ export const en = {
   "cookbook.empty": "Your cookbook is empty.",
   "cookbook.emptyHint": "Tap the heart on a recipe in the planner or Cook Now to keep it here.",
   "cookbook.ingredients": "Ingredients",
+  "cookbook.servings": "Servings",
+  "cookbook.fewerServings": "Fewer servings",
+  "cookbook.moreServings": "More servings",
   "cookbook.steps": "Steps",
   "cookbook.removeTitle": "Remove from cookbook?",
   // Shared ConfirmDialog defaults. Every caller passes confirmLabel and
