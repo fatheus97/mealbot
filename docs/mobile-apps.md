@@ -661,8 +661,18 @@ one of their own instead of taking ours. Real purchases go on as before. If both
 account, the real one wins, and a sandbox one never replaces it.
 
 Who can buy there: App Review, people we invite to TestFlight, and builds signed for our own phones.
-An app from the App Store always buys for real. A sandbox subscription runs out by itself, a month
-lasts minutes there, and it brings one household's monthly AI budget at most.
+An app from the App Store always buys for real. A sandbox subscription brings one household's monthly
+AI budget at most, and it runs out by itself. How fast depends on who buys (checked 2026-12-25):
+
+- In TestFlight with an ordinary Apple Account, any subscription renews once a day, up to six times,
+  so it lasts about a week.
+- With a Sandbox Apple Account a month lasts 5 minutes and renews up to 12 times. The speed can be
+  changed there, and the purchases erased. Use this one to see a subscription end the same day: make
+  it in App Store Connect, Users and Access, Sandbox, then on the iPhone sign out under Media &
+  Purchases and sign in with it in the Developer settings.
+
+https://developer.apple.com/help/app-store-connect/test-a-beta-version/testing-subscriptions-and-in-app-purchases-in-testflight/
+and https://developer.apple.com/help/app-store-connect/test-in-app-purchases/manage-sandbox-apple-account-settings/
 
 1. Put `APPLE_ACCEPT_SANDBOX=true` into the production `.env` and restart the backend.
 2. Register a new account for the reviewer, with a password used nowhere else, and confirm its

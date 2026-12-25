@@ -125,6 +125,10 @@ Connect"). On the Mac, on `main`:
    what Apple would turn down without sending anything. Then **Distribute App**, App Store Connect.
 6. Apple sends an e-mail when the build is processed. It is then in TestFlight, for 90 days, and can
    be picked for the version that goes to review (docs/app-store-page.md).
+7. To get it on a phone, the first time only: App Store Connect, the app, TestFlight, **+** next to
+   Internal Testing. Name the group, leave automatic distribution on, and add the people. Only users
+   of our App Store Connect can be in it. They get an e-mail and install the build from Apple's
+   TestFlight app. Purchases there are free, see docs/mobile-apps.md, "Before submission".
 
 Checked against Apple's pages on 2026-12-24: Xcode 26 is enough for an upload. The app needs no
 privacy manifest of its own, because neither it nor its plugins call an API that wants a stated
