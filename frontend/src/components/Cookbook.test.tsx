@@ -203,6 +203,47 @@ describe("Cookbook", () => {
     });
   });
 
+  it("copies the whole recipe as text, name, time, every ingredient and the numbered steps", async () => {
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await screen.findByRole("button", { name: /^Chicken Curry/ });
+    await user.click(screen.getByRole("button", { name: "Copy recipe as text" }));
+    expect(await navigator.clipboard.readText()).toBe(
+      "Chicken Curry\n35 min\n\nIngredients\n- chicken breast: 300 g\n- curry powder: 5 g\n\nSteps\n1. Dice chicken\n2. Cook with curry",
+    );
+  });
+
+  // An app's built-in browser (a tapped ad opens in one) may refuse the
+  // Clipboard API. Copy did nothing there, without a word.
+  it.each([
+    ["the older way works", true, "Copied ✓"],
+    ["the older way fails too", false, "Could not copy"],
+  ])("when the clipboard is refused and %s, the button says how it went", async (_label, works, text) => {
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    const button = await screen.findByRole("button", { name: "Copy recipe as text" });
+    const refused = vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new DOMException("", "NotAllowedError"));
+    document.execCommand = vi.fn(() => works);
+    try {
+      await user.click(button);
+      await waitFor(() => expect(button).toHaveTextContent(text));
+      expect(document.querySelector("textarea")).toBeNull();
+    } finally {
+      refused.mockRestore();
+      Reflect.deleteProperty(document, "execCommand");
+    }
+  });
+
+  it("the copied label from one recipe never lingers onto the next", async () => {
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    const button = await screen.findByRole("button", { name: "Copy recipe as text" });
+    await user.click(button);
+    await waitFor(() => expect(button).toHaveTextContent("Copied ✓"));
+    await user.click(screen.getByRole("button", { name: /^Tomato Soup/ }));
+    expect(screen.getByRole("button", { name: "Copy recipe as text" }).textContent).toBe("Copy");
+  });
+
   it("draws the picked row on the surface with an ink edge, and the hearts in the brand green", () => {
     expect(rule(".open[aria-pressed=\"true\"]")).toMatch(/border-color: var\(--line-strong\)/);
     expect(rule(".open[aria-pressed=\"true\"]")).toMatch(/background: var\(--surface\)/);

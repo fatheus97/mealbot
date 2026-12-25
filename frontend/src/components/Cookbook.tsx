@@ -13,7 +13,8 @@ import { useReopenTarget } from "../contexts/CookTimerContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import type { CookbookItem, CookRecipeRequest } from "../types";
-import { useI18n } from "../i18n";
+import { useI18n, type I18n } from "../i18n";
+import { formatAmount } from "../utils/pieces";
 import { formatDuration } from "../utils/duration";
 import ui from "../theme/ui.module.css";
 import card from "./MealCard.module.css";
@@ -48,6 +49,42 @@ function cookRequest(item: CookbookItem, peopleCount: number): CookRecipeRequest
     },
     generation_id: null,
   };
+}
+
+/** The whole recipe as plain text — for pasting elsewhere (another app, an
+ *  LLM, a message), not for re-importing, so it needs no particular shape.
+ *  Always in grams, regardless of the "show pieces" preference: a precise,
+ *  unambiguous number travels better outside the app than an approximation.
+ */
+function recipeToText(item: CookbookItem, t: I18n["t"]): string {
+  const lines = [item.name];
+  if (item.total_time_minutes != null) lines.push(formatDuration(item.total_time_minutes));
+  lines.push("", t("cookbook.ingredients"));
+  for (const ing of item.ingredients) {
+    lines.push(`- ${ing.name}: ${formatAmount(ing.quantity_grams, ing.canonical_name, false, t).text}`);
+  }
+  lines.push("", t("cookbook.steps"));
+  item.steps.forEach((step, i) => lines.push(`${i + 1}. ${step}`));
+  return lines.join("\n");
+}
+
+/** Copies `text` where the Clipboard API is missing or refused, as in some
+ *  apps' built-in browsers. False when that does not work either. */
+function copyWithoutClipboard(text: string): boolean {
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.readOnly = true; // no keyboard on a phone
+  area.style.position = "fixed"; // no scroll to it
+  document.body.append(area);
+  area.select();
+  area.setSelectionRange(0, text.length); // iOS: select() does nothing on a read-only field
+  try {
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    area.remove();
+  }
 }
 
 /**
@@ -114,19 +151,39 @@ export function Cookbook() {
   // Servings shown for the recipe's ingredients — display only (Start cooking
   // always debits the recipe's own stored grams, never these). Defaults to
   // the planner's people count, the household's one notion of "how many this
-  // feeds"; adjusting it just scales what's shown. Resets to that default the
-  // moment a different recipe is opened, during render rather than an effect
-  // (as PlanDraft's seenSpot does), so the adjustment never carries over.
+  // feeds"; adjusting it just scales what's shown. Both this and a lingering
+  // "Copied" below must not carry from one recipe to the next, so they reset
+  // together, during render rather than an effect (as PlanDraft's seenSpot
+  // does), the moment a different recipe is opened.
   const [seenRecipeId, setSeenRecipeId] = useState(shown?.meal_entry_id ?? null);
   const [servings, setServings] = useState(peopleCount);
+  const [copied, setCopied] = useState<"cookbook.copied" | "cookbook.copyFailed" | null>(null);
   if ((shown?.meal_entry_id ?? null) !== seenRecipeId) {
     setSeenRecipeId(shown?.meal_entry_id ?? null);
     setServings(peopleCount);
+    setCopied(null);
   }
   // peopleCount is persisted (usePreferencesStore) and store defaults to a
   // positive number, but a corrupted stored value would otherwise divide by
   // zero and show "NaN g" rather than failing visibly.
   const scale = peopleCount > 0 ? servings / peopleCount : 1;
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(null), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  const copyRecipe = async (item: CookbookItem) => {
+    const text = recipeToText(item, t);
+    let ok = true;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      ok = copyWithoutClipboard(text);
+    }
+    setCopied(ok ? "cookbook.copied" : "cookbook.copyFailed");
+  };
 
   const startCooking = (item: CookbookItem) => {
     cookMutation.reset(); // the last attempt's error belongs to that one
@@ -339,6 +396,14 @@ export function Cookbook() {
             <InfoHint text={t("cookNow.markCookedHint")} label={t("cookNow.markCookedHintLabel")} />
           </span>
         )}
+        <button
+          type="button"
+          onClick={() => void copyRecipe(shown)}
+          aria-label={t("cookbook.copyLabel")}
+          className={ui.secondary}
+        >
+          {t(copied ?? "cookbook.copy")}
+        </button>
         <button
           type="button"
           onClick={() => setPendingRemoval(shown)}
