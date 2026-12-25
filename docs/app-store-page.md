@@ -184,10 +184,13 @@ In the questions everything is "none" or "no", except:
 
 - Health or Wellness Topics: yes (diets, energy and nutrients of a meal).
 - Alcohol, Tobacco or Drug Use References: infrequent. A recipe can have wine in it.
+- Medical or Treatment Information: infrequent. For Apple that is also "guidance around the management
+  of medical conditions", and Mealbot has a Diabetic and a Low-FODMAP diet and writes plans by them.
+  They are two diets of many, and the app gives no advice on medicines or treatment. The calculated
+  rating is 13+ with or without it, because of the alcohol (changed with the owner on 2026-12-25).
 
-Not: Medical or Treatment Information, because the app gives none. Unrestricted Web Access, because
-pages outside the app open in Safari. User-Generated Content, because a shared kitchen is private
-and nothing is spread further.
+Not: Unrestricted Web Access, because pages outside the app open in Safari. User-Generated Content,
+because a shared kitchen is private and nothing is spread further.
 
 ## Other declarations
 
