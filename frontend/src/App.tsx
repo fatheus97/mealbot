@@ -232,10 +232,11 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       </div>
       <div hidden={view !== "account"}>{settingsMounted && <Settings />}</div>
       {/* Legal footer on every screen (the consent checkbox at registration was
-          the only other route to these documents). In the phone apps only under
-          Settings, where people look for it: a page footer on every screen is
-          what a website has (App Review Guideline 4.2). */}
-      {(!inApp() || view === "account") && <AppFooter />}
+          the only other route to these documents). In the phone apps they are
+          rows of the Settings list, or this footer under the wide Settings: a
+          page footer on every screen is what a website has (App Review
+          Guideline 4.2). */}
+      {(!inApp() || (view === "account" && !isMobile)) && <AppFooter />}
       {dialogs}
     </>
   );
