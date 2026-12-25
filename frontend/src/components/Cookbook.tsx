@@ -23,6 +23,14 @@ import styles from "./Cookbook.module.css";
 /** Cook mode's saved step for one saved recipe. */
 const cookKey = (item: CookbookItem) => `cookmode:cookbook:${item.meal_entry_id}`;
 
+// Matches the servings Stepper's own bounds below. A peopleCount outside this
+// range (the store predates the 1-10 validation, or was edited directly)
+// would otherwise start the stepper showing a value its own min/max disagree
+// with.
+const SERVINGS_MIN = 1;
+const SERVINGS_MAX = 10;
+const clampServings = (count: number) => Math.min(SERVINGS_MAX, Math.max(SERVINGS_MIN, count));
+
 /**
  * Cooking a saved recipe is Cook Now with the recipe already written: the same
  * POST /recipe/cook records it as a cooked one-meal plan and takes its
@@ -156,11 +164,11 @@ export function Cookbook() {
   // together, during render rather than an effect (as PlanDraft's seenSpot
   // does), the moment a different recipe is opened.
   const [seenRecipeId, setSeenRecipeId] = useState(shown?.meal_entry_id ?? null);
-  const [servings, setServings] = useState(peopleCount);
+  const [servings, setServings] = useState(clampServings(peopleCount));
   const [copied, setCopied] = useState<"cookbook.copied" | "cookbook.copyFailed" | null>(null);
   if ((shown?.meal_entry_id ?? null) !== seenRecipeId) {
     setSeenRecipeId(shown?.meal_entry_id ?? null);
-    setServings(peopleCount);
+    setServings(clampServings(peopleCount));
     setCopied(null);
   }
   // peopleCount is persisted (usePreferencesStore) and store defaults to a
@@ -366,8 +374,8 @@ export function Cookbook() {
           <Stepper
             label={t("cookbook.servings")}
             value={servings}
-            min={1}
-            max={10}
+            min={SERVINGS_MIN}
+            max={SERVINGS_MAX}
             onChange={setServings}
             fewerLabel={t("cookbook.fewerServings")}
             moreLabel={t("cookbook.moreServings")}
