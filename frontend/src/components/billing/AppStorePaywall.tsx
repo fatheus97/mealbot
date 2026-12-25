@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { manageAtApple, storeAvailable } from "../../appstore/mealbotStore";
+import { manageAtApple, storeAvailable, thisShop } from "../../appstore/mealbotStore";
 import { useAuth } from "../../contexts/AuthContext";
 import { useAppStore } from "../../hooks/useAppStore";
 import { useIsMobile } from "../../hooks/useIsMobile";
@@ -9,16 +9,16 @@ import { legalHref } from "../../i18n/localeFormat";
 import ui from "../../theme/ui.module.css";
 import { trapTab } from "../../utils/focusTrap";
 import { DialogError } from "../DialogError";
-import { InfoHint } from "../InfoHint";
 import { ModalShell } from "../ModalShell";
 import styles from "./PaywallModal.module.css";
-import { APPLE_PAYMENT_URL, APPLE_SUBSCRIPTIONS_URL, hasLiveSubscription } from "./subscriptionView";
+import { SHOP, hasLiveSubscription, storeSubscriptions } from "./subscriptionView";
 
 /**
- * The paywall inside the iPhone app, in place of PaywallModal (App.tsx picks).
- * The subscription is Apple's here: its products, its prices, its sheet. Nothing
- * on it may lead to paying anywhere else (App Review Guidelines 3.1.1 and 3.1.3),
- * so a subscription from the web is told about in words, without a link.
+ * The paywall inside our phone apps, in place of PaywallModal (App.tsx picks).
+ * The subscription is the store's here: its products, its prices, its sheet. Nothing
+ * on it may lead to paying anywhere else (App Review Guidelines 3.1.1 and 3.1.3, and
+ * Google Play's payments policy), so a subscription from the web or from the other
+ * store is told about in words, without a link.
  *
  * Keyed by the account, so a question or an error never outlives a sign-out.
  */
@@ -36,14 +36,19 @@ function AppStoreDialog() {
   const [chosen, setChosen] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
 
-  const apple = auth.appleSubscription;
+  const shop = thisShop();
+  const text = SHOP[shop];
+  const bought = storeSubscriptions(auth);
+  const own = bought.find((s) => s.shop === shop);
+  // Access they have only through somebody else in their household.
+  const coveredBy = bought.length > 0 || hasLiveSubscription(auth) ? null : auth.householdAccessEmail;
   const kind =
     question !== null
       ? "question"
       : auth.isSubscribed
         ? "active"
-        : apple?.payment_failed
-          ? "appleFailed"
+        : own?.payment_failed
+          ? "storeFailed"
           : auth.subscriptionStatus === "unpaid"
             ? "webFailed"
             : store.waiting
@@ -69,8 +74,8 @@ function AppStoreDialog() {
 
   const TITLE: Record<typeof kind, string> = {
     question: t("billing.app.moveTitle"),
-    active: t("billing.app.activeTitle"),
-    appleFailed: t("settings.subscription.summary.appleFailed"),
+    active: t(coveredBy ? "billing.paywall.titleCovered" : "billing.app.activeTitle"),
+    storeFailed: t(text.summaryFailed),
     webFailed: t("settings.subscription.summary.pastDue"),
     waiting: t("billing.app.waitingTitle"),
     unsettled: t("billing.app.title"),
@@ -80,15 +85,18 @@ function AppStoreDialog() {
   };
   const BODY: Record<typeof kind, string> = {
     question: question ?? "",
-    active: apple
-      ? t("settings.subscription.apple.note")
-      : hasLiveSubscription(auth)
-        ? t("billing.app.webManaged")
-        : t("settings.subscription.notNeeded"),
-    appleFailed: t("billing.paywall.bodyAppleFailed"),
+    active:
+      bought.length > 0
+        ? t(SHOP[(own ?? bought[0]).shop].note)
+        : hasLiveSubscription(auth)
+          ? t("billing.app.webManaged")
+          : coveredBy
+            ? t("settings.subscription.household", { email: coveredBy })
+            : t("settings.subscription.notNeeded"),
+    storeFailed: t(text.paused),
     webFailed: t("billing.app.webManaged"),
     waiting: t("billing.app.waitingBody"),
-    unsettled: t("billing.app.unsettledBody"),
+    unsettled: t(text.unsettled),
     loading: t("settings.loading"),
     selling: t("billing.app.body"),
     unavailable: t("billing.app.unavailable"),
@@ -113,22 +121,22 @@ function AppStoreDialog() {
         {t(busy ? "billing.paywall.starting" : "billing.paywall.subscribe")}
       </button>
     );
-  } else if (kind === "active" && apple) {
+  } else if (kind === "active" && own) {
     primary = (
       <a
-        href={APPLE_SUBSCRIPTIONS_URL}
-        onClick={manageAtApple}
+        href={text.subscriptionsUrl}
+        onClick={shop === "apple" ? manageAtApple : undefined}
         target="_blank"
         rel="noopener noreferrer"
         className={ui.secondary}
       >
-        {t("settings.subscription.apple.manage")}
+        {t(text.manage)}
       </a>
     );
-  } else if (kind === "appleFailed") {
+  } else if (kind === "storeFailed") {
     primary = (
-      <a href={APPLE_PAYMENT_URL} target="_blank" rel="noopener noreferrer" className={ui.primary}>
-        {t("settings.subscription.apple.fixPayment")}
+      <a href={text.paymentUrl} target="_blank" rel="noopener noreferrer" className={ui.primary}>
+        {t(text.fixPayment)}
       </a>
     );
   }
@@ -136,12 +144,7 @@ function AppStoreDialog() {
   return (
     <ModalShell onClose={store.close} ariaLabel={TITLE[kind]} zIndex={1200}>
       <div className={isMobile ? `${ui.dialog} ${ui.dialogFull}` : ui.dialog} onKeyDown={trapTab}>
-        <div className={styles.titleRow}>
-          <h3 className={ui.dialogTitle}>{TITLE[kind]}</h3>
-          {kind === "selling" && (
-            <InfoHint label={t("billing.paywall.allowanceHintLabel")} text={t("billing.app.allowanceHint")} />
-          )}
-        </div>
+        <h3 className={ui.dialogTitle}>{TITLE[kind]}</h3>
         <p aria-live="polite" className={styles.text}>
           {BODY[kind]}
         </p>
@@ -171,11 +174,15 @@ function AppStoreDialog() {
                 );
               })}
             </div>
-            <p className={styles.planSub}>{t("billing.app.renewal")}</p>
+            {/* Said before the purchase, not behind a hint (App Review Guideline 3.1.2(c)). */}
+            <p className={styles.planSub}>{t("billing.app.allowance")}</p>
+            <p className={styles.planSub}>{t(text.terms)}</p>
           </>
         )}
 
-        <div className={`${ui.dialogActions} ${styles.actions}`}>
+        {/* On a phone the main button comes first and takes the row, as on the website. */}
+        <div className={`${ui.dialogActions} ${styles.actions}${isMobile ? ` ${styles.mainFirst}` : ""}`}>
+          {isMobile && primary}
           {canRestore && (
             <button type="button" onClick={() => void store.restore()} disabled={busy} className={ui.secondary}>
               {t("billing.app.restore")}
@@ -191,7 +198,7 @@ function AppStoreDialog() {
               {t(kind === "selling" ? "billing.paywall.later" : "restock.close")}
             </button>
           )}
-          {primary}
+          {!isMobile && primary}
         </div>
 
         <DialogError message={error} />

@@ -12,11 +12,13 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.models.db_models import FeedbackReport, User
 from app.services import feedback_credit
+from tests.test_household_eaters import _member
 
 _NOW = datetime(2026, 7, 25, 12, 0, 0, tzinfo=UTC)
 
@@ -70,6 +72,7 @@ def _mock_stripe(
 
 async def _prep_user(db_session: AsyncSession, test_user: User, **over: object) -> User:
     test_user.stripe_customer_id = "cus_1"
+    test_user.subscription_status = "active"
     for k, v in over.items():
         setattr(test_user, k, v)
     db_session.add(test_user)
@@ -125,7 +128,71 @@ class TestGrants:
         assert kwargs["metadata"]["feedback_report_id"] == str(report.id)
 
 
+class TestHousehold:
+    """One subscription covers a household: the credit goes where the invoice does."""
+
+    async def test_a_covered_members_report_is_credited_to_the_payer(
+        self, db_session: AsyncSession, test_user: User
+    ) -> None:
+        payer = await _member(db_session, test_user.household_id, "payer")
+        payer.stripe_customer_id, payer.subscription_status = "cus_payer", "active"
+        # An old customer of ours, with no invoice coming.
+        await _prep_user(db_session, test_user, subscription_status="canceled")
+        assert test_user.id is not None and payer.id is not None
+        for who in (test_user.id, payer.id):
+            await _add_report(db_session, who, credit_granted_at=_NOW - timedelta(days=1))
+        report = await _add_report(db_session, test_user.id)
+        ctx, grant = _mock_stripe()
+        with ctx:
+            assert await feedback_credit.maybe_grant_credit(db_session, report, test_user, now=_NOW)
+        assert grant.await_args is not None
+        assert grant.await_args.args[0] == "cus_payer"
+        # Two Accepts at once, on reports of two members, wait for each other.
+        held = await db_session.execute(
+            text("SELECT objid FROM pg_locks WHERE locktype = 'advisory' AND classid = :ns"),
+            {"ns": feedback_credit._CREDIT_LOCK_NAMESPACE},
+        )
+        assert held.scalars().all() == [payer.id]
+
+        # The cap is that subscription's, whoever reports.
+        await db_session.flush()
+        for reporter in (test_user, payer):
+            assert reporter.id is not None
+            another = await _add_report(db_session, reporter.id)
+            with ctx:
+                assert not await feedback_credit.maybe_grant_credit(
+                    db_session, another, reporter, now=_NOW
+                )
+        grant.assert_awaited_once()
+
+    async def test_their_own_subscription_first(
+        self, db_session: AsyncSession, test_user: User
+    ) -> None:
+        other = await _member(db_session, test_user.household_id, "other")
+        other.stripe_customer_id, other.subscription_status = "cus_other", "active"
+        await _prep_user(db_session, test_user, subscription_status="trialing")
+        assert test_user.id is not None
+        report = await _add_report(db_session, test_user.id)
+        ctx, grant = _mock_stripe()
+        with ctx:
+            assert await feedback_credit.maybe_grant_credit(db_session, report, test_user, now=_NOW)
+        assert grant.await_args is not None
+        assert grant.await_args.args[0] == "cus_1"
+
+
 class TestIneligible:
+    async def test_no_running_subscription(
+        self, db_session: AsyncSession, test_user: User
+    ) -> None:
+        """No invoice is coming, so the thank-you mail would promise a line on none."""
+        await _prep_user(db_session, test_user, subscription_status="canceled")
+        assert test_user.id is not None
+        report = await _add_report(db_session, test_user.id)
+        ctx, grant = _mock_stripe()
+        with ctx:
+            assert await feedback_credit.maybe_grant_credit(db_session, report, test_user, now=_NOW) is False
+        grant.assert_not_awaited()
+
     async def test_disabled(
         self, db_session: AsyncSession, test_user: User, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -172,16 +239,19 @@ class TestIneligible:
             assert await feedback_credit.maybe_grant_credit(db_session, report, test_user, now=_NOW) is False
         grant.assert_not_awaited()
 
-    async def test_paying_through_apple_excluded(
-        self, db_session: AsyncSession, test_user: User
+    @pytest.mark.parametrize("store", ["apple", "google"])
+    async def test_paying_through_an_app_store_excluded(
+        self, db_session: AsyncSession, test_user: User, store: str
     ) -> None:
-        # A Stripe customer from before, who now pays Apple: no invoice is coming.
+        # A Stripe customer from before, who now pays there: no invoice is coming.
         await _prep_user(
             db_session,
             test_user,
-            apple_status="active",
             apple_environment="Production",
-            apple_expires_at=datetime.now(UTC) + timedelta(days=9),
+            **{
+                f"{store}_status": "active",
+                f"{store}_expires_at": datetime.now(UTC) + timedelta(days=9),
+            },
         )
         assert test_user.id is not None
         report = await _add_report(db_session, test_user.id)

@@ -1,0 +1,31 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace = "com.trymealbot.app"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.trymealbot.app"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode((findProperty('appVersionCode') ?: 1) as int)
+        versionName "1.0"
+    }
+    // The release build is not shrunk (minifyEnabled). The emulator tries this very build
+    // (emulator/build.sh), so shrinking would be checked there too.
+}
+
+// The sound of a cooking timer has to be a resource here. One file for both phones: www/timer.wav.
+def timerSound = tasks.register('timerSound', Copy) {
+    from '../../www/timer.wav'
+    into 'src/main/res/raw'
+}
+preBuild.dependsOn timerSound
+
+dependencies {
+    implementation "androidx.appcompat:appcompat:$rootProject.ext.androidxAppCompatVersion"
+    implementation "androidx.core:core-splashscreen:$rootProject.ext.coreSplashScreenVersion"
+    implementation "com.android.billingclient:billing:$rootProject.ext.playBillingVersion"
+    implementation project(':capacitor-android')
+}
+
+apply from: 'capacitor.build.gradle'

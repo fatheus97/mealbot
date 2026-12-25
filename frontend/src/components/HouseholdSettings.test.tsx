@@ -17,6 +17,7 @@ function authState(over: Partial<AuthState> = {}): AuthState {
     email: "me@example.com",
     isDemo: false,
     householdsEnabled: true,
+    refreshProfile: vi.fn().mockResolvedValue(null),
     ...over,
   } as unknown as AuthState;
 }
@@ -206,7 +207,8 @@ describe("HouseholdSettings", () => {
     "  abc123  ",
     "https://trymealbot.com/app/settings/household?join=abc123&fbclid=x",
   ])("joins with a pasted invite (%s) and reloads, since every cache belongs to the old kitchen", async (pasted) => {
-    setUp();
+    const state = authState();
+    setUp(state);
     const join = vi.spyOn(api, "joinHousehold").mockResolvedValue(undefined);
     renderWithProviders(<HouseholdSettings />);
     const user = userEvent.setup();
@@ -214,6 +216,8 @@ describe("HouseholdSettings", () => {
     await user.click(screen.getByRole("button", { name: "Join" }));
     expect(join).toHaveBeenCalledWith("abc123", expect.anything());
     await waitFor(() => expect(window.location.reload).toHaveBeenCalledTimes(1));
+    // Before it: the next page starts from the hints this writes.
+    expect(state.refreshProfile).toHaveBeenCalledTimes(1);
   });
 
   describe("opened from an invite's link", () => {
@@ -266,6 +270,18 @@ describe("HouseholdSettings", () => {
     await user.click(screen.getByRole("button", { name: "Leave" }));
     expect(leave).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(window.location.reload).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([
+    ["covered by another member", { isSubscribed: true, householdAccessEmail: "partner@example.com" }, "partner@example.com's access stops covering you."],
+    ["the one whose access they all use", { isSubscribed: true, householdAccessEmail: null }, "You keep your access, but it stops covering the others."],
+    ["in a household without any", { isSubscribed: false, householdAccessEmail: null }, null],
+  ])("says what leaving does to the subscription: %s", async (_name, who, sentence) => {
+    setUp(authState(who), SHARED);
+    renderWithProviders(<HouseholdSettings />);
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Leave household" }));
+    if (sentence) expect(screen.getByText(sentence)).toBeInTheDocument();
+    else expect(screen.queryByText(/covering/)).toBeNull();
   });
 
   it("cancelling the leave changes nothing", async () => {

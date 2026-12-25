@@ -152,9 +152,15 @@ class TestExportContents:
         self, client: AsyncClient, test_user: User, db_session: AsyncSession
     ) -> None:
         await _seed(db_session, test_user)
+        test_user.terms_version = "2026-12-01"
+        test_user.stripe_customer_id = "cus_export"
+        await db_session.commit()
         body, _ = await _fetch(client)
 
         assert body["profile"]["email"] == test_user.email
+        assert body["account"]["registered_at"]
+        assert body["account"]["terms_version"] == "2026-12-01"
+        assert body["account"]["stripe_customer_id"] == "cus_export"
         assert len(body["plans"]) == 1
         plan = body["plans"][0]
         assert plan["days"] == 2
@@ -184,6 +190,7 @@ class TestExportContents:
         ]
         assert body["pantry_staples"] == ["salt"]
         assert body["feedback_reports"][0]["message"] == "the button is upside down"
+        assert body["feedback_reports"][0]["ai_consent"] is False
         assert body["invoices"][0]["amount_cents"] == 499
         assert body["invoices"][0]["currency"] == "eur"
         # A refund has no user column; it is theirs through the invoice it refunds.
@@ -360,6 +367,8 @@ _TABLE_COVERAGE = {
     "wasterecord": "waste_records",
     "feedbackreport": "feedback_reports",
     "salerecord": "invoices",
+    "appletransaction": "apple_transactions",
+    "googleorder": "google_orders",
     "healthconsentevent": "health_consent_history",
     "dietaryprofile": "dietary_profile",
     "authsession": "excluded",

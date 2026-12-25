@@ -108,20 +108,27 @@ class ScreenError(Exception):
         raise NotImplementedError
 
 
+def hit_counts(matched_terms: Sequence[str]) -> str:
+    """Screen hits for the log: how many, never which. A food and the allergy it
+    was refused for are health data.
+
+    The unreadable ones (no English name, ``UNSCREENABLE_TERM``) are counted
+    apart: they are the only sign in production that the model stopped
+    supplying those names.
+    """
+    return f"{len(matched_terms)} hit(s), {matched_terms.count(UNSCREENABLE_TERM)} unreadable"
+
+
 class AllergenScreenError(ScreenError):
     """Raised when generation cannot produce a plan free of the declared
     allergens after the bounded retries — fail CLOSED. Carries the last round's
-    violations for logging / a user-facing message."""
+    violations for a user-facing message; its own text goes to the log and only
+    counts them (``hit_counts``)."""
 
     def __init__(self, violations: Sequence[AllergenViolation]) -> None:
         self.violations = list(violations)
-        summary = ", ".join(
-            f"{v.ingredient!r}→{v.allergen.value} [{v.matched_term}]"
-            for v in self.violations
-        )
-        super().__init__(
-            f"could not generate a plan free of declared allergens: {summary}"
-        )
+        counts = hit_counts([v.matched_term for v in violations])
+        super().__init__(f"could not generate a plan free of declared allergens: {counts}")
 
     def offending_allergens(self) -> list[Allergen]:
         """The DISTINCT allergens actually DETECTED in the final rejected

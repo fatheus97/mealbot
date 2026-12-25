@@ -88,6 +88,7 @@ class ExportedFeedback(BaseModel):
     screenshot_base64: str | None
     screenshot_content_type: str | None
     context: FeedbackContext | None = None  # where on the screen it was sent from
+    ai_consent: bool  # whether they let Claude read it and Anthropic train on it
 
 
 class ExportedInvoice(BaseModel):
@@ -119,8 +120,8 @@ class ExportedApplePurchase(BaseModel):
     """The App Store subscription on this account, as Apple last reported it.
 
     ``account_token`` is the random id this account has at Apple. Every account
-    has one; the rest is null without a purchase. What was paid is not here:
-    Apple is the seller and has the receipts."""
+    has one; the rest is null without a purchase. The charges are in
+    ``apple_transactions``."""
 
     account_token: UUID
     original_transaction_id: str | None
@@ -130,6 +131,57 @@ class ExportedApplePurchase(BaseModel):
     expires_at: datetime | None
     auto_renew: bool
     reported_at: datetime | None
+
+
+class ExportedGooglePurchase(BaseModel):
+    """The Google Play subscription on this account, as Google last reported it.
+
+    ``account_token`` is the random id this account has at Google. Every account
+    has one; the rest is null without a purchase. The charges are in
+    ``google_orders``."""
+
+    account_token: UUID
+    purchase_token: str | None
+    base_plan_id: str | None
+    test_purchase: bool
+    status: str | None
+    expires_at: datetime | None
+    auto_renew: bool
+    reported_at: datetime | None
+
+
+class ExportedGoogleOrder(BaseModel):
+    """One charge by Google Play. Google has the receipts; amounts are in thousandths
+    of the currency."""
+
+    order_id: str
+    purchase_token: str | None
+    base_plan_id: str | None
+    test_purchase: bool
+    charged_at: datetime
+    total_milliunits: int
+    tax_milliunits: int | None
+    currency: str | None
+    country: str | None
+    state: str
+    refunded_milliunits: int
+    refunded_at: datetime | None
+
+
+class ExportedAppleTransaction(BaseModel):
+    """One charge by Apple. Apple is the seller and has the receipts; the price is
+    in thousandths of the currency, as Apple reports it."""
+
+    transaction_id: str
+    product_id: str
+    purchased_at: datetime
+    price_milliunits: int | None
+    currency: str | None
+    storefront: str | None
+    revoked_at: datetime | None
+    # The confirmation as Apple signed it (a JWS), with everything else it says:
+    # the subscription's number, an offer, the end of the paid period.
+    signed_confirmation: str
 
 
 class ExportedWasteRecord(BaseModel):
@@ -164,6 +216,16 @@ class ExportedSignupAttribution(BaseModel):
     referrer: str | None
 
 
+class ExportedAccount(BaseModel):
+    """What we keep about the account itself and the profile does not show."""
+
+    registered_at: datetime
+    terms_version: str | None
+    terms_accepted_at: datetime | None
+    stripe_customer_id: str | None
+    stripe_subscription_id: str | None
+
+
 class UserDataExport(BaseModel):
     """The whole export, as downloaded.
 
@@ -175,6 +237,7 @@ class UserDataExport(BaseModel):
 
     exported_at: datetime
     profile: UserRead
+    account: ExportedAccount
     plans: list[ExportedPlan]
     meals: list[ExportedMeal]
     fridge: list[ExportedFridgeItem]
@@ -186,6 +249,9 @@ class UserDataExport(BaseModel):
     invoices: list[ExportedInvoice]
     refunds: list[ExportedRefund]
     apple_purchase: ExportedApplePurchase
+    apple_transactions: list[ExportedAppleTransaction]
+    google_purchase: ExportedGooglePurchase
+    google_orders: list[ExportedGoogleOrder]
     health_consent_history: list[ExportedConsentEvent]
     # Null when the signup carried no campaign tags or referrer.
     signup_attribution: ExportedSignupAttribution | None

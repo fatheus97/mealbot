@@ -11,7 +11,7 @@ vi.mock("@capacitor/core", () => ({
   registerPlugin: () => ({ saveMeal, removeMeal }),
 }));
 
-import { removeCookedMeal, saveCookedMeal } from "./appleHealth";
+import { firstMealSaved, removeCookedMeal, saveCookedMeal } from "./appleHealth";
 
 const nutrition = (over: Partial<MealNutrition> = {}): MealNutrition => ({
   day_index: 0, meal_index: 0, withheld_reason: null, servings: 2, complete: true, coverage: 1,
@@ -24,6 +24,13 @@ beforeEach(() => {
   isPluginAvailable.mockReset().mockReturnValue(true);
   saveMeal.mockReset().mockResolvedValue({ saved: true });
   removeMeal.mockReset().mockResolvedValue(undefined);
+});
+
+describe("firstMealSaved", () => {
+  it("is true once on a phone", () => {
+    window.localStorage.clear();
+    expect([firstMealSaved(), firstMealSaved()]).toEqual([true, false]);
+  });
 });
 
 describe("saveCookedMeal", () => {
@@ -55,7 +62,7 @@ describe("saveCookedMeal", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     saveMeal.mockRejectedValue(Object.assign(new Error("Mealbot may not write meals to Apple Health"), { code: "DENIED" }));
     await expect(saveCookedMeal(5, "Porridge", nutrition())).resolves.toBe(false);
-    expect(warn).toHaveBeenCalledWith("Apple Health: meal not saved", expect.any(Error));
+    expect(warn).toHaveBeenCalledWith("Health: meal not saved", expect.any(Error));
     warn.mockRestore();
   });
 });
@@ -76,7 +83,7 @@ describe("removeCookedMeal", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     removeMeal.mockRejectedValue(Object.assign(new Error("not implemented"), { code: "UNIMPLEMENTED" }));
     await expect(removeCookedMeal(5)).resolves.toBeUndefined();
-    expect(warn).toHaveBeenCalledWith("Apple Health: meal not removed", expect.any(Error));
+    expect(warn).toHaveBeenCalledWith("Health: meal not removed", expect.any(Error));
     warn.mockRestore();
   });
 });

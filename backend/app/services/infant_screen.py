@@ -59,6 +59,7 @@ from app.models.plan_models import PlannedMeal
 from app.services.allergen_screen import (
     ScreenError,
     _find_violation_term,
+    hit_counts,
     is_english_language,
     screenable_names,
 )
@@ -307,11 +308,8 @@ class InfantScreenError(ScreenError):
 
     def __init__(self, violations: Sequence[InfantViolation]) -> None:
         self.violations = list(violations)
-        summary = ", ".join(
-            f"{v.ingredient!r}→{v.rule.value} [{v.matched_term}]"
-            for v in self.violations
-        )
-        super().__init__(f"could not generate an infant-safe meal: {summary}")
+        counts = hit_counts([v.matched_term for v in violations])
+        super().__init__(f"could not generate an infant-safe meal: {counts}")
 
     def offending_rules(self) -> list[InfantRule]:
         """DISTINCT rules actually tripped, first-seen order. Excludes

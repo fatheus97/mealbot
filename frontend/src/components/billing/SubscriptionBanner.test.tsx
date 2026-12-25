@@ -52,6 +52,45 @@ describe("SubscriptionBanner", () => {
     openPaywall.mockClear();
   });
 
+  it("does not remind somebody covered by their household that theirs is ending", () => {
+    returned = false;
+    const ending = {
+      subscriptionStatus: "active",
+      isSubscribed: true,
+      cancelAtPeriodEnd: true,
+      currentPeriodEnd: new Date(Date.now() + 86_400_000).toISOString(),
+    };
+    mockedUseAuth.mockReturnValue(authState(ending));
+    const { unmount } = render(<SubscriptionBanner />);
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    unmount();
+    const partner = { householdAccessEmail: "partner@example.com", householdAccessLasts: true };
+    mockedUseAuth.mockReturnValue(authState({ ...ending, ...partner }));
+    const covered = render(<SubscriptionBanner />);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    covered.unmount();
+    // Both are ending: then somebody has to hear it.
+    mockedUseAuth.mockReturnValue(authState({ ...ending, ...partner, householdAccessLasts: false }));
+    render(<SubscriptionBanner />);
+    returned = true;
+    expect(screen.getByRole("status")).toBeInTheDocument();
+  });
+
+  it("tells two members who both pay on an ordinary visit, not only back from Stripe", () => {
+    returned = false;
+    const active = { subscriptionStatus: "active", isSubscribed: true };
+    mockedUseAuth.mockReturnValue(authState(active));
+    const { container, unmount } = render(<SubscriptionBanner />);
+    expect(container).toBeEmptyDOMElement();
+    unmount();
+    mockedUseAuth.mockReturnValue(
+      authState({ ...active, householdAccessEmail: "partner@example.com", householdAccessLasts: true }),
+    );
+    render(<SubscriptionBanner />);
+    returned = true;
+    expect(screen.getByRole("status")).toHaveTextContent(/One subscription covers the whole household/);
+  });
+
   it("renders nothing for a demo account", () => {
     mockedUseAuth.mockReturnValue(authState({ isDemo: true, isSubscribed: false }));
     const { container } = render(<SubscriptionBanner />);
@@ -155,6 +194,17 @@ describe("SubscriptionBanner", () => {
     await userEvent.click(screen.getByRole("button", { name: /subscribe/i }));
     expect(openPaywall).toHaveBeenCalledTimes(1);
     expect(openPortal).not.toHaveBeenCalled();
+  });
+
+  it("leaves the offer to the Subscription section in Settings, but still says there that a payment failed", () => {
+    mockedUseAuth.mockReturnValue(authState());
+    const { rerender } = render(<SubscriptionBanner inSettings />);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    rerender(<SubscriptionBanner />);
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    mockedUseAuth.mockReturnValue(authState({ subscriptionStatus: "past_due" }));
+    rerender(<SubscriptionBanner inSettings />);
+    expect(screen.getByRole("status")).toHaveTextContent("Payment failed");
   });
 
   it("offers a newcomer the free trial, through the dialog that explains it", async () => {

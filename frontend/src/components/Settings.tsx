@@ -21,7 +21,8 @@ import { preferencesFromProfile } from "../utils/preferences";
 import { ChangeEmailModal } from "./auth/ChangeEmailModal";
 import { SubscriptionSettings } from "./billing/SubscriptionSettings";
 import { useSubscriptionSummary } from "./billing/subscriptionView";
-import { inApp } from "../appstore/mealbotStore";
+import { inApp, thisShop } from "../appstore/mealbotStore";
+import { canSaveMeals } from "../health/appleHealth";
 import { ChangePasswordModal } from "./auth/ChangePasswordModal";
 import { DeleteAccountModal } from "./auth/DeleteAccountModal";
 import { FeedbackModal } from "./FeedbackModal";
@@ -110,6 +111,7 @@ export function Settings() {
     canSendFeedback,
     isComped,
     appleSubscription,
+    googleSubscription,
     householdsEnabled,
     healthConsent,
     healthConsentAt,
@@ -120,7 +122,7 @@ export function Settings() {
   const isMobile = useIsMobile();
   const titleId = useId();
   const householdShown = householdsEnabled && !isDemo;
-  const noReward = isComped || Boolean(appleSubscription) || inApp();
+  const noReward = isComped || Boolean(appleSubscription) || Boolean(googleSubscription) || inApp();
 
   const { data: profile, isLoading } = useUserProfile(userId);
   const { data: staples } = useStaples(userId);
@@ -272,6 +274,17 @@ export function Settings() {
           ? t("settings.summary.healthRenew")
           : t("settings.summary.healthNone"),
       body: <HealthConsentSettings />,
+    },
+    {
+      // Apple Health or Health Connect, in the phone apps. Nothing to switch: the phone asks and
+      // remembers. The demo's meals never go there (MealPlanner's recordCooked).
+      key: "phoneHealth",
+      group: "cooking",
+      shown: canSaveMeals() && !isDemo,
+      title: t(`phoneHealth.${thisShop()}.title`),
+      summary: t("phoneHealth.summary"),
+      description: t(`phoneHealth.${thisShop()}.text`),
+      body: <p className={styles.note}>{t(`phoneHealth.${thisShop()}.change`)}</p>,
     },
     {
       // Hidden for demo sessions: the address is server-generated, the

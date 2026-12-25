@@ -15,6 +15,7 @@ from app.core.meal_types import MealType
 
 if TYPE_CHECKING:
     from app.models.db_models import User
+    from app.services.stripe_service import HouseholdAccess
 
 # These are pure Pydantic/SQLModel schemas for API communication
 # They do NOT have table=True because they aren't database tables
@@ -299,15 +300,15 @@ class HealthConsentRequest(BaseModel):
     version: str = Field(min_length=1, max_length=32)
 
 
-class AppleSubscriptionRead(SQLModel):
-    """A subscription bought through the App Store, while it is live. It is
-    managed and cancelled at Apple, never here."""
+class StoreSubscriptionRead(SQLModel):
+    """A subscription bought through the App Store or Google Play, while it is
+    live. It is managed and cancelled there, never here."""
 
     plan: Literal["monthly", "annual"] | None
     # End of the paid (or grace) period, also while a payment has failed.
     expires_at: datetime
     will_renew: bool
-    # Apple could not collect the renewal and is retrying; the customer has to
+    # The store could not collect the renewal and is retrying; the customer has to
     # fix their payment method there.
     payment_failed: bool
 
@@ -338,7 +339,13 @@ class UserRead(UserBase):
     # ("Monthly, renews ..."); None before there is one. Display only: read by
     # is_annual(), the same test the monthly-only feedback credit applies.
     subscription_plan: Literal["monthly", "annual"] | None = None
+    # One subscription covers a household, so it is true for all its members.
     is_subscribed: bool = False
+    # The member whose access covers them besides their own, or instead of it.
+    # Settings says so, and that one subscription is enough when both pay.
+    household_access_email: str | None = None
+    # That access goes on past the current period, theirs or a third member's.
+    household_access_lasts: bool = False
     # Complimentary ("friendlist") access — the SPA hides subscription billing UI
     # for these users (their entitlement comes from comp, not a subscription),
     # unless a subscription of theirs still bills (see has_stripe_customer).
@@ -356,12 +363,18 @@ class UserRead(UserBase):
     # never promises a trial the checkout page will not show.
     trial_available: bool = True
     # Set while this account has a live App Store subscription.
-    apple_subscription: AppleSubscriptionRead | None = None
+    apple_subscription: StoreSubscriptionRead | None = None
     # For the iPhone app: the appAccountToken to buy with. Null means do not offer
     # a purchase (stripe_service.apple_purchase_token).
     apple_purchase_token: UUID | None = None
     # What to ask the App Store for, monthly first. Empty without the token.
     apple_product_ids: list[str] = []
+    # The same three for Google Play and the Android app: the obfuscatedAccountId
+    # to buy with, and the subscription with its base plans, monthly first.
+    google_subscription: StoreSubscriptionRead | None = None
+    google_account_token: UUID | None = None
+    google_product_id: str | None = None
+    google_base_plan_ids: list[str] = []
     # Whether the address has been confirmed. Drives the SPA's "confirm your
     # email" banner and its disabling of generation, exactly as is_subscribed
     # drives the paywall UI — so the 403 from require_verified_email stays a
@@ -384,30 +397,34 @@ class UserRead(UserBase):
 
 
 def user_to_read(
-    u: User, default_day_layout: list[MealType] | None = None
+    u: User, access: HouseholdAccess, default_day_layout: list[MealType] | None = None
 ) -> UserRead:
     """Single mapping of a User row → UserRead, so every producer (profile,
     login, demo) stays in sync when a field is added. Previously duplicated in
     api/user.py and api/auth.py, which is how `is_admin` was missed on the login
-    response. Callers pass the already-sanitized ``default_day_layout`` (login
+    response. ``access`` is their household's (stripe_service.household_access).
+    Callers pass the already-sanitized ``default_day_layout`` (login
     responses omit it → None)."""
     # Local import: keeps the schemas layer free of a module-load dependency on
-    # the services layer, and is_entitled is the one source of truth for the
-    # entitlement rule (billing-off / admin / demo bypass all live there).
+    # the services layer.
     from app.core.config import settings
-    from app.services import apple_service
+    from app.services import apple_service, google_play_service
     from app.services.feedback_intake import may_send_feedback
     from app.services.health_consent import has_health_consent
     from app.services.stripe_service import (
         apple_purchase_token,
+        google_account_token,
         is_annual,
-        is_entitled,
         trial_available,
     )
 
     assert u.id is not None  # always populated post-flush
-    purchase_token = apple_purchase_token(u)
+    purchase_token = apple_purchase_token(u, access)
     product_ids = (settings.apple_product_id_monthly, settings.apple_product_id_annual)
+    google_token = google_account_token(u, access)
+    base_plan_ids = (
+        settings.google_play_base_plan_monthly, settings.google_play_base_plan_annual
+    )
     return UserRead(
         id=u.id,
         email=u.email,
@@ -431,7 +448,9 @@ def user_to_read(
         subscription_plan=(
             None if u.subscription_price_id is None else "annual" if is_annual(u) else "monthly"
         ),
-        is_subscribed=is_entitled(u),
+        is_subscribed=access.by is not None,
+        household_access_email=None if access.other is None else access.other.email,
+        household_access_lasts=access.other_lasts,
         is_comped=u.is_comped,
         # The portal endpoint's own test, so the button never offers a 400.
         has_stripe_customer=bool(u.stripe_customer_id),
@@ -439,9 +458,9 @@ def user_to_read(
             u.trial_refused_subscription_id is not None
             and u.stripe_subscription_id == u.trial_refused_subscription_id
         ),
-        trial_available=trial_available(u),
+        trial_available=trial_available(access),
         apple_subscription=(
-            AppleSubscriptionRead(
+            StoreSubscriptionRead(
                 plan=apple_service.plan_of(u.apple_product_id),
                 expires_at=u.apple_expires_at,
                 will_renew=u.apple_auto_renew,
@@ -452,6 +471,19 @@ def user_to_read(
         ),
         apple_purchase_token=purchase_token,
         apple_product_ids=[p for p in product_ids if p] if purchase_token else [],
+        google_subscription=(
+            StoreSubscriptionRead(
+                plan=google_play_service.plan_of(u.google_base_plan_id),
+                expires_at=u.google_expires_at,
+                will_renew=u.google_auto_renew,
+                payment_failed=u.google_status not in ("active", "canceled"),
+            )
+            if u.google_expires_at is not None and google_play_service.is_live(u)
+            else None
+        ),
+        google_account_token=google_token,
+        google_product_id=settings.google_play_product_id if google_token else None,
+        google_base_plan_ids=[p for p in base_plan_ids if p] if google_token else [],
         # Demo accounts have a server-generated address with no inbox to
         # confirm, so they read as verified rather than being nagged.
         email_verified=u.is_demo or u.email_verified_at is not None,
@@ -464,7 +496,7 @@ def user_to_read(
         # Raw, even for an older consent text: Settings must offer withdrawal
         # of any consent on record, not only of a current one.
         health_consent_at=u.health_consent_at,
-        can_send_feedback=settings.feedback_enabled and may_send_feedback(u),
+        can_send_feedback=settings.feedback_enabled and may_send_feedback(u, access),
     )
 
 class UserUpdate(SQLModel):

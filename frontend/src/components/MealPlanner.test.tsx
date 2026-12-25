@@ -43,10 +43,11 @@ vi.mock('../api', () => ({
 // The iPhone shell's Apple Health write; in jsdom there is no shell to reach.
 vi.mock('../health/appleHealth', () => ({
   canSaveMeals: vi.fn().mockReturnValue(false),
+  firstMealSaved: vi.fn().mockReturnValue(true),
   saveCookedMeal: vi.fn().mockResolvedValue(false),
   removeCookedMeal: vi.fn().mockResolvedValue(undefined),
 }));
-import { canSaveMeals, removeCookedMeal, saveCookedMeal } from '../health/appleHealth';
+import { canSaveMeals, firstMealSaved, removeCookedMeal, saveCookedMeal } from '../health/appleHealth';
 const mockedSaveCookedMeal = saveCookedMeal as ReturnType<typeof vi.fn>;
 
 import { authFetch, fetchHousehold, fetchPlanNutrition, fetchUserProfile, recordWaste, updateMeal } from '../api';
@@ -1273,11 +1274,10 @@ describe('MealPlanner', () => {
     expect(draftMeal('Legacy Meal')).not.toHaveTextContent(/min/);
 
     await openDraftMeal('Timed Meal');
-    expect(screen.getByLabelText(/total time 35 minutes/i)).toBeInTheDocument();
     expect(screen.getByText(/· 35 min/)).toBeInTheDocument();
     await backToDraft();
     await openDraftMeal('Legacy Meal');
-    expect(screen.queryAllByLabelText(/total time .* minutes/i)).toHaveLength(0);
+    expect(screen.queryByText(/· \d+ min/)).toBeNull();
   });
 
   // Regression: the Cook Now / Plan Ahead mode tabs must stay visible while
@@ -2062,9 +2062,9 @@ describe('MealPlanner info hints (U-9)', () => {
     await screen.findByText('Egg Scramble');
 
     await user.click(screen.getByRole('button', { name: 'About confirming' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent(/except spices, out of your fridge right away/i);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/out of your fridge right away\. Spices are taken too/i);
     await user.click(screen.getByRole('button', { name: 'About locking and regenerating' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent(/original choices, not the form above/i);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/this plan's original choices/i);
     // An empty shopping list renders no card, so no hint for it either.
     expect(screen.queryByRole('button', { name: 'About the shopping list' })).not.toBeInTheDocument();
 
@@ -2845,6 +2845,19 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     });
   });
 
+  it.each([
+    ['draft', true],
+    ['active', false],
+  ] as const)('a plan that is %s: the form says a new one replaces it: %s', async (status, said) => {
+    // No start date, so the draft does not stand in for the open plan.
+    serve([], [summary({ status, start_date: null })]);
+    window.history.replaceState(null, '', '/app/new');
+    render(<AppPlanner />, { wrapper: createWrapper() });
+    await userEvent.click(await screen.findByRole('tab', { name: /plan ahead/i }));
+    await screen.findByRole('button', { name: /generate plan/i });
+    await waitFor(() => expect(screen.queryAllByText('A new plan replaces your unconfirmed draft.')).toHaveLength(said ? 1 : 0));
+  });
+
   it('says why a plan was not confirmed', async () => {
     const draft = plan({ confirmed: false });
     serve([draft], [summary({ status: 'draft' })]);
@@ -2877,7 +2890,10 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^lock/i }));
     await userEvent.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
     expect(await screen.findByText('No regenerate now.')).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: /^confirm/i }));
+    // Off until the refused request has ended, a moment after its message shows.
+    const confirm = screen.getByRole('button', { name: /^confirm/i });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await userEvent.click(confirm);
     expect(await screen.findByText('No confirm now.')).toBeVisible();
     expect(screen.queryByText('No regenerate now.')).not.toBeInTheDocument();
   });
@@ -2894,6 +2910,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     const confirm = await screen.findByRole('button', { name: /^confirm/i });
     await userEvent.click(confirm);
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many requests.');
+    await waitFor(() => expect(confirm).toBeEnabled()); // as in the test above
     refuse = false;
     server.plans = [plan()];
     server.list = [summary()];
@@ -3568,6 +3585,67 @@ describe('MealPlanner nutrition (opt-in)', () => {
     expect(mockedSaveCookedMeal).toHaveBeenCalledWith(5, 'Opened Meal', figure(540).days[0].meals[0]);
     expect(screen.queryAllByRole('button', { name: /kcal/ }).length > 0).toBe(shown);
     vi.mocked(canSaveMeals).mockReturnValue(false);
+  });
+
+  describe('what the app says about Apple Health', () => {
+    const cookOne = async (isDemo = false) => {
+      withProfile(true);
+      if (isDemo) localStorage.setItem('mealbot_is_demo', 'true');
+      vi.mocked(canSaveMeals).mockReturnValue(true);
+      mockedFetchNutrition.mockResolvedValue(figure(540));
+      mockedSaveCookedMeal.mockClear();
+      const entry = {
+        id: 5, day_index: 1, meal_index: 1, name: 'Opened Meal',
+        meal_type: 'lunch', cooked_at: null as string | null, is_favorite: false,
+      };
+      const json = (body: unknown) =>
+        Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
+      mockedAuthFetch.mockImplementation((url: string) => {
+        if (url === '/config') return Promise.resolve(okEmpty());
+        if (url === '/plan/99/meals/5/cook') {
+          entry.cooked_at = new Date().toISOString();
+          return json(entry);
+        }
+        if (url.includes('/meals')) return json([{ ...entry }]);
+        return Promise.resolve(okEmpty());
+      });
+      const user = userEvent.setup();
+      render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
+      await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
+      await user.click(await screen.findByRole('button', { name: 'Cooked', pressed: false }));
+      await screen.findByRole('button', { name: 'Cooked', pressed: true });
+      return user;
+    };
+    afterEach(() => {
+      vi.mocked(canSaveMeals).mockReturnValue(false);
+      vi.mocked(firstMealSaved).mockReturnValue(true);
+      mockedSaveCookedMeal.mockResolvedValue(false);
+      localStorage.removeItem('mealbot_is_demo');
+    });
+
+    it('names it after the first meal it added, until closed', async () => {
+      mockedSaveCookedMeal.mockResolvedValue(true);
+      const user = await cookOne();
+      expect(await screen.findByRole('status', { name: '' })).toHaveTextContent('now in Apple Health');
+      await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+      expect(screen.queryByText(/now in Apple Health/)).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['a later meal', true, false],
+      ['a meal that was not added', false, true],
+    ])('says nothing after %s', async (_, saved, first) => {
+      mockedSaveCookedMeal.mockResolvedValue(saved);
+      vi.mocked(firstMealSaved).mockReturnValue(first);
+      await cookOne();
+      expect(mockedSaveCookedMeal).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(/now in Apple Health/)).not.toBeInTheDocument();
+    });
+
+    it('never adds a made-up meal of the demo', async () => {
+      await cookOne(true);
+      expect(mockedSaveCookedMeal).not.toHaveBeenCalled();
+    });
   });
 
   it.each([

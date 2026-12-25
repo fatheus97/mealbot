@@ -7,7 +7,7 @@ import ui from "../theme/ui.module.css";
 import styles from "./Settings.module.css";
 
 /**
- * The Health data section of Settings: the diet/allergy consent: when it was given, and a
+ * The "Diet and allergy data" section of Settings, the diet/allergy consent: when it was given, and a
  * one-step-plus-confirm way to withdraw it, as easy as giving it (GDPR
  * Art. 7(3)). Withdrawal is offered for ANY consent on record, including one
  * to an older consent text the server no longer counts as current. Without a

@@ -6,7 +6,9 @@
   <meta name="color-scheme" content="light dark">
   <title>Mealbot</title>
   <!-- server.errorPath in capacitor.config.json: shown when the site cannot load, so
-       nothing here may come from the network. Colours copy public/brand/tokens.json. -->
+       nothing here may come from the network. Colours copy public/brand/tokens.json.
+       Android shows it too when its web view is older than android.minWebViewVersion, so
+       the script keeps to what a browser from 2018 can read. -->
   <style>
     :root { --bg: #EFECE8; --fg: #1C1B1B; --muted: #57534E; --primary: #2F7D3B; --on-primary: #FFFFFF; }
     @media (prefers-color-scheme: dark) {
@@ -40,16 +42,31 @@
   <p id="text">Check your internet connection and try again.</p>
   <button id="retry" type="button">Try again</button>
   <script>
-    if (navigator.language.toLowerCase().startsWith("cs")) {
+    const czech = navigator.language.toLowerCase().startsWith("cs");
+    const say = (title, text, button) => {
+      document.getElementById("title").textContent = title;
+      document.getElementById("text").textContent = text;
+      document.getElementById("retry").textContent = button;
+    };
+    if (czech) {
       document.documentElement.lang = "cs";
-      document.getElementById("title").textContent = "Mealbot se nepodařilo načíst";
-      document.getElementById("text").textContent = "Zkontrolujte připojení k internetu a zkuste to znovu.";
-      document.getElementById("retry").textContent = "Zkusit znovu";
+      say("Mealbot se nepodařilo načíst", "Zkontrolujte připojení k internetu a zkuste to znovu.", "Zkusit znovu");
     }
     // Same address as server.url. Failing again brings this page back.
-    const retry = () => location.replace("https://trymealbot.com/app");
-    document.getElementById("retry").addEventListener("click", retry);
-    addEventListener("online", retry);
+    let next = () => location.replace("https://trymealbot.com/app");
+
+    // The same number as android.minWebViewVersion. Up to Android 9 the web view is Chrome's.
+    const engine = /Android (\d+).*Chrome\/(\d+)/.exec(navigator.userAgent);
+    if (engine && Number(engine[2]) < 109) {
+      const chrome = Number(engine[1]) < 10;
+      const app = chrome ? "Google Chrome" : "Android System WebView";
+      if (czech) say("Telefon potřebuje aktualizaci", `Mealbot potřebuje novější verzi aplikace ${app}. Aktualizujte ji v Google Play a pak Mealbot znovu otevřete.`, "Otevřít Google Play");
+      else say("Your phone needs an update", `Mealbot needs a newer version of ${app}. Update it in Google Play, then open Mealbot again.`, "Open Google Play");
+      next = () => location.assign(`https://play.google.com/store/apps/details?id=${chrome ? "com.android.chrome" : "com.google.android.webview"}`);
+    } else {
+      addEventListener("online", next);
+    }
+    document.getElementById("retry").addEventListener("click", next);
   </script>
 </body>
 </html>

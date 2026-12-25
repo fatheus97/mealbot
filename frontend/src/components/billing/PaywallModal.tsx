@@ -12,7 +12,7 @@ import { SCRIM } from "../../theme/tokens";
 import ui from "../../theme/ui.module.css";
 import styles from "./PaywallModal.module.css";
 import type { BillingPlan } from "../../types";
-import { APPLE_PAYMENT_URL, APPLE_SUBSCRIPTIONS_URL, subscriptionView } from "./subscriptionView";
+import { SHOP, storeSubscriptions, subscriptionView } from "./subscriptionView";
 
 // Marketing copy for the plan toggle. The authoritative amount is shown on Stripe's
 // hosted checkout page; these are the sticker figures the pricing was set at (EUR,
@@ -48,11 +48,18 @@ const PERKS: TranslationKey[] = [
   "billing.paywall.perk.scan",
   "billing.paywall.perk.repeat",
 ];
+/** Last, and only while households are on. */
+const HOUSEHOLD_PERK: TranslationKey = "billing.paywall.perk.household";
 
 /** What the dialog offers: the trial, a plan without one, the way to settle an
- *  unpaid subscription, or to the one they turned out to have. The apple ones
- *  are settled and managed at Apple, never on our Checkout or Portal. */
-const OFFER: Record<"trial" | "plan" | "unpaid" | "subscribed" | "appleFailed" | "apple", { title: TranslationKey; body: TranslationKey; action: TranslationKey }> = {
+ *  unpaid subscription, or to the one they turned out to have. One from a store
+ *  (SHOP) is settled and managed there, never on our Checkout or Portal. Covered
+ *  by their household, there is nothing to do (null). */
+const OFFER: Record<
+  "covered" | "trial" | "plan" | "unpaid" | "subscribed",
+  { title: TranslationKey; body: TranslationKey; action: TranslationKey | null }
+> = {
+  covered: { title: "billing.paywall.titleCovered", body: "settings.subscription.household", action: null },
   trial: { title: "billing.paywall.titleTrial", body: "billing.paywall.body", action: "billing.paywall.start" },
   // Never promise a trial the checkout page will not show.
   plan: { title: "billing.paywall.title", body: "billing.paywall.bodyNoTrial", action: "billing.paywall.subscribe" },
@@ -65,16 +72,6 @@ const OFFER: Record<"trial" | "plan" | "unpaid" | "subscribed" | "appleFailed" |
     title: "billing.paywall.titleSubscribed",
     body: "billing.paywall.bodySubscribed",
     action: "billing.banner.manage",
-  },
-  appleFailed: {
-    title: "settings.subscription.summary.appleFailed",
-    body: "billing.paywall.bodyAppleFailed",
-    action: "settings.subscription.apple.fixPayment",
-  },
-  apple: {
-    title: "billing.paywall.titleSubscribed",
-    body: "billing.paywall.bodyApple",
-    action: "settings.subscription.apple.manage",
   },
 };
 
@@ -90,27 +87,37 @@ export function PaywallModal() {
   const [open, setOpen] = useState(false);
   const { startCheckout, openPortal, checkoutPending, portalPending, error, alreadySubscribed, reset } = useBilling();
   const auth = useAuth();
-  const { annualBillingAvailable, trialAvailable, appleSubscription } = auth;
+  const { annualBillingAvailable, trialAvailable, householdAccessEmail, householdsEnabled } = auth;
   // An unpaid subscription still exists at Stripe: the way on is its card and
   // open invoice on the Portal, and a plan sold here would be a second one.
   const unpaid = subscriptionView(auth, false)?.variant === "unpaid";
-  const appleFailed = Boolean(appleSubscription?.payment_failed);
-  const kind = unpaid
-    ? "unpaid"
-    : // A 402 over a subscription Apple is still trying to collect for.
-      appleFailed
-      ? "appleFailed"
-      : alreadySubscribed
-        ? appleSubscription
-          ? "apple"
-          : "subscribed"
-        : trialAvailable
-          ? "trial"
-          : "plan";
-  const offer = OFFER[kind];
+  const bought = storeSubscriptions(auth);
+  const failed = bought.find((one) => one.payment_failed);
+  // Another member subscribed, or they joined, while this page was open.
+  const kind = householdAccessEmail
+    ? "covered"
+    : unpaid
+      ? "unpaid"
+      : // A 402 over a subscription the store is still trying to collect for.
+        failed
+        ? "storeFailed"
+        : alreadySubscribed
+          ? bought.length > 0
+            ? "store"
+            : "subscribed"
+          : trialAvailable
+            ? "trial"
+            : "plan";
+  const shop = SHOP[(failed ?? bought[0])?.shop ?? "apple"];
+  const offer: (typeof OFFER)[keyof typeof OFFER] =
+    kind === "storeFailed"
+      ? { title: shop.summaryFailed, body: shop.paused, action: shop.fixPayment }
+      : kind === "store"
+        ? { title: "billing.paywall.titleSubscribed", body: shop.alreadyThere, action: shop.manage }
+        : OFFER[kind];
   const toPortal = kind === "unpaid" || kind === "subscribed";
-  const toApple = kind === "apple" || kind === "appleFailed";
-  const selling = !toApple && !toPortal;
+  const toStore = kind === "store" || kind === "storeFailed";
+  const selling = kind === "trial" || kind === "plan";
   const pending = checkoutPending || portalPending;
   const { t, locale } = useI18n();
   const isMobile = useIsMobile();
@@ -197,7 +204,7 @@ export function PaywallModal() {
       disabled={pending}
       className={ui.secondary}
     >
-      {t("billing.paywall.later")}
+      {t(offer.action ? "billing.paywall.later" : "restock.close")}
     </button>
   );
 
@@ -234,13 +241,13 @@ export function PaywallModal() {
           </h3>
           <InfoHint label={t("billing.paywall.allowanceHintLabel")} text={t("billing.paywall.allowanceHint")} />
         </div>
-        <p className={styles.text}>{t(offer.body)}</p>
+        <p className={styles.text}>{t(offer.body, { email: householdAccessEmail ?? "" })}</p>
 
         {selling && (
           <div className={styles.perks}>
             <p>{t("billing.paywall.perks")}</p>
             <ul>
-              {PERKS.map((perk) => (
+              {(householdsEnabled ? [...PERKS, HOUSEHOLD_PERK] : PERKS).map((perk) => (
                 <li key={perk}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M5 12.5l4.5 4.5L19 7.5" />
@@ -277,9 +284,9 @@ export function PaywallModal() {
         {/* On a phone the offer comes first and takes the row (board P-Paywall). */}
         <div className={`${ui.dialogActions} ${styles.actions}${isMobile ? ` ${styles.stacked}` : ""}`}>
           {!isMobile && later}
-          {toApple ? (
+          {!offer.action ? null : toStore ? (
             <a
-              href={appleFailed ? APPLE_PAYMENT_URL : APPLE_SUBSCRIPTIONS_URL}
+              href={failed ? shop.paymentUrl : shop.subscriptionsUrl}
               target="_blank"
               rel="noopener noreferrer"
               className={ui.primary}
@@ -302,7 +309,7 @@ export function PaywallModal() {
 
         {/* Under the buttons, as in every dialog: a failed checkout start
             moves nothing the user is about to click again. */}
-        <DialogError message={error} />
+        <DialogError message={kind === "covered" ? null : error} />
 
         {/* The paywall is where money starts changing hands, and it linked to
             neither legal document. Both open in a new tab so reading them does

@@ -174,8 +174,10 @@ async def require_verified_email(
 
 async def require_active_subscription(
     current_user: User = Depends(require_verified_email),
+    session: AsyncSession = Depends(get_session),
 ) -> User:
-    """Gate paid (generation) features. 402 when the caller isn't entitled.
+    """Gate paid (generation) features. 402 when nobody in the caller's household
+    is entitled: one subscription covers all of it.
 
     Entitlement (see stripe_service.is_entitled): a no-op while ``billing_enabled``
     is false, and always bypassed for admins + demo users. 402 (Payment Required)
@@ -183,10 +185,16 @@ async def require_active_subscription(
 
     Chains from require_verified_email so generation inherits both gates in the
     right order — confirm first, then pay.
+
+    The apps' purchase window says what works WITHOUT paying (``billing.app.body``
+    in the frontend's texts). A new gate has to be checked against it.
     """
     from app.services import stripe_service
 
-    if not stripe_service.is_entitled(current_user):
+    if (
+        not stripe_service.is_entitled(current_user)
+        and (await stripe_service.household_access(session, current_user)).by is None
+    ):
         raise LocalizedHTTPException(
             status.HTTP_402_PAYMENT_REQUIRED, "gate_subscription_required",
         )
@@ -198,7 +206,7 @@ async def require_generation_budget(
     current_user: User = Depends(require_active_subscription),
     session: AsyncSession = Depends(get_session),
 ) -> User:
-    """Gate generation endpoints on the per-user monthly LLM-cost budget.
+    """Gate generation endpoints on the household's monthly LLM-cost budget.
 
     Layered ON TOP of require_active_subscription, so an unentitled caller still
     gets 402 first (never a cap detail leaked to a non-subscriber); an entitled
@@ -207,7 +215,7 @@ async def require_generation_budget(
     Admin/demo bypass and the kill switch are handled in usage_budget.
 
     This is a check-then-act SOFT cap, deliberately not serialized: concurrent
-    requests from the same user can each pass the pre-check against the same
+    requests from the same household can each pass the pre-check against the same
     committed spend and overshoot by up to (concurrent burst × per-request cost).
     That is bounded by the per-route rate limits and acceptable for a fuzzy safety
     valve — an advisory lock would add contention for no meaningful protection.

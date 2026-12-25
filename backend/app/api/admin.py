@@ -12,8 +12,9 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
-from sqlalchemy import ColumnElement, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, delete, exists, func, not_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 from sqlmodel import col
 
 from app.api.deps import require_admin
@@ -83,6 +84,7 @@ from app.services import (
     feedback_notify,
     feedback_ticket,
     feedback_triage,
+    google_play_service,
     policy_notice,
     revenue_service,
     stripe_service,
@@ -210,6 +212,18 @@ async def stats_overview(
     )
 
 
+def _ever_subscribed(user: type[User]) -> ColumnElement[bool]:
+    """At Stripe or in an app store, now or before. Free test purchases do not count."""
+    return or_(
+        col(user.stripe_subscription_id).is_not(None),
+        and_(
+            col(user.apple_original_transaction_id).is_not(None),
+            col(user.apple_environment) == "Production",
+        ),
+        and_(col(user.google_purchase_token).is_not(None), not_(col(user.google_is_test))),
+    )
+
+
 @router.get("/stats/funnel", response_model=FunnelStatsResponse)
 async def stats_funnel(
     session: AsyncSession = Depends(get_session),
@@ -235,8 +249,8 @@ async def stats_funnel(
       and everything after it, and until now the funnel could not see it: a
       bounced or typo'd address rendered as "signed up but never activated",
       indistinguishable from disinterest.
-    - **subscribed** — ``stripe_subscription_id`` set, i.e. Checkout completed
-      and the webhook mirrored a subscription. Distinct from ``paid`` on purpose,
+    - **subscribed** — a subscription at Stripe (``stripe_subscription_id`` set, i.e.
+      Checkout completed and the webhook mirrored it) or in an app store. Distinct from ``paid`` on purpose,
       and the distinction is not cosmetic: the trial-opening invoice is
       zero-amount and ``revenue_service`` rejects it by design, so **no launch
       cohort can produce a single ``paid`` row for its first 10 days**. Without
@@ -263,7 +277,8 @@ async def stats_funnel(
     ``NOT (is_demo OR is_admin OR is_comped)``, the same set ``is_entitled``
     bypasses. A demo/admin/comped user is structurally incapable of appearing in
     ``paid`` (they get access without paying), so including them would silently
-    depress every conversion rate. Users with no UTM — everyone who predates
+    depress every conversion rate. The same goes for somebody who never subscribed
+    and shares a household with a member whose access covers them. Users with no UTM — everyone who predates
     attribution, plus genuine direct traffic — bucket as ``"direct"``. Overall
     totals are summed from the per-source rows so the two views can never
     disagree. All-time; unbounded like the overview.
@@ -304,7 +319,20 @@ async def stats_funnel(
     cook = cooked_sub.c.user_id.is_not(None)
     paid = paid_sub.c.user_id.is_not(None)
     verified = col(User.email_verified_at).is_not(None)
-    subscribed = col(User.stripe_subscription_id).is_not(None)
+    subscribed = _ever_subscribed(User)
+    member = aliased(User)
+    covered = and_(
+        not_(subscribed),
+        exists().where(
+            col(member.household_id) == col(User.household_id),
+            col(member.id) != col(User.id),
+            or_(
+                col(member.is_admin),
+                col(member.is_comped),
+                _ever_subscribed(member),
+            ),
+        ),
+    )
     reached_generated = or_(gen, conf, cook, paid)
     reached_confirmed = or_(conf, cook)
     reached_subscribed = or_(subscribed, paid)
@@ -337,6 +365,7 @@ async def stats_funnel(
                 col(User.is_demo).is_(False),
                 col(User.is_admin).is_(False),
                 col(User.is_comped).is_(False),
+                not_(covered),
             )
             .group_by(source_col)
             .order_by(func.count().desc())
@@ -532,13 +561,14 @@ async def stats_usage_by_user(
     top_rows = (
         await session.execute(
             select(
-                col(LlmUsage.user_id),
+                col(User.id),
                 col(User.email),
                 func.count(),
                 func.coalesce(func.sum(col(LlmUsage.total_tokens)), 0),
             )
+            .select_from(LlmUsage)
             .join(User, col(User.id) == col(LlmUsage.user_id))
-            .group_by(col(LlmUsage.user_id), col(User.email))
+            .group_by(col(User.id), col(User.email))
             .order_by(func.coalesce(func.sum(col(LlmUsage.total_tokens)), 0).desc())
             .limit(limit)
         )
@@ -549,7 +579,7 @@ async def stats_usage_by_user(
             select(
                 func.count(func.distinct(col(LlmUsage.user_id))),
                 func.coalesce(func.sum(col(LlmUsage.total_tokens)), 0),
-            )
+            ).where(col(LlmUsage.user_id).is_not(None))  # not a deleted member's
         )
     ).one()
     users_with_usage = int(agg[0])
@@ -561,7 +591,7 @@ async def stats_usage_by_user(
         avg_tokens_per_user=avg_per_user,
         top_users=[
             UserUsageAgg(
-                user_id=int(row[0]),
+                user_id=int(row[0] or 0),
                 email=str(row[1]),
                 calls=int(row[2]),
                 total_tokens=int(row[3]),
@@ -668,6 +698,7 @@ def _to_admin_user_read(u: User) -> AdminUserRead:
         current_period_end=u.current_period_end,
         cancel_at_period_end=u.cancel_at_period_end,
         apple_will_charge=apple_service.will_charge(u),
+        google_will_charge=google_play_service.will_charge(u),
         # Same derivation as user_schemas.user_to_read — demo accounts have a
         # server-generated address with no inbox, so they are never "stuck".
         email_verified=u.is_demo or u.email_verified_at is not None,
@@ -780,6 +811,11 @@ def _billing_stop_failed(exc: stripe_service.BillingStopFailed, refused: str) ->
         why = (
             "Stripe isn't configured on this server, but this user has a "
             f"subscription ({exc.stripe_id}) that may still be live."
+        )
+    elif exc.reason == "google":
+        why = (
+            "Google Play didn't confirm that their subscription ends. Try again shortly, "
+            "or cancel it in the Play Console."
         )
     else:
         why = "Stripe couldn't be reached. Try again shortly."
@@ -1020,6 +1056,8 @@ async def update_user(
         record_admin_action(session, actor=actor, action=action, target=target, detail=detail)
 
     await session.commit()
+    if granting_free_access:
+        await stripe_service.close_unneeded_checkouts(session, target)
     await session.refresh(target)
     return _to_admin_user_read(target)
 
@@ -1427,6 +1465,7 @@ async def _feedback_detail(session: AsyncSession, report: FeedbackReport) -> Adm
         screenshot_base64=report.screenshot_base64,
         screenshot_content_type=report.screenshot_content_type,
         context=parse_context(report.context_json),
+        ai_consent=report.ai_consent,
         status=report.status,
         created_at=report.created_at,
         triage_status=report.triage_status,
@@ -1609,7 +1648,8 @@ async def accept_feedback(
 ) -> AdminFeedbackDetail:
     """Accept a report — the money-moving 6b action. Marks it ``accepted``, grants the
     €1 feedback credit (if eligible), emails the reporter when a credit is actually
-    granted, and opens a private-repo GitHub ticket.
+    granted, and opens a private-repo GitHub ticket if the reporter allowed that
+    (``ai_consent``, checked in ``feedback_ticket``).
 
     A human admin Accept is the SOLE trigger for the credit AND the ticket — the LLM
     never reaches this path. Idempotent + retryable: accepting an already-accepted

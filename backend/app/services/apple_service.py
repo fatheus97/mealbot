@@ -4,7 +4,8 @@ A subscription bought in the iPhone app is sold, charged, renewed, refunded and
 cancelled by Apple. This server only mirrors its state onto the account it
 belongs to (``User.apple_*``), so that ``stripe_service.is_entitled`` stays a
 local read. Nothing here sells, charges or cancels, and nothing goes into our
-``SaleRecord`` ledger: Apple is the seller (docs/mobile-apps.md).
+``SaleRecord`` ledger: Apple is the seller (docs/mobile-apps.md). Each charge we
+hear about is kept in ``AppleTransaction``, see ``record_transactions``.
 
 Two things bring the state in, both through ``_state`` and ``apply_state``: the
 signed-in app posting a transaction, and Apple's notifications. Both carry data
@@ -31,6 +32,9 @@ import requests  # what the library calls Apple with
 from appstoreserverlibrary.api_client import APIException, AppStoreServerAPIClient
 from appstoreserverlibrary.models.AutoRenewStatus import AutoRenewStatus
 from appstoreserverlibrary.models.Environment import Environment
+from appstoreserverlibrary.models.JWSTransactionDecodedPayload import (
+    JWSTransactionDecodedPayload,
+)
 from appstoreserverlibrary.models.NotificationTypeV2 import NotificationTypeV2
 from appstoreserverlibrary.models.Status import Status
 from appstoreserverlibrary.models.StatusResponse import StatusResponse
@@ -40,12 +44,13 @@ from appstoreserverlibrary.signed_data_verifier import (
     VerificationException,
     VerificationStatus,
 )
-from sqlalchemy import or_, text
+from sqlalchemy import or_, text, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
 from app.core.config import settings
-from app.models.db_models import User
+from app.models.db_models import AppleTransaction, User
 
 logger = logging.getLogger(__name__)
 
@@ -110,6 +115,8 @@ class AppleState(NamedTuple):
     environment: AppleEnvironment
     signed_ms: int
     charged_at: datetime | None = None
+    #: Every charge read on the way here, for record_transactions.
+    transactions: tuple[AppleTransaction, ...] = ()
 
 
 # --- Configuration and the local reads ---
@@ -135,18 +142,18 @@ def plan_of(product_id: str | None) -> ApplePlan | None:
     return "monthly" if product_id == settings.apple_product_id_monthly else None
 
 
-def environment_for(user: User) -> AppleEnvironment:
-    """The one App Store whose purchases count for this account: the server's own,
-    and for the account App Review signs in with, the sandbox. Sandbox purchases
-    are free, so every read and every write goes by this, not by what is stored."""
-    if user.id is not None and user.id == settings.apple_review_user_id:
-        return "Sandbox"
-    return settings.apple_environment
+def environments() -> tuple[AppleEnvironment, ...]:
+    """The App Stores whose purchases count here now: the server's own, and the
+    sandbox while ``apple_accept_sandbox`` is on. Sandbox purchases are free, so
+    every read and every write goes by this, not by what is stored."""
+    if settings.apple_accept_sandbox and settings.apple_environment != "Sandbox":
+        return (settings.apple_environment, "Sandbox")
+    return (settings.apple_environment,)
 
 
 def _runs_until(user: User, extra: timedelta) -> bool:
     return (
-        user.apple_environment == environment_for(user)
+        user.apple_environment in environments()
         and user.apple_expires_at is not None
         and datetime.now(UTC) < user.apple_expires_at + extra
     )
@@ -170,11 +177,11 @@ def is_live(user: User) -> bool:
 
     The same goes for a grace period or a renewal that is past its date without a
     word from Apple: until we hear that it ended, no second one is sold. If we
-    never do, that holds for as long as Apple can still collect. Not on the review
-    account: nothing is collected in the sandbox, which sends each message once,
-    and a lost one must not keep the next reviewer from buying.
+    never do, that holds for as long as Apple can still collect. Not for a sandbox
+    one on a production server: nothing is collected there, each message is sent
+    once, and a lost one must not keep a reviewer from buying again.
     """
-    may_still_collect = environment_for(user) == settings.apple_environment and (
+    may_still_collect = user.apple_environment == settings.apple_environment and (
         user.apple_status in ("billing_retry", "billing_grace_period")
         or (user.apple_status == "active" and user.apple_auto_renew)
     )
@@ -239,6 +246,36 @@ def _utc(epoch_ms: int) -> datetime:
     return datetime.fromtimestamp(epoch_ms / 1000, UTC)
 
 
+def _ledger_row(
+    transaction: JWSTransactionDecodedPayload, signed: str, environment: AppleEnvironment
+) -> tuple[AppleTransaction, ...]:
+    """The charge as we keep it, or nothing: a purchase must not fail on its record."""
+    if (
+        transaction.transactionId is None
+        or transaction.originalTransactionId is None
+        or transaction.productId is None
+        or transaction.purchaseDate is None
+        or transaction.signedDate is None
+    ):
+        logger.error("apple_transaction_not_recorded id=%s", transaction.transactionId)
+        return ()
+    return (
+        AppleTransaction(
+            environment=environment,
+            transaction_id=transaction.transactionId,
+            original_transaction_id=transaction.originalTransactionId,
+            product_id=transaction.productId,
+            purchased_at=_utc(transaction.purchaseDate),
+            price_milliunits=transaction.price,
+            currency=transaction.currency,
+            storefront=transaction.storefront,
+            revoked_at=_utc(transaction.revocationDate) if transaction.revocationDate else None,
+            signed_ms=transaction.signedDate,
+            signed_payload=signed,
+        ),
+    )
+
+
 def _state(
     environment: AppleEnvironment,
     status: Status | None,
@@ -280,6 +317,7 @@ def _state(
         environment=environment,
         signed_ms=signed_ms,
         charged_at=_utc(transaction.purchaseDate) if transaction.purchaseDate else None,
+        transactions=_ledger_row(transaction, signed_transaction, environment),
     )
 
 
@@ -340,7 +378,9 @@ def _read_purchase(signed_transaction: str, environment: AppleEnvironment) -> Ap
         or transaction.originalTransactionId is None
     ):
         raise NotFromApple(f"not a subscription: {transaction.rawType}")
-    return _current_state(transaction.originalTransactionId, environment)
+    current = _current_state(transaction.originalTransactionId, environment)
+    posted = _ledger_row(transaction, signed_transaction, environment)
+    return current._replace(transactions=posted + current.transactions)
 
 
 # Not asyncio.to_thread: its pool also checks passwords, so an Apple that hangs
@@ -348,20 +388,32 @@ def _read_purchase(signed_transaction: str, environment: AppleEnvironment) -> Ap
 _threads: Final = ThreadPoolExecutor(max_workers=2, thread_name_prefix="apple")
 
 
-async def _in_thread[T](read: Callable[..., T], *args: str) -> T:
+async def _in_thread[T](read: Callable[[], T]) -> T:
     # In a copy of the context, as to_thread does: log lines keep the request id.
     context = contextvars.copy_context()
-    return await asyncio.get_running_loop().run_in_executor(_threads, context.run, read, *args)
+    return await asyncio.get_running_loop().run_in_executor(_threads, context.run, read)
 
 
-async def read_purchase(signed_transaction: str, environment: AppleEnvironment) -> AppleState:
+def _where_it_counts[T](read: Callable[[str, AppleEnvironment], T], signed: str) -> T:
+    """Read it as one of the server's own App Store, or else as a sandbox one if
+    those count here."""
+    own, *others = environments()
+    try:
+        return read(signed, own)
+    except NotFromApple:
+        if not others:
+            raise
+        return read(signed, others[0])
+
+
+async def read_purchase(signed_transaction: str) -> AppleState:
     """The current state of the subscription behind a transaction the app sent, if
-    it was bought in this environment (``environment_for`` the signed-in account).
+    it was bought where it counts here (``environments``).
 
     The transaction only proves which subscription it is. It was signed at some
     point in the past and says nothing about a later refund, so Apple is asked.
     """
-    return await _in_thread(_read_purchase, signed_transaction, environment)
+    return await _in_thread(lambda: _where_it_counts(_read_purchase, signed_transaction))
 
 
 def _notified(signed_payload: str, environment: AppleEnvironment) -> AppleState | None:
@@ -379,24 +431,57 @@ def _notified(signed_payload: str, environment: AppleEnvironment) -> AppleState 
         payload.signedDate,
     )
     if payload.notificationType in _ABOUT_ANY_PERIOD:
-        return _current_state(state.original_transaction_id, environment)
+        current = _current_state(state.original_transaction_id, environment)
+        # The refund is on the transaction the notification names, not on this one.
+        return current._replace(transactions=state.transactions + current.transactions)
     return state
-
-
-def _read_notification(signed_payload: str) -> AppleState | None:
-    try:
-        return _notified(signed_payload, settings.apple_environment)
-    except NotFromApple:
-        if settings.apple_review_user_id is None:
-            raise
-        # apply_state lets it through to the review account only.
-        return _notified(signed_payload, "Sandbox")
 
 
 async def read_notification(signed_payload: str) -> AppleState | None:
     """The subscription state an App Store Server Notification (V2) brings, or
     None when it is not about one."""
-    return await _in_thread(_read_notification, signed_payload)
+    return await _in_thread(lambda: _where_it_counts(_notified, signed_payload))
+
+
+# --- The ledger ---
+
+
+async def record_transactions(
+    session: AsyncSession, state: AppleState, account: User | None
+) -> None:
+    """Keep every charge ``state`` was read from, for the account it went to.
+
+    Call it after ``apply_state``, whose lock on the subscription keeps two of
+    these apart. A payload signed later replaces an earlier one, which is how a
+    refund, or its reversal, gets onto the row. The caller commits.
+    """
+    for row in state.transactions:
+        new = insert(AppleTransaction).values(**row.model_dump(exclude={"id", "user_id"}))
+        await session.execute(
+            new.on_conflict_do_update(
+                constraint="uq_appletransaction_env_id",
+                set_={
+                    "revoked_at": new.excluded.revoked_at,
+                    "signed_ms": new.excluded.signed_ms,
+                    "signed_payload": new.excluded.signed_payload,
+                },
+                where=col(AppleTransaction.signed_ms) < new.excluded.signed_ms,
+            )
+        )
+    if account is not None:
+        # Not in the insert: a renewal can be known before its account is, and a
+        # charge stays with the account that had it when the subscription moves.
+        await session.execute(
+            update(AppleTransaction)
+            .where(
+                col(AppleTransaction.environment) == state.environment,
+                col(AppleTransaction.transaction_id).in_(
+                    [row.transaction_id for row in state.transactions]
+                ),
+                col(AppleTransaction.user_id).is_(None),
+            )
+            .values(user_id=account.id)
+        )
 
 
 # --- Writing it onto an account ---
@@ -431,11 +516,12 @@ async def apply_state(
     so the buyer's token moves with it, and the buyer gets a new one. A subscription
     that ended and was bought again from another account goes to that one.
 
-    Only an account of the state's own environment can have it (``environment_for``),
-    whoever asks and whatever token it carries.
+    A state from an App Store that does not count here (``environments``) goes to
+    nobody, whoever asks and whatever token it carries.
 
     An account with a running subscription keeps it when a second one turns up. One
-    that only might still be collected gives way to one that gives access.
+    that only might still be collected gives way to one that gives access. Between a
+    real one and a sandbox one, the real one stays or takes over.
 
     ponytail: an account is the unit of the monthly AI budget, so a subscription
     moved around has a budget on each account. Nothing brakes that, the route's
@@ -469,19 +555,19 @@ async def apply_state(
     if linked is not None and linked.apple_environment != state.environment:
         # Not known to happen. Better stuck than a paid one lost to a sandbox one.
         raise AppleUnavailable("the other environment has a subscription of the same id")
-    may_have_it = [u for u in rows if environment_for(u) == state.environment]
+    if state.environment not in environments():
+        return None
+    real = state.environment == settings.apple_environment
     buyer = next(
-        (u for u in may_have_it if u.apple_app_account_token == state.account_token), None
+        (u for u in rows if u.apple_app_account_token == state.account_token), None
     )
-    asking = next((u for u in may_have_it if u.id == for_user), None)
+    asking = next((u for u in rows if u.id == for_user), None)
     if move and asking is not None:
         account: User | None = asking
     elif linked is not None and is_live(linked):
         account = linked
     else:
-        # Not `linked` itself: a former review account may still hold one.
-        before = next((u for u in may_have_it if u is linked), None)
-        account = buyer or before or asking
+        account = buyer or linked or asking
     if account is None:
         return None
 
@@ -492,9 +578,11 @@ async def apply_state(
 
     if account is not linked and is_live(account):
         # Two Apple IDs. Only the customer can cancel either.
-        keep = has_access(account) or state.status not in (
-            Status.ACTIVE, Status.BILLING_GRACE_PERIOD
-        )
+        runs = state.status in (Status.ACTIVE, Status.BILLING_GRACE_PERIOD)
+        if account.apple_environment == state.environment:
+            keep = has_access(account) or not runs
+        else:
+            keep = not (real and runs)
         logger.error(
             "apple_two_subscriptions user_id=%s had=%s other=%s other_status=%s kept=%s",
             account.id, account.apple_original_transaction_id,
@@ -510,7 +598,8 @@ async def apply_state(
         )
         _unlink(linked)
         await session.flush()  # before the UNIQUE id lands on the other row
-    if move and asking is not None and buyer is not None and buyer is not asking:
+    # Not with a sandbox one: the buyer may have a real one that carries the token.
+    if real and move and asking is not None and buyer is not None and buyer is not asking:
         token = buyer.apple_app_account_token
         buyer.apple_app_account_token = uuid4()
         await session.flush()  # UNIQUE as well

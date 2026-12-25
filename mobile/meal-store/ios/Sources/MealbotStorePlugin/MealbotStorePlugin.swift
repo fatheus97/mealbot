@@ -171,7 +171,7 @@ public class MealbotStorePlugin: CAPPlugin, CAPBridgedPlugin {
 
     private static func describe(_ result: VerificationResult<StoreKit.Transaction>) -> JSObject {
         // The id as text: a UInt64 does not fit a JavaScript number.
-        ["id": String(result.unsafePayloadValue.id), "jws": result.jwsRepresentation]
+        ["id": String(result.unsafePayloadValue.id), "proof": result.jwsRepresentation]
     }
 
     private static func describe(_ product: Product) -> JSObject? {

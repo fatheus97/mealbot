@@ -15,6 +15,7 @@ describe.each([
   ["cs/index.html", `Aspoň ${MIN_PASSWORD_LENGTH} znaků, velké i malé písmeno a číslice.`, "Zapomněli jste heslo?"],
   ["cs/lednice.html", `Aspoň ${MIN_PASSWORD_LENGTH} znaků, velké i malé písmeno a číslice.`, "Zapomněli jste heslo?"],
   ["cs/spotrebovat.html", `Aspoň ${MIN_PASSWORD_LENGTH} znaků, velké i malé písmeno a číslice.`, "Zapomněli jste heslo?"],
+  ["cs/bezlepkovy-jidelnicek.html", `Aspoň ${MIN_PASSWORD_LENGTH} znaků, velké i malé písmeno a číslice.`, "Zapomněli jste heslo?"],
 ])("the dialog on %s", (file, rules, forgot) => {
   it("says what the password needs, next to the field", () => {
     const doc = page(file);

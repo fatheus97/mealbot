@@ -1,10 +1,12 @@
 import { createPortal } from "react-dom";
 import { useCookTimers } from "../../contexts/CookTimerContext";
+import { openExactAlarmSetting } from "../../contexts/timerNotifications";
 import { formatClock } from "./cookMode.utils";
 import { useIsMobile, useIsWide } from "../../hooks/useIsMobile";
 import { useI18n } from "../../i18n";
 import { LAYOUT_MAX_WIDTH, SIDEBAR_WIDTH, TAB_BAR_TOP_EDGE } from "../nav/Navigation";
 import { PANEL_WIDTH } from "../nav/RightPanel";
+import ui from "../../theme/ui.module.css";
 import styles from "./FloatingTimers.module.css";
 
 // The floating bubble: what a running timer looks like once you've left cook
@@ -55,15 +57,20 @@ function ReopenTarget({
   );
 }
 
-/** Beside the running timers, here and in cook mode, when the app may not send
- *  notifications: they will not ring on a locked phone. Nothing in a browser. */
+/** Beside the running timers, here and in cook mode, when they will not ring on a
+ *  locked phone, or only late (Android). Nothing in a browser. */
 export function LockNote() {
   const { lockNote, hideLockNote } = useCookTimers();
   const { t } = useI18n();
   if (!lockNote) return null;
   return (
     <div className={styles.note}>
-      <p>{t("cook.lockNote")}</p>
+      <p>{t(lockNote === "late" ? "cook.lockNoteLate" : "cook.lockNote")}</p>
+      {lockNote === "late" && (
+        <button type="button" className={ui.secondary} onClick={openExactAlarmSetting}>
+          {t("cook.lockNoteAllow")}
+        </button>
+      )}
       <button type="button" className={styles.button} onClick={hideLockNote} aria-label={t("cook.dismiss")}>
         ✕
       </button>

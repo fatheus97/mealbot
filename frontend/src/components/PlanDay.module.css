@@ -98,9 +98,12 @@
 
 /* Meal tabs: a segmented control, the selected one in ink. Its overflow
    clips a focus ring drawn outside a tab, so the tabs draw it inside
-   (ui.focusInside). */
+   (ui.focusInside). Five meals a day, or an Android phone's largest text, do
+   not fit in one row: the last ones move to a second. Each tab's right and
+   bottom line slides under its neighbour or out of the box. */
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   overflow: hidden;
@@ -108,10 +111,11 @@
 
 .tab {
   flex: 1 1 0;
-  min-width: 0;
   min-height: 44px;
+  margin: 0 -1px -1px 0;
   padding: 0 8px;
-  border: none;
+  border: 0 solid var(--line-strong);
+  border-width: 0 1px 1px 0;
   border-radius: 0;
   background: transparent;
   color: var(--fg);
@@ -120,10 +124,6 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   cursor: pointer;
-}
-
-.tab + .tab {
-  border-left: 1px solid var(--line-strong);
 }
 
 .tab[aria-pressed="true"] {

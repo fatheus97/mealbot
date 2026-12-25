@@ -1,5 +1,6 @@
 """Tests for recipe retriever: embedding, retrieval, and user boost."""
 
+import os
 from collections.abc import Coroutine
 from typing import NoReturn
 from unittest.mock import MagicMock, patch
@@ -481,3 +482,12 @@ class TestEmbedTimeout:
             ).household_id
             hits = await retrieve_rated_meals(MagicMock(), household_id=household_id, query="q")
         assert hits == []
+
+
+def test_the_embedding_library_reports_to_nobody() -> None:
+    """ONNX Runtime sends usage events to Microsoft by default, and the privacy
+    policy names no such recipient. Only this variable, set before the library
+    loads, stops all of them, so the image has to carry it."""
+    # In a variable first: a failed assert on os.environ prints all of it.
+    setting = os.environ.get("ORT_DISABLE_TELEMETRY")
+    assert setting == "1", "set in backend/Dockerfile"

@@ -40,7 +40,9 @@ import { FinishPlan } from "./FinishPlan";
 import { FloatingAlert } from "./FloatingAlert";
 import { plannableNames } from "../utils/expiry";
 import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, storageOf } from "../utils/leftovers";
-import { canSaveMeals, removeCookedMeal, saveCookedMeal } from "../health/appleHealth";
+import { canSaveMeals, firstMealSaved, removeCookedMeal, saveCookedMeal } from "../health/appleHealth";
+import { thisShop } from "../appstore/mealbotStore";
+import { Toast } from "./auth/Toast";
 
 // Fallback seed for a single day when the user has no saved default layout.
 // main_course is the least opinionated single-meal day; the editor lets the
@@ -325,7 +327,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   }, [onDraftShopping, panel, draftLines]);
   const { data: mealEntries } = useMealEntries(isConfirmed ? planId : null, cookingMeal === null);
   // Opt-in (Settings): while off, nothing renders, and the query runs only in
-  // the iPhone app, where a cooked meal goes to Apple Health either way. Read
+  // the phone apps, where a cooked meal goes to the phone's health data either way. Read
   // from the profile query, not an AuthContext mirror, so a Settings save shows
   // on the open plan without a reload.
   const showNutrition = profile?.show_nutrition ?? false;
@@ -567,10 +569,14 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     favoriteMutation.mutate({ planId, mealEntryId: entry.id, isFavorite: next });
   };
 
-  // In the iPhone shell a cooked serving goes to Apple Health; in a browser
-  // this does nothing (health/appleHealth.ts).
-  const recordCooked = (dayIdx: number, mealIdx: number, entry: { id: number; name: string }) => {
-    void saveCookedMeal(entry.id, entry.name, mealFigures?.[dayIdx]?.meals[mealIdx] ?? null);
+  // In the phone apps a cooked serving goes to Apple Health or Health Connect; in a browser
+  // this does nothing (health/appleHealth.ts). Not from the demo: its meals are made up, and
+  // Health is somebody's real diary.
+  const [healthTold, setHealthTold] = useState(false);
+  const recordCooked = async (dayIdx: number, mealIdx: number, entry: { id: number; name: string }) => {
+    if (isDemo) return;
+    const saved = await saveCookedMeal(entry.id, entry.name, mealFigures?.[dayIdx]?.meals[mealIdx] ?? null);
+    if (saved && firstMealSaved()) setHealthTold(true);
   };
 
   const handleCookToggle = (dayIdx: number, mealIdx: number) => {
@@ -586,7 +592,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     } else {
       cookMutation.mutate(
         { planId, mealEntryId: entry.id },
-        { onSuccess: () => recordCooked(dayIdx, mealIdx, entry) },
+        { onSuccess: () => void recordCooked(dayIdx, mealIdx, entry) },
       );
     }
   };
@@ -644,7 +650,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     } else {
       cookMutation.mutate(
         { planId, mealEntryId: entry.id },
-        { onSuccess: () => { finish(); recordCooked(dayIdx, mealIdx, entry); } },
+        { onSuccess: () => { finish(); void recordCooked(dayIdx, mealIdx, entry); } },
       );
     }
   };
@@ -993,6 +999,9 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
 
       <div className={newForm.footer}>
         <HealthConsentCheckbox active={needsConsent} />
+        {/* The server deletes the drafts this account holds when it saves the
+            new plan (clear_unconfirmed_plans); the list holds exactly those. */}
+        {plans.some((p) => p.status === "draft") && <p className={newForm.note}>{t("planner.replacesDraft")}</p>}
         <button
           ref={generateRef}
           type="button"
@@ -1060,6 +1069,9 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
             </button>
           </div>
         ) : empty)}
+      {healthTold && (
+        <Toast success onClose={() => setHealthTold(false)}>{t(`phoneHealth.${thisShop()}.added`)}</Toast>
+      )}
       <AllergenEditWarning
         warnings={allergenWarnings}
         unchecked={editUnchecked}

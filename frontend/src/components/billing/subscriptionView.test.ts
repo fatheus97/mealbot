@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { hasLiveSubscription, noAction, subscriptionView, type BillingFields } from "./subscriptionView";
-import type { AppleSubscription } from "../../types";
+import type { StoreSubscription } from "../../types";
 
 // A comped account whose Stripe subscription still bills: free access was
 // granted, but Stripe keeps charging until the subscription is canceled.
@@ -13,7 +13,10 @@ const COMPED_BILLED: BillingFields = {
   isSubscribed: true,
   cancelAtPeriodEnd: false,
   hasStripeCustomer: true,
+  householdAccessEmail: null,
+  householdAccessLasts: false,
   appleSubscription: null,
+  googleSubscription: null,
 };
 
 describe("a comped account with a subscription that still bills", () => {
@@ -23,6 +26,7 @@ describe("a comped account with a subscription that still bills", () => {
         variant: "comped",
         canceling: false,
         messageKey: "billing.banner.compedBilled",
+        both: false,
         action: "portal",
         labelKey: "billing.banner.manage",
         primary: true,
@@ -81,6 +85,7 @@ describe("a subscription Stripe has stopped retrying", () => {
         variant: "unpaid",
         canceling: false,
         messageKey: "billing.banner.unpaid",
+        both: false,
         action: "portal",
         labelKey: "billing.banner.updatePayment",
         primary: true,
@@ -97,8 +102,8 @@ describe("a subscription Stripe has stopped retrying", () => {
   });
 });
 
-describe("an App Store subscription", () => {
-  const APPLE: AppleSubscription = { plan: "monthly", expires_at: "2027-01-03T10:00:00Z", will_renew: true, payment_failed: false };
+describe.each(["appleSubscription", "googleSubscription"] as const)("a subscription from a store: %s", (field) => {
+  const APPLE: StoreSubscription = { plan: "monthly", expires_at: "2027-01-03T10:00:00Z", will_renew: true, payment_failed: false };
   const NOTHING_AT_STRIPE: BillingFields = {
     ...COMPED_BILLED,
     isComped: false,
@@ -107,11 +112,11 @@ describe("an App Store subscription", () => {
     subscriptionStatus: "none",
   };
 
-  it("offers no Checkout and no Portal, also while Apple retries a failed payment", () => {
+  it("offers no Checkout and no Portal, also while the store retries a failed payment", () => {
     // Without it, the same account is asked to subscribe.
     expect(subscriptionView(NOTHING_AT_STRIPE, false)?.action).toBe("paywall");
     for (const over of [{}, { isSubscribed: true }, { subscriptionStatus: "canceled", hasStripeCustomer: true }]) {
-      const fields = { ...NOTHING_AT_STRIPE, ...over, appleSubscription: { ...APPLE, payment_failed: true } };
+      const fields = { ...NOTHING_AT_STRIPE, ...over, [field]: { ...APPLE, payment_failed: true } };
       expect(subscriptionView(fields, true)).toBeNull();
     }
   });
@@ -122,9 +127,50 @@ describe("an App Store subscription", () => {
       isSubscribed: true,
       hasStripeCustomer: true,
       subscriptionStatus: status,
-      appleSubscription: APPLE,
+      [field]: APPLE,
     };
     expect(subscriptionView(both, true)?.action).toBe("portal");
+  });
+});
+
+describe("an account another member of the household covers", () => {
+  const COVERED: BillingFields = {
+    ...COMPED_BILLED,
+    isComped: false,
+    householdAccessEmail: "partner@example.com",
+    householdAccessLasts: true,
+  };
+
+  it.each<[string, Partial<BillingFields>]>([
+    ["never subscribed", { subscriptionStatus: "none", hasStripeCustomer: false }],
+    ["subscribed once", { subscriptionStatus: "canceled" }],
+    ["was refused a trial", { subscriptionStatus: "canceled", trialRefused: true }],
+  ])("%s: is sold nothing", (_name, over) => {
+    const fields = { ...COVERED, ...over };
+    expect(subscriptionView(fields, true)).toBeNull();
+    expect(noAction(fields)).toBe("household");
+  });
+
+  it.each(["trialing", "active"])("pays as well (%s): keeps its sentence, and hears that one is enough", (status) => {
+    const view = subscriptionView({ ...COVERED, subscriptionStatus: status }, true);
+    expect(view).toEqual({
+      ...subscriptionView({ ...COVERED, subscriptionStatus: status, householdAccessEmail: null, householdAccessLasts: false }, true),
+      both: true,
+    });
+    // The other one has cancelled: cancelling this one too would leave nobody covered.
+    expect(subscriptionView({ ...COVERED, subscriptionStatus: status, householdAccessLasts: false }, true)?.both).toBe(false);
+    // One that already ends needs no advice.
+    expect(subscriptionView({ ...COVERED, subscriptionStatus: status, cancelAtPeriodEnd: true }, true)?.both).toBe(false);
+  });
+
+  it.each(["past_due", "unpaid"])("has a failed payment (%s): does not claim access is at stake", (status) => {
+    expect(subscriptionView({ ...COVERED, subscriptionStatus: status }, true)).toMatchObject({
+      messageKey: "billing.banner.failedCovered",
+      action: "portal",
+      labelKey: "billing.banner.manage",
+      primary: false,
+      both: false,
+    });
   });
 });
 

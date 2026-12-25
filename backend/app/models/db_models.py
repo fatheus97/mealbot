@@ -378,7 +378,7 @@ class User(SQLModel, table=True):
     # account at a time.
     apple_original_transaction_id: str | None = Field(default=None, unique=True)
     apple_product_id: str | None = Field(default=None)
-    # "Production" | "Sandbox". Only the server's own environment gives access.
+    # "Production" | "Sandbox". Which of them give access: apple_service.environments.
     apple_environment: str | None = Field(default=None)
     # Apple's status, named as in its library: "active" | "expired" |
     # "billing_retry" | "billing_grace_period" | "revoked".
@@ -394,6 +394,40 @@ class User(SQLModel, table=True):
     # signature, or the moment we asked. Same job as subscription_event_ts:
     # anything older is ignored.
     apple_signed_ms: int | None = Field(
+        default=None, sa_column=Column(BigInteger, nullable=True)
+    )
+
+    # --- Billing (Google Play): the third source of entitlement ---
+    # Written only by google_play_service.apply_state, from what Google answered.
+    #
+    # What the Android app gives Google with a purchase (obfuscatedAccountId), so
+    # the purchase names the account it was made for. Random, no personal data in it.
+    google_account_token: UUID = Field(
+        default_factory=uuid4,
+        unique=True,
+        nullable=False,
+        sa_column_kwargs={"server_default": text("gen_random_uuid()")},
+    )
+    # The purchase as Google knows it now. A plan change or a new subscription
+    # before the old one ran out replaces it. UNIQUE: it entitles one account.
+    google_purchase_token: str | None = Field(default=None, unique=True)
+    google_base_plan_id: str | None = Field(default=None)
+    # Bought by a licence tester, for free. Counts on the test account only.
+    google_is_test: bool = Field(
+        default=False, sa_column_kwargs={"server_default": "false"}, nullable=False
+    )
+    # Google's subscriptionState without its prefix: "active" | "canceled" |
+    # "in_grace_period" | "on_hold" | "paused" | "expired".
+    google_status: str | None = Field(default=None)
+    google_expires_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    google_auto_renew: bool = Field(
+        default=False, sa_column_kwargs={"server_default": "false"}, nullable=False
+    )
+    # When we asked Google for what is above, in epoch milliseconds. An answer
+    # asked for earlier is ignored.
+    google_asked_ms: int | None = Field(
         default=None, sa_column=Column(BigInteger, nullable=True)
     )
 
@@ -424,9 +458,9 @@ class User(SQLModel, table=True):
     #   * ``CASCADE``  — the row is the user's own data and is meaningless without
     #     them (plans, entries, fridge, staples, sessions, tokens, telemetry,
     #     feedback). It dies with the account.
-    #   * ``SET NULL`` — the row must OUTLIVE the account: ``SaleRecord`` (VAT /
-    #     revenue ledger) and ``InviteToken`` (audit trail). Anonymised, not
-    #     deleted.
+    #   * ``SET NULL`` — the row must OUTLIVE the account: ``SaleRecord`` and
+    #     ``AppleTransaction`` and ``GoogleOrder`` (revenue ledgers) and ``InviteToken``
+    #     (audit trail). Anonymised, not deleted.
     # There is no third option. A bare ``foreign_key="user.id"`` means Postgres
     # NO ACTION, which turns a hard-delete into an IntegrityError — which is
     # exactly how #337 wedged ``POST /api/auth/demo`` in production when
@@ -648,7 +682,8 @@ class TrialFingerprint(SQLModel, table=True):
     hard-deleted account (same keep-the-record, decoupled-from-user-lifecycle
     philosophy as ``AdminAuditLog`` / ``SaleRecord``). A later account deletion thus
     leaves a *stale* first_user_id, which still reads as "not the current user" → a
-    reuse on a new account is still caught.
+    reuse on a new account is still caught. A row goes five years after the trial
+    (``trial_guard.sweep_old_fingerprints``): no card lives longer.
     """
 
     id: int | None = Field(default=None, primary_key=True)
@@ -1240,9 +1275,15 @@ class LlmUsage(SQLModel, table=True):
     """
 
     id: int | None = Field(default=None, primary_key=True)
-    # CASCADE: usage is scoped to a user; demo-user cleanup takes it along.
-    user_id: int = Field(
-        foreign_key="user.id", index=True, nullable=False, ondelete="CASCADE"
+    # SET NULL: the household's allowance still counts what a deleted member spent.
+    user_id: int | None = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="SET NULL"
+    )
+    # The household it was spent in, not the one the person is in today. CASCADE:
+    # a person alone, and a demo, takes the rows along. NULL once they joined
+    # another household, which does not pay for what they spent before.
+    household_id: int | None = Field(
+        default=None, foreign_key="household.id", ondelete="CASCADE"
     )
     # Which flow the call served: "meal_plan" | "single_recipe" | "receipt_scan"
     # | "regenerate". Loose str, server-set from token_usage.USAGE_SURFACES.
@@ -1269,6 +1310,8 @@ class LlmUsage(SQLModel, table=True):
         # Serves the per-user windowed cost SUM behind the usage budget cap
         # (user_id AND created_at >= window); the single-column indexes don't.
         Index("ix_llmusage_user_created", "user_id", "created_at"),
+        # The same sum over a household.
+        Index("ix_llmusage_household_created", "household_id", "created_at"),
     )
 
 
@@ -1395,6 +1438,90 @@ class SaleRefund(SQLModel, table=True):
     occurred_at: datetime = Field(index=True, nullable=False)
 
 
+class AppleTransaction(SQLModel, table=True):
+    """One charge by Apple (a purchase or a renewal), as Apple signed it.
+
+    The source for the books is Apple's monthly financial report; this ledger is
+    what the report is checked against, and what says whose a charge was. Not a
+    ``SaleRecord``: Apple is the seller, so these never count towards the VAT
+    thresholds. Rows with ``environment`` "Sandbox" are free test purchases and
+    not sales.
+
+    A refund fills ``revoked_at`` on the row it is about; no row is ever deleted.
+    What has no column (offer, renewal or first purchase, share of a partial
+    refund) is in ``signed_payload``, which anyone can decode and check.
+    """
+
+    __table_args__ = (
+        # The two App Stores number their transactions on their own.
+        UniqueConstraint("environment", "transaction_id", name="uq_appletransaction_env_id"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    environment: str = Field(nullable=False)
+    transaction_id: str = Field(nullable=False)
+    # The same for every renewal of one subscription.
+    original_transaction_id: str = Field(index=True, nullable=False)
+    # SET NULL: the record outlives the account, like SaleRecord. NULL also when
+    # no account of ours has the subscription.
+    user_id: int | None = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="SET NULL"
+    )
+    product_id: str = Field(nullable=False)
+    purchased_at: datetime = Field(index=True, nullable=False)
+    # What the customer paid, tax included, in thousandths of the currency.
+    price_milliunits: int | None = Field(
+        default=None, sa_column=Column(BigInteger, nullable=True)
+    )
+    currency: str | None = Field(default=None)
+    # The country of the App Store, ISO 3166-1 alpha-3.
+    storefront: str | None = Field(default=None)
+    revoked_at: datetime | None = Field(default=None)
+    # When Apple signed the payload (ms since 1970): a newer one replaces it.
+    signed_ms: int = Field(sa_column=Column(BigInteger, nullable=False))
+    signed_payload: str = Field(sa_column=Column(Text, nullable=False))
+
+
+class GoogleOrder(SQLModel, table=True):
+    """One charge by Google Play (a purchase or a renewal), as its Orders API gives it.
+
+    The source for the books is Google's monthly earnings report; this ledger is
+    what the report is checked against, and what says whose a charge was. Not a
+    ``SaleRecord``, for the reason ``AppleTransaction`` is not one. Rows with
+    ``is_test`` are free test purchases and not sales.
+
+    A refund fills ``refunded_*`` on the row it is about; no row is ever deleted.
+    Money is in thousandths of ``currency``, as in ``AppleTransaction``.
+    """
+
+    id: int | None = Field(default=None, primary_key=True)
+    order_id: str = Field(unique=True, nullable=False)
+    # The same for every renewal of one subscription.
+    purchase_token: str | None = Field(default=None)
+    # SET NULL: the record outlives the account, like SaleRecord. NULL also when
+    # no account of ours has the subscription.
+    user_id: int | None = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="SET NULL"
+    )
+    is_test: bool = Field(default=False, nullable=False)
+    base_plan_id: str | None = Field(default=None)
+    charged_at: datetime = Field(index=True, nullable=False)
+    # What the customer paid, tax included.
+    total_milliunits: int = Field(sa_column=Column(BigInteger, nullable=False))
+    tax_milliunits: int | None = Field(default=None, sa_column=Column(BigInteger, nullable=True))
+    currency: str | None = Field(default=None)
+    # ISO 3166-1 alpha-2. Google can have more of the address; we keep none of it.
+    country: str | None = Field(default=None)
+    # Google's word for it: PROCESSED, REFUNDED, PARTIALLY_REFUNDED and so on.
+    state: str = Field(nullable=False)
+    refunded_milliunits: int = Field(
+        default=0, sa_column=Column(BigInteger, nullable=False, server_default="0")
+    )
+    refunded_at: datetime | None = Field(default=None)
+    # When we asked Google (ms since 1970): a later answer replaces an earlier one.
+    asked_ms: int = Field(sa_column=Column(BigInteger, nullable=False))
+
+
 class FeedbackReport(SQLModel, table=True):
     """One user-submitted bug report / feature request.
 
@@ -1442,6 +1569,13 @@ class FeedbackReport(SQLModel, table=True):
     # FeedbackContext as JSON text (like triage_json): where on the screen the
     # report was made. Validated on the way in, re-validated on every read.
     context_json: str | None = Field(default=None)
+    # The box in the form: Claude (Anthropic) may read the report and Anthropic may
+    # train on it (GDPR Art. 6(1)(a), and Art. 9(2)(a) for health the text mentions).
+    # Without it the report is never filed as a ticket (services.feedback_ticket).
+    # created_at says when; the wording is ``feedback.aiConsent`` in the frontend.
+    ai_consent: bool = Field(
+        default=False, sa_column_kwargs={"server_default": "false"}, nullable=False
+    )
     # Moderation lifecycle: "new" (unmoderated) | "reviewing" | "accepted" |
     # "rejected" | "spam". Loose str (not an enum column) so a new state needs no
     # migration; allowed transitions are enforced in the admin API. This tracks the

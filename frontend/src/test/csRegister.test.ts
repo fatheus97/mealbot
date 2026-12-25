@@ -23,7 +23,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const LEGAL = ["dist/cs/privacy.html", "dist/cs/terms.html"];
-const MARKETING = ["dist/cs/index.html", "dist/cs/lednice.html", "dist/cs/spotrebovat.html"];
+const MARKETING = [
+  "dist/cs/index.html",
+  "dist/cs/lednice.html",
+  "dist/cs/spotrebovat.html",
+  "dist/cs/bezlepkovy-jidelnicek.html",
+  "dist/cs/support.html",
+];
 const hasBuild = [...LEGAL, ...MARKETING].every((p) => existsSync(resolve(process.cwd(), p)));
 
 /**

@@ -250,6 +250,7 @@ class TestRecordLlmUsage:
         assert len(rows) == 2
         assert {r.total_tokens for r in rows} == {79, 20}
         assert all(r.surface == "meal_plan" for r in rows)
+        assert {r.household_id for r in rows} == {test_user.household_id}
 
     async def test_empty_usages_is_noop(
         self, db_session: AsyncSession, test_user: User

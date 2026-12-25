@@ -9,13 +9,9 @@ updates:
         update-types: [minor, patch]
     ignore:
       # Held at instructor's pin (backend/requirements.txt). Lift when
-      # instructor's `anthropic` extra moves past 0.93.
+      # instructor's `anthropic` extra moves past 2.3.
       - dependency-name: anthropic
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
-      # openai 3.x needs jiter>=0.16, instructor 1.17 caps jiter<0.15, so pip
-      # cannot resolve (closed #620). Lift when instructor allows jiter 0.16.
-      - dependency-name: openai
-        versions: [">=3"]
 
   - package-ecosystem: npm
     directory: /frontend

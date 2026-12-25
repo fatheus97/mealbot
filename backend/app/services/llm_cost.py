@@ -17,7 +17,7 @@ import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
@@ -132,12 +132,19 @@ def cost_of(prompt_tokens: int, total_tokens: int, provider: str, model: str) ->
 
 
 async def compute_window_cost(
-    session: AsyncSession, *, user_id: int, window_start: datetime
+    session: AsyncSession, *, payer_id: int, household_id: int, window_start: datetime
 ) -> float:
-    """Sum the EUR cost of a user's LLM calls with ``created_at >= window_start``.
+    """Sum the EUR cost of the LLM calls a subscription answers for, those with
+    ``created_at >= window_start``: the household's, whoever made them, and the
+    payer's own from before they shared it.
+
+    ponytail: a payer who moves to another household gets its allowance for what
+    the others in the last one spent, and their own back too once its last member
+    deletes the account. Store the payer on the row if anyone does it.
 
     One grouped query over (provider, model) folded through the rate map — exact
-    (no counter drift) and index-served by ix_llmusage_user_created. Cheap at this
+    (no counter drift) and index-served by ix_llmusage_user_created and
+    ix_llmusage_household_created. Cheap at this
     scale; revisit with a materialized counter only at ~10^4–10^5 active users.
     ``window_start`` is naive UTC (the usage_budget convention). created_at is
     TIMESTAMPTZ, so it is bound as aware UTC: Postgres would read a naive value
@@ -152,7 +159,9 @@ async def compute_window_cost(
             func.coalesce(func.sum(col(LlmUsage.prompt_tokens)), 0),
             func.coalesce(func.sum(col(LlmUsage.total_tokens)), 0),
         )
-        .where(col(LlmUsage.user_id) == user_id)
+        .where(
+            or_(col(LlmUsage.user_id) == payer_id, col(LlmUsage.household_id) == household_id)
+        )
         .where(col(LlmUsage.created_at) >= window_start)
         .group_by(col(LlmUsage.provider), col(LlmUsage.model))
     )

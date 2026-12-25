@@ -6,7 +6,7 @@ import type { PlannedMeal } from "../types";
 
 // The phone's side: what is waiting, what was shown, and what it may show.
 const phone = vi.hoisted(() => ({
-  display: "granted" as "granted" | "denied" | "prompt",
+  display: "granted" as "granted" | "denied" | "prompt" | "prompt-with-rationale",
   answer: "granted" as "granted" | "denied",
   pending: [] as LocalNotificationSchema[],
   delivered: [] as { id: number }[],
@@ -19,11 +19,27 @@ const phone = vi.hoisted(() => ({
   tapped: null as { id: number } | null,
   tap: (() => {}) as (id: number) => void,
   inApp: true,
+  platform: "ios" as "ios" | "android",
+  exact: "granted" as "granted" | "denied",
+  broken: false,
+  channels: [] as { id: string; name: string; sound?: string }[],
+  // iOS 26 and later: what it answered when asked for alarms. An older one and
+  // an older app have no such thing.
+  alarmsAllowed: null as boolean | null,
+  alarms: [] as { id: number; at: number; title: string; stop: string }[],
 }));
 
 vi.mock("@capacitor/core", () => ({
-  Capacitor: { isNativePlatform: () => phone.inApp, isPluginAvailable: () => phone.inApp, PluginHeaders: [] },
-  registerPlugin: () => ({}),
+  Capacitor: { isNativePlatform: () => phone.inApp, isPluginAvailable: (name: string) => phone.inApp && (name !== "MealTimer" || phone.alarmsAllowed !== null), getPlatform: () => phone.platform, PluginHeaders: [] },
+  registerPlugin: () => ({
+    // As MealTimerPlugin.swift: what is neither wanted nor kept goes.
+    setAlarms: async ({ timers, keep }: { timers: typeof phone.alarms; keep: number[] }) => {
+      if (phone.broken) throw new Error("the phone said no");
+      const kept = phone.alarms.filter((a) => keep.includes(a.id));
+      phone.alarms = phone.alarmsAllowed ? [...kept, ...timers] : kept;
+      return { allowed: phone.alarmsAllowed };
+    },
+  }),
 }));
 vi.mock("@capacitor/local-notifications", () => ({
   LocalNotifications: {
@@ -33,8 +49,14 @@ vi.mock("@capacitor/local-notifications", () => ({
       phone.display = phone.answer;
       return { display: phone.display };
     },
+    checkExactNotificationSetting: async () => ({ exact_alarm: phone.exact }),
+    changeExactNotificationSetting: async () => ({ exact_alarm: (phone.exact = "granted") }),
+    createChannel: async (channel: { id: string; name: string; sound?: string }) => {
+      phone.channels = phone.channels.filter((c) => c.id !== channel.id).concat(channel);
+    },
     getPending: async () => ({ notifications: [...phone.pending] }),
     schedule: async ({ notifications }: ScheduleOptions) => {
+      if (phone.broken) throw new Error("the phone said no");
       phone.scheduled.push(...notifications);
       phone.known.push(...notifications.map((n) => n.id));
       // One with the same id takes the place of the one that waits.
@@ -148,7 +170,7 @@ class FakeAudio {
 }
 
 beforeEach(() => {
-  Object.assign(phone, { display: "granted", answer: "granted", pending: [], delivered: [], scheduled: [], known: [], tapped: null, asked: 0, inApp: true });
+  Object.assign(phone, { display: "granted", answer: "granted", pending: [], delivered: [], scheduled: [], known: [], tapped: null, asked: 0, inApp: true, platform: "ios", exact: "granted", broken: false, channels: [], alarmsAllowed: null, alarms: [] });
   useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
   hidden = false;
   beep.mockClear();
@@ -169,9 +191,10 @@ describe("cooking timers on the phone's list", () => {
       id: expect.any(Number),
       title: "10 min timer is done",
       body: "Minestrone",
-      schedule: { at: new Date("2026-12-20T17:10:00Z") },
+      schedule: { at: new Date("2026-12-20T17:10:00Z"), allowWhileIdle: true },
       sound: "timer.wav",
       silent: true,
+      channelId: "timers",
     }]);
     // A 32-bit integer, or Android refuses it.
     expect(phone.pending[0].id).toBe(phone.pending[0].id | 0);
@@ -470,6 +493,217 @@ describe("permission", () => {
     expect(untranslatedEnglishIn(document.body)).toEqual([]);
     await click("Zavřít režim vaření");
     expect(untranslatedEnglishIn(document.body)).toEqual([]);
+  });
+});
+
+// Android rings with the app in front as well, and lets a hidden page run on.
+it("hidden on an iPhone, the page stays quiet for as long as it still runs", async () => {
+  await open();
+  await click("10 minutes");
+  await setHidden(true);
+  await settle(660_000);
+  expect(beep).not.toHaveBeenCalled();
+});
+
+describe("as alarms, on iOS 26 and later", () => {
+  beforeEach(() => {
+    phone.alarmsAllowed = true;
+  });
+
+  it("the phone gets an alarm, no notification, and is asked one question only", async () => {
+    phone.display = "prompt";
+    await open();
+    await click("10 minutes");
+    expect(phone.alarms).toEqual([
+      { id: expect.any(Number), at: Date.parse("2026-12-20T17:10:00Z"), title: "Minestrone: 10 min timer is done", stop: "Stop" },
+    ]);
+    expect(phone.scheduled).toEqual([]);
+    expect(phone.asked).toBe(0);
+    expect(screen.queryByText(/will not ring/)).toBeNull();
+  });
+
+  it("speaks Czech", async () => {
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    await open();
+    await click("10 minutes");
+    expect(phone.alarms).toEqual([
+      expect.objectContaining({ title: "Minestrone: časovač na 10 min doběhl", stop: "Zastavit" }),
+    ]);
+  });
+
+  it("the page is quiet, and leaves the alarm alone until the timer is dismissed", async () => {
+    await open();
+    await click("10 minutes");
+    await settle(600_000);
+    expect(screen.getByText(/time's up/i)).toBeInTheDocument();
+    expect(phone.alarms).toHaveLength(1);
+    expect(beep).not.toHaveBeenCalled();
+    await click(/^Dismiss/);
+    expect(phone.alarms).toEqual([]);
+  });
+
+  it("a paused timer has no alarm, and gets a later one when it goes on", async () => {
+    await open();
+    await click("10 minutes");
+    await settle(60_000);
+    await click(/^Pause/);
+    expect(phone.alarms).toEqual([]);
+    await settle(60_000);
+    await click(/^Resume/);
+    expect(phone.alarms.map((a) => a.at)).toEqual([Date.parse("2026-12-20T17:11:00Z")]);
+  });
+
+  it("stopped on the locked phone, it does not ring again when the app starts", async () => {
+    await open();
+    await click("10 minutes");
+    await endApp();
+    vi.setSystemTime(new Date("2026-12-20T17:12:00Z"));
+    phone.alarms = [];
+    render(page({ cooking: false }));
+    await settle(2000);
+    expect(screen.getByText(/time's up/i)).toBeInTheDocument();
+    expect(beep).not.toHaveBeenCalled();
+  });
+
+  it("alarms switched off in Settings while a timer runs: the page rings for it again", async () => {
+    await open();
+    await click("10 minutes");
+    await setHidden(true);
+    Object.assign(phone, { alarmsAllowed: false, alarms: [] });
+    await setHidden(false);
+    await settle(600_000);
+    expect(beep).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the person said no", () => void (phone.alarmsAllowed = false)],
+    ["the alarm failed", () => void vi.spyOn(console, "warn").mockImplementation(() => {})],
+  ])("%s: a notification as before, and the page rings in front", async (why, prepare) => {
+    prepare();
+    phone.broken = why === "the alarm failed";
+    await open();
+    await click("10 minutes");
+    expect(phone.alarms).toEqual([]);
+    if (!phone.broken) expect(phone.pending).toHaveLength(1);
+    await settle(600_000);
+    expect(beep).toHaveBeenCalled();
+  });
+});
+
+describe("on Android", () => {
+  const LATE = /can ring up to an hour late/;
+  beforeEach(() => {
+    phone.platform = "android";
+  });
+
+  it("the phone has the timers only while nobody sees the page", async () => {
+    await open();
+    await click("10 minutes");
+    expect(phone.pending).toEqual([]);
+    await setHidden(true);
+    expect(phone.pending).toEqual([
+      expect.objectContaining({
+        title: "10 min timer is done",
+        schedule: { at: new Date("2026-12-20T17:10:00Z"), allowWhileIdle: true },
+        channelId: "timers",
+        isExactNotification: true,
+      }),
+    ]);
+    expect(phone.channels).toEqual([expect.objectContaining({ id: "timers", name: "Cooking timers", sound: "timer.wav" })]);
+    phone.delivered = [{ id: 6 }];
+    await setHidden(false);
+    expect(phone.pending).toEqual([]);
+    expect(phone.delivered).toEqual([]);
+  });
+
+  it("in front, the page rings", async () => {
+    await open();
+    await click("10 minutes");
+    await settle(600_000);
+    expect(beep).toHaveBeenCalled();
+    expect(phone.scheduled).toEqual([]);
+  });
+
+  it("hidden, the phone rings and the page does not, until it is seen again", async () => {
+    await open();
+    await click("10 minutes");
+    await setHidden(true);
+    await settle(660_000);
+    // The page saw the end first and must not take the notification back.
+    expect(phone.pending).toHaveLength(1);
+    expect(beep).not.toHaveBeenCalled();
+    await setHidden(false);
+    await settle(1000);
+    expect(beep).toHaveBeenCalled();
+  });
+
+  it("hidden, the page rings itself when the phone may not", async () => {
+    phone.display = "denied";
+    await open();
+    await click("10 minutes");
+    await setHidden(true);
+    await settle(660_000);
+    expect(phone.scheduled).toEqual([]);
+    expect(beep).toHaveBeenCalled();
+  });
+
+  it.each(["the handover failed", "the phone may be late"])("hidden, the page rings too when %s", async (why) => {
+    if (why === "the phone may be late") phone.exact = "denied";
+    else phone.broken = true;
+    await open();
+    await click("10 minutes");
+    await setHidden(true);
+    await settle(660_000);
+    expect(phone.pending).toHaveLength(phone.broken ? 0 : 1);
+    expect(beep).toHaveBeenCalled();
+  });
+
+  it("hidden, the page rings when a later handover fails", async () => {
+    await open();
+    await click("10 minutes");
+    await click(/1 hour 30 minutes/);
+    await setHidden(true);
+    expect(phone.pending).toHaveLength(2);
+    // The first timer ends, and the other one is handed over again.
+    phone.broken = true;
+    await settle(600_000);
+    await settle(2000);
+    expect(beep).toHaveBeenCalled();
+  });
+
+  it("asks once more after the first refusal", async () => {
+    phone.display = "prompt-with-rationale";
+    await open();
+    await click("10 minutes");
+    expect(phone.asked).toBe(1);
+    await setHidden(true);
+    expect(phone.pending).toHaveLength(1);
+  });
+
+  it("without exact alarms says so, and never lets the plugin open the settings by itself", async () => {
+    phone.exact = "denied";
+    await open();
+    await click("10 minutes");
+    expect(screen.getByText(LATE)).toBeInTheDocument();
+    await setHidden(true);
+    expect(phone.pending).toEqual([expect.objectContaining({ isExactNotification: false })]);
+    await setHidden(false);
+    await click("Allow");
+    // The settings cover the page, and closing them brings it back.
+    await setHidden(true);
+    await setHidden(false);
+    expect(screen.queryByText(LATE)).toBeNull();
+  });
+
+  it("says that in Czech too", async () => {
+    phone.exact = "denied";
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    await open();
+    await click("10 minutes");
+    expect(screen.getByText(/až o hodinu později/)).toBeInTheDocument();
+    expect(untranslatedEnglishIn(document.body)).toEqual([]);
+    await setHidden(true);
+    expect(phone.channels.map((c) => c.name)).toEqual(["Časovače při vaření"]);
   });
 });
 

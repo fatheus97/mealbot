@@ -1,8 +1,8 @@
 /**
- * A cooked meal into Apple Health: the web half of the iPhone spike
- * (mobile/README.md). The native half is the MealHealth plugin in
- * mobile/meal-health, which only the iPhone shell carries. In a browser the
- * plugin is missing, so nothing here calls anything.
+ * A cooked meal into Apple Health on an iPhone and Health Connect on Android 14
+ * and later (mobile/README.md). The native half is the MealHealth plugin, in
+ * mobile/meal-health and in mobile/android's MealHealth.java. In a browser and on
+ * an older Android the plugin is missing, so nothing here calls anything.
  */
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { MealNutrition } from "../types";
@@ -22,9 +22,22 @@ interface MealHealthPlugin {
 
 const MealHealth = registerPlugin<MealHealthPlugin>("MealHealth");
 
-/** Only in the iPhone app. */
+/** Only in the phone apps. */
 export function canSaveMeals(): boolean {
   return Capacitor.isPluginAvailable("MealHealth");
+}
+
+const TOLD_KEY = "mealbot_health_told";
+
+/** Whether to say that a meal went to Health: true once on this phone, for the first one. */
+export function firstMealSaved(): boolean {
+  try {
+    if (window.localStorage.getItem(TOLD_KEY)) return false;
+    window.localStorage.setItem(TOLD_KEY, "1");
+    return true;
+  } catch {
+    return false; // no storage: better never than after every meal
+  }
 }
 
 /**
@@ -45,8 +58,8 @@ export async function saveCookedMeal(
     const { saved } = await MealHealth.saveMeal({ id: String(mealEntryId), name, kcal, protein, fat, carbohydrate });
     return saved;
   } catch (err) {
-    // Visible in Safari's Web Inspector attached to the phone.
-    console.warn("Apple Health: meal not saved", err);
+    // Visible in Safari's Web Inspector or chrome://inspect attached to the phone.
+    console.warn("Health: meal not saved", err);
     return false;
   }
 }
@@ -63,6 +76,6 @@ export async function removeCookedMeal(mealEntryId: number): Promise<void> {
   try {
     await MealHealth.removeMeal({ id: String(mealEntryId) });
   } catch (err) {
-    console.warn("Apple Health: meal not removed", err);
+    console.warn("Health: meal not removed", err);
   }
 }

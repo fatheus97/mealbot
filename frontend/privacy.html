@@ -138,7 +138,7 @@
       <a class="back" href="/">&larr; Back to Mealbot</a>
 
       <h1>Privacy Policy</h1>
-      <p class="muted">Last updated: <time datetime="2026-12-22">22 December 2026</time></p>
+      <p class="muted">Last updated: <time datetime="2026-12-24">24 December 2026</time></p>
 
       <p>
         This describes what Mealbot actually does with your data — written from the code, not
@@ -175,14 +175,16 @@
       <p>
         Your email address and a hashed password (bcrypt — we never store or log the password
         itself). Plus the state we need to run your account: when you registered, whether your
-        email is confirmed, and your subscription status.
+        email is confirmed, which version of our terms you accepted and when, which notices we
+        have emailed you, and your subscription status.
       </p>
 
       <h3>What you create in the app</h3>
       <p>
         Your cooking preferences (country, language, units, whether to include spices), your
-        fridge contents and pantry staples, your meal plans and recipes, and when you marked a
-        meal as cooked. Free-text fields you fill in — taste preferences, ingredients to avoid,
+        fridge contents and pantry staples, your meal plans and recipes, when you marked a
+        meal as cooked, and what you ticked on the shopping list. If you turn it on in Settings,
+        also what became of food in your fridge: eaten, thrown out, or still fine past its date. Free-text fields you fill in — taste preferences, ingredients to avoid,
         notes — are stored as you wrote them. Please put health details only in the diet,
         allergy and ingredients-to-avoid fields, which your consent covers (see below), not in
         taste preferences, notes or fridge items.
@@ -218,22 +220,37 @@
         and subscription IDs, whether your subscription is active, and when the period ends.
       </p>
       <p>
-        For each payment we keep an invoice record: amount, currency, your country, and whether
-        it was a business purchase. We need this for VAT.
+        For each payment we keep an invoice record: amount, currency, your country, whether
+        it was a business purchase, and the numbers Stripe gave the invoice and you as its
+        customer. A refund is recorded with its amount and invoice. We need this for VAT.
       </p>
       <p class="muted">
         We also store a one-way, keyed fingerprint derived from your card by Stripe — not the
         card number, and not reversible. It exists only to stop the same card opening unlimited
-        free trials.
+        free trials. We delete it five years after the trial.
       </p>
 
       <h3>Support and access requests</h3>
       <p>
         If you send feedback, we store your message, the kind of report you chose and the
-        screen you sent it from. If you point at something on the screen, we also store what
-        you pointed at: the label of that button or text, the nearest heading, the size of
-        your window, the app's language and version, and the last few errors the page logged.
+        screen you sent it from, the size of your window, the app's language and version, and the
+        last few errors the page logged. If you point at something on the screen, we also store
+        what you pointed at: the label of that button or text and the nearest heading.
         We never read what you typed into a form field.
+      </p>
+      <p>
+        The form has a box, empty until you tick it. Your answer stays for the next reports you
+        send from the same browser, until you change it or sign out. If you tick it, and we decide
+        to work on your report, we file its text and where you sent it from in our private issue tracker at
+        GitHub, under the number of your account. Claude, an AI assistant from Anthropic, reads it
+        there and helps us fix the problem. Anthropic may also use it to train its AI models and
+        keep it for up to five years. Your tick covers what the report says about your health too,
+        such as an allergy. Without it, the report is not filed at GitHub and Claude never gets it.
+      </p>
+      <p>
+        You can change your mind: untick the box, and write to us about a report you already sent,
+        and we delete it from the tracker. What Anthropic has already used for
+        training cannot be taken back.
       </p>
       <p>
         If you add a picture to a report, one you paste or pick or one the app takes of your
@@ -266,9 +283,10 @@
         your account are in your data download in Settings.
       </p>
       <p>
-        We also count how many times a day our home page or a page behind one of our ads is
-        opened, the sign-up form is opened or sent, and the demo is started. We keep only daily
-        totals, by the campaign tags in the link and the language of the page. They hold no IP
+        We also count how many times a day our home page, a page behind one of our ads or a page
+        with recipes is opened, the sign-up form is opened or sent, and the demo is started. We
+        keep only daily totals, by the campaign tags in the link (or, for a page with recipes
+        opened without them, the name of the page) and the language of the page. They hold no IP
         address and nothing else about you; the counting uses no cookies and stores nothing on
         your device.
       </p>
@@ -286,8 +304,10 @@
         no switch for it in the app, but you can object to it (see below).
       </p>
       <p>
-        Our web server writes standard access logs containing your IP address, the page
-        requested, and your user-agent. We do not put IP addresses in our database and we do not
+        Our servers write standard access logs containing your IP address, the page or
+        address requested, and your user-agent. Lines about something you did in your account
+        can carry its number, and a failed sign-in is logged with a short one-way hash of the
+        email address that was typed. We do not put IP addresses in our database and we do not
         use them for analytics.
       </p>
       <p>
@@ -307,11 +327,14 @@
           halal, kosher, diabetic, low-FODMAP and baby-food), your free-text
           ingredients-to-avoid, your taste preferences, your household size, your fridge
           contents and the names of the dishes in your recent plans, so that the new plan
-          offers others.
+          offers others. It also includes your country, language and units, the length and
+          layout of the plan, what you asked to use up, and the dishes already in the plan
+          when you change only a part of it.
         </p>
         <p>
-          <strong>We do not send your email address, your name, or any account identifier.</strong>
-          Google and OpenAI receive the content, not who you are.
+          <strong>We do not send your email address, your name, or any account identifier with it.</strong>
+          Google and OpenAI receive the content, not who you are, unless you wrote it there
+          yourself or it is printed on a receipt you scan.
         </p>
       </div>
       <p>
@@ -321,8 +344,12 @@
         compare which of the two writes better plans.
       </p>
       <p>
-        The same applies to a photo of a receipt or of food if you use the scanner (the image is sent, for a receipt with the names on your shopping list to help read it), and to
-        feedback you submit (the text is sent, to categorise it automatically).
+        The same applies if you use the scanner. We send the photo of the receipt or of the food,
+        or the text of a PDF receipt; a shop may have printed your name or address on it, so look
+        before you send. We remove email addresses from the text of a PDF. With a receipt we also
+        send the names on your shopping list, to help read it. After every scan we send the names
+        of the food in your fridge too, to match what you scanned with what you have. The same
+        applies to feedback you submit (the text is sent, to categorise it automatically).
       </p>
       <p>
         After generation, we run our own deterministic check against your declared allergens and
@@ -350,12 +377,12 @@
           <tbody>
             <tr>
               <td>Google (Gemini API)</td>
-              <td>Your meal-plan request, including dietary restrictions, fridge contents, photos of receipts and food, and feedback text. No identity.</td>
+              <td>Your meal-plan request, including dietary restrictions, fridge contents, photos of receipts and food, the text of PDF receipts, and feedback text. No identity, except what a receipt shows.</td>
               <td>Generating plans and recipes</td>
             </tr>
             <tr>
               <td>OpenAI (API)</td>
-              <td>The same as Google, for the requests we send to OpenAI (see above). No identity.</td>
+              <td>The same as Google, for the requests we send to OpenAI (see above).</td>
               <td>Generating plans and recipes</td>
             </tr>
             <tr>
@@ -365,13 +392,18 @@
             </tr>
             <tr>
               <td>Resend</td>
-              <td>Your email address and the contents of the email we send you</td>
-              <td>Sending sign-in, password-reset and verification email</td>
+              <td>Your email address and the contents of the email we send you. If you request access, also your address and message, in the email that tells us about it.</td>
+              <td>Sending email: confirming your address (and one reminder), password resets, a change of your address, and notices about a trial, a credit or a change of this policy</td>
             </tr>
             <tr>
               <td>GitHub</td>
-              <td>The text of feedback you submit and where in the app you sent it from (the screen, what you pointed at, recent page errors), filed to a private repository under a numeric ID. Never a picture.</td>
+              <td>The text of feedback you submit and where in the app you sent it from (the screen, what you pointed at, recent page errors), filed to a private repository under a numeric ID, only if you ticked the box that lets Claude read it. Never a picture.</td>
               <td>Tracking reported bugs</td>
+            </tr>
+            <tr>
+              <td>Anthropic (Claude)</td>
+              <td>What GitHub holds about a report, so only if you ticked the box. Never a picture.</td>
+              <td>Fixing what you report, with an AI assistant. Anthropic may also train its AI models on it.</td>
             </tr>
             <tr>
               <td>Hetzner</td>
@@ -385,8 +417,13 @@
             </tr>
             <tr>
               <td>Cloudflare</td>
-              <td>DNS lookups for our domain</td>
-              <td>Domain name resolution</td>
+              <td>DNS lookups for our domain, and the emails you write to our address, which it forwards to our mailbox</td>
+              <td>Domain name resolution and incoming email</td>
+            </tr>
+            <tr>
+              <td>Google (Gmail)</td>
+              <td>The emails you write to us, our replies, and the email that tells us about an access request</td>
+              <td>Our mailbox</td>
             </tr>
           </tbody>
         </table>
@@ -405,13 +442,21 @@
         <a href="https://openai.com/policies/data-processing-addendum/" rel="noopener">data
         processing addendum</a> provides.
       </p>
+      <p class="muted">
+        Anthropic Ireland, Limited receives the reports under its own terms, as a company
+        responsible for that data itself: how long it keeps them, and how it protects them when it
+        moves them outside the EU, is in its
+        <a href="https://www.anthropic.com/legal/privacy" rel="noopener">privacy policy</a>.
+      </p>
 
       <h2>Sharing a household</h2>
       <p>
         A household holds up to six accounts, yours included, and you can invite other people to
         share yours. Everyone in a household shares one kitchen: the fridge, the pantry staples, the
         meal plans with their recipes, and the cookbook. Every member can see and change all of it,
-        and members see each other's email addresses. Your cooking preferences and the food you mark
+        except a plan that is not confirmed yet: only the member who made it, or who took back
+        its confirmation, sees that one. Members see each other's email addresses. One subscription covers the whole household, so
+        members it covers also see whose access they use. Your cooking preferences and the food you mark
         as wasted stay yours.
       </p>
       <p>
@@ -477,7 +522,7 @@
               <td>Your explicit consent (Art. 9(2)(a) and Art. 6(1)(a)), which you can withdraw in Settings at any time</td>
             </tr>
             <tr>
-              <td>Sharing your household's fridge, pantry staples, plans and cookbook with its members, and showing them each other's email addresses</td>
+              <td>Sharing your household's fridge, pantry staples, plans and cookbook with its members, and showing them each other's email addresses and whose subscription covers them</td>
               <td>Our contract with you (Art. 6(1)(b)), since sharing is what you asked for</td>
             </tr>
             <tr>
@@ -521,6 +566,10 @@
               <td>Our legitimate interest in handling your reports and improving Mealbot (Art. 6(1)(f))</td>
             </tr>
             <tr>
+              <td>Giving a report to Claude, and letting Anthropic train its AI models on it</td>
+              <td>Your explicit consent, which you give by ticking the box in the form (Art. 6(1)(a), and Art. 9(2)(a) for what the report says about your health). You can withdraw it by unticking the box, and for a report you already sent by writing to us.</td>
+            </tr>
+            <tr>
               <td>A picture you add to a report that shows your diet or allergy settings</td>
               <td>Your explicit consent, which you give by choosing to add it (Art. 9(2)(a)). You can withdraw it by asking us to delete the report.</td>
             </tr>
@@ -556,15 +605,17 @@
         </table>
       </div>
       <p>
-        <strong>If you never sign in, we set no cookies at all.</strong> There is no analytics
+        <strong>If you never sign in or start the demo, we set no cookies at all.</strong> There is no analytics
         cookie, no advertising cookie and no session-replay script anywhere on this site.
       </p>
       <p>
         Your browser also stores some things locally so the app works — who you are signed in
-        as, your saved preferences, your place in a recipe you are cooking, your cooking timers, and
+        as, your saved preferences with your diets and allergies, your place in a recipe you are cooking, your cooking timers, your answer in the feedback form, and
         a copy of the shopping list, with what you tick on it until that reaches our server, so it
         opens in a shop without a signal.
-        That stays on your device and is cleared when you sign out.
+        That stays on your device and is cleared when you sign out. After that your browser still
+        keeps the language you chose and a copy of the app's own files, so the app opens without a
+        connection. Those files say nothing about you.
       </p>
 
       <h2>How long we keep things</h2>
@@ -586,10 +637,25 @@
             <tr><td>Household invites</td><td>Until used or cancelled; an unused one is deleted by the daily clean-up after it expires (48 hours)</td></tr>
             <tr><td>The copy of AI requests, and the record of your consent</td><td>Until the account is deleted</td></tr>
             <tr><td>The admin log of actions we take on accounts</td><td>No fixed end date, so we can show what we did</td></tr>
-            <tr><td>Invoice records (VAT)</td><td>Kept after deletion, as tax law requires</td></tr>
+            <tr><td>The card fingerprint</td><td>Deleted five years after the trial, whether or not the account still exists</td></tr>
+            <tr><td>Invoice and refund records (VAT)</td><td>Kept after deletion, as tax law requires</td></tr>
           </tbody>
         </table>
       </div>
+
+      <h2 id="delete-account">How to delete your Mealbot account</h2>
+      <p>
+        <a href="/app">Sign in to Mealbot</a>, open Settings, choose "Delete my account" under
+        "Your data" and confirm it with your password. The account is deleted at once.
+      </p>
+      <p>
+        If you cannot sign in, email <a href="mailto:info@trymealbot.com">info@trymealbot.com</a> from
+        the address of your account and we delete it for you.
+      </p>
+      <p>
+        What happens to your subscription, and which records we have to keep, is in the next section.
+        What stays with a household you share is under "Sharing a household".
+      </p>
 
       <h2>Your rights — and what we can actually do today</h2>
       <p>
@@ -612,10 +678,12 @@
           <li>
             <strong>The export contains what you put in.</strong> Your profile and preferences,
             your meal plans and their recipes, your cookbook, your fridge and pantry staples,
-            the bug reports you sent us with their pictures, and your paid invoices. The file
-            names its own omissions, so you can see what is not in it: your password (we only
-            ever store a hash), session tokens, and the model-performance telemetry described
-            above — ask and we will send you that too.
+            the bug reports you sent us with their pictures, your paid invoices and refunds,
+            the history of your consent, and what you recorded about food you ate or threw out.
+            The file lists its own omissions, so you can see what is not in it. Among them are
+            your password (we only ever store a hash), session tokens, the card fingerprint, the
+            admin log entries about your account, the list of notices we emailed you, and the
+            model-performance telemetry described above. Ask, and we will send you the last three.
           </li>
           <li>
             <strong>In a shared household, the export says which parts are shared.</strong> It
@@ -633,9 +701,10 @@
             anything you want to keep first.
           </li>
           <li>
-            <strong>Deletion is not absolute.</strong> Your invoice records are kept, with your
-            account no longer attached, because tax law requires it; your customer record at
-            Stripe and any bug report already filed with our issue tracker are not removed
+            <strong>Deletion is not absolute.</strong> Your invoice and refund records are kept
+            because tax law requires it, with your account no longer attached but with your
+            customer number at Stripe; the card fingerprint stays until its five years are over;
+            your customer record at Stripe and any bug report already filed with our issue tracker are not removed
             automatically; and you will remain in database backups for up to 14 days. Any action
             we have taken on your account, such as deleting it on your behalf, stays in our
             internal admin log with your email address as the record that we did; deleting the
@@ -661,8 +730,9 @@
       <h2>Security</h2>
       <p>
         Passwords are hashed with bcrypt. Session, reset and verification tokens are stored only
-        as SHA-256 hashes, are single-use, and expire. The site is HTTPS-only. Cookies are
-        HttpOnly, Secure and SameSite. We use a strict Content-Security-Policy that blocks
+        as SHA-256 hashes and expire. A reset or verification link works once, and a session
+        token is replaced each time the session is renewed. The site is HTTPS-only. Cookies are
+        Secure and SameSite, and the two that keep you signed in are HttpOnly. We use a strict Content-Security-Policy that blocks
         third-party scripts. Card data never reaches our servers.
       </p>
       <p class="muted">
@@ -679,7 +749,8 @@
       <h2>Changes</h2>
       <p>
         If we change this policy we will update the date at the top. If a change materially
-        affects how we use your data, we will email you about it.
+        affects how we use your data, we will show it in the app and email you about it, if you
+        have confirmed your address.
       </p>
 
       <footer>

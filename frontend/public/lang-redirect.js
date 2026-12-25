@@ -1,6 +1,6 @@
-// Honours a language the visitor CHOSE, on the six static pages, and carries the
-// query string over every link that stays on the site (those six and the two ad
-// landings, which load this for that alone).
+// Honours a language the visitor CHOSE, on the eight static pages, and carries the
+// query string over every link that stays on the site (those eight, plus the ad
+// landings and the search pages, which load this for that alone).
 //
 // Choosing from the browser's languages is nginx's job ($lang_to_czech in
 // nginx.conf): an HTTP redirect keeps the visitor's original Referer, which a
@@ -32,6 +32,8 @@
     "/cs/privacy": "/privacy",
     "/terms": "/cs/terms",
     "/cs/terms": "/terms",
+    "/support": "/cs/support",
+    "/cs/support": "/support",
   };
 
   const isLocale = (value) => LOCALES.includes(value);
