@@ -28,5 +28,7 @@ describe("phone TabBar", () => {
   it("keeps a screen's last line scrollable clear of the floating bar", () => {
     expect(TAB_BAR_TOP_EDGE).toContain(TAB_BAR_BOTTOM);
     expect(PHONE_BOTTOM_CLEARANCE).toContain(TAB_BAR_TOP_EDGE);
+    // And of the timers above it, however many there are.
+    expect(PHONE_BOTTOM_CLEARANCE).toContain("max(4.5rem, var(--timers-h, 0px) + 1.5rem)");
   });
 });
