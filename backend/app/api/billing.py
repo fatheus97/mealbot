@@ -31,7 +31,14 @@ from app.models.billing_schemas import (
     WebhookAck,
 )
 from app.models.db_models import User
-from app.services import apple_service, revenue_service, stripe_service, trial_guard
+from app.services import (
+    apple_service,
+    google_play_service,
+    revenue_service,
+    stripe_service,
+    trial_guard,
+)
+from app.services.owner_alert import alert_owner
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +102,9 @@ async def create_checkout(
     if apple_service.is_live(current_user):
         logger.info("checkout_refused_apple_subscription user_id=%s", current_user.id)
         raise LocalizedHTTPException(409, "billing_apple_subscribed")
+    if google_play_service.is_live(current_user):
+        logger.info("checkout_refused_google_subscription user_id=%s", current_user.id)
+        raise LocalizedHTTPException(409, "billing_google_subscribed")
     try:
         url = await stripe_service.create_checkout_session(
             current_user, session, body.plan, _checkout_locale(request)
@@ -263,8 +273,15 @@ async def stripe_webhook(
             session, dict(invoice), event_created=event_created
         )
         if recorded:
+            new_country = await revenue_service.new_country_outside_eu(session, invoice["id"])
             await session.commit()
             logger.info("sale_recorded invoice=%s", invoice.get("id"))
+            if new_country is not None:
+                alert_owner(
+                    "sale-outside-eu",
+                    f"Country: {new_country}. On the website nobody handles the tax there for you. "
+                    "Look up its rules for foreign sellers before the next sale.",
+                )
     elif event_type.startswith("refund."):
         # refund.created / .updated / .failed all carry the whole Refund, so one
         # path serves them: insert once (idempotent on the refund id), then mirror

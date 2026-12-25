@@ -3,6 +3,7 @@ import { useI18n, useMealTypeLabel } from "../i18n";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { cameFrom, navigate, useView } from "../navigation/view";
 import { dayShortParts, dayTitleLabel } from "../utils/planDates";
+import { formatDuration } from "../utils/duration";
 import { InfoHint } from "./InfoHint";
 import type { MealPlanResponse, PlannedMeal } from "../types";
 import type { PlanSpot } from "../hooks/useOpenPlan";
@@ -130,7 +131,7 @@ export function PlanDraft({
     return parts ? `${parts.weekday} ${parts.date}` : t("planner.day", { n: d + 1 });
   };
   const typeOf = (m: PlannedMeal) => mealTypeLabel(m.meal_type, m.meal_type_label);
-  const minutes = (m: PlannedMeal) => (m.total_time_minutes != null ? `${m.total_time_minutes} min` : null);
+  const minutes = (m: PlannedMeal) => (m.total_time_minutes != null ? formatDuration(m.total_time_minutes) : null);
   // Where a leftover comes from, e.g. "Thu Dec 10 · Lunch".
   const sourceOf = (m: PlannedMeal) => {
     const ref = m.leftover_of;

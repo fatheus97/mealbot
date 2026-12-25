@@ -187,7 +187,7 @@ let installed = false;
  *  session): an error message keeps only scheme, host and path (or the bare path). */
 export function stripUrlSecrets(message: string): string {
   return message.replace(
-    /((?:\b[a-z][a-z0-9+.-]*:\/\/|(?<![\w/.])\/)[^\s?#'"<>)]*)[?#][^\s'"<>)]*/gi,
+    /((?:\b[a-z][a-z0-9+.-]*:\/\/|(?:^|[^\w/.])\/)[^\s?#'"<>)]*)[?#][^\s'"<>)]*/gi,
     "$1",
   );
 }

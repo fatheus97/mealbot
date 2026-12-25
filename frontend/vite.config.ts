@@ -51,6 +51,10 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), appRoutesPlugin, checksumsPlugin],
     build: {
+      // The oldest the phone apps open on: iOS 16.0 (mobile/ios) and web view 109
+      // (minWebViewVersion). Vite's own default writes media queries that Safari
+      // before 16.4 skips.
+      target: ['chrome109', 'safari16.0'],
       rollupOptions: {
         // Multi-page build: index.html (the static marketing landing at `/`)
         // and cs/index.html (its Czech twin at /cs); app.html (the SPA's own
@@ -75,6 +79,8 @@ export default defineConfig(({ mode }) => {
           csSpotrebovat: resolve(import.meta.dirname, 'cs/spotrebovat.html'),
           // A page for search (indexable, Czech only): docs/search-pages.md.
           csBezlepkovyJidelnicek: resolve(import.meta.dirname, 'cs/bezlepkovy-jidelnicek.html'),
+          support: resolve(import.meta.dirname, 'support.html'),
+          csSupport: resolve(import.meta.dirname, 'cs/support.html'),
           privacy: resolve(import.meta.dirname, 'privacy.html'),
           terms: resolve(import.meta.dirname, 'terms.html'),
           brand: resolve(import.meta.dirname, 'brand/index.html'),

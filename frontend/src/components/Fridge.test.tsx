@@ -1214,7 +1214,7 @@ describe('Fridge — changed on another device', () => {
     const { wrapper } = setup();
     render(<Fridge />, { wrapper });
 
-    await waitFor(() => expect(screen.getByText(/fridge fetch failed/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/wrong on our side/)).toBeInTheDocument());
     expect(addButton()).toBeDisabled();
   });
 
@@ -1230,7 +1230,7 @@ describe('Fridge — changed on another device', () => {
     await reload(queryClient);
 
     expect(queryClient.getQueryState(['fridge', 1])?.status).toBe('error');
-    expect(screen.queryByText(/fridge fetch failed/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/wrong on our side/)).not.toBeInTheDocument();
     expect(screen.getByText('Milk')).toBeInTheDocument();
     expect(addButton()).toBeEnabled();
   });
@@ -1481,7 +1481,9 @@ describe('the fridge in the new look', () => {
     expect(within(sort).getByRole('button', { name: /^Date/ })).toHaveTextContent('▼');
     expect(rowNames()).toEqual(['Milk', 'Apple', 'Rice']);
 
-    expect(moduleRule('.sort')).toMatch(/grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+    // Equal thirds; with a phone's largest text the last one moves to a second row.
+    expect(moduleRule('.sort')).toMatch(/flex-wrap: wrap/);
+    expect(moduleRule('.sortOption')).toMatch(/flex: 1 1 0;/);
     expect(moduleRule('.sortOption[aria-pressed="true"]')).toMatch(/background: var\(--fg\);[\s\S]*color: var\(--bg\)/);
   });
 
@@ -2111,7 +2113,7 @@ describe('the fridge in the new look', () => {
   it('says a failed load out loud, and an unreachable server quietly', async () => {
     mockedAuthFetch.mockResolvedValue({ ok: false, status: 500, json: () => Promise.resolve({}) });
     const failed = render(<Fridge />, { wrapper: createWrapper() });
-    expect(await screen.findByRole('alert')).toHaveTextContent('Error: Fridge fetch failed: 500');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Error: Something went wrong on our side. Please try again in a moment. (500)');
     expect(screen.getByRole('alert')).toHaveClass(ui.alert);
     failed.unmount();
 

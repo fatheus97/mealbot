@@ -1,0 +1,15 @@
+{
+  "name": "@mealbot/meal-timer",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Capacitor plugin: cooking timers as iOS alarms (AlarmKit, iOS 26). iOS only; the web half is frontend/src/contexts/timerNotifications.ts.",
+  "files": [
+    "ios/Sources",
+    "Package.swift"
+  ],
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    }
+  }
+}
