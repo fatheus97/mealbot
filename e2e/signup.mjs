@@ -214,10 +214,33 @@ try {
   await page.getByRole("button", { name: /snídaně/i }).first().click();
   await button("Začít vařit").waitFor();
   await scan("recipe");
+  // The walk's plan has few meals, so the five go into a copy of the tabs.
+  const cut = await page.getByRole("group", { name: "Jídla dne" }).evaluate((tabs) => {
+    const copy = tabs.cloneNode(true);
+    copy.replaceChildren(...["Sladká snídaně", "Svačina", "Lehký oběd", "Dezert", "Studená večeře"].map((name) => {
+      const tab = tabs.lastElementChild.cloneNode(true);
+      tab.textContent = name;
+      return tab;
+    }));
+    tabs.after(copy);
+    const names = [...copy.children].filter((tab) => tab.scrollWidth > tab.clientWidth).map((tab) => tab.textContent);
+    copy.remove();
+    return names;
+  });
+  if (cut.length) throw new Error(`with five meals a day these tabs are cut: ${cut.join(", ")}`);
   await button("Začít vařit").click();
   await page.getByRole("dialog").waitFor();
   await scan("cooking");
   if (unreadable.size) throw new Error([...unreadable].map(([what, where]) => `${what}\n    on: ${where.join("; ")}`).join("\n"));
+
+  at("cook mode fits on a phone turned sideways, the Next button included");
+  const upright = page.viewportSize();
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.waitForFunction(() => {
+    const next = [...document.querySelectorAll("[role=dialog] button")].pop().getBoundingClientRect();
+    return next.height > 0 && next.bottom <= innerHeight;
+  }, null, { timeout: 5000 });
+  await page.setViewportSize(upright);
 
   at("no error in the browser console");
   if (errors.length) throw new Error(errors.join("\n"));

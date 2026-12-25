@@ -29,8 +29,18 @@ const PAGE_SIZE = 25;
  */
 const DISABLED_ADMIN_TEXT = "#9ca3af";
 
-const APPLE_KEEPS_CHARGING =
-  "Their App Store subscription keeps running: Apple goes on charging them until they cancel it there. We can't cancel it.";
+/** What an account change does to a subscription from a store. Empty when none
+ *  will charge them. */
+function storeBilling(u: AdminUser): string {
+  return [
+    u.apple_will_charge &&
+      "Their App Store subscription keeps running: Apple goes on charging them until they cancel it there. We can't cancel it.",
+    u.google_will_charge &&
+      "Their Google Play subscription is canceled: Google doesn't charge them again, and nothing is refunded.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 
 // A destructive/consequential action awaiting confirmation. `run` fires the
 // underlying mutation with the dialog's success/error callbacks so the dialog
@@ -222,7 +232,7 @@ export function UserManagementPanel() {
           (householdsEnabled
             ? " If they share a household, they're moved into one of their own, and their diets and allergies are taken off its plans."
             : "") +
-          (u.apple_will_charge ? ` ${APPLE_KEEPS_CHARGING}` : ""),
+          (storeBilling(u) && ` ${storeBilling(u)}`),
         confirmLabel: "Deactivate",
         run: (cb) => updateMut.mutate({ id: u.id, update: { is_active: false } }, cb),
       });
@@ -246,13 +256,13 @@ export function UserManagementPanel() {
 
   function toggleComp(u: AdminUser): void {
     const ends = u.is_comped ? null : freeAccessEnds(u);
-    if (ends || (!u.is_comped && u.apple_will_charge)) {
+    if (ends || (!u.is_comped && storeBilling(u))) {
       askConfirm({
         title: "Give free access",
         message:
           `Give ${u.email} free access?` +
           (ends ? ` ${ends} Taking free access away later does not bring the subscription back.` : "") +
-          (u.apple_will_charge ? ` ${APPLE_KEEPS_CHARGING}` : ""),
+          (storeBilling(u) && ` ${storeBilling(u)}`),
         confirmLabel: "Give free access",
         run: (cb) => updateMut.mutate({ id: u.id, update: { is_comped: true } }, cb),
       });
@@ -515,6 +525,7 @@ export function UserManagementPanel() {
                         {u.is_admin && <Badge label="Admin" bg="#ede9fe" fg="#6d28d9" />}
                         {u.is_comped && <Badge label="Comped" bg="#dbeafe" fg="#1d4ed8" />}
                         {u.apple_will_charge && <Badge label="App Store" bg="#dcfce7" fg="#166534" />}
+                        {u.google_will_charge && <Badge label="Google Play" bg="#dcfce7" fg="#166534" />}
                         {u.is_demo && <Badge label="Demo" bg="#f3f4f6" fg="#4b5563" />}
                         {u.is_active && !u.is_admin && !u.is_comped && !u.is_demo && (
                           <span style={{ fontSize: 12, color: colors.textMuted }}>
@@ -688,8 +699,8 @@ function DeleteUserModal({ user, onClose }: { user: AdminUser; onClose: () => vo
           sessions). Sales records are kept but anonymised, for tax. <strong>This
           cannot be undone.</strong>
         </p>
-        {user.apple_will_charge && (
-          <p style={{ margin: "0 0 1rem", fontSize: 14, color: colors.textBody }}>{APPLE_KEEPS_CHARGING}</p>
+        {storeBilling(user) && (
+          <p style={{ margin: "0 0 1rem", fontSize: 14, color: colors.textBody }}>{storeBilling(user)}</p>
         )}
         <form onSubmit={submit}>
           <label style={formLabel}>

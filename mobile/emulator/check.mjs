@@ -1,6 +1,6 @@
 // Drives the app in the emulator for .github/workflows/android.yml: the site inside the shell.
 import { setTimeout as sleep } from "node:timers/promises";
-import { APP, check, finish, inFront, inPage, onScreen, shell, shot, start, stop, tap, until } from "./phone.mjs";
+import { APP, api, check, finish, inFront, inPage, onScreen, shell, shot, start, stop, tap, until } from "./phone.mjs";
 
 const SITE = "https://trymealbot.com/app";
 const address = "location.origin + location.pathname + location.search";
@@ -8,7 +8,21 @@ const text = "document.body.innerText";
 const network = (state) => shell(`svc wifi ${state}; svc data ${state}`);
 
 shell("settings put global window_animation_scale 0");
-console.log(shell("dumpsys webviewupdate | grep -m1 'Current WebView package'"));
+const webView = shell("dumpsys webviewupdate | grep -m1 'Current WebView package'");
+console.log(webView);
+
+// The older phones of the emulator have the web view they were made with, too old for the site.
+// Real ones get new versions from Google Play, unless somebody switched that off.
+if (Number(webView.match(/, (\d+)\./)[1]) < 109) {
+  start();
+  const said = await until(text, (t) => /needs a newer version/.test(t));
+  check("a web view too old for the site: the app says what to do", /Android System WebView|Google Chrome/.test(said), said);
+  shot("old-web-view");
+  await inPage("document.getElementById('retry').click(), 0");
+  await sleep(5000);
+  check("and opens Google Play", !inFront(), "still in the app");
+  finish();
+}
 
 // Never opened and no connection: the screen the app carries.
 network("disable");
@@ -34,10 +48,16 @@ shot("site-en");
 stop();
 start();
 await until("document.querySelectorAll('a').length", (n) => n > 0);
-await inPage("history.pushState({}, '', '?second'), 0");
+const passwords = "document.querySelectorAll('input[type=password]').length";
+got = await inPage(passwords);
+check("the app opens with its intro, not with a form", got === 0, got);
+const toSignIn = (button) => inPage(`[...document.querySelectorAll('button')].find((b) => b.textContent === '${button}')?.click(), 0`);
+await toSignIn("I already have an account");
+got = await until(passwords, (n) => n === 1);
+check("signing in is a screen of its own", got === 1, got);
 shell("input keyevent KEYCODE_BACK");
-got = await until(address, (a) => a === SITE);
-check("back goes back in the page", got === SITE && inFront(), got);
+got = await until(passwords, (n) => n === 0);
+check("back returns from it to the intro", got === 0 && inFront(), got);
 const pid = shell(`pidof ${APP}`);
 shell("input keyevent KEYCODE_BACK");
 await sleep(2000);
@@ -86,8 +106,8 @@ await sleep(3000);
 shell(`am start -n ${APP}/.MainActivity`);
 await sleep(700);
 shot("launch-dark");
-got = await until(text, (t) => /přihlásit/i.test(t));
-check("a Czech phone gets the site in Czech", /přihlásit/i.test(got), got);
+got = await until(text, (t) => /už mám účet/i.test(t));
+check("a Czech phone gets the site in Czech", /už mám účet/i.test(got), got);
 got = await inPage("matchMedia('(prefers-color-scheme: dark)').matches");
 check("a dark phone gets it dark", got === true, got);
 await sleep(2000);
@@ -114,13 +134,15 @@ check("and all of it", got === "1400000", got);
 
 // The keyboard takes its part of the screen, so the page can scroll a field at its end above it.
 shell("settings put secure show_ime_with_hard_keyboard 1");
+await toSignIn("Už mám účet"); // the only fields without an account
+await until(passwords, (n) => n === 1);
 const height = await inPage("innerHeight");
 const [x, y] = JSON.parse(await inPage(`(() => {
   const field = document.querySelector("input").getBoundingClientRect();
   return JSON.stringify([field.x + field.width / 2, field.y + field.height / 2].map((n) => Math.round(n * devicePixelRatio)));
 })()`));
 // The page starts under the status bar.
-const bar = Number(shell("dumpsys window | grep -m1 -oE 'statusBars.*frame=.0,0..[0-9]+,[0-9]+' | grep -oE '[0-9]+$'"));
+const bar = Number(shell("dumpsys window | grep -m1 -oE '(statusBars|ITYPE_STATUS_BAR).*frame=.0,0..[0-9]+,[0-9]+' | grep -oE '[0-9]+$'"));
 shell(`input tap ${x} ${y + bar}`);
 await sleep(4000);
 got = await inPage("[document.activeElement.tagName, innerHeight].join()");
@@ -149,6 +171,29 @@ tap("While using the app");
 got = await answer();
 check("the page gets the camera", got === "live", got);
 
+// The subscription. The emulator has no Google Play, so this only shows that the plugin is there,
+// that it answers each of several calls at once, and that a phone without Google gets a plain no.
+const token = "00000000-0000-4000-8000-000000000001";
+got = await inPage(`Promise.all([
+  ["getProducts", { ids: ["mealbot:monthly", "mealbot:yearly"] }],
+  ["currentTransactions", {}],
+  ["restore", {}],
+  ["purchase", { productId: "mealbot:monthly", appAccountToken: "${token}" }],
+  ["getProducts", { ids: ["monthly"] }],
+  ["purchase", { productId: "mealbot:monthly", appAccountToken: "me" }],
+  ["finish", { transactionId: "x" }],
+].map(([method, options]) => Capacitor.nativePromise("MealbotStore", method, options)
+  .then(() => "done", (e) => { console.warn(method, e.message); return e.code; }))).then((all) => all.join())`);
+check("the store answers without Google Play", got === "FAILED,FAILED,FAILED,FAILED,BAD_INPUT,BAD_INPUT,done", got);
+check("and the app is still there", inFront(), "gone");
+console.log(shell(`dumpsys package ${APP} | sed -n '/requested permissions/,/install permissions/p'`));
+
+// Health Connect is a part of the phone since Android 14.
+if (api < 34) {
+  got = await inPage("Capacitor.isPluginAvailable('MealHealth')");
+  check("without Health Connect the page knows", got === false, got);
+  finish();
+}
 // A cooked meal goes to Health Connect, once the phone has asked.
 const health = async (method, meal) => {
   await inPage(`window.answer = undefined; Capacitor.nativePromise('MealHealth', '${method}', ${JSON.stringify(meal)})

@@ -57,6 +57,7 @@ import type {
   RestockStatus,
 } from "./types";
 import { ResetLinkDeadError } from "./contexts/authErrors";
+import { allowAi } from "./aiYes";
 import { ConflictError, extractErrorDetail, PaywallError } from "./utils/httpError";
 export { PaywallError };
 import { DEFAULT_LOCALE, useLocaleStore } from "./store/useLocaleStore";
@@ -260,7 +261,7 @@ export async function confirmCheckout(sessionId: string): Promise<void> {
     body: JSON.stringify({ session_id: sessionId }),
   });
   if (!res.ok) {
-    throw new Error(await extractErrorDetail(res, "Could not confirm checkout"));
+    throw new Error(await extractErrorDetail(res));
   }
 }
 
@@ -273,9 +274,9 @@ export async function createPortalSession(): Promise<string> {
   return data.url;
 }
 
-/** The server did not take an App Store transaction; the status says whether
+/** The server did not take a purchase from a store; the status says whether
  *  posting it again can help (docs/mobile-apps.md). */
-export class AppleTransactionError extends Error {
+export class StoreTransactionError extends Error {
   readonly status: number;
   constructor(message: string, status: number) {
     super(message);
@@ -285,13 +286,20 @@ export class AppleTransactionError extends Error {
 
 /** `move`: take the subscription off the Mealbot account it is on now. Only
  *  after the person has agreed that the other account loses access. */
-export async function postAppleTransaction(signedTransaction: string, move: boolean): Promise<void> {
-  const res = await authFetch("/billing/apple/transaction", {
-    method: "POST",
-    body: JSON.stringify({ signed_transaction: signedTransaction, move }),
-  });
-  if (!res.ok) {
-    throw new AppleTransactionError(
+export async function postStoreTransaction(shop: "apple" | "google", proof: string, move: boolean): Promise<void> {
+  const res =
+    shop === "google"
+      ? await authFetch("/billing/google/purchase", {
+          method: "POST",
+          body: JSON.stringify({ purchase_token: proof, move }),
+        })
+      : await authFetch("/billing/apple/transaction", {
+          method: "POST",
+          body: JSON.stringify({ signed_transaction: proof, move }),
+        });
+  // Not res.ok: a 202 is Google still waiting for the money, so there is no access yet.
+  if (res.status !== 204) {
+    throw new StoreTransactionError(
       await extractErrorDetail(res, getI18n().t("billing.app.notSettled")),
       res.status,
     );
@@ -352,6 +360,7 @@ export async function scanReceipt(
   source: ScanSource,
   copy: RequestCopy,
 ): Promise<ScannedItemsResponse> {
+  await allowAi();
   const formData = new FormData();
   formData.append("file", file);
 
@@ -441,6 +450,7 @@ export async function fetchCookTemperatures(
 export async function generateRecipe(
   payload: SingleRecipeRequest,
 ): Promise<SingleRecipeResponse> {
+  await allowAi();
   const res = await authFetch("/recipe/generate", {
     method: "POST",
     body: JSON.stringify(payload),
@@ -474,7 +484,7 @@ export async function cookRecipe(
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
-    throw new Error(await extractErrorDetail(res, "Recipe cook failed"));
+    throw new Error(await extractErrorDetail(res, getI18n().t("cookNow.saveFailed")));
   }
   return res.json();
 }
@@ -506,17 +516,9 @@ export async function updateMeal(
   if (!res.ok) {
     // Surface the backend's human-readable `detail` (e.g. "steps[0] exceeds
     // 1000 characters", "Cannot edit a finished plan…") rather than dumping raw
-    // FastAPI JSON into the UI. Pydantic 422s carry a list detail, not a string,
-    // so those fall back to the status message.
-    let detail: string | null = null;
-    try {
-      const parsed = await res.json();
-      if (typeof parsed?.detail === "string") detail = parsed.detail;
-    } catch {
-      // non-JSON body — fall back to the status message
-    }
-    if (res.status === 409 && detail) throw new ConflictError(detail);
-    throw new Error(detail ?? `Meal update failed: ${res.status}`);
+    // FastAPI JSON into the UI.
+    const detail = await extractErrorDetail(res, getI18n().t("planner.saveFailed"));
+    throw res.status === 409 ? new ConflictError(detail) : new Error(detail);
   }
   return res.json();
 }
@@ -778,14 +780,14 @@ export async function grantHealthConsentRequest(version: string): Promise<AuthLo
     body: JSON.stringify({ version }),
   });
   if (res.status === 409) throw new HealthConsentStaleError();
-  if (!res.ok) throw new Error(await extractErrorDetail(res, "Could not record your consent."));
+  if (!res.ok) throw new Error(await extractErrorDetail(res));
   return (await res.json()) as AuthLoginResponse;
 }
 
 /** Withdraw that consent. The server also empties those fields in saved plans. */
 export async function withdrawHealthConsentRequest(): Promise<AuthLoginResponse> {
   const res = await authFetch("/users/health-consent", { method: "DELETE" });
-  if (!res.ok) throw new Error(await extractErrorDetail(res, "Could not withdraw your consent."));
+  if (!res.ok) throw new Error(await extractErrorDetail(res));
   return (await res.json()) as AuthLoginResponse;
 }
 
@@ -995,30 +997,13 @@ export async function redeemInvite(
     body: JSON.stringify({ token, email, password, accept_terms: acceptTerms }),
   });
   if (res.ok) return;
-  // 400 = invalid/expired/used/revoked link (opaque), 409 = email taken,
-  // 422 = weak password (Pydantic list), 429 = rate-limited.
-  let detail: string | null = null;
-  try {
-    const parsed = await res.json();
-    if (typeof parsed?.detail === "string") detail = parsed.detail;
-    else if (Array.isArray(parsed?.detail) && typeof parsed.detail[0]?.msg === "string") {
-      detail = parsed.detail[0].msg;
-    }
-  } catch {
-    // non-JSON body — fall through to a status-based message
-  }
-  if (res.status === 429) {
-    throw new Error("Too many attempts. Please wait a minute and try again.");
-  }
-  if (res.status === 409) {
-    throw new Error(detail ?? "An account with that email already exists.");
-  }
-  if (res.status === 422) {
-    throw new Error(
-      detail ?? "Password must be at least 8 characters with an upper- and lower-case letter and a digit.",
-    );
-  }
-  throw new Error(detail ?? `Could not create your account (${res.status}).`);
+  const { t } = getI18n();
+  if (res.status === 429) throw new Error(t("auth.changePassword.rateLimited"));
+  // A field error, which the server words in English only. The form has checked
+  // the password by the server's own rules, so what is left is the address.
+  if (res.status === 422) throw new Error(t("auth.changeEmail.invalidEmail"));
+  // 400 = invalid/expired/used/revoked link (opaque), 409 = email taken.
+  throw new Error(await extractErrorDetail(res));
 }
 
 // --- User feedback: submit (authed) + admin moderation (403-gated server-side) ---
@@ -1026,25 +1011,15 @@ export async function redeemInvite(
 export async function submitFeedback(
   body: FeedbackCreateRequest,
 ): Promise<FeedbackSubmitResponse> {
+  await allowAi();
   const res = await authFetch("/feedback", {
     method: "POST",
     body: JSON.stringify(body),
   });
   if (res.ok) return res.json();
   // The backend returns a friendly `detail` string on 422 (gate reject), 409
-  // (duplicate), 429 (too many open), 503 (disabled) and 403 (demo); Pydantic 422s
-  // carry a list detail. Surface a real reason rather than a bare status.
-  let detail: string | null = null;
-  try {
-    const parsed = await res.json();
-    if (typeof parsed?.detail === "string") detail = parsed.detail;
-    else if (Array.isArray(parsed?.detail) && typeof parsed.detail[0]?.msg === "string") {
-      detail = parsed.detail[0].msg;
-    }
-  } catch {
-    // non-JSON body — fall through to a status-based message
-  }
-  throw new Error(detail ?? `Could not send your feedback (${res.status}).`);
+  // (duplicate), 429 (too many open), 503 (disabled) and 403 (demo).
+  throw new Error(await extractErrorDetail(res, getI18n().t("feedback.failed")));
 }
 
 export interface AdminFeedbackQuery {

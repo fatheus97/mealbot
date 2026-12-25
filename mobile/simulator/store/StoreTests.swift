@@ -43,7 +43,7 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(bought["status"] as? String, "purchased", "\(bought)")
         let transaction = try XCTUnwrap(bought["transaction"] as? [String: String])
         let id = try XCTUnwrap(transaction["id"])
-        let signed = try payload(XCTUnwrap(transaction["jws"]))
+        let signed = try payload(XCTUnwrap(transaction["proof"]))
         XCTAssertEqual((signed["appAccountToken"] as? String)?.lowercased(), token)
         XCTAssertEqual(signed["productId"] as? String, "m")
 

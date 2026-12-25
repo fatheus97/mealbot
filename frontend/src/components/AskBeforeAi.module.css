@@ -1,4 +1,4 @@
-/* The iPhone app's question before any AI: one column on the ground, read from
+/* The phone apps' question before any AI: one column on the ground, read from
    top to bottom, the two answers last. Sizes in rem, so larger text in the
    browser or the phone grows the page instead of overflowing it. Colours only
    through the brand tokens: src/test/cssModules.test.ts fails anything else. */
@@ -16,16 +16,26 @@
   line-height: 1.4;
 }
 
+/* The same text over a screen, after "Not now": the panel is ui.dialog. */
+.dialog {
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
 .screen p,
-.screen ul {
+.screen ul,
+.dialog p,
+.dialog ul {
   margin: 0.75rem 0 0;
 }
 
-.screen ul {
+.screen ul,
+.dialog ul {
   padding-left: 1.25rem;
 }
 
-.screen li + li {
+.screen li + li,
+.dialog li + li {
   margin-top: 0.25rem;
 }
 

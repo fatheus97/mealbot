@@ -238,23 +238,55 @@ class Settings(BaseSettings):
     apple_issuer_id: str | None = None
     apple_key_id: str | None = None
     apple_private_key: str | None = None
-    # What this server accepts. A sandbox purchase costs nothing, so on a server
-    # set to Production it gives access to the review account below and to nobody
-    # else. No other value: Apple's library
+    # The server's own App Store. No other value: Apple's library
     # checks no signature at all in its "Xcode" and "LocalTesting" environments.
     apple_environment: Literal["Production", "Sandbox"] = "Production"
-    # The one account whose purchases are sandbox ones on a production server,
-    # because App Review buys in the sandbox. By id, not by e-mail: an address can
-    # be registered again by somebody else once the account is deleted.
-    apple_review_user_id: int | None = None
+    # Whether a production server takes sandbox purchases as well, which cost
+    # nothing. App Review buys there, on whatever account it registers. So do our
+    # TestFlight builds and the ones signed for our own phones, and nobody else:
+    # an app from the App Store always buys for real.
+    apple_accept_sandbox: bool = False
 
     @field_validator(
         "apple_bundle_id", "apple_app_id", "apple_product_id_monthly", "apple_product_id_annual",
-        "apple_issuer_id", "apple_key_id", "apple_private_key", "apple_review_user_id",
+        "apple_issuer_id", "apple_key_id", "apple_private_key",
         mode="before",
     )
     @classmethod
     def _blank_apple_values(cls, v: str | int | None) -> str | int | None:
+        return normalize_optional_key(v) if isinstance(v, str) else v
+
+    @field_validator("apple_accept_sandbox", mode="before")
+    @classmethod
+    def _blank_accept_sandbox(cls, v: str | bool) -> str | bool:
+        return False if isinstance(v, str) and not v.strip() else v
+
+    # --- Billing (Google Play, docs/mobile-apps.md) ---
+    # OFF until every value here is set (the annual plan and the test account are
+    # optional): the two Google endpoints answer 404. A subscription already on an
+    # account keeps its access until it runs out.
+    google_play_package_name: str | None = None
+    # One subscription in the Play Console with a base plan for each period.
+    google_play_product_id: str | None = None
+    google_play_base_plan_monthly: str | None = None
+    google_play_base_plan_annual: str | None = None
+    # The service account's key file, as JSON on one line. A secret.
+    google_play_service_account: str | None = None
+    # What the Pub/Sub push subscription is set to: the audience of its token and
+    # the service account that signs it. Without both checks anyone could post.
+    google_play_push_audience: str | None = None
+    google_play_push_email: str | None = None
+    # The one account whose free test purchases give access, by id.
+    google_play_test_user_id: int | None = None
+
+    @field_validator(
+        "google_play_package_name", "google_play_product_id", "google_play_base_plan_monthly",
+        "google_play_base_plan_annual", "google_play_service_account",
+        "google_play_push_audience", "google_play_push_email", "google_play_test_user_id",
+        mode="before",
+    )
+    @classmethod
+    def _blank_google_play_values(cls, v: str | int | None) -> str | int | None:
         return normalize_optional_key(v) if isinstance(v, str) else v
 
     # --- Trial-abuse guard (one free trial per physical card) ---

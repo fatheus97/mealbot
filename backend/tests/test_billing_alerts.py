@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
 from app.core.config import settings
-from app.models.db_models import AppleTransaction, BillingAlert, SaleRecord
+from app.models.db_models import AppleTransaction, BillingAlert, GoogleOrder, SaleRecord
 from app.scripts import billing_alerts as billing_alerts_job
 from app.services.billing_alerts import run_billing_alerts
 
@@ -177,7 +177,7 @@ async def test_the_reminder_covers_every_foreign_service_and_not_apple_without_a
     await run_billing_alerts(db_session, datetime(2026, 1, 20, tzinfo=UTC), sender)
     [(_, html)] = sender.calls
     assert "hosting" in html and "by the 25th of 01/2026" in html
-    assert "souhrnné" not in html
+    assert "souhrnné" not in html and "charge(s)" not in html
 
 
 async def test_after_a_month_with_apple_sales_the_reminder_adds_the_ec_sales_list(
@@ -196,6 +196,35 @@ async def test_after_a_month_with_apple_sales_the_reminder_adds_the_ec_sales_lis
     await run_billing_alerts(db_session, datetime(2026, 1, 25, 8, 30, tzinfo=UTC), sender)
     [(_, html)] = sender.calls
     assert "souhrnné hlášení" in html and "<strong>2</strong> App Store charge(s)" in html
+
+
+async def test_the_reminder_counts_what_google_charged(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "vat_reminder_day", 20)
+
+    def order(name: str, at: datetime, total: int = 119_900, is_test: bool = False) -> GoogleOrder:
+        return GoogleOrder(
+            order_id=name, charged_at=at, total_milliunits=total, is_test=is_test,
+            state="PROCESSED", asked_ms=1,
+        )
+
+    db_session.add_all(
+        [
+            order("first", datetime(2025, 12, 1, tzinfo=UTC)),
+            order("last", datetime(2025, 12, 31, 23, 59, tzinfo=UTC)),
+            order("before", datetime(2025, 11, 30, 23, 59, tzinfo=UTC)),
+            order("this month", datetime(2026, 1, 1, tzinfo=UTC)),
+            order("free period", datetime(2025, 12, 5, tzinfo=UTC), total=0),
+            order("free test", datetime(2025, 12, 5, tzinfo=UTC), is_test=True),
+        ]
+    )
+    await db_session.flush()
+    sender = _Sender()
+    await run_billing_alerts(db_session, datetime(2026, 1, 25, 8, 30, tzinfo=UTC), sender)
+    [(_, html)] = sender.calls
+    assert "<strong>2</strong> Google Play charge(s)" in html
+    assert "App Store charge(s)" not in html
 
 
 async def test_the_scheduled_job_runs_on_the_real_clock(

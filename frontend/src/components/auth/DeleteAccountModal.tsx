@@ -4,13 +4,13 @@ import { useIsMobile } from "../../hooks/useIsMobile";
 import ui from "../../theme/ui.module.css";
 import styles from "./AccountDialog.module.css";
 import { DialogError } from "../DialogError";
-import { manageAtApple } from "../../appstore/mealbotStore";
+import { manageAtApple, mayLinkTo } from "../../appstore/mealbotStore";
 import { useAuth } from "../../contexts/AuthContext";
 import { useHousehold } from "../../hooks/useServerState";
 import { deleteAccount } from "../../api";
 import { useI18n } from "../../i18n";
 import { Trans } from "../../i18n/Trans";
-import { APPLE_SUBSCRIPTIONS_URL, hasLiveSubscription } from "../billing/subscriptionView";
+import { hasLiveSubscription, SHOP } from "../billing/subscriptionView";
 
 /**
  * "Delete my account" modal.
@@ -97,15 +97,15 @@ export function DeleteAccountModal({ onClose }: { onClose: () => void }) {
             {shared && auth.isSubscribed && !auth.householdAccessEmail && (
               <li>{t("auth.deleteAccount.pointCovering")}</li>
             )}
-            {hasLiveSubscription(auth) && <li>{t("auth.deleteAccount.pointSubscription")}</li>}
+            {(hasLiveSubscription(auth) || auth.googleSubscription) && <li>{t("auth.deleteAccount.pointSubscription")}</li>}
             {auth.appleSubscription?.will_renew && (
               <li>
                 <Trans
                   k="auth.deleteAccount.pointApple"
                   nodes={{
-                    cancel: (
+                    cancel: mayLinkTo("apple") ? (
                       <a
-                        href={APPLE_SUBSCRIPTIONS_URL}
+                        href={SHOP.apple.subscriptionsUrl}
                         onClick={manageAtApple}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -113,6 +113,8 @@ export function DeleteAccountModal({ onClose }: { onClose: () => void }) {
                       >
                         {t("auth.deleteAccount.pointAppleCancel")}
                       </a>
+                    ) : (
+                      t("auth.deleteAccount.pointAppleCancel")
                     ),
                   }}
                 />

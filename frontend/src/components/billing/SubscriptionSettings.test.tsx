@@ -36,6 +36,7 @@ function authState(overrides: Record<string, unknown> = {}) {
     trialRefused: false,
     trialAvailable: false,
     appleSubscription: null,
+    googleSubscription: null,
     emailVerified: true,
     ...overrides,
   };
@@ -336,6 +337,30 @@ describe("an App Store subscription", () => {
     expect(screen.getByRole("link")).toHaveAttribute("href", APPLE_SUBSCRIPTIONS);
   });
 
+  it.each([
+    ["renews", {}, /Your Google Play subscription renews/, "Open Google Play", /^Google Play, renews/],
+    ["ends", { will_renew: false }, /is canceled and ends/, "Open Google Play", /^Google Play, ends/],
+    ["failed", { payment_failed: true }, /Google could not take/, "Fix the payment in Google Play", /^Google Play payment failed/],
+  ])("shows one from Google Play and where it is managed: %s", (_state, over, sentence, link, summary) => {
+    mockedUseAuth.mockReturnValue(authState({ googleSubscription: { ...APPLE, ...over } }));
+    const { unmount } = render(<SubscriptionSettings plan={null} />);
+    expect(screen.getByText(sentence)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: link })).toHaveAttribute(
+      "href",
+      "https://play.google.com/store/account/subscriptions",
+    );
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    unmount();
+    render(<Summary plan={null} />);
+    expect(screen.getByText(summary)).toBeInTheDocument();
+  });
+
+  it("shows both when somebody bought it in both stores", () => {
+    mockedUseAuth.mockReturnValue(authState({ isSubscribed: true, appleSubscription: APPLE, googleSubscription: APPLE }));
+    render(<SubscriptionSettings plan={null} />);
+    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Open my Apple account", "Open Google Play"]);
+  });
+
   it("keeps the old Stripe invoices within reach", () => {
     mockedUseAuth.mockReturnValue(
       authState({ isSubscribed: true, hasStripeCustomer: true, subscriptionStatus: "canceled", appleSubscription: APPLE }),
@@ -345,18 +370,21 @@ describe("an App Store subscription", () => {
     expect(screen.getByRole("link")).toBeInTheDocument();
   });
 
-  it("leaves no English in Czech, in every state", () => {
+  it.each([
+    ["appleSubscription", "App Stor"], // it declines: "z App Storu"
+    ["googleSubscription", "Google Play"],
+  ])("leaves no English in Czech, in every state: %s", (field, name) => {
     useLocaleStore.setState({ locale: "cs", explicit: true });
     for (const over of [
-      { appleSubscription: APPLE },
-      { appleSubscription: { ...APPLE, will_renew: false } },
-      { appleSubscription: { ...APPLE, payment_failed: true } },
-      { appleSubscription: APPLE, isComped: true },
+      { [field]: APPLE },
+      { [field]: { ...APPLE, will_renew: false } },
+      { [field]: { ...APPLE, payment_failed: true } },
+      { [field]: APPLE, isComped: true },
     ]) {
       mockedUseAuth.mockReturnValue(authState(over));
       for (const ui of [<SubscriptionSettings plan={null} />, <Summary plan={null} />]) {
         const { container, unmount } = render(ui);
-        expect(container.textContent).toContain("App Stor"); // it declines: "z App Storu"
+        expect(container.textContent?.replaceAll("\u00a0", " ")).toContain(name);
         expect(untranslatedEnglishIn(container)).toEqual([]);
         unmount();
       }

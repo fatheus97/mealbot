@@ -8,7 +8,8 @@ the iPhone; what differs on Android is in its own part at the end.
 ## How it works
 
 - `capacitor.config.json` makes a Capacitor shell that loads `https://trymealbot.com/app`, the
-  live site. You log in as on the web.
+  live site. Signed out, it opens with an intro in place of the landing page nobody saw, and creating
+  an account and signing in are screens behind it (`frontend/src/components/AuthBar.tsx`).
 - `meal-health/` is a local Capacitor plugin in Swift, `MealHealth.saveMeal`. It asks Health for
   write access to energy, protein, fat and carbohydrate, then saves one food entry (an
   `HKCorrelation` of type food) named after the meal. It reads nothing from Health.
@@ -17,8 +18,10 @@ the iPhone; what differs on Android is in its own part at the end.
   nothing.
 - `meal-store/` is the second local plugin, `MealbotStore`: the subscription through the App Store.
   What each method has to do is in `docs/mobile-apps.md`, "The MealbotStore plugin".
-- A cooking timer rings on a locked phone as a local notification, which the site schedules
-  (`frontend/src/contexts/timerNotifications.ts`). The sound is `www/timer.wav`.
+- `meal-timer/` is the third, `MealTimer.setAlarms`: a cooking timer as an alarm of iOS 26 and
+  later, which rings on silent and in a Focus mode too. On an older iPhone, or without the
+  permission, a timer is a local notification with the sound `www/timer.wav`. The site sets both
+  (`frontend/src/contexts/timerNotifications.ts`).
 - Without a connection the app opens as last loaded, with the shopping list (`frontend/public/sw.js`).
   iOS lets a web view run that worker only on the addresses in `WKAppBoundDomains` in `Info.plist`,
   and only with `ios.limitsNavigationsToAppBoundDomains` on. The two go together: with the list
@@ -45,7 +48,11 @@ simulator and saves screenshots as `ios-screenshots`: the launch screen, the sit
 languages, dark mode, and the offline screen. It also buys in Xcode's test App Store, where nobody
 pays (`simulator/store`), and runs `simulator/timer.html` in the app: the launch screen leaves after
 10 seconds although a picture hangs, the app may send notifications, and of three timers only the
-one that ends on the locked phone rings. It cannot check Health, the camera or a purchase that
+one that ends on the locked phone rings. The job `alarms` presses the buttons of
+`simulator/alarm/alarm.html` and waits for the alarm, in the app and on the locked phone
+(`alarm-screenshots-iOS-26`); on an iPhone with iOS 18, which has no alarms, the app has to open and say
+so. The build for the App Store is made too, unsigned, and has to work without the parts of iOS that
+older iPhones lack. None of it can check Health, the camera, the silent switch or a purchase that
 reaches our server.
 
 ## Running it on your iPhone
@@ -102,6 +109,27 @@ developers". Then with the phone plugged in: Safari's Develop menu, your iPhone,
 page, and look for "Health: meal not saved". The error says why (DENIED means a type was not
 allowed; open Health, your profile, Apps, Mealbot to change it).
 
+## A release for the App Store
+
+Needs the paid developer account and the app record (docs/mobile-apps.md, "Set up in App Store
+Connect"). On the Mac, on `main`:
+
+1. `git pull`, then in `mobile`: `npm ci`, `npx cap sync ios`, `npx cap open ios`.
+2. The **App** target, **Signing & Capabilities**: pick the paid team, not "Personal Team".
+3. Same target, **General**: raise **Build** by one. App Store Connect tells uploads of one version
+   apart by that number.
+4. At the top pick **Any iOS Device** in place of a phone. Then Product, Archive.
+5. The window with the archive opens by itself (Window, Organizer). **Validate App** first: it finds
+   what Apple would turn down without sending anything. Then **Distribute App**, App Store Connect.
+6. Apple sends an e-mail when the build is processed. It is then in TestFlight, for 90 days, and can
+   be picked for the version that goes to review (docs/app-store-page.md).
+
+Checked against Apple's pages on 2026-12-24: Xcode 26 is enough for an upload. The app needs no
+privacy manifest of its own, because neither it nor its plugins call an API that wants a stated
+reason, and Capacitor brings its own. A new native plugin has to be checked for both.
+https://developer.apple.com/news/upcoming-requirements/ and
+https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api
+
 ## Known limits
 
 - Nobody can subscribe in it yet. Inside the app the site hides Stripe, because Apple asks for that,
@@ -127,12 +155,38 @@ app, and docs/mobile-apps.md, "Android", says what it still needs. What it does 
 - `MealHealth.java` is the Android half of `meal-health`: one serving of a cooked meal goes to Health
   Connect, on Android 14 and later. The link to our privacy policy in Android's question opens
   `PrivacyPolicy.java`, which hands it to the browser; Health Connect asks no app that has none.
+- `MealbotStore.java` is the Android half of `meal-store`: the subscription through Google Play. The
+  emulator run has no Google Play and only shows that it answers.
 - Phone backups leave the app out, because they would carry the sign-in cookies.
 - The icon is drawn in `res/drawable/ic_launcher_foreground.xml` and the ground colours are in
   `res/values*/colors.xml`. If the mark or `tokens.json` changes, change them too.
+- A web view older than `android.minWebViewVersion` in `capacitor.config.json` is too old for the site.
+  Capacitor then shows `www/offline.html`, which asks for an update and opens the right page of
+  Google Play. The number is in both files, so change them together.
 
 `gh workflow run android.yml --ref <branch>` builds it at GitHub, tries it in an emulator
 (`emulator/check.mjs`: links, back, no connection, Czech, dark, a saved file, the keyboard, the
 camera, a cooked meal in Health Connect; `emulator/timer.mjs`: a timer on the locked phone) and saves
 screenshots as `android-screenshots`. No Android Studio is needed. To put it on a real phone, open `android/` in
 Android Studio after `npm ci` and `npx cap sync android`.
+
+### A release for Google Play
+
+`gh workflow run android-release.yml` builds `main` and signs it. The bundle is the artifact
+`mealbot-android` of the run, and Play Console takes it as it is. The number of the run is the version
+code.
+
+It needs our upload key once. In PowerShell, in a folder outside the repo (`keytool` comes with Android
+Studio, in `jbr\bin`; it asks for a password, which goes into the password manager with the file):
+
+```powershell
+keytool -genkeypair -keystore upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Mealbot"
+```
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\upload.jks")) | gh secret set ANDROID_UPLOAD_KEYSTORE --repo fatheus97/mealbot
+```
+
+```powershell
+gh secret set ANDROID_UPLOAD_PASSWORD --repo fatheus97/mealbot
+```

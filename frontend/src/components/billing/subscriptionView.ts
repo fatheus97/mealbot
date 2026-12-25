@@ -3,7 +3,7 @@ import { useI18n, type TranslationKey } from "../../i18n";
 import { formatDate } from "../../i18n/localeFormat";
 import { useTodayISO } from "../../hooks/useTodayISO";
 import { inApp, storeAvailable } from "../../appstore/mealbotStore";
-import type { AppleSubscription, BillingPlan } from "../../types";
+import type { BillingPlan, StoreSubscription } from "../../types";
 import { parseISODateLocal, toISODate } from "../../utils/planDates";
 
 /**
@@ -27,18 +27,76 @@ export interface BillingFields {
   isSubscribed: boolean;
   cancelAtPeriodEnd: boolean;
   hasStripeCustomer: boolean;
-  appleSubscription: AppleSubscription | null;
-  /** App Store products this account may buy. Only the iPhone app reads it. */
-  appleProductIds?: string[];
+  appleSubscription: StoreSubscription | null;
+  googleSubscription: StoreSubscription | null;
+  /** What this account may buy in the phone's store. Only our apps read it. */
+  storeProductIds?: string[];
   /** Another member of the household whose access covers this account too. */
   householdAccessEmail: string | null;
   /** Such access goes on past the current period, so one's own is not needed. */
   householdAccessLasts: boolean;
 }
 
-/** Where the customer manages what Apple charges them for: we cannot. */
-export const APPLE_SUBSCRIPTIONS_URL = "https://apps.apple.com/account/subscriptions";
-export const APPLE_PAYMENT_URL = "https://apps.apple.com/account/billing";
+export type Shop = "apple" | "google";
+
+/** Where the customer manages what a store charges them for, since we cannot, and
+ *  the texts that name it. */
+export const SHOP = {
+  apple: {
+    subscriptionsUrl: "https://apps.apple.com/account/subscriptions",
+    paymentUrl: "https://apps.apple.com/account/billing",
+    renews: "settings.subscription.apple.renews",
+    ends: "settings.subscription.apple.ends",
+    failed: "settings.subscription.apple.failed",
+    comped: "settings.subscription.apple.comped",
+    note: "settings.subscription.apple.note",
+    manage: "settings.subscription.apple.manage",
+    fixPayment: "settings.subscription.apple.fixPayment",
+    summaryRenews: "settings.subscription.summary.appleRenews",
+    summaryEnds: "settings.subscription.summary.appleEnds",
+    summaryFailed: "settings.subscription.summary.appleFailed",
+    alreadyThere: "billing.paywall.bodyApple",
+    paused: "billing.paywall.bodyAppleFailed",
+    // In the store's own app.
+    terms: "billing.app.apple.renewal",
+    nothingFound: "billing.app.apple.nothingFound",
+    purchaseFailed: "billing.app.apple.purchaseFailed",
+    unreachable: "billing.app.apple.storeUnreachable",
+    unsettled: "billing.app.apple.unsettledBody",
+  },
+  google: {
+    subscriptionsUrl: "https://play.google.com/store/account/subscriptions",
+    // Google has the way to fix a payment on the same page.
+    paymentUrl: "https://play.google.com/store/account/subscriptions",
+    renews: "settings.subscription.google.renews",
+    ends: "settings.subscription.google.ends",
+    failed: "settings.subscription.google.failed",
+    comped: "settings.subscription.google.comped",
+    note: "settings.subscription.google.note",
+    manage: "settings.subscription.google.manage",
+    fixPayment: "settings.subscription.google.fixPayment",
+    summaryRenews: "settings.subscription.summary.googleRenews",
+    summaryEnds: "settings.subscription.summary.googleEnds",
+    summaryFailed: "settings.subscription.summary.googleFailed",
+    alreadyThere: "billing.paywall.bodyGoogle",
+    paused: "billing.paywall.bodyGoogleFailed",
+    terms: "billing.app.google.renewal",
+    nothingFound: "billing.app.google.nothingFound",
+    purchaseFailed: "billing.app.google.purchaseFailed",
+    unreachable: "billing.app.google.storeUnreachable",
+    unsettled: "billing.app.google.unsettledBody",
+  },
+} as const satisfies Record<Shop, Record<string, string>>;
+
+/** What the stores charge this account for. Two when somebody bought it twice. */
+export function storeSubscriptions(
+  f: Pick<BillingFields, "appleSubscription" | "googleSubscription">,
+): (StoreSubscription & { shop: Shop })[] {
+  return [
+    ...(f.appleSubscription ? [{ ...f.appleSubscription, shop: "apple" as const }] : []),
+    ...(f.googleSubscription ? [{ ...f.googleSubscription, shop: "google" as const }] : []),
+  ];
+}
 
 /** Statuses Stripe still charges on: a renewal, a trial's first payment, or
  *  the retries of a failed card. */
@@ -85,9 +143,9 @@ export interface SubscriptionView {
    *  one subscription is enough ("billing.household.both"). */
   both: boolean;
   /** The button: the Stripe Customer Portal, or the paywall dialog, which offers
-   *  both plans (and explains the trial) before Checkout. In the iPhone app never
-   *  the Portal: the dialog, the same one asking Apple for earlier purchases, or
-   *  no button (null). */
+   *  both plans (and explains the trial) before Checkout. In our phone apps never
+   *  the Portal: the dialog, the same one asking the store for earlier purchases,
+   *  or no button (null). */
   action: "portal" | "paywall" | "restore" | null;
   labelKey: TranslationKey;
   /** The button needs the user (subscribe, fix a card): primary look. */
@@ -116,9 +174,9 @@ export function subscriptionView(f: BillingFields, hasDate: boolean): Subscripti
 }
 
 /**
- * The same state inside the iPhone app, where nothing may lead to Stripe (App
+ * The same state inside our phone apps, where nothing may lead to Stripe (App
  * Review Guidelines 3.1.1). What is managed on the web keeps its sentence and
- * loses its button; a new subscription is Apple's, or cannot be had right now.
+ * loses its button; a new subscription is the store's, or cannot be had right now.
  */
 function appView(view: SubscriptionView, f: BillingFields): SubscriptionView {
   if (isManaged(view)) {
@@ -134,7 +192,7 @@ function appView(view: SubscriptionView, f: BillingFields): SubscriptionView {
             : view.messageKey,
     };
   }
-  const sellable = storeAvailable() && Boolean(f.appleProductIds?.length);
+  const sellable = storeAvailable() && Boolean(f.storeProductIds?.length);
   return {
     ...view,
     // Not "trialRefused": the app has no trial to refuse.
@@ -149,7 +207,7 @@ function appView(view: SubscriptionView, f: BillingFields): SubscriptionView {
 
 /**
  * null when there is no subscription to show: demo and comped ("friendlist")
- * accounts get their access without one, an App Store subscription is Apple's,
+ * accounts get their access without one, one from a store is the store's,
  * and an entitled user with status "none" is covered by their household, or it is
  * billing-off or an admin bypass.
  * `hasDate`: the period end is known.
@@ -157,9 +215,9 @@ function appView(view: SubscriptionView, f: BillingFields): SubscriptionView {
 function webView(f: BillingFields, hasDate: boolean): SubscriptionView | null {
   // Subscription billing UI is noise for demo accounts.
   if (f.isDemo) return null;
-  // Checkout would start a second subscription beside Apple's, and the Portal
+  // Checkout would start a second subscription beside the store's, and the Portal
   // knows nothing of it. One that Stripe still has keeps its button.
-  if (f.appleSubscription && !hasLiveSubscription(f)) return null;
+  if (storeSubscriptions(f).length > 0 && !hasLiveSubscription(f)) return null;
   if (f.isComped) {
     // Granting free access stops the renewal (admin.py), so this is for one that
     // bills all the same: granted before that, or restarted on Stripe's page since.
@@ -298,11 +356,12 @@ export function useSubscriptionSummary(plan: BillingPlan | null | undefined): st
   const today = useTodayISO();
   const date = formatDate(auth.currentPeriodEnd, locale);
   const view = subscriptionView(auth, Boolean(date));
-  if (!view && auth.appleSubscription) {
-    const { expires_at, will_renew, payment_failed } = auth.appleSubscription;
-    if (payment_failed) return t("settings.subscription.summary.appleFailed");
-    return t(will_renew ? "settings.subscription.summary.appleRenews" : "settings.subscription.summary.appleEnds", {
-      date: formatDate(expires_at, locale),
+  const [bought] = storeSubscriptions(auth);
+  if (!view && bought) {
+    const text = SHOP[bought.shop];
+    if (bought.payment_failed) return t(text.summaryFailed);
+    return t(bought.will_renew ? text.summaryRenews : text.summaryEnds, {
+      date: formatDate(bought.expires_at, locale),
     });
   }
   if (!view) return t(NO_ACTION_SUMMARY[noAction(auth)]);

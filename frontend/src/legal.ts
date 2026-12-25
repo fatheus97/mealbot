@@ -9,8 +9,8 @@
 export const HEALTH_CONSENT_VERSION = "2026-11-08";
 
 /**
- * Version of what the iPhone app says about the companies whose AI we use before anything
- * is sent (`aiAsk.*` in i18n, AskBeforeAi). The yes is kept on the phone only,
+ * Version of what the phone apps say about the companies whose AI we use before anything
+ * is sent (`aiAsk.*` in i18n, AskBeforeAi). The answer is kept on the phone only,
  * so no server copy: bump it when who gets what changes, and everybody is asked
  * again.
  */

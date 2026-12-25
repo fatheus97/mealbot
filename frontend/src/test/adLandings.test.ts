@@ -10,7 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FORBIDDEN_CS } from "./forbiddenCs";
 
 // h1 and lede: the headline and primary text of the page's ads, word for
-// word (cs-test-1 v2, mealbot-ads/cs-test-1/BUILD-SHEET.md).
+// word (cs-test-1 v2, mealbot-ads/cs-test-1/BUILD-SHEET.md). One exception:
+// planning leftovers is an option, so the page does not say, as the ad did,
+// that every plan counts on them.
 const PAGES = [
   {
     file: "cs/lednice.html",
@@ -22,7 +24,7 @@ const PAGES = [
     file: "cs/spotrebovat.html",
     path: "/cs/spotrebovat",
     h1: "Nejdřív to, co je potřeba sníst",
-    lede: "Mealbot sestaví týdenní plán z toho, co už máte v lednici, a se zbytky počítá dopředu. Méně vyhozeného jídla.",
+    lede: "Mealbot sestaví týdenní plán z toho, co už máte v lednici, a umí naplánovat i zbytky. Méně vyhozeného jídla.",
   },
 ] as const;
 
@@ -55,6 +57,14 @@ describe.each(PAGES)("ad landing $path (source)", ({ file, path, h1, lede }) => 
     expect(read("public/sitemap.xml")).not.toContain(path);
   });
 
+  it("shows its own title and the Czech card when somebody sends the link on", () => {
+    const of = (name: string) => html.match(new RegExp(`(?:property|name)="${name}"\\s+content="([^"]+)"`))?.[1];
+    expect(of("og:url")).toBe(`https://trymealbot.com${path}`);
+    expect(`${of("og:title")} | Mealbot`).toBe(html.match(/<title>(.*)<\/title>/)?.[1]);
+    expect(of("og:description")).toBe(of("description"));
+    expect(of("og:image")).toBe("https://trymealbot.com/og-cs.png");
+  });
+
   it("is a Czech page", () => {
     expect(html).toMatch(/<html lang="cs">/);
   });
@@ -70,9 +80,11 @@ describe.each(PAGES)("ad landing $path (source)", ({ file, path, h1, lede }) => 
       expect(html).toMatch(new RegExp(`<a id="${id}" class="btn btn-primary btn-big" href="/app">Vyzkoušet 10 dní zdarma</a>`));
     }
     expect(html).toMatch(/<h2 id="access-heading">Máte otázku, než začnete\?<\/h2>/);
-    // The page has ONE call to action: no login, demo or other primary.
+    // One primary, and one quieter way in for whoever will not sign up yet:
+    // the demo, reserved but invisible until /api/config says it runs.
     expect(html.match(/class="btn btn-primary btn-big"/g)).toHaveLength(2);
-    expect(html).not.toMatch(/id="cta-(login|demo)"/);
+    expect(html).toMatch(/<a id="cta-demo" class="btn btn-tertiary cta-reserved"[^>]*>Projít si ukázku bez registrace<\/a>/);
+    expect(html).not.toMatch(/id="cta-login"/);
   });
 
   it("is served by nginx from its own file, not the app's catch-all", () => {
@@ -176,6 +188,9 @@ describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
           posted.push(JSON.parse(String(init?.body)));
           return new Response("{}", { status: 200 });
         }
+        if (url === "/api/auth/demo") {
+          return new Response(JSON.stringify({ id: 1, email: "demo@example.com", is_demo: true, is_admin: false }), { status: 200 });
+        }
         if (url === "/api/page-steps") steps.push(JSON.parse(String(init?.body)));
         return new Response("{}", { status: 404 });
       }),
@@ -243,6 +258,25 @@ describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
     const { getStoredAttribution } = await import("../utils/attribution");
     expect(getStoredAttribution().utm_content).toBe("42");
   });
+
+  it("offers the demo when it runs: one tap starts it and counts it for the ad", async () => {
+    await load({ registration_enabled: true, demo_mode: true });
+    const demo = document.getElementById("cta-demo") as HTMLAnchorElement;
+    expect(demo.classList.contains("cta-reserved")).toBe(false);
+    demo.click();
+    await vi.waitFor(() =>
+      expect(steps).toContainEqual({ step: "demo", utm_source: "facebook", utm_campaign: "cs-test-1", utm_content: "42" }),
+    );
+    expect(document.getElementById("auth-modal")!.hidden).toBe(true);
+  });
+
+  it.each([{ registration_enabled: true, demo_mode: false }, "network-error"] as const)(
+    "keeps the demo out of sight when it does not run (%j)",
+    async (config) => {
+      await load(config);
+      expect(document.getElementById("cta-demo")!.classList.contains("cta-reserved")).toBe(true);
+    },
+  );
 
   it("opens the register dialog by itself for a visitor sent by the demo", async () => {
     await load({ registration_enabled: true }, "&register=1");

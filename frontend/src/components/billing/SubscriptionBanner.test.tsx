@@ -196,6 +196,17 @@ describe("SubscriptionBanner", () => {
     expect(openPortal).not.toHaveBeenCalled();
   });
 
+  it("leaves the offer to the Subscription section in Settings, but still says there that a payment failed", () => {
+    mockedUseAuth.mockReturnValue(authState());
+    const { rerender } = render(<SubscriptionBanner inSettings />);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    rerender(<SubscriptionBanner />);
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    mockedUseAuth.mockReturnValue(authState({ subscriptionStatus: "past_due" }));
+    rerender(<SubscriptionBanner inSettings />);
+    expect(screen.getByRole("status")).toHaveTextContent("Payment failed");
+  });
+
   it("offers a newcomer the free trial, through the dialog that explains it", async () => {
     mockedUseAuth.mockReturnValue(authState({ trialAvailable: true }));
     render(<SubscriptionBanner />);

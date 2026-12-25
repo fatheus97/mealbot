@@ -167,6 +167,11 @@ ErrorKey = Literal[
     "apple_unreachable",
     "apple_used_elsewhere",
     "apple_second_subscription",
+    "billing_google_subscribed",
+    "google_purchase_invalid",
+    "google_unreachable",
+    "google_used_elsewhere",
+    "google_second_subscription",
     # ── Feedback (app/api/feedback.py) ─────────────────────────────────────
     "feedback_disabled",
     "feedback_demo_blocked",
@@ -477,6 +482,23 @@ _EN: Final[dict[str, str]] = {
     "apple_second_subscription": (
         "This account already has another App Store subscription, so we did not "
         "add this one. If you pay for both, cancel one of them in your Apple account."
+    ),
+    "billing_google_subscribed": (
+        "You already have a subscription through Google Play, so we did not "
+        "start another one."
+    ),
+    "google_purchase_invalid": "Google Play did not confirm this purchase.",
+    "google_unreachable": (
+        "We could not check your purchase with Google just now. If you paid, "
+        "nothing is lost. Please try again in a moment."
+    ),
+    "google_used_elsewhere": (
+        "This Google Play subscription belongs to another Mealbot account. You can "
+        "move it here, and the other account then loses access."
+    ),
+    "google_second_subscription": (
+        "This account already has another Google Play subscription, so we did not "
+        "add this one. If you pay for both, cancel one of them in Google Play."
     ),
     "feedback_disabled": "Feedback is not being accepted right now.",
     "feedback_demo_blocked": (
@@ -835,6 +857,22 @@ _CS: Final[dict[str, str]] = {
     "apple_second_subscription": (
         "Tento účet už má jiné předplatné z App Storu, proto jsme toto nepřidali. "
         "Pokud platíte obě, jedno z nich zrušte ve svém účtu Apple."
+    ),
+    "billing_google_subscribed": (
+        "Předplatné už máte přes Google Play, proto jsme další nezačali."
+    ),
+    "google_purchase_invalid": "Google Play tento nákup nepotvrdil.",
+    "google_unreachable": (
+        "Nákup se nám teď nepodařilo ověřit u společnosti Google. Pokud jste "
+        "zaplatili, o nic nepřijdete. Zkuste to prosím za chvíli znovu."
+    ),
+    "google_used_elsewhere": (
+        "Toto předplatné z Google Play patří k jinému účtu Mealbotu. Můžete ho "
+        "převést sem, druhý účet tím ale přístup ztratí."
+    ),
+    "google_second_subscription": (
+        "Tento účet už má jiné předplatné z Google Play, proto jsme toto nepřidali. "
+        "Pokud platíte obě, jedno z nich zrušte v Google Play."
     ),
     "feedback_disabled": "Zpětnou vazbu teď nepřijímáme.",
     "feedback_demo_blocked": (
