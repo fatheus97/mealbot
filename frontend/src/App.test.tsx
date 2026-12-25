@@ -493,11 +493,17 @@ describe("MainLayout screens", () => {
     // A demo, which the app does not ask about AI first.
     mockAuth = { ...mockAuth, isDemo: true };
     mockInApp = true;
-    render(<App />);
+    const app = render(<App />);
     expect(screen.getByText("PLANNER:plan:none")).toBeVisible();
     expect(links()).toHaveLength(0);
     act(() => navigate("account"));
     expect(links()).toHaveLength(1);
+    // On a phone they are rows of the Settings list, which this file mocks.
+    app.unmount();
+    setMobileViewport(true);
+    render(<App />);
+    expect(screen.getByText("SETTINGS")).toBeVisible();
+    expect(links()).toHaveLength(0);
   });
 
   it("puts the sign-in form in the page's main part", () => {
