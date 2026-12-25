@@ -8,6 +8,7 @@
 <button id="front">Start two, cancel one</button>
 <button id="dismiss">Dismiss</button>
 <button id="one">Start one</button>
+<button id="later">Start one for later</button>
 <button id="save">Save after 4 s</button>
 <p id="out" style="font: 20px sans-serif">The page is ready.</p>
 <script>
@@ -37,5 +38,7 @@
     catch (error) { answer = `${error.name} ${error.message}`; }
     document.getElementById("out").textContent = `Saved: ${answer}`;
   });
-  press("one", () => set("One set", [timer(3, "Svíčková: časovač na 1 h 30 min doběhl", 15)]));
+  const one = (seconds) => () => set("One set", [timer(3, "Svíčková: časovač na 1 h 30 min doběhl", seconds)]);
+  press("one", one(15));
+  press("later", one(45));
 </script>

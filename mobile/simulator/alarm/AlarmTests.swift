@@ -11,8 +11,7 @@ final class AlarmTests: XCTestCase {
         if #available(iOS 26.0, *) { throw XCTSkip("This one has alarms") }
         let app = XCUIApplication()
         app.launch()
-        press(app, "Start one")
-        says(app, "One set: {\"allowed\":false}")
+        press(app, "Start one", "One set: {\"allowed\":false}")
         picture("alarm-none")
     }
 
@@ -23,11 +22,16 @@ final class AlarmTests: XCTestCase {
         app.launch()
         press(app, "Start two, cancel one")
         let allow = ios.buttons["Allow"]
-        // A simulator that has just started takes its time with the first alarm.
-        let asked = allow.waitForExistence(timeout: 90)
-        picture("alarm-1-question")
-        XCTAssertTrue(asked, "\(app.debugDescription)\n\(ios.debugDescription)")
-        allow.tap()
+        // A simulator that has just started takes its time with the first alarm. On a second try
+        // (ios.yml) iOS has its answer already and asks nothing. The page says so, but only until
+        // its first timer ends, so whichever comes first ends the wait.
+        let answered = app.webViews.staticTexts["Two set, one cancelled: {\"allowed\":true}"]
+        let patience = Date(timeIntervalSinceNow: 90)
+        while !allow.exists, !answered.exists, Date() < patience { usleep(300_000) }
+        if allow.exists {
+            picture("alarm-1-question")
+            allow.tap()
+        }
         says(app, "Two set, one cancelled: {\"allowed\":true}")
 
         let first = rings("Rajská polévka: časovač na 10 min doběhl", within: 90)
@@ -37,21 +41,21 @@ final class AlarmTests: XCTestCase {
         XCTAssertTrue(first.exists, "The page's timer ended and took the alarm with it")
 
         // Dismissed in the page, the phone falls silent.
-        press(app, "Dismiss")
-        says(app, "Dismissed: {\"allowed\":true}")
+        press(app, "Dismiss", "Dismissed: {\"allowed\":true}")
         XCTAssertTrue(first.waitForNonExistence(timeout: 10), ios.debugDescription)
 
         // As patient as above: on 2026-12-24 the recording of a failed run showed the simulator's
         // screen standing still for half a minute, and the alarm ringing once it moved again.
         for locked in [false, true] {
-            press(app, "Start one")
-            says(app, "One set: {\"allowed\":true}")
+            // The locked phone gets a longer one: the lock button silences an alarm that rings. On
+            // 2026-12-24 the simulator stood still for 17 s and only then took the press.
+            press(app, locked ? "Start one for later" : "Start one", "One set: {\"allowed\":true}")
             if locked { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")) }
             let one = rings("Svíčková: časovač na 1 h 30 min doběhl", within: 90)
             sleep(2)
             picture(locked ? "alarm-4-locked" : "alarm-3-in-front-again")
             if !locked {
-                press(app, "Dismiss")
+                press(app, "Dismiss", "Dismissed: {\"allowed\":true}")
                 XCTAssertTrue(one.waitForNonExistence(timeout: 10), ios.debugDescription)
             }
         }
@@ -78,6 +82,11 @@ final class AlarmTests: XCTestCase {
         let found = app.webViews.buttons[button]
         XCTAssertTrue(found.waitForExistence(timeout: 60), app.debugDescription)
         found.tap()
+    }
+
+    private func press(_ app: XCUIApplication, _ button: String, _ answer: String) {
+        press(app, button)
+        says(app, answer)
     }
 
     private func says(_ app: XCUIApplication, _ text: String) {

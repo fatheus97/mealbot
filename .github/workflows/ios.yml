@@ -127,13 +127,20 @@ jobs:
           osascript -l JavaScript -e 'ObjC.import("CoreGraphics"); for (const kind of [1, 2]) { $.CGEventPost(0, $.CGEventCreateMouseEvent(null, kind, {x: 561, y: 463}, 0)); delay(0.1); }'
           sleep 4
           picture timer-2-in-front
-          lock
-          sleep 45
+          # On 2026-12-24 the simulator ignored the command once, and in front the app must not ring.
+          for try in 1 2 3; do
+            lock
+            sleep 2
+            state=$(xcrun simctl spawn "$phone" notifyutil -g com.apple.springboard.lockstate)
+            echo "$state"
+            case "$state" in *" 1") break ;; esac
+          done
+          sleep 43
           lock # the simulator does not light up for a notification; this wakes it
           sleep 2
           picture timer-3-locked-phone
           # One ring for three timers: not the one that ended in front, not the cancelled one.
-          rings=$(xcrun simctl spawn "$phone" log show --last 3m --predicate 'process == "SpringBoard" AND eventMessage BEGINSWITH "Play sound for notification" AND eventMessage CONTAINS "timer.wav"' | grep -c "Play sound")
+          rings=$(xcrun simctl spawn "$phone" log show --last 3m --predicate 'process == "SpringBoard" AND eventMessage BEGINSWITH "Play sound for notification" AND eventMessage CONTAINS "timer.wav"' | grep -c "Play sound" || true)
           echo "Rings: $rings"
           [ "$rings" = 1 ]
       - uses: actions/upload-artifact@v7
@@ -177,11 +184,15 @@ jobs:
           phone=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("${{ matrix.ios }}")) | .value[] | select(.name | startswith("${{ matrix.device }}"))][-1].udid')
           xcrun simctl list devices available | grep "$phone"
           set -o pipefail
+          # GitHub's simulators stand still for up to half a minute at times, and a tap or a question
+          # about the screen gets lost. So a test that fails gets one more try.
           xcodebuild -project ios/App/App.xcodeproj -scheme AlarmTests -configuration Debug \
             -destination "id=$phone" -derivedDataPath build -resultBundlePath alarms.xcresult \
+            -retry-tests-on-failure -test-iterations 2 \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test > alarms.log 2>&1 && ok=1
           grep -E "error:|warning: .*(MealTimer|AlarmTests)|Test Case|Executed|\*\*|XCTAssert" alarms.log | cut -c1-400
           [ "$ok" = 1 ]
+          ! grep -q "^Test Case.*failed" alarms.log || echo "::warning::An alarm test passed only on its second try"
       - name: Pictures
         if: always()
         run: xcrun xcresulttool export attachments --path alarms.xcresult --output-path shots || true
