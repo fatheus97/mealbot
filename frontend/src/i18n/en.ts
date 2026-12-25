@@ -1178,8 +1178,8 @@ export const en = {
   "fridge.empty": "Fridge is empty.",
   "fridge.addIngredient": "Add ingredient",
   "fridge.scan": "Scan into fridge",
-  // Only where the full label would push Add ingredient to a second row
-  // (Fridge.module.css); the button's name stays fridge.scan.
+  // The button at the top of the screen reads this short label; its
+  // accessible name stays the full fridge.scan (it names its own screen).
   "fridge.scanShort": "Scan",
   "fridge.startFresh": "Start fresh",
   "fridge.startFreshHintLabel": "About Start fresh",

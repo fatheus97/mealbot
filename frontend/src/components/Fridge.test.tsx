@@ -1878,16 +1878,16 @@ describe('the fridge in the new look', () => {
     expect(onStartRestock).toHaveBeenCalledTimes(1);
   });
 
-  it('ends with Scan first, in green, and Add, both tall on a phone', async () => {
+  it('puts Scan at the top of the screen beside the title, not after the list, so it needs no scroll (feedback report #19)', async () => {
     setMobileViewport(true);
     await show();
     const scan = screen.getByRole('button', { name: 'Scan into fridge' });
     const add = screen.getByRole('button', { name: 'Add ingredient' });
-    expect(scan).toHaveClass(ui.primary, styles.scan, ui.tall);
+    expect(scan).toHaveClass(ui.primary);
+    expect(scan).not.toHaveClass(ui.tall);
     expect(add).toHaveClass(ui.secondary, ui.tall);
-    expect(scan.parentElement).toHaveClass(styles.actions);
-    expect(scan.nextElementSibling).toBe(add);
-    expect(scan.closest('.' + styles.footer)).not.toBeNull();
+    expect(scan.closest('.' + styles.head)).not.toBeNull();
+    expect(scan.closest('.' + styles.footer)).toBeNull();
     // The scanner is no longer on the list: it is the scan screen's.
     expect(screen.getByRole('heading', { name: 'Scan into fridge', hidden: true })).not.toBeVisible();
   });
@@ -1898,18 +1898,17 @@ describe('the fridge in the new look', () => {
     expect(screen.getByRole('button', { name: 'Scan into fridge' })).not.toHaveClass(ui.tall);
   });
 
-  // Scan says what its screen is titled. CSS swaps in the short label only on
-  // a row too narrow for the full one beside Add, so the name stays the full one.
+  // Scan says what its screen is titled, even though the button itself, beside
+  // the title, reads the shorter label.
   it.each([
     ['en', 'Scan into fridge', 'Scan'],
     ['cs', 'Naskenovat do lednice', 'Naskenovat'],
-  ] as const)('names Scan after its screen in %s, the short label kept for a narrow row', async (locale, full, short) => {
+  ] as const)('names Scan after its screen in %s, while it reads the short label', async (locale, full, short) => {
     useLocaleStore.setState({ locale, explicit: true });
     await show();
     const scan = screen.getByRole('button', { name: full });
+    expect(scan).toHaveTextContent(short);
     expect(screen.getByRole('heading', { name: full, hidden: true })).toBeInTheDocument();
-    expect(within(scan).getByText(full)).toHaveClass(styles.scanFull);
-    expect(within(scan).getByText(short)).toHaveClass(styles.scanShort);
   });
 
   describe('the scan screen', () => {
