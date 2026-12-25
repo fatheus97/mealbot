@@ -109,11 +109,26 @@ Connect". No free trial, Family Sharing off. Created 2026-12-25: group 22757317,
 | Yearly, name | Mealbot yearly | Mealbot ročně | 30 characters |
 | Description of both | Meal plans, recipes and photo scans | Jídelníčky, recepty a skenování z fotky | 45 characters |
 
-Price: the same as on the web (owner, 2026-12-23), 4.99 € a month and 35.99 € a year. The web
-charges 35.88 € a year; 35.99 € is Apple's nearest step. Apple works out the other currencies itself,
-and not by the exchange rate: it offers 99 and 799 Kč, while the web's euros were 122 and 879 Kč on
-2026-12-24. So look at the Czech price before Save. A lower price later reaches everybody by itself, a
-higher one has to be announced or agreed to
+Prices, saved 2026-12-25. In euros they are the web's (owner, 2026-12-23): 35.99 € is Apple's nearest
+step to 35.88 €. Elsewhere they are what Apple works out from them, which is not the exchange rate. So
+**in Czechia the app is cheaper than the web**, whose euros were 122 and 879 Kč on 2026-12-24. The
+owner chose that: 99 Kč feels cheap to a customer, and he does not want a big margin.
+
+| country | a month | a year |
+|---|---|---|
+| 24 countries with the euro | 4.99 € | 35.99 € |
+| Montenegro | 3.99 € | 29.99 € |
+| Czechia | 99 Kč | 799 Kč |
+| Norway | 49 NOK | 399 NOK |
+| Iceland | 4.99 USD | 34.99 USD |
+
+Never write that the app costs the same as the web. Of the Czech yearly price about 47 Kč a month is
+left after VAT and Apple's 15%, and about 41 Kč at the 26% that holds until the Small Business Program
+is approved. The AI allowance of a household (`usage_cap_paid_eur`, 2 €) is 49 Kč, so one that used it
+up every month would cost more than it pays. That takes about 65 weekly plans a month, going by the 18
+planning calls of the last 45 days.
+
+A lower price later reaches everybody by itself, a higher one has to be announced or agreed to
 ([Apple](https://developer.apple.com/help/app-store-connect/manage-subscriptions/manage-pricing-for-auto-renewable-subscriptions/)).
 
 Each product needs an "App Review Screenshot". They are ready in the mealbot-marketing repo,
