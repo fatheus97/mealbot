@@ -144,6 +144,10 @@ Review": the version, the subscription group and both products.
 Six in each language, 1320 x 2868, made by `scripts/capture_store.py` in the mealbot-marketing repo.
 A made-up account only (2.3.9).
 
+The page itself asks for "iPhone with Dynamic Island (medium display)" and does not take this size.
+Ours go into the **Media Manager**, "iPhone with Dynamic Island (large display)". The required place
+then uses them by itself ("Using Existing Assets"), so no smaller set is needed (done 2026-12-25).
+
 ## App privacy
 
 Answer "yes, we collect data", and "no" to tracking for every type: nothing goes to an advertiser or
@@ -161,6 +165,7 @@ can change an answer here.
 | User ID | the number of the account | App Functionality |
 | Purchase History | the state of the subscription | App Functionality |
 | Product Interaction | the changes people make to what the AI wrote, cooked meals, and daily totals of opened sign-ups | Analytics, App Functionality |
+| Other Usage Data | how much AI a household used, counted in tokens for the monthly allowance, never what was in it | App Functionality |
 | Other Diagnostic Data | the last errors of the page, sent only with feedback, and the server's access log with the IP address. Apple wants an IP address declared by what it is used for, and ours keeps the service running and safe | App Functionality |
 
 Not collected: name, address and phone, payment data (Apple takes the payment), location, contacts,
@@ -199,6 +204,16 @@ Read in App Store Connect help on 2026-12-24.
   **The choice for the EU cannot be changed for 12 months**, so read Apple's text again on the day,
   before Save. If the question is not there, nothing has to be done.
   https://developer.apple.com/help/app-store-connect/manage-app-information/complete-the-digital-goods-and-services-questionnaire
+- **DAC7** (Business, Compliance): **No**, the app offers no personal services. For Apple that is time-
+  or task-based work done by a person at a user's request, like tutoring or transport. In Mealbot no
+  person works for the user, a program writes the plans. After "No" Apple asks nothing else. If it asks
+  for a tax or VAT number, stop: the owner settles that with Finance first. Without an answer no new
+  app can be sent for review.
+  https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-information-for-directive-on-administrative-cooperation-7th-amendment/
+- **Content Rights** (App Information): yes, the app has third-party content, and we may use it. It is
+  the nutrition figures from Ciqual (Etalab 2.0) and Open Food Facts (ODbL), and food safety facts from
+  public bodies, which the app cites and does not copy. The licences are in
+  `backend/data/nutrition/off/README.md` and `backend/data/storage/README.md`.
 - **Tax category** (Pricing and Availability): leave it on App Store software, which is the default.
   "Fitness and health" is for fitness classes and apps that focus on healthy living.
   https://developer.apple.com/help/app-store-connect/manage-app-information/set-a-tax-category
