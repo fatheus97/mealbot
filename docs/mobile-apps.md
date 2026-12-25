@@ -655,7 +655,10 @@ license tester's account and a phone or an emulator with the Play Store.
 6. Billing Grace Period: 16 days, all renewals. Apple wants it on in the sandbox first and in
    production once it was tried there.
 7. The key: Users and Access, Integrations, In-App Purchase. The `.p8` file can be downloaded once.
-   It goes straight into the production `.env`, never into a chat or the repo.
+   It goes straight into the production `.env`, never into a chat or the repo. Done on 2026-12-25:
+   the sandbox accepts it, production answers 401. Other developers saw the same until their app was
+   published (https://developer.apple.com/forums/thread/796073). Apple's documentation does not say
+   it, so ask production again on the release day, before the first real purchase.
 8. App Store Server Notifications, version 2. Production URL:
    `https://trymealbot.com/api/billing/apple/notifications`. Put the same address in as the sandbox
    URL once `APPLE_ACCEPT_SANDBOX=true` is set. Before that the live server refuses what the sandbox
