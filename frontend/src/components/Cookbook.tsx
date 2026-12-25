@@ -163,18 +163,21 @@ export function Cookbook() {
   // "Copied" below must not carry from one recipe to the next, so they reset
   // together, during render rather than an effect (as PlanDraft's seenSpot
   // does), the moment a different recipe is opened.
+  // clampServings always returns a value in [SERVINGS_MIN, SERVINGS_MAX], so
+  // this is also the scale's denominator below — never the raw peopleCount,
+  // which could be out of that range (or 0) for a stored value that predates
+  // its validation. Using the same clamped number for both keeps "at the
+  // default, scale is exactly 1" true regardless.
+  const defaultServings = clampServings(peopleCount);
   const [seenRecipeId, setSeenRecipeId] = useState(shown?.meal_entry_id ?? null);
-  const [servings, setServings] = useState(clampServings(peopleCount));
+  const [servings, setServings] = useState(defaultServings);
   const [copied, setCopied] = useState<"cookbook.copied" | "cookbook.copyFailed" | null>(null);
   if ((shown?.meal_entry_id ?? null) !== seenRecipeId) {
     setSeenRecipeId(shown?.meal_entry_id ?? null);
-    setServings(clampServings(peopleCount));
+    setServings(defaultServings);
     setCopied(null);
   }
-  // peopleCount is persisted (usePreferencesStore) and store defaults to a
-  // positive number, but a corrupted stored value would otherwise divide by
-  // zero and show "NaN g" rather than failing visibly.
-  const scale = peopleCount > 0 ? servings / peopleCount : 1;
+  const scale = servings / defaultServings;
 
   useEffect(() => {
     if (!copied) return;

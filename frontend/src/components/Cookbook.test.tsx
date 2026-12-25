@@ -181,6 +181,18 @@ describe("Cookbook", () => {
     expect(within(soup).getByText("400 g")).toBeInTheDocument();
   });
 
+  it.each([
+    [0, 1],
+    [12, 10],
+  ])("clamps a stored peopleCount of %i to %i, and still shows the unscaled amount at that default", async (stored, clamped) => {
+    usePreferencesStore.setState({ peopleCount: stored });
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const recipe = await screen.findByRole("article", { name: "Chicken Curry" });
+    expect(within(recipe).getByRole("spinbutton", { name: "Servings" })).toHaveValue(clamped);
+    // Unscaled (300 g), not NaN and not scaled down/up by the clamp.
+    expect(within(recipe).getByText("300 g")).toBeInTheDocument();
+  });
+
   it("cooks the recipe's own stored grams even after the servings display was adjusted", async () => {
     mockedCookRecipe.mockResolvedValue({
       id: 99, day_index: 1, meal_index: 1, name: "Tomato Soup", meal_type: "soup", cooked_at: "2026-12-18T12:00:00Z", is_favorite: false,
