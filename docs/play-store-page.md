@@ -112,7 +112,7 @@ made-up account.
 |---|---|
 | Ads | No ads in the app |
 | Sign-in details | The app needs an account. Two entries, one with free access and one without, see below |
-| Target age | 16 to 17, and 18 and over. The terms ask for 16, and nothing in the app is made for children |
+| Target age | 18 and over only. The terms ask for 18, because the AI services do |
 | Content rating | Everything "no", except: recipes can have wine in them, and digital goods can be bought |
 | Data safety | the next section |
 | Health apps | "Nutrition and weight management". Health Connect: writes Nutrition, reads nothing |

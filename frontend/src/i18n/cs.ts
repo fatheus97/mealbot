@@ -55,7 +55,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Příliš mnoho pokusů o přihlášení. Počkejte prosím minutu a zkuste to znovu.",
   "auth.error.passwordTooShort": "Heslo musí mít alespoň 8 znaků.",
   "auth.error.acceptTerms":
-    "Pro vytvoření účtu prosím potvrďte souhlas s Podmínkami služby a Zásadami ochrany osobních údajů.",
+    "Pro vytvoření účtu prosím potvrďte, že je vám alespoň 18 let a souhlasíte s Podmínkami služby a Zásadami ochrany osobních údajů.",
   "auth.error.accountCreated": "Účet je vytvořený. Pokračujte přihlášením.",
   "auth.error.register":
     "Registrace se nezdařila. Pokud už účet máte, přihlaste se. Jinak to prosím zkuste znovu nebo napište na {supportEmail}.",
@@ -196,7 +196,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Příliš mnoho pokusů. Počkejte prosím minutu a zkuste to znovu.",
 
   // Instrumental case after "Souhlasím s" — see the file header.
-  "auth.acceptTerms": "Souhlasím s {terms} a {privacy}.",
+  "auth.acceptTerms": "Je mi alespoň 18 let a souhlasím s {terms} a {privacy}.",
   "auth.acceptTerms.termsLink": "Podmínkami služby",
   "auth.acceptTerms.privacyLink": "Zásadami ochrany osobních údajů",
 

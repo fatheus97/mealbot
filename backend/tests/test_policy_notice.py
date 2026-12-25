@@ -123,8 +123,10 @@ class TestPreview:
         mail.assert_not_awaited()
 
     async def test_renders_each_locale_with_its_own_links(
-        self, db_session: AsyncSession, mail: AsyncMock
+        self, db_session: AsyncSession, mail: AsyncMock, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        # Its own text: the real one changes and may have no apostrophe.
+        monkeypatch.setitem(CHANGE_SUMMARY, "en", "The household's fridge.\n\nSecond.")
         previews = {p.locale: p for p in (await policy_notice.preview(db_session)).previews}
         assert set(previews) == {"en", "cs"}
 
@@ -135,11 +137,10 @@ class TestPreview:
         assert f'href="{settings.frontend_base_url}/terms"' in en.html
         assert f'href="{settings.frontend_base_url}/cs/privacy"' in cs.html
         assert f'href="{settings.frontend_base_url}/cs/terms"' in cs.html
-        # Escaped on the way in (the summary has an apostrophe in English).
-        # Its paragraphs stay paragraphs.
+        # Escaped on the way in, and its paragraphs stay paragraphs.
         assert "</p><p>".join(CHANGE_SUMMARY["cs"].split("\n\n")) in cs.html
+        assert "<p>The household&#x27;s fridge.</p><p>Second.</p>" in en.html
         assert "\n\n" not in en.html + cs.html
-        assert "household&#x27;s" in en.html
         assert "$" not in en.html + cs.html  # every placeholder substituted
 
     async def test_writes_nothing(self, db_session: AsyncSession, mail: AsyncMock) -> None:

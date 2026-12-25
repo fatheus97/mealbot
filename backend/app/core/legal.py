@@ -26,7 +26,7 @@ from app.core.i18n import Locale
 
 #: Keep in sync with the "Last updated" line in frontend/terms.html and
 #: frontend/privacy.html — pinned by tests/test_legal_version.py.
-TERMS_VERSION = "2026-12-24"
+TERMS_VERSION = "2026-12-25"
 
 #: The version of the explicit consent (GDPR Art. 9(2)(a)) to process diets,
 #: allergens and ingredients to avoid: the sentence the SPA shows next to the
@@ -61,68 +61,29 @@ def household_consent_ready() -> bool:
 #: TERMS_VERSION (the CI job pins it to the printed date), so tying the notice
 #: to it would make every user re-agree after a typo fix. Move THIS one only for
 #: a change that matters to users, and rewrite CHANGE_SUMMARY in the same commit.
-MATERIAL_CHANGE_VERSION: Final = "2026-12-24"
+MATERIAL_CHANGE_VERSION: Final = "2026-12-25"
 
 #: What MATERIAL_CHANGE_VERSION changed, as plain text, per locale, with an empty
 #: line between paragraphs. Shown in the in-app banner and in the notice email,
 #: so one reviewed text says it in both.
 #: The sentences come from the policy itself (the Czech from the hand-edited
 #: cs/privacy.html), so the summary cannot claim more than the policy does.
-#: It still carries the change of 2026-11-08: nobody was mailed about that one,
-#: and some accounts have not agreed to it in the app yet.
 CHANGE_SUMMARY: Final[dict[Locale, str]] = {
     "en": (
-        "The feedback form has a new box. If you tick it, Claude, an AI assistant "
-        "from Anthropic, reads your report and helps us fix the problem, and "
-        "Anthropic may use it to train its AI models. That covers what the report "
-        "says about your health too, such as an allergy. Without your tick, Claude "
-        "never gets the report. It never gets a picture. We also name Google (Gmail) as the mailbox "
-        "for the emails you write to us.\n\n"
-        "Since 8 November, "
-        "you can share a household of up to six accounts. Everyone in it "
-        "shares one fridge, pantry staples, meal plans and cookbook, and sees "
-        "the others' email addresses; when you join one, your unconfirmed plans "
-        "are deleted and your other plans, cookbook, fridge and staples become "
-        "part of it. With your consent, the diets, allergies and ingredients to "
-        "avoid that you save are shown to the other members and used for the "
-        "household's plans when you are among the people eating, so that "
-        "consent has new wording and Mealbot asks for it again. To invite "
-        "someone, you enter their email address, which the members see; we keep "
-        "it until the invite is used or cancelled, or until the daily clean-up "
-        "after it expires (48 hours). When you leave, the diets and allergies "
-        "you saved are removed from the plans you shared, and a plan you added "
-        "some to for that plan alone loses all of them; when you delete your "
-        "account, the plans made with your diets and allergies lose all their "
-        "diet and allergy details, the other members' included. Either way the "
-        "shared kitchen stays with the others."
+        "Mealbot is now only for people aged 18 and over. Until now the limit was "
+        "16. Google, whose AI writes most of the meal plans, does not allow it in "
+        "services that younger people are likely to use. This applies to new "
+        "accounts from 26 December 2026. If you opened yours earlier and are under 18, you can "
+        "use it until 9 January 2027. Until then you can save your recipes and delete "
+        "your account in Settings."
     ),
     "cs": (
-        "Ve formuláři zpětné vazby je nové políčko. Když ho zaškrtnete, vaše "
-        "hlášení čte a pomáhá řešit Claude, asistent s umělou inteligencí od "
-        "společnosti Anthropic, a Anthropic ho může použít k trénování svých "
-        "modelů umělé inteligence. Platí to i pro to, co v hlášení píšete o svém "
-        "zdraví, třeba o alergii. Bez zaškrtnutí ho Claude nikdy nedostane. "
-        "Obrázek nedostane nikdy. "
-        "Nově také uvádíme, že e-maily, které nám napíšete, máme ve schránce "
-        "u společnosti Google (Gmail).\n\n"
-        "Od 8. listopadu "
-        "může domácnost sdílet až šest účtů. Všichni v ní sdílejí lednici, "
-        "zásoby spíže, jídelníčky a kuchařku a vidí e-mailové adresy "
-        "ostatních; když se k některé připojíte, vaše nepotvrzené jídelníčky se "
-        "smažou a ostatní jídelníčky, kuchařka, lednice a zásoby spíže se "
-        "stanou její součástí. Uložené typy stravy, alergie a suroviny, kterým "
-        "se chcete vyhnout, se s vaším souhlasem zobrazují ostatním členům "
-        "a používají se pro jídelníčky domácnosti, když patříte "
-        "mezi ty, kdo jedí. Proto má tento souhlas nové znění a Mealbot vás o něj "
-        "požádá znovu. Když někoho zvete, zadáte jeho e-mailovou adresu, kterou "
-        "členové uvidí; uchováme ji, dokud pozvánku nikdo nepoužije nebo "
-        "nezruší, nebo do denního úklidu po jejím vypršení (48 hodin). Když "
-        "odejdete, typy stravy a alergie, které jste uložili, se odstraní "
-        "z jídelníčků, které jste sdíleli, a jídelníček, do kterého jste nějaké "
-        "přidali jen pro něj, přijde o všechny; když smažete účet, jídelníčky "
-        "sestavené s vašimi typy stravy a alergiemi přijdou o všechny údaje "
-        "o stravě a alergiích, i o ty ostatních členů. Sdílená kuchyň "
-        "v obou případech zůstane ostatním."
+        "Mealbot je nově jen pro lidi od 18 let, dosud to bylo od 16. Google, "
+        "jehož umělá inteligence píše většinu jídelníčků, ji nedovoluje používat "
+        "ve službách, ke kterým se pravděpodobně dostanou i mladší. Pro nové účty "
+        "to platí od 26. prosince 2026. Pokud jste si účet založili dřív a ještě vám nebylo "
+        "18, můžete ho používat do 9. ledna 2027. Do té doby si můžete uložit recepty "
+        "a účet smazat v Nastavení."
     ),
 }
 

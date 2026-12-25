@@ -176,9 +176,10 @@ write into a free text field as the type of that field (app-privacy-details, "Ad
 
 ## Age rating
 
-Under "Age Categories and Override" choose **Override to Higher Age Rating, 16+**. Our terms ask for an
-age of at least 16, and Apple then requires a rating that is not lower (App Store Connect help, "Set an
-app age rating", read on 2026-12-24).
+Under "Age Categories and Override" choose **Override to Higher Age Rating, 18+**. Our terms ask for an
+age of at least 18, because the AI services do, and Apple then requires a rating that is not lower
+(App Store Connect help, "Set an app age rating", read on 2026-12-24). Saved on 2026-12-25: 18+ in 173
+countries, 19+ in Korea, and 17+ on systems before version 26.
 
 In the questions everything is "none" or "no", except:
 
