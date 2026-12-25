@@ -172,7 +172,7 @@ https://support.google.com/googleplay/android-developer/answer/10787469
 | Photos | receipts and food for the scan, a picture added to feedback | no | App functionality |
 | Purchase history | the state of the subscription and the record of payments | no | App functionality, Fraud prevention, security, and compliance |
 | Other user-generated content | fridge, plans, recipes, shopping list, tastes, notes, feedback. We also keep a copy of what went to the AI and what came back, without diets and allergies, to find its mistakes: that is the analytics | yes | App functionality, Personalization, Analytics |
-| App interactions | cooked meals, and what people change in what the AI wrote | yes | App functionality, Analytics |
+| App interactions | cooked meals, what people change in what the AI wrote, and how much AI a household used | yes | App functionality, Analytics |
 | Diagnostics | the last errors of the page, sent only with feedback, and the server's access log with the IP address, which is always kept. Google wants an IP address declared by what it is used for, and ours keeps the service running and safe | yes | App functionality, Fraud prevention, security, and compliance |
 
 Not collected: name, address, phone, payment data (Google takes the payment), location, contacts,
