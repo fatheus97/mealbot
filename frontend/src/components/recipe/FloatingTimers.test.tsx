@@ -256,6 +256,38 @@ describe('FloatingTimers', () => {
     expect(screen.getByLabelText(/Timer 3:00 remaining/i)).toBeInTheDocument();
   });
 
+  // The button's name replaces its content, so the time has to be said again.
+  it('tells a screen reader the time left, and that it is up', () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: /^10 minutes$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /close cooking mode/i }));
+    const back = screen.getByRole('button', { name: 'Back to cooking Tomato Soup' });
+    // Browsers read the clock's label; the matcher for descriptions does not.
+    expect(back).toHaveAttribute('aria-describedby', screen.getByLabelText('Timer 10:00 remaining').id);
+
+    act(() => {
+      vi.advanceTimersByTime(600 * 1000);
+    });
+    expect(back).toHaveAccessibleName("⏰ Time's up! Back to cooking Tomato Soup");
+  });
+
+  it('publishes its height, so the page can be scrolled clear of it', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(104);
+    const published = () => document.documentElement.style.getPropertyValue('--timers-h');
+    try {
+      render(<Harness />);
+      fireEvent.click(screen.getByRole('button', { name: /^10 minutes$/i }));
+      // Cook mode has its own bar, nothing floats over the page.
+      expect(published()).toBe('');
+      fireEvent.click(screen.getByRole('button', { name: /close cooking mode/i }));
+      expect(published()).toBe('104px');
+      fireEvent.click(screen.getByRole('button', { name: /cancel the timer/i }));
+      expect(published()).toBe('');
+    } finally {
+      height.mockRestore();
+    }
+  });
+
   it('renders no back-button when nothing can show that meal', () => {
     render(<Harness withReopen={false} />);
     fireEvent.click(screen.getByRole('button', { name: /^10 minutes$/i }));
