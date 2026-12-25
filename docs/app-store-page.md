@@ -204,7 +204,7 @@ Type those yourself.
 > WHERE TO FIND IT
 > 1. Subscription: Plan a meal, or Settings, Subscription. Monthly and yearly, with Restore purchases, the terms and the privacy policy on the same screen.
 > 2. Apple Health: open a meal of the plan and tap Cooked. The app asks for permission and writes energy, protein, fat and carbohydrate of one serving. Tap Cooked again and the entry goes away. The app reads nothing from Health. A meal whose figures are incomplete is not written.
-> 3. Timers: open a meal, tap Start cooking, type minutes, tap Set timer and allow alarms. Lock the phone. It rings when the time is up. Before iOS 26, or without that permission, it is a notification.
+> 3. Timers: open a meal, tap Start cooking, type minutes, tap Set timer and allow alarms. Lock the phone. It rings when the time is up, and "Open" on the alarm opens the app. Before iOS 26, or without that permission, it is a notification.
 > 4. Camera: Fridge, Scan into fridge. Photograph a receipt or some food and check the list before it is saved. This needs the subscription too.
 > 5. Account deletion: Settings, Your data, Delete my account. To try it, please make an account of your own ("Create account" on the first screen). It can be deleted right away, without confirming its e-mail address, and the test account keeps working.
 > 6. The app works in English and Czech, by the language of the phone or in Settings, App language.
@@ -231,7 +231,7 @@ Type those yourself.
 - [ ] The test account has a confirmed plan with a meal that has complete figures. Without a
       subscription it cannot make one: give it free access, make the plan, take the access away.
 - [ ] "Other declarations" above are filled in.
-- [ ] The test list for a real iPhone (ledger T72) is done.
+- [x] The test list for a real iPhone (ledger T72) is done: 2026-12-24, iPhone 17 Pro, iOS 27.2.1.
 - [ ] Trader details (owner, 2026-12-23): the address from the trade register, the support e-mail and
       the owner's own phone number, which he types in himself. It never goes into this repo.
 - [ ] Countries: the EU and the EEA for the first version (ledger Q106, the owner may decide

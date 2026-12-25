@@ -19,8 +19,9 @@ the iPhone; what differs on Android is in its own part at the end.
 - `meal-store/` is the second local plugin, `MealbotStore`: the subscription through the App Store.
   What each method has to do is in `docs/mobile-apps.md`, "The MealbotStore plugin".
 - `meal-timer/` is the third, `MealTimer.setAlarms`: a cooking timer as an alarm of iOS 26 and
-  later, which rings on silent and in a Focus mode too. On an older iPhone, or without the
-  permission, a timer is a local notification with the sound `www/timer.wav`. The site sets both
+  later, which rings on silent and in a Focus mode too and has a button that opens the app. On an
+  older iPhone, or without the permission, a timer is a local notification with the sound
+  `www/timer.wav`. The site sets both
   (`frontend/src/contexts/timerNotifications.ts`).
 - Without a connection the app opens as last loaded, with the shopping list (`frontend/public/sw.js`).
   iOS lets a web view run that worker only on the addresses in `WKAppBoundDomains` in `Info.plist`,
@@ -30,7 +31,7 @@ the iPhone; what differs on Android is in its own part at the end.
 - Before the site was ever loaded, the app shows `www/offline.html`, which ships inside it
   (`server.errorPath`).
 - Only addresses under `/app` open inside the app. Everything else, the privacy policy for
-  example, opens in Safari.
+  example, opens in the phone's own browser.
 - The icon and the launch screen are drawn from `frontend/public/brand/mark-full.svg` and
   `frontend/public/favicon.svg`. If the mark changes, export them again: the icon as 1024 px
   without transparency, the launch mark as 96, 192 and 288 px.
@@ -49,7 +50,8 @@ languages, dark mode, and the offline screen. It also buys in Xcode's test App S
 pays (`simulator/store`), and runs `simulator/timer.html` in the app: the launch screen leaves after
 10 seconds although a picture hangs, the app may send notifications, and of three timers only the
 one that ends on the locked phone rings. The job `alarms` presses the buttons of
-`simulator/alarm/alarm.html` and waits for the alarm, in the app and on the locked phone
+`simulator/alarm/alarm.html` and waits for the alarm, in the app and on the locked phone,
+and opens the app from there
 (`alarm-screenshots-iOS-26`); on an iPhone with iOS 18, which has no alarms, the app has to open and say
 so. The build for the App Store is made too, unsigned, and has to work without the parts of iOS that
 older iPhones lack. None of it can check Health, the camera, the silent switch or a purchase that
