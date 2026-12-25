@@ -1,5 +1,13 @@
-import SwiftUI
+import AppIntents
 import Capacitor
+import MealTimerPlugin
+import SwiftUI
+
+/// iOS looks for the button of a cooking alarm here (MealTimerPlugin.swift).
+@available(iOS 17.0, *)
+struct AppIntentsOfPackages: AppIntentsPackage {
+    static var includedPackages: [any AppIntentsPackage.Type] { [MealTimerIntents.self] }
+}
 
 @main
 struct CapacitorApp: App {

@@ -30,7 +30,7 @@ final class AlarmTests: XCTestCase {
         }
         says(app, "Two set, one cancelled: {\"allowed\":true}")
 
-        let first = rings("Rajská polévka: časovač na 10 min doběhl", within: 90)
+        let first = rings("Časovač 10 min: Rajská polévka", within: 90)
         sleep(2)
         picture("alarm-2-in-front")
         XCTAssertFalse(alert("CANCELLED, MUST NOT RING").exists)
@@ -42,18 +42,25 @@ final class AlarmTests: XCTestCase {
 
         // As patient as above: on 2026-12-24 the recording of a failed run showed the simulator's
         // screen standing still for half a minute, and the alarm ringing once it moved again.
-        for locked in [false, true] {
+        for (round, locked, closed) in [("3-in-front-again", false, false), ("4-locked", true, false), ("5-locked-app-closed", true, true)] {
             // The locked phone gets a longer one: the lock button silences an alarm that rings. On
             // 2026-12-24 the simulator stood still for 17 s and only then took the press.
             press(app, locked ? "Start one for later" : "Start one", "One set: {\"allowed\":true}")
+            if closed { app.terminate() }
             if locked { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")) }
-            let one = rings("Svíčková: časovač na 1 h 30 min doběhl", within: 90)
+            let one = rings("Časovač 1 h 30 min: Svíčková", within: 90)
             sleep(2)
-            picture(locked ? "alarm-4-locked" : "alarm-3-in-front-again")
-            if !locked {
+            picture("alarm-\(round)")
+            if locked {
+                // The alarm's second button: past the lock screen into the app, and it is quiet.
+                ios.descendants(matching: .button).matching(NSPredicate(format: "label CONTAINS 'Otevřít'")).firstMatch.tap()
+                XCTAssertTrue(app.wait(for: .runningForeground, timeout: 40), ios.debugDescription)
+                XCTAssertTrue(app.webViews.buttons["Dismiss"].waitForExistence(timeout: 40), app.debugDescription)
+                picture("alarm-\(round)-opened")
+            } else {
                 press(app, "Dismiss", "Dismissed: {\"allowed\":true}")
-                XCTAssertTrue(one.waitForNonExistence(timeout: 10), ios.debugDescription)
             }
+            XCTAssertTrue(one.waitForNonExistence(timeout: 10), ios.debugDescription)
         }
     }
 

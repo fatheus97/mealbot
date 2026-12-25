@@ -1131,9 +1131,11 @@ export const en = {
   // The notification of a timer that is done, the browser's and the iPhone
   // app's, and the line shown when the app may not send any.
   "cook.notificationTitle": "{duration} timer is done",
-  // The iPhone's alarm. It has one line of text and a button.
-  "cook.alarmTitle": "{label}: {duration} timer is done",
+  // The iPhone's alarm: one line of text and two buttons. An unlocked phone cuts the
+  // line after about 25 letters, so the meal comes last. It rings, so it need not say "done".
+  "cook.alarmTitle": "{duration} timer: {label}",
   "cook.alarmStop": "Stop",
+  "cook.alarmOpen": "Open",
   "cook.lockNote":
     "Timers will not ring on a locked phone until you allow notifications for Mealbot in the phone's Settings.",
   // Android only: the switch the button opens is called "Alarms & reminders".

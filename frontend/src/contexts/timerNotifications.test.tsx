@@ -26,7 +26,7 @@ const phone = vi.hoisted(() => ({
   // iOS 26 and later: what it answered when asked for alarms. An older one and
   // an older app have no such thing.
   alarmsAllowed: null as boolean | null,
-  alarms: [] as { id: number; at: number; title: string; stop: string }[],
+  alarms: [] as { id: number; at: number; title: string; stop: string; open: string }[],
 }));
 
 vi.mock("@capacitor/core", () => ({
@@ -515,7 +515,7 @@ describe("as alarms, on iOS 26 and later", () => {
     await open();
     await click("10 minutes");
     expect(phone.alarms).toEqual([
-      { id: expect.any(Number), at: Date.parse("2026-12-20T17:10:00Z"), title: "Minestrone: 10 min timer is done", stop: "Stop" },
+      { id: expect.any(Number), at: Date.parse("2026-12-20T17:10:00Z"), title: "10 min timer: Minestrone", stop: "Stop", open: "Open" },
     ]);
     expect(phone.scheduled).toEqual([]);
     expect(phone.asked).toBe(0);
@@ -527,7 +527,7 @@ describe("as alarms, on iOS 26 and later", () => {
     await open();
     await click("10 minutes");
     expect(phone.alarms).toEqual([
-      expect.objectContaining({ title: "Minestrone: časovač na 10 min doběhl", stop: "Zastavit" }),
+      expect.objectContaining({ title: "Časovač 10 min: Minestrone", stop: "Zastavit", open: "Otevřít" }),
     ]);
   });
 
