@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { captureAttribution, __resetAttributionForTests } from '../utils/attribution';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 // Whether the page runs in the phone app.
@@ -495,6 +495,32 @@ describe('AuthBar', () => {
     window.history.replaceState(null, '', '/');
   });
 
+  it('takes along the address typed on the landing page, once', async () => {
+    window.sessionStorage.setItem('mealbot_typed_email', 'eva@example.com');
+    window.history.replaceState(null, '', '/app?forgot=1');
+    render(<AuthBar />, { wrapper: createWrapper() });
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('textbox')).toHaveValue('eva@example.com');
+    expect(window.sessionStorage.getItem('mealbot_typed_email')).toBeNull();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('says that the demo started on the landing page did not start, once', async () => {
+    mockedAuthFetch.mockImplementation((url: string) => url === '/config'
+      ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ demo_mode: true }) } as unknown as Response)
+      : Promise.reject(new Error(`Unexpected authFetch: ${url}`)));
+    window.history.replaceState(null, '', '/app?demo=failed&utm_content=ad42');
+    const { unmount } = render(<AuthBar />, { wrapper: createWrapper() });
+    expect(await screen.findByRole('alert')).toHaveTextContent("The demo didn't start.");
+    expect(screen.getByRole('button', { name: /try demo/i })).toBeInTheDocument();
+    expect(window.location.search).toBe('?utm_content=ad42');
+    unmount();
+    render(<AuthBar />, { wrapper: createWrapper() });
+    await screen.findByRole('button', { name: /try demo/i });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    window.history.replaceState(null, '', '/');
+  });
+
   it('says what a household invite needs, and leaves it in the address for after the sign-in', () => {
     window.history.replaceState(null, '', '/app/settings/household?join=abc123');
     render(<AuthBar />, { wrapper: createWrapper() });
@@ -744,7 +770,7 @@ describe('AuthBar', () => {
     await user.click(demoBtn);
 
     const banner = await screen.findByRole('alert');
-    expect(banner.textContent).toBe('Demo unavailable. Please try again.');
+    expect(banner.textContent).toBe("The demo didn't start. Please try again in a minute.");
     expect(alertSpy).not.toHaveBeenCalled();
   });
 

@@ -33,6 +33,11 @@ vi.mock('../api', () => ({
 
 vi.mock('../health/appleHealth', () => ({ canSaveMeals: vi.fn(() => false) }));
 import { canSaveMeals } from '../health/appleHealth';
+vi.mock('../appstore/mealbotStore', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../appstore/mealbotStore')>()),
+  inApp: vi.fn(() => false),
+}));
+import { inApp } from '../appstore/mealbotStore';
 
 import {
   authFetch,
@@ -820,6 +825,7 @@ describe('Settings: logout', () => {
 
 describe('Settings on a phone', () => {
   beforeEach(() => setMobileViewport(true));
+  afterEach(() => vi.mocked(inApp).mockReturnValue(false));
 
   it('shows the index of sections with their state, and Logout', async () => {
     renderSettings();
@@ -841,6 +847,24 @@ describe('Settings on a phone', () => {
     expect(screen.getByRole('button', { name: 'Logout' })).toBeInTheDocument();
     // No section is open on the index.
     expect(screen.queryByRole('radio', { name: /traditional/i })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['en', 'Privacy Policy', '/privacy', 'Terms of Service', '/terms'],
+    ['cs', 'Zásady ochrany osobních údajů', '/cs/privacy', 'Obchodní podmínky', '/cs/terms'],
+  ] as const)('in the phone apps the list ends with the policy and the terms (%s)', async (locale, ...expected) => {
+    useLocaleStore.setState({ locale, explicit: true });
+    vi.mocked(inApp).mockReturnValue(true);
+    renderSettings();
+    const links = await screen.findAllByRole('link');
+    expect(links.flatMap((link) => [link.textContent!.replace('↗', ''), link.getAttribute('href')])).toEqual(expected);
+    // Outside /app, so the phone opens them in its browser.
+    links.forEach((link) => expect(link).toHaveAttribute('target', '_blank'));
+  });
+
+  it('on the website they are not in the list: its footer has them', () => {
+    renderSettings();
+    expect(screen.queryAllByRole('link')).toEqual([]);
   });
 
   // The top bar's account button that opened Settings is gone on a phone.

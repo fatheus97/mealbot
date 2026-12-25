@@ -79,7 +79,7 @@ export const en = {
   // a day per network, and the panel cannot tell which one refused.
   "auth.error.tooManyRegisterAttempts":
     "Too many sign-up attempts from your network. Please try again later.",
-  "auth.error.demo": "Demo unavailable. Please try again.",
+  "auth.error.demo": "The demo didn't start. Please try again in a minute.",
 
   // Shared by every modal in the account flow.
   "auth.emailPlaceholder": "you@example.com",
@@ -1178,8 +1178,8 @@ export const en = {
   "fridge.empty": "Fridge is empty.",
   "fridge.addIngredient": "Add ingredient",
   "fridge.scan": "Scan into fridge",
-  // Only where the full label would push Add ingredient to a second row
-  // (Fridge.module.css); the button's name stays fridge.scan.
+  // The button at the top of the screen reads this short label; its
+  // accessible name stays the full fridge.scan (it names its own screen).
   "fridge.scanShort": "Scan",
   "fridge.startFresh": "Start fresh",
   "fridge.startFreshHintLabel": "About Start fresh",
@@ -1515,6 +1515,9 @@ export const en = {
   "nav.account": "Account and settings",
   "nav.todayEmpty": "No plan is open. Open one of your plans, or make a new one.",
   "nav.todayFirst": "You have no meal plan yet. Make your first one and today's meals will show here.",
+  "install.text": "Put Mealbot on your home screen and open your plan with one tap.",
+  "install.add": "Add to home screen",
+  "install.later": "Not now",
   "today.ended": "Your plan for {range} has ended. {cooked} of {total} cooked.",
   "today.endedFood": "What it took from the fridge for the meals you didn't cook goes back when you finish it. Your next plan can then use it.",
   "today.notStarted": "Your plan for {range} hasn't started yet.",
@@ -1572,6 +1575,10 @@ export const en = {
   "cookbook.removing": "Removing…",
   "cookbook.removeFromCookbook": "Remove from cookbook",
   "cookbook.removeFailed": "Couldn't remove the recipe. Try again.",
+  "cookbook.copy": "Copy",
+  "cookbook.copied": "Copied ✓",
+  "cookbook.copyFailed": "Could not copy",
+  "cookbook.copyLabel": "Copy recipe as text",
   "cookbook.removeNamed": "Remove {name} from cookbook",
   "cookbook.removeLabel": "Remove from cookbook",
   "cookbook.addLabel": "Add to cookbook",

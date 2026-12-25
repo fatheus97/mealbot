@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { dropTypedEmail, readTypedEmail } from "../auth/sessionHints";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { Mark } from "../brand/Mark";
@@ -44,16 +45,18 @@ export function AuthBar() {
   const { email, login, loginDemo, demoEnabled, register, registrationEnabled } = useAuth();
   const isMobile = useIsMobile();
   const { t } = useI18n();
-  const [inputEmail, setInputEmail] = useState(email);
+  const [inputEmail, setInputEmail] = useState(() => email || readTypedEmail());
   const [inputPassword, setInputPassword] = useState("");
   const [loading, setLoading] = useState(false);
   // The landing pages' own dialog has no reset form: it sends people here.
   const [showForgot, setShowForgot] = useState(() => new URLSearchParams(window.location.search).has("forgot"));
   useEffect(() => {
+    dropTypedEmail();
     // Once: a reload, or the login after a later logout, must not ask again.
     const params = new URLSearchParams(window.location.search);
-    if (!params.has("forgot")) return;
+    if (!params.has("forgot") && !params.has("demo")) return;
     params.delete("forgot");
+    params.delete("demo");
     const rest = params.toString(); // the campaign tags, read after this
     window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
   }, []);
@@ -62,7 +65,9 @@ export function AuthBar() {
   // other label here but cannot reach a string that was already translated, and
   // this one persists until a keystroke clears it. Translate at render instead —
   // the same store-intent-not-output shape EmailVerificationBanner uses.
-  const [authError, setAuthError] = useState<{ key: TranslationKey; at: ErrorAt } | null>(null);
+  const [authError, setAuthError] = useState<{ key: TranslationKey; at: ErrorAt } | null>(() =>
+    // The landing page's own Try the demo sends people here when it fails.
+    new URLSearchParams(window.location.search).has("demo") ? { key: "auth.error.demo", at: "demo" } : null);
   const [acceptTerms, setAcceptTerms] = useState(false);
   // An invite to a household (HouseholdSettings reads the link after sign-in).
   const [invited] = useState(() => new URLSearchParams(window.location.search).has("join"));

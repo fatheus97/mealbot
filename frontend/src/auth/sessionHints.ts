@@ -39,6 +39,10 @@ export interface SessionProfile {
  *  by FeedbackModal; the server keeps the answer with each report. */
 export const FEEDBACK_AI_KEY = "mealbot_feedback_ai";
 
+/** "Not now" to the home screen button (InstallApp). Here only to go with the
+ *  rest at sign-out, as the privacy page says of all we keep in the browser. */
+export const INSTALL_LATER_KEY = "mealbot_install_later";
+
 /** Every key this module owns. Exported so `clearSessionHints` and tests can
  *  never drift out of sync with the writer below. */
 export const SESSION_HINT_KEYS = [
@@ -56,6 +60,7 @@ export const SESSION_HINT_KEYS = [
   "mealbot_email_verified",
   "mealbot_terms_update",
   FEEDBACK_AI_KEY,
+  INSTALL_LATER_KEY,
 ] as const;
 
 /** Write `value` when truthy, otherwise remove the key — so a stale hint from
@@ -133,6 +138,35 @@ export function readTermsUpdateHint(): {
     // Unparseable: treat as absent. The /users reconcile rewrites it anyway.
   }
   return null;
+}
+
+const TYPED_EMAIL_KEY = "mealbot_typed_email";
+
+/** The address typed into the landing page's sign-in dialog, on its way to the
+ *  app's reset dialog (/app?forgot=1). This tab only, and never in the URL,
+ *  where it would end up in the server log. */
+export function keepTypedEmail(email: string): void {
+  try {
+    window.sessionStorage.setItem(TYPED_EMAIL_KEY, email.trim());
+  } catch {
+    // Storage can be blocked: they type it once more.
+  }
+}
+
+export function readTypedEmail(): string {
+  try {
+    return window.sessionStorage.getItem(TYPED_EMAIL_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function dropTypedEmail(): void {
+  try {
+    window.sessionStorage.removeItem(TYPED_EMAIL_KEY);
+  } catch {
+    // Nothing was kept either.
+  }
 }
 
 /** Drop every hint (logout / account switch). Iterates SESSION_HINT_KEYS so a

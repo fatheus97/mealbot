@@ -422,6 +422,48 @@ class TestAccept:
         assert resp.status_code == 200
         assert resp.json()["ticket_url"] == "https://github.com/owner/tickets/issues/3"
 
+    async def test_comment_is_kept_until_a_ticket_has_it(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        await _make_admin(db_session, test_user)
+        assert test_user.id is not None
+        report = await _add_report(db_session, test_user.id)
+        path = f"/api/admin/feedback/{report.id}/accept"
+        create = AsyncMock(return_value=None)  # GitHub is down
+        with (
+            patch("app.api.admin.feedback_credit.maybe_grant_credit", AsyncMock(return_value=False)),
+            patch("app.api.admin.feedback_ticket.ticket_configured", return_value=True),
+            patch("app.api.admin.feedback_ticket.create_issue_for_report", create),
+        ):
+            assert (await client.post(path, json={"comment": "x" * 2001})).status_code == 422
+            failed = await client.post(path, json={"comment": "  Only on phones.  "})
+            assert failed.json()["admin_comment"] == "Only on phones."
+            # A client that sends no body does not wipe it.
+            assert (await client.post(path)).json()["admin_comment"] == "Only on phones."
+
+            create.return_value = "https://github.com/owner/tickets/issues/3"
+            filed = await client.post(path, json={"comment": "Everywhere."})
+            assert create.await_args is not None
+            assert create.await_args.args[0].admin_comment == "Everywhere."
+            assert filed.json()["admin_comment"] == "Everywhere."
+            # The ticket is out: what is shown here has to be what it says.
+            late = await client.post(path, json={"comment": "Too late."})
+        assert late.json()["admin_comment"] == "Everywhere."
+
+    async def test_blank_comment_is_none(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        await _make_admin(db_session, test_user)
+        assert test_user.id is not None
+        report = await _add_report(db_session, test_user.id)
+        with patch(
+            "app.api.admin.feedback_credit.maybe_grant_credit", AsyncMock(return_value=False)
+        ):
+            resp = await client.post(
+                f"/api/admin/feedback/{report.id}/accept", json={"comment": "   "}
+            )
+        assert (resp.status_code, resp.json()["admin_comment"]) == (200, None)
+
     async def test_accept_rejected_report_409(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession
     ) -> None:
