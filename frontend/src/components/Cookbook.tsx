@@ -123,7 +123,10 @@ export function Cookbook() {
     setSeenRecipeId(shown?.meal_entry_id ?? null);
     setServings(peopleCount);
   }
-  const scale = servings / peopleCount;
+  // peopleCount is persisted (usePreferencesStore) and store defaults to a
+  // positive number, but a corrupted stored value would otherwise divide by
+  // zero and show "NaN g" rather than failing visibly.
+  const scale = peopleCount > 0 ? servings / peopleCount : 1;
 
   const startCooking = (item: CookbookItem) => {
     cookMutation.reset(); // the last attempt's error belongs to that one
