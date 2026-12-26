@@ -102,6 +102,31 @@ describe("MealCard", () => {
     expect(untranslatedEnglishIn(document.body)).toEqual([]);
   });
 
+  it("offers Something's missing only while the recipe can still change", async () => {
+    const onMissing = vi.fn();
+    const shown = (overrides: Partial<React.ComponentProps<typeof MealCard>>) => {
+      const { unmount } = renderCard({ onMissing, ...overrides });
+      const button = screen.queryByRole("button", { name: "Something's missing" });
+      unmount();
+      return button !== null;
+    };
+    const planned = { isConfirmed: true, entry: ENTRY };
+    expect(shown(planned)).toBe(true);
+    // A draft is shopped for first: nothing is missing yet.
+    expect(shown({})).toBe(false);
+    expect(shown({ ...planned, isCooked: true })).toBe(false);
+    expect(shown({ ...planned, isFinished: true })).toBe(false);
+    expect(shown({ ...planned, isEditing: true })).toBe(false);
+    expect(shown({ ...planned, isCooking: true })).toBe(false);
+    expect(shown({ ...planned, onMissing: undefined })).toBe(false);
+    // Reheated, it has no food of its own.
+    expect(shown({ ...planned, meal: { ...MEAL, ingredients: [], leftover_of: { day_index: 0, meal_index: 0 } } })).toBe(false);
+
+    renderCard({ ...planned, onMissing });
+    await userEvent.click(screen.getByRole("button", { name: "Something's missing" }));
+    expect(onMissing).toHaveBeenCalledTimes(1);
+  });
+
   it("renders the meal type, name and total time", () => {
     renderCard();
     expect(screen.getByText("Hot dinner")).toBeInTheDocument();

@@ -225,6 +225,29 @@ export interface MealEditRequest {
   total_time_minutes?: number | null;
   // The meal the edit was made from: the server refuses to replace another.
   seen?: PlannedMeal;
+  // The answer to "something's missing" this edit takes over.
+  suggestion_id?: number | null;
+}
+
+export interface MissingIngredientAnswer {
+  missing: string;
+  solution: "replace" | "leave_out" | "needed";
+  // The replacement; null when the food is left out, or the dish needs it.
+  use: string | null;
+  use_grams: number | null; // null for a spice, whose weight is a placeholder
+  at_home: boolean;
+  // The fridge still lists the missing food.
+  on_fridge_list: boolean;
+  note: string;
+}
+
+/** What to do without the missing foods. Nothing is saved by asking. */
+export interface MissingIngredientResponse {
+  answers: MissingIngredientAnswer[];
+  recipe: PlannedMeal | null; // null: the dish does not work without one of them
+  // Foods new in the recipe that no answer names.
+  also_added: string[];
+  suggestion_id: number | null;
 }
 
 export interface MealHistoryItem {

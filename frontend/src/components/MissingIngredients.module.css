@@ -1,0 +1,67 @@
+/* "Something's missing" on a recipe, inside ConfirmDialog's panel. Colours only
+   through tokens. */
+
+/* The lists scroll in the panel, so its buttons stay in reach. */
+.foods,
+.answers {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.foods {
+  min-height: 88px;
+  overflow-y: auto;
+}
+
+.food {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 21px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.wait {
+  margin-top: 16px;
+}
+
+.answer {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.missing {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg-muted);
+}
+
+.instead {
+  margin: 2px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.note,
+.also {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--fg-muted);
+}
+
+.also {
+  margin-top: 12px;
+}
