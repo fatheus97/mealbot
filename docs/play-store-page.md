@@ -192,7 +192,10 @@ No photo permission: pictures come from the phone's own picker, so that form is 
 
 ## Before you press Send
 
-- [ ] The privacy policy and the terms name Google Play and Health Connect.
+- [ ] The privacy policy and the terms name Google Play and Health Connect, the way they name Apple and
+      Apple Health: who sells and who refunds, what we keep on the account about the subscription, and
+      the record of each payment (`googleorder`: what was bought and when, the price, tax, currency and
+      country, Google's numbers, a refund), which stays after the account is deleted, without it.
 - [ ] The deletion link opens on "How to delete your Mealbot account", and the feedback form still has its
       box for Claude, empty at the start. Without the box "Shared: no" is wrong.
 - [ ] The release is a signed app bundle. Google keeps the signing key, we keep only the upload key,

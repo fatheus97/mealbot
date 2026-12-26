@@ -7,7 +7,7 @@
          because the CSP forbids inline scripts. -->
     <script src="/lang-redirect.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Privacy Policy — Mealbot</title>
+    <title>Privacy Policy | Mealbot</title>
     <meta
       name="description"
       content="What Mealbot collects, who receives it, how long it is kept, and what you can ask us to do about it."
@@ -141,7 +141,7 @@
       <p class="muted">Last updated: <time datetime="2026-12-26">26 December 2026</time></p>
 
       <p>
-        This describes what Mealbot actually does with your data — written from the code, not
+        This describes what Mealbot actually does with your data, written from the code, not
         from a template. Where something is imperfect, it says so.
       </p>
 
@@ -151,7 +151,7 @@
           you signed in. We use no analytics service, no advertising cookies and no third-party
           trackers of any kind. When you sign up or request access, we note which link or website
           brought you here. We never see your card details. But your <strong>dietary restrictions and
-          allergies are sent to Google, and sometimes to OpenAI,</strong> to generate your meal plans — that is how the
+          allergies are sent to Google, and sometimes to OpenAI,</strong> to generate your meal plans. That is how the
           product works, and it is the most important thing on this page. We use them only after
           you have explicitly consented, and you can withdraw that consent in Settings.
         </p>
@@ -173,7 +173,7 @@
 
       <h3>Your account</h3>
       <p>
-        Your email address and a hashed password (bcrypt — we never store or log the password
+        Your email address and a hashed password (bcrypt; we never store or log the password
         itself). Plus the state we need to run your account: when you registered, whether your
         email is confirmed, which version of our terms you accepted and when, which notices we
         have emailed you, and your subscription status.
@@ -184,8 +184,8 @@
         Your cooking preferences (country, language, units, whether to include spices), your
         fridge contents and pantry staples, your meal plans and recipes, when you marked a
         meal as cooked, and what you ticked on the shopping list. If you turn it on in Settings,
-        also what became of food in your fridge: eaten, thrown out, or still fine past its date. Free-text fields you fill in — taste preferences, ingredients to avoid,
-        notes — are stored as you wrote them. Please put health details only in the diet,
+        also what became of food in your fridge: eaten, thrown out, or still fine past its date. Free-text fields you fill in (taste preferences, ingredients to avoid,
+        notes) are stored as you wrote them. Please put health details only in the diet,
         allergy and ingredients-to-avoid fields, which your consent covers (see below), not in
         taste preferences, notes or fridge items.
       </p>
@@ -216,18 +216,45 @@
       <p>
         <strong>We never receive your card details.</strong> Checkout is hosted by Stripe and
         card data never touches our servers. Stripe collects your name, billing address, card
-        and any VAT ID directly. We store only identifiers and status — your Stripe customer
+        and any VAT ID directly. We store only identifiers and status: your Stripe customer
         and subscription IDs, whether your subscription is active, and when the period ends.
       </p>
       <p>
-        For each payment we keep an invoice record: amount, currency, your country, whether
+        For each payment on our website we keep an invoice record: amount, currency, your country, whether
         it was a business purchase, and the numbers Stripe gave the invoice and you as its
         customer. A refund is recorded with its amount and invoice. We need this for VAT.
       </p>
       <p class="muted">
-        We also store a one-way, keyed fingerprint derived from your card by Stripe — not the
-        card number, and not reversible. It exists only to stop the same card opening unlimited
+        We also store a one-way, keyed fingerprint derived from your card by Stripe. It is not the
+        card number and cannot be turned back into it. It exists only to stop the same card opening unlimited
         free trials. We delete it five years after the trial.
+      </p>
+      <p>
+        <strong>In the iPhone app, Apple sells you the subscription</strong> and takes the payment,
+        under its own privacy policy. We never see your card or your Apple account. With the
+        purchase we send Apple a random identifier of your Mealbot account. Apple sends us back,
+        and we keep on your account: that identifier, the number of the subscription, what you
+        bought, whether it was a real or a test purchase, its status, when the paid period ends,
+        whether it renews, and the time of Apple's last message about it.
+      </p>
+      <p>
+        We also keep a record of each payment in the app: what you bought and when, the price and
+        currency, the country of your App Store, the numbers Apple gave the payment and the
+        subscription, and whether it was refunded. The record includes the payment confirmation
+        that Apple signed. It repeats these details and adds, for example, whether an offer applied,
+        the date you have paid up to, and the random identifier of your account. We need the record
+        for our accounts.
+      </p>
+
+      <h3>Apple Health</h3>
+      <p>
+        If you allow it, the iPhone app adds each meal you mark as cooked to Apple Health: its
+        name, and the energy, protein, fat and carbohydrate of one serving. Your phone writes
+        this itself, and leaves out a meal whose figures we do not fully know. The app reads nothing from
+        Apple Health, and nothing from it reaches us.
+        When you mark the meal as not cooked, the app takes its entry out again. You can turn the
+        permission off in the Health app at any time; meals already there stay until you delete
+        them.
       </p>
 
       <h3>Support and access requests</h3>
@@ -294,7 +321,7 @@
       <h3>Technical</h3>
       <p>
         Login sessions (a hash of the session token, timestamps, and your browser's user-agent
-        string). Counts of AI tokens used, to enforce fair-use limits — this records how much
+        string). Counts of AI tokens used, to enforce fair-use limits. This records how much
         was used, never what was in it.
       </p>
       <p>
@@ -311,7 +338,7 @@
         use them for analytics.
       </p>
       <p>
-        These logs are <strong>capped in size and rotate automatically</strong> — once the cap is
+        These logs are <strong>capped in size and rotate automatically</strong>: once the cap is
         reached, the oldest entries are deleted. They are not kept forever. We cap by size rather
         than by age, so we cannot honestly quote a fixed number of days: at low traffic a line may
         survive longer, at high traffic much less. The logs never contain the contents of your
@@ -393,6 +420,12 @@
               <td>Payments and subscriptions</td>
             </tr>
             <tr>
+              <td>Apple</td>
+              <td>Only if you buy a subscription in the iPhone app: a random identifier of your account. They
+                hold your Apple account and your payment on their own.</td>
+              <td>Payments and subscriptions in the iPhone app</td>
+            </tr>
+            <tr>
               <td>Resend</td>
               <td>Your email address and the contents of the email we send you. If you request access, also your address and message, in the email that tells us about it.</td>
               <td>Sending email: confirming your address (and one reminder), password resets, a change of your address, and notices about a trial, a credit or a change of this policy</td>
@@ -443,6 +476,8 @@
         the EU Standard Contractual Clauses or a European Commission adequacy decision, as its
         <a href="https://openai.com/policies/data-processing-addendum/" rel="noopener">data
         processing addendum</a> provides.
+        For people in the EU, Apple means Apple Distribution International Limited in Ireland,
+        which is itself responsible for the data it holds about you.
       </p>
       <p class="muted">
         Anthropic Ireland, Limited receives the reports under its own terms, as a company
@@ -532,7 +567,12 @@
               <td>Your and our legitimate interest in letting you invite the people you choose (Art. 6(1)(f))</td>
             </tr>
             <tr>
-              <td>Invoice records, and your customer record at Stripe</td>
+              <td>Adding the meals you cook to Apple Health on your iPhone</td>
+              <td>Your explicit consent, which you give when the iPhone asks (Art. 9(2)(a) and Art. 6(1)(a))
+                and can withdraw in the Health app at any time</td>
+            </tr>
+            <tr>
+              <td>Invoice records, the record of payments in the iPhone app, and your customer record at Stripe</td>
               <td>Our obligations under tax and accounting law (Art. 6(1)(c))</td>
             </tr>
             <tr>
@@ -611,10 +651,10 @@
         cookie, no advertising cookie and no session-replay script anywhere on this site.
       </p>
       <p>
-        Your browser also stores some things locally so the app works — who you are signed in
-        as, your saved preferences with your diets and allergies, your place in a recipe you are cooking, your cooking timers, your answer in the feedback form, and
-        a copy of the shopping list, with what you tick on it until that reaches our server, so it
-        opens in a shop without a signal.
+        Your browser also stores some things locally so the app works: who you are signed in
+        as, your saved preferences with your diets and allergies, your place in a recipe you are cooking, your cooking timers,
+        your answer in the feedback form, a copy of the shopping list (with what you tick on it until that reaches our server, so it
+        opens in a shop without a signal) and, in the iPhone app, your agreement to the use of AI.
         That stays on your device and is cleared when you sign out. After that your browser still
         keeps the language you chose and a copy of the app's own files, so the app opens without a
         connection. Those files say nothing about you.
@@ -639,8 +679,13 @@
             <tr><td>Household invites</td><td>Until used or cancelled; an unused one is deleted by the daily clean-up after it expires (48 hours)</td></tr>
             <tr><td>The copy of AI requests, and the record of your consent</td><td>Until the account is deleted</td></tr>
             <tr><td>The admin log of actions we take on accounts</td><td>No fixed end date, so we can show what we did</td></tr>
+            <tr><td>What Apple tells us about a subscription bought in the iPhone app</td><td>Until the
+              account is deleted, or until you move the subscription to another Mealbot account</td></tr>
             <tr><td>The card fingerprint</td><td>Deleted five years after the trial, whether or not the account still exists</td></tr>
-            <tr><td>Invoice and refund records (VAT)</td><td>Kept after deletion, as tax law requires</td></tr>
+            <tr>
+              <td>Invoice and refund records (VAT), and the record of payments in the iPhone app</td>
+              <td>Kept after deletion, as tax law requires</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -659,7 +704,7 @@
         What stays with a household you share is under "Sharing a household".
       </p>
 
-      <h2>Your rights — and what we can actually do today</h2>
+      <h2>Your rights, and what we can actually do today</h2>
       <p>
         You have the right to access your data, to have it corrected or deleted, to restrict how we
         use it, to receive it in a portable form, and to object. Where we rely on your consent, you
@@ -681,6 +726,7 @@
             <strong>The export contains what you put in.</strong> Your profile and preferences,
             your meal plans and their recipes, your cookbook, your fridge and pantry staples,
             the bug reports you sent us with their pictures, your paid invoices and refunds,
+            your payments in the iPhone app,
             the history of your consent, and what you recorded about food you ate or threw out.
             The file lists its own omissions, so you can see what is not in it. Among them are
             your password (we only ever store a hash), session tokens, the card fingerprint, the
@@ -698,16 +744,20 @@
           </li>
           <li>
             <strong>Deletion is immediate and cannot be undone.</strong> There is no grace
-            period and no recovery. If you have a subscription it is cancelled at the same
-            moment, and the rest of the period you have paid for is not refunded — so export
-            anything you want to keep first.
+            period and no recovery. If you have a subscription from our website it is cancelled at
+            the same moment, and the rest of the period you have paid for is not refunded, so
+            export anything you want to keep first. <strong>A subscription bought in the iPhone
+            app keeps renewing</strong>: only you can cancel it, in the settings of your Apple
+            account.
           </li>
           <li>
-            <strong>Deletion is not absolute.</strong> Your invoice and refund records are kept
-            because tax law requires it, with your account no longer attached but with your
-            customer number at Stripe; the card fingerprint stays until its five years are over;
-            your customer record at Stripe and any bug report already filed with our issue tracker are not removed
-            automatically; and you will remain in database backups for up to 14 days. Any action
+            <strong>Deletion is not absolute.</strong> Your invoice and refund records and the
+            record of your payments in the iPhone app are kept because tax law requires it, with
+            your account no longer attached but with your customer number at Stripe, or your
+            subscription number and random identifier at Apple; the card fingerprint stays until its
+            five years are over; your customer record at Stripe and any bug report already filed
+            with our issue tracker are not removed automatically; and you will remain in database
+            backups for up to 14 days. Any action
             we have taken on your account, such as deleting it on your behalf, stays in our
             internal admin log with your email address as the record that we did; deleting the
             account yourself adds no such entry.
@@ -738,7 +788,7 @@
         third-party scripts. Card data never reaches our servers.
       </p>
       <p class="muted">
-        No system is perfect. If you find a security problem, please email us — we would much
+        No system is perfect. If you find a security problem, please email us. We would much
         rather hear it from you.
       </p>
 
