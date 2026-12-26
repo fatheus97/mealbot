@@ -123,8 +123,8 @@ Connect"). On the Mac, on `main`:
 
 1. `git pull`, then in `mobile`: `npm ci`, `npx cap sync ios`, `npx cap open ios`.
 2. The **App** target, **Signing & Capabilities**: pick the paid team, not "Personal Team". The first
-   time on a Mac also Xcode, Settings, Apple Accounts, Manage Certificates, **+**, **Apple
-   Distribution**, see below.
+   time on a Mac also create the certificate: Xcode, Settings, Apple Accounts, Manage Certificates,
+   **+**, **Apple Distribution**, see below.
 3. Same target, **General**: raise **Build** by one. App Store Connect tells uploads of one version
    apart by that number.
 4. At the top pick **Any iOS Device** in place of a phone. Then Product, Archive.
@@ -144,8 +144,8 @@ account's name has accents, Xcode writes them into the signature in another Unic
 certificate has, and the two do not match (2026-12-25, Xcode 27.3; the same report:
 https://developer.apple.com/forums/thread/843700). With the certificate on the Mac the same archive
 passed. Another Mac needs its own, or this one moved over with its key. It is valid until
-2027-12-25. To see the fault before Apple does, run `codesign --verify --strict -vvv` on the app: it
-has to say "satisfies its Designated Requirement". Without `-vvv` it finds nothing wrong.
+2027-12-25. To see the fault before Apple does, run `codesign --verify --strict -vvv` on the `App.app`
+from the exported `.ipa` (the one in the archive is still signed for development): it has to say "satisfies its Designated Requirement". Without `-vvv` it finds nothing wrong.
 
 From the command line `xcodebuild -exportArchive` with the method `validation` wants the destination
 `upload` in the export options. That is still only the check.
