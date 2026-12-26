@@ -573,7 +573,10 @@ transaction, and the plugin never does on its own. An unfinished one comes back 
 and is posted again, so somebody who paid while our server was down gets their access.
 
 **manageSubscriptions** calls `AppStore.showManageSubscriptions(in:)` with the window scene, on the
-main actor. When it rejects, the page opens apps.apple.com/account/subscriptions instead.
+main actor. When it rejects, the page opens apps.apple.com/account/subscriptions instead. Apple does
+not say whether the call ends as the sheet opens or as it closes, and no event reports a cancellation.
+So the page has the server ask Apple at once and again after 5, 20 and 60 seconds. Without that,
+Settings still said "renews" after a cancellation (seen on the owner's iPhone, 2026-12-26).
 
 **Errors**: `call.reject(message, code)`. The page reads only `CANCELLED`, the rest is for us in the
 log. The message is never shown.

@@ -157,13 +157,28 @@ export async function syncTransactions(): Promise<Unsettled[]> {
   }
 }
 
+/** On the window: somebody was in Apple's sheet, so what the store has may have changed. */
+export const STORE_VISITED = "mealbot:store-visited";
+
 /**
  * On a link to Apple's subscription page: in the app, Apple's own sheet opens
  * over the page instead. Everywhere else, and if the sheet fails, it is the link.
+ *
+ * Nothing tells the page that the sheet is closed: it never leaves the screen, a
+ * cancellation is no transaction, and Apple does not say whether the call ends as
+ * the sheet opens or closes. So the store is read a few times, or Settings would
+ * still say "renews" to somebody who has just cancelled.
  */
 export function manageAtApple(e: MouseEvent<HTMLAnchorElement>): void {
   if (!storeAvailable()) return;
   e.preventDefault();
   const { href } = e.currentTarget;
-  MealbotStore.manageSubscriptions().catch(() => window.location.assign(href));
+  MealbotStore.manageSubscriptions().then(
+    () => {
+      for (const seconds of [0, 5, 20, 60]) {
+        window.setTimeout(() => window.dispatchEvent(new Event(STORE_VISITED)), seconds * 1000);
+      }
+    },
+    () => window.location.assign(href),
+  );
 }
