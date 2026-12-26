@@ -36,6 +36,7 @@ vi.mock('../api', () => ({
   updateUserProfile: vi.fn(),
   recordWaste: vi.fn(),
   updateMeal: vi.fn(),
+  missingFromMeal: vi.fn(),
   fetchHousehold: vi.fn(),
   fetchPlanNutrition: vi.fn(),
 }));
@@ -50,7 +51,7 @@ vi.mock('../health/appleHealth', () => ({
 import { canSaveMeals, firstMealSaved, removeCookedMeal, saveCookedMeal } from '../health/appleHealth';
 const mockedSaveCookedMeal = saveCookedMeal as ReturnType<typeof vi.fn>;
 
-import { authFetch, fetchHousehold, fetchPlanNutrition, fetchUserProfile, recordWaste, updateMeal } from '../api';
+import { authFetch, fetchHousehold, fetchPlanNutrition, fetchUserProfile, missingFromMeal, recordWaste, updateMeal } from '../api';
 import { ConflictError } from '../utils/httpError';
 import * as AuthCtx from '../contexts/AuthContext';
 import type { AuthState, PlanNutrition } from '../types';
@@ -2719,6 +2720,52 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     ask(null);
     expect(await screen.findByText(then)).toBeVisible();
     expect(screen.queryByText(CHANGED)).not.toBeInTheDocument();
+  });
+
+  describe("something's missing in a meal", () => {
+    const kari = { name: 'Kari', meal_type: 'dinner', ingredients: [{ name: 'limetka', quantity_grams: 65 }], steps: ['Stir.'] };
+    const rewritten = { ...kari, ingredients: [{ name: 'citron', quantity_grams: 60 }] };
+    const entry = { id: 5, day_index: 1, meal_index: 1, name: 'Kari', meal_type: 'dinner', cooked_at: null, is_favorite: true };
+
+    async function change() {
+      const shown = plan({ days: [{ meals: [kari] }] });
+      serve([shown], [summary()]);
+      const inner = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+      mockedAuthFetch.mockImplementation((async (url: string, init?: RequestInit) =>
+        url === `/plan/${ID}/meals`
+          ? ({ ok: true, status: 200, json: () => Promise.resolve([entry]) } as unknown as Response)
+          : inner(url, init)));
+      vi.mocked(missingFromMeal).mockResolvedValue({
+        answers: [{ missing: 'limetka', solution: 'replace', use: 'citron', use_grams: 60, at_home: false, on_fridge_list: false, note: '' }],
+        recipe: { ...rewritten, name: 'Kari s citronem' }, also_added: [], suggestion_id: 9,
+      });
+      show({ initialPlan: shown });
+      await userEvent.click(await screen.findByRole('button', { name: "Something's missing" }));
+      await userEvent.click(screen.getByRole('checkbox', { name: 'limetka' }));
+      await userEvent.click(screen.getByRole('button', { name: 'What can I use?' }));
+      expect(await screen.findByText(/in your cookbook, so it changes there too/)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Change the recipe' }));
+    }
+
+    beforeEach(() => mockedUpdateMeal.mockReset());
+
+    it('saves the rewritten recipe over the one that was asked about', async () => {
+      mockedUpdateMeal.mockResolvedValue({ ...rewritten, name: 'Kari s citronem' });
+      await change();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(vi.mocked(missingFromMeal)).toHaveBeenCalledWith(ID, 0, 0, ['limetka']);
+      expect(mockedUpdateMeal.mock.calls[0].slice(1, 4)).toEqual([0, 0, {
+        name: 'Kari s citronem', ingredients: rewritten.ingredients, steps: ['Stir.'], total_time_minutes: undefined,
+        seen: kari, suggestion_id: 9,
+      }]);
+    });
+
+    it('stays open and says so when the meal changed on another phone', async () => {
+      mockedUpdateMeal.mockRejectedValueOnce(new ConflictError('This meal changed in the meantime.'));
+      await change();
+      expect(await screen.findByText(/This meal or its plan has changed in the meantime/)).toBeVisible();
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
   });
 
   describe('a meal edited on two screens', () => {

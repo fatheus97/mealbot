@@ -127,6 +127,7 @@ _BODIES: dict[tuple[str, str], dict[str, object] | None] = {
     ("PATCH", "/api/plan/{plan_id}/days/{day_index}/meals/{meal_index}"): {
         "name": "x", "ingredients": [], "steps": []
     },
+    ("POST", "/api/plan/{plan_id}/days/{day_index}/meals/{meal_index}/missing"): {"missing": ["x"]},
     ("GET", "/api/plan/{plan_id}/meals"): None,
     ("GET", "/api/plan/{plan_id}/finish/preview"): None,
     ("POST", "/api/plan/{plan_id}/finish"): None,
@@ -489,6 +490,9 @@ class TestWhoHoldsADraft:
             for method, what in (
                 ("POST", "unconfirm"), ("POST", "finish"), ("POST", "reopen"), ("GET", "finish/preview"),
             )
+        } | {
+            # "x" is no food of the soup, so no model is asked here either.
+            ("POST", "/api/plan/{plan_id}/days/{day_index}/meals/{meal_index}/missing"): 422,
         }
         nobody = dict.fromkeys(routes, 404)
         assert await answers(me, None) == held

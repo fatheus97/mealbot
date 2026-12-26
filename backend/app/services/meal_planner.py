@@ -6,7 +6,7 @@ import re
 import unicodedata
 from functools import cache
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from jinja2 import FileSystemLoader
 from jinja2.sandbox import SandboxedEnvironment
@@ -43,7 +43,7 @@ from app.services.kitchen import HouseholdId
 from app.services.recipe_retriever import MealHit, retrieve_rated_meals
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Awaitable, Callable, Sequence
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -194,6 +194,10 @@ def _demo_dishes_to_avoid(foods: Sequence[str]) -> list[frozenset[str]]:
     ]
 
 
+class _DayAnswer(Protocol):
+    def to_planned_day(self, generated_by: str | None = None) -> SingleDayResponse: ...
+
+
 async def _generate_and_screen(
     *,
     template_name: str,
@@ -207,7 +211,40 @@ async def _generate_and_screen(
     max_retries: int = _MAX_ALLERGEN_SCREEN_RETRIES,
     refused: list[str] | None = None,
 ) -> SingleDayResponse:
-    """Call the LLM for one day and deterministically screen the result against
+    """One day from the LLM, through ``ask_and_screen``."""
+    if mock and (allergens or diet_types):
+        unfit = await asyncio.to_thread(_unfit_demo_dishes, allergens, diet_types)
+        mock_context = {**(mock_context or {}), "unfit": unfit}
+
+    async def ask(refused_note: str) -> LlmDayResponse:
+        return await llm_client.chat_json(
+            system_prompt=SYSTEM_PROMPT,
+            user_prompt=user_prompt + refused_note,
+            response_model=LlmDayResponse,
+            mock_context=mock_context,
+            mock=mock,
+        )
+
+    _, day = await ask_and_screen(
+        ask, template_name=template_name, allergens=allergens, diet_types=diet_types,
+        mock=mock, language=language, owned=owned, max_retries=max_retries, refused=refused,
+    )
+    return day
+
+
+async def ask_and_screen[A: _DayAnswer](
+    ask: Callable[[str], Awaitable[A]],
+    *,
+    template_name: str,
+    allergens: Sequence[Allergen],
+    diet_types: Sequence[DietType],
+    mock: bool,
+    language: str | None,
+    owned: Sequence[str],
+    max_retries: int = _MAX_ALLERGEN_SCREEN_RETRIES,
+    refused: list[str] | None = None,
+) -> tuple[A, SingleDayResponse]:
+    """Call the LLM (``ask``, given what was refused so far) and deterministically screen the result against
     the declared allergens (``app.services.allergen_screen``). On a hit, reject
     and regenerate (same prompt plus what was refused) up to ``max_retries`` times; if no
     clean plan is produced, FAIL CLOSED (``AllergenScreenError``) — serving a
@@ -227,19 +264,10 @@ async def _generate_and_screen(
     attribution.
     """
     refused = [] if refused is None else refused  # a caller's list keeps it for its next call
-    if mock and (allergens or diet_types):
-        unfit = await asyncio.to_thread(_unfit_demo_dishes, allergens, diet_types)
-        mock_context = {**(mock_context or {}), "unfit": unfit}
     last: list[AllergenViolation] = []
     last_infant: list[InfantViolation] = []
     for attempt in range(max_retries + 1):
-        raw = await llm_client.chat_json(
-            system_prompt=SYSTEM_PROMPT,
-            user_prompt=user_prompt + _refused_note(refused),
-            response_model=LlmDayResponse,
-            mock_context=mock_context,
-            mock=mock,
-        )
+        raw = await ask(_refused_note(refused))
         model = answered_by()
         response = raw.to_planned_day(generated_by=model.label if model else None)
         # The mock LLM is DETERMINISTIC per day, so screening + regenerating it
@@ -263,7 +291,7 @@ async def _generate_and_screen(
         baby = DietType.BABY_FOOD in diet_types
         if mock or (not allergens and not baby):
             correct_czech_slips(response.meals)
-            return response
+            return raw, response
 
         last = screen_meals_for_allergens(response.meals, allergens, language=language)
         last_infant = (
@@ -272,7 +300,7 @@ async def _generate_and_screen(
         if not last and not last_infant:
             correct_czech_slips(response.meals)
             label_free_from_products(response.meals, allergens, language=language, owned=owned)
-            return response
+            return raw, response
         logger.warning(
             "Screen rejected %s attempt %d/%d: allergens %s; infant %s",
             template_name,

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime
-from typing import TYPE_CHECKING, Final, Literal
+from typing import TYPE_CHECKING, Annotated, Final, Literal
 
 from pydantic import (
     BaseModel,
@@ -1009,6 +1009,9 @@ class MealEditRequest(BaseModel):
     # Optional for tabs still running the bundle before 2026-12-19, which send
     # none. DELETE the default after 2027-01-31.
     seen: PlannedMeal | None = None
+    # The answer to "something is missing" this edit takes over
+    # (MissingIngredientResponse.suggestion_id), owner-checked by the server.
+    suggestion_id: int | None = None
 
     @field_validator("steps")
     @classmethod
@@ -1043,6 +1046,27 @@ class LlmDayResponse(BaseModel):
                 for m in self.meals
             ]
         )
+
+
+# What the AI is asked when something of a recipe is not at home
+# (app/services/missing_ingredient.py). The answers come first: the order of the
+# fields is the order the model decides in, and the recipe follows from them.
+class LlmMissingAnswer(BaseModel):
+    """What to do about one missing thing."""
+    missing: str
+    solution: Literal["replace", "leave_out", "needed"]
+    use: str
+    note: str
+
+
+class LlmMissingResponse(BaseModel):
+    """What to do about each missing thing, and the recipe without them."""
+    answers: list[LlmMissingAnswer]
+    meals: list[GeneratedMeal]
+
+    def to_planned_day(self, generated_by: str | None = None) -> SingleDayResponse:
+        """As LlmDayResponse.to_planned_day, for the screens."""
+        return LlmDayResponse(meals=self.meals).to_planned_day(generated_by)
 
 
 # The answer of the one call that drafts the week before its days are written
@@ -1663,6 +1687,37 @@ class SingleRecipeResponse(BaseModel):
     past_dated_left_out: int = 0
 
 
+class MissingIngredientRequest(BaseModel):
+    """What of a planned meal is not at home, named as its recipe names it."""
+    missing: list[Annotated[str, Field(min_length=1, max_length=100)]] = Field(
+        ..., min_length=1, max_length=40  # as many as a recipe can have
+    )
+
+
+class MissingIngredientAnswer(BaseModel):
+    """What to do about one missing food."""
+    missing: str
+    solution: Literal["replace", "leave_out", "needed"]
+    # The replacement as the rewritten recipe has it; None when it was left out.
+    use: str | None = None
+    use_grams: float | None = None  # None for a spice, whose weight is a placeholder
+    at_home: bool = False  # the replacement is in the fridge, a staple, or in the recipe already
+    on_fridge_list: bool = False  # the fridge still lists the missing food
+    note: str = ""
+
+
+class MissingIngredientResponse(BaseModel):
+    """What to do without the missing foods, and the recipe rewritten to match.
+    Nothing is saved: the client takes ``recipe`` over with an edit (a planned
+    meal) or keeps it (Cook Now), and sends ``suggestion_id`` along."""
+    answers: list[MissingIngredientAnswer]
+    recipe: PlannedMeal | None  # None: the dish does not work without one of them
+    # Foods new in the recipe that no answer names, e.g. the flour that thickens
+    # the milk used instead of cream.
+    also_added: list[str] = Field(default_factory=list)
+    suggestion_id: int | None = None
+
+
 class CookRecipeRequest(SingleRecipeRequest):
     """Submit a previously-generated recipe for persistence + fridge debit.
 
@@ -1675,6 +1730,10 @@ class CookRecipeRequest(SingleRecipeRequest):
     """
     recipe: PlannedMeal
     generation_id: int | None = None
+
+
+class MissingFromRecipeRequest(CookRecipeRequest, MissingIngredientRequest):
+    """The same for a Cook Now recipe, which only the browser has."""
 
 
 class MealHistoryItem(BaseModel):

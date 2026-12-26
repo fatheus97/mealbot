@@ -145,6 +145,9 @@ ErrorKey = Literal[
     # ── Recipes (app/api/recipe.py) ────────────────────────────────────────
     "recipe_generation_failed",
     "recipe_no_meals",
+    "missing_not_in_recipe",
+    "missing_health_data_removed",
+    "missing_failed",
     # ── Accounts (app/api/user.py) ─────────────────────────────────────────
     "user_registration_closed",
     "user_registration_daily_limit",  # the register route's 20/day limiter message
@@ -417,6 +420,12 @@ _EN: Final[dict[str, str]] = {
     ),
     "recipe_generation_failed": "Recipe generation failed. Please try again.",
     "recipe_no_meals": "The AI returned no meals. Please try again.",
+    "missing_not_in_recipe": "This recipe has changed in the meantime. Reload the page and try again.",
+    "missing_health_data_removed": (
+        "This plan's diets, allergies and ingredients to avoid were removed, so "
+        "we can't say what would be safe to use instead."
+    ),
+    "missing_failed": "We couldn't find out what to do without it. Please try again.",
     # English needs only one/other; Czech's third form is what these exist for.
     "plan_favorites_block_delete_one": (
         "This plan contains $count cookbook recipe. Un-favorite it before "
@@ -782,6 +791,13 @@ _CS: Final[dict[str, str]] = {
     ),
     "recipe_generation_failed": "Vytvoření receptu se nezdařilo. Zkuste to prosím znovu.",
     "recipe_no_meals": "Umělá inteligence nevrátila žádná jídla. Zkuste to prosím znovu.",
+    "missing_not_in_recipe": "Recept se mezitím změnil. Obnovte stránku a zkuste to znovu.",
+    "missing_health_data_removed": (
+        "Z tohoto jídelníčku byly odstraněny typy stravy, alergie a suroviny, "
+        "kterým se chcete vyhnout, takže nejde bezpečně poradit, čím surovinu "
+        "nahradit."
+    ),
+    "missing_failed": "Nepodařilo se zjistit, jak si poradit bez toho. Zkuste to prosím znovu.",
     # The count governs the case of "recept" AND of the pronoun after it, so
     # these are three whole sentences, not one sentence with a swapped ending:
     #   1  → recept   / ho odeberte

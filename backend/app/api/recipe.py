@@ -38,6 +38,8 @@ from app.models.plan_models import (
     MealEntrySummary,
     MealPlanRequest,
     MealPlanResponse,
+    MissingFromRecipeRequest,
+    MissingIngredientResponse,
     PlannedMeal,
     SingleDayResponse,
     SingleRecipeRequest,
@@ -61,6 +63,13 @@ from app.services.health_consent import (
 )
 from app.services.kitchen import Kitchen
 from app.services.meal_planner import generate_single_day
+from app.services.missing_ingredient import (
+    SURFACE as MISSING_SURFACE,
+)
+from app.services.missing_ingredient import (
+    NotInRecipeError,
+    answer_missing,
+)
 from app.services.plan_service import persist_meal_entries
 from app.services.recipe_retriever import EmbedProbe, embed_meal_entry, store_embedding
 from app.services.telemetry import (
@@ -73,6 +82,10 @@ from app.services.token_usage import record_llm_usage
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/recipe", tags=["recipe"])
+
+#: What a Cook Now recipe can come from: its generation, or the rewrite taken
+#: over when something of it was missing.
+_RECIPE_SURFACES = ("single_recipe", MISSING_SURFACE)
 
 
 def _recipe_was_edited(stored_output_json: str, submitted_json: str) -> bool:
@@ -295,6 +308,35 @@ async def generate_recipe(
     )
 
 
+@router.post("/missing", response_model=MissingIngredientResponse)
+@limiter.limit("10/minute", key_func=user_id_key_func)
+async def missing_from_recipe(
+    request: Request,
+    payload: MissingFromRecipeRequest,
+    current_user: User = Depends(require_generation_budget),
+    session: AsyncSession = Depends(get_session),
+    usages: list[LlmCallUsage] = Depends(usage_capture(MISSING_SURFACE)),
+) -> MissingIngredientResponse:
+    """What to do when something of a Cook Now recipe is not at home. Nothing
+    is changed: the browser takes the rewritten recipe over, or not. The
+    recipe is for whom it was generated for, as in /generate."""
+    require_health_consent(current_user, payload)
+    eaten_for, _ = await resolve_eaters(session, current_user, payload)
+    try:
+        return await answer_missing(
+            session, current_user, Kitchen.of(current_user),
+            _build_plan_request(eaten_for, current_user, app_language(request)),
+            payload.recipe, payload.missing, usages,
+        )
+    except NotInRecipeError as exc:
+        raise LocalizedHTTPException(422, "missing_not_in_recipe") from exc
+    except ScreenError as exc:
+        raise HTTPException(422, exc.user_detail(resolve_locale(request))) from exc
+    except Exception as exc:  # noqa: BLE001 — map any LLM/network failure to 502
+        logger.exception("No answer to what is missing for user %s", current_user.id)
+        raise LocalizedHTTPException(502, "missing_failed") from exc
+
+
 @router.post("/check-edit", response_model=list[AllergenWarning])
 @limiter.limit("10/minute", key_func=user_id_key_func)
 async def check_edited_recipe(
@@ -362,7 +404,7 @@ async def cook_recipe(
     # documented request shape.
     payload.recipe.leftover_of = None
     gen = await resolve_owned_generation(
-        session, payload.generation_id, current_user.id, surface="single_recipe"
+        session, payload.generation_id, current_user.id, surface=_RECIPE_SURFACES
     )
     _stamp_from_generation(payload.recipe, gen)
 
@@ -495,7 +537,7 @@ async def favorite_recipe(
     # Server-assigned fields; same handling as /recipe/cook.
     payload.recipe.leftover_of = None
     gen = await resolve_owned_generation(
-        session, payload.generation_id, current_user.id, surface="single_recipe"
+        session, payload.generation_id, current_user.id, surface=_RECIPE_SURFACES
     )
     _stamp_from_generation(payload.recipe, gen)
 

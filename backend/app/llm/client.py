@@ -1275,6 +1275,8 @@ class LLMClient:
         ``unfit`` (their English names). ``avoided`` has a set of them for each
         food somebody would rather not have, left out while a dish remains."""
         context = mock_context or {}
+        if "canned" in context:
+            return response_model.model_validate(context["canned"])
         meals_per_day = max(1, min(int(context.get("meals_per_day", 3)), 5))
         slots: list[str] = context.get("slots") or LLMClient._MOCK_MEAL_SLOTS[meals_per_day]
 
