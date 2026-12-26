@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 # rather than silently polluting the data. (An explicit raise, not assert —
 # assert is erased under `python -O`.)
 GENERATION_SURFACES = frozenset(
-    {"meal_plan", "single_recipe", "receipt_scan", "regenerate"}
+    {"meal_plan", "single_recipe", "receipt_scan", "regenerate", "missing_ingredient"}
 )
 CORRECTION_SURFACES = frozenset(
     {"meal_edit", "recipe_cook", "recipe_favorite", "receipt_merge"}
@@ -119,7 +119,7 @@ async def resolve_owned_generation(
     generation_id: int | None,
     user_id: int,
     *,
-    surface: str | None = None,
+    surface: str | tuple[str, ...] | None = None,
 ) -> MachineGeneration | None:
     """Fetch a generation by id iff it belongs to ``user_id``.
 
@@ -137,7 +137,8 @@ async def resolve_owned_generation(
         gen = await session.get(MachineGeneration, generation_id)
         if gen is None or gen.user_id != user_id:
             return None
-        if surface is not None and gen.surface != surface:
+        allowed = (surface,) if isinstance(surface, str) else surface
+        if allowed is not None and gen.surface not in allowed:
             return None
         return gen
     except Exception:

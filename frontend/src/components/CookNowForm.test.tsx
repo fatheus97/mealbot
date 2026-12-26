@@ -24,6 +24,7 @@ vi.mock('../api', () => ({
   authFetch: vi.fn(),
   generateRecipe: vi.fn(),
   checkEditedRecipe: vi.fn(),
+  missingFromRecipe: vi.fn(),
   cookRecipe: vi.fn(),
   favoriteRecipe: vi.fn(),
   fetchUserProfile: vi.fn(),
@@ -33,7 +34,7 @@ vi.mock('../api', () => ({
   fetchHousehold: vi.fn(),
 }));
 
-import { authFetch, checkEditedRecipe, generateRecipe, cookRecipe, favoriteRecipe, fetchHousehold } from '../api';
+import { authFetch, checkEditedRecipe, generateRecipe, cookRecipe, favoriteRecipe, fetchHousehold, missingFromRecipe } from '../api';
 import * as AuthCtx from '../contexts/AuthContext';
 import { PaywallError } from '../utils/httpError';
 import type { AuthState } from '../types';
@@ -1047,6 +1048,55 @@ describe('an edited Cook now recipe', () => {
     await edit();
     expect(await screen.findByText('cream', { selector: 'article *' })).toBeInTheDocument();
     expect(check).not.toHaveBeenCalled();
+  });
+});
+
+describe("Something's missing on a Cook now recipe", () => {
+  const recipe = {
+    name: 'Kari', meal_type: 'soup', meal_type_label: 'Soup',
+    ingredients: [{ name: 'limetka', quantity_grams: 65, is_spice: false }],
+    steps: ['Cook'], total_time_minutes: 20,
+  };
+  const lemon = { ...recipe, ingredients: [{ name: 'citron', quantity_grams: 60, is_spice: false }] };
+  const button = () => screen.queryByRole('button', { name: "Something's missing" });
+
+  async function generated(isDemo = false) {
+    loginUser();
+    vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({ userId: 1, isDemo, healthConsent: true, householdsEnabled: false } as unknown as AuthState);
+    mockedGenerate.mockResolvedValue({ recipe, generation_id: 7 });
+    render(<CookNowForm />, { wrapper: createWrapper() });
+    await userEvent.click(screen.getByRole('button', { name: 'Generate recipe' }));
+    await screen.findByText('limetka', { selector: 'article *' });
+  }
+
+  it('takes the rewritten recipe over, with the record it is cooked under', async () => {
+    usePreferencesStore.setState({ allergens: ['milk'] });
+    vi.mocked(missingFromRecipe).mockResolvedValue({
+      answers: [{ missing: 'limetka', solution: 'replace', use: 'citron', use_grams: 60, at_home: true, on_fridge_list: false, note: '' }],
+      recipe: lemon, also_added: [], suggestion_id: 9,
+    });
+    mockedCook.mockResolvedValue({ id: 42, name: 'Kari', is_favorite: false });
+    await generated();
+    await userEvent.click(button()!);
+    await userEvent.click(screen.getByRole('checkbox', { name: 'limetka' }));
+    await userEvent.click(screen.getByRole('button', { name: 'What can I use?' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Change the recipe' }));
+
+    expect(await screen.findByText('citron', { selector: 'article *' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // Asked for the people it was made for.
+    expect(vi.mocked(missingFromRecipe).mock.calls[0][0]).toMatchObject({ recipe, missing: ['limetka'], allergens: ['milk'] });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as cooked' }));
+    await waitFor(() => expect(mockedCook).toHaveBeenCalled());
+    expect(mockedCook.mock.calls[0][0]).toMatchObject({ recipe: lemon, generation_id: 9 });
+    // Cooked, the recipe is settled.
+    await waitFor(() => expect(button()).toBeNull());
+  });
+
+  it('is not there in the demo', async () => {
+    await generated(true);
+    expect(button()).toBeNull();
   });
 });
 

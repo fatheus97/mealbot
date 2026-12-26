@@ -23,6 +23,8 @@ import { FloatingAlert } from "./FloatingAlert";
 import { IngredientsList } from "./recipe/IngredientsList";
 import { RecipeSteps } from "./recipe/RecipeSteps";
 import { MealEditor } from "./recipe/MealEditor";
+import { MissingIngredients } from "./MissingIngredients";
+import { missingFromRecipe } from "../api";
 import { CookMode } from "./recipe/CookMode";
 import {
   MEAL_TYPES,
@@ -64,7 +66,7 @@ export function CookNowForm() {
   const tastesId = useId();
   const noteId = useId();
   const mealTypeLabel = useMealTypeLabel();
-  const { userId, healthConsent } = useAuth();
+  const { userId, healthConsent, isDemo } = useAuth();
   // Shared households: who this recipe is for (EaterPicker).
   const eaterChoice = useEaterChoice();
   const isMobile = useIsMobile();
@@ -98,6 +100,8 @@ export function CookNowForm() {
   // is cooked or saved — editing local state after either would silently
   // diverge from the persisted MealEntry.
   const [editing, setEditing] = useState(false);
+  // "Something's missing" open on it, offered as long as Edit is.
+  const [missing, setMissing] = useState(false);
   // Real-time cooking checklist open on the generated recipe.
   const [cooking, setCooking] = useState(false);
   // Nové is the form, its wait, then the recipe in the form's place
@@ -515,12 +519,33 @@ export function CookNowForm() {
                 <section>
                   <h4 className={card.sectionLabel}>{t("editor.ingredients")}</h4>
                   <IngredientsList ingredients={recipe.ingredients} />
+                  {/* No AI answers in the demo. */}
+                  {!isDemo && !cooking && !cookedEntry && !savedEntry && recipe.ingredients.length > 0 && (
+                    <button type="button" onClick={() => setMissing(true)} className={`${ui.secondary} ${card.missing}`}>
+                      {t("missing.button")}
+                    </button>
+                  )}
                 </section>
                 <section>
                   <h4 className={card.sectionLabel}>{t("editor.steps")}</h4>
                   <RecipeSteps steps={recipe.steps} timerLabel={recipe.name} reopenKey={COOKNOW_COOK_KEY} />
                 </section>
               </div>
+            )}
+
+            {missing && pendingRequest && (
+              <MissingIngredients
+                ingredients={recipe.ingredients}
+                ask={(foods) => missingFromRecipe({ ...pendingRequest, recipe, missing: foods })}
+                take={async (suggested) => {
+                  setRecipe(suggested.recipe);
+                  setGenerationId(suggested.suggestion_id);
+                  // Both were about the recipe before.
+                  checkEditMutation.reset();
+                  cookMutation.reset();
+                }}
+                onClose={() => setMissing(false)}
+              />
             )}
 
             {/* In the flow, not MealCard's sticky phone footer: that one sits at

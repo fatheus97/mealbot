@@ -56,6 +56,8 @@ from app.models.plan_models import (
     MealPlanRequest,
     MealPlanResponse,
     MealPlanSummary,
+    MissingIngredientRequest,
+    MissingIngredientResponse,
     PlannedMeal,
     PlanNutrition,
     PlanRepeatRequest,
@@ -101,6 +103,14 @@ from app.services.leftovers import (
     validate_leftover_graph,
 )
 from app.services.meal_planner import generate_partial_day
+from app.services.missing_ingredient import (
+    SURFACE as MISSING_SURFACE,
+)
+from app.services.missing_ingredient import (
+    NotInRecipeError,
+    answer_missing,
+    suggested,
+)
 from app.services.nutrition import plan_nutrition, reads_czech_first, recipe_key, unavailable
 from app.services.pantry_service import load_staple_keys
 from app.services.plan_repeat import (
@@ -132,6 +142,7 @@ from app.services.telemetry import (
     latest_generation_id,
     record_correction,
     record_generation,
+    resolve_owned_generation,
 )
 from app.services.token_usage import record_llm_usage
 from app.services.week_outline import is_cooked
@@ -1616,6 +1627,65 @@ def _keep_english_keys(
     return kept
 
 
+# POST /api/plan/{plan_id}/days/{day_index}/meals/{meal_index}/missing — What to use instead
+@router.post(
+    "/{plan_id}/days/{day_index}/meals/{meal_index}/missing",
+    response_model=MissingIngredientResponse,
+)
+@limiter.limit("10/minute", key_func=user_id_key_func)
+async def missing_from_meal(
+    request: Request,
+    plan_id: int,
+    day_index: int,
+    meal_index: int,
+    body: MissingIngredientRequest,
+    current_user: User = Depends(require_generation_budget),
+    session: AsyncSession = Depends(get_session),
+    usages: list[LlmCallUsage] = Depends(usage_capture(MISSING_SURFACE)),
+) -> MissingIngredientResponse:
+    """What to do when something a planned meal needs is not at home.
+
+    Changes nothing: taking the rewritten recipe over is an edit of the meal
+    (edit_meal, with the ``suggestion_id`` from here). No kitchen lock, which
+    can't be held while the model answers; the edit's ``seen`` catches a meal
+    that changed meanwhile. The plan's own diets and allergies apply, as in
+    regenerate_plan."""
+    kitchen = Kitchen.of(current_user)
+    plan = await load_plan(session, kitchen, plan_id)
+    if plan.finished_at is not None:
+        raise LocalizedHTTPException(409, "plan_edit_finished")
+    assert plan.id is not None  # loaded by load_plan
+    health_rows = (await plan_health_rows(session, [plan.id])).get(plan.id, [])
+    try:
+        original = MealPlanRequest.model_validate_json(merged_request_json(plan, health_rows))
+        days = MealPlanResponse.model_validate_json(plan.response_json).days
+    except ValidationError as exc:
+        logger.exception("Failed to parse stored data for plan %d", plan_id)
+        raise LocalizedHTTPException(500, "plan_data_unreadable") from exc
+    if not (0 <= day_index < len(days) and 0 <= meal_index < len(days[day_index].meals)):
+        raise LocalizedHTTPException(404, "plan_meal_not_found")
+    meal = days[day_index].meals[meal_index]
+    if meal.leftover_of is not None:
+        raise LocalizedHTTPException(422, "plan_leftovers_no_ingredients")
+    if original.health_data_removed:
+        raise LocalizedHTTPException(409, "missing_health_data_removed")
+    await require_contributor_consent(session, current_user, health_rows, original)
+    # As in regenerate_plan: older plans can carry arbitrary strings.
+    original.language = normalize_language(original.language or "") or "English"
+    original.country = normalize_country(original.country or "")
+    try:
+        return await answer_missing(
+            session, current_user, kitchen, original, meal, body.missing, usages
+        )
+    except NotInRecipeError as exc:
+        raise LocalizedHTTPException(422, "missing_not_in_recipe") from exc
+    except ScreenError as exc:
+        raise HTTPException(422, exc.user_detail(resolve_locale(request))) from exc
+    except Exception as exc:  # noqa: BLE001 — map any LLM/network failure to 502
+        logger.exception("No answer to what is missing from plan %d", plan_id)
+        raise LocalizedHTTPException(502, "missing_failed") from exc
+
+
 # PATCH /api/plan/{plan_id}/days/{day_index}/meals/{meal_index} — Edit meal content
 @router.patch(
     "/{plan_id}/days/{day_index}/meals/{meal_index}",
@@ -1690,6 +1760,14 @@ async def edit_meal(
     if existing.leftover_of is not None and body.ingredients:
         raise LocalizedHTTPException(422, "plan_leftovers_no_ingredients")
 
+    # Taking over what the AI suggested for food that is not at home: the
+    # English keys of what is new in the recipe, and the missing foods, come
+    # from the stored answer.
+    suggestion = await resolve_owned_generation(
+        session, body.suggestion_id, kitchen.user_id, surface=MISSING_SURFACE
+    )
+    proposal, gone = suggested(suggestion) if suggestion else (None, frozenset[str]())
+
     # Preserve slot identity; rewrite only content. This is an explicit
     # field-by-field rebuild, so every server-assigned field MUST be carried
     # over by hand — anything omitted is silently destroyed by an unrelated
@@ -1706,7 +1784,7 @@ async def edit_meal(
                 ing.model_copy(update={"name": unicodedata.normalize("NFC", ing.name)})
                 for ing in body.ingredients
             ],
-            existing.ingredients,
+            [*(proposal.ingredients if proposal else []), *existing.ingredients],
         ),
         steps=body.steps,
         total_time_minutes=body.total_time_minutes,
@@ -1776,7 +1854,7 @@ async def edit_meal(
             entry.meal_json = updated_meal.model_dump_json()
             if plan.kind == "planned" and entry.cooked_at is None:
                 await rehold_edited_meal(
-                    session, kitchen.household_id, entry, existing, updated_meal
+                    session, kitchen.household_id, entry, existing, updated_meal, gone
                 )
             if entry.is_favorite and entry.id is not None:
                 reembed = (entry.id, EmbedProbe(name=entry.name, meal_json=entry.meal_json))
@@ -1829,11 +1907,12 @@ async def edit_meal(
     # Telemetry: capture the machine-output → user-edit delta. Skip genuine
     # no-ops (editor opened and saved unchanged) so the data is real edits
     # only; meal_type/label are preserved, so equal JSON means no change.
+    # A suggestion taken over is no edit either: the AI wrote it.
     before_json = existing.model_dump_json()
     after_json = updated_meal.model_dump_json()
     # current_user.id is never None on a persisted user, but skip rather than
     # assert so a surprise can't 500 the edit (honors the telemetry contract).
-    if before_json != after_json and current_user.id is not None:
+    if before_json != after_json and current_user.id is not None and suggestion is None:
         gen_id = await latest_generation_id(session, plan_id)
         record_correction(
             session,

@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useRef, useEffect, useId, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useState, useCallback, useMemo, useRef, useEffect, useId, type CSSProperties, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import type { AllergenWarning } from "../types";
 import { AllergenEditWarning } from "./AllergenEditWarning";
@@ -9,6 +9,8 @@ import { useUseUpChips } from "../hooks/useUseUpChips";
 import { useTodayISO } from "../hooks/useTodayISO";
 import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUserProfile, usePlanList, useOpenPlanData, usePlanNutrition, useDraftShopping } from "../hooks/useServerState";
 import { MealCard } from "./MealCard";
+import { MissingIngredients, type SuggestedRecipe } from "./MissingIngredients";
+import { missingFromMeal } from "../api";
 import { PlanDay } from "./PlanDay";
 import { PlanDraft } from "./PlanDraft";
 import { currentView, navigate, useView } from "../navigation/view";
@@ -141,6 +143,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   const reopenMutation = useReopenPlan();
   const favoriteMutation = useFavoriteMeal();
   const updateMealMutation = useUpdateMeal();
+  // Its own: the editor shows how updateMealMutation went.
+  const takeOverMutation = useUpdateMeal();
 
   // Which meal (if any) is currently open in the inline editor, keyed by
   // "day-meal" (0-based, matching the render indices).
@@ -153,6 +157,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   const [editUnchecked, setEditUnchecked] = useState(false);
   // Which meal (if any) is open in real-time cooking mode, same "day-meal" key.
   const [cookingMeal, setCookingMeal] = useState<string | null>(null);
+  // The meal "something's missing" is open on, as it was then.
+  const [missingFrom, setMissingFrom] = useState<{ at: string; meal: PlannedMeal } | null>(null);
 
   // Derive initial state directly from the initialPlan prop. The parent
   // (App.tsx) remounts this component via its `key` on every plan it opens
@@ -289,6 +295,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
       setChosen(false);
       setShowResult(false);
       setEditingMeal(null);
+      setMissingFrom(null);
       setFrozenMeals(new Set());
       setAllergenWarnings([]);
       setEditUnchecked(false);
@@ -627,6 +634,20 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     );
   };
 
+  // "Something's missing": the recipe rewritten without it takes the meal's place.
+  const takeOver = async (dayIdx: number, mealIdx: number, seen: PlannedMeal, suggested: SuggestedRecipe) => {
+    if (!planId) return;
+    const { name, ingredients, steps, total_time_minutes } = suggested.recipe;
+    const saved = await takeOverMutation.mutateAsync({
+      planId,
+      dayIndex: dayIdx,
+      mealIndex: mealIdx,
+      body: { name, ingredients, steps, total_time_minutes, seen, suggestion_id: suggested.suggestion_id },
+    });
+    setAllergenWarnings(saved.allergen_warnings ?? []);
+    setEditUnchecked(saved.health_data_removed === true);
+  };
+
   // Finish real-time cooking: mark the meal cooked (idempotent). Cook mode is
   // closed and its saved progress cleared only after the mutation succeeds — a
   // failed request keeps the overlay open for a retry.
@@ -666,8 +687,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     const isCooking = cookingMeal === `${idx}-${mealIdx}`;
     const failed = (tap: typeof cookMutation) => tap.isError && tap.variables.mealEntryId === entry?.id;
     return (
+      <Fragment key={mealIdx}>
       <MealCard
-        key={mealIdx}
         meal={meal}
         entry={entry}
         isFrozen={isFrozen}
@@ -717,6 +738,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         }}
         onCancelEdit={() => setEditingMeal(null)}
         onSave={(updated) => handleSaveEdit(idx, mealIdx, updated)}
+        onMissing={isDemo ? undefined : () => setMissingFrom({ at: `${idx}-${mealIdx}`, meal })}
         onStartCooking={() => {
           cookMutation.reset(); // clear any prior cook error so it can't bleed into this session
           setEditingMeal(null);
@@ -726,6 +748,16 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         onFinishCooking={() => handleFinishCooking(idx, mealIdx)}
         onFavoriteToggle={(next) => handleFavoriteToggle(idx, mealIdx, next)}
       />
+      {planId && missingFrom?.at === `${idx}-${mealIdx}` && (
+        <MissingIngredients
+          ingredients={missingFrom.meal.ingredients}
+          starred={entry?.is_favorite ?? false}
+          ask={(missing) => missingFromMeal(planId, idx, mealIdx, missing)}
+          take={(suggested) => takeOver(idx, mealIdx, missingFrom.meal, suggested)}
+          onClose={() => setMissingFrom(null)}
+        />
+      )}
+      </Fragment>
     );
   };
 

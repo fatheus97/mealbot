@@ -127,6 +127,7 @@ _BODIES: dict[tuple[str, str], dict[str, object] | None] = {
     ("PATCH", "/api/plan/{plan_id}/days/{day_index}/meals/{meal_index}"): {
         "name": "x", "ingredients": [], "steps": []
     },
+    ("POST", "/api/plan/{plan_id}/days/{day_index}/meals/{meal_index}/missing"): {"missing": ["x"]},
     ("GET", "/api/plan/{plan_id}/meals"): None,
     ("GET", "/api/plan/{plan_id}/finish/preview"): None,
     ("POST", "/api/plan/{plan_id}/finish"): None,

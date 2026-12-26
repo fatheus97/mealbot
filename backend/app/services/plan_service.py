@@ -641,6 +641,7 @@ async def rehold_edited_meal(
     entry: MealEntry,
     before: PlannedMeal | None,
     after: PlannedMeal,
+    gone: frozenset[str] = frozenset(),
 ) -> None:
     """Move food between the fridge and an uncooked meal of a confirmed plan
     whose recipe changed from ``before`` to ``after``, so what the meal holds
@@ -658,6 +659,9 @@ async def rehold_edited_meal(
     left at confirm is not swept up by an unrelated edit, since fixing a step
     must not claim food; it stays on the shopping list as it was. One fridge
     write, none when nothing moves. "Past" is on the user's day.
+
+    ``gone`` (food_keys): what the person says is not at home. The meal held it
+    on the word of a fridge list that was wrong, so it does not go back.
 
     An entry with no readable record of what it holds (legacy NULL, corrupt) is
     left alone: guessing would invent or lose food.
@@ -683,6 +687,7 @@ async def rehold_edited_meal(
 
     kept: list[ConsumedBatch] = []
     wanted: list[IngredientAmount] = []
+    dropped = False
     for key in dict.fromkeys([*held_by_key, *new]):
         batches = sorted(held_by_key.get(key, []), key=lambda b: _keep_first(b, today))
         has = sum(b.quantity_grams for b in batches)
@@ -700,14 +705,16 @@ async def rehold_edited_meal(
             left -= keep
             if keep > _GRAMS_EPSILON:
                 kept.append(b.model_copy(update={"quantity_grams": keep}))
-            if b.quantity_grams - keep > _GRAMS_EPSILON:
+            if b.quantity_grams - keep > _GRAMS_EPSILON and key in gone:
+                dropped = True
+            elif b.quantity_grams - keep > _GRAMS_EPSILON:
                 back.append(b.model_copy(update={"quantity_grams": b.quantity_grams - keep}))
 
-    if not back and not wanted:
+    if not back and not wanted and not dropped:
         return
     batches_by_name = group_and_sort_fridge(await get_fridge_items(session, household_id))
     taken = allocate_fifo(batches_by_name, wanted, skip_dated_before=today)
-    if not back and not taken:
+    if not back and not taken and not dropped:
         return
     if before is None:
         taken = [b.model_copy(update={"at_cook": True}) for b in taken]

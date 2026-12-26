@@ -106,6 +106,10 @@
   color: var(--fg-muted);
 }
 
+.missing {
+  margin-top: 12px;
+}
+
 /* Desktop: ingredients beside the steps. */
 .columns {
   display: grid;

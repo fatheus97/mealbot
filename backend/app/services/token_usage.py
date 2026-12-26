@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 # kept as its own set so a usage-only surface (should one appear) needn't be a
 # generation surface. Checked so a typo'd surface is logged-and-skipped.
 USAGE_SURFACES = frozenset(
-    {"meal_plan", "single_recipe", "receipt_scan", "regenerate"}
+    {"meal_plan", "single_recipe", "receipt_scan", "regenerate", "missing_ingredient"}
 )
 
 

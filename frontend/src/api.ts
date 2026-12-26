@@ -34,6 +34,8 @@ import type {
   InviteListItem,
   InviteListResponse,
   MealEditRequest,
+  MissingIngredientResponse,
+  PlannedMeal,
   MealEntrySummary,
   MealPlanResponse,
   OverviewStats,
@@ -462,6 +464,28 @@ export async function generateRecipe(
     throw new Error(await extractErrorDetail(res, getI18n().t("cookNow.generateFailed")));
   }
   return res.json();
+}
+
+async function askWhatInstead(path: string, body: object): Promise<MissingIngredientResponse> {
+  await allowAi();
+  const res = await authFetch(path, { method: "POST", body: JSON.stringify(body) });
+  if (res.status === 402) throw new PaywallError();
+  if (!res.ok) throw new Error(await extractErrorDetail(res, getI18n().t("missing.failed")));
+  return res.json();
+}
+
+/** What to use instead of the food of a planned meal that is not at home. */
+export function missingFromMeal(
+  planId: number, dayIndex: number, mealIndex: number, missing: string[],
+): Promise<MissingIngredientResponse> {
+  return askWhatInstead(`/plan/${planId}/days/${dayIndex}/meals/${mealIndex}/missing`, { missing });
+}
+
+/** The same for a Cook Now recipe, which only the browser has. */
+export function missingFromRecipe(
+  payload: SingleRecipeRequest & { recipe: PlannedMeal; missing: string[] },
+): Promise<MissingIngredientResponse> {
+  return askWhatInstead("/recipe/missing", payload);
 }
 
 /** The allergens an edit brought back into a Cook Now recipe. Nothing is saved. */

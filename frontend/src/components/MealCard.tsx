@@ -74,6 +74,8 @@ interface MealCardProps {
   onStartEdit: () => void;
   onCancelEdit: () => void;
   onSave: (updated: PlannedMeal) => void;
+  /** "Something's missing"; left out where it cannot be asked (the demo). */
+  onMissing?: () => void;
   onStartCooking: () => void;
   onStopCooking: () => void;
   onFinishCooking: () => void;
@@ -108,6 +110,7 @@ export function MealCard({
   onStartEdit,
   onCancelEdit,
   onSave,
+  onMissing,
   onStartCooking,
   onStopCooking,
   onFinishCooking,
@@ -251,6 +254,12 @@ export function MealCard({
               <section>
                 <h4 className={styles.sectionLabel}>{t("editor.ingredients")}</h4>
                 <IngredientsList ingredients={meal.ingredients ?? []} />
+                {/* Where the ingredients are checked before cooking. */}
+                {onMissing && showCookToggle && !isCooked && meal.ingredients.length > 0 && (
+                  <button type="button" onClick={onMissing} className={`${ui.secondary} ${styles.missing}`}>
+                    {t("missing.button")}
+                  </button>
+                )}
               </section>
             )}
             <section>

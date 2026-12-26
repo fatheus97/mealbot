@@ -15,6 +15,8 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
+  /** Nothing to confirm yet. Unlike `loading`, Cancel still works. */
+  confirmDisabled?: boolean;
   loading?: boolean;
   loadingLabel?: string;
   error?: string | null;
@@ -35,6 +37,7 @@ export function ConfirmDialog({
   cancelLabel,
   onConfirm,
   onCancel,
+  confirmDisabled = false,
   loading = false,
   loadingLabel,
   error = null,
@@ -161,9 +164,11 @@ export function ConfirmDialog({
             <h3 id={titleId} className={ui.dialogTitle}>
               {title}
             </h3>
-            <p id={messageId} className={styles.message}>
-              {message}
-            </p>
+            {message && (
+              <p id={messageId} className={styles.message}>
+                {message}
+              </p>
+            )}
 
             {children}
 
@@ -175,7 +180,7 @@ export function ConfirmDialog({
                 ref={confirmRef}
                 type="button"
                 onClick={onConfirm}
-                disabled={loading}
+                disabled={loading || confirmDisabled}
                 className={destructive ? ui.danger : ui.primary}
               >
                 {loading ? loadingText : confirmText}
