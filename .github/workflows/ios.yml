@@ -31,6 +31,22 @@ jobs:
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug
           -sdk iphonesimulator -destination "generic/platform=iOS Simulator"
           -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -60
+      # What goes to Apple is another build: Release, and for a real phone. Not signed here.
+      - name: The build for the App Store
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination "generic/platform=iOS" -derivedDataPath build-release \
+            -archivePath App.xcarchive CODE_SIGNING_ALLOWED=NO archive | tail -5
+          app=App.xcarchive/Products/Applications/App.app
+          du -sh "$app"
+          find "$app" -type f | sed "s#$app/##" | sort
+          otool -L "$app/App" | grep Frameworks
+          # iPhones before iOS 26 have no AlarmKit, and iOS 16.0 has no ActivityKit. Linked hard,
+          # the app would close there as it opens.
+          weak=$(otool -l "$app/App" | grep -A2 LC_LOAD_WEAK_DYLIB)
+          grep AlarmKit <<< "$weak"
+          grep ActivityKit <<< "$weak"
       # In Xcode's test App Store, so it needs no Apple account and nobody pays.
       - name: Purchases
         run: |
@@ -61,6 +77,16 @@ jobs:
           xcrun simctl ui "$phone" appearance dark
           shot launch-dark cs 1
           shot site-dark cs 15
+          # The App Store sells iPhone apps to iPads too, and App Review may open it on one.
+          ipad=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPad"))][-1].udid')
+          xcrun simctl list devices available | grep "$ipad"
+          xcrun simctl boot "$ipad"
+          xcrun simctl bootstatus "$ipad"
+          xcrun simctl install "$ipad" "$app"
+          xcrun simctl launch "$ipad" com.trymealbot.app -AppleLanguages "(en)"
+          sleep 25
+          xcrun simctl io "$ipad" screenshot shots/ipad.png
+          xcrun simctl shutdown "$ipad"
           # The site was open above, so now it opens without a connection too: the
           # sign-in page from the worker (frontend/public/sw.js), not offline.html.
           # It stays unreachable for the rest of the job.
@@ -101,13 +127,20 @@ jobs:
           osascript -l JavaScript -e 'ObjC.import("CoreGraphics"); for (const kind of [1, 2]) { $.CGEventPost(0, $.CGEventCreateMouseEvent(null, kind, {x: 561, y: 463}, 0)); delay(0.1); }'
           sleep 4
           picture timer-2-in-front
-          lock
-          sleep 45
+          # On 2026-12-24 the simulator ignored the command once, and in front the app must not ring.
+          for try in 1 2 3; do
+            lock
+            sleep 2
+            state=$(xcrun simctl spawn "$phone" notifyutil -g com.apple.springboard.lockstate)
+            echo "$state"
+            case "$state" in *" 1") break ;; esac
+          done
+          sleep 43
           lock # the simulator does not light up for a notification; this wakes it
           sleep 2
           picture timer-3-locked-phone
           # One ring for three timers: not the one that ended in front, not the cancelled one.
-          rings=$(xcrun simctl spawn "$phone" log show --last 3m --predicate 'process == "SpringBoard" AND eventMessage BEGINSWITH "Play sound for notification" AND eventMessage CONTAINS "timer.wav"' | grep -c "Play sound")
+          rings=$(xcrun simctl spawn "$phone" log show --last 3m --predicate 'process == "SpringBoard" AND eventMessage BEGINSWITH "Play sound for notification" AND eventMessage CONTAINS "timer.wav"' | grep -c "Play sound" || true)
           echo "Rings: $rings"
           [ "$rings" = 1 ]
       - uses: actions/upload-artifact@v7
@@ -115,3 +148,58 @@ jobs:
         with:
           name: ios-screenshots
           path: mobile/shots
+
+  # Its own job, because the tests start the app with a page of its own in place of the site.
+  # Once on an iPhone that has alarms and once on one from before iOS 26, where the app has to
+  # open too and say that it has none.
+  alarms:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ios: iOS-26, device: iPhone, runs-on: macos-26, xcode: "26.6" }
+          - { ios: iOS-26, device: iPad, runs-on: macos-26, xcode: "26.6" }
+          - { ios: iOS-18, device: iPhone, runs-on: macos-15, xcode: "26.3" }
+    name: alarms (${{ matrix.device }}, ${{ matrix.ios }})
+    runs-on: ${{ matrix.runs-on }}
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx cap sync ios
+      - name: Timers as alarms
+        run: |
+          cp simulator/alarm/alarm.html ios/App/App/public/index.html
+          jq 'del(.server)' ios/App/App/capacitor.config.json > config.json && mv config.json ios/App/App/capacitor.config.json
+          gem list -i xcodeproj > /dev/null || gem install xcodeproj --user-install --no-document
+          ruby simulator/alarm/add-tests.rb
+          phone=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("${{ matrix.ios }}")) | .value[] | select(.name | startswith("${{ matrix.device }}"))][-1].udid')
+          xcrun simctl list devices available | grep "$phone"
+          set -o pipefail
+          # GitHub's simulators stand still for up to half a minute at times, and a tap or a question
+          # about the screen gets lost. So a test that fails gets one more try.
+          xcodebuild -project ios/App/App.xcodeproj -scheme AlarmTests -configuration Debug \
+            -destination "id=$phone" -derivedDataPath build -resultBundlePath alarms.xcresult \
+            -retry-tests-on-failure -test-iterations 2 \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test > alarms.log 2>&1 && ok=1
+          grep -E "error:|warning: .*(MealTimer|AlarmTests)|Test Case|Executed|\*\*|XCTAssert" alarms.log | cut -c1-400
+          [ "$ok" = 1 ]
+          ! grep -q "^Test Case.*failed" alarms.log || echo "::warning::An alarm test passed only on its second try"
+      - name: Pictures
+        if: always()
+        run: xcrun xcresulttool export attachments --path alarms.xcresult --output-path shots || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: alarm-screenshots-${{ matrix.device }}-${{ matrix.ios }}
+          path: |
+            mobile/shots
+            mobile/alarms.log

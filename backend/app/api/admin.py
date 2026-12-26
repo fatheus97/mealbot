@@ -71,6 +71,7 @@ from app.models.db_models import (
     User,
 )
 from app.models.feedback_schemas import (
+    AdminFeedbackAccept,
     AdminFeedbackDetail,
     AdminFeedbackListItem,
     AdminFeedbackListResponse,
@@ -1472,6 +1473,7 @@ async def _feedback_detail(session: AsyncSession, report: FeedbackReport) -> Adm
         triage=_parse_triage(report.triage_json),
         reviewed_by_admin_id=report.reviewed_by_admin_id,
         reviewed_at=report.reviewed_at,
+        admin_comment=report.admin_comment,
         credit_cents=report.credit_cents,
         credit_granted_at=report.credit_granted_at,
         ticket_url=report.ticket_url,
@@ -1643,6 +1645,7 @@ async def retriage_feedback(
 @router.post("/feedback/{feedback_id}/accept", response_model=AdminFeedbackDetail)
 async def accept_feedback(
     feedback_id: int,
+    body: AdminFeedbackAccept | None = None,
     actor: User = Depends(require_admin),
     session: AsyncSession = Depends(get_session),
 ) -> AdminFeedbackDetail:
@@ -1657,6 +1660,9 @@ async def accept_feedback(
     a not-yet-created ticket, without re-setting status or re-auditing. The credit is
     committed WITH the accept; the ticket is best-effort AFTER (its own commit), so a
     GitHub outage can never block or reverse the money.
+
+    ``body.comment`` is stored with the report and put at the top of the ticket. Once
+    a ticket exists it is ignored: the ticket would not get it.
 
     409 for a rejected/spam report (reopen it first — accepting something you rejected
     is contradictory, and this one moves money). Holds the request connection across
@@ -1677,6 +1683,8 @@ async def accept_feedback(
         report.status = "accepted"
         report.reviewed_by_admin_id = actor.id
         report.reviewed_at = datetime.now(UTC)
+    if body is not None and report.ticket_url is None:
+        report.admin_comment = body.comment or None
 
     # (1) Credit — money-critical, idempotent, never raises. The reporter should exist
     # (a hard-delete CASCADEs the report away), but be defensive.

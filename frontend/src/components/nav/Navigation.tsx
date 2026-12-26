@@ -26,9 +26,10 @@ export const TAB_BAR_BOTTOM = "max(20px, env(safe-area-inset-bottom))";
 export const TAB_BAR_TOP_EDGE = `calc(${TAB_BAR_HEIGHT}px + ${TAB_BAR_BOTTOM})`;
 
 /** Bottom padding of a phone screen: the tab bar, plus room for the timer
- *  bubble that floats 0.75rem above it (FloatingTimers), so the last line of a
- *  screen can always be scrolled clear of both. */
-export const PHONE_BOTTOM_CLEARANCE = `calc(${TAB_BAR_TOP_EDGE} + 4.5rem)`;
+ *  bubbles that float 0.75rem above it, so the last line of a screen can
+ *  always be scrolled clear of both. Room for one is always there;
+ *  FloatingTimers publishes the height of more. */
+export const PHONE_BOTTOM_CLEARANCE = `calc(${TAB_BAR_TOP_EDGE} + max(4.5rem, var(--timers-h, 0px) + 1.5rem))`;
 
 /** Desktop: the sidebar column and the whole frame's width. Anything fixed in
  *  a bottom corner (the timer bubble) starts right of the sidebar. */

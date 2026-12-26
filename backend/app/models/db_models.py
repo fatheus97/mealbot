@@ -378,7 +378,7 @@ class User(SQLModel, table=True):
     # account at a time.
     apple_original_transaction_id: str | None = Field(default=None, unique=True)
     apple_product_id: str | None = Field(default=None)
-    # "Production" | "Sandbox". Only the server's own environment gives access.
+    # "Production" | "Sandbox". Which of them give access: apple_service.environments.
     apple_environment: str | None = Field(default=None)
     # Apple's status, named as in its library: "active" | "expired" |
     # "billing_retry" | "billing_grace_period" | "revoked".
@@ -1609,6 +1609,9 @@ class FeedbackReport(SQLModel, table=True):
     # Bare id, no FK (survives a later admin hard-delete — see class docstring).
     reviewed_by_admin_id: int | None = Field(default=None)
     reviewed_at: datetime | None = Field(default=None)
+    # What the admin typed next to Accept: goes to the top of the ticket
+    # (services.feedback_ticket). Kept here so a failed ticket can be retried.
+    admin_comment: str | None = Field(default=None)
 
     # --- 6b: credit + ticket (set on admin ACCEPT only; NEVER by the LLM/triage) ---
     # The Stripe invoice-item credit ("Feedback reward" line) queued for this accepted

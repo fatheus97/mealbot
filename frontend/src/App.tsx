@@ -13,6 +13,7 @@ import { PlanCatalog } from "./components/PlanCatalog";
 import { MealPlanner } from "./components/MealPlanner";
 import { Welcome } from "./components/Welcome";
 import { RestockDialog } from "./components/RestockDialog";
+import { InstallApp } from "./components/InstallApp";
 import { RestockPrompt } from "./components/RestockPrompt";
 import { FeedbackWidget } from "./feedback/FeedbackWidget";
 import { SubscriptionBanner } from "./components/billing/SubscriptionBanner";
@@ -168,7 +169,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       <DemoBanner />
       {!welcomeShown && <EmailVerificationBanner />}
       <TermsUpdateBanner />
-      {userId && <SubscriptionBanner />}
+      {userId && <SubscriptionBanner inSettings={view === "account"} />}
     </>
   );
 
@@ -216,6 +217,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
           empty={firstRun ? <Welcome onShown={setWelcomeShown} /> : <TodayEmpty onOpenPlan={openPlan} />}
           panel={shoppingSlot}
         />
+        {mainView === "today" && <InstallApp />}
       </div>
       <div hidden={!PLANS_VIEWS.includes(view)}>
         {isMobile && <PlanSections view={view} />}
@@ -230,8 +232,11 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
       </div>
       <div hidden={view !== "account"}>{settingsMounted && <Settings />}</div>
       {/* Legal footer on every screen (the consent checkbox at registration was
-          the only other route to these documents). */}
-      <AppFooter />
+          the only other route to these documents). In the phone apps they are
+          rows of the Settings list, or this footer under the wide Settings: a
+          page footer on every screen is what a website has (App Review
+          Guideline 4.2). */}
+      {(!inApp() || (view === "account" && !isMobile)) && <AppFooter />}
       {dialogs}
     </>
   );

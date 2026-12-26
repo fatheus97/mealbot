@@ -1,11 +1,39 @@
-import SwiftUI
+import AlarmKit
+import AppIntents
 import Capacitor
+import MealTimerPlugin
+import SwiftUI
+
+/// The second button of a cooking alarm. The locked phone has no other way from the alarm into
+/// the app. It has to stay in this target, see OpenButton in MealTimerPlugin.swift.
+@available(iOS 26.0, *)
+struct OpenTimer: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Open Mealbot"
+    /// Only for the alarm: not in Shortcuts, not for Siri.
+    static let isDiscoverable = false
+    static let supportedModes: IntentModes = .foreground(.immediate)
+
+    @Parameter(title: "Alarm") var alarm: String
+
+    init() {}
+    init(alarm: UUID) { self.alarm = alarm.uuidString }
+
+    func perform() async throws -> some IntentResult {
+        // Gone already is no error.
+        if let id = UUID(uuidString: alarm) { try? AlarmManager.shared.stop(id: id) }
+        return .result()
+    }
+}
 
 @main
 struct CapacitorApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     @State private var loaded = false
+
+    init() {
+        if #available(iOS 26.0, *) { OpenButton.action = { OpenTimer(alarm: $0) } }
+    }
 
     var body: some Scene {
         WindowGroup {

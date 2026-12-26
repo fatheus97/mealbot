@@ -13,6 +13,23 @@ function setLang(value: string | null) {
 
 afterEach(() => setLang(null));
 
+// Long dashes read as machine-written. The titles keep theirs (it separates the
+// name), and so does the disclaimer, which the app quotes word for word.
+describe("long dashes", () => {
+  it.each(["en", "cs"] as const)("are not in the %s strings", (locale) => {
+    expect(Object.values(landingCopy(locale)).filter((text) => String(text).includes("—"))).toEqual([]);
+  });
+
+  it.each(["index.html", "cs/index.html", "cs/lednice.html", "cs/spotrebovat.html"])("are not in the text of %s", (page) => {
+    const { head, body } = new DOMParser().parseFromString(readFileSync(join(process.cwd(), page), "utf-8"), "text/html");
+    // What search engines read: the questions and answers once more.
+    const data = head.querySelector("script[type='application/ld+json']")?.textContent ?? "";
+    expect(data !== "").toBe(page.endsWith("index.html"));
+    body.querySelectorAll("script, style, .disclaimer").forEach((el) => el.remove());
+    expect((data + body.textContent!).split("\n").filter((line) => line.includes("—"))).toEqual([]);
+  });
+});
+
 describe("landingLocale", () => {
   it.each([
     ["cs", "cs"],

@@ -6,6 +6,11 @@ import styles from "./Recipe.module.css";
 
 interface Props {
   ingredients: IngredientAmount[];
+  /** Multiplies every shown quantity, e.g. for a cookbook serving adjuster.
+   *  Display only — the caller's own copy of `ingredients` is never mutated,
+   *  so nothing that reads `quantity_grams` for real (fridge debit, shopping
+   *  list) is affected. Defaults to 1 (unscaled). */
+  scale?: number;
 }
 
 // Shared ingredient renderer, in the new look's rows: name left, amount right,
@@ -17,7 +22,7 @@ interface Props {
 // instead of "120 g" — see utils/pieces.ts. The exact grams are always kept in
 // the `title`, because the count is derived from a typical piece weight and the
 // grams are the real stored quantity.
-export function IngredientsList({ ingredients }: Props) {
+export function IngredientsList({ ingredients, scale = 1 }: Props) {
   const showPieces = useShowPieces();
   const { t } = useI18n();
   const sorted = [...ingredients].sort(
@@ -25,7 +30,7 @@ export function IngredientsList({ ingredients }: Props) {
   );
 
   const amount = (ing: IngredientAmount) =>
-    formatAmount(ing.quantity_grams, ing.canonical_name, showPieces, t);
+    formatAmount(ing.quantity_grams * scale, ing.canonical_name, showPieces, t);
 
   return (
     <ul className={styles.rows}>

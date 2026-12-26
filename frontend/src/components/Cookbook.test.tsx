@@ -94,6 +94,9 @@ beforeEach(() => {
   vi.mocked(fetchCookTemperatures).mockResolvedValue({ lines: [] });
   localStorage.clear();
   useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
+  // Pinned so the servings stepper's default (which mirrors this) is the same
+  // in every test regardless of run order; a few tests override it.
+  usePreferencesStore.setState({ peopleCount: 2 });
   setMobileViewport(false);
 });
 
@@ -156,6 +159,101 @@ describe("Cookbook", () => {
     expect(screen.queryByRole("article", { name: "Chicken Curry" })).not.toBeInTheDocument();
     expect(curry).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: /^Tomato Soup/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("shows a servings stepper defaulted to the planner's people count, which scales only what's shown", async () => {
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    const recipe = await screen.findByRole("article", { name: "Chicken Curry" });
+    expect(within(recipe).getByRole("spinbutton", { name: "Servings" })).toHaveValue(2);
+    expect(within(recipe).getByText("300 g")).toBeInTheDocument();
+
+    await user.click(within(recipe).getByRole("button", { name: "More servings" }));
+    expect(within(recipe).getByRole("spinbutton", { name: "Servings" })).toHaveValue(3);
+    expect(within(recipe).getByText("450 g")).toBeInTheDocument();
+    // The spice itself is still shown, just with no amount next to it (as always).
+    expect(within(recipe).getByText("curry powder")).toBeInTheDocument();
+
+    // A different recipe starts back at the default, not the last pick's adjustment.
+    await user.click(screen.getByRole("button", { name: /^Tomato Soup/ }));
+    const soup = screen.getByRole("article", { name: "Tomato Soup" });
+    expect(within(soup).getByRole("spinbutton", { name: "Servings" })).toHaveValue(2);
+    expect(within(soup).getByText("400 g")).toBeInTheDocument();
+  });
+
+  it.each([
+    [0, 1],
+    [12, 10],
+  ])("clamps a stored peopleCount of %i to %i, and still shows the unscaled amount at that default", async (stored, clamped) => {
+    usePreferencesStore.setState({ peopleCount: stored });
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const recipe = await screen.findByRole("article", { name: "Chicken Curry" });
+    expect(within(recipe).getByRole("spinbutton", { name: "Servings" })).toHaveValue(clamped);
+    // Unscaled (300 g), not NaN and not scaled down/up by the clamp.
+    expect(within(recipe).getByText("300 g")).toBeInTheDocument();
+  });
+
+  it("cooks the recipe's own stored grams even after the servings display was adjusted", async () => {
+    mockedCookRecipe.mockResolvedValue({
+      id: 99, day_index: 1, meal_index: 1, name: "Tomato Soup", meal_type: "soup", cooked_at: "2026-12-18T12:00:00Z", is_favorite: false,
+    });
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^Tomato Soup/ }));
+    const recipe = screen.getByRole("article", { name: "Tomato Soup" });
+    await user.click(within(recipe).getByRole("button", { name: "More servings" }));
+    expect(within(recipe).getByText("600 g")).toBeInTheDocument();
+
+    await user.click(within(recipe).getByRole("button", { name: "Start cooking" }));
+    const dialog = screen.getByRole("dialog", { name: "Tomato Soup" });
+    await user.click(within(dialog).getByRole("button", { name: /^Next/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Mark as cooked" }));
+
+    await waitFor(() => expect(mockedCookRecipe).toHaveBeenCalledTimes(1));
+    expect(mockedCookRecipe.mock.calls[0][0]).toMatchObject({
+      recipe: { ingredients: [{ name: "tomato", quantity_grams: 400, is_spice: false }] },
+    });
+  });
+
+  it("copies the whole recipe as text, name, time, every ingredient and the numbered steps", async () => {
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await screen.findByRole("button", { name: /^Chicken Curry/ });
+    await user.click(screen.getByRole("button", { name: "Copy recipe as text" }));
+    expect(await navigator.clipboard.readText()).toBe(
+      "Chicken Curry\n35 min\n\nIngredients\n- chicken breast: 300 g\n- curry powder: 5 g\n\nSteps\n1. Dice chicken\n2. Cook with curry",
+    );
+  });
+
+  // An app's built-in browser (a tapped ad opens in one) may refuse the
+  // Clipboard API. Copy did nothing there, without a word.
+  it.each([
+    ["the older way works", true, "Copied ✓"],
+    ["the older way fails too", false, "Could not copy"],
+  ])("when the clipboard is refused and %s, the button says how it went", async (_label, works, text) => {
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    const button = await screen.findByRole("button", { name: "Copy recipe as text" });
+    const refused = vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new DOMException("", "NotAllowedError"));
+    document.execCommand = vi.fn(() => works);
+    try {
+      await user.click(button);
+      await waitFor(() => expect(button).toHaveTextContent(text));
+      expect(document.querySelector("textarea")).toBeNull();
+    } finally {
+      refused.mockRestore();
+      Reflect.deleteProperty(document, "execCommand");
+    }
+  });
+
+  it("the copied label from one recipe never lingers onto the next", async () => {
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    const button = await screen.findByRole("button", { name: "Copy recipe as text" });
+    await user.click(button);
+    await waitFor(() => expect(button).toHaveTextContent("Copied ✓"));
+    await user.click(screen.getByRole("button", { name: /^Tomato Soup/ }));
+    expect(screen.getByRole("button", { name: "Copy recipe as text" }).textContent).toBe("Copy");
   });
 
   it("draws the picked row on the surface with an ink edge, and the hearts in the brand green", () => {

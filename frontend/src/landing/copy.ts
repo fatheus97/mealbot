@@ -121,7 +121,7 @@ const EN: LandingCopy = {
   ctaRequestAccess: 'Request access',
   ctaDemoStarting: 'Starting…',
 
-  closedCtaNote: 'Private alpha — see Access below.',
+  closedCtaNote: 'Private alpha, see Access below.',
   closedFaqAvailability:
     'Mealbot is currently a private alpha. Request access below, or log in if you already have an account.',
   closedAccessHeading: 'Private alpha',
@@ -139,7 +139,7 @@ const EN: LandingCopy = {
   authNeedEmail: 'Enter your email address.',
   authNeedPassword: 'Enter your password.',
   authNeedTerms:
-    'Please accept the Terms of Service and Privacy Policy to create an account.',
+    'To create an account, please confirm that you are at least 18 and accept the Terms of Service and Privacy Policy.',
   authBusyRegister: 'Creating…',
   authBusyLogin: 'Logging in…',
   authGenericError: 'Something went wrong. Please try again.',
@@ -156,23 +156,23 @@ const EN: LandingCopy = {
   authRegistrationClosed:
     "Sign-ups are closed at the moment. Leave your email in the access form at the end of this page and we'll get back to you.",
   authDemoFailed: 'Could not start the demo. Please try again.',
-  authRegisteredNotSignedIn: 'Account created — please sign in to continue.',
+  authRegisteredNotSignedIn: 'Account created. Please sign in to continue.',
 
   accessGenericFailure:
     'Something went wrong. Please try again, or email info@trymealbot.com.',
   accessRateLimited: 'Too many requests just now. Please try again in a minute.',
-  accessBadEmail: "That doesn't look like a valid email address — please check it.",
+  accessBadEmail: "That doesn't look like a valid email address. Please check it.",
   accessNeedEmail: 'Enter your email address.',
   accessBusy: 'Sending…',
   accessSubmit: 'Send request',
-  accessThanks: "Thanks — we've got your request.",
+  accessThanks: "Thanks, we've got your request.",
 };
 
 const CS: LandingCopy = {
   ctaRequestAccess: 'Požádat o přístup',
   ctaDemoStarting: 'Spouštím…',
 
-  closedCtaNote: 'Soukromá alfa verze — viz Přístup níže.',
+  closedCtaNote: 'Soukromá alfa verze, viz Přístup níže.',
   closedFaqAvailability:
     'Mealbot je zatím v soukromé alfa verzi. Požádejte níže o přístup, nebo se přihlaste, pokud už účet máte.',
   closedAccessHeading: 'Soukromá alfa verze',
@@ -193,7 +193,7 @@ const CS: LandingCopy = {
   // inflected — Obchodní podmínky → Obchodními podmínkami. This is why the
   // sentence is ONE string and not assembled from the link labels.
   authNeedTerms:
-    'Pro vytvoření účtu prosím potvrďte souhlas s Obchodními podmínkami a Zásadami ochrany osobních údajů.',
+    'Pro vytvoření účtu prosím potvrďte, že je vám alespoň 18 let a souhlasíte s Obchodními podmínkami a Zásadami ochrany osobních údajů.',
   authBusyRegister: 'Vytvářím…',
   authBusyLogin: 'Přihlašuji…',
   authGenericError: 'Něco se pokazilo. Zkuste to prosím znovu.',
@@ -212,16 +212,16 @@ const CS: LandingCopy = {
   authRegistrationClosed:
     'Registrace je momentálně uzavřená. Nechte nám e-mail ve formuláři na konci stránky a ozveme se vám.',
   authDemoFailed: 'Demo není dostupné. Zkuste to prosím znovu.',
-  authRegisteredNotSignedIn: 'Účet byl vytvořen — pokračujte přihlášením.',
+  authRegisteredNotSignedIn: 'Účet je vytvořený. Pokračujte přihlášením.',
 
   accessGenericFailure:
     'Něco se pokazilo. Zkuste to prosím znovu, nebo napište na info@trymealbot.com.',
   accessRateLimited: 'Teď je požadavků příliš mnoho. Zkuste to prosím za minutu.',
-  accessBadEmail: 'Toto nevypadá jako platná e-mailová adresa — zkontrolujte ji prosím.',
+  accessBadEmail: 'Toto nevypadá jako platná e-mailová adresa. Zkontrolujte ji prosím.',
   accessNeedEmail: 'Zadejte svou e-mailovou adresu.',
   accessBusy: 'Odesílám…',
   accessSubmit: 'Odeslat žádost',
-  accessThanks: 'Díky — žádost máme.',
+  accessThanks: 'Díky, žádost máme.',
 };
 
 const COPY: Record<LandingLocale, LandingCopy> = { en: EN, cs: CS };

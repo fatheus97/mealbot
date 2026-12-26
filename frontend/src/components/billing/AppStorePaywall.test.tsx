@@ -94,10 +94,23 @@ describe("the offer", () => {
     const plans = within(screen.getByRole("group", { name: "Billing plan" })).getAllByRole("button");
     expect(plans.map((p) => p.textContent)).toEqual(["Monthly129 Kčper month", "Annual999 Kčper year"]);
     const dialog = screen.getByRole("dialog", { name: "Mealbot subscription" });
-    expect(dialog).toHaveTextContent(/plans your meals.*renews by itself.*until you cancel it/);
+    expect(dialog).toHaveTextContent(
+      /plans your meals.*work without a subscription too.*shares one AI allowance per calendar month.*renews by itself.*until you cancel it/,
+    );
     expect(screen.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
     expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
     expect(button("Maybe later")).toHaveFocus();
+  });
+
+  it("puts the main button first on a phone", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+    await openDialog();
+    const actions = button("Maybe later").parentElement!;
+    expect(within(actions).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Subscribe",
+      "Restore purchases",
+      "Maybe later",
+    ]);
   });
 
   it("is all in Czech", async () => {

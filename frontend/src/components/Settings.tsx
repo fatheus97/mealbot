@@ -6,7 +6,7 @@ import { useCountries, useHousehold, useStaples, useUpdateUserProfile, useUserPr
 import { downloadMyData } from "../api";
 import { buildContext } from "../feedback/context";
 import { useI18n, type TranslationKey } from "../i18n";
-import { countryName, formatDate } from "../i18n/localeFormat";
+import { countryName, formatDate, legalHref } from "../i18n/localeFormat";
 import {
   cameFrom,
   navigate,
@@ -21,7 +21,8 @@ import { preferencesFromProfile } from "../utils/preferences";
 import { ChangeEmailModal } from "./auth/ChangeEmailModal";
 import { SubscriptionSettings } from "./billing/SubscriptionSettings";
 import { useSubscriptionSummary } from "./billing/subscriptionView";
-import { inApp } from "../appstore/mealbotStore";
+import { inApp, thisShop } from "../appstore/mealbotStore";
+import { canSaveMeals } from "../health/appleHealth";
 import { ChangePasswordModal } from "./auth/ChangePasswordModal";
 import { DeleteAccountModal } from "./auth/DeleteAccountModal";
 import { FeedbackModal } from "./FeedbackModal";
@@ -275,6 +276,17 @@ export function Settings() {
       body: <HealthConsentSettings />,
     },
     {
+      // Apple Health or Health Connect, in the phone apps. Nothing to switch: the phone asks and
+      // remembers. The demo's meals never go there (MealPlanner's recordCooked).
+      key: "phoneHealth",
+      group: "cooking",
+      shown: canSaveMeals() && !isDemo,
+      title: t(`phoneHealth.${thisShop()}.title`),
+      summary: t("phoneHealth.summary"),
+      description: t(`phoneHealth.${thisShop()}.text`),
+      body: <p className={styles.note}>{t(`phoneHealth.${thisShop()}.change`)}</p>,
+    },
+    {
       // Hidden for demo sessions: the address is server-generated, the
       // account is deleted within hours, and a demo password is a random
       // value nobody knows, so both changes could only ever fail.
@@ -501,6 +513,21 @@ export function Settings() {
                         ›
                       </span>
                     </button>
+                  ))}
+                  {/* On the website they are in the footer of every screen (App.tsx). */}
+                  {group === "app" && inApp() && (["privacy", "terms"] as const).map((page) => (
+                    <a
+                      key={page}
+                      href={legalHref(locale, page)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={styles.row}
+                    >
+                      <span className={`${styles.rowText} ${styles.rowTitle}`}>{t(`footer.${page}`)}</span>
+                      <span aria-hidden="true" className={styles.chevron}>
+                        ↗
+                      </span>
+                    </a>
                   ))}
                 </div>
               </Fragment>

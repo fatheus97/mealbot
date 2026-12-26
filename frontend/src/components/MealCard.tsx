@@ -155,7 +155,7 @@ export function MealCard({
       <p className={styles.meta}>
         <span>{mealTypeLabel(meal.meal_type, meal.meal_type_label)}</span>
         {meal.total_time_minutes != null && (
-          <span aria-label={`Total time ${meal.total_time_minutes} minutes`}>· {formatDuration(meal.total_time_minutes)}</span>
+          <span>· {formatDuration(meal.total_time_minutes)}</span>
         )}
         {isLeftover && (
           // Short form on a phone: the full label eats a whole line at 375px.

@@ -8,7 +8,8 @@ the iPhone; what differs on Android is in its own part at the end.
 ## How it works
 
 - `capacitor.config.json` makes a Capacitor shell that loads `https://trymealbot.com/app`, the
-  live site. You log in as on the web.
+  live site. Signed out, it opens with an intro in place of the landing page nobody saw, and creating
+  an account and signing in are screens behind it (`frontend/src/components/AuthBar.tsx`).
 - `meal-health/` is a local Capacitor plugin in Swift, `MealHealth.saveMeal`. It asks Health for
   write access to energy, protein, fat and carbohydrate, then saves one food entry (an
   `HKCorrelation` of type food) named after the meal. It reads nothing from Health.
@@ -17,8 +18,11 @@ the iPhone; what differs on Android is in its own part at the end.
   nothing.
 - `meal-store/` is the second local plugin, `MealbotStore`: the subscription through the App Store.
   What each method has to do is in `docs/mobile-apps.md`, "The MealbotStore plugin".
-- A cooking timer rings on a locked phone as a local notification, which the site schedules
-  (`frontend/src/contexts/timerNotifications.ts`). The sound is `www/timer.wav`.
+- `meal-timer/` is the third, `MealTimer.setAlarms`: a cooking timer as an alarm of iOS 26 and
+  later, which rings on silent and in a Focus mode too and has a button that opens the app. On an
+  older iPhone, or without the permission, a timer is a local notification with the sound
+  `www/timer.wav`. The site sets both
+  (`frontend/src/contexts/timerNotifications.ts`).
 - Without a connection the app opens as last loaded, with the shopping list (`frontend/public/sw.js`).
   iOS lets a web view run that worker only on the addresses in `WKAppBoundDomains` in `Info.plist`,
   and only with `ios.limitsNavigationsToAppBoundDomains` on. The two go together: with the list
@@ -27,7 +31,7 @@ the iPhone; what differs on Android is in its own part at the end.
 - Before the site was ever loaded, the app shows `www/offline.html`, which ships inside it
   (`server.errorPath`).
 - Only addresses under `/app` open inside the app. Everything else, the privacy policy for
-  example, opens in Safari.
+  example, opens in the phone's own browser.
 - The icon and the launch screen are drawn from `frontend/public/brand/mark-full.svg` and
   `frontend/public/favicon.svg`. If the mark changes, export them again: the icon as 1024 px
   without transparency, the launch mark as 96, 192 and 288 px.
@@ -45,7 +49,12 @@ simulator and saves screenshots as `ios-screenshots`: the launch screen, the sit
 languages, dark mode, and the offline screen. It also buys in Xcode's test App Store, where nobody
 pays (`simulator/store`), and runs `simulator/timer.html` in the app: the launch screen leaves after
 10 seconds although a picture hangs, the app may send notifications, and of three timers only the
-one that ends on the locked phone rings. It cannot check Health, the camera or a purchase that
+one that ends on the locked phone rings. The job `alarms` presses the buttons of
+`simulator/alarm/alarm.html` and waits for the alarm, in the app and on the locked phone,
+and opens the app from there
+(`alarm-screenshots-iOS-26`); on an iPhone with iOS 18, which has no alarms, the app has to open and say
+so. The build for the App Store is made too, unsigned, and has to work without the parts of iOS that
+older iPhones lack. None of it can check Health, the camera, the silent switch or a purchase that
 reaches our server.
 
 ## Running it on your iPhone
@@ -87,6 +96,11 @@ If signing fails with "provisioning profile doesn't include the
 com.apple.developer.healthkit.access entitlement", delete the two `healthkit.access` lines from
 `ios/App/App/App.entitlements` and press Run again.
 
+A personal team also cannot sign `com.apple.developer.usernotifications.time-sensitive`: delete that
+key and the `<true/>` below it, only in your copy. With the paid team Xcode turns the capability on
+by itself. If the profile still lacks it, tick "Time Sensitive Notifications" at
+https://developer.apple.com/account, Identifiers, `com.trymealbot.app`, and press Run again.
+
 ## Trying it
 
 1. Log in. In Settings, turn on "Show nutrition" to see the figures. The app writes them to Health
@@ -101,6 +115,46 @@ Advanced, Web Inspector, on; on the Mac, Safari, Settings, Advanced, "Show featu
 developers". Then with the phone plugged in: Safari's Develop menu, your iPhone, the Mealbot
 page, and look for "Health: meal not saved". The error says why (DENIED means a type was not
 allowed; open Health, your profile, Apps, Mealbot to change it).
+
+## A release for the App Store
+
+Needs the paid developer account and the app record (docs/mobile-apps.md, "Set up in App Store
+Connect"). On the Mac, on `main`:
+
+1. `git pull`, then in `mobile`: `npm ci`, `npx cap sync ios`, `npx cap open ios`.
+2. The **App** target, **Signing & Capabilities**: pick the paid team, not "Personal Team". The first
+   time on a Mac also Xcode, Settings, Apple Accounts, Manage Certificates, **+**, **Apple
+   Distribution**, see below.
+3. Same target, **General**: raise **Build** by one. App Store Connect tells uploads of one version
+   apart by that number.
+4. At the top pick **Any iOS Device** in place of a phone. Then Product, Archive.
+5. The window with the archive opens by itself (Window, Organizer). **Validate App** first: Apple checks
+   the build and says what it would turn down, and no build appears in App Store Connect. Then
+   **Distribute App**, App Store Connect.
+6. Apple sends an e-mail when the build is processed. It is then in TestFlight, for 90 days, and can
+   be picked for the version that goes to review (docs/app-store-page.md).
+7. To get it on a phone, the first time only: App Store Connect, the app, TestFlight, **+** next to
+   Internal Testing. Name the group, leave automatic distribution on, and add the people. Only users
+   of our App Store Connect can be in it. They get an e-mail and install the build from Apple's
+   TestFlight app. Purchases there are free, see docs/mobile-apps.md, "Before submission".
+
+**Why the certificate has to be on the Mac.** Without one Xcode signs with a certificate that Apple
+keeps in its cloud, and the build comes back with "Invalid Signature ... not properly signed". The
+account's name has accents, Xcode writes them into the signature in another Unicode form than the
+certificate has, and the two do not match (2026-12-25, Xcode 27.3; the same report:
+https://developer.apple.com/forums/thread/843700). With the certificate on the Mac the same archive
+passed. Another Mac needs its own, or this one moved over with its key. It is valid until
+2027-12-25. To see the fault before Apple does, run `codesign --verify --strict -vvv` on the app: it
+has to say "satisfies its Designated Requirement". Without `-vvv` it finds nothing wrong.
+
+From the command line `xcodebuild -exportArchive` with the method `validation` wants the destination
+`upload` in the export options. That is still only the check.
+
+Checked against Apple's pages on 2026-12-24: Xcode 26 is enough for an upload. The app needs no
+privacy manifest of its own, because neither it nor its plugins call an API that wants a stated
+reason, and Capacitor brings its own. A new native plugin has to be checked for both.
+https://developer.apple.com/news/upcoming-requirements/ and
+https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api
 
 ## Known limits
 

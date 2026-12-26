@@ -57,7 +57,7 @@ describe('TermsConsent in Czech', () => {
   it('renders the Czech sentence with both links in place', () => {
     render(<TermsConsent checked={false} onChange={vi.fn()} />);
     expect(document.body).toHaveTextContent(
-      'Souhlasím s Podmínkami služby a Zásadami ochrany osobních údajů.',
+      'Je mi alespoň 18 let a souhlasím s Podmínkami služby a Zásadami ochrany osobních údajů.',
     );
   });
 

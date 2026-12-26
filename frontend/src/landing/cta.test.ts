@@ -249,10 +249,10 @@ describe("createDemoHandler", () => {
     expect(button.textContent).toBe("Starting…");
   });
 
-  it("still hands off to /app when the demo call fails, restoring the label", async () => {
+  it("hands off to /app when the demo call fails, telling it so and restoring the label", async () => {
     const { button, navigate, handler } = setup(() => Promise.reject(new Error("nope")));
     click(handler);
-    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith("/app?utm_source=x"));
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith("/app?utm_source=x&demo=failed"));
     expect(button.textContent).toBe("Try the demo");
   });
 });
@@ -341,7 +341,7 @@ describe("applyRegistrationCopy", () => {
     const f = fixture();
     applyRegistrationCopy({ registration_enabled: false }, f.els);
 
-    expect(f.note.textContent).toBe("Private alpha — see Access below.");
+    expect(f.note.textContent).toBe("Private alpha, see Access below.");
     expect(f.faqAnswer.textContent).toBe(CLOSED_ANSWER);
     expect(f.accessHeading.textContent).toBe("Private alpha");
     expect(f.accessIntro.textContent).toBe(
@@ -387,7 +387,7 @@ describe("applyRegistrationCopy", () => {
     applyRegistrationCopy({ registration_enabled: false }, f.els);
 
     expect(f.accessHeading.textContent).toBe("Soukromá alfa verze");
-    expect(f.note.textContent).toBe("Soukromá alfa verze — viz Přístup níže.");
+    expect(f.note.textContent).toBe("Soukromá alfa verze, viz Přístup níže.");
     expect(f.accessIntro.textContent).toBe(
       "Mealbot zatím není otevřený veřejné registraci. Nechte nám e-mail a ozveme se vám s pozvánkou.",
     );

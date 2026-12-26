@@ -69,6 +69,20 @@ describe("validate", () => {
   });
 });
 
+describe("the way to a new password", () => {
+  it.each(PAGES)("takes along the address typed on %s", (page) => {
+    const els = mountModal(page);
+    createAuthModal(els, { navigate: vi.fn(), getSearch: () => "" }).open("login");
+    els.login.emailInput.value = " eva@example.com ";
+    const link = els.login.form.querySelector<HTMLAnchorElement>(".auth-forgot a")!;
+    link.addEventListener("click", (e) => e.preventDefault()); // jsdom cannot navigate
+    link.click();
+    expect(window.sessionStorage.getItem("mealbot_typed_email")).toBe("eva@example.com");
+    expect(link.href).not.toContain("eva");
+    window.sessionStorage.clear();
+  });
+});
+
 describe("auth modal", () => {
   let els: AuthModalElements;
   let navigate: ReturnType<typeof vi.fn<(url: string) => void>>;
@@ -240,7 +254,7 @@ describe("auth modal", () => {
     // re-runs register against the email that now exists and returns a
     // generic "registration failed" for something that actually worked.
     vi.mocked(landingRegister).mockRejectedValue(
-      new AccountCreatedNeedsLoginError("Account created — please sign in to continue."),
+      new AccountCreatedNeedsLoginError("Account created. Please sign in to continue."),
     );
     els.switchButton.click(); // -> register
     els.register.emailInput.value = "n@b.com";

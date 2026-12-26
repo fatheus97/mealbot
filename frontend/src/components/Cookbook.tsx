@@ -6,13 +6,15 @@ import { RecipeSteps } from "./recipe/RecipeSteps";
 import { CookMode } from "./recipe/CookMode";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { InfoHint } from "./InfoHint";
+import { Stepper } from "./NewFormParts";
 import { HEART_PATH } from "./FavoriteHeart";
 import { mealTypeLabel, toMealType } from "../constants/mealTypes";
 import { useReopenTarget } from "../contexts/CookTimerContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import type { CookbookItem, CookRecipeRequest } from "../types";
-import { useI18n } from "../i18n";
+import { useI18n, type I18n } from "../i18n";
+import { formatAmount } from "../utils/pieces";
 import { formatDuration } from "../utils/duration";
 import ui from "../theme/ui.module.css";
 import card from "./MealCard.module.css";
@@ -20,6 +22,14 @@ import styles from "./Cookbook.module.css";
 
 /** Cook mode's saved step for one saved recipe. */
 const cookKey = (item: CookbookItem) => `cookmode:cookbook:${item.meal_entry_id}`;
+
+// Matches the servings Stepper's own bounds below. A peopleCount outside this
+// range (the store predates the 1-10 validation, or was edited directly)
+// would otherwise start the stepper showing a value its own min/max disagree
+// with.
+const SERVINGS_MIN = 1;
+const SERVINGS_MAX = 10;
+const clampServings = (count: number) => Math.min(SERVINGS_MAX, Math.max(SERVINGS_MIN, count));
 
 /**
  * Cooking a saved recipe is Cook Now with the recipe already written: the same
@@ -47,6 +57,42 @@ function cookRequest(item: CookbookItem, peopleCount: number): CookRecipeRequest
     },
     generation_id: null,
   };
+}
+
+/** The whole recipe as plain text — for pasting elsewhere (another app, an
+ *  LLM, a message), not for re-importing, so it needs no particular shape.
+ *  Always in grams, regardless of the "show pieces" preference: a precise,
+ *  unambiguous number travels better outside the app than an approximation.
+ */
+function recipeToText(item: CookbookItem, t: I18n["t"]): string {
+  const lines = [item.name];
+  if (item.total_time_minutes != null) lines.push(formatDuration(item.total_time_minutes));
+  lines.push("", t("cookbook.ingredients"));
+  for (const ing of item.ingredients) {
+    lines.push(`- ${ing.name}: ${formatAmount(ing.quantity_grams, ing.canonical_name, false, t).text}`);
+  }
+  lines.push("", t("cookbook.steps"));
+  item.steps.forEach((step, i) => lines.push(`${i + 1}. ${step}`));
+  return lines.join("\n");
+}
+
+/** Copies `text` where the Clipboard API is missing or refused, as in some
+ *  apps' built-in browsers. False when that does not work either. */
+function copyWithoutClipboard(text: string): boolean {
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.readOnly = true; // no keyboard on a phone
+  area.style.position = "fixed"; // no scroll to it
+  document.body.append(area);
+  area.select();
+  area.setSelectionRange(0, text.length); // iOS: select() does nothing on a read-only field
+  try {
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    area.remove();
+  }
 }
 
 /**
@@ -109,6 +155,46 @@ export function Cookbook() {
   const fresh = picked && data?.items.find((item) => item.meal_entry_id === picked.meal_entry_id);
   const shown = isMobile ? (fresh ?? picked) : (fresh ?? groups[0]?.[1][0] ?? null);
   const canCook = shown != null && shown.steps.length > 0;
+
+  // Servings shown for the recipe's ingredients — display only (Start cooking
+  // always debits the recipe's own stored grams, never these). Defaults to
+  // the planner's people count, the household's one notion of "how many this
+  // feeds"; adjusting it just scales what's shown. Both this and a lingering
+  // "Copied" below must not carry from one recipe to the next, so they reset
+  // together, during render rather than an effect (as PlanDraft's seenSpot
+  // does), the moment a different recipe is opened.
+  // clampServings always returns a value in [SERVINGS_MIN, SERVINGS_MAX], so
+  // this is also the scale's denominator below — never the raw peopleCount,
+  // which could be out of that range (or 0) for a stored value that predates
+  // its validation. Using the same clamped number for both keeps "at the
+  // default, scale is exactly 1" true regardless.
+  const defaultServings = clampServings(peopleCount);
+  const [seenRecipeId, setSeenRecipeId] = useState(shown?.meal_entry_id ?? null);
+  const [servings, setServings] = useState(defaultServings);
+  const [copied, setCopied] = useState<"cookbook.copied" | "cookbook.copyFailed" | null>(null);
+  if ((shown?.meal_entry_id ?? null) !== seenRecipeId) {
+    setSeenRecipeId(shown?.meal_entry_id ?? null);
+    setServings(defaultServings);
+    setCopied(null);
+  }
+  const scale = servings / defaultServings;
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(null), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  const copyRecipe = async (item: CookbookItem) => {
+    const text = recipeToText(item, t);
+    let ok = true;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      ok = copyWithoutClipboard(text);
+    }
+    setCopied(ok ? "cookbook.copied" : "cookbook.copyFailed");
+  };
 
   const startCooking = (item: CookbookItem) => {
     cookMutation.reset(); // the last attempt's error belongs to that one
@@ -288,7 +374,16 @@ export function Cookbook() {
       <div className={isMobile ? undefined : card.columns}>
         <section>
           <h4 className={card.sectionLabel}>{t("cookbook.ingredients")}</h4>
-          <IngredientsList ingredients={shown.ingredients} />
+          <Stepper
+            label={t("cookbook.servings")}
+            value={servings}
+            min={SERVINGS_MIN}
+            max={SERVINGS_MAX}
+            onChange={setServings}
+            fewerLabel={t("cookbook.fewerServings")}
+            moreLabel={t("cookbook.moreServings")}
+          />
+          <IngredientsList ingredients={shown.ingredients} scale={scale} />
         </section>
         <section>
           <h4 className={card.sectionLabel}>{t("cookbook.steps")}</h4>
@@ -312,6 +407,14 @@ export function Cookbook() {
             <InfoHint text={t("cookNow.markCookedHint")} label={t("cookNow.markCookedHintLabel")} />
           </span>
         )}
+        <button
+          type="button"
+          onClick={() => void copyRecipe(shown)}
+          aria-label={t("cookbook.copyLabel")}
+          className={ui.secondary}
+        >
+          {t(copied ?? "cookbook.copy")}
+        </button>
         <button
           type="button"
           onClick={() => setPendingRemoval(shown)}

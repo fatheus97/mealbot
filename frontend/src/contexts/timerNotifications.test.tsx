@@ -23,11 +23,24 @@ const phone = vi.hoisted(() => ({
   exact: "granted" as "granted" | "denied",
   broken: false,
   channels: [] as { id: string; name: string; sound?: string }[],
+  // iOS 26 and later: what it answered when asked for alarms. An older app has
+  // no such thing, and an older iPhone has the plugin but no alarms.
+  alarmsAllowed: null as boolean | "too old" | null,
+  alarms: [] as { id: number; at: number; title: string; stop: string; open: string }[],
 }));
 
 vi.mock("@capacitor/core", () => ({
-  Capacitor: { isNativePlatform: () => phone.inApp, isPluginAvailable: () => phone.inApp, getPlatform: () => phone.platform, PluginHeaders: [] },
-  registerPlugin: () => ({}),
+  Capacitor: { isNativePlatform: () => phone.inApp, isPluginAvailable: (name: string) => phone.inApp && (name !== "MealTimer" || phone.alarmsAllowed !== null), getPlatform: () => phone.platform, PluginHeaders: [] },
+  registerPlugin: () => ({
+    // As MealTimerPlugin.swift: what is neither wanted nor kept goes.
+    setAlarms: async ({ timers, keep }: { timers: typeof phone.alarms; keep: number[] }) => {
+      if (phone.broken) throw new Error("the phone said no");
+      const kept = phone.alarms.filter((a) => keep.includes(a.id));
+      const allowed = phone.alarmsAllowed === true;
+      phone.alarms = allowed ? [...kept, ...timers] : kept;
+      return phone.alarmsAllowed === false ? { allowed, refused: true } : { allowed };
+    },
+  }),
 }));
 vi.mock("@capacitor/local-notifications", () => ({
   LocalNotifications: {
@@ -158,7 +171,7 @@ class FakeAudio {
 }
 
 beforeEach(() => {
-  Object.assign(phone, { display: "granted", answer: "granted", pending: [], delivered: [], scheduled: [], known: [], tapped: null, asked: 0, inApp: true, platform: "ios", exact: "granted", broken: false, channels: [] });
+  Object.assign(phone, { display: "granted", answer: "granted", pending: [], delivered: [], scheduled: [], known: [], tapped: null, asked: 0, inApp: true, platform: "ios", exact: "granted", broken: false, channels: [], alarmsAllowed: null, alarms: [] });
   useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
   hidden = false;
   beep.mockClear();
@@ -179,9 +192,10 @@ describe("cooking timers on the phone's list", () => {
       id: expect.any(Number),
       title: "10 min timer is done",
       body: "Minestrone",
-      schedule: { at: new Date("2026-12-20T17:10:00Z") },
+      schedule: { at: new Date("2026-12-20T17:10:00Z"), allowWhileIdle: true },
       sound: "timer.wav",
       silent: true,
+      interruptionLevel: "timeSensitive",
       channelId: "timers",
     }]);
     // A 32-bit integer, or Android refuses it.
@@ -493,8 +507,128 @@ it("hidden on an iPhone, the page stays quiet for as long as it still runs", asy
   expect(beep).not.toHaveBeenCalled();
 });
 
+describe("as alarms, on iOS 26 and later", () => {
+  beforeEach(() => {
+    phone.alarmsAllowed = true;
+  });
+
+  it("the phone gets an alarm, no notification, and is asked one question only", async () => {
+    phone.display = "prompt";
+    await open();
+    await click("10 minutes");
+    expect(phone.alarms).toEqual([
+      { id: expect.any(Number), at: Date.parse("2026-12-20T17:10:00Z"), title: "10 min: Minestrone", stop: "Stop", open: "Open" },
+    ]);
+    expect(phone.scheduled).toEqual([]);
+    expect(phone.asked).toBe(0);
+    expect(screen.queryByText(/will not ring/)).toBeNull();
+  });
+
+  it("speaks Czech", async () => {
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    await open();
+    await click("10 minutes");
+    expect(phone.alarms).toEqual([
+      expect.objectContaining({ title: "10 min: Minestrone", stop: "Zastavit", open: "Otevřít" }),
+    ]);
+  });
+
+  it("the page is quiet, and leaves the alarm alone until the timer is dismissed", async () => {
+    await open();
+    await click("10 minutes");
+    await settle(600_000);
+    expect(screen.getByText(/time's up/i)).toBeInTheDocument();
+    expect(phone.alarms).toHaveLength(1);
+    expect(beep).not.toHaveBeenCalled();
+    await click(/^Dismiss/);
+    expect(phone.alarms).toEqual([]);
+  });
+
+  it("a paused timer has no alarm, and gets a later one when it goes on", async () => {
+    await open();
+    await click("10 minutes");
+    await settle(60_000);
+    await click(/^Pause/);
+    expect(phone.alarms).toEqual([]);
+    await settle(60_000);
+    await click(/^Resume/);
+    expect(phone.alarms.map((a) => a.at)).toEqual([Date.parse("2026-12-20T17:11:00Z")]);
+  });
+
+  it("stopped on the locked phone, it does not ring again when the app starts", async () => {
+    await open();
+    await click("10 minutes");
+    await endApp();
+    vi.setSystemTime(new Date("2026-12-20T17:12:00Z"));
+    phone.alarms = [];
+    render(page({ cooking: false }));
+    await settle(2000);
+    expect(screen.getByText(/time's up/i)).toBeInTheDocument();
+    expect(beep).not.toHaveBeenCalled();
+  });
+
+  it("alarms switched off in Settings while a timer runs: the page rings for it again", async () => {
+    await open();
+    await click("10 minutes");
+    await setHidden(true);
+    Object.assign(phone, { alarmsAllowed: false, alarms: [] });
+    await setHidden(false);
+    await settle(600_000);
+    expect(beep).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the person said no", () => void (phone.alarmsAllowed = false)],
+    ["the alarm failed", () => void vi.spyOn(console, "warn").mockImplementation(() => {})],
+  ])("%s: a notification as before, and the page rings in front", async (why, prepare) => {
+    prepare();
+    phone.broken = why === "the alarm failed";
+    await open();
+    await click("10 minutes");
+    expect(phone.alarms).toEqual([]);
+    if (!phone.broken) expect(phone.pending).toHaveLength(1);
+    await settle(600_000);
+    expect(beep).toHaveBeenCalled();
+  });
+});
+
+describe("no alarms, but notifications", () => {
+  const QUIET = /On silent or in a Focus mode, timers may not ring/;
+
+  it("refused: says that a timer may stay quiet, until alarms are allowed", async () => {
+    phone.alarmsAllowed = false;
+    await open();
+    expect(screen.queryByText(QUIET)).toBeNull();
+    await click("10 minutes");
+    expect(phone.pending).toHaveLength(1);
+    expect(screen.getByText(QUIET)).toBeInTheDocument();
+    // To the phone's Settings and back.
+    await setHidden(true);
+    phone.alarmsAllowed = true;
+    await setHidden(false);
+    expect(phone.alarms).toHaveLength(1);
+    expect(screen.queryByText(QUIET)).toBeNull();
+  });
+
+  it("refused both: the missing notifications come first", async () => {
+    Object.assign(phone, { alarmsAllowed: false, display: "denied" });
+    await open();
+    await click("10 minutes");
+    expect(screen.getByText(/will not ring on a locked phone/)).toBeInTheDocument();
+    expect(screen.queryByText(QUIET)).toBeNull();
+  });
+
+  it("an iPhone too old for alarms: nothing to allow, so nothing is said", async () => {
+    phone.alarmsAllowed = "too old";
+    await open();
+    await click("10 minutes");
+    expect(phone.pending).toHaveLength(1);
+    expect(screen.queryByText(QUIET)).toBeNull();
+  });
+});
+
 describe("on Android", () => {
-  const LATE = /can ring several minutes late/;
+  const LATE = /can ring up to an hour late/;
   beforeEach(() => {
     phone.platform = "android";
   });
@@ -507,7 +641,7 @@ describe("on Android", () => {
     expect(phone.pending).toEqual([
       expect.objectContaining({
         title: "10 min timer is done",
-        schedule: { at: new Date("2026-12-20T17:10:00Z") },
+        schedule: { at: new Date("2026-12-20T17:10:00Z"), allowWhileIdle: true },
         channelId: "timers",
         isExactNotification: true,
       }),
@@ -603,7 +737,7 @@ describe("on Android", () => {
     useLocaleStore.setState({ locale: "cs", explicit: true });
     await open();
     await click("10 minutes");
-    expect(screen.getByText(/až o několik minut později/)).toBeInTheDocument();
+    expect(screen.getByText(/až o hodinu později/)).toBeInTheDocument();
     expect(untranslatedEnglishIn(document.body)).toEqual([]);
     await setHidden(true);
     expect(phone.channels.map((c) => c.name)).toEqual(["Časovače při vaření"]);

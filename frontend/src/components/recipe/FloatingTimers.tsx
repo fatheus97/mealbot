@@ -2,6 +2,7 @@ import { createPortal } from "react-dom";
 import { useCookTimers } from "../../contexts/CookTimerContext";
 import { openExactAlarmSetting } from "../../contexts/timerNotifications";
 import { formatClock } from "./cookMode.utils";
+import { publishHeight } from "../../hooks/publishHeight";
 import { useIsMobile, useIsWide } from "../../hooks/useIsMobile";
 import { useI18n } from "../../i18n";
 import { LAYOUT_MAX_WIDTH, SIDEBAR_WIDTH, TAB_BAR_TOP_EDGE } from "../nav/Navigation";
@@ -22,6 +23,9 @@ import styles from "./FloatingTimers.module.css";
 // right of the sidebar (its Account link sits in that corner). Capped in width
 // so it never reaches the bottom-right corner.
 
+// The page's bottom padding on a phone (PHONE_BOTTOM_CLEARANCE) grows with it.
+const stack = publishHeight("--timers-h");
+
 // Icons, not words, for Pause and Resume: at 320px a word ("Pozastavit")
 // left the timer's name no room at all. The words are their names.
 const PAUSE_ICON = (
@@ -38,34 +42,51 @@ const RESUME_ICON = (
 
 // Wraps the clock + name in a button when there's somewhere to go back to, and
 // leaves them as plain text otherwise — rather than rendering a dead button.
+// Its name replaces what it shows, so a screen reader would not hear the time:
+// a finished timer says so in the name, a running one in the description,
+// because a name that changes every second would be read out again and again.
 function ReopenTarget({
   onReopen,
   label,
+  finished,
+  clockId,
   children,
 }: {
   onReopen?: () => void;
   label: string;
+  finished: boolean;
+  clockId: string;
   children: React.ReactNode;
 }) {
   const { t } = useI18n();
   if (!onReopen) return <div className={styles.reopen}>{children}</div>;
-  const name = t("cook.backToCooking", { label });
+  const back = t("cook.backToCooking", { label });
+  const name = finished ? `${t("cook.timeUp")} ${back}` : back;
   return (
-    <button type="button" onClick={onReopen} aria-label={name} title={name} className={styles.reopen}>
+    <button
+      type="button"
+      onClick={onReopen}
+      aria-label={name}
+      aria-describedby={finished ? undefined : clockId}
+      title={name}
+      className={styles.reopen}
+    >
       {children}
     </button>
   );
 }
 
+const LOCK_NOTES = { silent: "cook.lockNote", late: "cook.lockNoteLate", quiet: "cook.lockNoteQuiet" } as const;
+
 /** Beside the running timers, here and in cook mode, when they will not ring on a
- *  locked phone, or only late (Android). Nothing in a browser. */
+ *  locked phone, or only late (Android), or not on silent (iPhone). Nothing in a browser. */
 export function LockNote() {
   const { lockNote, hideLockNote } = useCookTimers();
   const { t } = useI18n();
   if (!lockNote) return null;
   return (
     <div className={styles.note}>
-      <p>{t(lockNote === "late" ? "cook.lockNoteLate" : "cook.lockNote")}</p>
+      <p>{t(LOCK_NOTES[lockNote])}</p>
       {lockNote === "late" && (
         <button type="button" className={ui.secondary} onClick={openExactAlarmSetting}>
           {t("cook.lockNoteAllow")}
@@ -95,6 +116,7 @@ export function FloatingTimers() {
 
   return createPortal(
     <div
+      ref={stack}
       className={styles.stack}
       style={{
         // On a phone the tab bar owns the bottom edge; sit above it.
@@ -118,8 +140,14 @@ export function FloatingTimers() {
               show that meal — its tab unmounted, or it stopped being cookable.
               Pause and ✕ stay separate controls so tapping "back to cooking"
               can't cancel the timer instead. */}
-          <ReopenTarget onReopen={getReopen(timer.reopenKey)} label={timer.label}>
+          <ReopenTarget
+            onReopen={getReopen(timer.reopenKey)}
+            label={timer.label}
+            finished={timer.finished}
+            clockId={`timer-clock-${timer.id}`}
+          >
             <span
+              id={`timer-clock-${timer.id}`}
               aria-label={t("cook.timerRemaining", { clock: formatClock(timer.remaining) })}
               className={styles.clock}
             >

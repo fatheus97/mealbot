@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { stubLocationReload } from '../test/location';
 import { setMobileViewport } from '../test/media';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -30,6 +30,14 @@ vi.mock('../api', () => ({
   createCheckoutSession: vi.fn(),
   createPortalSession: vi.fn(),
 }));
+
+vi.mock('../health/appleHealth', () => ({ canSaveMeals: vi.fn(() => false) }));
+import { canSaveMeals } from '../health/appleHealth';
+vi.mock('../appstore/mealbotStore', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../appstore/mealbotStore')>()),
+  inApp: vi.fn(() => false),
+}));
+import { inApp } from '../appstore/mealbotStore';
 
 import {
   authFetch,
@@ -151,7 +159,7 @@ describe('Settings on a desktop', () => {
     expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Preferences',
       'Pantry',
-      'Health data',
+      'Diet and allergy data',
       'Account',
       'Subscription',
       'Your data',
@@ -508,6 +516,24 @@ describe('Settings on a desktop', () => {
   });
 });
 
+describe('Settings: Apple Health in the phone app', () => {
+  beforeEach(() => vi.mocked(canSaveMeals).mockReturnValue(true));
+  afterEach(() => vi.mocked(canSaveMeals).mockReturnValue(false));
+
+  it('says what goes there and where to stop it', async () => {
+    renderSettings();
+    await userEvent.click(await screen.findByRole('button', { name: 'Apple Health' }));
+    expect(screen.getByText(/energy, protein, fat and carbohydrate/)).toBeVisible();
+    expect(screen.getByText(/then Apps, then Mealbot/)).toBeVisible();
+  });
+
+  it('is not there in the demo, whose meals never go to Health', async () => {
+    await asDemo();
+    renderSettings();
+    expect(screen.queryByRole('button', { name: 'Apple Health' })).not.toBeInTheDocument();
+  });
+});
+
 describe('Settings: account section', () => {
   beforeEach(() => window.history.replaceState(null, '', '/app/settings/account'));
 
@@ -799,6 +825,7 @@ describe('Settings: logout', () => {
 
 describe('Settings on a phone', () => {
   beforeEach(() => setMobileViewport(true));
+  afterEach(() => vi.mocked(inApp).mockReturnValue(false));
 
   it('shows the index of sections with their state, and Logout', async () => {
     renderSettings();
@@ -820,6 +847,24 @@ describe('Settings on a phone', () => {
     expect(screen.getByRole('button', { name: 'Logout' })).toBeInTheDocument();
     // No section is open on the index.
     expect(screen.queryByRole('radio', { name: /traditional/i })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['en', 'Privacy Policy', '/privacy', 'Terms of Service', '/terms'],
+    ['cs', 'Zásady ochrany osobních údajů', '/cs/privacy', 'Obchodní podmínky', '/cs/terms'],
+  ] as const)('in the phone apps the list ends with the policy and the terms (%s)', async (locale, ...expected) => {
+    useLocaleStore.setState({ locale, explicit: true });
+    vi.mocked(inApp).mockReturnValue(true);
+    renderSettings();
+    const links = await screen.findAllByRole('link');
+    expect(links.flatMap((link) => [link.textContent!.replace('↗', ''), link.getAttribute('href')])).toEqual(expected);
+    // Outside /app, so the phone opens them in its browser.
+    links.forEach((link) => expect(link).toHaveAttribute('target', '_blank'));
+  });
+
+  it('on the website they are not in the list: its footer has them', () => {
+    renderSettings();
+    expect(screen.queryAllByRole('link')).toEqual([]);
   });
 
   // The top bar's account button that opened Settings is gone on a phone.
@@ -844,7 +889,7 @@ describe('Settings on a phone', () => {
     stubAuthFetch({ user: { health_consent: false, health_consent_at: '2026-04-03T10:00:00Z' } });
     renderSettings();
 
-    expect(await screen.findByRole('button', { name: 'Health data Consent needs renewing' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Diet and allergy data Consent needs renewing' })).toBeInTheDocument();
   });
 
   it('reads all Czech on the index, plural forms included', async () => {
