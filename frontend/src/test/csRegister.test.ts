@@ -185,25 +185,24 @@ describe("Czech pages are written in formal Czech", () => {
   });
 
   describe.skipIf(!hasBuild)("punctuation and voice", () => {
-    it("does not punctuate Czech like English", () => {
+    it("uses no em-dash in the legal pages, Czech or English", () => {
       // The owner's first complaint. English uses the em-dash constantly as a
       // dramatic aside; the translation kept EVERY one, so both Czech pages
       // carried exactly as many as their English twins — 39 between them.
       // Czech reaches for a comma, a colon, parentheses, or two sentences.
       //
+      // The English pages followed, by his rule for every text people read.
+      //
       // Zero, not "fewer": once the parenthetical-aside habit is gone there is
-      // nothing left in these two documents that wants a dash, and a threshold
+      // nothing left in these documents that wants a dash, and a threshold
       // would just be a number to argue with later. If a genuine need ever
       // appears, changing this test is the right way to make that case.
-      for (const page of LEGAL) {
-        const dashes = (prose(page).match(/—/g) ?? []).length;
-        expect(dashes, `${page} uses an em-dash in Czech prose`).toBe(0);
+      for (const page of [...LEGAL, "dist/privacy.html", "dist/terms.html"]) {
+        const text = prose(page);
+        // Guards the guard: a stripping bug that emptied `prose()` has no dash either.
+        expect(text.length, `${page} came back empty`).toBeGreaterThan(5000);
+        expect((text.match(/—/g) ?? []).length, `${page} uses an em-dash`).toBe(0);
       }
-      // Guards the guard: the English pages still use them heavily, so a
-      // stripping bug that emptied `prose()` would show up here as a zero.
-      const en = readFileSync(resolve(process.cwd(), "dist/terms.html"), "utf-8");
-      const enProse = (en.match(/<body>([\s\S]*?)<\/body>/)?.[1] ?? "").replace(/<[^>]+>/g, " ");
-      expect((enProse.match(/—/g) ?? []).length).toBeGreaterThan(10);
     });
 
     it("still addresses the reader directly, rather than as a third party", () => {
