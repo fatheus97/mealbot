@@ -207,7 +207,9 @@ The notification, `@capacitor/local-notifications` in the same file:
   silent switch still wins. It needs the entitlement in `App.entitlements`, which a free Apple ID
   cannot sign. On the owner's iPhone (iOS 27.2.1, 2026-12-25, alarms off, locked) it came within two
   seconds with sound with that switch on, and not at all with it off, which is how both of his modes
-  were set. So whoever says no to alarms reads next to the timer that it may stay quiet.
+  were set. So whoever says no to alarms reads next to the timer that it may stay quiet. Tried on that
+  phone with the first TestFlight build (2026-12-26): the note shows with alarms off, goes away once
+  they are allowed, and the timer that was already running then rang as an alarm.
   https://developer.apple.com/documentation/usernotifications/unnotificationinterruptionlevel/timesensitive
 - The sound is `mobile/www/timer.wav`, 20 seconds of the site's own beep. iOS allows 30.
 - iOS can end an app that is in the background. The notification still rings, and the timer is
@@ -657,13 +659,14 @@ license tester's account and a phone or an emulator with the Play Store.
 7. The key: Users and Access, Integrations, In-App Purchase. The `.p8` file can be downloaded once.
    It goes straight into the production `.env`, never into a chat or the repo. Done on 2026-12-25:
    the sandbox accepts it, production answers 401. Other developers saw the same until their app was
-   published (https://developer.apple.com/forums/thread/796073). Apple's documentation does not say
+   published (https://developer.apple.com/forums/thread/796073). We found nothing from Apple that says
    it, so ask production again on the release day, before the first real purchase.
 8. App Store Server Notifications, version 2. Production URL:
    `https://trymealbot.com/api/billing/apple/notifications`. Put the same address in as the sandbox
    URL once `APPLE_ACCEPT_SANDBOX=true` is set. Before that the live server refuses what the sandbox
    sends, so leave it empty or point it at a test server with `APPLE_ENVIRONMENT=Sandbox`. Then use
-   "Request a Test Notification".
+   "Request a Test Notification". Both set on 2026-12-25, and the sandbox's test notification reached
+   the live server the next morning: Apple reported SUCCESS, we answered 200.
 9. One check only Apple's sandbox can give, on that test server: buy, cancel, then restore on a
    second account with `move: true`. It has to answer 204. Read the subscription twice through the
    API and note whether `signedDate` changes. The code works either way, the documentation does not
