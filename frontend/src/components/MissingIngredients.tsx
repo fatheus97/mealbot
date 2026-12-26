@@ -15,13 +15,15 @@ export type SuggestedRecipe = MissingIngredientResponse & { recipe: PlannedMeal 
 
 /** "Something's missing" on a recipe: tick what is not at home, get told what to
  *  use instead, and take the rewritten recipe over or leave it. */
-export function MissingIngredients({ ingredients, ask, take, starred = false, onClose }: {
+export function MissingIngredients({ ingredients, ask, take, starred = false, feedsLeftovers = false, onClose }: {
   ingredients: IngredientAmount[];
   ask: (missing: string[]) => Promise<MissingIngredientResponse>;
   /** Puts the rewritten recipe in place of the one on screen. */
   take: (suggested: SuggestedRecipe) => Promise<unknown>;
   /** The meal is in the cookbook, where it is the same recipe. */
   starred?: boolean;
+  /** Later meals of the plan are its leftovers. */
+  feedsLeftovers?: boolean;
   onClose: () => void;
 }) {
   const { t, locale } = useI18n();
@@ -57,6 +59,12 @@ export function MissingIngredients({ ingredients, ask, take, starred = false, on
     }
   };
 
+  const willChange = [
+    t("missing.willChange"),
+    ...(starred ? [t("missing.cookbookToo")] : []),
+    ...(feedsLeftovers ? [t("missing.leftoversToo")] : []),
+  ].join(" ");
+
   const error = taking.error instanceof ConflictError
     ? t("missing.changed")
     : (taking.error ?? asking.error)?.message ?? null;
@@ -64,7 +72,7 @@ export function MissingIngredients({ ingredients, ask, take, starred = false, on
   return (
     <ConfirmDialog
       title={t(!answer ? "missing.title" : recipe ? "missing.answerTitle" : "missing.neededTitle")}
-      message={!answer ? t("missing.message") : recipe ? t(starred ? "missing.willChangeStarred" : "missing.willChange") : ""}
+      message={!answer ? t("missing.message") : recipe ? willChange : ""}
       confirmLabel={t(asking.isPending ? "missing.asking" : !answer ? "missing.ask" : recipe ? "missing.take" : "missing.again")}
       cancelLabel={t(recipe ? "missing.keep" : answer ? "missing.close" : "confirm.cancel")}
       loadingLabel={t("missing.taking")}

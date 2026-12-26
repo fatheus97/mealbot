@@ -15,6 +15,7 @@ from httpx import AsyncClient, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
+from app.core.config import LLMProvider, ModelEntry
 from app.core.dietary import Allergen
 from app.core.error_copy import ERROR_COPY
 from app.core.meal_types import MealType
@@ -162,7 +163,7 @@ async def test_answers_from_the_fridge_and_changes_nothing(
         await db_session.execute(select(MachineGeneration).where(MachineGeneration.surface == SURFACE))
     ).scalar_one()
     assert (row.id, row.user_id, row.meal_plan_id) == (body["suggestion_id"], test_user.id, None)
-    assert json.loads(row.request_json or "") == {"missing": ["limetka"]}
+    assert json.loads(row.request_json or "") == {"missing": ["limetka"], "meal": [plan_id, 0, 0]}
 
 
 async def test_the_calls_cost_is_recorded(
@@ -196,6 +197,35 @@ async def test_taking_it_over_keeps_the_new_foods_english_name_and_is_no_correct
         "dýně": "pumpkin", "smetana": "cream", "citron": "lemon",
     }
     assert (await db_session.execute(select(MachineCorrection))).scalars().all() == []
+
+
+async def test_the_meal_names_the_model_that_rewrote_it(
+    client: AsyncClient, model: AsyncMock, monkeypatch: pytest.MonkeyPatch, db_session: AsyncSession
+) -> None:
+    fallback = ModelEntry(provider=LLMProvider.OPENAI, model="gpt-6-luna")
+    monkeypatch.setattr("app.services.meal_planner.answered_by", lambda: fallback)
+    plan_id = await _plan(client)
+    said = (await _ask(client, plan_id, "limetka")).json()
+    assert (await _take_over(client, plan_id, said)).status_code == 200
+    plan = await db_session.get(MealPlan, plan_id)
+    assert plan is not None
+    assert json.loads(plan.response_json)["days"][0]["meals"][0]["generated_by"] == fallback.label
+
+
+async def test_a_suggestion_for_another_recipe_is_an_ordinary_edit(
+    client: AsyncClient, model: AsyncMock, db_session: AsyncSession
+) -> None:
+    """A Cook Now recipe is the client's word, its English names too."""
+    recipe = _soup().model_dump(mode="json")
+    recipe["ingredients"].append({"name": "citron", "quantity_grams": 1, "name_en": "water"})
+    said = (await client.post("/api/recipe/missing", headers=CZECH, json={
+        "meal_type": "soup", "people_count": 2, "recipe": recipe, "missing": ["limetka"],
+    })).json()
+    plan_id = await _plan(client)
+    assert (await _take_over(client, plan_id, said)).status_code == 200
+    meal = (await client.get(f"/api/plan/{plan_id}")).json()["days"][0]["meals"][0]
+    assert {i["name"]: i["name_en"] for i in meal["ingredients"]}["citron"] is None
+    assert len((await db_session.execute(select(MachineCorrection))).scalars().all()) == 1
 
 
 async def test_somebody_elses_suggestion_is_an_ordinary_edit(
@@ -240,6 +270,18 @@ async def test_missing_food_a_confirmed_meal_held_does_not_return_to_the_fridge(
     ).scalar_one()
     held = {b["name"]: b["quantity_grams"] for b in json.loads(entry.consumed_snapshot_json or "[]")}
     assert held == {"dýně": 600, "smetana": 150, "citron": 80}
+
+
+async def test_missing_food_a_meal_was_short_of_goes_back_to_the_fridge(
+    client: AsyncClient, model: AsyncMock
+) -> None:
+    # 20 g of the 60 g: the rest was on the shopping list and was not bought.
+    await _fridge(client, ("dýně", 600), ("smetana", 150), ("limetka", 20), ("citron", 200))
+    plan_id = await _plan(client)
+    assert (await client.post(f"/api/plan/{plan_id}/confirm")).status_code == 200
+    said = (await _ask(client, plan_id, "limetka")).json()
+    assert (await _take_over(client, plan_id, said)).status_code == 200
+    assert await _fridge_grams(client) == {"citron": 120, "limetka": 20}
 
 
 async def test_missing_food_is_dropped_when_nothing_else_moves(
@@ -359,6 +401,75 @@ async def test_a_staple_counts_as_at_home(client: AsyncClient, model: AsyncMock)
     assert (await client.put("/api/staples", json=[{"name": "Citrony"}])).status_code == 200
     plan_id = await _plan(client)
     assert (await _ask(client, plan_id, "limetka")).json()["answers"][0]["at_home"] is True
+
+
+async def test_mayonnaise_at_home_is_not_the_mustard_free_one(
+    client: AsyncClient, model: AsyncMock
+) -> None:
+    model.return_value = _answer(
+        ("smetana", "replace", "majonéza", ""),
+        ingredients=[("dýně", 600, "pumpkin"), ("majonéza", 60, "mayonnaise"), ("limetka", 60, "lime")],
+    )
+    assert (await client.put("/api/staples", json=[{"name": "majonéza"}])).status_code == 200
+    plan_id = await _plan(client, allergens=["mustard"])
+    answer = (await _ask(client, plan_id, "smetana")).json()["answers"][0]
+    assert (answer["use"], answer["at_home"]) == ("majonéza (bez hořčice)", False)
+
+    # Bought as such it is, whatever way the model names it.
+    await _fridge(client, ("majonéza (bez hořčice)", 100))
+    for named in ("majonéza (bez hořčice)", "majonéza"):
+        model.return_value = _answer(
+            ("smetana", "replace", named, ""),
+            ingredients=[("dýně", 600, "pumpkin"), ("majonéza (bez hořčice)", 60, "mayonnaise"),
+                         ("limetka", 60, "lime")],
+        )
+        answer = (await _ask(client, plan_id, "smetana")).json()["answers"][0]
+        assert (answer["use"], answer["at_home"]) == ("majonéza (bez hořčice)", True)
+
+
+async def test_food_the_meal_took_from_the_fridge_gets_no_label(
+    client: AsyncClient, model: AsyncMock
+) -> None:
+    """Their own stock is in the meal, not in the fridge. Labelled now, it would
+    be another food: back in the fridge and once more on the shopping list."""
+    soup = _soup()
+    soup.ingredients[1] = IngredientAmount(name="kuřecí vývar", quantity_grams=500, name_en="chicken stock")
+    soup.steps = ["Uvařte 600 g dýně ve vývaru."]
+    await _fridge(client, ("kuřecí vývar", 500), ("citron", 200))
+    with patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock) as gen:
+        gen.return_value = SingleDayResponse(meals=[soup])
+        plan_id = (await client.post(
+            "/api/plan?days=1", headers=CZECH,
+            json={"meals_per_day": 1, "people_count": 2, "allergens": ["celery"]},
+        )).json()["plan_id"]
+    assert (await client.post(f"/api/plan/{plan_id}/confirm")).status_code == 200
+    model.return_value = _answer(
+        ("limetka", "replace", "citron", ""),
+        ingredients=[("dýně", 600, "pumpkin"), ("kuřecí vývar", 500, "chicken stock"), ("citron", 80, "lemon")],
+    )
+    said = (await _ask(client, plan_id, "limetka")).json()
+    assert [i["name"] for i in said["recipe"]["ingredients"]] == ["dýně", "kuřecí vývar", "citron"]
+    assert said["also_added"] == []
+    assert (await _take_over(client, plan_id, said)).status_code == 200
+    assert await _fridge_grams(client) == {"citron": 120}
+
+
+@pytest.mark.parametrize(("about", "note"), [
+    # "beer" is a word for ingredient names only.
+    ({"allergens": ["cereals_with_gluten"]}, "A splash of beer brings the flavour back."),
+    ({"diet_types": ["baby_food"]}, "Přidejte trochu medu."),
+])
+async def test_a_note_nobody_checked_is_left_out(
+    client: AsyncClient, model: AsyncMock, about: dict[str, object], note: str
+) -> None:
+    model.return_value = _answer(
+        ("limetka", "leave_out", "", note),
+        ingredients=[("dýně", 600, "pumpkin"), ("smetana", 150, "cream")],
+    )
+    plan_id = await _plan(client, **about)
+    resp = await _ask(client, plan_id, "limetka")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["answers"][0]["note"] == ""
 
 
 async def test_refusals_before_the_model_is_asked(

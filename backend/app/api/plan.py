@@ -1675,7 +1675,8 @@ async def missing_from_meal(
     original.country = normalize_country(original.country or "")
     try:
         return await answer_missing(
-            session, current_user, kitchen, original, meal, body.missing, usages
+            session, current_user, kitchen, original, meal, body.missing, usages,
+            meal=(plan_id, day_index, meal_index),
         )
     except NotInRecipeError as exc:
         raise LocalizedHTTPException(422, "missing_not_in_recipe") from exc
@@ -1766,7 +1767,7 @@ async def edit_meal(
     suggestion = await resolve_owned_generation(
         session, body.suggestion_id, kitchen.user_id, surface=MISSING_SURFACE
     )
-    proposal, gone = suggested(suggestion) if suggestion else (None, frozenset[str]())
+    proposal, gone = suggested(suggestion, (plan_id, day_index, meal_index))
 
     # Preserve slot identity; rewrite only content. This is an explicit
     # field-by-field rebuild, so every server-assigned field MUST be carried
@@ -1789,7 +1790,7 @@ async def edit_meal(
         steps=body.steps,
         total_time_minutes=body.total_time_minutes,
         leftover_of=existing.leftover_of,
-        generated_by=existing.generated_by,
+        generated_by=proposal.generated_by if proposal else existing.generated_by,
         grams_basis=existing.grams_basis,
     )
     # Stored already as updated_meal: this very edit, sent again because its
@@ -1912,7 +1913,7 @@ async def edit_meal(
     after_json = updated_meal.model_dump_json()
     # current_user.id is never None on a persisted user, but skip rather than
     # assert so a surprise can't 500 the edit (honors the telemetry contract).
-    if before_json != after_json and current_user.id is not None and suggestion is None:
+    if before_json != after_json and current_user.id is not None and proposal is None:
         gen_id = await latest_generation_id(session, plan_id)
         record_correction(
             session,

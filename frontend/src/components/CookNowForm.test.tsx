@@ -1084,14 +1084,36 @@ describe("Something's missing on a Cook now recipe", () => {
 
     expect(await screen.findByText('citron', { selector: 'article *' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
-    // Asked for the people it was made for.
-    expect(vi.mocked(missingFromRecipe).mock.calls[0][0]).toMatchObject({ recipe, missing: ['limetka'], allergens: ['milk'] });
+    // Asked for the people it was made for, in the language it is written in.
+    expect(vi.mocked(missingFromRecipe).mock.calls[0]).toEqual([
+      expect.objectContaining({ recipe, missing: ['limetka'], allergens: ['milk'] }), 'en',
+    ]);
+    // An earlier edit's allergen can still be in it, so it is read again.
+    expect(vi.mocked(checkEditedRecipe).mock.lastCall?.[0]).toMatchObject({ recipe: lemon, allergens: ['milk'] });
 
     await userEvent.click(screen.getByRole('button', { name: 'Mark as cooked' }));
     await waitFor(() => expect(mockedCook).toHaveBeenCalled());
     expect(mockedCook.mock.calls[0][0]).toMatchObject({ recipe: lemon, generation_id: 9 });
     // Cooked, the recipe is settled.
     await waitFor(() => expect(button()).toBeNull());
+  });
+
+  it('sends the language of the recipe, not one the app was switched to since', async () => {
+    vi.mocked(missingFromRecipe).mockReset().mockReturnValue(new Promise(() => {}));
+    await generated();
+    await userEvent.click(button()!);
+    act(() => useLocaleStore.setState({ locale: 'cs', explicit: true }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'limetka' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Čím to nahradit?' }));
+    expect(vi.mocked(missingFromRecipe).mock.calls[0][1]).toBe('en');
+    act(() => useLocaleStore.setState({ locale: 'en', explicit: false }));
+  });
+
+  it('waits while the recipe is on its way to the cookbook', async () => {
+    mockedFavorite.mockReturnValue(new Promise(() => {}));
+    await generated();
+    await userEvent.click(screen.getByRole('switch', { name: /add to cookbook/i }));
+    await waitFor(() => expect(button()).toBeDisabled());
   });
 
   it('is not there in the demo', async () => {

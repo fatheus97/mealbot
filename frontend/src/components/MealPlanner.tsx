@@ -291,6 +291,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     setCurrentPlan(serverPlan);
     // Nothing left to finish.
     if (!serverPlan?.confirmed || serverPlan.finished_at != null) setFinishOpen(false);
+    if (!serverPlan?.confirmed) setMissingFrom(null);
     if (serverPlan?.plan_id !== planId) {
       setChosen(false);
       setShowResult(false);
@@ -469,9 +470,11 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     setFrozenMeals(new Set());
     // An editor left open on the old plan would hold the new draft's Confirm
     // and Regenerate with nothing on screen to close it. The finish screen,
-    // left by the system's Back, would open over the new plan.
+    // left by the system's Back, would open over the new plan, and so would
+    // "something's missing".
     setEditingMeal(null);
     setFinishOpen(false);
+    setMissingFrom(null);
     // An edit notice describes the plan being replaced, not the new one.
     setAllergenWarnings([]);
     setEditUnchecked(false);
@@ -752,6 +755,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         <MissingIngredients
           ingredients={missingFrom.meal.ingredients}
           starred={entry?.is_favorite ?? false}
+          feedsLeftovers={leftoverStorageOf(currentPlan, idx, mealIdx) != null}
           ask={(missing) => missingFromMeal(planId, idx, mealIdx, missing)}
           take={(suggested) => takeOver(idx, mealIdx, missingFrom.meal, suggested)}
           onClose={() => setMissingFrom(null)}

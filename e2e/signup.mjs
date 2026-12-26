@@ -214,6 +214,13 @@ try {
   await page.getByRole("button", { name: /snídaně/i }).first().click();
   await button("Začít vařit").waitFor();
   await scan("recipe");
+  await button("Něco mi chybí").click();
+  await page.getByRole("dialog").getByRole("checkbox").first().check();
+  await scan("something is missing");
+  await button("Čím to nahradit?").click();
+  await see("Klidně to vynechte");
+  await scan("what to use instead");
+  await button("Nechat, jak je").click();
   // The walk's plan has few meals, so the five go into a copy of the tabs.
   const cut = await page.getByRole("group", { name: "Jídla dne" }).evaluate((tabs) => {
     const copy = tabs.cloneNode(true);

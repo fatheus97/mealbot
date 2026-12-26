@@ -62,7 +62,7 @@ import { ResetLinkDeadError } from "./contexts/authErrors";
 import { allowAi } from "./aiYes";
 import { ConflictError, extractErrorDetail, PaywallError } from "./utils/httpError";
 export { PaywallError };
-import { DEFAULT_LOCALE, useLocaleStore } from "./store/useLocaleStore";
+import { DEFAULT_LOCALE, useLocaleStore, type Locale } from "./store/useLocaleStore";
 import { getI18n } from "./i18n";
 import { todayISO } from "./utils/planDates";
 import { saveFile } from "./utils/saveFile";
@@ -466,9 +466,9 @@ export async function generateRecipe(
   return res.json();
 }
 
-async function askWhatInstead(path: string, body: object): Promise<MissingIngredientResponse> {
+async function askWhatInstead(path: string, body: object, headers?: HeadersInit): Promise<MissingIngredientResponse> {
   await allowAi();
-  const res = await authFetch(path, { method: "POST", body: JSON.stringify(body) });
+  const res = await authFetch(path, { method: "POST", body: JSON.stringify(body), headers });
   if (res.status === 402) throw new PaywallError();
   if (!res.ok) throw new Error(await extractErrorDetail(res, getI18n().t("missing.failed")));
   return res.json();
@@ -481,11 +481,16 @@ export function missingFromMeal(
   return askWhatInstead(`/plan/${planId}/days/${dayIndex}/meals/${mealIndex}/missing`, { missing });
 }
 
-/** The same for a Cook Now recipe, which only the browser has. */
+/**
+ * The same for a Cook Now recipe, which only the browser has. `writtenIn` is
+ * the recipe's language, not the app's when that was switched since: the
+ * server reads the foods for allergens in it.
+ */
 export function missingFromRecipe(
   payload: SingleRecipeRequest & { recipe: PlannedMeal; missing: string[] },
+  writtenIn: Locale,
 ): Promise<MissingIngredientResponse> {
-  return askWhatInstead("/recipe/missing", payload);
+  return askWhatInstead("/recipe/missing", payload, { "Accept-Language": writtenIn });
 }
 
 /** The allergens an edit brought back into a Cook Now recipe. Nothing is saved. */

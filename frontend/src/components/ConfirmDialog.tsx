@@ -179,8 +179,11 @@ export function ConfirmDialog({
               <button
                 ref={confirmRef}
                 type="button"
-                onClick={onConfirm}
-                disabled={loading || confirmDisabled}
+                // Not `disabled`: that would drop the keyboard to <body> under
+                // a caller that waits here and then shows the answer.
+                aria-disabled={confirmDisabled || undefined}
+                onClick={() => { if (!confirmDisabled) onConfirm(); }}
+                disabled={loading}
                 className={destructive ? ui.danger : ui.primary}
               >
                 {loading ? loadingText : confirmText}

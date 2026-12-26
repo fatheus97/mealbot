@@ -17,6 +17,7 @@ from collections.abc import Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.dietary import DietType
 from app.core.dietary_reference import resolve_dietary_context
 from app.core.food_key import food_key
 from app.core.i18n import locale_for_language
@@ -25,6 +26,7 @@ from app.llm.client import llm_client
 from app.llm.usage import LlmCallUsage
 from app.models.db_models import MachineGeneration, User
 from app.models.plan_models import (
+    IngredientAmount,
     LlmMissingAnswer,
     LlmMissingResponse,
     MealPlanRequest,
@@ -49,6 +51,9 @@ logger = logging.getLogger(__name__)
 
 #: The generation and usage surface of this call.
 SURFACE = "missing_ingredient"
+
+#: A planned meal: its plan's id, the day and the meal, both from 0.
+type MealAt = tuple[int, int, int]
 
 _SYSTEM_PROMPT = "You are an experienced and honest home cook. ALWAYS return ONLY valid JSON."
 
@@ -148,7 +153,10 @@ async def suggest_without(
     answer, day = await ask_and_screen(
         ask, template_name="missing_ingredient.jinja", allergens=req.allergens,
         diet_types=req.diet_types, mock=mock, language=req.language,
-        owned=[item.name for item in stock],
+        # The recipe's own foods too: they were labelled, or not, when it was
+        # written, and a confirmed meal has taken its food out of the fridge.
+        # Not the staples: the kind of mayonnaise at home is not known.
+        owned=[*(item.name for item in stock), *(ing.name for ing in recipe.ingredients)],
     )
     rewritten = day.meals[0] if day.meals else None
     if rewritten is not None:
@@ -199,10 +207,17 @@ def _answer(
         return answer
     wanted = food_key(said.use)
     used = next(
-        (i for i in rewritten.ingredients if food_key(without_free_from_label(i.name)) == wanted), None
+        (
+            i for i in rewritten.ingredients
+            if wanted in (food_key(i.name), food_key(without_free_from_label(i.name)))
+        ),
+        None,
     )
     if used is None:  # it names one food and cooks with another: the recipe counts
         return answer
+    # By the name in the recipe: plain mayonnaise at home is not the
+    # mustard-free one the recipe asks for.
+    wanted = food_key(used.name)
     answer.use = used.name
     answer.use_grams = None if used.is_spice else used.quantity_grams
     in_fridge = sum(i.quantity_grams for i in stock if food_key(i.name) == wanted)
@@ -216,10 +231,16 @@ def _answer(
 
 
 def _checked_note(note: str, req: MealPlanRequest) -> str:
-    """The note is prose the screens never see. One that names a food somebody
-    here must not eat is dropped; the recipe itself has passed them."""
-    said = PlannedMeal(name="-", meal_type=MealType.MAIN_COURSE, ingredients=[], steps=[note[:300]])
-    return "" if edit_warnings(said, req.allergens) else note[:300].strip()
+    """The note is prose the screens never see. One that names an allergen
+    somebody here avoids is dropped; the recipe itself has passed them. For a
+    baby there is no such check in Czech, so there is no note at all."""
+    if DietType.BABY_FOOD in req.diet_types:
+        return ""
+    note = note[:300].strip()
+    # As an ingredient, which is read with more words than a step ("beer").
+    said = PlannedMeal(name="-", meal_type=MealType.MAIN_COURSE, ingredients=[], steps=[])
+    said.ingredients = [IngredientAmount.model_construct(name=note)]
+    return "" if edit_warnings(said, req.allergens) else note
 
 
 async def answer_missing(
@@ -230,12 +251,15 @@ async def answer_missing(
     recipe: PlannedMeal,
     missing: Sequence[str],
     usages: list[LlmCallUsage],
+    *,
+    meal: MealAt | None = None,
 ) -> MissingIngredientResponse:
     """suggest_without for a kitchen, with the call and its answer recorded.
 
-    The stored answer is what a later save takes the English names and the
-    missing foods from (``suggested``): the client's copy of either could call
-    milk "water"."""
+    The stored answer is what a later save of ``meal`` takes the English names
+    and the missing foods from (``suggested``): the client's copy of either
+    could call milk "water". A Cook Now recipe is the client's copy, so its
+    answer is for no planned meal (None)."""
     req.stock_items, _ = await stock_for_generation(
         session, kitchen.household_id, user.need_to_use_enabled
     )
@@ -249,7 +273,7 @@ async def answer_missing(
             user_id=kitchen.user_id,
             surface=SURFACE,
             output_json=result.recipe.model_dump_json(),
-            request_json=json.dumps({"missing": [a.missing for a in result.answers]}),
+            request_json=json.dumps({"missing": [a.missing for a in result.answers], "meal": meal}),
         )
     try:
         await session.commit()
@@ -262,9 +286,14 @@ async def answer_missing(
     return result
 
 
-def suggested(row: MachineGeneration) -> tuple[PlannedMeal, frozenset[str]]:
-    """The recipe a stored answer proposed, and the food_keys it was for."""
-    data = json.loads(row.request_json or "{}")
+def suggested(
+    row: MachineGeneration | None, meal: MealAt
+) -> tuple[PlannedMeal | None, frozenset[str]]:
+    """The recipe a stored answer proposed for ``meal``, and the food_keys it
+    was for. Nothing when it was for another one."""
+    data = json.loads(row.request_json or "{}") if row else {}
+    if row is None or data.get("meal") != list(meal):
+        return None, frozenset()
     return (
         PlannedMeal.model_validate_json(row.output_json),
         frozenset(food_key(name) for name in data.get("missing", [])),

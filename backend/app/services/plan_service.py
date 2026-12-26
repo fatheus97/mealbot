@@ -660,8 +660,9 @@ async def rehold_edited_meal(
     must not claim food; it stays on the shopping list as it was. One fridge
     write, none when nothing moves. "Past" is on the user's day.
 
-    ``gone`` (food_keys): what the person says is not at home. The meal held it
-    on the word of a fridge list that was wrong, so it does not go back.
+    ``gone`` (food_keys): what the person says is not at home. The meal held all
+    it needed on the word of a fridge list that was wrong, so it does not go
+    back. A part it was short of goes back as ever: the rest was never bought.
 
     An entry with no readable record of what it holds (legacy NULL, corrupt) is
     left alone: guessing would invent or lose food.
@@ -699,13 +700,14 @@ async def rehold_edited_meal(
             # pass the 30 kg cap one ingredient may not, and allocate_fifo
             # reads only these two fields.
             wanted.append(IngredientAmount.model_construct(name=names[key], quantity_grams=target - good))
+        lost = key in gone and has >= old.get(key, 0.0) - _GRAMS_EPSILON
         left = target
         for b in batches:
             keep = min(b.quantity_grams, max(left, 0.0))
             left -= keep
             if keep > _GRAMS_EPSILON:
                 kept.append(b.model_copy(update={"quantity_grams": keep}))
-            if b.quantity_grams - keep > _GRAMS_EPSILON and key in gone:
+            if b.quantity_grams - keep > _GRAMS_EPSILON and lost:
                 dropped = True
             elif b.quantity_grams - keep > _GRAMS_EPSILON:
                 back.append(b.model_copy(update={"quantity_grams": b.quantity_grams - keep}))

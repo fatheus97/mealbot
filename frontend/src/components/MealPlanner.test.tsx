@@ -2743,7 +2743,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
       await userEvent.click(await screen.findByRole('button', { name: "Something's missing" }));
       await userEvent.click(screen.getByRole('checkbox', { name: 'limetka' }));
       await userEvent.click(screen.getByRole('button', { name: 'What can I use?' }));
-      expect(await screen.findByText(/in your cookbook too/)).toBeInTheDocument();
+      expect(await screen.findByText(/in your cookbook, so it changes there too/)).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Change the recipe' }));
     }
 
@@ -2763,7 +2763,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     it('stays open and says so when the meal changed on another phone', async () => {
       mockedUpdateMeal.mockRejectedValueOnce(new ConflictError('This meal changed in the meantime.'));
       await change();
-      expect(await screen.findByText(/The recipe has changed in the meantime/)).toBeVisible();
+      expect(await screen.findByText(/This meal or its plan has changed in the meantime/)).toBeVisible();
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
   });

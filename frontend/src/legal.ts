@@ -14,4 +14,4 @@ export const HEALTH_CONSENT_VERSION = "2026-11-08";
  * so no server copy: bump it when who gets what changes, and everybody is asked
  * again.
  */
-export const AI_ASK_VERSION = "2026-12-23";
+export const AI_ASK_VERSION = "2026-12-26";

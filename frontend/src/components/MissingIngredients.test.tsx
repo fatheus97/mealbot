@@ -59,7 +59,9 @@ describe('MissingIngredients', () => {
   it('asks about what was ticked, spices last in the list, and nothing before a tick', async () => {
     const { ask, user } = open();
     expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual(['limetka', 'rýže', 'sůl']);
-    expect(button('What can I use?')).toBeDisabled();
+    expect(button('What can I use?')).toHaveAttribute('aria-disabled', 'true');
+    await user.click(button('What can I use?'));
+    expect(ask).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('checkbox', { name: 'rýže' }));
     await user.click(screen.getByRole('checkbox', { name: 'rýže' })); // it was there after all
@@ -93,18 +95,19 @@ describe('MissingIngredients', () => {
   it('says what to check: not at home, still on the fridge list, and what else the recipe needs', async () => {
     const { user } = open({
       starred: true,
+      feedsLeftovers: true,
       ask: vi.fn().mockResolvedValue(response({
         answers: [answer({ at_home: false, on_fridge_list: true }), answer({ missing: 'sůl', solution: 'leave_out', use: null, use_grams: null, note: '' })],
         also_added: ['mouka', 'máslo'],
       })),
     });
     await askAbout(user, 'limetka', 'sůl');
-    expect(await screen.findByText(/isn't on your lists/)).toBeInTheDocument();
+    expect(await screen.findByText(/don't show enough of it/)).toBeInTheDocument();
     expect(screen.queryByText('You have it')).toBeNull();
     expect(screen.getByText(/Your fridge list still has it/)).toBeInTheDocument();
     expect(screen.getByText('Just leave it out')).toBeInTheDocument();
     expect(screen.getByText('The recipe also needs: mouka and máslo.')).toBeInTheDocument();
-    expect(screen.getByText(/in your cookbook too/)).toBeInTheDocument();
+    expect(screen.getByText(/in your cookbook.*leftovers planned from this meal/)).toBeInTheDocument();
   });
 
   it('offers no change when the dish needs the food, and goes back to the list', async () => {
@@ -125,7 +128,9 @@ describe('MissingIngredients', () => {
     const { onClose, user } = open({ ask: vi.fn(() => new Promise<never>(() => {})) });
     await askAbout(user, 'limetka');
     expect(await screen.findByRole('progressbar')).toBeInTheDocument();
-    expect(button('Looking…')).toBeDisabled();
+    // Still the one with the focus: disabled, it would drop it out of the dialog.
+    expect(button('Looking…')).toHaveAttribute('aria-disabled', 'true');
+    expect(button('Looking…')).toHaveFocus();
     await user.click(button('Cancel'));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -144,7 +149,7 @@ describe('MissingIngredients', () => {
     const { onClose, user } = open({ take: vi.fn().mockRejectedValue(new ConflictError('changed')) });
     await askAbout(user, 'limetka');
     await user.click(await screen.findByRole('button', { name: 'Change the recipe' }));
-    expect(await screen.findByText(/The recipe has changed in the meantime/)).toBeInTheDocument();
+    expect(await screen.findByText(/This meal or its plan has changed in the meantime/)).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 
