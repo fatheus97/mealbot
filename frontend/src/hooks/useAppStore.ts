@@ -4,6 +4,7 @@ import {
   canRetry,
   loadProducts,
   MealbotStore,
+  STORE_VISITED,
   offerFor,
   settle,
   storeAvailable,
@@ -157,14 +158,19 @@ export function useAppStore() {
   });
 
   // At launch, and whenever the store has something new (a renewal, an approved Ask to
-  // Buy, a purchase on another device). Silent: nobody asked, and what does not go
-  // through now is posted at the next launch.
+  // Buy, a purchase on another device) or somebody was in Apple's own sheet. The server
+  // asks the store itself, so its message need not have come yet. Silent: nobody asked,
+  // and what does not go through now is posted at the next launch.
   useEffect(() => {
     if (userId === null || isDemo || !storeAvailable()) return;
     const sync = () => void syncTransactions().then(refreshProfile);
     sync();
+    window.addEventListener(STORE_VISITED, sync);
     const listener = MealbotStore.addListener("transactionsChanged", sync);
-    return () => void listener.then((l) => l.remove()).catch(() => undefined);
+    return () => {
+      window.removeEventListener(STORE_VISITED, sync);
+      void listener.then((l) => l.remove()).catch(() => undefined);
+    };
   }, [userId, isDemo, refreshProfile]);
 
   return {
