@@ -133,6 +133,45 @@ export function tinText(count: number, grams: number, tin: Tin, { tn }: Pick<I18
   return tn(key, count, { grams: Math.round(grams) });
 }
 
+// What a cook takes by the spoon, by the last word of the English name, and the
+// grams one tablespoon holds. The steps of a recipe say spoons for the same
+// foods with the same weights (backend/prompts/_steps.jinja), so the list never
+// disagrees with the step. Flour, starch and powders are left out: a level
+// spoon holds 8 g and a heaped one twice that.
+const TABLESPOON_G: readonly (readonly [RegExp, number])[] = [
+  [/(?:^| )(?:oil|butter|lard|ghee|margarine|juice|vinegar|sauce|paste|syrup|honey|mustard|mayonnaise|ketchup|extract)$/, 15],
+  [/(?:^| )sugar$/, 12.5],
+];
+const SPOONS = [["tea", 0.5], ["tea", 1], ["tea", 2], ["table", 1], ["table", 1.5], ["table", 2], ["table", 2.5], ["table", 3]] as const;
+const CLOVE_G = 5;
+
+/** "2 tbsp (30 g)" for a small amount of oil, "2 cloves (10 g)" for garlic, or
+ *  null when no spoon comes near it. Grams stay beside it: they are what the
+ *  fridge and the shopping list count with. */
+function spoonText(grams: number, canonicalName: string | null | undefined, { t, tn }: Pick<I18n, "t" | "tn">): string | null {
+  const vars = { grams: Math.round(grams) };
+  if (canonicalName === "garlic" || canonicalName === "garlic clove") {
+    const cloves = Math.round(grams / CLOVE_G);
+    return cloves >= 1 && cloves <= 6 ? tn("spoon.cloves", cloves, vars) : null;
+  }
+  const tablespoon = TABLESPOON_G.find(([name]) => name.test(canonicalName ?? ""))?.[1];
+  if (!tablespoon) return null;
+  const weight = ([spoon, n]: (typeof SPOONS)[number]) => n * (spoon === "tea" ? tablespoon / 3 : tablespoon);
+  const best = SPOONS.reduce((a, b) => (Math.abs(weight(b) - grams) < Math.abs(weight(a) - grams) ? b : a));
+  if (!(Math.abs(weight(best) - grams) <= PLAUSIBILITY_TOLERANCE * weight(best) + 0.01)) return null; // NaN too
+  if (best[1] === 0.5) return t("spoon.halfTea", vars);
+  return tn(best[0] === "tea" ? "spoon.tea" : "spoon.table", best[1], vars);
+}
+
+/** An amount in a recipe somebody cooks from: by the spoon where one would be
+ *  used, otherwise as everywhere else. A shopping list keeps formatAmount. */
+export function formatRecipeAmount(...args: Parameters<typeof formatAmount>): ReturnType<typeof formatAmount> {
+  const [grams, food, , i18n] = args;
+  const amount = formatAmount(...args);
+  const spoons = food.tin ? null : spoonText(grams, food.canonical_name, i18n);
+  return spoons ? { ...amount, text: spoons, isPieces: false } : amount;
+}
+
 /**
  * How to render an amount: tins for a tinned food, whatever the setting says,
  * because a label gives two weights and the grams alone do not say which; a
