@@ -1,4 +1,5 @@
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 from pgvector.sqlalchemy import Vector
@@ -13,7 +14,9 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
+    LargeBinary,
     MetaData,
+    Numeric,
     Text,
     UniqueConstraint,
     event,
@@ -1554,6 +1557,58 @@ class GoogleCountryRule(SQLModel, table=True):
     valid_from: date = Field(primary_key=True)
     seller: str = Field(nullable=False)
     vat_payer: str = Field(nullable=False)
+
+
+class GoogleReport(SQLModel, table=True):
+    """One earnings report as downloaded from the Play Console. The books are made
+    from it, so it is kept as it came, at least ten years, and nothing deletes it.
+
+    A month has one, and another when Google corrects something: that one holds the
+    corrected lines only. Read by app.services.google_books.
+    """
+
+    id: int | None = Field(default=None, primary_key=True)
+    # The first day of the month the report is for. The file says which, not the
+    # dates in it: they are in Pacific time and can fall into the next month.
+    month: date = Field(index=True, nullable=False)
+    # Of the text inside, so the same file never counts twice, zipped or not.
+    sha256: str = Field(unique=True, nullable=False)
+    content: bytes = Field(sa_column=Column(LargeBinary, nullable=False))
+    imported_at: datetime = Field(nullable=False)
+
+
+class GoogleReportLine(SQLModel, table=True):
+    """One line of a GoogleReport. Nobody is named in it: an order id, the
+    country and the postcode, as Google writes them (``row`` has every column)."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    report_id: int | None = Field(
+        default=None, foreign_key="googlereport.id", index=True, nullable=False
+    )
+    order_id: str | None = Field(default=None, index=True)
+    # "Charge", "Google fee", "Tax" and so on, in Google's words.
+    kind: str = Field(nullable=False)
+    sold_on: date = Field(nullable=False)
+    country: str | None = Field(default=None)
+    currency: str = Field(nullable=False)
+    amount: Decimal = Field(sa_column=Column(Numeric, nullable=False))
+    fee_percent: Decimal | None = Field(default=None, sa_column=Column(Numeric, nullable=True))
+    # Crowns for one unit of ``currency`` and the day the Czech National Bank set
+    # it. NULL until the bank was asked.
+    czk_rate: Decimal | None = Field(default=None, sa_column=Column(Numeric, nullable=True))
+    rate_day: date | None = Field(default=None)
+    row: str = Field(sa_column=Column(Text, nullable=False))
+
+
+class GooglePayout(SQLModel, table=True):
+    """Money Google sent for a month, typed in from the bank statement."""
+
+    month: date = Field(primary_key=True)
+    paid_on: date = Field(primary_key=True)
+    currency: str = Field(primary_key=True)
+    amount: Decimal = Field(sa_column=Column(Numeric, nullable=False))
+    # Which Google company it came from.
+    payer: str = Field(nullable=False)
 
 
 class FeedbackReport(SQLModel, table=True):

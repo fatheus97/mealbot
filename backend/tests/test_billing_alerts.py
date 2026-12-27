@@ -4,14 +4,22 @@ respects its day-of-month gate and per-month dedupe."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from decimal import Decimal
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
 from app.core.config import settings
-from app.models.db_models import AppleTransaction, BillingAlert, GoogleOrder, SaleRecord
+from app.models.db_models import (
+    AppleTransaction,
+    BillingAlert,
+    GoogleOrder,
+    GoogleReport,
+    GoogleReportLine,
+    SaleRecord,
+)
 from app.scripts import billing_alerts as billing_alerts_job
 from app.services.billing_alerts import run_billing_alerts
 
@@ -224,7 +232,42 @@ async def test_the_reminder_counts_what_google_charged(
     await run_billing_alerts(db_session, datetime(2026, 1, 25, 8, 30, tzinfo=UTC), sender)
     [(_, html)] = sender.calls
     assert "<strong>2</strong> Google Play charge(s)" in html
+    assert "souhrnné hlášení" in html and "it is not here yet" in html
     assert "App Store charge(s)" not in html
+
+
+async def test_the_reminder_carries_the_figures_of_googles_report(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "vat_reminder_day", 20)
+    report = GoogleReport(
+        month=date(2025, 12, 1), sha256="x", content=b"", imported_at=datetime(2026, 1, 6, tzinfo=UTC)
+    )
+    db_session.add(report)
+    await db_session.flush()
+    db_session.add(GoogleReportLine(
+        report_id=report.id, order_id="GPA.<1>", kind="Charge", sold_on=date(2025, 12, 3), country="CZ",
+        currency="CZK", amount=Decimal("81.82"), czk_rate=Decimal(1), row="{}",
+    ))
+    await db_session.flush()
+    sender = _Sender()
+    await run_billing_alerts(db_session, datetime(2026, 1, 20, tzinfo=UTC), sender)
+    [(_, html)] = sender.calls
+    assert "EC sales list: 81.82 CZK, code 3, customer IE9825613N" in html
+    assert "CHECK GPA.&lt;1&gt;: in the report, not in our records" in html
+    assert "it is not here yet" not in html
+
+
+async def test_the_rules_for_google_play_are_checked_once_in_march_2027(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "vat_reminder_day", 25)
+    sender = _Sender()
+    for day in (datetime(2027, 2, 24, tzinfo=UTC), datetime(2027, 3, 1, 9, tzinfo=UTC), datetime(2027, 3, 2, tzinfo=UTC)):
+        await run_billing_alerts(db_session, day, sender)
+    assert [subject for subject, _ in sender.calls] == [
+        "Mealbot: check who sells on Google Play and who pays the VAT"
+    ]
 
 
 async def test_the_scheduled_job_runs_on_the_real_clock(
