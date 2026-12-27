@@ -35,14 +35,14 @@ import { hasLiveSubscription, SHOP } from "../billing/subscriptionView";
  */
 export function DeleteAccountModal({ onClose }: { onClose: () => void }) {
   const auth = useAuth();
-  const { userId, isDemo, householdsEnabled } = auth;
+  const { userId, householdsEnabled } = auth;
   // Only someone sharing a kitchen leaves anything behind in it. Until the
   // household has loaded, the dialog does not know which sentence is true, so
   // deleting waits. If it cannot load, the household sentence stands: saying
   // something stays that is in fact deleted harms less than the reverse.
   const { data: household, isLoading: checking, isError } = useHousehold(
     userId,
-    householdsEnabled && !isDemo,
+    householdsEnabled,
   );
   const shared = household ? household.members.length > 1 : isError;
   const [password, setPassword] = useState("");

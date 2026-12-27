@@ -108,26 +108,6 @@ class TestForgotPasswordDoesNotEnumerate:
         assert resp.status_code == 204
         sent.assert_not_awaited()
 
-    async def test_demo_account_is_skipped_silently(
-        self,
-        unauthed_client: AsyncClient,
-        db_session: AsyncSession,
-        test_user: User,
-        sent: AsyncMock,
-    ) -> None:
-        """A demo login is shared, so 'recovery' would be a takeover of every
-        concurrent demo session. Refusing loudly would leak which addresses are
-        demo, so it gets the same silent 204 as an unknown address."""
-        test_user.is_demo = True
-        db_session.add(test_user)
-        await db_session.flush()
-
-        resp = await _request_reset(unauthed_client)
-        assert resp.status_code == 204
-        sent.assert_not_awaited()
-        rows = (await db_session.execute(select(PasswordResetToken))).scalars().all()
-        assert rows == []
-
     async def test_malformed_address_is_422_not_204(
         self, unauthed_client: AsyncClient, test_user: User, sent: AsyncMock
     ) -> None:

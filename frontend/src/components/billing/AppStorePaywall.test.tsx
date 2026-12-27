@@ -6,6 +6,7 @@ import { DEFAULT_LOCALE, useLocaleStore } from "../../store/useLocaleStore";
 import { untranslatedEnglishIn } from "../../test/i18nAssertions";
 import { renderWithProviders } from "../../test/test-utils";
 import { AppStorePaywall } from "./AppStorePaywall";
+import { SubscriptionSettings } from "./SubscriptionSettings";
 
 // Everything of ours is real, down to fetch and the plugin call. Only the store and
 // the server are played here.
@@ -401,6 +402,32 @@ describe("managing one from the App Store", () => {
     window.location.hash = "";
   });
 
+  it("reads the store again after Apple's sheet, also when the call ends as it opens", async () => {
+    store.currentTransactions.mockResolvedValue({ transactions: [SOLD] });
+    renderWithProviders(<><AppStorePaywall /><SubscriptionSettings plan={null} /></>);
+    await settled();
+    const settings = screen.getByText(/Your App Store subscription renews/);
+    const link = screen.getByRole("link", { name: "Open my Apple account" });
+    const before = posted.length;
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(link);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(posted).toHaveLength(before + 1);
+      // Cancelled only now, with the sheet still over the page.
+      answers = [accept, accept, () => {
+        profile = { ...profile, apple_subscription: { ...APPLE, will_renew: false } };
+        return new Response(null, { status: 204 });
+      }];
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(posted).toHaveLength(before + 4);
+      expect(posted.every((p) => !p.move)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(settings).toHaveTextContent("Your App Store subscription is canceled and ends");
+  });
+
   it("is the plain link without the store plugin", async () => {
     runAs("old app");
     expect(fireEvent.click(await manageLink())).toBe(true);
@@ -454,12 +481,8 @@ describe("at launch and when Apple has something new", () => {
     expect(store.restore).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["a signed-out visitor", () => localStorage.removeItem("mealbot_user_id")],
-    ["a demo account", () => localStorage.setItem("mealbot_is_demo", "true")],
-  ])("leaves %s alone", async (_who, given) => {
-    given();
-    if (profile) profile.is_demo = true;
+  it("leaves a signed-out visitor alone", async () => {
+    localStorage.removeItem("mealbot_user_id");
     renderWithProviders(<AppStorePaywall />);
     await settled();
     expect(store.currentTransactions).not.toHaveBeenCalled();

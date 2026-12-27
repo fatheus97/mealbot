@@ -2,11 +2,10 @@ import { getStoredAttribution } from "../utils/attribution";
 import { landingLocale } from "./copy";
 
 // The anonymous step counter (backend app/services/page_steps.py): how many
-// times a day the page is opened, its sign-up dialog is opened and the demo is
-// started, per ad link (or per page, for one that names itself). The server
-// keeps daily totals only. A sent registration is counted by the server itself.
+// times a day the page and its sign-up dialog are opened, per ad link (or per
+// page, for one that names itself). The server keeps daily totals only. A sent registration is counted by the server itself.
 
-type BrowserStep = "landing" | "register_open" | "demo";
+type BrowserStep = "landing" | "register_open";
 
 // In memory, so gone with the page: opening the dialog twice is one opening of
 // it per page load. Nothing is stored on the device to recognise a reload

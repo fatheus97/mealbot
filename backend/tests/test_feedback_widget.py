@@ -61,7 +61,6 @@ class TestIsPaying:
             ({"subscription_status": "none"}, False),
             ({"subscription_status": "none", "is_comped": True}, True),
             ({"subscription_status": "none", "is_admin": True}, True),
-            ({"subscription_status": "trialing", "is_demo": True}, False),
         ],
     )
     def test_with_billing_on(
@@ -88,10 +87,6 @@ class TestMaySendFeedback:
         assert not _may(_user(subscription_status="trialing"))
         assert _may(_user(subscription_status="active"))
         assert _may(_user(subscription_status="none", is_comped=True))
-
-    def test_demo_never(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(settings, "feedback_audience", "registered")
-        assert not _may(_user(is_demo=True))
 
 
 async def _set(db_session: AsyncSession, user: User, **fields: Any) -> None:

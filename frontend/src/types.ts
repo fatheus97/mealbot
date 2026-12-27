@@ -483,7 +483,7 @@ export interface PantryStaple {
 export type ScanSource = "receipt" | "food_photo";
 
 // Response of POST /api/fridge/scan. generation_id is echoed back on merge
-// (as a query param) for edit telemetry; null on the demo path.
+// (as a query param) for edit telemetry; null when it was not recorded.
 export interface ScannedItem extends StockItem {
   // Food photos only: an opened package. quantity_grams is the FULL package
   // size; the review step asks how much is left.
@@ -495,7 +495,7 @@ export interface ScannedItemsResponse {
   generation_id: number | null;
 }
 
-// Server-side response of POST /api/auth/login (and /demo). Same shape as
+// Server-side response of POST /api/auth/login. Same shape as
 // GET /api/users — the SPA stores the relevant fields and lets the user
 // keep working without a follow-up profile fetch.
 // Loose string (mirrors Stripe's subscription.status, which the backend stores
@@ -558,7 +558,6 @@ export interface AuthLoginResponse {
   need_to_use_enabled: boolean;
   waste_tracking_enabled: boolean;
   onboarding_completed: boolean;
-  is_demo: boolean;
   is_admin: boolean;
   default_day_layout: MealType[] | null;
   // Billing (mirror of Stripe). is_subscribed is the server-computed entitlement
@@ -591,7 +590,7 @@ export interface AuthLoginResponse {
   // The same for Google Play.
   google_subscription?: StoreSubscription | null;
   // For the iPhone app: what a purchase is bought with, and what it can buy.
-  // Null and empty when the app must not offer one (has access already, demo,
+  // Null and empty when the app must not offer one (has access already,
   // unconfirmed address, or a server without Apple). The token can change, so it
   // is read from a fresh profile right before buying and is not kept in AuthState.
   apple_purchase_token?: string | null;
@@ -660,13 +659,11 @@ export interface AuthState {
   // Mirrored profile display preference — see utils/pieces.ts. Lives here so a
   // leaf renderer can read it without its own react-query subscription.
   showPieces: boolean;
-  isDemo: boolean;
   isAdmin: boolean;
   // null until /api/config resolves, then boolean. Using null as the
   // unresolved sentinel lets the UI avoid a flash of the wrong copy
   // (e.g. rendering a "closed alpha" notice before registration_enabled
   // resolves to true).
-  demoEnabled: boolean | null;
   registrationEnabled: boolean | null;
   // Whether the annual plan is offered at checkout (from /config). Defaults false
   // (monthly-only) until config resolves, so the paywall never shows a toggle that
@@ -727,7 +724,6 @@ export interface AuthState {
   // Ends first run (Welcome): the flag now, the server's copy in the
   // background, taken back if that save fails.
   completeOnboarding: () => void;
-  loginDemo: () => Promise<void>;
   register: (email: string, password: string, acceptTerms: boolean) => Promise<void>;
   // Redeem an admin invite token: create the account (bypassing the closed
   // registration gate) then auto-login, so the invitee lands signed in.
@@ -818,7 +814,6 @@ export interface SurfaceCount {
 export interface OverviewStats {
   total_users: number;
   active_users_30d: number;
-  demo_users: number;
   admin_users: number;
   llm_calls: number;
   prompt_tokens: number;
@@ -940,7 +935,6 @@ export interface PageStepRow {
   landing: number;
   register_open: number;
   register_sent: number;
-  demo: number;
 }
 
 export interface PageStepsResponse {
@@ -996,7 +990,6 @@ export interface AdminUser {
   created_at: string;
   is_active: boolean;
   is_admin: boolean;
-  is_demo: boolean;
   is_comped: boolean;
   onboarding_completed: boolean;
   country: string | null;
@@ -1008,8 +1001,7 @@ export interface AdminUser {
   /** The same at Google Play. */
   google_will_charge: boolean;
   /** Confirmed email address. False ⇒ the user is 403'd out of generation and
-   *  checkout until they follow the link (or an admin force-verifies them).
-   *  Demo accounts always read true — no inbox to confirm. */
+   *  checkout until they follow the link (or an admin force-verifies them). */
   email_verified: boolean;
 }
 
@@ -1024,7 +1016,7 @@ export interface AdminUserListResponse {
  *  active/disabled, but sharing the select (same precedent as the role filter,
  *  whose values are likewise independent booleans). */
 export type AdminUserStatusFilter = "all" | "active" | "disabled" | "unverified";
-export type AdminUserRoleFilter = "all" | "admin" | "demo" | "comped";
+export type AdminUserRoleFilter = "all" | "admin" | "comped";
 
 /** Partial flag update sent to PATCH /admin/users/{id}. */
 export interface AdminUserUpdate {

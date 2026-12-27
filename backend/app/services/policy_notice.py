@@ -5,7 +5,7 @@ The Privacy Policy ("Changes") says a material change gets an email, and Terms
 sends it. The in-app TermsUpdateBanner is the companion: whoever accepts there
 is already informed and is not emailed.
 
-Who gets it: active, non-demo accounts with a CONFIRMED address whose recorded
+Who gets it: active accounts with a CONFIRMED address whose recorded
 ``terms_version`` is older than ``MATERIAL_CHANGE_VERSION`` (``legal.
 terms_notice_due``), and who have no row for this campaign yet. An unconfirmed
 address is skipped because it may be a typo, i.e. a stranger's inbox, and an
@@ -121,12 +121,12 @@ async def _classify(
 ) -> tuple[PolicyNoticeCounts, list[int]]:
     """Counts for the preview, plus the eligible user ids in id order.
 
-    ponytail: loads every non-demo user into memory and applies
+    ponytail: loads every user into memory and applies
     ``terms_notice_due`` in Python, so the rule exists once. Fine into the
     thousands of accounts; push the filter into SQL past that.
     """
     users = (
-        await session.execute(select(User).where(col(User.is_demo).is_(False)))
+        await session.execute(select(User))
     ).scalars().all()
     rows = (
         await session.execute(
@@ -254,7 +254,6 @@ async def _send_one(session: AsyncSession, campaign: str, user_id: int) -> _Outc
         user = await session.get(User, user_id, populate_existing=True)
         if (
             user is None
-            or user.is_demo
             or not _reachable(user)
             or not terms_notice_due(user.terms_version)
         ):

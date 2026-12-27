@@ -99,6 +99,7 @@ async def test_create_all_schema_matches_migrations(test_engine: AsyncEngine) ->
         retired = {r for r in migrated if r[:3] == ("column", table, column)}
         assert retired, f"{table}.{column} is dropped now: take it out of RETIRED_COLUMNS"
         migrated -= retired
+        migrated -= {r for r in migrated if r[:2] == ("index", table) and r[2].endswith(f"({column})")}
 
     only_prod = sorted(migrated - created)
     only_tests = sorted(created - migrated)

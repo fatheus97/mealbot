@@ -38,11 +38,10 @@ Live at **[trymealbot.com](https://trymealbot.com)** — open to everybody, paid
 ### Accounts, billing, feedback
 
 - **Auth** — HttpOnly cookie sessions with rotating refresh tokens, CSRF double-submit, device session list, refresh-token reuse detection, and `token_version` mass revocation. Password reset and email verification by mail.
-- **Subscription paygate** — Stripe subscriptions with a free trial; a `402` gate on the four generation endpoints. Entitlement is a local read on webhook-mirrored state, so the paywall check costs one DB read. Admin/demo/comped accounts bypass.
+- **Subscription paygate** — Stripe subscriptions with a free trial; a `402` gate on the four generation endpoints. Entitlement is a local read on webhook-mirrored state, so the paywall check costs one DB read. Admin and comped accounts bypass.
 - **Revenue and VAT tracking** — append-only sale ledger with EU-OSS and CZ domestic threshold tracking, and operator alerts as they approach.
 - **Per-user LLM cost cap** — spend is metered per user against a monthly ceiling, so a runaway account can't burn the budget.
 - **In-app feedback** — report a bug or request a feature; accepted reports can mint a real invoice credit and open a ticket.
-- **Demo mode** — one-click "Try Demo" session with per-user mocked LLM calls, so demo traffic never spends tokens while real accounts on the same server still hit the provider.
 - **Invite links** — single-use, expiring, comp-by-default links that let hand-picked testers register without paying, also when public registration is switched off.
 
 ### Admin and operations
@@ -116,7 +115,7 @@ All routes are under `/api`. Interactive docs at `/docs`.
 | Area | Routes |
 |------|--------|
 | **Public** | `GET,HEAD /health` · `GET /config` · `GET /countries` |
-| **Auth** | `POST /users/register` · `/auth/login` · `/auth/logout` · `/auth/logout-all` · `/auth/refresh` · `/auth/password` · `/auth/forgot-password` · `/auth/reset-password` · `/auth/verify-email` · `/auth/resend-verification` · `/auth/demo` |
+| **Auth** | `POST /users/register` · `/auth/login` · `/auth/logout` · `/auth/logout-all` · `/auth/refresh` · `/auth/password` · `/auth/forgot-password` · `/auth/reset-password` · `/auth/verify-email` · `/auth/resend-verification` |
 | **Profile** | `GET,PATCH /users` — country, the app's language, units, display and generation preferences · `POST /users/terms/accept` — record agreement to a changed Privacy Policy and Terms |
 | **Fridge** | `GET,PUT /fridge` · `POST /fridge/scan` · `POST /fridge/merge` |
 | **Staples** | `GET,PUT /staples` |
@@ -128,7 +127,7 @@ All routes are under `/api`. Interactive docs at `/docs`.
 | **Billing** | `POST /billing/checkout` · `/billing/portal` · `/billing/webhook` |
 | **Feedback** | `POST /feedback` |
 | **Access requests** | `POST /access-requests` |
-| **Page steps** | `POST /page-steps`: anonymous daily totals of landing page openings, registrations and demo starts |
+| **Page steps** | `POST /page-steps`: anonymous daily totals of landing page openings and registrations |
 | **Admin** | `/admin/stats/{overview,usage,usage/by-user,activity,revenue,funnel,ads,steps}` · `/admin/users` · `/admin/invites` · `/admin/feedback` · `/admin/access-requests` · `/admin/policy-notice` (+ `/send`) |
 
 ---
@@ -226,9 +225,8 @@ docs/               # dietary reference, landing-page plan
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` | Yes | No defaults |
 | `GEMINI_API_KEY` / `OPENAI_API_KEY` / `DEEPSEEK_API_KEY` | One | Match your `LLM_MODELS` chain |
 | `LLM_MODELS` | No | Ordered fallback chain, e.g. `gemini/gemini-2.5-flash,gemini/gemini-2.5-flash-lite` |
-| `LLM_MOCK` | No | Bypass the LLM with canned data (demo users are always mocked) |
+| `LLM_MOCK` | No | Bypass the LLM with canned data |
 | `REGISTRATION_ENABLED` | No | Public signup. Default `false` |
-| `DEMO_MODE` | No | Enables the "Try Demo" button. Default `false` |
 | `BILLING_ENABLED` | No | Stripe paygate. Default `false` — off means everyone is entitled |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_ID` | If billing | Subscription config |
 | `APPLE_*` | iPhone app | In-App Purchase subscriptions (`docs/mobile-apps.md`). Off until all are set |

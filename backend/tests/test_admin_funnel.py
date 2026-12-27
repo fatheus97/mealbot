@@ -40,7 +40,6 @@ async def _user(
     email: str,
     *,
     utm_source: str | None = None,
-    is_demo: bool = False,
     is_admin: bool = False,
     is_comped: bool = False,
     verified: bool = False,
@@ -51,7 +50,6 @@ async def _user(
         normalized_email=normalize_email(email),
         hashed_password=get_password_hash("Password123"),
         signup_utm_source=utm_source,
-        is_demo=is_demo,
         is_admin=is_admin,
         is_comped=is_comped,
         email_verified_at=datetime.now(UTC) if verified else None,
@@ -152,12 +150,12 @@ class TestFunnelAggregation:
         # only via the rollup from a later stage.
         await _user(db_session, "d@x.com", verified=True)
 
-        # A demo user with a FULL funnel — must be excluded everywhere.
-        demo = await _user(db_session, "demo@x.com", utm_source="google", is_demo=True)
-        demo_plan = await _plan(db_session, demo, confirmed=True)
-        db_session.add_all([_gen(demo), demo_plan])
+        # A comped user with a FULL funnel — must be excluded everywhere.
+        free = await _user(db_session, "free@x.com", utm_source="google", is_comped=True)
+        free_plan = await _plan(db_session, free, confirmed=True)
+        db_session.add_all([_gen(free), free_plan])
         await db_session.flush()
-        db_session.add_all([_cooked_entry(demo_plan), _sale(demo, "inv_demo")])
+        db_session.add_all([_cooked_entry(free_plan), _sale(free, "inv_free")])
         await db_session.flush()
 
         resp = await client.get("/api/admin/stats/funnel", headers=auth_headers)
@@ -165,7 +163,7 @@ class TestFunnelAggregation:
         body = resp.json()
 
         stages = {s["key"]: s["count"] for s in body["stages"]}
-        # A + B + C + D = 4 signups; demo and the admin (test_user) are excluded.
+        # A + B + C + D = 4 signups; the comped user and the admin (test_user) are excluded.
         assert stages == {
             "signed_up": 4,
             "verified": 4,    # D explicitly; A, B, C by rollup from a later stage
@@ -199,8 +197,6 @@ class TestFunnelAggregation:
             "source": "direct", "signed_up": 1, "verified": 1, "generated": 0,
             "confirmed": 0, "cooked": 0, "subscribed": 0, "paid": 0,
         }
-        # The demo user's "google" milestones must not have leaked in.
-        assert "demo@x.com" not in {s["source"] for s in body["by_source"]}
 
     async def test_funnel_is_monotonic_when_generation_telemetry_is_missing(
         self,
@@ -381,29 +377,27 @@ class TestFunnelAggregation:
         assert stages["signed_up"] == 1   # just scanner; admin excluded
         assert stages["generated"] == 0   # the receipt scan does not count
 
-    async def test_demo_admin_and_comped_users_are_excluded(
+    async def test_admin_and_comped_users_are_excluded(
         self,
         client: AsyncClient,
         auth_headers: dict[str, str],
         db_session: AsyncSession,
         test_user: User,
     ) -> None:
-        """Only paywall-subject users count. Demo/admin/comped are structurally
+        """Only paywall-subject users count. Admin and comped are structurally
         exempt from paying, so including them would depress every conversion
         rate. Each here has a full funnel and must appear NOWHERE."""
         await _make_admin(db_session, test_user)
         # Spelled out rather than **kwargs: `_user` no longer takes only bools,
         # so a dict[str, bool] splat is a mypy arg-type error under strict.
-        for email, is_demo, is_admin, is_comped in [
-            ("demo2@x.com", True, False, False),
-            ("admin2@x.com", False, True, False),
-            ("comped@x.com", False, False, True),
+        for email, is_admin, is_comped in [
+            ("admin2@x.com", True, False),
+            ("comped@x.com", False, True),
         ]:
             uid = await _user(
                 db_session,
                 email,
                 utm_source="google",
-                is_demo=is_demo,
                 is_admin=is_admin,
                 is_comped=is_comped,
             )

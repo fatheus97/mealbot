@@ -83,9 +83,8 @@ These are also what Apple's review needs to see (4.2 below).
   people who say no. So the app asks every account before it shows any screen
   (`frontend/src/components/AskBeforeAi.tsx`): what Google and OpenAI get, then agree or "Not now".
   After "Not now" the rest of the app works, and the same question comes back before a plan, a
-  recipe, a scan or feedback is sent (`frontend/src/aiYes.ts`). A demo is not asked: nothing in it
-  reaches an AI. Apple does not ask for a record of the yes, so
-  it stays on the phone, for one account and one version of the text (`AI_ASK_VERSION` in
+  recipe, a scan or feedback is sent (`frontend/src/aiYes.ts`). Apple does not ask for a record of
+  the yes, so it stays on the phone, for one account and one version of the text (`AI_ASK_VERSION` in
   `frontend/src/legal.ts`: bump it when who gets what changes). Logging out takes it back. The
   consent to diets and allergies is another one, kept and checked by the server.
   https://developer.apple.com/app-store/review/guidelines/#data-use-and-sharing
@@ -573,7 +572,10 @@ transaction, and the plugin never does on its own. An unfinished one comes back 
 and is posted again, so somebody who paid while our server was down gets their access.
 
 **manageSubscriptions** calls `AppStore.showManageSubscriptions(in:)` with the window scene, on the
-main actor. When it rejects, the page opens apps.apple.com/account/subscriptions instead.
+main actor. When it rejects, the page opens apps.apple.com/account/subscriptions instead. Apple does
+not say whether the call ends as the sheet opens or as it closes, and no event reports a cancellation.
+So the page has the server ask Apple at once and again after 5, 20 and 60 seconds. Without that,
+Settings still said "renews" after a cancellation (seen on the owner's iPhone, 2026-12-26).
 
 **Errors**: `call.reject(message, code)`. The page reads only `CANCELLED`, the rest is for us in the
 log. The message is never shown.

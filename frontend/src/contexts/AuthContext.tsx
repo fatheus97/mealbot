@@ -44,9 +44,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [showPieces, setShowPieces] = useState<boolean>(
     () => window.localStorage.getItem("mealbot_show_pieces") === "true"
   );
-  const [isDemo, setIsDemo] = useState<boolean>(
-    () => window.localStorage.getItem("mealbot_is_demo") === "true"
-  );
   const [isAdmin, setIsAdmin] = useState<boolean>(
     () => window.localStorage.getItem("mealbot_is_admin") === "true"
   );
@@ -114,7 +111,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // as the unresolved sentinel lets the UI avoid a flash of the wrong
   // copy (e.g. rendering the "closed alpha" notice for the 50-200ms
   // round-trip on deployments where registration is actually open).
-  const [demoEnabled, setDemoEnabled] = useState<boolean | null>(null);
   const [registrationEnabled, setRegistrationEnabled] = useState<boolean | null>(null);
   // Whether the annual plan is offered (from /config). Defaults false so the paywall
   // shows monthly-only until config resolves — never a toggle that 400s on submit.
@@ -177,10 +173,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (savedProfile.subscription_status) applyBilling(savedProfile);
   }
 
-  const applyProfile = useCallback((profile: AuthLoginResponse, demoFlag: boolean) => {
+  const applyProfile = useCallback((profile: AuthLoginResponse) => {
     setUserId(profile.id);
     setEmail(profile.email);
-    setIsDemo(demoFlag);
     setIsAdmin(Boolean(profile.is_admin));
     setOnboardingCompletedState(profile.onboarding_completed);
     setShowPieces(Boolean(profile.show_pieces));
@@ -196,16 +191,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // The consent on record, current or not: Settings offers to withdraw it.
     setHealthConsentAt(profile.health_consent_at ?? null);
     window.localStorage.setItem("mealbot_health_consent", String(consent));
-    // The landing page's login/register/demo modals write these same hints
+    // The landing page's login/register modals write these same hints
     // before handing off to /app — see auth/sessionHints.ts for why that
     // matters (this provider's bootstrap only reconciles when a hint exists).
-    storeSessionHints(profile, demoFlag);
+    storeSessionHints(profile);
   }, [applyBilling]);
 
   const clearLocal = useCallback(() => {
     setUserId(null);
     setEmail("");
-    setIsDemo(false);
     setIsAdmin(false);
     setOnboardingCompletedState(false);
     setShowPieces(false);
@@ -261,7 +255,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!r?.ok) return null;
       const profile = (await r.json()) as AuthLoginResponse;
       if (profile && typeof profile.id === "number" && typeof profile.email === "string") {
-        applyProfile(profile, Boolean(profile.is_demo));
+        applyProfile(profile);
         return profile;
       }
     } catch {
@@ -271,19 +265,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [applyProfile]);
 
   // Which features this server offers. An answer that does not come leaves the
-  // demo, the annual price and households hidden, but not the sign-up: as on the
-  // landing page, it is closed only when the server says so.
+  // annual price and households hidden, but not the sign-up: as on the landing
+  // page, it is closed only when the server says so.
   const readConfig = useCallback(async (): Promise<boolean> => {
     try {
       const r = await authFetch("/config");
       if (r?.ok) {
         const data = (await r.json()) as {
-          demo_mode?: boolean;
           registration_enabled?: boolean;
           annual_billing_available?: boolean;
           households_enabled?: boolean;
         } | null;
-        setDemoEnabled(Boolean(data?.demo_mode));
         setRegistrationEnabled(Boolean(data?.registration_enabled));
         setAnnualBillingAvailable(Boolean(data?.annual_billing_available));
         setHouseholdsEnabled(Boolean(data?.households_enabled));
@@ -345,7 +337,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (version: string): Promise<void> => {
       try {
         const profile = await acceptTermsVersion(version);
-        applyProfile(profile, Boolean(profile.is_demo));
+        applyProfile(profile);
       } catch (err) {
         // Stale: the server wants a newer version. Re-read the profile so the
         // banner shows the summary actually being asked about, then let the
@@ -360,7 +352,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const grantHealthConsent = useCallback(async (): Promise<void> => {
     try {
       const profile = await grantHealthConsentRequest(HEALTH_CONSENT_VERSION);
-      applyProfile(profile, Boolean(profile.is_demo));
+      applyProfile(profile);
       // The household shows a member's profile only with a current consent.
       void queryClient.invalidateQueries({ queryKey: ['household'] });
     } catch (err) {
@@ -371,7 +363,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const withdrawHealthConsent = useCallback(async (): Promise<void> => {
     const profile = await withdrawHealthConsentRequest();
-    applyProfile(profile, Boolean(profile.is_demo));
+    applyProfile(profile);
     // Saved plans just lost their diets and allergens on the server; drop the
     // cached copies so nothing on screen still claims them.
     await queryClient.invalidateQueries();
@@ -406,11 +398,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     if (!resp.ok) throw new LoginFailedError(resp.status);
     const profile = (await resp.json()) as AuthLoginResponse;
-    // Trust the server's is_demo (same call shape as bootstrap above) so all
-    // three entry paths — bootstrap, login, loginDemo — use the same source
-    // of truth. /auth/login never produces a demo account today, but this
-    // keeps future endpoint changes from quietly desyncing the UI flag.
-    applyProfile(profile, Boolean(profile.is_demo));
+    applyProfile(profile);
   }, [applyProfile]);
 
   const register = useCallback(async (
@@ -471,13 +459,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [login],
   );
 
-  const loginDemo = useCallback(async (): Promise<void> => {
-    const resp = await authFetch("/auth/demo", { method: "POST" });
-    if (!resp.ok) throw new Error(`Demo session failed: ${resp.status}`);
-    const profile = (await resp.json()) as AuthLoginResponse;
-    applyProfile(profile, Boolean(profile.is_demo));
-  }, [applyProfile]);
-
   const logout = useCallback(async (): Promise<void> => {
     // Fire-and-forget server-side revocation. If the server is unreachable
     // or returns 401, the local clear below still runs — the user must not
@@ -511,7 +492,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId, refreshProfile]);
 
   return (
-    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isDemo, isAdmin, demoEnabled, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, householdAccessEmail, householdAccessLasts, isComped, hasStripeCustomer, trialRefused, trialAvailable, appleSubscription, googleSubscription, storeProductIds, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, loginDemo, register, registerViaInvite, refreshProfile }}>
+    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isAdmin, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, householdAccessEmail, householdAccessLasts, isComped, hasStripeCustomer, trialRefused, trialAvailable, appleSubscription, googleSubscription, storeProductIds, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, register, registerViaInvite, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

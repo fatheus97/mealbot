@@ -274,9 +274,8 @@ async def dispatch_verification_email(user_id: int, *, reminder: bool = False) -
         async with session_factory() as session:
             now = datetime.now(UTC)
             user = await session.get(User, user_id)
-            # Demo accounts have no real inbox; already-verified users have
-            # nothing to confirm.
-            if user is None or user.is_demo or user.email_verified_at is not None:
+            # Already-verified users have nothing to confirm.
+            if user is None or user.email_verified_at is not None:
                 return False
 
             token = await create_verification_token(session, user_id, now)
@@ -334,7 +333,6 @@ async def remind_unconfirmed(now: datetime) -> int:
             await session.execute(
                 select(User.id)
                 .where(col(User.email_verified_at).is_(None))
-                .where(col(User.is_demo).is_(False))
                 .where(col(User.is_active).is_(True))
                 .where(col(User.created_at) > now - REMIND_UNTIL)
                 .where(col(User.created_at) <= now - REMIND_AFTER)

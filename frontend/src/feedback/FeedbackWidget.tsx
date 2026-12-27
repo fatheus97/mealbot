@@ -20,8 +20,7 @@ interface Report {
  * above the tab bar (the bottom-left corner belongs to the cooking timers,
  * which stop short of this one). It opens pick mode, then the feedback form with what
  * was picked. Shown only when the server says this user may send feedback
- * (UserRead.can_send_feedback: feedback on, user in FEEDBACK_AUDIENCE, not a
- * demo account).
+ * (UserRead.can_send_feedback: feedback on, user in FEEDBACK_AUDIENCE).
  *
  * What was picked is read off the page AT PICK TIME and kept as plain data:
  * the element may re-render or vanish while the form is open.

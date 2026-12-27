@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 # Endpoints that mutate state but cannot require CSRF because the caller
-# does not yet have (or may have lost) the CSRF cookie. Login/demo/register
+# does not yet have (or may have lost) the CSRF cookie. Login/register
 # bootstrap the cookie; refresh runs cross-tab/restart paths where cookies
 # are present but we don't want a brittle dependency on the CSRF cookie
 # surviving every browser quirk — SameSite=Lax + an HttpOnly refresh cookie
@@ -38,7 +38,6 @@ _CSRF_EXEMPT_PATHS = frozenset({
     "/api/auth/login",
     "/api/auth/refresh",
     "/api/auth/logout",
-    "/api/auth/demo",
     "/api/users/register",
     # Invite redemption is a logged-out self-register (like /users/register): the
     # invitee has no CSRF cookie. Not a meaningful CSRF target either — it needs

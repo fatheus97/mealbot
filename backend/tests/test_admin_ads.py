@@ -2,7 +2,7 @@
 
 Builds real rows (access requests, users, sales, refunds, LLM usage) and
 asserts the aggregation, including what must stay OUT: money after the
-window, a cohort too young to judge, demo users and untagged users.
+window, a cohort too young to judge and untagged users.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -33,14 +33,12 @@ async def _user(
     ad: str | None,
     days_ago: int,
     trial: bool = False,
-    is_demo: bool = False,
 ) -> int:
     u = User(
         email=email,
         normalized_email=normalize_email(email),
         hashed_password=get_password_hash(TEST_PASSWORD),
         signup_utm_content=ad,
-        is_demo=is_demo,
         created_at=NOW - timedelta(days=days_ago),
         stripe_subscription_id=f"sub_{email}" if trial else None,
     )
@@ -104,7 +102,6 @@ class TestAdsMoney:
         old = await _user(db_session, "old@x.com", ad="a1", days_ago=70, trial=True)
         signed = NOW - timedelta(days=70)
         young = await _user(db_session, "young@x.com", ad="a1", days_ago=5, trial=True)
-        await _user(db_session, "demo@x.com", ad="a1", days_ago=70, is_demo=True)
         untagged = await _user(db_session, "plain@x.com", ad=None, days_ago=70)
         db_session.add_all(
             [

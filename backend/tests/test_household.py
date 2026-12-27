@@ -10,7 +10,6 @@ three delete paths are a bare ``DELETE FROM "user"``:
 """
 import asyncio
 import importlib.util
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
 
@@ -21,7 +20,6 @@ from sqlmodel import col, delete, select
 from app.core.email_normalize import normalize_email
 from app.core.security import get_password_hash
 from app.models.db_models import HOUSEHOLD_TRIGGERS_SQL, Household, User
-from app.services.demo_user import cleanup_expired_demo_users
 from tests.conftest import TEST_PASSWORD
 
 _HASH = get_password_hash(TEST_PASSWORD)
@@ -135,19 +133,6 @@ class TestTheLastMemberTakesItAlong:
         await db_session.flush()
         await db_session.execute(delete(User).where(col(User.household_id) == household_id))
         assert not await _household_exists(db_session, household_id)
-
-    async def test_the_demo_sweep_leaves_no_household_behind(
-        self, db_session: AsyncSession
-    ) -> None:
-        old = datetime.now(UTC) - timedelta(minutes=5)
-        for n in range(3):
-            demo = _user(f"demo-sweep-{n}@example.com")
-            demo.is_demo = True
-            demo.created_at = old
-            db_session.add(demo)
-        await db_session.flush()
-        assert await cleanup_expired_demo_users(db_session, 0) == 3
-        assert await _orphans(db_session) == 0
 
 
 class TestConcurrentLastMembers:

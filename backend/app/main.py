@@ -117,11 +117,10 @@ class HealthResponse(BaseModel):
 
 
 class PublicConfig(BaseModel):
-    demo_mode: bool
     registration_enabled: bool
     # Whether the annual plan is offered at checkout (its Stripe Price is configured).
     # The paywall shows the monthly/annual toggle only when true. Non-secret UI-gating
-    # flag, same category as the two above.
+    # flag, same category as the one above.
     annual_billing_available: bool
     # Whether shared households are on (HOUSEHOLDS_ENABLED, once the consent text
     # covers them). The household routes answer 404 while it is false.
@@ -160,9 +159,8 @@ async def health() -> HealthResponse:
 async def public_config(request: Request) -> PublicConfig:
     """Non-secret runtime flags the frontend reads on load to gate UI.
 
-    Used to hide features that the backend will reject — e.g. the Try Demo
-    button hides when `demo_mode=False`, and the Register form hides when
-    `registration_enabled=False` (closed alpha). These flags are also
+    Used to hide features that the backend will reject: the Register form
+    hides when `registration_enabled=False` (closed alpha). These flags are also
     enforced server-side; the UI gating is only to avoid advertising
     features that would 403.
 
@@ -171,7 +169,6 @@ async def public_config(request: Request) -> PublicConfig:
     poll loop is abuse, not use.
     """
     return PublicConfig(
-        demo_mode=settings.demo_mode,
         registration_enabled=settings.registration_enabled,
         annual_billing_available=bool(settings.stripe_price_id_annual),
         households_enabled=households_enabled(),

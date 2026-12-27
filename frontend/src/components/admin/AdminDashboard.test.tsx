@@ -29,7 +29,6 @@ vi.mock("../../api", () => ({
 const OVERVIEW: OverviewStats = {
   total_users: 5,
   active_users_30d: 3,
-  demo_users: 2,
   admin_users: 1,
   llm_calls: 42,
   prompt_tokens: 100,

@@ -33,8 +33,7 @@ const codeIn = (pasted: string) => pasted.trim().split(`${LINK_PARAM}=`).pop()!.
 /**
  * The Settings section for sharing a kitchen (docs/household-design.md, "Join
  * and leave"): who is in it, invites, joining, leaving. Hidden
- * unless the server says households are on, and for demo sessions, which can
- * never share one.
+ * unless the server says households are on.
  *
  * A join or a leave moves this account into another household, so every cache
  * the page holds belongs to the old one: both reload the page instead of
@@ -46,9 +45,9 @@ const codeIn = (pasted: string) => pasted.trim().split(`${LINK_PARAM}=`).pop()!.
  * The Household section of Settings, which shows `household.hint` above it.
  */
 export function HouseholdSettings() {
-  const { userId, isDemo, householdsEnabled, isSubscribed, householdAccessEmail, refreshProfile } = useAuth();
+  const { userId, householdsEnabled, isSubscribed, householdAccessEmail, refreshProfile } = useAuth();
   const { t, locale } = useI18n();
-  const shown = householdsEnabled && !isDemo;
+  const shown = householdsEnabled;
   const { data: household, isError } = useHousehold(userId, shown);
   const createInvite = useCreateHouseholdInvite();
   const revokeInvite = useRevokeHouseholdInvite();

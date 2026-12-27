@@ -58,7 +58,6 @@ async def _user(
     email_verified_at: datetime | None | Literal[_Default.NOW] = _Default.NOW,
     terms_version: str | None = None,
     is_active: bool = True,
-    is_demo: bool = False,
     language: str = "English",
 ) -> User:
     user = User(
@@ -70,7 +69,6 @@ async def _user(
         ),
         terms_version=terms_version,
         is_active=is_active,
-        is_demo=is_demo,
         language=language,
     )
     db_session.add(user)
@@ -96,7 +94,6 @@ class TestPreview:
         await _user(db_session, "agreed@example.com", terms_version=MATERIAL_CHANGE_VERSION)
         await _user(db_session, "unverified@example.com", email_verified_at=None)
         await _user(db_session, "inactive@example.com", is_active=False)
-        await _user(db_session, "demo@example.com", is_demo=True)
         sent = await _user(db_session, "sent@example.com")
         lost = await _user(db_session, "lost@example.com")
         assert sent.id is not None and lost.id is not None
@@ -116,7 +113,7 @@ class TestPreview:
             "sent": 1,
             "unconfirmed": 1,
             "accepted_in_app": 1,
-            "excluded": 2,  # unverified + inactive; demo is not counted at all
+            "excluded": 2,  # unverified + inactive
         }
         assert result.daily_limit == settings.campaign_daily_send_limit
         assert result.email_configured is True

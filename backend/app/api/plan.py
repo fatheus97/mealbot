@@ -1047,7 +1047,6 @@ async def regenerate_plan(
                     frozen_only,
                     slots_to_generate,
                     replaced_meals=replaced_names,
-                    mock=current_user.is_demo,
                 )
         except HTTPException:
             raise

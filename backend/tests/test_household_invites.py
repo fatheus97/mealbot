@@ -3,7 +3,7 @@
 Pinned here:
 * with the flag off every route is a 404, before anything else is checked;
 * the code is shown once and only its hash is stored, and it is never logged;
-* only a verified, non-demo, entitled member can mint one, of a household below
+* only a verified, entitled member can mint one, of a household below
   the cap, for an address not already in it, with at most three open at a time;
 * asking again for the same address replaces its invite;
 * any member can see and revoke the household's invites, nobody else can;
@@ -184,12 +184,6 @@ class TestMint:
         resp = await client.post(URL, json={"email": "sixth@example.com"})
 
         assert resp.status_code == 201, resp.text
-
-    async def test_a_demo_account_cannot(self, client: AsyncClient, test_user: User) -> None:
-        test_user.is_demo = True
-        resp = await client.post(URL, json={"email": "a@example.com"})
-        assert resp.status_code == 403
-        assert "Demo" in resp.json()["detail"]
 
     async def test_an_unverified_account_cannot(
         self, client: AsyncClient, test_user: User

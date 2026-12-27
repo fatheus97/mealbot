@@ -2,7 +2,7 @@ import asyncio
 from logging.config import fileConfig
 
 from alembic.runtime.environment import NameFilterType
-from sqlalchemy import Column, pool
+from sqlalchemy import Column, Index, pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 from sqlalchemy.schema import SchemaItem
@@ -42,10 +42,14 @@ def include_object(
     reflected: bool,
     compare_to: SchemaItem | None,
 ) -> bool:
-    """Hide a retired column (see RETIRED_COLUMNS) from autogenerate: unmapped
-    a deploy before the migration that drops it, never dropped with it."""
+    """Hide a retired column (see RETIRED_COLUMNS) and its index from
+    autogenerate: unmapped a deploy before the migration that drops it, never
+    dropped with it."""
     if type_ == "column" and reflected and isinstance(obj, Column):
         return (obj.table.name, name) not in RETIRED_COLUMNS
+    if type_ == "index" and reflected and isinstance(obj, Index) and obj.table is not None:
+        table = obj.table.name
+        return not any((table, column.name) in RETIRED_COLUMNS for column in obj.columns)
     return True
 
 

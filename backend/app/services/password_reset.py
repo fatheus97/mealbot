@@ -157,9 +157,7 @@ async def dispatch_reset_email(email: str) -> None:
             )
             user = result.scalars().first()
 
-            # Demo logins are shared and ephemeral, so a "reset" would be a
-            # takeover of every concurrent demo session, not a recovery.
-            if user is None or user.id is None or user.is_demo:
+            if user is None or user.id is None:
                 return
 
             token = await create_reset_token(session, user.id, now)
