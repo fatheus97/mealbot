@@ -714,6 +714,9 @@ license tester's account and a phone or an emulator with the Play Store.
      (A real purchase takes the token along when it moves. There it goes to whoever's app posts it next.)
    - The ledger row belongs to whoever paid. It stayed with the first account through the move and lost
      its `user_id` only when that account was deleted too. The amount and the country stay.
+   - **The end** (2026-12-27), with nobody having it. Apple's notification came 3 seconds after the paid day
+     was over. The server logged `apple_sync_no_account` with `status=EXPIRED` and `environment=Sandbox`,
+     changed no account and answered 200, so Apple does not send it again. The ledger row stays.
 
 ### Before submission: purchases in the sandbox, and the account for App Review
 
