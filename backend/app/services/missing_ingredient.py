@@ -105,7 +105,6 @@ async def suggest_without(
     missing: Sequence[str],
     *,
     staples: Sequence[str],
-    mock: bool = False,
 ) -> MissingIngredientResponse:
     """What to do without ``missing`` (names from the recipe's ingredients).
 
@@ -140,7 +139,6 @@ async def suggest_without(
                 user_prompt=prompt + note + extra,
                 response_model=LlmMissingResponse,
                 mock_context={"canned": canned},
-                mock=mock,
             )
             if any(a.solution == "needed" for a in answer.answers):
                 answer.meals = []
@@ -152,7 +150,7 @@ async def suggest_without(
 
     answer, day = await ask_and_screen(
         ask, template_name="missing_ingredient.jinja", allergens=req.allergens,
-        diet_types=req.diet_types, mock=mock, language=req.language,
+        diet_types=req.diet_types, language=req.language,
         # The recipe's own foods too: they were labelled, or not, when it was
         # written, and a confirmed meal has taken its food out of the fridge.
         # Not the staples: the kind of mayonnaise at home is not known.

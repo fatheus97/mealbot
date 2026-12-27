@@ -1036,8 +1036,8 @@ class LlmDayResponse(BaseModel):
     def to_planned_day(self, generated_by: str | None = None) -> SingleDayResponse:
         """Widen raw model output into stored meals (leftover_of defaults None),
         each stamped with the model that wrote it and the weight rule it was
-        given. Unconditional: both prompt templates carry that rule, and a mock
-        answer is demo content whose fixtures already use dry grains."""
+        given. Unconditional: both prompt templates carry that rule, and the
+        mock answers' fixtures already use dry grains."""
         return SingleDayResponse(
             meals=[
                 PlannedMeal.model_validate({
