@@ -103,6 +103,18 @@ def test_portions_are_for_adults_and_never_for_an_infant_plan(template: str) -> 
 
 
 @pytest.mark.parametrize("template", TEMPLATES)
+def test_each_meal_fits_its_kind_but_not_in_an_infant_plan(template: str) -> None:
+    # A regenerated meal and "cook now" have no week outline to choose the dish.
+    prompt = _render(template, "Czech")
+    assert "— EACH MEAL FITS ITS KIND:" in prompt
+    assert "a main course and a dinner are savoury" in prompt
+    # Only the outline sees more than one morning.
+    assert "Plain breakfasts take turns" not in prompt
+    baby = _render(template, "Czech", (DietType.BABY_FOOD,))
+    assert "FITS ITS KIND" not in baby and "are savoury" not in baby
+
+
+@pytest.mark.parametrize("template", TEMPLATES)
 def test_kitchen_rules_reach_both_prompts(template: str) -> None:
     czech, english = _render(template, "Czech"), _render(template, "English")
     for prompt in (czech, english):

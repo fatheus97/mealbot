@@ -1069,6 +1069,16 @@ class LlmMissingResponse(BaseModel):
 class OutlineMeal(BaseModel):
     """The dish for one slot of the week."""
     slot: int = Field(description="The slot's number from the list.")
+    # No code reads it. Saying it first is what keeps sweet dishes out of the
+    # dinners: with the rules of _meal_kinds.jinja alone, eight test weeks still
+    # had five fruit or porridge lunches and dinners.
+    taste: Literal["savory", "sweet"] = Field(
+        description=(
+            "What the slot calls for: savory for a savory breakfast, a soup, a lunch, a main course, "
+            "a side dish and a dinner, sweet for a sweet breakfast and a dessert, either one for the rest. "
+            "The dish is chosen to match."
+        ),
+    )
     main_en: str = Field(
         description=(
             "The main food of the dish in one to three plain English words, lowercase, "

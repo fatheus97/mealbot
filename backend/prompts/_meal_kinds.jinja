@@ -1,0 +1,14 @@
+{# What is eaten when, shared by week_outline.jinja, meal_plan.jinja and
+   meal_plan_partial.jinja. Without it the small model planned rice with minced
+   meat for breakfast and sweet pancakes for dinner, which came back as the next
+   day's lunch. Food groups on purpose, no dishes: it copies example dishes. Not
+   for infants, who eat fruit and porridge at any time. #}
+{% if "baby_food" not in diet_types %}
+- A breakfast or a brunch is light and quick: bread or pastry, eggs, dairy, cereals, fruit{% if country %}, the way people in {{ country }} eat in the morning{% endif %}. Rice, pasta, potatoes, legumes, raw meat and cooked vegetable mixes wait for lunch and dinner.
+{% if slots %}
+- Plain breakfasts take turns: one morning a sweet one, the next morning a savoury one.
+{% endif %}
+- A savoury breakfast is bread or pastry with eggs, cheese, ham or a spread{% if diet_types or allergens %}, whichever the rules above allow{% endif %}, and fresh vegetables. Porridge, cereals and fruit are for a sweet breakfast.
+- A soup, a lunch, a main course and a dinner are savoury. Sweet food and fruit are for a breakfast, a snack or a dessert. Only a wish above that asks for a sweet lunch or dinner changes this.
+- At a dinner the food with protein and the vegetables are the bigger part, and the side is the smaller one.
+{% endif %}
