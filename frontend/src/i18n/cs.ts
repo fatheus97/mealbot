@@ -515,7 +515,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "prefs.unitsMetric": "Metrické",
   "prefs.unitsImperial": "Imperiální",
   "prefs.unitsNone": "Podle mého jazyka",
-  "prefs.unitsMetricHint": "Gramy, mililitry a °C v postupu vaření",
+  "prefs.unitsMetricHint": "Gramy, mililitry a °C v postupu vaření, malá množství na lžíce a špetky",
   "prefs.unitsImperialHint": "Šálky, unce a °F v postupu vaření",
   "prefs.unitsNoneHint": "Jednotky obvyklé pro váš jazyk a zemi",
 
