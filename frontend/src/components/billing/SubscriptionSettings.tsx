@@ -24,7 +24,6 @@ const TONE: Record<SubscriptionView["tone"], string> = {
 };
 
 const NO_ACTION: Record<NoAction, TranslationKey> = {
-  demo: "settings.subscription.demo",
   comped: "settings.subscription.comped",
   household: "settings.subscription.household",
   notNeeded: "settings.subscription.notNeeded",
@@ -75,9 +74,9 @@ function BoughtInApp({ bought }: { bought: ReturnType<typeof storeSubscriptions>
  * banner (subscriptionView.ts), through the same useBilling actions: the
  * Customer Portal, or the paywall dialog with both plans. No price: what this
  * person pays (an older Price, a feedback credit) is on the Portal, not in the app.
- * Demo, comped, covered (by another member of the household) and billing-off
- * accounts read their state with no button, since Checkout refuses the demo and
- * the covered ones and the Portal needs a Stripe customer. The
+ * Comped, covered (by another member of the household) and billing-off
+ * accounts read their state with no button, since Checkout refuses the
+ * covered ones and the Portal needs a Stripe customer. The
  * exception is a comped account Stripe still bills: it gets the Portal, to cancel.
  * Once a subscription has ended, its invoices stay one click away, on the Portal.
  * One bought in a phone app is shown on its own, also beside a Stripe one: then

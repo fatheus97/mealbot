@@ -24,9 +24,9 @@
 # on `main` — which is exactly where it already was.
 #
 # ─── What it deliberately does NOT do ───────────────────────────────────────
-# * **Never removes** an installed unit missing from the repo. Deleting a unit
-#   file to stop a job is a plausible operator action; silently undoing it from a
-#   timer is not a risk worth a feature nobody asked for. Remove by hand.
+# * **Never removes** an installed unit just because the repo has no such file: a
+#   unit somebody put on the box by hand is theirs. The one exception is the
+#   RETIRED list below, which names jobs this repo itself took away.
 # * **Never re-enables** a timer that is merely disabled. A timer is enabled only
 #   the first time its file lands, so a new job gets scheduled without a manual
 #   step, while `systemctl disable mealbot-foo.timer` stays disabled instead of
@@ -40,6 +40,11 @@ set -euo pipefail
 SRC_DIR=${MEALBOT_UNIT_SRC:-/opt/mealbot/deploy/systemd}
 DST_DIR=${MEALBOT_UNIT_DST:-/etc/systemd/system}
 SYSTEMCTL=${MEALBOT_SYSTEMCTL:-systemctl}
+
+# Jobs whose code is gone from the app. Without this their timers would keep
+# firing on the box, fail, and mail the operator every time. A name can leave the
+# list once its files are off the box.
+RETIRED=(mealbot-demouser-cleanup)
 
 # A missing source directory means a broken checkout. Fail loudly: `nullglob`
 # plus a silent `exit 0` would turn that into "synced nothing, all good" — the
@@ -79,6 +84,17 @@ for src in "$SRC_DIR"/mealbot-*.service "$SRC_DIR"/mealbot-*.timer; do
       fi
     fi
   fi
+done
+
+for job in "${RETIRED[@]}"; do
+  [ -e "$DST_DIR/$job.timer" ] || [ -e "$DST_DIR/$job.service" ] || continue
+  # Before the files go: systemd cannot disable a unit it no longer finds.
+  if [ -e "$DST_DIR/$job.timer" ]; then
+    "$SYSTEMCTL" disable --now "$job.timer"
+  fi
+  rm -f "$DST_DIR/$job.timer" "$DST_DIR/$job.service"
+  echo "sync-systemd-units: removed ${job} (retired)"
+  changed=1
 done
 
 # Only on a real change: `daemon-reload` is cheap but not free, and this runs

@@ -41,8 +41,7 @@ const chevron = (
  * app: every preference has a default the server generates with.
  *
  * First run means the server's `onboarding_completed` is false (a new
- * account, or one an admin sent back) and the session is not a demo;
- * MainLayout decides that. Any of the three choices completes it, so Welcome
+ * account, or one an admin sent back); MainLayout decides that. Any of the three choices completes it, so Welcome
  * does not come back. The board draws no dismiss. A plan already open still
  * shows on Today instead (a household's, one made from New first), because
  * this only fills Today's empty slot.

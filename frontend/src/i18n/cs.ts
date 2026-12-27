@@ -34,13 +34,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // "Registrovat" is transitive and wants an object — it labels a button that
   // registers a device, not one that signs YOU up.
   "auth.register": "Zaregistrovat se",
-  "auth.tryDemo": "Vyzkoušet demo",
   "intro.title": "Jídelníček z\u00a0vaší lednice",
   "intro.stepFridge": "Vyfoťte lednici nebo účtenku, nebo napište, co máte doma.",
   "intro.stepPlan": "Dostanete jídelníček na den nebo na týden. Začne tím, co je potřeba sníst nejdřív.",
   "intro.stepShopping": "Dokoupíte jen to, co chybí, podle jednoho nákupního seznamu.",
   "intro.haveAccount": "Už mám účet",
-  "auth.demoTitle": "Prohlédněte si aplikaci s ukázkovými daty, bez registrace.",
   "auth.logout": "Odhlásit se",
   "auth.busy": "...",
   "auth.forgotPassword": "Zapomněli jste heslo?",
@@ -61,7 +59,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Registrace se nezdařila. Pokud už účet máte, přihlaste se. Jinak to prosím zkuste znovu nebo napište na {supportEmail}.",
   "auth.error.tooManyRegisterAttempts":
     "Z vaší sítě přišlo příliš mnoho pokusů o registraci. Zkuste to prosím znovu později.",
-  "auth.error.demo": "Demo se nepodařilo spustit. Zkuste to prosím za minutu znovu.",
 
   "auth.emailPlaceholder": "vas@email.cz",
   "error.subscriptionRequired": "K této funkci potřebujete předplatné.",
@@ -339,7 +336,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.subscription.summary.none": "Bez předplatného",
   "settings.subscription.summary.comped": "Přístup zdarma",
   "settings.subscription.summary.compedBilled": "Zdarma, předplatné stále běží",
-  "settings.subscription.summary.demo": "Ukázkový účet",
   "settings.subscription.summary.household": "V\u00a0rámci domácnosti",
   "settings.subscription.summary.notNeeded": "Předplatné není potřeba",
   "settings.subscription.summary.appleRenews": "App Store, obnovuje se {date}",
@@ -364,7 +360,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.subscription.google.note": "Předplatné vám účtuje Google. Změníte nebo zrušíte ho v\u00a0Google Play.",
   "settings.subscription.google.manage": "Otevřít Google Play",
   "settings.subscription.google.fixPayment": "Opravit platbu v\u00a0Google Play",
-  "settings.subscription.demo": "Ukázkový účet předplatné nepotřebuje.",
   "settings.subscription.comped": "Přístup máte zdarma, nic neplatíte.",
   "settings.subscription.household": "Přístup pro celou vaši domácnost má {email}, takže nic neplatíte.",
   "settings.subscription.notNeeded": "Váš účet má plný přístup i\u00a0bez předplatného.",
@@ -1213,8 +1208,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "unit.ks": "ks",
 
   // ─── Receipt scanner ──────────────────────────────────────────────────────
-  "receipt.demoAlt": "Ukázková účtenka z nákupu",
-  "receipt.scanDemo": "Naskenovat ukázkovou účtenku",
   "receipt.selectFile": "Vyberte obrázek účtenky nebo PDF",
   "receipt.openingCamera": "Otevírám fotoaparát…",
   "receipt.cameraPreview": "Náhled fotoaparátu",
@@ -1278,12 +1271,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "receipt.rateLimited": "Příliš mnoho skenů najednou. Chvíli počkejte a zkuste to znovu.",
   "receipt.mergeConnectionLost":
     "Spojení se přerušilo, takže nevíme, jestli se položky přidaly. Než je přidáte znovu, zkontrolujte seznam v lednici.",
-  "receipt.demo.milk": "Plnotučné mléko",
-  "receipt.demo.eggs": "Vejce",
-  "receipt.demo.bananas": "Banány",
-  "receipt.demo.butter": "Máslo",
-  "receipt.demo.tomatoes": "Rajčata Roma",
-  "receipt.demo.bread": "Celozrnný chléb",
 
   // ─── Start fresh (RestockDialog) ──────────────────────────────────────────
   "restock.title": "Začít nanovo",
@@ -1573,9 +1560,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   // ─── Plurals ──────────────────────────────────────────────────────────────
   // 1 minuta · 2–4 minuty · 1,5 minuty · 0 a 5+ minut.
-  "demo.banner":
-    "Ukázka s vymyšlenými daty. Všechno se za 2 hodiny smaže.",
-  "demo.signUp": "Založit účet",
 
   "billing.paywall.title": "Je potřeba předplatné",
   "billing.paywall.titleTrial": "Prvních 10 dní zdarma",

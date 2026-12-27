@@ -7,7 +7,7 @@
 //
 // Extracted into its own React-free module because there are now TWO writers:
 // AuthContext (the SPA at /app) and the static marketing landing at / , whose
-// login/register/demo modals authenticate and then hand off to /app. Without
+// login/register modals authenticate and then hand off to /app. Without
 // a shared writer the landing would have to duplicate ~10 literal key names,
 // and — more importantly — AuthContext's bootstrap only reconciles with the
 // server WHEN A HINT IS PRESENT (see its bootstrap effect), so a landing-side
@@ -23,7 +23,6 @@ export interface SessionProfile {
   id: number;
   email: string;
   onboarding_completed?: boolean;
-  is_demo?: boolean;
   is_admin?: boolean;
   subscription_status?: string | null;
   current_period_end?: string | null;
@@ -49,7 +48,6 @@ export const SESSION_HINT_KEYS = [
   "mealbot_user_id",
   "mealbot_user_email",
   "mealbot_onboarding",
-  "mealbot_is_demo",
   "mealbot_is_admin",
   "mealbot_subscription_status",
   "mealbot_current_period_end",
@@ -73,15 +71,8 @@ function setOrRemove(key: string, value: string | null | undefined): void {
   }
 }
 
-/**
- * Persist the render hints for a freshly-authenticated profile.
- *
- * `demoFlag` is passed separately rather than read off the profile because the
- * server's `is_demo` is the authority and callers resolve it explicitly (the
- * localStorage hint can be wiped while the cookie survives, and bootstrapping
- * a demo account as non-demo skews UI gating).
- */
-export function storeSessionHints(profile: SessionProfile, demoFlag: boolean): void {
+/** Persist the render hints for a freshly-authenticated profile. */
+export function storeSessionHints(profile: SessionProfile): void {
   window.localStorage.setItem("mealbot_user_id", String(profile.id));
   window.localStorage.setItem("mealbot_user_email", profile.email);
   window.localStorage.setItem(
@@ -93,7 +84,6 @@ export function storeSessionHints(profile: SessionProfile, demoFlag: boolean): v
   setOrRemove("mealbot_is_subscribed", profile.is_subscribed ? "true" : null);
   setOrRemove("mealbot_is_comped", profile.is_comped ? "true" : null);
   setOrRemove("mealbot_has_stripe_customer", profile.has_stripe_customer ? "true" : null);
-  setOrRemove("mealbot_is_demo", demoFlag ? "true" : null);
   setOrRemove("mealbot_is_admin", profile.is_admin ? "true" : null);
   setOrRemove("mealbot_onboarding", profile.onboarding_completed ? "true" : null);
   // Stored INVERTED (only the unverified case writes a key) so an absent key

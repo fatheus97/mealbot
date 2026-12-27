@@ -5,7 +5,7 @@ import { useHousehold } from "./useServerState";
 
 export interface EaterChoice {
   /** The household's members; empty for someone alone, while households are
-   *  off, or in a demo, and then nothing is picked. */
+   *  off, and then nothing is picked. */
   members: HouseholdMember[];
   /** What the request sends: null means everyone, the server's own default,
    *  so a member who joins mid-session is not silently left out. Only people
@@ -24,8 +24,8 @@ export interface EaterChoice {
 
 /** Who a plan or a Cook Now recipe is cooked for, for the form that sends it. */
 export function useEaterChoice(): EaterChoice {
-  const { userId, isDemo, householdsEnabled } = useAuth();
-  const { data: household } = useHousehold(userId, householdsEnabled && !isDemo);
+  const { userId, householdsEnabled } = useAuth();
+  const { data: household } = useHousehold(userId, householdsEnabled);
   const [picked, setPicked] = useState<number[] | null>(null);
   const members = household && household.members.length > 1 ? household.members : [];
   const still = picked?.filter((id) => members.some((m) => m.id === id)) ?? null;

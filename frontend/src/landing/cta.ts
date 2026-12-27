@@ -16,11 +16,10 @@ import { landingCopy } from "./copy";
 
 // Optional fields, not required — this is untyped JSON off the wire, and the
 // AuthContext.tsx consumer of the same /api/config response treats it the
-// same defensive way (an inline type with the same three optional booleans,
+// same defensive way (an inline type with the same optional booleans,
 // coerced via Boolean()). A required-boolean shape would claim a guarantee
 // the runtime value doesn't actually have.
 export interface PublicConfig {
-  demo_mode?: boolean;
   registration_enabled?: boolean;
   annual_billing_available?: boolean;
 }
@@ -67,8 +66,6 @@ export function loggedInRedirectTarget(
   pathname: string,
   search: string,
 ): string | null {
-  // A demo visitor on the way to a real account carries the demo's hint.
-  if (new URLSearchParams(search).has("register")) return null;
   return hasUserIdHint && MAIN_LANDING_PATHS.has(pathname) ? `/app${search}` : null;
 }
 
@@ -82,18 +79,12 @@ export function forwardSearchOnAppLinks(
   els: {
     primaries: readonly HTMLAnchorElement[];
     login: HTMLAnchorElement | null;
-    demo: HTMLAnchorElement | null;
   },
   search: string,
 ): void {
   for (const primary of els.primaries) primary.href = `/app${search}`;
   if (els.login) els.login.href = `/app${search}`;
-  if (els.demo) els.demo.href = `/app${search}`;
 }
-
-/** The class the demo button carries while reserved-but-invisible — see the
- * #cta-box comment in index.html for why this is visibility, not display. */
-const RESERVED_CLASS = "cta-reserved";
 
 /**
  * True only when /api/config explicitly says registration is closed. A
@@ -112,11 +103,9 @@ export function registrationClosed(config: PublicConfig | null): boolean {
  * primary: it becomes the in-page #access anchor to the request form. Every
  * other answer, `null` (fetch pending or failed) included, leaves the open
  * baseline exactly as authored.
- * Only ever mutates the BUTTONS (text/href/the reserved class) — never the
- * #cta-box container itself, and never removes/adds a button to the flow —
- * so this can never shift layout (CLS). Revealing the demo button flips
- * `.cta-reserved` off rather than toggling `hidden` (display:none), which
- * would change how many boxes flex-wrap lays out and resize the container.
+ * Only ever mutates the BUTTONS (text/href) — never the #cta-box container
+ * itself, and never removes/adds a button to the flow — so this can never
+ * shift layout (CLS).
  *
  * `primaries` is a list because the ad landings (cs/lednice.html,
  * cs/spotrebovat.html) repeat the primary CTA at the end of the page, and both
@@ -124,17 +113,12 @@ export function registrationClosed(config: PublicConfig | null): boolean {
  */
 export function applyConfig(
   config: PublicConfig | null,
-  els: { primaries: readonly HTMLAnchorElement[]; demo: HTMLAnchorElement | null },
+  els: { primaries: readonly HTMLAnchorElement[] },
 ): void {
-  if (config === null) return;
-  if (registrationClosed(config)) {
-    for (const primary of els.primaries) {
-      primary.textContent = landingCopy().ctaRequestAccess;
-      primary.href = "#access";
-    }
-  }
-  if (config.demo_mode === true && els.demo) {
-    els.demo.classList.remove(RESERVED_CLASS);
+  if (!registrationClosed(config)) return;
+  for (const primary of els.primaries) {
+    primary.textContent = landingCopy().ctaRequestAccess;
+    primary.href = "#access";
   }
 }
 
@@ -232,41 +216,3 @@ export function applyRegistrationCopy(
     rewriteFaqAnswer(els.faqSchema, openAnswer, copy.closedFaqAvailability);
   }
 }
-
-/**
- * Click handler for "Try the demo": start a session, then hand off to /app.
- *
- * Guarded against a second click because /auth/demo mints a BRAND-NEW
- * ephemeral account on every call — no idempotency, only a per-IP rate limit
- * — so a double-click creates two accounts racing to own one cookie.
- *
- * On failure it still navigates to /app rather than rendering an inline
- * error, which would push the page around under the visitor's cursor (CLS):
- * the login screen has its own Try Demo button, and `demo=failed` has it say
- * under it what happened (AuthBar).
- *
- * Extracted from the entry module so the guard is actually testable.
- */
-export function createDemoHandler(
-  button: HTMLElement,
-  deps: { startDemo: () => Promise<unknown>; navigate: (url: string) => void; search: string },
-): (event: Event) => void {
-  let pending = false;
-  return (event: Event) => {
-    event.preventDefault();
-    if (pending) return;
-    pending = true;
-    const original = button.textContent;
-    button.textContent = landingCopy().ctaDemoStarting;
-    void deps
-      .startDemo()
-      .then(() => deps.navigate(`/app${deps.search}`))
-      .catch(() => {
-        button.textContent = original;
-        const params = new URLSearchParams(deps.search);
-        params.set("demo", "failed");
-        deps.navigate(`/app?${params}`);
-      });
-  };
-}
-

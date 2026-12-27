@@ -1196,17 +1196,6 @@ describe('Fridge — changed on another device', () => {
     expect(screen.getByRole('button', { name: 'About Start fresh' })).toBeInTheDocument();
   });
 
-  it('Start fresh is hidden for the demo, which never scans for real', async () => {
-    localStorage.setItem('mealbot_is_demo', 'true');
-    mockedFetchProfile.mockResolvedValue(profileFixture({ is_demo: true }));
-    mockServer([MILK]);
-    const { wrapper } = setup();
-    render(<Fridge onStartRestock={vi.fn()} />, { wrapper });
-
-    await waitFor(() => expect(addButton()).toBeEnabled());
-    expect(startFresh()).not.toBeInTheDocument();
-  });
-
   it('Add stays off after the first load failed: a save would replace the whole fridge', async () => {
     mockedAuthFetch.mockResolvedValue({
       ok: false, status: 500, headers: new Headers(), json: () => Promise.resolve({}),

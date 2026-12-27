@@ -16,7 +16,6 @@ function authState(over: Partial<AuthState> = {}): AuthState {
     userId: 1,
     email: "me@example.com",
     emailVerified: true,
-    isDemo: false,
     isAdmin: false,
     isSubscribed: false,
     ...over,

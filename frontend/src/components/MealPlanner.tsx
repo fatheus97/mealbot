@@ -119,7 +119,7 @@ interface MealPlannerProps {
 }
 
 export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopping, spot = null, asked = null, show = "all", empty, panel = null }: MealPlannerProps) {
-  const { userId, healthConsent, onboardingCompleted, isDemo } = useAuth();
+  const { userId, healthConsent, onboardingCompleted } = useAuth();
   // Shared households: who this plan is for (EaterPicker).
   const eaterChoice = useEaterChoice();
   const { t, tn, locale } = useI18n();
@@ -580,11 +580,9 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   };
 
   // In the phone apps a cooked serving goes to Apple Health or Health Connect; in a browser
-  // this does nothing (health/appleHealth.ts). Not from the demo: its meals are made up, and
-  // Health is somebody's real diary.
+  // this does nothing (health/appleHealth.ts).
   const [healthTold, setHealthTold] = useState(false);
   const recordCooked = async (dayIdx: number, mealIdx: number, entry: { id: number; name: string }) => {
-    if (isDemo) return;
     const saved = await saveCookedMeal(entry.id, entry.name, mealFigures?.[dayIdx]?.meals[mealIdx] ?? null);
     if (saved && firstMealSaved()) setHealthTold(true);
   };
@@ -741,7 +739,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         }}
         onCancelEdit={() => setEditingMeal(null)}
         onSave={(updated) => handleSaveEdit(idx, mealIdx, updated)}
-        onMissing={isDemo ? undefined : () => setMissingFrom({ at: `${idx}-${mealIdx}`, meal })}
+        onMissing={() => setMissingFrom({ at: `${idx}-${mealIdx}`, meal })}
         onStartCooking={() => {
           cookMutation.reset(); // clear any prior cook error so it can't bleed into this session
           setEditingMeal(null);
@@ -1091,7 +1089,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   return (
     <section style={{ marginBottom: "2rem" }}>
       {/* A new user's list is empty: Welcome at once, not a line before it. */}
-      {nothingToShow && (!onboardingCompleted && !isDemo ? empty
+      {nothingToShow && (!onboardingCompleted ? empty
         : findingPlan ? <p role="status">{t("plans.loading")}</p>
         : planNotRead ? (
           <div role="alert" className={ui.alert}>

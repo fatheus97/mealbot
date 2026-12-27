@@ -16,9 +16,7 @@ import styles from "./EmailVerificationBanner.module.css";
  * profile, exactly as `SubscriptionBanner` is driven off `is_subscribed`
  * rather than off the 402.
  *
- * Renders nothing for verified users, logged-out visitors, and demo sessions
- * (a demo address is server-generated with no inbox to confirm — the profile
- * already reports those as verified).
+ * Renders nothing for verified users and logged-out visitors.
  *
  * The shared banner on the accent skin, as a failed card is: it needs the
  * user. Token colours, so it follows light and dark. `card` is the first-run

@@ -9,8 +9,7 @@ import type { DateKind, FridgeUnit, ScanSource, ScannedItem, ScannedItemType, St
 import { InfoHint } from "./InfoHint";
 import { DateKindHint } from "./DateKindHint";
 import { TAB_BAR_TOP_EDGE } from "./nav/Navigation";
-import demoReceiptUrl from "../assets/demo-receipt.svg";
-import { useI18n, type TranslationKey } from "../i18n";
+import { useI18n } from "../i18n";
 import { isExpired } from "../utils/expiry";
 import { UNIT_LABEL, formatStockAmount, inputValue, shownUnit, toGrams } from "../utils/fridgeUnits";
 import ui from "../theme/ui.module.css";
@@ -84,41 +83,6 @@ const parseQty = (s: string): number => {
   return Number.isFinite(n) && n > 0 ? n : NaN;
 };
 
-// Expiration dates are computed from shelf-life days at click time so the
-// demo always shows dates relative to today — no stale "expired yesterday"
-// rows for recruiters who open the demo weeks after the build.
-const DEMO_SCAN_TEMPLATE: Array<
-  Pick<ReviewItem, "grams" | "unit" | "pieceGrams" | "needToUse" | "itemType"> & { nameKey: TranslationKey; shelfLifeDays: number }
-> = [
-  { nameKey: "receipt.demo.milk",     grams: 1000, unit: "ml", pieceGrams: null, needToUse: false, itemType: "ingredient", shelfLifeDays: 7 },
-  { nameKey: "receipt.demo.eggs",     grams: 360,  unit: "ks", pieceGrams: 60,   needToUse: false, itemType: "ingredient", shelfLifeDays: 21 },
-  { nameKey: "receipt.demo.bananas",  grams: 300,  unit: "g",  pieceGrams: null, needToUse: false, itemType: "ingredient", shelfLifeDays: 5 },
-  { nameKey: "receipt.demo.butter",   grams: 250,  unit: "g",  pieceGrams: null, needToUse: false, itemType: "ingredient", shelfLifeDays: 30 },
-  { nameKey: "receipt.demo.tomatoes", grams: 500,  unit: "g",  pieceGrams: null, needToUse: true,  itemType: "ingredient", shelfLifeDays: 4 },
-  { nameKey: "receipt.demo.bread",    grams: 500,  unit: "g",  pieceGrams: null, needToUse: false, itemType: "ingredient", shelfLifeDays: 7 },
-];
-
-// Takes the translator rather than calling getI18n(): the names are resolved
-// at CLICK time, so a user who switches language and then scans gets the demo
-// in the language they are reading.
-const buildDemoScanItems = (t: (key: TranslationKey) => string): ReviewItem[] => {
-  const today = new Date();
-  return DEMO_SCAN_TEMPLATE.map(({ shelfLifeDays, nameKey, ...item }) => {
-    const exp = new Date(today);
-    exp.setDate(exp.getDate() + shelfLifeDays);
-    // YYYY-MM-DD in local time — matches the <input type="date"> format and
-    // the backend's ISO date representation.
-    const y = exp.getFullYear();
-    const m = String(exp.getMonth() + 1).padStart(2, "0");
-    const d = String(exp.getDate()).padStart(2, "0");
-    return {
-      ...item, name: t(nameKey), addedQty: inputValue(item.grams, item.unit, item.pieceGrams),
-      existingQty: 0, existingUnit: "g", existingPieceGrams: null,
-      expirationDate: `${y}-${m}-${d}`, dateKind: "estimated_ai", scan: 1, source: "receipt",
-    };
-  });
-};
-
 // Review rows for `scanned`, each with the fridge row it merges into, matched
 // by (name, expiration date) as the merge does.
 const toReviewItems = (
@@ -160,7 +124,7 @@ const toReviewItems = (
 
 export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = false, onAdded, active = true, listed }: ReceiptScannerProps) {
   const { t, tn, locale } = useI18n();
-  const { isDemo, isSubscribed, emailVerified, refreshProfile } = useAuth();
+  const { isSubscribed, emailVerified, refreshProfile } = useAuth();
   const { openPaywall } = useBilling();
   const isMobile = useIsMobile();
   // A listed review took the place of the button that opened it, at the end of
@@ -187,7 +151,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
   const [scanCount, setScanCount] = useState(listed ? 1 : 0);
   // machine_generation id of each of those scans, echoed back on merge so the
   // server can capture edits made in the review table. null for a scan whose
-  // telemetry write was skipped; the demo path (no real /scan call) adds none.
+  // telemetry write was skipped.
   const [generationIds, setGenerationIds] = useState<(number | null)[]>([]);
   const [errorMessage, setErrorMessage] = useState("");
   // An add-another scan that found nothing says so here, under the list.
@@ -202,8 +166,6 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
     const timer = setTimeout(() => setNotice(""), 3000);
     return () => clearTimeout(timer);
   }, [notice]);
-  // The demo scan's fake wait, cleared on unmount for the same reason.
-  const demoTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Camera is being acquired (permission prompt open) — disables the file input
   // and the button so a competing action can't race the in-flight getUserMedia.
   const [cameraOpening, setCameraOpening] = useState(false);
@@ -283,7 +245,6 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      clearTimeout(demoTimerRef.current);
       const stream = streamRef.current;
       if (stream) stream.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
@@ -423,16 +384,6 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
       // Reset so selecting the same file again (e.g. after an error) re-triggers onChange.
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
-  };
-
-  const handleDemoScan = () => {
-    setState("scanning");
-    setGenerationIds([]); // demo skips the real /scan, so no generation
-    clearTimeout(demoTimerRef.current);
-    demoTimerRef.current = setTimeout(() => {
-      setReviewItems(buildDemoScanItems(t));
-      setState("review");
-    }, 1200);
   };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -612,21 +563,6 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
         )}
       </div>
     </>
-  );
-
-  // The demo has a single scan, of its own receipt.
-  const demoPicker = (
-    <div className={styles.pickers}>
-      <img src={demoReceiptUrl} alt={t("receipt.demoAlt")} className={styles.demo} />
-      <button
-        type="button"
-        onClick={handleDemoScan}
-        disabled={state === "scanning"}
-        className={ui.secondary}
-      >
-        {t("receipt.scanDemo")}
-      </button>
-    </div>
   );
 
   const derive = (item: ReviewItem) => {
@@ -824,9 +760,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
             </button>
           </div>
         </div>
-      ) : listed ? null : isDemo ? (
-        state !== "review" && demoPicker
-      ) : (
+      ) : listed ? null : (
         scanPickers
       )}
 

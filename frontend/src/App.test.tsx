@@ -11,7 +11,6 @@ let mockAuth: {
   userId: number | null;
   isAdmin: boolean;
   onboardingCompleted: boolean;
-  isDemo: boolean;
   emailVerified?: boolean;
 };
 
@@ -66,7 +65,6 @@ vi.mock("./appstore/mealbotStore", async (importOriginal) => ({
   inApp: () => mockInApp,
 }));
 vi.mock("./components/WaitingForSignal", () => ({ WaitingForSignal: () => null }));
-vi.mock("./components/DemoBanner", () => ({ DemoBanner: () => null, DEMO_BANNER_HEIGHT: "0px" }));
 // Into the right panel's slot when given one, as the real one does.
 vi.mock("./components/Fridge", async () => {
   const { createPortal } = await vi.importActual<typeof import("react-dom")>("react-dom");
@@ -193,7 +191,7 @@ vi.mock("./components/admin/AdminDashboard", () => ({
 import App from "./App";
 
 beforeEach(() => {
-  mockAuth = { userId: 1, isAdmin: false, onboardingCompleted: true, isDemo: false };
+  mockAuth = { userId: 1, isAdmin: false, onboardingCompleted: true };
   mockInApp = false;
   mockPlannerEmpty = false;
   mockAsks = [];
@@ -203,14 +201,14 @@ beforeEach(() => {
 
 describe("App admin gating (AuthRoot)", () => {
   it("hides the Admin button for a non-admin", () => {
-    mockAuth = { userId: 1, isAdmin: false, onboardingCompleted: true, isDemo: false };
+    mockAuth = { userId: 1, isAdmin: false, onboardingCompleted: true };
     render(<App />);
     expect(screen.queryByRole("button", { name: /admin/i })).not.toBeInTheDocument();
     expect(screen.queryByText("ADMIN_DASHBOARD")).not.toBeInTheDocument();
   });
 
   it("shows the Admin button for an admin and toggles into/out of the dashboard", async () => {
-    mockAuth = { userId: 1, isAdmin: true, onboardingCompleted: true, isDemo: false };
+    mockAuth = { userId: 1, isAdmin: true, onboardingCompleted: true };
     render(<App />);
 
     fireEvent.click(screen.getByRole("button", { name: /admin/i }));
@@ -224,14 +222,14 @@ describe("App admin gating (AuthRoot)", () => {
     // Regression guard for the fix: view is not keyed to userId, so without the
     // reset a force-logout in the admin view would drop the next admin straight
     // onto the dashboard.
-    mockAuth = { userId: 1, isAdmin: true, onboardingCompleted: true, isDemo: false };
+    mockAuth = { userId: 1, isAdmin: true, onboardingCompleted: true };
     const { rerender } = render(<App />);
 
     fireEvent.click(screen.getByRole("button", { name: /admin/i }));
     expect(await screen.findByText("ADMIN_DASHBOARD")).toBeInTheDocument();
 
     // A different admin becomes the active user.
-    mockAuth = { userId: 2, isAdmin: true, onboardingCompleted: true, isDemo: false };
+    mockAuth = { userId: 2, isAdmin: true, onboardingCompleted: true };
     rerender(<App />);
 
     // Must land on main, not straight onto the dashboard.
@@ -256,7 +254,7 @@ describe("MainLayout restock wiring", () => {
 // B4: no forced preferences step. A first run shows Welcome on Today where it
 // would say no plan is open; Welcome's own tests cover its choices.
 describe("MainLayout first run", () => {
-  const firstRun = { userId: 1, isAdmin: false, onboardingCompleted: false, isDemo: false, emailVerified: false };
+  const firstRun = { userId: 1, isAdmin: false, onboardingCompleted: false, emailVerified: false };
   const emailBanner = () => screen.queryByText("Confirm your email address");
 
   beforeEach(() => {
@@ -303,12 +301,6 @@ describe("MainLayout first run", () => {
     } finally {
       mockPlans = undefined;
     }
-  });
-
-  it("never shows Welcome to a demo", () => {
-    mockAuth = { ...firstRun, isDemo: true };
-    render(<App />);
-    expect(screen.queryByText("WELCOME")).not.toBeInTheDocument();
   });
 
 });
@@ -490,10 +482,9 @@ describe("MainLayout screens", () => {
     expect(links()).toHaveLength(1);
     unmount();
 
-    // A demo, which the app does not ask about AI first.
-    mockAuth = { ...mockAuth, isDemo: true };
     mockInApp = true;
     const app = render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Not now" })); // the app's question about AI
     expect(screen.getByText("PLANNER:plan:none")).toBeVisible();
     expect(links()).toHaveLength(0);
     act(() => navigate("account"));
@@ -507,7 +498,7 @@ describe("MainLayout screens", () => {
   });
 
   it("puts the sign-in form in the page's main part", () => {
-    mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true, isDemo: false };
+    mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true };
     render(<App />);
     expect(within(screen.getByRole("main")).getByText("AUTHBAR")).toBeVisible();
   });
@@ -880,7 +871,7 @@ describe("MainLayout screens", () => {
   });
 
   it("logged out: the login, no tabs and no screens", () => {
-    mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true, isDemo: false };
+    mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true };
     render(<App />);
     expect(screen.getByText("AUTHBAR")).toBeVisible();
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
@@ -895,7 +886,7 @@ describe("MainLayout screens", () => {
     const phone = render(<App />);
     expect(screen.getAllByRole("heading", { level: 1, name: /mealbot/i })).toHaveLength(1);
     phone.unmount();
-    mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true, isDemo: false };
+    mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true };
     render(<App />);
     expect(screen.getAllByRole("heading", { level: 1, name: /mealbot/i })).toHaveLength(1);
   });
@@ -943,10 +934,10 @@ describe("MainLayout screens", () => {
     window.history.replaceState(null, "", "/app/settings");
     const { rerender } = render(<App />);
     expect(screen.getByText("SETTINGS")).toBeVisible();
-    mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true, isDemo: false };
+    mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true };
     rerender(<App />);
     expect(window.location.pathname).toBe("/app");
-    mockAuth = { userId: 2, isAdmin: false, onboardingCompleted: true, isDemo: false };
+    mockAuth = { userId: 2, isAdmin: false, onboardingCompleted: true };
     rerender(<App />);
     expect(screen.getByText("PLANNER:plan:none")).toBeVisible();
   });
@@ -958,7 +949,7 @@ describe("MainLayout screens", () => {
     unmount();
     const { rerender } = render(<App />);
     expect(soup()).toBeInTheDocument();
-    mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true, isDemo: false };
+    mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true };
     rerender(<App />);
     expect(soup()).toBeNull();
     expect(sessionStorage.length).toBe(0);
@@ -967,9 +958,9 @@ describe("MainLayout screens", () => {
   it("a login keeps the screen a reload or a link opened on", () => {
     // null -> user is the profile resolving, not a session ending.
     window.history.replaceState(null, "", "/app/fridge");
-    mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true, isDemo: false };
+    mockAuth = { userId: null, isAdmin: false, onboardingCompleted: true };
     const { rerender } = render(<App />);
-    mockAuth = { userId: 1, isAdmin: false, onboardingCompleted: true, isDemo: false };
+    mockAuth = { userId: 1, isAdmin: false, onboardingCompleted: true };
     rerender(<App />);
     expect(window.location.pathname).toBe("/app/fridge");
     expect(screen.getByText("FRIDGE")).toBeVisible();

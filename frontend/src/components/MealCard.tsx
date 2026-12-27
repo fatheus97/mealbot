@@ -74,7 +74,7 @@ interface MealCardProps {
   onStartEdit: () => void;
   onCancelEdit: () => void;
   onSave: (updated: PlannedMeal) => void;
-  /** "Something's missing"; left out where it cannot be asked (the demo). */
+  /** "Something's missing"; left out where it cannot be asked. */
   onMissing?: () => void;
   onStartCooking: () => void;
   onStopCooking: () => void;
