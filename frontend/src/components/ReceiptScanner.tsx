@@ -11,7 +11,7 @@ import { DateKindHint } from "./DateKindHint";
 import { TAB_BAR_TOP_EDGE } from "./nav/Navigation";
 import { useI18n } from "../i18n";
 import { isExpired } from "../utils/expiry";
-import { UNIT_LABEL, formatStockAmount, inputValue, shownUnit, toGrams } from "../utils/fridgeUnits";
+import { UNIT_LABEL, formatStockAmount, inputValue, parseAmount, shownUnit, toGrams } from "../utils/fridgeUnits";
 import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
 import styles from "./ReceiptScanner.module.css";
@@ -78,10 +78,7 @@ interface ReviewItem {
 const LEFT_FRACTIONS: ReadonlyArray<readonly [number, string]> = [[0.25, "¼"], [0.5, "½"], [0.75, "¾"]];
 const ALMOST_EMPTY_FRACTION = 0.05;
 
-const parseQty = (s: string): number => {
-  const n = Number(s);
-  return Number.isFinite(n) && n > 0 ? n : NaN;
-};
+const parseQty = (s: string): number => parseAmount(s) || NaN;
 
 // Review rows for `scanned`, each with the fridge row it merges into, matched
 // by (name, expiration date) as the merge does.
@@ -651,7 +648,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
     ) : null;
   const onQtyChange = (index: number) => (e: ChangeEvent<HTMLInputElement>) => {
     const v = e.target.value;
-    if (v === "" || /^\d*\.?\d*$/.test(v)) {
+    if (parseAmount(v) !== null) {
       setAmount(index, (item) => ({ addedQty: v, grams: toGrams(parseQty(v), item.unit, item.pieceGrams) }));
     }
   };
