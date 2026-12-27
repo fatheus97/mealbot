@@ -1,8 +1,10 @@
 """Something is missing: what to use instead of food that is not at home.
 
 One LLM call answers for each missing thing (replace it, leave it out, or the
-dish does not work without it) and rewrites the recipe to match. Nothing is
-changed here: the person sees the answers first and takes them over or not.
+dish does not work without it) and rewrites the recipe to match. A food there is
+some of stays in the recipe with that amount, and the answer is about the rest.
+Nothing is changed here: the person sees the answers first and takes them over
+or not.
 
 The answer is OUR output, so it goes through the same screens as a new recipe
 and is refused when it fails them (meal_planner.ask_and_screen), unlike a hand
@@ -13,7 +15,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,6 +35,7 @@ from app.models.plan_models import (
     LlmMissingResponse,
     MealPlanRequest,
     MissingIngredientAnswer,
+    MissingIngredientRequest,
     MissingIngredientResponse,
     PlannedMeal,
     StockItemDTO,
@@ -42,11 +45,11 @@ from app.services.allergen_screen import (
     is_english_language,
     without_free_from_label,
 )
-from app.services.fridge_service import get_fridge_items, plannable_stock
+from app.services.fridge_service import get_fridge_items
 from app.services.kitchen import Kitchen
 from app.services.meal_planner import _prompts_env, ask_and_screen
 from app.services.pantry_service import get_staples
-from app.services.planned_food import stock_for_generation
+from app.services.planned_food import food_needs, in_date_grams, stock_for_generation
 from app.services.telemetry import record_generation
 from app.services.token_usage import record_llm_usage
 
@@ -65,10 +68,17 @@ _STILL_USED = (
     "\n\n— An earlier answer was refused: its recipe still used something that is NOT AT HOME, "
     "or there was no recipe. Leave every missing thing out of the ingredients and the steps."
 )
+_WRONG_AMOUNT = (
+    " A thing that is NOT ENOUGH AT HOME stays in the recipe under its own name, with no more than there is of it."
+)
+
+#: Both sides round to whole grams: the client what is typed in pieces, the
+#: prompt what the model reads.
+_ROUNDING_GRAMS = 1.0
 
 
 class NotInRecipeError(ValueError):
-    """A food named as missing is not in the recipe."""
+    """A food named as missing is not in the recipe, or there is enough of it."""
 
 
 class UnusableAnswerError(RuntimeError):
@@ -76,14 +86,38 @@ class UnusableAnswerError(RuntimeError):
     or with none at all."""
 
 
-def _uses(meals: Sequence[PlannedMeal], keys: set[str]) -> list[str]:
-    return [ing.name for meal in meals for ing in meal.ingredients if food_key(ing.name) in keys]
+def at_home_by_key(missing: Sequence[str], have: Mapping[str, float]) -> dict[str, float]:
+    """The food_key of each missing food, once and in the order asked, with the
+    grams of it there are after all: 0 for one that is not at home."""
+    found: dict[str, float] = {}
+    for name in missing:
+        key = food_key(name)
+        found[key] = max(found.get(key, 0.0), have.get(name, 0.0))
+    return found
+
+
+def _is_refused(recipe: PlannedMeal, at_home: Mapping[str, float]) -> bool:
+    """Whether ``recipe`` still takes a food there is none of, or more than there
+    is of one, or does without that one, which the answer says it does not."""
+    used: dict[str, float] = {}
+    for ing in recipe.ingredients:
+        key = food_key(ing.name)
+        used[key] = used.get(key, 0.0) + ing.quantity_grams
+    return any(
+        not 0 < used.get(key, 0.0) <= grams + _ROUNDING_GRAMS if grams else key in used
+        for key, grams in at_home.items()
+    )
 
 
 def render_prompt(
-    req: MealPlanRequest, recipe: PlannedMeal, missing: Sequence[str], staples: Sequence[str]
+    req: MealPlanRequest,
+    recipe: PlannedMeal,
+    missing: Sequence[str],
+    staples: Sequence[str],
+    short: Sequence[tuple[str, float, float]] = (),
 ) -> str:
-    """The user prompt, exactly as production sends it (evals use it too)."""
+    """The user prompt, exactly as production sends it (evals use it too).
+    ``short``: the foods there is some of, with that amount and what the recipe needs."""
     recipe_json = json.dumps(
         recipe.model_dump(mode="json", include={
             "name", "meal_type", "meal_type_label", "ingredients", "steps", "total_time_minutes",
@@ -98,6 +132,7 @@ def render_prompt(
         # Steps are free text from a client, with no filter of their own: no fence brackets.
         recipe_json=recipe_json.replace("<", "").replace(">", ""),
         missing=missing,
+        short=short,
         staples=staples,
     )
 
@@ -106,10 +141,12 @@ async def suggest_without(
     req: MealPlanRequest,
     recipe: PlannedMeal,
     missing: Sequence[str],
+    have: Mapping[str, float] | None = None,
     *,
     staples: Sequence[str],
 ) -> MissingIngredientResponse:
-    """What to do without ``missing`` (names from the recipe's ingredients).
+    """What to do without ``missing`` (names from the recipe's ingredients), or
+    with the grams of them in ``have``.
 
     ``req`` says whom the recipe is for and, in ``stock_items``, what is in the
     fridge. Raises NotInRecipeError before any call, ScreenError when no answer
@@ -117,26 +154,34 @@ async def suggest_without(
     """
     by_key = {food_key(ing.name): ing.name for ing in recipe.ingredients}
     # The recipe's own spelling, each food once, in the order asked.
-    keys = list(dict.fromkeys(food_key(name) for name in missing))
-    if not keys or any(key not in by_key for key in keys):
+    at_home = at_home_by_key(missing, have or {})
+    needs = food_needs(recipe)
+    if not at_home or any(
+        key not in by_key or (grams and grams >= needs.get(key, 0.0)) for key, grams in at_home.items()
+    ):
         raise NotInRecipeError
-    gone = set(keys)
-    names = [by_key[key] for key in keys]
-    # The fridge may still list what the person cannot find.
-    stock = [item for item in req.stock_items if food_key(item.name) not in gone]
+    names = [by_key[key] for key in at_home]
+    # The fridge may still list what the person cannot find, or more than there is.
+    stock = [item for item in req.stock_items if food_key(item.name) not in at_home]
     prompt = render_prompt(
-        req.model_copy(update={"stock_items": stock}), recipe, names,
-        [name for name in staples if food_key(name) not in gone],
+        req.model_copy(update={"stock_items": stock}), recipe,
+        [by_key[key] for key, grams in at_home.items() if not grams],
+        [name for name in staples if food_key(name) not in at_home],
+        [(by_key[key], grams, needs[key]) for key, grams in at_home.items() if grams],
     )
     canned = {
         "answers": [{"missing": name, "solution": "leave_out", "use": "", "note": ""} for name in names],
         "meals": [recipe.model_copy(update={
-            "ingredients": [i for i in recipe.ingredients if food_key(i.name) not in gone],
+            "ingredients": [
+                i.model_copy(update={"quantity_grams": at_home.get(food_key(i.name), i.quantity_grams)})
+                for i in recipe.ingredients if at_home.get(food_key(i.name)) != 0
+            ],
         }).model_dump()],
     }
+    still_used = _STILL_USED + (_WRONG_AMOUNT if any(at_home.values()) else "")
 
     async def ask(note: str) -> LlmMissingResponse:
-        for extra in ("", _STILL_USED):
+        for extra in ("", still_used):
             answer = await llm_client.chat_json(
                 system_prompt=_SYSTEM_PROMPT,
                 user_prompt=prompt + note + extra,
@@ -147,7 +192,7 @@ async def suggest_without(
                 answer.meals = []
                 return answer
             del answer.meals[1:]
-            if answer.meals and not _uses(answer.to_planned_day().meals, gone):
+            if answer.meals and not _is_refused(answer.to_planned_day().meals[0], at_home):
                 return answer
         raise UnusableAnswerError
 
@@ -173,8 +218,8 @@ async def suggest_without(
                 )
     said = {food_key(a.missing): a for a in answer.answers}
     answers = [
-        _answer(name, said.get(key), recipe, rewritten, req, stock, staples)
-        for key, name in zip(keys, names, strict=True)
+        _answer(name, at_home[key], said.get(key), recipe, rewritten, req, stock, staples)
+        for key, name in zip(at_home, names, strict=True)
     ]
     told = {*by_key, *(food_key(a.use) for a in answers if a.use)}
     return MissingIngredientResponse(
@@ -189,6 +234,7 @@ async def suggest_without(
 
 def _answer(
     name: str,
+    have: float,
     said: LlmMissingAnswer | None,
     recipe: PlannedMeal,
     rewritten: PlannedMeal | None,
@@ -200,6 +246,7 @@ def _answer(
     against the fridge. One it forgot was left out of the recipe all the same."""
     answer = MissingIngredientAnswer(
         missing=name,
+        have_grams=have or None,
         solution=said.solution if said else "leave_out",
         note=_checked_note(said.note, req) if said else "",
     )
@@ -213,7 +260,9 @@ def _answer(
         ),
         None,
     )
-    if used is None:  # it names one food and cooks with another: the recipe counts
+    # It names one food and cooks with another: the recipe counts. Or it says to
+    # use what there is of the food itself, which is no replacement.
+    if used is None or food_key(used.name) == food_key(name):
         return answer
     # By the name in the recipe: plain mayonnaise at home is not the
     # mustard-free one the recipe asks for.
@@ -244,11 +293,12 @@ def _checked_note(note: str, req: MealPlanRequest) -> str:
 
 
 def mark_listed(answer: MissingIngredientResponse, fridge: list[StockItemDTO]) -> None:
-    """Say of each missing food whether ``fridge`` has it, in date."""
-    in_date, _ = plannable_stock(fridge, users_today(user_date_var.get()))
-    listed = {food_key(row.name) for row in in_date if row.quantity_grams > 0}
+    """Say of each missing food whether ``fridge`` has it, in date, or more of
+    it than there is."""
+    listed = in_date_grams(fridge, users_today(user_date_var.get()))
     for one in answer.answers:
-        one.on_fridge_list = food_key(one.missing) in listed
+        grams = listed.get(food_key(one.missing), 0.0)
+        one.on_fridge_list = grams > (one.have_grams + _ROUNDING_GRAMS if one.have_grams else 0)
 
 
 async def answer_missing(
@@ -257,7 +307,7 @@ async def answer_missing(
     kitchen: Kitchen,
     req: MealPlanRequest,
     recipe: PlannedMeal,
-    missing: Sequence[str],
+    asked: MissingIngredientRequest,
     usages: list[LlmCallUsage],
     *,
     meal: MealAt | None = None,
@@ -274,7 +324,7 @@ async def answer_missing(
     staples = [s.name for s in await get_staples(session, kitchen.household_id)]
     # The whole list: what the plans will use of it is not in the stock above.
     fridge = await get_fridge_items(session, kitchen.household_id)
-    result = await suggest_without(req, recipe, missing, staples=staples)
+    result = await suggest_without(req, recipe, asked.missing, asked.have, staples=staples)
     mark_listed(result, fridge)
     record_llm_usage(session, user_id=kitchen.user_id, surface=SURFACE, usages=usages)
     row = None
@@ -284,7 +334,11 @@ async def answer_missing(
             user_id=kitchen.user_id,
             surface=SURFACE,
             output_json=result.recipe.model_dump_json(),
-            request_json=json.dumps({"missing": [a.missing for a in result.answers], "meal": meal}),
+            request_json=json.dumps({
+                "missing": [a.missing for a in result.answers],
+                "have": {a.missing: a.have_grams for a in result.answers if a.have_grams},
+                "meal": meal,
+            }),
         )
     try:
         await session.commit()
@@ -299,13 +353,14 @@ async def answer_missing(
 
 def suggested(
     row: MachineGeneration | None, meal: MealAt
-) -> tuple[PlannedMeal | None, frozenset[str]]:
-    """The recipe a stored answer proposed for ``meal``, and the food_keys it
-    was for. Nothing when it was for another one."""
+) -> tuple[PlannedMeal | None, dict[str, float]]:
+    """The recipe a stored answer proposed for ``meal``, and the foods it was
+    for with what there is of them (at_home_by_key). Nothing when it was for
+    another one."""
     data = json.loads(row.request_json or "{}") if row else {}
     if row is None or data.get("meal") != list(meal):
-        return None, frozenset()
+        return None, {}
     return (
         PlannedMeal.model_validate_json(row.output_json),
-        frozenset(food_key(name) for name in data.get("missing", [])),
+        at_home_by_key(data.get("missing", []), data.get("have", {})),
     )

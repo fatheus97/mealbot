@@ -285,7 +285,7 @@ class TestConcurrentWritesSerialize:
         plan_id = await _confirmed_plan(c)
         # What the server stored of the answer; writing one needs the model.
         monkeypatch.setattr(
-            "app.api.plan.suggested", lambda *a: (None, frozenset({food_key("chicken breast")}))
+            "app.api.plan.suggested", lambda *a: (None, {food_key("chicken breast"): 0.0})
         )
         tofu = {"name": "Tofu", "ingredients": [{"name": "tofu", "quantity_grams": 50}], "steps": ["Cook it"]}
 

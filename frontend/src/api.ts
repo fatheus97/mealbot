@@ -474,11 +474,12 @@ async function askWhatInstead(path: string, body: object, headers?: HeadersInit)
   return res.json();
 }
 
-/** What to use instead of the food of a planned meal that is not at home. */
+/** What to do about the food of a planned meal that is not at home, or of which
+ *  there is only `have` (grams by name). */
 export function missingFromMeal(
-  planId: number, dayIndex: number, mealIndex: number, missing: string[],
+  planId: number, dayIndex: number, mealIndex: number, missing: string[], have: Record<string, number>,
 ): Promise<MissingIngredientResponse> {
-  return askWhatInstead(`/plan/${planId}/days/${dayIndex}/meals/${mealIndex}/missing`, { missing });
+  return askWhatInstead(`/plan/${planId}/days/${dayIndex}/meals/${mealIndex}/missing`, { missing, have });
 }
 
 /**
@@ -487,7 +488,7 @@ export function missingFromMeal(
  * server reads the foods for allergens in it.
  */
 export function missingFromRecipe(
-  payload: SingleRecipeRequest & { recipe: PlannedMeal; missing: string[] },
+  payload: SingleRecipeRequest & { recipe: PlannedMeal; missing: string[]; have: Record<string, number> },
   writtenIn: Locale,
 ): Promise<MissingIngredientResponse> {
   return askWhatInstead("/recipe/missing", payload, { "Accept-Language": writtenIn });

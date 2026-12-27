@@ -754,7 +754,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           ingredients={missingFrom.meal.ingredients}
           starred={entry?.is_favorite ?? false}
           feedsLeftovers={leftoverStorageOf(currentPlan, idx, mealIdx) != null}
-          ask={(missing) => missingFromMeal(planId, idx, mealIdx, missing)}
+          ask={(missing, have) => missingFromMeal(planId, idx, mealIdx, missing, have)}
           take={(suggested) => takeOver(idx, mealIdx, missingFrom.meal, suggested)}
           onClose={() => setMissingFrom(null)}
         />

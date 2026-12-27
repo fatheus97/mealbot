@@ -230,12 +230,14 @@ export interface MealEditRequest {
 
 export interface MissingIngredientAnswer {
   missing: string;
+  // What there is of it when it is only short: the solution is about the rest.
+  have_grams: number | null;
   solution: "replace" | "leave_out" | "needed";
   // The replacement; null when the food is left out, or the dish needs it.
   use: string | null;
   use_grams: number | null; // null for a spice, whose weight is a placeholder
   at_home: boolean;
-  // The fridge still lists the missing food.
+  // The fridge still lists the missing food, or more of it than there is.
   on_fridge_list: boolean;
   note: string;
 }

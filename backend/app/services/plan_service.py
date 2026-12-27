@@ -14,7 +14,7 @@ raises one itself.
 import asyncio
 import logging
 import math
-from collections.abc import Awaitable, Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
 from itertools import takewhile
 from typing import Final, NamedTuple
@@ -74,7 +74,13 @@ from app.services.meal_planner import (
     generate_single_day_with_rag,
 )
 from app.services.pantry_service import load_staple_keys
-from app.services.planned_food import left_after, meals_ahead, stock_for_generation
+from app.services.planned_food import (
+    food_needs,
+    in_date_grams,
+    left_after,
+    meals_ahead,
+    stock_for_generation,
+)
 from app.services.week_outline import (
     DayBrief,
     OutlineDay,
@@ -250,49 +256,65 @@ async def put_food_back(session: AsyncSession, household_id: HouseholdId, entry:
 
 
 async def without_missing(
-    session: AsyncSession, household_id: HouseholdId, entry_id: int, recipe: PlannedMeal, gone: frozenset[str],
+    session: AsyncSession,
+    household_id: HouseholdId,
+    entry_id: int,
+    recipe: PlannedMeal,
+    at_home: Mapping[str, float],
 ) -> tuple[list[StockItemDTO], list[StockItemDTO]]:
-    """The fridge as it is, and as it should be when ``gone`` (food_keys) is not
-    at home for a meal still to cook, which needs what ``recipe`` says. The list
-    was wrong where it covered all the meal needs of a food, so what is left of
-    it after the meals before this one goes. A food the meal was short of stays:
-    the rest is on the shopping list, not bought yet. A past day's meal is being
-    cooked now, before all the others. Reads only."""
+    """The fridge as it is, and as it should be when there is only ``at_home``
+    (grams by food_key) of what is missing for a meal still to cook, which needs
+    what ``recipe`` says. Reads only.
+
+    None of a food (0): the list was wrong where it covered all the meal needs
+    of it, so what is left of it after the meals before this one goes. A food
+    the meal was short of stays: the rest is on the shopping list, not bought
+    yet. A past day's meal is being cooked now, before all the others.
+
+    Some of it: that is all there is, whatever the plans count on. What the list
+    has more goes, earliest date first, as if it had been eaten."""
     today = users_today(user_date_var.get())
     ahead = await meals_ahead(session, household_id, today)
     before = [a.meal for a in takewhile(lambda a: a.entry_id != entry_id, ahead)]
     if len(before) == len(ahead):  # a past day's meal
         before = []
-    needs: dict[str, float] = {}
-    for ing in recipe.ingredients:
-        if not ing.is_spice:
-            key = food_key(ing.name)
-            needs[key] = needs.get(key, 0.0) + ing.quantity_grams
+    needs = food_needs(recipe)
     stock = await get_fridge_items(session, household_id)
     rest = left_after(stock, before, today)
-    has: dict[str, float] = {}
-    for row in rest:
-        if not _past_date(row, today):
-            key = food_key(row.name)
-            has[key] = has.get(key, 0.0) + row.quantity_grams
-    wrong = {k for k in gone & needs.keys() if has.get(k, 0.0) >= needs[k] - _GRAMS_EPSILON}
+    has = in_date_grams(rest, today)
+    wrong = {
+        key for key, grams in at_home.items()
+        if not grams and key in needs and has.get(key, 0.0) >= needs[key] - _GRAMS_EPSILON
+    }
     kept = [
         row.model_copy(update={"quantity_grams": row.quantity_grams - over.quantity_grams})
         if food_key(row.name) in wrong and not _past_date(row, today) else row
         for row, over in zip(stock, rest, strict=True)
     ]
+    listed = in_date_grams(stock, today)
+    too_much = {key: listed.get(key, 0.0) - grams for key, grams in at_home.items() if grams}
+    for n in sorted(range(len(kept)), key=lambda n: kept[n].expiration_date or date.max):
+        row = kept[n]
+        drop = min(too_much.get(food_key(row.name), 0.0), row.quantity_grams)
+        if drop > 0 and not _past_date(row, today):
+            too_much[food_key(row.name)] -= drop
+            kept[n] = row.model_copy(update={"quantity_grams": row.quantity_grams - drop})
     return stock, kept
 
 
 async def take_out_missing(
-    session: AsyncSession, household_id: HouseholdId, entry: MealEntry, recipe: PlannedMeal, gone: frozenset[str],
+    session: AsyncSession,
+    household_id: HouseholdId,
+    entry: MealEntry,
+    recipe: PlannedMeal,
+    at_home: Mapping[str, float],
 ) -> None:
     """without_missing, written. ``recipe`` is the one the food was missing from:
     the entry must hold the new one by now, because the fridge write checks the
     shopping list's ticks against what the meals need. Staged; the caller holds
     lock_kitchen and commits."""
     assert entry.id is not None  # a loaded row has one
-    stock, kept = await without_missing(session, household_id, entry.id, recipe, gone)
+    stock, kept = await without_missing(session, household_id, entry.id, recipe, at_home)
     if kept != stock:
         await replace_fridge_items(session, household_id, kept, commit=False)
 

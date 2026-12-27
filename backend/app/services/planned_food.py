@@ -20,6 +20,7 @@ from sqlalchemy import or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
+from app.core.food_key import food_key
 from app.core.request_context import user_date_var
 from app.core.user_today import users_today
 from app.models.db_models import MealEntry, MealPlan
@@ -138,6 +139,27 @@ async def past_uncooked(
         (entry, start + timedelta(days=entry.day_index - 1))
         for entry, start in rows if start is not None  # the date filter left none without
     ]
+
+
+def food_needs(recipe: PlannedMeal) -> dict[str, float]:
+    """The grams ``recipe`` takes of each food, by food_key. No spices: their
+    weight is a placeholder."""
+    needs: dict[str, float] = {}
+    for ing in recipe.ingredients:
+        if not ing.is_spice:
+            key = food_key(ing.name)
+            needs[key] = needs.get(key, 0.0) + ing.quantity_grams
+    return needs
+
+
+def in_date_grams(stock: Iterable[StockItemDTO], today: date) -> dict[str, float]:
+    """The grams of each food in ``stock``, by food_key, without what is past its date."""
+    has: dict[str, float] = {}
+    for row in stock:
+        if row.expiration_date is None or row.expiration_date >= today:
+            key = food_key(row.name)
+            has[key] = has.get(key, 0.0) + row.quantity_grams
+    return has
 
 
 def left_after(

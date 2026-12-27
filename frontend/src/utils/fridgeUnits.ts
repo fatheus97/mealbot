@@ -32,6 +32,12 @@ export function inUnit(grams: number, unit: FridgeUnit, pieceGrams: number | nul
   return unit === "ks" && pieceGrams ? grams / pieceGrams : grams;
 }
 
+/** A typed amount as a number, with a dot or the comma a Czech phone's keypad
+ *  has. 0 for an empty or unfinished one, null for anything else. */
+export function parseAmount(text: string): number | null {
+  return /^\d*[.,]?\d*$/.test(text) ? Number(text.replace(",", ".")) || 0 : null;
+}
+
 /** An amount typed in `unit`, back in grams: what a save stores. */
 export function toGrams(amount: number, unit: FridgeUnit, pieceGrams: number | null | undefined): number {
   return unit === "ks" && pieceGrams ? amount * pieceGrams : amount;

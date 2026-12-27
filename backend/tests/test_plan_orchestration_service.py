@@ -184,12 +184,12 @@ class TestTakeOutMissing:
 
     async def _said(
         self, session: AsyncSession, user: User, stock: list[Row], *meals: PlannedMeal,
-        which: int = 0, gone: str = "lime", start: date | None = TODAY,
+        which: int = 0, gone: str = "lime", have: float = 0, start: date | None = TODAY,
     ) -> set[Row]:
         kitchen = Kitchen.of(user)
         _, entries = await _confirmed(session, kitchen, stock, *meals, start=start)
         await take_out_missing(
-            session, kitchen.household_id, entries[which], meals[which], frozenset({food_key(gone)})
+            session, kitchen.household_id, entries[which], meals[which], {food_key(gone): have}
         )
         await session.flush()
         return await _fridge(session, kitchen.household_id)
@@ -225,6 +225,27 @@ class TestTakeOutMissing:
             db_session, test_user, [("lime", 60, None), ("rice", 9, None)], _meal("Soup", ("lime", 60)), gone="rice"
         )
         assert left == {("lime", 60, None), ("rice", 9, None)}
+
+    async def test_some_of_it_is_all_there_is(self, db_session: AsyncSession, test_user: User) -> None:
+        # 30 g, whatever the list says and the other meals count on. The oldest
+        # was eaten first; what is past its date was not counted in.
+        soup, salad = _meal("Soup", ("lime", 60)), _meal("Salad", ("lime", 40))
+        left = await self._said(
+            db_session, test_user, [("lime", 50, SOON), ("lime", 90, None), ("lime", 10, OLD), ("rice", 9, None)],
+            soup, salad, which=1, have=30,
+        )
+        assert left == {("lime", 30, None), ("lime", 10, OLD), ("rice", 9, None)}
+
+    async def test_some_of_it_adds_nothing_to_the_list(self, db_session: AsyncSession, test_user: User) -> None:
+        left = await self._said(
+            db_session, test_user, [("lime", 20, None)], _meal("Soup", ("lime", 60)), have=30
+        )
+        assert left == {("lime", 20, None)}
+
+    async def test_more_on_the_list_than_a_recipe_may_hold(self, db_session: AsyncSession, test_user: User) -> None:
+        stock: list[Row] = [("lime", 29_000, SOON), ("lime", 29_000, None)]
+        left = await self._said(db_session, test_user, stock, _meal("Soup", ("lime", 60)), have=30)
+        assert left == {("lime", 30, None)}
 
 
 class TestMaterialiseLeftover:

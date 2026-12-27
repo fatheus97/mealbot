@@ -196,7 +196,7 @@ try {
   await button("Něco mi chybí").click();
   await page.getByRole("dialog").getByRole("checkbox").first().check();
   await scan("something is missing");
-  await button("Čím to nahradit?").click();
+  await button("Jak si poradit?").click();
   await see("Klidně to vynechte");
   await scan("what to use instead");
   await button("Nechat, jak je").click();
