@@ -275,7 +275,7 @@ Type those yourself.
 - [ ] Trader details (owner, 2026-12-23): the address from the trade register, the support e-mail and
       the owner's own phone number, which he types in himself. It never goes into this repo.
 - [ ] Countries: the EU, Norway, Iceland and Liechtenstein for the first version (decided by the owner
-      on 2026-12-27, ledger Q106; still to be ticked). The website sells everywhere (2026-12-23), but there a page in euros is only
+      on 2026-12-27, ledger Q106; still to be set in App Store Connect). The website sells everywhere (2026-12-23), but there a page in euros is only
       reachable from abroad, and by recital 23 of the GDPR that alone is not offering a service in a
       country (that it is in English can be counted the other way). In a store we tick each country
       and sell in its currency, which is hard to call anything else. Read on 2026-12-24, for the
