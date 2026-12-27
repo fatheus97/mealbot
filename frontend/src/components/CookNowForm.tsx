@@ -66,7 +66,7 @@ export function CookNowForm() {
   const tastesId = useId();
   const noteId = useId();
   const mealTypeLabel = useMealTypeLabel();
-  const { userId, healthConsent, isDemo } = useAuth();
+  const { userId, healthConsent } = useAuth();
   // Shared households: who this recipe is for (EaterPicker).
   const eaterChoice = useEaterChoice();
   const isMobile = useIsMobile();
@@ -526,9 +526,9 @@ export function CookNowForm() {
                 <section>
                   <h4 className={card.sectionLabel}>{t("editor.ingredients")}</h4>
                   <IngredientsList ingredients={recipe.ingredients} />
-                  {/* No AI answers in the demo. Saved or cooked, it keeps its
-                      place, so what is below stays under the finger. */}
-                  {!isDemo && !cooking && recipe.ingredients.length > 0 && (
+                  {/* Saved or cooked, it keeps its place, so what is below
+                      stays under the finger. */}
+                  {!cooking && recipe.ingredients.length > 0 && (
                     <button
                       type="button"
                       onClick={() => setMissing(true)}

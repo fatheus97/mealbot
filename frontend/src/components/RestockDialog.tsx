@@ -37,7 +37,7 @@ const listKey = (items: StockItem[]) =>
  */
 export function RestockDialog({ onClose }: { onClose: () => void }) {
   const { t, tn, locale } = useI18n();
-  const { userId, isDemo, householdsEnabled } = useAuth();
+  const { userId, householdsEnabled } = useAuth();
   const isMobile = useIsMobile();
   const queryClient = useQueryClient();
   const read = (): ShelfData<StockItem> =>
@@ -55,7 +55,7 @@ export function RestockDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   // What the last Save sent, to recognise it on the server after a lost reply.
   const lastSent = useRef<StockItem[] | null>(null);
-  const { data: household } = useHousehold(userId, householdsEnabled && !isDemo);
+  const { data: household } = useHousehold(userId, householdsEnabled);
   const { data: plans } = usePlanList(userId);
   const finishPlan = useFinishPlan();
   const updateFridge = useUpdateFridge();

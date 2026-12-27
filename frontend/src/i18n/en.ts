@@ -43,7 +43,6 @@ export const en = {
   "auth.password": "Password",
   "auth.signIn": "Sign In",
   "auth.register": "Register",
-  "auth.tryDemo": "Try Demo",
   // The phone app's first screen. The title is the subtitle in the App Store
   // (docs/app-store-page.md).
   "intro.title": "Dinner from your own fridge",
@@ -51,7 +50,6 @@ export const en = {
   "intro.stepPlan": "Get a plan for a day or a week. It starts with what will not keep.",
   "intro.stepShopping": "Buy only what is missing, from one shopping list.",
   "intro.haveAccount": "I already have an account",
-  "auth.demoTitle": "Look around with sample data. No signup needed.",
   "auth.logout": "Logout",
   "auth.busy": "...",
   "auth.forgotPassword": "Forgot your password?",
@@ -79,7 +77,6 @@ export const en = {
   // a day per network, and the panel cannot tell which one refused.
   "auth.error.tooManyRegisterAttempts":
     "Too many sign-up attempts from your network. Please try again later.",
-  "auth.error.demo": "The demo didn't start. Please try again in a minute.",
 
   // Shared by every modal in the account flow.
   "auth.emailPlaceholder": "you@example.com",
@@ -394,7 +391,6 @@ export const en = {
   "settings.subscription.summary.none": "No subscription",
   "settings.subscription.summary.comped": "Free access",
   "settings.subscription.summary.compedBilled": "Free, subscription still running",
-  "settings.subscription.summary.demo": "Demo account",
   "settings.subscription.summary.household": "Covered by your household",
   "settings.subscription.summary.notNeeded": "No subscription needed",
   // Bought in the iPhone app: Apple charges for it and manages it.
@@ -421,7 +417,6 @@ export const en = {
   "settings.subscription.google.note": "Google charges you for this subscription. You change or cancel it in Google Play.",
   "settings.subscription.google.manage": "Open Google Play",
   "settings.subscription.google.fixPayment": "Fix the payment in Google Play",
-  "settings.subscription.demo": "This demo account needs no subscription.",
   "settings.subscription.comped": "Your access is free, so there is nothing to pay.",
   // Another member of the household pays, or has free access: it covers everyone.
   "settings.subscription.household": "{email} has access for your whole household, so there is nothing for you to pay.",
@@ -1335,8 +1330,6 @@ export const en = {
   "unit.ks": "pcs",
 
   // ─── Receipt scanner ──────────────────────────────────────────────────────
-  "receipt.demoAlt": "Demo grocery receipt",
-  "receipt.scanDemo": "Scan demo receipt",
   "receipt.selectFile": "Select receipt image or PDF",
   "receipt.openingCamera": "Opening camera…",
   "receipt.cameraPreview": "Camera preview",
@@ -1376,9 +1369,6 @@ export const en = {
   "receipt.captureFailed": "Couldn't take the photo. Try uploading one instead.",
   "receipt.scanFailed": "Failed to scan receipt.",
   "receipt.mergeFailed": "Failed to merge items.",
-  // Demo receipt contents. Translated because a Czech user scanning a REAL
-  // Czech receipt gets Czech names back — an English demo would misrepresent
-  // the feature rather than showcase it.
   "receipt.cancel": "Cancel",
   "receipt.scanning": "Scanning receipt... This may take a few seconds.",
   "receipt.colIngredient": "Ingredient",
@@ -1404,12 +1394,6 @@ export const en = {
   "receipt.rateLimited": "Too many scans at once. Wait a minute and try again.",
   "receipt.mergeConnectionLost":
     "The connection dropped, so we can't tell whether the items were added. Check your fridge list before adding them again.",
-  "receipt.demo.milk": "Whole Milk",
-  "receipt.demo.eggs": "Eggs",
-  "receipt.demo.bananas": "Bananas",
-  "receipt.demo.butter": "Butter",
-  "receipt.demo.tomatoes": "Roma Tomatoes",
-  "receipt.demo.bread": "Whole Wheat Bread",
 
   // ─── Start fresh (RestockDialog) ──────────────────────────────────────────
   "restock.title": "Start fresh",
@@ -1695,11 +1679,6 @@ export const en = {
   "feedbackKind.other": "💬 Something else",
 
   // ─── Plurals ──────────────────────────────────────────────────────────────
-  // ─── Demo banner ──────────────────────────────────────────────────────────
-  "demo.banner":
-    "A demo with made-up data. Everything is auto-deleted in 2 hours.",
-  "demo.signUp": "Create account",
-
   // ─── Paywall modal ────────────────────────────────────────────────────────
   "billing.paywall.title": "Subscription required",
   // While the trial is still ahead.

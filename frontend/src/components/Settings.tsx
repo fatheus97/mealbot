@@ -107,7 +107,6 @@ export function Settings() {
   const {
     userId,
     email,
-    isDemo,
     canSendFeedback,
     isComped,
     appleSubscription,
@@ -121,12 +120,11 @@ export function Settings() {
   const setLocale = useLocaleStore((s) => s.setLocale);
   const isMobile = useIsMobile();
   const titleId = useId();
-  const householdShown = householdsEnabled && !isDemo;
   const noReward = isComped || Boolean(appleSubscription) || Boolean(googleSubscription) || inApp();
 
   const { data: profile, isLoading } = useUserProfile(userId);
   const { data: staples } = useStaples(userId);
-  const { data: household } = useHousehold(userId, householdShown);
+  const { data: household } = useHousehold(userId, householdsEnabled);
   // To name the stored country in the UI language.
   const { data: countries } = useCountries();
   const mutation = useUpdateUserProfile();
@@ -254,7 +252,7 @@ export function Settings() {
     {
       key: "household",
       group: "cooking",
-      shown: householdShown,
+      shown: householdsEnabled,
       title: t("household.title"),
       summary: household ? tn("settings.summary.household", household.members.length) : "",
       description: t("household.hint"),
@@ -277,22 +275,19 @@ export function Settings() {
     },
     {
       // Apple Health or Health Connect, in the phone apps. Nothing to switch: the phone asks and
-      // remembers. The demo's meals never go there (MealPlanner's recordCooked).
+      // remembers.
       key: "phoneHealth",
       group: "cooking",
-      shown: canSaveMeals() && !isDemo,
+      shown: canSaveMeals(),
       title: t(`phoneHealth.${thisShop()}.title`),
       summary: t("phoneHealth.summary"),
       description: t(`phoneHealth.${thisShop()}.text`),
       body: <p className={styles.note}>{t(`phoneHealth.${thisShop()}.change`)}</p>,
     },
     {
-      // Hidden for demo sessions: the address is server-generated, the
-      // account is deleted within hours, and a demo password is a random
-      // value nobody knows, so both changes could only ever fail.
       key: "account",
       group: "account",
-      shown: !isDemo,
+      shown: true,
       title: t("settings.section.account"),
       summary: email ? t("settings.summary.account", { email }) : "",
       body: (
@@ -316,9 +311,9 @@ export function Settings() {
       ),
     },
     {
-      // The banner's state and button (subscriptionView.ts). Shown to demo
-      // and comped accounts too, which read their state with no button
-      // (unless Stripe still bills a comped one: then the Portal, to cancel).
+      // The banner's state and button (subscriptionView.ts). Shown to comped
+      // accounts too, which read their state with no button (unless Stripe
+      // still bills one: then the Portal, to cancel).
       key: "subscription",
       group: "account",
       shown: true,
@@ -327,14 +322,11 @@ export function Settings() {
       body: <SubscriptionSettings plan={profile?.subscription_plan} />,
     },
     {
-      // Hidden for demo sessions like the account above: a demo account has
-      // no password to re-verify, holds nothing worth exporting and is swept
-      // within the hour, so both endpoints would only ever refuse it. Export
-      // sits ABOVE delete: it is the thing to have done before the other
-      // becomes irreversible.
+      // Export sits ABOVE delete: it is the thing to have done before the
+      // other becomes irreversible.
       key: "data",
       group: "account",
-      shown: !isDemo,
+      shown: true,
       title: t("settings.yourData"),
       summary: t("settings.summary.data"),
       body: (

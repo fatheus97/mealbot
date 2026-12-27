@@ -12,7 +12,6 @@ const row = (over: Partial<PageStepRow>): PageStepRow => ({
   landing: 12,
   register_open: 3,
   register_sent: 0,
-  demo: 1,
   ...over,
 });
 
@@ -39,12 +38,12 @@ describe("PageStepsPanel", () => {
       />,
     );
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
-      "Day", "Link tags", "Language", "Page opened", "Registration opened", "Registration sent", "Demo started",
+      "Day", "Link tags", "Language", "Page opened", "Registration opened", "Registration sent",
     ]);
     expect(screen.getAllByRole("row")[1]).toHaveTextContent(/^Total/);
-    expect(cells(/^Total/)).toEqual(["Total", "19", "9", "1", "3"]);
-    expect(cells(/c-0012/)).toEqual(["2026-12-19", "meta / cs-test-1 / c-0012", "cs", "12", "3", "0", "1"]);
-    expect(cells(/no tags/)).toEqual(["2026-12-19", "no tags", "en", "5", "3", "1", "1"]);
-    expect(cells(/other/)).toEqual(["2026-12-18", "other", "cs", "2", "3", "0", "1"]);
+    expect(cells(/^Total/)).toEqual(["Total", "19", "9", "1"]);
+    expect(cells(/c-0012/)).toEqual(["2026-12-19", "meta / cs-test-1 / c-0012", "cs", "12", "3", "0"]);
+    expect(cells(/no tags/)).toEqual(["2026-12-19", "no tags", "en", "5", "3", "1"]);
+    expect(cells(/other/)).toEqual(["2026-12-18", "other", "cs", "2", "3", "0"]);
   });
 });

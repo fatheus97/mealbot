@@ -783,7 +783,6 @@ describe("PlanCatalog — repeat this week", () => {
       vi.spyOn(AuthCtx, "useAuth").mockReturnValue({
         userId: 1,
         healthConsent,
-        isDemo: false,
         householdsEnabled: false,
       } as unknown as AuthState);
       mockedAuthFetch.mockImplementation((url: string) =>
@@ -839,7 +838,6 @@ describe("PlanCatalog — repeat this week", () => {
       vi.spyOn(AuthCtx, "useAuth").mockReturnValue({
         userId: 1,
         healthConsent,
-        isDemo: false,
         householdsEnabled: true,
       } as unknown as AuthState);
       vi.mocked(fetchHousehold).mockResolvedValue(household);

@@ -38,18 +38,17 @@ function kept(userId: number): Answer | null {
  *
  * The first time it stands in place of the screens, so nothing is behind it.
  * After "Not now" the app is open, and the question comes back over the screen
- * when a request would reach an AI (aiYes.ts). A browser never sees it, nor does
- * a demo: its plans and scans are made up on our server, and it sends no
- * feedback. Keyed by the account in App.tsx.
+ * when a request would reach an AI (aiYes.ts). A browser never sees it. Keyed by
+ * the account in App.tsx.
  *
  * This is not the consent to diets and allergies (HealthConsentCheckbox): the
  * server records that one and checks it.
  */
 export function AskBeforeAi({ children }: { children: ReactNode }) {
-  const { userId, isDemo } = useAuth();
+  const { userId } = useAuth();
   const { t } = useI18n();
   const fullScreen = useIsMobile();
-  const free = !inApp() || userId === null || isDemo;
+  const free = !inApp() || userId === null;
   // Read once: the screens must not vanish while somebody is using them.
   const [said, setSaid] = useState(() => (userId === null ? null : kept(userId)));
   const [ask, setAsk] = useState<{ reply: (yes: boolean) => void } | null>(null);

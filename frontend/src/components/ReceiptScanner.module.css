@@ -88,12 +88,6 @@
   text-align: center;
 }
 
-.demo {
-  height: 120px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-
 .camera {
   display: flex;
   flex-direction: column;
@@ -139,7 +133,7 @@
 /* Tabbing down the list scrolls each control clear of the sticky Cancel/Add
    below and the sticky sub bar above, else focus lands under them. */
 .list :is(input, button) {
-  scroll-margin: calc(var(--demo-banner-h, 0px) + 64px) 0 160px;
+  scroll-margin: 64px 0 160px;
 }
 
 /* Narrow (a phone, the Start fresh dialog): a card per item, a label over

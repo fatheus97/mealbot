@@ -87,7 +87,7 @@ function stubAuthFetch({
     if (url === '/users') {
       return Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ ...mockProfile, is_demo: false, can_send_feedback: canSendFeedback, ...user }),
+        json: () => Promise.resolve({ ...mockProfile, can_send_feedback: canSendFeedback, ...user }),
       });
     }
     if (url === '/staples') return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(staples) });
@@ -124,18 +124,6 @@ async function formReady() {
 const saveStatus = () => screen.getByRole('status');
 const piecesSwitch = () => screen.getByRole('checkbox', { name: /show pieces instead of grams/i });
 const patches = () => mockedUpdateProfile.mock.calls.map(([change]) => change);
-
-/** Pretend to be a demo session (the account and data sections go). */
-async function asDemo({ householdsEnabled = false } = {}) {
-  const AuthCtx = await import('../contexts/AuthContext');
-  vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({
-    userId: 1,
-    email: 'demo-abc@mealbot.local',
-    isDemo: true,
-    householdsEnabled,
-    logout: vi.fn(),
-  } as unknown as ReturnType<typeof AuthCtx.useAuth>);
-}
 
 beforeEach(() => {
   mockedAuthFetch.mockReset();
@@ -526,12 +514,6 @@ describe('Settings: Apple Health in the phone app', () => {
     expect(screen.getByText(/energy, protein, fat and carbohydrate/)).toBeVisible();
     expect(screen.getByText(/then Apps, then Mealbot/)).toBeVisible();
   });
-
-  it('is not there in the demo, whose meals never go to Health', async () => {
-    await asDemo();
-    renderSettings();
-    expect(screen.queryByRole('button', { name: 'Apple Health' })).not.toBeInTheDocument();
-  });
 });
 
 describe('Settings: account section', () => {
@@ -561,22 +543,6 @@ describe('Settings: account section', () => {
 
     await user.click(screen.getByRole('button', { name: 'Change password' }));
     expect(await screen.findByLabelText(/confirm new password/i)).toBeInTheDocument();
-  });
-
-  it('is gone, with your data, for a demo session', async () => {
-    // The address is server-generated, the password random, and a demo
-    // account is swept within the hour: every one of these could only fail.
-    // Households on, so only the demo rule can be what hides that section.
-    await asDemo({ householdsEnabled: true });
-    renderSettings();
-
-    const nav = screen.getByRole('navigation', { name: 'Settings sections' });
-    expect(within(nav).queryByRole('button', { name: 'Household' })).not.toBeInTheDocument();
-    expect(within(nav).queryByRole('button', { name: 'Account' })).not.toBeInTheDocument();
-    expect(within(nav).queryByRole('button', { name: 'Your data' })).not.toBeInTheDocument();
-    expect(screen.queryByText('Email address')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /download my data/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /delete my account/i })).not.toBeInTheDocument();
   });
 });
 
@@ -620,16 +586,6 @@ describe('Settings: subscription section', () => {
     expect(opened).toHaveBeenCalledTimes(1);
     expect(createCheckoutSession).not.toHaveBeenCalled();
     expect(createPortalSession).not.toHaveBeenCalled();
-  });
-
-  it('shows a demo session its state, with nothing to click', async () => {
-    await asDemo();
-    renderSettings();
-
-    const nav = screen.getByRole('navigation', { name: 'Settings sections' });
-    expect(within(nav).getByRole('button', { name: 'Subscription' })).toBeInTheDocument();
-    expect(screen.getByText('This demo account needs no subscription.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /manage|subscribe|update payment/i })).not.toBeInTheDocument();
   });
 
   it('puts the state in the phone row', async () => {

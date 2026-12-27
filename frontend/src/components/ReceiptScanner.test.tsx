@@ -34,7 +34,7 @@ const mockedScanReceipt = scanReceipt as ReturnType<typeof vi.fn>;
 const mockedMergeFridge = mergeFridgeItems as ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
-  localStorage.clear(); // isolate the demo-mode test's mealbot_is_demo hint
+  localStorage.clear();
   localStorage.setItem('mealbot_is_subscribed', 'true');
   mockedScanReceipt.mockReset();
   mockedMergeFridge.mockReset();
@@ -455,29 +455,6 @@ describe('ReceiptScanner', () => {
     expect(getUserMedia).not.toHaveBeenCalled();
     if (says) expect(screen.getByText(new RegExp(says))).toBeInTheDocument();
     window.removeEventListener('mealbot:paywall', offered);
-  });
-
-  it('demo scan merges with a null generation_id (no real /scan call)', async () => {
-    localStorage.setItem('mealbot_is_demo', 'true'); // isDemo → demo branch
-    mockedMergeFridge.mockResolvedValue([]);
-
-    const user = userEvent.setup();
-    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
-
-    await user.click(screen.getByRole('button', { name: /scan demo receipt/i }));
-    // Demo scan populates the review table via a ~1.2s timer, no API call.
-    await waitFor(
-      () => screen.getByRole('button', { name: /add to fridge/i }),
-      { timeout: 3000 },
-    );
-    await user.click(screen.getByRole('button', { name: /add to fridge/i }));
-
-    await waitFor(() => {
-      expect(mockedScanReceipt).not.toHaveBeenCalled();
-      expect(mockedMergeFridge).toHaveBeenCalledTimes(1);
-      // Demo has no generation, so merge must receive no id (not a stale one).
-      expect(mockedMergeFridge.mock.calls[0][1]).toEqual([]);
-    });
   });
 
   it('shows error on scan failure', async () => {
@@ -1408,7 +1385,7 @@ describe('ReceiptScanner in the new look', () => {
     else expect(add).not.toHaveClass(ui.tall);
     expect(moduleRule('.footer')).toMatch(/position: sticky;\s*bottom: 0;/);
     // Tabbing down the list keeps each control clear of the bars that stick.
-    expect(moduleRule('.list :is(input, button)')).toMatch(/scroll-margin: calc\(var\(--demo-banner-h, 0px\) \+ 64px\) 0 160px;/);
+    expect(moduleRule('.list :is(input, button)')).toMatch(/scroll-margin: 64px 0 160px;/);
     // Add shrinks beside Cancel (a long Start fresh label wraps inside it).
     expect(moduleRule('.add')).toMatch(/flex: 1 1 0;\s*min-width: 0;/);
   });
@@ -1499,17 +1476,6 @@ describe('ReceiptScanner timers', () => {
   it('unmounting before the notice clears leaves no pending timer', async () => {
     const { unmount } = renderScanner();
     await addOneScan();
-
-    unmount();
-    flushZeroDelay();
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it('unmounting during the demo scan leaves no pending timer', async () => {
-    localStorage.setItem('mealbot_is_demo', 'true');
-    const { unmount } = renderScanner();
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    await user.click(screen.getByRole('button', { name: /scan demo receipt/i }));
 
     unmount();
     flushZeroDelay();

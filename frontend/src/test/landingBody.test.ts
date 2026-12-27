@@ -119,16 +119,6 @@ describe("landing body copy (built dist/index.html)", () => {
       expect(noscript).not.toContain("mailto:");
     });
 
-    it("the demo CTA is reserved (present, invisible) by default — not removed from the flow", () => {
-      // A plain `hidden` attribute (display:none) would change how many
-      // boxes flex-wrap lays out the moment the enhancement script reveals
-      // it, resizing #cta-box — this is the CLS bug the visibility-based
-      // .cta-reserved class exists to avoid. Assert the button stays IN the
-      // markup (present) and carries the reserved class (invisible), not
-      // that it's absent.
-      expect(body).toMatch(/id="cta-demo"[^>]*class="[^"]*\bcta-reserved\b/);
-    });
-
     it("mounts a different JS bundle than the SPA (app.html) — not the shared old entry", () => {
       // Vite rewrites <script src> to a hashed dist/assets/... path at build
       // time, so the SOURCE path ("/src/landing/main.ts") never appears in

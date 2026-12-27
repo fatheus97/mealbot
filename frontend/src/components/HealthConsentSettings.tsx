@@ -12,9 +12,7 @@ import styles from "./Settings.module.css";
  * Art. 7(3)). Withdrawal is offered for ANY consent on record, including one
  * to an older consent text the server no longer counts as current. Without a
  * consent it offers the same checkbox as the forms, so consenting never
- * depends on what the planner form happens to hold. Shown to demo sessions
- * too, unlike export/delete: a demo user can consent, so they must be able to
- * withdraw.
+ * depends on what the planner form happens to hold.
  *
  * The confirm REPLACES the button in place instead of opening below it, so
  * nothing the user might click moves (CLS, .claude/rules/frontend.md).

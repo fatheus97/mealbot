@@ -17,7 +17,6 @@ beforeEach(() => {
   vi.spyOn(AuthCtx, "useAuth").mockReturnValue({
     userId: 1,
     email: "me@example.com",
-    isDemo: false,
     isSubscribed: false,
     householdsEnabled: false,
   } as unknown as AuthState);

@@ -22,11 +22,10 @@ export function RestockPrompt({
   restockOpen: boolean;
   onStartRestock: () => void;
 }) {
-  const { userId, onboardingCompleted, isDemo } = useAuth();
+  const { userId, onboardingCompleted } = useAuth();
   const { t, tn } = useI18n();
   const queryClient = useQueryClient();
-  const eligible = onboardingCompleted && !isDemo;
-  const { data } = useRestockStatus(userId, eligible);
+  const { data } = useRestockStatus(userId, onboardingCompleted);
   const due = data?.due === true;
   // RestockDialog reads the fridge and its token once, at mount: without them
   // it would sit on its loading copy. The Fridge button waits the same way.
@@ -43,12 +42,12 @@ export function RestockPrompt({
   // Fire and forget, like Not now: a failed answer only means it may ask
   // again after a remount.
   useEffect(() => {
-    if (restockOpen && eligible && due) answer();
-  }, [restockOpen, eligible, due, answer]);
+    if (restockOpen && onboardingCompleted && due) answer();
+  }, [restockOpen, onboardingCompleted, due, answer]);
 
   // days_since_write is always set when due; without it there is no sentence.
   // An open restock dialog hides it through `asked`, set above.
-  if (!eligible || !due || data?.days_since_write == null || !fridgeReady || asked) {
+  if (!onboardingCompleted || !due || data?.days_since_write == null || !fridgeReady || asked) {
     return null;
   }
 

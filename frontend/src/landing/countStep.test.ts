@@ -10,17 +10,17 @@ const SEARCH =
 const TAGS = { utm_source: "meta", utm_campaign: "x", utm_content: "c-0012" };
 
 const PAGES = [
-  { file: "index.html", path: "/", lang: "en", demo: true },
-  { file: "cs/index.html", path: "/cs", lang: "cs", demo: true },
-  { file: "cs/lednice.html", path: "/cs/lednice", lang: "cs", demo: false },
-  { file: "cs/spotrebovat.html", path: "/cs/spotrebovat", lang: "cs", demo: false },
-  { file: "cs/bezlepkovy-jidelnicek.html", path: "/cs/bezlepkovy-jidelnicek", lang: "cs", demo: false },
+  { file: "index.html", path: "/", lang: "en", login: true },
+  { file: "cs/index.html", path: "/cs", lang: "cs", login: true },
+  { file: "cs/lednice.html", path: "/cs/lednice", lang: "cs", login: false },
+  { file: "cs/spotrebovat.html", path: "/cs/spotrebovat", lang: "cs", login: false },
+  { file: "cs/bezlepkovy-jidelnicek.html", path: "/cs/bezlepkovy-jidelnicek", lang: "cs", login: false },
 ] as const;
 
 let sent: { body: Record<string, unknown>; init: RequestInit }[] = [];
 const steps = () => sent.map((s) => s.body.step);
 
-function stubFetch({ counter = "ok" as "ok" | "fails" | "throws", demoStatus = 200 } = {}): void {
+function stubFetch({ counter = "ok" as "ok" | "fails" | "throws" } = {}): void {
   sent = [];
   vi.stubGlobal(
     "fetch",
@@ -31,13 +31,8 @@ function stubFetch({ counter = "ok" as "ok" | "fails" | "throws", demoStatus = 2
         if (counter === "fails") return Promise.reject(new TypeError("Failed to fetch"));
         return Promise.resolve(new Response(null, { status: 204 }));
       }
-      if (url === "/api/auth/demo") {
-        return Promise.resolve(
-          new Response(JSON.stringify({ id: 1, email: "d@x.com", is_demo: true }), { status: demoStatus }),
-        );
-      }
       return Promise.resolve(
-        new Response(JSON.stringify({ registration_enabled: true, demo_mode: true }), { status: 200 }),
+        new Response(JSON.stringify({ registration_enabled: true }), { status: 200 }),
       );
     }),
   );
@@ -103,7 +98,7 @@ describe.each(PAGES)("step counter on $path", (page) => {
   });
 });
 
-describe.each(PAGES.filter((p) => p.demo))("log in and demo on $path", (page) => {
+describe.each(PAGES.filter((p) => p.login))("log in on $path", (page) => {
   it("does not count the log-in dialog, only a switch from it to registration", async () => {
     stubFetch();
     await load(page);
@@ -112,20 +107,6 @@ describe.each(PAGES.filter((p) => p.demo))("log in and demo on $path", (page) =>
     expect(steps()).toEqual(["landing"]);
     $("auth-switch").click();
     expect(steps()).toEqual(["landing", "register_open"]);
-  });
-
-  it("counts a demo that started, not one the server refused", async () => {
-    stubFetch({ demoStatus: 429 });
-    await load(page);
-    $("cta-demo").click();
-    await settle();
-    expect(steps()).toEqual(["landing"]);
-
-    stubFetch();
-    await load(page);
-    $("cta-demo").click();
-    await settle();
-    expect(sent[1].body).toEqual({ step: "demo", ...TAGS });
   });
 });
 

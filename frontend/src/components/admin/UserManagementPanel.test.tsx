@@ -27,7 +27,6 @@ function mkUser(overrides: Partial<AdminUser> = {}): AdminUser {
     created_at: "2026-07-01T00:00:00Z",
     is_active: true,
     is_admin: false,
-    is_demo: false,
     is_comped: false,
     onboarding_completed: false,
     country: null,
@@ -277,16 +276,6 @@ describe("UserManagementPanel", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
-  it("shows no row actions for a demo account", async () => {
-    const demo = mkUser({ id: 5, email: "demo@example.com", is_demo: true });
-    vi.mocked(api.fetchAdminUsers).mockResolvedValue(listResp([demo]));
-    renderWithProviders(<UserManagementPanel />);
-    await screen.findByText("demo@example.com");
-
-    expect(screen.queryByRole("button", { name: "Deactivate" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Make admin" })).not.toBeInTheDocument();
-  });
-
   it("explains the row actions' billing and onboarding side effects once, not per row", async () => {
     vi.mocked(api.fetchAdminUsers).mockResolvedValue(
       listResp([
@@ -322,10 +311,10 @@ describe("UserManagementPanel", () => {
   // accessible name is "", so a name-filtered role query cannot find it at all.
   it("hides the row-action hints when no row has actions", async () => {
     vi.mocked(api.fetchAdminUsers).mockResolvedValue(
-      listResp([mkUser({ id: 5, email: "demo@example.com", is_demo: true, onboarding_completed: true })]),
+      listResp([]),
     );
     renderWithProviders(<UserManagementPanel />);
-    await screen.findByText("demo@example.com");
+    await screen.findByText("No users match these filters.");
 
     expect(screen.getByLabelText("About billing for Comp, Deactivate and Delete")).not.toBeVisible();
     expect(screen.getByLabelText("About Reset onboarding")).not.toBeVisible();
@@ -364,17 +353,6 @@ describe("UserManagementPanel", () => {
     expect(within(okRow).queryByRole("button", { name: "Verify email" })).not.toBeInTheDocument();
   });
 
-  it("never badges a demo account as unverified", async () => {
-    // The server derives email_verified=true for demo accounts (no inbox to
-    // confirm); this pins that the UI doesn't invent a stuck state for them.
-    const demo = mkUser({ id: 13, email: "demo2@example.com", is_demo: true });
-    vi.mocked(api.fetchAdminUsers).mockResolvedValue(listResp([demo]));
-    renderWithProviders(<UserManagementPanel />);
-    await screen.findByText("demo2@example.com");
-
-    expect(screen.queryByText("Unverified")).not.toBeInTheDocument();
-  });
-
   it("force-verifies an email through a confirm dialog", async () => {
     const u = mkUser({ id: 14, email: "bounced@example.com", email_verified: false });
     vi.mocked(api.fetchAdminUsers).mockResolvedValue(listResp([u]));
@@ -396,7 +374,7 @@ describe("UserManagementPanel", () => {
     const u = mkUser({ id: 15, email: "oops@example.com", email_verified: false });
     vi.mocked(api.fetchAdminUsers).mockResolvedValue(listResp([u]));
     vi.mocked(api.verifyAdminUserEmail).mockRejectedValue(
-      new Error("Demo accounts cannot be modified."),
+      new Error("User not found."),
     );
     const user = userEvent.setup();
     renderWithProviders(<UserManagementPanel />);
@@ -406,7 +384,7 @@ describe("UserManagementPanel", () => {
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "Mark confirmed" }));
 
-    expect(await within(dialog).findByText(/cannot be modified/i)).toBeInTheDocument();
+    expect(await within(dialog).findByText("User not found.")).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
@@ -765,12 +743,11 @@ describe("UserManagementPanel", () => {
     expect(screen.getByRole("region", { name: "Bulk actions" })).toBeInTheDocument();
   });
 
-  it("excludes the acting admin and demo accounts from selection", async () => {
+  it("excludes the acting admin from selection", async () => {
     window.localStorage.setItem("mealbot_user_id", "2"); // acting admin is id 2
     const users = [
       mkUser({ id: 1, email: "a@example.com" }),
       mkUser({ id: 2, email: "me@example.com" }),
-      mkUser({ id: 3, email: "demo@example.com", is_demo: true }),
     ];
     vi.mocked(api.fetchAdminUsers).mockResolvedValue(listResp(users));
     renderWithProviders(<UserManagementPanel />);
@@ -778,7 +755,6 @@ describe("UserManagementPanel", () => {
 
     expect(screen.getByLabelText("Select a@example.com")).toBeInTheDocument();
     expect(screen.queryByLabelText("Select me@example.com")).not.toBeInTheDocument(); // self
-    expect(screen.queryByLabelText("Select demo@example.com")).not.toBeInTheDocument(); // demo
   });
 
   it("creates a user via the modal form", async () => {

@@ -73,7 +73,7 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const CSRF_COOKIE_NAME = "mealbot_csrf";
 
 function readCsrfCookie(): string | null {
-  // Non-HttpOnly cookie set by /auth/login + /auth/refresh + /auth/demo.
+  // Non-HttpOnly cookie set by /auth/login + /auth/refresh.
   // Mirrored back as X-CSRF-Token on mutations (double-submit cookie pattern).
   const match = document.cookie.match(
     new RegExp(`(?:^|;\\s*)${CSRF_COOKIE_NAME}=([^;]+)`),
@@ -312,8 +312,8 @@ export async function postStoreTransaction(shop: "apple" | "google", proof: stri
 // --- Password reset (both endpoints are unauthenticated) ---
 
 export async function requestPasswordReset(email: string): Promise<void> {
-  // Resolves on any 2xx. The endpoint returns 204 for unknown *and* demo
-  // addresses too, on purpose (no account enumeration), so the caller must
+  // Resolves on any 2xx. The endpoint returns 204 for unknown addresses
+  // too, on purpose (no account enumeration), so the caller must
   // show the SAME neutral confirmation regardless — do not branch on "found".
   const res = await authFetch("/auth/forgot-password", {
     method: "POST",
@@ -1047,7 +1047,7 @@ export async function submitFeedback(
   });
   if (res.ok) return res.json();
   // The backend returns a friendly `detail` string on 422 (gate reject), 409
-  // (duplicate), 429 (too many open), 503 (disabled) and 403 (demo).
+  // (duplicate), 429 (too many open) and 503 (disabled).
   throw new Error(await extractErrorDetail(res, getI18n().t("feedback.failed")));
 }
 

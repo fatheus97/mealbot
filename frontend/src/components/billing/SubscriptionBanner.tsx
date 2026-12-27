@@ -34,7 +34,7 @@ export function SubscriptionBanner({ inSettings = false }: { inSettings?: boolea
 
   const periodDate = formatDate(auth.currentPeriodEnd, locale);
   // The state, its sentence and its button, shared with Settings' Subscription
-  // section (subscriptionView.ts). null: demo, comped with nothing still
+  // section (subscriptionView.ts). null: comped with nothing still
   // billing, covered by the household, billing off or bypass.
   const view = subscriptionView(auth, Boolean(periodDate));
   if (!view) return null;

@@ -23,7 +23,6 @@ function authState(over: Partial<AuthState> = {}): AuthState {
     userId: 1,
     termsUpdate: UPDATE,
     acceptTerms: vi.fn().mockResolvedValue(undefined),
-    isDemo: false,
     ...over,
   } as unknown as AuthState;
 }

@@ -1,7 +1,7 @@
 // Auth calls for the static marketing landing (`/`).
 //
 // The landing authenticates directly rather than bouncing the visitor to the
-// SPA's login form: /auth/login, /users/register and /auth/demo are all
+// SPA's login form: /auth/login and /users/register are both
 // CSRF-exempt (see backend app/core/csrf.py — they bootstrap the CSRF cookie
 // rather than requiring it), so a plain same-origin fetch is sufficient and
 // this file needs neither api.ts's authFetch nor React.
@@ -32,7 +32,7 @@ export class LandingAuthError extends Error {}
  */
 export class AccountCreatedNeedsLoginError extends LandingAuthError {}
 
-// These four were module-level English consts. They are now looked up per
+// These three were module-level English consts. They are now looked up per
 // call from copy.ts, which both localizes them and brings them under the
 // orphan-key guard in copy.test.ts — a const living here was invisible to it.
 //
@@ -41,7 +41,6 @@ export class AccountCreatedNeedsLoginError extends LandingAuthError {}
 // to a 409 on the duplicate email. Mirrors AuthBar's AutoLoginAfterRegisterError.
 const LOGIN_FAILED = () => landingCopy().authLoginFailed;
 const REGISTER_FAILED = () => landingCopy().authRegisterFailed;
-const DEMO_FAILED = () => landingCopy().authDemoFailed;
 const REGISTERED_BUT_NOT_SIGNED_IN = () => landingCopy().authRegisteredNotSignedIn;
 
 // Mirrors backend/app/models/user_schemas.py (Field min/max +
@@ -136,7 +135,7 @@ async function readProfile(resp: Response, failureMessage: string): Promise<Sess
 /** Persist hints then report where to go. Kept separate from navigation so the
  *  caller (and tests) control the redirect. */
 function completeSession(profile: SessionProfile): SessionProfile {
-  storeSessionHints(profile, Boolean(profile.is_demo));
+  storeSessionHints(profile);
   return profile;
 }
 
@@ -212,15 +211,4 @@ export async function landingRegister(
   } catch {
     throw new AccountCreatedNeedsLoginError(REGISTERED_BUT_NOT_SIGNED_IN());
   }
-}
-
-export async function landingDemo(): Promise<SessionProfile> {
-  let resp: Response;
-  try {
-    resp = await postJson("/auth/demo");
-  } catch {
-    throw new LandingAuthError(DEMO_FAILED());
-  }
-  if (!resp.ok) throw new LandingAuthError(DEMO_FAILED());
-  return completeSession(await readProfile(resp, DEMO_FAILED()));
 }

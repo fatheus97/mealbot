@@ -481,12 +481,8 @@ describe("at launch and when Apple has something new", () => {
     expect(store.restore).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["a signed-out visitor", () => localStorage.removeItem("mealbot_user_id")],
-    ["a demo account", () => localStorage.setItem("mealbot_is_demo", "true")],
-  ])("leaves %s alone", async (_who, given) => {
-    given();
-    if (profile) profile.is_demo = true;
+  it("leaves a signed-out visitor alone", async () => {
+    localStorage.removeItem("mealbot_user_id");
     renderWithProviders(<AppStorePaywall />);
     await settled();
     expect(store.currentTransactions).not.toHaveBeenCalled();
