@@ -35,7 +35,7 @@ class TestEggs:
         ("Uvařte 50 g vejce natvrdo.", "Uvařte 1 vejce natvrdo."),
         ("Vlijte 300 g vajec do pánve.", "Vlijte 5 vajec do pánve."),
         ("Rozklepněte 100 g vajíček do misky.", "Rozklepněte 2 vejce do misky."),
-        ("Smíchejte 80 g mouky, 100 g rozšlehaných vajec a 2 g soli.", "Smíchejte 80 g mouky, 2 rozšlehaná vejce a 2 g soli."),
+        ("Smíchejte 80 g mouky, 100 g rozšlehaných vajec a 2 g soli.", "Smíchejte 80 g mouky, 2 rozšlehaná vejce a půl lžičky soli."),
         ("Přidejte 60 g rozšlehaného vejce.", "Přidejte 1 rozšlehané vejce."),
         ("Přidejte 300 g uvařených vajec.", "Přidejte 5 uvařených vajec."),
         ("Ušlehejte bílky ze 120 g vajec.", "Ušlehejte bílky ze 2 vajec."),
@@ -49,7 +49,10 @@ class TestEggs:
         ("Crack 100 g of eggs into the pan.", "Crack 2 eggs into the pan."),
     ])
     def test_a_step_counts_them(self, written: str, read: str) -> None:
-        assert _tidied(written).steps == [read]
+        # The rest of a recipe tells the language.
+        for rest in ("Podávejte s řeřichou.", "Serve it with bread."):
+            if ("egg" in written) == ("bread" in rest):
+                assert _tidied(written, rest).steps == [read, rest]
 
     @pytest.mark.parametrize("step", [
         # A number would need the noun in another case.
@@ -59,11 +62,14 @@ class TestEggs:
         # Not whole eggs.
         "Uvařte 160 g vaječných nudlí.", "Rozklepněte 240 g vaječných bílků.", "Cook 160 g egg noodles.",
         "Whisk 60 g egg whites.", "Boil 100 g egg-free pasta.",
+        # Only the end of a range.
+        "Rozklepněte 100–150 g vajec.", "Rozklepněte 100 až 150 g vajec.", "Whisk 100 to 150 g eggs.",
         # Half an egg, a baby's portion.
         "Smíchejte 80 g másla a 25 g vejce.", "Rozklepněte 2 vejce do misky.",
     ])
     def test_anything_else_is_left_as_written(self, step: str) -> None:
-        assert _tidied(step).steps == [step]
+        rest = "Serve it with bread." if "egg" in step else "Podávejte s řeřichou."
+        assert _tidied(step, rest).steps == [step, rest]
 
     @pytest.mark.parametrize(("grams", "whole"), [
         (50, 1), (60, 1), (100, 2), (110, 2), (120, 2), (150, 3), (180, 3), (200, 4), (240, 4), (250, 5),

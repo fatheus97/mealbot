@@ -138,7 +138,8 @@ class TestFile:
 
     async def test_a_file_counts_once_and_a_correction_adds_to_it(self, db_session: AsyncSession, bank: list[str]) -> None:
         text = _csv(_sale("GPA.1"))
-        assert await import_report(db_session, APRIL, _zip(text), NOW) == 4
+        zipped = _zip(text)  # once: a zip carries the time it was made
+        assert await import_report(db_session, APRIL, zipped, NOW) == 4
         assert await import_report(db_session, APRIL, text.encode(), NOW) is None
         fix = _csv([_line("GPA.1", "Charge refund", "-1.00"), _line("GPA.1", "Google fee refund", "0.15")])
         assert await import_report(db_session, APRIL, fix.encode(), NOW) == 2
@@ -146,7 +147,7 @@ class TestFile:
         assert month.files == 2
         assert (month.sums["DE", "EUR"].gross, month.sums["DE", "EUR"].fee) == (Decimal("3.19"), Decimal("0.48"))
         kept = (await db_session.execute(select(GoogleReport.content).order_by(col(GoogleReport.id)))).scalars().all()
-        assert kept == [_zip(text), fix.encode()]
+        assert kept == [zipped, fix.encode()]
 
 
     async def test_a_mistyped_month_is_said_and_put_right(self, db_session: AsyncSession) -> None:
