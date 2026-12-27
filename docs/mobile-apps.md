@@ -680,6 +680,12 @@ license tester's account and a phone or an emulator with the Play Store.
    - **Move.** On the second account the app's silent posts answered 409 and moved nothing. "Restore
      purchases" asked first, "Move it here" answered 204, and the first account lost the access at once.
    - `signedDate` changes: Apple signs the transaction anew every time it is read through the API.
+   - **Delete the account that has it** (2026-12-27). The subscription was cancelled before, so the app
+     gave no App Store warning. After that nobody had it. 2 seconds after the first account signed in
+     again, the app's own post attached it there, without a question: Apple's token named that account.
+     (A real purchase takes the token along when it moves. There it goes to whoever's app posts it next.)
+   - The ledger row belongs to whoever paid. It stayed with the first account through the move and lost
+     its `user_id` only when that account was deleted too. The amount and the country stay.
 
 ### Before submission: purchases in the sandbox, and the account for App Review
 
