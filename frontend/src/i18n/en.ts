@@ -1651,8 +1651,8 @@ export const en = {
   "planner.heading": "New meal",
 
   // ─── Planner: an edit that brought a declared allergen back ───────────────
-  "planner.editAllergenHeadline": "Heads up: your edit added {allergens}.",
-  "planner.editAllergenPlan": "This plan was meant to avoid that.",
+  "planner.editAllergenHeadline": "Heads up: this recipe contains {allergens}.",
+  "planner.editAllergenPlan": "This plan should avoid that.",
   "planner.editAllergenSaved": "It's your recipe, so we saved your change, but we wanted you to know.",
   "planner.editAllergenInStep": "In a step: {text}",
   "planner.editAllergenDismiss": "Dismiss allergen warning",

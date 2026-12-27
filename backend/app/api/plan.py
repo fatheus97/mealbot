@@ -3,7 +3,7 @@ import json
 import logging
 import math
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Literal, cast
 
@@ -23,6 +23,7 @@ from app.api.deps import (
 )
 from app.core.config import settings
 from app.core.country_whitelist import normalize_country
+from app.core.dietary import Allergen
 from app.core.errors import LocalizedHTTPException, resolve_locale
 from app.core.language_whitelist import normalize_language
 from app.core.nutrition_reference import NutritionReference, nutrition_reference, sorted_form
@@ -80,6 +81,7 @@ from app.services.fridge_service import (
 )
 from app.services.health_consent import (
     CONTRIBUTORS,
+    allergens_saved_now,
     merged_request_json,
     plan_health_rows,
     request_to_store,
@@ -87,6 +89,7 @@ from app.services.health_consent import (
     require_health_consent,
     resolve_eaters,
     stored_request_json,
+    with_saved_now,
 )
 from app.services.kitchen import (
     Kitchen,
@@ -939,6 +942,7 @@ async def regenerate_plan(
     # The stored request goes back to the LLM, so it needs the consent of each
     # person whose data it holds, as a new one would (see health_consent).
     await require_contributor_consent(session, current_user, health_rows, original_req)
+    original_req = await with_saved_now(session, current_user, health_rows, original_req)
 
     # Plans stored before the whitelists landed can carry arbitrary strings.
     # Normalize before templating into the system prompt, same as
@@ -1581,9 +1585,10 @@ async def _edit_unchecked(
 
 
 def _screen_edited_meal(
-    meal: PlannedMeal, plan: MealPlan, request_json: str
+    meal: PlannedMeal, plan: MealPlan, request_json: str, saved_now: Sequence[Allergen]
 ) -> list[AllergenWarning]:
-    """Re-screen a user-edited meal against the allergens the PLAN was built for.
+    """Re-screen a user-edited meal against the allergens the PLAN was built for,
+    and those its members have saved since (``saved_now``).
 
     WARN, never block. Withholding is right for OUR output; an edit is the
     user's own recipe and their own declared allergy, so the edit saves and the
@@ -1592,8 +1597,7 @@ def _screen_edited_meal(
     The allergens come from the plan's stored request (``request_json``, its
     health data put back from planhealth), not the client: that is the record
     of what this plan was built to avoid, for everyone it was built for, and
-    the edit payload cannot tamper with it. Saved profiles are not read here;
-    they may have changed since the plan was made.
+    the edit payload cannot tamper with it.
 
     Never raises: a plan whose request_json predates a schema change must still
     be editable. A screen we cannot run degrades to no warning, which is exactly
@@ -1607,7 +1611,7 @@ def _screen_edited_meal(
         )
         return []
 
-    return edit_warnings(meal, original.allergens)
+    return edit_warnings(meal, list(dict.fromkeys([*original.allergens, *saved_now])))
 
 
 def _keep_english_keys(
@@ -1668,8 +1672,8 @@ async def missing_from_meal(
     Changes nothing: taking the rewritten recipe over is an edit of the meal
     (edit_meal, with the ``suggestion_id`` from here). No kitchen lock, which
     can't be held while the model answers; the edit's ``seen`` catches a meal
-    that changed meanwhile. The plan's own diets and allergies apply, as in
-    regenerate_plan."""
+    that changed meanwhile. The plan's own diets and allergies apply, and what
+    its members have saved since, as in regenerate_plan."""
     kitchen = Kitchen.of(current_user)
     plan = await load_plan(session, kitchen, plan_id)
     if plan.finished_at is not None:
@@ -1692,6 +1696,8 @@ async def missing_from_meal(
     if original.health_data_removed:
         raise LocalizedHTTPException(409, "missing_health_data_removed")
     await require_contributor_consent(session, current_user, health_rows, original)
+    made_for = original.allergens
+    original = await with_saved_now(session, current_user, health_rows, original)
     # As in regenerate_plan: older plans can carry arbitrary strings.
     original.language = normalize_language(original.language or "") or "English"
     original.country = normalize_country(original.country or "")
@@ -1699,6 +1705,7 @@ async def missing_from_meal(
         answer = await answer_missing(
             session, current_user, kitchen, original, meal, body, usages,
             meal=(plan_id, day_index, meal_index),
+            saved_since=[a for a in original.allergens if a not in made_for],
         )
     except NotInRecipeError as exc:
         raise LocalizedHTTPException(422, "missing_not_in_recipe") from exc
@@ -1965,12 +1972,13 @@ async def edit_meal(
     # takes too.
     stored_request = await stored_request_json(session, plan)
     unchecked = await _edit_unchecked(session, kitchen, plan, stored_request)
+    saved_now = await allergens_saved_now(session, current_user, plan)
     await session.commit()
     # Built now, while the session's objects are still loaded: a failed vector
     # write below rolls the session back and expires them (see store_embedding).
     response = MealEditResponse(
         **updated_meal.model_dump(),
-        allergen_warnings=_screen_edited_meal(updated_meal, plan, stored_request),
+        allergen_warnings=_screen_edited_meal(updated_meal, plan, stored_request, saved_now),
         health_data_removed=unchecked,
         content_version=content_version(plan.response_json),
         previous_content_version=previous_version,

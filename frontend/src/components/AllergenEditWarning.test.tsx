@@ -40,7 +40,7 @@ describe('AllergenEditWarning', () => {
 
   it('names the allergen and the offending ingredient', () => {
     render(<AllergenEditWarning warnings={[milk]} onDismiss={vi.fn()} />);
-    expect(screen.getByText(/your edit added Milk/i)).toBeInTheDocument();
+    expect(screen.getByText(/this recipe contains Milk/i)).toBeInTheDocument();
     expect(screen.getByText('double cream')).toBeInTheDocument();
   });
 
@@ -78,7 +78,7 @@ describe('AllergenEditWarning', () => {
       <AllergenEditWarning warnings={[milk, second]} onDismiss={vi.fn()} />,
     );
     // "Milk, Milk" would look broken.
-    expect(screen.getByText(/your edit added Milk \/ dairy\./i)).toBeInTheDocument();
+    expect(screen.getByText(/this recipe contains Milk \/ dairy\./i)).toBeInTheDocument();
     // ...but both offending ingredients are still listed.
     expect(screen.getByText('double cream')).toBeInTheDocument();
     expect(screen.getByText('butter')).toBeInTheDocument();

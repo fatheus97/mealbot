@@ -267,6 +267,11 @@ can still overwrite the partner's edit.
 - Editing screens against the plan's `planhealth` rows whoever edits (since 3b-1). Repeat refuses a
   removed plan (3b-1), and re-screens the copied meals against the current eaters and fails closed
   (3b-2).
+- An allergy saved after a plan was made reaches that plan (`with_saved_now`): regenerate and
+  "something is missing" add what its members have saved since, also for the one left alone in the
+  household, and the warning after an edit reads the allergies too. It only adds. To
+  know whom a plan is for, every eater gets a row, an empty one when they had nothing saved. Plans
+  made before 27 December 2026 lack the empty ones. Meals already in the plan are not checked again.
 - Known limit: a `baby_food` member makes every meal infant food. Shown in the UI; per-slot eaters
   are out of scope.
 
