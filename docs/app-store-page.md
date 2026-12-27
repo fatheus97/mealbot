@@ -148,6 +148,9 @@ The page itself asks for "iPhone with Dynamic Island (medium display)" and does 
 Ours go into the **Media Manager**, "iPhone with Dynamic Island (large display)". The required place
 then uses them by itself ("Using Existing Assets"), so no smaller set is needed (done 2026-12-25).
 
+- [ ] **Before the submission:** put the pictures of 2026-12-27 there instead. The fridge screen has changed since,
+      and the old ones carry dates from January. The new ones start on 1 February 2027; retake them if it gets later.
+
 ## App privacy
 
 Answer "yes, we collect data", and "no" to tracking for every type: nothing goes to an advertiser or
@@ -271,8 +274,8 @@ Type those yourself.
 - [x] The test list for a real iPhone (ledger T72) is done: 2026-12-24, iPhone 17 Pro, iOS 27.2.1.
 - [ ] Trader details (owner, 2026-12-23): the address from the trade register, the support e-mail and
       the owner's own phone number, which he types in himself. It never goes into this repo.
-- [ ] Countries: the EU and the EEA for the first version (ledger Q106, the owner may decide
-      otherwise). The website sells everywhere (2026-12-23), but there a page in euros is only
+- [ ] Countries: the EU, Norway, Iceland and Liechtenstein for the first version (decided by the owner
+      on 2026-12-27, ledger Q106; still to be ticked). The website sells everywhere (2026-12-23), but there a page in euros is only
       reachable from abroad, and by recital 23 of the GDPR that alone is not offering a service in a
       country (that it is in English can be counted the other way). In a store we tick each country
       and sell in its currency, which is hard to call anything else. Read on 2026-12-24, for the
