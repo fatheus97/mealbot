@@ -124,7 +124,8 @@ Shipped and verified in the codebase:
   to cook only claim food, worked out on every read (`planned_food`), so the
   fridge list, the shopping list and the next plan each get the right number. The
   Fridge shows both, „Doma teď" and „Po jídlech z plánu". A past day's uncooked
-  meal claims nothing. Orchestration now lives in `plan_service` (thin
+  meal claims nothing; the Fridge asks about those of the last 14 days (`PastMeals`)
+  and marks the ticked ones as cooked in one go. Orchestration now lives in `plan_service` (thin
   route handlers), the state machine is unit-tested directly.
 - **In-recipe UX** (shipped 2026-07-02): recipe results are **editable** in place
   — name/ingredients/steps via `PATCH /plan/.../meals/{id}` (`edit_meal` +
