@@ -127,7 +127,7 @@ Rules about variety:
 Other rules:
 {% if include_spices %}
 — Include spices/herbs/seasonings in the JSON ingredient lists when used (e.g. salt, pepper, cumin, paprika, dried herbs, spice blends).
-— They ARE part of the shop this time: set "is_spice": false for EVERY ingredient and give each a real weight in grams (no "quantity_grams": 1 placeholders).
+— They ARE part of the shop this time: set "is_spice": false for EVERY ingredient and give each a real weight in grams (no "quantity_grams": 1 placeholders). That weight is for the shop: the steps still say it in spoons and pinches.
 {% else %}
 — Mark an ingredient as "is_spice": true if it is a PANTRY FLAVORING — something a home cook
   typically has on hand, uses in small/imprecise amounts, and does not need to buy or weigh per recipe.
@@ -138,7 +138,6 @@ Other rules:
   Rule of thumb: if you'd measure it in teaspoons/splashes rather than grams, it's is_spice=true.
 — Set "quantity_grams": 1 for all is_spice=true ingredients.
 — List all is_spice=true ingredients AFTER all is_spice=false ingredients in the array.
-— In steps, prefer 'spoon'/'teaspoon'/'splash' over grams for is_spice=true items.
 {% endif %}
 {% if "baby_food" not in diet_types %}
 — EACH MEAL FITS ITS KIND:
@@ -151,7 +150,7 @@ Other rules:
 {% if needs_name_en %}— SAFETY-CRITICAL: for EVERY ingredient, also give "name_en" — that ingredient's plain ENGLISH name, lowercase ("mléko" -> "milk", "Weizenmehl" -> "wheat flour", "vejce" -> "egg"). Unlike "canonical_name" this is required for EVERY ingredient including bulk ones (flour, milk, cheese, minced meat, oil), not just countable items. It is an internal key, never shown to the user, and it is what the allergen check reads — an ingredient without it cannot be checked and the whole plan is rejected. Translate the ingredient itself, not the dish.
 {% endif %}
 {% if measurement_system == "none" %}— Use whichever units are natural for the language and country above in "steps". Keep using grams in "ingredients".
-{% else %}— Use {{ measurement_system }} measurement system in "steps". Keep using grams in "ingredients".
+{% else %}— Use {{ measurement_system }} measurement system in "steps", and spoons for small amounts (see SMALL AMOUNTS below). Keep using grams in "ingredients".
 {% endif %}
 — NEVER use anything in "steps" that is not in that meal's "ingredients" list. No garnish,
   no "brush with butter", no "serve with bread or rice on the side", no oil or seasoning that
@@ -178,7 +177,7 @@ Output JSON schema (must match exactly):
           "name_en": <string>{% endif %}
         }
       ],
-      "steps": [<string>],
+      "steps": [<string: with its amounts; oil and other fat, salt, spices and other small ones in spoons or pinches, not in g or ml>],
       "total_time_minutes": <number>
     }
   ]
