@@ -2734,7 +2734,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
           : inner(url, init)));
       vi.mocked(missingFromMeal).mockResolvedValue({
         answers: [{ missing: 'limetka', have_grams: null, solution: 'replace', use: 'citron', use_grams: 60, at_home: false, on_fridge_list: false, note: '' }],
-        recipe: { ...rewritten, name: 'Kari s citronem' }, also_added: [], suggestion_id: 9,
+        recipe: { ...rewritten, name: 'Kari s citronem' }, also_added: [], makes_less: false, suggestion_id: 9,
       });
       show({ initialPlan: shown });
       await userEvent.click(await screen.findByRole('button', { name: "Something's missing" }));
@@ -2750,7 +2750,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
       mockedUpdateMeal.mockResolvedValue({ ...rewritten, name: 'Kari s citronem' });
       await change();
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-      expect(vi.mocked(missingFromMeal)).toHaveBeenCalledWith(ID, 0, 0, ['limetka'], {});
+      expect(vi.mocked(missingFromMeal)).toHaveBeenCalledWith(ID, 0, 0, { missing: ['limetka'], have: {}, pieces: {} });
       expect(mockedUpdateMeal.mock.calls[0].slice(1, 4)).toEqual([0, 0, {
         name: 'Kari s citronem', ingredients: rewritten.ingredients, steps: ['Stir.'], total_time_minutes: undefined,
         seen: kari, suggestion_id: 9,

@@ -4,7 +4,9 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { useShowPieces } from "../contexts/AuthContext";
 import { useWaitFill } from "../hooks/useWait";
 import { useI18n } from "../i18n";
-import type { IngredientAmount, MissingIngredientAnswer, MissingIngredientResponse, PlannedMeal } from "../types";
+import type {
+  IngredientAmount, MissingFoods, MissingIngredientAnswer, MissingIngredientResponse, PlannedMeal,
+} from "../types";
 import { ConflictError, PaywallError } from "../utils/httpError";
 import { formatStockAmount, knownPieceGrams, parseAmount, toGrams, UNIT_LABEL } from "../utils/fridgeUnits";
 import { formatAmount, pieceCount } from "../utils/pieces";
@@ -15,11 +17,9 @@ import styles from "./MissingIngredients.module.css";
 
 export type SuggestedRecipe = MissingIngredientResponse & { recipe: PlannedMeal };
 
-/** Grams at home of the ticked foods there is some of, by name. */
-export type AtHome = Record<string, number>;
-
 /** One food of the recipe: how much it needs (0 for a spice, whose weight is a
- *  placeholder) and what one piece of it weighs, when it is counted in pieces. */
+ *  placeholder, and for less than a scale shows) and what one piece of it
+ *  weighs, when it is counted in pieces. */
 interface Food {
   name: string;
   key: string | null | undefined;
@@ -33,7 +33,7 @@ interface Food {
  *  over or leave it. */
 export function MissingIngredients({ ingredients, ask, take, starred = false, feedsLeftovers = false, onClose }: {
   ingredients: IngredientAmount[];
-  ask: (missing: string[], have: AtHome) => Promise<MissingIngredientResponse>;
+  ask: (asked: MissingFoods) => Promise<MissingIngredientResponse>;
   /** Puts the rewritten recipe in place of the one on screen. */
   take: (suggested: SuggestedRecipe) => Promise<unknown>;
   /** The meal is in the cookbook, where it is the same recipe. */
@@ -48,9 +48,7 @@ export function MissingIngredients({ ingredients, ask, take, starred = false, fe
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [inPieces, setInPieces] = useState<Record<string, boolean>>({});
   const id = useId();
-  const asking = useMutation({
-    mutationFn: ({ missing, have }: { missing: string[]; have: AtHome }) => ask(missing, have),
-  });
+  const asking = useMutation({ mutationFn: (asked: MissingFoods) => ask(asked) });
   const taking = useMutation({ mutationFn: take });
 
   const answer = asking.data;
@@ -59,7 +57,8 @@ export function MissingIngredients({ ingredients, ask, take, starred = false, fe
     [...ingredients].sort((a, b) => Number(a.is_spice ?? false) - Number(b.is_spice ?? false)).map((i) => i.name),
   )].map((name) => {
     const weighed = ingredients.filter((i) => i.name === name && !i.is_spice);
-    const needed = weighed.reduce((sum, i) => sum + i.quantity_grams, 0);
+    const total = weighed.reduce((sum, i) => sum + i.quantity_grams, 0);
+    const needed = total < 1 ? 0 : total;
     const key = weighed[0]?.canonical_name;
     const count = pieceCount(key, needed);
     return {
@@ -73,8 +72,9 @@ export function MissingIngredients({ ingredients, ask, take, starred = false, fe
     };
   });
   const unitOf = (food: Food) => (food.pieceGrams && (inPieces[food.name] ?? food.inPieces) ? "ks" : "g");
-  const gramsAtHome = (food: Food): number =>
-    food.needed > 0 ? toGrams(parseAmount(typed[food.name] ?? "") ?? 0, unitOf(food), food.pieceGrams) : 0;
+  const typedAmount = (food: Food) => (food.needed ? parseAmount(typed[food.name] ?? "") ?? 0 : 0);
+  // Whole grams, as the recipe is written in.
+  const gramsAtHome = (food: Food) => Math.round(toGrams(typedAmount(food), unitOf(food), food.pieceGrams));
   const enough = (food: Food) => food.needed > 0 && gramsAtHome(food) >= Math.round(food.needed);
   const asked = foods.filter((food) => ticked.includes(food.name));
 
@@ -97,9 +97,13 @@ export function MissingIngredients({ ingredients, ask, take, starred = false, fe
 
   const confirm = () => {
     if (!answer) {
+      const some = asked.filter((food) => gramsAtHome(food) > 0);
       asking.mutate({
         missing: ticked,
-        have: Object.fromEntries(asked.map((food) => [food.name, gramsAtHome(food)]).filter(([, grams]) => grams)),
+        have: Object.fromEntries(some.map((food) => [food.name, gramsAtHome(food)])),
+        pieces: Object.fromEntries(
+          some.filter((food) => unitOf(food) === "ks").map((food) => [food.name, typedAmount(food)]),
+        ),
       }, {
         // The paywall opens by itself, over this.
         onError: (error) => { if (error instanceof PaywallError) onClose(); },
@@ -160,7 +164,7 @@ export function MissingIngredients({ ingredients, ask, take, starred = false, fe
                   <div className={styles.have}>
                     <label htmlFor={field}>
                       {t("missing.have")}
-                      <span className={ui.srOnly}>: {name}</span>
+                      <span className={ui.srOnly}>: {name}{!food.pieceGrams && `, ${t(UNIT_LABEL.g)}`}</span>
                     </label>
                     <span className={styles.amount}>
                       <input
@@ -191,9 +195,9 @@ export function MissingIngredients({ ingredients, ask, take, starred = false, fe
                           <option value="ks">{t(UNIT_LABEL.ks)}</option>
                           <option value="g">{t(UNIT_LABEL.g)}</option>
                         </select>
-                      ) : t(UNIT_LABEL.g)}
+                      ) : <span aria-hidden="true">{t(UNIT_LABEL.g)}</span>}
                     </span>
-                    {enough(food) && <p id={`${field}-enough`} className={styles.enough}>{t("missing.enough")}</p>}
+                    {enough(food) && <p id={`${field}-enough`} role="alert" className={styles.enough}>{t("missing.enough")}</p>}
                   </div>
                 )}
               </li>
@@ -225,6 +229,7 @@ export function MissingIngredients({ ingredients, ask, take, starred = false, fe
             ))}
           </ul>
         )}
+        {answer?.makes_less && <p className={styles.also}>{t("missing.makesLess")}</p>}
         {answer && answer.also_added.length > 0 && (
           <p className={styles.also}>
             {t("missing.alsoAdded", { foods: new Intl.ListFormat(locale).format(answer.also_added) })}

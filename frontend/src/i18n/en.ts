@@ -942,6 +942,7 @@ export const en = {
   "missing.notAtHome": "Your lists don't show enough of it, so check that you have it.",
   "missing.stillListed": "Your fridge list still has it. Delete it there, or other meals will count on it.",
   "missing.listsMore": "Your fridge list still has more of it. Correct it there, or other meals will count on it.",
+  "missing.makesLess": "The recipe takes less of the other foods too, so it makes less.",
   "missing.alsoAdded": "The recipe also needs: {foods}.",
   "missing.take": "Change the recipe",
   "missing.taking": "Changing…",

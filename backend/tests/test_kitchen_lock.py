@@ -41,6 +41,7 @@ from app.models.plan_models import (
 )
 from app.services import fridge_service, health_consent
 from app.services.kitchen import Kitchen
+from app.services.planned_food import AtHome
 from tests.conftest import TEST_PASSWORD
 from tests.test_plan_catalog import _fake_day
 
@@ -285,7 +286,7 @@ class TestConcurrentWritesSerialize:
         plan_id = await _confirmed_plan(c)
         # What the server stored of the answer; writing one needs the model.
         monkeypatch.setattr(
-            "app.api.plan.suggested", lambda *a: (None, {food_key("chicken breast"): 0.0})
+            "app.api.plan.suggested", lambda *a: (None, {food_key("chicken breast"): AtHome()})
         )
         tofu = {"name": "Tofu", "ingredients": [{"name": "tofu", "quantity_grams": 50}], "steps": ["Cook it"]}
 

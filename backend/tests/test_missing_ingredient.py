@@ -107,12 +107,13 @@ async def _plan(client: AsyncClient, **request: object) -> int:
 
 
 async def _ask(
-    client: AsyncClient, plan_id: int, *missing: str, meal: int = 0, have: dict[str, float] | None = None
+    client: AsyncClient, plan_id: int, *missing: str, meal: int = 0,
+    have: dict[str, float] | None = None, pieces: dict[str, float] | None = None,
 ) -> Response:
     # Without ``have`` as a page opened before there was one sends it.
     return await client.post(
         f"/api/plan/{plan_id}/days/0/meals/{meal}/missing", headers=CZECH,
-        json={"missing": missing} if have is None else {"missing": missing, "have": have},
+        json={"missing": missing} if have is None else {"missing": missing, "have": have, "pieces": pieces or {}},
     )
 
 
@@ -171,7 +172,7 @@ async def test_answers_from_the_fridge_and_changes_nothing(
     ).scalar_one()
     assert (row.id, row.user_id, row.meal_plan_id) == (body["suggestion_id"], test_user.id, None)
     assert json.loads(row.request_json or "") == {
-        "missing": ["limetka"], "have": {}, "meal": [plan_id, 0, 0],
+        "missing": ["limetka"], "have": {}, "pieces": {}, "meal": [plan_id, 0, 0],
     }
 
 
@@ -465,7 +466,7 @@ async def test_a_food_there_is_some_of_stays_in_the_recipe(
         await db_session.execute(select(MachineGeneration).where(MachineGeneration.surface == SURFACE))
     ).scalar_one()
     assert json.loads(row.request_json or "") == {
-        "missing": ["dýně", "limetka"], "have": {"dýně": 250}, "meal": [plan_id, 0, 0],
+        "missing": ["dýně", "limetka"], "have": {"dýně": 250}, "pieces": {}, "meal": [plan_id, 0, 0],
     }
 
 
@@ -510,6 +511,87 @@ async def test_taking_it_over_leaves_what_there_is_on_the_fridge_list(
     assert await _planned_grams(client) == {"dýně": 250, "smetana": 150, "limetka": 60, "brambory": 350}
 
 
+async def test_four_of_the_seven_are_four_in_the_fridge_and_none_to_buy(
+    client: AsyncClient, model: AsyncMock
+) -> None:
+    # The recipe's 7 carrots are 57 g each, the fridge counts 60 g, and the
+    # model rounds: four stay four everywhere.
+    soup = _soup()
+    soup.ingredients[0] = IngredientAmount(
+        name="mrkev", quantity_grams=400, name_en="carrot", canonical_name="carrot"
+    )
+    model.return_value = _answer(
+        ("mrkev", "leave_out", "", ""),
+        ingredients=[("mrkev", 230, "carrot"), ("smetana", 150, "cream"), ("limetka", 60, "lime")],
+    )
+    carrots = {"name": "mrkev", "quantity_grams": 420, "unit": "ks", "piece_grams": 60}
+    others = [{"name": n, "quantity_grams": g} for n, g in (("smetana", 150), ("limetka", 60))]
+    assert (await client.put("/api/fridge", json=[carrots, *others])).status_code == 200
+    with patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock) as gen:
+        gen.return_value = SingleDayResponse(meals=[soup])
+        plan_id = (await client.post(
+            "/api/plan?days=1", headers=CZECH, json={"meals_per_day": 1, "people_count": 2}
+        )).json()["plan_id"]
+    assert (await client.post(f"/api/plan/{plan_id}/confirm")).status_code == 200
+
+    said = (await _ask(client, plan_id, "mrkev", have={"mrkev": 229}, pieces={"mrkev": 4})).json()
+    assert said["recipe"]["ingredients"][0]["quantity_grams"] == 229
+    assert (await _take_over(client, plan_id, said)).status_code == 200
+
+    async def in_fridge() -> list[float]:
+        row = next(i for i in (await client.get("/api/fridge")).json() if i["name"] == "mrkev")
+        assert row["unit"] == "ks"
+        return [row["quantity_grams"], row["quantity_grams"] / row["piece_grams"]]
+
+    assert await in_fridge() == pytest.approx([229, 4])
+    assert (await client.get("/api/shopping")).json()["items"] == []
+
+    # The same edit sent again, its answer lost on the way, after more was bought.
+    assert (await client.put("/api/fridge", json=[{**carrots, "quantity_grams": 1200}, *others])).status_code == 200
+    assert (await _take_over(client, plan_id, said)).status_code == 200
+    assert (await in_fridge())[0] == 1200
+
+
+async def test_cook_now_is_told_only_of_more_than_there_is(client: AsyncClient, model: AsyncMock) -> None:
+    model.return_value = HALF_THE_PUMPKIN
+    about = {
+        "meal_type": "soup", "people_count": 2, "recipe": _soup().model_dump(mode="json"),
+        "missing": ["dýně"], "have": {"dýně": 250},
+    }
+    for listed, more in ((250, False), (251, False), (300, True), (0, False)):
+        await _fridge(client, *([("dýně", listed)] if listed else []))
+        said = (await client.post("/api/recipe/missing", headers=CZECH, json=about)).json()
+        assert said["answers"][0]["on_fridge_list"] is more, listed
+
+
+async def test_a_food_under_two_names_adds_up(client: AsyncClient, model: AsyncMock) -> None:
+    soup = _soup()
+    soup.ingredients.append(IngredientAmount(name="dýně (na ozdobu)", quantity_grams=100, name_en="pumpkin"))
+    model.return_value = HALF_THE_PUMPKIN
+    resp = await client.post("/api/recipe/missing", headers=CZECH, json={
+        "meal_type": "soup", "people_count": 2, "recipe": soup.model_dump(mode="json"),
+        "missing": ["dýně", "dýně (na ozdobu)"], "have": {"dýně": 200, "dýně (na ozdobu)": 50},
+    })
+    assert [a["have_grams"] for a in resp.json()["answers"]] == [250]
+    assert "there is 250 g, the recipe needs 700 g" in _prompt(model)
+
+
+async def test_says_when_the_whole_recipe_got_smaller(client: AsyncClient, model: AsyncMock) -> None:
+    plan_id = await _plan(client)
+    for cream, lime, smaller in ((60, 25, True), (150, 25, False), (150, 60, False)):
+        model.return_value = _answer(
+            ("dýně", "leave_out", "", ""),
+            ingredients=[("dýně", 250, "pumpkin"), ("smetana", cream, "cream"), ("limetka", lime, "lime")],
+        )
+        body = (await _ask(client, plan_id, "dýně", have={"dýně": 250})).json()
+        assert body["makes_less"] is smaller, (cream, lime)
+    # Without an amount there is nothing it could match.
+    model.return_value = _answer(
+        ("limetka", "leave_out", "", ""), ingredients=[("dýně", 300, "pumpkin"), ("smetana", 70, "cream")]
+    )
+    assert (await _ask(client, plan_id, "limetka")).json()["makes_less"] is False
+
+
 async def test_an_answer_stored_before_amounts_still_corrects_the_fridge(
     client: AsyncClient, model: AsyncMock, db_session: AsyncSession
 ) -> None:
@@ -533,6 +615,16 @@ async def test_an_amount_that_makes_no_sense_is_refused(
 ) -> None:
     plan_id = await _plan(client)
     assert (await _ask(client, plan_id, "dýně", have=have)).status_code == 422
+    model.assert_not_awaited()
+
+
+@pytest.mark.parametrize("pieces", [{"dýně": 0}, {"dýně": 0.01}, {"limetka": 1}, {"dýně": 2000}])
+async def test_pieces_that_make_no_sense_are_refused(
+    client: AsyncClient, model: AsyncMock, pieces: dict[str, float]
+) -> None:
+    plan_id = await _plan(client)
+    resp = await _ask(client, plan_id, "dýně", "limetka", have={"dýně": 250}, pieces=pieces)
+    assert resp.status_code == 422
     model.assert_not_awaited()
 
 

@@ -28,7 +28,7 @@ const answer = (over: Partial<MissingIngredientAnswer> = {}): MissingIngredientA
   on_fridge_list: false, note: 'Dej o něco méně.', ...over,
 });
 const response = (over: Partial<MissingIngredientResponse> = {}): MissingIngredientResponse => ({
-  answers: [answer()], recipe: LEMON, also_added: [], suggestion_id: 9, ...over,
+  answers: [answer()], recipe: LEMON, also_added: [], makes_less: false, suggestion_id: 9, ...over,
 });
 
 function open(props: Partial<React.ComponentProps<typeof MissingIngredients>> = {}) {
@@ -46,7 +46,7 @@ function open(props: Partial<React.ComponentProps<typeof MissingIngredients>> = 
 const button = (name: string) => screen.getByRole('button', { name });
 // Its label ends with how much the recipe needs.
 const box = (food: string) => screen.getByRole('checkbox', { name: new RegExp(`^${food}( |$)`) });
-const amount = (food: string) => screen.getByRole('textbox', { name: `How much you have (optional): ${food}` });
+const amount = (food: string) => screen.getByRole('textbox', { name: new RegExp(`^How much you have \\(optional\\): ${food}`) });
 
 async function askAbout(user: ReturnType<typeof userEvent.setup>, ...foods: string[]) {
   for (const food of foods) await user.click(box(food));
@@ -72,7 +72,7 @@ describe('MissingIngredients', () => {
     await user.click(box('rýže')); // it was there after all
     await askAbout(user, 'limetka', 'sůl');
     await waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
-    expect(ask.mock.calls[0]).toEqual([['limetka', 'sůl'], {}]);
+    expect(ask.mock.calls[0]).toEqual([{ missing: ['limetka', 'sůl'], have: {}, pieces: {} }]);
   });
 
   it('takes how much there is of a food there is some of, in grams or in pieces', async () => {
@@ -92,10 +92,15 @@ describe('MissingIngredients', () => {
     await user.type(amount('mrkev'), '2,5x');
     expect(amount('mrkev')).toHaveValue('2,5'); // a Czech keypad has a comma
     await user.type(amount('rýže'), '50');
+    // A screen reader hears the unit that has no picker of its own.
+    expect(amount('rýže')).toHaveAccessibleName('How much you have (optional): rýže, g');
     await user.click(button('What can I do?'));
     await waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
-    expect(ask.mock.calls[0][0]).toEqual(['mrkev', 'rýže', 'sůl']);
-    expect(ask.mock.calls[0][1]).toEqual({ mrkev: expect.closeTo((420 / pieces) * 2.5, 3), rýže: 50 });
+    expect(ask.mock.calls[0][0]).toEqual({
+      missing: ['mrkev', 'rýže', 'sůl'],
+      have: { mrkev: Math.round((420 / pieces) * 2.5), rýže: 50 }, // whole grams
+      pieces: { mrkev: 2.5 },
+    });
   });
 
   it('switches pieces to grams, and asks nothing about a food there is enough of', async () => {
@@ -111,7 +116,7 @@ describe('MissingIngredients', () => {
     await user.clear(amount('limetka'));
     await user.type(amount('limetka'), '30');
     await user.click(button('What can I do?'));
-    await waitFor(() => expect(ask.mock.calls[0]).toEqual([['limetka'], { limetka: 30 }]));
+    await waitFor(() => expect(ask.mock.calls[0]).toEqual([{ missing: ['limetka'], have: { limetka: 30 }, pieces: {} }]));
   });
 
   it('starts in grams when amounts are shown in grams, and still takes pieces', async () => {
@@ -123,7 +128,7 @@ describe('MissingIngredients', () => {
     await user.selectOptions(unit, 'ks');
     await user.type(amount('limetka'), '0.5');
     await user.click(button('What can I do?'));
-    await waitFor(() => expect(ask.mock.calls[0]).toEqual([['limetka'], { limetka: 32.5 }]));
+    await waitFor(() => expect(ask.mock.calls[0]).toEqual([{ missing: ['limetka'], have: { limetka: 33 }, pieces: { limetka: 0.5 } }]));
   });
 
   it('sends no amount of a food that was unticked, or of none', async () => {
@@ -134,7 +139,21 @@ describe('MissingIngredients', () => {
     await user.click(box('limetka'));
     await user.type(amount('limetka'), '0');
     await user.click(button('What can I do?'));
-    await waitFor(() => expect(ask.mock.calls[0]).toEqual([['limetka'], {}]));
+    await waitFor(() => expect(ask.mock.calls[0]).toEqual([{ missing: ['limetka'], have: {}, pieces: {} }]));
+  });
+
+  it('takes no amount of a food too light to weigh, and still asks about it', async () => {
+    const { ask, user } = open({ ingredients: [{ name: 'šafrán', quantity_grams: 0.3 }] });
+    await user.click(box('šafrán'));
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    await user.click(button('What can I do?'));
+    await waitFor(() => expect(ask.mock.calls[0]).toEqual([{ missing: ['šafrán'], have: {}, pieces: {} }]));
+  });
+
+  it('says that the whole recipe got smaller', async () => {
+    const { user } = open({ ask: vi.fn().mockResolvedValue(response({ makes_less: true })) });
+    await askAbout(user, 'rýže');
+    expect(await screen.findByText(/so it makes less/)).toBeInTheDocument();
   });
 
   it.each([

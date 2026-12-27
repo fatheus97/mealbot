@@ -7,6 +7,7 @@ file.
 import json
 from datetime import UTC, date, datetime, timedelta
 
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
@@ -19,6 +20,7 @@ from app.models.plan_models import (
     MealPlanResponse,
     PlannedMeal,
     SingleDayResponse,
+    StockItemDTO,
 )
 from app.services.fridge_service import lock_kitchen
 from app.services.kitchen import HouseholdId, Kitchen
@@ -31,6 +33,7 @@ from app.services.plan_service import (
     take_out_missing,
     use_food,
 )
+from app.services.planned_food import AtHome, as_said
 
 TODAY = datetime.now(UTC).date()
 OLD = TODAY - timedelta(days=2)
@@ -184,7 +187,7 @@ class TestTakeOutMissing:
 
     async def _said(
         self, session: AsyncSession, user: User, stock: list[Row], *meals: PlannedMeal,
-        which: int = 0, gone: str = "lime", have: float = 0, start: date | None = TODAY,
+        which: int = 0, gone: str = "lime", have: AtHome = AtHome(), start: date | None = TODAY,
     ) -> set[Row]:
         kitchen = Kitchen.of(user)
         _, entries = await _confirmed(session, kitchen, stock, *meals, start=start)
@@ -232,20 +235,60 @@ class TestTakeOutMissing:
         soup, salad = _meal("Soup", ("lime", 60)), _meal("Salad", ("lime", 40))
         left = await self._said(
             db_session, test_user, [("lime", 50, SOON), ("lime", 90, None), ("lime", 10, OLD), ("rice", 9, None)],
-            soup, salad, which=1, have=30,
+            soup, salad, which=1, have=AtHome(30),
         )
         assert left == {("lime", 30, None), ("lime", 10, OLD), ("rice", 9, None)}
 
-    async def test_some_of_it_adds_nothing_to_the_list(self, db_session: AsyncSession, test_user: User) -> None:
+    async def test_the_list_gets_what_it_did_not_know_of(self, db_session: AsyncSession, test_user: User) -> None:
+        # Or the shopping list would ask for what the person just said is there.
+        soup = _meal("Soup", ("lime", 60))
+        left = await self._said(db_session, test_user, [("lime", 20, SOON), ("rice", 9, None)], soup, have=AtHome(30))
+        assert left == {("lime", 30, SOON), ("rice", 9, None)}
+
+    async def test_a_food_not_on_the_list_joins_it(self, db_session: AsyncSession, test_user: User) -> None:
         left = await self._said(
-            db_session, test_user, [("lime", 20, None)], _meal("Soup", ("lime", 60)), have=30
+            db_session, test_user, [("rice", 9, None)], _meal("Soup", ("lime", 60)), have=AtHome(30)
         )
-        assert left == {("lime", 20, None)}
+        assert left == {("lime", 30, None), ("rice", 9, None)}
+
+    async def test_a_pack_past_its_date_may_be_what_they_have(self, db_session: AsyncSession, test_user: User) -> None:
+        left = await self._said(
+            db_session, test_user, [("lime", 50, OLD)], _meal("Soup", ("lime", 60)), have=AtHome(30)
+        )
+        assert left == {("lime", 50, OLD)}
 
     async def test_more_on_the_list_than_a_recipe_may_hold(self, db_session: AsyncSession, test_user: User) -> None:
         stock: list[Row] = [("lime", 29_000, SOON), ("lime", 29_000, None)]
-        left = await self._said(db_session, test_user, stock, _meal("Soup", ("lime", 60)), have=30)
+        left = await self._said(db_session, test_user, stock, _meal("Soup", ("lime", 60)), have=AtHome(30))
         assert left == {("lime", 30, None)}
+
+
+class TestAsSaid:
+    @staticmethod
+    def _carrots(grams: float, piece: float | None = 60) -> StockItemDTO:
+        return StockItemDTO(name="Carrots", quantity_grams=grams, unit="ks" if piece else "g", piece_grams=piece)
+
+    @pytest.mark.parametrize("listed", [7, 4, 3])
+    def test_counted_pieces_stay_that_many(self, listed: int) -> None:
+        # The recipe's 7 make 400 g, the fridge counts 60 g each: "4" is 4 in both.
+        rows, too_much = as_said([self._carrots(listed * 60)], "carrot", AtHome(229, 4), TODAY)
+        assert rows[0].quantity_grams == pytest.approx(229)
+        assert rows[0].piece_grams is not None
+        assert rows[0].quantity_grams / rows[0].piece_grams == pytest.approx(4)
+        assert too_much == pytest.approx((listed - 4) * 229 / 4)
+
+    def test_weighed_food_keeps_the_fridges_own_piece(self) -> None:
+        rows, _ = as_said([self._carrots(420)], "carrot", AtHome(250), TODAY)
+        assert (rows[0].quantity_grams, rows[0].piece_grams) == (250, 60)
+
+    def test_counted_food_the_list_weighs_stays_weighed(self) -> None:
+        rows, _ = as_said([self._carrots(420, None)], "carrot", AtHome(229, 4), TODAY)
+        assert (rows[0].quantity_grams, rows[0].unit) == (229, "g")
+
+    def test_counted_food_the_list_does_not_have_is_counted_there(self) -> None:
+        rows, too_much = as_said([], "carrot", AtHome(229, 4), TODAY)
+        assert [(r.name, r.quantity_grams, r.unit, r.piece_grams) for r in rows] == [("carrot", 229, "ks", 57.25)]
+        assert too_much == -229
 
 
 class TestMaterialiseLeftover:

@@ -551,7 +551,7 @@ export function CookNowForm() {
             {missing && pendingRequest && (
               <MissingIngredients
                 ingredients={recipe.ingredients}
-                ask={(foods, have) => missingFromRecipe({ ...pendingRequest, recipe, missing: foods, have }, writtenIn)}
+                ask={(asked) => missingFromRecipe({ ...pendingRequest, recipe, ...asked }, writtenIn)}
                 take={async (suggested) => {
                   setRecipe(suggested.recipe);
                   setGenerationId(suggested.suggestion_id);

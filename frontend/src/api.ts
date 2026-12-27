@@ -34,6 +34,7 @@ import type {
   InviteListItem,
   InviteListResponse,
   MealEditRequest,
+  MissingFoods,
   MissingIngredientResponse,
   PlannedMeal,
   MealEntrySummary,
@@ -474,12 +475,11 @@ async function askWhatInstead(path: string, body: object, headers?: HeadersInit)
   return res.json();
 }
 
-/** What to do about the food of a planned meal that is not at home, or of which
- *  there is only `have` (grams by name). */
+/** What to do about the food of a planned meal that is not at home, or not enough. */
 export function missingFromMeal(
-  planId: number, dayIndex: number, mealIndex: number, missing: string[], have: Record<string, number>,
+  planId: number, dayIndex: number, mealIndex: number, asked: MissingFoods,
 ): Promise<MissingIngredientResponse> {
-  return askWhatInstead(`/plan/${planId}/days/${dayIndex}/meals/${mealIndex}/missing`, { missing, have });
+  return askWhatInstead(`/plan/${planId}/days/${dayIndex}/meals/${mealIndex}/missing`, asked);
 }
 
 /**
@@ -488,7 +488,7 @@ export function missingFromMeal(
  * server reads the foods for allergens in it.
  */
 export function missingFromRecipe(
-  payload: SingleRecipeRequest & { recipe: PlannedMeal; missing: string[]; have: Record<string, number> },
+  payload: SingleRecipeRequest & MissingFoods & { recipe: PlannedMeal },
   writtenIn: Locale,
 ): Promise<MissingIngredientResponse> {
   return askWhatInstead("/recipe/missing", payload, { "Accept-Language": writtenIn });

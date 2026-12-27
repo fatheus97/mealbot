@@ -851,6 +851,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "missing.notAtHome": "Podle vašich seznamů toho doma není dost, tak se podívejte, jestli to máte.",
   "missing.stillListed": "V\u00a0seznamu lednice to pořád je. Smažte to tam, jinak s\u00a0tím budou počítat další jídla.",
   "missing.listsMore": "V\u00a0seznamu lednice je toho pořád víc. Opravte to tam, jinak s\u00a0tím budou počítat další jídla.",
+  "missing.makesLess": "V\u00a0receptu bude míň i\u00a0ostatních surovin, takže jídla vyjde míň.",
   "missing.alsoAdded": "Do receptu přibude i: {foods}.",
   "missing.take": "Přepsat recept",
   "missing.taking": "Přepisuji…",

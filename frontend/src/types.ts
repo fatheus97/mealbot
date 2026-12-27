@@ -228,6 +228,15 @@ export interface MealEditRequest {
   suggestion_id?: number | null;
 }
 
+/** What is missing of a recipe, by the names it has there. */
+export interface MissingFoods {
+  missing: string[];
+  // Grams at home of a food there is some of, and how many pieces that is when
+  // it was counted.
+  have: Record<string, number>;
+  pieces: Record<string, number>;
+}
+
 export interface MissingIngredientAnswer {
   missing: string;
   // What there is of it when it is only short: the solution is about the rest.
@@ -248,6 +257,8 @@ export interface MissingIngredientResponse {
   recipe: PlannedMeal | null; // null: the dish does not work without one of them
   // Foods new in the recipe that no answer names.
   also_added: string[];
+  // The whole recipe got smaller, to match a food there is too little of.
+  makes_less: boolean;
   suggestion_id: number | null;
 }
 

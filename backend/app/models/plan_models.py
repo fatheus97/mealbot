@@ -1705,10 +1705,17 @@ class MissingIngredientRequest(BaseModel):
         default_factory=dict, max_length=40
     )
 
+    # How many pieces that is, for a food they counted instead of weighing.
+    pieces: dict[str, Annotated[float, Field(gt=0, le=1000, allow_inf_nan=False)]] = Field(
+        default_factory=dict, max_length=40
+    )
+
     @model_validator(mode="after")
-    def _have_is_of_missing(self) -> MissingIngredientRequest:
+    def _amounts_are_of_missing(self) -> MissingIngredientRequest:
         if not self.have.keys() <= set(self.missing):
             raise ValueError("have names a food that is not in missing")
+        if any(self.have.get(name, 0) / n > MAX_PIECE_GRAMS or name not in self.have for name, n in self.pieces.items()):
+            raise ValueError("pieces need their weight in have")
         return self
 
 
@@ -1739,6 +1746,8 @@ class MissingIngredientResponse(BaseModel):
     # Foods new in the recipe that no answer names, e.g. the flour that thickens
     # the milk used instead of cream.
     also_added: list[str] = Field(default_factory=list)
+    # The whole recipe got smaller, to match a food there is too little of.
+    makes_less: bool = False
     suggestion_id: int | None = None
 
 

@@ -1070,7 +1070,7 @@ describe("Something's missing on a Cook now recipe", () => {
     usePreferencesStore.setState({ allergens: ['milk'] });
     vi.mocked(missingFromRecipe).mockResolvedValue({
       answers: [{ missing: 'limetka', have_grams: null, solution: 'replace', use: 'citron', use_grams: 60, at_home: true, on_fridge_list: false, note: '' }],
-      recipe: lemon, also_added: [], suggestion_id: 9,
+      recipe: lemon, also_added: [], makes_less: false, suggestion_id: 9,
     });
     mockedCook.mockResolvedValue({ id: 42, name: 'Kari', is_favorite: false });
     await generated();
@@ -1083,7 +1083,7 @@ describe("Something's missing on a Cook now recipe", () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     // Asked for the people it was made for, in the language it is written in.
     expect(vi.mocked(missingFromRecipe).mock.calls[0]).toEqual([
-      expect.objectContaining({ recipe, missing: ['limetka'], have: {}, allergens: ['milk'] }), 'en',
+      expect.objectContaining({ recipe, missing: ['limetka'], have: {}, pieces: {}, allergens: ['milk'] }), 'en',
     ]);
     // An earlier edit's allergen can still be in it, so it is read again.
     expect(vi.mocked(checkEditedRecipe).mock.lastCall?.[0]).toMatchObject({ recipe: lemon, allergens: ['milk'] });

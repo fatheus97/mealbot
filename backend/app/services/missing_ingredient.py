@@ -49,7 +49,7 @@ from app.services.fridge_service import get_fridge_items
 from app.services.kitchen import Kitchen
 from app.services.meal_planner import _prompts_env, ask_and_screen
 from app.services.pantry_service import get_staples
-from app.services.planned_food import food_needs, in_date_grams, stock_for_generation
+from app.services.planned_food import AtHome, as_said, food_needs, stock_for_generation
 from app.services.telemetry import record_generation
 from app.services.token_usage import record_llm_usage
 
@@ -69,12 +69,14 @@ _STILL_USED = (
     "or there was no recipe. Leave every missing thing out of the ingredients and the steps."
 )
 _WRONG_AMOUNT = (
-    " A thing that is NOT ENOUGH AT HOME stays in the recipe under its own name, with no more than there is of it."
+    "\n\n— An earlier answer was refused: a thing that is NOT ENOUGH AT HOME stays in the recipe "
+    "under its own name, with no more than there is of it."
 )
 
-#: Both sides round to whole grams: the client what is typed in pieces, the
-#: prompt what the model reads.
-_ROUNDING_GRAMS = 1.0
+#: How far over what there is the model may round ("230 g" of 229). The recipe
+#: gets the exact amount all the same.
+_ROUNDED_UP = 1.05
+_GRAM = 1.0
 
 
 class NotInRecipeError(ValueError):
@@ -86,27 +88,48 @@ class UnusableAnswerError(RuntimeError):
     or with none at all."""
 
 
-def at_home_by_key(missing: Sequence[str], have: Mapping[str, float]) -> dict[str, float]:
-    """The food_key of each missing food, once and in the order asked, with the
-    grams of it there are after all: 0 for one that is not at home."""
-    found: dict[str, float] = {}
-    for name in missing:
-        key = food_key(name)
-        found[key] = max(found.get(key, 0.0), have.get(name, 0.0))
+def at_home_by_key(
+    missing: Sequence[str], have: Mapping[str, float], pieces: Mapping[str, float]
+) -> dict[str, AtHome]:
+    """The food_key of each missing food, once and in the order asked, with what
+    there is of it after all. A recipe can have a food under two names
+    ("vejce", "vejce na potření"): the amounts said of them add up."""
+    found: dict[str, AtHome] = {}
+    for name in dict.fromkeys(missing):
+        known = found.setdefault(food_key(name), AtHome())
+        if grams := have.get(name):
+            count = pieces.get(name)
+            if known.grams:
+                count = known.pieces + count if known.pieces and count else None
+            found[food_key(name)] = AtHome(known.grams + grams, count)
     return found
 
 
-def _is_refused(recipe: PlannedMeal, at_home: Mapping[str, float]) -> bool:
-    """Whether ``recipe`` still takes a food there is none of, or more than there
-    is of one, or does without that one, which the answer says it does not."""
+def _used_of(recipe: PlannedMeal) -> dict[str, float]:
     used: dict[str, float] = {}
     for ing in recipe.ingredients:
         key = food_key(ing.name)
         used[key] = used.get(key, 0.0) + ing.quantity_grams
+    return used
+
+
+def _is_refused(recipe: PlannedMeal, at_home: Mapping[str, AtHome]) -> bool:
+    """Whether ``recipe`` still takes a food there is none of, or more than there
+    is of one, or does without that one, which the answer says it does not."""
+    used = _used_of(recipe)
     return any(
-        not 0 < used.get(key, 0.0) <= grams + _ROUNDING_GRAMS if grams else key in used
-        for key, grams in at_home.items()
+        not 0 < used.get(key, 0.0) <= said.grams * _ROUNDED_UP + _GRAM if said.grams else key in used
+        for key, said in at_home.items()
     )
+
+
+def _makes_less(before: PlannedMeal, after: PlannedMeal, at_home: Mapping[str, AtHome]) -> bool:
+    """Whether most of the other foods went down too: then it is a smaller dish,
+    and not one with a little less cream."""
+    left = food_needs(after)
+    others = {key: grams for key, grams in food_needs(before).items() if key not in at_home}
+    lowered = sum(left[key] < 0.95 * grams for key, grams in others.items() if key in left)
+    return any(said.grams for said in at_home.values()) and lowered * 2 > len(others)
 
 
 def render_prompt(
@@ -154,10 +177,10 @@ async def suggest_without(
     """
     by_key = {food_key(ing.name): ing.name for ing in recipe.ingredients}
     # The recipe's own spelling, each food once, in the order asked.
-    at_home = at_home_by_key(missing, have or {})
+    at_home = at_home_by_key(missing, have or {}, {})
     needs = food_needs(recipe)
     if not at_home or any(
-        key not in by_key or (grams and grams >= needs.get(key, 0.0)) for key, grams in at_home.items()
+        key not in by_key or (said.grams and said.grams >= needs.get(key, 0.0)) for key, said in at_home.items()
     ):
         raise NotInRecipeError
     names = [by_key[key] for key in at_home]
@@ -165,20 +188,23 @@ async def suggest_without(
     stock = [item for item in req.stock_items if food_key(item.name) not in at_home]
     prompt = render_prompt(
         req.model_copy(update={"stock_items": stock}), recipe,
-        [by_key[key] for key, grams in at_home.items() if not grams],
+        [by_key[key] for key, said in at_home.items() if not said.grams],
         [name for name in staples if food_key(name) not in at_home],
-        [(by_key[key], grams, needs[key]) for key, grams in at_home.items() if grams],
+        [(by_key[key], said.grams, needs[key]) for key, said in at_home.items() if said.grams],
     )
+    # What there is of it, over all the lines that take some.
+    share = {key: said.grams / needs[key] for key, said in at_home.items() if said.grams}
     canned = {
         "answers": [{"missing": name, "solution": "leave_out", "use": "", "note": ""} for name in names],
         "meals": [recipe.model_copy(update={
             "ingredients": [
-                i.model_copy(update={"quantity_grams": at_home.get(food_key(i.name), i.quantity_grams)})
-                for i in recipe.ingredients if at_home.get(food_key(i.name)) != 0
+                i.model_copy(update={"quantity_grams": i.quantity_grams * share.get(food_key(i.name), 1)})
+                for i in recipe.ingredients
+                if food_key(i.name) in share or food_key(i.name) not in at_home
             ],
         }).model_dump()],
     }
-    still_used = _STILL_USED + (_WRONG_AMOUNT if any(at_home.values()) else "")
+    still_used = (_STILL_USED if len(share) < len(at_home) else "") + (_WRONG_AMOUNT if share else "")
 
     async def ask(note: str) -> LlmMissingResponse:
         for extra in ("", still_used):
@@ -211,14 +237,18 @@ async def suggest_without(
         rewritten.meal_type = recipe.meal_type
         rewritten.meal_type_label = recipe.meal_type_label
         before = {ing.name: ing for ing in recipe.ingredients}
+        used = _used_of(rewritten)
         for ing in rewritten.ingredients:
+            # What it rounded up would be a gram to buy.
+            if (there := at_home.get(food_key(ing.name))) and there.grams < used[food_key(ing.name)]:
+                ing.quantity_grams *= there.grams / used[food_key(ing.name)]
             if old := before.get(ing.name):
                 ing.is_spice, ing.name_en, ing.canonical_name = (
                     old.is_spice, old.name_en, old.canonical_name
                 )
     said = {food_key(a.missing): a for a in answer.answers}
     answers = [
-        _answer(name, at_home[key], said.get(key), recipe, rewritten, req, stock, staples)
+        _answer(name, at_home[key].grams, said.get(key), recipe, rewritten, req, stock, staples)
         for key, name in zip(at_home, names, strict=True)
     ]
     told = {*by_key, *(food_key(a.use) for a in answers if a.use)}
@@ -229,6 +259,7 @@ async def suggest_without(
             ing.name for ing in (rewritten.ingredients if rewritten else [])
             if food_key(ing.name) not in told
         ],
+        makes_less=rewritten is not None and _makes_less(recipe, rewritten, at_home),
     )
 
 
@@ -292,13 +323,16 @@ def _checked_note(note: str, req: MealPlanRequest) -> str:
     return "" if edit_warnings(said, req.allergens) else note
 
 
-def mark_listed(answer: MissingIngredientResponse, fridge: list[StockItemDTO]) -> None:
+def mark_listed(
+    answer: MissingIngredientResponse, fridge: list[StockItemDTO], at_home: Mapping[str, AtHome]
+) -> None:
     """Say of each missing food whether ``fridge`` has it, in date, or more of
     it than there is."""
-    listed = in_date_grams(fridge, users_today(user_date_var.get()))
+    today = users_today(user_date_var.get())
     for one in answer.answers:
-        grams = listed.get(food_key(one.missing), 0.0)
-        one.on_fridge_list = grams > (one.have_grams + _ROUNDING_GRAMS if one.have_grams else 0)
+        said = at_home[food_key(one.missing)]
+        _, too_much = as_said(fridge, one.missing, said, today)
+        one.on_fridge_list = too_much > (_GRAM if said.grams else 0)
 
 
 async def answer_missing(
@@ -325,7 +359,8 @@ async def answer_missing(
     # The whole list: what the plans will use of it is not in the stock above.
     fridge = await get_fridge_items(session, kitchen.household_id)
     result = await suggest_without(req, recipe, asked.missing, asked.have, staples=staples)
-    mark_listed(result, fridge)
+    at_home = at_home_by_key(asked.missing, asked.have, asked.pieces)
+    mark_listed(result, fridge, at_home)
     record_llm_usage(session, user_id=kitchen.user_id, surface=SURFACE, usages=usages)
     row = None
     if result.recipe is not None:
@@ -337,6 +372,9 @@ async def answer_missing(
             request_json=json.dumps({
                 "missing": [a.missing for a in result.answers],
                 "have": {a.missing: a.have_grams for a in result.answers if a.have_grams},
+                "pieces": {
+                    a.missing: n for a in result.answers if (n := at_home[food_key(a.missing)].pieces)
+                },
                 "meal": meal,
             }),
         )
@@ -353,7 +391,7 @@ async def answer_missing(
 
 def suggested(
     row: MachineGeneration | None, meal: MealAt
-) -> tuple[PlannedMeal | None, dict[str, float]]:
+) -> tuple[PlannedMeal | None, dict[str, AtHome]]:
     """The recipe a stored answer proposed for ``meal``, and the foods it was
     for with what there is of them (at_home_by_key). Nothing when it was for
     another one."""
@@ -362,5 +400,5 @@ def suggested(
         return None, {}
     return (
         PlannedMeal.model_validate_json(row.output_json),
-        at_home_by_key(data.get("missing", []), data.get("have", {})),
+        at_home_by_key(data.get("missing", []), data.get("have", {}), data.get("pieces", {})),
     )

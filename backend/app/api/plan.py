@@ -1716,10 +1716,9 @@ async def missing_from_meal(
             )
         ).scalar_one_or_none()
         if entry_id is not None:  # taking the answer over corrects the fridge (edit_meal)
-            _, kept = await without_missing(
-                session, kitchen.household_id, entry_id, meal, at_home_by_key(body.missing, body.have)
-            )
-            mark_listed(answer, kept)
+            at_home = at_home_by_key(body.missing, body.have, body.pieces)
+            _, kept = await without_missing(session, kitchen.household_id, entry_id, meal, at_home)
+            mark_listed(answer, kept, at_home)
     return answer
 
 
@@ -1756,8 +1755,8 @@ async def edit_meal(
 
     No food moves: what a meal still to cook claims of the fridge follows its
     recipe by itself (app.services.planned_food), and a cooked one has used what
-    it used. Only food the person says is not at home, all or some of it, leaves
-    the fridge list (take_out_missing).
+    it used. Only what the person says about a missing food, that it is not there
+    or how much of it is, corrects the fridge list (take_out_missing).
     meal_type/meal_type_label are preserved — changing a slot would desync the
     day layout and taxonomy.
     """
@@ -1884,7 +1883,8 @@ async def edit_meal(
         if entry is not None:
             entry.name = updated_meal.name
             entry.meal_json = updated_meal.model_dump_json()
-            if at_home and plan.kind == "planned" and entry.cooked_at is None:
+            # Not for an edit sent again: the fridge has moved on since the first.
+            if at_home and plan.kind == "planned" and entry.cooked_at is None and existing != updated_meal:
                 await take_out_missing(session, kitchen.household_id, entry, existing, at_home)
             if entry.is_favorite and entry.id is not None:
                 reembed = (entry.id, EmbedProbe(name=entry.name, meal_json=entry.meal_json))
