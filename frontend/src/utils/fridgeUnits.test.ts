@@ -56,7 +56,7 @@ describe("conversions", () => {
 
 describe("knownPieceGrams", () => {
   it("knows a piece only by an exact name of the English table", () => {
-    expect(knownPieceGrams(" Egg ")).toBe(50);
+    expect(knownPieceGrams(" Egg ")).toBe(55);
     expect(knownPieceGrams("banana")).toBe(120);
     // The table is English: a Czech name, a plural or a near miss is no match.
     expect(knownPieceGrams("vejce")).toBeNull();

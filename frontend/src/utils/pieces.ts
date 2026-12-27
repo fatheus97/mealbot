@@ -31,7 +31,9 @@ import type { IngredientAmount, Tin } from "../types";
 // close enough to identify a whole-unit multiple, never to be exact.
 export const PIECE_WEIGHTS_G: Readonly<Record<string, number>> = {
   // Eggs & dairy
-  egg: 50,
+  // The server rewrites a generated recipe to whole eggs of this weight
+  // (backend/app/services/recipe_wording.py): change both together.
+  egg: 55,
   // Alliums
   onion: 110,
   "red onion": 110,
@@ -120,6 +122,12 @@ export function pieceCount(
   return nearest;
 }
 
+/** Whether an amount of this food is shown by the piece: when the setting says
+ *  so, and eggs always, because nobody weighs an egg. */
+export function countsPieces(canonicalName: string | null | undefined, showPieces: boolean): boolean {
+  return showPieces || canonicalName === "egg";
+}
+
 /** `grams` in whole tins, or null when they are not near a whole number of them.
  *  A fifth of ONE tin, however many there are: 400 g of beans is not two tins. */
 export function tinCount(grams: number, tin: Tin): number | null {
@@ -175,7 +183,7 @@ export function formatRecipeAmount(...args: Parameters<typeof formatAmount>): Re
 /**
  * How to render an amount: tins for a tinned food, whatever the setting says,
  * because a label gives two weights and the grams alone do not say which; a
- * piece count when one applies and the user asked for pieces; otherwise
+ * piece count when one applies and countsPieces says so; otherwise
  * rounded grams. Returns both so callers can keep the
  * exact grams visible somewhere (a title attribute), since the count is an
  * approximation and the grams are the real stored value. The units read as the
@@ -193,10 +201,10 @@ export function formatAmount(
     const part = tin.grams < tin.total_grams ? t("tin.part", { grams: Math.round(grams) }) : exactGrams;
     return { text: tins ? tinText(tins, grams, tin, { tn }) : part, exactGrams, isPieces: false };
   }
-  if (!showPieces) return { text: exactGrams, exactGrams, isPieces: false };
+  if (!countsPieces(canonicalName, showPieces)) return { text: exactGrams, exactGrams, isPieces: false };
 
   const count = pieceCount(canonicalName, grams);
   if (count === null) return { text: exactGrams, exactGrams, isPieces: false };
 
-  return { text: `${count} ${t("unit.ks")}`, exactGrams, isPieces: true };
+  return { text: tn("unit.pieces", count), exactGrams, isPieces: true };
 }

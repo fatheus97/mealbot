@@ -700,11 +700,11 @@ describe("FridgeItemEditor unit", () => {
     await user.click(screen.getByRole("radio", { name: "pcs" }));
     // The 100 g are not turned into a guessed count.
     expect(screen.getByLabelText("Quantity")).toHaveValue("");
-    expect(weightField()).toHaveValue("50");
+    expect(weightField()).toHaveValue("55");
     expect(screen.getByText(/1 pc ≈/)).toBeInTheDocument();
     await user.type(screen.getByLabelText("Quantity"), "6");
     await save(user);
-    expect(onOk).toHaveBeenCalledWith(expect.objectContaining({ name: "Egg", quantity_grams: 300, unit: "ks", piece_grams: 50 }));
+    expect(onOk).toHaveBeenCalledWith(expect.objectContaining({ name: "Egg", quantity_grams: 330, unit: "ks", piece_grams: 55 }));
   });
 
   it("weighs a tin without its liquid, and says so", async () => {

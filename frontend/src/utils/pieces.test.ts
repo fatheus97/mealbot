@@ -6,7 +6,7 @@ const en = makeI18n('en');
 
 describe('pieceCount', () => {
   it('converts a clean multiple into whole items', () => {
-    expect(pieceCount('egg', 100)).toBe(2); // 50g each
+    expect(pieceCount('egg', 100)).toBe(2); // 55g each
     expect(pieceCount('egg', 50)).toBe(1);
     expect(pieceCount('onion', 220)).toBe(2); // 110g each
   });
@@ -46,8 +46,8 @@ describe('pieceCount', () => {
 
   it('gives up rather than showing an implausible pile of items', () => {
     // "47 eggs" reads like a misparse; grams are clearer at that scale.
-    expect(pieceCount('egg', 50 * 24)).toBe(24);
-    expect(pieceCount('egg', 50 * 25)).toBeNull();
+    expect(pieceCount('egg', 55 * 24)).toBe(24);
+    expect(pieceCount('egg', 55 * 25)).toBeNull();
     // Below one whole item is a fraction, not a count.
     expect(pieceCount('onion', 20)).toBeNull();
   });
@@ -55,9 +55,18 @@ describe('pieceCount', () => {
 
 describe('formatAmount', () => {
   it('shows grams when the preference is off, even for a countable', () => {
-    const a = formatAmount(100, { canonical_name: 'egg' }, false, en);
-    expect(a.text).toBe('100 g');
+    const a = formatAmount(220, { canonical_name: 'onion' }, false, en);
+    expect(a.text).toBe('220 g');
     expect(a.isPieces).toBe(false);
+  });
+
+  it('counts eggs whatever the preference, because nobody weighs an egg', () => {
+    expect(formatAmount(110, { canonical_name: 'egg' }, false, en)).toEqual({ text: '2 pcs', exactGrams: '110 g', isPieces: true });
+    // A recipe made before the server wrote whole eggs.
+    expect([60, 100, 120, 200, 240].map((g) => formatAmount(g, { canonical_name: 'egg' }, false, en).text))
+      .toEqual(['1 pc', '2 pcs', '2 pcs', '4 pcs', '4 pcs']);
+    expect(formatAmount(25, { canonical_name: 'egg' }, false, en).text).toBe('25 g');
+    expect(formatAmount(120, { canonical_name: 'egg white' }, false, en).text).toBe('120 g');
   });
 
   it('shows pieces when the preference is on and the amount maps cleanly', () => {

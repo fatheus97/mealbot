@@ -524,7 +524,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Jen dochucovadla (sůl, pepř, bylinky). Když je volba vypnutá, nové jídelníčky je nedají na nákupní seznam ani je neodečtou z lednice (v postupu zůstávají). Na potraviny, které máte doma vždy (olej, mouku, rýži), použijte oddíl Spíž.",
   "prefs.showPieces": "Zobrazovat kusy místo gramů",
   "prefs.showPiecesHint":
-    "U věcí, které kupujete celé: „2 vejce“ místo „120 g“. Jen tam, kde množství odpovídá celým kusům; jinde zůstávají gramy. Na počítači uvidíte přesnou gramáž, když na množství najedete myší.",
+    "U věcí, které kupujete celé: „2 cibule“ místo „220 g“. Jen tam, kde množství odpovídá celým kusům; jinde zůstávají gramy. Vejce jsou v\u00a0kusech vždycky. Na počítači uvidíte přesnou gramáž, když na množství najedete myší.",
   "prefs.showNutrition": "Zobrazovat přibližné výživové hodnoty",
   "prefs.showNutritionHint":
     "Energie, bílkoviny, tuky a sacharidy na porci u jídel v jídelníčku, spočítané z tabulky potravin Ciqual 2025 a u několika balených českých potravin z etiket výrobků v Open Food Facts. Jídla naplánovaná do 12. listopadu 2026 včetně a jejich kopie vytvořené přes Zopakovat hodnoty mít nemusí.",
@@ -1241,6 +1241,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "unit.g": "g",
   "unit.ml": "ml",
   "unit.ks": "ks",
+  "unit.pieces_one": "{count} ks",
+  "unit.pieces_few": "{count} ks",
+  "unit.pieces_many": "{count} ks",
+  "unit.pieces_other": "{count} ks",
   "tin.drained_one": "{count} plechovka ({grams} g po slití)",
   "tin.drained_few": "{count} plechovky ({grams} g po slití)",
   "tin.drained_many": "{count} plechovky ({grams} g po slití)",

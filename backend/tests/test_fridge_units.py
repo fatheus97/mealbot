@@ -349,7 +349,8 @@ class TestScan:
         )
         assert resp.status_code == 200, resp.text
         got = {i["name"]: (i["quantity_grams"], i["unit"], i["piece_grams"]) for i in resp.json()["items"]}
-        assert got == {"eggs": (600, "ks", 60), "milk": (1000, "ml", None), "flour": (1000, "g", None)}
+        # An egg is stored at the weight a recipe takes for one.
+        assert got == {"eggs": (550, "ks", 55), "milk": (1000, "ml", None), "flour": (1000, "g", None)}
 
     @patch("app.api.fridge.normalize_item_names", new_callable=AsyncMock)
     @patch("app.api.fridge.extract_items_from_food_photo", new_callable=AsyncMock)
@@ -369,7 +370,7 @@ class TestScan:
         assert resp.status_code == 200, resp.text
         item = resp.json()["items"][0]
         # The review asks how much is left, in grams of the full pack.
-        assert (item["opened"], item["quantity_grams"], item["unit"], item["piece_grams"]) == (True, 600, "ks", 60)
+        assert (item["opened"], item["quantity_grams"], item["unit"], item["piece_grams"]) == (True, 550, "ks", 55)
 
     async def test_normalization_keeps_unit_and_count(self) -> None:
         mapping = NormalizationResponse(items=[NormalizedName(original="eggs", normalized="vejce")])

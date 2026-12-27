@@ -68,6 +68,7 @@ from app.services.receipt_scanner import (
     extract_items_from_receipt,
     normalize_item_names,
 )
+from app.services.recipe_wording import EGG_GRAMS, is_egg
 from app.services.shopping import shared_shopping_list
 from app.services.telemetry import (
     record_correction,
@@ -384,6 +385,10 @@ def _scanned_item(
     if tins is not None and MIN_PIECE_GRAMS <= tins[1] <= MAX_PIECE_GRAMS:
         unit, piece_grams = "ks", tins[1]
         grams = tins[0] * tins[1]
+    # A pack prints 53 to 63 g an egg with its shell. A recipe takes EGG_GRAMS, so
+    # two eggs cooked are two eggs gone.
+    elif piece_grams and 40 <= piece_grams <= 80 and is_egg(item.name_en or item.name):
+        grams, piece_grams = grams / piece_grams * EGG_GRAMS, float(EGG_GRAMS)
     if isinstance(item, FoodPhotoItem) and item.opened:
         return ScannedItemDTO(
             name=item.name,

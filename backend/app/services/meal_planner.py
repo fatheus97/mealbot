@@ -38,6 +38,7 @@ from app.services.infant_screen import (
 )
 from app.services.kitchen import HouseholdId
 from app.services.recipe_retriever import MealHit, retrieve_rated_meals
+from app.services.recipe_wording import tidy_wording
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -227,6 +228,7 @@ async def ask_and_screen[A: _DayAnswer](
         baby = DietType.BABY_FOOD in diet_types
         if not allergens and not baby:
             correct_czech_slips(response.meals)
+            tidy_wording(response.meals)
             return raw, response
 
         last = screen_meals_for_allergens(response.meals, allergens, language=language)
@@ -235,6 +237,7 @@ async def ask_and_screen[A: _DayAnswer](
         )
         if not last and not last_infant:
             correct_czech_slips(response.meals)
+            tidy_wording(response.meals)
             label_free_from_products(response.meals, allergens, language=language, owned=owned)
             return raw, response
         logger.warning(
