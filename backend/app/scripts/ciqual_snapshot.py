@@ -1,4 +1,4 @@
-"""Build ``backend/data/nutrition/foods.csv`` from the Ciqual 2025 files.
+"""Build ``backend/data/nutrition/{foods,ciqual}.csv`` from the Ciqual 2025 files.
 
 Offline tool for the mapping session (docs/nutrition-design.md, "Matching
 ingredients to foods"); nothing on the request path or in CI runs it. It uses
@@ -16,8 +16,10 @@ reading a byte, so a different release can never slip into foods.csv.
 
 * ``suggest KEY...`` lists the foods whose first comma segment shares a word
   with the key (the same crude singular the word gate uses);
-* ``snapshot`` writes foods.csv for every code aliases.csv references;
-* ``verify`` re-derives foods.csv and fails on any difference.
+* ``snapshot`` writes foods.csv for every code aliases.csv references, and
+  ciqual.csv for every food with all its core values, which the nightly name
+  lookup (app/services/food_lookup.py) chooses from;
+* ``verify`` re-derives both and fails on any difference.
 
 Values are copied verbatim (a decimal comma becomes a point). "traces" and
 "< x" become 0 with the below-detection flag, so a sum stays a true lower
@@ -190,7 +192,7 @@ def load_foods(cache: Path) -> dict[int, CiqualFood]:
 
 def food_row(food: CiqualFood) -> dict[str, str]:
     """The foods.csv row, or CiqualError when a core value is missing."""
-    row = {"alim_code": str(food.alim_code), "name": food.name}
+    row = {"alim_code": str(food.alim_code), "name": " ".join(food.name.split())}
     below = False
     worst = 0
     for column in CORE:
@@ -230,8 +232,18 @@ def render(rows: Iterable[dict[str, str]]) -> str:
     return out.getvalue()
 
 
-def snapshot_text(cache: Path, data_dir: Path) -> str:
-    foods = load_foods(cache)
+def all_text(foods: dict[int, CiqualFood]) -> str:
+    """Every food whose core values Ciqual gives; the others can never count."""
+    rows = []
+    for code in sorted(foods):
+        try:
+            rows.append(food_row(foods[code]))
+        except CiqualError:
+            continue
+    return render(rows)
+
+
+def snapshot_text(foods: dict[int, CiqualFood], data_dir: Path) -> str:
     rows = []
     for code in referenced_codes(data_dir / "aliases.csv"):
         if code not in foods:
@@ -267,20 +279,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.mode == "suggest":
             sys.stdout.write(suggest(args.cache, args.keys))
             return 0
-        text = snapshot_text(args.cache, args.data)
+        foods = load_foods(args.cache)
+        texts = {"foods.csv": snapshot_text(foods, args.data), "ciqual.csv": all_text(foods)}
     except CiqualError as exc:
         print(f"ciqual_snapshot: {exc}", file=sys.stderr)
         return 1
-    target = args.data / "foods.csv"
-    if args.mode == "snapshot":
-        target.write_text(text, encoding="utf-8", newline="")
-        print(f"wrote {text.count(chr(10)) - 1} foods to {target}")
-        return 0
-    current = target.read_text(encoding="utf-8")
-    if current != text:
-        print(f"{target} differs from what the pinned Ciqual files give; run snapshot", file=sys.stderr)
-        return 1
-    print(f"{target} matches the pinned Ciqual files")
+    for name, text in texts.items():
+        target = args.data / name
+        if args.mode == "snapshot":
+            target.write_text(text, encoding="utf-8", newline="")
+            print(f"wrote {text.count(chr(10)) - 1} foods to {target}")
+        elif target.read_text(encoding="utf-8") != text:
+            print(f"{target} differs from what the pinned Ciqual files give; run snapshot", file=sys.stderr)
+            return 1
+        else:
+            print(f"{target} matches the pinned Ciqual files")
     return 0
 
 

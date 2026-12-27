@@ -142,6 +142,8 @@ export interface IngredientNutrition {
   // The matched row's English name, shown as provenance: Ciqual's own, or ours
   // for an Open Food Facts row.
   source_name: string | null;
+  // The nightly job matched the name to its row; nobody checked it.
+  matched_by_ai: boolean;
   state: string | null;
   // Ciqual confidence code, A (best) to D.
   confidence: string | null;

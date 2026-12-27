@@ -16,16 +16,20 @@ from pathlib import Path
 
 import pytest
 
+from app.core.food_state import WASTE, cs_state_gate, key_fits, line_fits, state_gate
 from app.core.nutrition_reference import (
     DATA_DIR,
     FOOD_COLUMNS,
+    REFUSED_COLUMNS,
     SOURCE,
     Alias,
     Food,
     Lang,
     NutritionReference,
+    _rows,
     american,
     english_form,
+    is_refused,
     load_reference,
     normalize_key,
     singular,
@@ -39,75 +43,11 @@ EN_ALIASES = [a for a in ALIASES if a.lang == "en"]
 CS_ALIASES = [a for a in ALIASES if a.lang == "cs"]
 STATES = frozenset({"raw", "dried", "canned", "cooked", "powder", "neutral"})
 
-COOKED = frozenset({
-    "cooked", "boiled", "roasted", "baked", "fried", "grilled", "steamed",
-    "braised", "stewed", "canned", "drained",
-})
-CONCENTRATED = frozenset({"dehydrated", "powder", "concentrate"})
-# "ground" is how a recipe says a spice is a powder ("ground cinnamon"); no
-# powder food is ever a minced meat, so it cannot let "ground beef" through.
-DRY_IN_KEY = frozenset({"powder", "dried", "dehydrated", "cube", "ground"})
-# The other direction: a key that says dry needs a food that is dry. "ground"
-# and "cube" stay out of it, so "ground beef" and "stock cube" are not asked.
-KEY_SAYS_DRY = frozenset({"powder", "dried", "dehydrated"})
-# Ciqual says "dry" for pasta and noodles ("Rice vermicelli, dry, raw").
-DRY_FOOD = frozenset({"dried", "dry", "dehydrated", "powder", "concentrate", "concentrated", "seed"})
-# Czech participles that say a food was cooked or canned before it was
-# weighed. The word gate cannot read Czech, but these are unambiguous; the
-# adjective ending is required, so the cut "vepřová pečeně" is not "pečené"
-# (baked) and "na vaření" (for cooking) is not "vařené" (cooked). The
-# perfective prefixes count ("uvařená", "osmažená"); "nevařená" does not.
-CS_COOKED = re.compile(
-    r"\b(?:u|o|za|pod)?(?:vařen|pečen|dušen|smažen|grilovan|sterilovan)[áéýo]\b"
-    r"|\bkonzerv|\bnálev|\bplechov"
-)
-# Keys that need bone or peel arithmetic, in English and in Czech ("bez
-# kosti" is boneless, so it is allowed).
-WASTE = re.compile(
-    r"\b(?:bone-in|bone in|bones?\b(?![ -](?:broth|stock))|on the bone"
-    r"|whole (?:[\w-]+ )?(?:(?:chicken|duck|fish|turkey)s?|goose|geese)|in (?:the )?shells?|unpeeled)\b"
-    r"|(?<!bez )\bkost[ií]\b|\bcel[áéý] (?:kuře|kachna|krůta|husa|ryba|kapr|pstruh)\b|\bve skořápce\b|\bneloupan"
-)
-_TOKENS = re.compile(r"[a-z]+")
-
-
-def _tokens(text: str) -> set[str]:
-    return set(_TOKENS.findall(text.lower()))
-
-
 def word_gate(key: str, ciqual_name: str) -> bool:
     """Some word of the key (crude singular) is in the food's first comma
     segment: "chicken breast" passes on "Chicken, breast, ...", "carp" fails
     on "Beef carpaccio"."""
     return bool(words(key) & words(first_segment(ciqual_name)))
-
-
-def state_gate(key: str, ciqual_name: str) -> str | None:
-    """Why the key and the food disagree on state, or None. Runs both ways: a
-    cooked food needs a key that says cooked (else raw grams meet cooked
-    values), and a key that says cooked needs a cooked food (else cooked
-    grams meet raw values). Dryness runs both ways too: a dehydrated food needs
-    a key that says so, which keeps liquid broth off the powder, and a key
-    that says powder or dried needs a dry food, which keeps garlic powder off
-    fresh garlic."""
-    key_words, name_words = _tokens(key), _tokens(ciqual_name)
-    if bool(key_words & COOKED) != bool(name_words & COOKED):
-        return "cooked or canned on one side only"
-    if name_words & CONCENTRATED and "reconstituted" not in name_words and not key_words & DRY_IN_KEY:
-        return "dehydrated food for a key that does not say so"
-    if key_words & KEY_SAYS_DRY and not name_words & DRY_FOOD:
-        return "the key says dry, the food is not"
-    return None
-
-
-def cs_state_gate(key: str, ciqual_name: str) -> str | None:
-    """The Czech half of the state gate, one way only: a Czech key that says
-    cooked or canned needs a cooked or canned food. A Czech row inherits its
-    English pair's food, and the pair can be less precise than the Czech
-    name ("vařené bílé fazole" was paired with plain "white beans")."""
-    if CS_COOKED.search(key) and not _tokens(ciqual_name) & COOKED:
-        return "the Czech key says cooked or canned, the food does not"
-    return None
 
 
 def seasoning_ok(food: Food) -> bool:
@@ -510,6 +450,44 @@ def test_czech_state_gate_rejects(key: str, ciqual_name: str) -> None:
 ])
 def test_czech_state_gate_accepts(key: str, ciqual_name: str) -> None:
     assert cs_state_gate(key, ciqual_name) is None
+
+
+@pytest.mark.parametrize(("lang", "key", "food", "fits"), [
+    ("en", "canned chickpeas", "Chickpea, canned, drained", True),
+    ("en", "chickpeas", "Chickpea, canned, drained", False),
+    ("cs", "Cizrna z konzervy", "Chickpea, canned, drained", True),
+    ("cs", "cizrna", "Chickpea, canned, drained", False),
+    ("cs", "vařená cizrna", "Chick pea, dried", False),
+    ("cs", "sušený hřib", "Mushroom, boletus, dried", True),
+    ("cs", "sušený hřib", "Mushroom, boletus, raw", False),
+    ("cs", "sušené mléko", "Milk, powder, semi-skimmed", True),
+    ("cs", "mléko", "Milk, powder, semi-skimmed", False),
+    ("cs", "mletý římský kmín", "Cumin, powder", True),
+    ("cs", "husí prsa", "Goose, meat, raw", True),
+])
+def test_a_name_nobody_reviewed_needs_a_food_in_its_own_state(lang: Lang, key: str, food: str, fits: bool) -> None:
+    assert key_fits(lang, key, food) is fits
+
+
+@pytest.mark.parametrize(("name", "food", "fits"), [
+    ("Kachní stehna s kostí", "Duck, meat and skin, raw", False),
+    ("kachní stehna", "Duck, meat and skin, raw", True),
+    ("vařené fazole mungo", "Mung bean, dried", False),
+    ("cooked mung beans", "Mung bean, cooked", True),
+    ("mung beans", "Mung bean, cooked", True),  # the key was judged, only what it lost is asked here
+])
+def test_the_recipes_own_words_can_rule_a_food_out(name: str, food: str, fits: bool) -> None:
+    assert line_fits(name, food) is fits
+
+
+def test_a_refused_name_has_no_reviewed_row_and_reads_in_any_form() -> None:
+    rows = _rows(DATA_DIR / "refused.csv", REFUSED_COLUMNS)
+    assert len(rows) > 100
+    # A review that gives one a row takes it off the list.
+    assert [r["key"] for r in rows if REF.lookup("cs" if r["lang"] == "cs" else "en", r["key"]) is not None] == []
+    assert is_refused("en", "Wings, chicken") and is_refused("cs", "Kuřecí křídla")
+    assert is_refused("en", "chicken wing, raw") and is_refused("cs", "mražená kuřecí křídla")
+    assert not is_refused("en", "chicken breast") and not is_refused("en", "") and not is_refused("en", "raw")
 
 
 @pytest.mark.parametrize(("lang", "key", "code", "failures"), [

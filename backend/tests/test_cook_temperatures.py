@@ -264,7 +264,7 @@ class TestOneResolver:
         ("Slovak", IngredientAmount(name="kuracie prsia", quantity_grams=200)),
     ])
     def test_recipe_key_agrees_with_the_nutrition_row(self, language: str, ing: IngredientAmount) -> None:
-        row = nutrition._ingredient(ing, servings=2, lang=_Language.of(language), ref=REF)
+        row = nutrition._ingredient(ing, servings=2, lang=_Language.of(language), ref=REF, learned={})
         key = recipe_key(ing, language, REF)
         hit = REF.lookup(*key) if key is not None else None
         expected = row.off_id or (str(row.alim_code) if row.alim_code is not None else None)

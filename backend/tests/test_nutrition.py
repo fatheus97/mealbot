@@ -703,7 +703,8 @@ class TestEndpoint:
 
 
 # Modules that may import the nutrition table or figures, relative to backend/:
-# the endpoint, the figures themselves, offline scripts and the evals, and two
+# the endpoint, the figures themselves, the nightly search for missing names and
+# the table it fills, offline scripts and the evals, and two
 # that read no figure: the fridge-dates join, which takes only a name's food id
 # to the storage table, and food_key, which takes only the names, ids and states
 # to tell one purchase under two names. Nothing on a planning, diet, infant or allergen path, and no
@@ -711,7 +712,7 @@ class TestEndpoint:
 _NUTRITION_MODULES = ("app.core.nutrition_reference", "app.services.nutrition")
 _ALLOWED_IMPORTERS = (
     "app/api/plan.py", "app/services/nutrition.py", "app/services/fridge_dates.py", "app/core/food_key.py",
-    "app/scripts/", "evals/",
+    "app/services/food_lookup.py", "app/services/learned_foods.py", "app/scripts/", "evals/",
 )
 BACKEND = Path(__file__).resolve().parents[1]
 
@@ -858,7 +859,7 @@ class TestGaps:
         async def unreachable() -> list[StoredPlan]:
             raise error
 
-        monkeypatch.setattr(nutrition_gaps, "_stored_plans", unreachable)
+        monkeypatch.setattr(nutrition_gaps, "stored_plans", unreachable)
         with pytest.raises(SystemExit, match=f"could not read the stored plans: {name}") as exit_info:
             nutrition_gaps.main([])
         assert "secret_column" not in str(exit_info.value)  # the statement stays out

@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from app.core.food_state import WASTE
 from app.core.nutrition_reference import load_reference, sorted_form
 from app.core.storage_reference import (
     AFTER_OPENING,
@@ -28,7 +29,6 @@ from app.core.storage_reference import (
     StorageDataError,
     load_storage,
 )
-from tests.test_nutrition_reference import WASTE
 
 STORAGE = load_storage()
 NUTRITION = load_reference()

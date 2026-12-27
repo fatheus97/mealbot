@@ -32,6 +32,6 @@ cover the data below, which is made available under its own licence:
   available under the Open Database License 1.0. Contains information from
   Open Food Facts (https://world.openfoodfacts.org), which is made available
   here under the Open Database License (ODbL).
-- The values in backend/data/nutrition/foods.csv come from the Ciqual 2025
-  food composition table (Anses, https://doi.org/10.57745/RDMHWY) and are
+- The values in backend/data/nutrition/foods.csv and ciqual.csv come from the
+  Ciqual 2025 food composition table (Anses, https://doi.org/10.57745/RDMHWY) and are
   reused under the Licence Ouverte / Etalab 2.0.

@@ -5,11 +5,16 @@ audited on its own:
 
 * ``foods.csv``: one row per Ciqual 2025 food that an alias references, values
   per 100 g of edible portion copied verbatim from the Anses files;
+* ``ciqual.csv``: every Ciqual food with all its core values, in the same
+  format. No reviewed name points into it; the nightly lookup of unknown names
+  chooses from it (app/services/food_lookup.py);
 * ``off/foods.csv``: one row per packaged Czech food Ciqual lacks, the median
   of several Open Food Facts labels (``off/labels.csv`` lists every label and
   ``off/README.md`` the rules); the folder is under the ODbL;
 * ``aliases.csv``: one row per (language, ingredient key) naming the food it
-  means, by Ciqual alim_code or by off_id.
+  means, by Ciqual alim_code or by off_id;
+* ``refused.csv``: names a review left without a food on purpose, and why. The
+  nightly lookup must not fill those holes.
 
 Lookup is EXACT on a normalised key: no fuzzy matching, no embedding and no LLM
 call on the request path. A key the table does not hold is "not counted", which
@@ -19,7 +24,7 @@ American way ("yoghurt" finds "yogurt"), so the table holds one row per thing,
 and two English rows that read the same refuse to load. Czech has no such rule
 (brambory, brambora); its forms are rows of their own.
 
-foods.csv is written by ``app/scripts/ciqual_snapshot.py`` from the pinned
+foods.csv and ciqual.csv are written by ``app/scripts/ciqual_snapshot.py`` from the pinned
 Ciqual files and the figures of off/foods.csv by ``app/scripts/off_rows.py``
 from its labels, never by hand (its ``name`` and ``note`` are written by
 hand); aliases.csv is reviewed by hand. tests/test_nutrition_reference.py
@@ -54,6 +59,7 @@ OFF_FOOD_COLUMNS: Final = (
     "off_id", "name", "kcal", "kj", "protein", "fat", "carbohydrate", "fibre", "sugars", "products", "note",
 )
 ALIAS_COLUMNS: Final = ("lang", "key", "food", "state", "seasoning", "override_note")
+REFUSED_COLUMNS: Final = ("lang", "key", "reason")
 CONFIDENCE_CODES: Final = frozenset("ABCD")
 
 FoodSource = Literal["ciqual", "off"]
@@ -430,7 +436,37 @@ def load_reference(data_dir: Path = DATA_DIR) -> NutritionReference:
 
 
 @lru_cache(maxsize=1)
+def all_foods() -> Mapping[str, Food]:
+    """Every food a name can be matched to: all of Ciqual, and the label
+    medians of the shipped table."""
+    foods = {f.id: f for f in (_ciqual_food(row) for row in _rows(DATA_DIR / "ciqual.csv", FOOD_COLUMNS))}
+    return {**foods, **nutrition_reference().foods}
+
+
+@lru_cache(maxsize=1)
 def nutrition_reference() -> NutritionReference:
     """The shipped table, parsed once per process (a FastAPI dependency, so
     tests swap in a synthetic one)."""
     return load_reference()
+
+
+@lru_cache(maxsize=1)
+def _refused() -> frozenset[tuple[str, str]]:
+    return frozenset(
+        (row["lang"], sorted_form(row["lang"], row["key"])) for row in _rows(DATA_DIR / "refused.csv", REFUSED_COLUMNS)
+    )
+
+
+# Words that leave a refused food the same food ("chicken wing, raw").
+_SAME_FOOD: Final = frozenset({
+    "raw", "fresh", "frozen", "smoked", "uncooked",
+    "syrová", "syrové", "syrový", "čerstvá", "čerstvé", "čerstvý", "mražená", "mražené", "mražený",
+    "uzená", "uzené", "uzený",
+})
+
+
+def is_refused(lang: Lang, name: str) -> bool:
+    """Whether a review decided that this name gets no figure (refused.csv)."""
+    form = sorted_form(lang, name)
+    bare = " ".join(w for w in form.split() if w not in _SAME_FOOD)
+    return (lang, form) in _refused() or (lang, bare) in _refused()

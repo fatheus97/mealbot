@@ -370,6 +370,14 @@
         (odesílá se text, aby se automaticky zařadil do kategorie).
       </p>
       <p>
+        Jednou za noc odesíláme společnostem Google i OpenAI také názvy surovin z uložených
+        jídelníčků, které naše tabulka výživových hodnot nezná, abychom zjistili, které potravině
+        v ní odpovídají. Jednou týdně jim posíláme názvy, které už jsme přiřadili, abychom našli
+        ty, které znamenají stejnou potravinu. Když se obě služby na některém názvu neshodnou,
+        přijde nám o něm e-mail. Odesíláme jen ty názvy, ne to, z čího jídelníčku jsou. Přiřazený
+        název v naší tabulce zůstává i po smazání jídelníčku nebo účtu, ze kterého pochází.
+      </p>
+      <p>
         Hotový jídelníček pak sami deterministicky kontrolujeme proti vašim deklarovaným
         alergenům a ten, který kontrolou neprojde, vám nezobrazíme. Je to pojistka navíc, ne
         náhrada za čtení etiket.
@@ -397,12 +405,12 @@
             <tr>
               <td>Google (Gemini API)</td>
               <td>Váš požadavek na jídelníček včetně dietních omezení, obsahu lednice, fotografií účtenek a jídla, textu účtenek v PDF a textu zpětné vazby. Žádné údaje o totožnosti kromě toho, co je vidět na účtence.</td>
-              <td>Generování jídelníčků a receptů</td>
+              <td>Generování jídelníčků a receptů a přiřazení surovin k naší tabulce výživových hodnot</td>
             </tr>
             <tr>
               <td>OpenAI (API)</td>
               <td>Totéž co Google, u požadavků, které posíláme společnosti OpenAI (viz výše).</td>
-              <td>Generování jídelníčků a receptů</td>
+              <td>Generování jídelníčků a receptů a přiřazení surovin k naší tabulce výživových hodnot</td>
             </tr>
             <tr>
               <td>Stripe</td>
@@ -411,8 +419,8 @@
             </tr>
             <tr>
               <td>Resend</td>
-              <td>Vaši e-mailovou adresu a obsah e-mailu, který vám posíláme. Pokud požádáte o přístup, i vaši adresu a zprávu v e-mailu, kterým se o žádosti dozvíme.</td>
-              <td>Odesílání e-mailů: potvrzení adresy (a jedna připomínka), obnova hesla, změna adresy a oznámení o zkušebním období, kreditu nebo změně těchto zásad</td>
+              <td>Vaši e-mailovou adresu a obsah e-mailu, který vám posíláme. Pokud požádáte o přístup, i vaši adresu a zprávu v e-mailu, kterým se o žádosti dozvíme. Názvy surovin, které se nám nepodařilo přiřadit (viz výše), bez údaje, z čího jídelníčku jsou.</td>
+              <td>Odesílání e-mailů: potvrzení adresy (a jedna připomínka), obnova hesla, změna adresy, oznámení o zkušebním období, kreditu nebo změně těchto zásad a naše vlastní upozornění pro nás</td>
             </tr>
             <tr>
               <td>GitHub</td>
@@ -441,7 +449,7 @@
             </tr>
             <tr>
               <td>Google (Gmail)</td>
-              <td>E-maily, které nám napíšete, naše odpovědi a e-mail, kterým se dozvíme o žádosti o přístup</td>
+              <td>E-maily, které nám napíšete, naše odpovědi a e-maily, kterými se dozvíme o žádosti o přístup nebo o názvech surovin, které se nepodařilo přiřadit</td>
               <td>Naše e-mailová schránka</td>
             </tr>
           </tbody>
@@ -653,6 +661,7 @@
             <tr><td>Váš účet a vše v něm</td><td>Dokud není účet smazán; kuchyň sdílené domácnosti zůstává jejím dalším členům</td></tr>
             <tr><td>Kampaňové štítky a odkazující web</td><td>Uchovávány spolu s účtem nebo žádostí o přístup a smazány spolu s nimi; denní součty, ve kterých o vás nic není, nemají pevně stanovený konec</td></tr>
             <tr><td>Žádosti o přístup z úvodní stránky</td><td>Smazány 30 dní poté, co je vyřídíme (pošleme pozvánku nebo žádost odmítneme); nevyřízená zůstává, dokud ji nevyřídíme</td></tr>
+            <tr><td>Názvy surovin přiřazené k naší tabulce výživových hodnot</td><td>Bez pevného data smazání; není u nich, z čího jídelníčku pocházejí</td></tr>
             <tr><td>Pozvánky do domácnosti</td><td>Dokud je nikdo nepoužije nebo nezruší; nepoužité smaže denní úklid po vypršení (48 hodin)</td></tr>
             <tr><td>Kopie požadavků na AI a záznam o vašem souhlasu</td><td>Dokud není účet smazán</td></tr>
             <tr><td>Administrátorský log úkonů, které provádíme s účty</td><td>Bez pevně stanoveného konce, abychom mohli doložit, co jsme udělali</td></tr>
