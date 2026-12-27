@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { makeI18n } from '../i18n';
-import { PIECE_WEIGHTS_G, pieceCount, formatAmount, tinCount } from './pieces';
+import { PIECE_WEIGHTS_G, pieceCount, formatAmount, formatRecipeAmount, tinCount } from './pieces';
 
 const en = makeI18n('en');
 
@@ -129,5 +129,48 @@ describe('the weight table', () => {
       expect(grams, `${key} = ${grams}g looks wrong`).toBeGreaterThanOrEqual(3);
       expect(grams, `${key} = ${grams}g looks wrong`).toBeLessThanOrEqual(500);
     }
+  });
+});
+
+describe('formatRecipeAmount', () => {
+  const cs = makeI18n('cs');
+  const text = (grams: number, canonical_name: string, i18n = cs) =>
+    formatRecipeAmount(grams, { canonical_name }, false, i18n).text;
+
+  it.each([
+    [30, 'olive oil', '2 lžíce (30 g)'],
+    [20, 'extra virgin olive oil', '1,5 lžíce (20 g)'],
+    [15, 'butter', '1 lžíce (15 g)'],
+    [45, 'soy sauce', '3 lžíce (45 g)'],
+    [10, 'lemon juice', '2 lžičky (10 g)'],
+    [5, 'sugar', '1 lžička (5 g)'],
+    [15, 'brown sugar', '1 lžíce (15 g)'],
+    [2, 'vanilla extract', 'půl lžičky (2 g)'],
+    [10, 'garlic clove', '2 stroužky (10 g)'],
+    [5, 'garlic', '1 stroužek (5 g)'],
+    [30, 'garlic', '6 stroužků (30 g)'],
+  ])('says %d g of %s by the spoon', (grams, name, expected) => {
+    expect(text(grams, name)).toBe(expected);
+  });
+
+  it.each([
+    [60, 'olive oil'], // more than three spoons: a jug or the scale
+    [1, 'honey'],
+    [30, 'plain flour'], // level or heaped spoons differ twofold
+    [100, 'garlic'],
+    [30, 'butter bean'],
+    [30, 'peanut oil cake'],
+    [0, 'olive oil'],
+    [Number.NaN, 'olive oil'],
+  ])('keeps %d g of %s in grams', (grams, name) => {
+    expect(text(grams, name)).toBe(`${Math.round(grams)} g`);
+  });
+
+  it('leaves tins, pieces and the shopping list as they were', () => {
+    const tin = { grams: 400, total_grams: 400 };
+    expect(formatRecipeAmount(400, { canonical_name: 'tomato sauce', tin }, false, en).text).toBe('1 can (400 g)');
+    expect(formatRecipeAmount(100, { canonical_name: 'egg' }, true, en)).toEqual({ text: '2 pcs', exactGrams: '100 g', isPieces: true });
+    expect(formatAmount(30, { canonical_name: 'olive oil' }, false, en).text).toBe('30 g');
+    expect(text(30, 'olive oil', en)).toBe('2 tbsp (30 g)');
   });
 });
