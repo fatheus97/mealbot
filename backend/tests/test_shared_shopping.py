@@ -1,8 +1,9 @@
 """The household's one shopping list (Q86): GET /api/shopping, PUT /api/shopping/ticks.
 
 The list is what the uncooked meals of every confirmed, unfinished plan still
-need from today on and the fridge does not have. Another household's list is covered by test_household_kitchen's
-list check, the lock's placement by test_kitchen_lock.
+need from today on and the fridge does not have. Another household's list is
+covered by test_household_kitchen's list check, the lock's placement by
+test_kitchen_lock.
 """
 import json
 from datetime import UTC, date, datetime, timedelta

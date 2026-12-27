@@ -1144,7 +1144,7 @@ class MealPlanResponse(BaseModel):
     days: list[SingleDayResponse]
     shopping_list: list[ShoppingListItem]
     # Fridge rows left out of THIS generation because their date had passed
-    # (fridge_service.stock_for_generation). Stamped after response_json is
+    # (planned_food.stock_for_generation). Stamped after response_json is
     # serialized, like start_date, so every stored copy and every read says 0
     # and a reopened plan never repeats the notice.
     past_dated_left_out: int = 0

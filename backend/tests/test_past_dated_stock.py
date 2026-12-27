@@ -1,6 +1,6 @@
 """Food past its date never reaches the model (docs/food-storage-design.md,
 slice 1). A new plan, a regenerate and Cook Now read the fridge through
-fridge_service.stock_for_generation; the fridge itself keeps every row.
+planned_food.stock_for_generation; the fridge itself keeps every row.
 
 Endpoint seeds use dates that survive a midnight rollover during the run
 (2000-01-01, no date, 2099-04-25, tomorrow). The one date-sensitive rule,
