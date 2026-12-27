@@ -951,7 +951,7 @@ class PantryStaple(SQLModel, table=True):
 # and tests/test_schema_matches_migrations.py from reading it as drift. Each must
 # be NOT NULL with a server default, or nullable: the new code's INSERTs leave
 # it out.
-RETIRED_COLUMNS: frozenset[tuple[str, str]] = frozenset({("user", "is_demo")})
+RETIRED_COLUMNS: frozenset[tuple[str, str]] = frozenset()
 
 
 class MealPlan(SQLModel, table=True):
