@@ -114,6 +114,18 @@ describe('MissingIngredients', () => {
     await waitFor(() => expect(ask.mock.calls[0]).toEqual([['limetka'], { limetka: 30 }]));
   });
 
+  it('starts in grams when amounts are shown in grams, and still takes pieces', async () => {
+    vi.spyOn(AuthCtx, 'useShowPieces').mockReturnValue(false);
+    const { ask, user } = open();
+    await user.click(box('limetka'));
+    const unit = screen.getByRole('combobox', { name: 'Unit: limetka' });
+    expect(unit).toHaveValue('g');
+    await user.selectOptions(unit, 'ks');
+    await user.type(amount('limetka'), '0.5');
+    await user.click(button('What can I do?'));
+    await waitFor(() => expect(ask.mock.calls[0]).toEqual([['limetka'], { limetka: 32.5 }]));
+  });
+
   it('sends no amount of a food that was unticked, or of none', async () => {
     const { ask, user } = open();
     await user.click(box('rýže'));

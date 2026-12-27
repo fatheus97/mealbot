@@ -61,14 +61,15 @@ export function MissingIngredients({ ingredients, ask, take, starred = false, fe
     const weighed = ingredients.filter((i) => i.name === name && !i.is_spice);
     const needed = weighed.reduce((sum, i) => sum + i.quantity_grams, 0);
     const key = weighed[0]?.canonical_name;
-    const count = showPieces ? pieceCount(key, needed) : null;
+    const count = pieceCount(key, needed);
     return {
       name,
       key,
       needed,
       // The recipe's own piece, so that all of its pieces make all of its grams.
-      pieceGrams: count ? needed / count : showPieces ? knownPieceGrams(key ?? "") : null,
-      inPieces: count !== null,
+      // Whatever the setting says: the steps count in pieces anyway.
+      pieceGrams: count ? needed / count : knownPieceGrams(key ?? ""),
+      inPieces: showPieces && count !== null,
     };
   });
   const unitOf = (food: Food) => (food.pieceGrams && (inPieces[food.name] ?? food.inPieces) ? "ks" : "g");

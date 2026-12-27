@@ -9,7 +9,10 @@
   list-style: none;
 }
 
+/* Wider than its text by the focus ring, which scrolling would cut off. */
 .foods {
+  margin: 12px -4px 0;
+  padding: 0 4px;
   min-height: 88px;
   overflow-y: auto;
 }
@@ -53,6 +56,7 @@
 }
 
 .amount {
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 8px;
