@@ -1017,7 +1017,7 @@ describe('an edited Cook now recipe', () => {
     check.mockResolvedValue([{ allergen: 'milk', label: 'Milk', ingredient: 'cream', source: 'ingredient' }]);
     await edit();
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('your edit added Milk / dairy');
+    expect(alert).toHaveTextContent('this recipe contains Milk / dairy');
     expect(alert).toHaveTextContent('This recipe was meant to avoid that.');
     expect(check.mock.calls[0][0]).toEqual({
       meal_type: 'main_course',

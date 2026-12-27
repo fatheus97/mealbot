@@ -19,7 +19,7 @@ from collections.abc import Mapping, Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dietary import DietType
+from app.core.dietary import Allergen, DietType
 from app.core.dietary_reference import resolve_dietary_context
 from app.core.food_key import food_key
 from app.core.i18n import locale_for_language
@@ -43,6 +43,7 @@ from app.models.plan_models import (
 from app.services.allergen_screen import (
     edit_warnings,
     is_english_language,
+    label_free_from_products,
     without_free_from_label,
 )
 from app.services.fridge_service import get_fridge_items
@@ -167,12 +168,14 @@ async def suggest_without(
     have: Mapping[str, float] | None = None,
     *,
     staples: Sequence[str],
+    saved_since: Sequence[Allergen] = (),
 ) -> MissingIngredientResponse:
     """What to do without ``missing`` (names from the recipe's ingredients), or
     with the grams of them in ``have``.
 
     ``req`` says whom the recipe is for and, in ``stock_items``, what is in the
-    fridge. Raises NotInRecipeError before any call, ScreenError when no answer
+    fridge. ``saved_since``: the allergies in it that the recipe was not written
+    for. Raises NotInRecipeError before any call, ScreenError when no answer
     passed the screens, and UnusableAnswerError.
     """
     by_key = {food_key(ing.name): ing.name for ing in recipe.ingredients}
@@ -252,13 +255,19 @@ async def suggest_without(
         for key, name in zip(at_home, names, strict=True)
     ]
     told = {*by_key, *(food_key(a.use) for a in answers if a.use)}
+    also_added = [
+        ing.name for ing in (rewritten.ingredients if rewritten else [])
+        if food_key(ing.name) not in told
+    ]
+    if rewritten is not None and saved_since:
+        # Nobody has labelled the recipe's own stock for these. Last: it renames.
+        label_free_from_products(
+            [rewritten], saved_since, language=req.language, owned=[item.name for item in stock]
+        )
     return MissingIngredientResponse(
         answers=answers,
         recipe=rewritten,
-        also_added=[
-            ing.name for ing in (rewritten.ingredients if rewritten else [])
-            if food_key(ing.name) not in told
-        ],
+        also_added=also_added,
         makes_less=rewritten is not None and _makes_less(recipe, rewritten, at_home),
     )
 
@@ -345,6 +354,7 @@ async def answer_missing(
     usages: list[LlmCallUsage],
     *,
     meal: MealAt | None = None,
+    saved_since: Sequence[Allergen] = (),
 ) -> MissingIngredientResponse:
     """suggest_without for a kitchen, with the call and its answer recorded.
 
@@ -358,7 +368,9 @@ async def answer_missing(
     staples = [s.name for s in await get_staples(session, kitchen.household_id)]
     # The whole list: what the plans will use of it is not in the stock above.
     fridge = await get_fridge_items(session, kitchen.household_id)
-    result = await suggest_without(req, recipe, asked.missing, asked.have, staples=staples)
+    result = await suggest_without(
+        req, recipe, asked.missing, asked.have, staples=staples, saved_since=saved_since
+    )
     at_home = at_home_by_key(asked.missing, asked.have, asked.pieces)
     mark_listed(result, fridge, at_home)
     record_llm_usage(session, user_id=kitchen.user_id, surface=SURFACE, usages=usages)

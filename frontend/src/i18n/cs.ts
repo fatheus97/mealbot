@@ -1544,8 +1544,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.heading": "Nové jídlo",
 
   // ─── Planner: an edit that brought a declared allergen back ───────────────
-  "planner.editAllergenHeadline": "Pozor, vaší úpravou se do jídla dostalo: {allergens}.",
-  "planner.editAllergenPlan": "Tomu se měl tento jídelníček vyhnout.",
+  "planner.editAllergenHeadline": "Pozor, v\u00a0receptu je: {allergens}.",
+  "planner.editAllergenPlan": "Tomu se má tento jídelníček vyhnout.",
   "planner.editAllergenSaved": "Změnu jsme uložili, je to váš recept. Jen chceme, abyste o tom věděli.",
   "planner.editAllergenInStep": "V postupu: {text}",
   "planner.editAllergenDismiss": "Zavřít upozornění na alergen",

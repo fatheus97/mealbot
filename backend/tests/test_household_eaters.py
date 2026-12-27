@@ -134,7 +134,8 @@ async def _generate(
 
 
 async def _saved(db: AsyncSession, plan_id: int) -> tuple[dict[str, object], list[Row]]:
-    """The plan's stored request and its rows."""
+    """The plan's stored request and its rows that say something. An eater with
+    nothing saved has an empty one (test_household_saved_since.py)."""
     _forget(db)
     raw = await db.scalar(select(col(MealPlan.request_json)).where(col(MealPlan.id) == plan_id))
     rows = (
@@ -148,6 +149,7 @@ async def _saved(db: AsyncSession, plan_id: int) -> tuple[dict[str, object], lis
     return blob, [
         (r.entered_by_user_id, r.subject_user_id, r.diet_types, r.allergens, r.avoid_ingredients)
         for r in rows
+        if r.diet_types or r.allergens or r.avoid_ingredients
     ]
 
 

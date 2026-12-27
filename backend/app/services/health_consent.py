@@ -41,7 +41,7 @@ app") asks people to put health details in the diet and allergy fields instead.
 
 import json
 import logging
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Protocol, Self
@@ -306,6 +306,10 @@ async def _eater_profiles(
     means every member, so an old client never leaves a partner's allergies
     out.
 
+    An eater with nothing saved is an entry too, an empty one: the plan has to
+    know who it is for, or an allergy they save later could never reach it
+    (with_saved_now).
+
     ``strict``, before a model call: an eater who is not a member is one 422
     for every such id, naming nobody, so ids say nothing about other
     households; an eater whose profile carries health data without a current
@@ -315,21 +319,34 @@ async def _eater_profiles(
     members = await household_members(session, Kitchen.of(user)) if households_enabled() else []
     if len(members) < 2:
         return None
-    by_id = {m.id: m for m in members}
+    by_id = {m.id: m for m in members if m.id is not None}
     wanted = list(by_id) if eaters is None else list(dict.fromkeys(eaters))
     if strict and any(member_id not in by_id for member_id in wanted):
         raise LocalizedHTTPException(422, "plan_eaters_invalid")
-    profiles = (
-        await session.execute(
-            select(DietaryProfile)
-            .where(col(DietaryProfile.user_id).in_([m for m in wanted if m in by_id]))
-            .order_by(col(DietaryProfile.user_id))
-        )
-    ).scalars().all()
+    return await _saved_entries(
+        session, user, {m: by_id[m] for m in sorted(wanted) if m in by_id}, strict=strict
+    )
+
+
+async def _saved_entries(
+    session: AsyncSession, user: User, eaters: Mapping[int, User], *, strict: bool
+) -> list[HealthEntry]:
+    """_eater_profiles for members already known, by id."""
+    saved = {
+        profile.user_id: profile
+        for profile in (
+            await session.execute(
+                select(DietaryProfile).where(col(DietaryProfile.user_id).in_(eaters))
+            )
+        ).scalars()
+    }
     entries = []
-    for profile in profiles:
-        entry = _profile_entry(profile)
-        eater = by_id[profile.user_id]
+    for eater_id, eater in eaters.items():
+        entry = (
+            _profile_entry(saved[eater_id])
+            if eater_id in saved
+            else HealthEntry(eater_id, eater_id, [], [], [])
+        )
         if entry.carries() and not has_health_consent(eater):
             if not strict:
                 continue
@@ -372,13 +389,17 @@ async def _eaters_union(
         return None, [typed]
     entries = [typed, *profiles]
     diets, allergens, avoid = merged_within_cap(entries, type(payload))
-    union: dict[str, object] = {
+    return _fields(diets, allergens, avoid), entries
+
+
+def _fields(diets: list[str], allergens: list[str], avoid: list[str]) -> dict[str, object]:
+    """Merged lists as the request fields they replace."""
+    return {
         "diet_types": [DietType(d) for d in diets],
         "diet_type": DietType(diets[0]) if diets else None,
         "allergens": [Allergen(a) for a in allergens],
         "avoid_ingredients": avoid,
     }
-    return union, entries
 
 
 def merged_within_cap(
@@ -481,6 +502,51 @@ async def _require_entries_consent(
             raise LocalizedHTTPException(
                 status.HTTP_403_FORBIDDEN, "household_member_consent_required", email=other.email
             )
+
+
+async def with_saved_now(
+    session: AsyncSession, user: User, rows: Sequence[PlanHealth], request: MealPlanRequest
+) -> MealPlanRequest:
+    """A stored plan's ``request`` for a meal the model writes for it NOW
+    (regenerate, "something is missing"): with what its members have saved
+    since, on top of what the plan was made with. Someone diagnosed on Wednesday
+    must not get peanuts from Monday's plan.
+
+    Only adds: what was taken out of a profile stays with this plan, so a member
+    who swapped one diet for another gets both here. A lapsed consent refuses
+    it by name (_saved_entries, strict). No cap on the avoid list: the union is
+    for this one call and never stored."""
+    now = await _saved_now(session, user, rows, strict=True)
+    if not now:
+        return request
+    stored = HealthEntry.typed_by(Kitchen.of(user).user_id, request)
+    return request.model_copy(update=_fields(*merge_entries([stored, *now])))
+
+
+async def allergens_saved_now(
+    session: AsyncSession, user: User, plan: MealPlan
+) -> list[Allergen]:
+    """The allergies ``plan``'s members have saved now, for the warning after an
+    edit. Refuses nothing: someone whose consent lapsed is left out."""
+    if plan.id is None:
+        raise ValueError("allergens_saved_now needs a persisted plan")
+    rows = (await plan_health_rows(session, [plan.id])).get(plan.id, [])
+    now = await _saved_now(session, user, rows, strict=False)
+    return [Allergen(a) for a in dict.fromkeys(a for entry in now for a in entry.allergens)]
+
+
+async def _saved_now(
+    session: AsyncSession, user: User, rows: Sequence[PlanHealth], *, strict: bool
+) -> list[HealthEntry]:
+    """Today's saved profile of each member ``rows`` are about, also of the one
+    who is alone by now: this plan was made with their profile, and the other
+    person leaving must not take their allergy out of it."""
+    about = {row.subject_user_id for row in rows} - {None}
+    if not about or not households_enabled():
+        return []
+    members = await household_members(session, Kitchen.of(user))
+    eaters = {m.id: m for m in members if m.id is not None and m.id in about}
+    return await _saved_entries(session, user, eaters, strict=strict)
 
 
 async def plan_health_rows(
