@@ -134,6 +134,8 @@ async def test_every_generated_day_is_tidied(llm: MagicMock, allergens: list[All
     ("Mezitím omyjte 350 g libové vepřové pečeně.", "Mezitím osušte 350 g libové vepřové pečeně."),
     ("Kuřecí prsa omyjte, osušte a nakrájejte na dva plátky.", "Kuřecí prsa osušte a nakrájejte na dva plátky."),
     ("Kuřecí prsa o váze 450 g omyjte a nakrájejte.", "Kuřecí prsa o váze 450 g osušte a nakrájejte."),
+    ("Omyjte 300 g kuřecích prsou a 200 g mrkve.", "Osušte 300 g kuřecích prsou a omyjte 200 g mrkve."),
+    ("Opláchněte celé kuře, poté ho osolte.", "Osušte celé kuře, poté ho osolte."),
     ("Jehněčí kotlety (400 g) omyjte, osušte a osolte.", "Jehněčí kotlety (400 g) osušte a osolte."),
 ])
 def test_raw_meat_is_patted_dry_not_washed(written: str, read: str) -> None:
@@ -146,6 +148,10 @@ def test_raw_meat_is_patted_dry_not_washed(written: str, read: str) -> None:
     "Omyjte 200 g mrkve a kuřecí prsa nakrájejte.", "Omyjte 150 g rajčat, maso nakrájejte.",
     "Maso dejte stranou a cibuli omyjte.", "Slijte fazole, propláchněte je vodou a přidejte do hrnce k masu.",
     "Propláchněte 140 g rýže v hustém sítku studenou vodou.", "Po práci s masem si omyjte ruce.",
+    "Omyjte ruce po kuřecím.", "Po kontaktu s kuřecím masem omyjte ruce.", "Prkénko po kuřecím mase omyjte horkou vodou.",
+    "Prkénko od kuřecího masa omyjte.", "Maso osolte, omyjte si ruce.", "Omyjte si ruce, nůž i prkénko od masa.",
+    "Nakrájejte kuřecí prsa, omyjte prkénko a nůž.", "Kuřecí maso nakrájejte a omyjte ruce.", "Zeleninu a maso omyjte.",
+    "Kuřecí prsa dejte do misky, umyjte ruce.", "Omyjte důkladně ruce i maso.",
     "Opláchněte 300 g pstruha a osušte ho.",
 ])
 def test_what_should_be_washed_still_is(step: str) -> None:
