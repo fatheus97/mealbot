@@ -3,17 +3,24 @@
    English examples, seven amounts in ten came out undeclined ("100 g voda") and
    one day in ten said "minutes". No example names an EU-14 allergen. #}
 {% if czech %}
-— Write every step to be SELF-CONTAINED: the first time an ingredient is used, state its amount and unit INLINE in the step text, so the cook never has to look back at the ingredient list. Salt and spices get a unit too. After an amount the ingredient is declined, as a Czech cookbook prints it: "Oloupejte 300 g brambor a 150 g mrkve.", "Orestujte 100 g cibule na 15 ml oleje.", "Zalijte 500 ml vody, přidejte 3 g soli a 1 lžičku mleté papriky.", "Vmíchejte 400 g loupaných rajčat a 5 g cukru."
+— Write every step to be SELF-CONTAINED: the first time an ingredient is used, state its amount and unit INLINE in the step text, so the cook never has to look back at the ingredient list. Salt and spices get a unit too. After an amount the ingredient is declined, as a Czech cookbook prints it: "Oloupejte 300 g brambor a 150 g mrkve.", "Orestujte 100 g cibule na 2 lžících oleje.", "Zalijte 500 ml vody, přidejte půl lžičky soli a 1 lžičku mleté papriky.", "Vmíchejte 400 g loupaných rajčat a špetku cukru."
 {% else %}
-— Write every step to be SELF-CONTAINED: the first time an ingredient is used, state its amount and unit INLINE in the step text (e.g. "Add 300 g potatoes and 150 g carrots", "Stir in 1 tsp paprika") so the cook never has to look back at the ingredient list. Salt and spices get a unit too.
+— Write every step to be SELF-CONTAINED: the first time an ingredient is used, state its amount and unit INLINE in the step text (e.g. "Add 300 g potatoes and 150 g carrots", "Fry 100 g onion in 2 tbsp oil", "Stir in half a teaspoon of salt and 1 tsp paprika") so the cook never has to look back at the ingredient list. Salt and spices get a unit too.
 {% endif %}
-— For these inline amounts use {% if measurement_system == "none" %}units natural for that language/country{% else %}the {{ measurement_system }} system{% endif %}{% if not include_spices %} (spoons/splashes for is_spice items per the rule above){% endif %}; the structured "ingredients" quantities stay in grams.
+— For these inline amounts use {% if measurement_system == "none" %}units natural for that language/country{% else %}the {{ measurement_system }} system{% endif %}; the structured "ingredients" quantities stay in grams.
+{# Nobody gets the scale out for 4 g of salt or a jug for 20 ml of oil (the owner,
+   cooking, 2026-12-27). In 72 generated meals 145 such amounts were in g or ml. #}
+— SMALL AMOUNTS GO BY THE SPOON. Fat, salt, sugar, spices, dried herbs, vinegar, juice, sauce, paste, starch and raising agents up to 45 g or 45 ml are ALWAYS written in the steps as tablespoons, teaspoons or pinches{% if czech %} ("lžíce", "lžička", "špetka", "půl lžičky"){% endif %}, whatever unit the rest of the recipe uses. Grams and millilitres are for what a cook puts on the scale or pours from a jug. 1 tablespoon holds 15 g of oil or sauce, 12 g of sugar, 8 g of a powder; 1 teaspoon holds 5 g of oil or salt, 4 g of sugar, 2 g of a ground spice; a pinch is under 1 g. The spoons in the steps and the grams in "ingredients" are the same amount, so list oil as 15, 30 or 45 g. Garlic goes by the clove{% if czech %} ("2 stroužky česneku"){% endif %}, 5 g each.
 — When a step involves cooking, simmering, baking, chilling, or resting for a set time, phrase the duration explicitly as a whole number followed by the word for minutes in the plan's language (e.g. {% if czech %}"vařte 20 minut", "pečte 25 minut", "nechte 5 minut odpočinout"{% else %}in English "simmer for 10 minutes", "bake 25 minutes", "rest 5 minutes"{% endif %}) so it can be timed.
 {# Faults counted in 270 generated meals (2026-12-20): most porridges got 3 to 4
    times the grain's weight in liquid and set hard, "chickpeas" did not say dry or
    canned, whole potatoes boiled for 20 minutes. No grain and no bean is named, because the
    small model tends to cook what its prompt names. #}
 — AMOUNTS AND TIMES MUST WORK IN A REAL KITCHEN:
+{# Rinsing, as the packet asks for it: canned legumes lose up to 40 % of their
+   sodium (American Heart Association), rice its loose starch, quinoa its bitter
+   coating (Harvard, The Nutrition Source), dry lentils dust and grit (lentils.org). #}
+  — RINSE FIRST, and say so in the step: legumes from a can are drained and rinsed{% if czech %} ("slijte a propláchněte vodou"){% endif %}; dry legumes and dry grains, whole or cracked, are rinsed in a sieve before they go into the pot{% if czech %} ("propláchněte v sítku studenou vodou"){% endif %}. Only flakes, fine grits, and grain whose starch has to thicken the dish go in unrinsed.
   — Porridge: the liquid weighs 5 times as much as the dry grain or flakes. 120 g dry takes 600 ml, 60 g takes 300 ml.
 {% if "baby_food" not in diet_types %}
   — Legumes other than lentils and split peas come from a can, and the ingredient's name says so ({% if czech %}"konzervovaná"{% else %}"canned"{% endif %}), unless the user has dry ones at home: then the first step says to soak them overnight. Lentils and split peas are cooked from dry, without soaking.

@@ -574,7 +574,7 @@ export const en = {
   "prefs.unitsMetric": "Metric",
   "prefs.unitsImperial": "Imperial",
   "prefs.unitsNone": "Match my language",
-  "prefs.unitsMetricHint": "Grams, millilitres, °C in the cooking steps",
+  "prefs.unitsMetricHint": "Grams, millilitres, °C in the cooking steps, small amounts by the spoon",
   "prefs.unitsImperialHint": "Cups, ounces, °F in the cooking steps",
   "prefs.unitsNoneHint": "Whatever units are normal for your language and country",
 
