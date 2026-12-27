@@ -16,6 +16,7 @@ from collections.abc import Iterable
 from typing import Final
 
 from app.models.plan_models import PlannedMeal
+from app.services.spoons import czech_spoons, english_spoons
 
 # One medium egg without its shell. The model takes 50 g and 60 g for an egg about
 # equally often, and 55 reads both as the count it meant (120, 100 and 110 g are 2).
@@ -108,20 +109,23 @@ def _spelt(match: re.Match[str]) -> str:
 
 
 def tidy_wording(meals: Iterable[PlannedMeal]) -> None:
-    """Put the eggs and the Czech spelling right, in place. Needs no language: the
-    words it looks for are Czech or English themselves, and in a Slovak recipe
-    "panvici" is right, so the spelling runs only where a step has a Czech letter
-    Slovak lacks."""
+    """Put eggs, spoons and the Czech spelling right, in place. The steps tell the
+    language: Slovak has neither ě, ř nor ů, and shares "vajec", "soli" and a right
+    "panvici" with Czech, as Norwegian shares "egg" and "salt" with English."""
     for meal in meals:
         for ing in meal.ingredients:
             if is_egg(ing.canonical_name or ing.name_en) and (count := _count(ing.quantity_grams)):
                 ing.quantity_grams = float(EGG_GRAMS * count)
                 ing.canonical_name = "egg"  # what the lists count pieces by
-        steps = [
-            _WEIGHT_BESIDE_COUNT.sub(r"\1", _ENGLISH_EGGS.sub(_english_eggs, _CZECH_EGGS.sub(_czech_eggs, step)))
-            for step in meal.steps
-        ]
-        if re.search("[ěřů]", " ".join(steps)):
-            steps = [_MISSPELT.sub(_spelt, step) for step in steps]
+        text = " ".join(meal.steps)
+        if re.search("[ěřůĚŘŮ]", text):
+            meal.steps = [
+                _WEIGHT_BESIDE_COUNT.sub(r"\1", _CZECH_EGGS.sub(_czech_eggs, czech_spoons(_MISSPELT.sub(_spelt, step))))
+                for step in meal.steps
+            ]
             meal.name = _MISSPELT.sub(_spelt, meal.name)
-        meal.steps = steps
+        elif re.search(r"\b(?:the|until|with)\b", text):
+            meal.steps = [
+                _WEIGHT_BESIDE_COUNT.sub(r"\1", _ENGLISH_EGGS.sub(_english_eggs, english_spoons(step)))
+                for step in meal.steps
+            ]
