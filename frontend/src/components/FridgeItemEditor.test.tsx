@@ -181,7 +181,7 @@ describe("FridgeItemEditor", () => {
     const qty = screen.getByDisplayValue("100") as HTMLInputElement;
     await user.type(screen.getByPlaceholderText(/chicken breast/i), "Yeast");
     await user.clear(qty);
-    await user.type(qty, "12.5");
+    await user.type(qty, "12,5"); // the comma of a Czech keypad
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(onOk).toHaveBeenCalledWith({

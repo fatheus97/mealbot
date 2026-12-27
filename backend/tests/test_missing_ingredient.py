@@ -618,12 +618,12 @@ async def test_an_amount_that_makes_no_sense_is_refused(
     model.assert_not_awaited()
 
 
-@pytest.mark.parametrize("pieces", [{"dýně": 0}, {"dýně": 0.01}, {"limetka": 1}, {"dýně": 2000}])
+@pytest.mark.parametrize("pieces", [{"dýně": 0}, {"dýně": 0.01}, {"limetka": 1}, {"dýně": 2000}, {"dýně": 900}])
 async def test_pieces_that_make_no_sense_are_refused(
     client: AsyncClient, model: AsyncMock, pieces: dict[str, float]
 ) -> None:
     plan_id = await _plan(client)
-    resp = await _ask(client, plan_id, "dýně", "limetka", have={"dýně": 250}, pieces=pieces)
+    resp = await _ask(client, plan_id, "dýně", "limetka", have={"dýně": 80}, pieces=pieces)
     assert resp.status_code == 422
     model.assert_not_awaited()
 

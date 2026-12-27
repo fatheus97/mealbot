@@ -10,6 +10,7 @@ import {
   UNIT_LABEL,
   inputValue,
   knownPieceGrams,
+  parseAmount,
   toGrams,
 } from "../utils/fridgeUnits";
 import { addDaysISO, todayISO } from "../utils/planDates";
@@ -164,8 +165,8 @@ export function FridgeItemEditor({
       const known = knownPieceGrams(name);
       if (!pieceWeight && known !== null) setPieceWeight(String(known));
     } else if (unit === "ks") {
-      const count = Number(quantity);
-      const weight = Number(pieceWeight);
+      const count = parseAmount(quantity) ?? 0;
+      const weight = parseAmount(pieceWeight) ?? 0;
       setQuantity(
         amountUntouched
           ? String(initialValues.quantity_grams)
@@ -182,8 +183,8 @@ export function FridgeItemEditor({
       setError(t("fridgeItem.nameRequired"));
       return;
     }
-    const parsedQuantity = Number(quantity);
-    if (!Number.isFinite(parsedQuantity) || parsedQuantity <= 0) {
+    const parsedQuantity = parseAmount(quantity) ?? 0;
+    if (parsedQuantity <= 0) {
       setQuantityError(t("fridgeItem.quantityPositive"));
       return;
     }
@@ -192,8 +193,8 @@ export function FridgeItemEditor({
       pieceGrams =
         pieceWeight === initialWeight && initialValues.piece_grams !== null
           ? initialValues.piece_grams
-          : Number(pieceWeight);
-      if (!Number.isFinite(pieceGrams) || pieceGrams <= 0 || pieceGrams > MAX_PIECE_GRAMS) {
+          : parseAmount(pieceWeight) ?? 0;
+      if (pieceGrams <= 0 || pieceGrams > MAX_PIECE_GRAMS) {
         setPieceWeightError(t("fridgeItem.pieceWeightRequired"));
         return;
       }
@@ -209,9 +210,9 @@ export function FridgeItemEditor({
     });
   };
 
-  // Digits and one dot, as the quantity field has always taken.
+  // Digits and one dot or comma: a Czech phone's keypad has only the comma.
   const decimal = (set: (v: string) => void, clear: (v: string) => void) => (v: string) => {
-    if (v === "" || /^\d*\.?\d*$/.test(v)) {
+    if (parseAmount(v) !== null) {
       set(v);
       clear("");
     }
