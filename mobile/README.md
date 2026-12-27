@@ -145,7 +145,8 @@ certificate has, and the two do not match (2026-12-25, Xcode 27.3; the same repo
 https://developer.apple.com/forums/thread/843700). With the certificate on the Mac the same archive
 passed. Another Mac needs its own, or this one moved over with its key. It is valid until
 2027-12-25. To see the fault before Apple does, run `codesign --verify --strict -vvv` on the `App.app`
-from the exported `.ipa` (the one in the archive is still signed for development): it has to say "satisfies its Designated Requirement". Without `-vvv` it finds nothing wrong.
+from the exported `.ipa` (the one in the archive is still signed for development): it has to say
+"satisfies its Designated Requirement". Without `-vvv` it finds nothing wrong.
 
 From the command line `xcodebuild -exportArchive` with the method `validation` wants the destination
 `upload` in the export options. That is still only the check.
