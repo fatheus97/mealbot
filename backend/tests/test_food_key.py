@@ -158,14 +158,16 @@ class TestOneFood:
             assert food_key(a) != food_key(b), (a, b)
 
     def test_merged_names_are_one_food_of_the_table(self) -> None:
-        """Over every name the table holds, Czech and English. Three groups
-        cross two of its foods: tinned diced tomatoes, filed under two, and
-        "paprika", one string for the Czech vegetable and the English spice."""
+        """Over every name the table holds, Czech and English. Four groups
+        cross two of its foods: a raw beef roast and cooked roast beef, the
+        same words; tinned diced tomatoes, filed under two; and "paprika", one
+        string for the Czech vegetable and the English spice."""
         groups: dict[str, list[Alias]] = defaultdict(list)
         for alias in load_reference().aliases.values():
             groups[food_key(alias.key)].append(alias)
         crossing = [sorted({a.key for a in group}) for group in groups.values() if len({a.food for a in group}) > 1]
         assert sorted(crossing) == [
+            ["beef roast", "roast beef"],
             ["canned diced tomatoes", "diced tomatoes canned"],
             ["konzervovaná krájená rajčata", "krájená rajčata v konzervě", "krájená rajčata v plechovce",
              "krájená rajčata z konzervy", "krájená rajčata z plechovky"],
