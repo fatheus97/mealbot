@@ -4,7 +4,7 @@ A new table, so nothing running reads it yet. See LearnedFood in
 app/models/db_models.py and docs/nutrition-design.md.
 
 Revision ID: learned_food_01
-Revises: fridge_at_home_01
+Revises: google_rules_01
 Create Date: 2026-12-27
 """
 from collections.abc import Sequence
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "learned_food_01"
-down_revision: Union[str, Sequence[str], None] = "fridge_at_home_01"
+down_revision: Union[str, Sequence[str], None] = "google_rules_01"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

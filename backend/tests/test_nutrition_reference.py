@@ -11,6 +11,7 @@ stopped rejecting anything would go red here.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -485,7 +486,8 @@ def test_a_refused_name_has_no_reviewed_row_and_reads_in_any_form() -> None:
     # A review that gives one a row takes it off the list.
     assert [r["key"] for r in rows if REF.lookup("cs" if r["lang"] == "cs" else "en", r["key"]) is not None] == []
     assert is_refused("en", "Wings, chicken") and is_refused("cs", "Kuřecí křídla")
-    assert not is_refused("en", "chicken breast") and not is_refused("en", "")
+    assert is_refused("en", "chicken wing, raw") and is_refused("cs", "mražená kuřecí křídla")
+    assert not is_refused("en", "chicken breast") and not is_refused("en", "") and not is_refused("en", "raw")
 
 
 @pytest.mark.parametrize(("lang", "key", "code", "failures"), [

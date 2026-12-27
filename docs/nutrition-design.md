@@ -182,7 +182,7 @@ The reviewed table grows by hand, so a name nobody reviewed left a hole in the m
 - Failures: a batch no model answers for is halved until the name that causes it is alone, and that name is stored as "nothing fits". After six failed calls in one night the models are taken to be down: the job keeps what it has and exits 1.
 - Privacy: names go to Google and OpenAI without saying whose plan they are from, the weekly mail with open names goes through Resend to Gmail, and a stored name outlives the plan it came from. privacy.html says all of it. The jobs print counts only, for the reason `nutrition_gaps.py` has its threshold: the journal is read by sessions on Claude.
 
-Measured on the real models before it went live (gemini-3.5-flash-lite with gpt-6-luna as the second), on 120 names the reviewed table has, so the right answer was known: 93 got the same row, 12 a row that is alike, 12 nothing, 1 a dispute and 2 a wrong row (cooking cream as 30 % cream, and chili flakes as an average spice). Of 60 names nobody had reviewed, 17 got a row. 60 names cost about 0.04 EUR.
+Measured on the real models before it went live (gemini-3.5-flash-lite with gpt-6-luna as the second), on 120 names the reviewed table has, so the right answer was known: 82 got the same row, 8 a row that is alike, 18 nothing, 5 a dispute and 7 a row that differs from the reviewed one. The largest differences: pork loin twice as a fatter cut (238 kcal where the review has 146) and cooking cream as 30 % cream (293 against 173). Of 60 names nobody had reviewed, 11 got a row; one of them, chicken wings, the job itself never asks about. 60 names cost about 0.04 EUR.
 
 ## Computing per meal and per day
 

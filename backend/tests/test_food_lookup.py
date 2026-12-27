@@ -22,7 +22,7 @@ from app.core.food_state import line_fits
 from app.core.nutrition_reference import Food, all_foods, nutrition_reference
 from app.llm.client import llm_client
 from app.llm.usage import LlmCallUsage, record_call_usage
-from app.models.db_models import LearnedFood, LlmUsage, MealPlan, User
+from app.models.db_models import LearnedFood, LlmUsage, User
 from app.models.plan_models import (
     GRAMS_BASIS,
     IngredientAmount,
@@ -270,7 +270,7 @@ class TestMatch:
         assert [m.food for m in found] == [None, cooked]
 
     async def test_what_a_review_refused_stays_refused_in_other_words(self, models: FakeModels) -> None:
-        _knows(models, "křidélka", "chicken wings", GOOSE.kcal, GOOSE, GOOSE)
+        _knows(models, "křidélka", "chicken wings, raw", GOOSE.kcal, GOOSE, GOOSE)
         [match] = await match_names([Name("křidélka", "křidélka", "cs")])
         assert match.food is None and len(models.asked) == 1  # and nobody was asked for a row
 

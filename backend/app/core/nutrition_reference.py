@@ -457,6 +457,16 @@ def _refused() -> frozenset[tuple[str, str]]:
     )
 
 
+# Words that leave a refused food the same food ("chicken wing, raw").
+_SAME_FOOD: Final = frozenset({
+    "raw", "fresh", "frozen", "smoked", "uncooked",
+    "syrová", "syrové", "syrový", "čerstvá", "čerstvé", "čerstvý", "mražená", "mražené", "mražený",
+    "uzená", "uzené", "uzený",
+})
+
+
 def is_refused(lang: Lang, name: str) -> bool:
     """Whether a review decided that this name gets no figure (refused.csv)."""
-    return (lang, sorted_form(lang, name)) in _refused()
+    form = sorted_form(lang, name)
+    bare = " ".join(w for w in form.split() if w not in _SAME_FOOD)
+    return (lang, form) in _refused() or (lang, bare) in _refused()

@@ -8,9 +8,7 @@ do the names a nightly job matches, which nobody reviews.
 from __future__ import annotations
 
 import re
-from typing import Final
-
-from app.core.nutrition_reference import Lang
+from typing import Final, Literal
 
 # Names that need bone or peel arithmetic, in English and in Czech ("bez
 # kosti" is boneless, so it is allowed). No row of the table fits those: its
@@ -91,7 +89,7 @@ def _disagree(food: str, *, cooked: bool, dry: bool, dry_allowed: bool, cooked_f
     return None
 
 
-def key_fits(lang: Lang, key: str, food: str) -> bool:
+def key_fits(lang: Literal["en", "cs"], key: str, food: str) -> bool:
     """Whether a key nobody reviewed may take this food: the state gate, both
     ways in both languages. A reviewed row can carry a note for an exception
     ("ham" is a cooked food and never says so); here it is no match."""
