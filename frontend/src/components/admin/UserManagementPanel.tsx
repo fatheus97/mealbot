@@ -126,10 +126,10 @@ export function UserManagementPanel() {
   }, [bulkResult]);
 
   const dataUsers = usersQuery.data?.users;
-  // Demo accounts and the acting admin themselves can't be bulk-mutated (the
-  // backend would 400/409 anyway) — exclude them from selection.
+  // The acting admin themselves can't be bulk-mutated (the backend would 409
+  // anyway) — exclude them from selection.
   function isSelectable(u: AdminUser): boolean {
-    return !u.is_demo && u.id !== currentAdminId;
+    return u.id !== currentAdminId;
   }
   const selectableOnPage = (dataUsers ?? []).filter(isSelectable);
   const allSelected =
@@ -358,7 +358,6 @@ export function UserManagementPanel() {
             <option value="all">All</option>
             <option value="admin">Admin</option>
             <option value="comped">Comped</option>
-            <option value="demo">Demo</option>
           </select>
         </label>
         <div style={{ flex: 1 }} />
@@ -373,7 +372,7 @@ export function UserManagementPanel() {
         <span
           style={{
             ...filterLabel,
-            visibility: data?.users.some((u) => !u.is_demo) ? "visible" : "hidden",
+            visibility: data?.users.length ? "visible" : "hidden",
           }}
         >
           Row actions
@@ -384,7 +383,7 @@ export function UserManagementPanel() {
           <span
             style={{
               display: "inline-flex",
-              visibility: data?.users.some((u) => !u.is_demo && u.onboarding_completed)
+              visibility: data?.users.some((u) => u.onboarding_completed)
                 ? "inherit"
                 : "hidden",
             }}
@@ -526,8 +525,7 @@ export function UserManagementPanel() {
                         {u.is_comped && <Badge label="Comped" bg="#dbeafe" fg="#1d4ed8" />}
                         {u.apple_will_charge && <Badge label="App Store" bg="#dcfce7" fg="#166534" />}
                         {u.google_will_charge && <Badge label="Google Play" bg="#dcfce7" fg="#166534" />}
-                        {u.is_demo && <Badge label="Demo" bg="#f3f4f6" fg="#4b5563" />}
-                        {u.is_active && !u.is_admin && !u.is_comped && !u.is_demo && (
+                        {u.is_active && !u.is_admin && !u.is_comped && (
                           <span style={{ fontSize: 12, color: colors.textMuted }}>
                             {u.subscription_status === "none" ? "user" : u.subscription_status}
                           </span>
@@ -538,31 +536,27 @@ export function UserManagementPanel() {
                       {formatDate(u.created_at)}
                     </td>
                     <td style={{ ...td, textAlign: "right" }}>
-                      {u.is_demo ? (
-                        <span style={{ fontSize: 12, color: colors.textMuted }}>—</span>
-                      ) : (
-                        <div style={{ display: "flex", flexWrap: "wrap", gap: 4, justifyContent: "flex-end" }}>
-                          <RowButton onClick={() => toggleActive(u)}>
-                            {u.is_active ? "Deactivate" : "Reactivate"}
-                          </RowButton>
-                          <RowButton onClick={() => toggleAdmin(u)}>
-                            {u.is_admin ? "Revoke admin" : "Make admin"}
-                          </RowButton>
-                          <RowButton onClick={() => toggleComp(u)}>
-                            {u.is_comped ? "Un-comp" : "Comp"}
-                          </RowButton>
-                          {!u.email_verified && (
-                            <RowButton onClick={() => verifyEmail(u)}>Verify email</RowButton>
-                          )}
-                          {u.onboarding_completed && (
-                            <RowButton onClick={() => resetOnboarding(u)}>Reset onboarding</RowButton>
-                          )}
-                          <RowButton onClick={() => forceLogout(u)}>Force logout</RowButton>
-                          <RowButton onClick={() => setDeleteTarget(u)} danger>
-                            Delete
-                          </RowButton>
-                        </div>
-                      )}
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 4, justifyContent: "flex-end" }}>
+                        <RowButton onClick={() => toggleActive(u)}>
+                          {u.is_active ? "Deactivate" : "Reactivate"}
+                        </RowButton>
+                        <RowButton onClick={() => toggleAdmin(u)}>
+                          {u.is_admin ? "Revoke admin" : "Make admin"}
+                        </RowButton>
+                        <RowButton onClick={() => toggleComp(u)}>
+                          {u.is_comped ? "Un-comp" : "Comp"}
+                        </RowButton>
+                        {!u.email_verified && (
+                          <RowButton onClick={() => verifyEmail(u)}>Verify email</RowButton>
+                        )}
+                        {u.onboarding_completed && (
+                          <RowButton onClick={() => resetOnboarding(u)}>Reset onboarding</RowButton>
+                        )}
+                        <RowButton onClick={() => forceLogout(u)}>Force logout</RowButton>
+                        <RowButton onClick={() => setDeleteTarget(u)} danger>
+                          Delete
+                        </RowButton>
+                      </div>
                     </td>
                   </tr>
                 ))}

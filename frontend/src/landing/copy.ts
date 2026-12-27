@@ -32,8 +32,6 @@ export function landingLocale(doc: Document = document): LandingLocale {
 export interface LandingCopy {
   /** cta.ts — the primary CTA once /api/config reports registration is closed. */
   ctaRequestAccess: string;
-  /** cta.ts — the demo button while a demo session is being minted. */
-  ctaDemoStarting: string;
 
   /**
    * cta.ts — the four places the page states the ACCESS MODEL, replaced once
@@ -104,7 +102,6 @@ export interface LandingCopy {
   authRegisterFailed: string;
   /** authApi.ts — the register endpoint's 403: sign-ups are closed. */
   authRegistrationClosed: string;
-  authDemoFailed: string;
   authRegisteredNotSignedIn: string;
 
   /** accessRequest.ts */
@@ -119,7 +116,6 @@ export interface LandingCopy {
 
 const EN: LandingCopy = {
   ctaRequestAccess: 'Request access',
-  ctaDemoStarting: 'Starting…',
 
   closedCtaNote: 'Private alpha, see Access below.',
   closedFaqAvailability:
@@ -155,7 +151,6 @@ const EN: LandingCopy = {
     'Registration failed. If you already have an account, sign in. Otherwise please try again or contact info@trymealbot.com.',
   authRegistrationClosed:
     "Sign-ups are closed at the moment. Leave your email in the access form at the end of this page and we'll get back to you.",
-  authDemoFailed: 'Could not start the demo. Please try again.',
   authRegisteredNotSignedIn: 'Account created. Please sign in to continue.',
 
   accessGenericFailure:
@@ -170,7 +165,6 @@ const EN: LandingCopy = {
 
 const CS: LandingCopy = {
   ctaRequestAccess: 'Požádat o přístup',
-  ctaDemoStarting: 'Spouštím…',
 
   closedCtaNote: 'Soukromá alfa verze, viz Přístup níže.',
   closedFaqAvailability:
@@ -211,7 +205,6 @@ const CS: LandingCopy = {
     'Registrace se nezdařila. Pokud už účet máte, přihlaste se. Jinak to prosím zkuste znovu nebo napište na info@trymealbot.com.',
   authRegistrationClosed:
     'Registrace je momentálně uzavřená. Nechte nám e-mail ve formuláři na konci stránky a ozveme se vám.',
-  authDemoFailed: 'Demo není dostupné. Zkuste to prosím znovu.',
   authRegisteredNotSignedIn: 'Účet je vytvořený. Pokračujte přihlášením.',
 
   accessGenericFailure:

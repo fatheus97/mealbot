@@ -27,7 +27,6 @@ const STRIPE_URL = "https://checkout.stripe.test/session_x";
 
 function authState(overrides: Record<string, unknown> = {}) {
   return {
-    isDemo: false,
     subscriptionStatus: "none",
     currentPeriodEnd: null,
     cancelAtPeriodEnd: false,
@@ -159,7 +158,6 @@ describe("Settings' Subscription section calls exactly what the banner calls", (
   });
 
   it.each([
-    ["a demo account", { isDemo: true, isSubscribed: true }, "This demo account needs no subscription."],
     [
       "a comped account, even with a stray failed payment",
       { isComped: true, isSubscribed: true, subscriptionStatus: "past_due" },
@@ -520,7 +518,6 @@ describe("SubscriptionSettings", () => {
       { subscriptionStatus: "none" },
       { subscriptionStatus: "canceled", trialRefused: true },
       { subscriptionStatus: "canceled", hasStripeCustomer: true },
-      { isDemo: true, isSubscribed: true },
       { isComped: true, isSubscribed: true },
       { isSubscribed: true },
     ];
@@ -562,7 +559,6 @@ describe("the Subscription row's one-line state", () => {
     ["a refused trial", { subscriptionStatus: "canceled", trialRefused: true }, "monthly", "This card already had a free trial"],
     ["no subscription", { subscriptionStatus: "none" }, null, "No subscription"],
     ["comped", { isComped: true, isSubscribed: true, subscriptionStatus: "active" }, "monthly", "Free access"],
-    ["demo", { isDemo: true, isSubscribed: true }, null, "Demo account"],
     ["billing off or an admin", { isSubscribed: true }, null, "No subscription needed"],
   ])("%s", (_name, state, plan, line) => {
     mockedUseAuth.mockReturnValue(authState(state));

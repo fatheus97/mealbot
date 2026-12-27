@@ -18,7 +18,6 @@ export type Variant = "trialing" | "active" | "past_due" | "unpaid" | "subscribe
 
 /** The profile's billing fields, as AuthContext mirrors them. */
 export interface BillingFields {
-  isDemo: boolean;
   isComped: boolean;
   trialRefused: boolean;
   /** Checkout would start the free trial for this account (the server's word). */
@@ -120,13 +119,12 @@ export function hasLiveSubscription(
  *  two cannot disagree on which sentence an account sees. A comped account
  *  only gets here with nothing left to charge (see subscriptionView), so its
  *  "nothing to pay" holds. */
-export type NoAction = "demo" | "comped" | "household" | "notNeeded";
-export function noAction(f: Pick<BillingFields, "isDemo" | "isComped" | "householdAccessEmail">): NoAction {
-  return f.isDemo ? "demo" : f.isComped ? "comped" : f.householdAccessEmail ? "household" : "notNeeded";
+export type NoAction = "comped" | "household" | "notNeeded";
+export function noAction(f: Pick<BillingFields, "isComped" | "householdAccessEmail">): NoAction {
+  return f.isComped ? "comped" : f.householdAccessEmail ? "household" : "notNeeded";
 }
 
 const NO_ACTION_SUMMARY: Record<NoAction, TranslationKey> = {
-  demo: "settings.subscription.summary.demo",
   comped: "settings.subscription.summary.comped",
   household: "settings.subscription.summary.household",
   notNeeded: "settings.subscription.summary.notNeeded",
@@ -206,15 +204,13 @@ function appView(view: SubscriptionView, f: BillingFields): SubscriptionView {
 }
 
 /**
- * null when there is no subscription to show: demo and comped ("friendlist")
+ * null when there is no subscription to show: comped ("friendlist")
  * accounts get their access without one, one from a store is the store's,
  * and an entitled user with status "none" is covered by their household, or it is
  * billing-off or an admin bypass.
  * `hasDate`: the period end is known.
  */
 function webView(f: BillingFields, hasDate: boolean): SubscriptionView | null {
-  // Subscription billing UI is noise for demo accounts.
-  if (f.isDemo) return null;
   // Checkout would start a second subscription beside the store's, and the Portal
   // knows nothing of it. One that Stripe still has keeps its button.
   if (storeSubscriptions(f).length > 0 && !hasLiveSubscription(f)) return null;
@@ -257,7 +253,7 @@ function webView(f: BillingFields, hasDate: boolean): SubscriptionView | null {
   else if (f.subscriptionStatus === "unpaid") variant = "unpaid";
   else if (!f.isSubscribed) variant = "subscribe"; // canceled / none / incomplete while billing is ON
   // isSubscribed === true && status "none" → the household's, billing off or
-  // admin/demo bypass.
+  // admin bypass.
   if (!variant) return null;
   const covered = Boolean(f.householdAccessEmail);
   // Nothing to sell to them, so the refusal is no news either.

@@ -65,7 +65,6 @@ const profile = (overrides: Record<string, unknown> = {}) => ({
   include_spices: true,
   track_snacks: true,
   onboarding_completed: false,
-  is_demo: false,
   default_day_layout: null,
   ...overrides,
 });
@@ -505,22 +504,6 @@ describe('AuthBar', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('says that the demo started on the landing page did not start, once', async () => {
-    mockedAuthFetch.mockImplementation((url: string) => url === '/config'
-      ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ demo_mode: true }) } as unknown as Response)
-      : Promise.reject(new Error(`Unexpected authFetch: ${url}`)));
-    window.history.replaceState(null, '', '/app?demo=failed&utm_content=ad42');
-    const { unmount } = render(<AuthBar />, { wrapper: createWrapper() });
-    expect(await screen.findByRole('alert')).toHaveTextContent("The demo didn't start.");
-    expect(screen.getByRole('button', { name: /try demo/i })).toBeInTheDocument();
-    expect(window.location.search).toBe('?utm_content=ad42');
-    unmount();
-    render(<AuthBar />, { wrapper: createWrapper() });
-    await screen.findByRole('button', { name: /try demo/i });
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    window.history.replaceState(null, '', '/');
-  });
-
   it('says what a household invite needs, and leaves it in the address for after the sign-in', () => {
     window.history.replaceState(null, '', '/app/settings/household?join=abc123');
     render(<AuthBar />, { wrapper: createWrapper() });
@@ -741,39 +724,6 @@ describe('AuthBar', () => {
     });
   });
 
-  it('shows inline error when Try Demo fails', async () => {
-    const alertSpy = vi.spyOn(window, 'alert');
-
-    mockedAuthFetch.mockImplementation((url: string) => {
-      if (url === '/config') {
-        return Promise.resolve({
-          ok: true,
-          status: 200,
-          json: () => Promise.resolve({ demo_mode: true }),
-        } as unknown as Response);
-      }
-      if (url === '/users') return Promise.resolve(okEmpty());
-      if (url === '/auth/demo') {
-        return Promise.resolve({
-          ok: false,
-          status: 503,
-          json: () => Promise.resolve({}),
-        } as unknown as Response);
-      }
-      return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
-    });
-
-    const user = userEvent.setup();
-    render(<AuthBar />, { wrapper: createWrapper() });
-
-    const demoBtn = await screen.findByRole('button', { name: /try demo/i });
-    await user.click(demoBtn);
-
-    const banner = await screen.findByRole('alert');
-    expect(banner.textContent).toBe("The demo didn't start. Please try again in a minute.");
-    expect(alertSpy).not.toHaveBeenCalled();
-  });
-
   it('re-translates a standing error when the language changes', async () => {
     // The bug this pins: the error used to be stored as already-translated
     // TEXT, so switching language re-rendered every other label in the panel
@@ -952,42 +902,6 @@ describe('AuthBar layout', () => {
     expect(screen.getByRole('button', { name: /sign in/i }).closest('form')).not.toContainElement(alert);
   });
 
-  it('puts a demo error under the demo button', async () => {
-    mockedAuthFetch.mockImplementation((url: string) => {
-      if (url === '/config') return Promise.resolve(config({ registration_enabled: true, demo_mode: true }));
-      if (url === '/users') return Promise.resolve(okEmpty());
-      if (url === '/auth/demo') {
-        return Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve({}) } as unknown as Response);
-      }
-      return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
-    });
-    const user = userEvent.setup();
-    render(<AuthBar />, { wrapper: createWrapper() });
-    const demo = await screen.findByRole('button', { name: /try demo/i });
-    const register = screen.getByRole('button', { name: /^register$/i });
-
-    await user.click(demo);
-
-    const alert = await screen.findByRole('alert');
-    expect(follows(demo, alert)).toBe(true);
-    expect(follows(register, alert)).toBe(true);
-  });
-
-  it('shows what the demo is as text under its button, not in a title tooltip', async () => {
-    mockedAuthFetch.mockImplementation((url: string) => {
-      if (url === '/config') return Promise.resolve(config({ demo_mode: true }));
-      if (url === '/users') return Promise.resolve(okEmpty());
-      return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
-    });
-    render(<AuthBar />, { wrapper: createWrapper() });
-    const demo = await screen.findByRole('button', { name: /try demo/i });
-
-    // On screen, not in a title tooltip a touch screen never shows.
-    expect(demo).not.toHaveAttribute('title');
-    expect(demo).toHaveAccessibleDescription(/no signup needed/i);
-    expect(demo.nextElementSibling).toBe(screen.getByText(/no signup needed/i));
-  });
-
   it('keeps the closed-alpha sentence one paragraph, not flex items of the block', async () => {
     // .block is a flex column, and <Trans> returns bare text runs around the
     // link: as direct children of the block, the sentence broke into three
@@ -1024,7 +938,7 @@ describe('AuthBar in the phone app', () => {
   beforeEach(() => {
     app = true;
     window.history.replaceState(null, '', '/app');
-    settings = { registration_enabled: true, demo_mode: true, demo_enabled: true };
+    settings = { registration_enabled: true };
     loginStatus = 200;
     mockedAuthFetch.mockImplementation((url: string) => {
       if (url === '/config') return Promise.resolve(answer(200, settings));
@@ -1112,7 +1026,6 @@ describe('AuthBar in the phone app', () => {
     const user = await press('I already have an account');
     expect(screen.getByRole('heading', { name: 'Login' })).toHaveFocus();
     expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Try Demo' })).toBeNull();
     await user.type(screen.getByPlaceholderText('Email'), 'test@x.com');
     await user.type(screen.getByPlaceholderText('Password'), 'wrong{Enter}');
     expect(await screen.findByRole('alert')).toHaveTextContent(/login failed/i);
@@ -1139,12 +1052,11 @@ describe('AuthBar in the phone app', () => {
     back.mockRestore();
   });
 
-  it('offers no account while registration is closed, and no demo where there is none', async () => {
-    settings = { registration_enabled: false, demo_mode: false, demo_enabled: false };
+  it('offers no account while registration is closed', async () => {
+    settings = { registration_enabled: false };
     render(<AuthBar />, { wrapper: createWrapper() });
     expect(await screen.findByText(/closed alpha/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Create account' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Try Demo' })).toBeNull();
     expect(screen.getByRole('button', { name: 'I already have an account' })).toBeInTheDocument();
   });
 });

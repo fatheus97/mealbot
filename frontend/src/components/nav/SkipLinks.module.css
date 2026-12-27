@@ -1,6 +1,5 @@
 /* Out of sight above the page until the keyboard reaches it, then over the
-   top left corner, above the demo banner (z-index 1000). Fixed, so it takes
-   no cell in the layout grid. */
+   top left corner. Fixed, so it takes no cell in the layout grid. */
 .link {
   position: fixed;
   top: 8px;

@@ -15,12 +15,12 @@ import ui from "../theme/ui.module.css";
  */
 export function InstallApp() {
   const { t } = useI18n();
-  const { userId, isDemo } = useAuth();
+  const { userId } = useAuth();
   const isMobile = useIsMobile();
   const { data: plans } = usePlanList(userId);
   const offer = useInstallOffer((s) => s.offer);
   const [answered, setAnswered] = useState(() => window.localStorage.getItem(INSTALL_LATER_KEY) !== null);
-  if (!offer || answered || !isMobile || isDemo || !plans?.length) return null;
+  if (!offer || answered || !isMobile || !plans?.length) return null;
 
   const answer = () => {
     setAnswered(true);

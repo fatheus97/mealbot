@@ -100,7 +100,7 @@
   cursor: pointer;
 }
 
-/* Creating an account, or the demo: under a hairline, as the boards draw them. */
+/* Creating an account: under a hairline, as the boards draw it. */
 .block {
   display: flex;
   flex-direction: column;

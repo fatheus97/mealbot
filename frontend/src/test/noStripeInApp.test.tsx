@@ -38,7 +38,6 @@ const PROFILE = {
   need_to_use_enabled: true,
   waste_tracking_enabled: false,
   onboarding_completed: true,
-  is_demo: false,
   is_admin: false,
   default_day_layout: null,
   subscription_status: "none",
@@ -120,7 +119,7 @@ async function walk(profile: Partial<typeof PROFILE> | null): Promise<string[]> 
     if (/\/billing\/(checkout|portal)/.test(url)) found.add(`request ${url}`);
     if (url.endsWith("/users") && profile) return Response.json({ ...PROFILE, ...profile });
     if (url.endsWith("/config")) {
-      return Response.json({ registration_enabled: true, annual_billing_available: true, demo_mode: true });
+      return Response.json({ registration_enabled: true, annual_billing_available: true });
     }
     if (url.includes("/billing/")) return Response.json({ url: "#stripe" });
     return Response.json({ detail: "not in this test" }, { status: 404 });

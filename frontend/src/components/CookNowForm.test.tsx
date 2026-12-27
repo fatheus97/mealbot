@@ -606,7 +606,6 @@ describe('CookNowForm', () => {
     vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({
       userId: 1,
       healthConsent: true,
-      isDemo: false,
       householdsEnabled: true,
     } as unknown as AuthState);
     vi.mocked(fetchHousehold).mockResolvedValue({
@@ -639,7 +638,6 @@ describe('CookNowForm', () => {
     vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({
       userId: 1,
       healthConsent: true,
-      isDemo: false,
       householdsEnabled: true,
     } as unknown as AuthState);
     vi.mocked(fetchHousehold).mockResolvedValue({
@@ -673,7 +671,6 @@ describe('CookNowForm', () => {
     vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({
       userId: 1,
       healthConsent: false,
-      isDemo: false,
       householdsEnabled: true,
     } as unknown as AuthState);
     vi.mocked(fetchHousehold).mockResolvedValue({
@@ -1060,9 +1057,9 @@ describe("Something's missing on a Cook now recipe", () => {
   const lemon = { ...recipe, ingredients: [{ name: 'citron', quantity_grams: 60, is_spice: false }] };
   const button = () => screen.queryByRole('button', { name: "Something's missing" });
 
-  async function generated(isDemo = false) {
+  async function generated() {
     loginUser();
-    vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({ userId: 1, isDemo, healthConsent: true, householdsEnabled: false } as unknown as AuthState);
+    vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({ userId: 1, healthConsent: true, householdsEnabled: false } as unknown as AuthState);
     mockedGenerate.mockResolvedValue({ recipe, generation_id: 7 });
     render(<CookNowForm />, { wrapper: createWrapper() });
     await userEvent.click(screen.getByRole('button', { name: 'Generate recipe' }));
@@ -1114,11 +1111,6 @@ describe("Something's missing on a Cook now recipe", () => {
     await generated();
     await userEvent.click(screen.getByRole('switch', { name: /add to cookbook/i }));
     await waitFor(() => expect(button()).toBeDisabled());
-  });
-
-  it('is not there in the demo', async () => {
-    await generated(true);
-    expect(button()).toBeNull();
   });
 });
 

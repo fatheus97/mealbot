@@ -33,7 +33,6 @@ const mockedUseAuth = useAuth as unknown as ReturnType<typeof vi.fn>;
 
 function authState(overrides: Record<string, unknown> = {}) {
   return {
-    isDemo: false,
     subscriptionStatus: "none",
     currentPeriodEnd: null,
     cancelAtPeriodEnd: false,
@@ -89,12 +88,6 @@ describe("SubscriptionBanner", () => {
     render(<SubscriptionBanner />);
     returned = true;
     expect(screen.getByRole("status")).toHaveTextContent(/One subscription covers the whole household/);
-  });
-
-  it("renders nothing for a demo account", () => {
-    mockedUseAuth.mockReturnValue(authState({ isDemo: true, isSubscribed: false }));
-    const { container } = render(<SubscriptionBanner />);
-    expect(container).toBeEmptyDOMElement();
   });
 
   it("renders nothing when entitled with status none (billing off / bypass)", () => {

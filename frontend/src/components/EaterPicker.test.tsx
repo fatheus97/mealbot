@@ -12,7 +12,7 @@ import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
 import type { AuthState, DietaryProfile, Household, HouseholdMember } from "../types";
 
 function authState(over: Partial<AuthState> = {}): AuthState {
-  return { userId: 1, isDemo: false, householdsEnabled: true, ...over } as unknown as AuthState;
+  return { userId: 1, householdsEnabled: true, ...over } as unknown as AuthState;
 }
 
 function profile(over: Partial<DietaryProfile> = {}): DietaryProfile {
@@ -104,10 +104,8 @@ describe("EaterPicker", () => {
     expect(screen.getByTestId("unused")).toHaveTextContent("null");
   });
 
-  it("asks for nothing while households are off, or in a demo", () => {
+  it("asks for nothing while households are off", () => {
     const fetched = setUp([ME, PARTNER], authState({ householdsEnabled: false }));
-    renderWithProviders(<Harness />);
-    vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState({ isDemo: true }));
     renderWithProviders(<Harness />);
     expect(fetched).not.toHaveBeenCalled();
     expect(screen.queryByText("Who's eating")).toBeNull();

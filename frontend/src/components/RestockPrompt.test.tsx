@@ -35,7 +35,7 @@ const fridgeReply = (token: string | null = '1:3', status = 200) =>
 
 function setAuth(over: Partial<AuthState> = {}) {
   vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({
-    userId: 1, onboardingCompleted: true, isDemo: false, ...over,
+    userId: 1, onboardingCompleted: true, ...over,
   } as unknown as AuthState);
 }
 
@@ -187,14 +187,6 @@ describe('RestockPrompt', () => {
     await settled(queryClient);
     expect(queryClient.getQueryData<RestockStatus>(['restock', 1])?.due).toBe(true);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  it('never asks or fetches for a demo account, even with a stale due in the cache', async () => {
-    setAuth({ isDemo: true });
-    renderPrompt({ cached: DUE });
-    await act(async () => {});
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(mockedStatus).not.toHaveBeenCalled();
   });
 
   it('never asks or fetches during onboarding, even with a stale due in the cache', async () => {

@@ -5,7 +5,6 @@ const STEPS = [
   ["landing", "Page opened"],
   ["register_open", "Registration opened"],
   ["register_sent", "Registration sent"],
-  ["demo", "Demo started"],
 ] as const satisfies readonly (readonly [keyof PageStepRow, string])[];
 
 const linkTags = (r: PageStepRow): string =>

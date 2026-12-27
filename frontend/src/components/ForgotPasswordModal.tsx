@@ -12,7 +12,7 @@ import { Trans } from "../i18n/Trans";
  * "Forgot your password?" flow. Enter an email → POST /auth/forgot-password.
  *
  * **Non-enumeration is a UI requirement, not just a backend one.** The endpoint
- * returns 204 for unknown and demo addresses exactly as it does for real ones,
+ * returns 204 for unknown addresses exactly as it does for real ones,
  * and this component mirrors that: on success it shows a neutral "if an account
  * exists, we've sent a link" message that reveals nothing about whether the
  * address is registered. It must NOT be changed to say "sent!" vs "no such

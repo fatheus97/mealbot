@@ -15,7 +15,6 @@ function authState(over: Partial<AuthState> = {}): AuthState {
     email: "typo@exmaple.com",
     emailVerified: false,
     refreshProfile: vi.fn().mockResolvedValue(undefined),
-    isDemo: false,
     isAdmin: false,
     ...over,
   } as unknown as AuthState;

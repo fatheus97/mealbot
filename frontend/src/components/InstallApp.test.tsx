@@ -7,8 +7,8 @@ import { clearSessionHints } from "../auth/sessionHints";
 import { catchInstallOffer, useInstallOffer } from "../store/useInstallOffer";
 import { InstallApp } from "./InstallApp";
 
-const state = vi.hoisted(() => ({ isMobile: true, isDemo: false, plans: [{ id: 1 }] as { id: number }[] | undefined }));
-vi.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ userId: 1, isDemo: state.isDemo }) }));
+const state = vi.hoisted(() => ({ isMobile: true, plans: [{ id: 1 }] as { id: number }[] | undefined }));
+vi.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ userId: 1 }) }));
 vi.mock("../hooks/useIsMobile", () => ({ useIsMobile: () => state.isMobile }));
 vi.mock("../hooks/useServerState", () => ({ usePlanList: () => ({ data: state.plans }) }));
 
@@ -28,7 +28,7 @@ describe("InstallApp", () => {
     expect(manifest).toMatchObject({ id: "/app", start_url: "/app", scope: "/" });
   });
 
-  beforeEach(() => Object.assign(state, { isMobile: true, isDemo: false, plans: [{ id: 1 }] }));
+  beforeEach(() => Object.assign(state, { isMobile: true, plans: [{ id: 1 }] }));
   afterEach(() => {
     act(() => useInstallOffer.setState({ offer: null }));
     clearSessionHints();
@@ -95,7 +95,6 @@ describe("InstallApp", () => {
 
   it.each([
     ["on a computer", { isMobile: false }],
-    ["in the demo, which is gone in two hours", { isDemo: true }],
     ["before the first plan", { plans: [] }],
     ["while the plans are still loading", { plans: undefined }],
   ])("stays away %s", (_, change) => {

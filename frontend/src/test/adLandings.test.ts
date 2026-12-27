@@ -80,10 +80,8 @@ describe.each(PAGES)("ad landing $path (source)", ({ file, path, h1, lede }) => 
       expect(html).toMatch(new RegExp(`<a id="${id}" class="btn btn-primary btn-big" href="/app">Vyzkoušet 10 dní zdarma</a>`));
     }
     expect(html).toMatch(/<h2 id="access-heading">Máte otázku, než začnete\?<\/h2>/);
-    // One primary, and one quieter way in for whoever will not sign up yet:
-    // the demo, reserved but invisible until /api/config says it runs.
+    // One thing to do on the page: no log-in, no second way in.
     expect(html.match(/class="btn btn-primary btn-big"/g)).toHaveLength(2);
-    expect(html).toMatch(/<a id="cta-demo" class="btn btn-tertiary cta-reserved"[^>]*>Projít si ukázku bez registrace<\/a>/);
     expect(html).not.toMatch(/id="cta-login"/);
   });
 
@@ -188,9 +186,6 @@ describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
           posted.push(JSON.parse(String(init?.body)));
           return new Response("{}", { status: 200 });
         }
-        if (url === "/api/auth/demo") {
-          return new Response(JSON.stringify({ id: 1, email: "demo@example.com", is_demo: true, is_admin: false }), { status: 200 });
-        }
         if (url === "/api/page-steps") steps.push(JSON.parse(String(init?.body)));
         return new Response("{}", { status: 404 });
       }),
@@ -218,7 +213,7 @@ describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
   });
 
   it("closed registration: both CTAs become anchors to the form, and the request carries the ad's utm_content", async () => {
-    const ctas = await load({ registration_enabled: false, demo_mode: true });
+    const ctas = await load({ registration_enabled: false });
     const modal = document.getElementById("auth-modal")!;
     for (const cta of ctas) {
       expect(cta.getAttribute("href")).toBe("#access");
@@ -243,7 +238,7 @@ describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
   });
 
   it("open registration: both CTAs say Vyzkoušet 10 dní zdarma and open the register dialog", async () => {
-    const ctas = await load({ registration_enabled: true, demo_mode: false });
+    const ctas = await load({ registration_enabled: true });
     const modal = document.getElementById("auth-modal")!;
     for (const cta of ctas) {
       expect(cta.textContent).toBe("Vyzkoušet 10 dní zdarma");
@@ -257,33 +252,6 @@ describe.each(PAGES)("ad landing $path (behaviour)", ({ file, path }) => {
     }
     const { getStoredAttribution } = await import("../utils/attribution");
     expect(getStoredAttribution().utm_content).toBe("42");
-  });
-
-  it("offers the demo when it runs: one tap starts it and counts it for the ad", async () => {
-    await load({ registration_enabled: true, demo_mode: true });
-    const demo = document.getElementById("cta-demo") as HTMLAnchorElement;
-    expect(demo.classList.contains("cta-reserved")).toBe(false);
-    demo.click();
-    await vi.waitFor(() =>
-      expect(steps).toContainEqual({ step: "demo", utm_source: "facebook", utm_campaign: "cs-test-1", utm_content: "42" }),
-    );
-    expect(document.getElementById("auth-modal")!.hidden).toBe(true);
-  });
-
-  it.each([{ registration_enabled: true, demo_mode: false }, "network-error"] as const)(
-    "keeps the demo out of sight when it does not run (%j)",
-    async (config) => {
-      await load(config);
-      expect(document.getElementById("cta-demo")!.classList.contains("cta-reserved")).toBe(true);
-    },
-  );
-
-  it("opens the register dialog by itself for a visitor sent by the demo", async () => {
-    await load({ registration_enabled: true }, "&register=1");
-    expect(document.getElementById("auth-modal")!.hidden).toBe(false);
-    expect((document.getElementById("auth-register-form") as HTMLFormElement).hidden).toBe(false);
-    // The same visit going on: the ad's landing is not counted twice.
-    expect(steps).toEqual([expect.objectContaining({ step: "register_open", utm_content: "42" })]);
   });
 
   it.each(["network-error", 503] as const)(

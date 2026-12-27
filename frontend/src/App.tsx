@@ -7,7 +7,6 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AppFooter } from "./components/AppFooter";
 import { AskBeforeAi } from "./components/AskBeforeAi";
 import { AuthBar } from "./components/AuthBar";
-import { DEMO_BANNER_HEIGHT, DemoBanner } from "./components/DemoBanner";
 import { Fridge } from "./components/Fridge";
 import { PlanCatalog } from "./components/PlanCatalog";
 import { MealPlanner } from "./components/MealPlanner";
@@ -73,12 +72,12 @@ const AdminDashboard = lazy(() =>
 const FRIDGE_VIEWS: View[] = ["fridge", "fridgeItem", "scan"];
 
 function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
-  const { userId, onboardingCompleted, isDemo } = useAuth();
+  const { userId, onboardingCompleted } = useAuth();
   // First run: the server has not recorded onboarding_completed (a new
-  // account, or one an admin sent back) and this is not a demo. Today then
-  // shows Welcome where it would say no plan is open; any choice on it
-  // completes onboarding (AuthContext.completeOnboarding).
-  const firstRun = !onboardingCompleted && !isDemo;
+  // account, or one an admin sent back). Today then shows Welcome where it
+  // would say no plan is open; any choice on it completes onboarding
+  // (AuthContext.completeOnboarding).
+  const firstRun = !onboardingCompleted;
   // Welcome carries the email card in the banner's place: one at a time.
   const [welcomeShown, setWelcomeShown] = useState(false);
   const isMobile = useIsMobile();
@@ -166,7 +165,6 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   };
   const banners = (
     <>
-      <DemoBanner />
       {!welcomeShown && <EmailVerificationBanner />}
       <TermsUpdateBanner />
       {userId && <SubscriptionBanner inSettings={view === "account"} />}
@@ -256,7 +254,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
     <div
       style={
         isMobile
-          ? { padding: `calc(${DEMO_BANNER_HEIGHT} + 8px) 0.75rem ${PHONE_BOTTOM_CLEARANCE}` }
+          ? { padding: `8px 0.75rem ${PHONE_BOTTOM_CLEARANCE}` }
           : {
               display: "grid",
               gridTemplateColumns: fullScreen
@@ -264,7 +262,6 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
                 : `${SIDEBAR_WIDTH}px minmax(0, 1fr)${isWide ? ` ${PANEL_WIDTH}px` : ""}`,
               maxWidth: LAYOUT_MAX_WIDTH + (isWide ? PANEL_WIDTH : 0),
               margin: "0 auto",
-              paddingTop: DEMO_BANNER_HEIGHT,
             }
       }
     >
@@ -277,7 +274,6 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
         !fullScreen && (
           <Sidebar
             view={mainView}
-            top={DEMO_BANNER_HEIGHT}
             onToday={goToToday}
             plans={<SidebarPlans onOpenPlan={openPlan} shownPlanId={shownPlanId} />}
             onOpenAdmin={onOpenAdmin}

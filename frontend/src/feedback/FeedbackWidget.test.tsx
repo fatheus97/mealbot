@@ -26,7 +26,7 @@ function signedIn(canSendFeedback: boolean): void {
       json: () =>
         Promise.resolve(
           path === "/users"
-            ? { id: 1, email: "a@b.c", is_demo: false, can_send_feedback: canSendFeedback }
+            ? { id: 1, email: "a@b.c", can_send_feedback: canSendFeedback }
             : {},
         ),
     }),

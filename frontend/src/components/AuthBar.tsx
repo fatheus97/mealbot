@@ -20,7 +20,7 @@ import ui from "../theme/ui.module.css";
 import styles from "./AuthBar.module.css";
 
 /** Which button's request failed: its error goes right under that button. */
-type ErrorAt = "signIn" | "register" | "demo";
+type ErrorAt = "signIn" | "register";
 
 /**
  * What the panel shows. On the web everything at once: whoever is here comes
@@ -35,14 +35,13 @@ type Step = "all" | "intro" | "signIn" | "register";
  *
  * The board's layout (P-Login, D-Login) with today's controls: one column on
  * the ground, at most 380 wide. Sign in first; then creating an account (or,
- * while registration is closed, who to write to); then the demo. A failed
- * request's error sits under the button that sent it, so its appearing moves
+ * while registration is closed, who to write to). A failed request's error sits under the button that sent it, so its appearing moves
  * only what is below it (CLS, .claude/rules/frontend.md). One alert shows at a
  * time, so pressing a lower button clears an error above it, and that button
  * moves up as the old alert goes, after the click.
  */
 export function AuthBar() {
-  const { email, login, loginDemo, demoEnabled, register, registrationEnabled } = useAuth();
+  const { email, login, register, registrationEnabled } = useAuth();
   const isMobile = useIsMobile();
   const { t } = useI18n();
   const [inputEmail, setInputEmail] = useState(() => email || readTypedEmail());
@@ -54,9 +53,8 @@ export function AuthBar() {
     dropTypedEmail();
     // Once: a reload, or the login after a later logout, must not ask again.
     const params = new URLSearchParams(window.location.search);
-    if (!params.has("forgot") && !params.has("demo")) return;
+    if (!params.has("forgot")) return;
     params.delete("forgot");
-    params.delete("demo");
     const rest = params.toString(); // the campaign tags, read after this
     window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
   }, []);
@@ -65,9 +63,7 @@ export function AuthBar() {
   // other label here but cannot reach a string that was already translated, and
   // this one persists until a keystroke clears it. Translate at render instead —
   // the same store-intent-not-output shape EmailVerificationBanner uses.
-  const [authError, setAuthError] = useState<{ key: TranslationKey; at: ErrorAt } | null>(() =>
-    // The landing page's own Try the demo sends people here when it fails.
-    new URLSearchParams(window.location.search).has("demo") ? { key: "auth.error.demo", at: "demo" } : null);
+  const [authError, setAuthError] = useState<{ key: TranslationKey; at: ErrorAt } | null>(null);
   const [acceptTerms, setAcceptTerms] = useState(false);
   // An invite to a household (HouseholdSettings reads the link after sign-in).
   const [invited] = useState(() => new URLSearchParams(window.location.search).has("join"));
@@ -173,24 +169,12 @@ export function AuthBar() {
     }
   };
 
-  const handleDemo = async () => {
-    setLoading(true);
-    setAuthError(null);
-    try {
-      await loginDemo();
-    } catch {
-      setAuthError({ key: "auth.error.demo", at: "demo" });
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const consent = (
     <TermsConsent
       checked={acceptTerms}
       // Clears only the error the box answers, "accept the terms". A
       // sign-in error sits ABOVE this box: clearing it here would pull
-      // Register and the demo up under the pointer mid-reach. And
+      // Register up under the pointer mid-reach. And
       // "account created, please sign in" must survive an untick, or a
       // user who loses it can tick again, register a second time and
       // meet a 409 on their own address.
@@ -221,24 +205,6 @@ export function AuthBar() {
     </p>
   );
 
-  const demo = (
-    <>
-      <button
-        type="button"
-        onClick={() => void handleDemo()}
-        disabled={loading}
-        aria-describedby="auth-demo-note"
-        className={`${ui.secondary} ${button}`}
-      >
-        {loading ? t("auth.busy") : t("auth.tryDemo")}
-      </button>
-      {/* Shown, as the boards draw it, rather than hidden in a title
-          tooltip that a phone never shows. */}
-      <p id="auth-demo-note" className={styles.note}>{t("auth.demoTitle")}</p>
-      <DialogError message={errorAt("demo")} />
-    </>
-  );
-
   if (step === "intro") {
     return (
       <section className={styles.panel}>
@@ -263,8 +229,6 @@ export function AuthBar() {
           <button type="button" onClick={() => open("signIn")} className={`${ui.secondary} ${button}`}>
             {t("intro.haveAccount")}
           </button>
-          {/* Last, because it comes when the server has said there is one. */}
-          {demoEnabled && demo}
         </div>
       </section>
     );
@@ -294,8 +258,8 @@ export function AuthBar() {
 
       {/* A real <form> so pressing Enter in either field submits (implicit
           submission only works inside a form). Sign In is the only submit
-          button; Register and the demo sit outside the form, so Enter (or an
-          accidental submit) can't trigger them. The fields say "username" and
+          button; Register sits outside the form, so Enter (or an
+          accidental submit) can't trigger it. The fields say "username" and
           "current-password", so password managers fill this as the login it
           is. Register reuses them, so no manager suggests a new password
           there; the landing page's own sign-up form is where that works, and
@@ -354,8 +318,6 @@ export function AuthBar() {
         </div>
       )}
       {step === "all" && registrationEnabled === false && <div className={styles.block}>{closed}</div>}
-
-      {step === "all" && demoEnabled && <div className={styles.block}>{demo}</div>}
 
       {showForgot && (
         <ForgotPasswordModal

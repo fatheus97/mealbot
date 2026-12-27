@@ -429,13 +429,11 @@ export function SidebarLink({
  *  App, which opens them), the account at the bottom. `onToday` as in TabBar. */
 export function Sidebar({
   view,
-  top,
   onToday,
   plans,
   onOpenAdmin,
 }: {
   view: View;
-  top: string;
   onToday: () => void;
   plans?: ReactNode;
   onOpenAdmin?: () => void;
@@ -447,9 +445,9 @@ export function Sidebar({
     <aside
       style={{
         position: "sticky",
-        top,
+        top: 0,
         alignSelf: "start",
-        height: `calc(100vh - ${top})`,
+        height: "100vh",
         boxSizing: "border-box",
         // A short viewport (a phone on its side) must still reach Account.
         overflowY: "auto",

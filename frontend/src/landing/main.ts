@@ -11,7 +11,6 @@ import "@fontsource-variable/archivo";
 import {
   applyConfig,
   applyRegistrationCopy,
-  createDemoHandler,
   forwardSearchOnAppLinks,
   loggedInRedirectTarget,
   paramForwardTarget,
@@ -21,7 +20,6 @@ import {
 } from "./cta";
 import { authModalElements, createAuthModal } from "./authModal";
 import { createAccessForm, type AccessFormElements } from "./accessRequest";
-import { landingDemo } from "./authApi";
 import { countStep } from "./countStep";
 import { captureAttribution } from "../utils/attribution";
 
@@ -50,10 +48,7 @@ if (forwardTarget) {
     // from the landing modal never loads /app beforehand — without this their
     // ?utm_* data would be lost before the signup that it's meant to explain.
     captureAttribution();
-    // The demo's "Create account" (components/DemoBanner.tsx) comes back here
-    // for the sign-up form: the same visit, so not counted as another landing.
-    const fromDemo = new URLSearchParams(search).has("register");
-    if (!fromDemo) void countStep("landing"); // after the capture: it sends the link's tags
+    void countStep("landing"); // after the capture: it sends the link's tags
 
     // The ad landings (cs/lednice.html, cs/spotrebovat.html) repeat the
     // primary CTA at the end of the page; the main landings have only the first.
@@ -61,9 +56,8 @@ if (forwardTarget) {
       .map((id) => document.getElementById(id) as HTMLAnchorElement | null)
       .filter((el): el is HTMLAnchorElement => el !== null);
     const login = document.getElementById("cta-login") as HTMLAnchorElement | null;
-    const demo = document.getElementById("cta-demo") as HTMLAnchorElement | null;
 
-    forwardSearchOnAppLinks({ primaries, login, demo }, search);
+    forwardSearchOnAppLinks({ primaries, login }, search);
 
     const modalEls = authModalElements(document);
     const modal = modalEls
@@ -95,22 +89,6 @@ if (forwardTarget) {
       }
     }
 
-    if (modal && fromDemo) modal.open("register");
-
-    if (demo) {
-      demo.addEventListener(
-        "click",
-        createDemoHandler(demo, {
-          startDemo: async () => {
-            await landingDemo();
-            void countStep("demo");
-          },
-          navigate: (url) => window.location.assign(url),
-          search,
-        }),
-      );
-    }
-
     const accessForm = document.getElementById("access-form");
     if (accessForm) {
       createAccessForm({
@@ -127,7 +105,7 @@ if (forwardTarget) {
       .then((r) => (r.ok ? (r.json() as Promise<PublicConfig>) : null))
       .then((config) => {
         closed = registrationClosed(config);
-        applyConfig(config, { primaries, demo });
+        applyConfig(config, { primaries });
         // The button alone is not the claim — four blocks of prose and the
         // FAQPage JSON-LD also state that sign-ups are open.
         applyRegistrationCopy(config, {
@@ -139,6 +117,6 @@ if (forwardTarget) {
         });
       })
       // A failed fetch keeps the open page (see registrationClosed in cta.ts).
-      .catch(() => applyConfig(null, { primaries, demo }));
+      .catch(() => undefined);
   }
 }

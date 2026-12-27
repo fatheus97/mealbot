@@ -258,16 +258,8 @@
         color: var(--fg-muted);
       }
 
-      /* CTA — a reserved container. min-height alone does NOT prevent CLS
-         here: flex-wrap still lays out however many boxes are actually IN
-         the flow, so removing a button (display:none / the `hidden`
-         attribute) changes wrapping and shrinks the container regardless of
-         min-height, which only floors how small it can get, not how large
-         content forces it to grow. The fix is to keep #cta-demo in the flow
-         AT ALL TIMES (via .cta-reserved: visibility:hidden, not display:none)
-         so the number of boxes flex-wrap lays out — and therefore the
-         container's height — never changes; the enhancement script only
-         ever flips that one class, never touching #cta-box itself. */
+      /* The buttons. Once /api/config answers, cta.ts changes only their text
+         and href, so the row keeps its boxes and nothing below it moves. */
       #cta-box {
         display: flex;
         align-items: center;
@@ -303,18 +295,6 @@
         background: transparent;
         color: var(--fg);
         border-color: var(--line-strong);
-      }
-      /* The third choice reads as a link, so the row keeps one filled and
-         one outlined button, as every screen of the app does. */
-      .btn-tertiary {
-        background: transparent;
-        color: var(--primary-text);
-        text-decoration: underline;
-        text-underline-offset: 0.2em;
-      }
-      .cta-reserved {
-        visibility: hidden;
-        pointer-events: none;
       }
       /* `.btn` sets display:inline-block, and an author rule beats the UA
          stylesheet's `[hidden] { display: none }` — so a .btn carrying the

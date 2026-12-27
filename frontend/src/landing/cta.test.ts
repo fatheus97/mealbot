@@ -1,8 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
 import {
   applyConfig,
   applyRegistrationCopy,
-  createDemoHandler,
   forwardSearchOnAppLinks,
   loggedInRedirectTarget,
   paramForwardTarget,
@@ -52,10 +51,6 @@ describe("loggedInRedirectTarget", () => {
     expect(loggedInRedirectTarget(true, "/", "?utm_source=google")).toBe("/app?utm_source=google");
   });
 
-  it("lets a demo visitor through to the sign-up form", () => {
-    expect(loggedInRedirectTarget(true, "/cs", "?utm_source=meta&register=1")).toBeNull();
-  });
-
   // Every path nginx.conf serves a main landing at: `location = /`, `= /cs`,
   // `= /cs/`, plus the real files the catch-all finds via `try_files $uri`.
   it.each(["/", "/index.html", "/cs", "/cs/", "/cs/index.html"])(
@@ -78,26 +73,25 @@ describe("loggedInRedirectTarget", () => {
 });
 
 describe("forwardSearchOnAppLinks", () => {
-  it("threads the current query string onto the primary, login and demo links", () => {
+  it("threads the current query string onto the primary and login links", () => {
     const primary = link();
     const end = link();
     const login = link();
-    const demo = link();
-    forwardSearchOnAppLinks({ primaries: [primary, end], login, demo }, "?utm_source=google");
-    for (const a of [primary, end, login, demo]) {
+    forwardSearchOnAppLinks({ primaries: [primary, end], login }, "?utm_source=google");
+    for (const a of [primary, end, login]) {
       expect(a.getAttribute("href")).toBe("/app?utm_source=google");
     }
   });
 
   it("tolerates a missing element (defensive — getElementById can return null)", () => {
     expect(() =>
-      forwardSearchOnAppLinks({ primaries: [], login: null, demo: null }, ""),
+      forwardSearchOnAppLinks({ primaries: [], login: null }, ""),
     ).not.toThrow();
   });
 
   it("still sets /app (no query string) for a plain visit", () => {
     const login = link();
-    forwardSearchOnAppLinks({ primaries: [], login, demo: null }, "");
+    forwardSearchOnAppLinks({ primaries: [], login }, "");
     expect(login.getAttribute("href")).toBe("/app");
   });
 });
@@ -119,22 +113,14 @@ describe("registrationClosed", () => {
 describe("applyConfig", () => {
   const CLOSED: PublicConfig = {
     registration_enabled: false,
-    demo_mode: false,
     annual_billing_available: true,
   };
   const OPEN: PublicConfig = {
     registration_enabled: true,
-    demo_mode: false,
-    annual_billing_available: true,
-  };
-  const DEMO_ON: PublicConfig = {
-    registration_enabled: true,
-    demo_mode: true,
     annual_billing_available: true,
   };
 
   let primary: HTMLAnchorElement;
-  let demo: HTMLAnchorElement;
 
   beforeEach(() => {
     document.documentElement.setAttribute("lang", "en");
@@ -142,50 +128,37 @@ describe("applyConfig", () => {
     primary = link();
     primary.textContent = "Try 10 days free";
     primary.href = "/app?utm_source=google";
-    demo = link();
-    demo.classList.add("cta-reserved");
   });
 
   it("config null (pending or failed fetch) leaves the open baseline untouched", () => {
-    applyConfig(null, { primaries: [primary], demo });
+    applyConfig(null, { primaries: [primary] });
     expect(primary.textContent).toBe("Try 10 days free");
     expect(primary.getAttribute("href")).toBe("/app?utm_source=google");
-    expect(demo.classList.contains("cta-reserved")).toBe(true);
   });
 
   it("registration_enabled === true leaves the open baseline as-is", () => {
-    applyConfig(OPEN, { primaries: [primary], demo });
+    applyConfig(OPEN, { primaries: [primary] });
     expect(primary.textContent).toBe("Try 10 days free");
     expect(primary.getAttribute("href")).toBe("/app?utm_source=google");
   });
 
   it("registration_enabled === false swaps the primary CTA to Request access -> #access", () => {
-    applyConfig(CLOSED, { primaries: [primary], demo });
+    applyConfig(CLOSED, { primaries: [primary] });
     expect(primary.textContent).toBe("Request access");
     expect(primary.getAttribute("href")).toBe("#access");
   });
 
   it("uses the Czech label on the Czech page", () => {
     document.documentElement.setAttribute("lang", "cs");
-    applyConfig(CLOSED, { primaries: [primary], demo });
+    applyConfig(CLOSED, { primaries: [primary] });
     expect(primary.textContent).toBe("Požádat o přístup");
-  });
-
-  it("demo_mode === true reveals the Try the demo button (drops the reserved class, never removed from the flow)", () => {
-    applyConfig(DEMO_ON, { primaries: [primary], demo });
-    expect(demo.classList.contains("cta-reserved")).toBe(false);
-  });
-
-  it("demo_mode === false keeps the Try the demo button reserved (present, invisible)", () => {
-    applyConfig(CLOSED, { primaries: [primary], demo });
-    expect(demo.classList.contains("cta-reserved")).toBe(true);
   });
 
   it("swaps every primary CTA, so an ad landing's repeat at the end says the same", () => {
     const end = link();
     end.textContent = "Try 10 days free";
     end.href = "/app?utm_content=42";
-    applyConfig(CLOSED, { primaries: [primary, end], demo });
+    applyConfig(CLOSED, { primaries: [primary, end] });
     for (const cta of [primary, end]) {
       expect(cta.textContent).toBe("Request access");
       expect(cta.getAttribute("href")).toBe("#access");
@@ -193,67 +166,7 @@ describe("applyConfig", () => {
   });
 
   it("tolerates missing elements (defensive)", () => {
-    expect(() => applyConfig(CLOSED, { primaries: [], demo: null })).not.toThrow();
-  });
-});
-
-describe("createDemoHandler", () => {
-  function setup(startDemo: () => Promise<unknown>) {
-    const button = document.createElement("a");
-    button.textContent = "Try the demo";
-    const navigate = vi.fn<(url: string) => void>();
-    const handler = createDemoHandler(button, {
-      startDemo,
-      navigate,
-      search: "?utm_source=x",
-    });
-    return { button, navigate, handler };
-  }
-
-  function click(handler: (e: Event) => void) {
-    const event = new MouseEvent("click", { cancelable: true });
-    handler(event);
-    return event;
-  }
-
-  it("starts a demo and navigates to /app, preserving the query string", async () => {
-    const startDemo = vi.fn().mockResolvedValue({ id: 1 });
-    const { navigate, handler } = setup(startDemo);
-
-    const event = click(handler);
-    expect(event.defaultPrevented).toBe(true);
-    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith("/app?utm_source=x"));
-    expect(startDemo).toHaveBeenCalledTimes(1);
-  });
-
-  it("IGNORES a second click while the first is in flight", async () => {
-    // /auth/demo has no idempotency — every call mints a new ephemeral
-    // account, so an unguarded double-click creates two accounts racing to
-    // own one cookie.
-    let resolve!: (v: unknown) => void;
-    const startDemo = vi.fn().mockReturnValue(new Promise((r) => (resolve = r)));
-    const { handler, navigate } = setup(startDemo);
-
-    click(handler);
-    click(handler);
-    click(handler);
-    expect(startDemo).toHaveBeenCalledTimes(1);
-
-    resolve({ id: 1 });
-    await vi.waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
-  });
-
-  it("shows a pending label while the request is in flight", () => {
-    const { button, handler } = setup(() => new Promise(() => {}));
-    click(handler);
-    expect(button.textContent).toBe("Starting…");
-  });
-
-  it("hands off to /app when the demo call fails, telling it so and restoring the label", async () => {
-    const { button, navigate, handler } = setup(() => Promise.reject(new Error("nope")));
-    click(handler);
-    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith("/app?utm_source=x&demo=failed"));
-    expect(button.textContent).toBe("Try the demo");
+    expect(() => applyConfig(CLOSED, { primaries: [] })).not.toThrow();
   });
 });
 

@@ -281,11 +281,10 @@ a.secondary {
 }
 
 /* Sub-screen bar: a back chevron and a title, over a recipe of the day or of
-   the draft. It sticks below the demo banner, which is fixed over the top of
-   the page in a demo session. */
+   the draft. */
 .subBar {
   position: sticky;
-  top: var(--demo-banner-h, 0px);
+  top: 0;
   z-index: 4;
   display: flex;
   align-items: center;
