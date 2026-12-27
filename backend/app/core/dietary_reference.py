@@ -345,7 +345,7 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "granola", "cornflake", "corn flake", "breakfast cereal", "freekeh", "emmer",
         "wheatgerm", "bechamel", "béchamel", "beer", "lager", "stout", "hoisin sauce",
         "teriyaki", "worcestershire", "ponzu", "gochujang", "tempura", "surimi",
-        "crab stick", "imitation crab", "fish finger", "liquorice", "licorice",
+        "crab stick", "imitation crab", "fish finger", "fish stick", "liquorice", "licorice",
     ),
     Allergen.CRUSTACEANS: (
         "seafood", "shellfish", "bisque", "langostino", "kimchi", "xo sauce",
@@ -356,14 +356,14 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "aioli", "tartar sauce", "tartare sauce", "remoulade", "hollandaise",
         "bearnaise", "béarnaise", "custard", "omelette", "omelet", "frittata", "quiche",
         "eggnog", "brioche", "ladyfinger", "caesar dressing", "surimi", "crab stick",
-        "imitation crab", "fresh pasta",
+        "imitation crab", "fresh pasta", "fresh tagliatelle",
     ),
     Allergen.FISH: (
         "carp", "zander", "pike", "perch", "eel", "bream", "turbot", "pangasius",
         "basa", "whitefish", "whiting", "flounder", "grouper", "branzino", "barramundi",
         "sturgeon", "sprat", "pilchard", "kipper", "whitebait", "arctic char", "bonito",
         "dashi", "furikake", "gravlax", "crab stick", "imitation crab", "kimchi",
-        "taramasalata", "tapenade", "puttanesca",
+        "taramasalata", "tapenade", "puttanesca", "coley", "saithe", "rollmop",
     ),
     Allergen.PEANUTS: (
         "monkey nut", "mixed nut", "trail mix",
@@ -381,10 +381,11 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "comté", "asiago", "fontina", "taleggio", "jarlsberg", "bryndza", "cotija",
         "queso", "grana padano", "monterey jack", "pepper jack", "pesto",
         "white chocolate", "toffee", "caesar dressing", "ranch dressing", "brioche",
-        "croissant", "naan", "nutella",
+        "croissant", "naan", "nutella", "chocolate spread", "chocolate hazelnut spread",
+        "parmigiano", "maasdam",
     ),
     Allergen.TREE_NUTS: (
-        "frangipane", "amaretti", "nutella", "nougat", "dukkah", "baklava", "romesco",
+        "frangipane", "amaretti", "nutella", "chocolate spread", "nougat", "dukkah", "baklava", "romesco",
     ),
     Allergen.CELERY: (
         "mirepoix", "soffritto", "soup greens", "soup vegetable", "waldorf",

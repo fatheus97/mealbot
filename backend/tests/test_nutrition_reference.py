@@ -23,6 +23,8 @@ from app.core.nutrition_reference import (
     Alias,
     Food,
     Lang,
+    NutritionReference,
+    american,
     english_form,
     load_reference,
     normalize_key,
@@ -253,6 +255,44 @@ def test_the_singular_rule(word: str, expected: str) -> None:
 ])
 def test_the_english_form_ignores_plurals_and_punctuation(key: str, expected: str) -> None:
     assert english_form(key) == expected
+
+
+@pytest.mark.parametrize(("british", "row"), [
+    ("Greek yoghurt", "greek yogurt"),
+    ("tinned chickpeas", "canned chickpea"),
+    ("chilli powder", "chili powder"),  # a seasoning row, so only its exact key finds it
+])
+def test_a_british_spelling_finds_the_american_row(british: str, row: str) -> None:
+    hit = REF.lookup("en", british)
+    assert hit is not None and hit[0].key == row
+
+
+@pytest.mark.parametrize(("name", "row"), [
+    ("mouka hladká", "hladká mouka"), ("petržel (hladkolistá)", "hladkolistá petržel"), ("Mletý pepř černý", "mletý černý pepř"),
+])
+def test_a_czech_name_is_read_in_any_word_order(name: str, row: str) -> None:
+    alias = Alias(lang="cs", key=row, food="1", state="raw", seasoning=False, override_note="")
+    ref = NutritionReference(foods={"1": _food(100, 1, 1)}, aliases={("cs", row): alias})
+    assert ref.lookup("cs", name) == (alias, ref.foods["1"])
+
+
+def test_word_order_never_guesses() -> None:
+    # Two rows with the same words on different foods find neither, and an
+    # English name says by its order what it is.
+    def row(lang: Lang, key: str, food: str) -> Alias:
+        return Alias(lang=lang, key=key, food=food, state="raw", seasoning=False, override_note="")
+
+    rows = [row("cs", "a b c", "1"), row("cs", "b a c", "2"), row("en", "milk chocolate", "1")]
+    ref = NutritionReference(
+        foods={"1": _food(100, 1, 1), "2": _food(200, 1, 1)}, aliases={(r.lang, r.key): r for r in rows},
+    )
+    assert ref.lookup("cs", "c a b") is None
+    assert ref.lookup("en", "chocolate milk") is None
+
+
+def test_the_table_holds_no_british_spelling() -> None:
+    # The loader refuses one: a lookup would never read it.
+    assert [a.key for a in EN_ALIASES if american(a.key) != a.key] == []
 
 
 def test_the_word_gate_and_the_lookup_read_plurals_the_same_way() -> None:

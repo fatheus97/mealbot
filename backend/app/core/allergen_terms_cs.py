@@ -61,19 +61,19 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"chorasan", r"durum", r"tritikal", r"dvouzrnk", r"jednozrnk", r"zitn",
         r"zit(?:o|a|u|em|e)\b", r"jecmen", r"jecn", r"(?!křou)kroup", r"krupic",
         r"(?!křup)krup(?:k|ek)", r"oves\b", r"ovesn", r"(?!ovš)ovs(?:a|u|em|e)\b",
-        r"vlock", r"(?!mušl)musli\b", r"granol", r"otrub", r"graham", r"bulgur",
+        r"vlock", r"kukuricn\w* lupink", r"cereali", r"(?!mušl)musli\b", r"granol", r"otrub", r"graham", r"bulgur",
         r"kuskus", r"semolin", r"seitan",
         # Malt, beer, yeast, starch. "Sladký" is sweet.
         r"slad(?:|u|em|y)\b", r"sladov", r"sladin", r"piv(?:o|a|u|em)\b", r"pivn",
-        r"pivovarsk", r"modifikovan\w* (?:\w+ )?skrob",
+        r"pivovarsk", r"lezak", r"modifikovan\w* (?:\w+ )?skrob",
         r"sojov\w* omac", r"omac\w* sojov",
         # Flour. "Moučkový cukr" is icing sugar.
         r"mouk", r"mouce\b", r"moucn", r"jisk(?!r)", r"zapraz", r"besamel",
-        r"trojobal",
+        r"trojobal", r"obalovan",
         # Bread and pastry. Bare "toast" only as the last word: in an English step it
         # is what one does to cumin.
-        r"chleb", r"chlib", r"peciv", r"housk", r"rohli(?:k|c)", r"baget", r"zeml",
-        r"dalaman", r"kaiserk", r"vanock", r"bulk(?:a|y|u|ou|ach|ami)\b",
+        r"chleb", r"chlib", r"peciv", r"housk", r"houstic", r"knackebrot", r"rohli(?:k|c)", r"baget", r"zeml",
+        r"dalaman", r"kaiserk", r"vanock", r"mazan(?:ec|c)", r"muffin", r"slan\w* tycin", r"bulk(?:a|y|u|ou|ach|ami)\b",
         r"(?!věk)vek(?:a|y|u|ou)\b", r"toust", r"toast(?:ov|u|y|em|ech|\W*$)",
         r"topink", r"brio(?:s|che)", r"strouhank", r"kruton", r"krouton", r"suchar",
         r"krekr", r"preclik", r"bagel", r"croissant", r"tortill(?!as?\b)", r"piskot",
@@ -81,7 +81,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         # Dumplings, pancakes, pasta. "Na nudličky" is a way to cut meat.
         r"knedl", r"halusk", r"nok(?:y|u|um|ech|ami)\b", r"gnocch", r"livan",
         r"palacin", r"testovin", r"nudl(?!ic)", r"nudlic\w* do pol", r"spaget",
-        r"makaron", r"kolink", r"vreten", r"fl(?:ick|ek)(?:y|u|ach|ami)\b", r"mašl",
+        r"makaron", r"kolink", r"vreten", r"vrtul", r"fl(?:ick|ek)(?:y|u|ach|ami)\b", r"mašl",
         r"fusill", r"penne\b", r"tagliatel", r"farfall", r"lasan", r"lasagn",
         # Wheat starch holds it together.
         r"surimi", r"krab\w* tyc", r"ryb\w* prst", r"lekoric",
@@ -100,15 +100,16 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"bilk(?!ovin)", r"majonez", r"tatark", r"tatarsk\w* omac", r"snih\b",
         r"sneh(?:u|em)\b", r"snehov", r"pusink", r"omelet", r"volsk\w* o(?:k|c)",
         r"trojobal", r"albumin", r"brio(?:s|che)", r"piskot", r"surimi", r"krab\w* tyc",
-        r"cerstv\w* testovin", _CAESAR,
+        r"vanock", r"mazan(?:ec|c)", r"cerstv\w* (?:testovin|tagliatel)", _CAESAR,
     ),
     Allergen.FISH: (
-        # "Rybíz" is currants; "sled" is a sequence, "sledovat" is to watch.
+        # "Rybíz" is currants, "sledovat" is to watch. "Sled" is also a sequence, which
+        # no recipe says, so it is read as herring.
         r"ryb(?!iz|nik)", r"losos", r"tunak", r"tresk", r"tresc", r"makrel",
         r"pstruh", r"kapr(?!ad)", r"candat", r"stik(?:a|y|u|ou|am)\b", r"sardin(?!ia)",
-        r"sardel", r"olejovk", r"an(?:c|s)ov", r"sleď\b",
-        r"(?!sled\b)sled(?:|e|i|em|um|ich|ov(?:y|a|e|ou|ych))\b",
-        r"slanec", r"zavinac", r"matjes", r"pecenac", r"kaviar", r"jikr",
+        r"sardel", r"olejovk", r"an(?:c|s)ov",
+        r"sled(?:|e|i|em|um|ich|ov(?:y|a|e|ou|ych))\b",
+        r"slanec", r"uzenac", r"zavinac", r"matjes", r"pecenac", r"kaviar", r"jikr",
         r"uhor(?:|e|i|em|u|um|ich)\b", r"platys", r"platyz", r"prazm", r"hejk",
         r"stikozub", r"halibut", r"tilapi", r"pangas", r"sumec", r"sumc", r"okoun",
         r"siven", r"jeseter", r"mecoun", r"morsk\w* (?:vlk|das|jazyk)", r"krab\w* tyc",
@@ -140,18 +141,19 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"camember", r"gorgonzol", r"burrat", r"halloumi", r"zerve\b", r"lucin",
         r"ostiep", r"korbac", r"cottage", r"brie\b", r"ghi\b",
         r"pest(?:o|a|u|em)\b", r"bil\w* cokolad", r"brio(?:s|che)", r"croissant",
-        r"naan", r"nutel", r"karamel\w* bonbon", _CAESAR, r"ranch\w* (?:dres|omac)", r"dres\w* ranch",
+        r"naan", r"nutel", r"(?:cokolad|liskoorisk)\w* pomaz", r"vanock", r"mazan(?:ec|c)",
+        r"maasdam", r"parmigian", r"gran\w* moravi", r"philadelphi", r"t(?:z|s)a(?:t|d)?zik", r"karamel\w* bonbon", _CAESAR, r"ranch\w* (?:dres|omac)", r"dres\w* ranch",
     ),
     Allergen.TREE_NUTS: (
         r"orech", r"oresk", r"orisek", r"orisk", r"oriesk", r"mandl", r"lískov",
         r"liskov\w* (?:masl|mlek|olej|past|mouk|jad)", r"liskooris", r"vlasskoorech",
         r"kesu", r"pekan", r"pistac", r"makadam", r"kastan", r"marcipan", r"pralin",
-        r"nugat", r"gianduj", r"pest(?:o|a|u|em)\b",
+        r"nugat", r"nutel", r"cokolad\w* pomaz", r"gianduj", r"pest(?:o|a|u|em)\b",
     ),
     Allergen.CELERY: (r"celer", r"(?:korenov|polevkov)\w* zelenin"),
     Allergen.MUSTARD: (r"horcic", r"dijon", r"kremzsk"),
     Allergen.SESAME: (
-        r"sezam", r"tahin", r"hum+us", r"chalv", r"halv(?:a|y|u|ou)\b", r"gomasi",
+        r"sezam", r"tahin", r"hum+us", r"cizrnov\w* pomaz", r"chalv", r"halv(?:a|y|u|ou)\b", r"gomasi",
     ),
     # "Lupínky" are chips or flakes.
     Allergen.LUPIN: (r"lupin(?!e?k)", r"vlci\w* bob"),
@@ -167,6 +169,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
 CZECH_SAFE: Final[dict[Allergen, tuple[str, ...]]] = {
     Allergen.CEREALS_WITH_GLUTEN: (
         r"do peciva", r"krupicov\w* cuk\w*", r"cuk\w* krupic\w*",
+        r"pernikov\w* koren\w*", r"koren\w* (?:do|na) pernik\w*",
         r"moucn\w* brambor\w*", r"brambor\w* moucn\w*",
         r"(?:mou(?:k|c)|testovin)\w* ze? (?:cizrn|ryz|pohank|kukuric|mandl|kokos|brambor"
         r"|coc|hrach|vlc)\w*",
@@ -206,9 +209,11 @@ CZECH_CLEARED: Final[dict[Allergen, tuple[tuple[str, str | None], ...]]] = {
         (r"bezlepkov|gluten(?: |-)free", None),
         (
             _OTHER_GRAIN,
-            r"mouk|mouc|nudl|testovin|spaget|makaron|penne|fusill|lasagn|vlock|krup"
+            r"mouk|mouc|nudl|testovin|spaget|makaron|penne|fusill|lasagn|krup"
             r"|kroup|krekr|chlebic|tortill|strouhank|otrub",
         ),
+        # Not maize: corn flakes are made with barley malt.
+        (_OTHER_GRAIN.replace("kukuricn|", ""), r"vlock"),
         # chilli flakes, nutritional yeast
         (r"chil\w*|cil\w*|kvasnicov", r"vlock"),
         # "Pasta" is a paste in Czech. "Miso pasta" is also an English dish, so only
