@@ -929,12 +929,12 @@ class PlannedMeal(GeneratedMeal):
 
     @model_validator(mode="after")
     def _leftover_carries_no_ingredients(self) -> PlannedMeal:
-        # A leftover's ingredients were bought and debited with its source, so
+        # A leftover's ingredients are bought and used up with its source, so
         # carrying them here would double-count in three places at once: the
         # shopping list, the day-to-day fridge simulation during generation,
-        # and the FIFO debit at confirm. allocate_fifo never raises on
-        # shortage, so that double-debit would return 200 and stay invisible
-        # until the fridge is diffed by hand.
+        # and what a meal claims of the fridge and takes when it is cooked.
+        # allocate_fifo never raises on shortage, so taking it twice would
+        # return 200 and stay invisible until the fridge is diffed by hand.
         #
         # This is the innermost of two belts; the summation sites also skip on
         # is_leftover explicitly. Correctness must not rest on the list merely

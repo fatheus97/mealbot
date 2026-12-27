@@ -152,7 +152,7 @@ async def suggest_without(
         ask, template_name="missing_ingredient.jinja", allergens=req.allergens,
         diet_types=req.diet_types, language=req.language,
         # The recipe's own foods too: they were labelled, or not, when it was
-        # written, and a confirmed meal has taken its food out of the fridge.
+        # written, and what a confirmed meal will use is not in this stock.
         # Not the staples: the kind of mayonnaise at home is not known.
         owned=[*(item.name for item in stock), *(ing.name for ing in recipe.ingredients)],
     )

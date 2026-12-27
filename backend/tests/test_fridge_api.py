@@ -6,7 +6,13 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.db_models import User, WasteRecord
-from app.services.fridge_service import MAX_FRIDGE_ITEMS
+from app.models.plan_models import IngredientAmount, StockItemDTO
+from app.services.fridge_service import (
+    MAX_FRIDGE_ITEMS,
+    allocate_fifo,
+    flatten_fridge_batches,
+    group_and_sort_fridge,
+)
 
 
 class TestFridgeCRUD:
@@ -460,131 +466,42 @@ class TestMergeWithExpiration:
 
 
 class TestFIFOSubtraction:
-    async def test_fifo_consumes_earliest_first(
-        self, client: AsyncClient, auth_headers: dict[str, str], test_user: User, db_session: AsyncSession
+    """What a cook leaves in the fridge: group_and_sort_fridge, allocate_fifo,
+    flatten_fridge_batches."""
+
+    @pytest.mark.parametrize(
+        ("stock", "need", "left"),
+        [
+            # Earliest date first, the later batch untouched.
+            ([(200, 13), (500, 20)], 150, [(50, 13), (500, 20)]),
+            # The first batch used up, the rest from the next.
+            ([(100, 13), (500, 20)], 250, [(350, 20)]),
+            # One date, the larger batch stored first: the smaller goes first.
+            ([(300, 15), (200, 15)], 250, [(250, 15)]),
+            ([(300, 15), (200, 15)], 100, [(100, 15), (300, 15)]),
+        ],
+    )
+    def test_takes_the_earliest_then_the_smallest(
+        self, stock: list[tuple[float, int]], need: float, left: list[tuple[float, int]]
     ) -> None:
-        """FIFO: subtracting should consume from earliest-expiring batch first."""
-        from app.models.plan_models import IngredientAmount, StockItemDTO
-        from app.services.fridge_service import (
-            lock_kitchen,
-            replace_fridge_items,
-            subtract_ingredients_from_fridge,
+        by_name = group_and_sort_fridge(
+            [StockItemDTO(name="milk", quantity_grams=g, expiration_date=date(2026, 3, d)) for g, d in stock]
         )
-        from app.services.kitchen import Kitchen
+        allocate_fifo(by_name, [IngredientAmount(name="milk", quantity_grams=need)])
+        assert sorted(
+            (i.quantity_grams, i.expiration_date.day)
+            for i in flatten_fridge_batches(by_name)
+            if i.expiration_date is not None
+        ) == sorted(left)
 
-        kitchen = Kitchen.of(test_user)
-        items = [
-            StockItemDTO(name="milk", quantity_grams=200, expiration_date=date(2026, 3, 13)),
-            StockItemDTO(name="milk", quantity_grams=500, expiration_date=date(2026, 3, 20)),
+    def test_food_past_its_date_goes_last_when_asked(self) -> None:
+        def milk(day: int) -> StockItemDTO:
+            return StockItemDTO(name="milk", quantity_grams=100, expiration_date=date(2026, 3, day))
+
+        by_name = group_and_sort_fridge([milk(10), milk(20), milk(15)], past_last=date(2026, 3, 15))
+        assert [i.expiration_date for i in by_name["milk"]] == [
+            date(2026, 3, 15), date(2026, 3, 20), date(2026, 3, 10),
         ]
-        await lock_kitchen(db_session, kitchen)
-        await replace_fridge_items(db_session, kitchen.household_id, items)
-
-        await lock_kitchen(db_session, kitchen)
-        result = await subtract_ingredients_from_fridge(
-            db_session, kitchen.household_id,
-            [IngredientAmount(name="milk", quantity_grams=150)],
-        )
-        # Should deduct 150 from earliest batch (200 → 50), leave later batch untouched
-        milk_items = sorted(result, key=lambda x: x.expiration_date or date.max)
-        assert len(milk_items) == 2
-        assert milk_items[0].quantity_grams == 50
-        assert milk_items[0].expiration_date == date(2026, 3, 13)
-        assert milk_items[1].quantity_grams == 500
-        assert milk_items[1].expiration_date == date(2026, 3, 20)
-
-    async def test_fifo_overflow_to_next_batch(
-        self, client: AsyncClient, auth_headers: dict[str, str], test_user: User, db_session: AsyncSession
-    ) -> None:
-        """FIFO: when first batch is exhausted, overflow to next batch."""
-        from app.models.plan_models import IngredientAmount, StockItemDTO
-        from app.services.fridge_service import (
-            lock_kitchen,
-            replace_fridge_items,
-            subtract_ingredients_from_fridge,
-        )
-        from app.services.kitchen import Kitchen
-
-        kitchen = Kitchen.of(test_user)
-        items = [
-            StockItemDTO(name="milk", quantity_grams=100, expiration_date=date(2026, 3, 13)),
-            StockItemDTO(name="milk", quantity_grams=500, expiration_date=date(2026, 3, 20)),
-        ]
-        await lock_kitchen(db_session, kitchen)
-        await replace_fridge_items(db_session, kitchen.household_id, items)
-
-        await lock_kitchen(db_session, kitchen)
-        result = await subtract_ingredients_from_fridge(
-            db_session, kitchen.household_id,
-            [IngredientAmount(name="milk", quantity_grams=250)],
-        )
-        # First batch (100) fully consumed, 150 taken from second batch (500 → 350)
-        assert len(result) == 1  # first batch removed (qty=0)
-        assert result[0].quantity_grams == 350
-        assert result[0].expiration_date == date(2026, 3, 20)
-
-    async def test_fifo_same_date_consumes_smaller_batch_first(
-        self, client: AsyncClient, auth_headers: dict[str, str], test_user: User, db_session: AsyncSession
-    ) -> None:
-        """FIFO: same expiration date → smaller batch consumed first."""
-        from app.models.plan_models import IngredientAmount, StockItemDTO
-        from app.services.fridge_service import (
-            lock_kitchen,
-            replace_fridge_items,
-            subtract_ingredients_from_fridge,
-        )
-        from app.services.kitchen import Kitchen
-
-        kitchen = Kitchen.of(test_user)
-        # Insert larger batch first to prove sorting picks the smaller one
-        items = [
-            StockItemDTO(name="milk", quantity_grams=300, expiration_date=date(2026, 3, 15)),
-            StockItemDTO(name="milk", quantity_grams=200, expiration_date=date(2026, 3, 15)),
-        ]
-        await lock_kitchen(db_session, kitchen)
-        await replace_fridge_items(db_session, kitchen.household_id, items)
-
-        # Deduct 250: should exhaust smaller batch (200) first, then take 50 from larger (300 → 250)
-        await lock_kitchen(db_session, kitchen)
-        result = await subtract_ingredients_from_fridge(
-            db_session, kitchen.household_id,
-            [IngredientAmount(name="milk", quantity_grams=250)],
-        )
-        assert len(result) == 1
-        assert result[0].quantity_grams == 250
-        assert result[0].expiration_date == date(2026, 3, 15)
-
-    async def test_fifo_same_date_partial_deduction(
-        self, client: AsyncClient, auth_headers: dict[str, str], test_user: User, db_session: AsyncSession
-    ) -> None:
-        """FIFO: partial deduction from same-date batches takes from smaller batch."""
-        from app.models.plan_models import IngredientAmount, StockItemDTO
-        from app.services.fridge_service import (
-            lock_kitchen,
-            replace_fridge_items,
-            subtract_ingredients_from_fridge,
-        )
-        from app.services.kitchen import Kitchen
-
-        kitchen = Kitchen.of(test_user)
-        # Insert larger batch first to prove sorting picks the smaller one
-        items = [
-            StockItemDTO(name="milk", quantity_grams=300, expiration_date=date(2026, 3, 15)),
-            StockItemDTO(name="milk", quantity_grams=200, expiration_date=date(2026, 3, 15)),
-        ]
-        await lock_kitchen(db_session, kitchen)
-        await replace_fridge_items(db_session, kitchen.household_id, items)
-
-        # Deduct 100: should reduce smaller batch (200 → 100), larger untouched (300)
-        await lock_kitchen(db_session, kitchen)
-        result = await subtract_ingredients_from_fridge(
-            db_session, kitchen.household_id,
-            [IngredientAmount(name="milk", quantity_grams=100)],
-        )
-        milk_items = sorted(result, key=lambda x: x.quantity_grams)
-        assert len(milk_items) == 2
-        assert milk_items[0].quantity_grams == 100  # smaller batch reduced
-        assert milk_items[1].quantity_grams == 300  # larger batch untouched
 
 
 async def _waste_rows(session: AsyncSession, user_id: int) -> list[WasteRecord]:

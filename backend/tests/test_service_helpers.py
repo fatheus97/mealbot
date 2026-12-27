@@ -2,6 +2,7 @@
 the duplicated bucket-merge / flatten / snapshot-decode / entry-mapping logic."""
 import json
 from datetime import date
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -18,7 +19,8 @@ from app.services.fridge_service import (
     flatten_fridge_batches,
     merge_into_fridge_buckets,
 )
-from app.services.plan_service import batches_from_entry
+from app.services.kitchen import HouseholdId
+from app.services.plan_service import put_food_back
 
 _MEAL_JSON = PlannedMeal(
     name="Soup",
@@ -89,41 +91,34 @@ class TestFlattenFridgeBatches:
         ]
 
 
-class TestBatchesFromEntry:
-    def test_snapshot_decode_preserves_expiration_and_flag(self) -> None:
-        snap = json.dumps([
-            {"name": "rice", "quantity_grams": 200,
-             "expiration_date": "2026-01-01", "need_to_use": True},
-        ])
-        batches = batches_from_entry(_entry(snapshot=snap))
-        assert len(batches) == 1
-        assert batches[0].expiration_date == date(2026, 1, 1)
-        assert batches[0].need_to_use is True
+class TestPutFoodBack:
+    @pytest.mark.parametrize(
+        "snapshot",
+        [None, "{not valid json", '[{"name": "rice", "quantity_grams": 200}, {"bad": 1}]'],
+    )
+    async def test_an_unreadable_record_puts_nothing_back(self, snapshot: str | None) -> None:
+        # Never a guess from the recipe, never the readable part of a record:
+        # either would invent food. No session is needed to do nothing.
+        session = MagicMock()
+        with patch(
+            "app.services.plan_service.restore_consumed_batches", new_callable=AsyncMock
+        ) as restore:
+            await put_food_back(session, HouseholdId(1), _entry(snapshot=snapshot))
+        restore.assert_not_awaited()
 
-    def test_legacy_fallback_when_no_snapshot(self) -> None:
-        batches = batches_from_entry(_entry(snapshot=None))
-        # From meal_json ingredients (spices excluded), lossy: no expiration.
-        assert [b.name for b in batches] == ["rice"]
-        assert batches[0].expiration_date is None
-
-    def test_corrupt_snapshot_falls_back_to_meal_json(self) -> None:
-        batches = batches_from_entry(_entry(snapshot="{not valid json"))
-        assert [b.name for b in batches] == ["rice"]
-
-    def test_corrupt_meal_json_and_no_snapshot_returns_empty(self) -> None:
-        batches = batches_from_entry(_entry(meal_json="{not valid json", snapshot=None))
-        assert batches == []
-
-    def test_partially_corrupt_snapshot_falls_back_once_not_double(self) -> None:
-        # Snapshot array with a valid prefix + an invalid element. The decode is
-        # all-or-nothing: the whole snapshot is discarded and we fall back to the
-        # legacy recipe EXACTLY ONCE. (The old inline .extend(generator) kept the
-        # valid prefix AND then appended the legacy fallback → a double-restore;
-        # this shared helper corrects that latent over-restore.)
-        snap = json.dumps([{"name": "rice", "quantity_grams": 200}, {"bad": 1}])
-        batches = batches_from_entry(_entry(snapshot=snap))
-        assert [b.name for b in batches] == ["rice"]
-        assert len(batches) == 1  # not 2 (prefix + legacy)
+    async def test_what_the_cook_took_goes_back_once_with_its_date(self) -> None:
+        batch = {"name": "rice", "quantity_grams": 200, "expiration_date": "2026-01-01", "need_to_use": True}
+        entry = _entry(snapshot=json.dumps([batch]))
+        with patch(
+            "app.services.plan_service.restore_consumed_batches", new_callable=AsyncMock
+        ) as restore:
+            await put_food_back(MagicMock(), HouseholdId(1), entry)
+            await put_food_back(MagicMock(), HouseholdId(1), entry)
+        restore.assert_awaited_once()
+        (_, _, used) = restore.await_args.args if restore.await_args else (None, None, [])
+        assert [(b.name, b.quantity_grams, b.expiration_date, b.need_to_use) for b in used] == [
+            ("rice", 200, date(2026, 1, 1), True)
+        ]
 
 
 class TestMealEntrySummaryFromEntry:

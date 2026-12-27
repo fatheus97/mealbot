@@ -211,7 +211,7 @@ class TestNewPlan:
         assert by_name["old milk"]["quantity_grams"] == 500
 
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_confirm_takes_a_same_named_fresh_row_never_the_past_dated_one(
+    async def test_a_plan_counts_on_and_its_cook_uses_the_fresh_row_not_the_past_dated_one(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str]
     ) -> None:
         """The plan uses \"old milk\", and the fridge holds a past-dated row and a
@@ -223,14 +223,17 @@ class TestNewPlan:
         resp = await client.post(
             "/api/plan?days=1", headers=auth_headers, json={"meals_per_day": 1, "people_count": 2}
         )
-        confirm = await client.post(
-            f"/api/plan/{resp.json()['plan_id']}/confirm", headers=auth_headers
-        )
+        plan_id = resp.json()["plan_id"]
+        confirm = await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)
         assert confirm.status_code == 200
+        milk = {i["expiration_date"]: (i["quantity_grams"], i["planned_grams"]) for i in confirm.json() if i["name"] == "old milk"}
+        assert milk == {"2000-01-01": (500, 0), "2099-04-25": (1000, 100)}
 
+        entry_id = (await client.get(f"/api/plan/{plan_id}/meals", headers=auth_headers)).json()[0]["id"]
+        assert (await client.post(f"/api/plan/{plan_id}/meals/{entry_id}/cook", headers=auth_headers)).status_code == 200
         fridge = (await client.get("/api/fridge", headers=auth_headers)).json()
-        milk = {i["expiration_date"]: i["quantity_grams"] for i in fridge if i["name"] == "old milk"}
-        assert milk == {"2000-01-01": 500, "2099-04-25": 900}
+        used = {i["expiration_date"]: i["quantity_grams"] for i in fridge if i["name"] == "old milk"}
+        assert used == {"2000-01-01": 500, "2099-04-25": 900}
 
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
     async def test_confirm_takes_nothing_when_only_past_dated_stock_matches(
