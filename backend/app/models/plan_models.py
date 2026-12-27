@@ -1714,7 +1714,9 @@ class MissingIngredientRequest(BaseModel):
     def _amounts_are_of_missing(self) -> MissingIngredientRequest:
         if not self.have.keys() <= set(self.missing):
             raise ValueError("have names a food that is not in missing")
-        if any(self.have.get(name, 0) / n > MAX_PIECE_GRAMS or name not in self.have for name, n in self.pieces.items()):
+        if any(
+            not MIN_PIECE_GRAMS <= self.have.get(name, 0) / n <= MAX_PIECE_GRAMS for name, n in self.pieces.items()
+        ):
             raise ValueError("pieces need their weight in have")
         return self
 
