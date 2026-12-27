@@ -318,6 +318,14 @@ export interface CalendarResponse {
   plans: CalendarPlanEntry[];
 }
 
+/** GET /plan/past-meals: a meal of a past day nobody marked as cooked. */
+export interface PastMeal {
+  meal_entry_id: number;
+  day: string; // "YYYY-MM-DD"
+  name: string;
+  meal_type: string;
+}
+
 export interface FinishPlanResponse {
   status: "finished";
   finished_at: string;

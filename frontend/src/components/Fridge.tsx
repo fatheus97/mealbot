@@ -11,6 +11,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { FloatingAlert } from "./FloatingAlert";
 import { InfoHint } from "./InfoHint";
 import { Menu } from "./Menu";
+import { PastMeals } from "./PastMeals";
 import { DateKindHint } from "./DateKindHint";
 import { useI18n } from "../i18n";
 import { arrivedByHistory, cameFrom, currentView, navigate, useView, type View } from "../navigation/view";
@@ -835,6 +836,8 @@ export function Fridge({
         {/* Always mounted, so screen readers announce what it says next. */}
         <p role="status" className={styles.status}>{added ? t("receipt.added") : ""}</p>
       </div>
+
+      {serverFridge && <PastMeals focusAfter={scanButton} />}
 
       {anyPlanned && (
         <div role="group" aria-label={t("fridge.amounts")} className={styles.sort}>

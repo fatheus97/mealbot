@@ -11,6 +11,7 @@ from app.models.db_models import User
 from app.models.plan_models import PlannedMeal, StockItemDTO
 from app.services.kitchen import Kitchen
 from app.services.planned_food import left_after, meals_ahead, stock_for_generation
+from tests.test_household_kitchen import _user
 from tests.test_shared_shopping import TODAY, _fridge, _leftover, _meal, _plan
 
 OLD = TODAY - timedelta(days=1)
@@ -151,3 +152,68 @@ class TestWhatIsLeft:
         left = left_after(stock, [_meal(("milk", 150))], TODAY)
         assert [(i.id, i.quantity_grams) for i in left] == [(1, 50), (2, 100), (3, 0)]
         assert [i.quantity_grams for i in stock] == [100, 100, 100]
+
+
+class TestMealsNobodyMarked:
+    """The fridge asks about the meals of past days: until they are marked as
+    cooked it still lists their food."""
+
+    async def _ask(self, client: AsyncClient) -> list[dict[str, str | int]]:
+        resp = await client.get("/api/plan/past-meals")
+        assert resp.status_code == 200, resp.text
+        body: list[dict[str, str | int]] = resp.json()
+        return body
+
+    async def test_the_last_two_weeks_of_running_plans(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        def meals(name: str) -> list[list[PlannedMeal]]:
+            return [[_meal(("eggs", 1), name=name)]]
+
+        ago = [TODAY - timedelta(days=n) for n in range(16)]
+        await _plan(db_session, test_user, meals("today"), start=ago[0])
+        await _plan(db_session, test_user, meals("yesterday"), start=ago[1])
+        await _plan(db_session, test_user, meals("two weeks ago"), start=ago[14])
+        await _plan(db_session, test_user, meals("before that"), start=ago[15])
+        await _plan(db_session, test_user, meals("no day"), start=None)
+        await _plan(db_session, test_user, meals("draft"), start=ago[2], confirmed=False)
+        await _plan(db_session, test_user, meals("finished"), start=ago[2], finished=True)
+        await _plan(db_session, test_user, meals("cooked"), start=ago[2], cooked=frozenset({(1, 1)}))
+        await _plan(db_session, test_user, [[_meal(("eggs", 1), name="source")], [_leftover(0, 0)]], start=ago[3])
+
+        assert [(m["name"], m["day"]) for m in await self._ask(client)] == [
+            ("two weeks ago", ago[14].isoformat()), ("source", ago[3].isoformat()), ("yesterday", ago[1].isoformat()),
+        ]
+
+    async def test_marking_them_takes_their_food_out(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        await _plan(
+            db_session, test_user,
+            [[_meal(("carrots", 100), name="soup")], [_meal(("carrots", 200), name="stew")], [_meal(("carrots", 50))]],
+            start=TODAY - timedelta(days=2),
+        )
+        await _fridge(db_session, test_user, "carrots", 500)
+        soup, stew = await self._ask(client)
+
+        resp = await client.post(
+            "/api/plan/past-meals/cook", json={"meal_entry_ids": [soup["meal_entry_id"], 999_999]}
+        )
+        assert resp.status_code == 200, resp.text
+        assert resp.json() == [stew]
+        assert await _shown(client) == {("carrots", None, 400, 50)}
+
+        # Twice takes nothing twice.
+        again = await client.post("/api/plan/past-meals/cook", json={"meal_entry_ids": [soup["meal_entry_id"]]})
+        assert again.json() == [stew]
+        assert await _shown(client) == {("carrots", None, 400, 50)}
+
+    async def test_somebody_elses_meal_is_not_there(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        stranger = _user("stranger@example.com")
+        db_session.add(stranger)
+        await db_session.flush()
+        await db_session.refresh(stranger)  # its household is made by a trigger
+        await _plan(db_session, stranger, [[_meal(("eggs", 1))]], start=OLD)
+        assert await self._ask(client) == []

@@ -1,6 +1,6 @@
 import { keepPreviousData, matchMutation, notifyManager, onlineManager, queryOptions, skipToken, useInfiniteQuery, useIsMutating, useMutationState, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
-import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastDateAnswer, PlanScheduleResponse, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
+import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastMeal, PastDateAnswer, PlanScheduleResponse, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
 import { acceptAdminFeedback, answerRestockPrompt, authFetch, checkEditedRecipe, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
 import { allowAi } from '../aiYes';
 import { ConflictError, extractErrorDetail, PaywallError } from '../utils/httpError';
@@ -644,6 +644,8 @@ function readShoppingAgain(queryClient: QueryClient) {
 function refreshShopping(queryClient: QueryClient) {
   dropKeptList();
   const read = readShoppingAgain(queryClient);
+  // The same changes make a past meal cooked, or its plan finished or gone.
+  void queryClient.invalidateQueries({ queryKey: ['pastMeals'] });
   // The same request as the one above when a list is on screen.
   void queryClient.prefetchQuery({ ...sharedShoppingQuery(queryClient, todayISO()), staleTime: 0 });
   return read;
@@ -940,6 +942,45 @@ export function useCookMeal() {
       // A cooked meal's lines leave the shared list, and its food the fridge.
       refreshShopping(queryClient);
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
+    },
+  });
+}
+
+/** The meals of the last days nobody marked as cooked: the fridge still lists their food. */
+export function usePastMeals(userId: number | null, today: string) {
+  return useQuery({
+    queryKey: ['pastMeals', userId, today],
+    queryFn: async (): Promise<PastMeal[]> => {
+      const res = await authFetch('/plan/past-meals');
+      if (!res.ok) throw new Error(`Past meals fetch failed: ${res.status}`);
+      return res.json();
+    },
+    enabled: userId !== null,
+    ...SHARED,
+  });
+}
+
+export function useCookPastMeals() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (mealEntryIds: number[]): Promise<PastMeal[]> => {
+      const res = await authFetch('/plan/past-meals/cook', {
+        method: "POST",
+        body: JSON.stringify({ meal_entry_ids: mealEntryIds }),
+      });
+      if (!res.ok) throw new Error(`Cook past meals failed: ${res.status}`);
+      return res.json();
+    },
+    // The ones still not marked, at once: the notice is not to come back with
+    // the meals just marked while it is read again.
+    onSuccess: (rest) => queryClient.setQueriesData<PastMeal[]>({ queryKey: ['pastMeals'] }, rest),
+    // Settled, not success: only a read shows whether it landed when the answer was lost.
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['planList'] });
+      queryClient.invalidateQueries({ queryKey: ['mealEntries'] });
+      queryClient.invalidateQueries({ queryKey: ['fridge'] });
+      void refreshShopping(queryClient);
     },
   });
 }
