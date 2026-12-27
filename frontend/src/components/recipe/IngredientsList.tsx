@@ -24,13 +24,13 @@ interface Props {
 // grams are the real stored quantity.
 export function IngredientsList({ ingredients, scale = 1 }: Props) {
   const showPieces = useShowPieces();
-  const { t } = useI18n();
+  const i18n = useI18n();
   const sorted = [...ingredients].sort(
     (a, b) => (a.is_spice ? 1 : 0) - (b.is_spice ? 1 : 0),
   );
 
   const amount = (ing: IngredientAmount) =>
-    formatAmount(ing.quantity_grams * scale, ing.canonical_name, showPieces, t);
+    formatAmount(ing.quantity_grams * scale, ing, showPieces, i18n);
 
   return (
     <ul className={styles.rows}>

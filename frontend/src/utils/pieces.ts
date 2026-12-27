@@ -1,4 +1,5 @@
 import type { I18n } from "../i18n";
+import type { IngredientAmount, Tin } from "../types";
 
 // Typical weight of ONE whole item, for showing "2 eggs" instead of "120 g".
 //
@@ -119,20 +120,40 @@ export function pieceCount(
   return nearest;
 }
 
+/** `grams` in whole tins, or null when they are not near a whole number of them.
+ *  A fifth of ONE tin, however many there are: 400 g of beans is not two tins. */
+export function tinCount(grams: number, tin: Tin): number | null {
+  const nearest = Math.round(grams / tin.grams);
+  return nearest >= 1 && Math.abs(grams / tin.grams - nearest) <= PLAUSIBILITY_TOLERANCE ? nearest : null;
+}
+
+/** "2 cans (480 g drained)", "1 can (400 g)". */
+export function tinText(count: number, grams: number, tin: Tin, { tn }: Pick<I18n, "tn">): string {
+  const key = tin.grams < tin.total_grams ? "tin.drained" : "tin.whole";
+  return tn(key, count, { grams: Math.round(grams) });
+}
+
 /**
- * How to render an amount: a piece count when one applies and the user asked
- * for pieces, otherwise rounded grams. Returns both so callers can keep the
+ * How to render an amount: tins for a tinned food, whatever the setting says,
+ * because a label gives two weights and the grams alone do not say which; a
+ * piece count when one applies and the user asked for pieces; otherwise
+ * rounded grams. Returns both so callers can keep the
  * exact grams visible somewhere (a title attribute), since the count is an
  * approximation and the grams are the real stored value. The units read as the
  * fridge writes them (formatStockAmount), in the user's language.
  */
 export function formatAmount(
   grams: number,
-  canonicalName: string | null | undefined,
+  { canonical_name: canonicalName, tin }: Pick<IngredientAmount, "canonical_name" | "tin">,
   showPieces: boolean,
-  t: I18n["t"],
+  { t, tn }: Pick<I18n, "t" | "tn">,
 ): { text: string; exactGrams: string; isPieces: boolean } {
   const exactGrams = `${Math.round(grams)} ${t("unit.g")}`;
+  if (tin) {
+    const tins = tinCount(grams, tin);
+    const part = tin.grams < tin.total_grams ? t("tin.part", { grams: Math.round(grams) }) : exactGrams;
+    return { text: tins ? tinText(tins, grams, tin, { tn }) : part, exactGrams, isPieces: false };
+  }
   if (!showPieces) return { text: exactGrams, exactGrams, isPieces: false };
 
   const count = pieceCount(canonicalName, grams);

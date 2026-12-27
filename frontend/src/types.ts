@@ -10,6 +10,14 @@ export type { Allergen, DietType } from "./constants/dietary";
 export type MeasurementSystem = "none" | "imperial" | "metric";
 export type Variability = "traditional" | "experimental";
 
+/** The usual tin of a tinned food (backend app/core/tins.py): what the cook gets
+ *  out of it, and what it holds with its liquid. The two differ only when the
+ *  liquid is poured off. Every weight of such a food is without the liquid. */
+export interface Tin {
+  grams: number;
+  total_grams: number;
+}
+
 export interface IngredientAmount {
   name: string;
   quantity_grams: number;
@@ -23,6 +31,8 @@ export interface IngredientAmount {
   // nutrition and the cook-mode temperature lines on it there. An edit in
   // the Cook Now editor drops it.
   name_en?: string | null;
+  // Tinned foods only. The server works it out from the name.
+  tin?: Tin;
 }
 
 export interface MealPlanRequest {
@@ -466,6 +476,12 @@ export interface KeepTime {
   low_days: number;
 }
 
+/** POST /fridge/keep-time, about a name typed by hand. */
+export interface FoodLookup {
+  keeps: KeepTime | null;
+  tin?: Tin | null;
+}
+
 export interface StockItem {
   // Round-tripped GET -> edit -> PUT so the backend can match an edited item
   // back to its row even if name/expiration_date (its only other identity)
@@ -487,6 +503,8 @@ export interface StockItem {
   // (GET /fridge and every answer with the fridge). Read only: the server
   // works it out on each read and ignores it in a PUT.
   planned_grams?: number;
+  // Tinned foods only. Read only, like planned_grams.
+  tin?: Tin;
 }
 
 // GET /fridge/restock (mirrors backend RestockStatus): whether to ask once to

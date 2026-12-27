@@ -9,6 +9,7 @@ from pydantic import (
     Field,
     JsonValue,
     ValidationInfo,
+    computed_field,
     field_validator,
     model_validator,
 )
@@ -16,6 +17,7 @@ from pydantic import (
 from app.core.dietary import Allergen, DietType
 from app.core.meal_types import MealType
 from app.core.storage_reference import CookCategory, SourceCode
+from app.core.tins import Tin, tin_of
 
 if TYPE_CHECKING:
     from app.models.db_models import MealEntry
@@ -242,6 +244,10 @@ MAX_PIECE_GRAMS: Final = 5000.0
 MIN_PIECE_GRAMS: Final = 0.1
 
 
+def _is_none(value: object) -> bool:
+    return value is None
+
+
 class StockItemDTO(BaseModel):
     # Client-controlled on PUT /fridge and POST /fridge/merge, and each name is
     # templated into the LLM system prompt — so bound it like the other hostile-
@@ -305,6 +311,11 @@ class FridgeItemDTO(StockItemDTO):
     # How much of the row the meals still to cook will use
     # (app.services.planned_food). quantity_grams is all of it: what is at home.
     planned_grams: float = 0.0
+
+    @computed_field(exclude_if=_is_none)  # type: ignore[prop-decorator]
+    @property
+    def tin(self) -> Tin | None:
+        return tin_of(self.name)
 
 
 class PantryStapleDTO(BaseModel):
@@ -674,6 +685,14 @@ class IngredientAmount(BaseModel):
             raise ValueError("Quantity is unrealistically high (>30kg). Verify units.")
         return v
 
+    # The usual tin of a tinned food, so that every screen can say "2 cans
+    # (480 g drained)". Only ever sent: worked out from the name on each read,
+    # not part of what the model fills in, and absent for every other food.
+    @computed_field(exclude_if=_is_none)  # type: ignore[prop-decorator]
+    @property
+    def tin(self) -> Tin | None:
+        return tin_of(self.name, self.name_en)
+
 
 class ShoppingListItem(BaseModel):
     """One line of a plan's shopping list: how much of an ingredient to BUY.
@@ -720,6 +739,11 @@ class ShoppingListItem(BaseModel):
     @classmethod
     def _normalize_canonical(cls, v: object) -> object:
         return _normalize_canonical_key(v)
+
+    @computed_field(exclude_if=_is_none)  # type: ignore[prop-decorator]
+    @property
+    def tin(self) -> Tin | None:
+        return tin_of(self.name)
 
 
 class SharedShoppingList(BaseModel):
@@ -1571,6 +1595,11 @@ class ScannedItemDTO(BaseModel):
     unit: FridgeUnit = "g"
     piece_grams: float | None = None
 
+    @computed_field(exclude_if=_is_none)  # type: ignore[prop-decorator]
+    @property
+    def tin(self) -> Tin | None:
+        return tin_of(self.name)
+
 
 class KeepTimeRequest(BaseModel):
     """POST /api/fridge/keep-time: the name of an item being added by hand.
@@ -1592,6 +1621,8 @@ class KeepTime(BaseModel):
 class KeepTimeResponse(BaseModel):
     # None: no food, no product, or no day-precise time. No suggestion then.
     keeps: KeepTime | None
+    # The usual tin of it, when it is a tinned food.
+    tin: Tin | None = None
 
 
 class ScannedItemsResponse(BaseModel):

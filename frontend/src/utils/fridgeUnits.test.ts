@@ -6,6 +6,14 @@ const en = makeI18n("en");
 const cs = makeI18n("cs");
 
 describe("formatStockAmount", () => {
+  it("calls the pieces of a tinned food tins, and says when the weight is drained", () => {
+    const beans = { grams: 240, total_grams: 400 };
+    expect(formatStockAmount(480, "ks", 240, cs, beans)).toBe("2 plechovky (480 g po slití)");
+    expect(formatStockAmount(360, "ks", 240, cs, beans)).toBe("1,5 plechovky (360 g po slití)");
+    // A row in grams stays as it was typed: nobody said which of the two weights it is.
+    expect(formatStockAmount(400, "g", null, cs, beans)).toBe("400 g");
+  });
+
   it("shows grams and millilitres whole, as the fridge showed grams before", () => {
     expect(formatStockAmount(250.4, "g", null, en)).toBe("250 g");
     expect(formatStockAmount(1000, "ml", null, en)).toBe("1000 ml");

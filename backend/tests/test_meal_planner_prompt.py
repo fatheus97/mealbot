@@ -11,17 +11,12 @@ import re
 from pathlib import Path
 
 import pytest
-from jinja2 import FileSystemLoader
-from jinja2.sandbox import SandboxedEnvironment
 
 from app.core.meal_types import MealType
+from app.models.plan_models import StockItemDTO
+from app.services.meal_planner import _prompts_env as _env
 
 PROMPTS_DIR = Path(__file__).resolve().parents[1] / "prompts"
-
-_env = SandboxedEnvironment(
-    loader=FileSystemLoader(str(PROMPTS_DIR)),
-    autoescape=False,
-)
 
 
 def _render(**overrides: object) -> str:
@@ -221,16 +216,10 @@ class TestMoreUserContentTags:
         # Fridge names are free text from receipt scans / manual entry and
         # previously sat unwrapped next to hard rules. They must be inside a
         # <user_content> block too.
-        class _Item:
-            def __init__(self, name: str, qty: float, urgent: bool) -> None:
-                self.name = name
-                self.quantity_grams = qty
-                self.need_to_use = urgent
-
         rendered = _render(
             stock_items=[
-                _Item("chicken breast", 300, True),
-                _Item("rice", 500, False),
+                StockItemDTO(name="chicken breast", quantity_grams=300, need_to_use=True).model_dump(),
+                StockItemDTO(name="rice", quantity_grams=500).model_dump(),
             ],
         )
         assert '<user_content type="urgent_stock">' in rendered

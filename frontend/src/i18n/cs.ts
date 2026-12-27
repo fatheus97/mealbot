@@ -1225,6 +1225,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridgeItem.pieceWeight": "1 ks ≈ {weight} g",
   "fridgeItem.pieceWeightLabel": "Hmotnost jednoho kusu v gramech",
   "fridgeItem.pieceWeightRequired": "Zadejte, kolik váží jeden kus, nejvýš 5000 g",
+  "fridgeItem.drained": "Počítá se bez nálevu: z běžné plechovky o hmotnosti {total} g zbude {grams} g.",
   "fridgeItem.expiration": "Datum",
   "fridgeItem.dateKind": "Datum z obalu?",
   "fridgeItem.dateKindNone": "Ne",
@@ -1238,6 +1239,15 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "unit.g": "g",
   "unit.ml": "ml",
   "unit.ks": "ks",
+  "tin.drained_one": "{count} plechovka ({grams} g po slití)",
+  "tin.drained_few": "{count} plechovky ({grams} g po slití)",
+  "tin.drained_many": "{count} plechovky ({grams} g po slití)",
+  "tin.drained_other": "{count} plechovek ({grams} g po slití)",
+  "tin.whole_one": "{count} plechovka ({grams} g)",
+  "tin.whole_few": "{count} plechovky ({grams} g)",
+  "tin.whole_many": "{count} plechovky ({grams} g)",
+  "tin.whole_other": "{count} plechovek ({grams} g)",
+  "tin.part": "{grams} g po slití",
 
   // ─── Receipt scanner ──────────────────────────────────────────────────────
   "receipt.selectFile": "Vyberte obrázek účtenky nebo PDF",

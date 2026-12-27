@@ -144,7 +144,7 @@ def render_prompt(
     recipe_json = json.dumps(
         recipe.model_dump(mode="json", include={
             "name", "meal_type", "meal_type_label", "ingredients", "steps", "total_time_minutes",
-        }),
+        }, exclude={"ingredients": {"__all__": {"tin"}}}),
         ensure_ascii=False,
     )
     return _prompts_env.get_template("missing_ingredient.jinja").render(

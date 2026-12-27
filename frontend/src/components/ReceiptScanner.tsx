@@ -5,7 +5,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useBilling } from "../hooks/useBilling";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { focusIfLost } from "../hooks/useWait";
-import type { DateKind, FridgeUnit, ScanSource, ScannedItem, ScannedItemType, StockItem } from "../types";
+import type { DateKind, FridgeUnit, ScanSource, ScannedItem, ScannedItemType, StockItem, Tin } from "../types";
 import { InfoHint } from "./InfoHint";
 import { DateKindHint } from "./DateKindHint";
 import { TAB_BAR_TOP_EDGE } from "./nav/Navigation";
@@ -52,6 +52,7 @@ interface ReviewItem {
   grams: number;
   unit: FridgeUnit;
   pieceGrams: number | null;
+  tin?: Tin;
   // The fridge row it merges into (0 g when none): the merge keeps that
   // row's unit, so the total reads in the row's unit only when they agree.
   existingQty: number;
@@ -103,6 +104,7 @@ const toReviewItems = (
       grams: item.opened ? NaN : item.quantity_grams,
       unit,
       pieceGrams,
+      tin: item.tin,
       existingQty: existing?.quantity_grams ?? 0,
       existingUnit: shownUnit(existing?.unit, existing?.piece_grams),
       existingPieceGrams: existing?.piece_grams ?? null,
@@ -576,8 +578,8 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
         ? t("receipt.resultNew")
         : t("receipt.resultTotal", {
             amount: sameUnit
-              ? formatStockAmount(total, item.unit, item.pieceGrams, { t, locale })
-              : formatStockAmount(total, "g", null, { t, locale }),
+              ? formatStockAmount(total, item.unit, item.pieceGrams, { t, tn, locale }, item.tin)
+              : formatStockAmount(total, "g", null, { t, tn, locale }),
           });
     return { isInvalid, isNew, resultLabel };
   };
@@ -619,7 +621,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
     return (
       <div className={styles.left}>
         <span>
-          {t("receipt.openedAsk", { amount: formatStockAmount(packageGrams, item.unit, item.pieceGrams, { t, locale }) })}
+          {t("receipt.openedAsk", { amount: formatStockAmount(packageGrams, item.unit, item.pieceGrams, { t, tn, locale }, item.tin) })}
         </span>
         {choices.map(([fraction, label]) => (
           <button

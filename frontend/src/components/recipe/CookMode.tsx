@@ -78,7 +78,7 @@ export function CookMode({
   donePending = false,
   doneError = null,
 }: Props) {
-  const { t } = useI18n();
+  const { t, tn } = useI18n();
   const mealTypeLabel = useMealTypeLabel();
   const isMobile = useIsMobile();
   // Resolved at render so a caller that omits it still gets a translated
@@ -296,7 +296,7 @@ export function CookMode({
   const ingredientList = (
     <ul className={styles.ingredients}>
       {meal.ingredients.map((ing, i) => {
-        const a = ing.is_spice ? null : formatAmount(ing.quantity_grams, ing.canonical_name, showPieces, t);
+        const a = ing.is_spice ? null : formatAmount(ing.quantity_grams, ing, showPieces, { t, tn });
         return (
           <li key={i} className={styles.ingredient}>
             <span className={styles.ingredientName}>{ing.is_spice ? <em>{ing.name}</em> : ing.name}</span>

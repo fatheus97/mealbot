@@ -1341,6 +1341,7 @@ export const en = {
   "fridgeItem.pieceWeight": "1 pc ≈ {weight} g",
   "fridgeItem.pieceWeightLabel": "Weight of one piece in grams",
   "fridgeItem.pieceWeightRequired": "Enter how much one piece weighs, up to 5000 g",
+  "fridgeItem.drained": "Counted without the liquid: an ordinary can of {total} g leaves {grams} g.",
   "fridgeItem.expiration": "Date",
   // The kind picker (docs/food-storage-design.md, manual add). "No" keeps a
   // scan's estimate while its date is untouched; see FridgeItemEditor.
@@ -1359,6 +1360,15 @@ export const en = {
   "unit.g": "g",
   "unit.ml": "ml",
   "unit.ks": "pcs",
+  // A tinned food, in tins, wherever its amount stands. A label gives two
+  // weights, so it says which one this is. Read with tn(key, count, { grams });
+  // the fridge can hold half a tin (Czech `_many`).
+  "tin.drained_one": "{count} can ({grams} g drained)",
+  "tin.drained_other": "{count} cans ({grams} g drained)",
+  "tin.whole_one": "{count} can ({grams} g)",
+  "tin.whole_other": "{count} cans ({grams} g)",
+  // Not a whole number of tins.
+  "tin.part": "{grams} g drained",
 
   // ─── Receipt scanner ──────────────────────────────────────────────────────
   "receipt.selectFile": "Select receipt image or PDF",

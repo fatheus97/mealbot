@@ -5,11 +5,11 @@ import { useShowPieces } from "../contexts/AuthContext";
 import { useWaitFill } from "../hooks/useWait";
 import { useI18n } from "../i18n";
 import type {
-  IngredientAmount, MissingFoods, MissingIngredientAnswer, MissingIngredientResponse, PlannedMeal,
+  IngredientAmount, MissingFoods, MissingIngredientAnswer, MissingIngredientResponse, PlannedMeal, Tin,
 } from "../types";
 import { ConflictError, PaywallError } from "../utils/httpError";
 import { formatStockAmount, knownPieceGrams, parseAmount, toGrams, UNIT_LABEL } from "../utils/fridgeUnits";
-import { formatAmount, pieceCount } from "../utils/pieces";
+import { formatAmount, pieceCount, tinCount } from "../utils/pieces";
 import ui from "../theme/ui.module.css";
 import wait from "./Generating.module.css";
 import newForm from "./NewForm.module.css";
@@ -23,6 +23,7 @@ export type SuggestedRecipe = MissingIngredientResponse & { recipe: PlannedMeal 
 interface Food {
   name: string;
   key: string | null | undefined;
+  tin: Tin | undefined;
   needed: number;
   pieceGrams: number | null;
   inPieces: boolean;
@@ -42,7 +43,7 @@ export function MissingIngredients({ ingredients, ask, take, starred = false, fe
   feedsLeftovers?: boolean;
   onClose: () => void;
 }) {
-  const { t, locale } = useI18n();
+  const { t, tn, locale } = useI18n();
   const showPieces = useShowPieces();
   const [ticked, setTicked] = useState<string[]>([]);
   const [typed, setTyped] = useState<Record<string, string>>({});
@@ -60,15 +61,17 @@ export function MissingIngredients({ ingredients, ask, take, starred = false, fe
     const total = weighed.reduce((sum, i) => sum + i.quantity_grams, 0);
     const needed = total < 1 ? 0 : total;
     const key = weighed[0]?.canonical_name;
-    const count = pieceCount(key, needed);
+    const tin = weighed[0]?.tin;
+    const count = tin ? tinCount(needed, tin) : pieceCount(key, needed);
     return {
       name,
       key,
+      tin,
       needed,
       // The recipe's own piece, so that all of its pieces make all of its grams.
       // Whatever the setting says: the steps count in pieces anyway.
-      pieceGrams: count ? needed / count : knownPieceGrams(key ?? ""),
-      inPieces: showPieces && count !== null,
+      pieceGrams: count ? needed / count : tin?.grams ?? knownPieceGrams(key ?? ""),
+      inPieces: (showPieces || tin !== undefined) && count !== null,
     };
   });
   const unitOf = (food: Food) => (food.pieceGrams && (inPieces[food.name] ?? food.inPieces) ? "ks" : "g");
@@ -81,15 +84,15 @@ export function MissingIngredients({ ingredients, ask, take, starred = false, fe
   // In the unit it was typed in.
   const atHome = (name: string, grams: number): string => {
     const food = foods.find((one) => one.name === name);
-    return formatStockAmount(grams, food && unitOf(food), food?.pieceGrams, { t, locale });
+    return formatStockAmount(grams, food && unitOf(food), food?.pieceGrams, { t, tn, locale }, food?.tin);
   };
 
   const instead = (a: MissingIngredientAnswer): string => {
     const some = a.have_grams != null;
     if (a.solution === "needed") return t(some ? "missing.needsMore" : "missing.needed");
     if (!a.use) return t(some ? "missing.isEnough" : "missing.leaveOut");
-    const key = recipe?.ingredients.find((i) => i.name === a.use)?.canonical_name;
-    const amount = a.use_grams == null ? "" : `, ${formatAmount(a.use_grams, key, showPieces, t).text}`;
+    const food = recipe?.ingredients.find((i) => i.name === a.use);
+    const amount = a.use_grams == null ? "" : `, ${formatAmount(a.use_grams, food ?? {}, showPieces, { t, tn }).text}`;
     return t(some ? "missing.makeUp" : "missing.instead", { use: a.use + amount });
   };
   // Nothing is missing altogether, there is only too little of it.
@@ -158,7 +161,7 @@ export function MissingIngredients({ ingredients, ask, take, starred = false, fe
                     }
                   />
                   <span className={styles.name}>{name}</span>{" "}
-                  {needed > 0 && <span className={styles.needed}>{formatAmount(needed, food.key, showPieces, t).text}</span>}
+                  {needed > 0 && <span className={styles.needed}>{formatAmount(needed, { canonical_name: food.key, tin: food.tin }, showPieces, { t, tn }).text}</span>}
                 </label>
                 {needed > 0 && ticked.includes(name) && (
                   <div className={styles.have}>

@@ -11,12 +11,14 @@ from app.core.config import settings
 from app.core.dietary import Allergen, DietType
 from app.core.dietary_reference import resolve_dietary_context
 from app.core.i18n import locale_for_language
+from app.core.tins import tin_of
 from app.llm.client import answered_by, llm_client
 from app.models.plan_models import (
     LlmDayResponse,
     MealPlanRequest,
     PlannedMeal,
     SingleDayResponse,
+    StockItemDTO,
 )
 from app.services.allergen_screen import (
     UNSCREENABLE_TERM,
@@ -38,7 +40,7 @@ from app.services.kitchen import HouseholdId
 from app.services.recipe_retriever import MealHit, retrieve_rated_meals
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Sequence
+    from collections.abc import Awaitable, Callable, Mapping, Sequence
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -48,6 +50,29 @@ _prompts_env = SandboxedEnvironment(
     loader=FileSystemLoader(str(Path(__file__).resolve().parents[2] / "prompts")),
     autoescape=False,
 )
+
+
+def _counted(row: Mapping[str, object], czech: bool = False) -> str:
+    """What a fridge row's grams are in tins or pieces, for its line in a prompt.
+    Tins in the words the steps should use: the small model copies them."""
+    item = StockItemDTO.model_validate(row)
+    if not item.piece_grams:  # in grams: of a tin, nobody said with its liquid or without
+        return ""
+    tin = tin_of(item.name)
+    n = round(item.quantity_grams / item.piece_grams, 1)
+    if tin is None:
+        return f" ({n:g} ks)"
+    if n < 1 or not n.is_integer():
+        return ""  # part of a tin
+    if czech:
+        tins = "plechovka" if n == 1 else "plechovky" if n < 5 else "plechovek"
+    else:
+        tins = "can" if n == 1 else "cans"
+    drained = (" po slití" if czech else " drained") if tin.drained else ""
+    return f" ({n:g} {tins}, {item.quantity_grams:g} g{drained})"
+
+
+_prompts_env.filters["counted"] = _counted
 
 SYSTEM_PROMPT = "You are a careful and realistic meal planner. ALWAYS return ONLY valid JSON."
 
