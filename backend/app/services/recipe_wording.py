@@ -9,6 +9,10 @@ step and what leaves the fridge agree.
 Czech spelling. "Panvici" and its forms, Slovak or none at all, stood for "pánvi"
 in about one Czech recipe in ten. Only forms that are no Czech word are listed.
 Counted in 2,116 generated recipes, 2026-12-27.
+
+Raw meat is patted dry, not washed: water splashes its bacteria around the sink
+(Food Safety Authority of Ireland, "Wash Your Hands Not Raw Chicken"). One stored
+recipe in eighteen washed it, all of them Czech.
 """
 
 import re
@@ -67,6 +71,27 @@ _SPELLING: Final = {
 }
 _MISSPELT: Final = re.compile(rf"\b(?:{'|'.join(_SPELLING)})\b", re.IGNORECASE)
 
+# Only as what the verb washes. After "po" and "s" it stands in another case
+# ("po kuřecím mase omyjte ruce"), and washing hands and boards then is right.
+_MEAT: Final = (
+    r"(?:(?:kuřec|krůt|kach[nň]|hus|telec|hověz|jehněč|králič)(?:í|ího|ích)|vepřov(?:é|ého|ou|á|ých)"
+    r"|(?:krůt|kachn|hus)[auy]|kuře(?:te)?|králíka?|mas[oa])\b"
+)
+_ADJECTIVES: Final = r"(?:(?!uzen)\w+(?:é|ého|ou|í|ího|ích|ých) ){0,2}?"
+_WASH: Final = r"(?P<wash>omyjte|umyjte|opláchněte|propláchněte)\b"
+_WASHED_MEAT: Final = re.compile(
+    rf"\b{_WASH}(?: a osušte)?(?P<meat>(?: a \w+jte)?(?: \d+ k?g)? {_ADJECTIVES}{_MEAT})(?P<rest>[^.;]*)", re.IGNORECASE
+)
+# The meat has to open the clause, so that no "prkénko od kuřecího masa" comes before it.
+_MEAT_WASHED: Final = re.compile(
+    rf"(?P<meat>(?:^|[.,;:] )(?:(?:mezitím|poté|pak|nejprve) )?(?:\d+ k?g )?{_ADJECTIVES}{_MEAT}"
+    rf"(?: (?!a\b|\w+te\b)\w+){{0,5}}(?: \([^()]*\))?) {_WASH}(?:(?:,| a) osušte\b)?(?=[,.;]| a |$)", re.IGNORECASE
+)
+_WATER: Final = re.compile(r"^((?: \w+){0,2}?)(?:(?: pod| ve?)(?: \w+){0,2}?|(?: studenou| čistou| tekoucí)*) vod(?:ou|ě)\b")
+# "Omyjte maso a 200 g mrkve": the carrots still want washing.
+_AND_OTHERS: Final = re.compile(r"^((?: \w+){0,2}?) a (?!(?:\w+ ){0,3}\w+te\b)")
+_DRIED_TOO: Final = re.compile(r"(?:,| a)(?: důkladně)? osušte(?: (?:je|ho|ji|jej|maso))?\b")
+
 
 def is_egg(english: str | None) -> bool:
     """Whether the English name says hen's eggs. Not a quail egg, not egg whites."""
@@ -109,8 +134,27 @@ def _spelt(match: re.Match[str]) -> str:
     return word[0].upper() + word[1:] if match[0][0].isupper() else word
 
 
+def _dried(match: re.Match[str]) -> str:
+    rest = _DRIED_TOO.sub("", _WATER.sub(r"\1", match["rest"]), count=1)
+    rest = _AND_OTHERS.sub(rf"\1 a {match['wash'].lower()} ", rest)
+    return f"{'Osušte' if match['wash'][0].isupper() else 'osušte'}{match['meat']}{rest}"
+
+
+def _dry_meat(step: str) -> str:
+    return _MEAT_WASHED.sub(r"\g<meat> osušte", _WASHED_MEAT.sub(_dried, step))
+
+
+def _czech(step: str) -> str:
+    step = _dry_meat(_MISSPELT.sub(_spelt, step))
+    return _WEIGHT_BESIDE_COUNT.sub(r"\1", _CZECH_EGGS.sub(_czech_eggs, czech_spoons(step)))
+
+
+def _english(step: str) -> str:
+    return _WEIGHT_BESIDE_COUNT.sub(r"\1", _ENGLISH_EGGS.sub(_english_eggs, english_spoons(step)))
+
+
 def tidy_wording(meals: Iterable[PlannedMeal]) -> None:
-    """Put eggs, spoons and the Czech spelling right, in place. The steps tell the
+    """Put eggs, spoons, washed meat and the Czech spelling right, in place. The steps tell the
     language, and a recipe that shows neither Czech nor English stays as it is.
     Slovak shares "vajec", "soli" and a right "panvici" with Czech but has no ě, ř,
     ů or "nakrájejte", and Norwegian shares "egg" and "salt" with English."""
@@ -121,13 +165,7 @@ def tidy_wording(meals: Iterable[PlannedMeal]) -> None:
                 ing.canonical_name = "egg"  # what the lists count pieces by
         text = " ".join(meal.steps)
         if re.search(r"[ěřůĚŘŮ]|[dhjk]ejte\b", text):
-            meal.steps = [
-                _WEIGHT_BESIDE_COUNT.sub(r"\1", _CZECH_EGGS.sub(_czech_eggs, czech_spoons(_MISSPELT.sub(_spelt, step))))
-                for step in meal.steps
-            ]
+            meal.steps = [_czech(step) for step in meal.steps]
             meal.name = _MISSPELT.sub(_spelt, meal.name)
         elif re.search(r"\b(?:the|until|with)\b", text):
-            meal.steps = [
-                _WEIGHT_BESIDE_COUNT.sub(r"\1", _ENGLISH_EGGS.sub(_english_eggs, english_spoons(step)))
-                for step in meal.steps
-            ]
+            meal.steps = [_english(step) for step in meal.steps]
