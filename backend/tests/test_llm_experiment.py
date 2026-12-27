@@ -185,11 +185,11 @@ class TestTheArmReachesTheChain:
 class TestGeneratedBy:
     async def test_each_meal_is_stamped_with_the_model_that_answered(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr("app.services.meal_planner.answered_by", lambda: LITE)
-        day = await generate_single_day(MealPlanRequest(meals_per_day=2), mock=True)
+        day = await generate_single_day(MealPlanRequest(meals_per_day=2))
         assert day.meals and {m.generated_by for m in day.meals} == {"gemini/gemini-2.5-flash-lite"}
 
     async def test_a_mock_answer_is_stamped_with_nothing(self) -> None:
-        day = await generate_single_day(MealPlanRequest(meals_per_day=1), mock=True)
+        day = await generate_single_day(MealPlanRequest(meals_per_day=1))
         assert [m.generated_by for m in day.meals] == [None]
 
     def test_the_llm_never_sees_the_field(self) -> None:

@@ -1,14 +1,14 @@
-"""The demo's fridge and recipes in Czech, keyed by their English text.
+"""The mock recipes in Czech, keyed by their English text.
 
 The quantities, times and slots live once, in ``LLMClient._MOCK_MEAL_TEMPLATES``
-and ``demo_user._FRIDGE_SEED``; this is only the wording, so the two languages
+and ``_MOCK_MEALS_FOR_EVERYBODY``; this is only the wording, so the two languages
 cannot cook different food. A text missing here is a KeyError, and the tests
 walk every template.
 """
 from typing import Any, Final
 
 CS: Final[dict[str, str]] = {
-    # Fridge and ingredients
+    # Ingredients
     "chicken breast": "kuřecí prsa",
     "eggs": "vejce",
     "pasta": "těstoviny",
