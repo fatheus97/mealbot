@@ -392,6 +392,9 @@ class Settings(BaseSettings):
     # the FÚ 25th deadline for self-assessing VAT on services bought abroad.
     # Bounded to 1..25 so the reminder can never fire after the 25th it references.
     vat_reminder_day: int = Field(default=20, ge=1, le=25)
+    # Google Commerce Limited, the customer of the invoice for sales through Google
+    # Play (https://support.google.com/googleplay/answer/6034670).
+    google_vat_id: str = "IE9825613N"
     # Cap on bulk notice emails (services/policy_notice) per rolling 24 hours.
     # The Resend key is SHARED with password-reset and verification mail, and
     # Resend's free tier allows 100 a day, so a campaign that used them all

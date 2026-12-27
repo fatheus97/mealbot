@@ -23,7 +23,7 @@ import contextvars
 import json
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
@@ -37,9 +37,10 @@ from google.auth.exceptions import GoogleAuthError, TransportError
 from google.auth.transport.requests import AuthorizedSession, Request
 from google.oauth2 import id_token, service_account
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import func, or_, text, update
+from sqlalchemy import ScalarSelect, func, or_, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Mapped
 from sqlmodel import col, select
 
 from app.core.config import settings
@@ -574,32 +575,35 @@ def _read_order(order_id: str) -> GoogleOrder:
     )
 
 
-async def settle_orders(session: AsyncSession) -> None:
-    """Write onto each charge who sold it and who pays its VAT, by the rule for its
-    country and day. Changes nothing where that is there already. Does not commit."""
+async def settle_orders(session: AsyncSession, order_id: str | None = None) -> Sequence[str | None]:
+    """Write onto each charge, or onto one, who sold it and who pays its VAT, by the
+    rule for its country and day; nobody where no rule says. Does not commit.
+    Returns the sellers."""
     day = func.date(func.timezone("Europe/Prague", col(GoogleOrder.charged_at)))
-    in_force = (
-        select(func.max(col(GoogleCountryRule.valid_from)))
-        .where(
-            col(GoogleCountryRule.country) == col(GoogleOrder.country),
-            col(GoogleCountryRule.valid_from) <= day,
+
+    def by_rule(party: Mapped[str]) -> ScalarSelect[str]:
+        return (
+            select(party)
+            .where(
+                col(GoogleCountryRule.country) == col(GoogleOrder.country),
+                col(GoogleCountryRule.valid_from) <= day,
+            )
+            .order_by(col(GoogleCountryRule.valid_from).desc())
+            .limit(1)
+            .correlate(GoogleOrder)
+            .scalar_subquery()
         )
-        .correlate(GoogleOrder)
-        .scalar_subquery()
+
+    settle = update(GoogleOrder).values(
+        seller=by_rule(col(GoogleCountryRule.seller)),
+        vat_payer=by_rule(col(GoogleCountryRule.vat_payer)),
     )
-    await session.execute(
-        update(GoogleOrder)
-        .where(
-            col(GoogleCountryRule.country) == col(GoogleOrder.country),
-            col(GoogleCountryRule.valid_from) == in_force,
-            or_(
-                col(GoogleOrder.seller).is_distinct_from(col(GoogleCountryRule.seller)),
-                col(GoogleOrder.vat_payer).is_distinct_from(col(GoogleCountryRule.vat_payer)),
-            ),
-        )
-        .values(seller=GoogleCountryRule.seller, vat_payer=GoogleCountryRule.vat_payer)
-        .execution_options(synchronize_session=False)
+    if order_id is not None:
+        settle = settle.where(col(GoogleOrder.order_id) == order_id)
+    settled = await session.execute(
+        settle.returning(col(GoogleOrder.seller)).execution_options(synchronize_session=False)
     )
+    return settled.scalars().all()
 
 
 async def record_orders(
@@ -647,18 +651,13 @@ async def record_orders(
                 where=col(GoogleOrder.asked_ms) <= new.excluded.asked_ms,
             )
         )
-        await settle_orders(session)
-        seller = (
-            await session.execute(
-                select(GoogleOrder.seller).where(col(GoogleOrder.order_id) == order_id)
-            )
-        ).scalar_one()
+        [seller] = await settle_orders(session, order_id)
         await session.commit()
         if seller is None and not is_test and order.total_milliunits > 0:
             logger.error("google_charge_without_rule country=%s", order.country)
             alert_owner(
                 "google-sale-no-rule",
-                f"Country: {order.country}. Google Play charged somebody there and no rule says "
+                f"Country: {order.country or 'unknown'}. Google Play charged somebody there and no rule says "
                 "who sells and who pays the VAT. Switch the country off in the Play Console, "
                 "then settle its tax.",
             )
