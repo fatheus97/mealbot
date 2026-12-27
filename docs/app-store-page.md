@@ -260,8 +260,8 @@ Type those yourself.
 
 - [ ] The points in docs/mobile-apps.md, "Before submission", are done.
 - [ ] The app asks before it uses AI.
-- [ ] A purchase, a cancellation and a restore went through in Apple's sandbox, in the TestFlight build on
-      the owner's phone. The first real purchase then only confirms it.
+- [x] A purchase, a cancellation and a restore went through in Apple's sandbox, in the TestFlight build on
+      the owner's phone (2026-12-26). The first real purchase then only confirms it.
 - [ ] **The privacy policy and the terms that name Apple are live on the site**, dated the day they went
       up (draft #828, merged right before this step). Apple reads the policy during the review
       (Guideline 5.1.1), so it cannot wait for the release.
