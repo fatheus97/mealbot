@@ -12,11 +12,11 @@ HTTPException here is only for that passthrough; the service never
 raises one itself.
 """
 import asyncio
-import json
 import logging
 import math
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from datetime import UTC, date, datetime, timedelta
+from itertools import takewhile
 from typing import Final, NamedTuple
 
 from fastapi import HTTPException
@@ -37,7 +37,6 @@ from app.models.plan_models import (
     ConsumedBatch,
     FinishPlanRequest,
     FinishPreview,
-    IngredientAmount,
     LeftoverRef,
     MealPlanRequest,
     MealPlanResponse,
@@ -55,11 +54,9 @@ from app.services.fridge_service import (
     flatten_fridge_batches,
     get_fridge_items,
     group_and_sort_fridge,
-    merge_into_fridge_buckets,
     replace_fridge_items,
     restore_consumed_batches,
     shelf_version,
-    stock_for_generation,
     version_token,
 )
 from app.services.kitchen import HouseholdId, Kitchen, unheld_draft
@@ -77,6 +74,7 @@ from app.services.meal_planner import (
     generate_single_day_with_rag,
 )
 from app.services.pantry_service import load_staple_keys
+from app.services.planned_food import left_after, meals_ahead, stock_for_generation
 from app.services.week_outline import (
     DayBrief,
     OutlineDay,
@@ -87,6 +85,10 @@ from app.services.week_outline import (
 from app.utils import compute_shopping_list_from_plan, subtract_used_from_fridge
 
 logger = logging.getLogger(__name__)
+
+_USED: Final = TypeAdapter(list[ConsumedBatch])
+# Grams are floats summed in different orders.
+_GRAMS_EPSILON: Final = 1e-6
 
 
 class PlanGenerationError(Exception):
@@ -101,20 +103,6 @@ class PlanGenerationError(Exception):
         super().__init__(f"Plan generation failed at day {day_index}")
         if cause is not None:
             self.__cause__ = cause
-
-
-class PlanReopenShortageError(Exception):
-    """Reopening can't fully re-debit an uncooked meal from current fridge stock.
-
-    The router translates this to 409 so the message stays HTTP-agnostic here
-    (the service is usable outside a request context).
-    """
-
-    def __init__(self, ingredient_name: str, needed: float, have: float) -> None:
-        self.ingredient_name = ingredient_name
-        self.needed = needed
-        self.have = have
-        super().__init__("Not enough of one ingredient")  # may be logged: names no food
 
 
 def derive_plan_status(
@@ -134,12 +122,6 @@ def derive_plan_status(
     if cooked >= total:
         return "cooked"
     return "active"
-
-
-def parse_meal_ingredients(entry: MealEntry) -> list[IngredientAmount]:
-    """Parse a MealEntry's JSON back into ingredient list (excluding spices)."""
-    meal = PlannedMeal.model_validate_json(entry.meal_json)
-    return [ing for ing in meal.ingredients if not ing.is_spice]
 
 
 def _ref_to_entry_coords(ref: LeftoverRef | None) -> tuple[int | None, int | None]:
@@ -226,146 +208,93 @@ def draft_calendar_meals(plan: MealPlan) -> dict[int, list[CalendarMealRow]]:
     }
 
 
-def batches_from_entry(entry: MealEntry) -> list[ConsumedBatch]:
-    """Decode a meal entry's confirm-time consumption into ConsumedBatch list.
+async def use_food(session: AsyncSession, household_id: HouseholdId, entry: MealEntry) -> None:
+    """A planned meal is cooked: its recipe's food leaves the fridge, as far as
+    the fridge has it, and the entry records what left so an uncook can put it
+    back. Food in date goes first, soonest first; food past its date last (the
+    meal was planned while it was good, so it is what the cook used if there is
+    no other). Staged; the caller holds lock_kitchen, has set cooked_at (the
+    fridge write works the shopping list out again) and commits.
 
-    The single source of truth for the dual-path decode shared by unconfirm /
-    finish / reopen (previously copy-pasted three times):
-
-      * Snapshot-bearing entry → decode consumed_snapshot_json (exact name +
-        expiration_date + need_to_use).
-      * NULL / corrupt snapshot → lossy legacy fallback: ConsumedBatch(name,
-        grams) per recipe ingredient (None expiration, need_to_use False).
-
-    Corruption is logged and degrades that one entry to the fallback (or, if
-    meal_json is also corrupt, to []) rather than 500ing the whole restore.
-    """
-    # A leftover consumed nothing — its food was debited with its source meal.
-    # This MUST come first, ahead of the snapshot decode, because for a leftover
-    # the usual "safe" degradation is the dangerous one: a NULL or corrupt
-    # snapshot falls through to the fallback below, which reconstructs a full
-    # credit from meal_json and so INVENTS FOOD that was never debited. That
-    # phantom credit then also becomes a phantom re-debit demand on reopen ->
-    # PlanReopenShortageError -> 409 on a plan that needs no stock at all, and
-    # since editing is blocked on a finished plan the user would be stuck with
-    # no way out through the UI.
-    #
-    # Second belt: PlannedMeal forbids a leftover from carrying ingredients, so
-    # even the fallback would return [] — but correctness here must not depend
-    # on that.
-    if entry.leftover_of_day_index is not None:
-        return []
-    if entry.consumed_snapshot_json:
-        try:
-            raw = json.loads(entry.consumed_snapshot_json)
-            return [ConsumedBatch.model_validate(b) for b in raw]
-        except (json.JSONDecodeError, ValidationError):
-            logger.exception(
-                "Corrupt consumed_snapshot_json on meal entry %s — falling back to lossy restore",
-                entry.id,
-            )
+    A leftover uses nothing: its food left with its source meal."""
     try:
-        return [
-            ConsumedBatch(name=ing.name, quantity_grams=ing.quantity_grams)
-            for ing in parse_meal_ingredients(entry)
-        ]
+        meal = PlannedMeal.model_validate_json(entry.meal_json)
     except ValidationError:
-        logger.exception(
-            "Corrupt meal_json on meal entry %s — skipping its restore",
-            entry.id,
-        )
-        return []
-
-
-async def _restore_entries(
-    session: AsyncSession, household_id: HouseholdId, entries: Iterable[MealEntry]
-) -> None:
-    """Restore every entry's confirm-time consumed batches to the fridge in a
-    single rewrite (no-op when there's nothing to restore).
-
-    Shared by unconfirm (all entries) and finish (uncooked entries only); both
-    funnel through one restore so the fridge is rewritten exactly once and the
-    snapshot/legacy decode lives in a single place (batches_from_entry).
-    """
-    batches_to_restore: list[ConsumedBatch] = []
-    for entry in entries:
-        batches_to_restore.extend(batches_from_entry(entry))
-    if batches_to_restore:
-        await restore_consumed_batches(session, household_id, batches_to_restore)
-
-
-async def confirm_plan_fridge(
-    session: AsyncSession, household_id: HouseholdId, plan: MealPlan, plan_obj: MealPlanResponse,
-) -> None:
-    """FIFO-debit the fridge per meal, persist the confirmed MealEntry rows, and
-    mark the plan confirmed. Staged only — the CALLER commits (atomicity: the
-    fridge debit, the entries, and confirmed_at must land together).
-
-    Each entry records its exact consumed batches (consumed_snapshot_json) so
-    finish / unconfirm / reopen can restore to the original dated bucket rather
-    than a None-dated one. Assumes the plan is not already confirmed (idempotence
-    is the caller's guard).
-    """
-    assert plan.id is not None  # loaded plan always has an id
-    fridge = await get_fridge_items(session, household_id)
-    batches_by_name = group_and_sort_fridge(fridge)
-    # The plan was generated without past-dated food, so it takes none of it.
-    today = date.today()
-    snapshots: dict[tuple[int, int], list[ConsumedBatch]] = {}
-    for day_index, day in enumerate(plan_obj.days, start=1):
-        for meal_index, meal in enumerate(day.meals, start=1):
-            if meal.is_leftover:
-                # Debiting here would charge the fridge twice for one batch of
-                # food. allocate_fifo NEVER raises on shortage (missing name ->
-                # continue, short stock -> silent partial allocation), so that
-                # double-debit would return 200 and stay invisible until someone
-                # diffs the fridge by hand — and the NEXT plan reads the fridge
-                # as stored, so it would be generated against a phantom-empty
-                # fridge.
-                #
-                # Write the empty list EXPLICITLY. persist_meal_entries uses
-                # .get((d, m), []) so omitting the key happens to produce "[]"
-                # today, but that's incidental — and NULL vs "[]" is exactly the
-                # distinction batches_from_entry's fallback turns dangerous.
-                snapshots[(day_index, meal_index)] = []
-                continue
-            meal_ingredients = [ing for ing in meal.ingredients if not ing.is_spice]
-            snapshots[(day_index, meal_index)] = allocate_fifo(
-                batches_by_name, meal_ingredients, skip_dated_before=today
-            )
-    await replace_fridge_items(
-        session, household_id, flatten_fridge_batches(batches_by_name), commit=False
+        logger.exception("Meal entry %s has unreadable meal_json; its cook moves no food", entry.id)
+        return
+    by_name = group_and_sort_fridge(
+        await get_fridge_items(session, household_id), past_last=users_today(user_date_var.get())
     )
-    persist_meal_entries(
-        session, household_id=household_id, plan_id=plan.id, plan_obj=plan_obj,
-        cooked_at=None, consumption_snapshots=snapshots,
+    used = [] if meal.is_leftover else allocate_fifo(
+        by_name, [i for i in meal.ingredients if not i.is_spice]
     )
-    plan.confirmed_at = datetime.now(UTC)
-    session.add(plan)
+    entry.consumed_snapshot_json = _USED.dump_json(used).decode()
+    session.add(entry)
+    if used:
+        await replace_fridge_items(session, household_id, flatten_fridge_batches(by_name), commit=False)
 
 
-async def unconfirm_plan_fridge(
-    session: AsyncSession, household_id: HouseholdId, plan: MealPlan,
+async def put_food_back(session: AsyncSession, household_id: HouseholdId, entry: MealEntry) -> None:
+    """The reverse of use_food: what the cook took goes back, with its own
+    dates. An entry with no readable record puts nothing back, since a guess
+    from the recipe would invent food. Staged, as use_food."""
+    try:
+        used = _USED.validate_json(entry.consumed_snapshot_json or "[]")
+    except ValidationError:
+        logger.exception("Meal entry %s has an unreadable consumed snapshot; nothing goes back", entry.id)
+        return
+    entry.consumed_snapshot_json = "[]"
+    session.add(entry)
+    if used:
+        await restore_consumed_batches(session, household_id, used)
+
+
+async def without_missing(
+    session: AsyncSession, household_id: HouseholdId, entry_id: int, recipe: PlannedMeal, gone: frozenset[str],
+) -> tuple[list[StockItemDTO], list[StockItemDTO]]:
+    """The fridge as it is, and as it should be when ``gone`` (food_keys) is not
+    at home for a meal still to cook, which needs what ``recipe`` says. The list
+    was wrong where it covered all the meal needs of a food, so what is left of
+    it after the meals before this one goes. A food the meal was short of stays:
+    the rest is on the shopping list, not bought yet. A past day's meal is being
+    cooked now, before all the others. Reads only."""
+    today = users_today(user_date_var.get())
+    ahead = await meals_ahead(session, household_id, today)
+    before = [a.meal for a in takewhile(lambda a: a.entry_id != entry_id, ahead)]
+    if len(before) == len(ahead):  # a past day's meal
+        before = []
+    needs: dict[str, float] = {}
+    for ing in recipe.ingredients:
+        if not ing.is_spice:
+            key = food_key(ing.name)
+            needs[key] = needs.get(key, 0.0) + ing.quantity_grams
+    stock = await get_fridge_items(session, household_id)
+    rest = left_after(stock, before, today)
+    has: dict[str, float] = {}
+    for row in rest:
+        if not _past_date(row, today):
+            key = food_key(row.name)
+            has[key] = has.get(key, 0.0) + row.quantity_grams
+    wrong = {k for k in gone & needs.keys() if has.get(k, 0.0) >= needs[k] - _GRAMS_EPSILON}
+    kept = [
+        row.model_copy(update={"quantity_grams": row.quantity_grams - over.quantity_grams})
+        if food_key(row.name) in wrong and not _past_date(row, today) else row
+        for row, over in zip(stock, rest, strict=True)
+    ]
+    return stock, kept
+
+
+async def take_out_missing(
+    session: AsyncSession, household_id: HouseholdId, entry: MealEntry, recipe: PlannedMeal, gone: frozenset[str],
 ) -> None:
-    """Reverse a confirm: restore every entry's consumed batches to the fridge,
-    delete the MealEntry rows (re-confirm rebuilds them from response_json), and
-    clear confirmed_at. Staged; caller commits (atomic). Assumes the caller's
-    guards (confirmed, not finished, none cooked, no favorites) have passed.
-    """
-    assert plan.id is not None
-    entries = (
-        await session.execute(
-            select(MealEntry).where(MealEntry.meal_plan_id == plan.id)
-        )
-    ).scalars().all()
-
-    await _restore_entries(session, household_id, entries)
-
-    await session.execute(
-        delete(MealEntry).where(MealEntry.meal_plan_id == plan.id)  # type: ignore[arg-type]
-    )
-    plan.confirmed_at = None
-    session.add(plan)
+    """without_missing, written. ``recipe`` is the one the food was missing from:
+    the entry must hold the new one by now, because the fridge write checks the
+    shopping list's ticks against what the meals need. Staged; the caller holds
+    lock_kitchen and commits."""
+    assert entry.id is not None  # a loaded row has one
+    stock, kept = await without_missing(session, household_id, entry.id, recipe, gone)
+    if kept != stock:
+        await replace_fridge_items(session, household_id, kept, commit=False)
 
 
 #: How far "still fine" on the finish screen moves a best-before date. A RE-ASK
@@ -384,29 +313,9 @@ async def _uncooked_entries(session: AsyncSession, plan_id: int) -> Sequence[Mea
     ).scalars().all()
 
 
-def _returned_meals(uncooked_entries: Iterable[MealEntry]) -> int:
-    # Count only meals that actually returned ingredients. A leftover restores
-    # nothing (batches_from_entry short-circuits it), so counting it would tell
-    # the user N meals' worth of food went back when the real number is lower.
-    return sum(1 for e in uncooked_entries if e.leftover_of_day_index is None)
-
-
-async def _fridge_after_finish(
-    session: AsyncSession, household_id: HouseholdId, uncooked_entries: Iterable[MealEntry],
-) -> tuple[list[StockItemDTO], bool]:
-    """The fridge as finishing leaves it, and whether any food goes back.
-
-    The one computation behind both the preview and the finish, so the screen
-    shows the buckets the finish then answers about. Snapshot-bearing entries
-    restore exact (name, expiration, need_to_use); legacy entries degrade to
-    None-dated buckets (batches_from_entry). With nothing to return the fridge
-    is left as stored, unmerged.
-    """
-    batches = [b for entry in uncooked_entries for b in batches_from_entry(entry)]
-    existing = await get_fridge_items(session, household_id)
-    if not batches:
-        return existing, False
-    return merge_into_fridge_buckets(existing, batches), True
+def _with_own_food(entries: Iterable[MealEntry]) -> int:
+    # A leftover has no food of its own: its source meal's is counted there.
+    return sum(1 for e in entries if e.leftover_of_day_index is None)
 
 
 def _past_date(item: StockItemDTO, today: date) -> bool:
@@ -474,16 +383,15 @@ def apply_past_date_answers(
 async def preview_finish(
     session: AsyncSession, household_id: HouseholdId, plan: MealPlan, today: date,
 ) -> FinishPreview:
-    """What finish_plan_fridge would do, without doing it (read-only). ``today``
-    is the user's day (users_today)."""
+    """What the finish screen says before anything happens (read-only).
+    ``today`` is the user's day (users_today)."""
     assert plan.id is not None
     # Version first, then the list (see shelf_version): a write in between
     # makes the token too old, so the finish refuses rather than misapplies.
     version = await shelf_version(session, household_id, "fridge")
-    uncooked_entries = await _uncooked_entries(session, plan.id)
-    fridge, _ = await _fridge_after_finish(session, household_id, uncooked_entries)
+    fridge = await get_fridge_items(session, household_id)
     return FinishPreview(
-        returned_meals=_returned_meals(uncooked_entries),
+        returned_meals=_with_own_food(await _uncooked_entries(session, plan.id)),
         past_date=[item for item in fridge if _past_date(item, today)],
         fridge_version=version_token(household_id, version),
     )
@@ -495,23 +403,19 @@ async def finish_plan_fridge(
     plan: MealPlan,
     answers: FinishPlanRequest | None = None,
 ) -> tuple[int, list[WasteEntryDTO]]:
-    """Return uncooked meals' ingredients to the fridge, apply the finish
-    screen's past-date ``answers`` to the result, and mark the plan finished.
+    """Mark the plan finished and apply the finish screen's past-date
+    ``answers`` to the fridge. The food of the meals not cooked is in the fridge
+    already; finishing only ends the plan's claim on it (planned_food).
     On a plan finished already (elsewhere, after the screen's preview) only the
-    answers apply: its food went back with that finish.
-    Returns the count of returned (uncooked) meals for the response and the
-    waste entries the answers make (the caller records them, by preference).
+    answers apply.
+    Returns the count of uncooked meals for the response and the waste entries
+    the answers make (the caller records them, by preference).
     Staged; caller commits, holding lock_kitchen; assumes a confirmed plan.
 
     Answers apply to the fridge they were given about or not at all: the
     preview's version token must still be current, else 409
-    ``finish_fridge_changed`` before anything is written (a partner's write,
-    or a finish elsewhere that gave food back into the answered rows), and
+    ``finish_fridge_changed`` before anything is written, and
     apply_past_date_answers checks the rows themselves.
-
-    ONE fridge write for both halves, and none when neither changes anything:
-    the answers name rows as they stand after the restore, which a second
-    write could only race.
     """
     assert plan.id is not None
     body = answers or FinishPlanRequest()
@@ -519,213 +423,18 @@ async def finish_plan_fridge(
         current = await shelf_version(session, household_id, "fridge")
         if body.fridge_version != version_token(household_id, current):
             raise LocalizedHTTPException(409, "finish_fridge_changed")
-    finishing = plan.finished_at is None
-    uncooked_entries = await _uncooked_entries(session, plan.id)
-    fridge, returned = await _fridge_after_finish(
-        session, household_id, uncooked_entries if finishing else ()
-    )
-    fridge, waste = apply_past_date_answers(fridge, body.past_date, users_today(body.today))
-    if returned or waste:
-        await replace_fridge_items(session, household_id, fridge, commit=False)
-
-    if finishing:
+        fridge, waste = apply_past_date_answers(
+            await get_fridge_items(session, household_id), body.past_date, users_today(body.today)
+        )
+    else:
+        waste = []
+    if plan.finished_at is None:
+        # Before the fridge write, which works the shopping list out again.
         plan.finished_at = datetime.now(UTC)
         session.add(plan)
-    return _returned_meals(uncooked_entries), waste
-
-
-async def reopen_plan_fridge(
-    session: AsyncSession, household_id: HouseholdId, plan: MealPlan,
-) -> None:
-    """Reverse a finish: re-debit the fridge for uncooked meals (re-allocated
-    fresh against current stock), rewrite each entry's snapshot, clear
-    finished_at. Staged; caller commits. Raises PlanReopenShortageError (→ 409)
-    if any uncooked meal can't be fully re-debited — before any fridge write, so
-    a shortage leaves the fridge untouched.
-    """
-    assert plan.id is not None
-    uncooked_entries = list(
-        (
-            await session.execute(
-                select(MealEntry).where(
-                    MealEntry.meal_plan_id == plan.id,
-                    MealEntry.cooked_at.is_(None),  # type: ignore[union-attr]
-                )
-            )
-        ).scalars().all()
-    )
-
-    # Per-entry re-debit target = the confirm-time consumption summed by name
-    # (snapshot-decoded or legacy recipe fallback via batches_from_entry).
-    targets_per_entry: list[list[IngredientAmount]] = []
-    for entry in uncooked_entries:
-        summed: dict[str, float] = {}
-        for b in batches_from_entry(entry):
-            summed[b.name] = summed.get(b.name, 0.0) + b.quantity_grams
-        targets_per_entry.append([
-            IngredientAmount(name=name, quantity_grams=grams)
-            for name, grams in summed.items()
-        ])
-
-    # One shared fridge view so meals don't double-spend a batch; per-entry FIFO
-    # mutates batches_by_name in place. Detect shortage per ingredient name
-    # (a recipe can list a name twice) with a float epsilon on grams.
-    fridge = await get_fridge_items(session, household_id)
-    batches_by_name = group_and_sort_fridge(fridge)
-    new_snapshots: list[list[ConsumedBatch]] = []
-    for targets in targets_per_entry:
-        # No skip_dated_before: a reopen takes back what the finish returned,
-        # whatever its date now. Skipping would turn that into a 409 shortage.
-        allocations = allocate_fifo(batches_by_name, targets)
-
-        allocated_by_name: dict[str, float] = {}
-        for a in allocations:
-            key = food_key(a.name)
-            allocated_by_name[key] = allocated_by_name.get(key, 0.0) + a.quantity_grams
-        needed_by_name: dict[str, float] = {}
-        display_name: dict[str, str] = {}
-        for t in targets:
-            key = food_key(t.name)
-            needed_by_name[key] = needed_by_name.get(key, 0.0) + t.quantity_grams
-            display_name.setdefault(key, t.name)
-        for key, needed in needed_by_name.items():
-            got = allocated_by_name.get(key, 0.0)
-            if got + 1e-6 < needed:
-                raise PlanReopenShortageError(display_name[key], needed, got)
-        new_snapshots.append(allocations)
-
-    await replace_fridge_items(
-        session, household_id, flatten_fridge_batches(batches_by_name), commit=False
-    )
-    for entry, snapshot in zip(uncooked_entries, new_snapshots, strict=True):
-        entry.consumed_snapshot_json = json.dumps(
-            [b.model_dump(mode="json") for b in snapshot]
-        )
-        session.add(entry)
-    plan.finished_at = None
-    session.add(plan)
-
-
-_HELD: Final = TypeAdapter(list[ConsumedBatch])
-# Grams are floats summed in different orders.
-_GRAMS_EPSILON: Final = 1e-6
-
-
-def _fridge_grams(meal: PlannedMeal) -> dict[str, float]:
-    """What a meal takes from the fridge, by food_key: its non-spice
-    ingredients, as confirm debits them."""
-    grams: dict[str, float] = {}
-    for ing in meal.ingredients:
-        if not ing.is_spice:
-            key = food_key(ing.name)
-            grams[key] = grams.get(key, 0.0) + ing.quantity_grams
-    return grams
-
-
-def _keep_first(batch: ConsumedBatch, today: date) -> tuple[bool, int]:
-    """Which held food a meal keeps when it holds too much: food in date,
-    soonest first, then undated, then food past its date, freshest first.
-    What is not kept goes back, so past-dated food goes back first (to the
-    fridge, where the finish screen asks about it), then the latest-dated."""
-    on = batch.expiration_date
-    if on is None:
-        return (False, date.max.toordinal())
-    if on < today:
-        return (True, -on.toordinal())
-    return (False, on.toordinal())
-
-
-async def rehold_edited_meal(
-    session: AsyncSession,
-    household_id: HouseholdId,
-    entry: MealEntry,
-    before: PlannedMeal | None,
-    after: PlannedMeal,
-    gone: frozenset[str] = frozenset(),
-) -> None:
-    """Move food between the fridge and an uncooked meal of a confirmed plan
-    whose recipe changed from ``before`` to ``after``, so what the meal holds
-    (consumed_snapshot_json) follows ``after``: cooking it then uses up only
-    that, and a finish or unconfirm gives back only that. Staged; the caller
-    holds lock_kitchen and commits. Cook passes None as ``before``: nothing of
-    the recipe was asked for yet, so whatever the meal lacks is taken too. Held
-    food past its date covers nothing then, as on the shopping list, which asked
-    to buy it again. Uncook passes the recipe as both: what the cook took goes
-    back (ConsumedBatch.at_cook), and what else the meal holds beyond its recipe.
-
-    Per ingredient: food held beyond ``after`` goes back with its own date
-    (which first: _keep_first). Food the edit ADDED is taken as confirm takes
-    it: FIFO, nothing past its date, short if the fridge is short. A shortfall
-    left at confirm is not swept up by an unrelated edit, since fixing a step
-    must not claim food; it stays on the shopping list as it was. One fridge
-    write, none when nothing moves. "Past" is on the user's day.
-
-    ``gone`` (food_keys): what the person says is not at home. The meal held all
-    it needed on the word of a fridge list that was wrong, so it does not go
-    back. A part it was short of goes back as ever: the rest was never bought.
-
-    An entry with no readable record of what it holds (legacy NULL, corrupt) is
-    left alone: guessing would invent or lose food.
-    """
-    if not entry.consumed_snapshot_json:
-        return
-    try:
-        held = _HELD.validate_json(entry.consumed_snapshot_json)
-    except ValidationError:
-        logger.exception("Meal entry %s has an unreadable consumed snapshot; edit moves no food", entry.id)
-        return
-
-    today = users_today(user_date_var.get())
-    held_by_key: dict[str, list[ConsumedBatch]] = {}
-    back: list[ConsumedBatch] = []
-    for b in held:
-        if b.at_cook:
-            back.append(b)
-        else:
-            held_by_key.setdefault(food_key(b.name), []).append(b)
-    old, new = _fridge_grams(before) if before else {}, _fridge_grams(after)
-    names = {food_key(ing.name): ing.name for ing in after.ingredients}
-
-    kept: list[ConsumedBatch] = []
-    wanted: list[IngredientAmount] = []
-    dropped = False
-    for key in dict.fromkeys([*held_by_key, *new]):
-        batches = sorted(held_by_key.get(key, []), key=lambda b: _keep_first(b, today))
-        has = sum(b.quantity_grams for b in batches)
-        need = new.get(key, 0.0)
-        target = min(need, has + max(0.0, need - old.get(key, 0.0)))
-        good = has if before else sum(b.quantity_grams for b in batches if not _keep_first(b, today)[0])
-        if target > good + _GRAMS_EPSILON:
-            # Constructed, not validated: a sum over a name listed twice may
-            # pass the 30 kg cap one ingredient may not, and allocate_fifo
-            # reads only these two fields.
-            wanted.append(IngredientAmount.model_construct(name=names[key], quantity_grams=target - good))
-        lost = key in gone and has >= old.get(key, 0.0) - _GRAMS_EPSILON
-        left = target
-        for b in batches:
-            keep = min(b.quantity_grams, max(left, 0.0))
-            left -= keep
-            if keep > _GRAMS_EPSILON:
-                kept.append(b.model_copy(update={"quantity_grams": keep}))
-            if b.quantity_grams - keep > _GRAMS_EPSILON and lost:
-                dropped = True
-            elif b.quantity_grams - keep > _GRAMS_EPSILON:
-                back.append(b.model_copy(update={"quantity_grams": b.quantity_grams - keep}))
-
-    if not back and not wanted and not dropped:
-        return
-    batches_by_name = group_and_sort_fridge(await get_fridge_items(session, household_id))
-    taken = allocate_fifo(batches_by_name, wanted, skip_dated_before=today)
-    if not back and not taken and not dropped:
-        return
-    if before is None:
-        taken = [b.model_copy(update={"at_cook": True}) for b in taken]
-    # Before the fridge write, which works the shopping list out again: food
-    # counted in both places would cover a line it does not, and end its tick.
-    entry.consumed_snapshot_json = json.dumps([b.model_dump(mode="json") for b in kept + taken])
-    session.add(entry)
-    fridge = merge_into_fridge_buckets(flatten_fridge_batches(batches_by_name), back)
-    await replace_fridge_items(session, household_id, fridge, commit=False)
+    if waste:
+        await replace_fridge_items(session, household_id, fridge, commit=False)
+    return _with_own_food(await _uncooked_entries(session, plan.id)), waste
 
 
 def persist_meal_entries(
@@ -744,10 +453,9 @@ def persist_meal_entries(
     before commit.
 
     `consumption_snapshots` keys are 1-based (day_index, meal_index) tuples
-    matching the indices used below; values are the per-meal fridge debits
-    captured by `allocate_fifo` at confirm time. Pass None for non-confirm
-    callers — entries get NULL `consumed_snapshot_json` and finish_plan will
-    use its legacy restore path.
+    matching the indices used below; values are what the meal took from the
+    fridge (`allocate_fifo`). Only Cook Now, whose meal is cooked already, has
+    any: confirming a plan takes nothing (app.services.planned_food).
 
     This function is intentionally synchronous. session.add_all() only stages
     objects in memory — no I/O occurs until the caller awaits session.commit().
@@ -756,12 +464,7 @@ def persist_meal_entries(
 
     for day_index, day in enumerate(plan_obj.days, start=1):
         for meal_index, meal in enumerate(day.meals, start=1):
-            snapshot_json: str | None = None
-            if consumption_snapshots is not None:
-                batches = consumption_snapshots.get((day_index, meal_index), [])
-                snapshot_json = json.dumps(
-                    [b.model_dump(mode="json") for b in batches]
-                )
+            used = (consumption_snapshots or {}).get((day_index, meal_index), [])
             lo_day, lo_meal = _ref_to_entry_coords(meal.leftover_of)
             entries.append(
                 MealEntry(
@@ -773,7 +476,7 @@ def persist_meal_entries(
                     meal_type=meal.meal_type,
                     meal_json=meal.model_dump_json(),
                     cooked_at=cooked_at,
-                    consumed_snapshot_json=snapshot_json,
+                    consumed_snapshot_json=_USED.dump_json(used).decode(),
                     leftover_of_day_index=lo_day,
                     leftover_of_meal_index=lo_meal,
                     leftover_source_name=_leftover_source_name(plan_obj, meal.leftover_of),

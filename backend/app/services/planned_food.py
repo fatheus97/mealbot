@@ -1,0 +1,161 @@
+"""What the confirmed plans will use of the fridge.
+
+The fridge is what is at home (owner, 2026-12-27). Confirming a plan takes
+nothing out of it: a meal still to cook only has a claim on it, worked out here
+on every read, and cooking the meal is what uses the food up. So the fridge
+screen can be checked against the shelf, and a correction made there reaches
+the shopping list at once.
+
+A claim ends when the meal is cooked, its day is over, or its plan is finished,
+un-confirmed or deleted. Nothing is stored for it.
+"""
+import logging
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import date
+
+from pydantic import BaseModel, ValidationError
+from sqlalchemy import or_
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import col, select
+
+from app.core.request_context import user_date_var
+from app.core.user_today import users_today
+from app.models.db_models import MealEntry, MealPlan
+from app.models.plan_models import FridgeItemDTO, PlannedMeal, StockItemDTO
+from app.services.fridge_service import (
+    allocate_fifo,
+    get_fridge_items,
+    group_and_sort_fridge,
+    plannable_stock,
+)
+from app.services.kitchen import HouseholdId
+
+logger = logging.getLogger(__name__)
+
+
+class PlanOptions(BaseModel):
+    """The two request fields a plan's food depends on, as the plan was made.
+    Never its diets: they are health data."""
+
+    include_spices: bool = True
+    stock_only: bool = False
+
+
+def plan_options(plan_id: int, request_json: str) -> PlanOptions:
+    try:
+        return PlanOptions.model_validate_json(request_json)
+    except ValidationError:
+        # The defaults list everything, which is the safe side for a list.
+        logger.warning("Plan %d has an unreadable request; its food uses the defaults", plan_id)
+        return PlanOptions()
+
+
+@dataclass(frozen=True)
+class MealAhead:
+    entry_id: int
+    meal: PlannedMeal
+    options: PlanOptions
+
+
+async def meals_ahead(
+    session: AsyncSession, household_id: HouseholdId, today: date
+) -> list[MealAhead]:
+    """The meals still to cook: the uncooked ones of every confirmed,
+    unfinished plan of the household, from today on (a plan with no date: all of
+    them), soonest first. Reads only."""
+    # Day N falls on start_date + N - 1.
+    day_after = col(MealPlan.start_date) + col(MealEntry.day_index)
+    rows = (
+        await session.execute(
+            select(MealEntry, col(MealPlan.request_json))
+            .join(MealPlan, col(MealEntry.meal_plan_id) == col(MealPlan.id))
+            .where(
+                col(MealPlan.household_id) == household_id,
+                # Confirmed: what _visible_to shows every member, so a
+                # partner's draft never leaks in.
+                col(MealPlan.confirmed_at).is_not(None),
+                col(MealPlan.finished_at).is_(None),
+                col(MealPlan.kind) == "planned",
+                col(MealEntry.cooked_at).is_(None),
+                or_(col(MealPlan.start_date).is_(None), day_after > today),
+            )
+            .order_by(
+                day_after.nulls_last(),
+                col(MealEntry.meal_plan_id),
+                col(MealEntry.day_index),
+                col(MealEntry.meal_index),
+            )
+        )
+    ).all()
+    options: dict[int, PlanOptions] = {}
+    meals: list[MealAhead] = []
+    for entry, request_json in rows:
+        assert entry.id is not None  # a loaded row has one
+        plan = options.get(entry.meal_plan_id)
+        if plan is None:
+            plan = options[entry.meal_plan_id] = plan_options(entry.meal_plan_id, request_json)
+        try:
+            meal = PlannedMeal.model_validate_json(entry.meal_json)
+        except ValidationError:
+            logger.exception("Meal entry %s has unreadable meal_json; it claims no food", entry.id)
+            continue
+        meals.append(MealAhead(entry_id=entry.id, meal=meal, options=plan))
+    return meals
+
+
+def left_after(
+    stock: list[StockItemDTO], meals: Iterable[PlannedMeal], today: date
+) -> list[StockItemDTO]:
+    """``stock`` as cooking ``meals`` would leave it: the same rows in the same
+    order, each with what is left of it (0 when all of it goes). They take food
+    as a cook does (allocate_fifo), nothing past its date and no spices."""
+    by_name = group_and_sort_fridge(stock)
+    for meal in meals:
+        # A leftover needs nothing of its own: its source meal claims the food.
+        if not meal.is_leftover:
+            allocate_fifo(
+                by_name, [i for i in meal.ingredients if not i.is_spice], skip_dated_before=today
+            )
+    left = {i.id: i.quantity_grams for batches in by_name.values() for i in batches}
+    return [i.model_copy(update={"quantity_grams": left[i.id]}) for i in stock]
+
+
+async def with_planned(
+    session: AsyncSession, household_id: HouseholdId, items: list[StockItemDTO]
+) -> list[FridgeItemDTO]:
+    """The fridge as its screen shows it: what is at home, and how much of each
+    row the meals ahead will use. ``items`` are the household's stored rows."""
+    today = users_today(user_date_var.get())
+    ahead = await meals_ahead(session, household_id, today)
+    left = left_after(items, [a.meal for a in ahead], today)
+    return [
+        FridgeItemDTO(**i.model_dump(), planned_grams=i.quantity_grams - rest.quantity_grams)
+        for i, rest in zip(items, left, strict=True)
+    ]
+
+
+async def shown_fridge(
+    session: AsyncSession, household_id: HouseholdId, need_to_use_enabled: bool
+) -> list[FridgeItemDTO]:
+    return await with_planned(
+        session, household_id, await get_fridge_items(session, household_id, need_to_use_enabled)
+    )
+
+
+async def stock_for_generation(
+    session: AsyncSession, household_id: HouseholdId, need_to_use_enabled: bool,
+) -> tuple[list[StockItemDTO], int]:
+    """The fridge as a new plan, a regenerate, a repeat's shopping list and Cook
+    Now see it: get_fridge_items (so urgency is the one the Fridge shows) minus
+    food past its date and what the meals ahead will use, plus the count of
+    past-dated rows left out, for the UI (docs/food-storage-design.md, slice 1).
+
+    Read-only on purpose. Every fridge writer reads get_fridge_items, never this,
+    so the left-out food stays in the fridge: a filtered list passed to
+    replace_fridge_items would delete it."""
+    items = await get_fridge_items(session, household_id, need_to_use_enabled)
+    today = users_today(user_date_var.get())
+    kept, left_out = plannable_stock(items, today)
+    ahead = await meals_ahead(session, household_id, today)
+    return [i for i in left_after(kept, [a.meal for a in ahead], today) if i.quantity_grams > 0], left_out

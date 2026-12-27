@@ -298,6 +298,15 @@ class StockItemDTO(BaseModel):
         return self
 
 
+class FridgeItemDTO(StockItemDTO):
+    """A fridge row as the server answers it. Never read from a client: PUT and
+    merge take StockItemDTO, so a row sent back loses this."""
+
+    # How much of the row the meals still to cook will use
+    # (app.services.planned_food). quantity_grams is all of it: what is at home.
+    planned_grams: float = 0.0
+
+
 class PantryStapleDTO(BaseModel):
     """A single "always have" pantry-staple name (salt, oil, flour…).
 
@@ -749,7 +758,7 @@ class SharedTickRequest(BaseModel):
 
 
 class ConsumedBatch(BaseModel):
-    """A specific fridge batch (with its expiration + need_to_use) charged to a meal at confirm time."""
+    """A specific fridge batch (with its expiration + need_to_use) a meal used up when it was cooked."""
     name: str
     quantity_grams: float
     expiration_date: date | None = None
@@ -760,8 +769,6 @@ class ConsumedBatch(BaseModel):
     # was shown. Defaults so snapshots stored before the fields still parse.
     unit: FridgeUnit = "g"
     piece_grams: float | None = None
-    # Taken as the meal was cooked, not at confirm: an uncook gives it back.
-    at_cook: bool = False
 
     @model_validator(mode="after")
     def _a_doubtful_unit_restores_as_grams(self) -> ConsumedBatch:
@@ -922,12 +929,12 @@ class PlannedMeal(GeneratedMeal):
 
     @model_validator(mode="after")
     def _leftover_carries_no_ingredients(self) -> PlannedMeal:
-        # A leftover's ingredients were bought and debited with its source, so
+        # A leftover's ingredients are bought and used up with its source, so
         # carrying them here would double-count in three places at once: the
         # shopping list, the day-to-day fridge simulation during generation,
-        # and the FIFO debit at confirm. allocate_fifo never raises on
-        # shortage, so that double-debit would return 200 and stay invisible
-        # until the fridge is diffed by hand.
+        # and what a meal claims of the fridge and takes when it is cooked.
+        # allocate_fifo never raises on shortage, so taking it twice would
+        # return 200 and stay invisible until the fridge is diffed by hand.
         #
         # This is the innermost of two belts; the summation sites also skip on
         # is_leftover explicitly. Correctness must not rest on the list merely
@@ -1137,7 +1144,7 @@ class MealPlanResponse(BaseModel):
     days: list[SingleDayResponse]
     shopping_list: list[ShoppingListItem]
     # Fridge rows left out of THIS generation because their date had passed
-    # (fridge_service.stock_for_generation). Stamped after response_json is
+    # (planned_food.stock_for_generation). Stamped after response_json is
     # serialized, like start_date, so every stored copy and every read says 0
     # and a reopened plan never repeats the notice.
     past_dated_left_out: int = 0
@@ -1702,7 +1709,10 @@ class MissingIngredientAnswer(BaseModel):
     use: str | None = None
     use_grams: float | None = None  # None for a spice, whose weight is a placeholder
     at_home: bool = False  # the replacement is in the fridge, a staple, or in the recipe already
-    on_fridge_list: bool = False  # the fridge still lists the missing food
+    # The fridge lists the missing food, and still will once the answer is taken
+    # over: that corrects the list only for a planned meal, and not for all food
+    # (plan_service.without_missing).
+    on_fridge_list: bool = False
     note: str = ""
 
 
@@ -1775,9 +1785,8 @@ class PastDateAnswer(BaseModel):
     Answers go by position, one per row in the list's order: two rows can share
     a name and a date (PUT /fridge and a household join do not merge), and the
     user answers each. The row rides along as the user saw it (name, date,
-    amount, kind) because the version token alone cannot vouch for the list: a
-    meal cooked meanwhile changes what goes back without writing the fridge.
-    The server rebuilds the list and refuses the lot if any row differs.
+    amount, kind): the server rebuilds the list and refuses the lot if any row
+    differs, so an answer never lands on another row.
     """
 
     name: str = Field(..., min_length=1, max_length=100)
@@ -1814,9 +1823,7 @@ class FinishPreview(BaseModel):
 
     # As FinishPlanResponse.returned_meals: uncooked meals that are not leftovers.
     returned_meals: int
-    # The fridge buckets past their date once the food is back, the returned
-    # food included: it keeps its own dates, so a week-long plan brings some
-    # back already past them.
+    # The fridge rows past their date.
     past_date: list[StockItemDTO]
     # The fridge's version token (X-Fridge-Version) when this was read, for
     # the finish to apply the answers only to the fridge they are about.

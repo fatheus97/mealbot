@@ -299,7 +299,7 @@ class TestRepeatRecomputesTheShoppingList:
         test_user: User,
     ) -> None:
         """Generation leaves food past its date out of the fridge it plans with
-        (fridge_service.stock_for_generation); repeat recomputes its list
+        (planned_food.stock_for_generation); repeat recomputes its list
         through the same helper, so old lentils do not count as lentils."""
         source = await _plan(db_session, test_user)
         db_session.add(

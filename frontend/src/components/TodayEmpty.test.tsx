@@ -61,7 +61,7 @@ describe("Today on a day no plan covers", () => {
   it("the morning after, says the last plan ended and offers the next one", async () => {
     show([ENDED, OLDER]);
     expect(await screen.findByText("Your plan for Dec 19 to Dec 21 has ended. 4 of 9 cooked.")).toBeInTheDocument();
-    expect(screen.getByText(/goes back when you finish it/)).toBeInTheDocument();
+    expect(screen.getByText(/Food leaves your fridge list only when/)).toBeInTheDocument();
     fireEvent.click(button("Plan the next one"));
     expect(window.location.pathname).toContain("new");
   });
@@ -89,10 +89,10 @@ describe("Today on a day no plan covers", () => {
     expect(fetchPlan).toHaveBeenCalledWith(2);
   });
 
-  it("does not talk about food going back when everything was cooked", async () => {
+  it("does not talk about food left over when everything was cooked", async () => {
     show([{ ...ENDED, cooked_meals: 9 }]);
     expect(await screen.findByText(/9 of 9 cooked/)).toBeInTheDocument();
-    expect(screen.queryByText(/goes back/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/listed in your fridge/)).not.toBeInTheDocument();
   });
 
   it("points to the plan that starts soonest, before the one that ended", async () => {

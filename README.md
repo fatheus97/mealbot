@@ -12,7 +12,7 @@ Live at **[trymealbot.com](https://trymealbot.com)** — open to everybody, paid
 
 ### Planning and cooking
 
-- **Plan Ahead** — 1–7 day plans with a computed shopping list, fridge commit, and a confirm → cook → finish lifecycle that can be reversed (unconfirm restores fridge stock exactly).
+- **Plan Ahead** — 1–7 day plans with a computed shopping list and a confirm → cook → finish lifecycle that can be reversed. The fridge is what is at home: a confirmed plan only sets food aside, cooking a meal takes it out, and un-cooking puts exactly that back.
 - **Cook Now** — one-shot recipe generator. Persists, FIFO-debits the fridge and marks the meal cooked in a single step.
 - **You choose the slots, the LLM fills them** — 11 curated meal types (`sweet_breakfast`, `savory_breakfast`, `brunch`, `snack`, `soup`, `light_lunch`, `main_course`, `side_dish`, `hot_dinner`, `cold_dinner`, `dessert`), with a saveable default day shape and per-day overrides.
 - **Calendar** — plans carry a real start date; day N is `start_date + (N-1)`. Month-grid view showing every meal per day, with reschedule-by-drag.

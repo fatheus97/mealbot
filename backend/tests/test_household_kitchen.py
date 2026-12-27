@@ -34,13 +34,13 @@ from app.core.security import get_password_hash
 from app.db import get_session
 from app.models.db_models import MealEntry, MealPlan, PantryStaple, StockItem, User
 from app.models.plan_models import PantryStapleDTO
-from app.services import fridge_service, plan_service
+from app.services import fridge_service
 from app.services.fridge_service import lock_kitchen
 from app.services.kitchen import Kitchen
 from app.services.pantry_service import replace_staples
 from app.services.plan_service import clear_unconfirmed_plans
 from tests.conftest import TEST_PASSWORD
-from tests.test_kitchen_lock import Rendezvous, _confirmed_plan, _held, _race
+from tests.test_kitchen_lock import Rendezvous, _confirmed_plan, _held, _meals, _race
 from tests.test_plan_catalog import _fake_day
 
 _HASH = get_password_hash(TEST_PASSWORD)
@@ -93,8 +93,7 @@ async def _seed_kitchen(session: AsyncSession, owner: User) -> tuple[int, int]:
                 "steps": [],
             }
         ),
-        # Confirmed with none of it in the fridge. A NULL snapshot reads as the
-        # whole recipe taken (batches_from_entry), which would cover the line.
+        # Not cooked, so nothing was taken for it.
         consumed_snapshot_json="[]",
         is_favorite=True,
     )
@@ -566,7 +565,7 @@ async def shared_kitchen(
     """Two committed members of one household; a client for each (the member
     rides in a header the test's get_current_user reads); every request on its
     own connection; and the rendezvous of test_kitchen_lock in the fridge reads
-    of Finish and Merge."""
+    of a cook and of Merge."""
     from app.main import app
 
     tag = abs(hash(request.node.name))
@@ -595,8 +594,8 @@ async def shared_kitchen(
             _held(rv, fridge_service.restore_consumed_batches),
         )
         monkeypatch.setattr(
-            "app.services.plan_service._fridge_after_finish",
-            _held(rv, plan_service._fridge_after_finish),
+            "app.services.plan_service.get_fridge_items",
+            _held(rv, fridge_service.get_fridge_items),
         )
         monkeypatch.setattr(
             "app.api.fridge.get_fridge_items", _held(rv, fridge_service.get_fridge_items)
@@ -621,19 +620,20 @@ async def _grams(c: AsyncClient, name: str) -> float:
     return float(sum(i["quantity_grams"] for i in items if i["name"] == name))
 
 
-async def _finish_against_merge(
+async def _cook_against_merge(
     ca: AsyncClient, cb: AsyncClient, rv: Rendezvous
 ) -> tuple[list[int], float, float]:
-    """A finishes a confirmed plan (its chicken goes back) while B merges rice,
-    both reading the fridge at the rendezvous. Returns the statuses and the
-    chicken and rice in the fridge afterwards."""
+    """A cooks a meal (200 g of chicken go) while B merges rice, both reading
+    the fridge at the rendezvous. Returns the statuses and the chicken and rice
+    in the fridge afterwards."""
     r = await ca.put("/api/fridge", json=[{"name": "chicken breast", "quantity_grams": 1000}])
     assert r.status_code == 200, r.text
-    plan_id = await _confirmed_plan(ca)
-    assert await _grams(cb, "chicken breast") < 1000  # the partner sees A's confirm
+    meal, *_ = await _meals(ca, await _confirmed_plan(ca))
+    # The partner sees what A's plan will use.
+    assert [i["planned_grams"] for i in (await cb.get("/api/fridge")).json()] == [600]
 
     calls: tuple[Awaitable[Response], ...] = (
-        ca.post(f"/api/plan/{plan_id}/finish"),
+        ca.post(f"{meal}/cook"),
         cb.post("/api/fridge/merge", json=[{"name": "rice", "quantity_grams": 500}]),
     )
     statuses = await _race(rv, *calls)
@@ -641,13 +641,13 @@ async def _finish_against_merge(
 
 
 class TestTwoMembersOneFridge:
-    async def test_a_finish_and_the_partners_merge_both_land(
+    async def test_a_cook_and_the_partners_merge_both_land(
         self, shared_kitchen: tuple[AsyncClient, AsyncClient, Rendezvous]
     ) -> None:
-        statuses, chicken, rice = await _finish_against_merge(*shared_kitchen)
+        statuses, chicken, rice = await _cook_against_merge(*shared_kitchen)
         assert statuses == [200, 200]
-        # Both writes survive: A's food came back, B's rice is there, nothing doubled.
-        assert (chicken, rice) == (1000, 500)
+        # Both writes survive: A's food is gone, B's rice is there, nothing doubled.
+        assert (chicken, rice) == (800, 500)
 
     async def test_of_two_unconfirms_at_once_one_counts_and_the_plan_is_not_lost(
         self, shared_kitchen: tuple[AsyncClient, AsyncClient, Rendezvous]
@@ -712,6 +712,6 @@ class TestTwoMembersOneFridge:
                 patched.append(name)
         assert {"app.api.fridge", "app.api.plan"} <= set(patched), patched
 
-        statuses, chicken, rice = await _finish_against_merge(*shared_kitchen)
+        statuses, chicken, rice = await _cook_against_merge(*shared_kitchen)
         assert statuses == [200, 200]
-        assert (chicken, rice) != (1000, 500)
+        assert (chicken, rice) != (800, 500)

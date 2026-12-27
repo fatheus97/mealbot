@@ -41,7 +41,7 @@
   color: var(--fg-muted);
 }
 
-/* Sort: a segmented control, the chosen order in ink. */
+/* Which amounts, and the sort: segmented controls, the chosen one in ink. */
 .sort {
   display: flex;
   flex-wrap: wrap;
@@ -120,6 +120,16 @@
   line-height: 22px;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+/* All of it is planned: nothing left for a new plan. */
+.gone .name {
+  color: var(--fg-muted);
+  font-weight: 400;
+}
+
+div.open {
+  cursor: default;
 }
 
 .chevron {

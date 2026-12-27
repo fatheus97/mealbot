@@ -7,7 +7,7 @@ import { RestockDialog } from './RestockDialog';
 import { useFridge } from '../hooks/useServerState';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
-import type { AuthState, Household, MealPlanSummary, PlanStatus, StockItem } from '../types';
+import type { AuthState, Household, StockItem } from '../types';
 
 vi.mock('../api', () => ({
   authFetch: vi.fn(),
@@ -36,33 +36,22 @@ const reply = (body: unknown, status = 200, token?: string) =>
     json: () => Promise.resolve(body),
   }) as Response;
 
-function plan(id: number, status: PlanStatus): MealPlanSummary {
-  return {
-    id, status, created_at: '2026-10-20T10:00:00Z', days: 3, meals_per_day: 2, people_count: 2,
-    start_date: null, total_meals: 6, cooked_meals: 0, finished_at: null,
-  };
-}
-
-/** The real endpoint's contract: a PUT must carry the current version, every
- *  write renumbers the rows, and a finish that restores food is a write. */
-function mockServer(initial: Row[], plans: MealPlanSummary[] = [], sendToken = true) {
+/** The real endpoint's contract: a PUT must carry the current version, and
+ *  every write renumbers the rows. */
+function mockServer(initial: Row[], sendToken = true) {
   let nextId = 100;
   const renumber = (rows: Row[]): StockItem[] => rows.map((r) => ({ ...r, id: nextId++ }));
   const server = {
     items: renumber(initial),
     version: 3,
-    plans,
     holdGet: null as Promise<void> | null,
     holdPut: null as Promise<void> | null,
-    holdFinish: null as Promise<void> | null,
     /** Commit the next PUT, then lose its reply (a dropped connection). */
     dropReply: false,
     failPut: false,
     /** The next GET /fridge fails (500), or comes back without a version token. */
     failGet: false,
     noTokenOnGet: false,
-    /** GET /plan fails (500). */
-    failPlans: false,
     write(rows: Row[]) {
       server.items = renumber(rows);
       server.version += 1;
@@ -70,14 +59,6 @@ function mockServer(initial: Row[], plans: MealPlanSummary[] = [], sendToken = t
   };
   const token = () => (sendToken ? `1:${server.version}` : undefined);
   mockedAuthFetch.mockImplementation((async (url: string, opts?: Call[1]) => {
-    if (url === '/plan') return server.failPlans ? reply({}, 500) : reply(server.plans);
-    const finish = url.match(/^\/plan\/(\d+)\/finish$/);
-    if (finish) {
-      if (server.holdFinish) await server.holdFinish;
-      server.plans = server.plans.filter((p) => p.id !== Number(finish[1]));
-      server.write([...server.items, APPLE]);
-      return reply({});
-    }
     if (url.startsWith('/fridge') && opts?.method === 'PUT') {
       if (server.holdPut) await server.holdPut;
       if (server.failPut) return reply({}, 500);
@@ -210,9 +191,8 @@ describe('RestockDialog', () => {
     const user = userEvent.setup();
     renderDialog();
     await scan(user, 'Eggs');
-    // A partner's edit while the dialog was open, and a plan they confirmed.
+    // A partner's edit while the dialog was open.
     server.write([APPLE]);
-    server.plans = [plan(9, 'planned')];
     const reload = gate();
     server.holdGet = reload.promise;
 
@@ -231,8 +211,6 @@ describe('RestockDialog', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(REFUSED)).not.toBeInTheDocument();
     expect(screen.getByDisplayValue('Eggs')).toBeInTheDocument();
-    // The plan list was read again too.
-    expect(screen.getByRole('button', { name: 'Finish it' })).toBeInTheDocument();
     await waitFor(() => expect(saveButton()).toBeEnabled());
 
     await user.click(saveButton());
@@ -265,26 +243,6 @@ describe('RestockDialog', () => {
     await waitFor(() => expect(saveButton()).toBeEnabled());
     await user.click(saveButton());
     await screen.findByText(/someone changed the fridge list/i);
-    await waitFor(() => expect(saveButton()).toBeEnabled());
-    await user.click(saveButton());
-    expect(await screen.findByText('Your fridge now has 1 item')).toBeInTheDocument();
-  });
-
-  it('a plan list that fails to reload after a 409 does not fail the save', async () => {
-    const server = mockServer([MILK]);
-    const user = userEvent.setup();
-    renderDialog();
-    await scan(user, 'Eggs');
-    server.write([APPLE]); // a partner's edit: the save gets a 409
-    server.failPlans = true; // and the plan list cannot be read again
-
-    await user.click(saveButton());
-    expect(
-      await screen.findByText(
-        'Someone changed the fridge list while you were scanning. Saving now replaces their change too.',
-      ),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/saving failed/i)).not.toBeInTheDocument();
     await waitFor(() => expect(saveButton()).toBeEnabled());
     await user.click(saveButton());
     expect(await screen.findByText('Your fridge now has 1 item')).toBeInTheDocument();
@@ -332,8 +290,8 @@ describe('RestockDialog', () => {
     expect(JSON.parse(puts()[2][1]?.body ?? '')).toEqual([MILK]);
   });
 
-  it('while a save or Undo is out, Close, Finish it and Undo wait, and Confirm says so', async () => {
-    const server = mockServer([MILK], [plan(5, 'active')]);
+  it('while a save or Undo is out, Close and Undo wait, and Confirm says so', async () => {
+    const server = mockServer([MILK]);
     const user = userEvent.setup();
     const { onClose } = renderDialog();
     await scan(user, 'Eggs');
@@ -343,7 +301,6 @@ describe('RestockDialog', () => {
     await user.click(saveButton());
     expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Finish it' })).toBeDisabled();
     server.holdPut = null;
     await put.open();
     await screen.findByText('Your fridge now has 1 item');
@@ -356,32 +313,6 @@ describe('RestockDialog', () => {
     server.holdPut = null;
     await undoPut.open();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-  });
-
-  it('while Finish it is out, Empty, the pickers, Confirm and Close wait', async () => {
-    const server = mockServer([MILK], [plan(5, 'active'), plan(6, 'planned')]);
-    const user = userEvent.setup();
-    renderDialog();
-    const first = gate();
-    server.holdFinish = first.promise;
-    await user.click((await screen.findAllByRole('button', { name: 'Finish it' }))[0]);
-    expect(screen.getByRole('button', { name: 'Empty the fridge' })).toBeDisabled();
-    expect(screen.getByLabelText(/select receipt image/i)).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
-    for (const b of screen.getAllByRole('button', { name: 'Finish it' })) expect(b).toBeDisabled();
-    server.holdFinish = null;
-    await first.open();
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Finish it' })).toHaveLength(1));
-
-    await scan(user, 'Eggs');
-    const second = gate();
-    server.holdFinish = second.promise;
-    await user.click(screen.getByRole('button', { name: 'Finish it' }));
-    expect(saveButton()).toBeDisabled();
-    server.holdFinish = null;
-    await second.open();
-    await waitFor(() => expect(saveButton()).toBeEnabled());
-    expect(puts()).toHaveLength(0);
   });
 
   it('a refused Empty the fridge shows its sentence as an alert', async () => {
@@ -406,45 +337,6 @@ describe('RestockDialog', () => {
     vi.mocked(fetchHousehold).mockResolvedValue(household(2));
     renderDialog();
     expect(await screen.findByText(shared)).toBeInTheDocument();
-  });
-
-  it('names only planned and active plans, never cooked or finished ones', async () => {
-    mockServer([MILK], [plan(1, 'planned'), plan(2, 'active'), plan(3, 'cooked'), plan(4, 'finished')]);
-    renderDialog();
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Finish it' })).toHaveLength(2));
-    expect(screen.getAllByText(/is not finished\. Finish it first/)).toHaveLength(2);
-  });
-
-  it('Finish it, then reads the fridge and the plans again: the next save carries the new token', async () => {
-    mockServer([MILK], [plan(5, 'active')]);
-    const user = userEvent.setup();
-    renderDialog();
-    await user.click(await screen.findByRole('button', { name: 'Finish it' }));
-
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Finish it' })).not.toBeInTheDocument());
-    // The finish put food back: the header counts the list as it is now.
-    expect(
-      await screen.findByText('Saving replaces your fridge list (2 items) with what you scan now.'),
-    ).toBeInTheDocument();
-    await scan(user, 'Eggs');
-    await user.click(saveButton());
-    expect(await screen.findByText('Your fridge now has 1 item')).toBeInTheDocument();
-    expect(puts()[0][1]?.headers).toEqual({ 'X-Fridge-Version': '1:4' });
-  });
-
-  it('shows a translated error when Finish it fails, and still reads the plans again', async () => {
-    const server = mockServer([MILK], [plan(5, 'active')]);
-    const answer = mockedAuthFetch.getMockImplementation();
-    mockedAuthFetch.mockImplementation((async (url: string, opts?: Call[1]) =>
-      url.endsWith('/finish') ? reply({}, 500) : answer?.(url, opts)) as typeof authFetch);
-    const user = userEvent.setup();
-    renderDialog();
-    await screen.findByRole('button', { name: 'Finish it' });
-    server.plans = []; // a partner finished it from their phone meanwhile
-    await user.click(screen.getByRole('button', { name: 'Finish it' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't finish the plan. Try again.");
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Finish it' })).not.toBeInTheDocument());
-    expect(server.version).toBe(3);
   });
 
   it('Empty the fridge saves an empty list through the same checked PUT', async () => {
@@ -513,7 +405,7 @@ describe('RestockDialog', () => {
   });
 
   it('without a token it offers no scanner and never sends a PUT', async () => {
-    mockServer([MILK], [], false);
+    mockServer([MILK], false);
     renderDialog();
     expect(await screen.findByText('Loading inventory...')).toBeInTheDocument();
     expect(screen.queryByLabelText(/select receipt image/i)).not.toBeInTheDocument();
@@ -535,14 +427,13 @@ describe('RestockDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves no untranslated English in Czech: header, plan notice, review and Done', async () => {
+  it('leaves no untranslated English in Czech: header, review and Done', async () => {
     useLocaleStore.setState({ locale: 'cs', explicit: true });
     vi.mocked(fetchHousehold).mockResolvedValue(household(2));
-    mockServer([MILK], [plan(5, 'active')]);
+    mockServer([MILK]);
     const user = userEvent.setup();
     const { container } = renderDialog();
     await screen.findByText('Lednici sdílíte. Nový seznam uvidí místo starého všichni v domácnosti.');
-    await screen.findByRole('button', { name: 'Dokončit' });
     expect(untranslatedEnglishIn(container)).toEqual([]);
 
     await scan(user, 'Vejce');

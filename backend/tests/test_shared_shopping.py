@@ -1,9 +1,9 @@
 """The household's one shopping list (Q86): GET /api/shopping, PUT /api/shopping/ticks.
 
 The list is what the uncooked meals of every confirmed, unfinished plan still
-need from today on, against the fridge now and the food each meal took from it
-at confirm. Another household's list is covered by test_household_kitchen's
-list check, the lock's placement by test_kitchen_lock.
+need from today on and the fridge does not have. Another household's list is
+covered by test_household_kitchen's list check, the lock's placement by
+test_kitchen_lock.
 """
 import json
 from datetime import UTC, date, datetime, timedelta
@@ -18,7 +18,6 @@ from app.core.meal_types import MealType
 from app.core.user_today import users_today
 from app.models.db_models import Household, MealEntry, MealPlan, PantryStaple, StockItem, User
 from app.models.plan_models import (
-    ConsumedBatch,
     IngredientAmount,
     LeftoverRef,
     MealPlanResponse,
@@ -67,12 +66,10 @@ async def _plan(
     finished: bool = False,
     kind: str = "planned",
     cooked: frozenset[tuple[int, int]] = frozenset(),
-    held: dict[tuple[int, int], list[tuple[str, float, date | None]]] | None = None,
     request: dict[str, object] | None = None,
 ) -> list[MealEntry]:
     """A plan of ``days`` (meals per day), confirmed as confirm leaves it: one
-    entry per meal holding ``held[(day, meal)]`` (1-based; name, grams, date)
-    of the fridge, the rest nothing. Returns the entries."""
+    entry per meal. Returns the entries."""
     assert user.id is not None
     now = datetime.now(UTC)
     obj = MealPlanResponse(
@@ -96,17 +93,7 @@ async def _plan(
     assert plan.id is not None
     if not confirmed:
         return []
-    snapshots = {
-        (d, m): [
-            ConsumedBatch(name=n, quantity_grams=g, expiration_date=on)
-            for n, g, on in (held or {}).get((d, m), [])
-        ]
-        for d, day in enumerate(days, start=1)
-        for m in range(1, len(day) + 1)
-    }
-    entries = persist_meal_entries(
-        session, Kitchen.of(user).household_id, plan.id, obj, consumption_snapshots=snapshots
-    )
+    entries = persist_meal_entries(session, Kitchen.of(user).household_id, plan.id, obj)
     for entry in entries:
         if (entry.day_index, entry.meal_index) in cooked:
             entry.cooked_at = now
@@ -114,8 +101,12 @@ async def _plan(
     return entries
 
 
-async def _fridge(session: AsyncSession, user: User, name: str, grams: float) -> None:
-    session.add(StockItem(household_id=Kitchen.of(user).household_id, name=name, quantity_grams=grams))
+async def _fridge(
+    session: AsyncSession, user: User, name: str, grams: float, on: date | None = None
+) -> None:
+    session.add(StockItem(
+        household_id=Kitchen.of(user).household_id, name=name, quantity_grams=grams, expiration_date=on
+    ))
     await session.flush()
 
 
@@ -170,17 +161,27 @@ class TestWhatIsOnIt:
         await _fridge(db_session, test_user, "chicken", 150)
         assert await _read(client) == ({"chicken": 350, "rice": 100}, [])
 
-    async def test_food_a_meal_took_at_confirm_counts_for_it(
+    async def test_food_past_its_date_does_not_count(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession
     ) -> None:
-        # Confirm moved 150 g out of the fridge into the meal: 50 g short, and
-        # 30 g bought since sit in the fridge.
+        # The planner's own rule (plannable_stock).
+        await _plan(db_session, test_user, [[_meal(("chicken", 200)), _meal(("rice", 100))]])
+        await _fridge(db_session, test_user, "chicken", 150, TODAY - timedelta(days=1))
+        await _fridge(db_session, test_user, "rice", 100, TODAY)
+        assert await _read(client) == ({"chicken": 200}, [])
+
+    async def test_a_stock_only_plans_food_is_not_there_for_the_others(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        # It buys nothing, so its 200 g come out of the 250 g first, though its
+        # meal is the later one.
+        await _plan(db_session, test_user, [[_meal(("chicken", 100))]])
         await _plan(
-            db_session, test_user, [[_meal(("chicken", 200))]], held={(1, 1): [("chicken", 150, None)]}
+            db_session, test_user, [[_meal(("chicken", 200))]],
+            start=TODAY + timedelta(days=1), request={"stock_only": True},
         )
+        await _fridge(db_session, test_user, "chicken", 250)
         assert await _read(client) == ({"chicken": 50}, [])
-        await _fridge(db_session, test_user, "chicken", 30)
-        assert await _read(client) == ({"chicken": 20}, [])
 
     async def test_a_cooked_meal_takes_its_lines_off(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession
@@ -477,51 +478,6 @@ class TestOneLinePerFood:
         assert [(i["name"], i["quantity_grams"]) for i in fridge] == [("rajčata", 150)]
         assert await _read(client) == ({}, [])
 
-    async def test_a_reopen_takes_the_food_back_under_any_spelling(
-        self, client: AsyncClient, test_user: User, db_session: AsyncSession
-    ) -> None:
-        # The fridge's first row is the other spelling: counted by spelling,
-        # the reopen would report a shortage of food that is there.
-        entry, *_ = await _plan(
-            db_session, test_user, [[_meal(("rajče", 100))]], held={(1, 1): [("rajče", 100, None)]}
-        )
-        await _fridge(db_session, test_user, "rajčata", 80)
-        assert (await client.post(f"/api/plan/{entry.meal_plan_id}/finish")).status_code == 200
-        resp = await client.post(f"/api/plan/{entry.meal_plan_id}/reopen")
-        assert resp.status_code == 200, resp.text
-        assert sum(i["quantity_grams"] for i in resp.json()) == 80
-
-
-class TestHeldFood:
-    async def test_food_a_meal_took_counts_only_while_in_date(
-        self, client: AsyncClient, test_user: User, db_session: AsyncSession
-    ) -> None:
-        # The fridge's own rule (plannable_stock): food dated before today is
-        # not counted on, held by a meal or not.
-        await _plan(
-            db_session,
-            test_user,
-            [[_meal(("chicken", 200)), _meal(("rice", 100))]],
-            held={
-                (1, 1): [("chicken", 150, TODAY - timedelta(days=1))],
-                (1, 2): [("rice", 100, TODAY)],
-            },
-        )
-        assert await _read(client) == ({"chicken": 200}, [])
-
-    async def test_a_meal_with_no_record_of_what_it_took_holds_nothing(
-        self, client: AsyncClient, test_user: User, db_session: AsyncSession
-    ) -> None:
-        # Read as its whole recipe taken, it would list nothing and its
-        # phantom chicken would cover the other plan's too.
-        (broken,) = await _plan(db_session, test_user, [[_meal(("chicken", 200))]])
-        await _plan(db_session, test_user, [[_meal(("chicken", 100))]], start=TODAY + timedelta(days=1))
-        for snapshot in (None, "{not json", '[{"name": "chicken"}]'):
-            broken.consumed_snapshot_json = snapshot
-            await db_session.flush()
-            assert await _read(client) == ({"chicken": 300}, []), snapshot
-
-
 class TestATickEnds:
     async def test_when_its_food_reaches_the_fridge(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession
@@ -574,27 +530,16 @@ class TestATickEnds:
         await db_session.flush()
         assert await _read(client) == ({"chicken": 300}, [])
 
-    async def test_not_for_a_meal_that_brought_its_own_food(
+    async def test_not_for_a_meal_cooked_with_what_the_fridge_had(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession
     ) -> None:
-        # A took its chicken at confirm, so the basket was all B's: cooking A
-        # keeps B's tick, and a new plan bringing its own chicken does too.
-        a, _ = await _plan(
-            db_session,
-            test_user,
-            [[_meal(("chicken", 200)), _meal(("chicken", 100))]],
-            held={(1, 1): [("chicken", 200, None)]},
-        )
+        # 200 g of the 300 g are in the fridge, so the basket was for the rest:
+        # cooking A with the fridge's keeps B's tick.
+        a, _ = await _plan(db_session, test_user, [[_meal(("chicken", 200)), _meal(("chicken", 100))]])
+        await _fridge(db_session, test_user, "chicken", 200)
         assert await _tick(client, ("chicken", 100, True)) == ({"chicken": 100}, ["chicken"])
-        await _cook(db_session, a)
-        assert await _read(client) == ({"chicken": 100}, ["chicken"])
-        await _plan(
-            db_session,
-            test_user,
-            [[_meal(("chicken", 150))]],
-            start=TODAY + timedelta(days=1),
-            held={(1, 1): [("chicken", 150, None)]},
-        )
+        resp = await client.post(f"/api/plan/{a.meal_plan_id}/meals/{a.id}/cook")
+        assert resp.status_code == 200, resp.text
         assert await _read(client) == ({"chicken": 100}, ["chicken"])
 
     async def test_never_covering_more_than_its_line(
@@ -757,6 +702,10 @@ class TestThroughTheRealFlow:
     async def test_confirm_cook_and_a_second_plan(
         self, mock_gen: AsyncMock, client: AsyncClient, test_user: User, db_session: AsyncSession
     ) -> None:
+        async def fridge() -> list[tuple[str, float, float]]:
+            rows = (await client.get("/api/fridge")).json()
+            return [(i["name"], i["quantity_grams"], i["planned_grams"]) for i in rows]
+
         await _fridge(db_session, test_user, "chicken", 150)
         mock_gen.return_value = _day(("chicken", 200), ("rice", 100))
         first = await client.post(f"/api/plan?days=1&start_date={TODAY}", json={"meals_per_day": 1, "people_count": 1})
@@ -765,8 +714,8 @@ class TestThroughTheRealFlow:
         assert await _read(client) == ({}, [])
 
         assert (await client.post(f"/api/plan/{first.json()['plan_id']}/confirm")).status_code == 200
-        # Confirm took the 150 g out of the fridge for this meal.
-        assert (await client.get("/api/fridge")).json() == []
+        # The 150 g stay in the fridge, planned for this meal.
+        assert await fridge() == [("chicken", 150, 150)]
         assert await _read(client) == ({"chicken": 50, "rice": 100}, [])
 
         # The plan's own stored list still says what it said at generation.
@@ -775,10 +724,13 @@ class TestThroughTheRealFlow:
             f"/api/plan?days=1&start_date={TODAY + timedelta(days=1)}",
             json={"meals_per_day": 1, "people_count": 1},
         )
+        # It was planned without the chicken the first one counts on.
+        assert not any(i.quantity_grams for i in mock_gen.await_args_list[-1].args[0].stock_items)
         assert (await client.post(f"/api/plan/{second.json()['plan_id']}/confirm")).status_code == 200
         assert await _read(client) == ({"chicken": 350, "rice": 100}, [])
 
         meals = (await client.get(f"/api/plan/{first.json()['plan_id']}/meals")).json()
         cooked = await client.post(f"/api/plan/{first.json()['plan_id']}/meals/{meals[0]['id']}/cook")
         assert cooked.status_code == 200, cooked.text
+        assert await fridge() == []
         assert await _read(client) == ({"chicken": 300}, [])

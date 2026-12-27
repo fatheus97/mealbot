@@ -48,7 +48,6 @@ __all__ = [
     "restore_consumed_batches",
     "shelf_version",
     "stock_key",
-    "subtract_ingredients_from_fridge",
     "version_token",
 ]
 
@@ -179,12 +178,12 @@ async def lock_kitchen(session: AsyncSession, kitchen: Kitchen) -> None:
     transactions for one user, interleaved, either lose one write or, each DELETE
     missing the other's fresh INSERTs, keep both lists: the food doubles. Two
     concurrent Finishes of one plan did exactly that, and so can any two writers
-    (Finish plan A + Finish plan B, Merge + Confirm).
+    (Cook on two phones, Merge + Cook).
 
-    Plan endpoints that write state the fridge accounting reads take it too:
-    Finish/Delete/Unconfirm act on the meals they read as uncooked and
-    unfavourited, so a Cook or Favorite landing between that read and the commit
-    would get its food returned or its cookbook entry deleted.
+    Plan endpoints that write no fridge but the state its accounting reads take
+    it too: Confirm/Finish/Delete/Unconfirm act on the meals they read as
+    uncooked and unfavourited, so a Cook or Favorite landing between that read
+    and the commit would lose its record or its cookbook entry.
 
     A transaction-scoped Postgres advisory lock, released at commit/rollback. It
     protects only what is read AFTER it, so take it before loading the plan or
@@ -340,8 +339,7 @@ def flatten_fridge_batches(
     batches_by_name: dict[str, list[StockItemDTO]],
 ) -> list[StockItemDTO]:
     """Flatten grouped FIFO batches back to a flat fridge list, dropping any
-    fully-consumed (quantity_grams <= 0) batch. The shared final-state builder
-    for the confirm / reopen / cook FIFO-debit paths."""
+    fully-consumed (quantity_grams <= 0) batch: the fridge after a cook."""
     return [
         item
         for batches in batches_by_name.values()
@@ -395,21 +393,6 @@ def plannable_stock(
     return kept, len(items) - len(kept)
 
 
-async def stock_for_generation(
-    session: AsyncSession, household_id: HouseholdId, need_to_use_enabled: bool,
-) -> tuple[list[StockItemDTO], int]:
-    """The fridge as a new plan, a regenerate, a repeat's shopping list and Cook
-    Now see it: get_fridge_items (so urgency is the one the Fridge shows) minus
-    food past its date, plus the count of rows left out for the UI
-    (docs/food-storage-design.md, slice 1).
-
-    Read-only on purpose. Every fridge writer reads get_fridge_items, never this,
-    so the left-out rows stay in the fridge for the user to check: a filtered
-    list passed to replace_fridge_items would delete them."""
-    items = await get_fridge_items(session, household_id, need_to_use_enabled)
-    return plannable_stock(items, date.today())
-
-
 async def _prune_shopping_ticks(session: AsyncSession, household_id: HouseholdId) -> None:
     """After a fridge or staples write: the shopping ticks its food made moot
     go (app.services.shopping.prune_ticks). Imported here, not at the top:
@@ -431,8 +414,8 @@ async def replace_fridge_items(
 ) -> Saved[StockItemDTO]:
     """Replace fridge items for a user (delete old, insert new).
 
-    The one writer of a household's fridge: PUT and merge /fridge, plan
-    confirm, unconfirm, finish, delete and reopen, and Cook Now. Each write
+    The one writer of a household's fridge: PUT and merge /fridge, cook and
+    uncook, a finish's past-date answers, and Cook Now. Each write
     counts up ``household.fridge_version``; ``expected_version`` (a client's
     whole-list PUT) refuses with 409 ``fridge_changed`` unless the fridge is
     still at that version, before anything is written.
@@ -594,8 +577,9 @@ def allocate_fifo(
     for the initial sort and final flattening.
 
     Batches dated before `skip_dated_before` are never touched: the meal was
-    generated without them (stock_for_generation), so the user is still to check
-    them in the Fridge. They stay in the dict, so the flattened write keeps them."""
+    generated without them (planned_food.stock_for_generation), so the user is
+    still to check them in the Fridge. They stay in the dict, so the flattened
+    write keeps them."""
     allocations: list[ConsumedBatch] = []
     for ing in ingredients:
         batches = batches_by_name.get(food_key(ing.name), [])
@@ -628,30 +612,23 @@ def allocate_fifo(
     return allocations
 
 
-def group_and_sort_fridge(items: list[StockItemDTO]) -> dict[str, list[StockItemDTO]]:
+def group_and_sort_fridge(
+    items: list[StockItemDTO], *, past_last: date | None = None
+) -> dict[str, list[StockItemDTO]]:
     """Group fridge items by food_key, as the shopping list counts them: food it
     leaves off a recipe's "rajče" because there are "rajčata" is the food that
     recipe then takes. Sort each group earliest-expiration first
-    (None last), smaller qty first for the same date. Returns mutable copies safe to deduct."""
+    (None last), smaller qty first for the same date; food dated before
+    ``past_last`` after all the rest. Returns mutable copies safe to deduct."""
     by_name: dict[str, list[StockItemDTO]] = {}
     for item in items:
         # copy so callers can mutate quantity_grams without touching source DTOs
         by_name.setdefault(food_key(item.name), []).append(item.model_copy())
     for batches in by_name.values():
         batches.sort(key=lambda x: (
+            past_last is not None and x.expiration_date is not None and x.expiration_date < past_last,
             x.expiration_date is None,
             x.expiration_date or date.max,
             x.quantity_grams,
         ))
     return by_name
-
-
-async def subtract_ingredients_from_fridge(
-    session: AsyncSession, household_id: HouseholdId, ingredients: list[IngredientAmount],
-) -> list[StockItemDTO]:
-    """Subtract ingredient amounts from fridge using FIFO (earliest-expiring first)."""
-    existing = await get_fridge_items(session, household_id)
-    by_name = group_and_sort_fridge(existing)
-    allocate_fifo(by_name, ingredients)
-    updated = [item for batches in by_name.values() for item in batches if item.quantity_grams > 0]
-    return (await replace_fridge_items(session, household_id, updated, commit=False)).items

@@ -161,12 +161,12 @@ export function FinishPlan({
     );
   };
 
-  const returns =
+  const food =
     preview.data === undefined
-      ? t("finish.returnsUnknown")
+      ? t("finish.foodUnknown")
       : preview.data.returned_meals === 0
-        ? t("finish.returnsNothing")
-        : tn("finish.returns", preview.data.returned_meals);
+        ? t("finish.foodAllCooked")
+        : tn("finish.food", preview.data.returned_meals);
 
   const dateLine = (item: StockItem, date: string) => {
     switch (item.date_kind) {
@@ -223,7 +223,7 @@ export function FinishPlan({
           <ul className={styles.effects}>
             <li>
               <Icon d={FRIDGE} />
-              {returns}
+              {food}
             </li>
             <li>
               <Icon d={LOCK} />

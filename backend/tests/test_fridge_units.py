@@ -233,10 +233,10 @@ class TestRestore:
         assert (batch.unit, batch.piece_grams) == ("g", None)
 
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_unconfirm_restores_a_used_up_batch_in_its_unit(
+    async def test_an_uncook_restores_a_used_up_batch_in_its_unit(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str]
     ) -> None:
-        # _day uses 100 g of each ingredient: the whole batch, so confirm
+        # _day uses 100 g of each ingredient: the whole batch, so the cook
         # deletes the row and only the snapshot remembers it was pieces.
         await _put(client, auth_headers, [
             {"name": "eggs", "quantity_grams": 100, "expiration_date": FAR, "unit": "ks", "piece_grams": 50},
@@ -248,9 +248,11 @@ class TestRestore:
         )
         plan_id = plan.json()["plan_id"]
         assert (await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)).status_code == 200
+        entry_id = (await client.get(f"/api/plan/{plan_id}/meals", headers=auth_headers)).json()[0]["id"]
+        assert (await client.post(f"/api/plan/{plan_id}/meals/{entry_id}/cook", headers=auth_headers)).status_code == 200
         assert await _units(client, auth_headers) == {"milk": ("ml", None)}
 
-        assert (await client.post(f"/api/plan/{plan_id}/unconfirm", headers=auth_headers)).status_code == 200
+        assert (await client.post(f"/api/plan/{plan_id}/meals/{entry_id}/uncook", headers=auth_headers)).status_code == 200
         fridge = (await client.get("/api/fridge", headers=auth_headers)).json()
         assert sorted((i["name"], i["quantity_grams"], i["unit"], i["piece_grams"]) for i in fridge) == [
             ("eggs", 100, "ks", 50),

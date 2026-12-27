@@ -49,7 +49,6 @@ from app.services.allergen_screen import (
     label_free_from_products,
     screen_meals_for_allergens,
 )
-from app.services.fridge_service import stock_for_generation
 from app.services.health_consent import (
     HealthEntry,
     merge_entries,
@@ -67,6 +66,7 @@ from app.services.leftovers import (
     refresh_leftover_text,
 )
 from app.services.pantry_service import load_staple_keys
+from app.services.planned_food import stock_for_generation
 from app.utils import compute_shopping_list_from_plan
 
 logger = logging.getLogger(__name__)

@@ -529,7 +529,9 @@ export function useReschedulePlan() {
       changeOpenPlan(queryClient, planId, (plan) => ({ ...plan, start_date: startDate }));
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
-      // A new date moves meals onto past days or back off them.
+      // A new date moves meals onto past days or back off them, so what the
+      // plans will use of the fridge changes, and what is to buy.
+      queryClient.invalidateQueries({ queryKey: ['fridge'] });
       refreshShopping(queryClient);
     },
   });
@@ -855,7 +857,7 @@ export function useDeletePlan() {
       // A delete takes the plan (or the draft) off the calendar too — refresh
       // it (belt-and-suspenders with usePlanCalendar's staleTime:0).
       queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
-      // Deleting an unfinished plan returns its uncooked meals' food.
+      // Its meals no longer plan on the fridge's food.
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
       refreshShopping(queryClient);
       return queryClient.invalidateQueries({ queryKey: ['planList'] });
@@ -935,8 +937,7 @@ export function useCookMeal() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['mealEntries', variables.planId] });
-      // A cooked meal's lines leave the shared list, and food bought for it
-      // since the confirm leaves the fridge.
+      // A cooked meal's lines leave the shared list, and its food the fridge.
       refreshShopping(queryClient);
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
     },
@@ -959,8 +960,7 @@ export function useUncookMeal() {
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['mealEntries', variables.planId] });
       refreshShopping(queryClient);
-      // An uncooked meal gives back what it holds beyond its recipe (an edit
-      // made while it was cooked).
+      // Its food goes back.
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
     },
   });
@@ -1117,9 +1117,6 @@ export function useReopenPlan() {
       changeOpenPlan(queryClient, planId, (plan) => ({ ...plan, finished_at: null }));
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
-      // Reopen rewrites consumed_snapshot_json on uncooked entries; the
-      // cached MealEntrySummary doesn't expose it, but invalidate for
-      // consistency with other plan-state mutations.
       queryClient.invalidateQueries({ queryKey: ['mealEntries', planId] });
       refreshShopping(queryClient);
     },
@@ -1300,8 +1297,8 @@ export function useUpdateMeal() {
       void queryClient.resetQueries({ queryKey: planNutritionKey(variables.planId) });
       queryClient.invalidateQueries({ queryKey: ['cookbook'] });
       queryClient.invalidateQueries({ queryKey: ['cookbookCount'] });
-      // A confirmed meal's new ingredients count on the shared list, and an
-      // uncooked one's food moves to or from the fridge to match them.
+      // A confirmed meal's new ingredients count on the shared list and in
+      // what the fridge has planned; missing food leaves the fridge.
       refreshShopping(queryClient);
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
     },

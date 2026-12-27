@@ -179,23 +179,16 @@ def test_no_orphan_error_keys() -> None:
 
 def test_parameters_are_substituted() -> None:
     exc = LocalizedHTTPException(
-        409, "plan_reopen_shortage", ingredient="Chicken", needed="250", have="80"
+        413, "upload_file_too_large", size="250", maximum="80"
     )
-    assert exc.render_for("en") == (
-        "Not enough Chicken in fridge to reopen this plan: need 250g, have 80g."
-    )
-    # `${needed}g` is braced because `$neededg` would parse as one name. Pinned
-    # because dropping the braces still renders — just with the wrong value
-    # missing and a KeyError, or worse, silently in a locale that spaces it.
-    assert "250g" in exc.render_for("en")
+    assert exc.render_for("en") == "File too large (250 bytes). Maximum is 80 bytes."
 
 
 def test_parameters_survive_into_czech() -> None:
     exc = LocalizedHTTPException(
-        409, "plan_reopen_shortage", ingredient="Kuřecí maso", needed="250", have="80"
+        413, "upload_file_too_large", size="250", maximum="80"
     )
     rendered = exc.render_for("cs")
-    assert "Kuřecí maso" in rendered
     assert "250" in rendered and "80" in rendered
     assert "$" not in rendered
 
@@ -245,7 +238,7 @@ def test_eager_english_detail_matches_the_rendered_english() -> None:
         LocalizedHTTPException(404, "plan_not_found"),
         LocalizedHTTPException(409, "plan_favorites_block_delete", count=3),
         LocalizedHTTPException(
-            409, "plan_reopen_shortage", ingredient="Rice", needed="10", have="2"
+            413, "upload_file_too_large", size="10", maximum="2"
         ),
     ):
         assert exc.detail == exc.render_for("en")

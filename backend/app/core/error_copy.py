@@ -135,7 +135,6 @@ ErrorKey = Literal[
     "plan_meal_not_found_confirmed",
     "plan_leftovers_not_cookbookable",
     "plan_leftovers_no_ingredients",
-    "plan_reopen_shortage",  # $ingredient, $needed, $have
     "finish_fridge_changed",
     "finish_keep_best_before_only",
     # ── Recipes (app/api/recipe.py) ────────────────────────────────────────
@@ -392,10 +391,6 @@ _EN: Final[dict[str, str]] = {
     "plan_leftovers_no_ingredients": (
         "This meal is leftovers from an earlier meal and carries no ingredients "
         "of its own. Edit the source meal instead."
-    ),
-    "plan_reopen_shortage": (
-        "Not enough $ingredient in fridge to reopen this plan: need ${needed}g, "
-        "have ${have}g."
     ),
     "finish_fridge_changed": (
         "The fridge changed in the meantime, so nothing was updated. "
@@ -750,13 +745,6 @@ _CS: Final[dict[str, str]] = {
     "plan_leftovers_no_ingredients": (
         "Toto jídlo jsou zbytky z dřívějšího jídla a nemá vlastní suroviny. "
         "Upravte původní jídlo."
-    ),
-    # "$ingredient" arrives from the LLM in the plan's language, so it is left
-    # in the nominative and the sentence is built around it rather than
-    # inflecting it — there is no way to decline a word we do not know.
-    "plan_reopen_shortage": (
-        "V lednici není dost potřebné suroviny ($ingredient) na znovuotevření "
-        "tohoto jídelníčku: potřeba ${needed} g, k dispozici ${have} g."
     ),
     "finish_fridge_changed": (
         "Lednice se mezitím změnila, takže se nic neupravilo. "
