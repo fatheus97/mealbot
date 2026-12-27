@@ -641,14 +641,17 @@ export const en = {
   // Meal types. These mirror MEAL_TYPES in constants/mealTypes.ts, and
   // i18n.test.ts asserts the two lists stay in step — a missing key here would
   // render a raw enum value into a dropdown.
+  "mealType.breakfast": "Breakfast",
   "mealType.sweet_breakfast": "Sweet breakfast",
   "mealType.savory_breakfast": "Savory breakfast",
   "mealType.brunch": "Brunch",
   "mealType.snack": "Snack",
   "mealType.soup": "Soup",
+  "mealType.lunch": "Lunch",
   "mealType.light_lunch": "Light lunch",
   "mealType.main_course": "Main course",
   "mealType.side_dish": "Side dish",
+  "mealType.dinner": "Dinner",
   "mealType.hot_dinner": "Hot dinner",
   "mealType.cold_dinner": "Cold dinner",
   "mealType.dessert": "Dessert",

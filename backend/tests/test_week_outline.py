@@ -46,6 +46,7 @@ from app.services.week_outline import (
 )
 
 LAYOUT = ["savory_breakfast", "light_lunch", "hot_dinner"]
+PLAIN = ["breakfast", "lunch", "dinner"]
 Outline = Callable[[str], dict[str, object]]
 
 
@@ -192,8 +193,12 @@ class TestSettle:
         week = _settle(meals, MealPlanRequest(language="Czech", ingredients_to_use=["Uzené tofu"]))
         assert len(_days_with(week, "uzené tofu")) == 2
 
-    def test_a_forgotten_food_takes_a_main_meal_not_a_breakfast(self) -> None:
-        week = _settle([_meal(n, f"Dish {n}") for n in range(1, 22)], MealPlanRequest(ingredients_to_use=["lentils"]))
+    @pytest.mark.parametrize("layout", [LAYOUT, PLAIN])
+    def test_a_forgotten_food_takes_a_main_meal_not_a_breakfast(self, layout: list[str]) -> None:
+        week = _settle(
+            [_meal(n, f"Dish {n}") for n in range(1, 22)], MealPlanRequest(ingredients_to_use=["lentils"]),
+            layout=layout,
+        )
         assert week is not None
         assert [(d, i) for d, day in enumerate(week) for i, t in enumerate(day.dishes) if t == "lentils"] == [(0, 1)]
         assert _days_with(week, "lentils") == [1]
@@ -321,9 +326,12 @@ class TestSpares:
         # Cod stays on days 1 and 5; the first open dinners take what there is.
         assert [day.dishes[2] for day in week] == ["Dish 3", "Goulash", "Pasta bake", None, "Dish 15", None, None]
 
-    def test_a_dropped_breakfast_takes_the_spare_breakfast(self) -> None:
+    @pytest.mark.parametrize("layout", [LAYOUT, PLAIN])
+    def test_a_dropped_breakfast_takes_the_spare_breakfast(self, layout: list[str]) -> None:
         meals = [m for m in DINNERS_OF_COD if m.slot != 4]
-        assert _with_spares([*meals, _meal(22, "Porridge"), _meal(23, "Goulash")])[1].dishes[0] == "Porridge"
+        week = _with_spares([*meals, _meal(22, "Porridge"), _meal(23, "Goulash")], layout=layout)
+        assert week[1].dishes[0] == "Porridge"
+        assert week[1].dishes[2] == "Goulash"
 
     @pytest.mark.parametrize("spare", [_meal(23, "Fish pie", uses=["cod"]), _meal(23, "dish  1")])
     def test_a_spare_with_the_wanted_food_or_a_dish_of_the_week_is_not_used(self, spare: OutlineMeal) -> None:

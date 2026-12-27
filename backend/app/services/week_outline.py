@@ -50,8 +50,12 @@ _OUTLINE_SECONDS: Final = 20.0
 _MAX_DAYS_PER_FOOD: Final = 2
 _PORTION_GRAMS: Final = 150
 #: Where a wanted food the outline forgot is cooked, if there is a choice.
-_MAIN_MEALS: Final = frozenset({MealType.HOT_DINNER, MealType.MAIN_COURSE, MealType.LIGHT_LUNCH})
-_BREAKFASTS: Final = frozenset({MealType.SWEET_BREAKFAST, MealType.SAVORY_BREAKFAST, MealType.BRUNCH})
+_MAIN_MEALS: Final = frozenset({
+    MealType.LUNCH, MealType.LIGHT_LUNCH, MealType.MAIN_COURSE, MealType.DINNER, MealType.HOT_DINNER,
+})
+_BREAKFASTS: Final = frozenset({
+    MealType.BREAKFAST, MealType.SWEET_BREAKFAST, MealType.SAVORY_BREAKFAST, MealType.BRUNCH,
+})
 #: Dishes asked for on top of the slots. The model puts a wanted food on five
 #: days although it is told two, and the titles dropped for that left slots open
 #: for the days to fill. Days written at the same time do not see each other, so

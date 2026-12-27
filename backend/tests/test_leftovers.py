@@ -380,6 +380,12 @@ class TestPlanLeftoverLinks:
     def test_no_links_for_a_single_day_plan(self) -> None:
         assert plan_leftover_links([["hot_dinner"]]) == []
 
+    def test_a_plain_lunch_takes_the_leftovers_of_a_plain_dinner(self) -> None:
+        links = plan_leftover_links([["breakfast", "lunch", "dinner"]] * 2)
+        assert [(a.day_index, a.meal_index, a.source) for a in links] == [
+            (1, 1, LeftoverRef(day_index=0, meal_index=2)),
+        ]
+
     def test_links_lunch_to_the_previous_days_dinner(self) -> None:
         layouts = [["hot_dinner"], ["light_lunch"]]
         (a,) = plan_leftover_links(layouts)

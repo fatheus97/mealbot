@@ -716,14 +716,14 @@ describe("Cookbook", () => {
       expect(screen.getByRole("button", { name: "Start cooking" })).toBeInTheDocument();
     });
 
-    it("sends a legacy meal type as the enum the server maps it to, the stored one on the recipe", async () => {
-      const legacy = { ...TWO_RECIPES.items[1], meal_type: "dinner", meal_type_label: "" };
-      mockedAuthFetch.mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve({ total: 1, items: [legacy] }) });
+    it("sends an unknown meal type as a main course, the stored one on the recipe", async () => {
+      const unknown = { ...TWO_RECIPES.items[1], meal_type: "elevenses", meal_type_label: "" };
+      mockedAuthFetch.mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve({ total: 1, items: [unknown] }) });
       mockedCookRecipe.mockResolvedValue(COOKED);
       const { user, dialog } = await cookTheSoup(false);
       await user.click(within(dialog).getByRole("button", { name: "Mark as cooked" }));
       await waitFor(() => expect(mockedCookRecipe).toHaveBeenCalledTimes(1));
-      expect(mockedCookRecipe.mock.calls[0][0]).toMatchObject({ meal_type: "hot_dinner", recipe: { meal_type: "dinner" } });
+      expect(mockedCookRecipe.mock.calls[0][0]).toMatchObject({ meal_type: "main_course", recipe: { meal_type: "elevenses" } });
     });
 
     it("keeps cook mode and its step for a retry when marking it cooked fails", async () => {
