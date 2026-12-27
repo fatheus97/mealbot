@@ -382,13 +382,15 @@ Google. **No real purchase has gone through it yet.**
   (`backend/app/services/google_books.py`, commands in `backend/app/scripts/google_books.py`). The
   file is downloaded from the Play Console about the fifth of the next month and imported as it
   comes, zipped or not. It is kept whole in `googlereport`, its lines in `googlereportline`, and
-  nothing deletes them. The same file never counts twice. A second file for a month adds to the
+  nothing deletes them. The same file never counts twice; imported again for another month, it
+  moves there. A second file for a month adds to the
   first: Google says it holds the adjusted transactions only
   (https://support.google.com/googleplay/android-developer/answer/6135870).
   - For each country: charge less refunds, without the VAT lines, then Google's fee less its
     refunds. Lines of any other type are in no sum and are listed to be looked at.
   - In crowns by the Czech National Bank's rate of the day of the charge (Prague), for the fee and
-    a refund of it too. The rate and its day are stored with the line.
+    a refund of it too. The rate and its day are stored with the line. A charge that is not in
+    `googleorder` when the file is imported takes the day in the file, and keeps it.
   - Listed as `CHECK`: a charge missing on either side, one charged twice, another price or
     country than ours, a fee that is not the stated percentage of the charge. The last one also shows
     whether Google's "Charge" includes VAT, which its page does not say. Nothing is corrected by itself.
