@@ -256,7 +256,8 @@ async def test_somebody_elses_suggestion_is_an_ordinary_edit(
 async def test_missing_food_the_fridge_listed_goes_when_the_answer_is_taken_over(
     client: AsyncClient, model: AsyncMock
 ) -> None:
-    await _fridge(client, ("dýně", 600), ("smetana", 150), ("limetka", 60), ("citron", 200))
+    # More limes on the list than the meal needs, and there are none.
+    await _fridge(client, ("dýně", 600), ("smetana", 150), ("limetka", 160), ("citron", 200))
     plan_id = await _plan(client)
     assert (await client.post(f"/api/plan/{plan_id}/confirm")).status_code == 200
 

@@ -211,11 +211,12 @@ class TestTakeOutMissing:
         left = await self._said(db_session, test_user, [("lime", 150, None)], soup, salad, which=1)
         assert left == {("lime", 60, None)}
 
-    async def test_a_past_days_meal_counts_on_nothing(self, db_session: AsyncSession, test_user: User) -> None:
+    async def test_a_past_days_meal_is_being_cooked_now(self, db_session: AsyncSession, test_user: User) -> None:
+        soup, salad = _meal("Soup", ("lime", 60)), _meal("Salad", ("lime", 40))
         left = await self._said(
-            db_session, test_user, [("lime", 60, None)], _meal("Soup", ("lime", 60)), start=TODAY - timedelta(days=1)
+            db_session, test_user, [("lime", 100, None)], soup, salad, start=TODAY - timedelta(days=1)
         )
-        assert left == {("lime", 60, None)}
+        assert left == set()
 
     async def test_a_food_the_meal_does_not_use_stays(self, db_session: AsyncSession, test_user: User) -> None:
         left = await self._said(

@@ -1709,7 +1709,9 @@ class MissingIngredientAnswer(BaseModel):
     use: str | None = None
     use_grams: float | None = None  # None for a spice, whose weight is a placeholder
     at_home: bool = False  # the replacement is in the fridge, a staple, or in the recipe already
-    on_fridge_list: bool = False  # the fridge still lists the missing food
+    # The fridge still lists the missing food, and taking the answer over leaves
+    # it there (Cook Now).
+    on_fridge_list: bool = False
     note: str = ""
 
 
@@ -1782,9 +1784,8 @@ class PastDateAnswer(BaseModel):
     Answers go by position, one per row in the list's order: two rows can share
     a name and a date (PUT /fridge and a household join do not merge), and the
     user answers each. The row rides along as the user saw it (name, date,
-    amount, kind) because the version token alone cannot vouch for the list: a
-    meal cooked meanwhile changes what goes back without writing the fridge.
-    The server rebuilds the list and refuses the lot if any row differs.
+    amount, kind): the server rebuilds the list and refuses the lot if any row
+    differs, so an answer never lands on another row.
     """
 
     name: str = Field(..., min_length=1, max_length=100)

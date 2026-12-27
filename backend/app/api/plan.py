@@ -1157,7 +1157,7 @@ async def regenerate_plan(
 
     # The LLM calls above ran without the kitchen lock (it must never be held
     # across one). Take it now and re-read: a Confirm that landed meanwhile
-    # debited the fridge for the OLD meals, a Delete removed the plan, and a
+    # made its entries from the OLD meals, a Delete removed the plan, and a
     # meal edit or another Regenerate rewrote response_json, which this one
     # would overwrite with frozen meals copied from the version it read first.
     await lock_kitchen(session, kitchen)
@@ -1631,6 +1631,7 @@ async def missing_from_meal(
     if not (0 <= day_index < len(days) and 0 <= meal_index < len(days[day_index].meals)):
         raise LocalizedHTTPException(404, "plan_meal_not_found")
     meal = days[day_index].meals[meal_index]
+    confirmed = plan.confirmed_at is not None  # read now: the answer commits
     if meal.leftover_of is not None:
         raise LocalizedHTTPException(422, "plan_leftovers_no_ingredients")
     if original.health_data_removed:
@@ -1640,7 +1641,7 @@ async def missing_from_meal(
     original.language = normalize_language(original.language or "") or "English"
     original.country = normalize_country(original.country or "")
     try:
-        return await answer_missing(
+        answer = await answer_missing(
             session, current_user, kitchen, original, meal, body.missing, usages,
             meal=(plan_id, day_index, meal_index),
         )
@@ -1651,6 +1652,10 @@ async def missing_from_meal(
     except Exception as exc:  # noqa: BLE001 — map any LLM/network failure to 502
         logger.exception("No answer to what is missing from plan %d", plan_id)
         raise LocalizedHTTPException(502, "missing_failed") from exc
+    if confirmed:  # taking the answer over takes the food off the list (take_out_missing)
+        for one in answer.answers:
+            one.on_fridge_list = False
+    return answer
 
 
 # PATCH /api/plan/{plan_id}/days/{day_index}/meals/{meal_index} — Edit meal content
@@ -1681,7 +1686,7 @@ async def edit_meal(
         after the commit, outside the kitchen lock.
 
     Blocked (409) on a finished plan — it's a historical record, and editing
-    would let the recipe text diverge from the debit it captured. Reopen first,
+    would let the recipe text diverge from what was cooked. Reopen first,
     matching the reopen-to-edit flow the cook/uncook endpoints already enforce.
 
     No food moves: what a meal still to cook claims of the fridge follows its

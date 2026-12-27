@@ -256,15 +256,16 @@ async def take_out_missing(
     still to cook. The fridge list was wrong where it covered all the meal needs
     of it, so what is left of that food after the meals before this one goes. A
     food the meal was short of stays as it is: the rest is on the shopping list,
-    not bought yet. Call it before the entry takes its new recipe. Staged; the
-    caller holds lock_kitchen and commits."""
+    not bought yet. A past day's meal is being cooked now, before all the others.
+    Call it before the entry takes its new recipe. Staged; the caller holds
+    lock_kitchen and commits."""
     today = users_today(user_date_var.get())
     ahead = await meals_ahead(session, household_id, today)
     before = [a.meal for a in takewhile(lambda a: a.entry_id != entry.id, ahead)]
-    if len(before) == len(ahead):  # a past day's meal: it has no claim
-        return
+    if len(before) == len(ahead):  # a past day's meal
+        before = []
     needs: dict[str, float] = {}
-    for ing in ahead[len(before)].meal.ingredients:
+    for ing in PlannedMeal.model_validate_json(entry.meal_json).ingredients:
         if not ing.is_spice:
             key = food_key(ing.name)
             needs[key] = needs.get(key, 0.0) + ing.quantity_grams
