@@ -1058,10 +1058,10 @@ class MealEntry(SQLModel, table=True):
         description="Full PlannedMeal JSON (ingredients, steps, etc.)."
     )
 
-    # Per-meal snapshot of which fridge batches were debited at confirm time.
-    # JSON list[ConsumedBatch]. NULL on legacy rows (pre-migration); finish_plan
-    # falls back to a lossy name+grams restore via restore_consumed_batches for
-    # those — expiration_date and need_to_use are not recoverable.
+    # What the meal took from the fridge when it was cooked: JSON
+    # list[ConsumedBatch], so an uncook puts back exactly that. Until it is
+    # cooked it says nothing ("[]"; NULL or an old list on finished plans from
+    # before 2026-12-27, when confirming took the food).
     consumed_snapshot_json: str | None = Field(
         default=None, sa_column=Column(Text, nullable=True)
     )

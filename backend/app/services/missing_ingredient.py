@@ -40,10 +40,10 @@ from app.services.allergen_screen import (
     is_english_language,
     without_free_from_label,
 )
-from app.services.fridge_service import stock_for_generation
 from app.services.kitchen import Kitchen
 from app.services.meal_planner import _prompts_env, ask_and_screen
 from app.services.pantry_service import get_staples
+from app.services.planned_food import stock_for_generation
 from app.services.telemetry import record_generation
 from app.services.token_usage import record_llm_usage
 

@@ -33,6 +33,7 @@ from app.models.plan_models import (
     MIN_PIECE_GRAMS,
     FoodPhotoItem,
     FoodPhotoScanResponse,
+    FridgeItemDTO,
     FridgeUnit,
     KeepTimeRequest,
     KeepTimeResponse,
@@ -59,6 +60,7 @@ from app.services.fridge_service import (
     version_token,
 )
 from app.services.kitchen import Kitchen
+from app.services.planned_food import shown_fridge, with_planned
 from app.services.receipt_scanner import (
     extract_items_from_food_photo,
     extract_items_from_pdf,
@@ -172,16 +174,18 @@ async def _record_scan_corrections(
 
 
 # //api/fridge
-@router.get("", response_model=list[StockItemDTO])
+@router.get("", response_model=list[FridgeItemDTO])
 async def get_fridge(
     response: Response,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
-) -> list[StockItemDTO]:
+) -> list[FridgeItemDTO]:
+    """What is at home, and how much of each row the meals still to cook will
+    use (app.services.planned_food)."""
     kitchen = Kitchen.of(current_user)
     # Version first, then the list (see shelf_version).
     version = await shelf_version(session, kitchen.household_id, "fridge")
-    items = await get_fridge_items(
+    items = await shown_fridge(
         session, kitchen.household_id, current_user.need_to_use_enabled
     )
     response.headers[VERSION_HEADER] = version_token(kitchen.household_id, version)
@@ -189,7 +193,7 @@ async def get_fridge(
 
 
 # //api/fridge
-@router.put("", response_model=list[StockItemDTO])
+@router.put("", response_model=list[FridgeItemDTO])
 async def put_fridge(
     response: Response,
     payload: list[StockItemDTO],
@@ -204,7 +208,7 @@ async def put_fridge(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
     x_fridge_version: str | None = Header(default=None),
-) -> list[StockItemDTO]:
+) -> list[FridgeItemDTO]:
     """Replace the whole fridge with the client's list. With the version
     token of the list it was built from (X-Fridge-Version), refused with 409
     ``fridge_changed`` if anyone wrote the fridge since; without one (an old
@@ -236,7 +240,7 @@ async def put_fridge(
     )
     await session.commit()
     response.headers[VERSION_HEADER] = saved.token
-    return saved.items
+    return await with_planned(session, kitchen.household_id, saved.items)
 
 
 # //api/fridge/restock
@@ -595,7 +599,7 @@ async def scan_receipt(
     return ScannedItemsResponse(items=scanned_items, generation_id=generation_id)
 
 
-@router.post("/merge", response_model=list[StockItemDTO])
+@router.post("/merge", response_model=list[FridgeItemDTO])
 @limiter.limit("10/minute", key_func=user_id_key_func)
 async def merge_fridge_items(
     request: Request,
@@ -612,7 +616,7 @@ async def merge_fridge_items(
     ),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
-) -> list[StockItemDTO]:
+) -> list[FridgeItemDTO]:
     """Merge scanned items into the existing fridge (auto-sum matching names + expiration)."""
     if current_user.id is None:
         raise HTTPException(status_code=500, detail="Invalid user state")
@@ -642,4 +646,4 @@ async def merge_fridge_items(
         need_to_use_enabled=current_user.need_to_use_enabled,
     )
     response.headers[VERSION_HEADER] = saved.token
-    return saved.items
+    return await with_planned(session, kitchen.household_id, saved.items)

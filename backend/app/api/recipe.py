@@ -52,7 +52,6 @@ from app.services.fridge_service import (
     group_and_sort_fridge,
     lock_kitchen,
     replace_fridge_items,
-    stock_for_generation,
 )
 from app.services.health_consent import (
     eater_entries,
@@ -70,6 +69,7 @@ from app.services.missing_ingredient import (
     answer_missing,
 )
 from app.services.plan_service import persist_meal_entries
+from app.services.planned_food import stock_for_generation
 from app.services.recipe_retriever import EmbedProbe, embed_meal_entry, store_embedding
 from app.services.telemetry import (
     record_correction,
