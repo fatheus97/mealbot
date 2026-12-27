@@ -134,7 +134,6 @@ export function Fridge({
     return () => clearTimeout(timer);
   }, [added]);
   const scanTitleId = useId();
-  const tall = isMobile ? ` ${ui.tall}` : "";
   const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval | null>(null);
   // The "where did it go?" answer for the removal currently being confirmed.
   // null = unanswered, which is a first-class outcome: the removal goes through
@@ -738,25 +737,47 @@ export function Fridge({
             <InfoHint label={t("fridge.titleHintLabel")} text={t("fridge.titleHint")} />
           </div>
         </div>
-        {/* Up here, not after a possibly long list, so it never needs a
-            scroll to reach (feedback report #19). */}
-        <div className={styles.headActions}>
-          <button type="button" ref={scanButton} onClick={openScan} aria-label={t("fridge.scan")} className={ui.primary}>
+        {/* Start fresh waits for the first load like Add: the dialog
+            captures the list's token. */}
+        {onStartRestock && (
+          <Menu label={t("fridge.actions")}>
+            <div className={ui.menuRow}>
+              <button type="button" onClick={onStartRestock} disabled={!serverFridge} className={ui.menuItem}>
+                {t("fridge.startFresh")}
+              </button>
+              <InfoHint label={t("fridge.startFreshHintLabel")} text={t("fridge.startFreshHint")} />
+            </div>
+          </Menu>
+        )}
+      </div>
+
+      {/* Both ways in, up here and not after a possibly long list, so neither
+          needs a scroll to reach (feedback report #19, owner 2026-12-27). */}
+      <div>
+        <div className={styles.actions}>
+          {/* Not before the list has loaded: a save would replace the whole
+              fridge with what was added, with no version to refuse it by. */}
+          <button
+            type="button"
+            onClick={openAddModal}
+            disabled={!serverFridge}
+            aria-label={t("fridge.addIngredient")}
+            className={`${ui.secondary} ${styles.action}`}
+          >
+            {t("fridge.addShort")}
+          </button>
+          <button
+            type="button"
+            ref={scanButton}
+            onClick={openScan}
+            aria-label={t("fridge.scan")}
+            className={`${ui.primary} ${styles.action}`}
+          >
             {t("fridge.scanShort")}
           </button>
-          {/* Start fresh waits for the first load like Add: the dialog
-              captures the list's token. */}
-          {onStartRestock && (
-            <Menu label={t("fridge.actions")}>
-              <div className={ui.menuRow}>
-                <button type="button" onClick={onStartRestock} disabled={!serverFridge} className={ui.menuItem}>
-                  {t("fridge.startFresh")}
-                </button>
-                <InfoHint label={t("fridge.startFreshHintLabel")} text={t("fridge.startFreshHint")} />
-              </div>
-            </Menu>
-          )}
         </div>
+        {/* Always mounted, so screen readers announce what it says next. */}
+        <p role="status" className={styles.status}>{added ? t("receipt.added") : ""}</p>
       </div>
 
       {fridge.length > 0 && (
@@ -795,19 +816,6 @@ export function Fridge({
         </ul>
       )}
       {serverFridge && fridge.length === 0 && <p className={styles.muted}>{t("fridge.empty")}</p>}
-
-      <div className={styles.footer}>
-        {/* Not before the list has loaded: a save would replace the whole
-            fridge with what was added, with no version to refuse it by. */}
-        <div className={styles.actions}>
-          <button type="button" onClick={openAddModal} disabled={!serverFridge} className={`${ui.secondary}${tall}`}>
-            {t("fridge.addIngredient")}
-          </button>
-        </div>
-        {/* Always mounted, so screen readers announce what it says next. */}
-        <p role="status" className={styles.muted}>{added ? t("receipt.added") : ""}</p>
-      </div>
-
     </section>
   );
 

@@ -1867,24 +1867,20 @@ describe('the fridge in the new look', () => {
     expect(onStartRestock).toHaveBeenCalledTimes(1);
   });
 
-  it('puts Scan at the top of the screen beside the title, not after the list, so it needs no scroll (feedback report #19)', async () => {
+  it('puts Add and Scan above the list, so neither needs a scroll (feedback report #19, owner 2026-12-27)', async () => {
     setMobileViewport(true);
     await show();
     const scan = screen.getByRole('button', { name: 'Scan into fridge' });
     const add = screen.getByRole('button', { name: 'Add ingredient' });
     expect(scan).toHaveClass(ui.primary);
-    expect(scan).not.toHaveClass(ui.tall);
-    expect(add).toHaveClass(ui.secondary, ui.tall);
-    expect(scan.closest('.' + styles.head)).not.toBeNull();
-    expect(scan.closest('.' + styles.footer)).toBeNull();
+    expect(add).toHaveClass(ui.secondary);
+    expect(add).toHaveTextContent(/^Add$/);
+    const rows = document.querySelector('.' + styles.list)!;
+    for (const button of [add, scan]) {
+      expect(button.compareDocumentPosition(rows) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
     // The scanner is no longer on the list: it is the scan screen's.
     expect(screen.getByRole('heading', { name: 'Scan into fridge', hidden: true })).not.toBeVisible();
-  });
-
-  it('is not tall on a desktop', async () => {
-    await show();
-    expect(screen.getByRole('button', { name: 'Add ingredient' })).not.toHaveClass(ui.tall);
-    expect(screen.getByRole('button', { name: 'Scan into fridge' })).not.toHaveClass(ui.tall);
   });
 
   // Scan says what its screen is titled, even though the button itself, beside
@@ -1964,7 +1960,7 @@ describe('the fridge in the new look', () => {
     it('adds the rows, goes back to the list and says so there, once it shows', async () => {
       const { user } = await show();
       mockedMerge.mockResolvedValue([]);
-      const status = screen.getAllByRole('status').find((s) => s.closest('.' + styles.footer))!;
+      const status = screen.getAllByRole('status').find((s) => s.classList.contains(styles.status))!;
       // A live region changed while hidden is never read out: record whether
       // the list was hidden each time this one got its text.
       const listHiddenWhenSaid: boolean[] = [];
