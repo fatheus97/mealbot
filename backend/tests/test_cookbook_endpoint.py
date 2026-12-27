@@ -2,6 +2,7 @@
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
@@ -9,6 +10,8 @@ from sqlmodel import col, select
 from app.core.email_normalize import normalize_email
 from app.core.security import get_password_hash
 from app.models.db_models import MealEntry, MealPlan, User
+from tests.test_household_eaters import _member, _profile
+from tests.test_household_eaters import households_on as households_on
 
 SAMPLE_MEAL_JSON = (
     '{"name":"Chicken Curry","meal_type":"main_course","meal_type_label":"Main Course",'
@@ -289,3 +292,68 @@ class TestCookbookDelete:
     ) -> None:
         resp = await client.delete("/api/cookbook/99999", headers=auth_headers)
         assert resp.status_code == 404
+
+
+EGGS = {"diet_types": [], "allergens": ["eggs"], "avoid_ingredients": []}
+MILK = {"diet_types": [], "allergens": ["milk"], "avoid_ingredients": []}
+
+
+class TestAllergiesSavedSince:
+    """A saved recipe was made for whoever ate it then. The list says what it
+    holds of the allergies the household has saved now."""
+
+    @staticmethod
+    async def _found(client: AsyncClient, db: AsyncSession, user: User) -> dict[str, list[tuple[str, str]]]:
+        """Each recipe's warnings as (allergen, source)."""
+        await _seed_favorite(db, user, "Curry")
+        entry = await db.get(MealEntry, await _seed_favorite(db, user, "Creamy pasta"))
+        assert entry is not None
+        entry.meal_json = (
+            entry.meal_json.replace("chicken breast", "smetana ke šlehání")
+            .replace("Dice chicken", "Beat in one egg")
+        )
+        await db.flush()
+        resp = await client.get("/api/cookbook")
+        assert resp.status_code == 200, resp.text
+        return {
+            item["name"]: [(w["allergen"], w["source"]) for w in item["allergen_warnings"]]
+            for item in resp.json()["items"]
+        }
+
+    @pytest.mark.usefixtures("households_on")
+    async def test_warns_about_every_members_allergies(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        assert test_user.id is not None
+        db_session.add(_profile(test_user.id, MILK))
+        await _member(db_session, test_user.household_id, "partner", profile=EGGS)
+        assert await self._found(client, db_session, test_user) == {
+            "Curry": [], "Creamy pasta": [("milk", "ingredient"), ("eggs", "step")]
+        }
+
+    @pytest.mark.usefixtures("households_on")
+    async def test_a_lapsed_consent_is_left_out_and_refuses_nothing(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        assert test_user.id is not None
+        db_session.add(_profile(test_user.id, MILK))
+        await _member(
+            db_session, test_user.household_id, "partner", consent="2000-01-01", profile=EGGS
+        )
+        found = await self._found(client, db_session, test_user)
+        assert found["Creamy pasta"] == [("milk", "ingredient")]
+
+    @pytest.mark.usefixtures("households_on")
+    async def test_nothing_for_someone_alone(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        # Their saved profile fills in the form of each plan and applies nowhere else.
+        assert test_user.id is not None
+        db_session.add(_profile(test_user.id, MILK))
+        assert (await self._found(client, db_session, test_user))["Creamy pasta"] == []
+
+    async def test_nothing_with_households_off(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        await _member(db_session, test_user.household_id, "partner", profile=EGGS)
+        assert (await self._found(client, db_session, test_user))["Creamy pasta"] == []

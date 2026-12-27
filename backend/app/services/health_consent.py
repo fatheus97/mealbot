@@ -437,6 +437,15 @@ async def eater_entries(
     return [typed] if profiles is None else [typed, *profiles]
 
 
+async def household_allergens(session: AsyncSession, user: User) -> list[Allergen]:
+    """The allergies saved in ``user``'s household, to warn about in a recipe
+    that was made for nobody in particular (the cookbook). None for someone
+    alone, like everywhere else. Refuses nothing: someone whose consent lapsed
+    is left out."""
+    entries = await _eater_profiles(session, user, None, strict=False) or []
+    return [Allergen(a) for a in dict.fromkeys(a for entry in entries for a in entry.allergens)]
+
+
 async def require_contributor_consent(
     session: AsyncSession, user: User, rows: Sequence[PlanHealth], request: CarriesHealthFields
 ) -> None:

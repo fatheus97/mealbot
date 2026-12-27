@@ -1973,6 +1973,9 @@ class CookbookItem(BaseModel):
     steps: list[str]
     created_at: datetime
     cooked_at: datetime | None = None
+    # What the recipe holds of the allergies saved in the household NOW: it was
+    # made for whoever ate it then, or for nobody. A warning, never a refusal.
+    allergen_warnings: list[AllergenWarning] = Field(default_factory=list)
 
 
 class CookbookListResponse(BaseModel):

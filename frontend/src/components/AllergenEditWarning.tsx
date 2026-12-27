@@ -3,6 +3,43 @@ import { FloatingAlert } from "./FloatingAlert";
 import type { Allergen } from "../constants/dietary";
 import type { AllergenWarning } from "../types";
 
+/** The allergens found, each named once: several ingredients can trip one. */
+function useAllergenNames(warnings: AllergenWarning[]): string {
+  const { t } = useI18n();
+  return [...new Set(warnings.map((w) => t(`allergen.${w.allergen as Allergen}`)))].join(", ");
+}
+
+/** The foods and steps they were found in. Capped: a pathological recipe could
+ *  trip dozens and push the dismiss button off-screen on a phone. */
+function AllergenHits({ warnings }: { warnings: AllergenWarning[] }) {
+  const { t } = useI18n();
+  return (
+    <ul style={{ margin: "0.5rem 0 0", paddingLeft: "1.1rem", fontSize: "0.85rem" }}>
+      {warnings.slice(0, 4).map((w, i) => (
+        <li key={`${w.allergen}-${i}`}>
+          {w.source === "step" ? t("planner.editAllergenInStep", { text: w.ingredient }) : w.ingredient}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Over a saved recipe: it holds something a member of the household has saved
+ *  as an allergy, perhaps long after the recipe was. */
+export function AllergenRecipeNote({ warnings, className }: { warnings: AllergenWarning[]; className?: string }) {
+  const { t } = useI18n();
+  const allergens = useAllergenNames(warnings);
+  if (warnings.length === 0) return null;
+  // A step only where no ingredient names that allergen: it repeats the rest.
+  const inFoods = new Set(warnings.filter((w) => w.source !== "step").map((w) => w.allergen));
+  return (
+    <div role="note" className={className}>
+      <strong>{t("cookbook.allergens", { allergens })}</strong>
+      <AllergenHits warnings={warnings.filter((w) => w.source !== "step" || !inFoods.has(w.allergen))} />
+    </div>
+  );
+}
+
 /**
  * Tells the user their own edit reintroduced an allergen they declared.
  *
@@ -29,11 +66,8 @@ export function AllergenEditWarning({
   onDismiss: () => void;
 }) {
   const { t } = useI18n();
+  const allergens = useAllergenNames(warnings);
   if (warnings.length === 0 && !unchecked) return null;
-
-  // De-duplicated: several ingredients can trip the same allergen, and the
-  // headline should name each one once.
-  const labels = [...new Set(warnings.map((w) => t(`allergen.${w.allergen as Allergen}`)))];
 
   return (
     <FloatingAlert dismissLabel={t("planner.editAllergenDismiss")} onDismiss={onDismiss}>
@@ -46,19 +80,11 @@ export function AllergenEditWarning({
         </div>
       ) : (
         <div style={{ flex: 1 }}>
-          <strong>{t("planner.editAllergenHeadline", { allergens: labels.join(", ") })}</strong>
+          <strong>{t("planner.editAllergenHeadline", { allergens })}</strong>
           <div style={{ marginTop: "0.35rem", fontSize: "0.88rem" }}>
             {t(recipe ? "cookNow.editAllergenRecipe" : "planner.editAllergenPlan")} {t("planner.editAllergenSaved")}
           </div>
-          <ul style={{ margin: "0.5rem 0 0", paddingLeft: "1.1rem", fontSize: "0.85rem" }}>
-            {/* Capped: a pathological edit could trip dozens and push the dismiss
-                button off-screen on a phone. */}
-            {warnings.slice(0, 4).map((w, i) => (
-              <li key={`${w.allergen}-${i}`}>
-                {w.source === "step" ? t("planner.editAllergenInStep", { text: w.ingredient }) : w.ingredient}
-              </li>
-            ))}
-          </ul>
+          <AllergenHits warnings={warnings} />
         </div>
       )}
     </FloatingAlert>

@@ -1618,6 +1618,8 @@ export const en = {
   "cookbook.noMatches": "No recipes match your search.",
   "cookbook.empty": "Your cookbook is empty.",
   "cookbook.emptyHint": "Tap the heart on a recipe in the planner or Cook Now to keep it here.",
+  // Over a saved recipe, with the foods it was found in listed under it.
+  "cookbook.allergens": "Watch out, someone in your household avoids this: {allergens}.",
   "cookbook.ingredients": "Ingredients",
   "cookbook.servings": "Servings",
   "cookbook.fewerServings": "Fewer servings",

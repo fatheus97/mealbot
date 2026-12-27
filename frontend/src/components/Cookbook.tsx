@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { useCookbook, useCookRecipe, useRemoveFromCookbook } from "../hooks/useServerState";
 import { IngredientsList } from "./recipe/IngredientsList";
 import { RecipeSteps } from "./recipe/RecipeSteps";
+import { AllergenRecipeNote } from "./AllergenEditWarning";
 import { CookMode } from "./recipe/CookMode";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { InfoHint } from "./InfoHint";
@@ -372,6 +373,7 @@ export function Cookbook() {
       <h3 id={titleId} className={isMobile ? card.title : `${card.title} ${card.titleWide}`}>
         {shown.name}
       </h3>
+      <AllergenRecipeNote warnings={shown.allergen_warnings ?? []} className={card.notice} />
       <div className={isMobile ? undefined : card.columns}>
         <section>
           <h4 className={card.sectionLabel}>{t("cookbook.ingredients")}</h4>

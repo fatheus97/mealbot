@@ -658,6 +658,36 @@ describe("Cookbook", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/failed to load cookbook/i);
   });
 
+  it.each([false, true])("warns about an allergy saved in the household since, on that recipe only (phone: %s)", async (mobile) => {
+    const warn = (allergen: string, ingredient: string, source = "ingredient") => ({ allergen, label: "x", ingredient, source });
+    mockedAuthFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({
+        total: 2,
+        items: [
+          { ...TWO_RECIPES.items[0], allergen_warnings: [] },
+          {
+            ...TWO_RECIPES.items[1],
+            allergen_warnings: [warn("milk", "cream"), warn("milk", "butter"), warn("milk", "Melt the butter", "step"), warn("eggs", "Beat in one egg", "step")],
+          },
+        ],
+      }),
+    });
+    setMobileViewport(mobile);
+    render(<Cookbook />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^Chicken Curry/ }));
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    if (mobile) await user.click(screen.getByRole("button", { name: "Back to the cookbook" }));
+    await user.click(screen.getByRole("button", { name: /^Tomato Soup/ }));
+    const note = within(screen.getByRole("article", { name: "Tomato Soup" })).getByRole("note");
+    expect(note).toHaveTextContent("Watch out, someone in your household avoids this: Milk / dairy, Eggs.");
+    expect(within(note).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "cream", "butter", "In a step: Beat in one egg",
+    ]);
+  });
+
   describe("cooking a saved recipe (B5)", () => {
     const SOUP_KEY = "cookmode:cookbook:2";
     const COOKED = { id: 99, day_index: 1, meal_index: 1, name: "Tomato Soup", meal_type: "soup", cooked_at: "2026-12-18T12:00:00Z", is_favorite: false };
