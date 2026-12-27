@@ -4,7 +4,7 @@ import type { PlannedMeal } from "../../types";
 import { formatClock, tokenizeStepTimers } from "./cookMode.utils";
 import { useCookTimers, useSuppressTimerBubble } from "../../contexts/CookTimerContext";
 import { useShowPieces } from "../../contexts/AuthContext";
-import { formatAmount } from "../../utils/pieces";
+import { formatRecipeAmount } from "../../utils/pieces";
 import { useI18n, useMealTypeLabel } from "../../i18n";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { CookTemperatures } from "./CookTemperatures";
@@ -296,7 +296,7 @@ export function CookMode({
   const ingredientList = (
     <ul className={styles.ingredients}>
       {meal.ingredients.map((ing, i) => {
-        const a = ing.is_spice ? null : formatAmount(ing.quantity_grams, ing, showPieces, { t, tn });
+        const a = ing.is_spice ? null : formatRecipeAmount(ing.quantity_grams, ing, showPieces, { t, tn });
         return (
           <li key={i} className={styles.ingredient}>
             <span className={styles.ingredientName}>{ing.is_spice ? <em>{ing.name}</em> : ing.name}</span>

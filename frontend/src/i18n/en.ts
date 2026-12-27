@@ -1367,6 +1367,14 @@ export const en = {
   "tin.drained_other": "{count} cans ({grams} g drained)",
   "tin.whole_one": "{count} can ({grams} g)",
   "tin.whole_other": "{count} cans ({grams} g)",
+  // Small amounts in a recipe, as a cook measures them.
+  "spoon.table_one": "{count} tbsp ({grams} g)",
+  "spoon.table_other": "{count} tbsp ({grams} g)",
+  "spoon.tea_one": "{count} tsp ({grams} g)",
+  "spoon.tea_other": "{count} tsp ({grams} g)",
+  "spoon.halfTea": "half a tsp ({grams} g)",
+  "spoon.cloves_one": "{count} clove ({grams} g)",
+  "spoon.cloves_other": "{count} cloves ({grams} g)",
   // Not a whole number of tins.
   "tin.part": "{grams} g drained",
 
