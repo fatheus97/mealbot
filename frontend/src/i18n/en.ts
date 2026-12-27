@@ -583,7 +583,7 @@ export const en = {
     "Seasonings only (salt, pepper, herbs). If off, new plans leave them off the shopping list and don't take them from your fridge (they stay in the recipe steps). For groceries you always keep (oil, flour, rice), use the Pantry section.",
   "prefs.showPieces": "Show pieces instead of grams",
   "prefs.showPiecesHint":
-    "For things you buy whole: \"2 eggs\" rather than \"120g\". Only where the amount matches whole pieces; everything else stays in grams. On a computer, point at the amount to see the exact grams.",
+    "For things you buy whole: \"2 onions\" rather than \"220 g\". Only where the amount matches whole pieces; everything else stays in grams. Eggs are always in pieces. On a computer, point at the amount to see the exact grams.",
   "prefs.showNutrition": "Show approximate nutrition",
   "prefs.showNutritionHint":
     "Energy, protein, fat and carbohydrate per serving on plan meals, calculated from the Ciqual 2025 food table and, for a few packaged Czech foods, from product labels in Open Food Facts. Meals planned on or before 12 November 2026, and copies of them made with Repeat, may show none.",
@@ -1362,6 +1362,8 @@ export const en = {
   "unit.g": "g",
   "unit.ml": "ml",
   "unit.ks": "pcs",
+  "unit.pieces_one": "{count} pc",
+  "unit.pieces_other": "{count} pcs",
   // A tinned food, in tins, wherever its amount stands. A label gives two
   // weights, so it says which one this is. Read with tn(key, count, { grams });
   // the fridge can hold half a tin (Czech `_many`).

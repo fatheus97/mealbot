@@ -157,7 +157,7 @@ describe('DraftShoppingList', () => {
 
   it('counts a piece line in pieces when the user asked for pieces', async () => {
     localStorage.setItem('mealbot_show_pieces', 'true');
-    draftServer([{ name: 'eggs', quantity_grams: 410, canonical_name: 'egg' }]);
+    draftServer([{ name: 'eggs', quantity_grams: 450, canonical_name: 'egg' }]);
     const { user } = show();
     expect(await screen.findByText('8 pcs')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Copy shopping list' }));
@@ -1014,8 +1014,8 @@ describe('SharedShoppingList, bought food to the fridge', () => {
   });
 
   it('starts a line in pieces when the list counts it in pieces', async () => {
-    localStorage.setItem('mealbot_show_pieces', 'true');
-    const { saved } = sharedServer([{ name: 'eggs', quantity_grams: 410, canonical_name: 'egg' } as { name: string; quantity_grams: number }]);
+    // Eggs are counted without the setting.
+    const { saved } = sharedServer([{ name: 'eggs', quantity_grams: 450, canonical_name: 'egg' } as { name: string; quantity_grams: number }]);
     fridgeMerge(saved);
     const { user } = showShared();
     await user.click(await screen.findByRole('checkbox', { name: 'eggs 8 pcs' }));
@@ -1025,7 +1025,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
     await waitFor(() => expect(mergeFridgeItems).toHaveBeenCalledTimes(1));
     expect(vi.mocked(mergeFridgeItems).mock.calls[0][0]).toEqual([
-      { name: 'eggs', quantity_grams: 400, need_to_use: false, expiration_date: null, date_kind: null, unit: 'ks', piece_grams: 50 },
+      { name: 'eggs', quantity_grams: 440, need_to_use: false, expiration_date: null, date_kind: null, unit: 'ks', piece_grams: 55 },
     ]);
   });
 

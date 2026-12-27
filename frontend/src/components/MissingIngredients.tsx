@@ -9,7 +9,7 @@ import type {
 } from "../types";
 import { ConflictError, PaywallError } from "../utils/httpError";
 import { formatStockAmount, knownPieceGrams, parseAmount, toGrams, UNIT_LABEL } from "../utils/fridgeUnits";
-import { formatAmount, pieceCount, tinCount } from "../utils/pieces";
+import { countsPieces, formatAmount, pieceCount, tinCount } from "../utils/pieces";
 import ui from "../theme/ui.module.css";
 import wait from "./Generating.module.css";
 import newForm from "./NewForm.module.css";
@@ -71,7 +71,7 @@ export function MissingIngredients({ ingredients, ask, take, starred = false, fe
       // The recipe's own piece, so that all of its pieces make all of its grams.
       // Whatever the setting says: the steps count in pieces anyway.
       pieceGrams: count ? needed / count : tin?.grams ?? knownPieceGrams(key ?? ""),
-      inPieces: (showPieces || tin !== undefined) && count !== null,
+      inPieces: (countsPieces(key, showPieces) || tin !== undefined) && count !== null,
     };
   });
   const unitOf = (food: Food) => (food.pieceGrams && (inPieces[food.name] ?? food.inPieces) ? "ks" : "g");

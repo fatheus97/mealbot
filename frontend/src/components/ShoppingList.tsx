@@ -15,7 +15,7 @@ import {
   type ShoppingLine,
   type SharedTickResult,
 } from "../hooks/useServerState";
-import { formatAmount, pieceCount, tinCount } from "../utils/pieces";
+import { countsPieces, formatAmount, pieceCount, tinCount } from "../utils/pieces";
 import { knownPieceGrams } from "../utils/fridgeUnits";
 import { addDaysISO, formatISODate, isConfirmed } from "../utils/planDates";
 import type { IngredientAmount, StockItem } from "../types";
@@ -237,7 +237,7 @@ function toFridgeRow(item: IngredientAmount, showPieces: boolean): StockItem {
   const { tin } = item;
   const count = tin
     ? tinCount(item.quantity_grams, tin)
-    : showPieces ? pieceCount(item.canonical_name, item.quantity_grams) : null;
+    : countsPieces(item.canonical_name, showPieces) ? pieceCount(item.canonical_name, item.quantity_grams) : null;
   // Whole tins, and never less than the line asked for: 265 g is one tin, and
   // a fridge given 240 g of it would leave 25 g on the list.
   const grams = tin && count !== null ? Math.max(item.quantity_grams, count * tin.grams) : item.quantity_grams;

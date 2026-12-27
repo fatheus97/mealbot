@@ -62,7 +62,7 @@ describe('MissingIngredients', () => {
   it('asks about what was ticked, spices last in the list, and nothing before a tick', async () => {
     const { ask, user } = open();
     expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual(
-      ['limetka 1 pcs', 'rýže 200 g', 'sůl '],
+      ['limetka 1 pc', 'rýže 200 g', 'sůl '],
     );
     expect(button('What can I do?')).toHaveAttribute('aria-disabled', 'true');
     await user.click(button('What can I do?'));
@@ -157,7 +157,7 @@ describe('MissingIngredients', () => {
   });
 
   it.each([
-    [{ solution: 'replace' as const }, 'For the rest: citron, 1 pcs'],
+    [{ solution: 'replace' as const }, 'For the rest: citron, 1 pc'],
     [{ solution: 'leave_out' as const, use: null, use_grams: null }, 'What you have will do'],
   ])('says what to do about the rest of a food (%o)', async (over, said) => {
     const { user } = open({
@@ -187,7 +187,7 @@ describe('MissingIngredients', () => {
     const { take, onClose, user } = open();
     await askAbout(user, 'limetka');
 
-    expect(await screen.findByText('Instead: citron, 1 pcs')).toBeInTheDocument();
+    expect(await screen.findByText('Instead: citron, 1 pc')).toBeInTheDocument();
     expect(screen.getByText('You have it')).toBeInTheDocument();
     expect(screen.getByText('Dej o něco méně.')).toBeInTheDocument();
     expect(take).not.toHaveBeenCalled();
