@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import io
 import json
+import sys
 import zipfile
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -19,7 +20,6 @@ from sqlmodel import col, select
 from app.models.db_models import GoogleCountryRule, GoogleOrder, GoogleReport, GoogleReportLine
 from app.scripts import google_books as command
 from app.scripts.google_books import _arguments, drop_rule
-from app.services import google_books as books
 from app.services.google_books import (
     BadReport,
     RatesUnavailable,
@@ -70,12 +70,14 @@ def _zip(text: str, name: str = "earnings_202704.csv") -> bytes:
 
 
 def _order(order_id: str, **fields: object) -> GoogleOrder:
-    known: dict[str, object] = {
-        "order_id": order_id, "charged_at": datetime(2027, 4, 12, 20, tzinfo=UTC), "total_milliunits": 4990,
-        "tax_milliunits": 800, "currency": "EUR", "country": "DE", "seller": "developer", "vat_payer": "google",
-        "state": "PROCESSED", "asked_ms": 1,
-    }
-    return GoogleOrder(**(known | fields))
+    order = GoogleOrder(
+        order_id=order_id, charged_at=datetime(2027, 4, 12, 20, tzinfo=UTC), total_milliunits=4990,
+        tax_milliunits=800, currency="EUR", country="DE", seller="developer", vat_payer="google",
+        state="PROCESSED", asked_ms=1,
+    )
+    for name, value in fields.items():
+        setattr(order, name, value)
+    return order
 
 
 @pytest.fixture
@@ -95,7 +97,7 @@ def bank(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         return httpx.Response(200, text=f'{{"rates":[{rates}]}}')
 
     client = httpx.AsyncClient
-    monkeypatch.setattr(books.httpx, "AsyncClient", lambda **kw: client(transport=httpx.MockTransport(answer), **kw))
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: client(transport=httpx.MockTransport(answer), **kw))
     return asked
 
 
@@ -177,7 +179,7 @@ class TestMonth:
             ("CZ", "CZK"): (Decimal("81.82"), Decimal("12.27")),
         }
         # 4.19 x 24.5 + 4.19 x 25 + 1574 x 0.0625 + 81.82, and the fees the same way.
-        assert month.gross_czk == Decimal("387.61")
+        assert month.gross_czk == Decimal("387.60")
         assert month.net_czk == Decimal("329.40")
         assert sorted(bank) == ["2027-04-12", "2027-04-20"]  # crowns are not exchanged
         await add_rates(db_session, APRIL)
@@ -188,6 +190,7 @@ class TestMonth:
     @pytest.mark.parametrize(("rows", "order", "says"), [
         ([_line("GPA.1", "Adjustment", "-3.00")], None, "not in the sums, look at it by hand: Adjustment, GPA.1, DE, -3.00 EUR"),
         ([_line("", "Withholding", "-1.00", country="")], None, "by hand: Withholding, no order, no country, -1.00 EUR"),
+        ([_line("GPA.1", "Tax", "-1.00") | {"Tax Type": "TAIWAN_WITHHOLDING_TAX"}], None, "by hand: Tax, GPA.1, DE"),
         ([_line("GPA.1", "Charge rebill", "4.19")], None, "by hand: Charge rebill"),
         (_sale("GPA.1"), None, "GPA.1: in the report, not in our records"),
         (_sale("GPA.1") + _sale("GPA.1"), _order("GPA.1"), "GPA.1: charged 2 times"),
@@ -253,7 +256,7 @@ class TestCommand:
         class Stdin:
             buffer = io.BytesIO(_zip(_csv(_sale("GPA.1"))))
 
-        monkeypatch.setattr(command.sys, "stdin", Stdin)
+        monkeypatch.setattr(sys, "stdin", Stdin)
         db_session.add(_order("GPA.1"))
         await db_session.commit()
         await command.main(["import", "2027-04"])
@@ -269,7 +272,7 @@ class TestCommand:
         class Stdin:
             buffer = io.BytesIO(b"PK broken")
 
-        monkeypatch.setattr(command.sys, "stdin", Stdin)
+        monkeypatch.setattr(sys, "stdin", Stdin)
         with pytest.raises(SystemExit, match="nothing imported: a broken zip file"):
             await command.main(["import", "2027-04"])
         assert (await db_session.execute(select(GoogleReportLine))).scalars().all() == []

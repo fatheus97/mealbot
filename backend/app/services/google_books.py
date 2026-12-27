@@ -256,7 +256,8 @@ async def read_month(session: AsyncSession, month: date) -> Month:
     by_order: dict[str, list[GoogleReportLine]] = defaultdict(list)
     for line in lines:
         kind = line.kind.casefold()
-        if kind in _TAX:
+        # Tax withheld from us is another matter, whatever type Google gives it.
+        if kind in _TAX and "withh" not in line.row.casefold():
             continue
         if kind not in _SUMMED or not line.country or not line.order_id:
             # "Charge rebill", "Adjustment", withholding tax, a type we do not know.
