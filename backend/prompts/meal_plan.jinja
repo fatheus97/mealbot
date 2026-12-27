@@ -147,6 +147,10 @@ Other rules:
     {{ loop.index }}. {{ planned(dish) }}
 {%- endfor %}{% else %}.{% endif %}
 {% endif %}
+{% if "baby_food" not in diet_types %}
+— EACH MEAL FITS ITS KIND:
+{% include "_meal_kinds.jinja" %}
+{% endif %}
 {% include "_portions.jinja" %}
 — All ingredient amounts in grams as numeric "quantity_grams". No units in name or quantity.
 — "quantity_grams" is the weight of the EDIBLE part, RAW, as it goes into the pan (without peel, bone, shell or stone). Give rice, pasta, grains and dried legumes as their DRY weight, never cooked. Two exceptions: a product bought already cooked or canned is weighed as you use it, and its name says "cooked" or "canned"; an ingredient taken from the fridge list is weighed the way the list weighs it (the amount of that stored item you use), so the fridge is debited correctly.
