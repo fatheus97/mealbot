@@ -1145,6 +1145,20 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridge.removeGroupBody_other":
     "Odebrat z lednice všech {count} balení „{name}“?",
 
+  // ─── Meals of past days not marked as cooked (PastMeals) ──────────────────
+  // Genitive after "u": 1 jídla / 2+ jídel / a fraction (_many) jídla.
+  "pastMeals.notice_one": "U {count} jídla z\u00a0minulých dnů nevíme, jestli jste ho uvařili. Jeho suroviny tu proto pořád jsou.",
+  "pastMeals.notice_few": "U {count} jídel z\u00a0minulých dnů nevíme, jestli jste je uvařili. Jejich suroviny tu proto pořád jsou.",
+  "pastMeals.notice_many": "U {count} jídla z\u00a0minulých dnů nevíme, jestli jste ho uvařili. Jeho suroviny tu proto pořád jsou.",
+  "pastMeals.notice_other": "U {count} jídel z\u00a0minulých dnů nevíme, jestli jste je uvařili. Jejich suroviny tu proto pořád jsou.",
+  "pastMeals.open": "Projít",
+  "pastMeals.title": "Co z\u00a0toho jste uvařili?",
+  "pastMeals.message": "Suroviny na zaškrtnutá jídla se z\u00a0lednice odečtou. Na ostatní se tu už ptát nebudeme.",
+  "pastMeals.notInHealth": "Do zdravotních údajů v\u00a0telefonu se zpětně nezapíšou.",
+  "pastMeals.save": "Uložit",
+  "pastMeals.saving": "Ukládám…",
+  "pastMeals.failed": "Uložení se nepodařilo. Zkuste to znovu.",
+
   // ─── Finish screen (B7) ───────────────────────────────────────────────────
   "finish.whatHappens": "Co se stane",
   // Accusative after "na": 1 neuvařené jídlo / 2–4 neuvařená jídla / 5+ neuvařených jídel.

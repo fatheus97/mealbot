@@ -1257,6 +1257,18 @@ export const en = {
   "fridge.removeGroupBody_other":
     "Remove all {count} batches of \"{name}\" from your fridge?",
 
+  // ─── Meals of past days not marked as cooked (PastMeals) ──────────────────
+  "pastMeals.notice_one": "{count} meal from past days isn't marked as cooked, so its food is still listed here.",
+  "pastMeals.notice_other": "{count} meals from past days aren't marked as cooked, so their food is still listed here.",
+  "pastMeals.open": "Go through them",
+  "pastMeals.title": "Which of these did you cook?",
+  "pastMeals.message": "The food for the ticked meals is taken from the fridge. We won't ask about the others here again.",
+  // Only in the phone apps, where marking one meal as cooked does write there.
+  "pastMeals.notInHealth": "They are not added to your phone's health data afterwards.",
+  "pastMeals.save": "Save",
+  "pastMeals.saving": "Saving…",
+  "pastMeals.failed": "Saving failed. Try again.",
+
   // ─── Finish screen (B7): what finishing does, said before it happens ──────
   // Each line states what POST /plan/{id}/finish really does
   // (plan_service.finish_plan_fridge): the fridge stays as it is, so food of a
