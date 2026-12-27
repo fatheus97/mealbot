@@ -37,6 +37,7 @@ from app.models.plan_models import (
     ConsumedBatch,
     FinishPlanRequest,
     FinishPreview,
+    FridgeItemDTO,
     LeftoverRef,
     MealPlanRequest,
     MealPlanResponse,
@@ -410,7 +411,7 @@ async def preview_finish(
     fridge = await get_fridge_items(session, household_id)
     return FinishPreview(
         returned_meals=_with_own_food(await _uncooked_entries(session, plan.id)),
-        past_date=[item for item in fridge if _past_date(item, today)],
+        past_date=[FridgeItemDTO(**item.model_dump()) for item in fridge if _past_date(item, today)],
         fridge_version=version_token(household_id, version),
     )
 

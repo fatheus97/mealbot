@@ -7,15 +7,10 @@ raw: "Use none measurement system in steps" is an instruction the model cannot
 follow. These pin the wording for each value so that can't come back.
 """
 import re
-from pathlib import Path
 
 import pytest
-from jinja2 import Environment, FileSystemLoader
 
-# Resolved from this file, not the cwd, so the test works from any invocation —
-# matching test_meal_planner_prompt.py. A bare "prompts" only resolves when
-# pytest happens to run from backend/.
-_env = Environment(loader=FileSystemLoader(Path(__file__).resolve().parents[1] / "prompts"))
+from app.services.meal_planner import _prompts_env as _env
 
 TEMPLATES = ["meal_plan.jinja", "meal_plan_partial.jinja"]
 

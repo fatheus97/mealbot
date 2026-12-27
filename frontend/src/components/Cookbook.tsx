@@ -64,12 +64,12 @@ function cookRequest(item: CookbookItem, peopleCount: number): CookRecipeRequest
  *  Always in grams, regardless of the "show pieces" preference: a precise,
  *  unambiguous number travels better outside the app than an approximation.
  */
-function recipeToText(item: CookbookItem, t: I18n["t"]): string {
+function recipeToText(item: CookbookItem, { t, tn }: I18n): string {
   const lines = [item.name];
   if (item.total_time_minutes != null) lines.push(formatDuration(item.total_time_minutes));
   lines.push("", t("cookbook.ingredients"));
   for (const ing of item.ingredients) {
-    lines.push(`- ${ing.name}: ${formatAmount(ing.quantity_grams, ing.canonical_name, false, t).text}`);
+    lines.push(`- ${ing.name}: ${formatAmount(ing.quantity_grams, ing, false, { t, tn }).text}`);
   }
   lines.push("", t("cookbook.steps"));
   item.steps.forEach((step, i) => lines.push(`${i + 1}. ${step}`));
@@ -102,7 +102,8 @@ function copyWithoutClipboard(text: string): boolean {
  * the list's place under a back bar. Either one cooks it in cook mode (B5).
  */
 export function Cookbook() {
-  const { t, tn } = useI18n();
+  const i18n = useI18n();
+  const { t, tn } = i18n;
   const isMobile = useIsMobile();
   const headingId = useId();
   const titleId = useId();
@@ -186,7 +187,7 @@ export function Cookbook() {
   }, [copied]);
 
   const copyRecipe = async (item: CookbookItem) => {
-    const text = recipeToText(item, t);
+    const text = recipeToText(item, i18n);
     let ok = true;
     try {
       await navigator.clipboard.writeText(text);

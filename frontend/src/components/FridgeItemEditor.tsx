@@ -1,9 +1,9 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { lookupKeepTime } from "../api";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useI18n, type TranslationKey } from "../i18n";
 import { Trans } from "../i18n/Trans";
-import type { DateKind, FridgeUnit, KeepTime } from "../types";
+import type { DateKind, FoodLookup, FridgeUnit, KeepTime, Tin } from "../types";
 import {
   FRIDGE_UNITS,
   MAX_PIECE_GRAMS,
@@ -48,6 +48,8 @@ const LOOKUP_DELAY_MS = 400;
 interface FridgeItemEditorProps {
   mode: "add" | "edit";
   initialValues: FridgeItemValues;
+  /** Edit only: the usual tin of the item, when it is a tinned food. */
+  tin?: Tin | null;
   /** Saves and leaves the screen. */
   onOk: (values: FridgeItemValues) => void;
   /** Leaves the screen without saving (the back arrow). */
@@ -68,6 +70,7 @@ interface FridgeItemEditorProps {
 export function FridgeItemEditor({
   mode,
   initialValues,
+  tin: initialTin = null,
   onOk,
   onCancel,
   onRemove,
@@ -83,6 +86,7 @@ export function FridgeItemEditor({
   const initialWeight =
     initialValues.piece_grams === null ? "" : String(Math.round(initialValues.piece_grams * 10) / 10);
   const [unit, setUnit] = useState<FridgeUnit>(initialValues.unit);
+  const unitNow = useRef(unit); // for a lookup that answers after pieces were picked
   const [quantity, setQuantity] = useState(initialQuantity);
   const [pieceWeight, setPieceWeight] = useState(initialWeight);
   // What g or ml held when pieces were picked, for a way back with no count typed.
@@ -97,7 +101,7 @@ export function FridgeItemEditor({
   const [quantityError, setQuantityError] = useState("");
   // The last lookup, with the name it answered, so a reply to an older name
   // can never stand for the current one.
-  const [lookup, setLookup] = useState<{ query: string; keeps: KeepTime | null } | null>(null);
+  const [lookup, setLookup] = useState<(FoodLookup & { query: string }) | null>(null);
 
   // Manual add, pack without a date (docs/food-storage-design.md, slice 6b):
   // the USDA FoodKeeper time for the name, as today + its short end. It is a
@@ -106,6 +110,8 @@ export function FridgeItemEditor({
   // user touching the date.
   const query = mode === "add" && packKind === "" && !dateTouched ? name.trim() : "";
   const keeps = query && lookup?.query === query ? lookup.keeps : null;
+  // The tin outlives the date question: only another name takes it away.
+  const tin = lookup?.query === name.trim() ? lookup.tin : name.trim() === initialValues.name.trim() ? initialTin : null;
   const suggested = keeps ? addDaysISO(todayISO(), keeps.low_days) : null;
   const shownDate = suggested ?? expiration;
 
@@ -126,7 +132,11 @@ export function FridgeItemEditor({
     const controller = new AbortController();
     const timer = setTimeout(() => {
       lookupKeepTime(query, controller.signal)
-        .then((found) => setLookup({ query, keeps: found }))
+        .then((found) => {
+          setLookup({ query, ...found });
+          const tinGrams = found.tin?.grams;
+          if (tinGrams && unitNow.current === "ks") setPieceWeight((typed) => typed || String(tinGrams));
+        })
         // No suggestion is the safe failure: the user types the date as before.
         .catch(() => undefined);
     }, LOOKUP_DELAY_MS);
@@ -154,7 +164,7 @@ export function FridgeItemEditor({
   // A unit switch never changes the grams silently. g and ml are the same
   // number. Pieces ask for the count (a count guessed from the grams would
   // change them on Save) and for the weight of one, prefilled only from the
-  // item's own weight or an exact PIECE_WEIGHTS_G name, never a default.
+  // item's own weight, its usual tin or an exact PIECE_WEIGHTS_G name, never a default.
   // Back from pieces, the field shows their grams.
   const switchUnit = (next: FridgeUnit) => {
     setQuantityError("");
@@ -162,7 +172,7 @@ export function FridgeItemEditor({
     if (next === "ks") {
       setGramsBeforePieces(quantity);
       setQuantity("");
-      const known = knownPieceGrams(name);
+      const known = tin?.grams ?? knownPieceGrams(name);
       if (!pieceWeight && known !== null) setPieceWeight(String(known));
     } else if (unit === "ks") {
       const count = parseAmount(quantity) ?? 0;
@@ -175,6 +185,7 @@ export function FridgeItemEditor({
             : gramsBeforePieces,
       );
     }
+    unitNow.current = next;
     setUnit(next);
   };
 
@@ -305,6 +316,12 @@ export function FridgeItemEditor({
           </p>
           {pieceWeightError && <p id={`${id}-piece-error`} className={styles.error}>{pieceWeightError}</p>}
         </div>
+      )}
+
+      {tin && tin.grams < tin.total_grams && (
+        <p role="note" className={newForm.note}>
+          {t("fridgeItem.drained", { total: tin.total_grams, grams: tin.grams })}
+        </p>
       )}
 
       <div className={styles.field}>

@@ -4,7 +4,7 @@ import { useIsMutating, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../contexts/AuthContext.tsx";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { cachedShelf, shelfSaveKey, ShelfChangedError, useFridge, useMergeFridge, useRecordWaste, useUpdateFridge, useUserProfile } from "../hooks/useServerState";
-import type { FridgeUnit, StockItem, WasteEntry, RemovalWasteReason } from "../types";
+import type { FridgeUnit, StockItem, Tin, WasteEntry, RemovalWasteReason } from "../types";
 import { ReceiptScanner } from "./ReceiptScanner";
 import { FridgeItemEditor, type FridgeItemValues } from "./FridgeItemEditor";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -43,6 +43,8 @@ interface GroupedItem {
   // (and, for pieces, one piece weight), else grams, which always add up.
   unit: FridgeUnit;
   pieceGrams: number | null;
+  // Batches share a name, so they share this too.
+  tin?: Tin;
   earliestExpiration: string | null;
   batchCount: number;
   flatIndices: number[];
@@ -68,7 +70,7 @@ export function Fridge({
   const isMobile = useIsMobile();
   // An item's amount in its own unit: "250 g", "1000 ml", "6 ks".
   const amountOf = (item: StockItem, grams = item.quantity_grams) =>
-    formatStockAmount(grams, item.unit, item.piece_grams, { t, locale });
+    formatStockAmount(grams, item.unit, item.piece_grams, { t, tn, locale }, item.tin);
 
   const queryClient = useQueryClient();
   const { data: serverFridge, dataUpdatedAt, isLoading, error: fetchError, refetch } = useFridge(userId);
@@ -214,6 +216,7 @@ export function Fridge({
           plannedQuantity: plannedOf(item),
           unit: shownUnit(item.unit, item.piece_grams),
           pieceGrams: item.piece_grams ?? null,
+          tin: item.tin,
           earliestExpiration: item.expiration_date ?? null,
           batchCount: 1,
           flatIndices: [index],
@@ -657,7 +660,7 @@ export function Fridge({
   };
 
   const groupAmount = (group: GroupedItem, grams: number) =>
-    formatStockAmount(grams, group.unit, group.pieceGrams, { t, locale });
+    formatStockAmount(grams, group.unit, group.pieceGrams, { t, tn, locale }, group.tin);
 
   // Under a food the plans will use: how much of it, or, with the amounts
   // showing what is left, how much there is now.
@@ -901,6 +904,7 @@ export function Fridge({
           // A new editor per item: the form seeds its fields once, on mount.
           key={editIndex ?? "new"}
           mode={modalState.mode}
+          tin={editIndex !== null ? fridge[editIndex].tin : null}
           initialValues={
             editIndex !== null
               ? {

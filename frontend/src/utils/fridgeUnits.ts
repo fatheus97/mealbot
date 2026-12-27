@@ -6,8 +6,8 @@
 // quantity_grams / piece_grams pieces.
 import type { I18n, TranslationKey } from "../i18n";
 import { formatNumber } from "../i18n/localeFormat";
-import type { FridgeUnit } from "../types";
-import { PIECE_WEIGHTS_G } from "./pieces";
+import type { FridgeUnit, Tin } from "../types";
+import { PIECE_WEIGHTS_G, tinText } from "./pieces";
 
 export const FRIDGE_UNITS: readonly FridgeUnit[] = ["g", "ml", "ks"];
 
@@ -52,14 +52,22 @@ export function inputValue(grams: number, unit: FridgeUnit, pieceGrams: number |
 
 /** "250 g", "1000 ml", "6 ks" ("6 pcs"): grams and ml whole, as the fridge
  *  showed grams before; pieces to at most one decimal in the UI's language
- *  ("2,5 ks"). */
+ *  ("2,5 ks"). Pieces of a tinned food are its tins: "2 cans (480 g drained)". */
 export function formatStockAmount(
   grams: number,
   unit: FridgeUnit | undefined,
   pieceGrams: number | null | undefined,
-  { t, locale }: Pick<I18n, "t" | "locale">,
+  { t, tn, locale }: Pick<I18n, "t" | "tn" | "locale">,
+  tin?: Tin,
 ): string {
   const shown = shownUnit(unit, pieceGrams);
+  if (tin && shown === "ks") {
+    // Tins as heavy as the whole one: somebody typed what the label says, so
+    // nothing here may call that weight drained (Tin.says_drained in tins.py).
+    const typedWhole = Math.abs((pieceGrams ?? 0) - tin.total_grams) <= 0.1 * tin.total_grams;
+    const shownTin = typedWhole ? { ...tin, grams: tin.total_grams } : tin;
+    return tinText(Math.round(inUnit(grams, shown, pieceGrams) * 10) / 10, grams, shownTin, { tn });
+  }
   const n = shown === "ks" ? formatNumber(inUnit(grams, shown, pieceGrams), locale, 1) : String(Math.round(grams));
   return `${n} ${t(UNIT_LABEL[shown])}`;
 }

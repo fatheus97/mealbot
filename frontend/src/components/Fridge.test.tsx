@@ -31,7 +31,7 @@ vi.mock('../api', () => ({
   updateUserProfile: vi.fn(),
   recordWaste: vi.fn(),
   // The add modal's FoodKeeper lookup; these tests type names the table lacks.
-  lookupKeepTime: vi.fn(() => Promise.resolve(null)),
+  lookupKeepTime: vi.fn(() => Promise.resolve({ keeps: null })),
   scanReceipt: vi.fn(),
   mergeFridgeItems: vi.fn(),
 }));

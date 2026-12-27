@@ -1,7 +1,7 @@
 // frontend/src/api.ts
 import type {
   CookTemperatures,
-  KeepTime,
+  FoodLookup,
   IngredientAmount,
   PlanNutrition,
   AccessRequestItem,
@@ -418,17 +418,17 @@ export async function fetchPlanNutrition(planId: number): Promise<PlanNutrition>
   return res.json();
 }
 
-/** The FoodKeeper fridge time for an item added by hand, or null when the
- *  table gives none. A POST body, so food names stay out of URLs. */
-export async function lookupKeepTime(name: string, signal?: AbortSignal): Promise<KeepTime | null> {
+/** What is known of an item added by hand: its FoodKeeper fridge time, null
+ *  when the table gives none, and its usual tin when it is a tinned food. A
+ *  POST body, so food names stay out of URLs. */
+export async function lookupKeepTime(name: string, signal?: AbortSignal): Promise<FoodLookup> {
   const res = await authFetch("/fridge/keep-time", {
     method: "POST",
     body: JSON.stringify({ name }),
     signal,
   });
   if (!res.ok) throw new Error(`Failed to look up the fridge time: ${res.status}`);
-  const body: { keeps: KeepTime | null } = await res.json();
-  return body.keeps;
+  return res.json();
 }
 
 /** The cooking-temperature lines for a dish in cook mode. Only the fields

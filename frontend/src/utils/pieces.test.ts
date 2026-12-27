@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { makeI18n } from '../i18n';
-import { PIECE_WEIGHTS_G, pieceCount, formatAmount } from './pieces';
+import { PIECE_WEIGHTS_G, pieceCount, formatAmount, tinCount } from './pieces';
 
-const { t } = makeI18n('en');
+const en = makeI18n('en');
 
 describe('pieceCount', () => {
   it('converts a clean multiple into whole items', () => {
@@ -55,13 +55,13 @@ describe('pieceCount', () => {
 
 describe('formatAmount', () => {
   it('shows grams when the preference is off, even for a countable', () => {
-    const a = formatAmount(100, 'egg', false, t);
+    const a = formatAmount(100, { canonical_name: 'egg' }, false, en);
     expect(a.text).toBe('100 g');
     expect(a.isPieces).toBe(false);
   });
 
   it('shows pieces when the preference is on and the amount maps cleanly', () => {
-    const a = formatAmount(100, 'egg', true, t);
+    const a = formatAmount(100, { canonical_name: 'egg' }, true, en);
     expect(a.text).toBe('2 pcs');
     expect(a.isPieces).toBe(true);
     // The exact grams stay available — the count is an approximation, the
@@ -70,19 +70,44 @@ describe('formatAmount', () => {
   });
 
   it('falls back to grams with the preference on but no clean mapping', () => {
-    expect(formatAmount(500, 'flour', true, t).text).toBe('500 g');
-    expect(formatAmount(75, 'egg', true, t).text).toBe('75 g');
-    expect(formatAmount(240, null, true, t).text).toBe('240 g');
+    expect(formatAmount(500, { canonical_name: 'flour' }, true, en).text).toBe('500 g');
+    expect(formatAmount(75, { canonical_name: 'egg' }, true, en).text).toBe('75 g');
+    expect(formatAmount(240, { canonical_name: null }, true, en).text).toBe('240 g');
   });
 
   it('names the units in the language of the app, as the fridge does', () => {
-    const cs = makeI18n('cs').t;
-    expect(formatAmount(100, 'egg', true, cs).text).toBe('2 ks');
-    expect(formatAmount(500, 'flour', true, cs).text).toBe('500 g');
+    const cs = makeI18n('cs');
+    expect(formatAmount(100, { canonical_name: 'egg' }, true, cs).text).toBe('2 ks');
+    expect(formatAmount(500, { canonical_name: 'flour' }, true, cs).text).toBe('500 g');
   });
 
   it('rounds grams for display', () => {
-    expect(formatAmount(123.4, null, true, t).text).toBe('123 g');
+    expect(formatAmount(123.4, { canonical_name: null }, true, en).text).toBe('123 g');
+  });
+});
+
+describe('tinned food', () => {
+  const beans = { grams: 240, total_grams: 400 };
+  const tomatoes = { grams: 400, total_grams: 400 };
+  const cs = makeI18n('cs');
+
+  it('reads in tins and says that the weight is drained, whatever the setting', () => {
+    expect(formatAmount(480, { tin: beans }, false, cs).text).toBe('2 plechovky (480 g po slití)');
+    expect(formatAmount(1200, { tin: beans }, false, cs).text).toBe('5 plechovek (1200 g po slití)');
+    expect(formatAmount(240, { tin: beans }, true, en).text).toBe('1 can (240 g drained)');
+    // Used with its juice: nothing is drained.
+    expect(formatAmount(800, { tin: tomatoes }, false, en).text).toBe('2 cans (800 g)');
+  });
+
+  it('gives the weight alone when it is not whole tins', () => {
+    expect(formatAmount(360, { tin: beans }, false, cs).text).toBe('360 g po slití');
+    expect(formatAmount(200, { tin: tomatoes }, false, cs).text).toBe('200 g');
+  });
+
+  it('counts a tin of nearly that size as one, and never 400 g of beans as two', () => {
+    expect(tinCount(265, beans)).toBe(1);
+    expect(tinCount(400, beans)).toBeNull();
+    expect(tinCount(20, beans)).toBeNull();
   });
 });
 

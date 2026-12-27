@@ -251,7 +251,7 @@ export function FinishPlan({
                     <div className={styles.itemHead}>
                       <span className={styles.name}>{item.name}</span>
                       <span className={styles.qty}>
-                        {formatStockAmount(item.quantity_grams, item.unit, item.piece_grams, { t, locale })}
+                        {formatStockAmount(item.quantity_grams, item.unit, item.piece_grams, { t, tn, locale }, item.tin)}
                       </span>
                     </div>
                     {item.expiration_date && (

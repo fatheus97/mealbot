@@ -24,6 +24,7 @@ from app.api.deps import app_language, get_current_user, require_generation_budg
 from app.core.errors import LocalizedHTTPException
 from app.core.rate_limit import limiter, user_id_key_func
 from app.core.request_context import user_date_var
+from app.core.tins import bought_tins, tin_of
 from app.core.user_today import users_today
 from app.db import get_session
 from app.llm.usage import LlmCallUsage
@@ -376,10 +377,17 @@ def _scanned_item(
       (estimated_ai).
     """
     unit, piece_grams = _scan_unit(item)
+    grams = item.quantity_grams
+    # A tin is counted in tins and weighed drained, whichever of its two weights
+    # the shop printed (app.core.tins).
+    tins = bought_tins(item.name, item.name_en, grams, item.count if item.unit == "ks" else None)
+    if tins is not None and MIN_PIECE_GRAMS <= tins[1] <= MAX_PIECE_GRAMS:
+        unit, piece_grams = "ks", tins[1]
+        grams = tins[0] * tins[1]
     if isinstance(item, FoodPhotoItem) and item.opened:
         return ScannedItemDTO(
             name=item.name,
-            quantity_grams=item.quantity_grams,
+            quantity_grams=grams,
             need_to_use=True,
             item_type=item.item_type,
             expiration_date=None,
@@ -387,11 +395,12 @@ def _scanned_item(
             opened=True,
             unit=unit,
             piece_grams=piece_grams,
+            name_en=item.name_en,
         )
     table = scan_date(base_date, dates.keep_time(item.name, item.name_en, language), item.shelf_life_days)
     return ScannedItemDTO(
         name=item.name,
-        quantity_grams=item.quantity_grams,
+        quantity_grams=grams,
         need_to_use=False,
         item_type=item.item_type,
         expiration_date=table if table is not None else base_date + timedelta(days=item.shelf_life_days),
@@ -399,6 +408,7 @@ def _scanned_item(
         opened=False,
         unit=unit,
         piece_grams=piece_grams,
+        name_en=item.name_en,
     )
 
 
@@ -416,7 +426,9 @@ async def get_keep_time(
     up exactly, in the app's language, through the same resolver as a
     scan; a manual add has no name_en and never calls the LLM. Nothing is
     read from or written to the kitchen."""
-    return KeepTimeResponse(keeps=keep_time_of(dates.keep_time(body.name, None, app_language(request))))
+    return KeepTimeResponse(
+        keeps=keep_time_of(dates.keep_time(body.name, None, app_language(request))), tin=tin_of(body.name)
+    )
 
 
 async def _shopping_names(session: AsyncSession, kitchen: Kitchen) -> list[str]:

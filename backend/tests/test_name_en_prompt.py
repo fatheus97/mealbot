@@ -16,14 +16,8 @@ again and invisible.
 
 These tests pin the carve-out.
 """
-from pathlib import Path
 
-from jinja2 import FileSystemLoader
-from jinja2.sandbox import SandboxedEnvironment
-
-PROMPTS_DIR = Path(__file__).resolve().parents[1] / "prompts"
-
-_env = SandboxedEnvironment(loader=FileSystemLoader(str(PROMPTS_DIR)), autoescape=False)
+from app.services.meal_planner import _prompts_env as _env
 
 TEMPLATES = ["meal_plan.jinja", "meal_plan_partial.jinja"]
 
