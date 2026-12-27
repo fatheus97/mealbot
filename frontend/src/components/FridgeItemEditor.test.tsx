@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import userEvent from "@testing-library/user-event";
 import { FridgeItemEditor } from "./FridgeItemEditor";
 import { lookupKeepTime } from "../api";
+import type { FoodLookup } from "../types";
 import { addDaysISO, todayISO } from "../utils/planDates";
 import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
@@ -720,6 +721,19 @@ describe("FridgeItemEditor unit", () => {
     await user.type(screen.getByLabelText("Quantity"), "2");
     await save(user);
     expect(onOk).toHaveBeenCalledWith(expect.objectContaining({ quantity_grams: 480, unit: "ks", piece_grams: 240 }));
+  });
+
+  it("fills in the weight of a tin when the answer comes after pieces were picked", async () => {
+    let answer: (found: FoodLookup) => void = () => undefined;
+    mockedLookup.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const user = userEvent.setup();
+    render(<FridgeItemEditor mode="add" initialValues={defaultValues} onOk={vi.fn()} onCancel={vi.fn()} />);
+    await user.type(screen.getByLabelText("Name"), "tinned beans");
+    await user.click(screen.getByRole("radio", { name: "pcs" }));
+    expect(weightField()).toHaveValue("");
+    await waitFor(() => expect(mockedLookup).toHaveBeenCalled());
+    answer({ keeps: null, tin: { grams: 240, total_grams: 400 } });
+    await waitFor(() => expect(weightField()).toHaveValue("240"));
   });
 
   it("says it on an edit too, until the name is another food's", async () => {

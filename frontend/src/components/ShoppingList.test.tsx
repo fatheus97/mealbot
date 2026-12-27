@@ -1073,6 +1073,22 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     ]);
   });
 
+  it('puts no less in the fridge than the line asked for', async () => {
+    // 240 g of the 265 g would leave a line of 25 g for a tin already bought.
+    const { saved } = sharedServer([
+      { name: 'canned beans', quantity_grams: 265, tin: { grams: 240, total_grams: 400 } } as (typeof saved.items)[number],
+    ]);
+    fridgeMerge(saved);
+    const { user } = showShared();
+    await user.click(await screen.findByRole('checkbox', { name: 'canned beans 1 can (265 g drained)' }));
+    await user.click(await screen.findByRole('button', { name: 'Add ticked to the fridge' }));
+    await user.click(await screen.findByRole('button', { name: 'Add to Fridge' }));
+    await waitFor(() => expect(mergeFridgeItems).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(mergeFridgeItems).mock.calls[0][0]).toMatchObject([
+      { name: 'canned beans', quantity_grams: 265, unit: 'ks', piece_grams: 265 },
+    ]);
+  });
+
   it('opens with no date when the fridge-time lookup fails, and still saves', async () => {
     const { saved } = sharedServer();
     fridgeMerge(saved);

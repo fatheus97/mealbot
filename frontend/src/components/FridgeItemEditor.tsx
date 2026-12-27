@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { lookupKeepTime } from "../api";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useI18n, type TranslationKey } from "../i18n";
@@ -86,6 +86,7 @@ export function FridgeItemEditor({
   const initialWeight =
     initialValues.piece_grams === null ? "" : String(Math.round(initialValues.piece_grams * 10) / 10);
   const [unit, setUnit] = useState<FridgeUnit>(initialValues.unit);
+  const unitNow = useRef(unit); // for a lookup that answers after pieces were picked
   const [quantity, setQuantity] = useState(initialQuantity);
   const [pieceWeight, setPieceWeight] = useState(initialWeight);
   // What g or ml held when pieces were picked, for a way back with no count typed.
@@ -131,7 +132,11 @@ export function FridgeItemEditor({
     const controller = new AbortController();
     const timer = setTimeout(() => {
       lookupKeepTime(query, controller.signal)
-        .then((found) => setLookup({ query, ...found }))
+        .then((found) => {
+          setLookup({ query, ...found });
+          const tinGrams = found.tin?.grams;
+          if (tinGrams && unitNow.current === "ks") setPieceWeight((typed) => typed || String(tinGrams));
+        })
         // No suggestion is the safe failure: the user types the date as before.
         .catch(() => undefined);
     }, LOOKUP_DELAY_MS);
@@ -180,6 +185,7 @@ export function FridgeItemEditor({
             : gramsBeforePieces,
       );
     }
+    unitNow.current = next;
     setUnit(next);
   };
 

@@ -68,7 +68,7 @@ def _counted(row: Mapping[str, object], czech: bool = False) -> str:
         tins = "plechovka" if n == 1 else "plechovky" if n < 5 else "plechovek"
     else:
         tins = "can" if n == 1 else "cans"
-    drained = (" po slití" if czech else " drained") if tin.drained else ""
+    drained = (" po slití" if czech else " drained") if tin.says_drained(item.piece_grams) else ""
     return f" ({n:g} {tins}, {item.quantity_grams:g} g{drained})"
 
 

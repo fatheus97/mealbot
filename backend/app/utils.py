@@ -1,6 +1,7 @@
 from collections import defaultdict
 
 from app.core.food_key import food_key, is_water
+from app.core.tins import Tin, tin_of
 from app.models.plan_models import (
     IngredientAmount,
     PlannedMeal,
@@ -53,6 +54,8 @@ def compute_shopping_list_from_plan(
     # worse than showing grams.
     canonical: dict[str, str | None] = {}
     canonical_conflict: set[str] = set()
+    # The tin each spelling of a food comes in (None: not tinned), with its English name.
+    tins: dict[str, dict[Tin | None, str | None]] = {}
     for day in days:
         for meal in day.meals:
             # A leftover's food was bought as part of its source meal (which was
@@ -76,6 +79,7 @@ def compute_shopping_list_from_plan(
                     continue
                 spellings = required.setdefault(key, defaultdict(float))
                 spellings[ing.name.lower()] += ing.quantity_grams
+                tins.setdefault(key, {})[tin_of(ing.name, ing.name_en)] = ing.name_en
                 if key in canonical:
                     if canonical[key] != ing.canonical_name:
                         canonical_conflict.add(key)
@@ -107,6 +111,8 @@ def compute_shopping_list_from_plan(
                     name=pretty_name.get(key) or max(spellings, key=lambda name: spellings[name]),
                     quantity_grams=missing,
                     canonical_name=None if key in canonical_conflict else canonical.get(key),
+                    # Of a tinned food, and only when every meal means the tin.
+                    name_en=next((en for tin, en in tins[key].items() if tin and len(tins[key]) == 1), None),
                 )
             )
 

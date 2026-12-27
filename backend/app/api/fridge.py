@@ -395,6 +395,7 @@ def _scanned_item(
             opened=True,
             unit=unit,
             piece_grams=piece_grams,
+            name_en=item.name_en,
         )
     table = scan_date(base_date, dates.keep_time(item.name, item.name_en, language), item.shelf_life_days)
     return ScannedItemDTO(
@@ -407,6 +408,7 @@ def _scanned_item(
         opened=False,
         unit=unit,
         piece_grams=piece_grams,
+        name_en=item.name_en,
     )
 
 

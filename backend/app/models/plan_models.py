@@ -729,13 +729,16 @@ class ShoppingListItem(BaseModel):
     # shopping list can read "8 eggs" instead of "480 g" — the surface where a
     # piece count is most useful. See IngredientAmount.canonical_name.
     canonical_name: str | None = Field(default=None, max_length=60)
+    # Says "canned" where the name does not ("kukuřice"), so that the list and
+    # the recipe count the same tins. Kept only for a tinned food.
+    name_en: str | None = Field(default=None, max_length=100, exclude_if=_is_none)
 
     @field_validator("name", mode="before")
     @classmethod
     def _strip_fence_tags(cls, v: object) -> object:
         return _strip_prompt_fence_tags(v)
 
-    @field_validator("canonical_name", mode="before")
+    @field_validator("canonical_name", "name_en", mode="before")
     @classmethod
     def _normalize_canonical(cls, v: object) -> object:
         return _normalize_canonical_key(v)
@@ -743,7 +746,7 @@ class ShoppingListItem(BaseModel):
     @computed_field(exclude_if=_is_none)  # type: ignore[prop-decorator]
     @property
     def tin(self) -> Tin | None:
-        return tin_of(self.name)
+        return tin_of(self.name, self.name_en)
 
 
 class SharedShoppingList(BaseModel):
@@ -1594,11 +1597,13 @@ class ScannedItemDTO(BaseModel):
     # grams of one piece, "ml", or "g". Defaults so stored scan output parses.
     unit: FridgeUnit = "g"
     piece_grams: float | None = None
+    # Only for `tin`: a name that does not say "canned" itself. Never sent.
+    name_en: str | None = Field(default=None, exclude=True)
 
     @computed_field(exclude_if=_is_none)  # type: ignore[prop-decorator]
     @property
     def tin(self) -> Tin | None:
-        return tin_of(self.name)
+        return tin_of(self.name, self.name_en)
 
 
 class KeepTimeRequest(BaseModel):
@@ -1880,7 +1885,7 @@ class FinishPreview(BaseModel):
     # As FinishPlanResponse.returned_meals: uncooked meals that are not leftovers.
     returned_meals: int
     # The fridge rows past their date.
-    past_date: list[StockItemDTO]
+    past_date: list[FridgeItemDTO]
     # The fridge's version token (X-Fridge-Version) when this was read, for
     # the finish to apply the answers only to the fridge they are about.
     fridge_version: str

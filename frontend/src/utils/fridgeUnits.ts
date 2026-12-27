@@ -62,7 +62,11 @@ export function formatStockAmount(
 ): string {
   const shown = shownUnit(unit, pieceGrams);
   if (tin && shown === "ks") {
-    return tinText(Math.round(inUnit(grams, shown, pieceGrams) * 10) / 10, grams, tin, { tn });
+    // Tins as heavy as the whole one: somebody typed what the label says, so
+    // nothing here may call that weight drained (Tin.says_drained in tins.py).
+    const typedWhole = Math.abs((pieceGrams ?? 0) - tin.total_grams) <= 0.1 * tin.total_grams;
+    const shownTin = typedWhole ? { ...tin, grams: tin.total_grams } : tin;
+    return tinText(Math.round(inUnit(grams, shown, pieceGrams) * 10) / 10, grams, shownTin, { tn });
   }
   const n = shown === "ks" ? formatNumber(inUnit(grams, shown, pieceGrams), locale, 1) : String(Math.round(grams));
   return `${n} ${t(UNIT_LABEL[shown])}`;

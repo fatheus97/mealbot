@@ -10,6 +10,8 @@ describe("formatStockAmount", () => {
     const beans = { grams: 240, total_grams: 400 };
     expect(formatStockAmount(480, "ks", 240, cs, beans)).toBe("2 plechovky (480 g po slití)");
     expect(formatStockAmount(360, "ks", 240, cs, beans)).toBe("1,5 plechovky (360 g po slití)");
+    // Typed with the weight of the whole tin: that is not a drained weight.
+    expect(formatStockAmount(800, "ks", 400, cs, beans)).toBe("2 plechovky (800 g)");
     // A row in grams stays as it was typed: nobody said which of the two weights it is.
     expect(formatStockAmount(400, "g", null, cs, beans)).toBe("400 g");
   });
