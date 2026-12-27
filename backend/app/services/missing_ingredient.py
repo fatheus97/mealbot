@@ -264,7 +264,7 @@ async def answer_missing(
         session, kitchen.household_id, user.need_to_use_enabled
     )
     staples = [s.name for s in await get_staples(session, kitchen.household_id)]
-    result = await suggest_without(req, recipe, missing, staples=staples, mock=user.is_demo)
+    result = await suggest_without(req, recipe, missing, staples=staples)
     record_llm_usage(session, user_id=kitchen.user_id, surface=SURFACE, usages=usages)
     row = None
     if result.recipe is not None:

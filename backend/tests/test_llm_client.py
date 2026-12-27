@@ -151,7 +151,7 @@ class TestMockMode:
 
     @pytest.mark.parametrize("day", range(1, len(LLMClient._MOCK_MEAL_TEMPLATES) + 1))
     def test_mock_day_is_the_same_day_in_czech(self, day: int) -> None:
-        """The demo's recipes in the visitor's language: another text, the same
+        """The mock recipes in the reader's language: another text, the same
         food. ``name_en`` carries the English name, as a real answer does."""
         context = {"meals_per_day": 4, "day_index": day}
         en = LLMClient._mock_response(SingleDayResponse, context)

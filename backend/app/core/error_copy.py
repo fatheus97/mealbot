@@ -67,13 +67,10 @@ ErrorKey = Literal[
     "auth_new_password_same",
     "auth_email_unchanged",
     "auth_email_taken",
-    "auth_demo_cannot_change_email",
-    "auth_demo_cannot_delete_account",
     "auth_admin_cannot_self_delete",
     "auth_delete_billing_unavailable",
     "auth_reset_link_invalid",
     "auth_confirm_link_invalid",
-    "auth_demo_disabled",
     # ── Account gates (app/api/deps.py) ────────────────────────────────────
     "gate_confirm_email",
     "gate_subscription_required",
@@ -98,7 +95,6 @@ ErrorKey = Literal[
     # ── Households (app/services/fridge_service.py lock_kitchen) ────────────
     "household_changed",
     # ── Household invites (app/api/household.py, app/services/household.py) ──
-    "household_demo",
     "household_full",  # $maximum
     "household_invite_member",
     "household_too_many_invites",  # $maximum
@@ -157,7 +153,6 @@ ErrorKey = Literal[
     "user_terms_version_stale",
     # ── Billing (app/api/billing.py) ───────────────────────────────────────
     "billing_unavailable",
-    "billing_demo_cannot_subscribe",
     "billing_free_access",
     "billing_annual_unavailable",
     "billing_checkout_failed",
@@ -177,7 +172,6 @@ ErrorKey = Literal[
     "google_second_subscription",
     # ── Feedback (app/api/feedback.py) ─────────────────────────────────────
     "feedback_disabled",
-    "feedback_demo_blocked",
     "feedback_paying_only",
     "feedback_duplicate",
     "feedback_too_many_open",
@@ -236,12 +230,6 @@ _EN: Final[dict[str, str]] = {
     ),
     "auth_email_unchanged": "That is already the email address on your account.",
     "auth_email_taken": "Email already registered",
-    "auth_demo_cannot_change_email": (
-        "Demo accounts cannot change their email address."
-    ),
-    "auth_demo_cannot_delete_account": (
-        "Demo accounts delete themselves automatically. There is nothing to do."
-    ),
     "auth_admin_cannot_self_delete": (
         "Admin accounts cannot be deleted from Settings. Remove the admin flag first."
     ),
@@ -254,7 +242,6 @@ _EN: Final[dict[str, str]] = {
         "This reset link is invalid or has expired. Please request a new one."
     ),
     "auth_confirm_link_invalid": "This confirmation link is invalid or has expired.",
-    "auth_demo_disabled": "Demo mode is not enabled",
     "gate_confirm_email": "Please confirm your email address to use this feature.",
     "gate_subscription_required": (
         "An active subscription is required for this feature."
@@ -309,7 +296,6 @@ _EN: Final[dict[str, str]] = {
         "instead."
     ),
     "household_changed": "Your household changed while this was saving. Reload the page and try again.",
-    "household_demo": "Demo accounts can't share a household. Create an account to invite someone.",
     "household_full": "This household already has the most members it can have ($maximum).",
     "household_invite_member": "This person is already in your household.",
     "household_too_many_invites": (
@@ -462,7 +448,6 @@ _EN: Final[dict[str, str]] = {
         "Please read the latest version."
     ),
     "billing_unavailable": "Billing is not available.",
-    "billing_demo_cannot_subscribe": "Demo accounts cannot subscribe.",
     "billing_free_access": "Your access is free now, so there is nothing to pay. Reload the page.",
     "billing_annual_unavailable": "Annual billing is not available.",
     "billing_checkout_failed": "Could not start checkout.",
@@ -510,9 +495,6 @@ _EN: Final[dict[str, str]] = {
         "add this one. If you pay for both, cancel one of them in Google Play."
     ),
     "feedback_disabled": "Feedback is not being accepted right now.",
-    "feedback_demo_blocked": (
-        "Demo accounts can't submit feedback. Please create an account."
-    ),
     "feedback_paying_only": "Right now only subscribers can send feedback.",
     "feedback_duplicate": "You've already sent this. Thanks, we have it.",
     "feedback_too_many_open": (
@@ -591,10 +573,6 @@ _CS: Final[dict[str, str]] = {
     "auth_new_password_same": "Nové heslo se musí lišit od současného",
     "auth_email_unchanged": "Tuto e-mailovou adresu už na účtu máte.",
     "auth_email_taken": "E-mail je už zaregistrovaný",
-    "auth_demo_cannot_change_email": "U demo účtů nelze změnit e-mailovou adresu.",
-    "auth_demo_cannot_delete_account": (
-        "Demo účty se smažou samy, nemusíte nic dělat."
-    ),
     "auth_admin_cannot_self_delete": (
         "Účty správců nelze smazat z Nastavení. Nejdřív odeberte příznak správce."
     ),
@@ -610,7 +588,6 @@ _CS: Final[dict[str, str]] = {
     "auth_confirm_link_invalid": (
         "Tento potvrzovací odkaz je neplatný nebo mu vypršela platnost."
     ),
-    "auth_demo_disabled": "Demo režim není zapnutý",
     "gate_confirm_email": (
         "Pro použití této funkce prosím potvrďte svou e-mailovou adresu."
     ),
@@ -664,7 +641,6 @@ _CS: Final[dict[str, str]] = {
         "přihlédnout. Vytvořte místo toho nový jídelníček."
     ),
     "household_changed": "Vaše domácnost se mezitím změnila. Obnovte stránku a zkuste to znovu.",
-    "household_demo": "Ukázkové účty nemohou sdílet domácnost. Pokud chcete někoho pozvat, vytvořte si účet.",
     "household_full": "Tato domácnost už má největší možný počet členů ($maximum).",
     "household_invite_member": "Tato osoba už je ve vaší domácnosti.",
     "household_too_many_invites": (
@@ -846,7 +822,6 @@ _CS: Final[dict[str, str]] = {
         "změnily. Přečtěte si prosím aktuální verzi."
     ),
     "billing_unavailable": "Platby nejsou k dispozici.",
-    "billing_demo_cannot_subscribe": "Demo účty si nemohou pořídit předplatné.",
     "billing_free_access": "Přístup teď máte zdarma, nic neplatíte. Načtěte stránku znovu.",
     "billing_annual_unavailable": "Roční předplatné není k dispozici.",
     "billing_checkout_failed": "Platbu se nepodařilo zahájit.",
@@ -891,9 +866,6 @@ _CS: Final[dict[str, str]] = {
         "Pokud platíte obě, jedno z nich zrušte v Google Play."
     ),
     "feedback_disabled": "Zpětnou vazbu teď nepřijímáme.",
-    "feedback_demo_blocked": (
-        "Z demo účtu nelze posílat zpětnou vazbu. Založte si prosím účet."
-    ),
     "feedback_paying_only": "Zpětnou vazbu teď mohou posílat jen předplatitelé.",
     "feedback_duplicate": "Tohle už jste nám poslali. Díky, máme to.",
     "feedback_too_many_open": (

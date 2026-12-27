@@ -371,57 +371,6 @@ class TestRefresh:
         assert resp.status_code == 401
 
 
-class TestDemoSession:
-    async def test_demo_endpoint_404_when_disabled(
-        self, unauthed_client: AsyncClient, monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        monkeypatch.setattr(settings, "demo_mode", False)
-        resp = await unauthed_client.post("/api/auth/demo")
-        assert resp.status_code == 404
-
-    async def test_demo_endpoint_creates_user_and_sets_cookies(
-        self, unauthed_client: AsyncClient, db_session: AsyncSession,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        monkeypatch.setattr(settings, "demo_mode", True)
-        resp = await unauthed_client.post("/api/auth/demo")
-        assert resp.status_code == 200
-        body = resp.json()
-        assert body["is_demo"] is True
-        # Cookies set
-        assert ACCESS_COOKIE_NAME in unauthed_client.cookies
-        assert REFRESH_COOKIE_NAME in unauthed_client.cookies
-
-        # Demo user exists in DB
-        demo_users = (await db_session.execute(
-            select(User).where(User.is_demo == True)  # noqa: E712
-        )).scalars().all()
-        assert any(u.id == body["id"] for u in demo_users)
-
-    async def test_demo_session_capped_at_demo_session_expire(
-        self, unauthed_client: AsyncClient, db_session: AsyncSession,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        # Demo session row's expires_at must reflect demo TTL, not the global
-        # 30-day refresh TTL. Otherwise a demo could refresh forever.
-        monkeypatch.setattr(settings, "demo_mode", True)
-        monkeypatch.setattr(settings, "demo_session_expire_minutes", 5)
-
-        resp = await unauthed_client.post("/api/auth/demo")
-        assert resp.status_code == 200
-        user_id = resp.json()["id"]
-
-        s = (await db_session.execute(
-            select(AuthSession).where(AuthSession.user_id == user_id)
-        )).scalars().first()
-        assert s is not None
-        # expires_at within +/- a few seconds of now + 5 min.
-        now = datetime.now(UTC)
-        expires_at = s.expires_at if s.expires_at.tzinfo else s.expires_at.replace(tzinfo=UTC)
-        delta = expires_at - now
-        assert timedelta(minutes=4, seconds=30) < delta <= timedelta(minutes=5, seconds=10)
-
-
 class TestRefreshTokenIsHashedNotPlaintext:
     async def test_db_stores_hash_not_plaintext(
         self, unauthed_client: AsyncClient, test_user: User, db_session: AsyncSession,

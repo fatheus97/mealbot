@@ -18,9 +18,6 @@ always returns a non-empty str: the empty-local guard ensures a pathological inp
 
 # Providers that officially document "+tag" subaddressing. NOT universal (many
 # providers treat "+" as a literal char) and NOT Yahoo (Yahoo uses "-", not "+").
-# NEVER add a domain under which the app mints synthetic "+suffix" accounts (e.g.
-# trymealbot.com for demo users — see services.demo_user); allowlisting it would
-# collapse every such account to one key and break their uniqueness.
 # NOTE: googlemail.com / me.com / mac.com below are canonicalized to gmail.com /
 # icloud.com *before* this set is consulted, so those three are redundant here —
 # kept as belt-and-suspenders should that canonicalization ever be removed.

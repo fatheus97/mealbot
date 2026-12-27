@@ -44,15 +44,12 @@ async def sweep_expired_auth_sessions(
     FK-safety over the ``replaced_by_id`` self-reference (a rotated row points
     to its successor): the sweep first NULLs that pointer on any *surviving* row
     that references a row about to be deleted, then deletes — so it is correct
-    regardless of how the two rows' ``expires_at`` are ordered. This matters
-    because that ordering is NOT guaranteed: for a demo user
-    ``_refresh_ttl_for_user`` truncates the rotated TTL with ``int()``, so the
-    successor can expire up to ~1s *before* the row that points at it. Without
-    the pre-sever, a cutoff landing in that sub-second gap would delete the
-    successor while a still-live predecessor references it — a Postgres
-    ``NO ACTION`` violation that aborts the whole DELETE and wedges the job.
-    Severing first keeps the sweep robust without coupling it to (or loosening)
-    that function's demo-cap semantics.
+    regardless of how the two rows' ``expires_at`` are ordered. A successor
+    normally expires later, but nothing enforces it (a shorter
+    ``refresh_token_expire_days`` turns it around). Without the pre-sever, a
+    cutoff landing between the two would delete the successor while a still-live
+    predecessor references it: a Postgres ``NO ACTION`` violation that aborts the
+    whole DELETE and wedges the job.
 
     ``now`` must be timezone-aware: the column is ``TIMESTAMPTZ``, so a naive
     value would raise on comparison rather than silently mis-compare.

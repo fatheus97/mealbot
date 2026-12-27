@@ -288,9 +288,8 @@ async def accept_terms(
     if body.version != MATERIAL_CHANGE_VERSION:
         raise LocalizedHTTPException(status.HTTP_409_CONFLICT, "user_terms_version_stale")
     # Already on this exact version: keep the original timestamp (a double click
-    # or a second tab must not move the record). Demo sessions never consented
-    # to anything and are deleted within the hour, so there is nothing to record.
-    if not current_user.is_demo and current_user.terms_version != TERMS_VERSION:
+    # or a second tab must not move the record).
+    if current_user.terms_version != TERMS_VERSION:
         current_user.terms_accepted_at = datetime.now(UTC)
         current_user.terms_version = TERMS_VERSION
         session.add(current_user)

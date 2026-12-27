@@ -1055,10 +1055,10 @@ async def generate_plan_days(
 
     # One short call that sees the whole week before any day is written, so a
     # wanted food or a "once a week" lands on its days instead of on all of
-    # them. None = no outline (one day, demo, switched off, or the call failed):
+    # them. None = no outline (one day, mock answers, switched off, or the call failed):
     # every day then gets the full request, as before outlines.
     outline: list[OutlineDay] | None = None
-    if days > 1 and settings.week_outline_enabled and not (user.is_demo or settings.llm_mock):
+    if days > 1 and settings.week_outline_enabled and not settings.llm_mock:
         with first_choice(arm):
             outline = await draft_week(
                 payload, remaining_ingredients, layouts,
@@ -1082,7 +1082,7 @@ async def generate_plan_days(
                 if settings.use_rag:
                     try:
                         single_day = await generate_single_day_with_rag(
-                            day_req, session, kitchen.household_id, mock=user.is_demo,
+                            day_req, session, kitchen.household_id,
                             slot_layout=slot_layout, slot_portions=slot_portions,
                             planned_dishes=planned_dishes,
                         )
@@ -1102,7 +1102,7 @@ async def generate_plan_days(
                         logger.info("Day %d: used RAG pipeline", day_index)
                 if single_day is None:
                     single_day = await generate_single_day(
-                        day_req, day_index=day_index, mock=user.is_demo,
+                        day_req, day_index=day_index,
                         slot_layout=slot_layout, slot_portions=slot_portions,
                         planned_dishes=planned_dishes, kept_for_other_days=kept,
                     )

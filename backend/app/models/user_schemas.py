@@ -326,12 +326,11 @@ class UserRead(UserBase):
     need_to_use_enabled: bool
     waste_tracking_enabled: bool
     onboarding_completed: bool
-    is_demo: bool = False
     is_admin: bool = False
     default_day_layout: list[MealType] | None = None
     # Billing: the raw mirrored fields drive the status banner; ``is_subscribed``
     # is the single server-computed entitlement the SPA gates paid UI on (so it
-    # never has to re-derive billing_enabled / admin / demo bypass rules).
+    # never has to re-derive billing_enabled / admin bypass rules).
     subscription_status: str = "none"
     current_period_end: datetime | None = None
     cancel_at_period_end: bool = False
@@ -382,7 +381,6 @@ class UserRead(UserBase):
     email_verified: bool = True
     # Set while the user has not accepted the latest MATERIAL change to the
     # Terms/Privacy Policy (app.core.legal); drives the SPA's TermsUpdateBanner.
-    # None for demo sessions, which never consented and are gone within the hour.
     terms_update: TermsUpdate | None = None
     # Explicit consent to process diets, allergens and ingredients to avoid
     # (app.services.health_consent), to the CURRENT consent text. Drives the
@@ -400,7 +398,7 @@ def user_to_read(
     u: User, access: HouseholdAccess, default_day_layout: list[MealType] | None = None
 ) -> UserRead:
     """Single mapping of a User row → UserRead, so every producer (profile,
-    login, demo) stays in sync when a field is added. Previously duplicated in
+    login) stays in sync when a field is added. Previously duplicated in
     api/user.py and api/auth.py, which is how `is_admin` was missed on the login
     response. ``access`` is their household's (stripe_service.household_access).
     Callers pass the already-sanitized ``default_day_layout`` (login
@@ -439,7 +437,6 @@ def user_to_read(
         need_to_use_enabled=u.need_to_use_enabled,
         waste_tracking_enabled=u.waste_tracking_enabled,
         onboarding_completed=u.onboarding_completed,
-        is_demo=u.is_demo,
         is_admin=u.is_admin,
         default_day_layout=default_day_layout,
         subscription_status=u.subscription_status,
@@ -484,12 +481,10 @@ def user_to_read(
         google_account_token=google_token,
         google_product_id=settings.google_play_product_id if google_token else None,
         google_base_plan_ids=[p for p in base_plan_ids if p] if google_token else [],
-        # Demo accounts have a server-generated address with no inbox to
-        # confirm, so they read as verified rather than being nagged.
-        email_verified=u.is_demo or u.email_verified_at is not None,
+        email_verified=u.email_verified_at is not None,
         terms_update=(
             TermsUpdate(version=MATERIAL_CHANGE_VERSION, summary=dict(CHANGE_SUMMARY))
-            if not u.is_demo and terms_notice_due(u.terms_version)
+            if terms_notice_due(u.terms_version)
             else None
         ),
         health_consent=has_health_consent(u),

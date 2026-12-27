@@ -123,15 +123,6 @@ class TestFlagOff:
 
 @pytest.mark.usefixtures("households_on")
 class TestWhoCanRedeem:
-    async def test_a_demo_account_cannot(
-        self, client: AsyncClient, db_session: AsyncSession, test_user: User
-    ) -> None:
-        inviter = await _consenting_inviter(db_session)
-        code = await _invite(db_session, inviter, test_user.email)
-        test_user.is_demo = True
-
-        assert (await client.post(URL, json={"code": code})).status_code == 403
-
     async def test_an_unverified_account_cannot(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User
     ) -> None:

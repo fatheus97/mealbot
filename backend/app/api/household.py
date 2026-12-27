@@ -103,8 +103,6 @@ def _require_flag() -> None:
 def _require_can_share(user: User) -> None:
     """Who can share a kitchen holding other people's allergy data. In the
     handler rather than a dependency, so a flag-off 404 comes first."""
-    if user.is_demo:
-        raise LocalizedHTTPException(status.HTTP_403_FORBIDDEN, "household_demo")
     if user.email_verified_at is None:
         raise LocalizedHTTPException(status.HTTP_403_FORBIDDEN, "gate_confirm_email")
 

@@ -1,10 +1,9 @@
 """The database owns "what happens to a user's rows when the user is deleted".
 
-Root-cause guard for #337. Both hard-delete paths (admin ``DELETE
-/api/admin/users/{id}`` and the lazy demo sweep) used to hand-delete every owned
+Root-cause guard for #337. The hard-delete paths used to hand-delete every owned
 table from a list in application code. The list drifted — ``PantryStaple`` was in
 one path and not the other — and the resulting IntegrityError on ``delete(User)``
-wedged ``POST /api/auth/demo`` in production for every visitor.
+broke a route in production for every visitor.
 
 The list is gone; the FKs carry the rule. These two tests are what keeps it true:
 

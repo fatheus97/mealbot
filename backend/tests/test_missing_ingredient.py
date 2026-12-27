@@ -15,7 +15,7 @@ from httpx import AsyncClient, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
-from app.core.config import LLMProvider, ModelEntry
+from app.core.config import LLMProvider, ModelEntry, settings
 from app.core.dietary import Allergen
 from app.core.error_copy import ERROR_COPY
 from app.core.meal_types import MealType
@@ -544,11 +544,10 @@ async def test_cook_now_errors(client: AsyncClient, model: AsyncMock) -> None:
     assert (resp.status_code, resp.json()["detail"]) == (502, ERROR_COPY["en"]["missing_failed"])
 
 
-async def test_the_demo_answers_without_the_ai(
-    client: AsyncClient, db_session: AsyncSession, test_user: User
+async def test_mock_mode_answers_without_the_ai(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    test_user.is_demo = True
-    await db_session.commit()
+    monkeypatch.setattr(settings, "llm_mock", True)
     about = {"meal_type": "soup", "people_count": 2, "recipe": _soup().model_dump(mode="json")}
     with patch("app.llm.client.LLMClient._call_with_fallback", new_callable=AsyncMock) as real:
         said = (await client.post("/api/recipe/missing", json={**about, "missing": ["limetka"]})).json()

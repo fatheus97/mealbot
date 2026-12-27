@@ -22,7 +22,6 @@ class OverviewStats(BaseModel):
 
     total_users: int
     active_users_30d: int  # distinct users with a generation in the last 30 days
-    demo_users: int
     admin_users: int
 
     llm_calls: int
@@ -97,7 +96,7 @@ class ActivityStatsResponse(BaseModel):
 class FunnelStage(BaseModel):
     """One step of the overall signup→paid funnel, in order.
 
-    ``count`` is distinct paywall-subject users (NOT demo/admin/comped) who
+    ``count`` is distinct paywall-subject users (NOT admin/comped) who
     reached at least this stage. The verify→generate→confirm→cook stages roll
     up, so the counts are non-increasing across them; ``subscribed`` and
     ``paid`` are conversion outcomes and may exceed ``cooked`` (a user can
@@ -163,7 +162,6 @@ class PageStepRow(BaseModel):
     landing: int
     register_open: int
     register_sent: int
-    demo: int
 
 
 class PageStepsResponse(BaseModel):
@@ -253,7 +251,6 @@ class AdminUserRead(BaseModel):
     created_at: datetime
     is_active: bool
     is_admin: bool
-    is_demo: bool
     is_comped: bool
     onboarding_completed: bool
     country: str | None
@@ -266,8 +263,7 @@ class AdminUserRead(BaseModel):
     apple_will_charge: bool
     google_will_charge: bool
     # Whether the address is confirmed — the same derivation ``user_to_read``
-    # uses for ``UserRead.email_verified`` (demo accounts have no inbox to
-    # confirm, so they read as verified rather than as stuck). A bool, not the
+    # uses for ``UserRead.email_verified``. A bool, not the
     # raw ``email_verified_at``: the admin needs "is this user gated out of
     # generation?", and the timestamp would be a second, wider field to keep
     # this projection honest about. Kept in lockstep with the ``unverified``
@@ -375,7 +371,7 @@ class PolicyNoticeEmail(BaseModel):
 
 
 class PolicyNoticeCounts(BaseModel):
-    """Where every non-demo account stands for the current campaign."""
+    """Where every account stands for the current campaign."""
 
     # Will get the email on the next send.
     eligible: int

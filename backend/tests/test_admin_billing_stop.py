@@ -538,7 +538,7 @@ class TestDelete:
 class TestBillingStopsOnlyAfterTheGuards:
     """A rejected request must not have stopped anyone's billing first."""
 
-    @pytest.mark.parametrize("case", ["missing", "demo", "self"])
+    @pytest.mark.parametrize("case", ["missing", "self"])
     async def test_rejected_delete_leaves_billing_alone(
         self,
         client: AsyncClient,
@@ -550,22 +550,14 @@ class TestBillingStopsOnlyAfterTheGuards:
         await _make_admin(db_session, test_user)
         test_user.stripe_customer_id = "cus_admin"
         test_user.stripe_subscription_id = "sub_admin"
-        if case == "missing":
-            target_id = 999_999
-        elif case == "demo":
-            demo = await _seed_payer(db_session, "demo-payer@example.com")
-            demo.is_demo = True
-            await db_session.flush()
-            target_id = demo.id  # type: ignore[assignment]
-        else:
-            target_id = test_user.id  # type: ignore[assignment]
+        target_id = 999_999 if case == "missing" else test_user.id
         monkeypatch.setattr(stripe_service, "stop_billing", _must_not_run)
 
         resp = await client.delete(f"/api/admin/users/{target_id}")
 
         assert resp.status_code in (400, 404, 409)
 
-    @pytest.mark.parametrize("case", ["missing", "demo", "self"])
+    @pytest.mark.parametrize("case", ["missing", "self"])
     async def test_rejected_deactivate_leaves_billing_alone(
         self,
         client: AsyncClient,
@@ -577,15 +569,7 @@ class TestBillingStopsOnlyAfterTheGuards:
         await _make_admin(db_session, test_user)
         test_user.stripe_customer_id = "cus_admin"
         test_user.stripe_subscription_id = "sub_admin"
-        if case == "missing":
-            target_id = 999_999
-        elif case == "demo":
-            demo = await _seed_payer(db_session, "demo-payer@example.com")
-            demo.is_demo = True
-            await db_session.flush()
-            target_id = demo.id  # type: ignore[assignment]
-        else:
-            target_id = test_user.id  # type: ignore[assignment]
+        target_id = 999_999 if case == "missing" else test_user.id
         monkeypatch.setattr(stripe_service, "stop_billing", _must_not_run)
 
         resp = await client.patch(f"/api/admin/users/{target_id}", json={"is_active": False})

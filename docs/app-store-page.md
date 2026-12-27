@@ -238,8 +238,6 @@ Type those yourself.
 >
 > WHAT THE APP DOES ON THE PHONE: cooking timers are iPhone alarms and ring on a locked phone, cooked meals go to Apple Health, the camera reads receipts and food, the subscription is an in-app purchase, and the shopping list opens and can be ticked without a signal.
 >
-> DEMO: "Try Demo" on the first screen opens a sample kitchen without an account. Its answers are prepared in advance, so nothing goes to an AI company and there is nothing to buy.
->
 > WHERE TO FIND IT
 > 1. Subscription: Plan a meal, or Settings, Subscription. Monthly and yearly, with Restore purchases, the terms and the privacy policy on the same screen.
 > 2. Apple Health: open a meal of the plan and tap Cooked. The app asks for permission and writes energy, protein, fat and carbohydrate of one serving. Tap Cooked again and the entry goes away. The app reads nothing from Health. A meal whose figures are incomplete is not written.
