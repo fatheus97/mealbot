@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
 import { stubLocationReload } from '../test/location';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -1535,6 +1535,16 @@ describe('the fridge in the new look', () => {
       expect(screen.getByRole('button', { name: 'At home now' })).toHaveAttribute('aria-pressed', 'true');
     });
 
+    it('is read again at midnight: the meals of yesterday use nothing any more', async () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date(2026, 11, 27, 23, 59, 30) });
+      onTestFinished(() => { vi.useRealTimers(); });
+      await show(PLANNED);
+      const reads = () => mockedAuthFetch.mock.calls.filter(([url]) => url === '/fridge').length;
+      expect(reads()).toBe(1);
+      act(() => { vi.advanceTimersByTime(60_000); });
+      await waitFor(() => expect(reads()).toBe(2));
+    });
+
     it('switches to what is left, which is only read, and back', async () => {
       const { user } = await show(PLANNED);
       await user.click(screen.getByRole('button', { name: /^Rice/ }));
@@ -2333,12 +2343,12 @@ describe('the right panel\'s "+" for use-soon food (B6)', () => {
     { name: 'Eggs', quantity_grams: 60, need_to_use: true, expiration_date: addDaysISO(todayISO(), 1) },
   ];
 
-  async function show(panelled = true) {
+  async function show(panelled = true, food: Omit<StockItem, 'id'>[] = FOOD) {
     mockedAuthFetch.mockResolvedValue({
       ok: true,
       status: 200,
       headers: new Headers({ 'X-Fridge-Version': '1:3' }),
-      json: () => Promise.resolve(FOOD),
+      json: () => Promise.resolve(food),
     });
     const panel = panelled ? document.createElement('div') : null;
     if (panel) {
@@ -2380,6 +2390,13 @@ describe('the right panel\'s "+" for use-soon food (B6)', () => {
       expect.arrayContaining([ADD_APPLE, 'Add Eggs to the ingredients to use up']),
     );
     expect(adds).toHaveLength(2);
+  });
+
+  it('does not offer food the confirmed plans use up', async () => {
+    useUseUpStore.getState().claim('plan_ahead');
+    const { panel } = await show(true, FOOD.map((item) => ({ ...item, planned_grams: item.quantity_grams })));
+    expect(within(panel!).getAllByText('use soon').length).toBeGreaterThan(0);
+    expect(within(panel!).queryByRole('button', { name: /to the ingredients to use up$/ })).toBeNull();
   });
 
   it('shows as added what the user already typed, whatever the case', async () => {

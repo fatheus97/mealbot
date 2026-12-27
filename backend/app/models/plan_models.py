@@ -1709,8 +1709,9 @@ class MissingIngredientAnswer(BaseModel):
     use: str | None = None
     use_grams: float | None = None  # None for a spice, whose weight is a placeholder
     at_home: bool = False  # the replacement is in the fridge, a staple, or in the recipe already
-    # The fridge still lists the missing food, and taking the answer over leaves
-    # it there (Cook Now).
+    # The fridge lists the missing food, and still will once the answer is taken
+    # over: that corrects the list only for a planned meal, and not for all food
+    # (plan_service.without_missing).
     on_fridge_list: bool = False
     note: str = ""
 

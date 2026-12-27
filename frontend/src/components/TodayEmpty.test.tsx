@@ -61,7 +61,7 @@ describe("Today on a day no plan covers", () => {
   it("the morning after, says the last plan ended and offers the next one", async () => {
     show([ENDED, OLDER]);
     expect(await screen.findByText("Your plan for Dec 19 to Dec 21 has ended. 4 of 9 cooked.")).toBeInTheDocument();
-    expect(screen.getByText(/still listed in your fridge/)).toBeInTheDocument();
+    expect(screen.getByText(/Food leaves your fridge list only when/)).toBeInTheDocument();
     fireEvent.click(button("Plan the next one"));
     expect(window.location.pathname).toContain("new");
   });

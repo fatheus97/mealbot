@@ -22,6 +22,8 @@ from app.core.dietary_reference import resolve_dietary_context
 from app.core.food_key import food_key
 from app.core.i18n import locale_for_language
 from app.core.meal_types import MealType
+from app.core.request_context import user_date_var
+from app.core.user_today import users_today
 from app.llm.client import llm_client
 from app.llm.usage import LlmCallUsage
 from app.models.db_models import MachineGeneration, User
@@ -40,6 +42,7 @@ from app.services.allergen_screen import (
     is_english_language,
     without_free_from_label,
 )
+from app.services.fridge_service import get_fridge_items, plannable_stock
 from app.services.kitchen import Kitchen
 from app.services.meal_planner import _prompts_env, ask_and_screen
 from app.services.pantry_service import get_staples
@@ -199,7 +202,6 @@ def _answer(
         missing=name,
         solution=said.solution if said else "leave_out",
         note=_checked_note(said.note, req) if said else "",
-        on_fridge_list=any(food_key(item.name) == food_key(name) for item in req.stock_items),
     )
     if said is None or rewritten is None or said.solution != "replace":
         return answer
@@ -241,6 +243,14 @@ def _checked_note(note: str, req: MealPlanRequest) -> str:
     return "" if edit_warnings(said, req.allergens) else note
 
 
+def mark_listed(answer: MissingIngredientResponse, fridge: list[StockItemDTO]) -> None:
+    """Say of each missing food whether ``fridge`` has it, in date."""
+    in_date, _ = plannable_stock(fridge, users_today(user_date_var.get()))
+    listed = {food_key(row.name) for row in in_date if row.quantity_grams > 0}
+    for one in answer.answers:
+        one.on_fridge_list = food_key(one.missing) in listed
+
+
 async def answer_missing(
     session: AsyncSession,
     user: User,
@@ -262,7 +272,10 @@ async def answer_missing(
         session, kitchen.household_id, user.need_to_use_enabled
     )
     staples = [s.name for s in await get_staples(session, kitchen.household_id)]
+    # The whole list: what the plans will use of it is not in the stock above.
+    fridge = await get_fridge_items(session, kitchen.household_id)
     result = await suggest_without(req, recipe, missing, staples=staples)
+    mark_listed(result, fridge)
     record_llm_usage(session, user_id=kitchen.user_id, surface=SURFACE, usages=usages)
     row = None
     if result.recipe is not None:

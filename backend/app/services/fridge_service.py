@@ -178,12 +178,12 @@ async def lock_kitchen(session: AsyncSession, kitchen: Kitchen) -> None:
     transactions for one user, interleaved, either lose one write or, each DELETE
     missing the other's fresh INSERTs, keep both lists: the food doubles. Two
     concurrent Finishes of one plan did exactly that, and so can any two writers
-    (Finish plan A + Finish plan B, Merge + Confirm).
+    (Cook on two phones, Merge + Cook).
 
-    Plan endpoints that write state the fridge accounting reads take it too:
-    Finish/Delete/Unconfirm act on the meals they read as uncooked and
-    unfavourited, so a Cook or Favorite landing between that read and the commit
-    would get its food returned or its cookbook entry deleted.
+    Plan endpoints that write no fridge but the state its accounting reads take
+    it too: Confirm/Finish/Delete/Unconfirm act on the meals they read as
+    uncooked and unfavourited, so a Cook or Favorite landing between that read
+    and the commit would lose its record or its cookbook entry.
 
     A transaction-scoped Postgres advisory lock, released at commit/rollback. It
     protects only what is read AFTER it, so take it before loading the plan or

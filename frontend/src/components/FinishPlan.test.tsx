@@ -115,7 +115,7 @@ describe('FinishPlan — what finishing does', () => {
 
     expect(await screen.findByText(/^The food for 16 uncooked meals stays in the fridge\./)).toBeInTheDocument();
     expect(screen.getByText(/can't be edited or marked cooked/)).toBeInTheDocument();
-    expect(screen.getByText('You can reopen it later. Its uncooked meals then count on the food in the fridge again.')).toBeInTheDocument();
+    expect(screen.getByText('You can reopen it later.')).toBeInTheDocument();
     // The plan it is about, from the plan list.
     expect(await screen.findByText(/5 of 21 cooked/)).toBeInTheDocument();
     // Opening the screen wrote nothing.
@@ -126,7 +126,7 @@ describe('FinishPlan — what finishing does', () => {
     setProfile(false);
     mockServer({ returned: 0 });
     renderScreen();
-    expect(await screen.findByText('The fridge stays as it is, everything is cooked.')).toBeInTheDocument();
+    expect(await screen.findByText('The food for these meals has already been taken out of the fridge.')).toBeInTheDocument();
   });
 
   it('finishes with no answers, and without asking, when waste tracking is off', async () => {

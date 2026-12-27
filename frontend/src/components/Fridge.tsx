@@ -14,11 +14,12 @@ import { Menu } from "./Menu";
 import { DateKindHint } from "./DateKindHint";
 import { useI18n } from "../i18n";
 import { arrivedByHistory, cameFrom, currentView, navigate, useView, type View } from "../navigation/view";
-import { isExpired, leftAfterPlans } from "../utils/expiry";
+import { isExpired, leftAfterPlans, namesToUseSoon } from "../utils/expiry";
 import { formatISODate } from "../utils/planDates";
 import { chipKey, useUseUpStore } from "../store/useUseUpStore";
 import { FIELD_LIMITS } from "../constants/fieldLimits";
 import { formatStockAmount, shownUnit } from "../utils/fridgeUnits";
+import { useTodayISO } from "../hooks/useTodayISO";
 import ui from "../theme/ui.module.css";
 import styles from "./Fridge.module.css";
 import confirm from "./ConfirmDialog.module.css";
@@ -69,7 +70,16 @@ export function Fridge({
     formatStockAmount(grams, item.unit, item.piece_grams, { t, locale });
 
   const queryClient = useQueryClient();
-  const { data: serverFridge, dataUpdatedAt, isLoading, error: fetchError } = useFridge(userId);
+  const { data: serverFridge, dataUpdatedAt, isLoading, error: fetchError, refetch } = useFridge(userId);
+  // A page in view over midnight: yesterday's meals use nothing any more, and
+  // the shopping list beside this one reads itself again then too.
+  const today = useTodayISO();
+  const readOn = useRef(today);
+  useEffect(() => {
+    if (readOn.current === today) return;
+    readOn.current = today;
+    void refetch();
+  }, [today, refetch]);
   const savesPending = useIsMutating({ mutationKey: shelfSaveKey("fridge") });
   const updateFridgeMutation = useUpdateFridge();
   const mergeMutation = useMergeFridge();
@@ -625,8 +635,9 @@ export function Fridge({
 
   // The panel's "+" on a use-soon row while a New form is on screen: one
   // toggle, so the focus stays on it as it turns to the added tick.
-  const plusButton = (name: string, useSoon: boolean) => {
-    if (!panel || !useUpTarget || !useUpChips || !needToUseEnabled || !useSoon || !name.trim()) return null;
+  // Not for food the confirmed plans use up: a new plan cannot count on it.
+  const plusButton = (name: string, toUseUp: boolean) => {
+    if (!panel || !useUpTarget || !useUpChips || !needToUseEnabled || !toUseUp || !name.trim()) return null;
     const added = useUpChips.some((c) => chipKey(c) === chipKey(name));
     return (
       <button
@@ -707,7 +718,7 @@ export function Fridge({
     const open = expandedGroups.has(group.key);
     const batches = group.flatIndices.map((i) => fridge[i]);
     const useSoon = batches.some((b) => !isExpired(b) && b.need_to_use);
-    const add = plusButton(group.displayName, useSoon);
+    const add = plusButton(group.displayName, namesToUseSoon(batches).length > 0);
     const left = group.totalQuantity - group.plannedQuantity;
     const amount = groupAmount(group, showsLeft ? left : group.totalQuantity);
     return (
@@ -754,7 +765,7 @@ export function Fridge({
 
   // A food with one pack: its row, with the panel's "+" when use soon.
   const singleRow = (item: EditableStockItem, flatIdx: number) =>
-    itemRow(flatIdx, item.name || "—", item._editId, plusButton(item.name, !isExpired(item) && item.need_to_use));
+    itemRow(flatIdx, item.name || "—", item._editId, plusButton(item.name, namesToUseSoon([item]).length > 0));
 
   const sortLabels: Record<SortKey, string> = {
     expires: t("fridge.sortExpires"),

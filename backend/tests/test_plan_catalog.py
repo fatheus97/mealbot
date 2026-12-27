@@ -425,13 +425,11 @@ class TestDeletePlan:
         )
         assert resp.status_code == 404
 
-    async def test_delete_returns_food_taken_for_uncooked_meals(
+    async def test_delete_leaves_the_food_of_uncooked_meals(
         self, client: AsyncClient, auth_headers: dict[str, str]
     ) -> None:
-        """Deleting a confirmed, unfinished plan gives back exactly what Finish
-        would: the confirm-time batches of every meal not marked cooked, into
-        their original dated bucket with need_to_use kept. Before the fix that
-        food was simply lost."""
+        """Deleting a confirmed, unfinished plan costs the fridge only what its
+        cooked meals took: the row keeps the rest, its date and need_to_use."""
         resp = await client.put(
             "/api/fridge",
             headers=auth_headers,
@@ -455,7 +453,7 @@ class TestDeletePlan:
         resp = await client.delete(f"/api/plan/{plan_id}", headers=auth_headers)
         assert resp.status_code == 204
 
-        # 1000 - 3 x 200 at confirm, + 2 uncooked x 200 back = 800g, one bucket.
+        # 1000 - 200 for the one cooked, one row.
         fridge = (await client.get("/api/fridge", headers=auth_headers)).json()
         chicken = [i for i in fridge if i["name"] == "chicken breast"]
         assert len(chicken) == 1, chicken
@@ -503,10 +501,9 @@ class TestDeletePlan:
         auth_headers: dict[str, str],
         db_session: AsyncSession,
     ) -> None:
-        """The restore and the delete must commit together. If the food went
-        back in a commit of its own and the delete then failed, the plan would
-        still hold its snapshots, and a retry or a Finish would return the
-        same food twice.
+        """The meals and their plan go in one commit. If the meals went in a
+        commit of their own and the plan's delete then failed, an empty plan
+        would stay.
 
         In prod a failed request's session is closed without a commit, which
         discards everything staged. So "atomic" is "no commit before the
@@ -523,7 +520,7 @@ class TestDeletePlan:
         commit_spy = AsyncMock(wraps=db_session.commit)
         with (
             patch.object(db_session, "commit", commit_spy),
-            # Fails after the restore is staged (the plan row goes last).
+            # Fails after the meals are staged (the plan row goes last).
             patch.object(db_session, "delete", side_effect=RuntimeError("db down")),
             pytest.raises(RuntimeError, match="db down"),
         ):
@@ -772,7 +769,7 @@ class TestFinishPlan:
     async def test_finish_idempotent(
         self, client: AsyncClient, auth_headers: dict[str, str]
     ) -> None:
-        """Finish twice -> fridge only restored once."""
+        """Finish twice -> the fridge is the same."""
         await _seed_fridge(client, auth_headers, [
             StockItemDTO(name="chicken breast", quantity_grams=1000, need_to_use=False),
         ])
@@ -787,7 +784,7 @@ class TestFinishPlan:
         assert resp2.status_code == 200
         assert resp1.json()["finished_at"] == resp2.json()["finished_at"]
 
-        # All 3 uncooked -> 600g returned once -> 1000g total
+        # Nothing was cooked, so nothing left the fridge.
         fridge_resp = await client.get("/api/fridge", headers=auth_headers)
         assert _get_chicken_grams(fridge_resp.json()) == 1000.0
 

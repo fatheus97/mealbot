@@ -2194,7 +2194,7 @@ describe('MealPlanner — the finish screen', () => {
 
     expect(await screen.findByText(/has ended\. 1 of 2 cooked/)).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Cook Now' }));
-    expect(screen.getByText(/still listed in your fridge/)).toBeInTheDocument();
+    expect(screen.getByText(/Food leaves your fridge list only when/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Finish' }));
     const dialog = await screen.findByRole('dialog', { name: 'Finish Plan' });

@@ -746,9 +746,6 @@ _CS: Final[dict[str, str]] = {
         "Toto jídlo jsou zbytky z dřívějšího jídla a nemá vlastní suroviny. "
         "Upravte původní jídlo."
     ),
-    # "$ingredient" arrives from the LLM in the plan's language, so it is left
-    # in the nominative and the sentence is built around it rather than
-    # inflecting it — there is no way to decline a word we do not know.
     "finish_fridge_changed": (
         "Lednice se mezitím změnila, takže se nic neupravilo. "
         "Před dokončením seznam zkontrolujte znovu."

@@ -24,6 +24,7 @@ from app.api.deps import (
 from app.core.config import settings
 from app.core.country_whitelist import normalize_country
 from app.core.errors import LocalizedHTTPException, resolve_locale
+from app.core.food_key import food_key
 from app.core.language_whitelist import normalize_language
 from app.core.nutrition_reference import NutritionReference, nutrition_reference, sorted_form
 from app.core.rate_limit import limiter, user_id_key_func
@@ -108,6 +109,7 @@ from app.services.missing_ingredient import (
 from app.services.missing_ingredient import (
     NotInRecipeError,
     answer_missing,
+    mark_listed,
     suggested,
 )
 from app.services.nutrition import plan_nutrition, reads_czech_first, recipe_key, unavailable
@@ -133,6 +135,7 @@ from app.services.plan_service import (
     recent_dishes,
     take_out_missing,
     use_food,
+    without_missing,
 )
 from app.services.planned_food import shown_fridge, stock_for_generation
 from app.services.recipe_retriever import EmbedProbe, embed_meal_entry, store_embedding
@@ -1631,7 +1634,8 @@ async def missing_from_meal(
     if not (0 <= day_index < len(days) and 0 <= meal_index < len(days[day_index].meals)):
         raise LocalizedHTTPException(404, "plan_meal_not_found")
     meal = days[day_index].meals[meal_index]
-    confirmed = plan.confirmed_at is not None  # read now: the answer commits
+    # Read now: the answer commits.
+    planned = plan.confirmed_at is not None and plan.kind == "planned"
     if meal.leftover_of is not None:
         raise LocalizedHTTPException(422, "plan_leftovers_no_ingredients")
     if original.health_data_removed:
@@ -1652,9 +1656,21 @@ async def missing_from_meal(
     except Exception as exc:  # noqa: BLE001 — map any LLM/network failure to 502
         logger.exception("No answer to what is missing from plan %d", plan_id)
         raise LocalizedHTTPException(502, "missing_failed") from exc
-    if confirmed:  # taking the answer over takes the food off the list (take_out_missing)
-        for one in answer.answers:
-            one.on_fridge_list = False
+    if answer.recipe is not None and planned:
+        entry_id = (
+            await session.execute(
+                select(MealEntry.id).where(
+                    MealEntry.meal_plan_id == plan_id,
+                    MealEntry.day_index == day_index + 1,
+                    MealEntry.meal_index == meal_index + 1,
+                    col(MealEntry.cooked_at).is_(None),
+                )
+            )
+        ).scalar_one_or_none()
+        if entry_id is not None:  # taking the answer over corrects the fridge (edit_meal)
+            gone = frozenset(food_key(name) for name in body.missing)
+            _, kept = await without_missing(session, kitchen.household_id, entry_id, meal, gone)
+            mark_listed(answer, kept)
     return answer
 
 
@@ -1817,10 +1833,10 @@ async def edit_meal(
             )
         ).scalar_one_or_none()
         if entry is not None:
-            if gone and plan.kind == "planned" and entry.cooked_at is None:
-                await take_out_missing(session, kitchen.household_id, entry, gone)
             entry.name = updated_meal.name
             entry.meal_json = updated_meal.model_dump_json()
+            if gone and plan.kind == "planned" and entry.cooked_at is None:
+                await take_out_missing(session, kitchen.household_id, entry, existing, gone)
             if entry.is_favorite and entry.id is not None:
                 reembed = (entry.id, EmbedProbe(name=entry.name, meal_json=entry.meal_json))
                 # The old vector describes the old content. Drop it with the

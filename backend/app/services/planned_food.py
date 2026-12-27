@@ -155,7 +155,7 @@ async def stock_for_generation(
     so the left-out food stays in the fridge: a filtered list passed to
     replace_fridge_items would delete it."""
     items = await get_fridge_items(session, household_id, need_to_use_enabled)
-    kept, left_out = plannable_stock(items, date.today())
     today = users_today(user_date_var.get())
+    kept, left_out = plannable_stock(items, today)
     ahead = await meals_ahead(session, household_id, today)
     return [i for i in left_after(kept, [a.meal for a in ahead], today) if i.quantity_grams > 0], left_out

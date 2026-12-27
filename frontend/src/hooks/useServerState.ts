@@ -529,7 +529,9 @@ export function useReschedulePlan() {
       changeOpenPlan(queryClient, planId, (plan) => ({ ...plan, start_date: startDate }));
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
-      // A new date moves meals onto past days or back off them.
+      // A new date moves meals onto past days or back off them, so what the
+      // plans will use of the fridge changes, and what is to buy.
+      queryClient.invalidateQueries({ queryKey: ['fridge'] });
       refreshShopping(queryClient);
     },
   });

@@ -6,6 +6,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.request_context import user_date_var
 from app.models.db_models import User
 from app.models.plan_models import PlannedMeal, StockItemDTO
 from app.services.kitchen import Kitchen
@@ -114,6 +115,22 @@ class TestWhatIsLeft:
         stock, left_out = await stock_for_generation(db_session, Kitchen.of(test_user).household_id, True)
         assert [(i.name, i.quantity_grams, i.expiration_date) for i in stock] == [("carrots", 450, LATE)]
         assert left_out == 1
+
+    async def test_one_day_for_the_dates_and_the_meals(
+        self, test_user: User, db_session: AsyncSession
+    ) -> None:
+        # It is still yesterday where the user is: tonight's dinner takes the
+        # milk dated today, and the pack behind it is free.
+        await _plan(db_session, test_user, [[_meal(("milk", 500))]], start=OLD)
+        await _fridge(db_session, test_user, "milk", 500, OLD)
+        await _fridge(db_session, test_user, "milk", 500, LATE)
+        token = user_date_var.set(OLD)
+        try:
+            stock, left_out = await stock_for_generation(db_session, Kitchen.of(test_user).household_id, True)
+        finally:
+            user_date_var.reset(token)
+        assert [(i.quantity_grams, i.expiration_date) for i in stock] == [(500, LATE)]
+        assert left_out == 0
 
     async def test_meals_come_in_the_order_they_are_cooked(
         self, test_user: User, db_session: AsyncSession

@@ -93,8 +93,7 @@ async def _seed_kitchen(session: AsyncSession, owner: User) -> tuple[int, int]:
                 "steps": [],
             }
         ),
-        # Confirmed with none of it in the fridge. A NULL snapshot reads as the
-        # whole recipe taken (batches_from_entry), which would cover the line.
+        # Not cooked, so nothing was taken for it.
         consumed_snapshot_json="[]",
         is_favorite=True,
     )

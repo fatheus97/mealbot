@@ -8,8 +8,15 @@ now what is at home: a meal still to cook only has a claim on it
 So for every uncooked meal of a confirmed, unfinished plan, what it kept goes
 back as fridge rows and its list is emptied. "[]", not NULL: the version before
 this one reads NULL as "rebuild it from the recipe". It also works on this data
-as it is, since its cook takes from the fridge whatever a meal lacks, so a
-rollback of the code needs no downgrade.
+as it is, since its cook takes from the fridge whatever a meal lacks, so the
+downgrade has nothing to do. One case is not covered: a plan finished before
+this, reopened after it and finished again on the version before gives its food
+back a second time.
+
+A shopping line ticked before this shows unticked once when another meal had
+already taken that food: its tick names only the meals that lacked it
+(services/shopping.py, _covers). Nothing to buy is hidden, and no household had
+a tick stored on the day this was written.
 
 fridge_version goes up with the rows: a fridge screen left open across the
 deploy would otherwise save its old list over them. fridge_written_at does not,

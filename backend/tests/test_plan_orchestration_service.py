@@ -188,7 +188,9 @@ class TestTakeOutMissing:
     ) -> set[Row]:
         kitchen = Kitchen.of(user)
         _, entries = await _confirmed(session, kitchen, stock, *meals, start=start)
-        await take_out_missing(session, kitchen.household_id, entries[which], frozenset({food_key(gone)}))
+        await take_out_missing(
+            session, kitchen.household_id, entries[which], meals[which], frozenset({food_key(gone)})
+        )
         await session.flush()
         return await _fridge(session, kitchen.household_id)
 
