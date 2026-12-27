@@ -9,9 +9,10 @@ import { lastEnded } from "../utils/planDates";
 import { FinishPlan } from "./FinishPlan";
 
 /**
- * On New, before anything is asked for: a plan that is over but not finished
- * keeps the food for its uncooked meals, so what is made here would not count
- * with it. Finishing one brings up the next such plan, if there is another.
+ * On New, before anything is asked for: a plan that is over with meals not
+ * marked cooked. Their food is still in the fridge list, so what is made here
+ * counts on it, eaten or not. Finishing one brings up the next such plan, if
+ * there is another.
  */
 export function EndedPlanNotice({ plans }: { plans: MealPlanSummary[] }) {
   const { t } = useI18n();

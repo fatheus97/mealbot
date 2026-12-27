@@ -556,48 +556,6 @@ describe("PlanCatalog", () => {
   // Deleting returns what Finish would. Only a plan still holding food for
   // uncooked meals gets the note: a "cooked" plan has nothing left to return
   // and a "finished" one already returned it.
-  it.each([
-    ["planned", true],
-    ["active", true],
-    ["cooked", false],
-    ["finished", false],
-  ] as const)("says deleting returns the food only when there is some (%s)", async (status, notes) => {
-    loginUser();
-    listPlans([{ ...SAMPLE_PLAN, status }]);
-
-    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
-    await waitFor(() => {
-      expect(screen.getByText("Delete")).toBeInTheDocument();
-    });
-    await userEvent.setup().click(screen.getByText("Delete"));
-
-    const dialog = screen.getByRole("dialog");
-    expect(dialog).toHaveTextContent(/this cannot be undone/i);
-    if (notes) {
-      expect(dialog).toHaveTextContent(
-        /Food taken for meals not marked Cooked goes back to your fridge\./,
-      );
-    } else {
-      expect(dialog).not.toHaveTextContent(/fridge/i);
-    }
-  });
-
-  it("translates the delete note (the dialog is behind a click, so no other Czech test sees it)", async () => {
-    loginUser();
-    useLocaleStore.setState({ locale: "cs", explicit: true });
-    listPlans([{ ...SAMPLE_PLAN, status: "active" }]);
-
-    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
-    await waitFor(() => {
-      expect(screen.getByText("Smazat")).toBeInTheDocument();
-    });
-    await userEvent.setup().click(screen.getByText("Smazat"));
-
-    const dialog = screen.getByRole("dialog");
-    expect(dialog).toHaveTextContent(/nejsou označená jako uvařená, se vrátí do lednice\./);
-    expect(untranslatedEnglishIn(dialog)).toEqual([]);
-  });
-
   it("cancels delete on Cancel click", async () => {
     loginUser();
     listPlans([SAMPLE_PLAN]);
@@ -1061,7 +1019,7 @@ describe("PlanCatalog — finishing a plan (B7)", () => {
     await user.click(within(summary.closest("details")!).getByRole("button", { name: "Finish" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Finish Plan" });
-    expect(await within(dialog).findByText(/for 16 uncooked meals goes back/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/for 16 uncooked meals stays in the fridge/)).toBeInTheDocument();
     expect(finishCalls()).toEqual([]);
 
     // Back finishes nothing and hands the focus back to the ⋯ button.

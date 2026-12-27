@@ -325,16 +325,10 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
           // A shared household is told who else loses the plan. The others see
           // a draft only if they hold it too (kitchen.py, visible_to), which
           // this list does not say.
-          // Deleting returns what Finish would. Only a plan that still holds
-          // food for uncooked meals gets the note: a "cooked" plan has
-          // nothing left to return and a "finished" one already returned it.
           message={
             deleteBody(planPendingDelete) +
             (eaterChoice.members.length > 1
               ? ` ${t(planPendingDelete.status === "draft" ? "plans.deleteSharedDraft" : "plans.deleteShared")}`
-              : "") +
-            (planPendingDelete.status === "planned" || planPendingDelete.status === "active"
-              ? ` ${t("plans.deleteReturnsFood")}`
               : "")
           }
           confirmLabel={t("plans.delete")}

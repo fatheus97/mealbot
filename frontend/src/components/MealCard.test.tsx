@@ -247,14 +247,12 @@ describe("MealCard", () => {
       expect(screen.getByRole("group", { name: "Ingredients" })).toBeInTheDocument();
     });
 
-    it("says a confirmed meal's edit reaches the shopping list and moves its food", async () => {
+    it("says a confirmed meal's edit reaches the shopping list, and that only cooking takes food", async () => {
       const user = userEvent.setup();
       renderCard({ isEditing: true, isConfirmed: true, entry: ENTRY });
       await user.click(screen.getByRole("button", { name: "About editing ingredients" }));
-      // The backend's rehold_edited_meal: excess back, additions taken, a
-      // cooked meal left as it was.
       expect(screen.getByRole("tooltip")).toHaveTextContent(
-        /^Changes here update the shopping list\. Until the meal is cooked, saving puts back in your fridge what the meal no longer needs and takes out what you added, as far as the fridge has it\./,
+        /^Changes here update the shopping list\. The food is taken from the fridge when you mark the meal as cooked\./,
       );
     });
 

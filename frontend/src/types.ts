@@ -327,9 +327,9 @@ export interface FinishPlanResponse {
 /** GET /plan/{id}/finish/preview (backend FinishPreview): what finishing would
  *  do, for the finish screen to say before anything happens. */
 export interface FinishPreview {
-  /** Uncooked meals that are not leftovers: theirs is the food that goes back. */
+  /** Uncooked meals that are not leftovers: their food stays in the fridge. */
   returned_meals: number;
-  /** Fridge rows past their date once that food is back, all of them dated. */
+  /** Fridge rows past their date, all of them dated. */
   past_date: (StockItem & { expiration_date: string })[];
   /** The fridge's version token when this was read: the finish applies the
    *  answers only while it is still current. */
@@ -462,6 +462,10 @@ export interface StockItem {
   // without them keeps the stored unit. piece_grams is set only for "ks".
   unit?: FridgeUnit;
   piece_grams?: number | null;
+  // How much of the row the confirmed plans' meals still to cook will use
+  // (GET /fridge and every answer with the fridge). Read only: the server
+  // works it out on each read and ignores it in a PUT.
+  planned_grams?: number;
 }
 
 // GET /fridge/restock (mirrors backend RestockStatus): whether to ask once to

@@ -14,7 +14,7 @@ import { Menu } from "./Menu";
 import { DateKindHint } from "./DateKindHint";
 import { useI18n } from "../i18n";
 import { arrivedByHistory, cameFrom, currentView, navigate, useView, type View } from "../navigation/view";
-import { isExpired } from "../utils/expiry";
+import { isExpired, leftAfterPlans } from "../utils/expiry";
 import { formatISODate } from "../utils/planDates";
 import { chipKey, useUseUpStore } from "../store/useUseUpStore";
 import { FIELD_LIMITS } from "../constants/fieldLimits";
@@ -36,6 +36,7 @@ interface GroupedItem {
   key: string;
   displayName: string;
   totalQuantity: number;
+  plannedQuantity: number;
   // The unit the total is shown in: the batches' own when they all share it
   // (and, for pieces, one piece weight), else grams, which always add up.
   unit: FridgeUnit;
@@ -46,6 +47,10 @@ interface GroupedItem {
 }
 
 type SortKey = "name" | "quantity" | "expires";
+
+/** How much of a row the plans will use, never more than it holds: an amount
+ *  just lowered here still has the plan's share from before. */
+const plannedOf = (item: StockItem) => item.quantity_grams - leftAfterPlans(item);
 
 export function Fridge({
   onStartRestock,
@@ -60,8 +65,8 @@ export function Fridge({
   const { userId } = useAuth();
   const isMobile = useIsMobile();
   // An item's amount in its own unit: "250 g", "1000 ml", "6 ks".
-  const amountOf = (item: StockItem) =>
-    formatStockAmount(item.quantity_grams, item.unit, item.piece_grams, { t, locale });
+  const amountOf = (item: StockItem, grams = item.quantity_grams) =>
+    formatStockAmount(grams, item.unit, item.piece_grams, { t, locale });
 
   const queryClient = useQueryClient();
   const { data: serverFridge, dataUpdatedAt, isLoading, error: fetchError } = useFridge(userId);
@@ -97,6 +102,9 @@ export function Fridge({
   const [refusal, setRefusal] = useState<{ message: string } | null>(null);
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  // Whether the amounts are what is at home now, or what the confirmed plans'
+  // meals leave of it (owner, 2026-12-27). Only the first can be edited.
+  const [wantsLeft, setWantsLeft] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   // Stable group order — only changes on load, save, add, remove, and sort toggle
   const [groupOrder, setGroupOrder] = useState<string[]>([]);
@@ -155,6 +163,7 @@ export function Fridge({
           key: stableKey,
           displayName: "",
           totalQuantity: item.quantity_grams,
+          plannedQuantity: plannedOf(item),
           unit: shownUnit(item.unit, item.piece_grams),
           pieceGrams: item.piece_grams ?? null,
           earliestExpiration: item.expiration_date ?? null,
@@ -171,6 +180,7 @@ export function Fridge({
           existing.key = trimmed;
         }
         existing.totalQuantity += item.quantity_grams;
+        existing.plannedQuantity += plannedOf(item);
         const unit = shownUnit(item.unit, item.piece_grams);
         if (unit !== existing.unit || (unit === "ks" && item.piece_grams !== existing.pieceGrams)) {
           existing.unit = "g";
@@ -190,6 +200,7 @@ export function Fridge({
           key: stableKey,
           displayName: item.name,
           totalQuantity: item.quantity_grams,
+          plannedQuantity: plannedOf(item),
           unit: shownUnit(item.unit, item.piece_grams),
           pieceGrams: item.piece_grams ?? null,
           earliestExpiration: item.expiration_date ?? null,
@@ -203,14 +214,15 @@ export function Fridge({
   }, []);
 
   /** Sort groups by the current sort key/direction. */
-  const sortGroups = useCallback((groups: GroupedItem[], key: SortKey, dir: "asc" | "desc"): string[] => {
+  const sortGroups = useCallback((groups: GroupedItem[], key: SortKey, dir: "asc" | "desc", left = false): string[] => {
     const sorted = [...groups];
+    const sortedBy = (g: GroupedItem) => g.totalQuantity - (left ? g.plannedQuantity : 0);
     sorted.sort((a, b) => {
       let cmp: number;
       if (key === "name") {
         cmp = a.displayName.localeCompare(b.displayName);
       } else if (key === "quantity") {
-        cmp = a.totalQuantity - b.totalQuantity;
+        cmp = sortedBy(a) - sortedBy(b);
       } else {
         const aDate = a.earliestExpiration ?? "";
         const bDate = b.earliestExpiration ?? "";
@@ -261,21 +273,26 @@ export function Fridge({
   // Live group data (totals, indices) — recomputes on edits, but ORDER is from groupOrder
   const groupedItems = useMemo(() => buildGroups(fridge), [fridge, buildGroups]);
 
-  // Stable-ordered groups: use frozen order, look up live data
+  const anyPlanned = groupedItems.some((g) => g.plannedQuantity > 0);
+  const showsLeft = wantsLeft && anyPlanned;
+
+  // Stable-ordered groups: use frozen order, look up live data. What is left
+  // after the plans is not edited, so nothing there needs a frozen order.
   const sortedGroups = useMemo(() => {
     const groupMap = new Map(groupedItems.map(g => [g.key, g]));
     const ordered: GroupedItem[] = [];
     // Render groups in the frozen order
-    for (const key of groupOrder) {
+    const order = showsLeft ? sortGroups(groupedItems, sortKey, sortDir, true) : groupOrder;
+    for (const key of order) {
       const g = groupMap.get(key);
       if (g) ordered.push(g);
     }
     // Append any new groups not yet in the order (e.g. newly added items)
     for (const g of groupedItems) {
-      if (!groupOrder.includes(g.key)) ordered.push(g);
+      if (!order.includes(g.key)) ordered.push(g);
     }
     return ordered;
-  }, [groupedItems, groupOrder]);
+  }, [groupedItems, groupOrder, showsLeft, sortGroups, sortKey, sortDir]);
 
   /** Persist the given fridge items to the backend. `added` is the row an Add
    *  put among them: it goes in also when the list has changed meanwhile. */
@@ -627,35 +644,58 @@ export function Fridge({
     );
   };
 
-  const groupAmount = (group: GroupedItem) =>
-    formatStockAmount(group.totalQuantity, group.unit, group.pieceGrams, { t, locale });
+  const groupAmount = (group: GroupedItem, grams: number) =>
+    formatStockAmount(grams, group.unit, group.pieceGrams, { t, locale });
+
+  // Under a food the plans will use: how much of it, or, with the amounts
+  // showing what is left, how much there is now.
+  const planLine = (planned: number, amount: (grams: number) => string, total: number) =>
+    planned > 0 ? (
+      <span>{showsLeft ? t("fridge.atHome", { amount: amount(total) }) : t("fridge.planned", { amount: amount(planned) })}</span>
+    ) : null;
+
+  // Nothing left of it: quieter, so what a new plan can use stands out.
+  const rowClass = (add: ReactNode, left: number) =>
+    [styles.row, add && styles.withAdd, showsLeft && left <= 0 && styles.gone].filter(Boolean).join(" ");
 
   // One batch: its name and amount open the editor, the date line sits under
-  // them, and × asks to remove it.
+  // them, and × asks to remove it. What is left after the plans is only read:
+  // an amount typed there would be taken for the one at home.
   const itemRow = (flatIdx: number, label: string, key: string | number, add: ReactNode = null) => {
     const item = fridge[flatIdx];
+    const left = leftAfterPlans(item);
     return (
-      <li key={key} className={add ? `${styles.row} ${styles.withAdd}` : styles.row}>
-        <button
-          type="button"
-          onClick={() => openEditModal(flatIdx)}
-          aria-label={t("fridge.editItem", { name: label, amount: amountOf(item) })}
-          className={styles.open}
-        >
-          <span className={styles.name}>{label}</span>
-          <span className={styles.qty}>{amountOf(item)}</span>
-        </button>
+      <li key={key} className={rowClass(add, left)}>
+        {showsLeft ? (
+          <div className={styles.open}>
+            <span className={styles.name}>{label}</span>
+            <span className={styles.qty}>{amountOf(item, left)}</span>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => openEditModal(flatIdx)}
+            aria-label={t("fridge.editItem", { name: label, amount: amountOf(item) })}
+            className={styles.open}
+          >
+            <span className={styles.name}>{label}</span>
+            <span className={styles.qty}>{amountOf(item)}</span>
+          </button>
+        )}
         <p className={styles.when}>
           <span>
             {item.expiration_date ? datePhrase(item, t("fridge.expires", { date: formatISODate(item.expiration_date, locale) })) : "—"}
             {dateHint(item)}
           </span>
+          {planLine(plannedOf(item), (grams) => amountOf(item, grams), item.quantity_grams)}
           {tag(isExpired(item), item.need_to_use)}
         </p>
         {add}
-        <button type="button" onClick={() => requestRemoveItem(flatIdx)} aria-label={t("fridge.remove")} className={styles.remove}>
-          ×
-        </button>
+        {!showsLeft && (
+          <button type="button" onClick={() => requestRemoveItem(flatIdx)} aria-label={t("fridge.remove")} className={styles.remove}>
+            ×
+          </button>
+        )}
       </li>
     );
   };
@@ -668,33 +708,38 @@ export function Fridge({
     const batches = group.flatIndices.map((i) => fridge[i]);
     const useSoon = batches.some((b) => !isExpired(b) && b.need_to_use);
     const add = plusButton(group.displayName, useSoon);
+    const left = group.totalQuantity - group.plannedQuantity;
+    const amount = groupAmount(group, showsLeft ? left : group.totalQuantity);
     return (
       <li key={group.key}>
-        <div className={add ? `${styles.row} ${styles.withAdd}` : styles.row}>
+        <div className={rowClass(add, left)}>
           <button
             type="button"
             onClick={() => toggleGroup(group.key)}
             aria-expanded={open}
-            aria-label={`${group.displayName}, ${groupAmount(group)}`}
+            aria-label={`${group.displayName}, ${amount}`}
             className={styles.open}
           >
             <span className={styles.name}>
               <span aria-hidden="true" className={styles.chevron}>{open ? "▾" : "▸"}</span>
               {group.displayName}
             </span>
-            <span className={styles.qty}>{groupAmount(group)}</span>
+            <span className={styles.qty}>{amount}</span>
           </button>
           <p className={styles.when}>
             <span>
               {tn("fridge.batches", group.batchCount)}
               {group.earliestExpiration && ` · ${t("fridge.earliest", { date: formatISODate(group.earliestExpiration, locale) })}`}
             </span>
+            {planLine(group.plannedQuantity, (grams) => groupAmount(group, grams), group.totalQuantity)}
             {tag(batches.some(isExpired), useSoon)}
           </p>
           {add}
-          <button type="button" onClick={() => requestRemoveGroup(group)} aria-label={t("fridge.removeAll")} className={styles.remove}>
-            ×
-          </button>
+          {!showsLeft && (
+            <button type="button" onClick={() => requestRemoveGroup(group)} aria-label={t("fridge.removeAll")} className={styles.remove}>
+              ×
+            </button>
+          )}
         </div>
         {open && (
           <ul className={styles.batches}>
@@ -779,6 +824,22 @@ export function Fridge({
         {/* Always mounted, so screen readers announce what it says next. */}
         <p role="status" className={styles.status}>{added ? t("receipt.added") : ""}</p>
       </div>
+
+      {anyPlanned && (
+        <div role="group" aria-label={t("fridge.amounts")} className={styles.sort}>
+          {[false, true].map((left) => (
+            <button
+              key={String(left)}
+              type="button"
+              onClick={() => setWantsLeft(left)}
+              aria-pressed={showsLeft === left}
+              className={styles.sortOption}
+            >
+              {t(left ? "fridge.amountsLeft" : "fridge.amountsNow")}
+            </button>
+          ))}
+        </div>
+      )}
 
       {fridge.length > 0 && (
         <div role="group" aria-label={t("fridge.sort")} className={styles.sort}>

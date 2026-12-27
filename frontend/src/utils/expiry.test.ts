@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isExpired, namesToUseSoon, plannableNames, STILL_FINE_EXTENSION_DAYS } from "./expiry";
+import { isExpired, leftAfterPlans, namesToUseSoon, plannableNames, STILL_FINE_EXTENSION_DAYS } from "./expiry";
 import { todayISO, addDaysISO } from "./planDates";
 import type { StockItem } from "../types";
 
@@ -51,7 +51,23 @@ describe("STILL_FINE_EXTENSION_DAYS", () => {
   });
 });
 
+describe("leftAfterPlans", () => {
+  it("is what the plans leave, never less than nothing", () => {
+    expect(leftAfterPlans({ quantity_grams: 550, planned_grams: 400 })).toBe(150);
+    expect(leftAfterPlans({ quantity_grams: 250, planned_grams: 400 })).toBe(0);
+    expect(leftAfterPlans({ quantity_grams: 250 })).toBe(250);
+  });
+});
+
 describe("plannableNames", () => {
+  it("leaves out food the confirmed plans will use up", () => {
+    const names = plannableNames([
+      item({ name: "carrots", expiration_date: null, quantity_grams: 400, planned_grams: 400 }),
+      item({ name: "rice", expiration_date: null, quantity_grams: 1000, planned_grams: 300 }),
+    ]);
+    expect(names).toEqual(["rice"]);
+  });
+
   it("offers everything except food past its date", () => {
     // The server leaves past-dated food out of every generation, so a chip
     // for it would ask the model to plan around it anyway.
@@ -84,6 +100,14 @@ describe("namesToUseSoon", () => {
       item({ name: "old milk", need_to_use: true, expiration_date: addDaysISO(todayISO(), -1) }),
     ]);
     expect(names).toEqual([]);
+  });
+
+  it("leaves out food the confirmed plans will use up", () => {
+    const names = namesToUseSoon([
+      item({ name: "carrots", need_to_use: true, expiration_date: null, quantity_grams: 400, planned_grams: 400 }),
+      item({ name: "leek", need_to_use: true, expiration_date: null, quantity_grams: 400, planned_grams: 100 }),
+    ]);
+    expect(names).toEqual(["leek"]);
   });
 
   it("names a food once, however many packs of it there are", () => {
