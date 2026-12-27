@@ -110,6 +110,11 @@ class TestOneFood:
         ("red bell pepper", "red bell peppers", "red peppers"),
         ("česnek", "česneku", "garlic", "minced garlic"),
         ("majoránka", "majeránka", "sušená majoránka"),
+        ("celý černý pepř", "mletý černý pepř"),
+        ("cabbage", "green cabbage", "shredded cabbage", "bílé zelí", "hlávkové zelí"),
+        ("cheddar", "cheddar cheese"),
+        ("hrách", "sušený hrách"),
+        ("tortilla", "pšeničná tortilla"),
     ])
     def test_spellings_share_a_key(self, names: tuple[str, ...]) -> None:
         assert len({food_key(n) for n in names}) == 1, {n: food_key(n) for n in names}
@@ -152,6 +157,7 @@ class TestOneFood:
         ("šunka", "dušená šunka", "vepřová šunka"),
         ("tvaroh", "tučný tvaroh", "měkký tvaroh", "tvaroh na strouhání"),
         ("cukr", "třtinový cukr", "moučkový cukr"),
+        ("turkey breast", "sliced turkey breast"),  # raw, and sold cooked
     ])
     def test_different_purchases_never_share_one(self, names: tuple[str, ...]) -> None:
         for a, b in itertools.combinations(names, 2):
