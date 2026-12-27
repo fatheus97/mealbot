@@ -9,6 +9,10 @@ step and what leaves the fridge agree.
 Czech spelling. "Panvici" and its forms, Slovak or none at all, stood for "pánvi"
 in about one Czech recipe in ten. Only forms that are no Czech word are listed.
 Counted in 2,116 generated recipes, 2026-12-27.
+
+Raw meat is patted dry, not washed: water splashes its bacteria around the sink
+(Food Safety Authority of Ireland, "Wash Your Hands Not Raw Chicken"). One stored
+recipe in eighteen washed it, all of them Czech.
 """
 
 import re
@@ -67,6 +71,18 @@ _SPELLING: Final = {
 }
 _MISSPELT: Final = re.compile(rf"\b(?:{'|'.join(_SPELLING)})\b", re.IGNORECASE)
 
+_MEAT: Final = r"(?:(?:kuřec|krůt|kach|vepřov|hověz|telec|jehněč|králi[čk])\w+|hus(?:í\w*|a|u|y)|kuře(?:te)?|mas[oa])"
+_WASH: Final = r"(?P<wash>omyjte|umyjte|opláchněte|propláchněte)"
+_WASHED_MEAT: Final = re.compile(
+    rf"\b{_WASH}(?: a osušte)?(?P<meat>(?: a \w+jte)?(?: \d+ k?g)? (?:(?!a\b|uzen)\w+ ){{0,2}}?{_MEAT}\b)(?P<rest>[^.;]*)",
+    re.IGNORECASE,
+)
+_MEAT_WASHED: Final = re.compile(
+    rf"(?P<meat>\b{_MEAT}(?: (?!a\b|\w+te\b)\w+){{0,5}}(?: \([^()]*\))?) {_WASH}\b(?:(?:,| a) osušte\b)?", re.IGNORECASE
+)
+_WATER: Final = re.compile(r"^((?: \w+){0,2}?)(?:(?: pod| ve?)(?: \w+){0,2}?|(?: studenou| čistou| tekoucí)*) vod(?:ou|ě)\b")
+_DRIED_TOO: Final = re.compile(r"(?:,| a)(?: důkladně)? osušte(?: (?:je|ho|ji|jej|maso))?\b")
+
 
 def is_egg(english: str | None) -> bool:
     """Whether the English name says hen's eggs. Not a quail egg, not egg whites."""
@@ -109,8 +125,17 @@ def _spelt(match: re.Match[str]) -> str:
     return word[0].upper() + word[1:] if match[0][0].isupper() else word
 
 
+def _dried(match: re.Match[str]) -> str:
+    rest = _DRIED_TOO.sub("", _WATER.sub(r"\1", match["rest"]), count=1)
+    return f"{'Osušte' if match['wash'][0].isupper() else 'osušte'}{match['meat']}{rest}"
+
+
+def _dry_meat(step: str) -> str:
+    return _MEAT_WASHED.sub(r"\g<meat> osušte", _WASHED_MEAT.sub(_dried, step))
+
+
 def tidy_wording(meals: Iterable[PlannedMeal]) -> None:
-    """Put eggs, spoons and the Czech spelling right, in place. The steps tell the
+    """Put eggs, spoons, washed meat and the Czech spelling right, in place. The steps tell the
     language, and a recipe that shows neither Czech nor English stays as it is.
     Slovak shares "vajec", "soli" and a right "panvici" with Czech but has no ě, ř,
     ů or "nakrájejte", and Norwegian shares "egg" and "salt" with English."""
@@ -122,7 +147,7 @@ def tidy_wording(meals: Iterable[PlannedMeal]) -> None:
         text = " ".join(meal.steps)
         if re.search(r"[ěřůĚŘŮ]|[dhjk]ejte\b", text):
             meal.steps = [
-                _WEIGHT_BESIDE_COUNT.sub(r"\1", _CZECH_EGGS.sub(_czech_eggs, czech_spoons(_MISSPELT.sub(_spelt, step))))
+                _WEIGHT_BESIDE_COUNT.sub(r"\1", _CZECH_EGGS.sub(_czech_eggs, czech_spoons(_dry_meat(_MISSPELT.sub(_spelt, step)))))
                 for step in meal.steps
             ]
             meal.name = _MISSPELT.sub(_spelt, meal.name)
