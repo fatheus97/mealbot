@@ -319,7 +319,7 @@ async def missing_from_recipe(
         return await answer_missing(
             session, current_user, Kitchen.of(current_user),
             _build_plan_request(eaten_for, current_user, app_language(request)),
-            payload.recipe, payload.missing, usages,
+            payload.recipe, payload, usages,
         )
     except NotInRecipeError as exc:
         raise LocalizedHTTPException(422, "missing_not_in_recipe") from exc

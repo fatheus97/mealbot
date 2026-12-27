@@ -13,13 +13,14 @@ import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Final
+from typing import Final, NamedTuple
 
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
+from app.core.food_key import food_key
 from app.core.request_context import user_date_var
 from app.core.user_today import users_today
 from app.models.db_models import MealEntry, MealPlan
@@ -138,6 +139,75 @@ async def past_uncooked(
         (entry, start + timedelta(days=entry.day_index - 1))
         for entry, start in rows if start is not None  # the date filter left none without
     ]
+
+
+def food_needs(recipe: PlannedMeal) -> dict[str, float]:
+    """The grams ``recipe`` takes of each food, by food_key. No spices: their
+    weight is a placeholder."""
+    needs: dict[str, float] = {}
+    for ing in recipe.ingredients:
+        if not ing.is_spice:
+            key = food_key(ing.name)
+            needs[key] = needs.get(key, 0.0) + ing.quantity_grams
+    return needs
+
+
+def in_date_grams(stock: Iterable[StockItemDTO], today: date) -> dict[str, float]:
+    """The grams of each food in ``stock``, by food_key, without what is past its date."""
+    has: dict[str, float] = {}
+    for row in stock:
+        if row.expiration_date is None or row.expiration_date >= today:
+            key = food_key(row.name)
+            has[key] = has.get(key, 0.0) + row.quantity_grams
+    return has
+
+
+class AtHome(NamedTuple):
+    """What a person says there is of a food: 0 g for none, and how many pieces
+    that is when they counted instead of weighing."""
+    grams: float = 0.0
+    pieces: float | None = None
+
+
+def as_said(
+    stock: Iterable[StockItemDTO], name: str, said: AtHome, today: date
+) -> tuple[list[StockItemDTO], float]:
+    """``stock`` with exactly ``said`` of the food ``name``, and how many grams
+    of it the list had too much (below 0: too little).
+
+    What is too much goes from the earliest date first, as if it had been eaten.
+    What is too little joins the earliest date, or makes a row without one; not
+    while a row past its date may be the very food they counted, and that row
+    stays. Counted pieces weigh in the fridge what they weigh in the recipe, so
+    that "4" stays 4 there and is as much as the recipe takes."""
+    rows = list(stock)
+    mine = [n for n, row in enumerate(rows) if food_key(row.name) == food_key(name) and row.quantity_grams > 0]
+    fresh = sorted(
+        (n for n in mine if (rows[n].expiration_date or today) >= today),
+        key=lambda n: rows[n].expiration_date or date.max,
+    )
+    piece = said.grams / said.pieces if said.pieces else None
+    if piece:
+        for n in fresh:
+            row = rows[n]
+            if row.unit == "ks" and row.piece_grams:
+                rows[n] = row.model_copy(update={
+                    "quantity_grams": row.quantity_grams / row.piece_grams * piece, "piece_grams": piece,
+                })
+    too_much = sum(rows[n].quantity_grams for n in fresh) - said.grams
+    if too_much < 0 and not mine:
+        rows.append(StockItemDTO(
+            name=name, quantity_grams=said.grams, unit="ks" if piece else "g", piece_grams=piece,
+        ))
+    elif too_much < 0 and len(fresh) == len(mine):
+        row = rows[fresh[0]]
+        rows[fresh[0]] = row.model_copy(update={"quantity_grams": row.quantity_grams - too_much})
+    left = max(too_much, 0.0)
+    for n in fresh:
+        drop = min(left, rows[n].quantity_grams)
+        left -= drop
+        rows[n] = rows[n].model_copy(update={"quantity_grams": rows[n].quantity_grams - drop})
+    return rows, too_much
 
 
 def left_after(

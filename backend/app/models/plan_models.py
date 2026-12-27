@@ -1699,19 +1699,40 @@ class MissingIngredientRequest(BaseModel):
     missing: list[Annotated[str, Field(min_length=1, max_length=100)]] = Field(
         ..., min_length=1, max_length=40  # as many as a recipe can have
     )
+    # Grams at home of a food there is some of, only not enough. One of
+    # ``missing`` that is not here is not at home at all.
+    have: dict[str, Annotated[float, Field(gt=0, le=30_000, allow_inf_nan=False)]] = Field(
+        default_factory=dict, max_length=40
+    )
+
+    # How many pieces that is, for a food they counted instead of weighing.
+    pieces: dict[str, Annotated[float, Field(gt=0, le=1000, allow_inf_nan=False)]] = Field(
+        default_factory=dict, max_length=40
+    )
+
+    @model_validator(mode="after")
+    def _amounts_are_of_missing(self) -> MissingIngredientRequest:
+        if not self.have.keys() <= set(self.missing):
+            raise ValueError("have names a food that is not in missing")
+        if any(self.have.get(name, 0) / n > MAX_PIECE_GRAMS or name not in self.have for name, n in self.pieces.items()):
+            raise ValueError("pieces need their weight in have")
+        return self
 
 
 class MissingIngredientAnswer(BaseModel):
     """What to do about one missing food."""
     missing: str
+    # What there is of it, when it is only short; the solution is then about
+    # the rest, and "leave_out" means that this much is enough.
+    have_grams: float | None = None
     solution: Literal["replace", "leave_out", "needed"]
     # The replacement as the rewritten recipe has it; None when it was left out.
     use: str | None = None
     use_grams: float | None = None  # None for a spice, whose weight is a placeholder
     at_home: bool = False  # the replacement is in the fridge, a staple, or in the recipe already
-    # The fridge lists the missing food, and still will once the answer is taken
-    # over: that corrects the list only for a planned meal, and not for all food
-    # (plan_service.without_missing).
+    # The fridge lists the missing food, or more of it than there is, and still
+    # will once the answer is taken over: that corrects the list only for a
+    # planned meal, and not for all food (plan_service.without_missing).
     on_fridge_list: bool = False
     note: str = ""
 
@@ -1725,6 +1746,8 @@ class MissingIngredientResponse(BaseModel):
     # Foods new in the recipe that no answer names, e.g. the flour that thickens
     # the milk used instead of cream.
     also_added: list[str] = Field(default_factory=list)
+    # The whole recipe got smaller, to match a food there is too little of.
+    makes_less: bool = False
     suggestion_id: int | None = None
 
 

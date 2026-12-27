@@ -24,7 +24,6 @@ from app.api.deps import (
 from app.core.config import settings
 from app.core.country_whitelist import normalize_country
 from app.core.errors import LocalizedHTTPException, resolve_locale
-from app.core.food_key import food_key
 from app.core.language_whitelist import normalize_language
 from app.core.nutrition_reference import NutritionReference, nutrition_reference, sorted_form
 from app.core.rate_limit import limiter, user_id_key_func
@@ -111,6 +110,7 @@ from app.services.missing_ingredient import (
 from app.services.missing_ingredient import (
     NotInRecipeError,
     answer_missing,
+    at_home_by_key,
     mark_listed,
     suggested,
 )
@@ -1694,7 +1694,7 @@ async def missing_from_meal(
     original.country = normalize_country(original.country or "")
     try:
         answer = await answer_missing(
-            session, current_user, kitchen, original, meal, body.missing, usages,
+            session, current_user, kitchen, original, meal, body, usages,
             meal=(plan_id, day_index, meal_index),
         )
     except NotInRecipeError as exc:
@@ -1716,9 +1716,9 @@ async def missing_from_meal(
             )
         ).scalar_one_or_none()
         if entry_id is not None:  # taking the answer over corrects the fridge (edit_meal)
-            gone = frozenset(food_key(name) for name in body.missing)
-            _, kept = await without_missing(session, kitchen.household_id, entry_id, meal, gone)
-            mark_listed(answer, kept)
+            at_home = at_home_by_key(body.missing, body.have, body.pieces)
+            _, kept = await without_missing(session, kitchen.household_id, entry_id, meal, at_home)
+            mark_listed(answer, kept, at_home)
     return answer
 
 
@@ -1755,8 +1755,8 @@ async def edit_meal(
 
     No food moves: what a meal still to cook claims of the fridge follows its
     recipe by itself (app.services.planned_food), and a cooked one has used what
-    it used. Only food the person says is not at home leaves the fridge list
-    (take_out_missing).
+    it used. Only what the person says about a missing food, that it is not there
+    or how much of it is, corrects the fridge list (take_out_missing).
     meal_type/meal_type_label are preserved — changing a slot would desync the
     day layout and taxonomy.
     """
@@ -1798,7 +1798,7 @@ async def edit_meal(
     suggestion = await resolve_owned_generation(
         session, body.suggestion_id, kitchen.user_id, surface=MISSING_SURFACE
     )
-    proposal, gone = suggested(suggestion, (plan_id, day_index, meal_index))
+    proposal, at_home = suggested(suggestion, (plan_id, day_index, meal_index))
 
     # Preserve slot identity; rewrite only content. This is an explicit
     # field-by-field rebuild, so every server-assigned field MUST be carried
@@ -1883,8 +1883,9 @@ async def edit_meal(
         if entry is not None:
             entry.name = updated_meal.name
             entry.meal_json = updated_meal.model_dump_json()
-            if gone and plan.kind == "planned" and entry.cooked_at is None:
-                await take_out_missing(session, kitchen.household_id, entry, existing, gone)
+            # Not for an edit sent again: the fridge has moved on since the first.
+            if at_home and plan.kind == "planned" and entry.cooked_at is None and existing != updated_meal:
+                await take_out_missing(session, kitchen.household_id, entry, existing, at_home)
             if entry.is_favorite and entry.id is not None:
                 reembed = (entry.id, EmbedProbe(name=entry.name, meal_json=entry.meal_json))
                 # The old vector describes the old content. Drop it with the
