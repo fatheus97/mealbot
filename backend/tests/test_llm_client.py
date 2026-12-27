@@ -36,7 +36,7 @@ from app.llm.client import (
     gemini_instructor,
     openai_instructor,
 )
-from app.llm.demo_cs import CS
+from app.llm.mock_cs import CS
 from app.llm.usage import capture_llm_usage
 from app.models.plan_models import SingleDayResponse
 

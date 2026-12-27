@@ -33,7 +33,7 @@ from pydantic import BaseModel
 from app.core.config import LLMProvider, ModelEntry, settings
 from app.core.error_copy import ErrorKey
 from app.core.errors import LocalizedHTTPException
-from app.llm.demo_cs import meal_in_czech
+from app.llm.mock_cs import meal_in_czech
 from app.llm.usage import LlmCallUsage, append_response_usage, record_call_usage, sum_usage
 from app.services.owner_alert import alert_owner
 
@@ -530,13 +530,12 @@ class LLMClient:
         image_base64: str,
         image_media_type: str,
         response_model: type[T],
-        mock: bool = False,
     ) -> T:
         """
         Sends an image + text prompt to the LLM and forces the response into a Pydantic model.
         Both GPT-4o-mini and Gemini 2.5 Flash support vision natively.
         """
-        if mock or settings.llm_mock:
+        if settings.llm_mock:
             return self._mock_vision_response(response_model)
 
         image_bytes = base64.b64decode(image_base64)
@@ -623,9 +622,9 @@ class LLMClient:
 
         return await self._call_with_fallback(build_kwargs, response_model, "vision")
 
-    # Six rotating days of dishes from the seeded demo fridge. A day starts at
-    # its day_index (6 is the first below) and goes on to the next days' dishes
-    # when it has to avoid its own.
+    # Six rotating days of dishes for LLM_MOCK. A day starts at its day_index
+    # (6 is the first below) and goes on to the next days' dishes when its own
+    # are taken.
     _MOCK_MEAL_TEMPLATES: list[list[dict[str, Any]]] = [
         [  # day 6
             {
@@ -1040,9 +1039,7 @@ class LLMClient:
         ],
     ]
 
-    # For whoever the dishes above do not suit, and for when they run out: no
-    # meat and none of the 14 allergens, so everybody can be offered these. They
-    # need food the demo's fridge does not have, hence not in the rotation.
+    # For when the dishes above run out. No meat and none of the 14 allergens.
     _MOCK_MEALS_FOR_EVERYBODY: list[list[dict[str, Any]]] = [
         [
             {
@@ -1270,10 +1267,8 @@ class LLMClient:
 
     @staticmethod
     def _mock_response(response_model: type[T], mock_context: dict[str, Any] | None = None) -> T:
-        """Deterministic fake response used in demo/dev mode: a dish for each slot,
-        none of ``past_meals`` as long as there is another, and never one of
-        ``unfit`` (their English names). ``avoided`` has a set of them for each
-        food somebody would rather not have, left out while a dish remains."""
+        """Deterministic fake response for LLM_MOCK: a dish for each slot, none of
+        ``past_meals`` as long as there is another."""
         context = mock_context or {}
         if "canned" in context:
             return response_model.model_validate(context["canned"])
@@ -1281,29 +1276,15 @@ class LLMClient:
         slots: list[str] = context.get("slots") or LLMClient._MOCK_MEAL_SLOTS[meals_per_day]
 
         turn = int(context.get("day_index", 1))
-        unfit = frozenset(context.get("unfit", ()))
-        avoided: list[frozenset[str]] = [dishes for dishes in context.get("avoided", ()) if dishes]
-        usual, spare = LLMClient._MOCK_MEAL_TEMPLATES, LLMClient._MOCK_MEALS_FOR_EVERYBODY
-        # Whoever the usual dishes partly do not suit goes round all of them, or
-        # the one breakfast without milk would be the answer every time.
-        pools = [[*usual, *spare]] if unfit or avoided else [usual, spare]
         in_language = meal_in_czech if context.get("language") == "Czech" else dict
 
         taken = set(context.get("past_meals", ()))
         meals: list[dict[str, Any]] = []
         for slot in slots:
             kind = LLMClient._MOCK_DISH_KIND.get(slot, "dinner")
-            names = {dish["name"] for day in [*usual, *spare] for dish in day if dish["meal_type"] == kind}
-            left_out = unfit
-            for dishes_with_it in avoided:
-                if names - left_out - dishes_with_it:
-                    left_out |= dishes_with_it
             fitting: list[dict[str, Any]] = []
-            for pool in pools:
-                dishes = [
-                    in_language(dish) for day in pool for dish in day
-                    if dish["meal_type"] == kind and dish["name"] not in left_out
-                ]
+            for pool in (LLMClient._MOCK_MEAL_TEMPLATES, LLMClient._MOCK_MEALS_FOR_EVERYBODY):
+                dishes = [in_language(dish) for day in pool for dish in day if dish["meal_type"] == kind]
                 start = turn % max(1, len(dishes))
                 fitting += dishes[start:] + dishes[:start]
             dish = next((d for d in fitting if d["name"] not in taken), fitting[0])
