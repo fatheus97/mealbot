@@ -1246,6 +1246,9 @@ class IngredientNutrition(BaseModel):
     label_products: int | None = None
     source_name: str | None = None
     state: str | None = None
+    # The name was matched to its row by the nightly job (services/food_lookup),
+    # which no person reviewed.
+    matched_by_ai: bool = False
     confidence: str | None = None
     per_100g: NutrientValues | None = None
     # What this ingredient adds to the whole dish (not per serving).

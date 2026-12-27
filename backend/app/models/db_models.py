@@ -1279,7 +1279,8 @@ class LlmUsage(SQLModel, table=True):
         default=None, foreign_key="household.id", ondelete="CASCADE"
     )
     # Which flow the call served: "meal_plan" | "single_recipe" | "receipt_scan"
-    # | "regenerate" | "missing_ingredient". Loose str, server-set from token_usage.USAGE_SURFACES.
+    # | "regenerate" | "missing_ingredient" | "food_lookup" (the nightly job,
+    # which has no user). Loose str, server-set from token_usage.USAGE_SURFACES.
     surface: str = Field(index=True, nullable=False)
     # "gemini" | "openai" | "deepseek" | "anthropic".
     provider: str = Field(nullable=False)
@@ -1759,6 +1760,33 @@ class PageStepCount(SQLModel, table=True):
     utm_campaign: str = Field(primary_key=True, max_length=64)
     utm_content: str = Field(primary_key=True, max_length=64)
     count: int = Field(nullable=False)
+
+
+class LearnedFood(SQLModel, table=True):
+    """An ingredient name the reviewed nutrition table lacks, and the row of
+    Ciqual a nightly job matched it to (services/learned_foods.py,
+    docs/nutrition-design.md "Names matched by a nightly job").
+
+    The name of a food and nothing about who cooks it: no account, household or
+    plan, so there is nothing here to export or to delete with an account.
+
+    ``food`` alone is in use. ``food`` and ``other_food``: the models chose two
+    different foods, so neither is used until the weekly job or the owner
+    settles it. Neither: nothing in the table fits; the row stops the name from
+    being asked about every night and goes after NOTHING_FITS_DAYS.
+    """
+
+    __table_args__ = (UniqueConstraint("lang", "key", name="uq_learnedfood_lang_key"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    lang: str = Field(max_length=2)
+    key: str = Field(max_length=200)  # as nutrition.missing_key gives it
+    english: str = Field(max_length=200)
+    food: str | None = Field(default=None, max_length=60)  # a nutrition_reference Food.id
+    other_food: str | None = Field(default=None, max_length=60)
+    checked_at: datetime = Field(default_factory=lambda: datetime.now(UTC), nullable=False)
+    # When the owner was mailed about a row the job could not settle.
+    told_at: datetime | None = Field(default=None)
 
 
 def _install_household_triggers(target: MetaData, connection: Connection, **kw: object) -> None:

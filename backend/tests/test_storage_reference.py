@@ -28,7 +28,7 @@ from app.core.storage_reference import (
     StorageDataError,
     load_storage,
 )
-from tests.test_nutrition_reference import WASTE
+from app.services.food_lookup import WASTE
 
 STORAGE = load_storage()
 NUTRITION = load_reference()

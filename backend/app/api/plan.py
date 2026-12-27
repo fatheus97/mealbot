@@ -96,6 +96,7 @@ from app.services.kitchen import (
     load_plan,
     visible_to,
 )
+from app.services.learned_foods import learned_table
 from app.services.leftovers import (
     expand_leftover_groups,
     leftover_dependents,
@@ -461,7 +462,9 @@ async def get_plan_nutrition(
     except ValidationError as exc:
         logger.exception("Failed to parse plan %d for nutrition", plan_id)
         raise LocalizedHTTPException(500, "plan_data_unreadable") from exc
-    return plan_nutrition(request, plan_obj.days, people_count=plan.people_count, ref=ref)
+    return plan_nutrition(
+        request, plan_obj.days, people_count=plan.people_count, ref=ref, learned=await learned_table(session),
+    )
 
 
 @router.get("/{plan_id}/shopping", response_model=list[ShoppingListItem])

@@ -5,6 +5,9 @@ audited on its own:
 
 * ``foods.csv``: one row per Ciqual 2025 food that an alias references, values
   per 100 g of edible portion copied verbatim from the Anses files;
+* ``ciqual.csv``: every Ciqual food with all its core values, in the same
+  format. No reviewed name points into it; the nightly lookup of unknown names
+  chooses from it (app/services/food_lookup.py);
 * ``off/foods.csv``: one row per packaged Czech food Ciqual lacks, the median
   of several Open Food Facts labels (``off/labels.csv`` lists every label and
   ``off/README.md`` the rules); the folder is under the ODbL;
@@ -19,7 +22,7 @@ American way ("yoghurt" finds "yogurt"), so the table holds one row per thing,
 and two English rows that read the same refuse to load. Czech has no such rule
 (brambory, brambora); its forms are rows of their own.
 
-foods.csv is written by ``app/scripts/ciqual_snapshot.py`` from the pinned
+foods.csv and ciqual.csv are written by ``app/scripts/ciqual_snapshot.py`` from the pinned
 Ciqual files and the figures of off/foods.csv by ``app/scripts/off_rows.py``
 from its labels, never by hand (its ``name`` and ``note`` are written by
 hand); aliases.csv is reviewed by hand. tests/test_nutrition_reference.py
@@ -427,6 +430,14 @@ def load_reference(data_dir: Path = DATA_DIR) -> NutritionReference:
             override_note=row["override_note"].strip(),
         )
     return NutritionReference(foods=foods, aliases=aliases)
+
+
+@lru_cache(maxsize=1)
+def all_foods() -> Mapping[str, Food]:
+    """Every food a name can be matched to: all of Ciqual, and the label
+    medians of the shipped table."""
+    foods = {f.id: f for f in (_ciqual_food(row) for row in _rows(DATA_DIR / "ciqual.csv", FOOD_COLUMNS))}
+    return {**foods, **nutrition_reference().foods}
 
 
 @lru_cache(maxsize=1)

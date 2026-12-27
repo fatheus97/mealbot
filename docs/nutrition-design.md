@@ -162,6 +162,25 @@ Growth after launch:
 - `backend/app/scripts/nutrition_gaps.py` is a read-only ranking of unmapped keys by grams over stored response_json. It prints only keys, counts and grams, and only for keys seen in plans of at least 3 different households. Ingredient lists can reveal diets, and the mapping session runs on Claude, which privacy.html does not name as a processor. The threshold keeps one user's free text and diet hints on the server.
 - New alias rows arrive in data-only PRs through the same gates.
 - The "not counted" lists the owner sees on his own plans are the other input.
+- Since 2026-12-27 a nightly job covers the names in between, see the next section.
+
+### Names matched by a nightly job
+
+The reviewed table grows by hand, so a name nobody reviewed left a hole in the meal until the next round. The owner asked for a job that fills the holes by itself (2026-12-27). Runtime stays as described above: no AI on the request path, only one more table to look in after the reviewed one has missed.
+
+- `backend/data/nutrition/ciqual.csv` holds every usable food of Ciqual 2025, written by the same `ciqual_snapshot.py` as foods.csv. Figures come from there and from nowhere else: the job picks a row, it never writes a number.
+- `app/scripts/food_lookup.py nightly` takes the names stored plans still miss, those with the most grams first and at most 60 a night, and asks in three steps (`app/services/food_lookup.py`):
+  1. What food is it in English, and how many kcal does 100 g have? This is asked before any row is shown.
+  2. The server lists up to 30 rows that share words with the name, and the model picks one or none.
+  3. A second model from another provider picks from the same list.
+- A name gets the row only when both picked one, the two rows are alike (energy within 15 %, each nutrient within 4 g or a quarter), and their energy is near the figure from step 1. The last rule catches namesakes that fool both models: the "butter bean" of Ciqual is a green bean. Rows that differ are stored as a dispute and show no figure.
+- A key that names bones or peel is not asked about, for the reason under "Waste gate".
+- The result is a row of `learnedfood`: the name, its English and the food id. No account, household or plan. "Nothing fits" is stored as well and asked again after 30 days. A reviewed row always wins, and the learned one is then deleted.
+- `food_lookup.py weekly` finds names that mean one food. Alike rows become one row, and every name stays as a way to it. Rows that differ go to both models with the figures and the question why they differ, the second one seeing them the other way round. When they do not agree, both names lose their figure and the owner gets one mail with a number for each. His answer (`settle NUMBER first|second|none`) is final: later runs leave that row alone.
+- The panel marks these rows with an asterisk: AI chose the row and nobody checked it.
+- Privacy: names go to Google and OpenAI without saying whose plan they are from, and privacy.html says so. The jobs print counts only, for the reason `nutrition_gaps.py` has its threshold: the journal is read by sessions on Claude.
+
+Measured on the real models before it went live (gemini-3.5-flash-lite with gpt-6-luna as the second), on 120 names the reviewed table has, so the right answer was known: 93 got the same row, 12 a row that is alike, 12 nothing, 1 a dispute and 2 a wrong row (cooking cream as 30 % cream, and chili flakes as an average spice). Of 60 names nobody had reviewed, 17 got a row. 60 names cost about 0.04 EUR.
 
 ## Computing per meal and per day
 
@@ -262,7 +281,7 @@ Terms (PR 5):
 - Marketing copy does not change in v1. Any claim about nutrition in marketing needs the legal review that dietary-reference.md Part 4 asks for.
 
 Privacy:
-- v1 brings no new personal data, recipient or purpose. Figures are computed on the server from plan data already stored, and nothing goes to a processor.
+- (Before the nightly job, which has its own privacy line under Matching.) v1 brings no new personal data, recipient or purpose. Figures are computed on the server from plan data already stored, and nothing goes to a processor.
 - show_nutrition is a display setting like show_pieces, which privacy.html:182 does not name either, so the wording does not change.
 - Diets are read only to withhold infant and removed plans, which is within the existing consent purpose.
 - Offline mapping at launch uses only synthetic eval data. Later prod input passes the 3-household threshold described under Matching.

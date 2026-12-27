@@ -36,11 +36,13 @@ the daemon's build cache / images, so it has no reason to enter a container).
 | `mealbot-embedding-backfill` | `app.scripts.backfill_meal_embeddings` — embed cookbook favourites left without a vector, so RAG can use them (§9) | daily 05:00 | No (`ALERT_*` only for failure mail) |
 | `mealbot-householdinvite-cleanup` | `app.scripts.householdinvite_cleanup` — delete expired household invites, each of which holds a third party's address | daily 05:30 | No |
 | `mealbot-accessrequest-cleanup` | `app.scripts.accessrequest_cleanup` — delete access requests handled or dismissed more than 30 days ago, and the trial guard's card hashes after five years (the privacy policy's retention rows) | daily 06:00 | No |
+| `mealbot-food-lookup` | `app.scripts.food_lookup nightly`: find nutrition data for ingredient names the reviewed table lacks (§10) | daily 06:30 | No (`ALERT_*` only for failure mail) |
+| `mealbot-food-tidy` | `app.scripts.food_lookup weekly`: one row per food, settle disputes, mail the owner what nobody could settle (§10) | **weekly** Sun 07:00 | **Yes** for the mail (`RESEND_API_KEY`, `ALERT_EMAIL_TO`) |
 | `mealbot-confirm-reminder` | `app.scripts.confirm_reminder`: one reminder, once ever, to people who signed up about a day ago and never confirmed their address | daily 17:20 **Prague time** | **Yes** (`RESEND_API_KEY`) |
 | `mealbot-docker-cleanup` | `docker builder prune -af` + `docker image prune -af` — cap the ever-growing BuildKit build cache / unused images so the disk doesn't fill | **weekly** Sun 04:30 | No |
 
-The schedules are staggered (02:30, 03:00, 03:30, 04:00, Sun 04:30, 05:00, 05:30, 06:00,
-08:00, 17:20 in Prague, plus the hourly disk check) so they never contend for the
+The schedules are staggered (02:30, 03:00, 03:30, 04:00, Sun 04:30, 05:00, 05:30, 06:00, 06:30,
+Sun 07:00, 08:00, 17:20 in Prague, plus the hourly disk check) so they never contend for the
 small Hetzner box at once. The backup deliberately runs *before* every row sweep: if any
 ever deletes something it shouldn't, the night's dump predates it.
 
@@ -749,6 +751,33 @@ journalctl -u mealbot-embedding-backfill.service -n 30 --no-pager
 
 Expected log line: `backfill_meal_embeddings: embedded N, unreadable 0, failed 0`.
 `embedded 0` is the usual result: embeds rarely fail.
+
+---
+
+## 10. Missing nutrition data (`mealbot-food-lookup`, `mealbot-food-tidy`)
+
+How the matching works is in `docs/nutrition-design.md`, "Names matched by a
+nightly job". The two jobs use the AI keys the backend already has. They cost
+about 0.0006 EUR a name, and a night takes at most 60 names.
+
+They exit 1 when no model answers or the database refuses a write, so the
+failure alert reaches you; what one run got done is kept, and the next run
+takes the rest. **With §7 installed you do not need to do anything.**
+
+```bash
+sudo systemctl start mealbot-food-lookup.service
+journalctl -u mealbot-food-lookup.service -n 30 --no-pager
+```
+
+Expected log line: `food_lookup nightly: 4 matched, 0 disputed, 9 with nothing that fits, 0 wait; 2 old rows removed`.
+
+The weekly job mails a numbered list of the names it could not settle. The
+answer goes back by number, `first`, `second` or `none`:
+
+```bash
+cd /opt/mealbot && docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+  exec -T backend python -m app.scripts.food_lookup settle 12 first
+```
 
 ---
 

@@ -963,6 +963,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nutrition.toTaste": "dle chuti",
   "nutrition.confidenceHint":
     "Spolehlivost: nejhorší hodnocení, které Ciqual dává bílkovinám, tukům a sacharidům dané potraviny, od A (nejspolehlivější) po D (nejméně spolehlivé).",
+  "nutrition.matchedByAiHint":
+    "* Tenhle řádek k\u00a0surovině vybrala AI a\u00a0nikdo to zatím nezkontroloval. Samotné hodnoty jsou z\u00a0tabulky.",
   "nutrition.captionCalculated":
     "Spočítáno z\u00a0tabulky složení potravin Ciqual 2025 podle hmotností surovin v\u00a0tomto receptu a\u00a0rozděleno rovným dílem na porce.",
   "nutrition.labelMedian_one": "medián z etiket, {count} výrobek",

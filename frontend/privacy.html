@@ -354,6 +354,11 @@
         applies to feedback you submit (the text is sent, to categorise it automatically).
       </p>
       <p>
+        Once a night we also send the names of ingredients in saved plans that our nutrition table
+        does not know, to find out which food in the table they mean. We send only the names, not
+        whose plan they come from.
+      </p>
+      <p>
         After generation, we run our own deterministic check against your declared allergens and
         refuse to show a plan that fails it. That is a safety net on top of the model, not a
         replacement for reading labels.
@@ -380,12 +385,12 @@
             <tr>
               <td>Google (Gemini API)</td>
               <td>Your meal-plan request, including dietary restrictions, fridge contents, photos of receipts and food, the text of PDF receipts, and feedback text. No identity, except what a receipt shows.</td>
-              <td>Generating plans and recipes</td>
+              <td>Generating plans and recipes, and matching ingredients to our nutrition table</td>
             </tr>
             <tr>
               <td>OpenAI (API)</td>
               <td>The same as Google, for the requests we send to OpenAI (see above).</td>
-              <td>Generating plans and recipes</td>
+              <td>Generating plans and recipes, and matching ingredients to our nutrition table</td>
             </tr>
             <tr>
               <td>Stripe</td>

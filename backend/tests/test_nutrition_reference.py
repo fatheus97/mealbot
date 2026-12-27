@@ -32,6 +32,7 @@ from app.core.nutrition_reference import (
 )
 from app.scripts import ciqual_snapshot
 from app.scripts.ciqual_snapshot import first_segment, words
+from app.services.food_lookup import WASTE
 
 REF = load_reference()
 ALIASES = sorted(REF.aliases.values(), key=lambda a: (a.lang, a.key))
@@ -60,13 +61,6 @@ DRY_FOOD = frozenset({"dried", "dry", "dehydrated", "powder", "concentrate", "co
 CS_COOKED = re.compile(
     r"\b(?:u|o|za|pod)?(?:vařen|pečen|dušen|smažen|grilovan|sterilovan)[áéýo]\b"
     r"|\bkonzerv|\bnálev|\bplechov"
-)
-# Keys that need bone or peel arithmetic, in English and in Czech ("bez
-# kosti" is boneless, so it is allowed).
-WASTE = re.compile(
-    r"\b(?:bone-in|bone in|bones?\b(?![ -](?:broth|stock))|on the bone"
-    r"|whole (?:[\w-]+ )?(?:(?:chicken|duck|fish|turkey)s?|goose|geese)|in (?:the )?shells?|unpeeled)\b"
-    r"|(?<!bez )\bkost[ií]\b|\bcel[áéý] (?:kuře|kachna|krůta|husa|ryba|kapr|pstruh)\b|\bve skořápce\b|\bneloupan"
 )
 _TOKENS = re.compile(r"[a-z]+")
 

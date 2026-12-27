@@ -370,6 +370,11 @@
         (odesílá se text, aby se automaticky zařadil do kategorie).
       </p>
       <p>
+        Jednou za noc odesíláme také názvy surovin z uložených jídelníčků, které naše tabulka
+        výživových hodnot nezná, abychom zjistili, které potravině v ní odpovídají. Odesíláme jen
+        ty názvy, ne to, z čího jídelníčku jsou.
+      </p>
+      <p>
         Hotový jídelníček pak sami deterministicky kontrolujeme proti vašim deklarovaným
         alergenům a ten, který kontrolou neprojde, vám nezobrazíme. Je to pojistka navíc, ne
         náhrada za čtení etiket.
@@ -397,12 +402,12 @@
             <tr>
               <td>Google (Gemini API)</td>
               <td>Váš požadavek na jídelníček včetně dietních omezení, obsahu lednice, fotografií účtenek a jídla, textu účtenek v PDF a textu zpětné vazby. Žádné údaje o totožnosti kromě toho, co je vidět na účtence.</td>
-              <td>Generování jídelníčků a receptů</td>
+              <td>Generování jídelníčků a receptů a přiřazení surovin k naší tabulce výživových hodnot</td>
             </tr>
             <tr>
               <td>OpenAI (API)</td>
               <td>Totéž co Google, u požadavků, které posíláme společnosti OpenAI (viz výše).</td>
-              <td>Generování jídelníčků a receptů</td>
+              <td>Generování jídelníčků a receptů a přiřazení surovin k naší tabulce výživových hodnot</td>
             </tr>
             <tr>
               <td>Stripe</td>

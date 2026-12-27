@@ -1070,6 +1070,8 @@ export const en = {
   "nutrition.toTaste": "to taste",
   "nutrition.confidenceHint":
     "Confidence: the lowest reliability rating Ciqual gives the protein, fat and carbohydrate values of that food, from A (most reliable) to D (least reliable).",
+  "nutrition.matchedByAiHint":
+    "* AI chose this row for the ingredient, and nobody has checked it. The values themselves come from the table.",
   "nutrition.captionCalculated":
     "Calculated from the Ciqual 2025 food composition table for the ingredient weights in this recipe, split evenly between the servings.",
   // An Open Food Facts row (docs/nutrition-design.md, "Open Food Facts label
