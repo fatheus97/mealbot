@@ -42,6 +42,7 @@ from app.models.plan_models import (
     CalendarPlanEntry,
     CalendarResponse,
     ConfirmPlanRequest,
+    CookPastMealsRequest,
     CookTemperatureLine,
     CookTemperatures,
     CookTemperaturesRequest,
@@ -49,6 +50,7 @@ from app.models.plan_models import (
     FinishPlanRequest,
     FinishPlanResponse,
     FinishPreview,
+    FridgeItemDTO,
     IngredientAmount,
     MealEditRequest,
     MealEditResponse,
@@ -58,6 +60,7 @@ from app.models.plan_models import (
     MealPlanSummary,
     MissingIngredientRequest,
     MissingIngredientResponse,
+    PastMeal,
     PlannedMeal,
     PlanNutrition,
     PlanRepeatRequest,
@@ -72,10 +75,8 @@ from app.models.plan_models import (
 from app.services.allergen_screen import ScreenError, edit_warnings
 from app.services.fridge_service import (
     MAX_FRIDGE_ITEMS,
-    get_fridge_items,
     lock_kitchen,
     record_waste_entries,
-    stock_for_generation,
 )
 from app.services.health_consent import (
     CONTRIBUTORS,
@@ -95,6 +96,7 @@ from app.services.kitchen import (
     load_plan,
     visible_to,
 )
+from app.services.learned_foods import learned_table
 from app.services.leftovers import (
     expand_leftover_groups,
     leftover_dependents,
@@ -109,6 +111,8 @@ from app.services.missing_ingredient import (
 from app.services.missing_ingredient import (
     NotInRecipeError,
     answer_missing,
+    at_home_by_key,
+    mark_listed,
     suggested,
 )
 from app.services.nutrition import plan_nutrition, reads_czech_first, recipe_key, unavailable
@@ -123,19 +127,20 @@ from app.services.plan_repeat import (
 from app.services.plan_service import (
     CalendarMealRow,
     PlanGenerationError,
-    PlanReopenShortageError,
     clear_unconfirmed_plans,
-    confirm_plan_fridge,
     derive_plan_status,
     draft_calendar_meals,
     finish_plan_fridge,
     generate_plan_days,
+    persist_meal_entries,
     preview_finish,
+    put_food_back,
     recent_dishes,
-    rehold_edited_meal,
-    reopen_plan_fridge,
-    unconfirm_plan_fridge,
+    take_out_missing,
+    use_food,
+    without_missing,
 )
+from app.services.planned_food import past_uncooked, shown_fridge, stock_for_generation
 from app.services.recipe_retriever import EmbedProbe, embed_meal_entry, store_embedding
 from app.services.shopping import draft_shopping_list
 from app.services.telemetry import (
@@ -254,6 +259,26 @@ async def list_plans(
         for plan, total_meals, cooked_meals in rows
         if plan.id is not None  # a selected row always has one
     ]
+
+
+async def _past_meals(session: AsyncSession, kitchen: Kitchen) -> list[PastMeal]:
+    today = users_today(user_date_var.get())
+    return [
+        PastMeal(meal_entry_id=entry.id, day=day, name=entry.name, meal_type=entry.meal_type)
+        for entry, day in await past_uncooked(session, kitchen.household_id, today)
+        if entry.id is not None
+    ]
+
+
+# GET /api/plan/past-meals: before GET /{plan_id}, like /calendar below.
+@router.get("/past-meals", response_model=list[PastMeal])
+async def past_meals(
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> list[PastMeal]:
+    """The meals of the last two weeks nobody marked as cooked, for the fridge
+    to ask about: it still lists their food (planned_food.past_uncooked)."""
+    return await _past_meals(session, Kitchen.of(current_user))
 
 
 # GET /api/plan/calendar — scheduled plans overlapping a date window.
@@ -437,7 +462,9 @@ async def get_plan_nutrition(
     except ValidationError as exc:
         logger.exception("Failed to parse plan %d for nutrition", plan_id)
         raise LocalizedHTTPException(500, "plan_data_unreadable") from exc
-    return plan_nutrition(request, plan_obj.days, people_count=plan.people_count, ref=ref)
+    return plan_nutrition(
+        request, plan_obj.days, people_count=plan.people_count, ref=ref, learned=await learned_table(session),
+    )
 
 
 @router.get("/{plan_id}/shopping", response_model=list[ShoppingListItem])
@@ -658,11 +685,8 @@ async def delete_plan(
 ) -> Response:
     """Delete a plan and its associated meal entries.
 
-    Deleting a confirmed, unfinished plan first returns to the fridge what
-    Finish would: the confirm-time batches of every meal not marked cooked
-    (a leftover returns nothing; its source carried the debit). The entries
-    hold the only record of that debit, so deleting them without the restore
-    loses the food for good. Restore and delete commit together.
+    The fridge stays as it is: the food planned for meals not cooked is in it
+    already, and what the cooked ones used is gone.
 
     Refuses (409) if any meal entry on the plan is in the user's cookbook.
     Cookbook membership outlives the plan it was first cooked in, so silently
@@ -688,14 +712,6 @@ async def delete_plan(
         raise LocalizedHTTPException(
             409, "plan_favorites_block_delete", count=favorite_count
         )
-
-    # A finished plan already returned its food and an unconfirmed one never
-    # took any. Staged only. finish_plan_fridge also sets finished_at on a row
-    # about to go. Keep it: the UPDATE it flushes makes a concurrent second
-    # DELETE fail (StaleDataError, rolled back) instead of restoring the same
-    # food again.
-    if plan.confirmed_at is not None and plan.finished_at is None:
-        await finish_plan_fridge(session, kitchen.household_id, plan)
 
     # Delete meal entries first (no cascade in SQLModel by default)
     await session.execute(
@@ -1169,7 +1185,7 @@ async def regenerate_plan(
 
     # The LLM calls above ran without the kitchen lock (it must never be held
     # across one). Take it now and re-read: a Confirm that landed meanwhile
-    # debited the fridge for the OLD meals, a Delete removed the plan, and a
+    # made its entries from the OLD meals, a Delete removed the plan, and a
     # meal edit or another Regenerate rewrote response_json, which this one
     # would overwrite with frozen meals copied from the version it read first.
     await lock_kitchen(session, kitchen)
@@ -1229,7 +1245,7 @@ async def regenerate_plan(
 
 
 # POST /api/plan/{plan_id}/confirm
-@router.post("/{plan_id}/confirm", response_model=list[StockItemDTO])
+@router.post("/{plan_id}/confirm", response_model=list[FridgeItemDTO])
 @limiter.limit("10/minute", key_func=user_id_key_func)
 async def confirm_plan(
     request: Request,
@@ -1237,14 +1253,11 @@ async def confirm_plan(
     payload: ConfirmPlanRequest | None = Body(default=None),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
-) -> list[StockItemDTO]:
-    # Atomicity contract: fridge debits + MealEntry inserts + plan.confirmed_at
-    # must all commit together. The get_session dependency wraps this handler
-    # in a single AsyncSession transaction; replace_fridge_items(commit=False)
-    # stages its writes in the session but does not commit. If any step below
-    # raises before the final session.commit(), the session context manager
-    # rolls back the whole transaction — no partial fridge mutation survives.
-    # Do not introduce an intermediate session.commit() in this handler.
+) -> list[FridgeItemDTO]:
+    """Make a draft the household's plan. The fridge keeps its food: the meals
+    only have a claim on it until they are cooked (app.services.planned_food).
+    The meal entries and confirmed_at commit together, so no commit in between.
+    """
 
     # Before any read: concurrent writers for this household serialize here (see lock_kitchen).
     kitchen = Kitchen.of(current_user)
@@ -1260,15 +1273,15 @@ async def confirm_plan(
     ):
         raise LocalizedHTTPException(409, "plan_changed_meanwhile")
 
-    # Idempotence guard (do not subtract twice)
-    if hasattr(plan, "confirmed_at") and plan.confirmed_at:
-        return await get_fridge_items(
+    # Idempotence guard (no second set of meal entries)
+    if plan.confirmed_at:
+        return await shown_fridge(
             session, kitchen.household_id, current_user.need_to_use_enabled
         )
 
     # Pin the calendar date at confirm time if the client supplied one (overrides
     # any date set at generation). Staged here; the single commit below persists
-    # it atomically with the fridge debit. Reschedule later via PATCH /plan/{id}.
+    # it with the rest. Reschedule later via PATCH /plan/{id}.
     if payload is not None and payload.start_date is not None:
         plan.start_date = payload.start_date
 
@@ -1279,27 +1292,28 @@ async def confirm_plan(
         logger.exception("Failed to parse response_json for plan %d during confirm", plan_id)
         raise LocalizedHTTPException(500, "plan_data_unreadable") from exc
 
-    # FIFO-debit + persist entries + mark confirmed. All staged; the single
-    # commit below is the atomicity boundary (see the contract comment above).
-    await confirm_plan_fridge(session, kitchen.household_id, plan, plan_obj)
+    persist_meal_entries(
+        session, household_id=kitchen.household_id, plan_id=plan_id, plan_obj=plan_obj
+    )
+    plan.confirmed_at = datetime.now(UTC)
+    session.add(plan)
     await session.commit()
 
-    return await get_fridge_items(session, kitchen.household_id, current_user.need_to_use_enabled)
+    return await shown_fridge(session, kitchen.household_id, current_user.need_to_use_enabled)
 
 
 # POST /api/plan/{plan_id}/unconfirm
-@router.post("/{plan_id}/unconfirm", response_model=list[StockItemDTO])
+@router.post("/{plan_id}/unconfirm", response_model=list[FridgeItemDTO])
 @limiter.limit("10/minute", key_func=user_id_key_func)
 async def unconfirm_plan(
     request: Request,
     plan_id: int,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
-) -> list[StockItemDTO]:
-    """Reverse a confirm: restore the fridge debit and delete meal entries.
+) -> list[FridgeItemDTO]:
+    """Reverse a confirm: delete the meal entries, and with them the plan's
+    claim on the fridge.
 
-    Inverse of confirm_plan. Same atomicity contract — fridge restore +
-    MealEntry deletion + clearing confirmed_at all commit together.
     Blocks if any meal has cooked_at set; the user must uncook first so
     cooking history is never silently destroyed. Whoever un-confirms the plan
     holds the draft from here on, beside its creator (visible_to).
@@ -1342,30 +1356,15 @@ async def unconfirm_plan(
             409, "plan_favorites_block_unconfirm", count=favorite_count
         )
 
-    # Restore each entry's snapshot debit, delete entries, clear confirmed_at
-    # (staged; the commit below is the atomicity boundary).
-    await unconfirm_plan_fridge(session, kitchen.household_id, plan)
+    await session.execute(
+        delete(MealEntry).where(MealEntry.meal_plan_id == plan_id)  # type: ignore[arg-type]
+    )
+    plan.confirmed_at = None
     plan.unconfirmed_by_user_id = kitchen.user_id
+    session.add(plan)
     await session.commit()
 
-    return await get_fridge_items(session, kitchen.household_id, current_user.need_to_use_enabled)
-
-
-async def _settle_food(
-    session: AsyncSession, kitchen: Kitchen, plan: MealPlan, entry: MealEntry, *, cooking: bool
-) -> None:
-    """Bring what a meal of a planned plan holds in line with its recipe as it
-    is cooked (takes what it lacks) or uncooked (gives that back). Staged."""
-    if plan.kind != "planned":
-        return
-    try:
-        recipe = PlannedMeal.model_validate_json(entry.meal_json)
-    except ValidationError:
-        logger.exception("Meal entry %d has unreadable meal_json; its cook or uncook moves no food", entry.id)
-        return
-    await rehold_edited_meal(
-        session, kitchen.household_id, entry, None if cooking else recipe, recipe
-    )
+    return await shown_fridge(session, kitchen.household_id, current_user.need_to_use_enabled)
 
 
 # POST /api/plan/{plan_id}/meals/{meal_entry_id}/cook
@@ -1380,10 +1379,8 @@ async def cook_meal(
 ) -> MealEntrySummary:
     """Mark a single meal as cooked. Idempotent.
 
-    A meal of a planned plan took its food at confirm, as far as the fridge
-    had it. What it lacked then and the fridge has now (bought since) is used
-    up here: left in the fridge, the shopping list would count it for the
-    meals still to cook."""
+    A meal of a planned plan uses up its food here (use_food). A Cook Now
+    record took its own when it was made."""
     # Before any read: concurrent writers for this household serialize here (see lock_kitchen).
     kitchen = Kitchen.of(current_user)
     await lock_kitchen(session, kitchen)
@@ -1397,12 +1394,39 @@ async def cook_meal(
     # Idempotent: if already cooked, return as-is
     if entry.cooked_at is None:
         entry.cooked_at = datetime.now(UTC)
-        await _settle_food(session, kitchen, plan, entry, cooking=True)
+        if plan.kind == "planned":
+            await use_food(session, kitchen.household_id, entry)
         session.add(entry)
         await session.commit()
         await session.refresh(entry)
 
     return MealEntrySummary.from_entry(entry)
+
+
+# POST /api/plan/past-meals/cook
+@router.post("/past-meals/cook", response_model=list[PastMeal])
+@limiter.limit("10/minute", key_func=user_id_key_func)
+async def cook_past_meals(
+    request: Request,
+    body: CookPastMealsRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> list[PastMeal]:
+    """Mark several meals of past days as cooked at once, each as cook_meal
+    does, in the order they were planned. An id that is no longer such a meal
+    (a partner marked it, the plan was finished) is passed over. Answers with
+    the ones still not marked."""
+    # Before any read: concurrent writers for this household serialize here (see lock_kitchen).
+    kitchen = Kitchen.of(current_user)
+    await lock_kitchen(session, kitchen)
+    today = users_today(user_date_var.get())
+    wanted = set(body.meal_entry_ids)
+    for entry, _day in await past_uncooked(session, kitchen.household_id, today):
+        if entry.id in wanted:
+            entry.cooked_at = datetime.now(UTC)
+            await use_food(session, kitchen.household_id, entry)
+    await session.commit()
+    return await _past_meals(session, kitchen)
 
 
 # POST /api/plan/{plan_id}/meals/{meal_entry_id}/favorite
@@ -1503,11 +1527,7 @@ async def uncook_meal(
     """Unmark a meal as cooked. Idempotent.
 
     A meal of a planned plan gives back what its cook took from the fridge, so
-    a meal marked by mistake leaves no trace there. An edit leaves a cooked
-    meal's food as the cook used it, so what it holds beyond its recipe now
-    goes back too (rehold_edited_meal with the recipe as before and after).
-    Else an edit made while cooked, or before edits moved food, would leave it
-    holding the old recipe's food to use up at its next cook."""
+    a meal marked by mistake leaves no trace there."""
     # Before any read: concurrent writers for this household serialize here (see lock_kitchen).
     kitchen = Kitchen.of(current_user)
     await lock_kitchen(session, kitchen)
@@ -1524,7 +1544,8 @@ async def uncook_meal(
     # silently reset the other. The user un-favorites explicitly via the star.
     if entry.cooked_at is not None:
         entry.cooked_at = None
-        await _settle_food(session, kitchen, plan, entry, cooking=False)
+        if plan.kind == "planned":
+            await put_food_back(session, kitchen.household_id, entry)
         session.add(entry)
         await session.commit()
         await session.refresh(entry)
@@ -1664,6 +1685,8 @@ async def missing_from_meal(
     if not (0 <= day_index < len(days) and 0 <= meal_index < len(days[day_index].meals)):
         raise LocalizedHTTPException(404, "plan_meal_not_found")
     meal = days[day_index].meals[meal_index]
+    # Read now: the answer commits.
+    planned = plan.confirmed_at is not None and plan.kind == "planned"
     if meal.leftover_of is not None:
         raise LocalizedHTTPException(422, "plan_leftovers_no_ingredients")
     if original.health_data_removed:
@@ -1673,8 +1696,8 @@ async def missing_from_meal(
     original.language = normalize_language(original.language or "") or "English"
     original.country = normalize_country(original.country or "")
     try:
-        return await answer_missing(
-            session, current_user, kitchen, original, meal, body.missing, usages,
+        answer = await answer_missing(
+            session, current_user, kitchen, original, meal, body, usages,
             meal=(plan_id, day_index, meal_index),
         )
     except NotInRecipeError as exc:
@@ -1684,6 +1707,22 @@ async def missing_from_meal(
     except Exception as exc:  # noqa: BLE001 — map any LLM/network failure to 502
         logger.exception("No answer to what is missing from plan %d", plan_id)
         raise LocalizedHTTPException(502, "missing_failed") from exc
+    if answer.recipe is not None and planned:
+        entry_id = (
+            await session.execute(
+                select(MealEntry.id).where(
+                    MealEntry.meal_plan_id == plan_id,
+                    MealEntry.day_index == day_index + 1,
+                    MealEntry.meal_index == meal_index + 1,
+                    col(MealEntry.cooked_at).is_(None),
+                )
+            )
+        ).scalar_one_or_none()
+        if entry_id is not None:  # taking the answer over corrects the fridge (edit_meal)
+            at_home = at_home_by_key(body.missing, body.have, body.pieces)
+            _, kept = await without_missing(session, kitchen.household_id, entry_id, meal, at_home)
+            mark_listed(answer, kept, at_home)
+    return answer
 
 
 # PATCH /api/plan/{plan_id}/days/{day_index}/meals/{meal_index} — Edit meal content
@@ -1714,17 +1753,13 @@ async def edit_meal(
         after the commit, outside the kitchen lock.
 
     Blocked (409) on a finished plan — it's a historical record, and editing
-    would let the recipe text diverge from the debit it captured. Reopen first,
+    would let the recipe text diverge from what was cooked. Reopen first,
     matching the reopen-to-edit flow the cook/uncook endpoints already enforce.
 
-    On an uncooked meal of a confirmed plan the food it holds follows the new
-    recipe (rehold_edited_meal): confirm moved it out of the fridge into
-    consumed_snapshot_json, and finish/unconfirm/reopen give back or re-take
-    what that records. Only a NULL or unreadable snapshot falls back to the
-    recipe (batches_from_entry). Left as it was, an edited-down meal would use
-    up food that is still in the kitchen. A cooked meal keeps what it used
-    until it is uncooked, which gives back what it holds beyond the recipe; a
-    draft holds nothing yet; a Cook Now record never took any.
+    No food moves: what a meal still to cook claims of the fridge follows its
+    recipe by itself (app.services.planned_food), and a cooked one has used what
+    it used. Only what the person says about a missing food, that it is not there
+    or how much of it is, corrects the fridge list (take_out_missing).
     meal_type/meal_type_label are preserved — changing a slot would desync the
     day layout and taxonomy.
     """
@@ -1766,7 +1801,7 @@ async def edit_meal(
     suggestion = await resolve_owned_generation(
         session, body.suggestion_id, kitchen.user_id, surface=MISSING_SURFACE
     )
-    proposal, gone = suggested(suggestion, (plan_id, day_index, meal_index))
+    proposal, at_home = suggested(suggestion, (plan_id, day_index, meal_index))
 
     # Preserve slot identity; rewrite only content. This is an explicit
     # field-by-field rebuild, so every server-assigned field MUST be carried
@@ -1849,13 +1884,11 @@ async def edit_meal(
             )
         ).scalar_one_or_none()
         if entry is not None:
-            # First: the food's move works the shopping list out from the recipe.
             entry.name = updated_meal.name
             entry.meal_json = updated_meal.model_dump_json()
-            if plan.kind == "planned" and entry.cooked_at is None:
-                await rehold_edited_meal(
-                    session, kitchen.household_id, entry, existing, updated_meal, gone
-                )
+            # Not for an edit sent again: the fridge has moved on since the first.
+            if at_home and plan.kind == "planned" and entry.cooked_at is None and existing != updated_meal:
+                await take_out_missing(session, kitchen.household_id, entry, existing, at_home)
             if entry.is_favorite and entry.id is not None:
                 reembed = (entry.id, EmbedProbe(name=entry.name, meal_json=entry.meal_json))
                 # The old vector describes the old content. Drop it with the
@@ -1998,9 +2031,8 @@ async def preview_finish_plan(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> FinishPreview:
-    """What finishing would do, for the finish screen: how many meals give
-    their food back, and which fridge rows are past their date, on the user's
-    ``today``, once it is back. Read-only, so no kitchen lock: the finish takes
+    """For the finish screen: how many meals were not cooked, and which fridge
+    rows are past their date on the user's ``today``. Read-only, so no kitchen lock: the finish takes
     it, and refuses answers about a fridge that changed in between (the
     preview's fridge_version, and the rows themselves)."""
     kitchen = Kitchen.of(current_user)
@@ -2022,7 +2054,7 @@ async def finish_plan(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> FinishPlanResponse:
-    """Finish a plan: return ingredients for uncooked meals to fridge, and
+    """Finish a plan: it claims no more of the fridge, whose food stays, and
     apply the finish screen's answers about food past its date (optional).
     Answers sent to a plan finished meanwhile still apply, under the same
     checks; never a success that left one unapplied."""
@@ -2060,8 +2092,8 @@ async def finish_plan(
             returned_meals=uncooked_count,
         )
 
-    # Restore uncooked meals' ingredients, apply the answers, mark finished, and
-    # log the answers as waste by the user's preference (staged; atomic).
+    # Mark finished, apply the answers, and log them as waste by the user's
+    # preference (staged; atomic).
     returned_meals, waste = await finish_plan_fridge(
         session, kitchen.household_id, plan, body
     )
@@ -2082,22 +2114,16 @@ async def finish_plan(
 
 
 # POST /api/plan/{plan_id}/reopen
-@router.post("/{plan_id}/reopen", response_model=list[StockItemDTO])
+@router.post("/{plan_id}/reopen", response_model=list[FridgeItemDTO])
 @limiter.limit("10/minute", key_func=user_id_key_func)
 async def reopen_plan(
     request: Request,
     plan_id: int,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
-) -> list[StockItemDTO]:
-    """Reverse a finish: re-debit the fridge for uncooked meals and clear finished_at.
-
-    Inverse of finish_plan. Re-allocates fresh against current fridge state
-    (the user may have edited the fridge since finish), so the new snapshot
-    can differ from the pre-finish one. Returns 409 if any uncooked meal
-    cannot be fully re-debited from current stock — the user must restock
-    or accept the finish as final.
-    """
+) -> list[FridgeItemDTO]:
+    """Reverse a finish. The meals still to cook claim their food again; what
+    the fridge no longer has goes on the shopping list."""
     # Before any read: concurrent writers for this household serialize here (see lock_kitchen).
     kitchen = Kitchen.of(current_user)
     await lock_kitchen(session, kitchen)
@@ -2106,20 +2132,10 @@ async def reopen_plan(
     if plan.finished_at is None:
         raise LocalizedHTTPException(409, "plan_not_finished")
 
-    # Re-debit uncooked meals against current stock, rewrite snapshots, clear
-    # finished_at (staged; atomic). A shortage aborts before any fridge write.
-    try:
-        await reopen_plan_fridge(session, kitchen.household_id, plan)
-    except PlanReopenShortageError as exc:
-        raise LocalizedHTTPException(
-            409,
-            "plan_reopen_shortage",
-            ingredient=exc.ingredient_name,
-            needed=f"{exc.needed:g}",
-            have=f"{exc.have:g}",
-        ) from exc
+    plan.finished_at = None
+    session.add(plan)
     await session.commit()
 
-    return await get_fridge_items(session, kitchen.household_id, current_user.need_to_use_enabled)
+    return await shown_fridge(session, kitchen.household_id, current_user.need_to_use_enabled)
 
 

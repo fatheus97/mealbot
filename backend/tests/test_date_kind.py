@@ -228,7 +228,7 @@ class TestFold:
 
 class TestPlanWriters:
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_confirm_snapshot_and_finish_keep_the_kind(
+    async def test_a_cook_and_its_undo_keep_the_kind(
         self,
         mock_gen: AsyncMock,
         client: AsyncClient,
@@ -244,7 +244,9 @@ class TestPlanWriters:
         )
         plan_id = plan.json()["plan_id"]
         assert (await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)).status_code == 200
-        # Confirm rewrites the fridge: the rest of the batch keeps its kind.
+        entry_id = (await client.get(f"/api/plan/{plan_id}/meals", headers=auth_headers)).json()[0]["id"]
+        assert (await client.post(f"/api/plan/{plan_id}/meals/{entry_id}/cook", headers=auth_headers)).status_code == 200
+        # A cook rewrites the fridge: the rest of the batch keeps its kind.
         assert await _kinds(client, auth_headers) == {"oats": "best_before"}
 
         entries = (
@@ -252,8 +254,8 @@ class TestPlanWriters:
         ).scalars().all()
         assert entries and all('"date_kind":"best_before"' in (e.consumed_snapshot_json or "").replace(" ", "") for e in entries)
 
-        # Finish without cooking: the snapshot puts the grams back, kind and all.
-        assert (await client.post(f"/api/plan/{plan_id}/finish", headers=auth_headers)).status_code == 200
+        # The undo puts the grams back, kind and all.
+        assert (await client.post(f"/api/plan/{plan_id}/meals/{entry_id}/uncook", headers=auth_headers)).status_code == 200
         fridge = (await client.get("/api/fridge", headers=auth_headers)).json()
         assert [(i["name"], i["quantity_grams"], i["date_kind"]) for i in fridge] == [("oats", 400, "best_before")]
 

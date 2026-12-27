@@ -27,6 +27,7 @@ from app.api.deps import get_current_user
 from app.core import legal
 from app.core.config import settings
 from app.core.email_normalize import normalize_email
+from app.core.food_key import food_key
 from app.core.legal import HEALTH_CONSENT_VERSION
 from app.core.security import get_password_hash
 from app.db import get_session
@@ -38,8 +39,9 @@ from app.models.plan_models import (
     PlannedMeal,
     StockItemDTO,
 )
-from app.services import fridge_service, health_consent, plan_service
+from app.services import fridge_service, health_consent
 from app.services.kitchen import Kitchen
+from app.services.planned_food import AtHome
 from tests.conftest import TEST_PASSWORD
 from tests.test_plan_catalog import _fake_day
 
@@ -81,7 +83,7 @@ async def kitchen(
     test_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> AsyncGenerator[tuple[AsyncClient, Rendezvous]]:
     """A committed user, an app whose every request gets its own connection, and
-    a rendezvous in the fridge read of Finish/Delete/Unconfirm and of Merge."""
+    a rendezvous in the fridge read of cook, uncook and Merge."""
     from app.main import app
 
     email = f"kitchen-{abs(hash(request.node.name))}@example.com"
@@ -112,16 +114,16 @@ async def kitchen(
 
     rv = Rendezvous()
     try:
-        # _fridge_after_finish is where Finish and Delete read the fridge to
-        # rewrite it, restore_consumed_batches is Unconfirm's; get_fridge_items in
-        # the fridge router is Merge's read.
+        # get_fridge_items in plan_service is where a cook (and taking out what
+        # is missing) reads the fridge to rewrite it, restore_consumed_batches is
+        # an uncook's; get_fridge_items in the fridge router is Merge's read.
         monkeypatch.setattr(
             "app.services.plan_service.restore_consumed_batches",
             _held(rv, fridge_service.restore_consumed_batches),
         )
         monkeypatch.setattr(
-            "app.services.plan_service._fridge_after_finish",
-            _held(rv, plan_service._fridge_after_finish),
+            "app.services.plan_service.get_fridge_items",
+            _held(rv, fridge_service.get_fridge_items),
         )
         monkeypatch.setattr(
             "app.api.fridge.get_fridge_items", _held(rv, fridge_service.get_fridge_items)
@@ -164,6 +166,12 @@ async def _confirmed_plan(c: AsyncClient) -> int:
     return plan_id
 
 
+async def _meals(c: AsyncClient, plan_id: int) -> list[str]:
+    """The addresses of the plan's three meals, 200 g of chicken breast each."""
+    rows = (await c.get(f"/api/plan/{plan_id}/meals")).json()
+    return [f"/api/plan/{plan_id}/meals/{row['id']}" for row in rows]
+
+
 async def _race(rv: Rendezvous, *calls: Awaitable[Response]) -> list[int]:
     rv.armed = True
     try:
@@ -179,120 +187,117 @@ async def _stock(c: AsyncClient, grams: float) -> None:
 
 
 class TestConcurrentWritesSerialize:
-    async def test_two_finishes_of_one_plan_return_the_food_once(
+    async def test_two_taps_on_cooked_use_the_food_once(
         self, kitchen: tuple[AsyncClient, Rendezvous]
     ) -> None:
         c, rv = kitchen
         await _stock(c, 1000)
-        plan_id = await _confirmed_plan(c)
-        assert await _grams(c, "chicken breast") < 1000  # the confirm took some
+        meal, *_ = await _meals(c, await _confirmed_plan(c))
 
-        statuses = await _race(
-            rv, c.post(f"/api/plan/{plan_id}/finish"), c.post(f"/api/plan/{plan_id}/finish")
-        )
+        statuses = await _race(rv, c.post(f"{meal}/cook"), c.post(f"{meal}/cook"))
 
-        assert statuses == [200, 200]  # the second is the idempotent "already finished"
-        assert await _grams(c, "chicken breast") == 1000
+        assert statuses == [200, 200]  # the second finds it cooked already
+        assert await _grams(c, "chicken breast") == 800
 
-    async def test_delete_racing_finish_returns_the_food_once(
+    async def test_two_taps_on_undo_give_the_food_back_once(
         self, kitchen: tuple[AsyncClient, Rendezvous]
     ) -> None:
         c, rv = kitchen
         await _stock(c, 1000)
-        plan_id = await _confirmed_plan(c)
+        meal, *_ = await _meals(c, await _confirmed_plan(c))
+        assert (await c.post(f"{meal}/cook")).status_code == 200
 
-        statuses = await _race(
-            rv, c.delete(f"/api/plan/{plan_id}"), c.post(f"/api/plan/{plan_id}/finish")
-        )
+        statuses = await _race(rv, c.post(f"{meal}/uncook"), c.post(f"{meal}/uncook"))
 
-        # Delete first: Finish finds no plan (404). Finish first: Delete sees a
-        # finished plan and returns nothing more (204).
-        assert statuses[0] == 204 and statuses[1] in (200, 404)
+        assert statuses == [200, 200]
         assert await _grams(c, "chicken breast") == 1000
 
-    async def test_finishing_two_plans_at_once_returns_both(
+    async def test_two_meals_cooked_at_once_both_use_their_food(
         self, kitchen: tuple[AsyncClient, Rendezvous]
     ) -> None:
         """Different plans, so no plan-row lock could help: the whole-fridge
         rewrite itself is what races."""
         c, rv = kitchen
-        await _stock(c, 2000)
-        first = await _confirmed_plan(c)
-        second = await _confirmed_plan(c)
-        assert await _grams(c, "chicken breast") < 2000
+        await _stock(c, 1000)
+        first, *_ = await _meals(c, await _confirmed_plan(c))
+        second, *_ = await _meals(c, await _confirmed_plan(c))
 
-        statuses = await _race(
-            rv, c.post(f"/api/plan/{first}/finish"), c.post(f"/api/plan/{second}/finish")
-        )
+        statuses = await _race(rv, c.post(f"{first}/cook"), c.post(f"{second}/cook"))
 
         assert statuses == [200, 200]
-        assert await _grams(c, "chicken breast") == 2000
+        assert await _grams(c, "chicken breast") == 600
 
-    async def test_merge_racing_finish_keeps_both_changes(
+    async def test_delete_racing_a_cook_leaves_the_fridge_of_whoever_was_first(
         self, kitchen: tuple[AsyncClient, Rendezvous]
     ) -> None:
         c, rv = kitchen
         await _stock(c, 1000)
         plan_id = await _confirmed_plan(c)
+        meal, *_ = await _meals(c, plan_id)
+
+        deleted, cooked = await _race(rv, c.delete(f"/api/plan/{plan_id}"), c.post(f"{meal}/cook"))
+
+        # Delete first: there is no meal to cook. The cook first: it was eaten.
+        assert deleted == 204
+        assert (cooked, await _grams(c, "chicken breast")) in {(404, 1000), (200, 800)}
+
+    async def test_merge_racing_a_cook_keeps_both_changes(
+        self, kitchen: tuple[AsyncClient, Rendezvous]
+    ) -> None:
+        c, rv = kitchen
+        await _stock(c, 1000)
+        meal, *_ = await _meals(c, await _confirmed_plan(c))
 
         statuses = await _race(
             rv,
             c.post("/api/fridge/merge", json=[{"name": "rice", "quantity_grams": 500}]),
-            c.post(f"/api/plan/{plan_id}/finish"),
+            c.post(f"{meal}/cook"),
+        )
+
+        assert statuses == [200, 200]
+        assert await _grams(c, "chicken breast") == 800
+        assert await _grams(c, "rice") == 500
+
+    async def test_merge_racing_an_uncook_keeps_both_changes(
+        self, kitchen: tuple[AsyncClient, Rendezvous]
+    ) -> None:
+        c, rv = kitchen
+        await _stock(c, 1000)
+        meal, *_ = await _meals(c, await _confirmed_plan(c))
+        assert (await c.post(f"{meal}/cook")).status_code == 200
+
+        statuses = await _race(
+            rv,
+            c.post("/api/fridge/merge", json=[{"name": "rice", "quantity_grams": 500}]),
+            c.post(f"{meal}/uncook"),
         )
 
         assert statuses == [200, 200]
         assert await _grams(c, "chicken breast") == 1000
         assert await _grams(c, "rice") == 500
 
-    async def test_merge_racing_a_meal_edit_keeps_both_changes(
+    async def test_merge_racing_missing_food_taken_out_keeps_both_changes(
         self, kitchen: tuple[AsyncClient, Rendezvous], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """An edit gives food back to the fridge from its own read of it."""
+        """Taking over an answer to "something is missing" takes the food out of
+        the fridge, from the edit's own read of it."""
         c, rv = kitchen
         await _stock(c, 1000)
-        plan_id = await _confirmed_plan(c)  # three meals of 200 g: 400 g left
+        plan_id = await _confirmed_plan(c)
+        # What the server stored of the answer; writing one needs the model.
         monkeypatch.setattr(
-            "app.services.plan_service.get_fridge_items",
-            _held(rv, fridge_service.get_fridge_items),
+            "app.api.plan.suggested", lambda *a: (None, {food_key("chicken breast"): AtHome()})
         )
-        less = {"name": "Less", "ingredients": [{"name": "chicken breast", "quantity_grams": 50}], "steps": ["Cook it"]}
+        tofu = {"name": "Tofu", "ingredients": [{"name": "tofu", "quantity_grams": 50}], "steps": ["Cook it"]}
 
         statuses = await _race(
             rv,
             c.post("/api/fridge/merge", json=[{"name": "rice", "quantity_grams": 500}]),
-            c.patch(f"/api/plan/{plan_id}/days/0/meals/0", json=less),
+            c.patch(f"/api/plan/{plan_id}/days/0/meals/0", json=tofu),
         )
 
         assert statuses == [200, 200]
-        assert await _grams(c, "chicken breast") == 550
-        assert await _grams(c, "rice") == 500
-
-    async def test_merge_racing_an_uncook_keeps_both_changes(
-        self, kitchen: tuple[AsyncClient, Rendezvous], monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """An uncook gives back what a meal holds beyond its recipe, from its
-        own read of the fridge."""
-        c, rv = kitchen
-        await _stock(c, 1000)
-        plan_id = await _confirmed_plan(c)  # three meals of 200 g: 400 g left
-        entry_id = (await c.get(f"/api/plan/{plan_id}/meals")).json()[0]["id"]
-        assert (await c.post(f"/api/plan/{plan_id}/meals/{entry_id}/cook")).status_code == 200
-        less = {"name": "Less", "ingredients": [{"name": "chicken breast", "quantity_grams": 50}], "steps": ["Cook it"]}
-        assert (await c.patch(f"/api/plan/{plan_id}/days/0/meals/0", json=less)).status_code == 200
-        monkeypatch.setattr(
-            "app.services.plan_service.get_fridge_items",
-            _held(rv, fridge_service.get_fridge_items),
-        )
-
-        statuses = await _race(
-            rv,
-            c.post("/api/fridge/merge", json=[{"name": "rice", "quantity_grams": 500}]),
-            c.post(f"/api/plan/{plan_id}/meals/{entry_id}/uncook"),
-        )
-
-        assert statuses == [200, 200]
-        assert await _grams(c, "chicken breast") == 550
+        assert await _grams(c, "chicken breast") == 0
         assert await _grams(c, "rice") == 500
 
 
@@ -422,8 +427,8 @@ class TestRegenerateRechecksUnderTheLock:
         self, kitchen: tuple[AsyncClient, Rendezvous]
     ) -> None:
         """Regenerate holds no lock across the LLM call. A Confirm in that window
-        debits the fridge for the old meals, so the regenerate must refuse
-        rather than write new meals over a confirmed plan."""
+        makes the old meals the household's plan, so the regenerate must refuse
+        rather than write new meals over it."""
         c, _ = kitchen
         await _stock(c, 1000)
         with patch(
@@ -617,14 +622,13 @@ class TestAWriteSaysWhichPlanItSaw:
             )
         assert r.status_code == 200, r.text
 
-    async def test_confirm_from_a_screen_that_is_behind_takes_no_food(
+    async def test_confirm_from_a_screen_that_is_behind_is_refused(
         self, kitchen: tuple[AsyncClient, Rendezvous]
     ) -> None:
         c, _ = kitchen
         seen = await self._draft(c)
         pid = seen["plan_id"]
         assert (await self._edit(c, pid, 0)).status_code == 200
-        before = await _grams(c, "chicken breast")
 
         stale = {"content_version": seen["content_version"], "start_date": "2027-03-01"}
         r = await c.post(f"/api/plan/{pid}/confirm", json=stale)
@@ -632,14 +636,12 @@ class TestAWriteSaysWhichPlanItSaw:
         assert r.status_code == 409, r.text
         now = await self._plan(c, pid)
         assert (now["confirmed"], now["start_date"]) == (False, seen["start_date"])
-        assert await _grams(c, "chicken breast") == before
         # Confirmed by the one who did see it, it is still news to the other.
         fresh = {"content_version": now["content_version"]}
         assert (await c.post(f"/api/plan/{pid}/confirm", json=fresh)).status_code == 200
         assert (await c.post(f"/api/plan/{pid}/confirm", json=stale)).status_code == 409
         # A second tap of the same one is not.
         assert (await c.post(f"/api/plan/{pid}/confirm", json=fresh)).status_code == 200
-        assert await _grams(c, "chicken breast") == before - 400
 
     async def test_confirm_waiting_behind_an_edit_sees_it(
         self, kitchen: tuple[AsyncClient, Rendezvous], monkeypatch: pytest.MonkeyPatch

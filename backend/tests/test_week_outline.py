@@ -46,6 +46,7 @@ from app.services.week_outline import (
 )
 
 LAYOUT = ["savory_breakfast", "light_lunch", "hot_dinner"]
+PLAIN = ["breakfast", "lunch", "dinner"]
 Outline = Callable[[str], dict[str, object]]
 
 
@@ -102,7 +103,7 @@ def _install(monkeypatch: pytest.MonkeyPatch, outline: Outline) -> FakeModel:
 def _cod_every_day(_prompt: str) -> dict[str, object]:
     """The fault itself, as an outline: cod at all seven dinners, lentils nowhere."""
     return {"meals": [
-        {"slot": n, "main_en": "cod" if n % 3 == 0 else f"food {n}", "protein_en": "", "dish": f"Dish {n}",
+        {"slot": n, "taste": "savory", "main_en": "cod" if n % 3 == 0 else f"food {n}", "protein_en": "", "dish": f"Dish {n}",
          "uses": ["cod"] if n % 3 == 0 else []}
         for n in range(1, 22)
     ]}
@@ -143,7 +144,7 @@ def _slots(days: int, layout: list[str] | None = None) -> list[Slot]:
 def _meal(
     slot: int, dish: str, main_en: str = "something", uses: list[str] | None = None, protein_en: str = "",
 ) -> OutlineMeal:
-    return OutlineMeal(slot=slot, main_en=main_en, protein_en=protein_en, dish=dish, uses=uses or [])
+    return OutlineMeal(slot=slot, taste="savory", main_en=main_en, protein_en=protein_en, dish=dish, uses=uses or [])
 
 
 def _settle(
@@ -192,8 +193,12 @@ class TestSettle:
         week = _settle(meals, MealPlanRequest(language="Czech", ingredients_to_use=["Uzené tofu"]))
         assert len(_days_with(week, "uzené tofu")) == 2
 
-    def test_a_forgotten_food_takes_a_main_meal_not_a_breakfast(self) -> None:
-        week = _settle([_meal(n, f"Dish {n}") for n in range(1, 22)], MealPlanRequest(ingredients_to_use=["lentils"]))
+    @pytest.mark.parametrize("layout", [LAYOUT, PLAIN])
+    def test_a_forgotten_food_takes_a_main_meal_not_a_breakfast(self, layout: list[str]) -> None:
+        week = _settle(
+            [_meal(n, f"Dish {n}") for n in range(1, 22)], MealPlanRequest(ingredients_to_use=["lentils"]),
+            layout=layout,
+        )
         assert week is not None
         assert [(d, i) for d, day in enumerate(week) for i, t in enumerate(day.dishes) if t == "lentils"] == [(0, 1)]
         assert _days_with(week, "lentils") == [1]
@@ -291,6 +296,10 @@ class TestSettle:
 def test_a_lunch_and_a_dinner_is_a_whole_meal_for_an_adult(diet_types: list[DietType], asked: bool) -> None:
     prompt = render_outline_prompt(MealPlanRequest(diet_types=diet_types), _slots(1), [], 1)
     assert ("is a whole meal for an adult" in prompt) is asked
+    # What is eaten when (_meal_kinds.jinja): an infant may have fruit for dinner.
+    assert ("Plain breakfasts take turns" in prompt) is asked
+    assert ("a main course and a dinner are savoury" in prompt) is asked
+    assert ("so is fruit on a day without a breakfast" in prompt) is asked
 
 
 SPARES = [
@@ -321,9 +330,12 @@ class TestSpares:
         # Cod stays on days 1 and 5; the first open dinners take what there is.
         assert [day.dishes[2] for day in week] == ["Dish 3", "Goulash", "Pasta bake", None, "Dish 15", None, None]
 
-    def test_a_dropped_breakfast_takes_the_spare_breakfast(self) -> None:
+    @pytest.mark.parametrize("layout", [LAYOUT, PLAIN])
+    def test_a_dropped_breakfast_takes_the_spare_breakfast(self, layout: list[str]) -> None:
         meals = [m for m in DINNERS_OF_COD if m.slot != 4]
-        assert _with_spares([*meals, _meal(22, "Porridge"), _meal(23, "Goulash")])[1].dishes[0] == "Porridge"
+        week = _with_spares([*meals, _meal(22, "Porridge"), _meal(23, "Goulash")], layout=layout)
+        assert week[1].dishes[0] == "Porridge"
+        assert week[1].dishes[2] == "Goulash"
 
     @pytest.mark.parametrize("spare", [_meal(23, "Fish pie", uses=["cod"]), _meal(23, "dish  1")])
     def test_a_spare_with_the_wanted_food_or_a_dish_of_the_week_is_not_used(self, spare: OutlineMeal) -> None:
@@ -379,7 +391,7 @@ def test_the_outline_prompt_gives_dated_food_the_days_it_is_good_for() -> None:
 # ── The wiring in generate_plan_days ────────────────────────────────────────
 
 def _varied(_prompt: str) -> dict[str, object]:
-    return {"meals": [{"slot": n, "main_en": f"food {n}", "protein_en": "", "dish": f"Dish {n}", "uses": []} for n in range(1, 22)]}
+    return {"meals": [{"slot": n, "taste": "savory", "main_en": f"food {n}", "protein_en": "", "dish": f"Dish {n}", "uses": []} for n in range(1, 22)]}
 
 
 BODY: dict[str, object] = {

@@ -5,14 +5,11 @@ import { useIsMobile } from "../hooks/useIsMobile";
 import {
   cachedShelf,
   ShelfChangedError,
-  useFinishPlan,
   useHousehold,
-  usePlanList,
   useUpdateFridge,
   type ShelfData,
 } from "../hooks/useServerState";
 import { useI18n } from "../i18n";
-import { localeTags } from "../i18n/localeFormat";
 import type { StockItem } from "../types";
 import { ModalShell } from "./ModalShell";
 import { ReceiptScanner } from "./ReceiptScanner";
@@ -36,7 +33,7 @@ const listKey = (items: StockItem[]) =>
  * the backdrop do not close it: the rows are paid scans.
  */
 export function RestockDialog({ onClose }: { onClose: () => void }) {
-  const { t, tn, locale } = useI18n();
+  const { t, tn } = useI18n();
   const { userId, householdsEnabled } = useAuth();
   const isMobile = useIsMobile();
   const queryClient = useQueryClient();
@@ -50,14 +47,12 @@ export function RestockDialog({ onClose }: { onClose: () => void }) {
   const [done, setDone] = useState<ShelfData<StockItem> | null>(null);
   const [undoRefused, setUndoRefused] = useState(false);
   const [message, setMessage] = useState("");
-  // A save, Empty, Undo or Finish it in flight: everything else waits, Close
+  // A save, Empty or Undo in flight: everything else waits, Close
   // included (closing mid-save would land the replace with no Undo).
   const [busy, setBusy] = useState(false);
   // What the last Save sent, to recognise it on the server after a lost reply.
   const lastSent = useRef<StockItem[] | null>(null);
   const { data: household } = useHousehold(userId, householdsEnabled);
-  const { data: plans } = usePlanList(userId);
-  const finishPlan = useFinishPlan();
   const updateFridge = useUpdateFridge();
 
   // Awaited, unlike useUpdateShelf's own reload after a 409: the next Save
@@ -67,13 +62,7 @@ export function RestockDialog({ onClose }: { onClose: () => void }) {
   // Throws when the reload fails or brings no token: the snapshot then stays
   // as it was (a null token would unmount the scanner and its paid rows).
   const recapture = async (): Promise<ShelfData<StockItem> | null> => {
-    // Only the fridge reload decides: the plan list feeds the "Finish it"
-    // notices alone, so a failed plan reload must not fail a save that may
-    // already have landed (it stays as it was until the next reload).
-    await Promise.all([
-      queryClient.refetchQueries({ queryKey: ["fridge", userId], exact: true }, { throwOnError: true }),
-      queryClient.refetchQueries({ queryKey: ["planList", userId] }).catch(() => undefined),
-    ]);
+    await queryClient.refetchQueries({ queryKey: ["fridge", userId], exact: true }, { throwOnError: true });
     const fresh = read();
     if (fresh.token === null) throw new Error("fridge reload carried no version token");
     const sent = lastSent.current;
@@ -146,20 +135,6 @@ export function RestockDialog({ onClose }: { onClose: () => void }) {
       }
     });
 
-  const finish = (planId: number) =>
-    holding(async () => {
-      setMessage("");
-      try {
-        await finishPlan.mutateAsync({ planId });
-      } catch {
-        setMessage(t("restock.finishFailed"));
-      }
-      // The finish put food back, or someone else's did: either way, read again.
-      // A failed reload keeps the old token, and the next Save's 409 reloads.
-      await recapture().catch(() => undefined);
-    });
-
-  const openPlans = (plans ?? []).filter((p) => p.status === "planned" || p.status === "active");
   const shared = (household?.members.length ?? 0) > 1;
   const count = snapshot.items.length;
 
@@ -200,21 +175,6 @@ export function RestockDialog({ onClose }: { onClose: () => void }) {
           <>
             {count > 0 && <p style={NOTICE}>{tn("restock.replaces", count)}</p>}
             {shared && <p style={NOTICE}>{t("restock.shared")}</p>}
-            {openPlans.map((plan) => (
-              <div key={plan.id} style={{ display: "flex", gap: "0.75rem", alignItems: "center", margin: "0 0 0.75rem" }}>
-                <p style={{ margin: 0, color: T.fgMuted, flex: 1 }}>
-                  {t("restock.openPlan", {
-                    date: new Date(plan.created_at).toLocaleDateString(localeTags(locale), {
-                      day: "numeric",
-                      month: "short",
-                    }),
-                  })}
-                </p>
-                <button onClick={() => void finish(plan.id)} disabled={busy}>
-                  {t("restock.finishPlan")}
-                </button>
-              </div>
-            ))}
             {snapshot.token === null ? (
               <p>{t("fridge.loading")}</p>
             ) : (

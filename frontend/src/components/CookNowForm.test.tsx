@@ -1069,21 +1069,21 @@ describe("Something's missing on a Cook now recipe", () => {
   it('takes the rewritten recipe over, with the record it is cooked under', async () => {
     usePreferencesStore.setState({ allergens: ['milk'] });
     vi.mocked(missingFromRecipe).mockResolvedValue({
-      answers: [{ missing: 'limetka', solution: 'replace', use: 'citron', use_grams: 60, at_home: true, on_fridge_list: false, note: '' }],
-      recipe: lemon, also_added: [], suggestion_id: 9,
+      answers: [{ missing: 'limetka', have_grams: null, solution: 'replace', use: 'citron', use_grams: 60, at_home: true, on_fridge_list: false, note: '' }],
+      recipe: lemon, also_added: [], makes_less: false, suggestion_id: 9,
     });
     mockedCook.mockResolvedValue({ id: 42, name: 'Kari', is_favorite: false });
     await generated();
     await userEvent.click(button()!);
-    await userEvent.click(screen.getByRole('checkbox', { name: 'limetka' }));
-    await userEvent.click(screen.getByRole('button', { name: 'What can I use?' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /^limetka/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'What can I do?' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Change the recipe' }));
 
     expect(await screen.findByText('citron', { selector: 'article *' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
     // Asked for the people it was made for, in the language it is written in.
     expect(vi.mocked(missingFromRecipe).mock.calls[0]).toEqual([
-      expect.objectContaining({ recipe, missing: ['limetka'], allergens: ['milk'] }), 'en',
+      expect.objectContaining({ recipe, missing: ['limetka'], have: {}, pieces: {}, allergens: ['milk'] }), 'en',
     ]);
     // An earlier edit's allergen can still be in it, so it is read again.
     expect(vi.mocked(checkEditedRecipe).mock.lastCall?.[0]).toMatchObject({ recipe: lemon, allergens: ['milk'] });
@@ -1100,8 +1100,8 @@ describe("Something's missing on a Cook now recipe", () => {
     await generated();
     await userEvent.click(button()!);
     act(() => useLocaleStore.setState({ locale: 'cs', explicit: true }));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'limetka' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Čím to nahradit?' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /^limetka/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Jak si poradit?' }));
     expect(vi.mocked(missingFromRecipe).mock.calls[0][1]).toBe('en');
     act(() => useLocaleStore.setState({ locale: 'en', explicit: false }));
   });

@@ -54,19 +54,15 @@ class TestMealHistory:
         assert "meal_entry_id" in history[0]
         assert "meal_plan_id" in history[0]
 
-    async def test_history_returns_legacy_meal_type_rows(
+    async def test_history_returns_the_rows_of_the_first_plans(
         self,
         client: AsyncClient,
         auth_headers: dict[str, str],
         db_session: AsyncSession,
         test_user: User,
     ) -> None:
-        """Pre-taxonomy MealEntry rows carry legacy meal_type strings in the DB
-        column (not in meal_json — the column read bypasses PlannedMeal's
-        translation validator). The history endpoint must still return those
-        rows intact so historical data keeps rendering; the frontend label
-        helper handles the display.
-        """
+        """They knew only breakfast, lunch, dinner and snack, and their meals
+        have none of the later fields."""
         assert test_user.id is not None
         assert test_user.household_id is not None
         plan = MealPlan(
@@ -83,13 +79,13 @@ class TestMealHistory:
         await db_session.flush()
 
         assert plan.id is not None
-        legacy_entry = MealEntry(
+        old_entry = MealEntry(
             household_id=plan.household_id,
             meal_plan_id=plan.id,
             day_index=1,
             meal_index=1,
             name="Old Lunch",
-            meal_type="lunch",  # legacy value written before the taxonomy split
+            meal_type="lunch",
             meal_json=(
                 '{"name":"Old Lunch","meal_type":"lunch","meal_type_label":"Lunch",'
                 '"ingredients":[{"name":"rice","quantity_grams":200,"is_spice":false}],'
@@ -98,7 +94,7 @@ class TestMealHistory:
             cooked_at=datetime.now(UTC),
             consumed_snapshot_json=None,
         )
-        db_session.add(legacy_entry)
+        db_session.add(old_entry)
         await db_session.commit()
 
         resp = await client.get("/api/meals?limit=10", headers=auth_headers)
@@ -106,6 +102,4 @@ class TestMealHistory:
         history = resp.json()
         assert len(history) == 1
         assert history[0]["name"] == "Old Lunch"
-        # The raw legacy value survives in the DB column — callers are expected
-        # to translate for display. The API contract is "return what's stored".
         assert history[0]["meal_type"] == "lunch"

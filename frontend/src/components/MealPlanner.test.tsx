@@ -934,7 +934,7 @@ describe('MealPlanner', () => {
         ['Only what you have', 'No'],
         ['Diets and allergies', 'Peanuts'],
       ]));
-      expect(screen.getByText('Nothing is taken from the fridge until you confirm the plan.')).toBeVisible();
+      expect(screen.getByText('Nothing is taken from the fridge until you mark a meal as cooked.')).toBeVisible();
 
       fail({ ok: false, status: 500, json: () => Promise.resolve({ detail: 'Model down' }) } as unknown as Response);
       expect(await screen.findByRole('alert')).toHaveTextContent('Model down');
@@ -2060,7 +2060,7 @@ describe('MealPlanner info hints (U-9)', () => {
     await screen.findByText('Egg Scramble');
 
     await user.click(screen.getByRole('button', { name: 'About confirming' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent(/out of your fridge right away\. Spices are taken too/i);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/only set aside for its meals\. It is taken out when you mark a meal as cooked/i);
     await user.click(screen.getByRole('button', { name: 'About locking and regenerating' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent(/this plan's original choices/i);
     // An empty shopping list renders no card, so no hint for it either.
@@ -2182,7 +2182,7 @@ describe('MealPlanner — the finish screen', () => {
   const finishCalls = () =>
     mockedAuthFetch.mock.calls.filter((args) => args[0] === `/plan/${PLAN_ID}/finish`);
 
-  it('offers on New, in both modes, to finish a plan that is over and still holds food', async () => {
+  it('offers on New, in both modes, to finish a plan that is over with meals not cooked', async () => {
     loginUser();
     setProfile(false);
     onTestFinished(() => void usePreferencesStore.setState({ mode: 'plan_ahead' })); // remembered across tests
@@ -2194,7 +2194,7 @@ describe('MealPlanner — the finish screen', () => {
 
     expect(await screen.findByText(/has ended\. 1 of 2 cooked/)).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Cook Now' }));
-    expect(screen.getByText(/goes back when you finish it/)).toBeInTheDocument();
+    expect(screen.getByText(/Food leaves your fridge list only when/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Finish' }));
     const dialog = await screen.findByRole('dialog', { name: 'Finish Plan' });
@@ -2273,11 +2273,11 @@ describe('MealPlanner — the finish screen', () => {
     );
     await user.click(await screen.findByRole('button', { name: /finish plan/i }));
     const dialog = await screen.findByRole('dialog', { name: 'Finish Plan' });
-    await within(dialog).findByText(/for 1 uncooked meal goes back/);
+    await within(dialog).findByText(/for 1 uncooked meal stays in the fridge/);
     expect(within(dialog).queryByText('Yogurt')).not.toBeInTheDocument();
   });
 
-  it('a finish made elsewhere (the plan list, Start fresh) finishes the open plan too', async () => {
+  it('a finish made elsewhere (the plan list) finishes the open plan too', async () => {
     // Every screen stays mounted, so the plan list can finish the plan Today
     // shows. Without this Today kept offering Cook and Edit on a finished
     // plan, each a 409.
@@ -2733,13 +2733,13 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
           ? ({ ok: true, status: 200, json: () => Promise.resolve([entry]) } as unknown as Response)
           : inner(url, init)));
       vi.mocked(missingFromMeal).mockResolvedValue({
-        answers: [{ missing: 'limetka', solution: 'replace', use: 'citron', use_grams: 60, at_home: false, on_fridge_list: false, note: '' }],
-        recipe: { ...rewritten, name: 'Kari s citronem' }, also_added: [], suggestion_id: 9,
+        answers: [{ missing: 'limetka', have_grams: null, solution: 'replace', use: 'citron', use_grams: 60, at_home: false, on_fridge_list: false, note: '' }],
+        recipe: { ...rewritten, name: 'Kari s citronem' }, also_added: [], makes_less: false, suggestion_id: 9,
       });
       show({ initialPlan: shown });
       await userEvent.click(await screen.findByRole('button', { name: "Something's missing" }));
-      await userEvent.click(screen.getByRole('checkbox', { name: 'limetka' }));
-      await userEvent.click(screen.getByRole('button', { name: 'What can I use?' }));
+      await userEvent.click(screen.getByRole('checkbox', { name: /^limetka/ }));
+      await userEvent.click(screen.getByRole('button', { name: 'What can I do?' }));
       expect(await screen.findByText(/in your cookbook, so it changes there too/)).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Change the recipe' }));
     }
@@ -2750,7 +2750,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
       mockedUpdateMeal.mockResolvedValue({ ...rewritten, name: 'Kari s citronem' });
       await change();
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-      expect(vi.mocked(missingFromMeal)).toHaveBeenCalledWith(ID, 0, 0, ['limetka']);
+      expect(vi.mocked(missingFromMeal)).toHaveBeenCalledWith(ID, 0, 0, { missing: ['limetka'], have: {}, pieces: {} });
       expect(mockedUpdateMeal.mock.calls[0].slice(1, 4)).toEqual([0, 0, {
         name: 'Kari s citronem', ingredients: rewritten.ingredients, steps: ['Stir.'], total_time_minutes: undefined,
         seen: kari, suggestion_id: 9,

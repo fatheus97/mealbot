@@ -5,7 +5,6 @@ An answer is for one row of the preview's list, in its order, and applies only
 to the fridge it was given about: the preview's version token must still be
 current and the list must still hold exactly those rows, else nothing applies."""
 
-import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -14,7 +13,7 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
-from app.models.db_models import MealEntry, User, WasteRecord
+from app.models.db_models import User, WasteRecord
 from app.services.plan_service import STILL_FINE_EXTENSION_DAYS
 from tests.test_past_dated_stock import _day
 
@@ -28,15 +27,16 @@ type Row = dict[str, Any]
 
 
 async def _make_plan(
-    client: AsyncClient, headers: dict[str, str], mock_gen: AsyncMock, db_session: AsyncSession,
-    extra: list[Row] | None = None,
+    client: AsyncClient, headers: dict[str, str], mock_gen: AsyncMock, extra: list[Row] | None = None,
 ) -> int:
-    """A confirmed plan whose one uncooked meal took yogurt (best before) and
-    milk (use by) while they were in date, now past it, beside a fridge that
-    also holds cheese past its date and food still in date."""
+    """A confirmed plan with one uncooked meal of yogurt and milk (100 g each),
+    beside a fridge that holds yogurt and cheese past their best-before date,
+    milk past its use-by date, and food still in date."""
     resp = await client.put("/api/fridge", headers=headers, json=[
-        {"name": "Yogurt", "quantity_grams": 300, "expiration_date": FAR, "date_kind": "best_before"},
-        {"name": "milk", "quantity_grams": 200, "expiration_date": FAR, "date_kind": "use_by"},
+        {"name": "Yogurt", "quantity_grams": 200, "expiration_date": FAR, "date_kind": "best_before"},
+        {"name": "Yogurt", "quantity_grams": 100, "expiration_date": PAST, "date_kind": "best_before"},
+        {"name": "milk", "quantity_grams": 100, "expiration_date": FAR, "date_kind": "use_by"},
+        {"name": "milk", "quantity_grams": 100, "expiration_date": PAST, "date_kind": "use_by"},
         {"name": "cheese", "quantity_grams": 100, "expiration_date": PAST, "date_kind": "best_before"},
         {"name": "rice", "quantity_grams": 500},
         *(extra or []),
@@ -48,24 +48,10 @@ async def _make_plan(
     )
     plan_id: int = plan.json()["plan_id"]
     assert (await client.post(f"/api/plan/{plan_id}/confirm", headers=headers)).status_code == 200
-
-    # The week went by: what the meal took is past its date now. Finishing puts
-    # it back with that date, so it is past-dated only AFTER the finish.
-    entries = (
-        await db_session.execute(select(MealEntry).where(col(MealEntry.meal_plan_id) == plan_id))
-    ).scalars().all()
-    for entry in entries:
-        batches = json.loads(entry.consumed_snapshot_json or "[]")
-        for batch in batches:
-            batch["expiration_date"] = PAST
-        entry.consumed_snapshot_json = json.dumps(batches)
-        db_session.add(entry)
-    await db_session.flush()
     return plan_id
 
 
 async def _cook_the_meal(client: AsyncClient, headers: dict[str, str], plan_id: int) -> None:
-    """Cooked, the meal gives nothing back: the fridge is then left unmerged."""
     entry_id = (await client.get(f"/api/plan/{plan_id}/meals", headers=headers)).json()[0]["id"]
     cooked = await client.post(f"/api/plan/{plan_id}/meals/{entry_id}/cook", headers=headers)
     assert cooked.status_code == 200, cooked.text
@@ -131,18 +117,15 @@ async def _finished(client: AsyncClient, headers: dict[str, str], plan_id: int) 
 
 class TestPreview:
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_lists_the_food_that_comes_back_past_its_date(
+    async def test_lists_the_food_past_its_date(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
-        db_session: AsyncSession,
     ) -> None:
-        plan_id = await _make_plan(client, auth_headers, mock_gen, db_session)
+        plan_id = await _make_plan(client, auth_headers, mock_gen)
         before = await _fridge(client, auth_headers)
 
         body = await _preview(client, auth_headers, plan_id)
 
         assert body["returned_meals"] == 1
-        # The returned food is in it, though the fridge holds none of it past
-        # its date yet; the in-date and undated food is not.
         assert {(i["name"], i["quantity_grams"], i["expiration_date"], i["date_kind"]) for i in body["past_date"]} == {
             ("Yogurt", 100, PAST, "best_before"),
             ("milk", 100, PAST, "use_by"),
@@ -174,13 +157,12 @@ class TestPreview:
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
     async def test_past_its_date_is_counted_from_the_users_day(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
-        db_session: AsyncSession,
     ) -> None:
         # Kefir dated the server's today: still in date there, and not in the
         # list. Just after midnight in Prague the user's day is a day on, and
         # it is past its date there.
         kefir = {"name": "kefir", "quantity_grams": 50, "expiration_date": TODAY.isoformat(), "date_kind": "best_before"}
-        plan_id = await _make_plan(client, auth_headers, mock_gen, db_session, extra=[kefir])
+        plan_id = await _make_plan(client, auth_headers, mock_gen, extra=[kefir])
 
         utc = await _preview(client, auth_headers, plan_id)
         ahead = await _preview(client, auth_headers, plan_id, (TODAY + timedelta(days=1)).isoformat())
@@ -199,7 +181,7 @@ class TestFinishWithAnswers:
         db_session: AsyncSession, test_user: User,
     ) -> None:
         await _waste_tracking(client, auth_headers, True)
-        plan_id = await _make_plan(client, auth_headers, mock_gen, db_session)
+        plan_id = await _make_plan(client, auth_headers, mock_gen)
         preview = await _preview(client, auth_headers, plan_id)
 
         resp = await client.post(
@@ -224,9 +206,8 @@ class TestFinishWithAnswers:
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
     async def test_keep_moves_the_date_on_from_the_users_day(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
-        db_session: AsyncSession,
     ) -> None:
-        plan_id = await _make_plan(client, auth_headers, mock_gen, db_session)
+        plan_id = await _make_plan(client, auth_headers, mock_gen)
         tomorrow = (TODAY + timedelta(days=1)).isoformat()
         preview = await _preview(client, auth_headers, plan_id, tomorrow)
 
@@ -246,7 +227,7 @@ class TestFinishWithAnswers:
         db_session: AsyncSession, test_user: User,
     ) -> None:
         await _waste_tracking(client, auth_headers, False)
-        plan_id = await _make_plan(client, auth_headers, mock_gen, db_session)
+        plan_id = await _make_plan(client, auth_headers, mock_gen)
         preview = await _preview(client, auth_headers, plan_id)
 
         resp = await client.post(
@@ -266,7 +247,7 @@ class TestFinishWithAnswers:
         # PUT /fridge does not merge, so two "Eggs" rows with one date can
         # stand side by side, and the screen shows them apart.
         await _waste_tracking(client, auth_headers, True)
-        plan_id = await _make_plan(client, auth_headers, mock_gen, db_session)
+        plan_id = await _make_plan(client, auth_headers, mock_gen)
         await _cook_the_meal(client, auth_headers, plan_id)
         resp = await client.put("/api/fridge", headers=auth_headers, json=[
             {"name": "Eggs", "quantity_grams": 120, "expiration_date": PAST, "date_kind": "best_before"},
@@ -290,7 +271,7 @@ class TestFinishWithAnswers:
         db_session: AsyncSession, test_user: User,
     ) -> None:
         await _waste_tracking(client, auth_headers, True)
-        plan_id = await _make_plan(client, auth_headers, mock_gen, db_session)
+        plan_id = await _make_plan(client, auth_headers, mock_gen)
         preview = await _preview(client, auth_headers, plan_id)
         # A partner adds food meanwhile, none of it past its date: the rows are
         # the same, but the fridge is not the one the user answered about.
@@ -315,26 +296,18 @@ class TestFinishWithAnswers:
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
     async def test_a_meal_cooked_since_the_preview_applies_nothing(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
-        db_session: AsyncSession,
     ) -> None:
-        # With nothing in date to take, cooking writes no fridge, so the version
-        # stays; what goes back does not. With yogurt and milk already past
-        # their date in the fridge, the list keeps its rows, names and dates:
-        # only the amounts shrink, and "thrown out" would log 50 g of yogurt as
-        # the 150 g the user saw.
-        plan_id = await _make_plan(client, auth_headers, mock_gen, db_session)
+        # With no yogurt or milk in date the cook uses what is past its date, so
+        # "thrown out" would log 150 g of yogurt of which 100 g were eaten.
+        plan_id = await _make_plan(client, auth_headers, mock_gen)
         assert (await client.put("/api/fridge", headers=auth_headers, json=[
-            {"name": "Yogurt", "quantity_grams": 50, "expiration_date": PAST, "date_kind": "best_before"},
-            {"name": "milk", "quantity_grams": 30, "expiration_date": PAST, "date_kind": "use_by"},
+            {"name": "Yogurt", "quantity_grams": 150, "expiration_date": PAST, "date_kind": "best_before"},
+            {"name": "milk", "quantity_grams": 130, "expiration_date": PAST, "date_kind": "use_by"},
         ])).status_code == 200
         preview = await _preview(client, auth_headers, plan_id)
         await _cook_the_meal(client, auth_headers, plan_id)
-        after_cooking = await _preview(client, auth_headers, plan_id)
-        assert [(r["name"], r["expiration_date"]) for r in after_cooking["past_date"]] == [
-            (r["name"], r["expiration_date"]) for r in preview["past_date"]
-        ]
-        assert after_cooking["fridge_version"] == preview["fridge_version"]
         before = await _fridge(client, auth_headers)
+        assert {(name, grams) for name, grams, *_ in before} == {("Yogurt", 50), ("milk", 30)}
 
         resp = await client.post(
             f"/api/plan/{plan_id}/finish", headers=auth_headers,
@@ -350,11 +323,10 @@ class TestFinishWithAnswers:
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
         db_session: AsyncSession, test_user: User,
     ) -> None:
-        # Finished on another phone, with nothing to give back: the fridge is
-        # as the user saw it, so the answers still apply.
+        # Finished on another phone: the fridge is as the user saw it, so the
+        # answers still apply.
         await _waste_tracking(client, auth_headers, True)
-        plan_id = await _make_plan(client, auth_headers, mock_gen, db_session)
-        await _cook_the_meal(client, auth_headers, plan_id)
+        plan_id = await _make_plan(client, auth_headers, mock_gen)
         preview = await _preview(client, auth_headers, plan_id)
         assert (await client.post(f"/api/plan/{plan_id}/finish", headers=auth_headers)).status_code == 200
 
@@ -368,34 +340,11 @@ class TestFinishWithAnswers:
         assert await _waste(db_session, test_user) == {("cheese", "thrown_out", PAST, "best_before", "finish_plan")}
 
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_answers_after_a_finish_that_gave_food_back_apply_nothing(
-        self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
-        db_session: AsyncSession, test_user: User,
-    ) -> None:
-        # Finished elsewhere first, and its food went back into the buckets
-        # the user answered about: "thrown out" would bin food they never saw.
-        await _waste_tracking(client, auth_headers, True)
-        plan_id = await _make_plan(client, auth_headers, mock_gen, db_session)
-        preview = await _preview(client, auth_headers, plan_id)
-        assert (await client.post(f"/api/plan/{plan_id}/finish", headers=auth_headers)).status_code == 200
-        after_first = await _fridge(client, auth_headers)
-
-        resp = await client.post(
-            f"/api/plan/{plan_id}/finish", headers=auth_headers,
-            json=_answers(preview, _by_name(preview, Yogurt="thrown_out", cheese="thrown_out")),
-        )
-
-        assert resp.status_code == 409
-        assert await _fridge(client, auth_headers) == after_first
-        assert await _waste(db_session, test_user) == set()
-
-    @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
     async def test_keep_past_a_use_by_date_is_refused(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
-        db_session: AsyncSession,
     ) -> None:
         # The screen never offers it; a request that sends it is refused whole.
-        plan_id = await _make_plan(client, auth_headers, mock_gen, db_session)
+        plan_id = await _make_plan(client, auth_headers, mock_gen)
         preview = await _preview(client, auth_headers, plan_id)
         before = await _fridge(client, auth_headers)
 
@@ -414,9 +363,8 @@ class TestFinishWithAnswers:
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
     async def test_answers_without_the_preview_version_are_refused(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
-        db_session: AsyncSession,
     ) -> None:
-        plan_id = await _make_plan(client, auth_headers, mock_gen, db_session)
+        plan_id = await _make_plan(client, auth_headers, mock_gen)
         preview = await _preview(client, auth_headers, plan_id)
         body = _answers(preview, _by_name(preview, cheese="thrown_out"))
         del body["fridge_version"]
@@ -429,9 +377,8 @@ class TestFinishWithAnswers:
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
     async def test_answers_with_nothing_to_return_still_land(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
-        db_session: AsyncSession,
     ) -> None:
-        plan_id = await _make_plan(client, auth_headers, mock_gen, db_session)
+        plan_id = await _make_plan(client, auth_headers, mock_gen)
         await _cook_the_meal(client, auth_headers, plan_id)
         preview = await _preview(client, auth_headers, plan_id)
 
@@ -447,9 +394,8 @@ class TestFinishWithAnswers:
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
     async def test_more_answers_than_a_fridge_holds_are_refused(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
-        db_session: AsyncSession,
     ) -> None:
-        plan_id = await _make_plan(client, auth_headers, mock_gen, db_session)
+        plan_id = await _make_plan(client, auth_headers, mock_gen)
         preview = await _preview(client, auth_headers, plan_id)
         answers = [
             {"name": f"item {i}", "expiration_date": PAST, "quantity_grams": 1, "choice": "thrown_out"}
@@ -463,4 +409,3 @@ class TestFinishWithAnswers:
 
         assert resp.status_code == 422
         assert not await _finished(client, auth_headers, plan_id)
-

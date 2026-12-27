@@ -31,14 +31,15 @@ logger = logging.getLogger(__name__)
 # kept as its own set so a usage-only surface (should one appear) needn't be a
 # generation surface. Checked so a typo'd surface is logged-and-skipped.
 USAGE_SURFACES = frozenset(
-    {"meal_plan", "single_recipe", "receipt_scan", "regenerate", "missing_ingredient"}
+    # food_lookup is the nightly job's own (learned_foods.py): no user, no household.
+    {"meal_plan", "single_recipe", "receipt_scan", "regenerate", "missing_ingredient", "food_lookup"}
 )
 
 
 def record_llm_usage(
     session: AsyncSession,
     *,
-    user_id: int,
+    user_id: int | None,
     surface: str,
     usages: Iterable[LlmCallUsage],
     meal_plan_id: int | None = None,

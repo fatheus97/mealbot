@@ -35,7 +35,10 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-AlertKind = Literal["llm-chain-failed", "llm-model-off", "user-mail-failed", "app-crashed", "new-feedback", "sale-outside-eu"]
+AlertKind = Literal[
+    "llm-chain-failed", "llm-model-off", "user-mail-failed", "app-crashed", "new-feedback", "sale-outside-eu",
+    "google-sale-no-rule",
+]
 
 _URL = "https://life-os-notify.fatheus97.workers.dev/send"
 # Off the request path already; short so a hung service cannot pile up tasks.
@@ -50,6 +53,7 @@ _TITLES: dict[AlertKind, str] = {
     "app-crashed": "Mealbot: the app crashed for somebody",
     "new-feedback": "Mealbot: new feedback in the admin",
     "sale-outside-eu": "Mealbot: first sale to a country outside the EU",
+    "google-sale-no-rule": "Mealbot: Google sold in a country without a tax rule",
 }
 
 # kind -> the UTC hour it last pinged in.

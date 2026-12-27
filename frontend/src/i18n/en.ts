@@ -574,7 +574,7 @@ export const en = {
   "prefs.unitsMetric": "Metric",
   "prefs.unitsImperial": "Imperial",
   "prefs.unitsNone": "Match my language",
-  "prefs.unitsMetricHint": "Grams, millilitres, °C in the cooking steps",
+  "prefs.unitsMetricHint": "Grams, millilitres, °C in the cooking steps, small amounts by the spoon",
   "prefs.unitsImperialHint": "Cups, ounces, °F in the cooking steps",
   "prefs.unitsNoneHint": "Whatever units are normal for your language and country",
 
@@ -583,7 +583,7 @@ export const en = {
     "Seasonings only (salt, pepper, herbs). If off, new plans leave them off the shopping list and don't take them from your fridge (they stay in the recipe steps). For groceries you always keep (oil, flour, rice), use the Pantry section.",
   "prefs.showPieces": "Show pieces instead of grams",
   "prefs.showPiecesHint":
-    "For things you buy whole: \"2 eggs\" rather than \"120g\". Only where the amount matches whole pieces; everything else stays in grams. On a computer, point at the amount to see the exact grams.",
+    "For things you buy whole: \"2 onions\" rather than \"220 g\". Only where the amount matches whole pieces; everything else stays in grams. Eggs are always in pieces. On a computer, point at the amount to see the exact grams.",
   "prefs.showNutrition": "Show approximate nutrition",
   "prefs.showNutritionHint":
     "Energy, protein, fat and carbohydrate per serving on plan meals, calculated from the Ciqual 2025 food table and, for a few packaged Czech foods, from product labels in Open Food Facts. Meals planned on or before 12 November 2026, and copies of them made with Repeat, may show none.",
@@ -641,14 +641,17 @@ export const en = {
   // Meal types. These mirror MEAL_TYPES in constants/mealTypes.ts, and
   // i18n.test.ts asserts the two lists stay in step — a missing key here would
   // render a raw enum value into a dropdown.
+  "mealType.breakfast": "Breakfast",
   "mealType.sweet_breakfast": "Sweet breakfast",
   "mealType.savory_breakfast": "Savory breakfast",
   "mealType.brunch": "Brunch",
   "mealType.snack": "Snack",
   "mealType.soup": "Soup",
+  "mealType.lunch": "Lunch",
   "mealType.light_lunch": "Light lunch",
   "mealType.main_course": "Main course",
   "mealType.side_dish": "Side dish",
+  "mealType.dinner": "Dinner",
   "mealType.hot_dinner": "Hot dinner",
   "mealType.cold_dinner": "Cold dinner",
   "mealType.dessert": "Dessert",
@@ -733,8 +736,8 @@ export const en = {
   "form.useUpPanelHint": "Add “use soon” items from the fridge on the right with the + button.",
   "form.morePlan": "tastes, foods to avoid",
   // The wait while a plan or a recipe is generated (boards P-Generating,
-  // D-Generating). Generating writes nothing to the fridge: only confirming a
-  // plan and marking a Cook now recipe cooked take food from it.
+  // D-Generating). Only marking a meal or a Cook now recipe cooked takes food
+  // from the fridge.
   "generating.eyebrow": "Generating",
   "generating.inProgress": "In progress",
   "generating.asked": "Your request",
@@ -742,7 +745,7 @@ export const en = {
   "generating.recipeTitle": "Making your recipe",
   "generating.planExplainer": "It is usually ready within half a minute, sometimes it takes longer. When the plan is ready, it shows here for you to confirm.",
   "generating.recipeExplainer": "It is usually ready in a few seconds, sometimes it takes longer. When the recipe is ready, it shows here.",
-  "generating.planNote": "Nothing is taken from the fridge until you confirm the plan.",
+  "generating.planNote": "Nothing is taken from the fridge until you mark a meal as cooked.",
   "generating.recipeNote": "Nothing is taken from the fridge until you mark the recipe as cooked.",
   "generating.start": "Start",
   "generating.length": "Length",
@@ -814,12 +817,12 @@ export const en = {
   "planner.confirming": "Confirming...",
   "planner.unconfirm": "Un-confirm",
   "planner.unconfirming": "Un-confirming...",
-  "planner.unconfirmTitle": "Restore the fridge debit and return to the editable plan view",
+  "planner.unconfirmTitle": "Go back to a draft you can edit",
   "planner.finish": "Finish Plan",
   "planner.finishing": "Finishing...",
   "planner.reopen": "Reopen",
   "planner.reopening": "Reopening...",
-  "planner.reopenTitle": "Re-debit ingredients for uncooked meals and return to the active plan",
+  "planner.reopenTitle": "Return to the active plan",
   "planner.regenerateHintLabel": "About locking and regenerating",
   "planner.regenerateHint":
     "Lock the meals you want to keep, then use Regenerate Unlocked. It redoes the rest with this plan's original choices. Leftovers have no Lock button of their own and are kept when the meal they come from is locked.",
@@ -829,7 +832,7 @@ export const en = {
   "planner.confirmHintLabel": "About confirming",
   "planner.finishEditFirst": "Save or cancel the recipe you are editing first.",
   "planner.confirmHint":
-    "Saves the plan and takes the ingredients you already have out of your fridge right away. Spices are taken too, unless “Include spices in shopping list” is off in Settings.",
+    "Saves the plan and adds it to the shared shopping list. The food in your fridge is only set aside for its meals. It is taken out when you mark a meal as cooked.",
   "planner.saveFailed": "Save failed",
 
   "planner.shoppingList": "Shopping List",
@@ -910,15 +913,16 @@ export const en = {
   "meal.editIngredientsHintLabel": "About editing ingredients",
   "meal.editIngredientsHint":
     "Changes here update the draft's shopping list. Items marked as spice are never taken from the fridge.",
-  // A confirmed plan's meals feed the household's live list (Q86), and an
-  // uncooked one's food follows its recipe (plan_service.rehold_edited_meal).
+  // A confirmed plan's meals feed the household's live list (Q86).
   "meal.editIngredientsHintConfirmed":
-    "Changes here update the shopping list. Until the meal is cooked, saving puts back in your fridge what the meal no longer needs and takes out what you added, as far as the fridge has it. Items marked as spice are never taken from the fridge.",
+    "Changes here update the shopping list. The food is taken from the fridge when you mark the meal as cooked. Items marked as spice are never taken.",
   // "Something's missing" on a recipe (MissingIngredients.tsx).
   "missing.button": "Something's missing",
   "missing.title": "What don't you have?",
-  "missing.message": "Tick it, and we'll see what you can use instead, going by your fridge.",
-  "missing.ask": "What can I use?",
+  "missing.message": "Tick what you don't have or don't have enough of, and we'll see what you can do about it, going by your fridge.",
+  "missing.have": "How much you have (optional)",
+  "missing.enough": "That's enough for the recipe, so it isn't missing.",
+  "missing.ask": "What can I do?",
   "missing.asking": "Looking…",
   "missing.failed": "We couldn't find out what to do without it. Please try again.",
   "missing.answerTitle": "What to do about it",
@@ -926,12 +930,19 @@ export const en = {
   "missing.cookbookToo": "The same recipe is in your cookbook, so it changes there too.",
   "missing.leftoversToo": "The leftovers planned from this meal change with it.",
   "missing.neededTitle": "It won't work without it",
+  "missing.shortTitle": "That won't be enough",
+  "missing.haveSome": "{food}, you have {amount}",
   "missing.instead": "Instead: {use}",
+  "missing.makeUp": "For the rest: {use}",
+  "missing.isEnough": "What you have will do",
+  "missing.needsMore": "The dish needs more of it",
   "missing.leaveOut": "Just leave it out",
   "missing.needed": "The dish needs it",
   "missing.atHome": "You have it",
   "missing.notAtHome": "Your lists don't show enough of it, so check that you have it.",
-  "missing.stillListed": "Your fridge list still has it. Delete it there, or the next plan will count on it.",
+  "missing.stillListed": "Your fridge list still has it. Delete it there, or other meals will count on it.",
+  "missing.listsMore": "Your fridge list still has more of it. Correct it there, or other meals will count on it.",
+  "missing.makesLess": "The recipe takes less of the other foods too, so it makes less.",
   "missing.alsoAdded": "The recipe also needs: {foods}.",
   "missing.take": "Change the recipe",
   "missing.taking": "Changing…",
@@ -1059,6 +1070,8 @@ export const en = {
   "nutrition.toTaste": "to taste",
   "nutrition.confidenceHint":
     "Confidence: the lowest reliability rating Ciqual gives the protein, fat and carbohydrate values of that food, from A (most reliable) to D (least reliable).",
+  "nutrition.matchedByAiHint":
+    "* AI chose this row for the ingredient, and nobody has checked it. The values themselves come from the table.",
   "nutrition.captionCalculated":
     "Calculated from the Ciqual 2025 food composition table for the ingredient weights in this recipe, split evenly between the servings.",
   // An Open Food Facts row (docs/nutrition-design.md, "Open Food Facts label
@@ -1194,15 +1207,16 @@ export const en = {
   "fridge.title": "Fridge",
   "fridge.titleHintLabel": "How the fridge changes",
   "fridge.titleHint":
-    "Confirming a plan, or marking a Cook Now recipe as cooked, takes ingredients from here, soonest date first, and never takes anything past its date. Marking a planned meal as cooked also takes what the fridge lacked when you confirmed and has now. Marking it as not cooked puts that back. Finishing a plan puts back what wasn't cooked.",
+    "This is what you have at home. A confirmed plan only sets food aside. It is taken out when you mark the meal as cooked, soonest date first, and marking it as not cooked puts it back. “After planned meals” shows what is left once everything planned is cooked, and that is all your next plan counts on. When you correct an amount here, the shopping list follows right away.",
   "fridge.loginPrompt": "Please log in to view and edit your fridge.",
   "fridge.loading": "Loading inventory...",
   "fridge.connecting": "Connecting to server…",
   "fridge.empty": "Fridge is empty.",
   "fridge.addIngredient": "Add ingredient",
   "fridge.scan": "Scan into fridge",
-  // The button at the top of the screen reads this short label; its
-  // accessible name stays the full fridge.scan (it names its own screen).
+  // The two buttons at the top of the screen read these short labels; their
+  // accessible names stay the full ones (they name their own screens).
+  "fridge.addShort": "Add",
   "fridge.scanShort": "Scan",
   "fridge.startFresh": "Start fresh",
   "fridge.startFreshHintLabel": "About Start fresh",
@@ -1215,6 +1229,13 @@ export const en = {
   "fridge.remove": "Remove",
   "fridge.removeAll": "Remove all",
   "fridge.removing": "Removing…",
+  // Which amounts the list shows. "planned" and "atHome" are the note under a
+  // food the plans will use: the amount the other view would show.
+  "fridge.amounts": "Amounts to show",
+  "fridge.amountsNow": "At home now",
+  "fridge.amountsLeft": "After planned meals",
+  "fridge.planned": "{amount} planned",
+  "fridge.atHome": "{amount} at home",
   "fridge.sort": "Sort by",
   "fridge.sortName": "Name",
   "fridge.sortQty": "Qty",
@@ -1247,19 +1268,31 @@ export const en = {
   "fridge.removeGroupBody_other":
     "Remove all {count} batches of \"{name}\" from your fridge?",
 
+  // ─── Meals of past days not marked as cooked (PastMeals) ──────────────────
+  "pastMeals.notice_one": "{count} meal from past days isn't marked as cooked, so its food is still listed here.",
+  "pastMeals.notice_other": "{count} meals from past days aren't marked as cooked, so their food is still listed here.",
+  "pastMeals.open": "Go through them",
+  "pastMeals.title": "Which of these did you cook?",
+  "pastMeals.message": "The food for the ticked meals is taken from the fridge. We won't ask about the others here again.",
+  // Only in the phone apps, where marking one meal as cooked does write there.
+  "pastMeals.notInHealth": "They are not added to your phone's health data afterwards.",
+  "pastMeals.save": "Save",
+  "pastMeals.saving": "Saving…",
+  "pastMeals.failed": "Saving failed. Try again.",
+
   // ─── Finish screen (B7): what finishing does, said before it happens ──────
   // Each line states what POST /plan/{id}/finish really does
-  // (plan_service.finish_plan_fridge): the food taken for meals not marked
-  // cooked goes back, cook marks and edits stop, reopening takes the food again
-  // and is refused when the fridge no longer has it. Nothing more.
+  // (plan_service.finish_plan_fridge): the fridge stays as it is, so food of a
+  // meal eaten but not marked cooked is still listed, and cook marks and edits
+  // stop. Nothing more.
   "finish.whatHappens": "What happens",
-  "finish.returns_one": "What was taken from the fridge for {count} uncooked meal goes back into it.",
-  "finish.returns_other": "What was taken from the fridge for {count} uncooked meals goes back into it.",
-  "finish.returnsNothing": "Nothing goes back to the fridge: no uncooked meal took food from it.",
+  "finish.food_one": "The food for {count} uncooked meal stays in the fridge. If you did cook it, mark it as cooked first.",
+  "finish.food_other": "The food for {count} uncooked meals stays in the fridge. If you did cook any of them, mark those as cooked first.",
+  "finish.foodAllCooked": "The food for these meals has already been taken out of the fridge.",
   // Until the preview arrives, or when it fails: the same line without a count.
-  "finish.returnsUnknown": "What was taken from the fridge for uncooked meals goes back into it.",
+  "finish.foodUnknown": "The food for uncooked meals stays in the fridge.",
   "finish.locks": "After that, meals can't be edited or marked cooked.",
-  "finish.reopen": "You can reopen it later. That takes the food for the uncooked meals out of the fridge again, so it works only while the fridge still has enough of each ingredient.",
+  "finish.reopen": "You can reopen it later.",
   "finish.back": "Back without finishing",
   "finish.previewFailed": "Couldn't check the fridge for food past its date. You can finish without it.",
   "finish.failed": "Couldn't finish the plan. Nothing changed. Try again.",
@@ -1292,7 +1325,7 @@ export const en = {
     "Only a best-before date from the pack can be kept. You can set one when you edit the item in the Fridge.",
   "expired.skipNote": "Optional. Skip finishes the plan and leaves these items in the fridge as they are.",
   // Under a generated plan or Cook Now recipe: food past its date never
-  // reaches the model (backend fridge_service.stock_for_generation).
+  // reaches the model (backend planned_food.stock_for_generation).
   "expired.leftOut_one": "1 item past its date was left out. Check it in the Fridge panel.",
   "expired.leftOut_other": "{count} items past their date were left out. Check them in the Fridge panel.",
 
@@ -1310,6 +1343,7 @@ export const en = {
   "fridgeItem.pieceWeight": "1 pc ≈ {weight} g",
   "fridgeItem.pieceWeightLabel": "Weight of one piece in grams",
   "fridgeItem.pieceWeightRequired": "Enter how much one piece weighs, up to 5000 g",
+  "fridgeItem.drained": "Counted without the liquid: an ordinary can of {total} g leaves {grams} g.",
   "fridgeItem.expiration": "Date",
   // The kind picker (docs/food-storage-design.md, manual add). "No" keeps a
   // scan's estimate while its date is untouched; see FridgeItemEditor.
@@ -1328,6 +1362,25 @@ export const en = {
   "unit.g": "g",
   "unit.ml": "ml",
   "unit.ks": "pcs",
+  "unit.pieces_one": "{count} pc",
+  "unit.pieces_other": "{count} pcs",
+  // A tinned food, in tins, wherever its amount stands. A label gives two
+  // weights, so it says which one this is. Read with tn(key, count, { grams });
+  // the fridge can hold half a tin (Czech `_many`).
+  "tin.drained_one": "{count} can ({grams} g drained)",
+  "tin.drained_other": "{count} cans ({grams} g drained)",
+  "tin.whole_one": "{count} can ({grams} g)",
+  "tin.whole_other": "{count} cans ({grams} g)",
+  // Small amounts in a recipe, as a cook measures them.
+  "spoon.table_one": "{count} tbsp ({grams} g)",
+  "spoon.table_other": "{count} tbsp ({grams} g)",
+  "spoon.tea_one": "{count} tsp ({grams} g)",
+  "spoon.tea_other": "{count} tsp ({grams} g)",
+  "spoon.halfTea": "half a tsp ({grams} g)",
+  "spoon.cloves_one": "{count} clove ({grams} g)",
+  "spoon.cloves_other": "{count} cloves ({grams} g)",
+  // Not a whole number of tins.
+  "tin.part": "{grams} g drained",
 
   // ─── Receipt scanner ──────────────────────────────────────────────────────
   "receipt.selectFile": "Select receipt image or PDF",
@@ -1400,10 +1453,6 @@ export const en = {
   "restock.replaces_one": "Saving replaces your fridge list ({count} item) with what you scan now.",
   "restock.replaces_other": "Saving replaces your fridge list ({count} items) with what you scan now.",
   "restock.shared": "You share this fridge. The new list replaces it for everyone in your household.",
-  "restock.openPlan":
-    "Your plan from {date} is not finished. Finish it first, or the food set aside for its uncooked meals comes back on top of your new list when you finish it later.",
-  "restock.finishPlan": "Finish it",
-  "restock.finishFailed": "Couldn't finish the plan. Try again.",
   "restock.save_one": "Replace the fridge with this {count} item",
   "restock.save_other": "Replace the fridge with these {count} items",
   "restock.changedMeanwhile": "Someone changed the fridge list while you were scanning. Saving now replaces their change too.",
@@ -1448,9 +1497,6 @@ export const en = {
   // Appended to deleteBody in a shared household (PlanCatalog).
   "plans.deleteShared": "The plan disappears for everyone in your household.",
   "plans.deleteSharedDraft": "If someone else in your household has this draft too, it disappears for them as well.",
-  // Appended to deleteBody for "planned"/"active" plans only (PlanCatalog).
-  "plans.deleteReturnsFood":
-    "Food taken for meals not marked Cooked goes back to your fridge.",
   "plans.openFailed": "Couldn't open that plan. Please try again.",
   "plans.deleteFailed": "Failed to delete plan.",
   "plans.dateFailed": "Couldn't update that plan's date. Please try again.",
@@ -1531,7 +1577,7 @@ export const en = {
   "install.add": "Add to home screen",
   "install.later": "Not now",
   "today.ended": "Your plan for {range} has ended. {cooked} of {total} cooked.",
-  "today.endedFood": "What it took from the fridge for the meals you didn't cook goes back when you finish it. Your next plan can then use it.",
+  "today.endedFood": "Food leaves your fridge list only when you mark a meal as cooked. Mark the ones you did cook first, so your next plan doesn't count on their food.",
   "today.notStarted": "Your plan for {range} hasn't started yet.",
   "today.planNext": "Plan the next one",
   "today.openPlan": "Open the plan",

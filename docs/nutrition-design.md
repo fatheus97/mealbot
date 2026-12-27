@@ -96,7 +96,7 @@ Rejected for v1:
 - EuroFIR: paid, with unpublished terms and no Czech data for commercial clients.
 - Open Food Facts: branded crowd data, share-alike, and its own medical-use exclusion. Rejected as the table; since OFF 4 it fills four foods Ciqual lacks, one median row each.
 
-Known gaps shown as "not counted" in v1: unspecified beef, bone-in cuts and parsley root. Bread dumplings (houskový knedlík) were one until OFF 4 counted them on a label-median row. Potato knedlík, smoked pork (uzené) and plain sauerkraut are counted on near Ciqual foods since the label round (see "PR 3 as built"), and Czech bread on Ciqual's rye and wheat bread (PR 3). Liquid broth and stock are a bigger gap, because they carry 12% of all ingredient grams; owner decision 6 covers them (PR 3 maps them, see "PR 3 as built").
+Known gaps shown as "not counted" in v1: unspecified beef, bone-in cuts and parsley root. All three were still open after the wider table of 2026-12-27, which lists the rest under "The wider table". Bread dumplings (houskový knedlík) were one until OFF 4 counted them on a label-median row. Potato knedlík, smoked pork (uzené) and plain sauerkraut are counted on near Ciqual foods since the label round (see "PR 3 as built"), and Czech bread on Ciqual's rye and wheat bread (PR 3). Liquid broth and stock are a bigger gap, because they carry 12% of all ingredient grams; owner decision 6 covers them (PR 3 maps them, see "PR 3 as built").
 
 PR 3 must verify three things in the data before anything ships:
 - that Ciqual's carbohydrate column (31000) excludes fibre;
@@ -115,8 +115,12 @@ At runtime the lookup is exact and deterministic. There is no fuzzy matching, no
    - Otherwise, on an English plan (is_english_language), look up `name` in the English index.
    - Otherwise, on a Czech plan, look up `name` in the Czech index. That covers ingredients renamed or added in the editor, which have lost name_en.
    - Otherwise the ingredient is not counted.
-   The English path is the same rule as `screenable_names(english=..., include_localized=False)`. The two indexes stay separate on purpose, so Czech "paprika" resolves to "Sweet pepper, green, yellow or red, raw" and never to "Paprika, powder".
-3. The key is normalised by stripping, lowercasing and collapsing whitespace, the same folding as `_normalize_canonical_key`. There is no stemming and no removal of preparation words. Plurals and variants ("potatoes", "canned chickpeas, drained") are explicit alias rows, because an implicit rule cannot be reviewed.
+   The English path is the same rule as `screenable_names(english=..., include_localized=False)`. The two indexes stay separate on purpose, so Czech "paprika" resolves to "Sweet pepper, green, yellow or red, raw" and never to "Paprika, powder". Since 2026-12-27 an English plan reads the Czech index last, for a fridge item somebody typed in Czech, and only after the English index missed.
+3. The key is normalised by stripping, lowercasing and collapsing whitespace, the same folding as `_normalize_canonical_key`. There is no stemming and no removal of preparation words. Plurals and variants ("potatoes", "canned chickpeas, drained") are explicit alias rows, because an implicit rule cannot be reviewed. As built, four narrow rules read a name the table does not hold as written. Each one only finds a row that is there, and gives nothing when two rows disagree:
+   - An English name is also read as its words in the singular, punctuation ignored, never onto a seasoning row (2026-11-14).
+   - British spellings are read as the American key ("tinned" is "canned", "yoghurt" is "yogurt"). The loader refuses a row spelled the British way, because no lookup would reach it.
+   - A Czech name is also read in any word order ("rajčata cherry", "cherry rajčata"). English has no such rule: "milk chocolate" is not "chocolate milk".
+   - "Frozen" and "mražený" are dropped last, and only onto a raw food: frozen peas are peas, frozen yogurt is not yogurt. Fridge dates do not use this rule, so a frozen pack never gets the fresh food's few days.
 4. A hit in the alias table gives a food id (a Ciqual alim_code, or since OFF 2 an `off:` id), and the food table gives its per-100 g values.
 
 Data files, with the mapping kept separate from the values so each can be audited on its own:
@@ -158,6 +162,27 @@ Growth after launch:
 - `backend/app/scripts/nutrition_gaps.py` is a read-only ranking of unmapped keys by grams over stored response_json. It prints only keys, counts and grams, and only for keys seen in plans of at least 3 different households. Ingredient lists can reveal diets, and the mapping session runs on Claude, which privacy.html does not name as a processor. The threshold keeps one user's free text and diet hints on the server.
 - New alias rows arrive in data-only PRs through the same gates.
 - The "not counted" lists the owner sees on his own plans are the other input.
+- Since 2026-12-27 a nightly job covers the names in between, see the next section.
+
+### Names matched by a nightly job
+
+The reviewed table grows by hand, so a name nobody reviewed left a hole in the meal until the next round. The owner asked for a job that fills the holes by itself (2026-12-27). Runtime stays as described above: no AI on the request path, only one more table to look in after the reviewed one has missed.
+
+- `backend/data/nutrition/ciqual.csv` holds every usable food of Ciqual 2025, written by the same `ciqual_snapshot.py` as foods.csv. Figures come from there and from nowhere else: the job picks a row, it never writes a number.
+- `app/scripts/food_lookup.py nightly` takes the names stored plans still miss, those with the most grams first and at most 60 a night, and asks in three steps (`app/services/food_lookup.py`):
+  1. What food is it in English, and how many kcal does 100 g have? This is asked before any row is shown.
+  2. The server lists up to 30 rows that share words with the name, and the model picks one or none.
+  3. A second model from another provider picks from the same list.
+- A name gets the row only when both picked one, the two rows are alike (energy within 15 %, each nutrient within 4 g or a quarter), and their energy is near the figure from step 1. The last rule catches namesakes that fool both models: the "butter bean" of Ciqual is a green bean. Rows that differ are stored as a dispute and show no figure.
+- Not asked about at all: a name with bones or peel, in the key or in the cook's own words (the reason is under "Waste gate"), and the names in `backend/data/nutrition/refused.csv`, which a review left without a food on purpose. The refusal also holds for the English name the model gives, so "křidélka" is refused as a chicken wing.
+- A row of another state is refused: cooked, canned or dried on one side only (`app/core/food_state.py`, the same rules as the state gate). A recipe line whose own words name bones or cooking the row does not have shows no figure either, because the key can have lost those words.
+- The result is a row of `learnedfood`: the name, its English and the food id. No account, household or plan. "Nothing fits" is stored as well and asked again after 30 days. A reviewed row always wins, and the learned one is then deleted.
+- `food_lookup.py weekly` finds names that mean one food. Alike rows become one row, and every name stays as a way to it. Rows that differ go to both models with the figures and the question why they differ, the second one seeing them the other way round. When they do not agree, both names lose their figure and the owner gets one mail with a number for each. His answer (`settle NUMBER first|second|none`) is final, and so is "these are two foods" from both models: `closed_at` marks a row the models leave alone from then on. When only one model answers, nothing changes and nobody is asked.
+- The panel marks these rows with an asterisk: AI chose the row and nobody checked it.
+- Failures: a batch no model answers for is halved until the name that causes it is alone, and that name is stored as "nothing fits". After six failed calls in one night the models are taken to be down: the job keeps what it has and exits 1.
+- Privacy: names go to Google and OpenAI without saying whose plan they are from, the weekly mail with open names goes through Resend to Gmail, and a stored name outlives the plan it came from. privacy.html says all of it. The jobs print counts only, for the reason `nutrition_gaps.py` has its threshold: the journal is read by sessions on Claude.
+
+Measured on the real models before it went live (gemini-3.5-flash-lite with gpt-6-luna as the second), on 120 names the reviewed table has, so the right answer was known: 82 got the same row, 8 a row that is alike, 18 nothing, 5 a dispute and 7 a row that differs from the reviewed one. The largest differences: pork loin twice as a fatter cut (238 kcal where the review has 146) and cooking cream as 30 % cream (293 against 173). Of 60 names nobody had reviewed, 11 got a row; one of them, chicken wings, the job itself never asks about. 60 names cost about 0.04 EUR.
 
 ## Computing per meal and per day
 
@@ -258,7 +283,7 @@ Terms (PR 5):
 - Marketing copy does not change in v1. Any claim about nutrition in marketing needs the legal review that dietary-reference.md Part 4 asks for.
 
 Privacy:
-- v1 brings no new personal data, recipient or purpose. Figures are computed on the server from plan data already stored, and nothing goes to a processor.
+- (Before the nightly job, which has its own privacy line under Matching.) v1 brings no new personal data, recipient or purpose. Figures are computed on the server from plan data already stored, and nothing goes to a processor.
 - show_nutrition is a display setting like show_pieces, which privacy.html:182 does not name either, so the wording does not change.
 - Diets are read only to withhold infant and removed plans, which is within the existing consent purpose.
 - Offline mapping at launch uses only synthetic eval data. Later prod input passes the 3-household threshold described under Matching.
@@ -310,6 +335,24 @@ PR 3 as built (2026-11-14) differs from the earlier sections (the source table, 
   - Potato knedlík sits on raw potato gnocchi (26264); bread knedlík stayed not counted until its OFF 4 row.
   - Krupice: Czech krupice is soft wheat, the coarsest grade of the milling that gives hladká and hrubá mouka, so the Czech krupice keys sit on wheat flour type 55 (9436), within 1% on energy and 0.4 g on protein of the median of 15 plain Czech and Slovak krupice labels. English "semolina" stays on durum semolina (9610), so a Slovak krupica read through name_en reads protein about 26% high.
   - Kept although they read high, because Ciqual has no closer row and the lines are small: mustard (Ciqual's is Dijon style, about 40% above Czech plnotučná hořčice on energy and twice its fat, about 9 kcal per 20 g line), cocoa powder (Ciqual's is full fat and Czech holandské kakao has 10 to 12% fat, so energy reads about 30% high, about 9 kcal per 10 g), and beer and wine, counted with the energy of their alcohol, which errs high when the dish boils it off (500 g of beer in a braise is 195 kcal, 125 of it alcohol). Bare Czech "kakao" has no row, because it also names the drink; name_en decides.
+- The wider table (2026-12-27). Far too many meals said "Not enough data for nutrition". Two causes: English plans were read against 471 English keys, and one unknown ingredient over a fifth of the weight takes the whole figure away. The table went from 1,717 rows to 3,857 (1,481 English, 2,376 Czech) on 527 Ciqual foods, twice as many as before, together with the four lookup rules above. Rows were picked from 69 synthetic test weeks. Nine more weeks, four Czech and five English, were made first and kept aside, and no row was picked from them:
+
+  | meals with | gap set, before | gap set, after | kept aside, before | kept aside, after |
+  |---|---|---|---|---|
+  | Czech: a full figure | 66 % | 91 % | 49 % | 85 % |
+  | Czech: "at least" | 16 % | 6 % | 20 % | 9 % |
+  | Czech: no figure | 17 % | 4 % | 31 % | 7 % |
+  | English: a full figure | 29 % | 83 % | 38 % | 67 % |
+  | English: "at least" | 21 % | 7 % | 14 % | 13 % |
+  | English: no figure | 50 % | 10 % | 47 % | 20 % |
+
+  The kept-aside weeks have been read now, so the next round needs new ones. What they still miss is a long tail of names seen once.
+  - A second read checked all the new rows against British, Czech and American figures. Rows whose food is clearly another one came out: rabbit, cantaloupe (Ciqual's is the sweeter Charentais), cooked brown rice, bulgur and couscous (about half more energy than elsewhere), leg and shoulder of lamb, Italian sausage, kippers, ground coffee (the grounds are thrown away), low-fat cottage cheese and full-fat Greek yogurt.
+  - Kept although they read low for one country: pork belly (253 kcal; the Czech table has 325 and the American one 518), cream cheese (225 kcal, right for Europe, an American one has about 350), butternut squash. Already in the table before this round: unsweetened almond milk (36 kcal, shops sell 13 to 15) and Greek yogurt (3 g of protein, a strained one has about 9). Labels do not settle either (Open Food Facts, sold in Czechia or Slovakia, read 27 December 2026). Nine unsweetened almond drinks run from 14 to 39 kcal. Eight plain yogurts sold as Greek or Greek-style run from 60 to 157 kcal and from 3 to 10 g of protein: strained ones and creamy ones are two foods under one name. Both rows stay.
+  - krkovice sits on Ciqual 28302, whose English name says loin and whose French name says "échine", the neck end. Mixed berries sit on blackberry (46 kcal), in the middle of the 35 to 58 of the four usual berries.
+  - "curd cheese" and "soft curd cheese" sit on the half-fat quark, the same food as an unqualified tvaroh, so one tvaroh has one value in both languages. "měkký tvaroh" itself stays out and name_en decides, as OFF 4 settled.
+  - Not counted because Ciqual has no honest food: parsley root (in 15 of the gap set's 72 meals without a figure, the most of any name), halloumi (12; two labels with values in Czechia and Slovakia, the bar is five), protein powder, chicory, golden and agave syrup, curry pastes, dried mushrooms, gluten-free flour and dumplings, back bacon (Ciqual's has 2.6 g of fat). Not counted because the name covers foods too far apart: bare beef, cheese, melon, chilli, minced meat and mixed vegetables. Not counted because they are always sold on the bone: chicken wings, ribs, lamb chops, duck legs, whole duck.
+  - The new Czech names showed words the allergen check did not know, so both lists grew (`allergen_terms_cs.py`, `dietary_reference.py`): mazanec, uzenáč, treska tmavá, ležák, obalované, kukuřičné lupínky, čokoládová pomazánka and others, and in English coley, saithe, rollmops, fish sticks, parmigiano, maasdam and chocolate spread.
 
 PR 6 as built (2026-11-12) differs from the slice below in five places:
 - MealPlanner owns the query and hands each MealCard its own entry, the way it already hands down leftoverSource. The plan is MealPlanner state rather than a cached query, so there was nothing for a card to select from, and the card stays free of data hooks.

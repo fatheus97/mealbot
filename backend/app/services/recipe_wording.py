@@ -1,0 +1,133 @@
+"""Small repairs to how the planning model words a recipe, done in code because
+the model does them right only most of the time.
+
+Eggs go by the piece. The model works in grams, so a step said "crack 120 g eggs
+into a bowl" in 429 of the 500 stored Czech recipes with eggs. The step gets the
+count, and the ingredient the grams of that many whole eggs, so the list, the
+step and what leaves the fridge agree.
+
+Czech spelling. "Panvici" and its forms, Slovak or none at all, stood for "pánvi"
+in about one Czech recipe in ten. Only forms that are no Czech word are listed.
+Counted in 2,116 generated recipes, 2026-12-27.
+"""
+
+import re
+from collections.abc import Iterable
+from typing import Final
+
+from app.models.plan_models import PlannedMeal
+from app.services.spoons import RANGE_BEFORE, czech_spoons, english_spoons
+
+# One medium egg without its shell. The model takes 50 g and 60 g for an egg about
+# equally often, and 55 reads both as the count it meant (120, 100 and 110 g are 2).
+# frontend/src/utils/pieces.ts shows and enters eggs with the same weight, and a
+# scanned pack of eggs is stored with it (api/fridge.py).
+EGG_GRAMS: Final = 55
+_EGG_NAME: Final = re.compile(r"(?:(?:whole|fresh|raw|large|medium|chicken|hen|free[- ]range|organic) )*eggs?")
+# Less than this is a part of an egg, as in a baby's portion, and stays a weight.
+_LEAST_EGG: Final = 35
+
+_NUMBER: Final = r"(?P<grams>\d+(?:[.,]\d+)?)\s?g"
+# A count the model put beside the grams itself: "(2 kusy)", "(cca 5 až 6 vajec)".
+_ASIDE: Final = r"(?:\s*\((?:\w+\.? )?\d[^()]*\))?"
+_CZECH_EGGS: Final = re.compile(
+    rf"(?P<before>\w+)?(?P<gap>\W*)\b{_NUMBER} (?:(?P<adjective>(?!vaječn)\w+(?:ých|ého|é|á)) )?"
+    rf"(?:vejce|vajec|vajíčka|vajíček|vajíčko)\b{_ASIDE}"
+)
+_ENGLISH_EGGS: Final = re.compile(
+    rf"\b{_NUMBER} (?:of )?(?P<adjective>(?:beaten|whole|large|fresh|raw|boiled|whisked) )?eggs?\b"
+    rf"(?! (?:noodle|white|yolk|wash|pasta|wrapper|roll|mixture|replacer|substitute))(?!-){_ASIDE}"
+)
+# The other way round: "4 vejce (240 g)", a weight the list no longer has.
+_WEIGHT_BESIDE_COUNT: Final = re.compile(
+    r"(\b\d+ (?:\w+ )?(?:vejce|vajec|vajíčka|vajíček|eggs?)) \((?:cca |asi |about )?\d+ ?g\)"
+)
+_GENITIVE_AFTER: Final = frozenset({"z", "ze", "do", "od", "u", "bez", "polovinu", "polovina", "zbytek"})
+# After these the count would need a case of its own ("potřete 1 vejcem", "v
+# rozšlehaném 1 vejci"), which grams hide. The weight stays: right, if clumsy.
+_OTHER_CASE_AFTER: Final = re.compile(
+    r"\b(?:s|se|k|ke|na|po|v|ve|o|nad|pod|mezi)\W*$|(?:ých|ích|ém|ím|ým|ými|ími) $"
+    r"|\b(?:potř|pomaž|namaž|spoj|zahu[sš][tť]|oblož|ozdob|zali[jl]|přeli[jl]|poli[jl]|doplň|naplň|posyp)\w*\b[^.,;:]*$",
+    re.IGNORECASE,
+)
+
+_SPELLING: Final = {
+    **dict.fromkeys(("panvici", "panvi", "panviici", "pánvici"), "pánvi"),
+    **dict.fromkeys(("panvice", "panve"), "pánve"),
+    **dict.fromkeys(("panvu", "panvicu"), "pánev"),
+    "panvička": "pánvička", "panvičku": "pánvičku", "panvičce": "pánvičce", "panvičky": "pánvičky",
+    **dict.fromkeys(("nakrajte", "nakrajejte", "nakrajéjte", "nakrajějte", "nakrajjejte"), "nakrájejte"),
+    **dict.fromkeys(("rozehrajte", "rozhřejte", "rozzehřejte", "rozohřejte"), "rozehřejte"),
+    **dict.fromkeys(("privěďte", "priveďte", "přveďte"), "přiveďte"),
+    **dict.fromkeys(("ochutte", "ochutťte"), "ochuťte"),
+    **dict.fromkeys(("scedte", "scedťe"), "sceďte"),
+    **dict.fromkeys(("hrci", "hrinci", "hroci"), "hrnci"),
+    "stlumte": "ztlumte", "dušte": "duste", "sitku": "sítku", "lžički": "lžičky", "plechovki": "plechovky",
+    "porcje": "porce", "stáleho": "stálého", "celzia": "Celsia", "celszia": "Celsia",
+}
+_MISSPELT: Final = re.compile(rf"\b(?:{'|'.join(_SPELLING)})\b", re.IGNORECASE)
+
+
+def is_egg(english: str | None) -> bool:
+    """Whether the English name says hen's eggs. Not a quail egg, not egg whites."""
+    return _EGG_NAME.fullmatch((english or "").strip().lower()) is not None
+
+
+def _count(grams: float) -> int | None:
+    return max(1, round(grams / EGG_GRAMS)) if grams >= _LEAST_EGG else None
+
+
+def _czech_eggs(match: re.Match[str]) -> str:
+    before, gap = match["before"] or "", match["gap"]
+    start = f"{before}{gap}"
+    count = _count(float(match["grams"].replace(",", ".")))
+    until = match.string[: match.start("grams")]
+    if count is None or RANGE_BEFORE.search(until) or _OTHER_CASE_AFTER.search(until):
+        return match[0]
+    genitive = before.lower() in _GENITIVE_AFTER and not gap.strip()
+    if genitive and before.lower() in ("z", "ze"):
+        start = f"{before[0]}{'e' if count in (2, 3, 4) else ''}{gap}"
+    many = genitive and count > 1 or count > 4
+    noun = "vajec" if many else "vejce"
+    adjective = ""
+    if match["adjective"]:
+        stem = re.sub(r"(?:ých|ého|é|á)$", "", match["adjective"])
+        ending = "ých" if many else "ého" if genitive else "é" if count == 1 else "á"
+        adjective = f"{stem}{ending} "
+    return f"{start}{count} {adjective}{noun}"
+
+
+def _english_eggs(match: re.Match[str]) -> str:
+    count = _count(float(match["grams"].replace(",", ".")))
+    if count is None or RANGE_BEFORE.search(match.string[: match.start()]):
+        return match[0]
+    return f"{count} {match['adjective'] or ''}{'egg' if count == 1 else 'eggs'}"
+
+
+def _spelt(match: re.Match[str]) -> str:
+    word = _SPELLING[match[0].lower()]
+    return word[0].upper() + word[1:] if match[0][0].isupper() else word
+
+
+def tidy_wording(meals: Iterable[PlannedMeal]) -> None:
+    """Put eggs, spoons and the Czech spelling right, in place. The steps tell the
+    language, and a recipe that shows neither Czech nor English stays as it is.
+    Slovak shares "vajec", "soli" and a right "panvici" with Czech but has no ě, ř,
+    ů or "nakrájejte", and Norwegian shares "egg" and "salt" with English."""
+    for meal in meals:
+        for ing in meal.ingredients:
+            if is_egg(ing.canonical_name or ing.name_en) and (count := _count(ing.quantity_grams)):
+                ing.quantity_grams = float(EGG_GRAMS * count)
+                ing.canonical_name = "egg"  # what the lists count pieces by
+        text = " ".join(meal.steps)
+        if re.search(r"[ěřůĚŘŮ]|[dhjk]ejte\b", text):
+            meal.steps = [
+                _WEIGHT_BESIDE_COUNT.sub(r"\1", _CZECH_EGGS.sub(_czech_eggs, czech_spoons(_MISSPELT.sub(_spelt, step))))
+                for step in meal.steps
+            ]
+            meal.name = _MISSPELT.sub(_spelt, meal.name)
+        elif re.search(r"\b(?:the|until|with)\b", text):
+            meal.steps = [
+                _WEIGHT_BESIDE_COUNT.sub(r"\1", _ENGLISH_EGGS.sub(_english_eggs, english_spoons(step)))
+                for step in meal.steps
+            ]

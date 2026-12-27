@@ -290,40 +290,6 @@ class TestGeneratePartialDay:
         assert result.meals[0].meal_type == MealType.SNACK
         assert any("layout requested" in r.getMessage() for r in caplog.records)
 
-    @patch("app.services.meal_planner.llm_client")
-    async def test_legacy_meal_type_string_translated_in_partial_day(
-        self, mock_llm: MagicMock,
-    ) -> None:
-        """Covers the translation path explicitly: an LLM response that somehow
-        emits a legacy value (or a stored row re-serialized) still deserializes."""
-        # Validated as LlmDayResponse: the legacy-value translator lives on
-        # GeneratedMeal, so this also pins that PlannedMeal still inherits it
-        # through the to_planned_day() widening.
-        legacy_response = LlmDayResponse.model_validate(
-            {
-                "meals": [
-                    {
-                        "name": "Legacy Soup",
-                        "meal_type": "lunch",
-                        "meal_type_label": "Lunch",
-                        "ingredients": [
-                            {"name": "chicken", "quantity_grams": 200, "is_spice": False}
-                        ],
-                        "steps": ["Simmer"],
-                    }
-                ]
-            }
-        )
-        mock_llm.chat_json = AsyncMock(return_value=legacy_response)
-
-        result = await generate_partial_day(
-            _make_request(),
-            frozen_meals=[],
-            slots_to_generate=[MealType.LIGHT_LUNCH.value],
-        )
-
-        assert result.meals[0].meal_type == MealType.LIGHT_LUNCH
-
 
 class TestPromptContent:
     @patch("app.services.meal_planner.llm_client")

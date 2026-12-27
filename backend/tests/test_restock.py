@@ -156,27 +156,31 @@ class TestTheClock:
         assert resp.status_code == 200, resp.text
         assert await _written_at(db_session, test_user.household_id) is not None
 
-    async def test_confirming_and_finishing_a_plan_stamp_it(
+    async def test_cooking_stamps_it_and_planning_does_not(
         self,
         client: AsyncClient,
         auth_headers: dict[str, str],
         test_user: User,
         db_session: AsyncSession,
     ) -> None:
-        # Food the plan reserves at confirm, so the finish has some to put back
-        # (a finish that restores nothing writes nothing, and stamps nothing).
         chicken = {"name": "chicken breast", "quantity_grams": 500}
         assert (await client.put("/api/fridge", json=[chicken])).status_code == 200
         plan = await _create_plan(client, auth_headers, meals_per_day=1)
+        await _age_fridge(db_session, test_user.household_id, 20)
+
+        async def age() -> timedelta:
+            stamp = await _written_at(db_session, test_user.household_id)
+            assert stamp is not None
+            return datetime.now(UTC) - stamp
+
+        # A plan says nothing about what is in the fridge; a cooked meal does.
         confirmed = await client.post(f"/api/plan/{plan['plan_id']}/confirm")
         assert confirmed.status_code == 200, confirmed.text
-        assert await _written_at(db_session, test_user.household_id) is not None
-        await _age_fridge(db_session, test_user.household_id, 20)
-        finished = await client.post(f"/api/plan/{plan['plan_id']}/finish")
-        assert finished.status_code == 200, finished.text
-        stamp = await _written_at(db_session, test_user.household_id)
-        assert stamp is not None
-        assert datetime.now(UTC) - stamp < timedelta(minutes=5)
+        assert await age() > timedelta(days=19)
+        entry_id = (await client.get(f"/api/plan/{plan['plan_id']}/meals")).json()[0]["id"]
+        cooked = await client.post(f"/api/plan/{plan['plan_id']}/meals/{entry_id}/cook")
+        assert cooked.status_code == 200, cooked.text
+        assert await age() < timedelta(minutes=5)
 
     async def test_cook_now_stamps_it(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession

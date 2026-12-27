@@ -7,17 +7,16 @@ directive to the model. These tests assert that (a) each user-origin field is
 wrapped in <user_content> tags, (b) a SECURITY preamble tells the model to
 treat tag contents as data, not instructions.
 """
+import re
 from pathlib import Path
 
-from jinja2 import FileSystemLoader
-from jinja2.sandbox import SandboxedEnvironment
+import pytest
+
+from app.core.meal_types import MealType
+from app.models.plan_models import StockItemDTO
+from app.services.meal_planner import _prompts_env as _env
 
 PROMPTS_DIR = Path(__file__).resolve().parents[1] / "prompts"
-
-_env = SandboxedEnvironment(
-    loader=FileSystemLoader(str(PROMPTS_DIR)),
-    autoescape=False,
-)
 
 
 def _render(**overrides: object) -> str:
@@ -217,16 +216,10 @@ class TestMoreUserContentTags:
         # Fridge names are free text from receipt scans / manual entry and
         # previously sat unwrapped next to hard rules. They must be inside a
         # <user_content> block too.
-        class _Item:
-            def __init__(self, name: str, qty: float, urgent: bool) -> None:
-                self.name = name
-                self.quantity_grams = qty
-                self.need_to_use = urgent
-
         rendered = _render(
             stock_items=[
-                _Item("chicken breast", 300, True),
-                _Item("rice", 500, False),
+                StockItemDTO(name="chicken breast", quantity_grams=300, need_to_use=True).model_dump(),
+                StockItemDTO(name="rice", quantity_grams=500).model_dump(),
             ],
         )
         assert '<user_content type="urgent_stock">' in rendered
@@ -246,3 +239,10 @@ class TestPromptStillRendersNonTaintedFields:
         rendered = _render(people_count=4, meals_per_day=2)
         assert "Number of people: 4" in rendered
         assert "Meals for this day: 2" in rendered
+
+
+@pytest.mark.parametrize("template", ["meal_plan.jinja", "meal_plan_partial.jinja"])
+def test_the_prompt_names_every_meal_type(template: str) -> None:
+    line = re.search(r'"meal_type": (".*),', (PROMPTS_DIR / template).read_text(encoding="utf-8"))
+    assert line is not None
+    assert re.findall(r'"(\w+)"', line[1]) == [m.value for m in MealType]

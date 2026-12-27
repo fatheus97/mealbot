@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from app.core.food_state import WASTE
 from app.core.nutrition_reference import load_reference, sorted_form
 from app.core.storage_reference import (
     AFTER_OPENING,
@@ -28,7 +29,6 @@ from app.core.storage_reference import (
     StorageDataError,
     load_storage,
 )
-from tests.test_nutrition_reference import WASTE
 
 STORAGE = load_storage()
 NUTRITION = load_reference()
@@ -40,7 +40,7 @@ ANIMAL = re.compile(
     r"\b(chicken|turkey|duck|goose|poultry|pork|beef|lamb|mutton|veal|rabbit|venison|meat|minced|sausage"
     r"|frankfurter|ham|bacon|salami|serrano|lard|liver|egg|fish|salmon|cod|tuna|trout|carp|mackerel|herring"
     r"|sardine|pollock|hake|pangasius|tilapia|anchov(?:y|ie)|shrimp|prawn|mussel|squid|octopus|lobster"
-    r"|scallop|clam|crab|crayfish)(?:e?s)?\b",
+    r"|scallop|clam|crab|crayfish|halibut|swordfish|seabream|bass|haddock|saithe|snapper|pike)(?:e?s)?\b",
     re.IGNORECASE,
 )
 RAW = re.compile(r"\braw\b", re.IGNORECASE)

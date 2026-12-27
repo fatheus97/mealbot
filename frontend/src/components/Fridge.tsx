@@ -4,21 +4,23 @@ import { useIsMutating, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../contexts/AuthContext.tsx";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { cachedShelf, shelfSaveKey, ShelfChangedError, useFridge, useMergeFridge, useRecordWaste, useUpdateFridge, useUserProfile } from "../hooks/useServerState";
-import type { FridgeUnit, StockItem, WasteEntry, RemovalWasteReason } from "../types";
+import type { FridgeUnit, StockItem, Tin, WasteEntry, RemovalWasteReason } from "../types";
 import { ReceiptScanner } from "./ReceiptScanner";
 import { FridgeItemEditor, type FridgeItemValues } from "./FridgeItemEditor";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FloatingAlert } from "./FloatingAlert";
 import { InfoHint } from "./InfoHint";
 import { Menu } from "./Menu";
+import { PastMeals } from "./PastMeals";
 import { DateKindHint } from "./DateKindHint";
 import { useI18n } from "../i18n";
 import { arrivedByHistory, cameFrom, currentView, navigate, useView, type View } from "../navigation/view";
-import { isExpired } from "../utils/expiry";
+import { isExpired, leftAfterPlans, namesToUseSoon } from "../utils/expiry";
 import { formatISODate } from "../utils/planDates";
 import { chipKey, useUseUpStore } from "../store/useUseUpStore";
 import { FIELD_LIMITS } from "../constants/fieldLimits";
 import { formatStockAmount, shownUnit } from "../utils/fridgeUnits";
+import { useTodayISO } from "../hooks/useTodayISO";
 import ui from "../theme/ui.module.css";
 import styles from "./Fridge.module.css";
 import confirm from "./ConfirmDialog.module.css";
@@ -36,16 +38,23 @@ interface GroupedItem {
   key: string;
   displayName: string;
   totalQuantity: number;
+  plannedQuantity: number;
   // The unit the total is shown in: the batches' own when they all share it
   // (and, for pieces, one piece weight), else grams, which always add up.
   unit: FridgeUnit;
   pieceGrams: number | null;
+  // Batches share a name, so they share this too.
+  tin?: Tin;
   earliestExpiration: string | null;
   batchCount: number;
   flatIndices: number[];
 }
 
 type SortKey = "name" | "quantity" | "expires";
+
+/** How much of a row the plans will use, never more than it holds: an amount
+ *  just lowered here still has the plan's share from before. */
+const plannedOf = (item: StockItem) => item.quantity_grams - leftAfterPlans(item);
 
 export function Fridge({
   onStartRestock,
@@ -60,11 +69,20 @@ export function Fridge({
   const { userId } = useAuth();
   const isMobile = useIsMobile();
   // An item's amount in its own unit: "250 g", "1000 ml", "6 ks".
-  const amountOf = (item: StockItem) =>
-    formatStockAmount(item.quantity_grams, item.unit, item.piece_grams, { t, locale });
+  const amountOf = (item: StockItem, grams = item.quantity_grams) =>
+    formatStockAmount(grams, item.unit, item.piece_grams, { t, tn, locale }, item.tin);
 
   const queryClient = useQueryClient();
-  const { data: serverFridge, dataUpdatedAt, isLoading, error: fetchError } = useFridge(userId);
+  const { data: serverFridge, dataUpdatedAt, isLoading, error: fetchError, refetch } = useFridge(userId);
+  // A page in view over midnight: yesterday's meals use nothing any more, and
+  // the shopping list beside this one reads itself again then too.
+  const today = useTodayISO();
+  const readOn = useRef(today);
+  useEffect(() => {
+    if (readOn.current === today) return;
+    readOn.current = today;
+    void refetch();
+  }, [today, refetch]);
   const savesPending = useIsMutating({ mutationKey: shelfSaveKey("fridge") });
   const updateFridgeMutation = useUpdateFridge();
   const mergeMutation = useMergeFridge();
@@ -97,6 +115,9 @@ export function Fridge({
   const [refusal, setRefusal] = useState<{ message: string } | null>(null);
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  // Whether the amounts are what is at home now, or what the confirmed plans'
+  // meals leave of it (owner, 2026-12-27). Only the first can be edited.
+  const [wantsLeft, setWantsLeft] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   // Stable group order — only changes on load, save, add, remove, and sort toggle
   const [groupOrder, setGroupOrder] = useState<string[]>([]);
@@ -134,7 +155,6 @@ export function Fridge({
     return () => clearTimeout(timer);
   }, [added]);
   const scanTitleId = useId();
-  const tall = isMobile ? ` ${ui.tall}` : "";
   const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval | null>(null);
   // The "where did it go?" answer for the removal currently being confirmed.
   // null = unanswered, which is a first-class outcome: the removal goes through
@@ -156,6 +176,7 @@ export function Fridge({
           key: stableKey,
           displayName: "",
           totalQuantity: item.quantity_grams,
+          plannedQuantity: plannedOf(item),
           unit: shownUnit(item.unit, item.piece_grams),
           pieceGrams: item.piece_grams ?? null,
           earliestExpiration: item.expiration_date ?? null,
@@ -172,6 +193,7 @@ export function Fridge({
           existing.key = trimmed;
         }
         existing.totalQuantity += item.quantity_grams;
+        existing.plannedQuantity += plannedOf(item);
         const unit = shownUnit(item.unit, item.piece_grams);
         if (unit !== existing.unit || (unit === "ks" && item.piece_grams !== existing.pieceGrams)) {
           existing.unit = "g";
@@ -191,8 +213,10 @@ export function Fridge({
           key: stableKey,
           displayName: item.name,
           totalQuantity: item.quantity_grams,
+          plannedQuantity: plannedOf(item),
           unit: shownUnit(item.unit, item.piece_grams),
           pieceGrams: item.piece_grams ?? null,
+          tin: item.tin,
           earliestExpiration: item.expiration_date ?? null,
           batchCount: 1,
           flatIndices: [index],
@@ -204,14 +228,15 @@ export function Fridge({
   }, []);
 
   /** Sort groups by the current sort key/direction. */
-  const sortGroups = useCallback((groups: GroupedItem[], key: SortKey, dir: "asc" | "desc"): string[] => {
+  const sortGroups = useCallback((groups: GroupedItem[], key: SortKey, dir: "asc" | "desc", left = false): string[] => {
     const sorted = [...groups];
+    const sortedBy = (g: GroupedItem) => g.totalQuantity - (left ? g.plannedQuantity : 0);
     sorted.sort((a, b) => {
       let cmp: number;
       if (key === "name") {
         cmp = a.displayName.localeCompare(b.displayName);
       } else if (key === "quantity") {
-        cmp = a.totalQuantity - b.totalQuantity;
+        cmp = sortedBy(a) - sortedBy(b);
       } else {
         const aDate = a.earliestExpiration ?? "";
         const bDate = b.earliestExpiration ?? "";
@@ -262,21 +287,26 @@ export function Fridge({
   // Live group data (totals, indices) — recomputes on edits, but ORDER is from groupOrder
   const groupedItems = useMemo(() => buildGroups(fridge), [fridge, buildGroups]);
 
-  // Stable-ordered groups: use frozen order, look up live data
+  const anyPlanned = groupedItems.some((g) => g.plannedQuantity > 0);
+  const showsLeft = wantsLeft && anyPlanned;
+
+  // Stable-ordered groups: use frozen order, look up live data. What is left
+  // after the plans is not edited, so nothing there needs a frozen order.
   const sortedGroups = useMemo(() => {
     const groupMap = new Map(groupedItems.map(g => [g.key, g]));
     const ordered: GroupedItem[] = [];
     // Render groups in the frozen order
-    for (const key of groupOrder) {
+    const order = showsLeft ? sortGroups(groupedItems, sortKey, sortDir, true) : groupOrder;
+    for (const key of order) {
       const g = groupMap.get(key);
       if (g) ordered.push(g);
     }
     // Append any new groups not yet in the order (e.g. newly added items)
     for (const g of groupedItems) {
-      if (!groupOrder.includes(g.key)) ordered.push(g);
+      if (!order.includes(g.key)) ordered.push(g);
     }
     return ordered;
-  }, [groupedItems, groupOrder]);
+  }, [groupedItems, groupOrder, showsLeft, sortGroups, sortKey, sortDir]);
 
   /** Persist the given fridge items to the backend. `added` is the row an Add
    *  put among them: it goes in also when the list has changed meanwhile. */
@@ -609,8 +639,9 @@ export function Fridge({
 
   // The panel's "+" on a use-soon row while a New form is on screen: one
   // toggle, so the focus stays on it as it turns to the added tick.
-  const plusButton = (name: string, useSoon: boolean) => {
-    if (!panel || !useUpTarget || !useUpChips || !needToUseEnabled || !useSoon || !name.trim()) return null;
+  // Not for food the confirmed plans use up: a new plan cannot count on it.
+  const plusButton = (name: string, toUseUp: boolean) => {
+    if (!panel || !useUpTarget || !useUpChips || !needToUseEnabled || !toUseUp || !name.trim()) return null;
     const added = useUpChips.some((c) => chipKey(c) === chipKey(name));
     return (
       <button
@@ -628,35 +659,58 @@ export function Fridge({
     );
   };
 
-  const groupAmount = (group: GroupedItem) =>
-    formatStockAmount(group.totalQuantity, group.unit, group.pieceGrams, { t, locale });
+  const groupAmount = (group: GroupedItem, grams: number) =>
+    formatStockAmount(grams, group.unit, group.pieceGrams, { t, tn, locale }, group.tin);
+
+  // Under a food the plans will use: how much of it, or, with the amounts
+  // showing what is left, how much there is now.
+  const planLine = (planned: number, amount: (grams: number) => string, total: number) =>
+    planned > 0 ? (
+      <span>{showsLeft ? t("fridge.atHome", { amount: amount(total) }) : t("fridge.planned", { amount: amount(planned) })}</span>
+    ) : null;
+
+  // Nothing left of it: quieter, so what a new plan can use stands out.
+  const rowClass = (add: ReactNode, left: number) =>
+    [styles.row, add && styles.withAdd, showsLeft && left <= 0 && styles.gone].filter(Boolean).join(" ");
 
   // One batch: its name and amount open the editor, the date line sits under
-  // them, and × asks to remove it.
+  // them, and × asks to remove it. What is left after the plans is only read:
+  // an amount typed there would be taken for the one at home.
   const itemRow = (flatIdx: number, label: string, key: string | number, add: ReactNode = null) => {
     const item = fridge[flatIdx];
+    const left = leftAfterPlans(item);
     return (
-      <li key={key} className={add ? `${styles.row} ${styles.withAdd}` : styles.row}>
-        <button
-          type="button"
-          onClick={() => openEditModal(flatIdx)}
-          aria-label={t("fridge.editItem", { name: label, amount: amountOf(item) })}
-          className={styles.open}
-        >
-          <span className={styles.name}>{label}</span>
-          <span className={styles.qty}>{amountOf(item)}</span>
-        </button>
+      <li key={key} className={rowClass(add, left)}>
+        {showsLeft ? (
+          <div className={styles.open}>
+            <span className={styles.name}>{label}</span>
+            <span className={styles.qty}>{amountOf(item, left)}</span>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => openEditModal(flatIdx)}
+            aria-label={t("fridge.editItem", { name: label, amount: amountOf(item) })}
+            className={styles.open}
+          >
+            <span className={styles.name}>{label}</span>
+            <span className={styles.qty}>{amountOf(item)}</span>
+          </button>
+        )}
         <p className={styles.when}>
           <span>
             {item.expiration_date ? datePhrase(item, t("fridge.expires", { date: formatISODate(item.expiration_date, locale) })) : "—"}
             {dateHint(item)}
           </span>
+          {planLine(plannedOf(item), (grams) => amountOf(item, grams), item.quantity_grams)}
           {tag(isExpired(item), item.need_to_use)}
         </p>
         {add}
-        <button type="button" onClick={() => requestRemoveItem(flatIdx)} aria-label={t("fridge.remove")} className={styles.remove}>
-          ×
-        </button>
+        {!showsLeft && (
+          <button type="button" onClick={() => requestRemoveItem(flatIdx)} aria-label={t("fridge.remove")} className={styles.remove}>
+            ×
+          </button>
+        )}
       </li>
     );
   };
@@ -668,34 +722,39 @@ export function Fridge({
     const open = expandedGroups.has(group.key);
     const batches = group.flatIndices.map((i) => fridge[i]);
     const useSoon = batches.some((b) => !isExpired(b) && b.need_to_use);
-    const add = plusButton(group.displayName, useSoon);
+    const add = plusButton(group.displayName, namesToUseSoon(batches).length > 0);
+    const left = group.totalQuantity - group.plannedQuantity;
+    const amount = groupAmount(group, showsLeft ? left : group.totalQuantity);
     return (
       <li key={group.key}>
-        <div className={add ? `${styles.row} ${styles.withAdd}` : styles.row}>
+        <div className={rowClass(add, left)}>
           <button
             type="button"
             onClick={() => toggleGroup(group.key)}
             aria-expanded={open}
-            aria-label={`${group.displayName}, ${groupAmount(group)}`}
+            aria-label={`${group.displayName}, ${amount}`}
             className={styles.open}
           >
             <span className={styles.name}>
               <span aria-hidden="true" className={styles.chevron}>{open ? "▾" : "▸"}</span>
               {group.displayName}
             </span>
-            <span className={styles.qty}>{groupAmount(group)}</span>
+            <span className={styles.qty}>{amount}</span>
           </button>
           <p className={styles.when}>
             <span>
               {tn("fridge.batches", group.batchCount)}
               {group.earliestExpiration && ` · ${t("fridge.earliest", { date: formatISODate(group.earliestExpiration, locale) })}`}
             </span>
+            {planLine(group.plannedQuantity, (grams) => groupAmount(group, grams), group.totalQuantity)}
             {tag(batches.some(isExpired), useSoon)}
           </p>
           {add}
-          <button type="button" onClick={() => requestRemoveGroup(group)} aria-label={t("fridge.removeAll")} className={styles.remove}>
-            ×
-          </button>
+          {!showsLeft && (
+            <button type="button" onClick={() => requestRemoveGroup(group)} aria-label={t("fridge.removeAll")} className={styles.remove}>
+              ×
+            </button>
+          )}
         </div>
         {open && (
           <ul className={styles.batches}>
@@ -710,7 +769,7 @@ export function Fridge({
 
   // A food with one pack: its row, with the panel's "+" when use soon.
   const singleRow = (item: EditableStockItem, flatIdx: number) =>
-    itemRow(flatIdx, item.name || "—", item._editId, plusButton(item.name, !isExpired(item) && item.need_to_use));
+    itemRow(flatIdx, item.name || "—", item._editId, plusButton(item.name, namesToUseSoon([item]).length > 0));
 
   const sortLabels: Record<SortKey, string> = {
     expires: t("fridge.sortExpires"),
@@ -738,26 +797,66 @@ export function Fridge({
             <InfoHint label={t("fridge.titleHintLabel")} text={t("fridge.titleHint")} />
           </div>
         </div>
-        {/* Up here, not after a possibly long list, so it never needs a
-            scroll to reach (feedback report #19). */}
-        <div className={styles.headActions}>
-          <button type="button" ref={scanButton} onClick={openScan} aria-label={t("fridge.scan")} className={ui.primary}>
+        {/* Start fresh waits for the first load like Add: the dialog
+            captures the list's token. */}
+        {onStartRestock && (
+          <Menu label={t("fridge.actions")}>
+            <div className={ui.menuRow}>
+              <button type="button" onClick={onStartRestock} disabled={!serverFridge} className={ui.menuItem}>
+                {t("fridge.startFresh")}
+              </button>
+              <InfoHint label={t("fridge.startFreshHintLabel")} text={t("fridge.startFreshHint")} />
+            </div>
+          </Menu>
+        )}
+      </div>
+
+      {/* Both ways in, up here and not after a possibly long list, so neither
+          needs a scroll to reach (feedback report #19, owner 2026-12-27). */}
+      <div>
+        <div className={styles.actions}>
+          {/* Not before the list has loaded: a save would replace the whole
+              fridge with what was added, with no version to refuse it by. */}
+          <button
+            type="button"
+            onClick={openAddModal}
+            disabled={!serverFridge}
+            aria-label={t("fridge.addIngredient")}
+            className={`${ui.secondary} ${styles.action}`}
+          >
+            {t("fridge.addShort")}
+          </button>
+          <button
+            type="button"
+            ref={scanButton}
+            onClick={openScan}
+            aria-label={t("fridge.scan")}
+            className={`${ui.primary} ${styles.action}`}
+          >
             {t("fridge.scanShort")}
           </button>
-          {/* Start fresh waits for the first load like Add: the dialog
-              captures the list's token. */}
-          {onStartRestock && (
-            <Menu label={t("fridge.actions")}>
-              <div className={ui.menuRow}>
-                <button type="button" onClick={onStartRestock} disabled={!serverFridge} className={ui.menuItem}>
-                  {t("fridge.startFresh")}
-                </button>
-                <InfoHint label={t("fridge.startFreshHintLabel")} text={t("fridge.startFreshHint")} />
-              </div>
-            </Menu>
-          )}
         </div>
+        {/* Always mounted, so screen readers announce what it says next. */}
+        <p role="status" className={styles.status}>{added ? t("receipt.added") : ""}</p>
       </div>
+
+      {serverFridge && <PastMeals focusAfter={scanButton} />}
+
+      {anyPlanned && (
+        <div role="group" aria-label={t("fridge.amounts")} className={styles.sort}>
+          {[false, true].map((left) => (
+            <button
+              key={String(left)}
+              type="button"
+              onClick={() => setWantsLeft(left)}
+              aria-pressed={showsLeft === left}
+              className={styles.sortOption}
+            >
+              {t(left ? "fridge.amountsLeft" : "fridge.amountsNow")}
+            </button>
+          ))}
+        </div>
+      )}
 
       {fridge.length > 0 && (
         <div role="group" aria-label={t("fridge.sort")} className={styles.sort}>
@@ -795,19 +894,6 @@ export function Fridge({
         </ul>
       )}
       {serverFridge && fridge.length === 0 && <p className={styles.muted}>{t("fridge.empty")}</p>}
-
-      <div className={styles.footer}>
-        {/* Not before the list has loaded: a save would replace the whole
-            fridge with what was added, with no version to refuse it by. */}
-        <div className={styles.actions}>
-          <button type="button" onClick={openAddModal} disabled={!serverFridge} className={`${ui.secondary}${tall}`}>
-            {t("fridge.addIngredient")}
-          </button>
-        </div>
-        {/* Always mounted, so screen readers announce what it says next. */}
-        <p role="status" className={styles.muted}>{added ? t("receipt.added") : ""}</p>
-      </div>
-
     </section>
   );
 
@@ -818,6 +904,7 @@ export function Fridge({
           // A new editor per item: the form seeds its fields once, on mount.
           key={editIndex ?? "new"}
           mode={modalState.mode}
+          tin={editIndex !== null ? fridge[editIndex].tin : null}
           initialValues={
             editIndex !== null
               ? {

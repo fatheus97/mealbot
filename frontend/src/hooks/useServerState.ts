@@ -1,6 +1,6 @@
 import { keepPreviousData, matchMutation, notifyManager, onlineManager, queryOptions, skipToken, useInfiniteQuery, useIsMutating, useMutationState, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
-import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastDateAnswer, PlanScheduleResponse, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
+import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastMeal, PastDateAnswer, PlanScheduleResponse, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
 import { acceptAdminFeedback, answerRestockPrompt, authFetch, checkEditedRecipe, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
 import { allowAi } from '../aiYes';
 import { ConflictError, extractErrorDetail, PaywallError } from '../utils/httpError';
@@ -529,7 +529,9 @@ export function useReschedulePlan() {
       changeOpenPlan(queryClient, planId, (plan) => ({ ...plan, start_date: startDate }));
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
-      // A new date moves meals onto past days or back off them.
+      // A new date moves meals onto past days or back off them, so what the
+      // plans will use of the fridge changes, and what is to buy.
+      queryClient.invalidateQueries({ queryKey: ['fridge'] });
       refreshShopping(queryClient);
     },
   });
@@ -642,6 +644,8 @@ function readShoppingAgain(queryClient: QueryClient) {
 function refreshShopping(queryClient: QueryClient) {
   dropKeptList();
   const read = readShoppingAgain(queryClient);
+  // The same changes make a past meal cooked, or its plan finished or gone.
+  void queryClient.invalidateQueries({ queryKey: ['pastMeals'] });
   // The same request as the one above when a list is on screen.
   void queryClient.prefetchQuery({ ...sharedShoppingQuery(queryClient, todayISO()), staleTime: 0 });
   return read;
@@ -855,7 +859,7 @@ export function useDeletePlan() {
       // A delete takes the plan (or the draft) off the calendar too — refresh
       // it (belt-and-suspenders with usePlanCalendar's staleTime:0).
       queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
-      // Deleting an unfinished plan returns its uncooked meals' food.
+      // Its meals no longer plan on the fridge's food.
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
       refreshShopping(queryClient);
       return queryClient.invalidateQueries({ queryKey: ['planList'] });
@@ -935,10 +939,48 @@ export function useCookMeal() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['mealEntries', variables.planId] });
-      // A cooked meal's lines leave the shared list, and food bought for it
-      // since the confirm leaves the fridge.
+      // A cooked meal's lines leave the shared list, and its food the fridge.
       refreshShopping(queryClient);
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
+    },
+  });
+}
+
+/** The meals of the last days nobody marked as cooked: the fridge still lists their food. */
+export function usePastMeals(userId: number | null, today: string) {
+  return useQuery({
+    queryKey: ['pastMeals', userId, today],
+    queryFn: async (): Promise<PastMeal[]> => {
+      const res = await authFetch('/plan/past-meals');
+      if (!res.ok) throw new Error(`Past meals fetch failed: ${res.status}`);
+      return res.json();
+    },
+    enabled: userId !== null,
+    ...SHARED,
+  });
+}
+
+export function useCookPastMeals() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (mealEntryIds: number[]): Promise<PastMeal[]> => {
+      const res = await authFetch('/plan/past-meals/cook', {
+        method: "POST",
+        body: JSON.stringify({ meal_entry_ids: mealEntryIds }),
+      });
+      if (!res.ok) throw new Error(`Cook past meals failed: ${res.status}`);
+      return res.json();
+    },
+    // The ones still not marked, at once: the notice is not to come back with
+    // the meals just marked while it is read again.
+    onSuccess: (rest) => queryClient.setQueriesData<PastMeal[]>({ queryKey: ['pastMeals'] }, rest),
+    // Settled, not success: only a read shows whether it landed when the answer was lost.
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['planList'] });
+      queryClient.invalidateQueries({ queryKey: ['mealEntries'] });
+      queryClient.invalidateQueries({ queryKey: ['fridge'] });
+      void refreshShopping(queryClient);
     },
   });
 }
@@ -959,8 +1001,7 @@ export function useUncookMeal() {
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['mealEntries', variables.planId] });
       refreshShopping(queryClient);
-      // An uncooked meal gives back what it holds beyond its recipe (an edit
-      // made while it was cooked).
+      // Its food goes back.
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
     },
   });
@@ -1117,9 +1158,6 @@ export function useReopenPlan() {
       changeOpenPlan(queryClient, planId, (plan) => ({ ...plan, finished_at: null }));
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
-      // Reopen rewrites consumed_snapshot_json on uncooked entries; the
-      // cached MealEntrySummary doesn't expose it, but invalidate for
-      // consistency with other plan-state mutations.
       queryClient.invalidateQueries({ queryKey: ['mealEntries', planId] });
       refreshShopping(queryClient);
     },
@@ -1300,8 +1338,8 @@ export function useUpdateMeal() {
       void queryClient.resetQueries({ queryKey: planNutritionKey(variables.planId) });
       queryClient.invalidateQueries({ queryKey: ['cookbook'] });
       queryClient.invalidateQueries({ queryKey: ['cookbookCount'] });
-      // A confirmed meal's new ingredients count on the shared list, and an
-      // uncooked one's food moves to or from the fridge to match them.
+      // A confirmed meal's new ingredients count on the shared list and in
+      // what the fridge has planned; missing food leaves the fridge.
       refreshShopping(queryClient);
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
     },

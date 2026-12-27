@@ -3,7 +3,7 @@
 Distinct from /api/plan because the use case is genuinely different:
   - One recipe, right now, for what the user is about to cook.
   - No multi-day orchestration, no shopping list.
-  - Save + fridge-debit on cook (reuses the /plan/{id}/confirm machinery).
+  - Save + fridge-debit on cook, in one step.
 
 Internally a cook-now recipe becomes a 1-day, 1-meal MealPlan with
 kind="cook_now" so existing infra (MealEntry, is_favorite, RAG embedding
@@ -52,7 +52,6 @@ from app.services.fridge_service import (
     group_and_sort_fridge,
     lock_kitchen,
     replace_fridge_items,
-    stock_for_generation,
 )
 from app.services.health_consent import (
     eater_entries,
@@ -70,6 +69,7 @@ from app.services.missing_ingredient import (
     answer_missing,
 )
 from app.services.plan_service import persist_meal_entries
+from app.services.planned_food import stock_for_generation
 from app.services.recipe_retriever import EmbedProbe, embed_meal_entry, store_embedding
 from app.services.telemetry import (
     record_correction,
@@ -319,7 +319,7 @@ async def missing_from_recipe(
         return await answer_missing(
             session, current_user, Kitchen.of(current_user),
             _build_plan_request(eaten_for, current_user, app_language(request)),
-            payload.recipe, payload.missing, usages,
+            payload.recipe, payload, usages,
         )
     except NotInRecipeError as exc:
         raise LocalizedHTTPException(422, "missing_not_in_recipe") from exc
@@ -453,7 +453,7 @@ async def cook_recipe(
                 meal_plan_id=plan.id,
             )
 
-    # FIFO-debit the fridge for the single meal (reuses /plan/confirm logic).
+    # FIFO-debit the fridge for the single meal.
     fridge = await get_fridge_items(session, kitchen.household_id)
     batches_by_name = group_and_sort_fridge(fridge)
     meal_ings: list[IngredientAmount] = [

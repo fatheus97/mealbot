@@ -1,7 +1,7 @@
 // frontend/src/api.ts
 import type {
   CookTemperatures,
-  KeepTime,
+  FoodLookup,
   IngredientAmount,
   PlanNutrition,
   AccessRequestItem,
@@ -34,6 +34,7 @@ import type {
   InviteListItem,
   InviteListResponse,
   MealEditRequest,
+  MissingFoods,
   MissingIngredientResponse,
   PlannedMeal,
   MealEntrySummary,
@@ -417,17 +418,17 @@ export async function fetchPlanNutrition(planId: number): Promise<PlanNutrition>
   return res.json();
 }
 
-/** The FoodKeeper fridge time for an item added by hand, or null when the
- *  table gives none. A POST body, so food names stay out of URLs. */
-export async function lookupKeepTime(name: string, signal?: AbortSignal): Promise<KeepTime | null> {
+/** What is known of an item added by hand: its FoodKeeper fridge time, null
+ *  when the table gives none, and its usual tin when it is a tinned food. A
+ *  POST body, so food names stay out of URLs. */
+export async function lookupKeepTime(name: string, signal?: AbortSignal): Promise<FoodLookup> {
   const res = await authFetch("/fridge/keep-time", {
     method: "POST",
     body: JSON.stringify({ name }),
     signal,
   });
   if (!res.ok) throw new Error(`Failed to look up the fridge time: ${res.status}`);
-  const body: { keeps: KeepTime | null } = await res.json();
-  return body.keeps;
+  return res.json();
 }
 
 /** The cooking-temperature lines for a dish in cook mode. Only the fields
@@ -474,11 +475,11 @@ async function askWhatInstead(path: string, body: object, headers?: HeadersInit)
   return res.json();
 }
 
-/** What to use instead of the food of a planned meal that is not at home. */
+/** What to do about the food of a planned meal that is not at home, or not enough. */
 export function missingFromMeal(
-  planId: number, dayIndex: number, mealIndex: number, missing: string[],
+  planId: number, dayIndex: number, mealIndex: number, asked: MissingFoods,
 ): Promise<MissingIngredientResponse> {
-  return askWhatInstead(`/plan/${planId}/days/${dayIndex}/meals/${mealIndex}/missing`, { missing });
+  return askWhatInstead(`/plan/${planId}/days/${dayIndex}/meals/${mealIndex}/missing`, asked);
 }
 
 /**
@@ -487,7 +488,7 @@ export function missingFromMeal(
  * server reads the foods for allergens in it.
  */
 export function missingFromRecipe(
-  payload: SingleRecipeRequest & { recipe: PlannedMeal; missing: string[] },
+  payload: SingleRecipeRequest & MissingFoods & { recipe: PlannedMeal },
   writtenIn: Locale,
 ): Promise<MissingIngredientResponse> {
   return askWhatInstead("/recipe/missing", payload, { "Accept-Language": writtenIn });

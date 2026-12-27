@@ -15,7 +15,7 @@ import {
   type ShoppingLine,
   type SharedTickResult,
 } from "../hooks/useServerState";
-import { formatAmount, pieceCount } from "../utils/pieces";
+import { countsPieces, formatAmount, pieceCount, tinCount } from "../utils/pieces";
 import { knownPieceGrams } from "../utils/fridgeUnits";
 import { addDaysISO, formatISODate, isConfirmed } from "../utils/planDates";
 import type { IngredientAmount, StockItem } from "../types";
@@ -27,9 +27,9 @@ import styles from "./ShoppingList.module.css";
 // Plain-text render for Copy and Share, e.g. "Eggs — 200 g\nMilk — 500 g".
 // It follows what is on screen: a list copied to the phone and read in the
 // aisle should not switch units on the reader.
-function listToText(items: IngredientAmount[], showPieces: boolean, t: I18n["t"]): string {
+function listToText(items: IngredientAmount[], showPieces: boolean, i18n: I18n): string {
   return items
-    .map((i) => `${i.name}: ${formatAmount(i.quantity_grams, i.canonical_name, showPieces, t).text}`)
+    .map((i) => `${i.name}: ${formatAmount(i.quantity_grams, i, showPieces, i18n).text}`)
     .join("\n");
 }
 
@@ -66,14 +66,14 @@ function Lines({ items, tick }: {
   tick?: { ticked: Set<string>; onTick: (item: IngredientAmount, ticked: boolean) => void };
 }) {
   const showPieces = useShowPieces();
-  const { t } = useI18n();
+  const i18n = useI18n();
   return (
     <ul className={styles.list}>
       {items.map((item) => {
         // A piece count is what you count into the trolley ("8 eggs"), so the
         // list shows it; the exact grams stay in the title, since the count
         // comes from a typical piece weight.
-        const a = formatAmount(item.quantity_grams, item.canonical_name, showPieces, t);
+        const a = formatAmount(item.quantity_grams, item, showPieces, i18n);
         // The label names the box: "Eggs 200 g". The space keeps the two apart
         // there; flex layout drops it on screen.
         const line = (
@@ -124,7 +124,8 @@ function copyWithoutClipboard(text: string): boolean {
 }
 
 function CopyShare({ items }: { items: IngredientAmount[] }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const showPieces = useShowPieces();
   const [copied, setCopied] = useState<"planner.copied" | "planner.copyFailed" | null>(null);
   // Feature-detected, not gated on the phone: a desktop browser that can
@@ -138,7 +139,7 @@ function CopyShare({ items }: { items: IngredientAmount[] }) {
   }, [copied]);
 
   const copy = async () => {
-    const text = listToText(items, showPieces, t);
+    const text = listToText(items, showPieces, i18n);
     let ok = true;
     try {
       await navigator.clipboard.writeText(text);
@@ -150,7 +151,7 @@ function CopyShare({ items }: { items: IngredientAmount[] }) {
 
   // Rejections include the user closing the share sheet.
   const share = () => {
-    void navigator.share({ title: t("planner.shoppingList"), text: listToText(items, showPieces, t) }).catch(() => undefined);
+    void navigator.share({ title: t("planner.shoppingList"), text: listToText(items, showPieces, i18n) }).catch(() => undefined);
   };
 
   return (
@@ -230,11 +231,17 @@ const lines = (items: Pick<IngredientAmount, "name" | "quantity_grams">[], ticke
   items.map((item) => ({ name: item.name, quantity_grams: item.quantity_grams, ticked }));
 
 // A bought line as a fridge row to review, at the amount the list showed: in
-// pieces when the list counts it so ("8 pcs" starts at 8 pcs), else grams. No
+// pieces or tins when the list counts it so ("8 pcs" starts at 8 pcs), else grams. No
 // date: a list knows none, where a scan estimates one.
 function toFridgeRow(item: IngredientAmount, showPieces: boolean): StockItem {
-  const count = showPieces ? pieceCount(item.canonical_name, item.quantity_grams) : null;
-  const pieceGrams = count === null ? null : knownPieceGrams(item.canonical_name ?? "");
+  const { tin } = item;
+  const count = tin
+    ? tinCount(item.quantity_grams, tin)
+    : countsPieces(item.canonical_name, showPieces) ? pieceCount(item.canonical_name, item.quantity_grams) : null;
+  // Whole tins, and never less than the line asked for: 265 g is one tin, and
+  // a fridge given 240 g of it would leave 25 g on the list.
+  const grams = tin && count !== null ? Math.max(item.quantity_grams, count * tin.grams) : item.quantity_grams;
+  const pieceGrams = tin ? grams / (count ?? 1) : knownPieceGrams(item.canonical_name ?? "");
   const pieces = count !== null && pieceGrams !== null;
   return {
     name: item.name,
@@ -244,6 +251,7 @@ function toFridgeRow(item: IngredientAmount, showPieces: boolean): StockItem {
     date_kind: null,
     unit: pieces ? "ks" : "g",
     piece_grams: pieces ? pieceGrams : null,
+    tin,
   };
 }
 
@@ -261,7 +269,7 @@ async function withKeepDates(rows: StockItem[], today: string): Promise<StockIte
     return await Promise.all(
       rows.map((row) =>
         lookupKeepTime(row.name, controller.signal).then(
-          (keeps): StockItem =>
+          ({ keeps }): StockItem =>
             keeps ? { ...row, expiration_date: addDaysISO(today, keeps.low_days), date_kind: "estimated_table" } : row,
           () => row,
         ),

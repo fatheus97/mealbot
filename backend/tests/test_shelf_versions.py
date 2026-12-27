@@ -189,12 +189,17 @@ class TestEveryWriterCounts:
         assert _names(resp) == ["eggs", "milk"]
         assert _token(resp, FRIDGE) == f"{test_user.household_id}:2"
 
-    async def test_a_confirmed_plan_counts(
+    async def test_a_cooked_meal_counts_and_a_confirmed_plan_does_not(
         self, client: AsyncClient, auth_headers: dict[str, str], test_user: User
     ) -> None:
+        chicken = {"name": "chicken breast", "quantity_grams": 500}
+        assert (await client.put("/api/fridge", json=[chicken])).status_code == 200
         plan = await _create_plan(client, auth_headers, meals_per_day=1)
         assert (await client.post(f"/api/plan/{plan['plan_id']}/confirm")).status_code == 200
         assert _token(await client.get("/api/fridge"), FRIDGE) == f"{test_user.household_id}:1"
+        entry_id = (await client.get(f"/api/plan/{plan['plan_id']}/meals")).json()[0]["id"]
+        assert (await client.post(f"/api/plan/{plan['plan_id']}/meals/{entry_id}/cook")).status_code == 200
+        assert _token(await client.get("/api/fridge"), FRIDGE) == f"{test_user.household_id}:2"
 
     async def test_cook_now_counts(self, client: AsyncClient, test_user: User) -> None:
         recipe = _fake_day().meals[0].model_dump(mode="json")

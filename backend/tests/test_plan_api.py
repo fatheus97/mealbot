@@ -407,35 +407,7 @@ class TestPlanDayLayouts:
 
 class TestPlanConfirm:
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_confirm_decrements_fridge(
-        self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str]
-    ) -> None:
-        # Stock fridge with enough chicken
-        await client.put(
-            "/api/fridge",
-            headers=auth_headers,
-            json=[{"name": "chicken breast", "quantity_grams": 600}],
-        )
-
-        mock_gen.return_value = _fake_day()
-        plan_resp = await client.post(
-            "/api/plan?days=1",
-            headers=auth_headers,
-            json={"meals_per_day": 1, "people_count": 2},
-        )
-        plan_id = plan_resp.json()["plan_id"]
-
-        confirm_resp = await client.post(
-            f"/api/plan/{plan_id}/confirm", headers=auth_headers
-        )
-        assert confirm_resp.status_code == 200
-
-        fridge = confirm_resp.json()
-        by_name = {x["name"]: x for x in fridge}
-        assert by_name["chicken breast"]["quantity_grams"] == 300.0
-
-    @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_confirm_idempotent(
+    async def test_confirm_plans_on_the_fridge_and_takes_nothing(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str]
     ) -> None:
         await client.put(
@@ -452,17 +424,13 @@ class TestPlanConfirm:
         )
         plan_id = plan_resp.json()["plan_id"]
 
-        # Confirm twice
-        await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)
-        second = await client.post(
-            f"/api/plan/{plan_id}/confirm", headers=auth_headers
-        )
-        assert second.status_code == 200
-
-        fridge = second.json()
-        by_name = {x["name"]: x for x in fridge}
-        # Should only subtract once, not twice
-        assert by_name["chicken breast"]["quantity_grams"] == 300.0
+        # Twice: the second is the idempotent one, with no second set of meals.
+        for _ in range(2):
+            confirm_resp = await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)
+            assert confirm_resp.status_code == 200
+            by_name = {x["name"]: x for x in confirm_resp.json()}
+            assert by_name["chicken breast"]["quantity_grams"] == 600.0
+            assert by_name["chicken breast"]["planned_grams"] == 300.0
 
     async def test_confirm_nonexistent_plan(
         self, client: AsyncClient, auth_headers: dict[str, str]

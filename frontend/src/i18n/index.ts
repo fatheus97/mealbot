@@ -177,7 +177,7 @@ export function getI18n(): I18n {
 
 /**
  * Meal-type label that prefers the SERVER's localized value, then the
- * dictionary, then a titlecased fallback for legacy rows.
+ * dictionary, then a titlecased fallback for an unknown value.
  *
  * `constants/mealTypes.ts#mealTypeLabel` is the non-React version and its
  * middle step is ENGLISH, because a module-level function has no locale. That
@@ -196,7 +196,7 @@ export function useMealTypeLabel(): (
     if (serverLabel && serverLabel.trim()) return serverLabel;
     const key = `mealType.${mealType}`;
     if (key in en) return t(key as TranslationKey);
-    // Legacy or unknown value — the same last-resort titlecase as the
+    // Unknown value — the same last-resort titlecase as the
     // non-React helper, so behaviour there is unchanged.
     return mealTypeLabel(mealType);
   };

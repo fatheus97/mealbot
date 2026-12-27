@@ -385,9 +385,13 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
             ExportedGoogleOrder(
                 order_id=g.order_id,
                 purchase_token=g.purchase_token,
+                account_token=g.account_token,
+                product_id=g.product_id,
                 base_plan_id=g.base_plan_id,
+                offer_id=g.offer_id,
                 test_purchase=g.is_test,
                 charged_at=g.charged_at,
+                paid_until=g.paid_until,
                 total_milliunits=g.total_milliunits,
                 tax_milliunits=g.tax_milliunits,
                 currency=g.currency,

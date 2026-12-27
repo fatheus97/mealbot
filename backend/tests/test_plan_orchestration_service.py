@@ -1,20 +1,17 @@
-"""Direct unit tests for the plan-lifecycle orchestration functions that were
-extracted from the HTTP handlers into ``plan_service``
-(confirm/unconfirm/finish/reopen).
-
-The endpoint suite exercises these through the router; these tests drive the
-service functions *directly* against a session — proving the extraction's stated
-benefit (the fridge state machine is reachable outside a request context) and
-pinning the invariants that are awkward to assert over HTTP: the staged-only
-contract and, above all, reopen's *abort-before-write* on a shortage.
+"""plan_service's own functions, driven against a session: what a cook takes
+from the fridge, its undo, the finish, the food someone says is missing, and
+turning a slot into leftovers. The endpoint suites cover them through the
+router; app.services.planned_food (what the meals ahead will use) has its own
+file.
 """
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import select
+from sqlmodel import col, select
 
+from app.core.food_key import food_key
 from app.core.meal_types import MealType
 from app.models.db_models import MealEntry, MealPlan, StockItem, User
 from app.models.plan_models import (
@@ -23,629 +20,275 @@ from app.models.plan_models import (
     MealPlanResponse,
     PlannedMeal,
     SingleDayResponse,
+    StockItemDTO,
 )
 from app.services.fridge_service import lock_kitchen
 from app.services.kitchen import HouseholdId, Kitchen
 from app.services.leftovers import LeftoverAssignment
 from app.services.plan_service import (
-    PlanReopenShortageError,
     _materialise_leftover,
-    _restore_entries,
-    batches_from_entry,
-    confirm_plan_fridge,
     finish_plan_fridge,
-    reopen_plan_fridge,
-    unconfirm_plan_fridge,
+    persist_meal_entries,
+    put_food_back,
+    take_out_missing,
+    use_food,
 )
+from app.services.planned_food import AtHome, as_said
 
-# 1-day, 2-meal plan: meal 1 needs rice 200g, meal 2 needs pasta 150g.
-# A spice is included on meal 1 to prove it's excluded from the fridge debit.
-_PLAN_OBJ = MealPlanResponse(
-    plan_id=None,
-    days=[
-        SingleDayResponse(
-            meals=[
-                PlannedMeal(
-                    name="Rice Bowl",
-                    meal_type=MealType.MAIN_COURSE,
-                    ingredients=[
-                        IngredientAmount(name="rice", quantity_grams=200),
-                        IngredientAmount(name="salt", quantity_grams=2, is_spice=True),
-                    ],
-                    steps=["cook"],
-                ),
-                PlannedMeal(
-                    name="Pasta",
-                    meal_type=MealType.SOUP,
-                    ingredients=[IngredientAmount(name="pasta", quantity_grams=150)],
-                    steps=["boil"],
-                ),
-            ]
-        )
-    ],
-    shopping_list=[],
-)
+TODAY = datetime.now(UTC).date()
+OLD = TODAY - timedelta(days=2)
+SOON = TODAY + timedelta(days=2)
+
+type Row = tuple[str, float, date | None]
 
 
-async def _seed(
-    session: AsyncSession, kitchen: Kitchen, stock: list[tuple[str, float]]
-) -> MealPlan:
-    """Insert fridge stock + an unconfirmed 1-day/2-meal plan; return the plan."""
-    for name, grams in stock:
-        session.add(
-            StockItem(household_id=kitchen.household_id, name=name, quantity_grams=grams)
-        )
+def _meal(name: str, *foods: tuple[str, float], spice: str | None = None) -> PlannedMeal:
+    ingredients = [IngredientAmount(name=n, quantity_grams=g) for n, g in foods]
+    if spice:
+        ingredients.append(IngredientAmount(name=spice, quantity_grams=2, is_spice=True))
+    return PlannedMeal(name=name, meal_type=MealType.MAIN_COURSE, ingredients=ingredients, steps=["cook"])
+
+
+async def _confirmed(
+    session: AsyncSession, kitchen: Kitchen, stock: list[Row], *meals: PlannedMeal,
+    start: date | None = TODAY,
+) -> tuple[MealPlan, list[MealEntry]]:
+    """``stock`` in the fridge and a confirmed plan of one day a meal."""
+    for name, grams, on in stock:
+        session.add(StockItem(
+            household_id=kitchen.household_id, name=name, quantity_grams=grams, expiration_date=on
+        ))
+    plan_obj = MealPlanResponse(
+        plan_id=None, days=[SingleDayResponse(meals=[m]) for m in meals], shopping_list=[]
+    )
     plan = MealPlan(
         household_id=kitchen.household_id,
         created_by_user_id=kitchen.user_id,
-        days=1,
-        meals_per_day=2,
+        days=len(meals),
+        meals_per_day=1,
         people_count=1,
+        start_date=start,
         request_json="{}",
-        response_json=_PLAN_OBJ.model_dump_json(),
+        response_json=plan_obj.model_dump_json(),
         kind="planned",
+        confirmed_at=datetime.now(UTC),
     )
     session.add(plan)
     await session.flush()
-    return plan
+    assert plan.id is not None
+    entries = persist_meal_entries(session, kitchen.household_id, plan.id, plan_obj)
+    await session.flush()
+    await lock_kitchen(session, kitchen)
+    return plan, entries
 
 
-async def _fridge(session: AsyncSession, household_id: HouseholdId) -> dict[str, float]:
+async def _fridge(session: AsyncSession, household_id: HouseholdId) -> set[Row]:
     rows = (
-        await session.execute(
-            select(StockItem).where(StockItem.household_id == household_id)
-        )
+        await session.execute(select(StockItem).where(col(StockItem.household_id) == household_id))
     ).scalars().all()
-    out: dict[str, float] = {}
-    for r in rows:
-        out[r.name] = out.get(r.name, 0.0) + r.quantity_grams
-    return out
+    return {(r.name, r.quantity_grams, r.expiration_date) for r in rows}
 
 
-async def _entries(session: AsyncSession, plan_id: int) -> list[MealEntry]:
-    return list(
-        (
-            await session.execute(
-                select(MealEntry)
-                .where(MealEntry.meal_plan_id == plan_id)
-                .order_by(MealEntry.meal_index)  # type: ignore[arg-type]
-            )
-        ).scalars().all()
-    )
-
-
-class TestConfirmPlanFridge:
-    async def test_debits_fridge_excludes_spice_and_snapshots_each_meal(
+class TestCookAndItsUndo:
+    async def test_takes_the_recipes_food_as_far_as_there_is_and_no_spice(
         self, db_session: AsyncSession, test_user: User
     ) -> None:
         kitchen = Kitchen.of(test_user)
-        plan = await _seed(db_session, kitchen, [("rice", 500), ("pasta", 400)])
+        stock: list[Row] = [("rice", 500, None), ("pasta", 100, SOON), ("salt", 50, None)]
+        _, (entry,) = await _confirmed(
+            db_session, kitchen, stock, _meal("Both", ("rice", 200), ("pasta", 150), spice="salt")
+        )
 
-        await lock_kitchen(db_session, kitchen)
-        await confirm_plan_fridge(db_session, kitchen.household_id, plan, _PLAN_OBJ)
-        await db_session.commit()
+        await use_food(db_session, kitchen.household_id, entry)
+        assert await _fridge(db_session, kitchen.household_id) == {("rice", 300, None), ("salt", 50, None)}
+        used = json.loads(entry.consumed_snapshot_json or "")
+        assert [(b["name"], b["quantity_grams"]) for b in used] == [("rice", 200), ("pasta", 100)]
 
-        fridge = await _fridge(db_session, kitchen.household_id)
-        assert fridge["rice"] == 300  # 500 - 200
-        assert fridge["pasta"] == 250  # 400 - 150
-        assert "salt" not in fridge  # spice never touched the fridge
-        assert plan.confirmed_at is not None
+        await put_food_back(db_session, kitchen.household_id, entry)
+        assert await _fridge(db_session, kitchen.household_id) == set(stock)
+        assert entry.consumed_snapshot_json == "[]"
 
-        entries = await _entries(db_session, plan.id)  # type: ignore[arg-type]
-        assert len(entries) == 2
-        # Every entry carries an exact-consumption snapshot for lossless restore.
-        assert all(e.consumed_snapshot_json for e in entries)
-
-
-class TestUnconfirmPlanFridge:
-    async def test_restores_fridge_deletes_entries_clears_confirmed(
+    async def test_food_past_its_date_is_used_only_after_the_rest(
         self, db_session: AsyncSession, test_user: User
     ) -> None:
         kitchen = Kitchen.of(test_user)
-        plan = await _seed(db_session, kitchen, [("rice", 500), ("pasta", 400)])
-        await lock_kitchen(db_session, kitchen)
-        await confirm_plan_fridge(db_session, kitchen.household_id, plan, _PLAN_OBJ)
-        await db_session.commit()
+        _, (entry,) = await _confirmed(
+            db_session, kitchen, [("milk", 100, OLD), ("milk", 100, SOON), ("milk", 100, None)],
+            _meal("Milk", ("milk", 250)),
+        )
+        await use_food(db_session, kitchen.household_id, entry)
+        assert await _fridge(db_session, kitchen.household_id) == {("milk", 50, OLD)}
 
-        await lock_kitchen(db_session, kitchen)
-        await unconfirm_plan_fridge(db_session, kitchen.household_id, plan)
-        await db_session.commit()
+    async def test_an_unreadable_recipe_moves_no_food(
+        self, db_session: AsyncSession, test_user: User
+    ) -> None:
+        # The second is a leftover that lists food, which PlannedMeal refuses:
+        # read as food, it would be taken twice, here and by its source.
+        kitchen = Kitchen.of(test_user)
+        _, (entry,) = await _confirmed(db_session, kitchen, [("rice", 500, None)], _meal("Rice", ("rice", 200)))
+        leftover = {**json.loads(entry.meal_json), "leftover_of": {"day_index": 0, "meal_index": 0}}
+        for blob in ("{not json", json.dumps(leftover)):
+            entry.meal_json = blob
+            await use_food(db_session, kitchen.household_id, entry)
+            assert await _fridge(db_session, kitchen.household_id) == {("rice", 500, None)}
+            assert entry.consumed_snapshot_json == "[]"
 
-        assert plan.confirmed_at is None
-        assert await _entries(db_session, plan.id) == []  # type: ignore[arg-type]
-        fridge = await _fridge(db_session, kitchen.household_id)
-        assert fridge["rice"] == 500  # fully restored
-        assert fridge["pasta"] == 400
+    async def test_leftovers_use_nothing_of_their_own(
+        self, db_session: AsyncSession, test_user: User
+    ) -> None:
+        kitchen = Kitchen.of(test_user)
+        again = PlannedMeal(
+            name="Roast again", meal_type=MealType.LIGHT_LUNCH, ingredients=[], steps=["reheat"],
+            leftover_of=LeftoverRef(day_index=0, meal_index=0),
+        )
+        plan, (roast, leftover) = await _confirmed(
+            db_session, kitchen, [("rice", 500, None)], _meal("Sunday Roast", ("rice", 200)), again
+        )
+        # What the meal lists show it as (1-based here).
+        assert (leftover.leftover_of_day_index, leftover.leftover_of_meal_index) == (1, 1)
+        assert leftover.leftover_source_name == "Sunday Roast"
+
+        for entry in (roast, leftover):
+            entry.cooked_at = datetime.now(UTC)
+            await use_food(db_session, kitchen.household_id, entry)
+        assert await _fridge(db_session, kitchen.household_id) == {("rice", 300, None)}
+        await put_food_back(db_session, kitchen.household_id, leftover)
+        assert await _fridge(db_session, kitchen.household_id) == {("rice", 300, None)}
+
+        # Nor is an uncooked one a meal whose food stays: only its source is.
+        leftover.cooked_at = None
+        await db_session.flush()
+        returned, _ = await finish_plan_fridge(db_session, kitchen.household_id, plan)
+        assert returned == 0
 
 
 class TestFinishPlanFridge:
-    async def test_returns_uncooked_count_and_restores_only_uncooked(
+    async def test_counts_the_meals_not_cooked_and_moves_nothing(
         self, db_session: AsyncSession, test_user: User
     ) -> None:
         kitchen = Kitchen.of(test_user)
-        plan = await _seed(db_session, kitchen, [("rice", 500), ("pasta", 400)])
-        await lock_kitchen(db_session, kitchen)
-        await confirm_plan_fridge(db_session, kitchen.household_id, plan, _PLAN_OBJ)
-        await db_session.commit()
+        plan, (rice, _) = await _confirmed(
+            db_session, kitchen, [("rice", 500, None), ("pasta", 400, None)],
+            _meal("Rice", ("rice", 200)), _meal("Pasta", ("pasta", 150)),
+        )
+        rice.cooked_at = datetime.now(UTC)
+        await use_food(db_session, kitchen.household_id, rice)
 
-        # Cook the rice meal: finish must NOT return its ingredients to the fridge.
-        entries = await _entries(db_session, plan.id)  # type: ignore[arg-type]
-        entries[0].cooked_at = datetime.now(UTC)
-        db_session.add(entries[0])
-        await db_session.commit()
+        returned, waste = await finish_plan_fridge(db_session, kitchen.household_id, plan)
 
-        await lock_kitchen(db_session, kitchen)
-        returned, _ = await finish_plan_fridge(db_session, kitchen.household_id, plan)
-        await db_session.commit()
-
-        assert returned == 1  # only the uncooked pasta meal
+        assert (returned, waste) == (1, [])  # only the pasta
         assert plan.finished_at is not None
-        fridge = await _fridge(db_session, kitchen.household_id)
-        assert fridge["rice"] == 300  # cooked → stays consumed
-        assert fridge["pasta"] == 400  # uncooked → restored
+        assert await _fridge(db_session, kitchen.household_id) == {("rice", 300, None), ("pasta", 400, None)}
 
 
-class TestReopenPlanFridge:
-    async def test_shortage_raises_before_any_fridge_write(
-        self, db_session: AsyncSession, test_user: User
-    ) -> None:
-        """The load-bearing invariant: a mid-orchestration shortage raises
-        PlanReopenShortageError *before* the fridge is rewritten, so a partial
-        allocation (rice succeeds in-memory) is never persisted and the plan
-        stays finished. This is what keeps reopen atomic."""
-        kitchen = Kitchen.of(test_user)
-        plan = await _seed(db_session, kitchen, [("rice", 500), ("pasta", 400)])
-        await lock_kitchen(db_session, kitchen)
-        await confirm_plan_fridge(db_session, kitchen.household_id, plan, _PLAN_OBJ)
-        await lock_kitchen(db_session, kitchen)
-        await finish_plan_fridge(db_session, kitchen.household_id, plan)
-        await db_session.commit()
-        # Nothing was cooked, so finish restored the fridge to 500/400. Now starve
-        # pasta below the 150g the pasta meal needs (rice stays plentiful).
-        pasta = (
-            await db_session.execute(
-                select(StockItem).where(
-                    StockItem.household_id == kitchen.household_id, StockItem.name == "pasta"
-                )
-            )
-        ).scalars().one()
-        pasta.quantity_grams = 100
-        db_session.add(pasta)
-        await db_session.commit()
+class TestTakeOutMissing:
+    """Someone about to cook says a food is not at home: the fridge list was
+    wrong about it, or the meal was short of it all along."""
 
-        with pytest.raises(PlanReopenShortageError) as exc:
-            await lock_kitchen(db_session, kitchen)
-            await reopen_plan_fridge(db_session, kitchen.household_id, plan)
-
-        assert exc.value.ingredient_name == "pasta"
-        assert exc.value.needed == 150
-        assert exc.value.have == 100
-
-        # reopen raised before staging a single write, so the committed fridge is
-        # untouched — no rollback needed to prove it. Rice was NOT debited (its
-        # in-memory FIFO allocation never reached the DB) and the plan is still
-        # finished. A partial-write bug would show rice at 300 here.
-        fridge = await _fridge(db_session, kitchen.household_id)
-        assert fridge["rice"] == 500  # untouched — no partial write
-        assert fridge["pasta"] == 100
-        assert plan.finished_at is not None
-
-    async def test_reopen_redebits_uncooked_and_clears_finished(
-        self, db_session: AsyncSession, test_user: User
-    ) -> None:
-        kitchen = Kitchen.of(test_user)
-        plan = await _seed(db_session, kitchen, [("rice", 500), ("pasta", 400)])
-        await lock_kitchen(db_session, kitchen)
-        await confirm_plan_fridge(db_session, kitchen.household_id, plan, _PLAN_OBJ)
-        await lock_kitchen(db_session, kitchen)
-        await finish_plan_fridge(db_session, kitchen.household_id, plan)
-        await db_session.commit()
-        # Fridge restored to 500/400 by finish; reopen must re-debit both meals.
-
-        await lock_kitchen(db_session, kitchen)
-        await reopen_plan_fridge(db_session, kitchen.household_id, plan)
-        await db_session.commit()
-
-        assert plan.finished_at is None
-        fridge = await _fridge(db_session, kitchen.household_id)
-        assert fridge["rice"] == 300  # re-debited 200
-        assert fridge["pasta"] == 250  # re-debited 150
-
-
-class TestRestoreEntriesHelper:
-    async def test_noop_on_empty_iterable(
-        self, db_session: AsyncSession, test_user: User
-    ) -> None:
-        kitchen = Kitchen.of(test_user)
-        # No entries → no fridge writes, no error (guards the shared restore path).
-        await _restore_entries(db_session, kitchen.household_id, [])
-        await db_session.commit()
-        assert await _fridge(db_session, kitchen.household_id) == {}
-
-
-# --- Leftover fridge accounting -------------------------------------------
-#
-# A leftover meal consumes NO additional stock: its food was bought, debited and
-# cooked as part of its source meal. Nothing creates a link yet (slice 3 does),
-# so these drive the service functions with a hand-built plan.
-#
-# READ THIS BEFORE ADDING A TEST HERE: the obvious regression test for this bug
-# class — confirm → unconfirm → assert the fridge is unchanged — PASSES EVEN
-# WHEN THE BUG IS LIVE, because _restore_entries credits back exactly what the
-# snapshot says, so a double-debit is exactly reversed. Only the ASYMMETRIC
-# cases below (cook one side but not the other, then finish) can see it. And
-# allocate_fifo never raises on shortage, so the double-debit itself returns
-# 200 with no error — it is only visible by asserting the actual StockItem rows.
-
-# Day 1: a big-batch roast (source). Day 2: lunch that is leftovers of it.
-_LEFTOVER_PLAN_OBJ = MealPlanResponse(
-    plan_id=None,
-    days=[
-        SingleDayResponse(
-            meals=[
-                PlannedMeal(
-                    name="Sunday Roast",
-                    meal_type=MealType.HOT_DINNER,
-                    ingredients=[IngredientAmount(name="rice", quantity_grams=200)],
-                    steps=["roast"],
-                )
-            ]
-        ),
-        SingleDayResponse(
-            meals=[
-                PlannedMeal(
-                    name="Roast leftovers",
-                    meal_type=MealType.LIGHT_LUNCH,
-                    ingredients=[],
-                    steps=["reheat"],
-                    leftover_of=LeftoverRef(day_index=0, meal_index=0),
-                )
-            ]
-        ),
-    ],
-    shopping_list=[],
-)
-
-
-async def _seed_leftover_plan(
-    session: AsyncSession, kitchen: Kitchen, stock: list[tuple[str, float]]
-) -> MealPlan:
-    for name, grams in stock:
-        session.add(
-            StockItem(household_id=kitchen.household_id, name=name, quantity_grams=grams)
+    async def _said(
+        self, session: AsyncSession, user: User, stock: list[Row], *meals: PlannedMeal,
+        which: int = 0, gone: str = "lime", have: AtHome = AtHome(), start: date | None = TODAY,
+    ) -> set[Row]:
+        kitchen = Kitchen.of(user)
+        _, entries = await _confirmed(session, kitchen, stock, *meals, start=start)
+        await take_out_missing(
+            session, kitchen.household_id, entries[which], meals[which], {food_key(gone): have}
         )
-    plan = MealPlan(
-        household_id=kitchen.household_id,
-        created_by_user_id=kitchen.user_id,
-        days=2,
-        meals_per_day=1,
-        people_count=1,
-        request_json="{}",
-        response_json=_LEFTOVER_PLAN_OBJ.model_dump_json(),
-        kind="planned",
-    )
-    session.add(plan)
-    await session.flush()
-    return plan
+        await session.flush()
+        return await _fridge(session, kitchen.household_id)
 
-
-class TestLeftoverFridgeAccounting:
-    async def test_confirm_debits_the_source_once_not_twice(
-        self, db_session: AsyncSession, test_user: User
-    ) -> None:
-        """Asserts the actual StockItem rows, not confirm's return value:
-        allocate_fifo fails SILENTLY on shortage, so a double-debit would
-        return 200 with no error anywhere."""
-        kitchen = Kitchen.of(test_user)
-        plan = await _seed_leftover_plan(db_session, kitchen, [("rice", 500)])
-
-        await lock_kitchen(db_session, kitchen)
-        await confirm_plan_fridge(db_session, kitchen.household_id, plan, _LEFTOVER_PLAN_OBJ)
-        await db_session.commit()
-
-        fridge = await _fridge(db_session, kitchen.household_id)
-        assert fridge["rice"] == 300, "leftover re-debited the source's ingredients"
-
-    async def test_leftover_entry_snapshot_is_empty_list_never_null(
-        self, db_session: AsyncSession, test_user: User
-    ) -> None:
-        """NULL vs "[]" is the most dangerous distinction in this feature: NULL
-        falls through batches_from_entry's fallback, which reconstructs a full
-        credit from meal_json and so INVENTS food that was never debited."""
-        kitchen = Kitchen.of(test_user)
-        plan = await _seed_leftover_plan(db_session, kitchen, [("rice", 500)])
-        await lock_kitchen(db_session, kitchen)
-        await confirm_plan_fridge(db_session, kitchen.household_id, plan, _LEFTOVER_PLAN_OBJ)
-        await db_session.commit()
-
-        entries = await _entries(db_session, plan.id)  # type: ignore[arg-type]
-        leftover = next(e for e in entries if e.day_index == 2)
-        assert leftover.consumed_snapshot_json is not None  # NOT NULL
-        assert json.loads(leftover.consumed_snapshot_json) == []
-        # And the projection identifies it as a leftover at all (1-based here).
-        assert leftover.leftover_of_day_index == 1
-        assert leftover.leftover_of_meal_index == 1
-        assert leftover.leftover_source_name == "Sunday Roast"
-
-    async def test_finish_with_source_cooked_leftover_uncooked_creates_no_food(
-        self, db_session: AsyncSession, test_user: User
-    ) -> None:
-        """ASYMMETRIC CASE 1. The source was eaten, the leftover was not. If the
-        leftover restored anything, finish would credit back grams that no longer
-        physically exist — food materializing out of nothing."""
-        kitchen = Kitchen.of(test_user)
-        plan = await _seed_leftover_plan(db_session, kitchen, [("rice", 500)])
-        await lock_kitchen(db_session, kitchen)
-        await confirm_plan_fridge(db_session, kitchen.household_id, plan, _LEFTOVER_PLAN_OBJ)
-        await db_session.commit()
-
-        entries = await _entries(db_session, plan.id)  # type: ignore[arg-type]
-        source = next(e for e in entries if e.day_index == 1)
-        source.cooked_at = datetime.now(UTC)
-        db_session.add(source)
-        await db_session.commit()
-
-        await lock_kitchen(db_session, kitchen)
-        returned, _ = await finish_plan_fridge(db_session, kitchen.household_id, plan)
-        await db_session.commit()
-
-        fridge = await _fridge(db_session, kitchen.household_id)
-        assert fridge["rice"] == 300, "finish invented food for the leftover"
-        # The leftover returns no ingredients, so it must not be counted as a
-        # meal whose food went back to the fridge.
-        assert returned == 0
-
-    async def test_finish_with_leftover_cooked_source_uncooked_restores_once(
-        self, db_session: AsyncSession, test_user: User
-    ) -> None:
-        """ASYMMETRIC CASE 2, the mirror. The uncooked source restores its full
-        debit exactly once; the cooked leftover contributes nothing."""
-        kitchen = Kitchen.of(test_user)
-        plan = await _seed_leftover_plan(db_session, kitchen, [("rice", 500)])
-        await lock_kitchen(db_session, kitchen)
-        await confirm_plan_fridge(db_session, kitchen.household_id, plan, _LEFTOVER_PLAN_OBJ)
-        await db_session.commit()
-
-        entries = await _entries(db_session, plan.id)  # type: ignore[arg-type]
-        leftover = next(e for e in entries if e.day_index == 2)
-        leftover.cooked_at = datetime.now(UTC)
-        db_session.add(leftover)
-        await db_session.commit()
-
-        await lock_kitchen(db_session, kitchen)
-        returned, _ = await finish_plan_fridge(db_session, kitchen.household_id, plan)
-        await db_session.commit()
-
-        fridge = await _fridge(db_session, kitchen.household_id)
-        assert fridge["rice"] == 500, "source's debit was not restored exactly once"
-        assert returned == 1  # only the source
-
-    async def test_reopen_does_not_demand_stock_for_a_leftover(
-        self, db_session: AsyncSession, test_user: User
-    ) -> None:
-        """A leftover must not ask for a second helping from CURRENT inventory.
-        If it did, a depleted fridge would 409 forever — and since editing is
-        blocked on a finished plan, the user would have no escape via the UI."""
-        kitchen = Kitchen.of(test_user)
-        plan = await _seed_leftover_plan(db_session, kitchen, [("rice", 500)])
-        await lock_kitchen(db_session, kitchen)
-        await confirm_plan_fridge(db_session, kitchen.household_id, plan, _LEFTOVER_PLAN_OBJ)
-        await lock_kitchen(db_session, kitchen)
-        await finish_plan_fridge(db_session, kitchen.household_id, plan)
-        await db_session.commit()
-
-        # Finish restored rice to 500 (nothing cooked). Leave exactly the 200g
-        # the SOURCE needs and not a gram more, so any demand from the leftover
-        # would raise.
-        rice = (
-            await db_session.execute(
-                select(StockItem).where(
-                    StockItem.household_id == kitchen.household_id, StockItem.name == "rice"
-                )
-            )
-        ).scalars().one()
-        rice.quantity_grams = 200
-        db_session.add(rice)
-        await db_session.commit()
-
-        await lock_kitchen(db_session, kitchen)
-        await reopen_plan_fridge(db_session, kitchen.household_id, plan)  # must not raise
-        await db_session.commit()
-
-        assert plan.finished_at is None
-        fridge = await _fridge(db_session, kitchen.household_id)
-        # Source re-debited its 200; the leftover took none.
-        assert fridge.get("rice", 0) == 0
-
-        entries = await _entries(db_session, plan.id)  # type: ignore[arg-type]
-        leftover = next(e for e in entries if e.day_index == 2)
-        assert json.loads(leftover.consumed_snapshot_json or "null") == []
-
-    async def test_unconfirm_restores_the_source_debit_exactly_once(
-        self, db_session: AsyncSession, test_user: User
-    ) -> None:
-        """Included for completeness, NOT as the guard: this symmetric path
-        passes even with a double-debit live, because the restore mirrors
-        whatever the snapshot says. The asymmetric tests above are what bite."""
-        kitchen = Kitchen.of(test_user)
-        plan = await _seed_leftover_plan(db_session, kitchen, [("rice", 500)])
-        await lock_kitchen(db_session, kitchen)
-        await confirm_plan_fridge(db_session, kitchen.household_id, plan, _LEFTOVER_PLAN_OBJ)
-        await db_session.commit()
-
-        await lock_kitchen(db_session, kitchen)
-        await unconfirm_plan_fridge(db_session, kitchen.household_id, plan)
-        await db_session.commit()
-
-        assert (await _fridge(db_session, kitchen.household_id))["rice"] == 500
-
-
-class TestLeftoverGuardsAreDefenceInDepth:
-    """The tests above all pass even if the confirm-skip and the
-    batches_from_entry short-circuit are DELETED — verified by mutation.
-
-    That is not a gap in them; it is the inner belt doing its job. PlannedMeal's
-    validator forbids a leftover from carrying ingredients, so in any state
-    reachable through the model the outer guards are genuinely redundant.
-
-    They exist for the state where that invariant is violated — a hand-written
-    blob, a future validator change, or drift between the projection columns and
-    meal_json. These tests construct exactly that state (bypassing validation
-    where needed) so the outer belts are pinned rather than merely asserted in a
-    comment. Without them, deleting either guard is a silent no-op today and a
-    fridge-corruption bug the moment the invariant slips.
-    """
-
-    async def test_confirm_does_not_debit_a_leftover_that_carries_ingredients(
-        self, db_session: AsyncSession, test_user: User
-    ) -> None:
-        """model_construct bypasses the validator to build the forbidden state.
-        Without the confirm-skip this debits rice twice — silently, since
-        allocate_fifo never raises."""
-        kitchen = Kitchen.of(test_user)
-        bad_leftover = PlannedMeal.model_construct(
-            name="Roast leftovers",
-            meal_type=MealType.LIGHT_LUNCH,
-            meal_type_label="",
-            ingredients=[IngredientAmount(name="rice", quantity_grams=200)],
-            steps=["reheat"],
-            total_time_minutes=None,
-            leftover_of=LeftoverRef(day_index=0, meal_index=0),
+    async def test_what_the_list_had_wrong_goes(self, db_session: AsyncSession, test_user: User) -> None:
+        # More of it than the meal needs, and still there is none: all of it.
+        # The pack past its date was not what the meal counted on, so it stays.
+        left = await self._said(
+            db_session, test_user, [("lime", 60, SOON), ("lime", 90, None), ("lime", 10, OLD), ("rice", 100, None)],
+            _meal("Soup", ("lime", 60), ("rice", 50)),
         )
-        # model_construct all the way up: the nested models re-validate their
-        # children, so a plain constructor here would raise before confirm is
-        # ever reached.
-        plan_obj = MealPlanResponse.model_construct(
-            plan_id=None,
-            start_date=None,
-            days=[
-                _LEFTOVER_PLAN_OBJ.days[0],
-                SingleDayResponse.model_construct(meals=[bad_leftover]),
-            ],
-            shopping_list=[],
-        )
-        session_stock = [("rice", 500)]
-        for name, grams in session_stock:
-            db_session.add(
-                StockItem(
-                    household_id=kitchen.household_id, name=name, quantity_grams=grams
-                )
-            )
-        plan = MealPlan(
-            household_id=kitchen.household_id,
-            created_by_user_id=kitchen.user_id,
-            days=2,
-            meals_per_day=1,
-            people_count=1,
-            request_json="{}",
-            response_json=plan_obj.model_dump_json(),
-            kind="planned",
-        )
-        db_session.add(plan)
-        await db_session.flush()
+        assert left == {("lime", 10, OLD), ("rice", 100, None)}
 
-        await lock_kitchen(db_session, kitchen)
-        await confirm_plan_fridge(db_session, kitchen.household_id, plan, plan_obj)
-        await db_session.commit()
+    async def test_what_the_meal_was_short_of_stays(self, db_session: AsyncSession, test_user: User) -> None:
+        # 20 g of the 60 g: the rest was on the shopping list, not bought yet.
+        left = await self._said(db_session, test_user, [("lime", 20, None)], _meal("Soup", ("lime", 60)))
+        assert left == {("lime", 20, None)}
 
-        fridge = await _fridge(db_session, kitchen.household_id)
-        assert fridge["rice"] == 300, "leftover's stray ingredients were debited"
+    async def test_what_an_earlier_meal_counts_on_stays(self, db_session: AsyncSession, test_user: User) -> None:
+        soup, salad = _meal("Soup", ("lime", 60)), _meal("Salad", ("lime", 40))
+        left = await self._said(db_session, test_user, [("lime", 150, None)], soup, salad, which=1)
+        assert left == {("lime", 60, None)}
 
-    def test_batches_from_entry_returns_nothing_for_a_leftover_with_null_snapshot(
-        self,
-    ) -> None:
-        """The projection says leftover; meal_json says it has ingredients (the
-        two can drift). A NULL snapshot would otherwise fall through to the
-        legacy fallback and reconstruct a full credit — INVENTING food that was
-        never debited, which then becomes a phantom re-debit demand on reopen."""
-        meal_json = json.dumps(
-            {
-                "name": "Roast leftovers",
-                "meal_type": "light_lunch",
-                "meal_type_label": "",
-                "ingredients": [
-                    {"name": "rice", "quantity_grams": 200, "is_spice": False}
-                ],
-                "steps": ["reheat"],
-                "total_time_minutes": None,
-            }
+    async def test_a_past_days_meal_is_being_cooked_now(self, db_session: AsyncSession, test_user: User) -> None:
+        soup, salad = _meal("Soup", ("lime", 60)), _meal("Salad", ("lime", 40))
+        left = await self._said(
+            db_session, test_user, [("lime", 100, None)], soup, salad, start=TODAY - timedelta(days=1)
         )
-        entry = MealEntry(
-            household_id=1,
-            meal_plan_id=1,
-            day_index=2,
-            meal_index=1,
-            name="Roast leftovers",
-            meal_type="light_lunch",
-            meal_json=meal_json,
-            consumed_snapshot_json=None,  # the dangerous state
-            leftover_of_day_index=1,
-            leftover_of_meal_index=1,
-            leftover_source_name="Sunday Roast",
-        )
-        assert batches_from_entry(entry) == []
+        assert left == set()
 
-    def test_batches_from_entry_returns_nothing_for_a_leftover_with_corrupt_snapshot(
-        self,
-    ) -> None:
-        """Same hazard via the other door: the corrupt-snapshot except branch
-        falls through to the same inventing fallback."""
-        meal_json = json.dumps(
-            {
-                "name": "Roast leftovers",
-                "meal_type": "light_lunch",
-                "meal_type_label": "",
-                "ingredients": [
-                    {"name": "rice", "quantity_grams": 200, "is_spice": False}
-                ],
-                "steps": ["reheat"],
-                "total_time_minutes": None,
-            }
+    async def test_a_food_the_meal_does_not_use_stays(self, db_session: AsyncSession, test_user: User) -> None:
+        left = await self._said(
+            db_session, test_user, [("lime", 60, None), ("rice", 9, None)], _meal("Soup", ("lime", 60)), gone="rice"
         )
-        entry = MealEntry(
-            household_id=1,
-            meal_plan_id=1,
-            day_index=2,
-            meal_index=1,
-            name="Roast leftovers",
-            meal_type="light_lunch",
-            meal_json=meal_json,
-            consumed_snapshot_json="{not valid json",
-            leftover_of_day_index=1,
-            leftover_of_meal_index=1,
-            leftover_source_name="Sunday Roast",
-        )
-        assert batches_from_entry(entry) == []
+        assert left == {("lime", 60, None), ("rice", 9, None)}
 
-    def test_ordinary_meal_still_uses_the_legacy_fallback(self) -> None:
-        """The short-circuit must be scoped to leftovers: an ordinary entry with
-        a NULL snapshot still degrades to the lossy meal_json restore."""
-        meal_json = json.dumps(
-            {
-                "name": "Rice Bowl",
-                "meal_type": "main_course",
-                "meal_type_label": "",
-                "ingredients": [
-                    {"name": "rice", "quantity_grams": 200, "is_spice": False}
-                ],
-                "steps": ["cook"],
-                "total_time_minutes": None,
-            }
+    async def test_some_of_it_is_all_there_is(self, db_session: AsyncSession, test_user: User) -> None:
+        # 30 g, whatever the list says and the other meals count on. The oldest
+        # was eaten first; what is past its date was not counted in.
+        soup, salad = _meal("Soup", ("lime", 60)), _meal("Salad", ("lime", 40))
+        left = await self._said(
+            db_session, test_user, [("lime", 50, SOON), ("lime", 90, None), ("lime", 10, OLD), ("rice", 9, None)],
+            soup, salad, which=1, have=AtHome(30),
         )
-        entry = MealEntry(
-            household_id=1,
-            meal_plan_id=1,
-            day_index=1,
-            meal_index=1,
-            name="Rice Bowl",
-            meal_type="main_course",
-            meal_json=meal_json,
-            consumed_snapshot_json=None,
+        assert left == {("lime", 30, None), ("lime", 10, OLD), ("rice", 9, None)}
+
+    async def test_the_list_gets_what_it_did_not_know_of(self, db_session: AsyncSession, test_user: User) -> None:
+        # Or the shopping list would ask for what the person just said is there.
+        soup = _meal("Soup", ("lime", 60))
+        left = await self._said(db_session, test_user, [("lime", 20, SOON), ("rice", 9, None)], soup, have=AtHome(30))
+        assert left == {("lime", 30, SOON), ("rice", 9, None)}
+
+    async def test_a_food_not_on_the_list_joins_it(self, db_session: AsyncSession, test_user: User) -> None:
+        left = await self._said(
+            db_session, test_user, [("rice", 9, None)], _meal("Soup", ("lime", 60)), have=AtHome(30)
         )
-        batches = batches_from_entry(entry)
-        assert len(batches) == 1
-        assert batches[0].name == "rice"
-        assert batches[0].quantity_grams == 200
+        assert left == {("lime", 30, None), ("rice", 9, None)}
+
+    async def test_a_pack_past_its_date_may_be_what_they_have(self, db_session: AsyncSession, test_user: User) -> None:
+        left = await self._said(
+            db_session, test_user, [("lime", 50, OLD)], _meal("Soup", ("lime", 60)), have=AtHome(30)
+        )
+        assert left == {("lime", 50, OLD)}
+
+    async def test_more_on_the_list_than_a_recipe_may_hold(self, db_session: AsyncSession, test_user: User) -> None:
+        stock: list[Row] = [("lime", 29_000, SOON), ("lime", 29_000, None)]
+        left = await self._said(db_session, test_user, stock, _meal("Soup", ("lime", 60)), have=AtHome(30))
+        assert left == {("lime", 30, None)}
+
+
+class TestAsSaid:
+    @staticmethod
+    def _carrots(grams: float, piece: float | None = 60) -> StockItemDTO:
+        return StockItemDTO(name="Carrots", quantity_grams=grams, unit="ks" if piece else "g", piece_grams=piece)
+
+    @pytest.mark.parametrize("listed", [7, 4, 3])
+    def test_counted_pieces_stay_that_many(self, listed: int) -> None:
+        # The recipe's 7 make 400 g, the fridge counts 60 g each: "4" is 4 in both.
+        rows, too_much = as_said([self._carrots(listed * 60)], "carrot", AtHome(229, 4), TODAY)
+        assert rows[0].quantity_grams == pytest.approx(229)
+        assert rows[0].piece_grams is not None
+        assert rows[0].quantity_grams / rows[0].piece_grams == pytest.approx(4)
+        assert too_much == pytest.approx((listed - 4) * 229 / 4)
+
+    def test_weighed_food_keeps_the_fridges_own_piece(self) -> None:
+        rows, _ = as_said([self._carrots(420)], "carrot", AtHome(250), TODAY)
+        assert (rows[0].quantity_grams, rows[0].piece_grams) == (250, 60)
+
+    def test_counted_food_the_list_weighs_stays_weighed(self) -> None:
+        rows, _ = as_said([self._carrots(420, None)], "carrot", AtHome(229, 4), TODAY)
+        assert (rows[0].quantity_grams, rows[0].unit) == (229, "g")
+
+    def test_counted_food_the_list_does_not_have_is_counted_there(self) -> None:
+        rows, too_much = as_said([], "carrot", AtHome(229, 4), TODAY)
+        assert [(r.name, r.quantity_grams, r.unit, r.piece_grams) for r in rows] == [("carrot", 229, "ks", 57.25)]
+        assert too_much == -229
 
 
 class TestMaterialiseLeftover:

@@ -156,9 +156,13 @@ class ExportedGoogleOrder(BaseModel):
 
     order_id: str
     purchase_token: str | None
+    account_token: UUID | None
+    product_id: str | None
     base_plan_id: str | None
+    offer_id: str | None
     test_purchase: bool
     charged_at: datetime
+    paid_until: datetime | None
     total_milliunits: int
     tax_milliunits: int | None
     currency: str | None

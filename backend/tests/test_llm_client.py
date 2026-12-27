@@ -142,12 +142,8 @@ class TestMockMode:
         result = client._mock_response(SingleDayResponse)
 
         assert isinstance(result, SingleDayResponse)
-        assert len(result.meals) == 3  # default: breakfast/lunch/dinner (legacy mock)
-        # Mock returns legacy values which the pre-validator translates onto
-        # the new taxonomy. We assert on the translated values so this test
-        # stays green regardless of whether the mock itself gets rewritten.
-        meal_types = {m.meal_type for m in result.meals}
-        assert meal_types == {"savory_breakfast", "light_lunch", "hot_dinner"}
+        assert len(result.meals) == 3
+        assert [m.meal_type for m in result.meals] == ["breakfast", "lunch", "dinner"]
 
     @pytest.mark.parametrize("day", range(1, len(LLMClient._MOCK_MEAL_TEMPLATES) + 1))
     def test_mock_day_is_the_same_day_in_czech(self, day: int) -> None:

@@ -1,10 +1,12 @@
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     Connection,
     DateTime,
     FetchedValue,
@@ -12,7 +14,9 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
+    LargeBinary,
     MetaData,
+    Numeric,
     Text,
     UniqueConstraint,
     event,
@@ -1035,12 +1039,8 @@ class MealEntry(SQLModel, table=True):
     day_index: int = Field(description="Which day of the plan this meal belongs to (1-based).")
     meal_index: int = Field(description="Index of the meal within the day (1-based).")
     name: str = Field(index=True)
-    # Loose str at the DB layer. Current taxonomy values are validated via
-    # PlannedMeal.meal_type (MealType enum); the column also holds legacy
-    # "breakfast"/"lunch"/"dinner"/"snack" rows that PlannedMeal's pre-validator
-    # translates on deserialization. Keeping this loose avoids a one-way
-    # backfill and lets catalog/history endpoints return raw values the
-    # frontend's mealTypeLabel() helper can render.
+    # Loose str at the DB layer: the values are validated via
+    # PlannedMeal.meal_type (MealType enum).
     meal_type: str = Field(index=True)
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(UTC)
@@ -1062,10 +1062,10 @@ class MealEntry(SQLModel, table=True):
         description="Full PlannedMeal JSON (ingredients, steps, etc.)."
     )
 
-    # Per-meal snapshot of which fridge batches were debited at confirm time.
-    # JSON list[ConsumedBatch]. NULL on legacy rows (pre-migration); finish_plan
-    # falls back to a lossy name+grams restore via restore_consumed_batches for
-    # those — expiration_date and need_to_use are not recoverable.
+    # What the meal took from the fridge when it was cooked: JSON
+    # list[ConsumedBatch], so an uncook puts back exactly that. Until it is
+    # cooked it says nothing ("[]"; NULL or an old list on finished plans from
+    # before 2026-12-27, when confirming took the food).
     consumed_snapshot_json: str | None = Field(
         default=None, sa_column=Column(Text, nullable=True)
     )
@@ -1282,7 +1282,8 @@ class LlmUsage(SQLModel, table=True):
         default=None, foreign_key="household.id", ondelete="CASCADE"
     )
     # Which flow the call served: "meal_plan" | "single_recipe" | "receipt_scan"
-    # | "regenerate" | "missing_ingredient". Loose str, server-set from token_usage.USAGE_SURFACES.
+    # | "regenerate" | "missing_ingredient" | "food_lookup" (the nightly job,
+    # which has no user). Loose str, server-set from token_usage.USAGE_SURFACES.
     surface: str = Field(index=True, nullable=False)
     # "gemini" | "openai" | "deepseek" | "anthropic".
     provider: str = Field(nullable=False)
@@ -1491,6 +1492,7 @@ class GoogleOrder(SQLModel, table=True):
     """
 
     id: int | None = Field(default=None, primary_key=True)
+    # A renewal's ends in "..0", "..1" and so on.
     order_id: str = Field(unique=True, nullable=False)
     # The same for every renewal of one subscription.
     purchase_token: str | None = Field(default=None)
@@ -1499,23 +1501,114 @@ class GoogleOrder(SQLModel, table=True):
     user_id: int | None = Field(
         default=None, foreign_key="user.id", index=True, ondelete="SET NULL"
     )
+    # The random id our app gave Google with the purchase (User.google_account_token).
+    account_token: UUID | None = Field(default=None)
     is_test: bool = Field(default=False, nullable=False)
+    product_id: str | None = Field(default=None)
     base_plan_id: str | None = Field(default=None)
+    offer_id: str | None = Field(default=None)
     charged_at: datetime = Field(index=True, nullable=False)
+    # The end of the period this charge paid for.
+    paid_until: datetime | None = Field(default=None)
     # What the customer paid, tax included.
     total_milliunits: int = Field(sa_column=Column(BigInteger, nullable=False))
     tax_milliunits: int | None = Field(default=None, sa_column=Column(BigInteger, nullable=True))
     currency: str | None = Field(default=None)
+    # What Google says is left for us, after the tax, its fee and refunds.
+    revenue_milliunits: int | None = Field(
+        default=None, sa_column=Column(BigInteger, nullable=True)
+    )
     # ISO 3166-1 alpha-2. Google can have more of the address; we keep none of it.
     country: str | None = Field(default=None)
+    # "google" or "developer", by the GoogleCountryRule for the country and the day.
+    # NULL while no rule says.
+    seller: str | None = Field(default=None)
+    vat_payer: str | None = Field(default=None)
     # Google's word for it: PROCESSED, REFUNDED, PARTIALLY_REFUNDED and so on.
     state: str = Field(nullable=False)
+    last_event_at: datetime | None = Field(default=None)
     refunded_milliunits: int = Field(
         default=0, sa_column=Column(BigInteger, nullable=False, server_default="0")
     )
     refunded_at: datetime | None = Field(default=None)
     # When we asked Google (ms since 1970): a later answer replaces an earlier one.
     asked_ms: int = Field(sa_column=Column(BigInteger, nullable=False))
+    # The answer itself, as JSON, with the address cut down to the country.
+    answer: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
+
+
+class GoogleCountryRule(SQLModel, table=True):
+    """Who sells a subscription on Google Play in one country, and who pays its VAT.
+
+    A rule holds from its day (Prague) until the next one for the same country. A
+    country without one is a country we must not sell in: the owner is told when
+    Google charges somebody there. Changed with app.scripts.google_books.
+    """
+
+    __table_args__ = (
+        CheckConstraint("seller IN ('google', 'developer')", name="ck_googlecountryrule_seller"),
+        CheckConstraint(
+            "vat_payer IN ('google', 'developer')", name="ck_googlecountryrule_vat_payer"
+        ),
+    )
+
+    # ISO 3166-1 alpha-2, so Greece is GR.
+    country: str = Field(primary_key=True)
+    valid_from: date = Field(primary_key=True)
+    seller: str = Field(nullable=False)
+    vat_payer: str = Field(nullable=False)
+
+
+class GoogleReport(SQLModel, table=True):
+    """One earnings report as downloaded from the Play Console. The books are made
+    from it, so it is kept as it came, at least ten years, and nothing deletes it.
+
+    A month has one, and another when Google corrects something: that one holds the
+    corrected lines only. Read by app.services.google_books.
+    """
+
+    id: int | None = Field(default=None, primary_key=True)
+    # The first day of the month the report is for. The file says which, not the
+    # dates in it: they are in Pacific time and can fall into the next month.
+    month: date = Field(index=True, nullable=False)
+    # Of the text inside, so the same file never counts twice, zipped or not.
+    sha256: str = Field(unique=True, nullable=False)
+    content: bytes = Field(sa_column=Column(LargeBinary, nullable=False))
+    imported_at: datetime = Field(nullable=False)
+
+
+class GoogleReportLine(SQLModel, table=True):
+    """One line of a GoogleReport. Nobody is named in it: an order id, the
+    country and the postcode, as Google writes them (``row`` has every column)."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    report_id: int | None = Field(
+        default=None, foreign_key="googlereport.id", index=True, nullable=False
+    )
+    order_id: str | None = Field(default=None, index=True)
+    # "Charge", "Google fee", "Tax" and so on, in Google's words.
+    kind: str = Field(nullable=False)
+    sold_on: date = Field(nullable=False)
+    country: str | None = Field(default=None)
+    currency: str = Field(nullable=False)
+    amount: Decimal = Field(sa_column=Column(Numeric, nullable=False))
+    fee_percent: Decimal | None = Field(default=None, sa_column=Column(Numeric, nullable=True))
+    # Crowns for one unit of ``currency`` and the day the Czech National Bank set
+    # it. NULL until the bank was asked.
+    czk_rate: Decimal | None = Field(default=None, sa_column=Column(Numeric, nullable=True))
+    rate_day: date | None = Field(default=None)
+    row: str = Field(sa_column=Column(Text, nullable=False))
+
+
+class GooglePayout(SQLModel, table=True):
+    """Money Google sent for a month, typed in from the bank statement."""
+
+    month: date = Field(primary_key=True)
+    paid_on: date = Field(primary_key=True)
+    currency: str = Field(primary_key=True)
+    amount: Decimal = Field(sa_column=Column(Numeric, nullable=False))
+    # Which Google company it came from.
+    payer: str = Field(nullable=False)
 
 
 class FeedbackReport(SQLModel, table=True):
@@ -1722,6 +1815,34 @@ class PageStepCount(SQLModel, table=True):
     utm_campaign: str = Field(primary_key=True, max_length=64)
     utm_content: str = Field(primary_key=True, max_length=64)
     count: int = Field(nullable=False)
+
+
+class LearnedFood(SQLModel, table=True):
+    """An ingredient name the reviewed nutrition table lacks, and the row of
+    Ciqual a nightly job matched it to (services/learned_foods.py,
+    docs/nutrition-design.md "Names matched by a nightly job").
+
+    The name of a food and nothing about who cooks it: no account, household or
+    plan, so there is nothing here to export or to delete with an account.
+
+    ``food`` alone is in use. ``food`` and ``other_food``: the models chose two
+    different foods, so neither is used until the weekly job or the owner
+    settles it. Neither: nothing in the table fits; the row stops the name from
+    being asked about every night and goes after NOTHING_FITS_DAYS.
+    """
+
+    __table_args__ = (UniqueConstraint("lang", "key", name="uq_learnedfood_lang_key"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    lang: str = Field(max_length=2)
+    key: str = Field(max_length=200)  # as nutrition.missing_key gives it
+    english: str = Field(max_length=200)
+    food: str | None = Field(default=None, max_length=60)  # a nutrition_reference Food.id
+    other_food: str | None = Field(default=None, max_length=60)
+    checked_at: datetime = Field(default_factory=lambda: datetime.now(UTC), nullable=False)
+    # Set once the models are done with the row for good: the owner was mailed
+    # about it, he settled it, or both models said it is a food of its own.
+    closed_at: datetime | None = Field(default=None)
 
 
 def _install_household_triggers(target: MetaData, connection: Connection, **kw: object) -> None:

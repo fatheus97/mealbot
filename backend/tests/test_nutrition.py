@@ -38,6 +38,7 @@ from app.core.security import get_password_hash
 from app.models.db_models import MealPlan, User
 from app.models.plan_models import (
     GRAMS_BASIS,
+    IngredientAmount,
     MealNutrition,
     MealPlanRequest,
     MealPlanResponse,
@@ -46,7 +47,7 @@ from app.models.plan_models import (
 from app.models.plan_models import FoodSource as ApiFoodSource
 from app.scripts import nutrition_gaps
 from app.scripts.nutrition_gaps import MIN_HOUSEHOLDS, StoredPlan, rank_gaps
-from app.services.nutrition import day_nutrition, plan_nutrition
+from app.services.nutrition import day_nutrition, item_key, missing_key, plan_nutrition
 from tests.conftest import TEST_PASSWORD
 
 
@@ -76,8 +77,10 @@ FOODS = {
 }
 
 
-def _alias(lang: Lang, key: str, food: int | str, *, seasoning: bool = False) -> tuple[tuple[Lang, str], Alias]:
-    return (lang, key), Alias(lang=lang, key=key, food=str(food), state="raw",
+def _alias(
+    lang: Lang, key: str, food: int | str, *, seasoning: bool = False, state: str = "raw",
+) -> tuple[tuple[Lang, str], Alias]:
+    return (lang, key), Alias(lang=lang, key=key, food=str(food), state=state,
                               seasoning=seasoning, override_note="")
 
 
@@ -89,7 +92,7 @@ REF = NutritionReference(
         _alias("en", "bell pepper", 3),
         _alias("en", "paprika", 4),
         _alias("en", "black pepper", 5, seasoning=True),
-        _alias("en", "honey", 6),
+        _alias("en", "honey", 6, state="neutral"),
         _alias("en", "sunflower oil", 7),
         _alias("cs", "paprika", 3),
         _alias("cs", "rýže", 1),
@@ -150,9 +153,37 @@ class TestKeys:
                                           "is_spice": True})]), language="Czech")
         assert meal.ingredients[1].alim_code == 4
 
-    def test_an_english_plan_never_reads_the_czech_index(self) -> None:
+    def test_name_en_goes_before_the_czech_index_on_an_english_plan(self) -> None:
         meal = _first(_days([_meal({"name": "rýže", "name_en": "chicken breast", "quantity_grams": 150})]))
         assert meal.ingredients[0].alim_code == 2
+
+    def test_a_czech_name_on_an_english_plan_is_read_in_the_czech_index(self) -> None:
+        # A fridge item typed in Czech keeps its name on an English plan.
+        meal = _first(_days([_meal({"name": "Rýže", "quantity_grams": 200})]))
+        assert meal.ingredients[0].alim_code == 1
+
+    @pytest.mark.parametrize("name", ["frozen bell peppers", "Bell pepper (frozen)", "bell pepper, frozen"])
+    def test_a_frozen_raw_food_counts_as_the_raw_food(self, name: str) -> None:
+        meal = _first(_days([_meal(RICE, {"name": name, "quantity_grams": 200})]))
+        assert meal.ingredients[1].alim_code == 3
+        line = IngredientAmount(name=name, quantity_grams=200)
+        assert missing_key(line, "English", REF) is None
+
+    @pytest.mark.parametrize("name", ["mražená paprika", "Paprika zmražená"])
+    def test_a_frozen_raw_food_counts_on_a_czech_plan_too(self, name: str) -> None:
+        meal = _first(_days([_meal(RICE, {"name": name, "quantity_grams": 200})]), language="Czech")
+        assert meal.ingredients[1].alim_code == 3
+
+    def test_frozen_stays_uncounted_when_the_food_is_not_raw(self) -> None:
+        # "Frozen yogurt" is ice cream; honey stands in for any prepared food.
+        meal = _first(_days([_meal(RICE, {"name": "frozen honey", "quantity_grams": 20})]))
+        assert meal.ingredients[1].reason == "not_in_table"
+
+    def test_a_frozen_fridge_item_is_not_dated_as_the_fresh_food(self) -> None:
+        # The fridge reads item_key; the fresh food's row would give it a few days.
+        key = item_key("frozen chicken breast", None, "English", REF)
+        assert key == ("en", "frozen chicken breast")
+        assert REF.lookup(*key) is None
 
     def test_a_czech_name_without_name_en_uses_the_czech_index(self) -> None:
         # An ingredient renamed in the editor has lost name_en; Czech "paprika"
@@ -468,12 +499,19 @@ class TestLoader:
         hits = [ref.lookup("en", k) for k in ("cayenne pepper", "cayenne peppers", "cayennes peppers")]
         assert [hit[1].alim_code if hit else None for hit in hits] == [1, 2, None]
 
+    def test_a_seasoning_may_have_its_plural_as_a_second_row(self, tmp_path: Path) -> None:
+        # The singular rule never reads a seasoning row, so each spelling needs one.
+        ref = load_reference(self._write(tmp_path, [self.GOOD_FOOD], [
+            "en,caraway seed,1,dried,1,", "en,caraway seeds,1,dried,1,"]))
+        assert ref.lookup("en", "caraway seeds") is not None
+
     def test_a_decomposed_name_finds_the_composed_alias(self, tmp_path: Path) -> None:
         ref = load_reference(self._write(tmp_path, [self.GOOD_FOOD], ["cs,r\u00fd\u017ee,1,raw,0,"]))
         assert ref.lookup("cs", "ry\u0301z\u030ce") is not None
 
     @pytest.mark.parametrize(("foods", "aliases"), [
         ([GOOD_FOOD], ["en,rice,2,raw,0,"]),                      # alias points at no food
+        ([GOOD_FOOD], ["en,tinned rice,1,raw,0,"]),               # a British spelling no lookup reads
         ([GOOD_FOOD], ["en,rice,1,raw,0,", "en,rice,1,raw,0,"]),  # duplicate key
         ([GOOD_FOOD], ["en,rice,1,raw,0,", "en,rices,1,raw,0,"]),  # same key in its singular
         ([GOOD_FOOD], ["en,Rice,1,raw,0,"]),                      # key not normalised
@@ -665,7 +703,8 @@ class TestEndpoint:
 
 
 # Modules that may import the nutrition table or figures, relative to backend/:
-# the endpoint, the figures themselves, offline scripts and the evals, and two
+# the endpoint, the figures themselves, the nightly search for missing names and
+# the table it fills, offline scripts and the evals, and two
 # that read no figure: the fridge-dates join, which takes only a name's food id
 # to the storage table, and food_key, which takes only the names, ids and states
 # to tell one purchase under two names. Nothing on a planning, diet, infant or allergen path, and no
@@ -673,7 +712,7 @@ class TestEndpoint:
 _NUTRITION_MODULES = ("app.core.nutrition_reference", "app.services.nutrition")
 _ALLOWED_IMPORTERS = (
     "app/api/plan.py", "app/services/nutrition.py", "app/services/fridge_dates.py", "app/core/food_key.py",
-    "app/scripts/", "evals/",
+    "app/services/food_lookup.py", "app/services/learned_foods.py", "app/scripts/", "evals/",
 )
 BACKEND = Path(__file__).resolve().parents[1]
 
@@ -820,7 +859,7 @@ class TestGaps:
         async def unreachable() -> list[StoredPlan]:
             raise error
 
-        monkeypatch.setattr(nutrition_gaps, "_stored_plans", unreachable)
+        monkeypatch.setattr(nutrition_gaps, "stored_plans", unreachable)
         with pytest.raises(SystemExit, match=f"could not read the stored plans: {name}") as exit_info:
             nutrition_gaps.main([])
         assert "secret_column" not in str(exit_info.value)  # the statement stays out

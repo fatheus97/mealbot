@@ -1,0 +1,125 @@
+"""Eggs by the piece and Czech spelling (app/services/recipe_wording.py). The
+sentences are cut from real synthetic plans: the model wrote every one."""
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+
+from app.core.dietary import Allergen
+from app.core.meal_types import MealType
+from app.models.plan_models import (
+    GeneratedMeal,
+    IngredientAmount,
+    LlmDayResponse,
+    MealPlanRequest,
+    PlannedMeal,
+)
+from app.services.meal_planner import generate_partial_day, generate_single_day
+from app.services.recipe_wording import EGG_GRAMS, is_egg, tidy_wording
+
+
+def _tidied(*steps: str, name: str = "Snídaně", **ingredients: float) -> PlannedMeal:
+    meal = PlannedMeal(
+        name=name, meal_type=MealType.HOT_DINNER, steps=list(steps),
+        ingredients=[
+            IngredientAmount(name=n, name_en=n.replace("_", " "), quantity_grams=g) for n, g in ingredients.items()
+        ],
+    )
+    tidy_wording([meal])
+    return meal
+
+
+class TestEggs:
+    @pytest.mark.parametrize(("written", "read"), [
+        ("Rozklepněte do mísy 200 g vejce.", "Rozklepněte do mísy 4 vejce."),
+        ("V misce rozšlehejte 120 g vajec se solí.", "V misce rozšlehejte 2 vejce se solí."),
+        ("Uvařte 50 g vejce natvrdo.", "Uvařte 1 vejce natvrdo."),
+        ("Vlijte 300 g vajec do pánve.", "Vlijte 5 vajec do pánve."),
+        ("Rozklepněte 100 g vajíček do misky.", "Rozklepněte 2 vejce do misky."),
+        ("Smíchejte 80 g mouky, 100 g rozšlehaných vajec a 2 g soli.", "Smíchejte 80 g mouky, 2 rozšlehaná vejce a půl lžičky soli."),
+        ("Přidejte 60 g rozšlehaného vejce.", "Přidejte 1 rozšlehané vejce."),
+        ("Přidejte 300 g uvařených vajec.", "Přidejte 5 uvařených vajec."),
+        ("Ušlehejte bílky ze 120 g vajec.", "Ušlehejte bílky ze 2 vajec."),
+        ("Ušlehejte bílky z 50 g vejce.", "Ušlehejte bílky z 1 vejce."),
+        ("Oddělte žloutky od bílků u 100 g vajec.", "Oddělte žloutky od bílků u 2 vajec."),
+        ("Uvařte 110 g vajec (2 kusy) natvrdo.", "Uvařte 2 vejce natvrdo."),
+        ("Rozklepněte 4 vejce (240 g) do misky.", "Rozklepněte 4 vejce do misky."),
+        ("Crack 4 eggs (about 200 g) into a bowl.", "Crack 4 eggs into a bowl."),
+        ("Crack 120 g eggs into a bowl.", "Crack 2 eggs into a bowl."),
+        ("Dip into 50 g beaten egg.", "Dip into 1 beaten egg."),
+        ("Crack 100 g of eggs into the pan.", "Crack 2 eggs into the pan."),
+    ])
+    def test_a_step_counts_them(self, written: str, read: str) -> None:
+        # The rest of a recipe tells the language.
+        for rest in ("Podávejte s řeřichou.", "Serve it with bread."):
+            if ("egg" in written) == ("bread" in rest):
+                assert _tidied(written, rest).steps == [read, rest]
+
+    @pytest.mark.parametrize("step", [
+        # A number would need the noun in another case.
+        "Přelijte klobásu rozšlehanými 270 g vajec.", "Smíchejte brambory s 100 g vajec.",
+        "Závin potřete 50 g rozšlehaného vejce.", "Obalte v mouce a v rozšlehaném 50 g vejce.",
+        "Obalte ve 40 g mouky, v 60 g rozšlehaných vajec a v 50 g strouhanky.",
+        # Not whole eggs.
+        "Uvařte 160 g vaječných nudlí.", "Rozklepněte 240 g vaječných bílků.", "Cook 160 g egg noodles.",
+        "Whisk 60 g egg whites.", "Boil 100 g egg-free pasta.",
+        # Only the end of a range.
+        "Rozklepněte 100–150 g vajec.", "Rozklepněte 100 až 150 g vajec.", "Whisk 100 to 150 g eggs.",
+        # Half an egg, a baby's portion.
+        "Smíchejte 80 g másla a 25 g vejce.", "Rozklepněte 2 vejce do misky.",
+    ])
+    def test_anything_else_is_left_as_written(self, step: str) -> None:
+        rest = "Serve it with bread." if "egg" in step else "Podávejte s řeřichou."
+        assert _tidied(step, rest).steps == [step, rest]
+
+    @pytest.mark.parametrize(("grams", "whole"), [
+        (50, 1), (60, 1), (100, 2), (110, 2), (120, 2), (150, 3), (180, 3), (200, 4), (240, 4), (250, 5),
+    ])
+    def test_the_list_says_the_same_number(self, grams: float, whole: int) -> None:
+        meal = _tidied(f"Uvařte {grams} g vajec.", eggs=grams)
+        assert meal.ingredients[0].quantity_grams == whole * EGG_GRAMS
+        assert meal.ingredients[0].canonical_name == "egg"
+        assert meal.steps[0].startswith(f"Uvařte {whole} ")
+
+    def test_part_of_an_egg_and_other_foods_keep_their_weight(self) -> None:
+        meal = _tidied("Uvařte.", egg=25, egg_whites=120, eggplant=230, quail_eggs=60)
+        assert [i.quantity_grams for i in meal.ingredients] == [25, 120, 230, 60]
+        assert {i.canonical_name for i in meal.ingredients} == {None}
+
+    def test_which_names_are_eggs(self) -> None:
+        assert all(is_egg(n) for n in ("egg", "Eggs", "free-range eggs", "large chicken eggs"))
+        assert not any(is_egg(n) for n in (None, "", "egg noodles", "quail eggs", "chocolate egg", "eggnog"))
+
+
+class TestSpelling:
+    def test_the_common_misspellings(self) -> None:
+        meal = _tidied(
+            "Na panvici rozhřejte 1 lžíci oleje.", "Nakrajte cibuli, dejte ji do panvice a stlumte plamen.",
+            "Privěďte k varu, přidejte půl lžički soli a dušte 5 minut.", "Scedte rýži v sitku.",
+            "Pečte na 180 stupňů celzia.", name="Vejce na panvici",
+        )
+        assert meal.steps == [
+            "Na pánvi rozehřejte 1 lžíci oleje.", "Nakrájejte cibuli, dejte ji do pánve a ztlumte plamen.",
+            "Přiveďte k varu, přidejte půl lžičky soli a duste 5 minut.", "Sceďte rýži v sítku.",
+            "Pečte na 180 stupňů Celsia.",
+        ]
+        assert meal.name == "Vejce na pánvi"
+
+    def test_slovak_is_left_alone(self) -> None:
+        steps = ["Na panvici rozohrejte olej.", "Nakrajajte cibuľu a dajte ju do panvice."]
+        assert _tidied(*steps).steps == steps
+
+
+@pytest.mark.parametrize("allergens", [[], [Allergen.MILK]], ids=["unscreened", "screened"])
+@patch("app.services.meal_planner.llm_client")
+async def test_every_generated_day_is_tidied(llm: MagicMock, allergens: list[Allergen]) -> None:
+    llm.chat_json = AsyncMock(side_effect=lambda **_: LlmDayResponse(meals=[GeneratedMeal(
+        name="Vejce", meal_type=MealType.HOT_DINNER, steps=["Do panvice rozklepněte 120 g vajec."],
+        ingredients=[IngredientAmount(name="vejce", quantity_grams=120, name_en="egg")],
+    )]))
+    request = MealPlanRequest(meals_per_day=1, people_count=1, language="Czech", allergens=allergens)
+    for day in (
+        await generate_single_day(request),
+        await generate_partial_day(request, frozen_meals=[], slots_to_generate=[MealType.HOT_DINNER.value]),
+    ):
+        assert day.meals[0].steps == ["Do pánve rozklepněte 2 vejce."]
+        assert day.meals[0].ingredients[0].quantity_grams == 110

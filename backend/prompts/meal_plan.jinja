@@ -25,7 +25,7 @@ User context:
 <user_content type="urgent_stock">
 {% if urgent_ings %}
     {% for ing in urgent_ings %}
-        — {{ ing.name }}: {{ ing.quantity_grams }} g{% if ing.unit == "ks" and ing.piece_grams %} ({{ "%g" | format((ing.quantity_grams / ing.piece_grams) | round(1)) }} ks){% endif %}
+        — {{ ing.name }}: {{ ing.quantity_grams }} g{{ ing | counted(czech) }}
     {% endfor %}
 {% else %}
     — none
@@ -36,7 +36,7 @@ User context:
 <user_content type="stock">
 {% if stock_ings %}
     {% for ing in stock_ings %}
-        — {{ ing.name }}: {{ ing.quantity_grams }} g{% if ing.unit == "ks" and ing.piece_grams %} ({{ "%g" | format((ing.quantity_grams / ing.piece_grams) | round(1)) }} ks){% endif %}
+        — {{ ing.name }}: {{ ing.quantity_grams }} g{{ ing | counted(czech) }}
     {% endfor %}
 {% else %}
   — none
@@ -112,7 +112,7 @@ Rules about variety:
 Other rules:
 {% if include_spices %}
 — Include spices/herbs/seasonings in the JSON ingredient lists when used (e.g. salt, pepper, cumin, paprika, dried herbs, spice blends).
-— They ARE part of the shop this time: set "is_spice": false for EVERY ingredient and give each a real weight in grams (no "quantity_grams": 1 placeholders).
+— They ARE part of the shop this time: set "is_spice": false for EVERY ingredient and give each a real weight in grams (no "quantity_grams": 1 placeholders). That weight is for the shop: the steps still say it in spoons and pinches.
 {% else %}
 — Mark an ingredient as "is_spice": true if it is a PANTRY FLAVORING — something a home cook
   typically has on hand, uses in small/imprecise amounts, and does not need to buy or weigh per recipe.
@@ -123,7 +123,6 @@ Other rules:
   Rule of thumb: if you'd measure it in teaspoons/splashes rather than grams, it's is_spice=true.
 — Set "quantity_grams": 1 for all is_spice=true ingredients.
 — List all is_spice=true ingredients AFTER all is_spice=false ingredients in the array.
-— In steps, prefer 'spoon'/'teaspoon'/'splash' over grams for is_spice=true items.
 {% endif %}
 {% if slot_layout %}
 — Create a realistic plan for exactly one day with EXACTLY {{ slot_layout | length }} meals
@@ -147,6 +146,10 @@ Other rules:
     {{ loop.index }}. {{ planned(dish) }}
 {%- endfor %}{% else %}.{% endif %}
 {% endif %}
+{% if "baby_food" not in diet_types %}
+— EACH MEAL FITS ITS KIND:
+{% include "_meal_kinds.jinja" %}
+{% endif %}
 {% include "_portions.jinja" %}
 — All ingredient amounts in grams as numeric "quantity_grams". No units in name or quantity.
 — "quantity_grams" is the weight of the EDIBLE part, RAW, as it goes into the pan (without peel, bone, shell or stone). Give rice, pasta, grains and dried legumes as their DRY weight, never cooked. Two exceptions: a product bought already cooked or canned is weighed as you use it, and its name says "cooked" or "canned"; an ingredient taken from the fridge list is weighed the way the list weighs it (the amount of that stored item you use), so the fridge is debited correctly.
@@ -154,7 +157,7 @@ Other rules:
 {% if needs_name_en %}— SAFETY-CRITICAL: for EVERY ingredient, also give "name_en" — that ingredient's plain ENGLISH name, lowercase ("mléko" -> "milk", "Weizenmehl" -> "wheat flour", "vejce" -> "egg"). Unlike "canonical_name" this is required for EVERY ingredient including bulk ones (flour, milk, cheese, minced meat, oil), not just countable items. It is an internal key, never shown to the user, and it is what the allergen check reads — an ingredient without it cannot be checked and the whole plan is rejected. Translate the ingredient itself, not the dish.
 {% endif %}
 {% if measurement_system == "none" %}— Use whichever units are natural for the language and country above in "steps". Keep using grams in "ingredients".
-{% else %}— Use {{ measurement_system }} measurement system in "steps". Keep using grams in "ingredients".
+{% else %}— Use {{ measurement_system }} measurement system in "steps", and spoons for small amounts (see SMALL AMOUNTS below). Keep using grams in "ingredients".
 {% endif %}
 — NEVER use anything in "steps" that is not in that meal's "ingredients" list. No garnish,
   no "brush with butter", no "serve with bread or rice on the side", no oil or seasoning that
@@ -170,7 +173,7 @@ Output JSON schema (must match exactly):
   "meals": [
     {
       "name": <string: main ingredients and method first, as on a plain menu card; leave cuisine and taste words out>,
-      "meal_type": "sweet_breakfast" | "savory_breakfast" | "brunch" | "snack" | "soup" | "light_lunch" | "main_course" | "side_dish" | "hot_dinner" | "cold_dinner" | "dessert",
+      "meal_type": "breakfast" | "sweet_breakfast" | "savory_breakfast" | "brunch" | "snack" | "soup" | "lunch" | "light_lunch" | "main_course" | "side_dish" | "dinner" | "hot_dinner" | "cold_dinner" | "dessert",
       "meal_type_label": <string>,
       "ingredients": [
         {
@@ -181,7 +184,7 @@ Output JSON schema (must match exactly):
           "name_en": <string>{% endif %}
         }
       ],
-      "steps": [<string>],
+      "steps": [<string: with its amounts; oil and other fat, salt, spices and other small ones in spoons or pinches, not in g or ml>],
       "total_time_minutes": <number>
     }
   ]

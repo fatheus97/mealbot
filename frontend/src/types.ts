@@ -10,6 +10,14 @@ export type { Allergen, DietType } from "./constants/dietary";
 export type MeasurementSystem = "none" | "imperial" | "metric";
 export type Variability = "traditional" | "experimental";
 
+/** The usual tin of a tinned food (backend app/core/tins.py): what the cook gets
+ *  out of it, and what it holds with its liquid. The two differ only when the
+ *  liquid is poured off. Every weight of such a food is without the liquid. */
+export interface Tin {
+  grams: number;
+  total_grams: number;
+}
+
 export interface IngredientAmount {
   name: string;
   quantity_grams: number;
@@ -23,6 +31,8 @@ export interface IngredientAmount {
   // nutrition and the cook-mode temperature lines on it there. An edit in
   // the Cook Now editor drops it.
   name_en?: string | null;
+  // Tinned foods only. The server works it out from the name.
+  tin?: Tin;
 }
 
 export interface MealPlanRequest {
@@ -72,9 +82,8 @@ export interface AllergenWarning {
 
 export interface PlannedMeal {
   name: string;
-  // Server returns the strict MealType enum on freshly-generated meals, but
-  // historical rows may carry legacy values ("breakfast" etc.) — keep the
-  // string fallback so old plans still render.
+  // The server returns its MealType enum. The string keeps a value this build
+  // does not know yet renderable.
   meal_type: MealType | string;
   meal_type_label?: string;
   ingredients: IngredientAmount[];
@@ -133,6 +142,8 @@ export interface IngredientNutrition {
   // The matched row's English name, shown as provenance: Ciqual's own, or ours
   // for an Open Food Facts row.
   source_name: string | null;
+  // The nightly job matched the name to its row; nobody checked it.
+  matched_by_ai: boolean;
   state: string | null;
   // Ciqual confidence code, A (best) to D.
   confidence: string | null;
@@ -229,14 +240,25 @@ export interface MealEditRequest {
   suggestion_id?: number | null;
 }
 
+/** What is missing of a recipe, by the names it has there. */
+export interface MissingFoods {
+  missing: string[];
+  // Grams at home of a food there is some of, and how many pieces that is when
+  // it was counted.
+  have: Record<string, number>;
+  pieces: Record<string, number>;
+}
+
 export interface MissingIngredientAnswer {
   missing: string;
+  // What there is of it when it is only short: the solution is about the rest.
+  have_grams: number | null;
   solution: "replace" | "leave_out" | "needed";
   // The replacement; null when the food is left out, or the dish needs it.
   use: string | null;
   use_grams: number | null; // null for a spice, whose weight is a placeholder
   at_home: boolean;
-  // The fridge still lists the missing food.
+  // The fridge still lists the missing food, or more of it than there is.
   on_fridge_list: boolean;
   note: string;
 }
@@ -247,6 +269,8 @@ export interface MissingIngredientResponse {
   recipe: PlannedMeal | null; // null: the dish does not work without one of them
   // Foods new in the recipe that no answer names.
   also_added: string[];
+  // The whole recipe got smaller, to match a food there is too little of.
+  makes_less: boolean;
   suggestion_id: number | null;
 }
 
@@ -295,7 +319,7 @@ export interface CalendarMeal {
   // 1-based place in its day, as on MealEntry: a chip opens meals[meal_index - 1],
   // never its own position in the list (an entry can be gone from the middle).
   meal_index: number;
-  // The raw slot value (legacy ones too): useMealTypeLabel names it.
+  // The raw slot value: useMealTypeLabel names it.
   meal_type: string;
   // This meal's own cooked flag; a draft's are always false.
   cooked: boolean;
@@ -319,6 +343,14 @@ export interface CalendarResponse {
   plans: CalendarPlanEntry[];
 }
 
+/** GET /plan/past-meals: a meal of a past day nobody marked as cooked. */
+export interface PastMeal {
+  meal_entry_id: number;
+  day: string; // "YYYY-MM-DD"
+  name: string;
+  meal_type: string;
+}
+
 export interface FinishPlanResponse {
   status: "finished";
   finished_at: string;
@@ -328,9 +360,9 @@ export interface FinishPlanResponse {
 /** GET /plan/{id}/finish/preview (backend FinishPreview): what finishing would
  *  do, for the finish screen to say before anything happens. */
 export interface FinishPreview {
-  /** Uncooked meals that are not leftovers: theirs is the food that goes back. */
+  /** Uncooked meals that are not leftovers: their food stays in the fridge. */
   returned_meals: number;
-  /** Fridge rows past their date once that food is back, all of them dated. */
+  /** Fridge rows past their date, all of them dated. */
   past_date: (StockItem & { expiration_date: string })[];
   /** The fridge's version token when this was read: the finish applies the
    *  answers only while it is still current. */
@@ -446,6 +478,12 @@ export interface KeepTime {
   low_days: number;
 }
 
+/** POST /fridge/keep-time, about a name typed by hand. */
+export interface FoodLookup {
+  keeps: KeepTime | null;
+  tin?: Tin | null;
+}
+
 export interface StockItem {
   // Round-tripped GET -> edit -> PUT so the backend can match an edited item
   // back to its row even if name/expiration_date (its only other identity)
@@ -463,6 +501,12 @@ export interface StockItem {
   // without them keeps the stored unit. piece_grams is set only for "ks".
   unit?: FridgeUnit;
   piece_grams?: number | null;
+  // How much of the row the confirmed plans' meals still to cook will use
+  // (GET /fridge and every answer with the fridge). Read only: the server
+  // works it out on each read and ignores it in a PUT.
+  planned_grams?: number;
+  // Tinned foods only. Read only, like planned_grams.
+  tin?: Tin;
 }
 
 // GET /fridge/restock (mirrors backend RestockStatus): whether to ask once to

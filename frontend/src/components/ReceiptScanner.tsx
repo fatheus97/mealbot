@@ -5,13 +5,13 @@ import { useAuth } from "../contexts/AuthContext";
 import { useBilling } from "../hooks/useBilling";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { focusIfLost } from "../hooks/useWait";
-import type { DateKind, FridgeUnit, ScanSource, ScannedItem, ScannedItemType, StockItem } from "../types";
+import type { DateKind, FridgeUnit, ScanSource, ScannedItem, ScannedItemType, StockItem, Tin } from "../types";
 import { InfoHint } from "./InfoHint";
 import { DateKindHint } from "./DateKindHint";
 import { TAB_BAR_TOP_EDGE } from "./nav/Navigation";
 import { useI18n } from "../i18n";
 import { isExpired } from "../utils/expiry";
-import { UNIT_LABEL, formatStockAmount, inputValue, shownUnit, toGrams } from "../utils/fridgeUnits";
+import { UNIT_LABEL, formatStockAmount, inputValue, parseAmount, shownUnit, toGrams } from "../utils/fridgeUnits";
 import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
 import styles from "./ReceiptScanner.module.css";
@@ -52,6 +52,7 @@ interface ReviewItem {
   grams: number;
   unit: FridgeUnit;
   pieceGrams: number | null;
+  tin?: Tin;
   // The fridge row it merges into (0 g when none): the merge keeps that
   // row's unit, so the total reads in the row's unit only when they agree.
   existingQty: number;
@@ -78,10 +79,7 @@ interface ReviewItem {
 const LEFT_FRACTIONS: ReadonlyArray<readonly [number, string]> = [[0.25, "¼"], [0.5, "½"], [0.75, "¾"]];
 const ALMOST_EMPTY_FRACTION = 0.05;
 
-const parseQty = (s: string): number => {
-  const n = Number(s);
-  return Number.isFinite(n) && n > 0 ? n : NaN;
-};
+const parseQty = (s: string): number => parseAmount(s) || NaN;
 
 // Review rows for `scanned`, each with the fridge row it merges into, matched
 // by (name, expiration date) as the merge does.
@@ -106,6 +104,7 @@ const toReviewItems = (
       grams: item.opened ? NaN : item.quantity_grams,
       unit,
       pieceGrams,
+      tin: item.tin,
       existingQty: existing?.quantity_grams ?? 0,
       existingUnit: shownUnit(existing?.unit, existing?.piece_grams),
       existingPieceGrams: existing?.piece_grams ?? null,
@@ -579,8 +578,8 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
         ? t("receipt.resultNew")
         : t("receipt.resultTotal", {
             amount: sameUnit
-              ? formatStockAmount(total, item.unit, item.pieceGrams, { t, locale })
-              : formatStockAmount(total, "g", null, { t, locale }),
+              ? formatStockAmount(total, item.unit, item.pieceGrams, { t, tn, locale }, item.tin)
+              : formatStockAmount(total, "g", null, { t, tn, locale }),
           });
     return { isInvalid, isNew, resultLabel };
   };
@@ -622,7 +621,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
     return (
       <div className={styles.left}>
         <span>
-          {t("receipt.openedAsk", { amount: formatStockAmount(packageGrams, item.unit, item.pieceGrams, { t, locale }) })}
+          {t("receipt.openedAsk", { amount: formatStockAmount(packageGrams, item.unit, item.pieceGrams, { t, tn, locale }, item.tin) })}
         </span>
         {choices.map(([fraction, label]) => (
           <button
@@ -651,7 +650,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
     ) : null;
   const onQtyChange = (index: number) => (e: ChangeEvent<HTMLInputElement>) => {
     const v = e.target.value;
-    if (v === "" || /^\d*\.?\d*$/.test(v)) {
+    if (parseAmount(v) !== null) {
       setAmount(index, (item) => ({ addedQty: v, grams: toGrams(parseQty(v), item.unit, item.pieceGrams) }));
     }
   };
