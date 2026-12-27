@@ -7,10 +7,14 @@ directive to the model. These tests assert that (a) each user-origin field is
 wrapped in <user_content> tags, (b) a SECURITY preamble tells the model to
 treat tag contents as data, not instructions.
 """
+import re
 from pathlib import Path
 
+import pytest
 from jinja2 import FileSystemLoader
 from jinja2.sandbox import SandboxedEnvironment
+
+from app.core.meal_types import MealType
 
 PROMPTS_DIR = Path(__file__).resolve().parents[1] / "prompts"
 
@@ -246,3 +250,10 @@ class TestPromptStillRendersNonTaintedFields:
         rendered = _render(people_count=4, meals_per_day=2)
         assert "Number of people: 4" in rendered
         assert "Meals for this day: 2" in rendered
+
+
+@pytest.mark.parametrize("template", ["meal_plan.jinja", "meal_plan_partial.jinja"])
+def test_the_prompt_names_every_meal_type(template: str) -> None:
+    line = re.search(r'"meal_type": (".*),', (PROMPTS_DIR / template).read_text(encoding="utf-8"))
+    assert line is not None
+    assert re.findall(r'"(\w+)"', line[1]) == [m.value for m in MealType]

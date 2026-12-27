@@ -3,14 +3,17 @@
 // can render dropdowns and labels without round-tripping through the API.
 
 export const MEAL_TYPES = [
+  "breakfast",
   "sweet_breakfast",
   "savory_breakfast",
   "brunch",
   "snack",
   "soup",
+  "lunch",
   "light_lunch",
   "main_course",
   "side_dish",
+  "dinner",
   "hot_dinner",
   "cold_dinner",
   "dessert",
@@ -19,44 +22,31 @@ export const MEAL_TYPES = [
 export type MealType = (typeof MEAL_TYPES)[number];
 
 export const MEAL_TYPE_LABELS: Record<MealType, string> = {
+  breakfast: "Breakfast",
   sweet_breakfast: "Sweet breakfast",
   savory_breakfast: "Savory breakfast",
   brunch: "Brunch",
   snack: "Snack",
   soup: "Soup",
+  lunch: "Lunch",
   light_lunch: "Light lunch",
   main_course: "Main course",
   side_dish: "Side dish",
+  dinner: "Dinner",
   hot_dinner: "Hot dinner",
   cold_dinner: "Cold dinner",
   dessert: "Dessert",
 };
 
-const LEGACY_MEAL_TYPE_LABELS: Record<string, string> = {
-  breakfast: "Breakfast",
-  lunch: "Lunch",
-  dinner: "Dinner",
-};
-
-// The backend's LEGACY_MEAL_TYPE_MAP: the server translates these on a stored
-// meal, but a request's meal_type is the strict enum.
-const LEGACY_MEAL_TYPES: Record<string, MealType> = {
-  breakfast: "savory_breakfast",
-  lunch: "light_lunch",
-  dinner: "hot_dinner",
-};
-
-/** A stored meal_type (a pre-taxonomy row's included) as the enum a request
- *  needs: legacy values as the server maps them, anything else unknown as a
- *  main course. */
+/** A stored meal_type as the enum a request needs; an unknown one is a main
+ *  course. */
 export function toMealType(mealType: string): MealType {
-  if ((MEAL_TYPES as readonly string[]).includes(mealType)) return mealType as MealType;
-  return Object.hasOwn(LEGACY_MEAL_TYPES, mealType) ? LEGACY_MEAL_TYPES[mealType] : "main_course";
+  return (MEAL_TYPES as readonly string[]).includes(mealType) ? (mealType as MealType) : "main_course";
 }
 
 // Resolve a label for any meal_type string. Prefer the server-provided localized
 // label when present; fall back to the English enum label; last resort is a
-// titlecased version of whatever the string is (covers legacy rows).
+// titlecased version of whatever the string is.
 //
 // MEAL_TYPE_LABELS survives here — unlike DIET_TYPE_LABELS / ALLERGEN_LABELS,
 // which were deleted in #368 — because it is this function's FALLBACK, not a
@@ -72,6 +62,5 @@ export function toMealType(mealType: string): MealType {
 export function mealTypeLabel(mealType: string, serverLabel?: string | null): string {
   if (serverLabel && serverLabel.trim()) return serverLabel;
   if (mealType in MEAL_TYPE_LABELS) return MEAL_TYPE_LABELS[mealType as MealType];
-  if (mealType in LEGACY_MEAL_TYPE_LABELS) return LEGACY_MEAL_TYPE_LABELS[mealType];
   return mealType.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }

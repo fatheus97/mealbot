@@ -44,14 +44,14 @@ logger = logging.getLogger(__name__)
 # Deliberately conservative — a bad suggestion here is worse than no suggestion,
 # because the user has to notice and undo it.
 BATCH_FRIENDLY_SOURCE_SLOTS: frozenset[MealType] = frozenset(
-    {MealType.HOT_DINNER, MealType.MAIN_COURSE, MealType.SOUP}
+    {MealType.DINNER, MealType.HOT_DINNER, MealType.MAIN_COURSE, MealType.SOUP}
 )
 
 # Slots a leftover can legitimately fill. Lunch is the natural one; a repeat
 # dinner is deliberately NOT included — eating the same dinner twice running is
 # a worse experience than the feature is worth.
 LEFTOVER_TARGET_SLOTS: frozenset[MealType] = frozenset(
-    {MealType.LIGHT_LUNCH, MealType.MAIN_COURSE}
+    {MealType.LUNCH, MealType.LIGHT_LUNCH, MealType.MAIN_COURSE}
 )
 
 # Per-plan cap. A week where half the meals are reheats reads as the planner

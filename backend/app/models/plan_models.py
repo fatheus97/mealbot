@@ -14,7 +14,7 @@ from pydantic import (
 )
 
 from app.core.dietary import Allergen, DietType
-from app.core.meal_types import LEGACY_MEAL_TYPE_MAP, MealType
+from app.core.meal_types import MealType
 from app.core.storage_reference import CookCategory, SourceCode
 
 if TYPE_CHECKING:
@@ -851,15 +851,6 @@ class GeneratedMeal(BaseModel):
         # are client-controlled on /recipe/cook (see its trust-boundary comment).
         return _strip_prompt_fence_tags(v)
 
-    @field_validator("meal_type", mode="before")
-    @classmethod
-    def translate_legacy_meal_type(cls, v: object) -> object:
-        # Pre-taxonomy meal_json rows stored "breakfast"/"lunch"/"dinner"/"snack".
-        # Map them onto the new enum so DB reads (RAG, history) still deserialize.
-        if isinstance(v, str) and v in LEGACY_MEAL_TYPE_MAP:
-            return LEGACY_MEAL_TYPE_MAP[v]
-        return v
-
     @field_validator("steps")
     @classmethod
     def cap_step_length(cls, v: list[str]) -> list[str]:
@@ -1375,8 +1366,8 @@ class CalendarMeal(BaseModel):
     whose source can't be resolved degrades to an unadorned "leftovers" marker
     rather than failing the whole calendar.
 
-    `meal_type` is the raw slot value (the MealEntry column, legacy values
-    included; the client labels it) and `cooked` the entry's own cooked_at,
+    `meal_type` is the raw slot value (the MealEntry column; the client labels
+    it) and `cooked` the entry's own cooked_at,
     so a chip per meal can say which meals are done. A draft's are never
     cooked: it has no entries until confirm.
 

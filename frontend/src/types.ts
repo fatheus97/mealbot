@@ -72,9 +72,8 @@ export interface AllergenWarning {
 
 export interface PlannedMeal {
   name: string;
-  // Server returns the strict MealType enum on freshly-generated meals, but
-  // historical rows may carry legacy values ("breakfast" etc.) — keep the
-  // string fallback so old plans still render.
+  // The server returns its MealType enum. The string keeps a value this build
+  // does not know yet renderable.
   meal_type: MealType | string;
   meal_type_label?: string;
   ingredients: IngredientAmount[];
@@ -295,7 +294,7 @@ export interface CalendarMeal {
   // 1-based place in its day, as on MealEntry: a chip opens meals[meal_index - 1],
   // never its own position in the list (an entry can be gone from the middle).
   meal_index: number;
-  // The raw slot value (legacy ones too): useMealTypeLabel names it.
+  // The raw slot value: useMealTypeLabel names it.
   meal_type: string;
   // This meal's own cooked flag; a draft's are always false.
   cooked: boolean;
