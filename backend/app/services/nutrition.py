@@ -11,11 +11,17 @@ The rules that decide what counts, per ingredient:
 * key: on a Czech plan, the Czech name in the Czech index when that index
   knows it (not for a spice line); else ``name_en`` in the English index when
   the server wrote one; else the name itself, in the English index on an
-  English plan or the Czech index on a Czech plan; else "not recognised". The
-  indexes stay apart on purpose: Czech "paprika" is a bell pepper, English
-  "paprika" the spice. An English key is also read as its words in the
-  singular ("potatoes" finds "potato", "long-grain rice" "long grain rice"),
-  never onto a seasoning row ("peppers" are not black pepper).
+  English plan or the Czech index on a Czech plan; else "not recognised". On
+  an English plan a name the English index lacks is read in the Czech one (a
+  fridge item typed as "bobkový list"). The indexes stay apart otherwise:
+  Czech "paprika" is a bell pepper, English "paprika" the spice. An English
+  key is also read as its words in the singular and the American spelling
+  ("potatoes" finds "potato", "long-grain rice" "long grain rice", "yoghurt"
+  "yogurt"), never onto a seasoning row ("peppers" are not black pepper). A
+  Czech key is also read in any word order and without its brackets ("mouka
+  hladká", "hořčice (plnotučná)").
+* frozen: a line that says "frozen" or "mražené" and has no row of its own
+  takes the raw food's row ("frozen raspberries").
 * a 1 g ``is_spice`` placeholder stands for "to taste": covered at 0 when its
   row is flagged as a seasoning, "amount not given" otherwise.
 * a fat of 80 g or more per 100 g used at over 50 g per serving is frying fat,
@@ -29,6 +35,7 @@ partial figure is a lower bound because uncounted rows add nothing.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final
@@ -43,6 +50,7 @@ from app.core.nutrition_reference import (
     NutritionReference,
     english_form,
     normalize_key,
+    words,
 )
 from app.models.plan_models import (
     DayNutrition,
@@ -66,6 +74,8 @@ FRYING_FAT_PER_100G: Final = 80.0
 FRYING_FAT_GRAMS_PER_SERVING: Final = 50.0
 PLACEHOLDER_GRAMS: Final = 1.0
 
+# "frozen", and the Czech "mražený" or "zmražený" in any ending.
+_FROZEN: Final = re.compile(r"frozen|z?mražen\w+")
 _ZERO: Final = NutrientValues(kcal=0.0, kj=0.0, protein=0.0, fat=0.0, carbohydrate=0.0)
 
 
@@ -113,7 +123,19 @@ class _Language:
         )
 
     def key(self, ing: IngredientAmount, ref: NutritionReference) -> tuple[Lang, str] | None:
-        return self.name_key(ing.name, ing.name_en, ref, spice=ing.is_spice)
+        key = self.name_key(ing.name, ing.name_en, ref, spice=ing.is_spice)
+        if key is None or ref.lookup(*key) is not None:
+            return key
+        # Two more tries, here and not in name_key, which also dates fridge
+        # items: a frozen pack must not get the fresh food's few days.
+        # A fridge item keeps the name it was typed in, on an English plan too.
+        if self.english and ref.lookup("cs", key[1]) is not None:
+            return "cs", key[1]
+        # Only onto a raw food: "frozen yogurt" is ice cream, not yogurt.
+        lang, named = key[0], words(key[1])
+        thawed = [w for w in named if not _FROZEN.fullmatch(w)]
+        hit = ref.lookup(lang, " ".join(thawed)) if len(thawed) < len(named) else None
+        return (lang, " ".join(thawed)) if hit is not None and hit[0].state == "raw" else key
 
     def name_key(
         self, name: str, name_en: str | None, ref: NutritionReference, *, spice: bool = False
@@ -213,7 +235,8 @@ def item_key(
 ) -> tuple[Lang, str] | None:
     """The (index, name) a kitchen item is looked up under: the order
     recipe_key uses for a line that is not a spice, so a scanned "kuřecí prsa"
-    and a recipe's "kuřecí prsa" land on the same food. Takes the names, not
+    and a recipe's "kuřecí prsa" land on the same food, except that "frozen
+    peas" stays as named and never takes the fresh food's days. Takes the names, not
     an IngredientAmount, whose 30 kg cap a 40 kg receipt line would fail."""
     return _Language.of(language).name_key(name, name_en, ref)
 
