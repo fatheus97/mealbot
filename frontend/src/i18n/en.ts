@@ -1204,8 +1204,9 @@ export const en = {
   "fridge.empty": "Fridge is empty.",
   "fridge.addIngredient": "Add ingredient",
   "fridge.scan": "Scan into fridge",
-  // The button at the top of the screen reads this short label; its
-  // accessible name stays the full fridge.scan (it names its own screen).
+  // The two buttons at the top of the screen read these short labels; their
+  // accessible names stay the full ones (they name their own screens).
+  "fridge.addShort": "Add",
   "fridge.scanShort": "Scan",
   "fridge.startFresh": "Start fresh",
   "fridge.startFreshHintLabel": "About Start fresh",

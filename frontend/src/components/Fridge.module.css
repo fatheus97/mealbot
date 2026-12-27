@@ -22,16 +22,6 @@
   gap: 12px;
 }
 
-/* Scan, and the Fridge actions menu beside it when it's there too. Does not
-   shrink: the title beside it is one short word in both languages, so it
-   gives way first rather than this squeezing its own button label. */
-.headActions {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .titleRow {
   display: flex;
   align-items: center;
@@ -224,16 +214,25 @@
   color: var(--primary-text);
 }
 
-.footer {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
+/* Add and Scan, half the width each. The padding is less than the other
+   buttons': "Naskenovat" has 112px in the right panel's 232px column. */
 .actions {
   display: flex;
-  flex-wrap: wrap;
   gap: 8px;
+}
+
+.action {
+  flex: 1 1 0;
+  padding: 0 8px;
+}
+
+.status {
+  margin: 0;
+  color: var(--fg-muted);
+}
+
+.status:not(:empty) {
+  margin-top: 10px;
 }
 
 /* The scan screen: its bar, then the scanner. */
