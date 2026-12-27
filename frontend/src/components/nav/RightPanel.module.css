@@ -3,9 +3,9 @@
 
 .panel {
   position: sticky;
-  top: var(--demo-banner-h, 0px);
+  top: 0;
   align-self: start;
-  height: calc(100vh - var(--demo-banner-h, 0px));
+  height: 100vh;
   box-sizing: border-box;
   /* A short window must still reach the last row. */
   overflow-y: auto;

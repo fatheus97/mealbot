@@ -415,12 +415,12 @@ describe("Cookbook", () => {
     expect(screen.queryByText("No recipes match your search.")).not.toBeInTheDocument();
   });
 
-  it("keeps the recipe beside the list in view, under the demo banner, scrolling inside when tall", () => {
+  it("keeps the recipe beside the list in view, scrolling inside when tall", () => {
     const recipe = rule(".recipe");
     expect(recipe).toMatch(/position: sticky/);
-    expect(recipe).toMatch(/top: calc\(var\(--demo-banner-h, 0px\) \+ 16px\)/);
+    expect(recipe).toMatch(/top: 16px;/);
     expect(recipe).toMatch(/align-self: flex-start/);
-    expect(recipe).toMatch(/max-height: calc\(100vh - var\(--demo-banner-h, 0px\) - 32px\)/);
+    expect(recipe).toMatch(/max-height: calc\(100vh - 32px\)/);
     expect(recipe).toMatch(/box-sizing: border-box/);
     expect(recipe).toMatch(/overflow-y: auto/);
   });

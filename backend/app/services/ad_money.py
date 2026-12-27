@@ -51,7 +51,6 @@ def _tagged_users() -> tuple[ColumnElement[bool], ...]:
     paywall applies to."""
     return (
         col(User.signup_utm_content).is_not(None),
-        col(User.is_demo).is_(False),
         col(User.is_admin).is_(False),
         col(User.is_comped).is_(False),
     )

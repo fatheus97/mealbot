@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 #: The steps a page may report. A sent registration is not one: register_user
 #: counts it, where the account is made, so it cannot be faked or doubled.
-BrowserStep = Literal["landing", "register_open", "demo"]
+BrowserStep = Literal["landing", "register_open"]
 Step = Literal[BrowserStep, "register_sent"]
 
 #: The endpoint is open, so invented tags could mint any number of rows. Past

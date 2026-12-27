@@ -55,7 +55,6 @@ def _user(
     *,
     id: int | None = None,
     is_admin: bool = False,
-    is_demo: bool = False,
     is_comped: bool = False,
     subscription_status: str = "none",
     current_period_end: datetime | None = None,
@@ -67,7 +66,6 @@ def _user(
         normalized_email=normalize_email(email),
         hashed_password="x",
         is_admin=is_admin,
-        is_demo=is_demo,
         is_comped=is_comped,
         subscription_status=subscription_status,
         current_period_end=current_period_end,
@@ -194,13 +192,9 @@ def test_cost_negative_output_clamped_to_zero() -> None:
 # --------------------------------------------------------------------------- #
 # Tier / window resolution
 # --------------------------------------------------------------------------- #
-def test_resolve_budget_admin_and_demo_unlimited() -> None:
+def test_resolve_budget_admin_unlimited() -> None:
     assert (
         usage_budget.resolve_budget(_user(is_admin=True)).tier
-        == usage_budget.TIER_UNLIMITED
-    )
-    assert (
-        usage_budget.resolve_budget(_user(is_demo=True)).tier
         == usage_budget.TIER_UNLIMITED
     )
 

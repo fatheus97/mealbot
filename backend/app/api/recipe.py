@@ -12,7 +12,6 @@ on favorite) works for free.
 from __future__ import annotations
 
 import contextlib
-import itertools
 import logging
 from datetime import UTC, date, datetime
 from typing import Literal, cast
@@ -201,11 +200,6 @@ def _build_plan_request(req: SingleRecipeRequest, user: User, language: str) -> 
     )
 
 
-#: The demo's answers are a fixed list, so each request takes the next one:
-#: asking again must not bring the same dish.
-_demo_turn = itertools.count(1)
-
-
 @router.post("/generate", response_model=SingleRecipeResponse)
 @limiter.limit("10/minute", key_func=user_id_key_func)
 async def generate_recipe(
@@ -246,8 +240,7 @@ async def generate_recipe(
     try:
         day_response = await generate_single_day(
             plan_req,
-            day_index=next(_demo_turn) if current_user.is_demo else 1,
-            mock=current_user.is_demo,
+            day_index=1,
             slot_layout=[payload.meal_type.value],
         )
     except ScreenError as exc:

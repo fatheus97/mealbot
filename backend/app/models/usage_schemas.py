@@ -27,7 +27,7 @@ class UsageTotals(BaseModel):
 class BudgetStatus(BaseModel):
     """The monthly LLM-cost budget the caller's household shares (drives the usage meter).
 
-    ``cap_eur``/``remaining_eur`` are null for the uncapped (admin/demo) tier.
+    ``cap_eur``/``remaining_eur`` are null for the uncapped (admin) tier.
     ``reset_at`` is naive UTC (serialized ISO, no offset). ``soft_warn`` flips at
     ``usage_soft_warn_ratio`` of the cap — informational only, no enforcement.
     """

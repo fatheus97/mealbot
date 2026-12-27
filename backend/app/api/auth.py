@@ -38,7 +38,7 @@ from app.core.cookies import (
 )
 from app.core.email_normalize import normalize_email
 from app.core.errors import LocalizedHTTPException
-from app.core.i18n import language_for_locale, locale_for_language, locale_from_accept_language
+from app.core.i18n import locale_for_language
 from app.core.rate_limit import limiter, user_id_key_func
 from app.core.security import (
     DUMMY_PASSWORD_HASH,
@@ -63,18 +63,12 @@ from app.models.user_schemas import (
     user_to_read,
 )
 from app.services import email_verification, password_reset, stripe_service
-from app.services.demo_user import cleanup_expired_demo_users, create_ephemeral_demo_user
 from app.services.health_consent import forget_before_delete
 from app.services.password_reset import dispatch_reset_email, find_redeemable
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-
-# Demo users get a refresh window capped to demo_session_expire_minutes
-# regardless of the global refresh TTL — refresh checks expires_at on the
-# session row, so a demo session expires deterministically even if the
-# user keeps refreshing.
 
 
 def _email_fingerprint(email: str) -> str:
@@ -93,7 +87,7 @@ def _truncate_user_agent(raw: str | None) -> str | None:
 
 
 async def _to_read(session: AsyncSession, u: User) -> UserRead:
-    # Shared mapper (keeps login/demo in sync with GET /users); login responses
+    # Shared mapper (keeps login in sync with GET /users); login responses
     # omit default_day_layout — the full GET /users carries it.
     return user_to_read(u, await stripe_service.household_access(session, u))
 
@@ -104,7 +98,6 @@ async def _issue_session_and_set_cookies(
     session: AsyncSession,
     user: User,
     user_agent: str | None,
-    refresh_ttl_seconds: int | None = None,
 ) -> AuthSession:
     """Create a fresh AuthSession row + access JWT + CSRF token; set all
     three cookies on the response. Returns the session row (caller commits)."""
@@ -112,15 +105,13 @@ async def _issue_session_and_set_cookies(
         raise HTTPException(status_code=500, detail="Invalid user state")
 
     refresh_plain, refresh_hash = create_refresh_token()
-    ttl = refresh_ttl_seconds if refresh_ttl_seconds is not None \
-        else settings.refresh_token_expire_days * 24 * 60 * 60
     now = datetime.now(UTC)
     auth_session = AuthSession(
         user_id=user.id,
         refresh_token_hash=refresh_hash,
         created_at=now,
         last_used_at=now,
-        expires_at=now + timedelta(seconds=ttl),
+        expires_at=now + timedelta(days=settings.refresh_token_expire_days),
         user_agent=_truncate_user_agent(user_agent),
     )
     session.add(auth_session)
@@ -137,11 +128,6 @@ async def _issue_session_and_set_cookies(
         access_token=access,
         refresh_token=refresh_plain,
         csrf_token=csrf,
-        # Match cookie max_age to the server-side session expiry so the
-        # browser drops the cookie when the row would no longer be honoured.
-        # Critical for demo sessions (2h server-side TTL would otherwise be
-        # paired with a 30-day cookie max_age and yield 401-loops).
-        refresh_max_age_seconds=ttl,
     )
     return auth_session
 
@@ -262,13 +248,11 @@ async def refresh(
             if not user_for_grace.is_active:
                 clear_auth_cookies(response)
                 raise LocalizedHTTPException(401, "auth_session_ended")
-            grace_ttl = _refresh_ttl_for_user(user_for_grace, expires_at, now)
             grace_session = await _issue_session_and_set_cookies(
                 response=response,
                 session=session,
                 user=user_for_grace,
                 user_agent=request.headers.get("user-agent"),
-                refresh_ttl_seconds=grace_ttl,
             )
             await session.commit()
             logger.info(
@@ -328,14 +312,11 @@ async def refresh(
         clear_auth_cookies(response)
         raise LocalizedHTTPException(401, "auth_session_ended")
 
-    refresh_ttl_seconds = _refresh_ttl_for_user(user, expires_at, now)
-
     new_session = await _issue_session_and_set_cookies(
         response=response,
         session=session,
         user=user,
         user_agent=request.headers.get("user-agent"),
-        refresh_ttl_seconds=refresh_ttl_seconds,
     )
 
     auth_session.revoked_at = now
@@ -529,8 +510,6 @@ async def change_email(
     not a trap either: the user can simply change again.
 
     Security shape, in order:
-      * demo accounts refused — the address is server-generated and the session
-        is disposable, so there is nothing to move and no inbox to prove;
       * the current password is re-verified, because whoever controls the
         address on file can drive a password reset. Without this, a stolen
         access token would be a full account takeover rather than a 15-minute
@@ -554,11 +533,6 @@ async def change_email(
     """
     if current_user.id is None:
         raise HTTPException(status_code=500, detail="Invalid user state")
-    if current_user.is_demo:
-        raise LocalizedHTTPException(
-            status.HTTP_403_FORBIDDEN,
-            "auth_demo_cannot_change_email",
-        )
 
     current_ok = await asyncio.to_thread(
         verify_password, body.current_password, current_user.hashed_password
@@ -680,10 +654,6 @@ async def delete_account(
     the VAT ledger survives a deleted person, as tax law requires).
 
     Guards, in executed order:
-      * **demo accounts refused** — the session is disposable and swept within
-        the hour, the password is server-generated, and ``verify_password``
-        could not pass anyway. A 403 that says so beats a 401 that looks like a
-        typo;
       * **admin accounts refused.** Not a self-guard like the admin endpoint's
         (there the actor and target differ; here they never do) — it stops the
         operator locking themselves out of their own admin panel with a form
@@ -707,11 +677,6 @@ async def delete_account(
     """
     if current_user.id is None:
         raise HTTPException(status_code=500, detail="Invalid user state")
-    if current_user.is_demo:
-        raise LocalizedHTTPException(
-            status.HTTP_403_FORBIDDEN,
-            "auth_demo_cannot_delete_account",
-        )
     if current_user.is_admin:
         raise LocalizedHTTPException(
             status.HTTP_403_FORBIDDEN,
@@ -779,7 +744,7 @@ async def forgot_password(
     no work that could differ between a known and an unknown address. It
     performs no lookup, touches no DB session and takes no branch on the
     address: it dispatches `dispatch_reset_email` and returns. Every decision
-    (does this account exist, is it a demo account, is it inside the resend
+    (does this account exist, is it inside the resend
     cooldown, did the mint race) happens *after* the response, where its cost
     is unobservable.
 
@@ -855,36 +820,6 @@ async def reset_password(
     return None
 
 
-@router.post("/demo", status_code=status.HTTP_200_OK, response_model=UserRead)
-@limiter.limit("5/minute")
-async def demo(
-    request: Request,
-    response: Response,
-    session: AsyncSession = Depends(get_session),
-) -> UserRead:
-    if not settings.demo_mode:
-        raise LocalizedHTTPException(status.HTTP_404_NOT_FOUND, "auth_demo_disabled")
-    # Sweep expired demo users before minting a new one, so a burst of visitors
-    # never piles up between the scheduled sweeps (app.scripts.demouser_cleanup).
-    await cleanup_expired_demo_users(session, settings.demo_session_expire_minutes)
-
-    language = language_for_locale(locale_from_accept_language(request.headers.get("accept-language")))
-    user = await create_ephemeral_demo_user(session, language)
-    await session.flush()  # populate user.id
-
-    await _issue_session_and_set_cookies(
-        response=response,
-        session=session,
-        user=user,
-        user_agent=request.headers.get("user-agent"),
-        refresh_ttl_seconds=settings.demo_session_expire_minutes * 60,
-    )
-    await session.commit()
-    await session.refresh(user)
-    logger.info("demo_session user_id=%s", user.id)
-    return await _to_read(session, user)
-
-
 async def _revoke_all_user_sessions(
     session: AsyncSession, user_id: int, now: datetime,
 ) -> None:
@@ -895,22 +830,6 @@ async def _revoke_all_user_sessions(
         .where(AuthSession.revoked_at.is_(None))  # type: ignore[union-attr]
         .values(revoked_at=now)
     )
-
-
-def _refresh_ttl_for_user(
-    user: User, current_session_expires_at: datetime, now: datetime,
-) -> int | None:
-    """Compute the new refresh-session TTL on rotation.
-
-    Demo users are capped to the remaining lifetime of the original session
-    so they can't extend past demo_session_expire_minutes. Floored at 1s
-    because expires_at <= now is rejected earlier; we just need a positive
-    value here. Non-demo users use the global default (None signals that).
-    """
-    if not user.is_demo:
-        return None
-    remaining = int((current_session_expires_at - now).total_seconds())
-    return max(remaining, 1)
 
 
 def _ensure_aware(dt: datetime) -> datetime:

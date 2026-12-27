@@ -22,7 +22,6 @@ jobs:
           POSTGRES_PASSWORD=mealbotpw
           POSTGRES_DB=mealbot
           SECRET_KEY=ci-only-not-real-64-char-key-not-for-production-0123456789abcdef
-          DEMO_MODE=false
           LLM_MOCK=true
           HF_TOKEN=
           EOF
@@ -424,7 +423,6 @@ jobs:
           POSTGRES_PASSWORD=$(openssl rand -hex 16)
           POSTGRES_DB=mealbot
           SECRET_KEY=$(openssl rand -hex 32)
-          DEMO_MODE=true
           LLM_MOCK=true
           HF_TOKEN=
           REGISTRATION_ENABLED=true
@@ -988,7 +986,24 @@ jobs:
           grep -qx 'restart mealbot-demo.service' "$work/calls" \
             && { echo "::error::the sync restarted a oneshot .service"; exit 1; }
 
-          # (6) A missing source tree must fail, never report a clean no-op.
+          # (6) A retired job is stopped and its files removed, once; a unit the
+          #     repo merely does not know stays.
+          touch "$dst/mealbot-demouser-cleanup.service" \
+                "$dst/mealbot-demouser-cleanup.timer" "$dst/mealbot-byhand.timer"
+          run > "$work/out6"
+          grep -qx 'disable --now mealbot-demouser-cleanup.timer' "$work/calls" \
+            || { echo "::error::a retired timer was not stopped"; exit 1; }
+          if ls "$dst"/mealbot-demouser-cleanup.* >/dev/null 2>&1; then
+            echo "::error::a retired unit is still installed"; exit 1
+          fi
+          [ -e "$dst/mealbot-byhand.timer" ] \
+            || { echo "::error::the sync removed a unit it does not own"; exit 1; }
+          before=$(wc -l < "$work/calls")
+          run > "$work/out6b"
+          [ "$(wc -l < "$work/calls")" = "$before" ] \
+            || { echo "::error::a retired job is handled on every run"; exit 1; }
+
+          # (7) A missing source tree must fail, never report a clean no-op.
           if MEALBOT_UNIT_SRC="$work/gone" MEALBOT_UNIT_DST="$dst" \
              MEALBOT_SYSTEMCTL="$bin/systemctl" ./scripts/sync-systemd-units.sh; then
             echo "::error::missing source directory exited 0"

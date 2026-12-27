@@ -5,7 +5,6 @@ import type { StoreSubscription } from "../../types";
 // A comped account whose Stripe subscription still bills: free access was
 // granted, but Stripe keeps charging until the subscription is canceled.
 const COMPED_BILLED: BillingFields = {
-  isDemo: false,
   isComped: true,
   trialRefused: false,
   trialAvailable: true,
@@ -52,12 +51,11 @@ describe("a comped account with a subscription that still bills", () => {
     // The refused trial was canceled server-side; a stale "trialing" must not
     // read as a live one.
     ["a refused trial", { subscriptionStatus: "trialing", trialRefused: true }],
-    ["a demo account", { isDemo: true }],
   ])("%s: no subscription UI, as before", (_name, over) => {
     const fields = { ...COMPED_BILLED, ...over } as BillingFields;
     expect(subscriptionView(fields, true)).toBeNull();
     // The no-button sentence is the one for this account's kind.
-    expect(noAction(fields)).toBe(fields.isDemo ? "demo" : "comped");
+    expect(noAction(fields)).toBe("comped");
   });
 
   it("leaves a paying account that is not comped exactly as it was", () => {

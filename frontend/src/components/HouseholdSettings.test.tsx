@@ -15,7 +15,6 @@ function authState(over: Partial<AuthState> = {}): AuthState {
   return {
     userId: 1,
     email: "me@example.com",
-    isDemo: false,
     householdsEnabled: true,
     refreshProfile: vi.fn().mockResolvedValue(null),
     ...over,
@@ -57,13 +56,6 @@ afterEach(() => {
 describe("HouseholdSettings", () => {
   it("shows nothing and asks for nothing while households are off", () => {
     const fetched = setUp(authState({ householdsEnabled: false }));
-    const { container } = renderWithProviders(<HouseholdSettings />);
-    expect(container).toBeEmptyDOMElement();
-    expect(fetched).not.toHaveBeenCalled();
-  });
-
-  it("shows nothing to a demo session, which can never share a kitchen", () => {
-    const fetched = setUp(authState({ isDemo: true }));
     const { container } = renderWithProviders(<HouseholdSettings />);
     expect(container).toBeEmptyDOMElement();
     expect(fetched).not.toHaveBeenCalled();

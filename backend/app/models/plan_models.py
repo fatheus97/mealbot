@@ -1036,8 +1036,8 @@ class LlmDayResponse(BaseModel):
     def to_planned_day(self, generated_by: str | None = None) -> SingleDayResponse:
         """Widen raw model output into stored meals (leftover_of defaults None),
         each stamped with the model that wrote it and the weight rule it was
-        given. Unconditional: both prompt templates carry that rule, and a mock
-        answer is demo content whose fixtures already use dry grains."""
+        given. Unconditional: both prompt templates carry that rule, and the
+        mock answers' fixtures already use dry grains."""
         return SingleDayResponse(
             meals=[
                 PlannedMeal.model_validate({
@@ -1592,8 +1592,7 @@ class ScannedItemsResponse(BaseModel):
 
     ``generation_id`` is echoed back on /fridge/merge (as a query param) so the
     server can capture the user's corrections to the scan. NULL when the
-    telemetry write was skipped (best-effort) or on the demo path (no /scan
-    call).
+    telemetry write was skipped (best-effort).
     """
     items: list[ScannedItemDTO]
     generation_id: int | None = None

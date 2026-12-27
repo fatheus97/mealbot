@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { captureAttribution, __resetAttributionForTests } from "../utils/attribution";
 import {
-  landingDemo,
   landingLogin,
   landingRegister,
   passwordComplaint,
@@ -15,7 +14,7 @@ import {
 // every assertion below would fail on `undefined.clear()`. Re-stubbing fetch per
 // test is enough — vitest isolates globals per test FILE, so it can't leak out.
 
-const PROFILE = { id: 5, email: "u@example.com", is_demo: false, is_admin: false };
+const PROFILE = { id: 5, email: "u@example.com", is_admin: false };
 
 describe("passwordComplaint", () => {
   it("mirrors each backend rule (length, upper, lower, digit)", () => {
@@ -258,20 +257,6 @@ describe("landing authApi", () => {
       await expect(landingRegister("u@example.com", "longenough", true)).rejects.toThrow(
         /account created/i,
       );
-    });
-  });
-
-  describe("landingDemo", () => {
-    it("starts a demo session and marks the hint as a demo account", async () => {
-      vi.mocked(fetch).mockResolvedValue(jsonResponse({ ...PROFILE, is_demo: true }));
-      await landingDemo();
-      expect(vi.mocked(fetch).mock.calls[0][0]).toBe("/api/auth/demo");
-      expect(localStorage.getItem("mealbot_is_demo")).toBe("true");
-    });
-
-    it("throws a friendly error when demo mode is off (404)", async () => {
-      vi.mocked(fetch).mockResolvedValue(jsonResponse({ detail: "disabled" }, false));
-      await expect(landingDemo()).rejects.toThrow(/could not start the demo/i);
     });
   });
 });

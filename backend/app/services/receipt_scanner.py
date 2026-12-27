@@ -66,7 +66,6 @@ async def extract_items_from_receipt(
     image_base64: str,
     image_media_type: str,
     language: str = "English",
-    mock: bool = False,
     shopping_names: Sequence[str] = (),
 ) -> ReceiptScanResponse:
     """Send a receipt image to the LLM and return structured grocery items.
@@ -80,7 +79,6 @@ async def extract_items_from_receipt(
         image_base64=image_base64,
         image_media_type=image_media_type,
         response_model=ReceiptScanResponse,
-        mock=mock,
     )
 
 
@@ -95,7 +93,6 @@ async def extract_items_from_food_photo(
     image_base64: str,
     image_media_type: str,
     language: str = "English",
-    mock: bool = False,
 ) -> FoodPhotoScanResponse:
     """Send a photo of food (produce, packages, a shelf) to the LLM and return the items it can see.
 
@@ -112,7 +109,6 @@ async def extract_items_from_food_photo(
         image_base64=image_base64,
         image_media_type=image_media_type,
         response_model=FoodPhotoScanResponse,
-        mock=mock,
     )
 
 
@@ -156,7 +152,6 @@ PDF_SYSTEM_PROMPT = (
 async def extract_items_from_pdf(
     pdf_bytes: bytes,
     language: str = "English",
-    mock: bool = False,
     shopping_names: Sequence[str] = (),
 ) -> ReceiptScanResponse:
     """Extract grocery items from a PDF receipt using text extraction + LLM.
@@ -184,7 +179,6 @@ async def extract_items_from_pdf(
         system_prompt=PDF_SYSTEM_PROMPT,
         user_prompt=user_prompt,
         response_model=ReceiptScanResponse,
-        mock=mock,
     )
 
 
@@ -197,10 +191,9 @@ NORMALIZE_SYSTEM_PROMPT = (
 async def normalize_item_names(
     scanned_items: Sequence[ScannedReceiptItem],
     fridge_item_names: list[str],
-    mock: bool = False,
 ) -> list[ScannedReceiptItem]:
     """Normalize scanned item names against existing fridge items via LLM."""
-    if mock or settings.llm_mock:
+    if settings.llm_mock:
         return list(scanned_items)
 
     if not scanned_items:
@@ -218,7 +211,6 @@ async def normalize_item_names(
         system_prompt=NORMALIZE_SYSTEM_PROMPT,
         user_prompt=user_prompt,
         response_model=NormalizationResponse,
-        mock=mock,
     )
 
     # Build original → normalized lookup. A rename may only land on a name that

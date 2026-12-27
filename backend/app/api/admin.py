@@ -161,11 +161,6 @@ async def stats_overview(
     total_users = (
         await session.execute(select(func.count()).select_from(User))
     ).scalar_one()
-    demo_users = (
-        await session.execute(
-            select(func.count()).select_from(User).where(col(User.is_demo).is_(True))
-        )
-    ).scalar_one()
     admin_users = (
         await session.execute(
             select(func.count()).select_from(User).where(col(User.is_admin).is_(True))
@@ -201,7 +196,6 @@ async def stats_overview(
     return OverviewStats(
         total_users=int(total_users),
         active_users_30d=int(active_users),
-        demo_users=int(demo_users),
         admin_users=int(admin_users),
         llm_calls=int(llm[0]),
         prompt_tokens=int(llm[1]),
@@ -275,8 +269,8 @@ async def stats_funnel(
     cooking, so ``paid`` may legitimately exceed ``cooked``.)
 
     **Who counts:** exactly the users *subject to the paywall* —
-    ``NOT (is_demo OR is_admin OR is_comped)``, the same set ``is_entitled``
-    bypasses. A demo/admin/comped user is structurally incapable of appearing in
+    ``NOT (is_admin OR is_comped)``, the same set ``is_entitled``
+    bypasses. An admin or comped user is structurally incapable of appearing in
     ``paid`` (they get access without paying), so including them would silently
     depress every conversion rate. The same goes for somebody who never subscribed
     and shares a household with a member whose access covers them. Users with no UTM — everyone who predates
@@ -363,7 +357,6 @@ async def stats_funnel(
             .join(paid_sub, paid_sub.c.user_id == col(User.id), isouter=True)
             # Only users actually subject to the paywall (see docstring).
             .where(
-                col(User.is_demo).is_(False),
                 col(User.is_admin).is_(False),
                 col(User.is_comped).is_(False),
                 not_(covered),
@@ -691,7 +684,6 @@ def _to_admin_user_read(u: User) -> AdminUserRead:
         created_at=u.created_at,
         is_active=u.is_active,
         is_admin=u.is_admin,
-        is_demo=u.is_demo,
         is_comped=u.is_comped,
         onboarding_completed=u.onboarding_completed,
         country=u.country,
@@ -700,9 +692,7 @@ def _to_admin_user_read(u: User) -> AdminUserRead:
         cancel_at_period_end=u.cancel_at_period_end,
         apple_will_charge=apple_service.will_charge(u),
         google_will_charge=google_play_service.will_charge(u),
-        # Same derivation as user_schemas.user_to_read — demo accounts have a
-        # server-generated address with no inbox, so they are never "stuck".
-        email_verified=u.is_demo or u.email_verified_at is not None,
+        email_verified=u.email_verified_at is not None,
     )
 
 
@@ -714,7 +704,7 @@ async def list_users(
     status_filter: Literal["all", "active", "disabled", "unverified"] = Query(
         "all", alias="status"
     ),
-    role: Literal["all", "admin", "demo", "comped"] = "all",
+    role: Literal["all", "admin", "comped"] = "all",
     limit: int = Query(50, ge=1, le=_MAX_USER_PAGE),
     offset: int = Query(0, ge=0),
     session: AsyncSession = Depends(get_session),
@@ -730,11 +720,11 @@ async def list_users(
     ``status=unverified`` is the odd one out: it filters on email confirmation
     rather than enablement, so it is orthogonal to active/disabled rather than
     another value of the same axis. It shares the select anyway — same
-    precedent as ``role``, whose admin/comped/demo values are likewise
+    precedent as ``role``, whose admin/comped values are likewise
     independent booleans — because the alternative is a third toolbar control
     for a diagnostic an admin reaches for rarely. Its predicate MUST stay the
-    exact negation of ``AdminUserRead.email_verified`` (hence the is_demo leg),
-    or a row could show the "Unverified" badge yet be missing from this filter.
+    exact negation of ``AdminUserRead.email_verified``, or a row could show the
+    "Unverified" badge yet be missing from this filter.
     """
     filters: list[ColumnElement[bool]] = []
     if q:
@@ -745,11 +735,8 @@ async def list_users(
         filters.append(col(User.is_active).is_(False))
     elif status_filter == "unverified":
         filters.append(col(User.email_verified_at).is_(None))
-        filters.append(col(User.is_demo).is_(False))
     if role == "admin":
         filters.append(col(User.is_admin).is_(True))
-    elif role == "demo":
-        filters.append(col(User.is_demo).is_(True))
     elif role == "comped":
         filters.append(col(User.is_comped).is_(True))
 
@@ -912,8 +899,7 @@ async def update_user(
     """Toggle a user's is_active / is_admin / is_comped flags (partial update).
 
     One audit row per field that actually changes. Guards:
-    - 404 if the user doesn't exist; 400 for a demo account (ephemeral, not a
-      real account to manage).
+    - 404 if the user doesn't exist.
     - **Last-active-admin invariant** (atomic): a change that strips admin-power
       from an active admin (de-admin OR disable) must leave at least one other
       active admin. Enforced by locking the active-admin set ``FOR UPDATE`` and
@@ -941,11 +927,6 @@ async def update_user(
     target = await session.get(User, user_id, populate_existing=True)
     if target is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
-    if target.is_demo:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Demo accounts cannot be modified.",
-        )
     deactivating = body.is_active is False and target.is_active
     granting_free_access = body.is_comped is True and not target.is_comped
 
@@ -1073,11 +1054,6 @@ async def reset_onboarding(
     target = await session.get(User, user_id)
     if target is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
-    if target.is_demo:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Demo accounts cannot be modified.",
-        )
 
     if not target.onboarding_completed:
         # Already reset — idempotent no-op, no audit noise.
@@ -1118,17 +1094,11 @@ async def verify_user_email(
     reset-onboarding). The actor, target and timestamp come from the row itself.
 
     Idempotent: already-verified is a 200 no-op with no audit row (nothing was
-    bypassed), same as reset-onboarding. Demo accounts 400 — their address is
-    server-generated and already reads as verified.
+    bypassed), same as reset-onboarding.
     """
     target = await session.get(User, user_id)
     if target is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
-    if target.is_demo:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Demo accounts cannot be modified.",
-        )
 
     if target.email_verified_at is not None:
         # Already confirmed — no gate bypassed, so no audit noise.
@@ -1152,13 +1122,6 @@ async def force_logout(
     target = await session.get(User, user_id)
     if target is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
-    if target.is_demo:
-        # Demo accounts are ephemeral and auto-reaped; keep the guard uniform
-        # with the other user-management mutations rather than special-casing.
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Demo accounts cannot be modified.",
-        )
 
     await _revoke_sessions_and_bump(session, target, datetime.now(UTC))
     record_admin_action(session, actor=actor, action="user.force_logout", target=target)
@@ -1177,7 +1140,7 @@ async def delete_user(
     The most destructive admin action — guards mirror the flag mutations plus a
     self-guard, and it PRESERVES the revenue ledger.
 
-    Guards (in executed order): 404 missing; 400 demo account; 409 deleting the
+    Guards (in executed order): 404 missing; 409 deleting the
     last active admin (atomic, see ``_ensure_active_admin_remains``, checked
     before the self-guard so the reject stays reachable); 409 deleting your own
     account (self-guard); 503 if Stripe can't cancel the subscription.
@@ -1212,11 +1175,6 @@ async def delete_user(
     target = await session.get(User, user_id)
     if target is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
-    if target.is_demo:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Demo accounts cannot be modified.",
-        )
     # Last-admin invariant before the self-guard (as update_user orders them), so
     # a sole admin deleting themselves gets the "last active admin" 409 and the
     # reject path stays reachable/testable rather than being masked by self-guard.

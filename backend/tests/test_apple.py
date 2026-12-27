@@ -181,16 +181,6 @@ async def test_a_purchase_without_our_token_goes_to_whoever_posts_it(
     assert test_user.apple_original_transaction_id == "1000"
 
 
-async def test_a_demo_account_cannot_post_one(
-    client: AsyncClient, test_user: User, apple: FakeApple
-) -> None:
-    apple.subscription()
-    test_user.is_demo = True
-    resp = await _post(client, apple.purchase())
-    assert (resp.status_code, resp.json()["detail"]) == (403, "Demo accounts cannot subscribe.")
-    assert apple.api_calls == 0
-
-
 async def test_a_session_is_needed(unauthed_client: AsyncClient, apple: FakeApple) -> None:
     apple.subscription()
     assert (await _post(unauthed_client, apple.purchase())).status_code == 401
@@ -1075,7 +1065,6 @@ async def test_checkout_is_refused_with_a_live_apple_subscription(
         ({"subscription_status": "unpaid"}, False),
         ({"is_comped": True}, False),
         ({"is_admin": True}, False),
-        ({"is_demo": True}, False),
         ({"email_verified_at": None}, False),
     ],
 )

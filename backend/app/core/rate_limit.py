@@ -17,7 +17,7 @@ def user_id_key_func(request: Request) -> str:
     Why: households / office networks sharing one egress IP were colliding
     into a single rate-limit bucket and tripping each other's limits. Keying
     authed routes on user id decouples identity from network origin. Unauth
-    routes (register/login/demo) stay IP-based — we can't identify the caller
+    routes (register/login) stay IP-based — we can't identify the caller
     yet, and IP is the right abuse dimension there.
 
     We decode the JWT here rather than reading from request.state because the

@@ -248,9 +248,9 @@ async def get_restock_status(
     """Whether to ask this person once to start the fridge list fresh
     (docs/restock-design.md): the household's list unchanged for RESTOCK_AFTER,
     and no answer from them since. Keyed on the household, so a partner who
-    kept the fridge current keeps it not due for both. A demo account or one
+    kept the fridge current keeps it not due for both. Somebody
     still in onboarding is never asked. Read-only, no lock."""
-    if current_user.is_demo or not current_user.onboarding_completed:
+    if not current_user.onboarding_completed:
         return RestockStatus(due=False)
     # A column read, not session.get: an identity-mapped Household would not
     # see the UPDATE that _count_write stamped earlier in the same session.
@@ -289,14 +289,13 @@ async def answer_restock_prompt(
     this is not a preference."""
     if current_user.id is None:
         raise HTTPException(status_code=500, detail="Invalid user state")
-    if not current_user.is_demo:
-        await session.execute(
-            update(User)
-            .where(col(User.id) == current_user.id)
-            .values(restock_prompt_answered_at=func.clock_timestamp())
-        )
-        await session.commit()
-        await session.refresh(current_user, ["restock_prompt_answered_at"])
+    await session.execute(
+        update(User)
+        .where(col(User.id) == current_user.id)
+        .values(restock_prompt_answered_at=func.clock_timestamp())
+    )
+    await session.commit()
+    await session.refresh(current_user, ["restock_prompt_answered_at"])
     return RestockStatus(due=False)
 
 
@@ -505,7 +504,6 @@ async def scan_receipt(
         scan_result = await extract_items_from_pdf(
             pdf_bytes=file_bytes,
             language=language,
-            mock=current_user.is_demo,
             shopping_names=shopping_names,
         )
     elif source == "food_photo":
@@ -513,14 +511,12 @@ async def scan_receipt(
             image_base64=base64.b64encode(file_bytes).decode("ascii"),
             image_media_type=file.content_type,
             language=language,
-            mock=current_user.is_demo,
         )
     else:
         scan_result = await extract_items_from_receipt(
             image_base64=base64.b64encode(file_bytes).decode("ascii"),
             image_media_type=file.content_type,
             language=language,
-            mock=current_user.is_demo,
             shopping_names=shopping_names,
         )
 
@@ -533,7 +529,6 @@ async def scan_receipt(
         items = await normalize_item_names(
             scan_result.items,
             [i.name for i in fridge_items],
-            mock=current_user.is_demo,
         )
     except HTTPException as exc:
         if exc.status_code != 502:

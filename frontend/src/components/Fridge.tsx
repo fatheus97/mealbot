@@ -57,7 +57,7 @@ export function Fridge({
   panel?: HTMLElement | null;
 }) {
   const { t, tn, locale } = useI18n();
-  const { userId, isDemo } = useAuth();
+  const { userId } = useAuth();
   const isMobile = useIsMobile();
   // An item's amount in its own unit: "250 g", "1000 ml", "6 ks".
   const amountOf = (item: StockItem) =>
@@ -744,9 +744,9 @@ export function Fridge({
           <button type="button" ref={scanButton} onClick={openScan} aria-label={t("fridge.scan")} className={ui.primary}>
             {t("fridge.scanShort")}
           </button>
-          {/* The demo never scans for real. Start fresh waits for the first
-              load like Add: the dialog captures the list's token. */}
-          {onStartRestock && !isDemo && (
+          {/* Start fresh waits for the first load like Add: the dialog
+              captures the list's token. */}
+          {onStartRestock && (
             <Menu label={t("fridge.actions")}>
               <div className={ui.menuRow}>
                 <button type="button" onClick={onStartRestock} disabled={!serverFridge} className={ui.menuItem}>

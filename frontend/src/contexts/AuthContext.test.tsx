@@ -105,7 +105,6 @@ describe('AuthContext login', () => {
       include_spices: true,
       track_snacks: true,
       onboarding_completed: true,
-      is_demo: false,
       default_day_layout: null,
     };
 
@@ -267,7 +266,6 @@ describe('AuthContext admin flag', () => {
     include_spices: true,
     track_snacks: true,
     onboarding_completed: true,
-    is_demo: false,
     is_admin: true,
     default_day_layout: null,
   };
@@ -363,7 +361,7 @@ describe('AuthContext Stripe customer flag', () => {
 
 describe('AuthContext misc', () => {
   it('granting health consent refreshes the household, which shows a profile only with consent', async () => {
-    const profile = { id: 7, email: 'user@test.com', is_demo: false, health_consent_at: '2026-11-08T08:00:00Z' };
+    const profile = { id: 7, email: 'user@test.com', health_consent_at: '2026-11-08T08:00:00Z' };
     (globalThis.fetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) =>
       Promise.resolve(
         url.includes('/users/health-consent')

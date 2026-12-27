@@ -643,7 +643,6 @@ describe('MealPlanner', () => {
     vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({
       userId: 1,
       healthConsent: true,
-      isDemo: false,
       householdsEnabled: true,
     } as unknown as AuthState);
     vi.mocked(fetchHousehold).mockResolvedValue({
@@ -673,7 +672,6 @@ describe('MealPlanner', () => {
     vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({
       userId: 1,
       healthConsent: true,
-      isDemo: false,
       householdsEnabled: true,
     } as unknown as AuthState);
     vi.mocked(fetchHousehold).mockResolvedValue({
@@ -722,7 +720,6 @@ describe('MealPlanner', () => {
     vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({
       userId: 1,
       healthConsent: false,
-      isDemo: false,
       householdsEnabled: true,
     } as unknown as AuthState);
     vi.mocked(fetchHousehold).mockResolvedValue({
@@ -3635,9 +3632,8 @@ describe('MealPlanner nutrition (opt-in)', () => {
   });
 
   describe('what the app says about Apple Health', () => {
-    const cookOne = async (isDemo = false) => {
+    const cookOne = async () => {
       withProfile(true);
-      if (isDemo) localStorage.setItem('mealbot_is_demo', 'true');
       vi.mocked(canSaveMeals).mockReturnValue(true);
       mockedFetchNutrition.mockResolvedValue(figure(540));
       mockedSaveCookedMeal.mockClear();
@@ -3667,7 +3663,6 @@ describe('MealPlanner nutrition (opt-in)', () => {
       vi.mocked(canSaveMeals).mockReturnValue(false);
       vi.mocked(firstMealSaved).mockReturnValue(true);
       mockedSaveCookedMeal.mockResolvedValue(false);
-      localStorage.removeItem('mealbot_is_demo');
     });
 
     it('names it after the first meal it added, until closed', async () => {
@@ -3687,11 +3682,6 @@ describe('MealPlanner nutrition (opt-in)', () => {
       await cookOne();
       expect(mockedSaveCookedMeal).toHaveBeenCalledTimes(1);
       expect(screen.queryByText(/now in Apple Health/)).not.toBeInTheDocument();
-    });
-
-    it('never adds a made-up meal of the demo', async () => {
-      await cookOne(true);
-      expect(mockedSaveCookedMeal).not.toHaveBeenCalled();
     });
   });
 

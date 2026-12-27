@@ -55,8 +55,6 @@ async def post_purchase(
     400: Google does not know this purchase; posting it again will not help.
     502: not settled now; post it again.
     """
-    if current_user.is_demo:
-        raise LocalizedHTTPException(403, "billing_demo_cannot_subscribe")
     user_id = current_user.id
     had_access = stripe_service.is_entitled(current_user)
     # Gives the database connection back while Google answers.

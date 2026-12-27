@@ -42,7 +42,6 @@ const PROFILE = {
   id: 1,
   email: "cook@example.com",
   onboarding_completed: false,
-  is_demo: false,
   is_admin: false,
   subscription_status: "none",
   email_verified: true,
@@ -80,9 +79,8 @@ beforeEach(() => {
     const url = String(input);
     const id = Number(localStorage.getItem("mealbot_user_id"));
     if (url.endsWith("/users")) return Response.json({ ...PROFILE, id });
-    if (url.endsWith("/auth/demo")) return Response.json({ ...PROFILE, id: 9, is_demo: true });
     if (url.endsWith("/auth/logout")) return Response.json({});
-    if (url.endsWith("/config")) return Response.json({ demo_mode: true, registration_enabled: true });
+    if (url.endsWith("/config")) return Response.json({ registration_enabled: true });
     return Response.json({ detail: "not in this test" }, { status: 404 });
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -130,15 +128,6 @@ describe("the question before any AI", () => {
     await launch();
     expect(question()).toBeNull();
     expect(screen.getByRole("button", { name: "I already have an account" })).toBeInTheDocument();
-  });
-
-  it("does not come up in a demo, where nothing reaches an AI", async () => {
-    localStorage.removeItem("mealbot_user_id");
-    await launch();
-    fireEvent.click(screen.getByRole("button", { name: "Try Demo" }));
-    fireEvent.click(await screen.findByText("GENERATE"));
-    await waitFor(() => expect(sent().at(-1)).toContain("/plan?days=3"));
-    expect(question()).toBeNull();
   });
 
   it("a yes opens the screen that was asked for and survives a reload", async () => {

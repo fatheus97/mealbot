@@ -82,7 +82,7 @@ class TestStamp:
         assert [m.grams_basis for m in raw.to_planned_day().meals] == [GRAMS_BASIS] * 2
 
     async def test_the_planner_stamps_it(self) -> None:
-        day = await generate_single_day(MealPlanRequest(meals_per_day=2), mock=True)
+        day = await generate_single_day(MealPlanRequest(meals_per_day=2))
         assert day.meals and {m.grams_basis for m in day.meals} == {GRAMS_BASIS}
 
     def test_the_llm_never_sees_the_field(self) -> None:

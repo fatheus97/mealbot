@@ -47,7 +47,7 @@ async def _unverified(db_session: AsyncSession, email: str = "new@example.com") 
 class TestOperatorCreatedAccountsAreVerified:
     """Every creation path must either stamp verified or email a link.
 
-    The gate exempts only demo users, so a path that does NEITHER hands the
+    The gate exempts nobody, so a path that does NEITHER hands the
     user an account that logs in fine and then 403s on generation, with no
     link anywhere to fix it. The CLI and the admin endpoint both send no mail,
     so they stamp — an operator typing the address IS the vouching act.
@@ -293,16 +293,6 @@ class TestGate:
         assert (await client.get("/api/fridge")).status_code == 200
 
 
-class TestDemoExemption:
-    async def test_demo_users_are_not_gated(
-        self, client: AsyncClient, test_user: User
-    ) -> None:
-        # A demo address is server-generated with no inbox to confirm.
-        test_user.email_verified_at = None
-        test_user.is_demo = True
-        assert (await client.get("/api/users")).json()["email_verified"] is True
-
-
 class TestResendEndpoint:
     async def test_returns_204_and_queues_a_send(
         self, client: AsyncClient, test_user: User, monkeypatch: pytest.MonkeyPatch
@@ -413,7 +403,6 @@ class TestReminder:
             (5, {}),  # signed up today, tomorrow's run has them
             (24 * 4, {}),  # out of the blue by now
             (27, {"email_verified_at": NOW}),
-            (27, {"is_demo": True}),
             (27, {"is_active": False}),
         ],
     )

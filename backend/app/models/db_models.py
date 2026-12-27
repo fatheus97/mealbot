@@ -28,7 +28,7 @@ from app.core.email_normalize import normalize_email
 def _default_normalized_email(context: DefaultExecutionContext) -> str:
     """SQLAlchemy insert-time default: derive normalized_email from the row's email
     when it isn't set explicitly, so EVERY User insert (register, invite, admin,
-    CLI, demo, and all test fixtures) gets a value without a per-call hook — the
+    CLI, and all test fixtures) gets a value without a per-call hook — the
     missed-hook class of bug simply can't happen. Explicit callers may still pass
     normalized_email, in which case this is not invoked."""
     # SQLAlchemy ships no annotation for get_current_parameters, so it returns
@@ -44,8 +44,8 @@ class Household(SQLModel, table=True):
 
     The database creates and deletes these, not the app: HOUSEHOLD_TRIGGERS_SQL
     gives a new user a household of their own and deletes a household when its
-    last member is deleted. Three delete paths are a bare ``DELETE FROM "user"``
-    that runs no app code (admin, self-delete, demo sweep), so only a trigger
+    last member is deleted. Both delete paths are a bare ``DELETE FROM "user"``
+    that runs no app code (admin, self-delete), so only a trigger
     can keep "no household without a member" true.
     """
 
@@ -221,10 +221,6 @@ class User(SQLModel, table=True):
     # if false, frontend shows onboarding popup
     onboarding_completed: bool = Field(default=False, index=True)
 
-    is_demo: bool = Field(
-        default=False, index=True, sa_column_kwargs={"server_default": "false"}
-    )
-
     # Preferred per-day meal-slot shape, e.g.
     #   ["sweet_breakfast", "snack", "main_course", "hot_dinner"]
     # NULL means the user hasn't set one — plan generation falls back to the
@@ -249,7 +245,7 @@ class User(SQLModel, table=True):
     )
 
     # Complimentary ("friendlist") access — bypasses the subscription paywall like
-    # admin/demo do (see stripe_service.is_entitled). Used to grandfather existing
+    # an admin does (see stripe_service.is_entitled). Used to grandfather existing
     # users when billing is switched on, and to comp friends/testers. Server-set
     # only, no self-service path. For an existing account use the admin page
     # (PATCH /admin/users), which ends a subscription they pay for; a direct DB
@@ -463,11 +459,11 @@ class User(SQLModel, table=True):
     #     (audit trail). Anonymised, not deleted.
     # There is no third option. A bare ``foreign_key="user.id"`` means Postgres
     # NO ACTION, which turns a hard-delete into an IntegrityError — which is
-    # exactly how #337 wedged ``POST /api/auth/demo`` in production when
+    # exactly how #337 wedged a deletion job in production when
     # ``PantryStaple`` was missing from an app-level purge list.
     #
     # That list is gone (see migration ``user_cascade_01``). The delete paths —
-    # admin ``DELETE /api/admin/users/{id}`` and the demo sweep — now issue a
+    # admin ``DELETE /api/admin/users/{id}`` and self-delete — now issue a
     # single ``DELETE FROM "user"`` and let the DB do the rest, so a new
     # user-owned table can no longer be forgotten in one path and not the other.
     # ``tests/test_user_cascade.py`` fails if a future FK omits its ``ondelete``.
@@ -879,7 +875,7 @@ class WasteRecord(SQLModel, table=True):
     No ORM back-relationship, following PantryStaple below: the write path is
     insert-only and nothing loads these through ``User``, so a relationship
     would be unused machinery. ``ondelete="CASCADE"`` is NOT optional — a bare
-    user_id FK is exactly what wedged the demo sweep in #337.
+    user_id FK is exactly what wedged a deletion job in #337.
     """
 
     id: int | None = Field(default=None, primary_key=True)
@@ -931,7 +927,7 @@ class PantryStaple(SQLModel, table=True):
     below holds it once two members can write the same list.
 
     This is the table that shipped with a bare FK and no ondelete, which is what
-    wedged the demo sweep in #337."""
+    wedged a deletion job in #337."""
     id: int | None = Field(default=None, primary_key=True)
     household_id: int = Field(foreign_key="household.id", index=True, ondelete="CASCADE")
     name: str = Field(index=True)
@@ -1215,8 +1211,8 @@ class MachineGeneration(SQLModel, table=True):
     """
 
     id: int | None = Field(default=None, primary_key=True)
-    # CASCADE: telemetry is scoped to a user; when the user goes (e.g. demo-user
-    # cleanup) their signal goes with them.
+    # CASCADE: telemetry is scoped to a user; when the user goes
+    # their signal goes with them.
     user_id: int = Field(
         foreign_key="user.id", index=True, nullable=False, ondelete="CASCADE"
     )
@@ -1280,7 +1276,7 @@ class LlmUsage(SQLModel, table=True):
         default=None, foreign_key="user.id", index=True, ondelete="SET NULL"
     )
     # The household it was spent in, not the one the person is in today. CASCADE:
-    # a person alone, and a demo, takes the rows along. NULL once they joined
+    # a person alone takes the rows along. NULL once they joined
     # another household, which does not pay for what they spent before.
     household_id: int | None = Field(
         default=None, foreign_key="household.id", ondelete="CASCADE"
@@ -1369,7 +1365,7 @@ class SaleRecord(SQLModel, table=True):
     threshold tracking (EU €10k OSS cross-border-B2C; CZ 2M CZK turnover).
 
     Rows persist beyond the user (``ondelete="SET NULL"``): a deleted account
-    (e.g. demo cleanup, GDPR erasure) must not destroy the revenue/tax record.
+    (e.g. GDPR erasure) must not destroy the revenue/tax record.
     ``country`` + ``is_business`` are the categorisation axes; amounts are stored
     in the currency's minor unit exactly as Stripe reports them (no lossy FX at
     write time — conversion to CZK for the domestic threshold is done at read
@@ -1687,7 +1683,7 @@ class EmailCampaignSend(SQLModel, table=True):
     the recipient here is a customer rather than the operator.
 
     ``ondelete="CASCADE"``: an erased account takes its send history with it
-    (and a bare user FK is what wedged the demo sweep in #337).
+    (and a bare user FK is what wedged a deletion job in #337).
     """
 
     # Mirrors uq_emailcampaignsend_campaign_user in migration email_campaign_01.

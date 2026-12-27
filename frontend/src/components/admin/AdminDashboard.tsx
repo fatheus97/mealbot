@@ -281,8 +281,8 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
                         sub={`${overview.data.active_users_30d} active (30d)`}
                       />
                       <StatCard
-                        label="Demo / Admin"
-                        value={`${overview.data.demo_users} / ${overview.data.admin_users}`}
+                        label="Admins"
+                        value={overview.data.admin_users.toLocaleString()}
                       />
                       <StatCard label="LLM calls" value={overview.data.llm_calls.toLocaleString()} />
                       {/* One hint for both usage cards, on the rightmost one so the
@@ -294,7 +294,7 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
                         hint={
                           <InfoHint
                             label="About the LLM call and token counts"
-                            text="A lower bound on AI spend. Feedback triage isn't counted, failed requests record nothing, and expired demo or deleted accounts take their usage with them."
+                            text="A lower bound on AI spend. Feedback triage isn't counted, failed requests record nothing, and deleted accounts take their usage with them."
                           />
                         }
                       />
@@ -326,7 +326,7 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
                 hint={
                   <InfoHint
                     label="About the activation funnel"
-                    text="All-time, counting only users who face the paywall. Demo, admin and comped accounts (invited testers by default) are left out."
+                    text="All-time, counting only users who face the paywall. Admin and comped accounts (invited testers by default) are left out."
                   />
                 }
               >

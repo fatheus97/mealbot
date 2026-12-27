@@ -1,7 +1,7 @@
 """Anonymous step counter for our own pages (owner, Q88).
 
-A page posts here once when it is opened, when its sign-up dialog is opened and
-when its demo starts; src/landing/countStep.ts is the caller. The answer is
+A page posts here once when it is opened and when its sign-up dialog is opened;
+src/landing/countStep.ts is the caller. The answer is
 always an empty 204 and the page never waits for it. What is kept is in
 app.services.page_steps: daily totals, nothing about the visit.
 

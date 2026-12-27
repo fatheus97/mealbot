@@ -1,6 +1,6 @@
 """POST /api/feedback — the authenticated submit endpoint.
 
-Covers the full intake pipeline from the edge: kill switch, demo guard, the cheap
+Covers the full intake pipeline from the edge: kill switch, the cheap
 junk gate, the per-user abuse checks (duplicate / too-many-open), Pydantic body
 validation, and that advisory triage is scheduled (only) when enabled.
 """
@@ -121,15 +121,6 @@ class TestGuards:
         monkeypatch.setattr(settings, "feedback_enabled", False)
         resp = await client.post("/api/feedback", json=_GOOD)
         assert resp.status_code == 503
-
-    async def test_demo_user_forbidden(
-        self, client: AsyncClient, test_user: User, db_session: AsyncSession
-    ) -> None:
-        test_user.is_demo = True
-        db_session.add(test_user)
-        await db_session.flush()
-        resp = await client.post("/api/feedback", json=_GOOD)
-        assert resp.status_code == 403
 
 
 class TestCheapGate:

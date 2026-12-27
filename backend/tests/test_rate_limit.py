@@ -1,7 +1,7 @@
 """Tests for the rate-limit key-func routing.
 
 Authenticated routes bucket per user_id so users behind one NAT/office IP
-can't starve each other. Unauthenticated routes (/register, /login, /demo)
+can't starve each other. Unauthenticated routes (/register, /login)
 stay per-IP — we can't identify the caller yet, and IP is the right abuse
 dimension for brute-force / spam.
 """
