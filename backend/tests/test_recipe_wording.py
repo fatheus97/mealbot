@@ -62,6 +62,8 @@ class TestEggs:
         # Not whole eggs.
         "Uvařte 160 g vaječných nudlí.", "Rozklepněte 240 g vaječných bílků.", "Cook 160 g egg noodles.",
         "Whisk 60 g egg whites.", "Boil 100 g egg-free pasta.",
+        # Only the end of a range.
+        "Rozklepněte 100–150 g vajec.", "Rozklepněte 100 až 150 g vajec.", "Whisk 100 to 150 g eggs.",
         # Half an egg, a baby's portion.
         "Smíchejte 80 g másla a 25 g vejce.", "Rozklepněte 2 vejce do misky.",
     ])

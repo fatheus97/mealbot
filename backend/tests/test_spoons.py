@@ -23,6 +23,7 @@ from app.services.spoons import czech_spoons, english_spoons
     ("Maso osolte 5 g soli a potřete 30 g oleje.", "Maso osolte 1 lžičkou soli a potřete 2 lžícemi oleje."),
     ("Osolte 300 g kuřecích prsou 2 g soli a opepřete 2 g pepře.",
      "Osolte 300 g kuřecích prsou půl lžičkou soli a opepřete 1 lžičkou pepře."),
+    ("Osolte 800 g kuřete 5 g soli.", "Osolte 800 g kuřete 1 lžičkou soli."),
     ("Kaši přelijte 40 g rozpuštěného másla.", "Kaši přelijte 2,5 lžíce rozpuštěného másla."),
     ("Chléb namažte 30 g másla.", "Chléb namažte 2 lžícemi másla."),
     ("Na chléb namažte 30 g másla.", "Na chléb namažte 2 lžíce másla."),
@@ -51,6 +52,9 @@ def test_czech_steps(written: str, read: str) -> None:
     "Nakrájejte 40 g červené papriky.", "Nasekejte 10 g čerstvé bazalky.", "Nastrouhejte 10 g čerstvého zázvoru.",
     "Přidejte 7 g sušeného droždí a 40 g strouhanky.", "Obalte maso v 40 g hladké mouky.",
     "Přidejte 30 g máslových sušenek.",
+    # Only the end of a range.
+    "Osolte 5–10 g soli.", "Přidejte 10 – 15 g oleje.", "Přidejte 10-15 g oleje.", "Přidejte 10 až 15 g oleje.",
+    "Přidejte 10 g až 15 g oleje.", "Přidejte 1/2 g soli.", "Přidejte 10 nebo 15 g česneku.",
     # A list that began in the locative may be over: no case to be sure of.
     "Maso obalte ve 100 g mouky, 5 g soli.",
 ])
@@ -75,13 +79,21 @@ def test_english_steps(written: str, read: str) -> None:
 @pytest.mark.parametrize("step", [
     "Add 40 g butter beans.", "Slice 40 g red pepper.", "Add 40 g butter lettuce leaves.", "Chop 5 g of fresh chives.",
     "Add 60 g butter.", "Add 2 tbsp olive oil.", "Pour in 200 ml milk.", "Toast 40 g salted peanuts.",
+    "Add 5 to 10 g of salt.", "Add 10–15 g oil.", "Add 5 – 10 g salt.", "Mince 5 or 10 g garlic.",
 ])
 def test_english_steps_left_as_written(step: str) -> None:
     assert english_spoons(step) == step
 
 
+def test_a_short_czech_recipe_is_known_by_its_verb() -> None:
+    meal = PlannedMeal(name="-", meal_type=MealType.HOT_DINNER, ingredients=[],
+                       steps=["Nakrájejte 160 g chleba.", "Mažte 30 g másla na chleba."])
+    tidy_wording([meal])
+    assert meal.steps[1] == "Mažte 2 lžíce másla na chleba."
+
+
 @pytest.mark.parametrize("steps", [
-    ["Na panvici rozpusťte 30 g masla.", "Pridajte 2 g soli a 120 g vajec."],  # Slovak
+    ["Na panvici rozpusťte 30 g masla.", "Nalejte vodu, pridajte 2 g soli a 120 g vajec."],  # Slovak
     ["Smelt 30 g butter i en panne.", "Tilsett 2 g salt og 100 g egg."],  # Norwegian
 ])
 def test_another_language_keeps_its_words(steps: list[str]) -> None:

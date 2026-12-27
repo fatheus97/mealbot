@@ -16,7 +16,7 @@ from collections.abc import Iterable
 from typing import Final
 
 from app.models.plan_models import PlannedMeal
-from app.services.spoons import czech_spoons, english_spoons
+from app.services.spoons import RANGE_BEFORE, czech_spoons, english_spoons
 
 # One medium egg without its shell. The model takes 50 g and 60 g for an egg about
 # equally often, and 55 reads both as the count it meant (120, 100 and 110 g are 2).
@@ -81,7 +81,8 @@ def _czech_eggs(match: re.Match[str]) -> str:
     before, gap = match["before"] or "", match["gap"]
     start = f"{before}{gap}"
     count = _count(float(match["grams"].replace(",", ".")))
-    if count is None or _OTHER_CASE_AFTER.search(match.string[: match.start("grams")]):
+    until = match.string[: match.start("grams")]
+    if count is None or RANGE_BEFORE.search(until) or _OTHER_CASE_AFTER.search(until):
         return match[0]
     genitive = before.lower() in _GENITIVE_AFTER and not gap.strip()
     if genitive and before.lower() in ("z", "ze"):
@@ -98,7 +99,7 @@ def _czech_eggs(match: re.Match[str]) -> str:
 
 def _english_eggs(match: re.Match[str]) -> str:
     count = _count(float(match["grams"].replace(",", ".")))
-    if count is None:
+    if count is None or RANGE_BEFORE.search(match.string[: match.start()]):
         return match[0]
     return f"{count} {match['adjective'] or ''}{'egg' if count == 1 else 'eggs'}"
 
@@ -110,15 +111,16 @@ def _spelt(match: re.Match[str]) -> str:
 
 def tidy_wording(meals: Iterable[PlannedMeal]) -> None:
     """Put eggs, spoons and the Czech spelling right, in place. The steps tell the
-    language: Slovak has neither ě, ř nor ů, and shares "vajec", "soli" and a right
-    "panvici" with Czech, as Norwegian shares "egg" and "salt" with English."""
+    language, and a recipe that shows neither Czech nor English stays as it is.
+    Slovak shares "vajec", "soli" and a right "panvici" with Czech but has no ě, ř,
+    ů or "nakrájejte", and Norwegian shares "egg" and "salt" with English."""
     for meal in meals:
         for ing in meal.ingredients:
             if is_egg(ing.canonical_name or ing.name_en) and (count := _count(ing.quantity_grams)):
                 ing.quantity_grams = float(EGG_GRAMS * count)
                 ing.canonical_name = "egg"  # what the lists count pieces by
         text = " ".join(meal.steps)
-        if re.search("[ěřůĚŘŮ]", text):
+        if re.search(r"[ěřůĚŘŮ]|[dhjk]ejte\b", text):
             meal.steps = [
                 _WEIGHT_BESIDE_COUNT.sub(r"\1", _CZECH_EGGS.sub(_czech_eggs, czech_spoons(_MISSPELT.sub(_spelt, step))))
                 for step in meal.steps

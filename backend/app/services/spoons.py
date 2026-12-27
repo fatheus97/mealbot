@@ -57,6 +57,9 @@ _ENGLISH_FOODS: Final = (
     (re.compile(r"(?:.* )?(?:oil|butter|lard|ghee|honey|mustard|vinegar|juice|puree|purée|paste|syrup|sauce|mayonnaise|ketchup|pesto|water|milk|cream|stock|broth|yogurt|yoghurt)"), _WET),
 )
 
+# "5–10 g", "5 g až 10 g", "1/2 g": the number is only the end of the amount, and
+# a spoon for it alone would tell a wrong one.
+RANGE_BEFORE: Final = re.compile(r"\d\s*(?:g|ml|ks)?\s*(?:[-–—/]|to|or|až|nebo|či)\s*$", re.IGNORECASE)
 _GRAMS: Final = r"(?<![\w.,-])(?P<grams>\d+(?:[.,]\d+)?) ?(?:g|ml) "
 # The adjectives are what the genitive endings say: "15 g extra panenského oleje".
 _CZECH: Final = re.compile(
@@ -99,7 +102,7 @@ _CASE_AFTER: Final = {
 # "Zbývajících 15 g oleje": the word before the amount goes by the number too.
 _REST: Final = re.compile(r"\b([Zz])b(?:ýva|yl|ýv)\w+ $")
 _ADJECTIVE_BEFORE: Final = re.compile(r"(?:ých|ích|ým|ím|ými|ími|ém) $")
-_VERB: Final = re.compile(r"\b(?!(?:rajčete|jste)\b)\w{2,}(?:te|me)\b")
+_VERB: Final = re.compile(r"\b(?!(?:rajčete|kuřete|jehněte|telete|selete|jste)\b)\w{2,}(?:te|me)\b")
 # "Potřete čím", where a "přidejte" asks "co".
 _VERB_WITH: Final = re.compile(
     r"(?:potř|pomaž|vymaž|vymaz|přeli|poli|zali|podli|posyp|zasyp|vysyp|popra|zapra|vytř|vymast|pokrop|postřík|poklaď|ozdob|přizdob|oblož|prolož"
@@ -158,7 +161,7 @@ def _czech_sentence(sentence: str) -> str:
         case = _case(sentence, amount.start(), last)
         last = (amount.end(), case)
         match = found.get(amount.start())
-        if match is None or case is None:
+        if match is None or case is None or RANGE_BEFORE.search(sentence[: amount.start()]):
             continue
         food, grams = match["food"].lower(), float(match["grams"].replace(",", "."))
         if _CZECH_GARLIC.fullmatch(food):
@@ -188,6 +191,8 @@ def _czech_sentence(sentence: str) -> str:
 
 
 def _english(match: re.Match[str]) -> str:
+    if RANGE_BEFORE.search(match.string[: match.start()]):
+        return match[0]
     grams = float(match["grams"].replace(",", "."))
     if garlic := _ENGLISH_GARLIC.fullmatch(match["food"]):
         cloves = _cloves(grams)
