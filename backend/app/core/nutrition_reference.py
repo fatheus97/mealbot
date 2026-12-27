@@ -12,7 +12,9 @@ audited on its own:
   of several Open Food Facts labels (``off/labels.csv`` lists every label and
   ``off/README.md`` the rules); the folder is under the ODbL;
 * ``aliases.csv``: one row per (language, ingredient key) naming the food it
-  means, by Ciqual alim_code or by off_id.
+  means, by Ciqual alim_code or by off_id;
+* ``refused.csv``: names a review left without a food on purpose, and why. The
+  nightly lookup must not fill those holes.
 
 Lookup is EXACT on a normalised key: no fuzzy matching, no embedding and no LLM
 call on the request path. A key the table does not hold is "not counted", which
@@ -57,6 +59,7 @@ OFF_FOOD_COLUMNS: Final = (
     "off_id", "name", "kcal", "kj", "protein", "fat", "carbohydrate", "fibre", "sugars", "products", "note",
 )
 ALIAS_COLUMNS: Final = ("lang", "key", "food", "state", "seasoning", "override_note")
+REFUSED_COLUMNS: Final = ("lang", "key", "reason")
 CONFIDENCE_CODES: Final = frozenset("ABCD")
 
 FoodSource = Literal["ciqual", "off"]
@@ -445,3 +448,15 @@ def nutrition_reference() -> NutritionReference:
     """The shipped table, parsed once per process (a FastAPI dependency, so
     tests swap in a synthetic one)."""
     return load_reference()
+
+
+@lru_cache(maxsize=1)
+def _refused() -> frozenset[tuple[str, str]]:
+    return frozenset(
+        (row["lang"], sorted_form(row["lang"], row["key"])) for row in _rows(DATA_DIR / "refused.csv", REFUSED_COLUMNS)
+    )
+
+
+def is_refused(lang: Lang, name: str) -> bool:
+    """Whether a review decided that this name gets no figure (refused.csv)."""
+    return (lang, sorted_form(lang, name)) in _refused()

@@ -43,6 +43,7 @@ from typing import Final
 
 from app.core.dietary import DietType
 from app.core.food_key import is_water
+from app.core.food_state import line_fits
 from app.core.i18n import locale_for_language
 from app.core.nutrition_reference import (
     SOURCE,
@@ -179,7 +180,7 @@ def _ingredient(
     if hit is not None:
         alias, food = hit
         state, seasoning = alias.state, alias.seasoning
-    elif (match := learned.get(learned_key(*_gap_key(*key, ref)))) is not None:
+    elif (match := learned.get(learned_key(*_gap_key(*key, ref)))) is not None and line_fits(ing.name, match.name):
         food, state, seasoning = match, None, _seasons(match)
     else:
         return base.model_copy(update={"reason": "not_in_table"})
@@ -218,7 +219,7 @@ def _seasons(food: Food) -> bool:
     """Whether a pinch "to taste" of an unreviewed food adds next to nothing,
     by the bounds every reviewed seasoning row passes
     (tests/test_nutrition_reference.py)."""
-    return food.kcal <= 400 and food.fat <= 25 and (food.sugars or 0) <= 20
+    return food.kcal <= 400 and food.fat <= 25 and food.sugars is not None and food.sugars <= 20
 
 
 def learned_key(lang: str, key: str) -> tuple[str, str]:

@@ -14,20 +14,23 @@ from __future__ import annotations
 import argparse
 import asyncio
 import html
-import logging
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from itertools import batched
 from typing import TYPE_CHECKING, Final, Literal, cast
 
+from fastapi import HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import col, delete, select
 
+from app.core.food_state import WASTE
+from app.core.log_config import configure_logging
 from app.core.nutrition_reference import (
     Food,
     Lang,
     all_foods,
     english_form,
+    is_refused,
     nutrition_reference,
     sorted_form,
 )
@@ -38,8 +41,10 @@ from app.scripts.nutrition_gaps import Gap, rank_gaps, stored_plans
 from app.services.email_service import alerts_configured, send_email
 from app.services.food_lookup import (
     BATCH,
-    WASTE,
+    MAX_FAILURES,
     Dispute,
+    Failures,
+    Match,
     Name,
     Ruling,
     alike,
@@ -53,14 +58,22 @@ from app.services.token_usage import record_llm_usage
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
-logger = logging.getLogger(__name__)
-
 # A night costs about 0.0006 EUR a name on the models of December 2026. The rest
 # waits for the next night, the names with the most grams first.
 MAX_NAMES_A_NIGHT: Final = 60
 NOTHING_FITS_DAYS: Final = 30
+MAX_KEY: Final = 200  # what the column holds
 
 SendEmail = Callable[[str, str], Awaitable[bool]]
+
+
+def _askable(gap: Gap) -> bool:
+    """Whether the models may be asked about a name at all. Bones and peel count
+    in the cook's own words too, which the key can have lost."""
+    return (
+        len(gap.key) <= MAX_KEY and gap.key.isprintable()
+        and not is_refused(gap.lang, gap.key) and not WASTE.search(f"{gap.key} / {gap.written.lower()}")
+    )
 
 
 async def learn(session: AsyncSession, gaps: Sequence[Gap], now: datetime) -> str:
@@ -68,13 +81,14 @@ async def learn(session: AsyncSession, gaps: Sequence[Gap], now: datetime) -> st
     ref = nutrition_reference()
     foods = all_foods()
     rows = (await session.execute(select(LearnedFood))).scalars().all()
-    # A name that got a reviewed row since, one whose food left the table, and
-    # one that found nothing long ago.
+    # A name a review gave a row or refused since, one whose food left the table,
+    # and one that found nothing long ago, unless "nothing" is the owner's word.
     old = [
         r for r in rows
         if ref.lookup(cast("Lang", r.lang), r.key) is not None
+        or is_refused(cast("Lang", r.lang), r.key) or is_refused("en", r.english)
         or any(f is not None and f not in foods for f in (r.food, r.other_food))
-        or (r.food is None and r.checked_at < now - timedelta(days=NOTHING_FITS_DAYS))
+        or (r.food is None and r.closed_at is None and r.checked_at < now - timedelta(days=NOTHING_FITS_DAYS))
     ]
     if old:
         await session.execute(delete(LearnedFood).where(col(LearnedFood.id).in_([r.id for r in old])))
@@ -90,20 +104,17 @@ async def learn(session: AsyncSession, gaps: Sequence[Gap], now: datetime) -> st
     new: dict[tuple[str, str], Gap] = {}
     tried = {learned_key(r.lang, r.key) for r in kept}
     for gap in gaps:
-        if (key := learned_key(gap.lang, gap.key)) not in tried and not WASTE.search(gap.key):
+        if (key := learned_key(gap.lang, gap.key)) not in tried and _askable(gap):
             new.setdefault(key, gap)
     tonight = list(new.values())[:MAX_NAMES_A_NIGHT]
     # Nothing stays open while the models think, and each batch is kept even
     # when a later one fails.
     await session.commit()
     matched = disputed = nothing = 0
-    for batch in batched(tonight, BATCH, strict=False):
-        with capture_llm_usage() as usages:
-            try:
-                matches = await match_names([Name(g.key, g.written or g.key, g.lang) for g in batch], known)
-            finally:
-                record_llm_usage(session, user_id=None, surface="food_lookup", usages=usages)
-                await session.commit()
+    failures = Failures()
+
+    def store(matches: Sequence[Match]) -> None:
+        nonlocal matched, disputed, nothing
         for m in matches:
             session.add(LearnedFood(
                 lang=m.name.lang, key=m.name.key, english=m.english,
@@ -115,18 +126,37 @@ async def learn(session: AsyncSession, gaps: Sequence[Gap], now: datetime) -> st
             matched += m.food is not None and m.other is None
             disputed += m.other is not None
             nothing += m.food is None
+
+    for batch in batched(tonight, BATCH, strict=False):
+        with capture_llm_usage() as usages:
+            try:
+                matches = await match_names([Name(g.key, g.written or g.key, g.lang) for g in batch], known, failures)
+            finally:
+                record_llm_usage(session, user_id=None, surface="food_lookup", usages=usages)
+                await session.commit()
+        store(matches)
+        await session.commit()
+    # A name no model answers for while others get an answer is the name's own
+    # fault: it counts as "nothing fits", or it would fail every night.
+    down = failures.count >= MAX_FAILURES or (failures.count > 0 and not matched + disputed + nothing)
+    if not down:
+        store([Match(name, "") for name in failures.alone])
         await session.commit()
     waiting = len(new) - matched - disputed - nothing
-    return (
+    said = (
         f"{matched} matched, {disputed} disputed, {nothing} with nothing that fits, "
         f"{waiting} wait; {len(old)} old rows removed"
     )
+    if down:
+        # What is stored stays; the exit code wakes the failure alert.
+        raise SystemExit(f"food_lookup nightly: the models did not answer. {said}")
+    return said
 
 
 async def tidy(session: AsyncSession, now: datetime, send: SendEmail) -> str:
     """One food, one row: names that mean the same thing share it. Where the
     rows differ two models decide, and what they cannot goes to the owner. A
-    row he was asked about and that is settled since keeps its food for good."""
+    row with closed_at set stays as it is: a new name can only join its food."""
     foods = all_foods()
     everything = (await session.execute(select(LearnedFood).order_by(col(LearnedFood.id)))).scalars().all()
     rows = [r for r in everything if r.food in foods and (r.other_food is None or r.other_food in foods)]
@@ -138,12 +168,12 @@ async def tidy(session: AsyncSession, now: datetime, send: SendEmail) -> str:
             # group once there are more than a few hundred.
             groups = _same_words(rows) + await same_foods([(r.english, r.key) for r in rows])
             open_rows: list[tuple[list[LearnedFood], str, str]] = [
-                ([r], r.food, r.other_food) for r in rows if r.food and r.other_food
+                ([r], r.food, r.other_food) for r in rows if r.food and r.other_food and r.closed_at is None
             ]
             for group in groups:
-                live = sorted((rows[i] for i in group if rows[i].other_food is None), key=lambda r: r.told_at is None)
+                live = sorted((rows[i] for i in group if rows[i].other_food is None), key=lambda r: r.closed_at is None)
                 for first, row in zip(live[:1] * len(live), live, strict=True):
-                    if not first.food or not row.food or first.food == row.food or row.told_at is not None:
+                    if not first.food or not row.food or first.food == row.food or row.closed_at is not None:
                         continue
                     if alike(foods[first.food], foods[row.food]):
                         row.food = first.food
@@ -156,10 +186,18 @@ async def tidy(session: AsyncSession, now: datetime, send: SendEmail) -> str:
             await session.commit()
     why: dict[int | None, str] = {}
     for (pair, a, b), ruling in zip(open_rows, rulings, strict=True):
+        asked = [(a, b)] if len(pair) == 1 else [(a, None), (b, None)]
+        if ruling is None or [(r.food, r.other_food) for r in pair] != asked:
+            # No verdict, or an earlier pair changed one of the rows after this
+            # was asked: next week.
+            continue
+        # The first of two may be closed: then only the other moves.
+        moves = [r for r in pair if r.closed_at is None]
         if ruling.answer == "different" and len(pair) > 1:
-            continue  # Two foods after all, each name keeps its row. One name is never two.
-        # The first of two may be one he decided about: then only the other moves.
-        moves = [r for r in pair if r.told_at is None or r.other_food is not None]
+            # Two foods after all, each name keeps its row. One name is never two.
+            for row in moves:
+                row.closed_at = now
+            continue
         if ruling.answer not in ("unsure", "different"):
             for row in moves:
                 _settle(row, {"first": a, "second": b}.get(ruling.answer), now)
@@ -170,11 +208,11 @@ async def tidy(session: AsyncSession, now: datetime, send: SendEmail) -> str:
             row.food, row.other_food = a, b
             why[row.id] = ruling.why
     await session.commit()
-    untold = [r for r in rows if r.other_food is not None and r.told_at is None]
+    untold = [r for r in rows if r.id in why]
     told = 0
     if untold and alerts_configured() and await send(*_mail(untold, why, foods)):
         for row in untold:
-            row.told_at = now
+            row.closed_at = now
         told = len(untold)
         await session.commit()
     return f"{merged} merged, {settled} settled, {len(why)} open, {told} mailed"
@@ -188,8 +226,10 @@ def _same_words(rows: Sequence[LearnedFood]) -> list[list[int]]:
     return [group for group in by_words.values() if len(group) > 1]
 
 
-async def _rule(open_rows: Sequence[tuple[list[LearnedFood], str, str]], foods: Mapping[str, Food]) -> list[Ruling]:
-    out: list[Ruling] = []
+async def _rule(
+    open_rows: Sequence[tuple[list[LearnedFood], str, str]], foods: Mapping[str, Food],
+) -> list[Ruling | None]:
+    out: list[Ruling | None] = []
     for batch in batched(open_rows, BATCH, strict=False):
         out += await judge([
             Dispute(" / ".join(dict.fromkeys(f"{r.english} ({r.key})" for r in pair)), foods[a], foods[b])
@@ -231,6 +271,7 @@ async def settle(session: AsyncSession, row_id: int, answer: Literal["first", "s
     if row is None or row.other_food is None:
         raise SystemExit(f"no open question number {row_id}")
     _settle(row, {"first": row.food, "second": row.other_food}.get(answer), now)
+    row.closed_at = now
     await session.commit()
     # Without the name: whoever runs this may be a session on Claude, which
     # never sees a name from fewer than MIN_HOUSEHOLDS kitchens (nutrition_gaps).
@@ -252,6 +293,9 @@ async def main(argv: Sequence[str] | None = None) -> None:
         # The kind of error only: the database's own words quote the row, and
         # with it a name out of somebody's plan.
         raise SystemExit(f"food_lookup {args.job}: the database failed: {type(exc).__name__}") from None
+    except HTTPException as exc:
+        # The AI client's error can quote an answer, and an answer names foods.
+        raise SystemExit(f"food_lookup {args.job}: no model answered: {exc.status_code}") from None
 
 
 async def _run(args: argparse.Namespace) -> str:
@@ -266,5 +310,5 @@ async def _run(args: argparse.Namespace) -> str:
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO)
+    configure_logging()  # It strips the values an error quotes; basicConfig prints them.
     asyncio.run(main())

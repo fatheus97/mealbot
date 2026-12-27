@@ -1785,8 +1785,9 @@ class LearnedFood(SQLModel, table=True):
     food: str | None = Field(default=None, max_length=60)  # a nutrition_reference Food.id
     other_food: str | None = Field(default=None, max_length=60)
     checked_at: datetime = Field(default_factory=lambda: datetime.now(UTC), nullable=False)
-    # When the owner was mailed about a row the job could not settle.
-    told_at: datetime | None = Field(default=None)
+    # Set once the models are done with the row for good: the owner was mailed
+    # about it, he settled it, or both models said it is a food of its own.
+    closed_at: datetime | None = Field(default=None)
 
 
 def _install_household_triggers(target: MetaData, connection: Connection, **kw: object) -> None:

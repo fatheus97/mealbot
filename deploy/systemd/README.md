@@ -760,7 +760,7 @@ How the matching works is in `docs/nutrition-design.md`, "Names matched by a
 nightly job". The two jobs use the AI keys the backend already has. They cost
 about 0.0006 EUR a name, and a night takes at most 60 names.
 
-They exit 1 when no model answers or the database refuses a write, so the
+They exit 1 when the models do not answer or the database refuses a write, so the
 failure alert reaches you; what one run got done is kept, and the next run
 takes the rest. **With §7 installed you do not need to do anything.**
 

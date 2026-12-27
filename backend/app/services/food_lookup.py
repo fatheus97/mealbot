@@ -10,17 +10,18 @@ from __future__ import annotations
 
 import logging
 import math
-import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Final, Literal
 
+from fastapi import HTTPException
 from pydantic import BaseModel
 
 from app.core.config import ModelEntry, settings
-from app.core.nutrition_reference import Food, Lang, all_foods, english_form
+from app.core.food_state import key_fits
+from app.core.nutrition_reference import Food, Lang, all_foods, english_form, is_refused
 from app.llm.client import answered_by, first_choice, llm_client
 from app.services.meal_planner import _prompts_env
 
@@ -32,14 +33,9 @@ _SYSTEM: Final = "You are a careful food scientist. ALWAYS return ONLY valid JSO
 # In so many names of the table that they tell nothing apart.
 _STATE_WORDS: Final = frozenset({"raw", "cooked", "average", "prepacked", "without", "with", "and", "or", "of", "in", "the", "a"})
 
-# Keys that need bone or peel arithmetic, in English and in Czech ("bez
-# kosti" is boneless, so it is allowed). No row of the table fits those: its
-# figures are for the part people eat.
-WASTE = re.compile(
-    r"\b(?:bone-in|bone in|bones?\b(?![ -](?:broth|stock))|on the bone"
-    r"|whole (?:[\w-]+ )?(?:(?:chicken|duck|fish|turkey)s?|goose|geese)|in (?:the )?shells?|unpeeled)\b"
-    r"|(?<!bez )\bkost[ií]\b|\bcel[áéý] (?:kuře|kachna|krůta|husa|ryba|kapr|pstruh)\b|\bve skořápce\b|\bneloupan"
-)
+# A name that fails alone takes 5 failed calls to find among 15; more than this
+# many in one run, and it is the models that are down.
+MAX_FAILURES: Final = 6
 
 
 @dataclass(frozen=True)
@@ -111,6 +107,15 @@ class Match:
     other: Food | None = None
 
 
+@dataclass
+class Failures:
+    """The AI calls of one run that raised, over all its batches."""
+
+    count: int = 0
+    #: Names whose call failed with nobody else in it.
+    alone: list[Name] = field(default_factory=list)
+
+
 def alike(a: Food, b: Food) -> bool:
     """Whether it makes no visible difference which of two rows a name gets:
     energy within 15 % (or 15 kcal), each nutrient within 4 g or a quarter."""
@@ -176,19 +181,32 @@ def second_model() -> ModelEntry | None:
 
 
 async def match_names(
-    names: Sequence[Name], known: Callable[[str], Food | None] = lambda english: None,
+    names: Sequence[Name],
+    known: Callable[[str], Food | None] = lambda english: None,
+    failures: Failures | None = None,
 ) -> list[Match]:
     """A Match for each of up to BATCH names the models gave a usable answer
     for. A name that is missing from the result stays unknown and is asked
     about again the next night. ``known`` gives the food another name in the
     same English already has: it heads the list, so one food keeps one row."""
-    found = await _match(names, known)
+    failures = failures or Failures()
+    if failures.count >= MAX_FAILURES:
+        return []
+    try:
+        found = await _match(names, known)
+    except HTTPException:
+        # Every model failed on it, or refused what one of the names says.
+        logger.warning("food lookup: no answer for %d names", len(names))
+        found = None
+        failures.count += 1
+        if len(names) == 1:
+            failures.alone += names
     if found is not None or len(names) < 2:
         return found or []
     # An answer that skipped a line fits no name. Half the list next, so that
     # one odd name cannot keep the others waiting night after night.
     half = len(names) // 2
-    return [*await match_names(names[:half], known), *await match_names(names[half:], known)]
+    return [*await match_names(names[:half], known, failures), *await match_names(names[half:], known, failures)]
 
 
 async def _match(names: Sequence[Name], known: Callable[[str], Food | None]) -> list[Match] | None:
@@ -204,7 +222,9 @@ async def _match(names: Sequence[Name], known: Callable[[str], Food | None]) -> 
     expected: list[float] = []
     for name, tidy, food in zip(names, clean, named, strict=True):
         english = _plain(food.english).lower()
-        rows = candidates([english, *food.search[:8], tidy.key]) if food.is_food else []
+        # The review's "no" counts in any wording: "křidélka" is a chicken wing too.
+        wanted = food.is_food and not is_refused("en", english)
+        rows = candidates([english, *food.search[:8], tidy.key]) if wanted else []
         if rows and (same := known(english)) is not None:
             rows = [same, *(r for r in rows if r.id != same.id)]
         if rows:
@@ -227,9 +247,11 @@ async def _match(names: Sequence[Name], known: Callable[[str], Food | None]) -> 
         logger.warning("food lookup: no two models answered, %d names wait", len(asked))
         return out
     for (name, english, _, _), kcal, a, b in zip(asked, expected, first, second, strict=True):
-        if a is None or b is None or not (plausible(a, kcal) and plausible(b, kcal)):
+        fit = [r for r in (a, b) if r and plausible(r, kcal) and key_fits(name.lang, name.key, r.name)]
+        if a is None or b is None or len(fit) < 2:
             # One of them sees nothing that fits, or a row is not what it is
-            # called. Better no figure than a doubtful one.
+            # called, or cooked where the name is raw. Better no figure than a
+            # doubtful one.
             if a and b:
                 logger.info("food lookup: %.0f kcal expected, rows have %.0f and %.0f", kcal, a.kcal, b.kcal)
             out.append(Match(name, english))
@@ -269,10 +291,11 @@ async def same_foods(names: Sequence[tuple[str, str]]) -> list[list[int]]:
     return [g for g in groups if len(g) > 1]
 
 
-async def judge(disputes: Sequence[Dispute]) -> list[Ruling]:
-    """One ruling for each dispute: what both models say, or "unsure". The
-    second model sees the two rows the other way round, so a habit of taking
-    the first one cannot pass for agreement."""
+async def judge(disputes: Sequence[Dispute]) -> list[Ruling | None]:
+    """One ruling for each dispute: what both models say, "unsure" when they
+    differ, None when one of them did not answer. The second model sees the two
+    rows the other way round, so a habit of taking the first one cannot pass
+    for agreement."""
     swap: dict[Answer, Answer] = {"first": "second", "second": "first"}
     tidy = [Dispute(_plain(d.names), d.first, d.second) for d in disputes]
     turned = [Dispute(d.names, d.second, d.first) for d in tidy]
@@ -280,8 +303,9 @@ async def judge(disputes: Sequence[Dispute]) -> list[Ruling]:
     who = answered_by()
     b = await _rulings(turned, second_model())
     if who == answered_by() or not len(a) == len(b) == len(disputes):
-        return [Ruling(why="The two models did not both answer.", answer="unsure") for _ in disputes]
-    out: list[Ruling] = []
+        logger.warning("food lookup: no two models ruled, %d disputes wait", len(disputes))
+        return [None for _ in disputes]
+    out: list[Ruling | None] = []
     for one, other in zip(a, b, strict=True):
         theirs = swap.get(other.answer, other.answer)
         # The first model's words name the rows in the order the owner reads them.
@@ -298,4 +322,4 @@ async def _rulings(disputes: Sequence[Dispute], model: ModelEntry | None) -> lis
 
 def _plain(text: str) -> str:
     """One line, without the brackets that fence user text in a prompt."""
-    return " ".join(text.replace("<", " ").replace(">", " ").split())[:120]
+    return " ".join("".join(c if c.isprintable() and c not in "<>" else " " for c in text).split())[:120]

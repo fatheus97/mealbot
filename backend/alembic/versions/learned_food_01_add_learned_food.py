@@ -29,7 +29,7 @@ def upgrade() -> None:
         sa.Column("food", sa.String(length=60), nullable=True),
         sa.Column("other_food", sa.String(length=60), nullable=True),
         sa.Column("checked_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("told_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("closed_at", sa.DateTime(timezone=True), nullable=True),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("lang", "key", name="uq_learnedfood_lang_key"),
     )

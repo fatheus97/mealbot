@@ -355,8 +355,11 @@
       </p>
       <p>
         Once a night we also send the names of ingredients in saved plans that our nutrition table
-        does not know, to find out which food in the table they mean. We send only the names, not
-        whose plan they come from.
+        does not know to both Google and OpenAI, to find out which food in the table they mean. Once
+        a week we send them the names matched so far, to find those that mean the same food. When
+        the two services cannot agree on a name, we get an email about it. We send only the names,
+        not whose plan they come from. A matched name stays in our table after the plan or the
+        account it came from is deleted.
       </p>
       <p>
         After generation, we run our own deterministic check against your declared allergens and
@@ -399,8 +402,8 @@
             </tr>
             <tr>
               <td>Resend</td>
-              <td>Your email address and the contents of the email we send you. If you request access, also your address and message, in the email that tells us about it.</td>
-              <td>Sending email: confirming your address (and one reminder), password resets, a change of your address, and notices about a trial, a credit or a change of this policy</td>
+              <td>Your email address and the contents of the email we send you. If you request access, also your address and message, in the email that tells us about it. Ingredient names we could not match (see above), without saying whose plan they come from.</td>
+              <td>Sending email: confirming your address (and one reminder), password resets, a change of your address, notices about a trial, a credit or a change of this policy, and our own notes to ourselves</td>
             </tr>
             <tr>
               <td>GitHub</td>
@@ -429,7 +432,7 @@
             </tr>
             <tr>
               <td>Google (Gmail)</td>
-              <td>The emails you write to us, our replies, and the email that tells us about an access request</td>
+              <td>The emails you write to us, our replies, and the emails that tell us about an access request or about ingredient names we could not match</td>
               <td>Our mailbox</td>
             </tr>
           </tbody>
@@ -640,6 +643,7 @@
             <tr><td>Your account and everything in it</td><td>Until the account is deleted; a shared household's kitchen stays with its other members</td></tr>
             <tr><td>Campaign tags and the referring website</td><td>Kept with the account or the access request, and deleted with it; the daily totals, which hold nothing about you, have no fixed end date</td></tr>
             <tr><td>Access requests from the landing page</td><td>Deleted 30 days after we deal with them (send an invite or decline); one still waiting stays until we do</td></tr>
+            <tr><td>Ingredient names matched to our nutrition table</td><td>No fixed end date; they do not say whose plan they came from</td></tr>
             <tr><td>Household invites</td><td>Until used or cancelled; an unused one is deleted by the daily clean-up after it expires (48 hours)</td></tr>
             <tr><td>The copy of AI requests, and the record of your consent</td><td>Until the account is deleted</td></tr>
             <tr><td>The admin log of actions we take on accounts</td><td>No fixed end date, so we can show what we did</td></tr>
