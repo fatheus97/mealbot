@@ -14,7 +14,7 @@ import hashlib
 import io
 import json
 import zipfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -132,11 +132,14 @@ def read_report(content: bytes) -> tuple[str, list[GoogleReportLine]]:
 
 async def import_report(session: AsyncSession, month: date, content: bytes, now: datetime) -> int | None:
     """Keep a report as it came and its lines, and commit. How many lines, or None
-    when this very file is here already. A second file for a month is Google's
+    when this very file is here already: it moves to ``month`` then, which is how
+    a mistyped month is put right. A second file for a month is Google's
     correction and holds the corrected lines only, so it adds to the first."""
     digest, lines = read_report(content)
-    held = await session.execute(select(GoogleReport.id).where(col(GoogleReport.sha256) == digest))
-    if held.scalar_one_or_none() is not None:
+    held = await session.execute(select(GoogleReport).where(col(GoogleReport.sha256) == digest))
+    if (known := held.scalar_one_or_none()) is not None:
+        known.month = month
+        await session.commit()
         return None
     report = GoogleReport(month=month, sha256=digest, content=content, imported_at=now)
     session.add(report)
@@ -173,9 +176,12 @@ async def _rates_of(day: date) -> dict[str, tuple[Decimal, date]]:
 
 
 async def add_rates(session: AsyncSession, month: date) -> None:
-    """Give every line of the month the bank's rate and commit. Of the day of the
+    """Give every line that is summed the bank's rate and commit. Of the day of the
     charge, for its fee and its refund too, so that the three stay comparable."""
-    lines = [line for line in await _lines(session, month) if line.czk_rate is None]
+    lines = [
+        line for line in await _lines(session, month)
+        if line.czk_rate is None and line.kind.casefold() in _SUMMED
+    ]
     orders = await _orders(session, {line.order_id for line in lines if line.order_id})
     await session.commit()  # gives the connection back while the bank answers
     by_day: dict[date, list[GoogleReportLine]] = defaultdict(list)
@@ -254,6 +260,12 @@ async def read_month(session: AsyncSession, month: date) -> Month:
     lines = await _lines(session, month)
     orders = await _orders(session, {line.order_id for line in lines if line.order_id})
     by_order: dict[str, list[GoogleReportLine]] = defaultdict(list)
+    # A report may reach into the next month, so what counts is where most of it is.
+    for [(most, _)] in (days.most_common(1) for days in _months_of(lines).values()):
+        if most != month:
+            out.problems.append(
+                f"a file with mostly {most:%Y-%m} in it. If that is its month, import it again for {most:%Y-%m}"
+            )
     for line in lines:
         kind = line.kind.casefold()
         # Tax withheld from us is another matter, whatever type Google gives it.
@@ -281,6 +293,14 @@ async def read_month(session: AsyncSession, month: date) -> Month:
     for order_id, some in by_order.items():
         out.problems += _order_problems(order_id, some, orders.get(order_id))
     out.problems += await _not_in_a_report(session, month)
+    return out
+
+
+def _months_of(lines: Sequence[GoogleReportLine]) -> dict[int | None, Counter[date]]:
+    """How many lines each file has from each month."""
+    out: dict[int | None, Counter[date]] = defaultdict(Counter)
+    for line in lines:
+        out[line.report_id][line.sold_on.replace(day=1)] += 1
     return out
 
 

@@ -16,6 +16,7 @@ Financial), which is there about the fifth of the next month:
     docker compose exec backend python -m app.scripts.google_books month 2027-04
     docker compose exec backend python -m app.scripts.google_books payout 2027-04 2027-05-17 123.45 EUR "Google Commerce Limited"
 
+A report imported for the wrong month moves when it is imported again for the right one.
 ``month`` prints the income, what to invoice Google and every line that does not fit.
 """
 
@@ -109,7 +110,7 @@ async def _of_month(session: AsyncSession, args: argparse.Namespace) -> None:
             count = await import_report(session, args.month, sys.stdin.buffer.read(), datetime.now(UTC))
         except BadReport as exc:
             raise SystemExit(f"nothing imported: {exc}") from None
-        print("this file is here already" if count is None else f"{count} lines imported")
+        print(f"this file is here already, now for {args.month:%Y-%m}" if count is None else f"{count} lines imported")
     elif args.command == "payout":
         await session.merge(GooglePayout(
             month=args.month, paid_on=args.paid_on, amount=args.amount, currency=args.currency, payer=args.payer,

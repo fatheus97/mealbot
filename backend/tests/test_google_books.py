@@ -149,6 +149,23 @@ class TestFile:
         assert kept == [_zip(text), fix.encode()]
 
 
+    async def test_a_mistyped_month_is_said_and_put_right(self, db_session: AsyncSession) -> None:
+        may, text = date(2027, 5, 1), _csv(_sale("GPA.1") + [_line("GPA.2", "Charge", "4.19", day="May 1, 2027")])
+        await import_report(db_session, may, _zip(text), NOW)
+        wrong = await read_month(db_session, may)
+        assert "a file with mostly 2027-04 in it. If that is its month, import it again for 2027-04" in wrong.problems
+        assert await import_report(db_session, APRIL, text.encode(), NOW) is None
+        assert (await read_month(db_session, may)).files == 0
+        right = await read_month(db_session, APRIL)
+        assert right.files == 1 and not any("mostly" in p for p in right.problems)
+
+    async def test_only_what_is_summed_needs_a_rate(self, db_session: AsyncSession, bank: list[str]) -> None:
+        rows = [*_sale("GPA.1"), _line("GPA.1", "Tax", "1", currency="XXX"), _line("", "Adjustment", "1", currency="")]
+        await import_report(db_session, APRIL, _csv(rows).encode(), NOW)
+        await add_rates(db_session, APRIL)
+        assert (await read_month(db_session, APRIL)).net_czk == Decimal("87.22")
+
+
 class TestMonth:
     async def _import(self, session: AsyncSession, rows: list[dict[str, str]]) -> None:
         await import_report(session, APRIL, _csv(rows).encode(), NOW)
