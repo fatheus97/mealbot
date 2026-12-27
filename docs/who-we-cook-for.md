@@ -1,0 +1,229 @@
+# Who we cook for: design
+
+Status: designed 2026-12-27, not built. The owner's idea of 2026-12-26. It replaces decision 8 of
+[`household-design.md`](household-design.md) (a child is a one-off entry). What is marked **(owner)** waits
+for his answer in the ledger. The rest is decided here and he can overrule it. An adversarial review
+against the code changed fifteen places before this version; the traps it found are written in below.
+
+Goal: a household is set up the way a ticket search asks who is travelling. Two adults, one with an
+allergy, a child of seven months. Then you tick who a plan is for, Mealbot remembers it, and the recipes
+and the portions follow.
+
+## Today
+
+- Only members with an account have a saved profile (`DietaryProfile`). A child's allergy goes into the
+  form's common fields, and nobody owns it.
+- `EaterPicker.tsx` shows only in a household of two or more accounts, and a reload forgets the pick.
+- Nobody has an age. The number of people is a separate number, 1 to 10.
+- An allergy is on or off.
+- `baby_food` turns the whole plan into food for a baby of about seven months.
+
+## Rules that hold in every slice
+
+1. **Nothing here loosens a check.** The allergen screen treats every ticked allergy as it does today,
+   whatever else is set beside it. A new setting may only add.
+2. **Unknown is refused, by name.** A person whose allergies we do not know stops the plan until somebody
+   fills them in or leaves them out. Members have it the other way round: no profile means nothing to avoid.
+3. **An allergen stays out of the whole dish.** It is never "added later for the others": the same pan,
+   spoon and board carry it over. The allergen screen already refuses it for the whole meal, so this needs
+   no code, only that nobody weakens that.
+4. **What is saved always counts.** The switch hides the screens and refuses new people. It never stops the
+   server from reading the people who are there, or an allergy would vanish on a rollback without an error.
+5. **No name leaves the server.** The model, the telemetry, the logs and the examples get an age group. The
+   form says that a nickname is enough. Names on screens are `FEEDBACK_PRIVATE`.
+6. **We say "screened", never "safe for your child"** (`dietary-reference.md`, Part 4).
+
+## Data
+
+| Table | Columns | Goes away with |
+|---|---|---|
+| `householdperson` | `id`, `household_id`, `name` (30 characters), `born` (first day of the month, NULL for an adult), `created_at` | the household |
+| `persondiet` | `person_id` (primary key), `entered_by_user_id`, `vouched_at`, `diet_types`, `allergens`, `avoid_ingredients`, later `traces`, `updated_at` | the person, and the account that entered it |
+
+Two tables, because the second one is health data under somebody's consent and the first is not. An account
+can be deleted with no code of ours running (the cascade does it). Then the row in `persondiet` is gone while
+the person stays:
+
+- **no row** means "we do not know". The person shows as "fill in what they must avoid";
+- **an empty row** means "nothing to avoid", confirmed by whoever saved it. It carries no health data and
+  needs no consent.
+
+At most 10 people in all eat one plan, members included: `people_count` ends at 10.
+
+**Saving cannot lose what you did not see.** Today's profile save replaces everything and checks nothing,
+which was fine while only the owner of a profile could write it. Here two parents can. So:
+
+- a save sends the `updated_at` it started from, and another one is a 409;
+- a row the caller may not see (the consent of the one who entered it has lapsed) cannot be replaced. The
+  card says that something is saved there, and offers to delete it and start again;
+- the name and the age save on their own and never change `entered_by_user_id`.
+
+**`planhealth` gets `subject_person_id`, a plain number without a foreign key.** A cascade would hide a loss:
+`merged_request_json` notices lost data only when a contributor has no row left at all, and a parent with a
+profile of their own still has one. SET NULL would turn the row into a one-off entry, which a repeat copies
+for ever. A number that points at nobody says what happened: this was about a person who has been deleted.
+It also cannot fail a paid generation when the person is deleted while it runs. Every ticked person gets a
+row, also an empty one, so the plan knows who it is for.
+
+Deleting a person says: "Plans you already have keep what they were made with."
+
+## Consent and the law
+
+- A person's diets and allergies are saved under the current consent of the member who enters them, as a
+  one-off entry is today. Any member may open the person and save, and becomes the one who entered it.
+- Every save carries a tick, kept with who and when: "I am their parent or guardian, or they agreed." That is
+  what the privacy policy asks for today in words only.
+- The others see the diets only while that consent is current, as with a member's profile.
+- **Withdrawing** deletes every row the member entered. Those people then say "fill in".
+- The label says "for me and for the household I share". A guest is not the household, so it becomes "for me
+  and for the people I cook for", with a new version. Everybody with diets or allergies is asked again, once.
+- The privacy policy changes in both languages: other people's needs are stored "without names" today, and
+  "we do not knowingly collect data from children". Also the parts on leaving, on deleting and on how long
+  things are kept, with `MATERIAL_CHANGE_VERSION` and `CHANGE_SUMMARY`.
+- **Open risk:** another adult's allergy needs that adult's own consent (GDPR, Article 9). A tick by the host
+  is only his word for it. It is what we do today with one-off entries, but a saved person lasts longer.
+  Nobody with a law degree has looked at it.
+
+## When a member leaves, joins or deletes the account
+
+- **Leaves (owner).** The dialog lists the people and the leaver ticks who comes along, those whose diets they
+  entered ticked already. A copy lands in their new household, with the diets only where they entered them. In
+  the old one the person stays, and says "fill in" where the diets went with the leaver. The plans follow
+  today's rule for an entry about somebody else: marked `health_data_removed`.
+- **Joins.** The people move over with the kitchen, before the old household is deleted. The check that
+  everybody with health data in the kitchen has a current consent counts `persondiet` too. A child both parents
+  had saved is there twice, and either of them deletes one.
+- **Deletes the account.** As leaving, without the copy.
+- **Export:** the people of the household, and the diets of those the asking member entered.
+- None of this, nor withdrawing or deleting a person, is behind the switch (the reason is in
+  `household-design.md`, "Join and leave").
+
+## Age
+
+The card asks "adult or child". A child needs the month and year of birth, the day is never asked. The age is
+counted from the **last** day of that month: from the first, a child born on the 31st would lose the honey rule
+a month early.
+
+Read on 2026-12-27 at the NHS:
+[foods to avoid](https://www.nhs.uk/conditions/baby/weaning-and-feeding/foods-to-avoid-giving-babies-and-young-children/),
+[what to feed young children](https://www.nhs.uk/conditions/baby/weaning-and-feeding/what-to-feed-young-children/),
+[first solid foods](https://www.nhs.uk/conditions/baby/weaning-and-feeding/babys-first-solid-foods/),
+[salt](https://www.nhs.uk/live-well/eat-well/food-types/salt-in-your-diet/). The second and the last are past
+their own review date (March and April 2026): read them again before building.
+
+| Age | Checked in code | Asked of the model |
+|---|---|---|
+| under 6 months | cannot be ticked. The NHS starts solid food at around 6 months | |
+| 6 to 11 months | the whole infant screen, as `baby_food` today | as `baby_food` today |
+| 1 to 4 years | the infant screen without honey, salt, sugar and milk as a drink, and without grapes, cherries and cherry tomatoes | little salt (NHS: at most 2 g a day from 1 to 3 years, 3 g from 4 to 6), no added sugar or sweetener (up to 4 years), small round food cut into quarters, no hot spices, no alcohol |
+| 5 to 15 years | shark, swordfish and marlin (NHS: under 16) | no alcohol |
+
+- What stays checked from 1 to 4 years: whole nuts and rice drinks (NHS: under 5), the three fish, unpasteurised
+  and mould-ripened cheese (NHS: "young children", no age), raw or runny egg (stricter than the NHS, as for
+  infants), popcorn, hard sweets, frankfurters. Subtracting three words from the list is safer than writing a
+  new one: the first draft kept only the nuts and would have let popcorn through.
+- Full-fat dairy up to 2 years, and not only wholegrain under 2 (NHS), go to the model for that age.
+- "No hot spices" and "no alcohol" have no source yet. They are a request to the model, and the app claims
+  nothing about them.
+- **One function turns diets and ages into the active rules,** and everything asks it. Today each place looks for
+  `DietType.BABY_FOOD` on its own (`meal_planner.py`, `week_outline.py`, `missing_ingredient.py`, `nutrition.py`,
+  `leftovers.py`, `plan_repeat.py` and eight prompt templates), and a plan with no diet and no allergy skips the
+  screen altogether. The warnings after an edit read allergens only and need the ages too.
+- The server works the rules out from the ticked people and writes them into the plan's request, over whatever
+  the client sent. So a regenerated meal keeps them, also after the child was deleted. An age is not health data:
+  the rules need no consent and stay after a withdrawal.
+- Not read: WHO's guideline on complementary feeding (the full text) and EFSA's energy figures (both refused
+  automated reading). Czech guidance has to be found before slice 2 and compared.
+
+## Portions
+
+The number of people follows from the ticks and can be changed by hand, as today: under 1 year counts as nothing
+(a few spoons from the others' food), 1 to 6 years as half, 7 and more as one. The sum is rounded up and is at
+least 1. These are our starting estimates, not figures from a source. Nutrition stays per equal serving and says
+so already.
+
+## How strict
+
+- **Must not contain** is every allergy today, and stays the default.
+- **Traces too** is a tick beside it. The app cannot see traces or how a product was made, so it promises nothing:
+  the shopping list and the recipe get one line, "Somebody here must avoid even traces of peanuts. Check the label
+  of everything packaged." It goes to `planhealth` with the rest, because the list is built from the plans.
+- **Weaker (owner).** There is no "mild allergy" that lets some of it through: how the next reaction goes is not
+  ours to guess. What does depend on the amount is an intolerance. Lactose is a diet for anybody and has nothing
+  to do with saved people, so it is a row of its own in the ROADMAP.
+
+## Choosing who eats
+
+- The picker shows as soon as there is somebody besides you, also a child or a guest without an account. From then
+  on your own saved profile counts too, as in a shared household. The form says so the first time.
+- The device remembers only the people you **unticked yourself**. A new person starts ticked, and a lost memory
+  means everybody. An untick for one evening must not become a habit nobody sees, so above the button it always
+  says "Not counted: Max (eggs)" for anyone left out who has something saved.
+- A baby under one year starts unticked until slice 4, with the reason next to it: "Tick Ella and the whole plan is
+  baby food." That is not an untick of yours, so it ends by itself on the first birthday.
+- An old client that sends no people gets the allergies of everybody saved, and the age rules of everybody from one
+  year up. With a person nobody filled in, it gets a refusal that names them.
+- **A plan made earlier.** Whatever the model writes for it later (a regenerated meal, "something is missing") adds
+  what its people have saved now to what the plan was made with. A repeat replaces the rows of members and saved
+  people by today's, keeps real one-off entries, and checks the copied meals against the ages too.
+- **The cookbook** sends nobody and checks nothing today. A saved recipe shows the warning that an edited meal
+  shows, against the people ticked.
+- Places that take "one account" for "one eater", all to be replaced by one function on the server and one hook:
+  `_eater_profiles` in `health_consent.py`, the edit notice in `plan.py`, the "alone" path in `plan_repeat.py`,
+  `CookNowForm.tsx` (it skips the allergy check of an edit), `PlanCatalog.tsx`, `MealPlanner.tsx`,
+  `EaterPicker.tsx`, `useEaterChoice.ts`. `eaters` also needs at least one member today, so a plan for the child
+  alone could not be sent.
+
+## One dish, with the child's share taken out
+
+The point of the whole idea, and the hardest part. The infant screen reads all the ingredients of a meal, so today it
+refuses the salt that comes after the child's share is out.
+
+Each step says which ingredients it uses and whether it cooks them, and a meal gets one optional field:
+
+```
+steps: [{ text: "...", uses: [0, 3], cooks: true }, ...]
+share_out: { after_step: 4, for_age: "6-11m", finish: "Mash it with a fork." }
+```
+
+Checked in code before the meal is accepted, for a child of any age under 5:
+
+1. no step up to `after_step` uses an ingredient the child's rules refuse. Here salt, stock, sugar, alcohol and chilli
+   count for every age, not only under one year: taking the share out before them is the whole promise;
+2. meat, fish and egg in the share went through a step that cooks. Otherwise raw mince with egg, shaped and not yet
+   fried, passes everything, because salt goes into the mince before the pan;
+3. the text of those steps and `finish` pass the infant and the allergen screen. "Maso osolte" names no ingredient, so
+   the Czech verbs for salting and peppering are looked for as words.
+
+If one fails, the model gets one more try. If that fails too, the dish stays for the others, and the card says "Not for
+Ella: this dish has honey". We do not make a second dish without being asked.
+
+An edit of the meal, a repeat for other people and the cookbook drop `share_out` unless it is checked again: a share for a
+three-year-old is wrong for a baby.
+
+In cooking mode the moment is a step of its own: "Take out Ella's share now." The recipe shows which ingredients come
+after it.
+
+Before anything is built: 40 recipes from the real model in Czech and 20 in English, read by hand, with the cost agreed
+first. What it has to answer: does the small model fill `uses` and `cooks` truthfully?
+
+## Slices
+
+1. **Saved people.** Tables, Settings > Household > "People you cook for", leave, join, withdraw, export.
+2. **The pick, the age rules and the portions.** Plans, Cook Now, repeat, later meals of a plan, cookbook.
+3. **The texts and the switch.** The consent label with its new version, the privacy policy. This is the last change
+   before the switch, because on that day everybody with diets is asked again. `PEOPLE_ENABLED` has no effect until the
+   texts are there, the same lock households had (`HOUSEHOLD_CONSENT_VERSION`).
+4. **Traces.**
+5. **One dish with the child's share.** After the trial above.
+
+**Turned on (owner)** with slice 3, and only once Apple has approved the first version of the iPhone app: the app shows
+the live website, so a change would land in the middle of the review. Before that, check the privacy answers in App Store
+Connect again (a child's nickname and month of birth are new).
+
+## What we do not build
+
+- Weight, height, calories for one person, or a child's growth.
+- A portion size for each person. The number of people can be changed by hand.
+- Who eats which meal of the plan. It is the next wish, and the pick for the whole plan comes first.
+- Roles, or a child's own account. Nobody under 18 has one.
