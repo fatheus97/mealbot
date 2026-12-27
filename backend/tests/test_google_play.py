@@ -5,10 +5,13 @@ what is not real.
 """
 
 import asyncio
+import importlib.util
+import json
 import logging
 from collections.abc import AsyncGenerator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from itertools import chain, repeat
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import Mock
@@ -23,9 +26,11 @@ from sqlmodel import col, delete, select
 
 from app.core.config import Settings, settings
 from app.core.email_normalize import normalize_email
-from app.models.db_models import AdminAuditLog, GoogleOrder, User
+from app.models.db_models import AdminAuditLog, GoogleCountryRule, GoogleOrder, User
+from app.scripts.google_books import _arguments, set_rule
 from app.services import google_play_service, stripe_service, usage_budget
 from app.services.google_play_service import GoogleState, GoogleStatus
+from app.services.revenue_service import EU_COUNTRIES
 from tests import fake_google, fake_stripe
 from tests.conftest import TEST_EMAIL, TEST_PASSWORD
 from tests.fake_google import (
@@ -1100,6 +1105,13 @@ async def test_every_charge_is_kept_once_with_what_was_paid(
     assert (first.country, first.base_plan_id, first.state) == ("CZ", MONTHLY, "PROCESSED")
     assert (first.is_test, first.refunded_milliunits, first.refunded_at) == (False, 0, None)
     assert datetime.now(UTC) - first.charged_at < timedelta(minutes=5)
+    assert (first.product_id, first.offer_id, first.revenue_milliunits) == (PRODUCT, "none-yet", 84_230)
+    assert first.account_token == test_user.google_account_token
+    assert first.paid_until is not None and first.paid_until - first.charged_at > timedelta(days=29)
+    assert first.last_event_at is not None and first.answer is not None
+    # The whole answer is kept, but of the address only the country.
+    assert json.loads(first.answer)["buyerAddress"] == {"buyerCountry": "CZ"}
+    assert json.loads(first.answer)["total"]["units"] == "119"
 
     # Google tells us several things about one charge. It is asked about it once.
     assert (await _notify(client, renewed(kind=3))).status_code == 200
@@ -1196,3 +1208,106 @@ async def test_a_free_test_purchase_never_waits_for_its_order(
     google.order_status = None
     assert (await _notify(client)).status_code == 200
     assert [o.is_test for o in await _orders(db_session)] == [True]
+
+
+# --- Who sold it and who pays the VAT ---
+
+
+def _pings(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
+    pings: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        google_play_service, "alert_owner", lambda kind, body: pings.append((kind, body))
+    )
+    return pings
+
+
+async def _bought(client: AsyncClient, google: FakeGoogle, user: User, order: str, at: str) -> None:
+    google.purchase(account=user.google_account_token, acknowledged=True, order=order)
+    google.orders[order]["orderHistory"] = {"processedEvent": {"eventTime": at}}
+    assert (await _notify(client)).status_code == 200
+
+
+async def test_each_charge_goes_by_the_rule_of_its_own_day(
+    client: AsyncClient, db_session: AsyncSession, test_user: User, google: FakeGoogle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pings = _pings(monkeypatch)
+    for since, seller in ((date(2026, 1, 1), "google"), (date(2027, 3, 1), "developer")):
+        db_session.add(
+            GoogleCountryRule(country="CZ", valid_from=since, seller=seller, vat_payer="google")
+        )
+    # Another country's rule says nothing about this one.
+    db_session.add(
+        GoogleCountryRule(
+            country="DE", valid_from=date(2026, 6, 1), seller="developer", vat_payer="developer"
+        )
+    )
+    await db_session.flush()
+    # One subscription: the renewal goes by its own day. 23:30 UTC is 1 March in Prague.
+    await _bought(client, google, test_user, "GPA.1", "2027-02-28T22:30:00Z")
+    await _bought(client, google, test_user, "GPA.1..0", "2027-02-28T23:30:00Z")
+    assert [(o.seller, o.vat_payer) for o in await _orders(db_session)] == [
+        ("google", "google"), ("developer", "google")
+    ]
+    assert pings == []
+
+    # A rule that turns out different is put right on the charges it covers, and only there.
+    await set_rule(
+        db_session,
+        GoogleCountryRule(
+            country="CZ", valid_from=date(2027, 3, 1), seller="developer", vat_payer="developer"
+        ),
+    )
+    assert [(o.seller, o.vat_payer) for o in await _orders(db_session)] == [
+        ("google", "google"), ("developer", "developer")
+    ]
+
+
+async def test_a_charge_in_a_country_without_a_rule_is_kept_and_reported(
+    client: AsyncClient, db_session: AsyncSession, test_user: User, google: FakeGoogle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pings = _pings(monkeypatch)
+    # A rule that starts later is no rule yet.
+    db_session.add(
+        GoogleCountryRule(
+            country="CZ", valid_from=date(2027, 3, 1), seller="google", vat_payer="google"
+        )
+    )
+    await db_session.flush()
+    await _bought(client, google, test_user, "GPA.1", "2027-02-01T10:00:00Z")
+    [order] = await _orders(db_session)
+    assert (order.seller, order.vat_payer) == (None, None)
+    [(kind, body)] = pings
+    assert kind == "google-sale-no-rule" and body.startswith("Country: CZ.")
+
+    # A free test purchase is no sale.
+    monkeypatch.setattr(settings, "google_play_test_user_id", test_user.id)
+    google.purchase(account=test_user.google_account_token, test=True, order="GPA.2")
+    google.orders["GPA.2"]["orderHistory"] = {"processedEvent": {"eventTime": "2027-02-01T10:00:00Z"}}
+    assert (await _notify(client)).status_code == 200
+    assert len(await _orders(db_session)) == 2
+    assert len(pings) == 1
+
+
+def test_the_first_rules_cover_the_eu_and_nothing_else() -> None:
+    path = Path(__file__).parents[1] / "alembic/versions/google_rules_01.py"
+    spec = importlib.util.spec_from_file_location("google_rules_01", path)
+    assert spec is not None and spec.loader is not None
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    assert {r["country"] for r in migration.RULES} == EU_COUNTRIES
+    assert len(migration.RULES) == 2 * len(EU_COUNTRIES)
+    assert {(r["valid_from"], r["seller"], r["vat_payer"]) for r in migration.RULES} == {
+        (date(2026, 1, 1), "google", "google"), (date(2027, 3, 1), "developer", "google")
+    }
+
+
+@pytest.mark.parametrize("wrong", [
+    ["rule", "Germany", "2027-03-01", "google", "google"],
+    ["rule", "DE", "1.3.2027", "google", "google"],
+    ["rule", "DE", "2027-03-01", "nobody", "google"],
+])
+def test_a_mistyped_rule_is_refused(wrong: list[str]) -> None:
+    with pytest.raises(SystemExit):
+        _arguments(wrong)

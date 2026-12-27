@@ -5,6 +5,7 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     Connection,
     DateTime,
     FetchedValue,
@@ -1487,6 +1488,7 @@ class GoogleOrder(SQLModel, table=True):
     """
 
     id: int | None = Field(default=None, primary_key=True)
+    # A renewal's ends in "..0", "..1" and so on.
     order_id: str = Field(unique=True, nullable=False)
     # The same for every renewal of one subscription.
     purchase_token: str | None = Field(default=None)
@@ -1495,23 +1497,62 @@ class GoogleOrder(SQLModel, table=True):
     user_id: int | None = Field(
         default=None, foreign_key="user.id", index=True, ondelete="SET NULL"
     )
+    # The random id our app gave Google with the purchase (User.google_account_token).
+    account_token: UUID | None = Field(default=None)
     is_test: bool = Field(default=False, nullable=False)
+    product_id: str | None = Field(default=None)
     base_plan_id: str | None = Field(default=None)
+    offer_id: str | None = Field(default=None)
     charged_at: datetime = Field(index=True, nullable=False)
+    # The end of the period this charge paid for.
+    paid_until: datetime | None = Field(default=None)
     # What the customer paid, tax included.
     total_milliunits: int = Field(sa_column=Column(BigInteger, nullable=False))
     tax_milliunits: int | None = Field(default=None, sa_column=Column(BigInteger, nullable=True))
     currency: str | None = Field(default=None)
+    # What Google says is left for us, after the tax, its fee and refunds.
+    revenue_milliunits: int | None = Field(
+        default=None, sa_column=Column(BigInteger, nullable=True)
+    )
     # ISO 3166-1 alpha-2. Google can have more of the address; we keep none of it.
     country: str | None = Field(default=None)
+    # "google" or "developer", by the GoogleCountryRule for the country and the day.
+    # NULL while no rule says.
+    seller: str | None = Field(default=None)
+    vat_payer: str | None = Field(default=None)
     # Google's word for it: PROCESSED, REFUNDED, PARTIALLY_REFUNDED and so on.
     state: str = Field(nullable=False)
+    last_event_at: datetime | None = Field(default=None)
     refunded_milliunits: int = Field(
         default=0, sa_column=Column(BigInteger, nullable=False, server_default="0")
     )
     refunded_at: datetime | None = Field(default=None)
     # When we asked Google (ms since 1970): a later answer replaces an earlier one.
     asked_ms: int = Field(sa_column=Column(BigInteger, nullable=False))
+    # The answer itself, as JSON, with the address cut down to the country.
+    answer: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
+
+
+class GoogleCountryRule(SQLModel, table=True):
+    """Who sells a subscription on Google Play in one country, and who pays its VAT.
+
+    A rule holds from its day (Prague) until the next one for the same country. A
+    country without one is a country we must not sell in: the owner is told when
+    Google charges somebody there. Changed with app.scripts.google_books.
+    """
+
+    __table_args__ = (
+        CheckConstraint("seller IN ('google', 'developer')", name="ck_googlecountryrule_seller"),
+        CheckConstraint(
+            "vat_payer IN ('google', 'developer')", name="ck_googlecountryrule_vat_payer"
+        ),
+    )
+
+    # ISO 3166-1 alpha-2, so Greece is GR.
+    country: str = Field(primary_key=True)
+    valid_from: date = Field(primary_key=True)
+    seller: str = Field(nullable=False)
+    vat_payer: str = Field(nullable=False)
 
 
 class FeedbackReport(SQLModel, table=True):

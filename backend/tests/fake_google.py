@@ -162,7 +162,11 @@ class FakeGoogle:
             "buyerAddress": {"buyerCountry": "CZ", "buyerPostcode": "110 00"},
             "total": {"currencyCode": "CZK", "units": "119", "nanos": 900000000},
             "tax": {"currencyCode": "CZK", "units": "20", "nanos": 810000000},
-            "lineItems": [{"productId": product, "subscriptionDetails": {"basePlanId": plan}}],
+            "developerRevenueInBuyerCurrency": {"currencyCode": "CZK", "units": "84", "nanos": 230000000},
+            "lineItems": [{"productId": product, "subscriptionDetails": {
+                "basePlanId": plan, "offerId": "none-yet",
+                "servicePeriodEndTime": (now + ends_in).isoformat(),
+            }}],
             "orderHistory": {"processedEvent": {"eventTime": now.isoformat()}},
         })
         if account is not None:

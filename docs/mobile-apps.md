@@ -135,8 +135,11 @@ These are also what Apple's review needs to see (4.2 below).
   page: whether that stays so, who writes the customer's receipt, who answers for refunds and the 14
   days to withdraw, and what happens to subscriptions sold before. So before the first sale:
   - read both pages again, and only then write the Android part of the Terms and the privacy policy;
-  - settle invoices and VAT for the new model. `googleorder` was built for the old one, where Google
-    is the seller and its monthly report is the source for the books.
+  - check the rules in `googlecountryrule` ("Google Play subscriptions on the server" below). From
+    1 March 2027 they say: the developer sells, Google still pays the VAT. The second half is an
+    assumption. `python -m app.scripts.google_books rule` changes it, on past charges too.
+- **On Android we sell in the EU only at first**, also not in Norway, Iceland and Liechtenstein, where
+  the iPhone app sells. Switch on in the Play Console only the countries that have a rule.
 - A customer cancels at any time before the period ends, with no 24 hours as at Apple, and
   uninstalling the app cancels nothing. https://support.google.com/googleplay/answer/7018481
 - Deleting an account has to be possible in the app and also from a web link, which goes into the Data
@@ -369,13 +372,18 @@ Google. **No real purchase has gone through it yet.**
   tax, the country and what was given back. A notification names the order, and the Orders API is
   asked about each one once, and again when it is refunded. When it gives no answer the notification
   gets a 503 and comes again; access does not wait for it. The monthly VAT reminder counts these rows,
-  to check Google's earnings report against them. **How Google's payouts are invoiced and taxed has to
-  be settled before the first sale**, as it was for Apple.
+  to check Google's earnings report against them.
+- **Who sold it and who pays the VAT** is written on each charge from `googlecountryrule`: a country,
+  the day a rule starts (Prague), the seller and who pays. The day of the charge decides, not the day
+  the subscription began. A charge from a country without a rule is kept, and the owner's phone
+  hears about it (`google-sale-no-rule`). Google's whole answer is kept too, with only the country
+  of the address.
 
 | log line | meaning |
 |---|---|
 | `google_purchase_not_settled`, `google_notification_not_settled` | Google did not answer, or the key, its permissions or the product id are wrong. The reason is in the traceback. The app and Pub/Sub both try again. |
 | `google_unknown_product` | somebody bought a product that is missing from the settings |
+| `google_charge_without_rule` | Google charged somebody in a country that has no rule in `googlecountryrule` |
 | `google_purchase_refused` | Google does not know the purchase, or it is a test purchase on an ordinary account |
 | `google_purchase_of_other_account` | the subscription is on another Mealbot account; Restore in the app moves it |
 | `google_charge_not_recorded` | the Orders API gave no answer for a charge, so it has no row yet. If it goes on, the service account lacks the permission to view financial data |
