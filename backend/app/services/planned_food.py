@@ -12,7 +12,8 @@ un-confirmed or deleted. Nothing is stored for it.
 import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
+from typing import Final
 
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import or_
@@ -49,6 +50,11 @@ def plan_options(plan_id: int, request_json: str) -> PlanOptions:
         # The defaults list everything, which is the safe side for a list.
         logger.warning("Plan %d has an unreadable request; its food uses the defaults", plan_id)
         return PlanOptions()
+
+
+#: How far back the fridge asks about meals nobody marked as cooked. Food
+#: bought for an older one is long gone, so marking it would take today's.
+PAST_MEALS_DAYS: Final = 14
 
 
 @dataclass(frozen=True)
@@ -102,6 +108,36 @@ async def meals_ahead(
             continue
         meals.append(MealAhead(entry_id=entry.id, meal=meal, options=plan))
     return meals
+
+
+async def past_uncooked(
+    session: AsyncSession, household_id: HouseholdId, today: date
+) -> list[tuple[MealEntry, date]]:
+    """The meals of the last days of running plans that nobody marked as cooked,
+    each with its day, oldest first. They claim nothing any more, but the fridge
+    still lists their food. Leftovers never took any."""
+    day_after = col(MealPlan.start_date) + col(MealEntry.day_index)
+    rows = (
+        await session.execute(
+            select(MealEntry, col(MealPlan.start_date))
+            .join(MealPlan, col(MealEntry.meal_plan_id) == col(MealPlan.id))
+            .where(
+                col(MealPlan.household_id) == household_id,
+                col(MealPlan.confirmed_at).is_not(None),
+                col(MealPlan.finished_at).is_(None),
+                col(MealPlan.kind) == "planned",
+                col(MealEntry.cooked_at).is_(None),
+                col(MealEntry.leftover_of_day_index).is_(None),
+                day_after <= today,
+                day_after > today - timedelta(days=PAST_MEALS_DAYS),
+            )
+            .order_by(day_after, col(MealEntry.meal_plan_id), col(MealEntry.meal_index))
+        )
+    ).all()
+    return [
+        (entry, start + timedelta(days=entry.day_index - 1))
+        for entry, start in rows if start is not None  # the date filter left none without
+    ]
 
 
 def left_after(

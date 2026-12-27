@@ -33,9 +33,11 @@ TODAY = datetime.now(UTC).date()
 Meal = tuple[tuple[str, float], ...]
 
 
-def _meal(*ingredients: tuple[str, float], spices: Meal = (), canonical: str | None = None) -> PlannedMeal:
+def _meal(
+    *ingredients: tuple[str, float], spices: Meal = (), canonical: str | None = None, name: str = "Meal"
+) -> PlannedMeal:
     return PlannedMeal(
-        name="Meal",
+        name=name,
         meal_type=MealType.LIGHT_LUNCH,
         ingredients=[
             IngredientAmount(name=n, quantity_grams=g, canonical_name=canonical)

@@ -1862,6 +1862,22 @@ class MealEntrySummary(BaseModel):
         )
 
 
+class PastMeal(BaseModel):
+    """A meal of a past day that nobody marked as cooked: its food is still on
+    the fridge list."""
+
+    meal_entry_id: int
+    day: date
+    name: str
+    meal_type: str
+
+
+class CookPastMealsRequest(BaseModel):
+    """The past meals the person says they cooked."""
+
+    meal_entry_ids: list[int] = Field(..., min_length=1, max_length=200)
+
+
 class FavoriteRecipeRequest(BaseModel):
     """Persist a Cook Now recipe directly into the user's cookbook.
 

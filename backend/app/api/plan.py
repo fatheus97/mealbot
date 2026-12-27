@@ -43,6 +43,7 @@ from app.models.plan_models import (
     CalendarPlanEntry,
     CalendarResponse,
     ConfirmPlanRequest,
+    CookPastMealsRequest,
     CookTemperatureLine,
     CookTemperatures,
     CookTemperaturesRequest,
@@ -60,6 +61,7 @@ from app.models.plan_models import (
     MealPlanSummary,
     MissingIngredientRequest,
     MissingIngredientResponse,
+    PastMeal,
     PlannedMeal,
     PlanNutrition,
     PlanRepeatRequest,
@@ -137,7 +139,7 @@ from app.services.plan_service import (
     use_food,
     without_missing,
 )
-from app.services.planned_food import shown_fridge, stock_for_generation
+from app.services.planned_food import past_uncooked, shown_fridge, stock_for_generation
 from app.services.recipe_retriever import EmbedProbe, embed_meal_entry, store_embedding
 from app.services.shopping import draft_shopping_list
 from app.services.telemetry import (
@@ -256,6 +258,26 @@ async def list_plans(
         for plan, total_meals, cooked_meals in rows
         if plan.id is not None  # a selected row always has one
     ]
+
+
+async def _past_meals(session: AsyncSession, kitchen: Kitchen) -> list[PastMeal]:
+    today = users_today(user_date_var.get())
+    return [
+        PastMeal(meal_entry_id=entry.id, day=day, name=entry.name, meal_type=entry.meal_type)
+        for entry, day in await past_uncooked(session, kitchen.household_id, today)
+        if entry.id is not None
+    ]
+
+
+# GET /api/plan/past-meals: before GET /{plan_id}, like /calendar below.
+@router.get("/past-meals", response_model=list[PastMeal])
+async def past_meals(
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> list[PastMeal]:
+    """The meals of the last two weeks nobody marked as cooked, for the fridge
+    to ask about: it still lists their food (planned_food.past_uncooked)."""
+    return await _past_meals(session, Kitchen.of(current_user))
 
 
 # GET /api/plan/calendar — scheduled plans overlapping a date window.
@@ -1376,6 +1398,32 @@ async def cook_meal(
         await session.refresh(entry)
 
     return MealEntrySummary.from_entry(entry)
+
+
+# POST /api/plan/past-meals/cook
+@router.post("/past-meals/cook", response_model=list[PastMeal])
+@limiter.limit("10/minute", key_func=user_id_key_func)
+async def cook_past_meals(
+    request: Request,
+    body: CookPastMealsRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> list[PastMeal]:
+    """Mark several meals of past days as cooked at once, each as cook_meal
+    does, in the order they were planned. An id that is no longer such a meal
+    (a partner marked it, the plan was finished) is passed over. Answers with
+    the ones still not marked."""
+    # Before any read: concurrent writers for this household serialize here (see lock_kitchen).
+    kitchen = Kitchen.of(current_user)
+    await lock_kitchen(session, kitchen)
+    today = users_today(user_date_var.get())
+    wanted = set(body.meal_entry_ids)
+    for entry, _day in await past_uncooked(session, kitchen.household_id, today):
+        if entry.id in wanted:
+            entry.cooked_at = datetime.now(UTC)
+            await use_food(session, kitchen.household_id, entry)
+    await session.commit()
+    return await _past_meals(session, kitchen)
 
 
 # POST /api/plan/{plan_id}/meals/{meal_entry_id}/favorite
