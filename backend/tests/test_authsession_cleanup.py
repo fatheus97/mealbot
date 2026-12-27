@@ -173,9 +173,9 @@ async def test_fk_safe_deleting_referencing_row_while_successor_stays(
 async def test_fk_safe_deleting_successor_while_referencing_row_survives(
     db_session: AsyncSession, test_user: User,
 ) -> None:
-    """The subtle demo-user case: the successor (referenced) row can expire
-    BEFORE the predecessor (referencing) that points at it — because
-    _refresh_ttl_for_user truncates a demo rotation's TTL with int(). Here the
+    """The successor (referenced) row can expire BEFORE the predecessor
+    (referencing) that points at it, e.g. after REFRESH_TOKEN_EXPIRE_DAYS was
+    shortened. Here the
     successor crosses the cutoff while the predecessor doesn't. Pre-fix this
     would abort the whole DELETE with a NO ACTION FK violation; the sweep must
     instead delete the successor, keep the predecessor, and NULL its now-dangling

@@ -40,11 +40,7 @@ def may_send_feedback(user: User, access: HouseholdAccess) -> bool:
     The one rule behind both the submit endpoint's 403 and ``UserRead``'s
     ``can_send_feedback`` (which hides the widget), so the two cannot disagree.
     One subscription covers a household, so its other members count as paying too.
-    Demo accounts never qualify: they are gone within the hour and cannot be
-    answered.
     """
-    if user.is_demo:
-        return False
     return settings.feedback_audience == "registered" or (
         access.by is not None and is_paying(access.by)
     )

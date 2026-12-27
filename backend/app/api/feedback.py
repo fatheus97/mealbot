@@ -1,6 +1,6 @@
 """User feedback intake API — the public (authenticated) submit endpoint.
 
-A logged-in, non-demo user posts a bug report / feature request. The request is
+A logged-in user posts a bug report / feature request. The request is
 gated cheaply (junk rejected at the edge), throttled per user (route rate limit +
 open-report cap + near-dup), stored, and — behind the triage kill switch — handed to
 an ADVISORY background LLM triage. The moderation queue + any money/ticket action
@@ -57,7 +57,7 @@ async def submit_feedback(
 ) -> FeedbackSubmitResponse:
     """Accept a bug report / feature request from a logged-in user.
 
-    Pipeline: kill switch → demo guard → audience (403 when paying-only) → cheap
+    Pipeline: kill switch → audience (403 when paying-only) → cheap
     junk gate (422) → per-user abuse
     checks (409 duplicate / 429 too-many-open) → store → schedule advisory triage.
     The per-user route rate limit (5/hour) is the hard throttle; the abuse checks are
@@ -68,8 +68,6 @@ async def submit_feedback(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             "feedback_disabled",
         )
-    if current_user.is_demo:
-        raise LocalizedHTTPException(status.HTTP_403_FORBIDDEN, "feedback_demo_blocked")
     access = await stripe_service.household_access(session, current_user)
     if not feedback_intake.may_send_feedback(current_user, access):
         raise LocalizedHTTPException(status.HTTP_403_FORBIDDEN, "feedback_paying_only")

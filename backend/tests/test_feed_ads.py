@@ -46,13 +46,12 @@ def _request(
     )
 
 
-def _user(email: str, ad: str | None, days_ago: int = 0, *, is_demo: bool = False) -> User:
+def _user(email: str, ad: str | None, days_ago: int = 0) -> User:
     return User(
         email=email,
         normalized_email=normalize_email(email),
         hashed_password=get_password_hash(TEST_PASSWORD),
         signup_utm_content=ad,
-        is_demo=is_demo,
         created_at=NOW - timedelta(days=days_ago),
     )
 
@@ -150,7 +149,6 @@ class TestCounts:
                 _request("old@x.com", "120001", days_ago=10),  # before since
                 _user("u1@x.com", "120001"),
                 _user("u2@x.com", "120003", days_ago=1),
-                _user("demo@x.com", "120001", is_demo=True),  # not a real signup
                 _user("plain@x.com", None),
                 _user("olduser@x.com", "120001", days_ago=10),
             ]

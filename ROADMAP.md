@@ -108,13 +108,13 @@
 ## Where we actually are
 
 **Live at https://trymealbot.com** since 2026-03-17 (Hetzner CX23, Caddy
-auto-HTTPS, demo mode on, UptimeRobot on `/health`), **open to everybody since
+auto-HTTPS, UptimeRobot on `/health`), **open to everybody since
 2026-12-17** with a 10-day trial.
 Shipped and verified in the codebase:
 
 - **Auth**: HttpOnly cookie + JWT (15-min) + rotating refresh tokens in an
   `AuthSession` table, CSRF double-submit, device sessions, reuse-detection theft
-  alarm, `token_version` revocation, demo mode.
+  alarm, `token_version` revocation. The demo is gone since 2026-12-27 (owner: there is a trial now).
 - **Planning**: multi-day "Plan Ahead" generation, single-recipe "Cook Now"
   (persists as a `kind='cook_now'` 1-meal plan), selective regeneration with
   frozen meals, per-day meal-slot layouts.
@@ -183,7 +183,7 @@ Shipped and verified in the codebase:
 - **Billing / paygate** (LIVE 2026-07-16): Stripe subscriptions (**€4.99/mo**, or **€2.99/mo**
   billed annually at €35.88/yr; 10-day trial), a `require_active_subscription` **402** gate on the four
   generation endpoints, entitlement as a local read on webhook-mirrored
-  subscription state (admin/demo/comped bypass, monotonic out-of-order guard),
+  subscription state (admin/comped bypass, monotonic out-of-order guard),
   Customer Portal, an append-only revenue ledger with **EU-OSS €10k / CZ 2M CZK
   VAT-threshold** tracking in the admin dashboard, operator email alerts at
   80%/100% (Resend, daily systemd timer), existing alpha users **grandfathered**
@@ -419,7 +419,7 @@ and a card (402 on every generating endpoint before that).
 > link. `require_verified_email` runs FIRST in the dependency chain (before
 > `require_active_subscription` → `require_generation_budget`), so an
 > unverified user **can log in and browse but cannot generate or start
-> checkout**. Demo accounts are exempt. Admin visibility + a force-verify
+> checkout**. Admin visibility + a force-verify
 > action followed in #320.
 >
 > Two lockout traps that had to be closed, worth remembering: the migration
@@ -475,7 +475,7 @@ numbers are big enough to trust.
 | **1. Activation funnel instrumentation** | ✅ | — | — | **SHIPPED + LIVE 2026-07-21 (#240)** — this row said ⬜ while the Launch-readiness table said ✅ for the identical work. UTM/referrer captured first-touch on `User`; every downstream milestone **DERIVED at query time** from existing tables (no funnel-event table, no third-party analytics dep). `GET /admin/stats/funnel` — signup → generated → confirmed → cooked → paid. The two blind spots this row used to list are closed since #433: **verified** (the email was confirmed) and **subscribed** (a subscription was started, trials included) are stages of their own, because `paid` cannot show anything in a cohort's first 10 days. |
 | **2a. Landing page** | ✅ | — | — | **SHIPPED + LIVE 2026-07-26→27** (#309 SEO/meta + self-hosted assets → #310 SPA namespaced to `/app` → #312 the static marketing page → #313 in-page auth modals → #314 request-access form feeding an admin queue → #315 fix). This row previously said "built and up for review, HELD from auto-merge" — all of it merged and deployed. Scoped via a 10-agent design workflow: a Vite multi-page split (static marketing HTML at `/`, SPA at `/app`) — one image/nginx/CSP, no new service. #310 was the highest-blast-radius slice and a pre-merge adversarial review caught a red-CI test bug and an nginx prefix-match footgun (`location /app` would swallow `/apple-touch-icon.png`) before either shipped. #313 replaced the "go to the old login page" flow with in-page login/register modals and a straight-to-demo button; #314 replaced the `mailto:` with a real form writing `AccessRequest` rows into the admin Invites tab. ✅ **That gap is CLOSED (#432, 2026-08-09).** `landing/cta.ts` gained `applyRegistrationCopy`, which rewrites the CTA note, the availability FAQ answer (matched by TEXT, not question name, so it is locale-agnostic), the access heading and its intro — and `rewriteFaqAnswer` patches the indexed FAQPage JSON-LD to match, so the page and its structured data cannot disagree. No-ops unless `registration_enabled === true`, so nothing changes until the flag flips. |
 | **2b. Campaign content** | ✅ | M | 2a | **Runs since 2026-12-18.** Pictures, texts and posts are made in the private repo `mealbot-marketing` from the brand manual (`/brand`, `tokens.json`) and a sheet of facts they may claim. Two landing pages continue the ads' own promise (`/cs/lednice`, `/cs/spotrebovat`, #751). Posts go out on Facebook and Instagram once a person has approved them. |
-| **3. Campaign management integration** | 🟡 | L | 1, 2 | **Meta is done, in `mealbot-marketing`:** ads are created through the API and left paused, a person releases the money, and the numbers are read daily. The first test ends 2026-12-25. Anonymous daily totals of landing, sign-up and demo steps per ad are in `pagestepcount` (#809). Google Ads: not started, decide after the first test. |
+| **3. Campaign management integration** | 🟡 | L | 1, 2 | **Meta is done, in `mealbot-marketing`:** ads are created through the API and left paused, a person releases the money, and the numbers are read daily. The first test ends 2026-12-25. Anonymous daily totals of landing and sign-up steps per ad are in `pagestepcount` (#809). Google Ads: not started, decide after the first test. |
 | **3b. Pages people find by searching** | 🟡 | M | landing | **The first page is live since 2026-12-23** (#839, `/cs/bezlepkovy-jidelnicek`); the next ones are ranked in [`docs/search-pages.md`](docs/search-pages.md) and wait until Search Console shows whether Google lists the first. Why: until then the only pages a search engine could find were the landing page and the legal ones, so every visitor cost money or a post. A handful of Czech pages that answer what people type ("bezlepkový jídelníček na týden") with a real plan made by the app and checked by a person. Few and checked, not hundreds: mass-made pages are what search engines throw out. |
 | **4. Budget reallocation** | ⬜ | L | 3 | The actual idea: score campaigns on cost-per-activation (not per-click) and shift budget toward the winners. **Needs guardrails before it needs cleverness** — a minimum-conversions-per-campaign floor before any reallocation, a hard daily spend ceiling, a max-change-per-step limit, and an operator alert on every automated change (reuse the existing Resend alert pipeline). Start advisory: report the recommendation and let the owner apply it, exactly as the VAT-threshold alerts do. Automate only once the recommendations have been right for a while. |
 | **5. Replies to comments** | ⬜ | M | posting (live) | **Owner idea 2026-12-19, backlog.** People comment on the ads and posts, and he would rather not write the answers himself: a joke read as a complaint gets a defensive reply. Wanted: a new comment under a post, an ad or on Instagram gets a drafted answer, somebody is told, and the draft waits on the posts page for approval, as the posts do. Nothing is ever sent without approval. The draft first says what the comment is (a joke, a question, a complaint, spam), because that decides the tone, and it may claim only what the facts sheet of mealbot-marketing holds. To check first: reading and answering comments needs more Meta permissions than the posting key has, and comments under ads are read through the ad's own post. A comment is personal data of the person who wrote it: keep only what the answer needs and delete it afterwards. Comments are text from strangers, so they are never instructions to the model. Until then he asks in a session for a draft. |

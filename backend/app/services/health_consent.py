@@ -135,8 +135,7 @@ def has_health_consent(user: User) -> bool:
 def require_health_consent(user: User, request: CarriesHealthFields) -> None:
     """403 ``health_consent_required`` when the request carries diet data and
     the user has not consented. Call it before the request is stored or sent to
-    an LLM. Demo users are NOT exempt: they are real people entering real
-    allergies."""
+    an LLM."""
     if carries_health_data(request) and not has_health_consent(user):
         raise LocalizedHTTPException(status.HTTP_403_FORBIDDEN, "health_consent_required")
 

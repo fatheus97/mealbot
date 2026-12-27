@@ -32,7 +32,6 @@ from tests import fake_stripe
 def _user(
     *,
     is_admin: bool = False,
-    is_demo: bool = False,
     is_comped: bool = False,
     subscription_status: str = "none",
     subscription_price_id: str | None = None,
@@ -44,7 +43,6 @@ def _user(
         normalized_email=normalize_email(email),
         hashed_password="x",
         is_admin=is_admin,
-        is_demo=is_demo,
         is_comped=is_comped,
         subscription_status=subscription_status,
         subscription_price_id=subscription_price_id,
@@ -61,11 +59,6 @@ def test_is_entitled_billing_off_allows_everyone(monkeypatch: pytest.MonkeyPatch
 def test_is_entitled_admin_bypasses_paywall(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "billing_enabled", True)
     assert stripe_service.is_entitled(_user(is_admin=True)) is True
-
-
-def test_is_entitled_demo_bypasses_paywall(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(settings, "billing_enabled", True)
-    assert stripe_service.is_entitled(_user(is_demo=True)) is True
 
 
 def test_is_entitled_comped_bypasses_paywall(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -426,22 +419,6 @@ async def test_checkout_503_when_enabled_but_unconfigured(
     monkeypatch.setattr(settings, "stripe_price_id", None)
     resp = await client.post("/api/billing/checkout")
     assert resp.status_code == 503
-
-
-async def test_checkout_403_for_demo(
-    client: AsyncClient, test_user: User, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(settings, "billing_enabled", True)
-    monkeypatch.setattr(settings, "stripe_secret_key", "sk_test_x")
-    monkeypatch.setattr(settings, "stripe_price_id", "price_x")
-    test_user.is_demo = True
-
-    async def _boom(*a: Any, **k: Any) -> None:  # must never be reached
-        raise AssertionError("checkout must not start for a demo user")
-
-    monkeypatch.setattr(stripe_service, "create_checkout_session", _boom)
-    resp = await client.post("/api/billing/checkout")
-    assert resp.status_code == 403
 
 
 async def test_checkout_returns_url(client: AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:

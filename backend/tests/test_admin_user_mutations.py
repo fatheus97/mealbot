@@ -1,6 +1,6 @@
 """Admin user-management mutations (Slice 3): create / PATCH flags /
 reset-onboarding / force-logout. Covers the require_admin gate, the guards
-(self-sabotage, demo, not-found, no-op), the deactivate side-effect
+(self-sabotage, not-found, no-op), the deactivate side-effect
 (session revocation + token_version bump), and that every mutation is audited.
 """
 from datetime import UTC, datetime, timedelta
@@ -27,7 +27,6 @@ async def _seed(
     db_session: AsyncSession,
     email: str,
     *,
-    is_demo: bool = False,
     is_admin: bool = False,
     is_active: bool = True,
     onboarding_completed: bool = False,
@@ -36,7 +35,7 @@ async def _seed(
     u = User(
         email=email, normalized_email=normalize_email(email),
         hashed_password=get_password_hash("Whatever123"),
-        is_demo=is_demo, is_admin=is_admin, is_active=is_active,
+        is_admin=is_admin, is_active=is_active,
         onboarding_completed=onboarding_completed, email_verified_at=email_verified_at,
     )
     db_session.add(u)
@@ -195,15 +194,6 @@ class TestUpdateUserFlags:
             await client.patch("/api/admin/users/999999", json={"is_active": False})
         ).status_code == 404
 
-    async def test_demo_user_cannot_be_modified(
-        self, client: AsyncClient, test_user: User, db_session: AsyncSession,
-    ) -> None:
-        await _make_admin(db_session, test_user)
-        demo = await _seed(db_session, "demo@example.com", is_demo=True)
-        assert (
-            await client.patch(f"/api/admin/users/{demo.id}", json={"is_admin": True})
-        ).status_code == 400
-
 
 class TestLastAdminInvariant:
     """The atomic 'never leave zero active admins' guard. When the sole active
@@ -301,17 +291,6 @@ class TestResetOnboarding:
             await client.post("/api/admin/users/999999/reset-onboarding")
         ).status_code == 404
 
-    async def test_demo_user_cannot_be_reset(
-        self, client: AsyncClient, test_user: User, db_session: AsyncSession,
-    ) -> None:
-        await _make_admin(db_session, test_user)
-        demo = await _seed(db_session, "demo-onb@example.com", is_demo=True, onboarding_completed=True)
-        resp = await client.post(f"/api/admin/users/{demo.id}/reset-onboarding")
-        assert resp.status_code == 400
-        await db_session.refresh(demo)
-        assert demo.onboarding_completed is True  # unchanged
-        assert await _actions_for(db_session, demo.id) == []  # type: ignore[arg-type]
-
 
 class TestVerifyEmail:
     """POST /admin/users/{id}/verify-email — the manual remedy for a signup
@@ -395,17 +374,6 @@ class TestVerifyEmail:
             await client.post("/api/admin/users/999999/verify-email")
         ).status_code == 404
 
-    async def test_demo_user_rejected(
-        self, client: AsyncClient, test_user: User, db_session: AsyncSession,
-    ) -> None:
-        await _make_admin(db_session, test_user)
-        demo = await _seed(db_session, "demo-verify@example.com", is_demo=True)
-        resp = await client.post(f"/api/admin/users/{demo.id}/verify-email")
-        assert resp.status_code == 400
-        await db_session.refresh(demo)
-        assert demo.email_verified_at is None  # unchanged
-        assert await _actions_for(db_session, demo.id) == []  # type: ignore[arg-type]
-
     async def test_the_action_actually_lifts_the_gate(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession,
     ) -> None:
@@ -453,15 +421,6 @@ class TestForceLogout:
     ) -> None:
         await _make_admin(db_session, test_user)
         assert (await client.post("/api/admin/users/999999/logout")).status_code == 404
-
-    async def test_demo_user_400(
-        self, client: AsyncClient, test_user: User, db_session: AsyncSession,
-    ) -> None:
-        await _make_admin(db_session, test_user)
-        demo = await _seed(db_session, "demo-fl@example.com", is_demo=True)
-        resp = await client.post(f"/api/admin/users/{demo.id}/logout")
-        assert resp.status_code == 400
-        assert await _actions_for(db_session, demo.id) == []  # type: ignore[arg-type]
 
 
 def _has(actions: list[str], action: str) -> bool:

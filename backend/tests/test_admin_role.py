@@ -19,8 +19,8 @@ from app.services.stripe_service import access_in
 
 
 class TestUserToReadMapper:
-    """The shared User->UserRead mapper carries is_admin — login, demo, and
-    GET /users all route through it, so this is the single guard against the
+    """The shared User->UserRead mapper carries is_admin — login and
+    GET /users both route through it, so this is the single guard against the
     per-response drift that dropped is_admin from the login response."""
 
     def test_maps_is_admin_true(self) -> None:

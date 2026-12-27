@@ -38,7 +38,7 @@ class TestBrowserSteps:
     async def test_each_step_counts_up_its_own_row(
         self, unauthed_client: AsyncClient, db_session: AsyncSession
     ) -> None:
-        for step in ("landing", "landing", "register_open", "demo"):
+        for step in ("landing", "landing", "register_open"):
             resp = await unauthed_client.post(
                 ENDPOINT, json={"step": step, **AD}, headers={"Accept-Language": "cs"}
             )
@@ -48,7 +48,6 @@ class TestBrowserSteps:
         assert await _rows(db_session) == {
             ("landing", "cs", *tags): 2,
             ("register_open", "cs", *tags): 1,
-            ("demo", "cs", *tags): 1,
         }
 
     async def test_a_visit_without_tags_counts_under_empty_ones(
@@ -126,14 +125,14 @@ class TestBrowserSteps:
         for tag in ("a1", "a2", "a3", "a4", "a1", None):
             await unauthed_client.post(ENDPOINT, json={"step": "landing", "utm_content": tag})
         # A tag already counted today keeps its own row for its other steps too.
-        await unauthed_client.post(ENDPOINT, json={"step": "demo", "utm_content": "a2"})
+        await unauthed_client.post(ENDPOINT, json={"step": "register_open", "utm_content": "a2"})
         assert await _rows(db_session) == {
             ("landing", "en", "", "", "old"): 1,
             ("landing", "en", "", "", "a1"): 2,
             ("landing", "en", "", "", "a2"): 1,
             ("landing", "en", "other", "", ""): 2,
             ("landing", "en", "", "", ""): 1,
-            ("demo", "en", "", "", "a2"): 1,
+            ("register_open", "en", "", "", "a2"): 1,
         }
 
     async def test_needs_no_csrf_cookie(
@@ -266,7 +265,7 @@ class TestAdminSteps:
                 row(0, "register_open", "a1", 3),
                 row(0, "register_sent", "a1", 1),
                 row(0, "landing", "a2", 20),
-                row(0, "demo", "", 2, "en"),
+                row(0, "demo", "", 2, "en"),  # a step no page reports any more
                 row(29, "landing", "a1", 5),
                 row(30, "landing", "a1", 100),  # out of the 30 days
             ]
@@ -278,13 +277,13 @@ class TestAdminSteps:
         got = [
             (
                 r["day"], r["locale"], r["utm_content"],
-                r["landing"], r["register_open"], r["register_sent"], r["demo"],
+                r["landing"], r["register_open"], r["register_sent"],
             )
             for r in resp.json()["rows"]
         ]  # fmt: skip
         assert got == [
-            (today.isoformat(), "cs", "a2", 20, 0, 0, 0),
-            (today.isoformat(), "cs", "a1", 9, 3, 1, 0),
-            (today.isoformat(), "en", "", 0, 0, 0, 2),
-            ((today - timedelta(days=29)).isoformat(), "cs", "a1", 5, 0, 0, 0),
+            (today.isoformat(), "cs", "a2", 20, 0, 0),
+            (today.isoformat(), "cs", "a1", 9, 3, 1),
+            (today.isoformat(), "en", "", 0, 0, 0),
+            ((today - timedelta(days=29)).isoformat(), "cs", "a1", 5, 0, 0),
         ]

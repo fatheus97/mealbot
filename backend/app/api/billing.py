@@ -89,8 +89,6 @@ async def create_checkout(
 ) -> BillingUrlResponse:
     """Start a subscription Checkout (10-day trial) for the chosen plan."""
     _require_billing_available()
-    if current_user.is_demo:
-        raise LocalizedHTTPException(403, "billing_demo_cannot_subscribe")
     if current_user.is_comped:
         # A paywall left open from before the grant: nothing to sell them.
         raise LocalizedHTTPException(403, "billing_free_access")

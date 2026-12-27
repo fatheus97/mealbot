@@ -112,15 +112,15 @@ def _require_stripe() -> None:
 def is_entitled(user: User) -> bool:
     """Whether the user may use paid (generation) features.
 
-    Billing off → everyone in (paywall not enforced). Admins and demo users
+    Billing off → everyone in (paywall not enforced). Admins and comped users
     always bypass. Otherwise entitlement follows the mirrored subscription, at
     Stripe, at Apple or at Google.
     """
     if not settings.billing_enabled:
         return True
-    # Admins, demo accounts, and comped ("friendlist"/grandfathered) users bypass
+    # Admins and comped ("friendlist"/grandfathered) users bypass
     # the paywall regardless of subscription state.
-    if user.is_admin or user.is_demo or user.is_comped:
+    if user.is_admin or user.is_comped:
         return True
     return (
         user.subscription_status in ENTITLED_STATUSES
@@ -132,7 +132,7 @@ def is_entitled(user: User) -> bool:
 def is_paying(user: User) -> bool:
     """Whether the user pays, or is let in as if they did (comped, admin).
 
-    Unlike ``is_entitled``, a free trial and a demo account do not count. With
+    Unlike ``is_entitled``, a free trial does not count. With
     billing off nobody can pay, so everyone counts rather than no one.
     """
     if not settings.billing_enabled:
@@ -227,11 +227,10 @@ async def household_access(session: AsyncSession, user: User) -> HouseholdAccess
 def _app_may_sell(user: User, access: HouseholdAccess) -> bool:
     """Not when the household already has access, or the account a subscription
     that can still charge (``unpaid`` at Stripe, billing retry at Apple, on hold at
-    Google), or it could not start a Stripe Checkout either (demo, unconfirmed
+    Google), or it could not start a Stripe Checkout either (unconfirmed
     address)."""
     return not (
-        user.is_demo
-        or user.email_verified_at is None
+        user.email_verified_at is None
         or access.by is not None
         or has_live_subscription(user)
     )

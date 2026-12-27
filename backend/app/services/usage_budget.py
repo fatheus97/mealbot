@@ -75,12 +75,12 @@ def resolve_budget(user: User) -> Budget:
     TOTAL by construction — every user maps to exactly one arm, including the
     current prod population (status "none", billing off): they fall through to the
     paid calendar-month cap. LLM cost is incurred regardless of paywall state, so
-    the cap always applies except for the explicit admin/demo bypass.
+    the cap always applies except for the explicit admin bypass.
     """
     now = _now_naive_utc()
 
-    # Bypass: admins and demo accounts are never capped.
-    if user.is_admin or user.is_demo:
+    # Bypass: admins are never capped.
+    if user.is_admin:
         return Budget(TIER_UNLIMITED, 0.0, now, _next_month_start(now))
 
     # Trial: cap the trial as one budget (does NOT reset across a month boundary).

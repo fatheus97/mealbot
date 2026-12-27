@@ -63,14 +63,6 @@ class TestProfileCarriesTheNotice:
         resp = await client.get("/api/users")
         assert resp.json()["terms_update"] is None
 
-    async def test_hidden_for_demo(
-        self, client: AsyncClient, test_user: User, db_session: AsyncSession
-    ) -> None:
-        test_user.is_demo = True
-        await db_session.flush()
-        resp = await client.get("/api/users")
-        assert resp.json()["terms_update"] is None
-
 
 class TestAccept:
     async def test_stamps_server_clock_and_version(
@@ -121,18 +113,6 @@ class TestAccept:
         await db_session.refresh(test_user)
         assert test_user.terms_accepted_at is not None
         assert test_user.terms_accepted_at == first
-
-    async def test_demo_records_nothing(
-        self, client: AsyncClient, test_user: User, db_session: AsyncSession
-    ) -> None:
-        test_user.is_demo = True
-        await db_session.flush()
-        resp = await client.post(
-            "/api/users/terms/accept", json={"version": MATERIAL_CHANGE_VERSION}
-        )
-        assert resp.status_code == 200
-        await db_session.refresh(test_user)
-        assert test_user.terms_version is None
 
     async def test_requires_a_version(self, client: AsyncClient) -> None:
         resp = await client.post("/api/users/terms/accept", json={})

@@ -143,9 +143,6 @@ async def require_verified_email(
     able to buy a subscription on an address we can't reach, which is also why
     checkout depends on this directly.
 
-    Demo users are exempt: their address is server-generated, there is no
-    inbox to confirm, and the session is deleted within hours.
-
     Admins and comped users are NOT exempt, which is deliberate but only safe
     because EVERY account-creation path now yields a verified account unless
     the user is expected to confirm one:
@@ -165,8 +162,6 @@ async def require_verified_email(
     surface; this 403 is what a user hits if they act before confirming, so its
     detail string is user-facing copy, not a debug message.
     """
-    if current_user.is_demo:
-        return current_user
     if current_user.email_verified_at is None:
         raise LocalizedHTTPException(status.HTTP_403_FORBIDDEN, "gate_confirm_email")
     return current_user
@@ -180,7 +175,7 @@ async def require_active_subscription(
     is entitled: one subscription covers all of it.
 
     Entitlement (see stripe_service.is_entitled): a no-op while ``billing_enabled``
-    is false, and always bypassed for admins + demo users. 402 (Payment Required)
+    is false, and always bypassed for admins and comped users. 402 (Payment Required)
     lets the SPA distinguish "pay to continue" from a 401 (re-login) or 403 (admin).
 
     Chains from require_verified_email so generation inherits both gates in the
@@ -212,7 +207,7 @@ async def require_generation_budget(
     gets 402 first (never a cap detail leaked to a non-subscriber); an entitled
     caller over budget gets 429. Being a dependency it runs BEFORE the handler
     body — hence before any LLM call — so an over-budget request never generates.
-    Admin/demo bypass and the kill switch are handled in usage_budget.
+    The admin bypass and the kill switch are handled in usage_budget.
 
     This is a check-then-act SOFT cap, deliberately not serialized: concurrent
     requests from the same household can each pass the pre-check against the same

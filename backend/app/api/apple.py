@@ -52,8 +52,6 @@ async def post_transaction(
     400: Apple did not sign this for us; posting it again will not help.
     502: not settled now; keep the transaction unfinished and post it again.
     """
-    if current_user.is_demo:
-        raise LocalizedHTTPException(403, "billing_demo_cannot_subscribe")
     user_id = current_user.id
     had_access = stripe_service.is_entitled(current_user)
     # Gives the database connection back while Apple answers.

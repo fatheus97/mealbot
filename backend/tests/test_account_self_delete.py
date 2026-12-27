@@ -233,22 +233,6 @@ class TestSelfDeleteGuards:
         assert resp.status_code == 401
         assert await _user_count(db_session, uid) == 1
 
-    async def test_demo_account_403s(
-        self, unauthed_client: AsyncClient, test_user: User, db_session: AsyncSession
-    ) -> None:
-        uid = test_user.id
-        assert uid is not None
-        await _login(unauthed_client)
-        test_user.is_demo = True
-        db_session.add(test_user)
-        await db_session.flush()
-
-        resp = await unauthed_client.post(
-            ENDPOINT, json={"current_password": TEST_PASSWORD}
-        )
-        assert resp.status_code == 403
-        assert await _user_count(db_session, uid) == 1
-
     async def test_admin_account_403s(
         self, unauthed_client: AsyncClient, test_user: User, db_session: AsyncSession
     ) -> None:

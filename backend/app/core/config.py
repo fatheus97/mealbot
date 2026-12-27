@@ -160,9 +160,6 @@ class Settings(BaseSettings):
     run_llm_tests: bool = False
 
 
-    demo_mode: bool = False
-    demo_session_expire_minutes: int = 120
-
     registration_enabled: bool = False
 
     # --- Billing (Stripe subscriptions) ---
@@ -329,8 +326,8 @@ class Settings(BaseSettings):
     # misbehaves or costs spike.
     feedback_enabled: bool = True
     feedback_llm_triage_enabled: bool = True
-    # Who may send feedback. "registered": every signed-in account except demo
-    # ones (the launch default). "paying": only paying customers, comped testers
+    # Who may send feedback. "registered": every signed-in account
+    # (the launch default). "paying": only paying customers, comped testers
     # and admins, never a free trial (owner, 2026-12-06: the switch for when
     # feedback turns noisy or spammy). See feedback_intake.may_send_feedback.
     feedback_audience: Literal["registered", "paying"] = "registered"

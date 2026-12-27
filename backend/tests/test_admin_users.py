@@ -24,7 +24,6 @@ async def _seed(
     email: str,
     *,
     is_active: bool = True,
-    is_demo: bool = False,
     is_comped: bool = False,
     email_verified_at: datetime | None = None,
 ) -> User:
@@ -33,7 +32,6 @@ async def _seed(
         normalized_email=normalize_email(email),
         hashed_password=get_password_hash("Whatever123"),
         is_active=is_active,
-        is_demo=is_demo,
         is_comped=is_comped,
         email_verified_at=email_verified_at,
     )
@@ -82,7 +80,7 @@ class TestListing:
         assert "token_version" not in row
         # But do carry the management fields.
         assert {
-            "id", "email", "created_at", "is_active", "is_admin", "is_demo",
+            "id", "email", "created_at", "is_active", "is_admin",
             "is_comped", "onboarding_completed", "subscription_status",
             "email_verified",
         }.issubset(row.keys())
@@ -145,19 +143,6 @@ class TestFilters:
         assert {u["email"] for u in body["users"]} == {"stuck@example.com"}
         assert body["total"] == 1
 
-    async def test_status_unverified_excludes_demo_accounts(
-        self, client: AsyncClient, test_user: User, db_session: AsyncSession,
-    ) -> None:
-        # A demo account has a NULL stamp but reads as verified in the projection
-        # (no inbox to confirm). The filter must agree, or the table would show a
-        # row with no "Unverified" badge under the "Unverified email" filter.
-        await _make_admin(db_session, test_user)
-        demo = await _seed(db_session, "demo-unv@example.com", is_demo=True)
-        assert demo.email_verified_at is None
-
-        body = (await client.get("/api/admin/users", params={"status": "unverified"})).json()
-        assert "demo-unv@example.com" not in {u["email"] for u in body["users"]}
-
     async def test_unverified_filter_agrees_with_the_projected_flag(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession,
     ) -> None:
@@ -165,7 +150,7 @@ class TestFilters:
         # the filter returns must actually carry email_verified=false.
         await _make_admin(db_session, test_user)
         await _seed(db_session, "u1@example.com")
-        await _seed(db_session, "u2@example.com", is_demo=True)
+        await _seed(db_session, "u2@example.com", is_comped=True)
         await _seed(db_session, "u3@example.com", email_verified_at=datetime.now(UTC))
 
         body = (await client.get("/api/admin/users", params={"status": "unverified"})).json()
@@ -185,16 +170,6 @@ class TestFilters:
 
         body = (await client.get("/api/admin/users", params={"role": "admin"})).json()
         assert {u["email"] for u in body["users"]} == {test_user.email}
-
-    async def test_role_demo_filter(
-        self, client: AsyncClient, test_user: User, db_session: AsyncSession,
-    ) -> None:
-        await _make_admin(db_session, test_user)
-        await _seed(db_session, "demo1@example.com", is_demo=True)
-        await _seed(db_session, "plain2@example.com")
-
-        body = (await client.get("/api/admin/users", params={"role": "demo"})).json()
-        assert {u["email"] for u in body["users"]} == {"demo1@example.com"}
 
     async def test_role_comped_filter(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession,

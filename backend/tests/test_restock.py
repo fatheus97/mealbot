@@ -7,7 +7,7 @@ Pinned here:
   plan confirm and finish, Cook Now, and _count_write itself, which a household
   join calls directly); a staples write and a PUT refused with 409 do not;
 * GET /fridge/restock is keyed on the household (a partner's write clears it
-  for both) and never asks a demo account or one still in onboarding;
+  for both) and never asks an account still in onboarding;
 * POST /fridge/restock/answer stamps the database clock, whatever the body says.
 """
 from collections.abc import AsyncIterator
@@ -291,15 +291,3 @@ class TestNeverAsked:
             "due": False,
             "days_since_write": None,
         }
-
-    async def test_a_demo_account(
-        self, client: AsyncClient, test_user: User, db_session: AsyncSession
-    ) -> None:
-        test_user.onboarding_completed = True
-        test_user.is_demo = True
-        await client.put("/api/fridge", json=[MILK])
-        await _age_fridge(db_session, test_user.household_id, 23)
-        assert (await client.get("/api/fridge/restock")).json()["due"] is False
-        # Answering writes nothing for a demo session.
-        assert (await client.post("/api/fridge/restock/answer")).status_code == 200
-        assert test_user.restock_prompt_answered_at is None

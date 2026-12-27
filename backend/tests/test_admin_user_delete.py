@@ -1,7 +1,7 @@
 """Guarded hard-delete: DELETE /admin/users/{id} (admin user management, Slice 5).
 
 The most destructive admin action. Covers the require_admin gate, the guards
-(404 / demo / self / last-admin), and — the load-bearing behaviour — that the
+(404 / self / last-admin), and — the load-bearing behaviour — that the
 delete purges the user's owned data, CASCADEs telemetry, **anonymises rather
 than deletes the SaleRecord revenue ledger**, and leaves the audit row behind.
 """
@@ -37,12 +37,12 @@ async def _make_admin(db_session: AsyncSession, test_user: User) -> None:
 
 
 async def _seed(
-    db_session: AsyncSession, email: str, *, is_demo: bool = False, is_admin: bool = False,
+    db_session: AsyncSession, email: str, *, is_admin: bool = False,
 ) -> User:
     u = User(
         email=email, normalized_email=normalize_email(email),
         hashed_password=get_password_hash("Whatever123"),
-        is_demo=is_demo, is_admin=is_admin,
+        is_admin=is_admin,
     )
     db_session.add(u)
     await db_session.flush()
@@ -82,13 +82,6 @@ class TestDeleteGate:
     ) -> None:
         await _make_admin(db_session, test_user)
         assert (await client.delete("/api/admin/users/999999")).status_code == 404
-
-    async def test_demo_user_400(
-        self, client: AsyncClient, test_user: User, db_session: AsyncSession,
-    ) -> None:
-        await _make_admin(db_session, test_user)
-        demo = await _seed(db_session, "demo@example.com", is_demo=True)
-        assert (await client.delete(f"/api/admin/users/{demo.id}")).status_code == 400
 
     async def test_sole_admin_cannot_delete_self(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession,

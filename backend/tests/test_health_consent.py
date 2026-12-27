@@ -476,16 +476,6 @@ class TestGenerationIsRefusedWithoutConsent:
         assert resp.status_code == 403
         assert resp.json()["detail"] == REFUSED
 
-    async def test_demo_users_are_not_exempt(
-        self, client: AsyncClient, test_user: User, db_session: AsyncSession
-    ) -> None:
-        test_user.is_demo = True
-        await _without_consent(db_session, test_user)
-        resp = await client.post(
-            "/api/plan?days=1", json={"meals_per_day": 1, "allergens": ["milk"]}
-        )
-        assert resp.status_code == 403
-
 
 class TestRemovedHealthData:
     @STORAGE

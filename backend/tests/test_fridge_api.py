@@ -845,8 +845,8 @@ class TestWasteCapture:
         test_user: User,
         db_session: AsyncSession,
     ) -> None:
-        """PantryStaple shipped with a bare user_id FK and wedged the demo-user
-        sweep in #337. This is the test that stops WasteRecord repeating it."""
+        """PantryStaple shipped with a bare user_id FK and broke deleting
+        a user in #337. This is the test that stops WasteRecord repeating it."""
         await client.patch(
             "/api/users", headers=auth_headers, json={"waste_tracking_enabled": True}
         )

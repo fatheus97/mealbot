@@ -187,15 +187,6 @@ async def test_a_purchase_without_our_name_goes_to_whoever_posts_it(
     assert test_user.google_purchase_token == TOKEN
 
 
-async def test_a_demo_account_cannot_post_one(
-    client: AsyncClient, test_user: User, google: FakeGoogle
-) -> None:
-    google.purchase()
-    test_user.is_demo = True
-    assert (await _post(client)).status_code == 403
-    assert google.reads == 0
-
-
 async def test_a_session_is_needed(unauthed_client: AsyncClient, google: FakeGoogle) -> None:
     google.purchase()
     assert (await _post(unauthed_client)).status_code == 401
@@ -782,7 +773,6 @@ async def _subscribed(session: AsyncSession, user: User, renews: bool = True) ->
         ({"apple_status": "billing_retry", "apple_environment": "Production",
           "apple_expires_at": datetime.now(UTC)}, False),
         ({"is_comped": True}, False),
-        ({"is_demo": True}, False),
         ({"email_verified_at": None}, False),
     ],
 )

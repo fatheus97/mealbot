@@ -25,7 +25,7 @@ from app.core.meal_types import MealType
 from app.llm import client as llm_module
 from app.llm.client import llm_client
 from app.llm.usage import LlmCallUsage, record_call_usage
-from app.models.db_models import LlmUsage, User
+from app.models.db_models import LlmUsage
 from app.models.plan_models import (
     GeneratedMeal,
     IngredientAmount,
@@ -483,16 +483,14 @@ async def test_without_a_usable_outline_the_days_are_asked_as_before(
     assert len(model.outline_prompts) == 1
 
 
-@pytest.mark.parametrize("case", ["one day", "mock mode", "demo user"])
+@pytest.mark.parametrize("case", ["one day", "mock mode"])
 async def test_no_outline_where_none_is_wanted(
-    client: AsyncClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch, test_user: User, case: str,
+    client: AsyncClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch, case: str,
 ) -> None:
     model = _install(monkeypatch, _varied)
     days = 1 if case == "one day" else 3
     if case == "mock mode":
         monkeypatch.setattr(settings, "llm_mock", True)
-    if case == "demo user":
-        monkeypatch.setattr(test_user, "is_demo", True)
     resp = await client.post(f"/api/plan?days={days}", headers=auth_headers, json={"people_count": 2})
     assert resp.status_code == 200, resp.text
     assert model.outline_prompts == []

@@ -1592,8 +1592,7 @@ class ScannedItemsResponse(BaseModel):
 
     ``generation_id`` is echoed back on /fridge/merge (as a query param) so the
     server can capture the user's corrections to the scan. NULL when the
-    telemetry write was skipped (best-effort) or on the demo path (no /scan
-    call).
+    telemetry write was skipped (best-effort).
     """
     items: list[ScannedItemDTO]
     generation_id: int | None = None
