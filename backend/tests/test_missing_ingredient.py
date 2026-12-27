@@ -34,7 +34,7 @@ from app.models.plan_models import (
     PlannedMeal,
     SingleDayResponse,
 )
-from app.services.missing_ingredient import SURFACE, render_prompt
+from app.services.missing_ingredient import SURFACE, render_prompt, suggest_without
 
 CZECH = {"Accept-Language": "cs"}
 
@@ -714,6 +714,23 @@ async def test_food_the_meal_counts_on_gets_no_label(
     assert said["also_added"] == []
     assert (await _take_over(client, plan_id, said)).status_code == 200
     assert await _planned_grams(client) == {"kuřecí vývar": 500, "citron": 80}
+
+
+async def test_the_recipes_own_stock_is_labelled_for_an_allergy_saved_since(model: AsyncMock) -> None:
+    """The recipe was labelled for the allergies it was written for. For one
+    saved since, nobody has said which kind of stock to buy."""
+    soup = _soup()
+    soup.ingredients[1] = IngredientAmount(name="kuřecí vývar", quantity_grams=500, name_en="chicken stock")
+    model.return_value = _answer(
+        ("limetka", "replace", "citron", ""),
+        ingredients=[("dýně", 600, "pumpkin"), ("kuřecí vývar", 500, "chicken stock"), ("citron", 80, "lemon")],
+    )
+    req = MealPlanRequest(language="Czech", allergens=[Allergen.CELERY])
+    for since, name in (((), "kuřecí vývar"), ((Allergen.CELERY,), "kuřecí vývar (bez celeru)")):
+        said = await suggest_without(req, soup, ["limetka"], staples=[], saved_since=since)
+        assert said.recipe is not None
+        assert [i.name for i in said.recipe.ingredients] == ["dýně", name, "citron"]
+        assert said.also_added == []
 
 
 @pytest.mark.parametrize(("about", "note"), [

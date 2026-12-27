@@ -140,7 +140,14 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
         or_(
             col(PlanHealth.entered_by_user_id) == user_id,
             col(PlanHealth.subject_user_id) == user_id,
-        )
+        ),
+        # An empty row only says who eats (health_consent._eater_profiles): it
+        # is no health data, so it does not open someone else's draft.
+        or_(
+            col(PlanHealth.diet_types) != [],
+            col(PlanHealth.allergens) != [],
+            col(PlanHealth.avoid_ingredients) != [],
+        ),
     )
     whole = or_(
         col(MealPlan.confirmed_at).is_not(None),
