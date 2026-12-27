@@ -37,13 +37,14 @@ from google.auth.exceptions import GoogleAuthError, TransportError
 from google.auth.transport.requests import AuthorizedSession, Request
 from google.oauth2 import id_token, service_account
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import func, or_, text
+from sqlalchemy import func, or_, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
 from app.core.config import settings
-from app.models.db_models import GoogleOrder, User
+from app.models.db_models import GoogleCountryRule, GoogleOrder, User
+from app.services.owner_alert import alert_owner
 
 logger = logging.getLogger(__name__)
 
@@ -501,16 +502,25 @@ class _BuyerAddress(BaseModel):
     buyerCountry: str | None = None
 
 
+class _OrderPlan(BaseModel):
+    basePlanId: str | None = None
+    offerId: str | None = None
+    servicePeriodEndTime: datetime | None = None
+
+
 class _OrderLine(BaseModel):
-    subscriptionDetails: _OfferDetails | None = None
+    productId: str | None = None
+    subscriptionDetails: _OrderPlan | None = None
 
 
 class _Order(BaseModel):
     purchaseToken: str | None = None
     state: str
     createTime: datetime
+    lastEventTime: datetime | None = None
     total: _Money
     tax: _Money | None = None
+    developerRevenueInBuyerCurrency: _Money | None = None
     lineItems: list[_OrderLine] = []
     buyerAddress: _BuyerAddress = _BuyerAddress()
     orderHistory: _OrderHistory = _OrderHistory()
@@ -537,21 +547,58 @@ def _read_order(order_id: str) -> GoogleOrder:
         # The whole order, whatever was given back before.
         amount = history.refundEvent.refundDetails.total.milliunits or order.total.milliunits
         refunds = [(amount, history.refundEvent.eventTime)]
+    item = next((i for i in order.lineItems if i.subscriptionDetails), _OrderLine())
+    plan = item.subscriptionDetails or _OrderPlan()
+    revenue = order.developerRevenueInBuyerCurrency
+    answer: dict[str, object] = json.loads(response.content)
+    answer["buyerAddress"] = order.buyerAddress.model_dump()
     return GoogleOrder(
         order_id=order_id,
         purchase_token=order.purchaseToken,
-        base_plan_id=next(
-            (d.basePlanId for i in order.lineItems if (d := i.subscriptionDetails)), None
-        ),
+        product_id=item.productId,
+        base_plan_id=plan.basePlanId,
+        offer_id=plan.offerId,
+        paid_until=plan.servicePeriodEndTime,
         charged_at=(history.processedEvent and history.processedEvent.eventTime) or order.createTime,
         total_milliunits=order.total.milliunits,
         tax_milliunits=order.tax.milliunits if order.tax else None,
+        revenue_milliunits=revenue.milliunits if revenue else None,
         currency=order.total.currencyCode,
         country=order.buyerAddress.buyerCountry,
         state=order.state,
+        last_event_at=order.lastEventTime,
         refunded_milliunits=sum(amount for amount, _ in refunds),
         refunded_at=max((at for _, at in refunds if at is not None), default=None),
         asked_ms=asked_ms,
+        answer=json.dumps(answer, ensure_ascii=False),
+    )
+
+
+async def settle_orders(session: AsyncSession) -> None:
+    """Write onto each charge who sold it and who pays its VAT, by the rule for its
+    country and day. Changes nothing where that is there already. Does not commit."""
+    day = func.date(func.timezone("Europe/Prague", col(GoogleOrder.charged_at)))
+    in_force = (
+        select(func.max(col(GoogleCountryRule.valid_from)))
+        .where(
+            col(GoogleCountryRule.country) == col(GoogleOrder.country),
+            col(GoogleCountryRule.valid_from) <= day,
+        )
+        .correlate(GoogleOrder)
+        .scalar_subquery()
+    )
+    await session.execute(
+        update(GoogleOrder)
+        .where(
+            col(GoogleCountryRule.country) == col(GoogleOrder.country),
+            col(GoogleCountryRule.valid_from) == in_force,
+            or_(
+                col(GoogleOrder.seller).is_distinct_from(col(GoogleCountryRule.seller)),
+                col(GoogleOrder.vat_payer).is_distinct_from(col(GoogleCountryRule.vat_payer)),
+            ),
+        )
+        .values(seller=GoogleCountryRule.seller, vat_payer=GoogleCountryRule.vat_payer)
+        .execution_options(synchronize_session=False)
     )
 
 
@@ -578,9 +625,10 @@ async def record_orders(
             logger.warning("google_test_order_not_recorded reason=%s", exc)
             continue
         new = insert(GoogleOrder).values(
-            **order.model_dump(exclude={"id", "user_id", "is_test"}),
+            **order.model_dump(exclude={"id", "user_id", "is_test", "account_token"}),
             user_id=account.id if account is not None else None,
             is_test=is_test,
+            account_token=state.account_token if state is not None else None,
         )
         await session.execute(
             new.on_conflict_do_update(
@@ -589,14 +637,31 @@ async def record_orders(
                     "state": new.excluded.state,
                     "refunded_milliunits": new.excluded.refunded_milliunits,
                     "refunded_at": new.excluded.refunded_at,
+                    "revenue_milliunits": new.excluded.revenue_milliunits,
+                    "last_event_at": new.excluded.last_event_at,
                     "asked_ms": new.excluded.asked_ms,
+                    "answer": new.excluded.answer,
                     # A charge stays with the account that had it.
                     "user_id": func.coalesce(col(GoogleOrder.user_id), new.excluded.user_id),
                 },
                 where=col(GoogleOrder.asked_ms) <= new.excluded.asked_ms,
             )
         )
+        await settle_orders(session)
+        seller = (
+            await session.execute(
+                select(GoogleOrder.seller).where(col(GoogleOrder.order_id) == order_id)
+            )
+        ).scalar_one()
         await session.commit()
+        if seller is None and not is_test and order.total_milliunits > 0:
+            logger.error("google_charge_without_rule country=%s", order.country)
+            alert_owner(
+                "google-sale-no-rule",
+                f"Country: {order.country}. Google Play charged somebody there and no rule says "
+                "who sells and who pays the VAT. Switch the country off in the Play Console, "
+                "then settle its tax.",
+            )
 
 
 # --- Writing it onto an account ---
