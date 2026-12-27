@@ -123,3 +123,38 @@ async def test_every_generated_day_is_tidied(llm: MagicMock, allergens: list[All
     ):
         assert day.meals[0].steps == ["Do pánve rozklepněte 2 vejce."]
         assert day.meals[0].ingredients[0].quantity_grams == 110
+
+
+@pytest.mark.parametrize(("written", "read"), [
+    ("Omyjte 300 g kuřecích prsou, osušte je a nakrájejte je na kousky.", "Osušte 300 g kuřecích prsou a nakrájejte je na kousky."),
+    ("Omyjte a osušte 300 g krůtích prsou, potřete je olejem.", "Osušte 300 g krůtích prsou, potřete je olejem."),
+    ("Omyjte a nakrájejte 300 g kuřecích prsou na nudličky.", "Osušte a nakrájejte 300 g kuřecích prsou na nudličky."),
+    ("Opláchněte 300 g kuřecích prsou pod tekoucí vodou a osušte papírovou utěrkou.", "Osušte 300 g kuřecích prsou papírovou utěrkou."),
+    ("Opláchněte 300 g krůtích prsou vodou, osušte je, nakrájejte na dva steaky.", "Osušte 300 g krůtích prsou, nakrájejte na dva steaky."),
+    ("Mezitím omyjte 350 g libové vepřové pečeně.", "Mezitím osušte 350 g libové vepřové pečeně."),
+    ("Kuřecí prsa omyjte, osušte a nakrájejte na dva plátky.", "Kuřecí prsa osušte a nakrájejte na dva plátky."),
+    ("Kuřecí prsa o váze 450 g omyjte a nakrájejte.", "Kuřecí prsa o váze 450 g osušte a nakrájejte."),
+    ("Omyjte 300 g kuřecích prsou a 200 g mrkve.", "Osušte 300 g kuřecích prsou a omyjte 200 g mrkve."),
+    ("Opláchněte celé kuře, poté ho osolte.", "Osušte celé kuře, poté ho osolte."),
+    ("Jehněčí kotlety (400 g) omyjte, osušte a osolte.", "Jehněčí kotlety (400 g) osušte a osolte."),
+])
+def test_raw_meat_is_patted_dry_not_washed(written: str, read: str) -> None:
+    meal = PlannedMeal(name="-", meal_type=MealType.HOT_DINNER, ingredients=[], steps=[written, "Vařte v hrnci, dokud není měkké."])
+    tidy_wording([meal])
+    assert meal.steps[0] == read
+
+
+@pytest.mark.parametrize("step", [
+    "Omyjte 200 g mrkve a kuřecí prsa nakrájejte.", "Omyjte 150 g rajčat, maso nakrájejte.",
+    "Maso dejte stranou a cibuli omyjte.", "Slijte fazole, propláchněte je vodou a přidejte do hrnce k masu.",
+    "Propláchněte 140 g rýže v hustém sítku studenou vodou.", "Po práci s masem si omyjte ruce.",
+    "Omyjte ruce po kuřecím.", "Po kontaktu s kuřecím masem omyjte ruce.", "Prkénko po kuřecím mase omyjte horkou vodou.",
+    "Prkénko od kuřecího masa omyjte.", "Maso osolte, omyjte si ruce.", "Omyjte si ruce, nůž i prkénko od masa.",
+    "Nakrájejte kuřecí prsa, omyjte prkénko a nůž.", "Kuřecí maso nakrájejte a omyjte ruce.", "Zeleninu a maso omyjte.",
+    "Kuřecí prsa dejte do misky, umyjte ruce.", "Omyjte důkladně ruce i maso.",
+    "Opláchněte 300 g pstruha a osušte ho.",
+])
+def test_what_should_be_washed_still_is(step: str) -> None:
+    meal = PlannedMeal(name="-", meal_type=MealType.HOT_DINNER, ingredients=[], steps=[step, "Vařte v hrnci, dokud není měkké."])
+    tidy_wording([meal])
+    assert meal.steps[0] == step
