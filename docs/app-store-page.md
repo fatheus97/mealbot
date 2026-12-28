@@ -239,6 +239,9 @@ Read in App Store Connect help on 2026-12-24.
 English only, 4000 bytes at most. The name and password of the test account go into their own fields.
 Type those yourself.
 
+Saved in App Store Connect on 2026-12-28, letter for letter as below. Nothing copies a later change of
+this text there: whoever changes it here has to paste it there again.
+
 > Mealbot plans meals from the food a person has at home, with a shopping list and step by step cooking.
 >
 > TEST ACCOUNT: in the sign-in fields. On the first screen, tap "I already have an account". It has a plan and a fridge, but no subscription, so you can buy one in the sandbox. Planning is blocked until then. An account you register yourself works too, once you confirm its e-mail address.
@@ -264,14 +267,16 @@ Type those yourself.
 ## Before you press Submit
 
 - [ ] The points in docs/mobile-apps.md, "Before submission", are done.
-- [ ] The app asks before it uses AI.
+- [x] The app asks before it uses AI (#830).
 - [x] A purchase, a cancellation and a restore went through in Apple's sandbox, in the TestFlight build on
       the owner's phone (2026-12-26). The first real purchase then only confirms it.
 - [ ] **The privacy policy and the terms that name Apple are live on the site**, dated the day they went
       up (draft #828, merged right before this step). Apple reads the policy during the review
       (Guideline 5.1.1), so it cannot wait for the release.
-- [ ] Version release: "Manually release this version". An approved app then waits for us, and the list
-      below is done on the same day.
+- [x] Version release: "Manually release this version" (saved 2026-12-28). An approved app then waits for
+      us, and the list below is done on the same day.
+- [ ] Sign-in and contact for App Review: name and password of the test account, first name, last name,
+      phone and e-mail. All six fields are empty, the owner fills them in himself.
 - [ ] The test account has a confirmed plan with a meal that has complete figures. Without a
       subscription it cannot make one: give it free access, make the plan, take the access away.
 - [ ] "Other declarations" above are filled in.
