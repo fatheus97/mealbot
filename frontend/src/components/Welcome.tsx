@@ -1,10 +1,11 @@
-import { useLayoutEffect, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "../contexts/AuthContext";
-import { useFridge } from "../hooks/useServerState";
+import { useFridge, useUserProfile } from "../hooks/useServerState";
 import { useI18n } from "../i18n";
 import { navigate, openSettings } from "../navigation/view";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import { EmailVerificationBanner } from "./auth/EmailVerificationBanner";
+import { TasteQuestions } from "./Tastes";
 import ui from "../theme/ui.module.css";
 import styles from "./Welcome.module.css";
 
@@ -37,8 +38,9 @@ const chevron = (
 
 /**
  * First run (board P-Welcome, behaviour B4): where Today would say no plan is
- * open, three ways in. Preferences are one of them, not a step before the
- * app: every preference has a default the server generates with.
+ * open, first what the person likes to eat (TasteQuestions, skipped with one
+ * tap), then three ways in. The other preferences are one of the three, not a
+ * step before the app: each has a default the server generates with.
  *
  * First run means the server's `onboarding_completed` is false (a new
  * account, or one an admin sent back); MainLayout decides that. Any of the three choices completes it, so Welcome
@@ -54,6 +56,12 @@ export function Welcome({ onShown }: { onShown: (shown: boolean) => void }) {
   const { t } = useI18n();
   const setMode = usePreferencesStore((s) => s.setMode);
   const { data: fridge } = useFridge(userId);
+  const { data: profile, isPending } = useUserProfile(userId);
+  const [asked, setAsked] = useState(false);
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (asked) title.current?.focus();
+  }, [asked]);
 
   // A layout effect, so the banner and the card never paint together.
   useLayoutEffect(() => {
@@ -66,12 +74,24 @@ export function Welcome({ onShown }: { onShown: (shown: boolean) => void }) {
     go();
   };
 
+  // An admin reset sends back somebody who has answered. Without a profile
+  // (it failed to load) there is no knowing, so nothing is asked.
+  if (!asked && (isPending || (profile && !profile.tastes)))
+    return (
+      <div className={styles.welcome}>
+        <EmailVerificationBanner card />
+        {!isPending && <TasteQuestions onDone={() => setAsked(true)} />}
+      </div>
+    );
+
   return (
     <div className={styles.welcome}>
       <EmailVerificationBanner card />
       <div className={styles.head}>
         <p className={ui.eyebrow}>{t("welcome.eyebrow")}</p>
-        <h2 className={styles.title}>{t("welcome.title")}</h2>
+        <h2 ref={title} tabIndex={-1} className={styles.title}>
+          {t("welcome.title")}
+        </h2>
         <p className={styles.lead}>
           {/* Only when it is known to be empty: an admin reset or a new member
               of a household can arrive to a full one. */}

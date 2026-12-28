@@ -75,6 +75,7 @@ from app.models.plan_models import (
     StockItemDTO,
     validate_plan_start_date,
 )
+from app.models.user_schemas import saved_tastes
 from app.services.allergen_screen import ScreenError, edit_warnings
 from app.services.fridge_service import (
     MAX_FRIDGE_ITEMS,
@@ -791,6 +792,7 @@ async def plan_meals_for_user(
     payload.variability = cast(Variability, var_raw)
 
     payload.include_spices = bool(current_user.include_spices)
+    payload.tastes = saved_tastes(current_user)
 
     # Server-owned, exactly like the fields above: overwrite whatever the client
     # sent. MealPlanRequest is bound from the public request body, so leaving
@@ -945,6 +947,7 @@ async def regenerate_plan(
     # person whose data it holds, as a new one would (see health_consent).
     await require_contributor_consent(session, current_user, health_rows, original_req)
     original_req = await with_saved_now(session, current_user, health_rows, original_req)
+    original_req.tastes = saved_tastes(current_user)  # whoever asks now: nobody's are stored
 
     # Plans stored before the whitelists landed can carry arbitrary strings.
     # Normalize before templating into the system prompt, same as

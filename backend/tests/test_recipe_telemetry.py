@@ -63,7 +63,7 @@ def _cook_body(recipe: dict[str, Any], generation_id: int | None) -> dict[str, A
 
 
 class TestGenerationCapture:
-    @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+    @patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
     async def test_generate_persists_single_recipe_generation(
         self,
         mock_gen: AsyncMock,
@@ -94,7 +94,7 @@ class TestGenerationCapture:
 
 
 class TestCorrectionCapture:
-    @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+    @patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
     async def test_cook_edited_recipe_records_correction(
         self,
         mock_gen: AsyncMock,
@@ -136,7 +136,7 @@ class TestCorrectionCapture:
         assert PlannedMeal.model_validate_json(corr.before_json).name == "Cook-Now Soup"
         assert PlannedMeal.model_validate_json(corr.after_json).name == "My Better Soup"
 
-    @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+    @patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
     async def test_cook_unedited_recipe_records_no_correction(
         self,
         mock_gen: AsyncMock,
@@ -173,7 +173,7 @@ class TestCorrectionCapture:
         ).scalars().all()
         assert corrs == []
 
-    @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+    @patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
     async def test_legacy_generation_blob_is_not_reported_as_edited(
         self,
         mock_gen: AsyncMock,
@@ -240,7 +240,7 @@ class TestCorrectionCapture:
             "phantom correction — the edit-telemetry corpus is being poisoned"
         )
 
-    @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+    @patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
     async def test_legacy_generation_blob_still_detects_a_real_edit(
         self,
         mock_gen: AsyncMock,
@@ -293,7 +293,7 @@ class TestCorrectionCapture:
         ).scalars().all()
         assert len(corrs) == 1
 
-    @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+    @patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
     async def test_cook_foreign_generation_id_not_linked(
         self,
         mock_gen: AsyncMock,
@@ -348,7 +348,7 @@ class TestCorrectionCapture:
         ).scalars().all()
         assert corrs == []
 
-    @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+    @patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
     async def test_favorite_edited_recipe_records_correction(
         self,
         mock_gen: AsyncMock,
@@ -386,7 +386,7 @@ class TestCorrectionCapture:
         assert corrs[0].surface == "recipe_favorite"
         assert corrs[0].generation_id == gen_id
 
-    @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+    @patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
     async def test_favorite_foreign_generation_id_not_linked(
         self,
         mock_gen: AsyncMock,
@@ -439,7 +439,7 @@ class TestCorrectionCapture:
         ).scalars().all()
         assert corrs == []
 
-    @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+    @patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
     async def test_favorite_unedited_recipe_records_no_correction(
         self,
         mock_gen: AsyncMock,
@@ -511,7 +511,7 @@ class TestResolveOwnedGeneration:
 
 
 class TestGuardedCommitDegrade:
-    @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+    @patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
     async def test_generate_returns_null_id_when_telemetry_commit_fails(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str]
     ) -> None:
@@ -585,7 +585,7 @@ class TestGeneratedByStamp:
 
     @pytest.mark.parametrize("sent", [("openai/forged", GRAMS_BASIS + 1), (None, None)])
     @pytest.mark.parametrize("route", ["/api/recipe/cook", "/api/recipe/favorite"])
-    @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+    @patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
     async def test_the_stamp_comes_from_the_generation(
         self,
         mock_gen: AsyncMock,
@@ -602,7 +602,7 @@ class TestGeneratedByStamp:
         assert resp.status_code == 200
         assert await self._saved(db_session, test_user) == (self.STAMP, GRAMS_BASIS, 0)
 
-    @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+    @patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
     async def test_no_generation_means_no_author(
         self,
         mock_gen: AsyncMock,

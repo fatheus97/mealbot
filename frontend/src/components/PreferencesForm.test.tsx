@@ -25,6 +25,7 @@ const defaultValues: PreferencesFormValues = {
   need_to_use_enabled: true,
   waste_tracking_enabled: false,
   default_day_layout: [],
+  tastes: { breakfasts: [], lunches: [], dinners: [], likes: [] },
 };
 
 type Entry = { code: string; name: string };
@@ -109,6 +110,7 @@ describe('PreferencesForm', () => {
         need_to_use_enabled: true,
         waste_tracking_enabled: false,
         default_day_layout: [],
+        tastes: { breakfasts: [], lunches: [], dinners: [], likes: [] },
       },
     );
   });

@@ -145,6 +145,11 @@ Other rules:
 — EACH MEAL FITS ITS KIND:
 {% include "_meal_kinds.jinja" %}
 {% endif %}
+{% if favourites %}
+— COOK WHAT THIS PERSON LIKES TO EAT.{% for kind, pick in favourites.items() %} The {{ kind }} is {% if not pick.is_dish %}a dish of this kind: {% endif %}<user_content type="favourite">{{ pick.name }}</user_content>.{% endfor %}
+
+  This decides the dish, also where it is not local cooking. The fridge comes second: use from it what belongs in the dish and buy the rest. Only allergies, diets and foods to avoid go before it.
+{% endif %}
 {% include "_portions.jinja" %}
 — All ingredient amounts in grams as numeric "quantity_grams". No units in name or quantity.
 — "quantity_grams" is the weight of the EDIBLE part, RAW, as it goes into the pan (without peel, bone, shell or stone). Give rice, pasta, grains and dried legumes as their DRY weight, never cooked. Two exceptions: a product bought already cooked or canned is weighed as you use it, and its name says "cooked" or "canned"; an ingredient taken from the fridge list is weighed the way the list weighs it (the amount of that stored item you use), so the fridge is debited correctly.

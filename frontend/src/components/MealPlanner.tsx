@@ -17,6 +17,7 @@ import { currentView, navigate, useView } from "../navigation/view";
 import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
 import { DietChoice, MoreWishes, Stepper, SwitchRow } from "./NewFormParts";
+import { TastesLink } from "./Tastes";
 import { T } from "../theme/tokens";
 import { DayNutritionLine, DayNutritionPlaceholder, NutritionSources } from "./MealNutrition";
 import { IngredientChipInput } from "./IngredientChipInput";
@@ -1012,6 +1013,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
                     })
                   : ""}
               </div>
+              <TastesLink />
             </div>
             <div className={newForm.block}>
               <span className={newForm.label}>

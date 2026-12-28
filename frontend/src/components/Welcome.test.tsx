@@ -42,6 +42,12 @@ const freshProfile: UserProfile = {
   onboarding_completed: false,
   is_admin: false,
   default_day_layout: null,
+  tastes: null,
+};
+// Somebody the questions about taste are behind.
+const asked: UserProfile = {
+  ...freshProfile,
+  tastes: { breakfasts: ['porridge'], lunches: [], dinners: [], likes: [] },
 };
 
 /** GET /fridge as the server answers it: the list and its version token. */
@@ -61,13 +67,15 @@ function signIn({ verified }: { verified: boolean }) {
 }
 
 /** MainLayout's half: Welcome while first run lasts, as App shows it on Today. */
-function renderWelcome() {
+function renderWelcome(profile = asked) {
   const onShown = vi.fn();
   function Harness() {
     const { onboardingCompleted } = useAuth();
     return onboardingCompleted ? <p>ONBOARDING_DONE</p> : <Welcome onShown={onShown} />;
   }
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  queryClient.setQueryData(['userProfile', 1], profile);
+  mockedFetchProfile.mockResolvedValue(profile);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>{children}</AuthProvider>
@@ -100,7 +108,7 @@ beforeEach(() => {
 });
 
 describe('Welcome', () => {
-  it('offers three ways in, and asks for no preferences first', async () => {
+  it('offers three ways in, and asks for no other preferences first', async () => {
     signIn({ verified: true });
     renderWelcome();
 
@@ -181,6 +189,90 @@ describe('Welcome', () => {
     await act(async () => {});
     expect(screen.getByText(/^Mealbot cooks from what you have at home/)).toBeInTheDocument();
     expect(screen.queryByText(/Your fridge is empty/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Welcome, the questions about taste', () => {
+  const answer = (name: string) => screen.getByRole('button', { name });
+  const title = (name: string) => screen.getByRole('heading', { name });
+
+  it('asks four, saves the answers once and goes on to the three ways in', async () => {
+    signIn({ verified: true });
+    renderWelcome(freshProfile);
+    const user = userEvent.setup();
+
+    expect(title('What do you like for breakfast?')).toBeInTheDocument();
+    expect(screen.getByText('Your taste, 1 of 4')).toBeInTheDocument();
+    await user.click(answer('porridge'));
+    await user.click(answer('pancakes'));
+    await user.click(answer('pancakes')); // and off again
+    await user.type(screen.getByLabelText('Something else'), 'shakshuka, Porridge{Enter}');
+    expect(answer('shakshuka')).toHaveAttribute('aria-pressed', 'true');
+    await user.click(answer('Next'));
+
+    // The next title has the focus. A question left empty is no answer.
+    expect(title('What do you like for lunch?')).toHaveFocus();
+    await user.click(answer('Next'));
+    // Typed and not added: counts all the same.
+    await user.type(screen.getByLabelText('Something else'), 'goulash');
+    await user.click(answer('Next'));
+    await user.click(answer('Back'));
+    expect(answer('goulash')).toHaveAttribute('aria-pressed', 'true');
+    await user.click(answer('Next'));
+    expect(screen.getByText(/^Diets and allergies don't belong here/)).toBeInTheDocument();
+    await user.click(answer('Italian'));
+    expect(mockedUpdateProfile).not.toHaveBeenCalled();
+    await user.click(answer('Done'));
+
+    expect(await screen.findByRole('heading', { name: 'Where shall we start?' })).toHaveFocus();
+    expect(mockedUpdateProfile).toHaveBeenCalledExactlyOnceWith({
+      tastes: { breakfasts: ['porridge', 'shakshuka'], lunches: [], dinners: ['goulash'], likes: ['Italian'] },
+    });
+  });
+
+  it('skipped at once, saves nothing', async () => {
+    signIn({ verified: true });
+    renderWelcome(freshProfile);
+    await userEvent.setup().click(answer('Skip the questions'));
+    expect(title('Where shall we start?')).toBeInTheDocument();
+    expect(mockedUpdateProfile).not.toHaveBeenCalled();
+  });
+
+  it('skipped halfway, keeps what was answered', async () => {
+    signIn({ verified: true });
+    renderWelcome(freshProfile);
+    const user = userEvent.setup();
+    await user.click(answer('porridge'));
+    await user.click(answer('Skip the questions'));
+    expect(await screen.findByRole('heading', { name: 'Where shall we start?' })).toBeInTheDocument();
+    expect(mockedUpdateProfile).toHaveBeenCalledExactlyOnceWith({
+      tastes: { breakfasts: ['porridge'], lunches: [], dinners: [], likes: [] },
+    });
+  });
+
+  it('says so when the answers were not saved, and keeps them', async () => {
+    mockedUpdateProfile.mockRejectedValueOnce(new Error('Profile update failed: 500'));
+    signIn({ verified: true });
+    renderWelcome(freshProfile);
+    const user = userEvent.setup();
+    await user.click(answer('porridge'));
+    await user.click(answer('Skip the questions'));
+    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't save your answers");
+    expect(answer('porridge')).toHaveAttribute('aria-pressed', 'true');
+    await user.click(answer('Skip the questions'));
+    expect(await screen.findByRole('heading', { name: 'Where shall we start?' })).toBeInTheDocument();
+  });
+
+  it('stops at ten of a list', async () => {
+    signIn({ verified: true });
+    renderWelcome(freshProfile);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Something else'), 'a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11{Enter}');
+    expect(screen.queryByRole('button', { name: 'a11' })).not.toBeInTheDocument();
+    expect(answer('porridge')).toBeDisabled();
+    expect(screen.getByText(/^You have picked 10/)).toBeInTheDocument();
+    await user.click(answer('a1'));
+    expect(answer('porridge')).toBeEnabled();
   });
 });
 
