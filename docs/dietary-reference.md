@@ -257,6 +257,11 @@ This governs how the feature may **present and market** itself.
   defensible): scan every output ingredient against the declared allergens'
   alias/derivative table; on a hit, reject → regenerate. Belt to the prompt's
   suspenders.
+- **A model is not shown food of the fridge** that a diet, an allergy or a food to
+  avoid leaves out (`eatable` in `backend/app/services/week_outline.py`, words in
+  `backend/app/core/diet_foods.py`). With ham at home it put ham into a vegetarian's
+  breakfast (measured 2026-12-28). The shopping list still counts the whole fridge.
+  The finished recipe is not read against a diet yet, only against allergens.
 - **Foods made with an allergen** whose name does not say so (gnocchi, rolls, skyr,
   teriyaki) are a second list, `PRODUCT_TERMS`, read in ingredient names only. Still
   open from the Part 1 table: stock and spice mixes (celery), dressings and mayonnaise

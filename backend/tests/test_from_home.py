@@ -365,11 +365,12 @@ HOME = [("Chléb se sýrem", ["chléb", "tvrdý sýr"]), ("Brambory s vejci", ["
 
 
 class FakeModel:
-    """Cooks a meal from home of the foods on its line, any other of chicken.
+    """Cooks a meal from home of the foods on its line, any other of ``bought``.
     ``extra`` are the foods it adds to the meals from home, call by call."""
 
     def __init__(self, *extra: str) -> None:
         self.extra = list(extra)
+        self.bought = "kuřecí prsa"
         self.outlines: list[str] = []
         self.days: list[str] = []
 
@@ -391,7 +392,7 @@ class FakeModel:
         extra = self.extra.pop(0) if self.extra else ""
         for kind, line in slots:
             home = re.search(r'type="home_foods">(.*?)</user_content>', line)
-            foods = re.findall(r"(?:^|, )([^,]+?) (\d+) g", home.group(1)) if home else [("kuřecí prsa", "300")]
+            foods = re.findall(r"(?:^|, )([^,]+?) (\d+) g", home.group(1)) if home else [(self.bought, "300")]
             meals.append(self._meal(kind, [*foods, *([(extra, "50")] if extra and home else [])]))
         if not slots:  # one meal again, or Cook now
             stock = re.findall(r"^ +— (.+?): (\d+)", user_prompt, re.MULTILINE)

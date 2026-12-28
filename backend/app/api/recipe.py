@@ -80,7 +80,7 @@ from app.services.telemetry import (
     resolve_owned_generation,
 )
 from app.services.token_usage import record_llm_usage
-from app.services.week_outline import may_be_eaten
+from app.services.week_outline import eatable, may_be_eaten, wanted_foods
 
 logger = logging.getLogger(__name__)
 
@@ -241,9 +241,11 @@ async def generate_recipe(
     # Pre-load the fridge so the LLM can use available stock. Unlike the plan
     # flow we don't allocate here — just feed the names+grams in so the LLM
     # prefers them. Past-dated food is left out, as for a plan.
-    plan_req.stock_items, past_dated_left_out = await stock_for_generation(
+    at_home, past_dated_left_out = await stock_for_generation(
         session, kitchen.household_id, current_user.need_to_use_enabled
     )
+    plan_req.stock_items = eatable(at_home, plan_req)
+    plan_req.ingredients_to_use = wanted_foods(plan_req)
 
     plan_req.past_meals = recent_without(
         await recent_dishes(session, kitchen.household_id), plan_req.taste_preferences

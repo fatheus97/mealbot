@@ -85,6 +85,8 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"fusill", r"penne\b", r"tagliatel", r"farfall", r"lasan", r"lasagn",
         # Wheat starch holds it together.
         r"surimi", r"krab\w* tyc", r"ryb\w* prst", r"lekoric",
+        # Slovak, as in a fridge: chlieb, rožok, múka, cestoviny, rezance.
+        r"chlieb", r"rozok", r"rozk", r"muk(?:a|y|u|ou)\b", r"mucn", r"cestovin", r"rezanc", r"pecivo\b",
     ),
     Allergen.CRUSTACEANS: (
         r"korys", r"krevet", r"garnat", r"krab(?!ic)", r"humr",
@@ -101,11 +103,12 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"sneh(?:u|em)\b", r"snehov", r"pusink", r"omelet", r"volsk\w* o(?:k|c)",
         r"trojobal", r"albumin", r"brio(?:s|che)", r"piskot", r"surimi", r"krab\w* tyc",
         r"vanock", r"mazan(?:ec|c)", r"cerstv\w* (?:testovin|tagliatel)", _CAESAR,
+        r"vajc", r"vajco", r"zltok", r"zltk",
     ),
     Allergen.FISH: (
         # "Rybíz" is currants, "sledovat" is to watch. "Sled" is also a sequence, which
         # no recipe says, so it is read as herring.
-        r"ryb(?!iz|nik)", r"losos", r"tunak", r"tresk", r"tresc", r"makrel",
+        r"ryb(?!iz|nik)", r"losos", r"tunak", r"tuniak", r"tresk", r"tresc", r"makrel",
         r"pstruh", r"kapr(?!ad)", r"candat", r"stik(?:a|y|u|ou|am)\b", r"sardin(?!ia)",
         r"sardel", r"olejovk", r"an(?:c|s)ov",
         r"sled(?:|e|i|em|um|ich|ov(?:y|a|e|ou|ych))\b",
@@ -126,7 +129,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"kecap manis", r"(?:vegan|rostlin)\w* mlet", r"rostlin\w* bilkovin",
     ),
     Allergen.MILK: (
-        r"mlek", r"mlec(?:n|k|e\b)", r"mli(?:k|c)", r"bezlaktoz", r"laktoz",
+        r"mlek", r"mlec(?:n|k|e\b)", r"mli(?:k|c)", r"mliek", r"mliec", r"smotan", r"slahack", r"cmar\b", r"bezlaktoz", r"laktoz",
         r"kasein", r"syrovatk",
         # "Mašle" are bow-tie pasta, "šálek" is a cup.
         r"(?!mašl)masl", r"podmasl", r"smetan", r"slehack", r"creme fraiche", r"taven",

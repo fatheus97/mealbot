@@ -25,7 +25,7 @@ from datetime import date
 from typing import Final, NamedTuple
 
 from app.core.diet_foods import STARCH_FREE, allergens_of, is_off_the_diet
-from app.core.dietary import DietType
+from app.core.dietary import Allergen, DietType
 from app.core.dietary_reference import resolve_dietary_context
 from app.core.meal_types import MAIN_MEALS, MealType
 from app.llm.client import llm_client
@@ -147,28 +147,59 @@ def _names_excluded_food(title: str, main_en: str, protein_en: str, req: MealPla
     )
 
 
+def _named(food: str, english: str) -> PlannedMeal:
+    """A dish of one food, for the screens."""
+    return PlannedMeal(name=food, meal_type=MealType.MAIN_COURSE, steps=[], ingredients=[
+        IngredientAmount(name=food, quantity_grams=1, name_en=english[:100]),
+    ])
+
+
+def _is_dairy(food: str) -> bool:
+    return bool(screen_meals_for_allergens([_named(food, food)], [Allergen.MILK], language="Czech"))
+
+
 def may_be_eaten(food: str, req: MealPlanRequest) -> bool:
     """Whether the household's diet, allergies and foods to avoid leave a food of
-    the fridge to be dealt to a dish made only from home. By its name alone; what
-    that does not say, the screen of the finished recipe finds."""
+    the fridge to be cooked. By its name alone; what that does not say, the screens
+    of the finished recipe find."""
     said = set(_words(food))
-    if any(_is_in(avoided, food) or (words := set(_words(avoided))) and words <= said for avoided in req.avoid_ingredients):
+    if any(
+        (_is_in(avoided, food) or (words := set(_words(avoided))) and words <= said)
+        # Who avoids milk keeps coconut milk for it.
+        and not (_is_dairy(avoided) and not _is_dairy(food))
+        for avoided in req.avoid_ingredients
+    ):
         return False
-    if is_off_the_diet(food, req.diet_types) or (STARCH_FREE & set(req.diet_types) and is_starch(food, req.language)):
+    if is_off_the_diet(food, req.diet_types):
         return False
-    probe = PlannedMeal(
-        name=food, meal_type=MealType.MAIN_COURSE, steps=[],
-        ingredients=[IngredientAmount(name=food, quantity_grams=1, name_en=food)],
-    )
-    # That screen reads only English.
-    for_baby = probe.model_copy(update={"ingredients": [
-        IngredientAmount(name=food, quantity_grams=1, name_en=english_name(food, req.language)[:100]),
-    ]})
     allergens = sorted({*req.allergens, *allergens_of(req.diet_types)})
-    return not (
-        (allergens and screen_meals_for_allergens([probe], allergens, language=req.language))
-        or (DietType.BABY_FOOD in req.diet_types and screen_meals_for_infant([for_baby], language=req.language))
-    )
+    # The fridge is in the language of the shop, the recipes in that of the app:
+    # read as English alone, "hermelín" is no cheese.
+    for language in dict.fromkeys((req.language, "Czech")):
+        if STARCH_FREE & set(req.diet_types) and is_starch(food, language):
+            return False
+        # The table's English name only for infants, whose screen reads no other. For
+        # an allergy it says too much: gluten-free oats are "Oat flakes" there.
+        if allergens and screen_meals_for_allergens([_named(food, food)], allergens, language=language):
+            return False
+        if DietType.BABY_FOOD in req.diet_types and screen_meals_for_infant(
+            [_named(food, english_name(food, language))], language=language,
+        ):
+            return False
+    return True
+
+
+def eatable(stock: Iterable[StockItemDTO], req: MealPlanRequest) -> list[StockItemDTO]:
+    """The fridge as a model may see it. Told of the diet and of the ham as well, it
+    put the ham into a vegetarian breakfast: with a fridge a whole household shares,
+    31 of 112 dishes held food off the diet (measured 2026-12-28)."""
+    return [item for item in stock if may_be_eaten(item.name, req)]
+
+
+def wanted_foods(req: MealPlanRequest) -> list[str]:
+    """The foods to use up that may be eaten: the form picks them from the same
+    fridge, and the prompt builds a meal around each."""
+    return [food for food in req.ingredients_to_use if may_be_eaten(food, req)]
 
 
 def _stems(text: str) -> list[str]:
