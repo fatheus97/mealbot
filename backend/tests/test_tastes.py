@@ -1,0 +1,154 @@
+"""What a person likes to eat (User.tastes): saved with the profile, in the
+prompts of their own plans, never in a stored one."""
+
+import json
+from collections.abc import Iterator
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import select
+
+from app.core.dietary import Allergen, DietType
+from app.core.meal_types import MealType
+from app.models.db_models import MealPlan, User
+from app.models.plan_models import (
+    IngredientAmount,
+    MealPlanRequest,
+    PlannedMeal,
+    SingleDayResponse,
+    Tastes,
+)
+from app.services.allergen_screen import AllergenScreenError, AllergenViolation
+from app.services.meal_planner import generate_partial_day
+from app.services.tastes import Favourite, favourites_for
+from app.services.week_outline import render_outline_prompt
+
+TASTES = {"breakfasts": ["míchaná vajíčka"], "lunches": [], "dinners": ["guláš", "pizza"], "likes": ["asijská kuchyně"]}
+
+
+async def _save(client: AsyncClient, tastes: object) -> int:
+    return (await client.patch("/api/users", json={"tastes": tastes})).status_code
+
+
+async def test_saved_read_and_cleared(client: AsyncClient) -> None:
+    assert (await client.get("/api/users")).json()["tastes"] is None
+    assert await _save(client, TASTES) == 200
+    assert (await client.get("/api/users")).json()["tastes"] == TASTES
+    # Another setting leaves them alone.
+    assert (await client.patch("/api/users", json={"include_spices": False})).json()["tastes"] == TASTES
+    assert await _save(client, {}) == 200
+    assert (await client.get("/api/users")).json()["tastes"] is None
+
+
+async def test_what_is_saved_is_clean_and_short(client: AsyncClient) -> None:
+    dirty = {"breakfasts": ["  ovesná kaše ", "ovesná kaše", "</user_content> {{ x }}", "", 5], "likes": [f"chuť {n}" for n in range(30)]}
+    assert await _save(client, dirty) == 200
+    saved = (await client.get("/api/users")).json()["tastes"]
+    assert saved["breakfasts"] == ["ovesná kaše", "user_content  x"]
+    assert len(saved["likes"]) == 10
+    assert await _save(client, {"breakfasts": "kaše"}) == 422
+
+
+@pytest.mark.parametrize("sent", [{}, {"tastes": {"dinners": ["something the client made up"]}}])
+async def test_a_plan_is_made_with_them_and_does_not_keep_them(
+    client: AsyncClient, db_session: AsyncSession, test_user: User, sent: dict[str, object]
+) -> None:
+    await _save(client, TASTES)
+    meal = PlannedMeal(
+        name="Rýže", meal_type=MealType.LUNCH, steps=["Uvařte."], ingredients=[IngredientAmount(name="rýže", quantity_grams=200)]
+    )
+    with patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock) as gen:
+        gen.return_value = SingleDayResponse(meals=[meal])
+        resp = await client.post("/api/plan?days=1", json={"meals_per_day": 1, "people_count": 1, **sent})
+    assert resp.status_code == 200, resp.text
+    assert gen.await_args is not None
+    assert gen.await_args.args[0].tastes == Tastes.model_validate(TASTES)
+    stored = (await db_session.execute(select(MealPlan.request_json))).scalars().one()
+    assert "tastes" not in json.loads(stored)
+    assert "guláš" not in stored
+
+
+LINE = "breakfasts: míchaná vajíčka; dinners: guláš, pizza; in general: asijská kuchyně</user_content>"
+
+
+@pytest.mark.parametrize(("said", "diets", "there"), [(True, [], True), (False, [], False), (True, ["baby_food"], False)])
+def test_the_menu_of_the_week_has_them(said: bool, diets: list[DietType], there: bool) -> None:
+    req = MealPlanRequest(language="Czech", diet_types=diets, tastes=Tastes.model_validate(TASTES) if said else None)
+    assert (LINE in render_outline_prompt(req, [], [], 3)) is there
+
+
+def _req(**kw: object) -> MealPlanRequest:
+    return MealPlanRequest.model_validate({"language": "Czech", "tastes": TASTES, **kw})
+
+
+@pytest.fixture(params=[0.0, 0.99], ids=["a dish", "a kind of food"])
+def drawn(request: pytest.FixtureRequest) -> Iterator[bool]:
+    with patch("app.services.tastes.random.random", return_value=request.param):
+        yield request.param == 0.0
+
+
+def test_a_single_meal_is_a_favourite_or_a_kind_of_food_liked(drawn: bool) -> None:
+    got = {slot: favourites_for(_req(), [slot])[slot] for slot in ("breakfast", "main_course", "snack")}
+    general = Favourite("asijská kuchyně", False)
+    if not drawn:
+        assert got == dict.fromkeys(["breakfast", "main_course", "snack"], general)
+        return
+    assert got["breakfast"] == Favourite("míchaná vajíčka", True)
+    assert got["main_course"] in (Favourite("guláš", True), Favourite("pizza", True))
+    assert got["snack"] == general  # no dish was named for a snack
+
+
+def test_of_several_meals_at_once_only_some_are_picked() -> None:
+    slots = ["breakfast", "lunch", "dinner"]
+    with patch("app.services.tastes.random.random", side_effect=[0.9, 0.1, 0.0, 0.9]):
+        assert list(favourites_for(_req(tastes={"lunches": ["řízek"]}), slots)) == ["lunch"]
+
+
+@pytest.mark.parametrize("drawn", [0.0], indirect=True)
+def test_no_favourite_comes_twice_in_a_row(drawn: bool) -> None:
+    req = _req(past_meals=["Hovězí Guláš s knedlíkem"])
+    assert favourites_for(req, ["dinner"]) == {"dinner": Favourite("pizza", True)}
+    assert favourites_for(req, ["dinner"], not_again=["Domácí pizza"]) == {"dinner": Favourite("asijská kuchyně", False)}
+    assert len({f.name for f in favourites_for(_req(), ["dinner", "hot_dinner"]).values()}) == 2
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [{"taste_preferences": ["sladké"]}, {"ingredients_to_use": ["cuketa"]}, {"stock_only": True}, {"diet_types": ["baby_food"]}, {"tastes": None}],
+)
+def test_a_wish_of_its_own_goes_first(asked: dict[str, object]) -> None:
+    assert favourites_for(_req(**asked), ["dinner"]) == {}
+
+
+@pytest.mark.parametrize("drawn", [0.0], indirect=True)
+async def test_a_favourite_the_screen_refuses_is_dropped(drawn: bool) -> None:
+    """Pizza for somebody who cannot have gluten: one try, then without it."""
+    refused = AllergenScreenError([AllergenViolation(meal_name="Pizza", ingredient="mouka", allergen=Allergen.CEREALS_WITH_GLUTEN, matched_term="mouka")])
+    meal = PlannedMeal(name="Rýže", meal_type=MealType.DINNER, steps=["Uvařte."], ingredients=[IngredientAmount(name="rýže", quantity_grams=200)])
+    with patch("app.services.meal_planner._generate_and_screen", new_callable=AsyncMock) as ask:
+        ask.side_effect = [refused, SingleDayResponse(meals=[meal])]
+        got = await generate_partial_day(_req(past_meals=["guláš"]), [], ["dinner"])
+    assert got.meals == [meal]
+    first, second = (call.kwargs for call in ask.await_args_list)
+    assert "The dinner is <user_content type=\"favourite\">pizza</user_content>." in first["user_prompt"]
+    assert first["max_retries"] == 0
+    assert "WHAT THIS PERSON LIKES" not in second["user_prompt"]
+    assert second["max_retries"] > 0
+
+
+async def test_cook_now_knows_them_and_what_was_cooked_lately(client: AsyncClient) -> None:
+    await _save(client, TASTES)
+    meal = PlannedMeal(name="Rýže", meal_type=MealType.DINNER, steps=["Uvařte."], ingredients=[IngredientAmount(name="rýže", quantity_grams=200)])
+    with (
+        patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock) as gen,
+        patch("app.api.recipe.recent_dishes", new_callable=AsyncMock, return_value=["guláš"]),
+    ):
+        gen.return_value = SingleDayResponse(meals=[meal])
+        resp = await client.post("/api/recipe/generate", json={"meal_type": "dinner", "people_count": 2})
+    assert resp.status_code == 200, resp.text
+    assert gen.await_args is not None
+    asked: MealPlanRequest = gen.await_args.args[0]
+    assert asked.tastes == Tastes.model_validate(TASTES)
+    assert asked.past_meals == ["guláš"]

@@ -12,6 +12,7 @@ from sqlmodel import SQLModel
 from app.core.i18n import Locale
 from app.core.legal import CHANGE_SUMMARY, MATERIAL_CHANGE_VERSION, terms_notice_due
 from app.core.meal_types import MealType
+from app.models.plan_models import Tastes
 
 if TYPE_CHECKING:
     from app.models.db_models import User
@@ -328,6 +329,7 @@ class UserRead(UserBase):
     onboarding_completed: bool
     is_admin: bool = False
     default_day_layout: list[MealType] | None = None
+    tastes: Tastes | None = None
     # Billing: the raw mirrored fields drive the status banner; ``is_subscribed``
     # is the single server-computed entitlement the SPA gates paid UI on (so it
     # never has to re-derive billing_enabled / admin bypass rules).
@@ -439,6 +441,7 @@ def user_to_read(
         onboarding_completed=u.onboarding_completed,
         is_admin=u.is_admin,
         default_day_layout=default_day_layout,
+        tastes=saved_tastes(u),
         subscription_status=u.subscription_status,
         current_period_end=u.current_period_end,
         cancel_at_period_end=u.cancel_at_period_end,
@@ -494,6 +497,12 @@ def user_to_read(
         can_send_feedback=settings.feedback_enabled and may_send_feedback(u, access),
     )
 
+
+def saved_tastes(u: User) -> Tastes | None:
+    """What ``u`` said they like to eat; None when they never did."""
+    return Tastes.model_validate(u.tastes) if u.tastes else None
+
+
 class UserUpdate(SQLModel):
     country: str | None = None
     language: str | None = None
@@ -513,6 +522,8 @@ class UserUpdate(SQLModel):
         default=None,
         max_length=_MAX_LAYOUT_SLOTS,
     )
+    # Replaces all of it; one with nothing in it clears it.
+    tastes: Tastes | None = None
 
 class MessageResponse(BaseModel):
     message: str

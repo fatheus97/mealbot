@@ -44,6 +44,7 @@ from app.models.plan_models import (
     SingleRecipeRequest,
     SingleRecipeResponse,
 )
+from app.models.user_schemas import saved_tastes
 from app.services.allergen_screen import ScreenError, edit_warnings
 from app.services.fridge_service import (
     allocate_fifo,
@@ -60,7 +61,7 @@ from app.services.health_consent import (
     resolve_eaters,
 )
 from app.services.kitchen import Kitchen
-from app.services.meal_planner import generate_single_day
+from app.services.meal_planner import generate_partial_day
 from app.services.missing_ingredient import (
     SURFACE as MISSING_SURFACE,
 )
@@ -68,7 +69,7 @@ from app.services.missing_ingredient import (
     NotInRecipeError,
     answer_missing,
 )
-from app.services.plan_service import persist_meal_entries
+from app.services.plan_service import persist_meal_entries, recent_dishes
 from app.services.planned_food import stock_for_generation
 from app.services.recipe_retriever import EmbedProbe, embed_meal_entry, store_embedding
 from app.services.telemetry import (
@@ -146,7 +147,7 @@ def _stamp_from_generation(recipe: PlannedMeal, gen: MachineGeneration | None) -
 
 
 def _build_plan_request(req: SingleRecipeRequest, user: User, language: str) -> MealPlanRequest:
-    """Wrap a Cook Now request in a MealPlanRequest so generate_single_day can
+    """Wrap a Cook Now request in a MealPlanRequest so generate_partial_day can
     reuse the same prompt template without a special-case code path.
 
     Taste/avoid/ingredients_to_use and stock_only pass through unchanged. The
@@ -197,6 +198,7 @@ def _build_plan_request(req: SingleRecipeRequest, user: User, language: str) -> 
         variability=variability,
         include_spices=bool(user.include_spices),
         stock_only=req.stock_only,
+        tastes=saved_tastes(user),
     )
 
 
@@ -214,10 +216,11 @@ async def generate_recipe(
     commit (see below) — so a later cook/favorite can link the user's edits
     back to what they were shown.
 
-    The user-chosen meal_type is enforced via slot_layout so the LLM can't
-    return a different slot type. A mismatch is logged but not retried (same
-    policy as plan generation) — in practice, with a layout of [meal_type],
-    the model almost always obeys.
+    The user-chosen meal_type is the one slot asked for. A mismatch is logged
+    but not retried (same policy as plan generation) — in practice the model
+    almost always obeys. The prompt is the one that replaces a meal of a plan:
+    it follows a wish and a favourite better than a whole day's, which falls
+    back on what the fridge suggests (measured 2026-12-28).
     """
     if current_user.id is None:
         raise HTTPException(status_code=500, detail="Invalid user state")
@@ -237,12 +240,11 @@ async def generate_recipe(
         session, kitchen.household_id, current_user.need_to_use_enabled
     )
 
+    if plan_req.tastes is not None:
+        # Not the favourite they have just had.
+        plan_req.past_meals = await recent_dishes(session, kitchen.household_id)
     try:
-        day_response = await generate_single_day(
-            plan_req,
-            day_index=1,
-            slot_layout=[payload.meal_type.value],
-        )
+        day_response = await generate_partial_day(plan_req, [], [payload.meal_type.value])
     except ScreenError as exc:
         # Fail-closed with a specific, honest 422 that names the allergen we
         # couldn't avoid — not the generic transient-retry 502 below (retrying

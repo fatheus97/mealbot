@@ -31,6 +31,7 @@ import {
   type MealType,
 } from "../constants/mealTypes";
 import { DietChoice, MoreWishes, Stepper, SwitchRow } from "./NewFormParts";
+import { TastesLink } from "./Tastes";
 import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
 import card from "./MealCard.module.css";
@@ -402,6 +403,7 @@ export function CookNowForm() {
                         })
                       : ""}
                   </div>
+                  <TastesLink />
                 </div>
                 {/* The avoid label binds by htmlFor: its InfoHint must sit OUTSIDE
                     the <label>, or the label would address two controls. */}
