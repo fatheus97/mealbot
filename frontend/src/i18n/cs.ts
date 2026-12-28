@@ -1664,7 +1664,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.editAllergenPlan": "Tomu se má tento jídelníček vyhnout.",
   "planner.editAllergenSaved": "Změnu jsme uložili, je to váš recept. Jen chceme, abyste o tom věděli.",
   "planner.editAllergenInStep": "V postupu: {text}",
-  "planner.editAllergenDismiss": "Zavřít upozornění na alergen",
+  "planner.notForTheChild": "Není pro nejmladší dítě, které to bude jíst:",
+  "planner.editAllergenDismiss": "Zavřít upozornění",
 
   // ─── Planner: an edit the allergen check could not run on ─────────────────
   "planner.editUncheckedHeadline": "Tato úprava nebyla zkontrolována na alergie.",

@@ -81,7 +81,7 @@ from app.services.telemetry import (
     resolve_owned_generation,
 )
 from app.services.token_usage import record_llm_usage
-from app.services.week_outline import eatable, may_be_eaten, wanted_foods
+from app.services.week_outline import child_warnings, eatable, may_be_eaten, wanted_foods
 
 logger = logging.getLogger(__name__)
 
@@ -355,8 +355,8 @@ async def check_edited_recipe(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> list[AllergenWarning]:
-    """The allergens an edit brought back into a Cook Now recipe, the warning
-    an edited plan meal gets (edit_warnings). The edit itself stays in the
+    """The allergens an edit brought back into a Cook Now recipe, and what is not
+    for the youngest child who eats it: the warning an edited plan meal gets. The edit itself stays in the
     browser until the recipe is cooked or starred, and nothing here is stored.
 
     The allergens are those the recipe was made for, merged as /generate merged
@@ -366,7 +366,11 @@ async def check_edited_recipe(
     """
     require_health_consent(current_user, payload)
     eaten_for, _ = await resolve_eaters(session, current_user, payload)
-    return edit_warnings(payload.recipe, with_diet_allergens(eaten_for.allergens, eaten_for.diet_types))
+    made_for = _build_plan_request(eaten_for, current_user, app_language(request))
+    return [
+        *edit_warnings(payload.recipe, with_diet_allergens(made_for.allergens, made_for.diet_types)),
+        *child_warnings(payload.recipe, made_for.youngest),
+    ]
 
 
 @router.post("/cook", response_model=MealEntrySummary)

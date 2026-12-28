@@ -1,7 +1,7 @@
 # Who we cook for: design
 
 Status: designed 2026-12-27, slice 1 (saved people and their screen) built 2026-12-28 and locked, and slice 2
-on the server except the warnings after an edit: the age rules and who eats. The owner's idea of 2026-12-26. It replaces decision 8 of [`household-design.md`](household-design.md) (a child is a one-off entry).
+on the server: the age rules and who eats. The owner's idea of 2026-12-26. It replaces decision 8 of [`household-design.md`](household-design.md) (a child is a one-off entry).
 On 2026-12-28 the owner decided what is marked **(owner)**, as it is written here. The rest is decided here and he
 can overrule it. An adversarial review against the code changed fifteen places before this version; the traps it
 found are written in below.
@@ -147,7 +147,8 @@ Czech guidance, read on 2026-12-28:
 - **`MealPlanRequest.youngest` turns the diets and the age into the active rules,** and everything asks it: the
   screen, the fridge filter, the cookbook, repeating, leftovers, nutrition and the prompts (`_children.jinja`). A
   younger band refuses all that an older one does, so the youngest child decides. An age alone switches the screen
-  on. The warnings after an edit read allergens only and still need the ages.
+  on. The warning after an edit, over a saved recipe and over a meal of a plan that did not know of the child names
+  what is not for the age (`child_warnings`).
 - What is only asked of the model is not offered to it either: the fridge a model sees has no honey and sugar for a
   child under 5, and no ham and the like under 3. Told of the rule and shown the food, it cooked it (measured
   2026-12-28: honey in 3 of 26 dishes, ham in 1 of 15 for a one-year-old; in none of 18 and 12 afterwards).
@@ -191,13 +192,13 @@ so already.
 - **A plan made earlier.** Whatever the model writes for it later (a regenerated meal, "something is missing") adds
   what its people have saved now to what the plan was made with, and keeps the stricter of the two ages. A repeat replaces the rows of members and saved
   people by today's, keeps real one-off entries, and checks the copied meals against the ages too.
-- **The cookbook** sends nobody and checks nothing today. A saved recipe shows the warning that an edited meal
-  shows, against the people ticked.
+- **The cookbook.** A saved recipe shows the warning that an edited meal shows, against everybody saved in the
+  household (a baby's age aside), because nobody is ticked there.
 - Places that take "one account" for "one eater", all to be replaced by one function on the server and one hook:
   `_eater_profiles` in `health_consent.py`, the edit notice in `plan.py`, the "alone" path in `plan_repeat.py`,
   `CookNowForm.tsx` (it skips the allergy check of an edit), `PlanCatalog.tsx`, `MealPlanner.tsx`,
-  `EaterPicker.tsx`, `useEaterChoice.ts`. On the server that is done (`_eaters` in `health_consent.py`), except for
-  the warnings after an edit, and a plan for the child alone can be sent (`WhoEats`).
+  `EaterPicker.tsx`, `useEaterChoice.ts`. On the server that is done (`_eaters` in `health_consent.py`), and a plan for
+  the child alone can be sent (`WhoEats`).
 
 ## One dish, with the child's share taken out
 

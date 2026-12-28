@@ -22,6 +22,7 @@ from app.api.deps import (
     require_generation_budget,
     usage_capture,
 )
+from app.core.ages import AgeBand, youngest_of
 from app.core.config import settings
 from app.core.country_whitelist import normalize_country
 from app.core.diet_foods import with_diet_allergens
@@ -91,13 +92,13 @@ from app.services.fridge_service import (
 )
 from app.services.health_consent import (
     CONTRIBUTORS,
-    allergens_saved_now,
     merged_request_json,
     plan_health_rows,
     request_to_store,
     require_contributor_consent,
     require_health_consent,
     resolve_eaters,
+    saved_about_its_people,
     stored_request_json,
     with_saved_now,
 )
@@ -173,6 +174,7 @@ from app.services.telemetry import (
 from app.services.token_usage import record_llm_usage
 from app.services.week_outline import (
     OutlineDay,
+    child_warnings,
     deal_home,
     eatable,
     in_one,
@@ -1778,10 +1780,10 @@ async def _edit_unchecked(
 
 
 def _screen_edited_meal(
-    meal: PlannedMeal, plan: MealPlan, request_json: str, saved_now: Sequence[Allergen]
+    meal: PlannedMeal, plan: MealPlan, request_json: str, saved_now: tuple[list[Allergen], AgeBand | None]
 ) -> list[AllergenWarning]:
-    """Re-screen a user-edited meal against the allergens the PLAN was built for,
-    and those its members have saved since (``saved_now``).
+    """Re-screen a user-edited meal against the allergens and the youngest child
+    the PLAN was built for, and those saved about its people since (``saved_now``).
 
     WARN, never block. Withholding is right for OUR output; an edit is the
     user's own recipe and their own declared allergy, so the edit saves and the
@@ -1804,7 +1806,11 @@ def _screen_edited_meal(
         )
         return []
 
-    return edit_warnings(meal, with_diet_allergens([*original.allergens, *saved_now], original.diet_types))
+    allergens, youngest = saved_now
+    return [
+        *edit_warnings(meal, with_diet_allergens([*original.allergens, *allergens], original.diet_types)),
+        *child_warnings(meal, youngest_of({original.youngest, youngest})),
+    ]
 
 
 def _keep_english_keys(
@@ -2179,7 +2185,7 @@ async def edit_meal(
     # takes too.
     stored_request = await stored_request_json(session, plan)
     unchecked = await _edit_unchecked(session, kitchen, plan, stored_request)
-    saved_now = await allergens_saved_now(session, current_user, plan)
+    saved_now = await saved_about_its_people(session, current_user, plan)
     await session.commit()
     # Built now, while the session's objects are still loaded: a failed vector
     # write below rolls the session back and expires them (see store_embedding).
@@ -2234,11 +2240,11 @@ async def list_meal_entries(
     entries = result.scalars().all()
 
     meals = [PlanMealEntry.from_entry(entry) for entry in entries]
-    since = await _allergens_saved_since(session, current_user, plan)
-    if since:
+    since, youngest = await _saved_since(session, current_user, plan)
+    if since or youngest:
         # Off the event loop, as in the cookbook.
         found: dict[tuple[int | None, int | None], list[AllergenWarning]] = await asyncio.to_thread(
-            lambda: {(e.day_index, e.meal_index): _stored_meal_warnings(e, since) for e in entries}
+            lambda: {(e.day_index, e.meal_index): _stored_meal_warnings(e, since, youngest) for e in entries}
         )
         for entry, meal in zip(entries, meals, strict=True):
             # A leftover lists no ingredients: it is the meal it comes from.
@@ -2247,27 +2253,29 @@ async def list_meal_entries(
     return meals
 
 
-async def _allergens_saved_since(
+async def _saved_since(
     session: AsyncSession, user: User, plan: MealPlan
-) -> list[Allergen]:
-    """What the people of a shared plan have saved since it was made. Without
-    the allergies it was made for: its meals were written around those, and an
-    edit that brings one back warns by itself."""
-    saved_now = await allergens_saved_now(session, user, plan)
-    if not saved_now:
-        return []
+) -> tuple[list[Allergen], AgeBand | None]:
+    """What has been saved about the people of a plan since it was made: allergies,
+    and a younger child than it knew of. Without what it was made for: its meals
+    were written around that, and an edit that brings one back warns by itself."""
+    allergens, youngest = await saved_about_its_people(session, user, plan)
+    if not allergens and youngest is None:
+        return [], None
     try:
         request = MealPlanRequest.model_validate_json(await stored_request_json(session, plan))
     except ValidationError:
-        return saved_now
-    return [a for a in saved_now if a not in request.allergens]
+        return allergens, youngest
+    younger = youngest_of({request.youngest, youngest})
+    return [a for a in allergens if a not in request.allergens], None if younger == request.youngest else younger
 
 
 def _stored_meal_warnings(
-    entry: MealEntry, allergens: Sequence[Allergen]
+    entry: MealEntry, allergens: Sequence[Allergen], youngest: AgeBand | None
 ) -> list[AllergenWarning]:
     try:
-        return edit_warnings(PlannedMeal.model_validate_json(entry.meal_json), allergens)
+        meal = PlannedMeal.model_validate_json(entry.meal_json)
+        return [*edit_warnings(meal, allergens), *child_warnings(meal, youngest)]
     except ValidationError:
         logger.warning("Could not read meal entry %s, no allergy check", entry.id)
         return []

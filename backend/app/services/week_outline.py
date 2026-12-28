@@ -25,6 +25,7 @@ from datetime import date
 from typing import Final, NamedTuple
 
 from app.core import diet_foods
+from app.core.ages import AgeBand
 from app.core.diet_foods import (
     STARCH_FREE,
     allergens_of,
@@ -37,6 +38,9 @@ from app.core.dietary_reference import resolve_dietary_context
 from app.core.meal_types import MAIN_MEALS, MealType
 from app.llm.client import llm_client
 from app.models.plan_models import (
+    NOT_FOR_THE_CHILD,
+    AllergenWarning,
+    CookbookItem,
     IngredientAmount,
     LlmWeekOutline,
     MealPlanRequest,
@@ -44,7 +48,7 @@ from app.models.plan_models import (
     StockItemDTO,
 )
 from app.services import infant_screen
-from app.services.allergen_screen import screen_meals_for_allergens
+from app.services.allergen_screen import UNSCREENABLE_TERM, screen_meals_for_allergens
 from app.services.infant_screen import screen_meals_for_infant
 from app.services.meal_planner import SYSTEM_PROMPT, HomeDay, _prompts_env
 from app.services.stock_meals import (
@@ -203,6 +207,28 @@ def may_be_eaten(food: str, req: MealPlanRequest) -> bool:
             if screen_meals_for_infant([_named(food, english)], language=language, youngest=req.youngest):
                 return False
     return True
+
+
+def child_warnings(meal: PlannedMeal | CookbookItem, youngest: AgeBand | None) -> list[AllergenWarning]:
+    """What a user's own edit put into a meal, or a saved recipe holds, that the
+    ``youngest`` who eats it must not get. As ``edit_warnings``: it warns, never
+    blocks, and reads typed words as English and as Czech whatever the recipe is
+    in. A step is read in English only."""
+    if youngest is None:
+        return []
+    anybody = MealPlanRequest(child_age=youngest)
+    # As if in Czech, so that a name nobody translated is left to may_be_eaten.
+    hits = [
+        (v.ingredient, v.source) for v in screen_meals_for_infant([meal], language="Czech", youngest=youngest)
+        if v.matched_term != UNSCREENABLE_TERM
+    ]
+    typed = [(i.name, "ingredient") for i in meal.ingredients if not may_be_eaten(i.name, anybody)]
+    return [
+        AllergenWarning(
+            allergen=NOT_FOR_THE_CHILD, label="Not for a child this young", ingredient=text, source=source
+        )
+        for text, source in sorted(dict.fromkeys([*typed, *hits]), key=lambda hit: hit[1] == "step")
+    ]
 
 
 def eatable(stock: Iterable[StockItemDTO], req: MealPlanRequest) -> list[StockItemDTO]:

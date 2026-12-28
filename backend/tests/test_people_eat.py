@@ -2,6 +2,7 @@
 slice 2): what is saved about them counts, and so does a child's age."""
 import json
 from datetime import date
+from typing import ClassVar
 
 import pytest
 from httpx import AsyncClient
@@ -261,6 +262,65 @@ class TestLaterMealsOfAPlan:
             assert model.await_args is not None
             request = model.await_args.args[0]
             assert ([a.value for a in request.allergens], request.child_age) == (["eggs"], "1_year")
+
+
+class TestTheWarningAfterAnEdit:
+    NUTS: ClassVar[dict[str, object]] = {
+        "name": "Salad", "steps": ["Mix."], "ingredients": [{"name": "vlašské ořechy", "quantity_grams": 50}],
+    }
+
+    async def test_a_meal_of_a_plan(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        max_id = await _person(db_session, test_user, "Max")  # saved as an adult by mistake
+        plan_id = await _plan(client, db_session, {})
+        url = f"/api/plan/{plan_id}/days/0/meals/0"
+        assert (await client.patch(url, json=self.NUTS)).json()["allergen_warnings"] == []
+        assert (await client.post(f"/api/plan/{plan_id}/confirm", json={})).status_code == 200
+        await db_session.execute(
+            update(HouseholdPerson).where(col(HouseholdPerson.id) == max_id).values(born=_born(40))
+        )
+        _forget(db_session)
+        warned = [{
+            "allergen": "child", "label": "Not for a child this young",
+            "ingredient": "vlašské ořechy", "source": "ingredient",
+        }]
+        # The plan did not know of a child: its meals say so, and so does the next edit.
+        assert [m["allergen_warnings"] for m in (await client.get(f"/api/plan/{plan_id}/meals")).json()] == [warned]
+        _forget(db_session)
+        again = {**self.NUTS, "steps": ["Mix it."]}
+        assert (await client.patch(url, json=again)).json()["allergen_warnings"] == warned
+
+    async def test_a_plan_made_for_the_child_says_it_only_after_an_edit(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        await _person(db_session, test_user, "Max", 40)
+        plan_id = await _plan(client, db_session, {})
+        await db_session.execute(delete(HouseholdPerson))  # the plan keeps what it was made for
+        _forget(db_session)
+        edited = await client.patch(f"/api/plan/{plan_id}/days/0/meals/0", json=self.NUTS)
+        assert [w["ingredient"] for w in edited.json()["allergen_warnings"]] == ["vlašské ořechy"]
+        assert (await client.post(f"/api/plan/{plan_id}/confirm", json={})).status_code == 200
+        _forget(db_session)
+        assert [m["allergen_warnings"] for m in (await client.get(f"/api/plan/{plan_id}/meals")).json()] == [[]]
+
+    async def test_a_cook_now_recipe_and_the_cookbook(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        max_id = await _person(db_session, test_user, "Max", 40)
+        recipe = {**self.NUTS, "meal_type": "hot_dinner"}
+        for people, found in (([max_id], ["child"]), ([], [])):
+            checked = await client.post("/api/recipe/check-edit", json={
+                "meal_type": "hot_dinner", "people_count": 2, "recipe": recipe, "people": people,
+            })
+            assert [w["allergen"] for w in checked.json()] == found
+        starred = await client.post(
+            "/api/recipe/favorite", json={"meal_type": "hot_dinner", "people_count": 2, "recipe": recipe}
+        )
+        assert starred.status_code == 200, starred.text
+        _forget(db_session)
+        (item,) = (await client.get("/api/cookbook")).json()["items"]
+        assert [w["ingredient"] for w in item["allergen_warnings"]] == ["vlašské ořechy"]
 
 
 class TestARepeat:
