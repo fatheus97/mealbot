@@ -25,6 +25,7 @@ from app.api.household import router as household_router
 from app.api.page_steps import router as page_steps_router
 from app.api.pantry import VERSION_HEADER as STAPLES_VERSION_HEADER
 from app.api.pantry import router as pantry_router
+from app.api.people import router as people_router
 from app.api.plan import router as plan_router
 from app.api.recipe import router as recipe_router
 from app.api.shopping import router as shopping_router
@@ -45,7 +46,7 @@ from app.core.request_context import (
 from app.core.security_headers import security_headers_middleware
 from app.llm.client import check_model_chain_keys
 from app.llm.experiment import check_experiment_arms
-from app.services.kitchen import check_households_flag, households_enabled
+from app.services.kitchen import check_households_flag, households_enabled, people_enabled
 from app.services.llm_cost import check_chain_rates
 from app.services.recipe_retriever import get_embedding_model
 
@@ -125,6 +126,8 @@ class PublicConfig(BaseModel):
     # Whether shared households are on (HOUSEHOLDS_ENABLED, once the consent text
     # covers them). The household routes answer 404 while it is false.
     households_enabled: bool
+    # Whether people without an account can be saved in a household.
+    people_enabled: bool
 
 
 class WhitelistEntry(BaseModel):
@@ -172,6 +175,7 @@ async def public_config(request: Request) -> PublicConfig:
         registration_enabled=settings.registration_enabled,
         annual_billing_available=bool(settings.stripe_price_id_annual),
         households_enabled=households_enabled(),
+        people_enabled=people_enabled(),
     )
 
 
@@ -194,6 +198,7 @@ app.include_router(fridge_router, prefix="/api")
 app.include_router(pantry_router, prefix="/api")
 app.include_router(shopping_router, prefix="/api")
 app.include_router(household_router, prefix="/api")
+app.include_router(people_router, prefix="/api")
 app.include_router(history_router, prefix="/api")
 app.include_router(user_router, prefix="/api")
 app.include_router(auth_router, prefix="/api")

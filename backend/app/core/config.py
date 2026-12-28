@@ -138,6 +138,10 @@ class Settings(BaseSettings):
     # and without effect until the consent text covers households (see
     # app.services.kitchen.households_enabled).
     households_enabled: bool = False
+    # People without an account in a household (docs/who-we-cook-for.md). Off
+    # until the consent text and the privacy policy name them, and without
+    # effect before that (app.services.kitchen.people_enabled).
+    people_enabled: bool = False
 
     # RAG thresholds
     rag_min_results: int = 3

@@ -105,6 +105,11 @@ ErrorKey = Literal[
     "household_join_no_access",
     "household_join_consent",
     "household_join_too_big",  # $fridge, $staples
+    # ── People without an account (app/services/people.py) ──────────────────
+    "person_not_found",
+    "people_full",  # $maximum
+    "person_born_invalid",
+    "person_changed",
     # ── Shared households: eaters (app/services/health_consent.py) ──────────
     "household_member_consent_required",  # $email
     "household_avoid_too_long",  # $count_given, $maximum
@@ -309,6 +314,13 @@ _EN: Final[dict[str, str]] = {
         "may be for another email address than the one on your account."
     ),
     "household_alone": "There is nobody else in this household, so there is nothing to leave.",
+    "person_not_found": "This person is no longer saved in your household.",
+    "people_full": "You can save $maximum people at most. Remove somebody first.",
+    "person_born_invalid": "Check the month and year of birth. It is only for children under 18.",
+    "person_changed": (
+        "Somebody else has changed what is saved for this person. Look at it first, "
+        "then save again."
+    ),
     "household_join_not_alone": "You already share a household. Leave it before joining another.",
     "household_join_no_access": (
         "You can't join this household yet: one of you needs an active subscription, "
@@ -652,6 +664,13 @@ _CS: Final[dict[str, str]] = {
         "k jiné e-mailové adrese, než jakou máte u účtu."
     ),
     "household_alone": "V této domácnosti není nikdo jiný, takže není z čeho odejít.",
+    "person_not_found": "Tato osoba už ve vaší domácnosti uložená není.",
+    "people_full": "Uložit můžete nejvýš $maximum osob. Nejdřív někoho odeberte.",
+    "person_born_invalid": "Zkontrolujte měsíc a rok narození. Zadává se jen u dětí do 18 let.",
+    "person_changed": (
+        "To, co je u této osoby uložené, mezitím změnil někdo jiný. Podívejte se na to "
+        "a pak uložte znovu."
+    ),
     "household_join_not_alone": "Už sdílíte domácnost. Než se připojíte k jiné, musíte z ní odejít.",
     "household_join_no_access": (
         "K této domácnosti se zatím nemůžete připojit: aspoň jeden z vás musí mít aktivní "

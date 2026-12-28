@@ -1,9 +1,10 @@
 # Who we cook for: design
 
-Status: designed 2026-12-27, not built. The owner's idea of 2026-12-26. It replaces decision 8 of
-[`household-design.md`](household-design.md) (a child is a one-off entry). What is marked **(owner)** waits
-for his answer in the ledger. The rest is decided here and he can overrule it. An adversarial review
-against the code changed fifteen places before this version; the traps it found are written in below.
+Status: designed 2026-12-27, the server part of slice 1 built 2026-12-28 and locked. The owner's idea of
+2026-12-26. It replaces decision 8 of [`household-design.md`](household-design.md) (a child is a one-off entry).
+On 2026-12-28 the owner decided what is marked **(owner)**, as it is written here. The rest is decided here and he
+can overrule it. An adversarial review against the code changed fifteen places before this version; the traps it
+found are written in below.
 
 Goal: a household is set up the way a ticket search asks who is travelling. Two adults, one with an
 allergy, a child of seven months. Then you tick who a plan is for, Mealbot remembers it, and the recipes
@@ -222,9 +223,9 @@ first. What it has to answer: does the small model fill `uses` and `cooks` truth
 4. **Traces.**
 5. **One dish with the child's share.** After the trial above.
 
-**Turned on (owner)** with slice 3, and only once Apple has approved the first version of the iPhone app: the app shows
-the live website, so a change would land in the middle of the review. Before that, check the privacy answers in App Store
-Connect again (a child's nickname and month of birth are new).
+**Turned on (owner)** with slice 3, before Apple is asked for its review of the iPhone app. The app shows the live
+website, so from that request until the approval nothing bigger changes. Before the request, check the privacy answers in
+App Store Connect again (a child's nickname and month of birth are new).
 
 ## What we do not build
 

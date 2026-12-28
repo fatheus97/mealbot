@@ -1203,6 +1203,60 @@ class DietaryProfile(SQLModel, table=True):
     )
 
 
+class HouseholdPerson(SQLModel, table=True):
+    """Somebody a household cooks for who has no account: a child, a
+    grandparent, a guest (docs/who-we-cook-for.md, "Data"). The name is seen by
+    the members only and never goes to a model or a log. What they must avoid is
+    in PersonDiet, because that is health data under somebody's consent and this
+    row is not.
+    """
+
+    id: int | None = Field(default=None, primary_key=True)
+    household_id: int = Field(
+        foreign_key="household.id", index=True, nullable=False, ondelete="CASCADE"
+    )
+    name: str = Field(sa_column=Column(String(30), nullable=False))
+    # The first day of a child's month of birth, NULL for an adult.
+    born: date | None = Field(default=None)
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        nullable=False,
+    )
+
+
+class PersonDiet(SQLModel, table=True):
+    """What a HouseholdPerson must avoid. GDPR Art. 9 data under the current
+    consent of ``entered_by_user_id``, and gone with that account (CASCADE).
+
+    No row means nobody has said, which is not "nothing to avoid": that is a row
+    with three empty lists. ``vouched_at`` is when whoever saved it ticked that
+    they are the parent or guardian, or that the person agreed.
+    """
+
+    person_id: int = Field(
+        sa_column=Column(
+            Integer,
+            ForeignKey("householdperson.id", ondelete="CASCADE"),
+            primary_key=True,
+            autoincrement=False,
+        )
+    )
+    entered_by_user_id: int = Field(foreign_key="user.id", index=True, ondelete="CASCADE")
+    vouched_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        nullable=False,
+    )
+    # As PersonDietBody validated them: order kept, duplicates dropped.
+    diet_types: list[str] = Field(sa_column=Column(JSONB, nullable=False))
+    allergens: list[str] = Field(sa_column=Column(JSONB, nullable=False))
+    avoid_ingredients: list[str] = Field(sa_column=Column(JSONB, nullable=False))
+    # Every save sends back the one it started from (services.people.save_diet).
+    updated_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        nullable=False,
+    )
+
+
 class MachineGeneration(SQLModel, table=True):
     """Append-only record of a raw machine/LLM/OCR output, captured at
     generation time BEFORE any user edits.
