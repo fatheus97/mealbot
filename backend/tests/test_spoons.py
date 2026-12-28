@@ -27,6 +27,8 @@ from app.services.spoons import czech_spoons, english_spoons
     ("Kaši přelijte 40 g rozpuštěného másla.", "Kaši přelijte 2,5 lžíce rozpuštěného másla."),
     ("Chléb namažte 30 g másla.", "Chléb namažte 2 lžícemi másla."),
     ("Na chléb namažte 30 g másla.", "Na chléb namažte 2 lžíce másla."),
+    ("Na chléb a pečivo namažte 30 g másla.", "Na chléb a pečivo namažte 2 lžíce másla."),
+    ("Nakrájejte chléb na plátky a poté namažte 30 g másla.", "Nakrájejte chléb na plátky a poté namažte 2 lžícemi másla."),
     ("Nakrájejte 200 g vánočky na plátky a namažte je 30 g másla.",
      "Nakrájejte 200 g vánočky na plátky a namažte je 2 lžícemi másla."),
     # A spoon the model wrote itself, without its case or its accent.
@@ -34,6 +36,7 @@ from app.services.spoons import czech_spoons, english_spoons
     ("Ochuťte 1 lžičkou soli a půl lžičky mletého pepře.", "Ochuťte 1 lžičkou soli a půl lžičkou mletého pepře."),
     ("Promíchejte zeleninu s 1 lžíce oleje.", "Promíchejte zeleninu s 1 lžící oleje."),
     ("Rozehřejte 1 lžici oleje a přidejte půl lžički soli.", "Rozehřejte 1 lžíci oleje a přidejte půl lžičky soli."),
+    ("Soli stačí půl lžički.", "Soli stačí půl lžičky."),
     # After a preposition, which grows an e before "dvě" and "tři".
     ("Smíchejte tvaroh s 30 g medu a 1 g skořice.", "Smíchejte tvaroh se 2 lžícemi medu a půl lžičkou skořice."),
     ("Cibuli orestujte na 30 g oleje.", "Cibuli orestujte na 2 lžících oleje."),
