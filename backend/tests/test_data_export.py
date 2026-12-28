@@ -371,6 +371,8 @@ _TABLE_COVERAGE = {
     "googleorder": "google_orders",
     "healthconsentevent": "health_consent_history",
     "dietaryprofile": "dietary_profile",
+    "householdperson": "household_people",
+    "persondiet": "household_people",
     "authsession": "excluded",
     "passwordresettoken": "excluded",
     "emailverificationtoken": "excluded",

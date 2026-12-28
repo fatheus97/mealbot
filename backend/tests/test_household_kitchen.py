@@ -32,7 +32,14 @@ from app.core.email_normalize import normalize_email
 from app.core.errors import LocalizedHTTPException
 from app.core.security import get_password_hash
 from app.db import get_session
-from app.models.db_models import MealEntry, MealPlan, PantryStaple, StockItem, User
+from app.models.db_models import (
+    HouseholdPerson,
+    MealEntry,
+    MealPlan,
+    PantryStaple,
+    StockItem,
+    User,
+)
 from app.models.plan_models import PantryStapleDTO
 from app.services import fridge_service
 from app.services.fridge_service import lock_kitchen
@@ -134,6 +141,10 @@ _BODIES: dict[tuple[str, str], dict[str, object] | None] = {
     ("POST", "/api/plan/{plan_id}/finish"): None,
     ("POST", "/api/plan/{plan_id}/reopen"): None,
     ("DELETE", "/api/cookbook/{meal_entry_id}"): None,
+    ("PUT", "/api/household/people/{person_id}"): {"name": "x", "born": None},
+    ("DELETE", "/api/household/people/{person_id}"): None,
+    ("PUT", "/api/household/people/{person_id}/diet"): {"vouched": True, "updated_at": None},
+    ("DELETE", "/api/household/people/{person_id}/diet"): None,
 }
 # Lists that must never show another household's rows.
 _LISTS = (
@@ -152,7 +163,7 @@ def _id_routes() -> set[tuple[str, str]]:
 
     found: set[tuple[str, str]] = set()
     for path, ops in app.openapi()["paths"].items():
-        if "{plan_id}" in path or "{meal_entry_id}" in path:
+        if any(own in path for own in ("{plan_id}", "{meal_entry_id}", "{person_id}")):
             found.update((method.upper(), path) for method in ops)
     return found
 
@@ -162,17 +173,28 @@ class TestNoRouteCrossesHouseholds:
         assert _id_routes() == set(_BODIES)
 
     async def test_another_households_ids_are_404_everywhere(
-        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+        self,
+        client: AsyncClient,
+        test_user: User,
+        db_session: AsyncSession,
+        people_on: None,
     ) -> None:
         owner = _user("owner@example.com")
         db_session.add(owner)
         await db_session.flush()
         assert owner.household_id != test_user.household_id
         plan_id, entry_id = await _seed_kitchen(db_session, owner)
+        person = HouseholdPerson(household_id=Kitchen.of(owner).household_id, name=_SECRET)
+        db_session.add(person)
+        await db_session.flush()
 
         for (method, template), body in sorted(_BODIES.items()):
             url = template.format(
-                plan_id=plan_id, meal_entry_id=entry_id, day_index=1, meal_index=1
+                plan_id=plan_id,
+                meal_entry_id=entry_id,
+                day_index=1,
+                meal_index=1,
+                person_id=person.id,
             )
             resp = await client.request(method, url, json=body)
             assert resp.status_code == 404, (method, template, resp.status_code, resp.text)

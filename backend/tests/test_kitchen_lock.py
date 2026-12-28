@@ -383,6 +383,11 @@ _LOCKING_HANDLERS: list[tuple[str, str, str, object]] = [
     ("household", "post", "/api/household/invites", {"email": "someone@example.com"}),
     ("household", "delete", "/api/household/invites/999999", None),
     ("household", "post", "/api/household/leave", None),
+    ("people", "post", "/api/household/people", {"name": "x", "born": None}),
+    ("people", "put", "/api/household/people/999999", {"name": "x", "born": None}),
+    ("people", "delete", "/api/household/people/999999", None),
+    ("people", "put", "/api/household/people/999999/diet", {"vouched": True, "updated_at": None}),
+    ("people", "delete", "/api/household/people/999999/diet", None),
 ]
 
 
@@ -412,6 +417,8 @@ class TestTheLockComesFirst:
         # exist only then, and must come after the lock too.
         monkeypatch.setattr(settings, "households_enabled", True)
         monkeypatch.setattr(legal, "HOUSEHOLD_CONSENT_VERSION", HEALTH_CONSENT_VERSION)
+        monkeypatch.setattr(settings, "people_enabled", True)
+        monkeypatch.setattr(legal, "PEOPLE_CONSENT_VERSION", HEALTH_CONSENT_VERSION)
 
         async def spy(session: AsyncSession, kitchen: Kitchen) -> None:
             seen.append(session.in_transaction())

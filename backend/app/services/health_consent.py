@@ -58,8 +58,10 @@ from app.core.legal import HEALTH_CONSENT_VERSION
 from app.models.db_models import (
     DietaryProfile,
     HealthConsentEvent,
+    HouseholdPerson,
     MachineGeneration,
     MealPlan,
+    PersonDiet,
     PlanHealth,
     User,
 )
@@ -218,6 +220,17 @@ class HealthEntry:
             diet_types=list(row.diet_types),
             allergens=list(row.allergens),
             avoid_ingredients=list(row.avoid_ingredients),
+        )
+
+    @classmethod
+    def of_person(cls, diet: PersonDiet) -> Self:
+        """What is saved about somebody without an account."""
+        return cls(
+            entered_by_user_id=diet.entered_by_user_id,
+            subject_user_id=None,
+            diet_types=list(diet.diet_types),
+            allergens=list(diet.allergens),
+            avoid_ingredients=list(diet.avoid_ingredients),
         )
 
     def people(self) -> set[int]:
@@ -852,6 +865,11 @@ async def withdraw(session: AsyncSession, user: User) -> int:
     # The saved profile goes too, whatever HOUSEHOLDS_ENABLED says now: a flag
     # turned off again must not strand data whose consent was withdrawn.
     await session.execute(delete(DietaryProfile).where(col(DietaryProfile.user_id) == user.id))
+    # And what they saved about people without an account, who read as unknown
+    # until somebody fills them in again.
+    await session.execute(
+        delete(PersonDiet).where(col(PersonDiet.entered_by_user_id) == user.id)
+    )
     user.health_consent_at = None
     user.health_consent_version = None
     session.add(user)
@@ -939,8 +957,8 @@ async def forget_before_delete(session: AsyncSession, user_id: int) -> int:
 async def anyone_lacks_consent(
     session: AsyncSession, household_ids: Sequence[HouseholdId]
 ) -> bool:
-    """Whether someone holding health data on these households' plans has not
-    confirmed the current consent. A join shows each side's data to the other,
+    """Whether someone holding health data on these households' plans, or about
+    the people without an account there, has not confirmed the current consent. A join shows each side's data to the other,
     under a text they may not have agreed to. A row is whoever it names, and a
     plan without rows whose blob carries the data is its creator's, as in
     merged_request_json."""
@@ -954,7 +972,17 @@ async def anyone_lacks_consent(
     rows = await plan_health_rows(
         session, [plan_id for plan_id, _, _ in plans if plan_id is not None]
     )
-    holders: set[int] = set()
+    holders = {
+        diet.entered_by_user_id
+        for diet in (
+            await session.execute(
+                select(PersonDiet)
+                .join(HouseholdPerson, col(HouseholdPerson.id) == col(PersonDiet.person_id))
+                .where(col(HouseholdPerson.household_id).in_(household_ids))
+            )
+        ).scalars()
+        if HealthEntry.of_person(diet).carries()
+    }
     for plan_id, request_json, creator in plans:
         if plan_id in rows:
             entries = [HealthEntry.of(row) for row in rows[plan_id]]

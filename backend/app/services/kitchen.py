@@ -133,8 +133,24 @@ def households_enabled() -> bool:
     return settings.households_enabled and legal.household_consent_ready()
 
 
+def people_enabled() -> bool:
+    """PEOPLE_ENABLED, inside shared households and once the consent text covers
+    the people somebody cooks for. It decides about the screens and about saving
+    somebody new. What is saved already always counts, switch or no switch: an
+    allergy must not vanish with a rollback."""
+    return settings.people_enabled and households_enabled() and legal.people_consent_ready()
+
+
 def check_households_flag() -> None:
-    """Startup check: say so loudly when the flag is set too early. Never raises."""
+    """Startup check: say so loudly when a flag is set too early. Never raises."""
+    if settings.people_enabled and not people_enabled():
+        logger.error(
+            "PEOPLE_ENABLED is set but has no effect: it needs shared households and a "
+            "consent text that covers people without an account (PEOPLE_CONSENT_VERSION=%s, "
+            "HEALTH_CONSENT_VERSION=%s)",
+            legal.PEOPLE_CONSENT_VERSION,
+            legal.HEALTH_CONSENT_VERSION,
+        )
     if settings.households_enabled and not legal.household_consent_ready():
         logger.error(
             "HOUSEHOLDS_ENABLED is set but the consent text does not cover households "

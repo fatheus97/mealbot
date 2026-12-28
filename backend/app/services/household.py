@@ -6,6 +6,7 @@ one address, and only ever shown once: the code goes to the person who minted it
 and from then on only its hash exists. Nothing here sends mail: they pass the code
 on themselves, and it is pasted into Settings on the other side.
 """
+from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
@@ -31,6 +32,7 @@ from app.services.fridge_service import MAX_FRIDGE_ITEMS, _count_write, lock_kit
 from app.services.health_consent import anyone_lacks_consent, remove_leaver_health
 from app.services.kitchen import HouseholdId, Kitchen, household_members, invited_household
 from app.services.pantry_service import MAX_STAPLES
+from app.services.people import move_people, part_with_people
 from app.services.plan_service import clear_unconfirmed_plans
 
 #: A household's cap (design decision 3). Also the most eaters a plan can name.
@@ -245,6 +247,7 @@ async def _bring_kitchen(
         .where(col(StockItem.household_id) == kitchen.household_id)
         .values(household_id=target)
     )
+    await move_people(session, kitchen.household_id, target)
     # A staple both sides hold stays once: UPDATE has no conflict clause. The old
     # household's rows go with it.
     await session.execute(
@@ -280,9 +283,12 @@ async def delete_minted_invites(session: AsyncSession, user_id: int) -> None:
     )
 
 
-async def move_to_own_household(session: AsyncSession, member: User) -> int:
+async def move_to_own_household(
+    session: AsyncSession, member: User, people: Collection[int] | None = None
+) -> int:
     """Move a member of a shared household into a new one of their own, with
-    nothing but their profile and export. Staged: the caller holds lock_kitchen
+    nothing but their profile, their export and ``people`` (who they take along,
+    services.people.part_with_people). Staged: the caller holds lock_kitchen
     and lock_member_rows, has seen a second member, and commits.
 
     Their drafts and the invites they minted go (a draft someone here un-confirmed
@@ -318,6 +324,9 @@ async def move_to_own_household(session: AsyncSession, member: User) -> int:
     member.household_id = household.id
     session.add(member)
     await session.flush()
+    await part_with_people(
+        session, kitchen.user_id, kitchen.household_id, Kitchen.of(member).household_id, people
+    )
     return removed
 
 

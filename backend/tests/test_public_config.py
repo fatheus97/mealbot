@@ -25,6 +25,7 @@ class TestPublicConfig:
             "registration_enabled": open_,
             "annual_billing_available": False,
             "households_enabled": False,
+            "people_enabled": False,
         }
 
 

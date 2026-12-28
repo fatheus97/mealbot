@@ -16,6 +16,7 @@ from app.core.errors import LocalizedHTTPException
 from app.core.rate_limit import limiter, user_id_key_func
 from app.db import get_session
 from app.models.db_models import DietaryProfile, HouseholdInvite, User
+from app.models.people_schemas import MAX_PEOPLE, PersonRead
 from app.models.plan_models import DietaryProfileRead
 from app.services import stripe_service
 from app.services.fridge_service import lock_kitchen
@@ -31,6 +32,7 @@ from app.services.household import (
     revoke_invite,
 )
 from app.services.kitchen import Kitchen, household_members, households_enabled
+from app.services.people import people_read
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +83,9 @@ class HouseholdRead(BaseModel):
     invites: list[HouseholdInviteRead]
     max_members: int
     max_live_invites: int
+    # Whoever they cook for without an account, as this member may see them.
+    people: list[PersonRead]
+    max_people: int
 
 
 class HouseholdInviteRequest(BaseModel):
@@ -89,6 +94,13 @@ class HouseholdInviteRequest(BaseModel):
 
 class HouseholdJoinRequest(BaseModel):
     code: str = Field(min_length=1, max_length=512)
+
+
+class HouseholdLeaveRequest(BaseModel):
+    """Which of the people without an account come along. Not sent, or None: those
+    the leaver saved something about."""
+
+    people: list[int] | None = Field(default=None, max_length=100)
 
 
 class HouseholdInviteCreated(HouseholdInviteRead):
@@ -132,6 +144,8 @@ async def read_household(
         invites=[HouseholdInviteRead.of(invite) for invite in invites],
         max_members=MAX_MEMBERS,
         max_live_invites=MAX_LIVE_INVITES,
+        people=await people_read(session, kitchen),
+        max_people=MAX_PEOPLE,
     )
 
 
@@ -162,6 +176,7 @@ async def join(
 @limiter.limit("10/minute", key_func=user_id_key_func)
 async def leave_household(
     request: Request,
+    body: HouseholdLeaveRequest | None = None,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> None:
@@ -172,7 +187,7 @@ async def leave_household(
     await lock_kitchen(session, kitchen)
     if len(await lock_member_rows(session, kitchen.household_id)) < 2:
         raise LocalizedHTTPException(status.HTTP_409_CONFLICT, "household_alone")
-    await move_to_own_household(session, current_user)
+    await move_to_own_household(session, current_user, body.people if body else None)
     await session.commit()
     logger.info("household_left user_id=%s household_id=%s", kitchen.user_id, kitchen.household_id)
 
