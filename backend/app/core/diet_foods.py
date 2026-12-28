@@ -105,7 +105,7 @@ _NO_SUCH_THING: Final = re.compile(
     r"(?:hen|chicken|duck|goose|quail|turkey)(?:'?s'?)? eggs?|"
     r"fazol\w* (?:\w+ )?ledvin\w*|ledvin\w* fazol\w*|fazuľ\w* (?:\w+ )?obličk\w*|kidney beans?|kuřátk\w* \(?hou\w*|"
     r"(?:masit|masov|mäsit)\w* (?:rajč|paradaj)\w*|rajč\w* masit\w*|beef(?:steak)? tomato\w*|masa harina|"
-    r"lambs?['’]?s? lettuce|baran\w* roh\w*|beran\w* roh\w*|"
+    r"pigeon peas?|lambs?['’]?s? lettuce|baran\w* roh\w*|beran\w* roh\w*|"
     r"hroznov\w* vín\w*|(?:nealko\w*|non[- ]alcoholic|alcohol[- ]free) \w+|\w+ nealko\w*|(?:ginger|root) (?:beer|ale)|zázvorov\w* piv\w*|"
     r"pampeliškov\w* med\w*|dandelion honey)\b",
     re.IGNORECASE,
