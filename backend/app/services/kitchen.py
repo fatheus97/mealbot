@@ -11,6 +11,7 @@ exist, so an id says nothing about whether it belongs to someone else. Of the
 household's own drafts ``load_plan`` finds those this member holds (visible_to).
 """
 import logging
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import NewType
 
@@ -21,7 +22,14 @@ from sqlmodel import col, select
 from app.core import legal
 from app.core.config import settings
 from app.core.errors import LocalizedHTTPException
-from app.models.db_models import HouseholdInvite, MealEntry, MealPlan, User
+from app.models.db_models import (
+    HouseholdInvite,
+    HouseholdPerson,
+    MealEntry,
+    MealPlan,
+    PersonDiet,
+    User,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -172,3 +180,28 @@ async def household_members(session: AsyncSession, kitchen: Kitchen) -> list[Use
             )
         ).scalars()
     )
+
+
+async def household_people(session: AsyncSession, household_id: HouseholdId) -> list[HouseholdPerson]:
+    """The people without an account this household has saved, in the order added."""
+    return list(
+        (
+            await session.execute(
+                select(HouseholdPerson)
+                .where(col(HouseholdPerson.household_id) == household_id)
+                .order_by(col(HouseholdPerson.id))
+            )
+        ).scalars()
+    )
+
+
+async def person_diets(
+    session: AsyncSession, person_ids: Collection[int | None]
+) -> dict[int, tuple[PersonDiet, User]]:
+    """What is saved for these people, each with the account that saved it."""
+    found = await session.execute(
+        select(PersonDiet, User)
+        .join(User, col(User.id) == col(PersonDiet.entered_by_user_id))
+        .where(col(PersonDiet.person_id).in_(person_ids))
+    )
+    return {diet.person_id: (diet, enterer) for diet, enterer in found.all()}

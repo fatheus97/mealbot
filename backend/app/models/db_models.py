@@ -1130,9 +1130,10 @@ class PlanHealth(SQLModel, table=True):
 
     A plan's stored request keeps these four fields EMPTY and names its
     contributors in ``health_contributors``; readers rebuild the request from
-    these rows. ``subject_user_id`` is the member the row describes, or NULL for
-    an entry typed for this plan only, which is every row until saved profiles
-    exist. Both user FKs CASCADE: the data goes with the person.
+    these rows. ``subject_user_id`` is the member the row describes,
+    ``subject_person_id`` the person without an account; with neither, it was
+    typed for this plan only. Both user FKs CASCADE: the data goes with the
+    member.
     """
 
     id: int | None = Field(default=None, primary_key=True)
@@ -1141,6 +1142,11 @@ class PlanHealth(SQLModel, table=True):
     subject_user_id: int | None = Field(
         default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
     )
+    # The saved person without an account this row is about (householdperson.id).
+    # No foreign key on purpose: a cascade would take the row with the person and
+    # nobody would notice the lost allergy, and SET NULL would turn it into an
+    # entry typed for this plan. An id that finds nobody says what happened.
+    subject_person_id: int | None = Field(default=None)
     # As the request validator leaves them: diet_types reconciled from the
     # legacy diet_type, in the order typed (it drives the prompt and the screen).
     diet_types: list[str] = Field(sa_column=Column(JSONB, nullable=False))

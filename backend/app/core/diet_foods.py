@@ -140,7 +140,7 @@ _NOT_FOR_INFANTS: Final = re.compile(
     re.IGNORECASE,
 )
 _SWEETENED: Final = re.compile(
-    r"\b(?:med|medu|cukr\w*|čokolád\w*|sirup\w*|džem\w*|marmelád\w*|sušenk\w*)\b", re.IGNORECASE,
+    r"\b(?:med(?:u|em|ov\w*)?|cukr\w*|sladidl\w*|čokolád\w*|sirup\w*|džem\w*|marmelád\w*|sušenk\w*)\b", re.IGNORECASE,
 )
 _NOT_UNDER_FIVE: Final = re.compile(
     r"\b(?:párk\w*|párek|ořech\w*|orech\w*|oříš\w*|mandl\w*|kešu|arašíd\w*|pistáci\w*|pekan\w*|"

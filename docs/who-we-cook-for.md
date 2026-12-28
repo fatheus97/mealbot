@@ -1,7 +1,7 @@
 # Who we cook for: design
 
-Status: designed 2026-12-27, slice 1 (saved people and their screen) built 2026-12-28 and locked, and the
-age rules of slice 2 on the server, which nothing sets yet. The owner's idea of 2026-12-26. It replaces decision 8 of [`household-design.md`](household-design.md) (a child is a one-off entry).
+Status: designed 2026-12-27, slice 1 (saved people and their screen) built 2026-12-28 and locked, and slice 2
+on the server except the warnings after an edit: the age rules and who eats. The owner's idea of 2026-12-26. It replaces decision 8 of [`household-design.md`](household-design.md) (a child is a one-off entry).
 On 2026-12-28 the owner decided what is marked **(owner)**, as it is written here. The rest is decided here and he
 can overrule it. An adversarial review against the code changed fifteen places before this version; the traps it
 found are written in below.
@@ -132,7 +132,7 @@ Czech guidance, read on 2026-12-28:
 |---|---|---|
 | under 6 months | cannot be ticked. The NHS starts solid food at around 6 months | |
 | 6 to 11 months | the whole infant screen, as `baby_food` today | as `baby_food` today |
-| 1 to 4 years | the infant screen without honey, salt, sugar and milk as a drink, without grapes, cherries and cherry tomatoes, and without cubes of cheese, chunks of meat and whole boiled eggs | little salt (NHS: at most 2 g a day from 1 to 3 years, 3 g from 4 to 6), no added sugar or sweetener (up to 4 years), small round food cut into quarters, no alcohol; up to 3 years also mild spices only, and no sausages, ham, bouillon cubes or brined cheese (SZÚ) |
+| 1 to 4 years | the infant screen without honey, salt, sugar and milk as a drink, without grapes, cherries and cherry tomatoes (a "whole grape" is still refused), and without cubes of cheese, chunks of meat and whole boiled eggs | little salt (NHS: at most 2 g a day from 1 to 3 years, 3 g from 4 to 6), no added sugar or sweetener (up to 4 years), small round food cut into quarters, no alcohol; up to 3 years also mild spices only, and no sausages, ham, bouillon cubes or brined cheese (SZÚ) |
 | 5 to 15 years | shark, swordfish and marlin (NHS: under 16) | no alcohol |
 
 - What stays checked from 1 to 4 years: whole nuts and rice drinks (NHS: under 5), the three fish, unpasteurised
@@ -185,17 +185,19 @@ so already.
 - A baby under one year starts unticked until slice 5, with the reason next to it: "Tick Ella and the whole plan is
   baby food." That is not an untick of yours, so it ends by itself on the first birthday.
 - An old client that sends no people gets the allergies of everybody saved, and the age rules of everybody from one
-  year up. With a person nobody filled in, it gets a refusal that names them.
+  year up. With a person nobody filled in, it gets a refusal that names them; a baby nobody filled in stops nothing,
+  because it was never chosen.
+- The server takes the age from the month of birth, whatever the request says. Under six months nobody can be ticked.
 - **A plan made earlier.** Whatever the model writes for it later (a regenerated meal, "something is missing") adds
-  what its people have saved now to what the plan was made with. A repeat replaces the rows of members and saved
+  what its people have saved now to what the plan was made with, and keeps the stricter of the two ages. A repeat replaces the rows of members and saved
   people by today's, keeps real one-off entries, and checks the copied meals against the ages too.
 - **The cookbook** sends nobody and checks nothing today. A saved recipe shows the warning that an edited meal
   shows, against the people ticked.
 - Places that take "one account" for "one eater", all to be replaced by one function on the server and one hook:
   `_eater_profiles` in `health_consent.py`, the edit notice in `plan.py`, the "alone" path in `plan_repeat.py`,
   `CookNowForm.tsx` (it skips the allergy check of an edit), `PlanCatalog.tsx`, `MealPlanner.tsx`,
-  `EaterPicker.tsx`, `useEaterChoice.ts`. `eaters` also needs at least one member today, so a plan for the child
-  alone could not be sent.
+  `EaterPicker.tsx`, `useEaterChoice.ts`. On the server that is done (`_eaters` in `health_consent.py`), except for
+  the warnings after an edit, and a plan for the child alone can be sent (`WhoEats`).
 
 ## One dish, with the child's share taken out
 

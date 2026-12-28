@@ -45,6 +45,7 @@ from app.models.plan_models import (
     MealPlanResponse,
     PlannedMeal,
     ShoppingListItem,
+    WhoEats,
 )
 from app.services.allergen_screen import (
     is_english_language,
@@ -126,7 +127,8 @@ def _screen_for_eaters(
     against whoever ate then. Re-screen them against the current union: an
     allergen hit, an ingredient the screen cannot read (a meal edited on a
     non-English plan has no English names), or food the youngest eater must not
-    get (``child_age``, infant_screen) refuses the copy. Leftovers with the server's step are skipped (_generated_leftover).
+    get (``child_age``, infant_screen) refuses the copy. Leftovers with the
+    server's step are skipped (_generated_leftover).
 
     Two holes the screen leaves at generation, closed here because a copy runs
     no prompt:
@@ -165,7 +167,7 @@ def _with_own(entries: list[HealthEntry], new: HealthEntry) -> list[HealthEntry]
     if not (new.diet_types or new.allergens):
         return entries
     for i, entry in enumerate(entries):
-        if entry.entered_by_user_id == new.entered_by_user_id and entry.subject_user_id is None:
+        if entry.entered_by_user_id == new.entered_by_user_id and entry.typed():
             own = replace(
                 entry,
                 diet_types=[*entry.diet_types, *new.diet_types],
@@ -180,7 +182,7 @@ async def repeat_plan(
     user: User,
     source: MealPlan,
     start_date: date | None,
-    eaters: list[int] | None = None,
+    who: WhoEats | None = None,
     diet_types: Sequence[DietType] = (),
     allergens: Sequence[Allergen] = (),
 ) -> MealPlan:
@@ -190,8 +192,8 @@ async def repeat_plan(
     untouched — including its own ``start_date``, so repeating does not quietly
     reschedule the thing you copied.
 
-    In a shared household the copy is for the people eating now (``eaters``,
-    missing means every member; repeat_entries) and its meals are re-screened
+    With more than one eater the copy is for the people eating now (``who``,
+    missing means everybody; repeat_entries) and its meals are re-screened
     against them (_screen_for_eaters).
 
     Someone alone has no saved profile that counts, so the client sends the
@@ -242,7 +244,7 @@ async def repeat_plan(
         entries = [HealthEntry.of(row) for row in health]
     else:
         entries = [HealthEntry.typed_by(source.created_by_user_id or kitchen.user_id, request)]
-    for_eaters = await repeat_entries(session, user, entries, eaters)
+    for_eaters = await repeat_entries(session, user, entries, who or WhoEats())
     if for_eaters is None:
         added = MealPlanRequest(
             diet_types=[d for d in diet_types if d not in request.diet_types],
@@ -257,7 +259,9 @@ async def repeat_plan(
         _screen_for_eaters(original, [new], request.language, request.allergens, None, alone=True)
         entries = _with_own(entries, new)
     else:
-        entries = for_eaters
+        entries = for_eaters.entries
+        # Whoever is a year older by now, or was not there then.
+        request.child_age = for_eaters.youngest
         _screen_for_eaters(original, entries, request.language, request.allergens, request.child_age)
 
     # Today's fridge, through the same helper generation uses (past-dated food
