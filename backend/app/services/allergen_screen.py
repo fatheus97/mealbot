@@ -643,11 +643,11 @@ def screen_meals_for_allergens(
 _FREE_FROM_LABELS: dict[Locale, dict[Allergen, str]] = {
     "en": {
         Allergen.CELERY: "celery-free", Allergen.MUSTARD: "mustard-free",
-        Allergen.CEREALS_WITH_GLUTEN: "gluten-free",
+        Allergen.CEREALS_WITH_GLUTEN: "gluten-free", Allergen.MILK: "dairy-free",
     },
     "cs": {
         Allergen.CELERY: "bez celeru", Allergen.MUSTARD: "bez hořčice",
-        Allergen.CEREALS_WITH_GLUTEN: "bez lepku",
+        Allergen.CEREALS_WITH_GLUTEN: "bez lepku", Allergen.MILK: "bez mléka",
     },
 }
 

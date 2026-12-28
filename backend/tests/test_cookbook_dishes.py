@@ -7,12 +7,13 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from httpx import AsyncClient
 from pydantic import BaseModel
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.meal_types import MealType
 from app.llm.client import llm_client
-from app.models.db_models import MealEntry, MealPlan, PlanHealth, User
+from app.models.db_models import MachineCorrection, MealEntry, MealPlan, PlanHealth, User
 from app.models.plan_models import (
     GeneratedMeal,
     IngredientAmount,
@@ -219,6 +220,9 @@ class TestWhoEatsNow:
         [meal] = _place(dish, allergens=["celery"]).values()
         assert plain.ingredients[1].name == "vývar"
         assert "bez celeru" in meal.ingredients[1].name
+        # A diet that is one allergen buys the same way.
+        [meal] = _place(dish, diet_types=["gluten_free"]).values()
+        assert meal.ingredients[1].name == "vývar (bez lepku)"
         assert dish.ingredients[1].name == "vývar"  # the cookbook keeps its own
 
 
@@ -464,7 +468,11 @@ class TestAPlan:
         plan = (await client.post("/api/plan?days=3", json=body)).json()
         [day] = [d for d in range(3) if plan["days"][d]["meals"][0]["from_cookbook"]]
         meal = plan["days"][day]["meals"][0]
-        edit = {key: meal[key] for key in ("name", "ingredients", "steps", "total_time_minutes")} | {"name": "Svíčková po našem"}
+        same = {key: meal[key] for key in ("name", "ingredients", "steps", "total_time_minutes")}
+        resp = await client.patch(f"/api/plan/{plan['plan_id']}/days/{day}/meals/0", json=same)
+        assert (resp.json()["from_cookbook"], resp.json()["as_generated"]) == (True, True)
+        assert (await db_session.execute(select(func.count()).select_from(MachineCorrection))).scalar_one() == 0
+        edit = same | {"name": "Svíčková po našem"}
         resp = await client.patch(f"/api/plan/{plan['plan_id']}/days/{day}/meals/0", json=edit)
         assert resp.status_code == 200, resp.text
         assert resp.json()["from_cookbook"] is False

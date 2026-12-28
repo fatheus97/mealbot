@@ -236,7 +236,8 @@ def place_favourites(
             "meal_type_label": meal.meal_type_label if meal.meal_type == free[cell] else "",
         })
         label_free_from_products(
-            [dish], req.allergens, language=req.language, owned=[item.name for item in req.stock_items],
+            [dish], sorted({*req.allergens, *allergens_of(req.diet_types)}),
+            language=req.language, owned=[item.name for item in req.stock_items],
         )
         placed[cell] = dish
     return placed

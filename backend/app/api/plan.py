@@ -1875,6 +1875,9 @@ async def edit_meal(
             existing.model_copy(update={"ingredients": body.ingredients}), than=existing,
         ),
     )
+    # Saved as it was: still the dish the model wrote, or the cookbook's.
+    if updated_meal == existing.model_copy(update={"as_generated": False, "from_cookbook": False}):
+        updated_meal = existing
     # Stored already as updated_meal: this very edit, sent again because its
     # answer got lost on the way.
     if body.seen is not None and existing not in (body.seen, updated_meal):
