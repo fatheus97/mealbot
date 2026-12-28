@@ -116,6 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // shows monthly-only until config resolves — never a toggle that 400s on submit.
   const [annualBillingAvailable, setAnnualBillingAvailable] = useState<boolean>(false);
   const [householdsEnabled, setHouseholdsEnabled] = useState<boolean>(false);
+  const [peopleEnabled, setPeopleEnabled] = useState<boolean>(false);
   const queryClient = useQueryClient();
 
   // The profile the screens read, read again after a save and when the page is
@@ -275,10 +276,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           registration_enabled?: boolean;
           annual_billing_available?: boolean;
           households_enabled?: boolean;
+          people_enabled?: boolean;
         } | null;
         setRegistrationEnabled(Boolean(data?.registration_enabled));
         setAnnualBillingAvailable(Boolean(data?.annual_billing_available));
         setHouseholdsEnabled(Boolean(data?.households_enabled));
+        setPeopleEnabled(Boolean(data?.people_enabled));
         return true;
       }
     } catch {
@@ -492,7 +495,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId, refreshProfile]);
 
   return (
-    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isAdmin, registrationEnabled, annualBillingAvailable, householdsEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, householdAccessEmail, householdAccessLasts, isComped, hasStripeCustomer, trialRefused, trialAvailable, appleSubscription, googleSubscription, storeProductIds, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, register, registerViaInvite, refreshProfile }}>
+    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isAdmin, registrationEnabled, annualBillingAvailable, householdsEnabled, peopleEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, householdAccessEmail, householdAccessLasts, isComped, hasStripeCustomer, trialRefused, trialAvailable, appleSubscription, googleSubscription, storeProductIds, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, register, registerViaInvite, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

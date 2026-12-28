@@ -55,8 +55,11 @@ import type {
   WasteRecordedResponse,
   DietaryProfile,
   DietaryProfileBody,
+  PersonBody,
+  PersonDietBody,
   Household,
   HouseholdInviteCreated,
+  HouseholdPerson,
   RestockStatus,
 } from "./types";
 import { ResetLinkDeadError } from "./contexts/authErrors";
@@ -1223,12 +1226,55 @@ export async function joinHousehold(code: string, copy: RequestCopy): Promise<vo
   throw new Error(await extractErrorDetail(res, copy.fallback));
 }
 
-/** On success this account is in a household of its own: reload the page. */
-export async function leaveHousehold(copy: RequestCopy): Promise<void> {
-  const res = await authFetch("/household/leave", { method: "POST" });
+/** On success this account is in a household of its own: reload the page.
+ *  `people`: who of those without an account comes along. */
+export async function leaveHousehold(copy: RequestCopy, people: number[]): Promise<void> {
+  const res = await authFetch("/household/leave", {
+    method: "POST",
+    body: JSON.stringify({ people }),
+  });
   if (res.ok) return;
   if (res.status === 429) throw new Error(copy.rateLimited);
   throw new Error(await extractErrorDetail(res, copy.fallback));
+}
+
+async function peopleRequest(path: string, init: RequestInit, copy: RequestCopy): Promise<Response> {
+  const res = await authFetch(`/household/people${path}`, init);
+  if (res.ok) return res;
+  if (res.status === 429) throw new Error(copy.rateLimited);
+  throw new Error(await extractErrorDetail(res, copy.fallback));
+}
+
+export async function addPerson(body: PersonBody, copy: RequestCopy): Promise<HouseholdPerson> {
+  const res = await peopleRequest("", { method: "POST", body: JSON.stringify(body) }, copy);
+  return res.json();
+}
+
+export async function changePerson(
+  id: number,
+  body: PersonBody,
+  copy: RequestCopy,
+): Promise<HouseholdPerson> {
+  const res = await peopleRequest(`/${id}`, { method: "PUT", body: JSON.stringify(body) }, copy);
+  return res.json();
+}
+
+export async function deletePerson(id: number, copy: RequestCopy): Promise<void> {
+  await peopleRequest(`/${id}`, { method: "DELETE" }, copy);
+}
+
+export async function savePersonDiet(
+  id: number,
+  body: PersonDietBody,
+  copy: RequestCopy,
+): Promise<HouseholdPerson> {
+  const res = await peopleRequest(`/${id}/diet`, { method: "PUT", body: JSON.stringify(body) }, copy);
+  return res.json();
+}
+
+/** Back to "nobody has said what they must avoid". */
+export async function deletePersonDiet(id: number, copy: RequestCopy): Promise<void> {
+  await peopleRequest(`/${id}/diet`, { method: "DELETE" }, copy);
 }
 
 export async function fetchDietaryProfile(): Promise<DietaryProfile | null> {

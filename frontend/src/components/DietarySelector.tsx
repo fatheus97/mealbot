@@ -13,6 +13,8 @@ import styles from "./DietarySelector.module.css";
 // the scheme on whatever surface holds it.
 
 interface Props {
+  /** Fewer diets than there are, where one follows from something else. */
+  diets?: readonly DietType[];
   dietTypes: DietType[];
   allergens: Allergen[];
   onToggleDiet: (diet: DietType) => void;
@@ -52,6 +54,7 @@ export function Chip({
 }
 
 export function DietarySelector({
+  diets = DIET_TYPES,
   dietTypes,
   allergens,
   onToggleDiet,
@@ -65,7 +68,7 @@ export function DietarySelector({
       <div className={styles.group}>
         <div className={ui.eyebrow}>{t("diet.sectionDiets")}</div>
         <div className={styles.chips}>
-          {DIET_TYPES.map((d) => (
+          {diets.map((d) => (
             <Chip
               key={d}
               label={t(`diet.${d}` as const)}

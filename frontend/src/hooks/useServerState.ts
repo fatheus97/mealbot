@@ -205,6 +205,16 @@ export function useRevokeHouseholdInvite() {
   });
 }
 
+/** Any write about the people without an account: the list comes again whatever
+ *  the answer, since a refusal mostly means somebody else changed it. */
+export function usePeopleWrite() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (send: () => Promise<unknown>) => send(),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['household'] }),
+  });
+}
+
 export function useDietaryProfile(userId: number | null) {
   return useQuery({
     queryKey: ['dietaryProfile', userId],
