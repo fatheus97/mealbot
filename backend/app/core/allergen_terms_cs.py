@@ -85,7 +85,8 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"fusill", r"penne\b", r"tagliatel", r"farfall", r"lasan", r"lasagn",
         # Wheat starch holds it together.
         r"surimi", r"krab\w* tyc", r"ryb\w* prst", r"lekoric",
-        # Slovak, as in a fridge: chlieb, rožok, múka, cestoviny, rezance.
+        # Slovak, as in a fridge: chlieb, rožok, múka, cestoviny, rezance. A Slovak
+        # names food in the Czech app too, and a missed word here is a missed allergy.
         r"chlieb", r"rozok", r"rozk", r"muk(?:a|y|u|ou)\b", r"mucn", r"cestovin", r"rezanc", r"pecivo\b",
     ),
     Allergen.CRUSTACEANS: (
@@ -103,7 +104,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"sneh(?:u|em)\b", r"snehov", r"pusink", r"omelet", r"volsk\w* o(?:k|c)",
         r"trojobal", r"albumin", r"brio(?:s|che)", r"piskot", r"surimi", r"krab\w* tyc",
         r"vanock", r"mazan(?:ec|c)", r"cerstv\w* (?:testovin|tagliatel)", _CAESAR,
-        r"vajc", r"vajco", r"zltok", r"zltk",
+        r"vajc", r"zltok", r"zltk",  # Slovak
     ),
     Allergen.FISH: (
         # "Rybíz" is currants, "sledovat" is to watch. "Sled" is also a sequence, which
@@ -182,6 +183,7 @@ CZECH_SAFE: Final[dict[Allergen, tuple[str, ...]]] = {
     Allergen.MILK: (
         r"maslov\w* (?:dyn|fazol|hrus|salat)\w*", r"(?:dyn|fazol|hrus|salat)\w* maslov\w*",
         r"ml(?:e|i)k\w* z (?:kokos|mandl|ovs|soj|ryz|kesu)\w*",
+        r"drozdi \(?pro syrov\w* chut\w*",
     ),
     Allergen.TREE_NUTS: (
         r"(?:muskatov|bursk|zemn)\w* or\w+", r"kokosov\w* orech(?:|y|u|em|ech)\b",
@@ -210,6 +212,7 @@ _OTHER_GRAIN = (
 CZECH_CLEARED: Final[dict[Allergen, tuple[tuple[str, str | None], ...]]] = {
     Allergen.CEREALS_WITH_GLUTEN: (
         (r"bezlepkov|gluten(?: |-)free", None),
+        (r"bezlepkov", r"tortill"),  # a bare "tortilla" is no term here
         (
             _OTHER_GRAIN,
             r"mouk|mouc|nudl|testovin|spaget|makaron|penne|fusill|lasagn|krup"
