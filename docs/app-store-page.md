@@ -221,6 +221,10 @@ Read in App Store Connect help on 2026-12-24.
   the nutrition figures from Ciqual (Etalab 2.0) and Open Food Facts (ODbL), and food safety facts from
   public bodies, which the app cites and does not copy. The licences are in
   `backend/data/nutrition/off/README.md` and `backend/data/storage/README.md`.
+- **Price of the app itself** (Pricing and Availability): 0, set on 2026-12-27. What costs money is the
+  subscription, which has its own prices.
+- **Mac with Apple silicon and Apple Vision Pro** (Pricing and Availability): both off, set on
+  2026-12-27. Apple ticks them beforehand, and only the iPhone was tested.
 - **Tax category** (Pricing and Availability): leave it on App Store software, which is the default.
   "Fitness and health" is for fitness classes and apps that focus on healthy living.
   https://developer.apple.com/help/app-store-connect/manage-app-information/set-a-tax-category
@@ -274,9 +278,10 @@ Type those yourself.
 - [x] The test list for a real iPhone (ledger T72) is done: 2026-12-24, iPhone 17 Pro, iOS 27.2.1.
 - [ ] Trader details (owner, 2026-12-23): the address from the trade register, the support e-mail and
       the owner's own phone number, which he types in himself. It never goes into this repo.
-- [ ] Countries: the EU, Norway, Iceland and Liechtenstein for the first version (decided by the owner
-      on 2026-12-27, ledger Q106; still to be set in App Store Connect). The website sells everywhere (2026-12-23), but there a page in euros is only
-      reachable from abroad, and by recital 23 of the GDPR that alone is not offering a service in a
+- [x] Countries: the 27 of the EU, Norway and Iceland for the first version (decided by the owner on
+      2026-12-27, ledger Q106; set the same day, 29 on and 146 off, countries Apple adds later stay
+      off). Liechtenstein was decided too, but Apple's list does not have it. The website sells
+      everywhere (2026-12-23), but there a page in euros is only reachable from abroad, and by recital 23 of the GDPR that alone is not offering a service in a
       country (that it is in English can be counted the other way). In a store we tick each country
       and sell in its currency, which is hard to call anything else. Read on 2026-12-24, for the
       day we add more:

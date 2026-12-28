@@ -138,7 +138,7 @@ These are also what Apple's review needs to see (4.2 below).
   - check the rules in `googlecountryrule` ("Google Play subscriptions on the server" below). From
     1 March 2027 they say: the developer sells, Google still pays the VAT. The second half is an
     assumption. `python -m app.scripts.google_books rule` changes it, on past charges too.
-- **On Android we sell in the EU only at first**, also not in Norway, Iceland and Liechtenstein, where
+- **On Android we sell in the EU only at first**, also not in Norway and Iceland, where
   the iPhone app sells. Switch on in the Play Console only the countries that have a rule.
 - A customer cancels at any time before the period ends, with no 24 hours as at Apple, and
   uninstalling the app cancels nothing. https://support.google.com/googleplay/answer/7018481
