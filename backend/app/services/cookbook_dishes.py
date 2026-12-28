@@ -67,6 +67,21 @@ _ALSO: Final[Mapping[MealType, frozenset[MealType]]] = {
 _CZECH: Final = re.compile("[ěščřžůťďň]", re.IGNORECASE)
 
 
+#: Diets a dish need not have been written for: one restricts nothing, and the
+#: other two are one allergen each, which the recipe itself is screened for.
+_SETTLED: Final = frozenset({DietType.BALANCED, DietType.GLUTEN_FREE, DietType.DAIRY_FREE})
+
+#: A wish for a cuisine shapes several dishes of the week, not each of them
+#: (week_outline.jinja, rule 4), so a favourite can stand beside those. Any other
+#: wish ("light", "bez masa") may be about every meal.
+_CUISINE: Final = re.compile(
+    r"(?:(?:[čc]esk|slovensk|italsk|asijsk|indick|mexick|st[řr]edomo[řr]sk|[řr]eck|francouzsk|[šs]pan[ěe]lsk|thajsk|"
+    r"japonsk|[čc][íi]nsk|korejsk|vietnamsk|tureck|americk)\w{1,2}|czech|slovak|italian|asian|indian|mexican|"
+    r"mediterranean|greek|french|spanish|thai|japanese|chinese|korean|vietnamese|turkish|american)"
+    r"(?: (?:kuchyn\w*|j[íi]dl\w*|klasik\w*|cuisine|food|dishes|classics))?",
+)
+
+
 class Favourite(NamedTuple):
     meal: PlannedMeal
     #: Meals it was cooked for: 2 = its amounts and steps make tomorrow's lunch too.
@@ -78,15 +93,19 @@ class Favourite(NamedTuple):
     made_for: MealPlanRequest | None = None
 
 
+def _plain(words: str) -> str:
+    return " ".join(words.casefold().split())
+
+
 def _wishes(req: MealPlanRequest | None) -> set[tuple[str, str]]:
     """What a finished recipe cannot be checked for, or not for sure: names do not
     say that a trout is a fish somebody avoids, nor that a dish is low in FODMAPs."""
     if req is None:
         return set()
     return {
-        *(("diet", diet.value) for diet in req.diet_types),
-        *(("avoid", food.strip().casefold()) for food in req.avoid_ingredients),
-        *(("wish", wish.strip().casefold()) for wish in req.taste_preferences),
+        *(("diet", diet.value) for diet in req.diet_types if diet not in _SETTLED),
+        *(("avoid", food) for food in map(_plain, req.avoid_ingredients)),
+        *(("wish", wish) for wish in map(_plain, req.taste_preferences) if not _CUISINE.fullmatch(wish)),
         # The only allergen that no check of a recipe finds (allergen_screen).
         *(("allergen", allergen.value) for allergen in req.allergens if allergen == Allergen.SULPHITES),
     }
@@ -94,9 +113,9 @@ def _wishes(req: MealPlanRequest | None) -> set[tuple[str, str]]:
 
 def _may_be_served(dish: Favourite, req: MealPlanRequest) -> bool:
     """Whether a dish suits whoever eats now: written for everything they ask for
-    now, and still clean by its names, since an edit can have added anything."""
+    now, not changed since, and clean by its names."""
     meal, then = dish.meal, dish.made_for
-    if not meal.ingredients or not meal.steps or _wishes(req) - _wishes(then):
+    if not meal.ingredients or not meal.steps or _wishes(req) - _wishes(then if meal.as_generated else None):
         return False
     names = [meal.name, *(i.name for i in meal.ingredients)]
     if then is not None:
@@ -186,8 +205,9 @@ def place_favourites(
 ) -> dict[tuple[int, int], PlannedMeal]:
     """Which (day, slot) of the plan gets which dish: at most one a day and a
     third of all meals, none on a slot ``taken`` and none too soon after the last
-    time. In any order, or a plan made again would always have the same ones. ``portions``: how many meals each slot's dish has to make. A day without
-    meal types gets none, as it gets no leftovers: nobody knows its lunch."""
+    time. In any order, or a plan made again would always have the same ones.
+    ``portions``: how many meals each slot's dish has to make. A day without meal
+    types gets none, as it gets no leftovers: nobody knows its lunch."""
     free = {
         (d, i): MealType(slot) for d, layout in enumerate(layouts) for i, slot in enumerate(layout or ())
         if (d, i) not in taken

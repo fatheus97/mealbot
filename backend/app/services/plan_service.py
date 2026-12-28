@@ -818,11 +818,11 @@ async def generate_plan_days(
         logger.info("%d meal(s) of the plan come from the cookbook", len(favourites))
         past_meals = [*(meal.name for meal in favourites.values()), *past_meals]
         payload.past_meals = [*past_meals]
+        # A food to use up is used by a favourite that has it.
+        has = {food_key(i.name) for meal in favourites.values() for i in meal.ingredients}
+        payload.ingredients_to_use = [food for food in payload.ingredients_to_use if food_key(food) not in has]
         if not home:  # else the meals cooked only from home are dealt their food first
-            had = {item.name for item in at_home}
             remaining_ingredients = at_home = subtract_used_from_fridge(at_home, [*favourites.values()])
-            gone = had - {item.name for item in at_home}
-            payload.ingredients_to_use = [food for food in payload.ingredients_to_use if food not in gone]
     outline: list[OutlineDay] | None = None
     dealt: dict[tuple[int, int], list[StockItemDTO]] = {}
     ask = settings.week_outline_enabled and not settings.llm_mock
@@ -950,10 +950,12 @@ async def generate_plan_days(
                     for d, day in enumerate(portions)
                 ],
                 home=from_home, all_stock=at_home,
-                # Every meal that is eaten there is cooked already.
+                # Every meal that is eaten there is cooked already or has its food.
                 covered=[
                     d for d, size in enumerate(sizes) if any((d, i) in favourites for i in range(size))
-                    and all((d, i) in favourites or i in leftovers_by_day.get(d, {}) for i in range(size))
+                    and all(
+                        (d, i) in favourites or (d, i) in dealt or i in leftovers_by_day.get(d, {}) for i in range(size)
+                    )
                 ],
             ),
             open_slots=[
