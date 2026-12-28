@@ -36,11 +36,11 @@ DAY = ["breakfast", "lunch", "dinner"]
 def _dish(
     name: str = "Svíčková", kind: str = "dinner", minutes: int | None = 120,
     foods: Sequence[tuple[str, str]] = (("hovězí maso", "beef"), ("mrkev", "carrot")),
-    steps: Sequence[str] = ("Maso opečte a duste s 200 g mrkve.",),
+    steps: Sequence[str] = ("Maso opečte a duste s 200 g mrkve.",), as_generated: bool = True,
 ) -> PlannedMeal:
     return PlannedMeal(
         name=name, meal_type=MealType(kind), meal_type_label="Hlavní jídlo", steps=list(steps),
-        total_time_minutes=minutes,
+        total_time_minutes=minutes, as_generated=as_generated,
         ingredients=[IngredientAmount(name=cs, quantity_grams=400, name_en=en) for cs, en in foods],
     )
 
@@ -142,6 +142,26 @@ class TestWhoEatsNow:
         assert _served(dish, now, _asked(**wishes))
         assert _served(dish, _asked(), _asked(**wishes))  # they ask for less now
 
+    @pytest.mark.parametrize("wishes", [
+        {"diet_types": ["balanced"]}, {"diet_types": ["dairy_free", "gluten_free"]}, {"taste_preferences": ["italske", "Asijské"]},
+        {"taste_preferences": ["česká  klasika", "středomořská kuchyně", "Italian", "Thai food"]},
+    ])
+    def test_a_cuisine_and_what_the_allergen_screen_settles_do_not_matter(self, wishes: dict[str, object]) -> None:
+        dish, now = _dish(foods=(("hovězí maso", "beef"),)), _asked(**wishes)
+        assert _served(dish, now) and _served(dish, now, _asked())
+
+    @pytest.mark.parametrize(("diet", "food"), [("dairy_free", ("smetana", "cream")), ("gluten_free", ("chléb", "bread"))])
+    def test_the_screen_does_settle_them(self, diet: str, food: tuple[str, str]) -> None:
+        assert not _served(_dish(foods=(food,)), _asked(diet_types=[diet]))
+
+    @pytest.mark.parametrize("wish", [
+        "lehké", "light", "bez masa", "italské bez masa", "jen italské", "vegetariánská italská kuchyně", "Italian without cheese",
+        "pizza", "indické jídlo bez lepku",
+    ])
+    def test_any_other_wish_does(self, wish: str) -> None:
+        now = _asked(taste_preferences=[wish])
+        assert not _served(_dish(), now) and _served(_dish(), now, now)
+
     def test_the_words_may_be_typed_another_way(self) -> None:
         assert _served(_dish(), _asked(avoid_ingredients=[" houby"]), _asked(avoid_ingredients=["Houby", "ryby"]))
 
@@ -155,10 +175,20 @@ class TestWhoEatsNow:
         ({"diet_types": ["dairy_free"]}, ("smetana", "cream")),
         ({"avoid_ingredients": ["houby"]}, ("sušené houby", "dried mushrooms")),
     ])
-    def test_an_edit_can_have_changed_it_since(self, wishes: dict[str, object], added: tuple[str, str]) -> None:
+    def test_the_names_are_read_as_well(self, wishes: dict[str, object], added: tuple[str, str]) -> None:
         foods, now = (("cuketa", "courgette"),), _asked(**wishes)
         assert _served(_dish("Cuketa", foods=foods), now, now)
         assert not _served(_dish("Cuketa", foods=(*foods, added)), now, now)
+
+    @pytest.mark.parametrize("wishes", [
+        {"diet_types": ["halal"]}, {"avoid_ingredients": ["ryby"]}, {"allergens": ["sulphites"]}, {"taste_preferences": ["lehké"]},
+    ])
+    def test_a_changed_recipe_is_not_what_was_asked_for(self, wishes: dict[str, object]) -> None:
+        """An edit can put wine into the steps, or a trout into a plan without fish."""
+        now = _asked(**wishes)
+        assert _served(_dish(), now, now)
+        assert not _served(_dish(as_generated=False), now, now)
+        assert _served(_dish(as_generated=False), _asked(taste_preferences=["italské"]), now)
 
     @pytest.mark.parametrize(("allergen", "foods"), [
         ("milk", ("smetana", "cream")), ("celery", ("celer", "celery")), ("cereals_with_gluten", ("chléb", "bread")),
@@ -369,13 +399,13 @@ class TestAPlan:
     async def test_what_it_used_up_is_not_asked_for_again(
         self, client: AsyncClient, model: _Model, db_session: AsyncSession, test_user: User,
     ) -> None:
-        fridge = [{"name": "hovězí maso", "quantity_grams": 400}, {"name": "mrkev", "quantity_grams": 900}]
+        fridge = [{"name": "hovězí maso", "quantity_grams": 410}, {"name": "mrkev", "quantity_grams": 900}]
         assert (await client.put("/api/fridge", json=fridge)).status_code == 200
         await _save(db_session, test_user, _dish())
-        await _plan(client, [["dinner"]] * 3, ingredients_to_use=["hovězí maso", "mrkev"])
+        await _plan(client, [["dinner"]] * 3, ingredients_to_use=["Hovězí maso", "pórek"])
         assert len(model.days) == 2
-        assert not any("hovězí maso" in prompt for _, prompt in model.days)
-        assert any("mrkev" in prompt for _, prompt in model.days)
+        wanted = [line for line in model.outlines[0].splitlines() if "pórek" in line]
+        assert wanted and not any("ovězí maso" in line for line in wanted)
 
     async def test_stock_they_have_keeps_its_name(
         self, client: AsyncClient, model: _Model, db_session: AsyncSession, test_user: User,
@@ -401,6 +431,22 @@ class TestAPlan:
         dealt = [slots for slots, prompt in model.days for food in foods if f"{food}: 900" in prompt]
         assert dealt == [["dinner"]] * 4
 
+    async def test_nor_for_one_with_a_meal_only_from_home(
+        self, client: AsyncClient, model: _Model, db_session: AsyncSession, test_user: User,
+    ) -> None:
+        foods = ["cuketa", "pórek", "batáty", "kapusta", "losos", "kuřecí prsa"]
+        put = await client.put("/api/fridge", json=[{"name": food, "quantity_grams": 900} for food in foods])
+        assert put.status_code == 200
+        await _save(db_session, test_user, _dish("Vývar s nudlemi", "soup"))
+        days = await _plan(
+            client, [["soup", "dinner"], ["dinner"], ["dinner"], ["dinner"]], stock_only=True, home_meals=[[1], [], [], []],
+        )
+        assert days[0][0]["from_cookbook"] and days[0][1]["home_asked"]
+        # What the dinner from home was not given is all there for the other three.
+        others = [prompt for _, prompt in model.days if "FROM HOME" not in prompt]
+        assert len(others) == 3
+        assert all(sum(f"— {food}: " in prompt for prompt in others) == 1 for food in foods)
+
     async def test_a_meal_only_from_home_is_never_one_of_them(
         self, client: AsyncClient, model: _Model, db_session: AsyncSession, test_user: User,
     ) -> None:
@@ -422,3 +468,14 @@ class TestAPlan:
         resp = await client.patch(f"/api/plan/{plan['plan_id']}/days/{day}/meals/0", json=edit)
         assert resp.status_code == 200, resp.text
         assert resp.json()["from_cookbook"] is False
+        assert (meal["as_generated"], resp.json()["as_generated"]) == (True, False)
+
+    @pytest.mark.parametrize(("more", "still"), [({}, True), ({"diet_types": ["low_fodmap"]}, False), ({"diet_types": ["vegan"]}, True)])
+    async def test_a_repeated_plan_for_more_diets_was_not_written_for_them(
+        self, client: AsyncClient, model: _Model, more: dict[str, object], still: bool,
+    ) -> None:
+        plan = (await client.post("/api/plan?days=1", json={"people_count": 2, "diet_types": ["vegan"], "day_layouts": [["dinner"]]})).json()
+        assert plan["days"][0]["meals"][0]["as_generated"] is True
+        resp = await client.post(f"/api/plan/{plan['plan_id']}/repeat", json={"start_date": str(MONDAY), **more})
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["days"][0]["meals"][0]["as_generated"] is still

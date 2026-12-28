@@ -1005,6 +1005,11 @@ class PlannedMeal(GeneratedMeal):
     # Taken from the household's cookbook as it is, no model wrote it for this
     # plan (services/cookbook_dishes.py). An edit makes it their own again.
     from_cookbook: bool = False
+    # Still as the model wrote it for the request stored with its plan, so it
+    # suits every diet and wish in there (services/cookbook_dishes.py). Set by
+    # the server; an edit ends it, and so does repeating the plan for more
+    # diets or foods to avoid. False on recipes from before this field.
+    as_generated: bool = False
 
     @property
     def is_leftover(self) -> bool:
@@ -1126,7 +1131,7 @@ class LlmDayResponse(BaseModel):
         return SingleDayResponse(
             meals=[
                 PlannedMeal.model_validate({
-                    **m.model_dump(), "generated_by": generated_by, "grams_basis": GRAMS_BASIS,
+                    **m.model_dump(), "generated_by": generated_by, "grams_basis": GRAMS_BASIS, "as_generated": True,
                 })
                 for m in self.meals
             ]

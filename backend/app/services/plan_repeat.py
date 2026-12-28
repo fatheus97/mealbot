@@ -261,10 +261,14 @@ async def repeat_plan(
         session, kitchen.household_id, user.need_to_use_enabled
     )
 
+    diets, _, avoid = merge_entries(entries)
+    same_wishes = {*diets} <= {*request.diet_types} and {*avoid} <= {*request.avoid_ingredients}
     for day in original.days:
         for meal in day.meals:
             # Said of the fridge and the cookbook of that week.
             meal.from_home = meal.home_asked = meal.from_cookbook = False
+            # The screen above looks for allergens only.
+            meal.as_generated = meal.as_generated and same_wishes
     label_free_from_products(
         [meal for day in original.days for meal in day.meals],
         [Allergen(a) for a in merge_entries(entries)[1]],
