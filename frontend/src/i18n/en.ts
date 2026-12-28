@@ -543,6 +543,38 @@ export const en = {
     "Earn €1 off for every accepted bug report or feature request, up to €3 a month. It shows up as a “Feedback reward” credit on the next invoice, so you or someone in your household has to be on the monthly plan (subscribed or on a free trial). Annual plans are already discounted.",
 
   // ─── First run: Welcome (board P-Welcome) ─────────────────────────────────
+  // What a person likes to eat: asked after sign-up, the same lists in
+  // Settings. The examples are one list each, separated by ", ", and need not
+  // match between the languages: each names what its readers really eat. Taps
+  // are saved as these words and go to the model.
+  "tastes.step": "Your taste, {n} of {total}",
+  "tastes.lead": "Pick what you like or add your own. Mealbot will cook it now and then, and add dishes in the same spirit.",
+  "tastes.breakfasts.title": "What do you like for breakfast?",
+  "tastes.breakfasts.examples":
+    "scrambled eggs, porridge, yogurt with muesli, toast with cheese and ham, avocado toast, pancakes, boiled eggs, fruit with cottage cheese, sweet pastries, smoothies",
+  "tastes.lunches.title": "What do you like for lunch?",
+  "tastes.lunches.examples":
+    "chicken with rice, pasta, soup, big salads, risotto, fish with potatoes, wraps, schnitzel, lentils, stir-fries",
+  "tastes.dinners.title": "What do you like for dinner?",
+  "tastes.dinners.examples":
+    "pizza, roasted vegetables, curry, burgers, omelettes, soup, salads, pasta bake, tacos, baked potatoes",
+  "tastes.likes.title": "What kind of food do you like?",
+  "tastes.likes.examples":
+    "home classics, Italian, Asian, Indian, Mexican, Mediterranean, spicy food, plenty of vegetables, plenty of meat, meals without meat, quick meals, meals kids like",
+  "tastes.dietsElsewhere": "Diets and allergies don't belong here. Those you set when you make a plan, and Mealbot checks every meal against them.",
+  "tastes.none": "Nothing picked yet",
+  "tastes.own": "Something else",
+  "tastes.add": "Add",
+  "tastes.full": "You have picked {max}, that is the most one list holds.",
+  "tastes.next": "Next",
+  "tastes.done": "Done",
+  "tastes.back": "Back",
+  "tastes.skip": "Skip the questions",
+  "tastes.failed": "We couldn't save your answers. Try it again.",
+  "tastes.link": "Set your favourite foods in Preferences",
+  "prefs.tastes": "What you like to eat",
+  "prefs.tastesHint": "Mealbot keeps these in mind in every plan you make. Nobody else in your household sees them.",
+
   "welcome.eyebrow": "Welcome to Mealbot",
   "welcome.title": "Where shall we start?",
   "welcome.fridgeEmpty": "Your fridge is empty so far.",

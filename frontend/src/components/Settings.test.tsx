@@ -233,8 +233,14 @@ describe('Settings on a desktop', () => {
     await user.click(screen.getByRole('checkbox', { name: /show approximate nutrition/i }));
     // The day layout's buttons fire no change event of their own.
     await user.click(screen.getByRole('button', { name: /add slot/i }));
+    // Taste: the whole answer each time, so nothing else in it is lost.
+    await user.click(screen.getByText('What do you like for breakfast?'));
+    await user.click(screen.getByRole('button', { name: 'porridge' }));
+    await user.click(screen.getByText('What do you like for dinner?'));
+    await user.click(screen.getByRole('button', { name: 'pizza' }));
+    await user.click(screen.getByRole('button', { name: 'porridge' }));
 
-    await waitFor(() => expect(mockedUpdateProfile).toHaveBeenCalledTimes(11));
+    await waitFor(() => expect(mockedUpdateProfile).toHaveBeenCalledTimes(14));
     expect(patches()).toEqual([
       { country: 'France' },
       // Blank is "no country", stored NULL.
@@ -248,6 +254,9 @@ describe('Settings on a desktop', () => {
       { waste_tracking_enabled: true },
       { show_nutrition: true },
       { default_day_layout: ['main_course'] },
+      { tastes: { breakfasts: ['porridge'], lunches: [], dinners: [], likes: [] } },
+      { tastes: { breakfasts: ['porridge'], lunches: [], dinners: ['pizza'], likes: [] } },
+      { tastes: { breakfasts: [], lunches: [], dinners: ['pizza'], likes: [] } },
     ]);
   });
 

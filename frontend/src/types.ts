@@ -780,6 +780,14 @@ export interface AuthState {
   refreshProfile: () => Promise<AuthLoginResponse | null>;
 }
 
+/** What a person likes to eat (server: plan_models.Tastes). */
+export interface Tastes {
+  breakfasts: string[];
+  lunches: string[];
+  dinners: string[];
+  likes: string[];
+}
+
 export interface UserProfile extends BillingProfile {
   id: number;
   email: string;
@@ -798,6 +806,8 @@ export interface UserProfile extends BillingProfile {
   // Preferred shape of a single day's meals. null = user hasn't set one;
   // plan generation falls back to the legacy meals_per_day counter.
   default_day_layout: MealType[] | null;
+  /** null = never said. Optional: an older payload has none. */
+  tastes?: Tastes | null;
   /** The plan of the subscription on record (server: UserRead.subscription_plan),
    *  null without one. Optional: an older payload names no plan. */
   subscription_plan?: BillingPlan | null;

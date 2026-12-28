@@ -236,6 +236,13 @@ class User(SQLModel, table=True):
         sa_column=Column(JSONB, nullable=True),
     )
 
+    # What they like to eat (plan_models.Tastes), NULL until they say. Goes to
+    # the model with their own plans only, never with another member's.
+    tastes: dict[str, list[str]] | None = Field(
+        default=None,
+        sa_column=Column(JSONB, nullable=True),
+    )
+
     # Incremented on logout to revoke all outstanding JWTs for this user.
     # Tokens carry the version they were issued under ("tv" claim); requests
     # with a mismatched version are rejected in get_current_user.

@@ -88,7 +88,7 @@ class TestTheModelWritesInTheAppsLanguage:
     ) -> None:
         test_user.language = account
         with patch(
-            "app.api.recipe.generate_single_day", new_callable=AsyncMock, return_value=_day(),
+            "app.api.recipe.generate_partial_day", new_callable=AsyncMock, return_value=_day(),
         ) as generate:
             resp = await client.post(
                 "/api/recipe/generate", headers=_headers(app),
