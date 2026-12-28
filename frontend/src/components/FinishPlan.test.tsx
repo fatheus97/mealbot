@@ -25,7 +25,7 @@ const mockedProfile = vi.mocked(fetchUserProfile);
 const PLAN_ID = 7;
 const PLAN: MealPlanSummary = {
   id: PLAN_ID, status: 'active', created_at: '2026-12-01T10:00:00Z', days: 7, meals_per_day: 3,
-  people_count: 2, start_date: '2026-12-03', total_meals: 21, cooked_meals: 5, finished_at: null,
+  people_count: 2, start_date: '2026-12-03', total_meals: 21, meals_to_cook: 21, cooked_meals: 5, finished_at: null,
 };
 const TODAY = todayISO();
 const PAST = addDaysISO(TODAY, -3);

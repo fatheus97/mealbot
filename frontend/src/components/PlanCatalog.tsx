@@ -212,7 +212,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
         ? t("plans.repeating")
         : draft
           ? null
-          : t("plans.cooked", { cooked: plan.cooked_meals, total: plan.total_meals });
+          : t("plans.cooked", { cooked: plan.cooked_meals, total: plan.meals_to_cook });
     return (
       <li key={plan.id} data-plan-id={plan.id} className={isInProgress(plan, today) ? `${styles.card} ${styles.current}` : styles.card}>
         {/* Not `disabled` while opening: that would drop the focus to <body>.

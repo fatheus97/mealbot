@@ -19,14 +19,14 @@ export function EndedPlanNotice({ plans }: { plans: MealPlanSummary[] }) {
   const today = useTodayISO();
   const names = usePlanNames(plans);
   const [finishingId, setFinishingId] = useState<number | null>(null);
-  const plan = lastEnded(plans.filter((p) => p.cooked_meals < p.total_meals), today);
+  const plan = lastEnded(plans.filter((p) => p.cooked_meals < p.meals_to_cook), today);
   const notice = useRef<HTMLDivElement>(null);
   const focusAfterFinish = useFocusAfterFinish(plan?.id, finishingId);
   if (!plan) return null;
   return (
     <div ref={notice} className={`${ui.banner} ${ui.bannerPlain}`} style={{ margin: 0 }}>
       <span>
-        {t("today.ended", { range: names.range(plan) ?? "", cooked: plan.cooked_meals, total: plan.total_meals })}{" "}
+        {t("today.ended", { range: names.range(plan) ?? "", cooked: plan.cooked_meals, total: plan.meals_to_cook })}{" "}
         {t("today.endedFood")}
       </span>
       <button type="button" onClick={() => setFinishingId(plan.id)} className={`${ui.secondary} ${ui.bannerAction}`}>

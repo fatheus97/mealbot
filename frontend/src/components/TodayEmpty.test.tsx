@@ -21,7 +21,7 @@ const mockedAuthFetch = vi.mocked(authFetch);
 
 const plan = (id: number, over: Partial<MealPlanSummary>): MealPlanSummary => ({
   id, created_at: "2026-12-01T12:00:00Z", days: 3, meals_per_day: 3, people_count: 2, start_date: null,
-  status: "active", total_meals: 9, cooked_meals: 4, finished_at: null, ...over,
+  status: "active", total_meals: 9, meals_to_cook: 9, cooked_meals: 4, finished_at: null, ...over,
 });
 const OLDER = plan(1, { start_date: "2026-11-10" });
 const ENDED = plan(2, { start_date: "2026-12-19" });
@@ -87,6 +87,12 @@ describe("Today on a day no plan covers", () => {
     fireEvent.click(button("Open the plan"));
     await waitFor(() => expect(onOpenPlan).toHaveBeenCalledWith(whole, undefined));
     expect(fetchPlan).toHaveBeenCalledWith(2);
+  });
+
+  it("does not ask to tick off leftovers: they are not cooked", async () => {
+    show([{ ...ENDED, meals_to_cook: 6, cooked_meals: 6 }]);
+    expect(await screen.findByText(/has ended\. 6 of 6 cooked/)).toBeInTheDocument();
+    expect(screen.queryByText(/Food leaves your fridge/)).not.toBeInTheDocument();
   });
 
   it("does not talk about food left over when everything was cooked", async () => {

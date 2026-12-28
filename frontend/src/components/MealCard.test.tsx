@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MealCard } from "./MealCard";
@@ -411,8 +411,25 @@ describe("MealCard — leftovers", () => {
       entry: ENTRY,
     });
     expect(screen.queryByRole("button", { name: /Start cooking/ })).not.toBeInTheDocument();
-    // But it can still be marked cooked — a leftover does get eaten.
-    expect(screen.getByRole("button", { name: "Cooked", pressed: false })).toBeInTheDocument();
+    // It was cooked with its source meal, so what is left to tick is eaten.
+    expect(screen.getByRole("button", { name: "Eaten", pressed: false })).toHaveAttribute("title", "Mark as eaten");
+    expect(screen.queryByRole("button", { name: "Cooked" })).not.toBeInTheDocument();
+  });
+
+  it("says eaten, never cooked, in every state and in Czech", () => {
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    onTestFinished(() => void useLocaleStore.setState({ locale: "en", explicit: true }));
+    const shown = (overrides: Partial<React.ComponentProps<typeof MealCard>>) => {
+      const { unmount } = renderCard({ meal: LEFTOVER, leftoverSource: SOURCE_LABEL, isConfirmed: true, entry: ENTRY, ...overrides });
+      const text = document.body.textContent;
+      unmount();
+      expect(text).not.toMatch(/uvařen[oé](?! jídlo)/i);
+      return text;
+    };
+    expect(shown({ isCooked: true })).toContain("✓ Snědeno");
+    expect(shown({ isFinished: true })).toContain("Nesnědeno");
+    expect(shown({ isFinished: true, isCooked: true })).toContain("✓ Snědeno");
+    expect(shown({ cookFailed: true })).toContain("Nepodařilo se to uložit.");
   });
 
   it("leaves an ordinary meal's Start cooking intact", () => {

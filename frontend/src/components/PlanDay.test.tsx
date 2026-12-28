@@ -192,6 +192,17 @@ describe("PlanDay on a phone", () => {
     expect(recipe("Porridge")).not.toBeVisible();
   });
 
+  it("says eaten of leftovers, on the card and on the tab", () => {
+    const plan = planFrom(null);
+    plan.days[0].meals[1].leftover_of = { day_index: 0, meal_index: 0 };
+    const phone = renderDay(plan, { cooked: ["0-1"] });
+    expect(screen.getByRole("list")).toHaveTextContent(/✓ EatenCurry/);
+    phone.unmount();
+    setMobileViewport(false);
+    renderDay(plan, { cooked: ["0-1"] });
+    expect(screen.getByRole("button", { name: "Hot dinner, Eaten" })).toBeInTheDocument();
+  });
+
   it("opens a meal as its own screen, and Back steps back to the day", async () => {
     const back = vi.spyOn(window.history, "back");
     const user = userEvent.setup();

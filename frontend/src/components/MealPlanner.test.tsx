@@ -2135,7 +2135,7 @@ describe('MealPlanner — the finish screen', () => {
   };
   const summary = {
     id: PLAN_ID, start_date: null, created_at: new Date().toISOString(), days: 1,
-    meals_per_day: 1, people_count: 2, status: 'active' as const, total_meals: 1,
+    meals_per_day: 1, people_count: 2, status: 'active' as const, total_meals: 1, meals_to_cook: 1,
     cooked_meals: 0, finished_at: null,
   };
 
@@ -2186,7 +2186,7 @@ describe('MealPlanner — the finish screen', () => {
     loginUser();
     setProfile(false);
     onTestFinished(() => void usePreferencesStore.setState({ mode: 'plan_ahead' })); // remembered across tests
-    const over = { ...summary, start_date: addDaysISO(todayISO(), -3), total_meals: 2, cooked_meals: 1 };
+    const over = { ...summary, start_date: addDaysISO(todayISO(), -3), total_meals: 2, meals_to_cook: 2, cooked_meals: 1 };
     let list: object[] = [over, { ...over, id: 901, start_date: addDaysISO(todayISO(), -9), cooked_meals: 2 }];
     routeFetch(() => list);
     const user = userEvent.setup();
@@ -2322,7 +2322,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
   });
   const summary = (over: Record<string, unknown> = {}) => ({
     id: ID, start_date: today, created_at: new Date().toISOString(), days: 1, meals_per_day: 1, people_count: 2,
-    status: 'active' as const, total_meals: 1, cooked_meals: 0, finished_at: null, ...over,
+    status: 'active' as const, total_meals: 1, meals_to_cook: 1, cooked_meals: 0, finished_at: null, ...over,
   });
   type Summary = ReturnType<typeof summary>;
 

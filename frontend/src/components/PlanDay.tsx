@@ -134,7 +134,7 @@ export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, d
           {isCooked(day, i) && (
             <>
               <span aria-hidden="true"> ✓</span>
-              <span className={ui.srOnly}>, {t("meal.cooked")}</span>
+              <span className={ui.srOnly}>, {t(m.leftover_of ? "meal.eaten" : "meal.cooked")}</span>
             </>
           )}
         </button>
@@ -200,7 +200,7 @@ export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, d
                       {mealTypeLabel(m.meal_type, m.meal_type_label)}
                       {m.total_time_minutes != null && ` · ${formatDuration(m.total_time_minutes)}`}
                     </span>
-                    {cooked && <span className={styles.status}>✓ {t("meal.cooked")}</span>}
+                    {cooked && <span className={styles.status}>✓ {t(m.leftover_of ? "meal.eaten" : "meal.cooked")}</span>}
                   </span>
                   <span className={cooked ? `${styles.name} ${styles.nameDone}` : styles.name}>{m.name}</span>
                   {m.leftover_of != null && <span className={ui.tag}>{t("meal.leftoversShort")}</span>}

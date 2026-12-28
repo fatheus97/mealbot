@@ -122,6 +122,8 @@ export function MealCard({
   // A leftover is identified by the LINK, never by an empty ingredient list —
   // an ordinary meal could legitimately have no ingredients.
   const isLeftover = meal.leftover_of != null;
+  // Leftovers were cooked with their source meal: the same tick says eaten.
+  const done = isLeftover ? "meal.eaten" : "meal.cooked";
 
   // Whether cook mode may be entered for this meal at all. Named because the
   // floating timer bubble routes back in through the SAME gate: a timer can
@@ -197,7 +199,7 @@ export function MealCard({
       </div>
 
       {isFinished && entry && (
-        <p className={styles.state}>{isCooked ? `✓ ${t("meal.cooked")}` : t("meal.notCooked")}</p>
+        <p className={styles.state}>{isCooked ? `✓ ${t(done)}` : t(isLeftover ? "meal.notEaten" : "meal.notCooked")}</p>
       )}
 
       {!isEditing && <AllergenRecipeNote warnings={entry?.allergen_warnings ?? []} className={styles.notice} />}
@@ -306,13 +308,17 @@ export function MealCard({
               onClick={onCookToggle}
               disabled={cookTogglePending}
               aria-pressed={isCooked}
-              title={isCooked ? t("meal.markNotCooked") : t("meal.markCooked")}
+              title={t(
+                isLeftover
+                  ? isCooked ? "meal.markNotEaten" : "meal.markEaten"
+                  : isCooked ? "meal.markNotCooked" : "meal.markCooked",
+              )}
               className={showStart ? ui.toggle : `${ui.toggle} ${styles.grow}`}
             >
               {/* One word either way, the state in aria-pressed and the tick:
                   a verb here read as a second "Start cooking". */}
               {isCooked && <span aria-hidden="true">✓ </span>}
-              {t("meal.cooked")}
+              {t(done)}
             </button>
           )}
           {/* No Lock on a leftover: the server freezes a link group atomically
@@ -335,7 +341,7 @@ export function MealCard({
             </button>
           )}
           {showCookToggle && (isCooked ? uncookFailed : cookFailed) && (
-            <p role="alert" className={styles.error}>{t(isCooked ? "meal.uncookFailed" : "meal.cookFailed")}</p>
+            <p role="alert" className={styles.error}>{t(isLeftover ? "meal.eatenFailed" : isCooked ? "meal.uncookFailed" : "meal.cookFailed")}</p>
           )}
         </div>
       )}

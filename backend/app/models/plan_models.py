@@ -1898,6 +1898,8 @@ class MealPlanSummary(BaseModel):
     status: PlanStatus
     # Meal entries exist from confirm on, so a draft reads 0 here.
     total_meals: int
+    # Leftovers are eaten, not cooked: neither of these counts them.
+    meals_to_cook: int
     cooked_meals: int
     finished_at: datetime | None = None
 

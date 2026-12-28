@@ -62,6 +62,13 @@ const STATE_WORD: Record<MealState, TranslationKey> = {
 };
 const LEGEND = Object.keys(STATE_WORD) as MealState[];
 
+/** Leftovers were cooked with their source meal, so theirs is eaten or not. */
+function stateWord(state: MealState, m: CalendarMeal): TranslationKey {
+  if (m.is_leftover && state === "cooked") return "meal.eaten";
+  if (m.is_leftover && state === "notCooked") return "meal.notEaten";
+  return STATE_WORD[state];
+}
+
 interface PlanCalendarProps {
   onOpenPlan: OnOpenPlan;
 }
@@ -160,7 +167,7 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
       label: t("calendar.mealLabel", {
         date: dayLabel(date),
         type: lowerFirst(type),
-        status: lowerFirst(t(STATE_WORD[state])),
+        status: lowerFirst(t(stateWord(state, m))),
         name: fullName(m),
       }),
       open: () => handleOpen(cell.plan_id, { planId: cell.plan_id, day: cell.day_index - 1, meal: m.meal_index - 1 }),
@@ -170,9 +177,8 @@ export function PlanCalendar({ onOpenPlan }: PlanCalendarProps) {
   /** A phone row's status word. A plain planned meal has none (board
    *  P-Calendar), so the exceptions stand out. */
   const rowWord = (state: MealState, m: CalendarMeal): string | null => {
-    if (state === "cooked") return t("calendar.mealCooked");
     if (state === "draft") return t("calendar.mealDraftShort");
-    if (state === "notCooked") return t("calendar.mealNotCooked");
+    if (state !== "planned") return t(stateWord(state, m));
     return m.is_leftover ? t("calendar.fromLeftovers") : null;
   };
 

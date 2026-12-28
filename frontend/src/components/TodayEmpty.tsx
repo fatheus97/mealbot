@@ -44,8 +44,8 @@ export function TodayEmpty({ onOpenPlan }: { onOpenPlan: OnOpenPlan }) {
     ? [t("today.notStarted", { range })]
     : ended
       ? [
-          t("today.ended", { range, cooked: ended.cooked_meals, total: ended.total_meals }),
-          ...(ended.cooked_meals < ended.total_meals ? [t("today.endedFood")] : []),
+          t("today.ended", { range, cooked: ended.cooked_meals, total: ended.meals_to_cook }),
+          ...(ended.cooked_meals < ended.meals_to_cook ? [t("today.endedFood")] : []),
         ]
       : [t(noPlans ? "nav.todayFirst" : "nav.todayEmpty")];
 

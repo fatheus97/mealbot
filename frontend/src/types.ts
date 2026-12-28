@@ -306,6 +306,8 @@ export interface MealPlanSummary {
   status: PlanStatus;
   // Meal entries exist from confirm on: a draft reads 0 here.
   total_meals: number;
+  // Leftovers are eaten, not cooked: neither of these counts them.
+  meals_to_cook: number;
   cooked_meals: number;
   finished_at: string | null;
 }
