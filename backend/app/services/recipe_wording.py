@@ -14,6 +14,8 @@ Raw meat is patted dry, not washed: water splashes its bacteria around the sink
 (Food Safety Authority of Ireland, "Wash Your Hands Not Raw Chicken"). One stored
 recipe in eighteen washed it, all of them Czech.
 
+The case after an amount: "300 g vepřová kýta" (amount_case.py).
+
 Broken letters. The model now and then gets the first of a letter's two bytes
 wrong and writes "asijsk©" for "asijské": 7 of 418 single recipes, 2026-12-28,
 in their names and ingredients alone.
@@ -24,6 +26,7 @@ from collections.abc import Iterable
 from typing import Final
 
 from app.models.plan_models import PlannedMeal
+from app.services.amount_case import decline_amounts
 from app.services.spoons import RANGE_BEFORE, czech_spoons, english_spoons
 
 # One medium egg without its shell. The model takes 50 g and 60 g for an egg about
@@ -168,7 +171,8 @@ def _dry_meat(step: str) -> str:
 
 def _czech(step: str) -> str:
     step = _dry_meat(_MISSPELT.sub(_spelt, step))
-    return _WEIGHT_BESIDE_COUNT.sub(r"\1", _CZECH_EGGS.sub(_czech_eggs, czech_spoons(step)))
+    # The case first: "2 g sůl" goes by the spoon only as "soli".
+    return _WEIGHT_BESIDE_COUNT.sub(r"\1", _CZECH_EGGS.sub(_czech_eggs, czech_spoons(decline_amounts(step))))
 
 
 def _english(step: str) -> str:
@@ -176,7 +180,7 @@ def _english(step: str) -> str:
 
 
 def tidy_wording(meals: Iterable[PlannedMeal]) -> None:
-    """Put eggs, spoons, washed meat and the Czech spelling right, in place. The steps tell the
+    """Put eggs, spoons, washed meat, the Czech spelling and the case after an amount right, in place. The steps tell the
     language, and a recipe that shows neither Czech nor English stays as it is.
     Slovak shares "vajec", "soli" and a right "panvici" with Czech but has no ě, ř,
     ů or "nakrájejte", and Norwegian shares "egg" and "salt" with English."""
