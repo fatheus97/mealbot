@@ -118,7 +118,8 @@ _VERB_WITH: Final = re.compile(
 _AMOUNT: Final = re.compile(
     r"\d+(?:[.,]\d+)? ?(?:g|ml|ks)\b|(?:(?<![\w.,/-])(?:\d+(?:[.,]\d+)?|půl|čtvrt) )?\b(?:lž[ií][cč]|špetk)\w*|\bstrouž\w*|\bplechov\w*"
 )
-_CLAUSE: Final = re.compile(r", | a ")
+# Between two verbs, not inside "na chléb a pečivo".
+_CLAUSE: Final = re.compile(r", | a (?=(?:pak |poté |potom )?\w+te\b)")
 
 
 def _spoons(food: str, foods: tuple[tuple[re.Pattern[str], _Kind], ...], grams: float) -> tuple[str, float] | None:
@@ -230,7 +231,8 @@ def _english(match: re.Match[str]) -> str:
 
 
 def czech_spoons(step: str) -> str:
-    step = re.sub(r"\b([Ll])ži(?=c(?:e|i|í|emi|ím|ích)\b)", r"\1ží", step).replace("lžički ", "lžičky ")
+    step = re.sub(r"\b([Ll])ži(?=c(?:e|i|í|emi|ím|ích)\b)", r"\1ží", step)
+    step = re.sub(r"\b([Ll])žički\b", r"\1žičky", step)
     return " ".join(_czech_sentence(sentence) for sentence in re.split(r"(?<=[.;!]) ", step))
 
 
