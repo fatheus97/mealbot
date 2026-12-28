@@ -270,7 +270,26 @@
 }
 
 .strong {
+  margin: 0;
   font-weight: 500;
+}
+
+/* A checkbox with a sentence beside it. */
+.check {
+  min-height: 44px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.check > input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
 }
 
 .choices {

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
-import { ALLERGENS, DIET_TYPES, type Allergen, type DietType } from "../constants/dietary";
 import { FIELD_LIMITS } from "../constants/fieldLimits";
 import {
   useDeleteDietaryProfile,
@@ -10,39 +9,13 @@ import {
 import { useSaveTracker } from "../hooks/useSaveTracker";
 import { useI18n } from "../i18n";
 import { formatDate } from "../i18n/localeFormat";
-import type { DietaryProfile } from "../types";
+import { carriesHealthData, dietBody, dietDraft, toggled, type DietDraft } from "../utils/dietDraft";
 import { DietarySelector } from "./DietarySelector";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { InfoHint } from "./InfoHint";
 import { IngredientChipInput } from "./IngredientChipInput";
 import ui from "../theme/ui.module.css";
 import styles from "./Settings.module.css";
-
-interface Draft {
-  dietTypes: DietType[];
-  allergens: Allergen[];
-  avoid: string[];
-}
-
-/** The saved profile as the editor shows it. A value a later release dropped
- *  from the lists is left out, so saving drops it too. */
-function fromProfile(profile: DietaryProfile | null | undefined): Draft {
-  return {
-    dietTypes: (profile?.diet_types ?? []).filter((d): d is DietType =>
-      (DIET_TYPES as readonly string[]).includes(d),
-    ),
-    allergens: (profile?.allergens ?? []).filter((a): a is Allergen =>
-      (ALLERGENS as readonly string[]).includes(a),
-    ),
-    avoid: profile?.avoid_ingredients ?? [],
-  };
-}
-
-const toggle = <T,>(list: T[], value: T): T[] =>
-  list.includes(value) ? list.filter((x) => x !== value) : [...list, value];
-
-const carriesHealthData = (draft: Draft) =>
-  draft.dietTypes.length > 0 || draft.allergens.length > 0 || draft.avoid.length > 0;
 
 /**
  * A person's own saved diets, allergies and ingredients to avoid, which every
@@ -65,26 +38,26 @@ export function HouseholdProfile() {
   const remove = useDeleteDietaryProfile();
   const { saving, track } = useSaveTracker();
   // The user's own lists, while their save runs or while they wait for consent.
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<DietDraft | null>(null);
   // The lists the last save sent, which the editor shows until it is answered.
-  const sent = useRef<Draft | null>(null);
+  const sent = useRef<DietDraft | null>(null);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const shown = draft ?? fromProfile(profile);
+  const shown = draft ?? dietDraft(profile);
   // Waiting for consent: health data that may not be sent yet, whether or not
   // an earlier change is still being saved.
   const held = draft !== null && carriesHealthData(draft) && !healthConsent;
   const copy = { rateLimited: t("household.rateLimited"), fallback: t("household.profileFailed") };
 
-  const persist = (next: Draft) => {
+  const persist = (next: DietDraft) => {
     sent.current = next;
     setError(null);
     setSaved(false);
     track(
       save.mutateAsync({
-        body: { diet_types: next.dietTypes, allergens: next.allergens, avoid_ingredients: next.avoid },
+        body: dietBody(next),
         copy,
       }),
       (failure) => {
@@ -100,7 +73,7 @@ export function HouseholdProfile() {
     );
   };
 
-  const edit = (next: Draft) => {
+  const edit = (next: DietDraft) => {
     setDraft(next);
     setSaved(false);
     if (carriesHealthData(next) && !healthConsent) return;
@@ -145,8 +118,8 @@ export function HouseholdProfile() {
       <DietarySelector
         dietTypes={shown.dietTypes}
         allergens={shown.allergens}
-        onToggleDiet={(d) => edit({ ...shown, dietTypes: toggle(shown.dietTypes, d) })}
-        onToggleAllergen={(a) => edit({ ...shown, allergens: toggle(shown.allergens, a) })}
+        onToggleDiet={(d) => edit({ ...shown, dietTypes: toggled(shown.dietTypes, d) })}
+        onToggleAllergen={(a) => edit({ ...shown, allergens: toggled(shown.allergens, a) })}
       />
       <label htmlFor="household-profile-avoid" className={styles.strong}>
         {t("cookNow.avoid")}

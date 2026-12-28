@@ -740,6 +740,8 @@ export interface AuthState {
   // Whether shared households are on (from /config). False until config
   // resolves, so nothing about households shows before the server says so.
   householdsEnabled: boolean;
+  // Whether people without an account can be saved in a household (from /config).
+  peopleEnabled: boolean;
   // Billing state, sourced from the same profile payload as the rest. null-ish
   // defaults ("none"/null/false) hold until the profile resolves.
   subscriptionStatus: SubscriptionStatus;
@@ -1334,6 +1336,35 @@ export interface Household {
   invites: HouseholdInvite[];
   max_members: number;
   max_live_invites: number;
+  /** Whoever they cook for without an account. Optional: a server from before
+   *  them leaves both out. */
+  people?: HouseholdPerson[];
+  max_people?: number;
+}
+
+/** Somebody a household cooks for who has no account (docs/who-we-cook-for.md). */
+export interface HouseholdPerson {
+  id: number;
+  name: string;
+  /** The first day of a child's month of birth; null for an adult. */
+  born: string | null;
+  /** What they must avoid. Null while nobody has said, or while diet_hidden. */
+  diet: DietaryProfile | null;
+  /** Something is saved, but whoever saved it has no current consent. */
+  diet_hidden: boolean;
+  /** You saved it: it leaves the household with you. */
+  diet_yours: boolean;
+}
+
+export interface PersonBody {
+  name: string;
+  born: string | null;
+}
+
+export interface PersonDietBody extends DietaryProfileBody {
+  vouched: true;
+  /** The saved version this one replaces. */
+  updated_at: string | null;
 }
 
 /** A person's own saved diets, allergies and ingredients to avoid, as stored:
