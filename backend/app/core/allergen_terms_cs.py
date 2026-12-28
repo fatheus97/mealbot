@@ -77,6 +77,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"(?!věk)vek(?:a|y|u|ou)\b", r"toust", r"toast(?:ov|u|y|em|ech|\W*$)",
         r"topink", r"brio(?:s|che)", r"strouhank", r"kruton", r"krouton", r"suchar",
         r"krekr", r"preclik", r"bagel", r"croissant", r"tortill(?!as?\b)", r"piskot",
+        r"fregol", r"jitrnic", r"jelit(?:o|a|k|ek)", r"koblih", r"loupak", r"strudl", r"zavin(?:|u|em|y)\b", r"lavas\b",
         r"susenk", r"oplat", r"pernik", r"test(?:o|a|u|em|icko|icka|icek)\b",
         # Dumplings, pancakes, pasta. "Na nudličky" is a way to cut meat.
         r"knedl", r"halusk", r"nok(?:y|u|um|ech|ami)\b", r"gnocch", r"livan",
@@ -143,7 +144,8 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"hermelin", r"niv(?:a|y|u|ou)\b", r"parm(?:a|e)(?:z|s)", r"mozz?arel", r"ricott",
         r"mascarpon", r"feta\b", r"fet(?:y|u|ou)\b", r"cedar(?!\W*plank)", r"cheddar", r"gruyer",
         r"camember", r"gorgonzol", r"burrat", r"halloumi", r"zerve\b", r"lucin",
-        r"ostiep", r"korbac", r"cottage", r"brie\b", r"ghi\b",
+        r"ostiep", r"ostep(?:ek|k)", r"parenic", r"scamorz", r"stracciatel", r"romadur", r"pribinac", r"termix",
+        r"korbac", r"cottage", r"brie\b", r"ghi\b",
         r"pest(?:o|a|u|em)\b", r"bil\w* cokolad", r"brio(?:s|che)", r"croissant",
         r"naan", r"nutel", r"(?:cokolad|liskoorisk)\w* pomaz", r"vanock", r"mazan(?:ec|c)",
         r"maasdam", r"parmigian", r"gran\w* moravi", r"philadelphi", r"t(?:z|s)a(?:t|d)?zik", r"karamel\w* bonbon", _CAESAR, r"ranch\w* (?:dres|omac)", r"dres\w* ranch",

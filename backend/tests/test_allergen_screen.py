@@ -796,6 +796,13 @@ class TestProductTerms:
             ("skyr", Allergen.MILK),
             ("crème fraîche", Allergen.MILK),
             ("grated pecorino", Allergen.MILK),
+            ("smoked scamorza", Allergen.MILK),
+            ("stracciatella", Allergen.MILK),
+            ("Philadelphia", Allergen.MILK),
+            ("toasted fregola", Allergen.CEREALS_WITH_GLUTEN),
+            ("orecchiette", Allergen.CEREALS_WITH_GLUTEN),
+            ("chicken nuggets", Allergen.CEREALS_WITH_GLUTEN),
+            ("black pudding", Allergen.CEREALS_WITH_GLUTEN),
             ("carp fillets", Allergen.FISH),
             ("crab sticks", Allergen.FISH),
             ("frozen seafood mix", Allergen.CRUSTACEANS),
@@ -935,6 +942,12 @@ class TestFreeFromProducts:
         ("majonéza", "mayonnaise", [Allergen.CELERY], "majonéza"),
         ("kyselé okurky", "pickled cucumbers", [Allergen.MUSTARD], "kyselé okurky (bez hořčice)"),
         ("treska sušená", "stockfish", [Allergen.CELERY], "treska sušená"),
+        ("mražené masové kuličky", "frozen meatballs", [Allergen.CEREALS_WITH_GLUTEN], "mražené masové kuličky (bez lepku)"),
+        ("hnědá omáčka", "gravy", [Allergen.CEREALS_WITH_GLUTEN], "hnědá omáčka (bez lepku)"),
+        ("hořká čokoláda", "dark chocolate", [Allergen.MILK], "hořká čokoláda (bez mléka)"),
+        ("bramborová kaše", "mashed potatoes", [Allergen.MILK], "bramborová kaše (bez mléka)"),
+        ("brambory", "potatoes", [Allergen.MILK], "brambory"),
+        ("kakao", "cocoa powder", [Allergen.MILK], "kakao"),
     ])
     def test_the_name_says_which_kind(
         self, name: str, name_en: str, allergens: list[Allergen], labelled: str,
@@ -957,6 +970,30 @@ class TestFreeFromProducts:
         ) == recipe_key(
             IngredientAmount(name=plain, name_en="sausages", quantity_grams=1), "Czech", nutrition_reference(),
         )
+
+    @pytest.mark.parametrize(("name", "name_en", "allergen"), [
+        ("hořká čokoláda", "dark chocolate", Allergen.MILK), ("masové kuličky", "meatballs", Allergen.CEREALS_WITH_GLUTEN),
+    ])
+    def test_the_label_is_no_hit_itself(self, name: str, name_en: str, allergen: Allergen) -> None:
+        for language in ("Czech", "English"):
+            meal = _meal_localized((name if language == "Czech" else name_en, name_en))
+            label_free_from_products([meal], [allergen], language=language, owned=())
+            assert meal.ingredients[0].name.endswith(")")
+            assert not screen_meals_for_allergens([meal], [allergen], language=language)
+            assert not edit_warnings(meal, [allergen])
+
+    @pytest.mark.parametrize(("names", "allergen"), [
+        ("fregola | jitrnice | jelito | jelítka | koblihy | loupák | jablečný štrúdl | závin", Allergen.CEREALS_WITH_GLUTEN),
+        ("scamorza | stracciatella | oštěpek | uzená parenica | romadur | pribináček | termix", Allergen.MILK),
+    ])
+    def test_the_czech_word_is_enough(self, names: str, allergen: Allergen) -> None:
+        for name in names.split(" | "):
+            assert screen_meals_for_allergens([_meal_localized((name, "food"))], [allergen], language="Czech"), name
+
+    def test_no_other_food_with_such_a_word(self) -> None:
+        for name in ("zavináče", "jelení maso", "zavinutá plíčka"):
+            meal = _meal_localized((name, "food"))
+            assert not screen_meals_for_allergens([meal], [Allergen.CEREALS_WITH_GLUTEN, Allergen.MILK], language="Czech"), name
 
     def test_food_from_the_fridge_keeps_its_name(self) -> None:
         assert self._label("Vývar", "broth", Allergen.CELERY, owned=("vývar ",)).name == "Vývar"

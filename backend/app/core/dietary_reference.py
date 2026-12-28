@@ -346,6 +346,12 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "wheatgerm", "bechamel", "béchamel", "beer", "lager", "stout", "hoisin sauce",
         "teriyaki", "worcestershire", "ponzu", "gochujang", "tempura", "surimi",
         "crab stick", "imitation crab", "fish finger", "fish stick", "liquorice", "licorice",
+        "orecchiette", "conchiglie", "ditalini", "cavatappi", "cavatelli", "casarecce",
+        "paccheri", "ziti", "rotini", "gemelli", "trofie", "strozzapreti", "campanelle",
+        "malloreddus", "fregola", "stelline", "pastina", "tortelloni", "cappelletti",
+        "agnolotti", "maultaschen", "manicotti", "lavash", "panini", "crostini",
+        "bruschetta", "strudel", "doughnut", "donut", "brownie", "nugget", "croquette",
+        "arancini", "samosa", "black pudding", "white pudding", "haggis", "weetabix",
     ),
     Allergen.CRUSTACEANS: (
         "seafood", "shellfish", "bisque", "langostino", "kimchi", "xo sauce",
@@ -382,7 +388,10 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "queso", "grana padano", "monterey jack", "pepper jack", "pesto",
         "white chocolate", "toffee", "caesar dressing", "ranch dressing", "brioche",
         "croissant", "naan", "nutella", "chocolate spread", "chocolate hazelnut spread",
-        "parmigiano", "maasdam",
+        "parmigiano", "maasdam", "scamorza", "stracciatella", "oscypek", "limburger",
+        "reblochon", "neufchatel", "boursin", "philadelphia", "babybel", "leerdammer",
+        "fromage frais", "raita", "panna cotta", "tiramisu", "cheesecake",
+        "butterscotch", "fudge", "carbonara sauce", "vodka sauce", "korma sauce",
     ),
     Allergen.TREE_NUTS: (
         "frangipane", "amaretti", "nutella", "chocolate spread", "nougat", "dukkah", "baklava", "romesco",
@@ -421,7 +430,14 @@ FREE_FROM_PRODUCTS: dict[Allergen, str] = {
         "mayonnaise|mayo|pickled (?:cucumber|gherkin|onion|vegetable)|pickle|gherkin|"
         f"coleslaw|(?:salad|caesar|ranch) dressing|barbecue sauce|{_MIXES}|{_SAUSAGES}"
     ),
-    Allergen.CEREALS_WITH_GLUTEN: f"{_STOCK}|{_MIXES}|{_SAUSAGES}",
+    Allergen.CEREALS_WITH_GLUTEN: (
+        f"{_STOCK}|{_MIXES}|{_SAUSAGES}|meatball|burger patt(?:y|ie)|veggie burger|falafel|"
+        "gravy|schnitzel|(?:instant|cream) soup|soup mix"
+    ),
+    Allergen.MILK: (
+        f"{_SAUSAGES}|chocolate|cocoa (?:mix|drink)|margarine|mashed potatoe?|pudding|"
+        "protein powder|caramel"
+    ),
 }
 
 
