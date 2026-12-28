@@ -196,6 +196,7 @@ def _build_plan_request(req: SingleRecipeRequest, user: User, language: str) -> 
         # MealPlanRequest validator mirrors diet_type from diet_types[0].
         diet_types=req.diet_types,
         allergens=req.allergens,
+        child_age=req.child_age,
         meals_per_day=1,
         people_count=req.people_count,
         past_meals=[],
@@ -429,9 +430,9 @@ async def cook_recipe(
     # Create the MealPlan row. Its diets and allergens go to planhealth rows,
     # the typed ones and each eater's profile as saved now; without any of them
     # if a consent was withdrawn since the check above.
-    stored = await request_to_store(
-        session, current_user, payload, await eater_entries(session, current_user, payload)
-    )
+    eaten_by = await eater_entries(session, current_user, payload)
+    payload.child_age = eaten_by.youngest
+    stored = await request_to_store(session, current_user, payload, eaten_by.entries)
     plan = MealPlan(
         household_id=kitchen.household_id,
         created_by_user_id=kitchen.user_id,

@@ -13,7 +13,7 @@ from datetime import UTC, date, datetime
 from fastapi import status
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import col, delete, select
+from sqlmodel import col, delete
 
 from app.core.errors import LocalizedHTTPException
 from app.core.request_context import user_date_var
@@ -22,7 +22,7 @@ from app.models.db_models import HouseholdPerson, PersonDiet, User
 from app.models.people_schemas import MAX_PEOPLE, PersonBody, PersonDietBody, PersonRead
 from app.models.plan_models import DietaryProfileRead
 from app.services.health_consent import HealthEntry, _lock_people, has_health_consent
-from app.services.kitchen import HouseholdId, Kitchen
+from app.services.kitchen import HouseholdId, Kitchen, household_people, person_diets
 
 _LISTS = {"diet_types", "allergens", "avoid_ingredients"}
 
@@ -63,32 +63,10 @@ def _read(person: HouseholdPerson, saved: tuple[PersonDiet, User] | None, user_i
     )
 
 
-async def _people(session: AsyncSession, household_id: HouseholdId) -> list[HouseholdPerson]:
-    return list(
-        (
-            await session.execute(
-                select(HouseholdPerson)
-                .where(col(HouseholdPerson.household_id) == household_id)
-                .order_by(col(HouseholdPerson.id))
-            )
-        ).scalars()
-    )
-
-
-async def _diets(session: AsyncSession, person_ids: Collection[int | None]) -> dict[int, tuple[PersonDiet, User]]:
-    """What is saved for these people, each with the account that saved it."""
-    found = await session.execute(
-        select(PersonDiet, User)
-        .join(User, col(User.id) == col(PersonDiet.entered_by_user_id))
-        .where(col(PersonDiet.person_id).in_(person_ids))
-    )
-    return {diet.person_id: (diet, enterer) for diet, enterer in found.all()}
-
-
 async def people_read(session: AsyncSession, kitchen: Kitchen) -> list[PersonRead]:
     """The household's people as this member may see them, in the order added."""
-    people = await _people(session, kitchen.household_id)
-    diets = await _diets(session, [p.id for p in people])
+    people = await household_people(session, kitchen.household_id)
+    diets = await person_diets(session, [p.id for p in people])
     return [_read(p, diets.get(p.id or 0), kitchen.user_id) for p in people]
 
 
@@ -96,14 +74,14 @@ async def people_with_own_diets(
     session: AsyncSession, kitchen: Kitchen
 ) -> list[tuple[HouseholdPerson, PersonDiet | None]]:
     """The household's people, each with what THIS member saved about them."""
-    people = await _people(session, kitchen.household_id)
-    diets = await _diets(session, [p.id for p in people])
+    people = await household_people(session, kitchen.household_id)
+    diets = await person_diets(session, [p.id for p in people])
     found = [(p, diets.get(p.id or 0)) for p in people]
     return [(p, s[0] if s is not None and s[1].id == kitchen.user_id else None) for p, s in found]
 
 
 async def person_read(session: AsyncSession, kitchen: Kitchen, person: HouseholdPerson) -> PersonRead:
-    diets = await _diets(session, [person.id])
+    diets = await person_diets(session, [person.id])
     return _read(person, diets.get(person.id or 0), kitchen.user_id)
 
 
@@ -120,7 +98,7 @@ async def add_person(session: AsyncSession, kitchen: Kitchen, body: PersonBody) 
     households that join can be over it together, and add nobody until they are
     under it again."""
     _check_born(body.born)
-    if len(await _people(session, kitchen.household_id)) >= MAX_PEOPLE:
+    if len(await household_people(session, kitchen.household_id)) >= MAX_PEOPLE:
         raise LocalizedHTTPException(status.HTTP_409_CONFLICT, "people_full", maximum=str(MAX_PEOPLE))
     person = HouseholdPerson(household_id=kitchen.household_id, name=body.name, born=body.born)
     session.add(person)
@@ -154,7 +132,7 @@ async def save_diet(
     _, consenting = await _lock_people(session, kitchen, [entry])
     if entry.carries() and kitchen.user_id not in consenting:
         raise LocalizedHTTPException(status.HTTP_403_FORBIDDEN, "health_consent_required")
-    saved = (await _diets(session, [person.id])).get(person.id)
+    saved = (await person_diets(session, [person.id])).get(person.id)
     if (saved[0].updated_at if saved else None) != body.updated_at or (
         saved is not None and not _may_see(kitchen.user_id, *saved)
     ):
@@ -202,10 +180,10 @@ async def part_with_people(
     The people stay in the old household too, and read as unknown where the diet
     went. That holds for one the leaver did not take: the entry stands on their
     consent, and it gave it to a household they are no longer in."""
-    people = await _people(session, own)
+    people = await household_people(session, own)
     theirs = {
         person_id: diet
-        for person_id, (diet, enterer) in (await _diets(session, [p.id for p in people])).items()
+        for person_id, (diet, enterer) in (await person_diets(session, [p.id for p in people])).items()
         if enterer.id == leaver_id
     }
     for person in people:

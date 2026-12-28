@@ -350,21 +350,6 @@ class TestSharedHousehold:
         assert resp.status_code == 409, resp.text
         assert resp.json()["detail"] == _unsafe("Honey porridge")
 
-    @pytest.mark.parametrize(("age", "refused"), [("6_11_months", True), ("3_4_years", False)])
-    async def test_the_rules_of_an_age_apply(
-        self, client: AsyncClient, db_session: AsyncSession, test_user: User, age: str, refused: bool
-    ) -> None:
-        await _member(db_session, test_user.household_id, "partner", profile=NOTHING)
-        source = await _source(db_session, test_user, [HONEY], [])
-        plan = await db_session.get_one(MealPlan, source)
-        plan.request_json = json.dumps({**json.loads(plan.request_json), "child_age": age})
-        await db_session.commit()
-        resp = await _repeat(client, db_session, source)
-        assert (resp.status_code == 409) == refused, resp.text
-        if not refused:
-            copy = await db_session.get_one(MealPlan, resp.json()["plan_id"])
-            assert json.loads(copy.request_json)["child_age"] == age
-
     async def test_a_leftover_is_not_screened_again(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User
     ) -> None:

@@ -228,7 +228,7 @@ _DENY: dict[InfantRule, frozenset[str]] = {
         "sunflower seed", "pumpkin seed", "pepita", "watermelon seed",
         "apricot kernel",
         # round firm fruit
-        "grape", "cherry tomato", "cherry",
+        "grape", "cherry tomato", "cherry", "whole grape", "whole cherry tomato", "whole cherry",
         # hard confectionery
         "popcorn", "pop corn", "marshmallow", "hard candy", "boiled sweets",
         "lollipop", "toffee", "chewing gum", "bubble gum", "jelly bean",
@@ -324,7 +324,7 @@ _NOT_FROM_ONE = {
     InfantRule.ADDED_SUGAR: _DENY[InfantRule.ADDED_SUGAR],
     InfantRule.MILK_AS_DRINK: _DENY[InfantRule.MILK_AS_DRINK],
     InfantRule.CHOKING: frozenset({
-        "grape", "cherry tomato", "cherry",
+        "grape", "cherry tomato", "cherry",  # "whole grape" and the like stay refused
         "cheese cube", "cheese chunk", "meat chunk", "chunks of meat", "whole boiled egg",
     }),
 }

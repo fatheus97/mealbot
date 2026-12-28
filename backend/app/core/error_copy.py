@@ -116,6 +116,9 @@ ErrorKey = Literal[
     "household_member_consent_required",  # $email
     "household_avoid_too_long",  # $count_given, $maximum
     "plan_eaters_invalid",
+    "person_diet_unknown",  # $name
+    "person_consent_required",  # $name, $email
+    "person_too_young",  # $name
     # ── Meal plans (app/api/plan.py) ───────────────────────────────────────
     "plan_not_found",
     "plan_data_unreadable",
@@ -357,6 +360,19 @@ _EN: Final[dict[str, str]] = {
     "plan_eaters_invalid": (
         "Someone chosen to eat is not in your household. Reload the page and "
         "choose again."
+    ),
+    "person_diet_unknown": (
+        "Nobody has said yet what $name must avoid. Fill it in under Settings > "
+        "Household, or plan without them."
+    ),
+    "person_consent_required": (
+        "What is saved about $name cannot be used now, because $email has not "
+        "consented to the use of diets and allergies. They can give it in "
+        "Settings, or you can plan without $name."
+    ),
+    "person_too_young": (
+        "$name is under six months old, and we do not plan meals for a baby that "
+        "young. Plan without them for now."
     ),
     "plan_not_found": "Plan not found",
     "plan_data_unreadable": "Stored plan data could not be loaded.",
@@ -718,6 +734,19 @@ _CS: Final[dict[str, str]] = {
     "plan_eaters_invalid": (
         "Někdo z vybraných strávníků není ve vaší domácnosti. Obnovte stránku "
         "a vyberte znovu."
+    ),
+    "person_diet_unknown": (
+        "$name: zatím nikdo neuvedl, čemu se má tato osoba vyhnout. Doplňte to v "
+        "Nastavení v části Domácnost, nebo plánujte bez ní."
+    ),
+    "person_consent_required": (
+        "$name: co je u této osoby uložené, teď nejde použít, protože účet $email "
+        "nemá udělený souhlas s použitím typů stravy a alergií. Souhlas lze udělit "
+        "v Nastavení, nebo plánujte bez této osoby."
+    ),
+    "person_too_young": (
+        "$name ještě nemá šest měsíců a pro tak malé dítě jídla neplánujeme. "
+        "Zatím plánujte bez něj."
     ),
     "plan_not_found": "Jídelníček nenalezen",
     "plan_data_unreadable": "Uložená data jídelníčku se nepodařilo načíst.",

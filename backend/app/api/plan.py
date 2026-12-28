@@ -702,7 +702,7 @@ async def repeat_plan_endpoint(
 
     try:
         copy = await repeat_plan(
-            session, current_user, plan, payload.start_date, payload.eaters,
+            session, current_user, plan, payload.start_date, payload,
             payload.diet_types, payload.allergens,
         )
     except PlanNotRepeatableError as exc:
@@ -876,9 +876,10 @@ async def plan_meals_for_user(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    # Who eats (shared households): the model gets their diets and allergies
-    # merged; each eater's saved profile is stored as their own row, never
-    # folded into the typed ones. A household of one gets payload back as is.
+    # Who eats: the model gets their diets and allergies merged and the age of
+    # the youngest child; what is saved about each eater is stored as a row of
+    # its own, never folded into the typed ones. Someone who cooks for nobody
+    # else gets payload back as is.
     generation_request, health_entries = await resolve_eaters(session, current_user, payload)
 
     try:
@@ -907,7 +908,7 @@ async def plan_meals_for_user(
     # contributor; without them if anyone's consent was withdrawn while
     # generating. Before the cleanup: it locks the contributors' accounts,
     # which must come before deleting old rows that point at them.
-    stored = await request_to_store(session, current_user, payload, health_entries)
+    stored = await request_to_store(session, current_user, generation_request, health_entries)
     # Clean up this member's old unconfirmed plans before saving a new one
     await clear_unconfirmed_plans(session, kitchen)
 

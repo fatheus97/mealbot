@@ -454,7 +454,27 @@ class Tastes(BaseModel):
         return bool(self.breakfasts or self.lunches or self.dinners or self.likes)
 
 
-class MealPlanRequest(BaseModel):
+class WhoEats(BaseModel):
+    """Who a plan or a recipe is for: the ``eaters`` among the household's members
+    and the saved ``people`` without an account, by id. A missing list means
+    everybody there is (health_consent._eaters), so a client that knows nothing
+    of one leaves nobody's allergies out.
+
+    The ids never go into the stored request, the prompt or telemetry (exclude).
+    The lists are capped at how many of each a household can have."""
+
+    eaters: list[int] | None = Field(default=None, max_length=6, exclude=True)
+    people: list[int] | None = Field(default=None, max_length=10, exclude=True)
+
+    @model_validator(mode="after")
+    def _somebody_eats(self) -> Self:
+        """Cooking for nobody would check against nobody's allergies."""
+        if self.eaters == [] and not self.people:
+            raise ValueError("somebody has to eat")
+        return self
+
+
+class MealPlanRequest(WhoEats):
     """Request for planning meals (potentially multiple days, one day per LLM call)."""
     stock_items: list[StockItemDTO] = Field(
         default_factory=list,
@@ -509,14 +529,6 @@ class MealPlanRequest(BaseModel):
     # is no health data, so it is stored with the plan and stays after a
     # withdrawal. A client setting it only makes its own plan stricter.
     child_age: AgeBand | None = None
-    # Shared households (behind HOUSEHOLDS_ENABLED): the members whose saved
-    # profiles this plan is generated with; missing means every member. Member
-    # ids, so it never goes into the stored request, the prompt or telemetry
-    # (exclude): a household of one stores exactly what it stored before.
-    # Capped at the member cap (docs/household-design.md, decision 3). Never
-    # empty: cooking for nobody would check the plan against nobody's saved
-    # allergies, and the picker always keeps someone ticked.
-    eaters: list[int] | None = Field(default=None, min_length=1, max_length=6, exclude=True)
     # What the person making this plan likes (User.tastes). Server-owned: the
     # endpoint overwrites what a client sends. Never stored with the plan
     # (exclude), which others in the household share: the privacy policy says
@@ -1439,7 +1451,7 @@ class ConfirmPlanRequest(BaseModel):
         return validate_plan_start_date(v)
 
 
-class PlanRepeatRequest(BaseModel):
+class PlanRepeatRequest(WhoEats):
     """Body for POST /plan/{id}/repeat — copy a plan forward to a new date.
 
     Null (or an absent body → `{}`) creates the copy UNSCHEDULED, which is a
@@ -1450,9 +1462,6 @@ class PlanRepeatRequest(BaseModel):
     """
 
     start_date: date | None = None
-    # As MealPlanRequest.eaters: in a shared household the copy is for the
-    # members eating now, missing means every member. Never stored.
-    eaters: list[int] | None = Field(default=None, min_length=1, max_length=6)
     # As in MealPlanRequest: what the planner's form says now, for someone
     # alone (a shared household goes by its saved profiles and ignores these).
     # Missing means nothing new to check (plan_repeat.repeat_plan).
@@ -1781,7 +1790,7 @@ class NormalizationResponse(BaseModel):
     items: list[NormalizedName]
 
 
-class SingleRecipeRequest(BaseModel):
+class SingleRecipeRequest(WhoEats):
     """Cook Now: generate one recipe the user is about to make right now.
 
     Distinct from MealPlanRequest because it deliberately has no multi-day
@@ -1811,10 +1820,8 @@ class SingleRecipeRequest(BaseModel):
     ingredients_to_use: list[str] = Field(default_factory=list, max_length=20)
     stock_only: bool = False
     note: str | None = Field(default=None, max_length=200)
-    # As MealPlanRequest.eaters: Cook Now cooks for the same members (decision
-    # 7: all of them by default). /cook inherits it and re-reads their
-    # profiles when it saves.
-    eaters: list[int] | None = Field(default=None, min_length=1, max_length=6, exclude=True)
+    # Server-set, as MealPlanRequest.child_age.
+    child_age: AgeBand | None = None
 
     @field_validator(*_SINGLE_RECIPE_SANITIZED_FIELDS, mode="before")
     @classmethod

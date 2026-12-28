@@ -43,7 +43,7 @@ FOODS: list[tuple[str, tuple[AgeBand, ...]]] = [
     )),
     *((food, (BABY, ONE, TWO, THREE)) for food in (
         "walnuts", "pine nuts", "popcorn", "lollipops", "frankfurters", "rice milk", "brie", "unpasteurised cheese",
-        "runny egg", "king mackerel", "sashimi", "steak tartare", "medium-rare steak",
+        "runny egg", "king mackerel", "whole grapes", "whole cherry tomatoes", "sashimi", "steak tartare", "medium-rare steak",
     )),
     *((food, (BABY, ONE, TWO, THREE, SCHOOL)) for food in ("shark", "swordfish steak", "marlin")),
     *((food, ()) for food in ("ground almonds", "peanut butter", "tuna", "beetroot carpaccio", "raw chicken", "tartare sauce")),
