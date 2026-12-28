@@ -91,6 +91,36 @@ class TestEggs:
         assert not any(is_egg(n) for n in (None, "", "egg noodles", "quail eggs", "chocolate egg", "eggnog"))
 
 
+class TestAmounts:
+    @pytest.mark.parametrize(("written", "read"), [
+        ("Nakrájejte 300 g vepřová kýta na plátky.", "Nakrájejte 300 g vepřové kýty na plátky."),
+        ("Řízky obalte v 50 g pšeničná mouka a v 80 g strouhanka.", "Řízky obalte v 50 g pšeničné mouky a v 80 g strouhanky."),
+        ("Přidejte 160 g bulgur, zalijte 480 ml voda.", "Přidejte 160 g bulguru, zalijte 480 ml vody."),
+        ("Přidejte 350 g uzené tofu a 300 g kysané zelí.", "Přidejte 350 g uzeného tofu a 300 g kysaného zelí."),
+        ("Přidejte 500 g mleté hovězí maso.", "Přidejte 500 g mletého hovězího masa."),
+        ("Opečte 300 g kuřecí prsa a 240 g bílé fazole.", "Opečte 300 g kuřecích prsou a 240 g bílých fazolí."),
+        ("Propláchněte 120 g jasmínová rýže studenou vodou.", "Propláchněte 120 g jasmínové rýže studenou vodou."),
+        ("Přidejte 1 lžičku mletá sladká paprika.", "Přidejte 1 lžičku mleté sladké papriky."),
+        ("Ochuťte je 1 lžičkou čerstvě mletý pepř.", "Ochuťte je 1 lžičkou čerstvě mletého pepře."),
+    ])
+    def test_the_food_after_an_amount_gets_its_case(self, written: str, read: str) -> None:
+        assert _tidied(written).steps == [read]
+
+    def test_the_case_comes_before_the_spoon(self) -> None:
+        """Grams of "sůl" stayed grams: spoons go by the genitive."""
+        assert _tidied("Přidejte 30 g olivový olej a 5 g sůl.").steps == ["Přidejte 2 lžíce olivového oleje a 1 lžičku soli."]
+
+    @pytest.mark.parametrize("step", [
+        "Přidejte 300 g kuřecích prsou, 200 g papriky a 150 g jablka.",
+        "Vmíchejte mletý kmín, 4 plátky sýra a olivový olej.",
+        "Posypte je 100 g sýr nastrouhaný nahrubo a podávejte.",
+        "Přidejte 200 g mrkev-celer směsi.",
+        "Pridajte 300 g bravčové mäso a 100 g ryža.",
+    ])
+    def test_everything_else_is_left_as_written(self, step: str) -> None:
+        assert _tidied(step).steps == [step]
+
+
 class TestSpelling:
     def test_the_common_misspellings(self) -> None:
         meal = _tidied(
