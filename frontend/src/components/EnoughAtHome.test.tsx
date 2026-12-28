@@ -50,7 +50,7 @@ beforeEach(() => {
 });
 
 describe('a plan made only from what is at home', () => {
-  const onlyStock = () => screen.getByRole('switch', { name: 'Use only stock ingredients (no shopping)' });
+  const onlyStock = () => screen.getByRole('switch', { name: 'Cook only from what you have' });
   const generate = () => screen.getByRole('button', { name: 'Generate Plan' });
 
   it('says how far the food goes, and asks before making more meals than that', async () => {
@@ -67,6 +67,7 @@ describe('a plan made only from what is at home', () => {
     await user.click(generate());
     const dialog = screen.getByRole('dialog', { name: 'Not enough food at home' });
     expect(dialog).toHaveTextContent('enough for about 4 of the 9 meals');
+    expect(dialog).toHaveTextContent('the missing food goes on your shopping list');
     await user.click(screen.getByRole('button', { name: 'Go back' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(asked()).toEqual([]);

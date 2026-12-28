@@ -261,6 +261,9 @@ async def repeat_plan(
         session, kitchen.household_id, user.need_to_use_enabled
     )
 
+    for day in original.days:
+        for meal in day.meals:
+            meal.from_home = False  # said of the fridge of that week
     label_free_from_products(
         [meal for day in original.days for meal in day.meals],
         [Allergen(a) for a in merge_entries(entries)[1]],

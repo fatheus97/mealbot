@@ -989,6 +989,9 @@ class PlannedMeal(GeneratedMeal):
     # must not compute a figure from them; also None on a leftover, which the
     # server builds without ingredients and which takes its source's figure.
     grams_basis: int | None = Field(default=None, ge=1)
+    # Made only from the food that was at home (services/week_outline.py,
+    # deal_home). Set by the server; replacing the meal keeps to it.
+    from_home: bool = False
 
     @property
     def is_leftover(self) -> bool:

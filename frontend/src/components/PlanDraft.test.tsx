@@ -68,6 +68,21 @@ const rowOf = (el: HTMLElement) => el.closest<HTMLElement>('[role="row"]')!;
 beforeEach(() => window.history.replaceState(null, "", "/app/new"));
 afterEach(() => window.history.replaceState(null, "", "/"));
 
+describe("a meal made only from home", () => {
+  const plan: MealPlanResponse = { ...PLAN, days: [{ meals: [
+    meal("Toast", "breakfast", { total_time_minutes: 10, from_home: true }), meal("Curry", "hot_dinner", { from_home: true }),
+    meal("Soup", "soup", { from_home: false }),
+  ] }] };
+
+  it.each([false, true])("says so beside its time (phone: %s)", (phone) => {
+    setMobileViewport(phone);
+    renderDraft({ plan });
+    expect(opener(/Toast/)).toHaveTextContent(/From what you have · 10 min/);
+    expect(opener(/Curry/)).toHaveTextContent(/From what you have/);
+    expect(opener(/Soup/)).not.toHaveTextContent(/have/);
+  });
+});
+
 describe("PlanDraft on a desktop", () => {
   it("lays the days out against their meal types", () => {
     renderDraft();

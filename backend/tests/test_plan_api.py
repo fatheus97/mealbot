@@ -1,5 +1,4 @@
 import json
-import logging
 from typing import Any, TypedDict
 from unittest.mock import AsyncMock, patch
 
@@ -836,50 +835,24 @@ def _fake_day_with_non_stock_ingredient() -> SingleDayResponse:
 
 class TestStockOnlyPlan:
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_stock_only_empties_shopping_list(
+    async def test_what_is_missing_after_all_is_on_the_shopping_list(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str]
     ) -> None:
-        """stock_only=true should force an empty shopping list."""
+        """Until 2026-12-28 the list was emptied, and the avocado stayed in a
+        recipe nobody could cook."""
         mock_gen.return_value = _fake_day_with_non_stock_ingredient()
-
-        # Seed fridge with chicken only (avocado is non-stock)
         await client.put(
             "/api/fridge",
             headers=auth_headers,
             json=[{"name": "chicken breast", "quantity_grams": 500}],
         )
-
         resp = await client.post(
             "/api/plan?days=1",
             headers=auth_headers,
             json={"meals_per_day": 1, "people_count": 2, "stock_only": True},
         )
         assert resp.status_code == 200
-        body = resp.json()
-        assert body["shopping_list"] == []
-
-    @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_stock_only_logs_warning_on_hallucinated_ingredients(
-        self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str], caplog: pytest.LogCaptureFixture
-    ) -> None:
-        """When LLM hallucinates non-stock items in stock_only mode, a warning is logged."""
-        mock_gen.return_value = _fake_day_with_non_stock_ingredient()
-
-        await client.put(
-            "/api/fridge",
-            headers=auth_headers,
-            json=[{"name": "chicken breast", "quantity_grams": 500}],
-        )
-
-        with caplog.at_level(logging.WARNING, logger="app.services.plan_service"):
-            resp = await client.post(
-                "/api/plan?days=1",
-                headers=auth_headers,
-                json={"meals_per_day": 1, "people_count": 2, "stock_only": True},
-            )
-
-        assert resp.status_code == 200
-        assert any("stock_only" in r.message for r in caplog.records)
+        assert [item["name"] for item in resp.json()["shopping_list"]] == ["avocado"]
 
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
     async def test_stock_only_false_keeps_shopping_list(

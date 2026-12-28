@@ -131,7 +131,11 @@ export function PlanDraft({
     return parts ? `${parts.weekday} ${parts.date}` : t("planner.day", { n: d + 1 });
   };
   const typeOf = (m: PlannedMeal) => mealTypeLabel(m.meal_type, m.meal_type_label);
-  const minutes = (m: PlannedMeal) => (m.total_time_minutes != null ? formatDuration(m.total_time_minutes) : null);
+  // "Only from what you have · 25 min": which dishes wait for no shopping.
+  const facts = (m: PlannedMeal) => [
+    m.from_home && t("meal.fromHome"),
+    m.total_time_minutes != null && formatDuration(m.total_time_minutes),
+  ].filter(Boolean).join(" · ");
   // Where a leftover comes from, e.g. "Thu Dec 10 · Lunch".
   const sourceOf = (m: PlannedMeal) => {
     const ref = m.leftover_of;
@@ -175,9 +179,9 @@ export function PlanDraft({
     const leftover = m.leftover_of != null;
     const top = [
       (isMobile || !uniform) && typeOf(m),
-      leftover ? t("meal.leftovers") : isMobile && minutes(m),
+      leftover ? t("meal.leftovers") : isMobile && facts(m),
     ].filter(Boolean).join(" · ");
-    const meta = leftover ? sourceOf(m) : isMobile ? null : minutes(m);
+    const meta = leftover ? sourceOf(m) : isMobile ? null : facts(m);
     return (
       <button type="button" data-meal={key} onClick={() => openRecipe(key)} className={styles.open}>
         {top && <span className={leftover ? `${ui.eyebrow} ${styles.leftover}` : ui.eyebrow}>{top}</span>}

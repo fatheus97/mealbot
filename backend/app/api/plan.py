@@ -26,6 +26,7 @@ from app.core.config import settings
 from app.core.country_whitelist import normalize_country
 from app.core.dietary import Allergen
 from app.core.errors import LocalizedHTTPException, resolve_locale
+from app.core.food_key import food_key
 from app.core.language_whitelist import normalize_language
 from app.core.nutrition_reference import NutritionReference, nutrition_reference, sorted_form
 from app.core.rate_limit import limiter, user_id_key_func
@@ -110,7 +111,7 @@ from app.services.leftovers import (
     refresh_leftover_text,
     validate_leftover_graph,
 )
-from app.services.meal_planner import generate_partial_day
+from app.services.meal_planner import generate_partial_day, settle_from_home, takes_more
 from app.services.missing_ingredient import (
     SURFACE as MISSING_SURFACE,
 )
@@ -149,6 +150,7 @@ from app.services.plan_service import (
 from app.services.planned_food import past_uncooked, shown_fridge, stock_for_generation
 from app.services.recipe_retriever import EmbedProbe, embed_meal_entry, store_embedding
 from app.services.shopping import draft_shopping_list
+from app.services.stock_meals import helping_grams
 from app.services.telemetry import (
     latest_generation_id,
     record_correction,
@@ -156,7 +158,14 @@ from app.services.telemetry import (
     resolve_owned_generation,
 )
 from app.services.token_usage import record_llm_usage
-from app.services.week_outline import is_cooked
+from app.services.week_outline import (
+    MAIN_MEALS,
+    OutlineDay,
+    deal_home,
+    in_one,
+    is_cooked,
+    may_be_eaten,
+)
 from app.utils import (
     compute_shopping_list_from_plan,
     subtract_used_from_fridge,
@@ -1005,6 +1014,7 @@ async def regenerate_plan(
         session, kitchen.household_id, current_user.need_to_use_enabled
     )
     initial_fridge: list[StockItemDTO] = [ing.model_copy() for ing in remaining_ingredients]
+    staple_keys = await load_staple_keys(session, kitchen.household_id)
 
     # A day is written without seeing the others, so it is told what the whole
     # plan has, the days after it too: kept dishes not to repeat, and only those
@@ -1021,6 +1031,22 @@ async def regenerate_plan(
         any((d, m) not in frozen_set for m in range(len(day.meals)))
         for d, day in enumerate(original_resp.days)
     )
+    # The kept meals made only from home have the first claim on the food. The new
+    # ones in place of such meals are dealt theirs, as in a new plan; the others
+    # are cooked from what is left and with shopping.
+    remaining_ingredients = subtract_used_from_fridge(remaining_ingredients, [m for m in kept if m.from_home])
+    dealt: dict[tuple[int, int], list[StockItemDTO]] = {}
+    if again_from_home := {
+        (d, m): original_req.people_count
+        for d, day in enumerate(original_resp.days) for m, meal in enumerate(day.meals)
+        if meal.from_home and (d, m) not in frozen_set
+    }:
+        dealt, remaining_ingredients = deal_home(
+            [s for s in remaining_ingredients if may_be_eaten(s.name, original_req)],
+            [OutlineDay(dishes=[None] * len(day.meals)) for day in original_resp.days],
+            again_from_home, original_req.language,
+            mains=[(d, m) for d, m in again_from_home if original_resp.days[d].meals[m].meal_type in MAIN_MEALS],
+        )
     new_days: list[SingleDayResponse] = []
     # One roll per regeneration, as for a new plan (app/llm/experiment.py).
     arm = pick_arm()
@@ -1039,18 +1065,16 @@ async def regenerate_plan(
         if not unfrozen_indices:
             # All meals frozen — keep day as-is
             new_days.append(day)
-            remaining_ingredients = subtract_used_from_fridge(remaining_ingredients, day.meals)
+            remaining_ingredients = subtract_used_from_fridge(
+                remaining_ingredients, [m for m in day.meals if not m.from_home]
+            )
             continue
 
         # Subtract frozen meals from fridge first
         frozen_only = [m for _, m in frozen_meals_this_day]
-        remaining_ingredients = subtract_used_from_fridge(remaining_ingredients, frozen_only)
-
-        # Determine which meal_type slots to regenerate.
-        # ``.value`` unwraps the MealType enum to its plain string form — both
-        # the prompt template and the downstream equality check expect raw
-        # enum values, not Enum.__str__ output ("MealType.SNACK").
-        slots_to_generate: list[str] = [day.meals[i].meal_type.value for i in unfrozen_indices]
+        remaining_ingredients = subtract_used_from_fridge(
+            remaining_ingredients, [m for m in frozen_only if not m.from_home]
+        )
 
         # Capture the meals we're about to replace. Feeding their names to the
         # prompt — both in a dedicated "rejected" block and in past_meals —
@@ -1059,20 +1083,48 @@ async def regenerate_plan(
 
         # Build request for partial generation
         day_req = original_req.model_copy()
-        day_req.stock_items = remaining_ingredients
         day_req.past_meals = [*past_meals]
         # Dealt out over the days still to be written, the rest waits for them.
-        day_req.ingredients_to_use = still_wanted[:math.ceil(len(still_wanted) / days_to_write)]
+        wanted_today = still_wanted[:math.ceil(len(still_wanted) / days_to_write)]
         days_to_write -= 1
 
+        merged_meals = list(day.meals)  # copy original order
+        from_home = [i for i in unfrozen_indices if (day_index, i) in dealt]
         try:
-            with first_choice(arm):
-                new_meals_response = await generate_partial_day(
-                    day_req,
-                    frozen_only,
-                    slots_to_generate,
-                    replaced_meals=replaced_names,
-                )
+            for indices in filter(None, (from_home, [i for i in unfrozen_indices if i not in from_home])):
+                day_req.stock_only = indices is from_home
+                day_req.stock_items = [
+                    *in_one(row for i in from_home for row in dealt[day_index, i]),
+                    # What goes with a dish is in nobody's part.
+                    *(
+                        s for s in remaining_ingredients
+                        if helping_grams(s.name, original_req.language) is None and may_be_eaten(s.name, original_req)
+                    ),
+                ] if day_req.stock_only else remaining_ingredients
+                there = {food_key(s.name) for s in day_req.stock_items}
+                day_req.ingredients_to_use = [
+                    f for f in wanted_today if f in still_wanted and (not day_req.stock_only or food_key(f) in there)
+                ]
+                with first_choice(arm):
+                    new_meals_response = await generate_partial_day(
+                        day_req,
+                        frozen_only,
+                        # ``.value``: the prompt and the check of the answer expect
+                        # the raw enum values, not "MealType.SNACK".
+                        [day.meals[i].meal_type.value for i in indices],
+                        replaced_meals=replaced_names,
+                        staples=[name for name in staple_keys if may_be_eaten(name, original_req)],
+                    )
+                # New meals fill their slots, frozen ones stay where they are.
+                for idx, new_meal in zip(indices, new_meals_response.meals, strict=False):
+                    merged_meals[idx] = new_meal
+                new_only = [merged_meals[i] for i in indices]
+                frozen_only = [*frozen_only, *new_only]
+                # Update fridge and past_meals with newly generated meals
+                if not day_req.stock_only:
+                    remaining_ingredients = subtract_used_from_fridge(remaining_ingredients, new_only)
+                past_meals.extend(m.name for m in new_only)
+                still_wanted = [f for f in still_wanted if not is_cooked(f, new_only)]
         except HTTPException:
             raise
         except ScreenError as exc:
@@ -1083,23 +1135,7 @@ async def regenerate_plan(
             logger.exception("Regeneration failed at day %d", day_index)
             raise LocalizedHTTPException(502, "plan_regeneration_failed") from e
 
-        # Merge: frozen meals at their original positions, new meals fill unfrozen slots
-        merged_meals = list(day.meals)  # copy original order
-        new_meal_iter = iter(new_meals_response.meals)
-        for idx in unfrozen_indices:
-            try:
-                merged_meals[idx] = next(new_meal_iter)
-            except StopIteration:
-                break
-
-        merged_day = SingleDayResponse(meals=merged_meals)
-        new_days.append(merged_day)
-
-        # Update fridge and past_meals with newly generated meals
-        new_only = [merged_meals[i] for i in unfrozen_indices]
-        remaining_ingredients = subtract_used_from_fridge(remaining_ingredients, new_only)
-        past_meals.extend(m.name for m in new_only)
-        still_wanted = [f for f in still_wanted if not is_cooked(f, new_only)]
+        new_days.append(SingleDayResponse(meals=merged_meals))
 
     # 6b) Reconcile leftover links against what actually got regenerated.
     #
@@ -1127,9 +1163,9 @@ async def regenerate_plan(
                 continue
             # Backstop. Unreachable if expansion is correct, so a hit here is a
             # bug, not a normal path — hence ERROR. Driven off the source NAME,
-            # never off the frozen/unfrozen bookkeeping: `except StopIteration:
-            # break` above can leave the ORIGINAL meal at an unfrozen index, so
-            # "every unfrozen index now holds a new meal" is not true.
+            # never off the frozen/unfrozen bookkeeping: an answer with too few
+            # meals leaves the ORIGINAL meal at an unfrozen index, so "every
+            # unfrozen index now holds a new meal" is not true.
             expected = source_names_before.get(here)
             try:
                 actual = (
@@ -1161,6 +1197,8 @@ async def regenerate_plan(
             len(violations), "; ".join(violations),
         )
 
+    settle_from_home(new_days, initial_fridge, staple_keys, kept=frozen_set)
+
     # 7) Recompute shopping list. Apply the owner's pantry staples here too, or a
     # regenerate would silently reintroduce salt/oil/… that the initial generation
     # excluded. The plan is in this kitchen (load_plan above), so the kitchen's
@@ -1174,17 +1212,9 @@ async def regenerate_plan(
     # a regenerate — same "frozen plans aren't rewritten" rule the staples filter
     # follows. (staple_keys legitimately uses the live value: name-based, not tied
     # to how the meals were authored.)
-    staple_keys = await load_staple_keys(session, kitchen.household_id)
     shopping_items: list[ShoppingListItem] = compute_shopping_list_from_plan(
         new_days, initial_fridge, staples=staple_keys, include_spices=original_req.include_spices
     )
-    if original_req.stock_only:
-        if shopping_items:
-            logger.warning(
-                "stock_only regenerate produced %d non-stock items — LLM hallucinated ingredients",
-                len(shopping_items),
-            )
-        shopping_items = []
 
     response_obj = MealPlanResponse(
         plan_id=plan.id,
@@ -1838,6 +1868,10 @@ async def edit_meal(
         leftover_of=existing.leftover_of,
         generated_by=proposal.generated_by if proposal else existing.generated_by,
         grams_basis=existing.grams_basis,
+        # Food added by hand, or more of it, may have to be bought.
+        from_home=existing.from_home and not takes_more(
+            existing.model_copy(update={"ingredients": body.ingredients}), than=existing,
+        ),
     )
     # Stored already as updated_meal: this very edit, sent again because its
     # answer got lost on the way.

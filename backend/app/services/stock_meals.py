@@ -6,8 +6,9 @@ potatoes (measured 2026-12-28). This says beforehand how far the food goes.
 
 A rough count on purpose, and on the generous side: it knows nothing of diets,
 allergies or what goes together, and the form lets a person plan anyway. A meal
-is two helpings of two different foods for everyone, so ten kilos of flour are
-no meal, and neither is a jar of mustard.
+is two helpings of two different foods for everyone, and one of them is more
+than a side: ten kilos of flour are no meal, nor is rice with couscous, nor a jar
+of mustard.
 
 Energy comes from the Ciqual rows alone. An Open Food Facts value is for display
 only (docs/nutrition-design.md), so such a food counts as one nobody knows.
@@ -19,7 +20,7 @@ from functools import lru_cache
 from typing import Final
 
 from app.core.food_key import food_key
-from app.core.nutrition_reference import Food, nutrition_reference
+from app.core.nutrition_reference import Alias, Food, nutrition_reference
 from app.models.plan_models import StockItemDTO
 from app.services.nutrition import item_key
 
@@ -34,13 +35,30 @@ _HELPINGS_PER_MEAL: Final = 2
 #: spoon, and fats under names the table lacks.
 # ponytail: Czech, Slovak and English stems; another language counts a jar too many.
 _BESIDE_A_DISH: Final = re.compile(
-    r"\b(?:kečup|ketchup|hořčic|horčic|mustard|soj|sój|soy|worcest|tabasc|oc(?:et|ot)|vinegar|olej|oil|sůl|sol|salt|"
-    r"káv|coffee|čaj|tea|vod[ay]|water|[kc]ol[ay]|limon[áa]d|lemonade|džus|juice|sirup|syrup|piv|beer|vín|wine|droždí|yeast|"
-    r"citron|citrón|lemon|limet|lime|česnek|cesnak|garlic|zázvor|ginger)\w*",
+    r"\b(?:(?:kečup|ketchup|hořčic|horčic|mustard|worcest|tabasc|oc(?:et|ot)|vinegar|olej|limon[áa]d|lemonade|džus|juice|"
+    r"sirup|syrup|droždí|yeast|citron|citrón|lemon|limet|česnek|cesnak|garlic|zázvor|ginger|káv|coffee|čaj)\w*|"
+    r"(?:s[oó]j\w* om[aá]č\w*|soy(?: sauce)?|oils?|sůl|sol|soľ|sol[ií]|salt|tea|vod[ay]|water|[kc]ol[ay]|pivo?|beer|"
+    r"víno?|wine|limes?)\b)",
     re.IGNORECASE,
 )
+#: "Chicken with garlic" is chicken: what stands after these words is beside it.
+_BESIDE_IT: Final = re.compile(r"\s+(?:se?|so|v[eo]?|na|z|with|in|on)\s.*", re.IGNORECASE)
+#: Milk and what stands in for it: porridge needs a certain amount, but there is
+#: no meal of it.
+_MILK: Final = re.compile(r"\b(?:ml[eéi]{1,2}k|milk|nápoj|drink)", re.IGNORECASE)
 #: Nobody plans more than a week of eight meals a day.
 _MOST_MEALS: Final = 56
+#: A food with less energy than this in 100 g is a vegetable or a fruit, and a
+#: dish of several foods has this much of it a head.
+_VEGETABLE_KCAL: Final = 60
+_VEGETABLE_GRAMS: Final = 120
+#: Rice, bread, potatoes: the parts of the energy that tell them from fruit
+#: (sweet), pulses (protein) and the rest.
+_STARCH_CARBOHYDRATE: Final = 0.55
+_STARCH_SUGARS: Final = 0.25
+_STARCH_PROTEIN: Final = 0.2
+#: How much of a helping a dish of several foods takes of each.
+_DISH_PART: Final = 0.6
 
 
 def _makes_a_dish(food: Food) -> bool:
@@ -52,32 +70,95 @@ def _makes_a_dish(food: Food) -> bool:
 def helping_grams(name: str, language: str | None) -> float | None:
     """What one person eats of the food in one dish, in the grams the fridge
     counts; None for what makes no dish."""
-    if _BESIDE_A_DISH.match(name.strip()) or _BESIDE_A_DISH.search(name.strip().rsplit(" ", 1)[-1]):
-        return None
+    kcal = _kcal(name, language)
+    if kcal is None:
+        return _UNKNOWN_GRAMS
+    return min(_MOST_GRAMS, _HELPING_KCAL / kcal * 100) if kcal else None
+
+
+def portion_grams(name: str, language: str | None, *, alone: bool = False) -> float:
+    """What one person gets of a food in a dish of several, for one that makes a
+    dish: a helping, of a vegetable less; ``alone`` it is the whole meal."""
+    helping = helping_grams(name, language) or 0.0
+    if alone:
+        return 2 * helping
+    return min(helping, _VEGETABLE_GRAMS) if is_vegetable(name, language) else helping
+
+
+def english_name(name: str, language: str | None) -> str:
+    """What the nutrition table calls a food in English; the name itself where
+    the table does not know it. For checks that read English only."""
+    hit = _in_the_table(name, language)
+    return hit[1].name if hit else name
+
+
+def is_milk(name: str) -> bool:
+    return _MILK.search(name) is not None
+
+
+def is_vegetable(name: str, language: str | None) -> bool:
+    return 0 < (_kcal(name, language) or 0) < _VEGETABLE_KCAL and not is_milk(name)
+
+
+@lru_cache(maxsize=4096)
+def is_starch(name: str, language: str | None) -> bool:
+    """Whether a food is a side, which makes no lunch without another food."""
+    hit = _in_the_table(name, language)
+    if hit is None or hit[1].kcal < _VEGETABLE_KCAL:
+        return False
+    food = hit[1]
+    return (
+        food.carbohydrate * 4 >= _STARCH_CARBOHYDRATE * food.kcal
+        and (food.sugars or 0) * 4 < _STARCH_SUGARS * food.kcal
+        and food.protein * 4 < _STARCH_PROTEIN * food.kcal
+    )
+
+
+def _in_the_table(name: str, language: str | None) -> tuple[Alias, Food] | None:
     ref = nutrition_reference()
     key = item_key(name, None, language, ref)
     hit = ref.lookup(*key) if key is not None else None
-    if hit is None or hit[1].source != "ciqual":
-        return _UNKNOWN_GRAMS
-    alias, food = hit
-    if alias.seasoning or not _makes_a_dish(food):
+    return hit if hit is not None and hit[1].source == "ciqual" else None
+
+
+@lru_cache(maxsize=4096)
+def _kcal(name: str, language: str | None) -> float | None:
+    """In 100 g; 0 = goes with a dish and makes none, None = nobody knows."""
+    food = _BESIDE_IT.sub("", " ".join(name.split()))
+    if _BESIDE_A_DISH.match(food) or _BESIDE_A_DISH.search(food.rsplit(" ", 1)[-1]):
+        return 0.0
+    hit = _in_the_table(name, language)
+    if hit is None:
         return None
-    return min(_MOST_GRAMS, _HELPING_KCAL / food.kcal * 100)
+    alias, row = hit
+    return 0.0 if alias.seasoning or not _makes_a_dish(row) else row.kcal
+
+
+def main_dishes(name: str, grams: float, people: int, language: str | None) -> int | None:
+    """In how many dishes ``grams`` of a food can be a main one. None = it only
+    goes with a dish."""
+    helping = helping_grams(name, language)
+    return None if helping is None else round(grams / (_DISH_PART * helping * people))
 
 
 def meals_at_home(stock: Sequence[StockItemDTO], people: int, language: str | None) -> int:
     """How many meals for ``people`` the stock is enough for."""
     helpings: dict[str, float] = {}
+    sides: set[str] = set()
     for item in stock:
         grams = helping_grams(item.name, language)
-        if grams is not None:
+        if grams is not None and not is_milk(item.name):
             key = food_key(item.name)
             helpings[key] = helpings.get(key, 0) + item.quantity_grams / grams
+            if is_starch(item.name, language):
+                sides.add(key)
     meals = 0
     while meals < _MOST_MEALS:
         plates = (meals + 1) * people
         # One food at most once in a meal, however much of it there is.
-        if sum(min(have, plates) for have in helpings.values()) < plates * _HELPINGS_PER_MEAL:
+        served = {key: min(have, plates) for key, have in helpings.items()}
+        more_than_sides = sum(have for key, have in served.items() if key not in sides)
+        if sum(served.values()) < plates * _HELPINGS_PER_MEAL or more_than_sides < plates:
             break
         meals += 1
     return meals

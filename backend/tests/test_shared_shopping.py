@@ -175,8 +175,6 @@ class TestWhatIsOnIt:
     async def test_a_stock_only_plans_food_is_not_there_for_the_others(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession
     ) -> None:
-        # It buys nothing, so its 200 g come out of the 250 g first, though its
-        # meal is the later one.
         await _plan(db_session, test_user, [[_meal(("chicken", 100))]])
         await _plan(
             db_session, test_user, [[_meal(("chicken", 200))]],
@@ -240,9 +238,9 @@ class TestWhatIsOnIt:
             request={"include_spices": False},
         )
         await _plan(db_session, test_user, [[_meal(spices=(("cumin", 3),))]])
-        # Stock only: the user asked for no shopping.
+        # Made only from home, and yet it takes something that is not there.
         await _plan(db_session, test_user, [[_meal(("lobster", 500))]], request={"stock_only": True})
-        assert await _read(client) == ({"onion": 100, "cumin": 3}, [])
+        assert await _read(client) == ({"onion": 100, "cumin": 3, "lobster": 500}, [])
 
     async def test_lines_are_grams_with_the_piece_key(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession

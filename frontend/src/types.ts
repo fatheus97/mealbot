@@ -93,6 +93,8 @@ export interface PlannedMeal {
   // same plan; null/absent for an ordinary meal. Optional so plans fetched
   // before the field existed still parse.
   leftover_of?: LeftoverRef | null;
+  // Set only by the server: cooked only from what is at home, nothing to buy.
+  from_home?: boolean;
 }
 
 // GET /plan/{id}/nutrition (backend/app/models/plan_models.py, PlanNutrition).

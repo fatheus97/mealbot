@@ -480,7 +480,9 @@ async def test_spares_are_asked_for_where_titles_can_drop(
     body: dict[str, object], spares: int,
 ) -> None:
     model = _install(monkeypatch, _varied)
-    await client.put("/api/fridge", headers=auth_headers, json=[{"name": "cod", "quantity_grams": 900}])
+    await client.put("/api/fridge", headers=auth_headers, json=[
+        {"name": "cod", "quantity_grams": 900}, {"name": "rice", "quantity_grams": 900},
+    ])
     resp = await client.post("/api/plan?days=2", headers=auth_headers, json=BODY | {"day_layouts": [LAYOUT] * 2} | body)
     assert resp.status_code == 200, resp.text
     numbers = [int(n) for n in re.findall(r"^(\d+)\. spare, ", model.outline_prompts[0], re.MULTILINE)]

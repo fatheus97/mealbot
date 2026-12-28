@@ -775,8 +775,10 @@ export const en = {
   "atHome.shortTitle": "Not enough food at home",
   "atHome.shortNone":
     "What you have at home does not realistically make a whole meal. Turn off “only what you have” and the missing food goes on your shopping list.",
+  "atHome.shortNonePlan":
+    "What you have at home does not realistically make a whole meal. You can still have the plan made: the missing food goes on your shopping list.",
   "atHome.shortSome":
-    "What you have at home is enough for about {meals} of the {asked} meals, so the other recipes would lack something. Plan fewer days, or turn off “only what you have” and the missing food goes on your shopping list.",
+    "What you have at home is enough for about {meals} of the {asked} meals. The first ones are made only from it. For the others, the missing food goes on your shopping list.",
   "atHome.back": "Go back",
   "atHome.goOn": "Generate anyway",
   // The wait while a plan or a recipe is generated (boards P-Generating,
@@ -806,7 +808,7 @@ export const en = {
   "planner.days": "Days to plan",
   "planner.mealsPerDay": "Meals per day",
   "planner.people": "People",
-  "planner.stockOnly": "Use only stock ingredients (no shopping)",
+  "planner.stockOnly": "Cook only from what you have",
   "planner.tastes": "Taste preferences (comma separated)",
   "planner.tastesPlaceholder": "e.g. spicy, savory, Asian",
   "planner.avoid": "Ingredients to avoid",
@@ -830,7 +832,7 @@ export const en = {
     "Ignored whenever a per-day layout applies: either because \"Customize meal types per day\" is on, or because you saved a default day layout in Settings.",
   "planner.stockOnlyHintLabel": "About stock-only mode",
   "planner.stockOnlyHint":
-    "Nothing is added to your shopping list. If the fridge won't cover a full meal, you get a simpler one instead, never a list of things to buy.",
+    "As many meals as your food is enough for are made only from it, the soonest ones first. If you plan more, the others are cooked with shopping and the missing food goes on your shopping list. Salt, pepper and dried spices count as things you have.",
   "planner.tastesHintLabel": "About taste preferences",
   "planner.tastesHint":
     "These decide which dishes you get and how they are seasoned. In a plan for several days they are spread over the days, and a wish like “fish twice a week” is counted over the whole plan. Only the first 20 are used.",
@@ -1055,6 +1057,7 @@ export const en = {
   "storage.keepsWeeksRange_other": "Usually keeps {low} to {count} weeks in a fridge, based on USDA FoodKeeper (US).",
   // The ↻ glyph carries the meaning on narrow screens; the word is the label.
   "meal.leftoversShort": "↻ Leftovers",
+  "meal.fromHome": "From what you have",
   "meal.leftoversFromTitle": "Leftovers from {source}",
   "meal.leftoversFromBadge": "↻ Leftovers from {source}",
 

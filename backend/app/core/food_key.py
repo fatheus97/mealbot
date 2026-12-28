@@ -231,3 +231,35 @@ def is_water(name: str, name_en: str | None = None) -> bool:
         return False
     table = nutrition_reference()
     return table.lookup("cs", name) is None and table.lookup("en", name) is None
+
+
+# Salt and pepper in the words recipes add to them; the table lists the plain names.
+_SALT_AND_PEPPER: Final = re.compile(
+    r"(?:(?:sea|table|ground|black|white|freshly|coarse|fine|mořská|kuchyňská|hrubá|jemná|mletý|celý|černý|bílý|čerstvě|"
+    r"morská|kuchynská|mleté|čierne|biele) )*(?:sůl|soľ|salt|pepř|korenie|pepper)(?: (?:a|and) (?:pepř|korenie|pepper))?"
+    r"(?:,? (?:to taste|podle chuti|dle chuti|podľa chuti|na \w+|\(.*\)))?",
+    re.IGNORECASE,
+)
+
+
+# Spices the table does not flag as seasoning, since a spoon of them counts.
+_SPICES: Final = frozenset({"11042", "11048", "11053"})  # cumin, nutmeg, bay leaf
+
+
+# Above it a "paprika" is the vegetable, which has the name of the spice in Czech.
+_PINCH_GRAMS: Final = 30
+
+
+def is_always_at_home(name: str, name_en: str | None, grams: float) -> bool:
+    """Water, and a pinch of salt, pepper or a dried spice of the nutrition
+    table: a dish made from what is at home may have them though no list says so."""
+    if is_water(name, name_en):
+        return True
+    said = [" ".join(text.split()) for text in (name, name_en or "")]
+    table = nutrition_reference()
+    found = (table.lookup("cs", said[0]), *(table.lookup("en", text) for text in said))
+    known = [hit[0].seasoning or hit[0].food in _SPICES for hit in found if hit]
+    # "zelená paprika" is no pepper, whatever its English name says.
+    return grams <= _PINCH_GRAMS and all(known) and (
+        bool(known) or any(_SALT_AND_PEPPER.fullmatch(text) for text in said)
+    )

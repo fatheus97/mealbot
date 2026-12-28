@@ -20,6 +20,7 @@ from app.models.plan_models import (
 )
 from app.services.kitchen import Kitchen
 from app.services.meal_planner import (
+    HomeDay,
     _refused_note,
     generate_partial_day,
     generate_single_day,
@@ -566,15 +567,19 @@ class TestNonRagPromptSuppressesRetrievedMeals:
 
 class TestStockOnlyPrompt:
     @patch("app.services.meal_planner.llm_client")
-    async def test_stock_only_constraint_in_prompt(self, mock_llm: MagicMock) -> None:
-        """When stock_only=True, the rendered prompt must contain the stock-only constraint."""
+    async def test_a_day_made_only_from_home_is_not_told_that_it_can_buy(self, mock_llm: MagicMock) -> None:
         mock_llm.chat_json = AsyncMock(return_value=_make_llm_day_response())
+        rice = StockItemDTO(name="rice", quantity_grams=140)
 
-        await generate_single_day(_make_request(stock_only=True))
+        await generate_single_day(
+            _make_request(meals_per_day=1, stock_only=True), home=HomeDay([[rice]], ["butter"]),
+        )
 
-        call_kwargs = mock_llm.chat_json.call_args
-        user_prompt = call_kwargs.kwargs["user_prompt"]
-        assert "STOCK-ONLY MODE" in user_prompt
+        user_prompt = mock_llm.chat_json.call_args.kwargs["user_prompt"]
+        assert 'FROM HOME, foods to choose from: <user_content type="home_foods">rice 140 g</user_content>' in user_prompt
+        assert '<user_content type="beside_home">butter</user_content>' in user_prompt
+        assert "NOT limited to stock" not in user_prompt
+        assert "nice-to-use" not in user_prompt
 
     @patch("app.services.meal_planner.llm_client")
     async def test_stock_only_false_no_constraint(self, mock_llm: MagicMock) -> None:
@@ -585,7 +590,7 @@ class TestStockOnlyPrompt:
 
         call_kwargs = mock_llm.chat_json.call_args
         user_prompt = call_kwargs.kwargs["user_prompt"]
-        assert "STOCK-ONLY MODE" not in user_prompt
+        assert "FROM HOME" not in user_prompt
         assert "NOT limited to stock" in user_prompt
         assert "nice-to-use, not a constraint" in user_prompt
 
