@@ -402,6 +402,8 @@ export interface CookbookItem {
   steps: string[];
   created_at: string;
   cooked_at: string | null;
+  /** What it holds of the allergies saved in the household now. */
+  allergen_warnings?: AllergenWarning[];
 }
 
 export interface CookbookListResponse {

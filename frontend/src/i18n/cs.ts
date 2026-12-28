@@ -1516,6 +1516,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cookbook.noMatches": "Vašemu hledání neodpovídá žádný recept.",
   "cookbook.empty": "Vaše kuchařka je prázdná.",
   "cookbook.emptyHint": "Klepněte na srdíčko u receptu v plánovači nebo v Uvařit hned a recept zůstane tady.",
+  "cookbook.allergens": "Pozor, někdo z\u00a0vaší domácnosti se tomuhle vyhýbá: {allergens}.",
   "cookbook.ingredients": "Suroviny",
   "cookbook.servings": "Porce",
   "cookbook.fewerServings": "Méně porcí",

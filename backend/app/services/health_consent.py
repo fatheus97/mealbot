@@ -458,6 +458,14 @@ async def eater_entries(
     return [typed] if profiles is None else [typed, *profiles]
 
 
+async def household_allergens(session: AsyncSession, user: User) -> list[Allergen]:
+    """The allergies saved in ``user``'s household, to warn about in a recipe
+    that was made for nobody in particular (the cookbook). None for someone
+    alone, like everywhere else. Refuses nothing: someone whose consent lapsed
+    is left out."""
+    return _allergens_of(await _eater_profiles(session, user, None, strict=False) or [])
+
+
 async def require_contributor_consent(
     session: AsyncSession, user: User, rows: Sequence[PlanHealth], request: CarriesHealthFields
 ) -> None:
@@ -522,8 +530,11 @@ async def allergens_saved_now(
     if plan.id is None:
         raise ValueError("allergens_saved_now needs a persisted plan")
     rows = (await plan_health_rows(session, [plan.id])).get(plan.id, [])
-    now = await _saved_now(session, user, rows, strict=False)
-    return [Allergen(a) for a in dict.fromkeys(a for entry in now for a in entry.allergens)]
+    return _allergens_of(await _saved_now(session, user, rows, strict=False))
+
+
+def _allergens_of(entries: Sequence[HealthEntry]) -> list[Allergen]:
+    return [Allergen(a) for a in dict.fromkeys(a for entry in entries for a in entry.allergens)]
 
 
 async def _saved_now(

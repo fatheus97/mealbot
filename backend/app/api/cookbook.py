@@ -8,6 +8,7 @@ payload is small enough to pre-load.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import cast
 
@@ -28,6 +29,8 @@ from app.models.plan_models import (
     CookbookListResponse,
     PlannedMeal,
 )
+from app.services.allergen_screen import edit_warnings
+from app.services.health_consent import household_allergens
 from app.services.kitchen import Kitchen
 
 logger = logging.getLogger(__name__)
@@ -113,6 +116,13 @@ async def list_cookbook(
             items.append(item)
         else:
             skipped += 1
+
+    allergens = await household_allergens(session, current_user)
+    if allergens:
+        # 50 long recipes take about half a second: off the event loop.
+        found = await asyncio.to_thread(lambda: [edit_warnings(i, allergens) for i in items])
+        for item, warnings in zip(items, found, strict=True):
+            item.allergen_warnings = warnings
 
     return CookbookListResponse(
         total=max(0, total - skipped),

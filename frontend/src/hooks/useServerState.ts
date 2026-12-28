@@ -210,8 +210,10 @@ export function useSaveDietaryProfile() {
       saveDietaryProfile(body, copy),
     onSuccess: (saved) => {
       queryClient.setQueriesData({ queryKey: ['dietaryProfile'] }, saved);
-      // The household carries every member's profile (EaterPicker's summary).
+      // The household carries every member's profile (EaterPicker's summary),
+      // and the cookbook warns about their allergies.
       void queryClient.invalidateQueries({ queryKey: ['household'] });
+      void queryClient.invalidateQueries({ queryKey: ['cookbook'] });
     },
   });
 }
@@ -223,6 +225,7 @@ export function useDeleteDietaryProfile() {
     onSuccess: () => {
       queryClient.setQueriesData({ queryKey: ['dietaryProfile'] }, null);
       void queryClient.invalidateQueries({ queryKey: ['household'] });
+      void queryClient.invalidateQueries({ queryKey: ['cookbook'] });
     },
   });
 }

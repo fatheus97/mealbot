@@ -604,6 +604,8 @@ describe('the saved dietary profile', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['household'] });
+    // And the cookbook, which warns about the allergies saved in it.
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['cookbook'] });
   });
 
   it('refreshes the household after a removal', async () => {
@@ -616,6 +618,8 @@ describe('the saved dietary profile', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['household'] });
+    // And the cookbook, which warns about the allergies saved in it.
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['cookbook'] });
   });
 });
 

@@ -53,7 +53,7 @@ from app.core.dietary import Allergen
 from app.core.dietary_reference import ALLERGEN_INFO, FREE_FROM_PRODUCTS, resolve_dietary_context
 from app.core.error_copy import ERROR_COPY
 from app.core.i18n import Locale, locale_for_language, render
-from app.models.plan_models import AllergenWarning, IngredientAmount, PlannedMeal
+from app.models.plan_models import AllergenWarning, CookbookItem, IngredientAmount, PlannedMeal
 
 #: Czech names for the refusal below; the English ones are ALLERGEN_INFO labels.
 _LABELS_CS: dict[Allergen, str] = {
@@ -659,9 +659,12 @@ def label_free_from_products(
             ing.name = ing.name[:100 - len(label)].rstrip() + label
 
 
-def edit_warnings(meal: PlannedMeal, allergens: Sequence[Allergen]) -> list[AllergenWarning]:
+def edit_warnings(
+    meal: PlannedMeal | CookbookItem, allergens: Sequence[Allergen]
+) -> list[AllergenWarning]:
     """What a user's own edit of a meal or a Cook Now recipe brought back, to
-    warn about, never to block (AllergenWarning).
+    warn about, never to block (AllergenWarning). Also what a saved recipe holds
+    of the allergies its household has saved since (api/cookbook.py).
 
     Reads the typed words against the English lists AND the Czech ones, whatever
     language the recipe is in. A Cook Now edit does not say its language, a plan
