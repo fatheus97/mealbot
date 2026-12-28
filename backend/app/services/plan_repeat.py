@@ -36,6 +36,7 @@ from datetime import date
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.ages import AgeBand
 from app.core.diet_foods import with_diet_allergens
 from app.core.dietary import Allergen, DietType
 from app.models.db_models import MealPlan, User
@@ -117,14 +118,15 @@ def _screen_for_eaters(
     entries: list[HealthEntry],
     language: str | None,
     source_allergens: Sequence[Allergen],
+    child_age: AgeBand | None,
     *,
     alone: bool = False,
 ) -> None:
     """Fail closed (check-in Q11): the copied meals were screened, if at all,
     against whoever ate then. Re-screen them against the current union: an
     allergen hit, an ingredient the screen cannot read (a meal edited on a
-    non-English plan has no English names), or a baby-food rule hit refuses
-    the copy. Leftovers with the server's step are skipped (_generated_leftover).
+    non-English plan has no English names), or food the youngest eater must not
+    get (``child_age``, infant_screen) refuses the copy. Leftovers with the server's step are skipped (_generated_leftover).
 
     Two holes the screen leaves at generation, closed here because a copy runs
     no prompt:
@@ -148,11 +150,10 @@ def _screen_for_eaters(
     screened = with_diet_allergens(
         (Allergen(a) for a in allergens if a != Allergen.SULPHITES.value), map(DietType, diets)
     )
-    baby = DietType.BABY_FOOD.value in diets
+    youngest = AgeBand.BABY if DietType.BABY_FOOD.value in diets else child_age
     hits = [v.meal_name for v in screen_meals_for_allergens(meals, screened, language=language)]
-    if baby:
-        hits += [v.meal_name for v in screen_meals_for_infant(meals, language=language)]
-    if (screened or baby) and not is_english_language(language):
+    hits += [v.meal_name for v in screen_meals_for_infant(meals, language=language, youngest=youngest)]
+    if (screened or youngest) and not is_english_language(language):
         hits += [meal.name for meal in meals if meal.steps and not meal.ingredients]
     if hits:
         raise PlanUnsafeForEatersError(hits[0], alone=alone)
@@ -253,11 +254,11 @@ async def repeat_plan(
         require_health_consent(user, request)
         require_health_consent(user, added)
         new = HealthEntry.typed_by(kitchen.user_id, added)
-        _screen_for_eaters(original, [new], request.language, request.allergens, alone=True)
+        _screen_for_eaters(original, [new], request.language, request.allergens, None, alone=True)
         entries = _with_own(entries, new)
     else:
         entries = for_eaters
-        _screen_for_eaters(original, entries, request.language, request.allergens)
+        _screen_for_eaters(original, entries, request.language, request.allergens, request.child_age)
 
     # Today's fridge, through the same helper generation uses (past-dated food
     # left out), so the two paths cannot disagree about what the fridge contains.

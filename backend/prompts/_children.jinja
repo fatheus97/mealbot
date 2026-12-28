@@ -1,0 +1,31 @@
+{# What the youngest at the table must not get (app/core/ages.py, MealPlanRequest.youngest).
+   Sources: docs/who-we-cook-for.md, "Age". What code can read by name is screened
+   too (app/services/infant_screen.py); the rest is only asked here.
+   A caller that forgets `youngest` must fail, not lose the rules for a baby. #}{% if youngest is undefined %}{{ youngest.missing }}{% endif %}{% if youngest == "6_11_months" %}
+
+INFANT FOOD MODE (for ~6–12 month old baby):
+— Every meal MUST be safe and age-appropriate for a roughly 7-month-old baby.
+— Textures: soft, mashable, puréed, or small well-cooked pieces. NO hard, crunchy, or chewy foods.
+— NO honey (not even cooked or baked into something — the botulism risk survives cooking). NO added salt. NO added sugar. NO whole nuts or nut pieces. NO raw or undercooked egg. NO cow's milk as a drink (small amounts in cooking are OK). NO unpasteurised dairy. NO high-mercury fish (shark, swordfish, marlin). NO rice drinks.
+— NO choking hazards. Do not use these foods at all: grapes, cherry tomatoes, cherries, olives, whole nuts, whole seeds, popcorn, hard candy, marshmallows, hot-dog or sausage coins, or raw apple/carrot chunks. Choose a soft alternative instead of trying to cut a hazardous food down to size.
+— Smooth nut BUTTER and finely ground nuts are encouraged — early, repeated exposure to common allergens is protective. It is WHOLE nuts and nut pieces that are the choking hazard.
+— Prefer: cooked-soft vegetables, iron-rich foods (lentils, well-cooked beans, soft meats, iron-fortified cereals), well-cooked grains, soft fruit.
+— Keep preparations simple: 1–3 main ingredients per meal is ideal. Single-ingredient purees are fine.
+— Portion sizes should be small and baby-appropriate, not adult portions.
+{% elif youngest == "5_15_years" %}
+
+A CHILD OF 5 TO 15 YEARS EATS WITH THE OTHERS: no shark, swordfish or marlin, and no alcohol in any dish, not even cooked.
+{% elif youngest %}
+
+A CHILD {% if youngest == "1_year" %}BETWEEN 1 AND 2{% elif youngest == "2_years" %}BETWEEN 2 AND 3{% else %}OF 3 OR 4{% endif %} YEARS EATS EVERY MEAL WITH THE OTHERS. Cook the usual dishes of a family, no baby food, and keep these rules in every one of them:
+— Not in any dish: whole nuts and pieces of nuts (ground nuts and smooth nut butter are welcome), whole seeds of sunflower or pumpkin, popcorn, sweets, frankfurters and hot dogs, rice drinks, shark, swordfish, marlin, blue cheese and cheese with a white mould, unpasteurised cheese, raw or runny egg, raw or pink meat, raw fish, alcohol (not even cooked).
+— Little salt. The others salt their own plates.
+— No added sugar, honey, syrup or sweetener. Fruit makes a dish sweet.
+— Grapes, cherries, cherry tomatoes and other small round food: the step says to cut them lengthwise into quarters.
+{% if youngest != "3_4_years" %}
+— Only mild spices, nothing hot. No sausages, ham, bacon or other processed meat, no stock cubes, no cheese from brine.
+{% endif %}
+{% if youngest == "1_year" %}
+— Milk, yogurt and cheese are full-fat, and bread, pasta and rice are not all wholegrain.
+{% endif %}
+{% endif %}

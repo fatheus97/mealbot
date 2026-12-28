@@ -50,7 +50,7 @@ User context:
 — Ingredients to avoid: <user_content type="avoid_ingredients">{{ avoid_ingredients | join(", ") or "none specified" }}</user_content>
 {% include "_dietary_constraints.jinja" %}
 — Previously eaten meals (avoid similar ones): <user_content type="past_meals">{{ past_meals | join(" | ") or "none" }}</user_content>
-{% include "_infant_food.jinja" %}
+{% include "_children.jinja" %}
 {% if retrieved_meals %}
 
 This household's favourite meals (use as inspiration):
@@ -67,7 +67,7 @@ This household's favourite meals (use as inspiration):
        FROM HOME, {{ "made of" if dish else "foods to choose from" }}: <user_content type="home_foods">{% for food in foods %}{{ food.name }} {{ "%g" | format(food.quantity_grams) }} g{{ food | counted(czech) }}{% if not loop.last %}, {% endif %}{% endfor %}</user_content>{% endif %}{% endmacro %}{% set ns = namespace(n=0) %}
 Your priorities, IN THIS ORDER, are:
 {% set ns.n = ns.n + 1 %}{{ ns.n }}) AVOID ALL ingredients listed in "Ingredients to avoid" and their synonyms and hyponyms.
-{% set ns.n = ns.n + 1 %}{{ ns.n }}) Respect EVERY item under "DIETARY REQUIREMENTS" above as a HARD constraint, not a preference. For each line marked "ALLERGEN to EXCLUDE", the plan must contain NO ingredient that is, contains, or is derived from that allergen — check against the listed derivatives/synonyms and exclude those too. Where a "Combination note" flags a contradiction or high risk, honour the STRICTER constraint. If "baby_food" is selected, the INFANT FOOD MODE rules above are also hard constraints, not preferences.
+{% set ns.n = ns.n + 1 %}{{ ns.n }}) Respect EVERY item under "DIETARY REQUIREMENTS" above as a HARD constraint, not a preference. For each line marked "ALLERGEN to EXCLUDE", the plan must contain NO ingredient that is, contains, or is derived from that allergen — check against the listed derivatives/synonyms and exclude those too. Where a "Combination note" flags a contradiction or high risk, honour the STRICTER constraint. If "baby_food" is selected, the INFANT FOOD MODE rules above are also hard constraints, not preferences.{% if youngest and youngest != "6_11_months" %} So are the rules for the child who eats with the others.{% endif %}
 {% if planned_dishes %}{% set ns.n = ns.n + 1 %}{{ ns.n }}) COOK THE PLANNED DISHES. The menu of the whole week is already set: how often the household wants something is counted over the week, and this day's part of it is the planned dishes in the slot list below. Write the recipe for each of them. Taste preferences decide how the dish is seasoned. Change a planned dish only as far as priorities 1 and 2{% if home_meals %} and MEALS FROM HOME{% endif %} require.
 {% set ns.n = ns.n + 1 %}{{ ns.n }}) USE PRIORITY INGREDIENTS. Each item in "Priority ingredients to use this run" goes into the planned dish it belongs to, in a normal amount for that dish.
 {% else %}{% set ns.n = ns.n + 1 %}{{ ns.n }}) HONOR TASTE PREFERENCES STRONGLY. Treat flavor words ("sweet", "savory", "spicy", "mild") and preparation-method words ("baked", "grilled", "fried", "raw", "roasted", "boiled") as hard filters on the dish style, not soft hints. If the user specifies such terms, AT LEAST HALF of the generated meals must clearly match them in both flavor and method. Do NOT override this with generic "variety" or "creativity" reasoning.
@@ -115,7 +115,7 @@ Other rules:
 — Mark an ingredient as "is_spice": true if it is a PANTRY FLAVORING — something a home cook
   typically has on hand, uses in small/imprecise amounts, and does not need to buy or weigh per recipe.
   Examples of is_spice=true: salt, pepper, cumin, paprika, dried herbs, chili flakes, spice blends,
-  {% if "baby_food" in diet_types %}sesame oil, garlic, ginger, lemon juice, mild herbs. (Soy sauce, fish sauce, mustard and honey are NOT options here — see INFANT FOOD MODE above.){% else %}soy sauce, fish sauce, sesame oil, vinegar, mustard, honey (as flavoring), garlic, ginger, lemon juice.{% endif %}
+  {% if youngest == "6_11_months" %}sesame oil, garlic, ginger, lemon juice, mild herbs. (Soy sauce, fish sauce, mustard and honey are NOT options here — see INFANT FOOD MODE above.){% else %}soy sauce, fish sauce, sesame oil, vinegar, mustard, honey (as flavoring), garlic, ginger, lemon juice.{% endif %}
   Examples of is_spice=false: chicken breast, rice, pasta, onion, bell pepper, canned tomatoes,
   olive oil (as cooking fat in quantity), butter (as main fat), cream, cheese, tofu.
   Rule of thumb: if you'd measure it in teaspoons/splashes rather than grams, it's is_spice=true.
@@ -144,7 +144,7 @@ Other rules:
     {{ loop.index }}. {{ planned(loop.index0) }}
 {%- endfor %}{% else %}.{% endif %}
 {% endif %}
-{% if "baby_food" not in diet_types %}
+{% if youngest != "6_11_months" %}
 — EACH MEAL FITS ITS KIND:
 {% include "_meal_kinds.jinja" %}
 {% endif %}

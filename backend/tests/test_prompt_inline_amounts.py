@@ -16,14 +16,14 @@ from app.services.meal_planner import _prompts_env, render_day_prompt
 def _render_full() -> str:
     req = MealPlanRequest(meals_per_day=1, people_count=2)
     return _prompts_env.get_template("meal_plan.jinja").render(
-        **req.model_dump(), slot_layout=None,
+        **req.model_dump(), youngest=req.youngest, slot_layout=None,
     )
 
 
 def _render_partial() -> str:
     req = MealPlanRequest(meals_per_day=1, people_count=2)
     return _prompts_env.get_template("meal_plan_partial.jinja").render(
-        **req.model_dump(),
+        **req.model_dump(), youngest=req.youngest,
         frozen_meals=[],
         slots_to_generate=["main_course"],
         replaced_meals=[],
@@ -53,7 +53,7 @@ def test_partial_prompt_fences_stock_item_names() -> None:
         stock_items=[StockItemDTO(name=injection, quantity_grams=100)],
     )
     prompt = _prompts_env.get_template("meal_plan_partial.jinja").render(
-        **req.model_dump(),
+        **req.model_dump(), youngest=req.youngest,
         frozen_meals=[], slots_to_generate=["main_course"], replaced_meals=[],
     )
     assert "SECURITY" in prompt
@@ -70,7 +70,7 @@ def _render(template: str, language: str, diets: tuple[DietType, ...] = ()) -> s
     if template == "meal_plan.jinja":
         return render_day_prompt(req, slot_layout=["main_course"], slot_portions=None)
     return _prompts_env.get_template(template).render(
-        **req.model_dump(), needs_name_en=not is_english_language(language), czech=language == "Czech",
+        **req.model_dump(), youngest=req.youngest, needs_name_en=not is_english_language(language), czech=language == "Czech",
         frozen_meals=[], slots_to_generate=["main_course"], replaced_meals=[],
     )
 

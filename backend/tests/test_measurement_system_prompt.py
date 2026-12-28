@@ -24,6 +24,7 @@ def _render(template: str, measurement_system: str) -> str:
         days=1,
         language="Czech",
         czech=True,
+        youngest=None,
     )
 
 
@@ -75,7 +76,7 @@ def test_small_amounts_go_by_the_spoon(template: str, system: str) -> None:
 def test_legumes_and_grains_are_rinsed(template: str, diet_types: list[str]) -> None:
     for language, example in (("Czech", "slijte a propláchněte vodou"), ("English", "drained and rinsed")):
         out = _env.get_template(template).render(
-            language=language, czech=language == "Czech", diet_types=diet_types,
+            language=language, czech=language == "Czech", diet_types=diet_types, youngest="6_11_months" if diet_types else None,
             measurement_system="metric", meals_per_day=3, people_count=2, days=1,
         )
         assert "RINSE FIRST" in out

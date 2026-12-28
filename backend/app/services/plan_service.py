@@ -783,7 +783,7 @@ async def generate_plan_days(
     layouts: list[list[str] | None] = [_resolve_layout(i) for i in range(days)]
     # The limits vary by DIET, not by preference: a frozen infant puree reheats
     # happily three days later, an adult roast does not. See leftover_policy_for.
-    leftover_policy = leftover_policy_for(payload.diet_types)
+    leftover_policy = leftover_policy_for(payload.youngest)
     leftover_plan: list[LeftoverAssignment] = (
         plan_leftover_links(layouts, policy=leftover_policy)
         if payload.leftover_policy == "auto"

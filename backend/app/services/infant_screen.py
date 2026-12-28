@@ -1,9 +1,10 @@
-"""Deterministic infant-food screen for the ``baby_food`` diet type.
+"""Deterministic screen of the food a child at the table must not get.
 
-The prompt (``prompts/_infant_food.jinja``) *asks* the model to keep a meal safe
-for a ~6-12 month old. This is the deterministic backstop behind it, modelled on
+The prompt (``prompts/_children.jinja``) *asks* the model to keep a meal safe
+for the youngest who eats. This is the deterministic backstop behind it, modelled on
 ``allergen_screen`` and reusing its matcher so a fix to whole-word/plural/negation
-handling lands for both.
+handling lands for both. Written for infants (~6-12 months), whose list is the
+whole one; an older child gets a part of it (``_terms_for``).
 
 **Do NOT copy the allergen screen's "over-flag, never under-flag" maxim.** There,
 a false positive costs one regeneration. Here it can reject a food that current
@@ -53,6 +54,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
+from app.core.ages import SMALL_CHILD, UNDER_THREE, AgeBand
 from app.core.error_copy import ERROR_COPY
 from app.core.i18n import Locale, render
 from app.models.plan_models import PlannedMeal
@@ -84,6 +86,7 @@ class InfantRule(StrEnum):
     ADDED_SUGAR = "added_sugar"
     CHOKING = "choking"
     MILK_AS_DRINK = "milk_as_drink"
+    RAW_MEAT_OR_FISH = "raw_meat_or_fish"
 
 
 #: Human labels for the fail-closed message. Never say "unsafe" — we withheld a
@@ -98,6 +101,7 @@ RULE_LABELS: dict[InfantRule, str] = {
     InfantRule.ADDED_SUGAR: "added sugar",
     InfantRule.CHOKING: "choking hazards",
     InfantRule.MILK_AS_DRINK: "cow's milk as a drink",
+    InfantRule.RAW_MEAT_OR_FISH: "raw or undercooked meat or fish",
 }
 _RULE_LABELS_CS: dict[InfantRule, str] = {
     InfantRule.BOTULISM: "med",
@@ -109,6 +113,7 @@ _RULE_LABELS_CS: dict[InfantRule, str] = {
     InfantRule.ADDED_SUGAR: "přidaný cukr",
     InfantRule.CHOKING: "sousta, která mohou zaskočit",
     InfantRule.MILK_AS_DRINK: "kravské mléko jako nápoj",
+    InfantRule.RAW_MEAT_OR_FISH: "syrové nebo nedopečené maso či ryby",
 }
 
 #: Nuts by their own names: bare ``nut`` reaches none of them ("walnut", "cashew").
@@ -211,13 +216,13 @@ _DENY: dict[InfantRule, frozenset[str]] = {
     # would under-flag in the dominant case. The over-flag is accepted.
     InfantRule.CHOKING: frozenset({
         # whole nuts / nut pieces
-        "nut", "whole almond", "whole hazelnut", "flaked almond",
+        "nut", "flaked almond",
         "slivered almond", "nut brittle", "praline", "trail mix", "wholenut",
         # stiff/chunky nut butter — the deny span is wider than the
         # "peanut butter" safe span, so containment fails and it flags.
         "crunchy peanut butter", "chunky peanut butter", "crunchy nut butter",
         "chunky nut butter", "crunchy almond butter", "chunky almond butter",
-        *_NUTS,
+        *_NUTS, *(f"whole {nut}" for nut in _NUTS),
         # whole seeds / kernels. Small seeds (sesame/chia/flax/poppy/hemp) are
         # deliberately absent — accepted under-flag, see the docstring.
         "sunflower seed", "pumpkin seed", "pepita", "watermelon seed",
@@ -245,6 +250,14 @@ _DENY: dict[InfantRule, frozenset[str]] = {
     # output makes "Stir in 1 cup of milk" standard for the recommended use.
     InfantRule.MILK_AS_DRINK: frozenset({
         "glass of milk", "glass of cow's milk", "bottle of milk", "milk to drink",
+    }),
+
+    # NHS: no raw shellfish; General University Hospital Prague: no raw seafood, no
+    # undercooked meat. Dishes and words that mean it is EATEN raw: "raw chicken" in
+    # a step is chicken on its way to the pan.
+    InfantRule.RAW_MEAT_OR_FISH: frozenset({
+        "sashimi", "ceviche", "carpaccio", "steak tartare", "beef tartare", "tuna tartare", "salmon tartare",
+        "sushi-grade", "sushi grade", "raw fish", "raw oyster", "rare steak", "medium-rare", "medium rare",
     }),
 }
 
@@ -298,7 +311,42 @@ _SAFE: dict[InfantRule, frozenset[str]] = {
     # Dead weight by design — regression guards encoding "never broaden this to
     # bare tuna/mackerel". The span test keeps the wider real matches working.
     InfantRule.HIGH_MERCURY_FISH: frozenset({"tuna", "mackerel"}),
+    InfantRule.RAW_MEAT_OR_FISH: frozenset({"beetroot carpaccio", "beet carpaccio", "zucchini carpaccio"}),
 }
+
+#: Not from the first birthday on: what the NHS lifts with it (honey, milk to drink),
+#: what the model is asked to keep low (salt, sugar), and what a step can make right
+#: (small round fruit, cut into quarters) or only a one-year-old's plate is about.
+#: Taken away from the list above, so that a word added there counts for both.
+_NOT_FROM_ONE = {
+    InfantRule.BOTULISM: _DENY[InfantRule.BOTULISM],
+    InfantRule.ADDED_SALT: _DENY[InfantRule.ADDED_SALT],
+    InfantRule.ADDED_SUGAR: _DENY[InfantRule.ADDED_SUGAR],
+    InfantRule.MILK_AS_DRINK: _DENY[InfantRule.MILK_AS_DRINK],
+    InfantRule.CHOKING: frozenset({
+        "grape", "cherry tomato", "cherry",
+        "cheese cube", "cheese chunk", "meat chunk", "chunks of meat", "whole boiled egg",
+    }),
+}
+_SMALL_CHILD = {
+    rule: left for rule, terms in _DENY.items() if (left := terms - _NOT_FROM_ONE.get(rule, frozenset()))
+}
+#: NHS: not under 16.
+_SCHOOL = {InfantRule.HIGH_MERCURY_FISH: frozenset({"shark", "swordfish", "marlin"})}
+
+
+def _terms_for(youngest: AgeBand) -> dict[InfantRule, frozenset[str]]:
+    if youngest == AgeBand.BABY:
+        return _DENY
+    return _SCHOOL if youngest == AgeBand.SCHOOL else _SMALL_CHILD
+
+
+def is_better_not_offered(english_name: str, youngest: AgeBand | None) -> bool:
+    """As ``diet_foods.is_better_not_offered``, for an English name."""
+    if youngest not in SMALL_CHILD:
+        return False
+    rules = [InfantRule.BOTULISM, InfantRule.ADDED_SUGAR] + [InfantRule.ADDED_SALT] * (youngest in UNDER_THREE)
+    return any(_find_violation_term(english_name, sorted(_DENY[r]), _SAFE.get(r, frozenset())) for r in rules)
 
 
 @dataclass(frozen=True)
@@ -313,16 +361,17 @@ class InfantViolation:
 
 
 class InfantScreenError(ScreenError):
-    """Raised when generation cannot produce an infant-safe meal after the
-    bounded retries — fail CLOSED.
+    """Raised when generation cannot produce a meal that passes for the youngest
+    who eats after the bounded retries — fail CLOSED.
 
     NOT a subclass of AllergenScreenError: it would inherit
     ``offending_allergens()``, whose return type is ``list[Allergen]`` and which
     filters on that module's sentinel. An infant hit has no allergen.
     """
 
-    def __init__(self, violations: Sequence[InfantViolation]) -> None:
+    def __init__(self, violations: Sequence[InfantViolation], youngest: AgeBand = AgeBand.BABY) -> None:
         self.violations = list(violations)
+        self._baby = youngest == AgeBand.BABY
         counts = hit_counts([v.matched_term for v in violations])
         super().__init__(f"could not generate an infant-safe meal: {counts}")
 
@@ -342,18 +391,19 @@ class InfantScreenError(ScreenError):
         they never declared. Says "checks", never "safe for your baby"."""
         rules = self.offending_rules()
         if self.violations and not rules:
-            return ERROR_COPY[locale]["screen_infant_unchecked"]
+            return ERROR_COPY[locale]["screen_infant_unchecked" if self._baby else "screen_child_unchecked"]
         if locale == "cs":
             named = ", ".join(_RULE_LABELS_CS[r] for r in rules) or "porušení pravidel"
         else:
             named = ", ".join(RULE_LABELS[r] for r in rules) or "our infant-safety rules"
-        return render(ERROR_COPY[locale]["screen_infant_found"], rules=named)
+        return render(ERROR_COPY[locale]["screen_infant_found" if self._baby else "screen_child_found"], rules=named)
 
 
 def screen_meals_for_infant(
-    meals: Sequence[PlannedMeal], *, language: str | None
+    meals: Sequence[PlannedMeal], *, language: str | None, youngest: AgeBand | None = AgeBand.BABY
 ) -> list[InfantViolation]:
-    """Scan every ingredient and step against the infant deny lists.
+    """Scan every ingredient and step against what the ``youngest`` who eats
+    (``MealPlanRequest.youngest``) must not get. Nothing for None: no child eats.
 
     Returns all violations; empty means the day passed. The caller treats any
     violation as reject-and-regenerate, and fails closed after the retries.
@@ -363,6 +413,9 @@ def screen_meals_for_infant(
     common tokens (``ham``, ``msg``, ``caper``, ``nut``) that collide with
     ordinary words in other languages, and an infant over-flag is not free.
     """
+    if youngest is None:
+        return []
+    deny = _terms_for(youngest)
     english = is_english_language(language)
     violations: list[InfantViolation] = []
 
@@ -385,7 +438,7 @@ def screen_meals_for_infant(
                     )
                 )
                 continue
-            for rule, terms in _DENY.items():
+            for rule, terms in deny.items():
                 safe = _SAFE.get(rule, frozenset())
                 for candidate in candidates:
                     matched = _find_violation_term(candidate, sorted(terms), safe)
@@ -403,8 +456,9 @@ def screen_meals_for_infant(
         # Steps, same as the allergen screen: an unlisted hazard can enter only
         # through the method ("drizzle with honey"). Never UNSCREENABLE — there
         # is no translation to demand for prose.
+        # A nut's bare name is left to the ingredients (_NUTS), "whole walnuts" is read here too.
         for step in meal.steps:
-            for rule, terms in _DENY.items():
+            for rule, terms in deny.items():
                 matched = _find_violation_term(
                     step, sorted(terms - set(_NUTS)), _SAFE.get(rule, frozenset())
                 )

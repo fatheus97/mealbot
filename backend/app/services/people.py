@@ -230,5 +230,3 @@ async def part_with_people(
             )
     await session.flush()
     await session.execute(delete(PersonDiet).where(col(PersonDiet.person_id).in_(theirs)))
-
-

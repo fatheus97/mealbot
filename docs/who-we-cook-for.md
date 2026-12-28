@@ -1,7 +1,7 @@
 # Who we cook for: design
 
-Status: designed 2026-12-27, slice 1 (saved people and their screen) built 2026-12-28 and locked. The owner's idea of
-2026-12-26. It replaces decision 8 of [`household-design.md`](household-design.md) (a child is a one-off entry).
+Status: designed 2026-12-27, slice 1 (saved people and their screen) built 2026-12-28 and locked, and the
+age rules of slice 2 on the server, which nothing sets yet. The owner's idea of 2026-12-26. It replaces decision 8 of [`household-design.md`](household-design.md) (a child is a one-off entry).
 On 2026-12-28 the owner decided what is marked **(owner)**, as it is written here. The rest is decided here and he
 can overrule it. An adversarial review against the code changed fifteen places before this version; the traps it
 found are written in below.
@@ -132,7 +132,7 @@ Czech guidance, read on 2026-12-28:
 |---|---|---|
 | under 6 months | cannot be ticked. The NHS starts solid food at around 6 months | |
 | 6 to 11 months | the whole infant screen, as `baby_food` today | as `baby_food` today |
-| 1 to 4 years | the infant screen without honey, salt, sugar and milk as a drink, and without grapes, cherries and cherry tomatoes | little salt (NHS: at most 2 g a day from 1 to 3 years, 3 g from 4 to 6), no added sugar or sweetener (up to 4 years), small round food cut into quarters, no alcohol; up to 3 years also mild spices only, and no sausages, ham, bouillon cubes or brined cheese (SZÚ) |
+| 1 to 4 years | the infant screen without honey, salt, sugar and milk as a drink, without grapes, cherries and cherry tomatoes, and without cubes of cheese, chunks of meat and whole boiled eggs | little salt (NHS: at most 2 g a day from 1 to 3 years, 3 g from 4 to 6), no added sugar or sweetener (up to 4 years), small round food cut into quarters, no alcohol; up to 3 years also mild spices only, and no sausages, ham, bouillon cubes or brined cheese (SZÚ) |
 | 5 to 15 years | shark, swordfish and marlin (NHS: under 16) | no alcohol |
 
 - What stays checked from 1 to 4 years: whole nuts and rice drinks (NHS: under 5), the three fish, unpasteurised
@@ -142,10 +142,16 @@ Czech guidance, read on 2026-12-28:
 - Full-fat dairy up to 2 years, and not only wholegrain under 2 (NHS), go to the model for that age.
 - "No alcohol" has no source: none of the pages read mentions it. It is a request to the model, and the app claims
   nothing about it.
-- **One function turns diets and ages into the active rules,** and everything asks it. Today each place looks for
-  `DietType.BABY_FOOD` on its own (`meal_planner.py`, `week_outline.py`, `missing_ingredient.py`, `nutrition.py`,
-  `leftovers.py`, `plan_repeat.py` and eight prompt templates), and a plan with no diet and no allergy skips the
-  screen altogether. The warnings after an edit read allergens only and need the ages too.
+- Raw seafood and undercooked meat (Prague; the NHS names raw shellfish) are screened from 6 months to 4 years by the
+  words that mean they are eaten raw: sashimi, tartare, ceviche, carpaccio, medium-rare.
+- **`MealPlanRequest.youngest` turns the diets and the age into the active rules,** and everything asks it: the
+  screen, the fridge filter, the cookbook, repeating, leftovers, nutrition and the prompts (`_children.jinja`). A
+  younger band refuses all that an older one does, so the youngest child decides. An age alone switches the screen
+  on. The warnings after an edit read allergens only and still need the ages.
+- What is only asked of the model is not offered to it either: the fridge a model sees has no honey and sugar for a
+  child under 5, and no ham and the like under 3. Told of the rule and shown the food, it cooked it (measured
+  2026-12-28: honey in 3 of 26 dishes, ham in 1 of 15 for a one-year-old; in none of 18 and 12 afterwards).
+- The salt is said in spoons for the whole dish (half a gram a person). "At most 0.5 g per person" changed nothing.
 - The server works the rules out from the ticked people and writes them into the plan's request, over whatever
   the client sent. So a regenerated meal keeps them, also after the child was deleted. An age is not health data:
   the rules need no consent and stay after a withdrawal.

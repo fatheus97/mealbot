@@ -34,6 +34,7 @@ _BASE: dict[str, object] = {
     "ingredients_to_use": [],
     "avoid_ingredients": [],
     "diet_types": [],
+    "youngest": None,
     "allergens": [],
     "dietary_context_lines": [],
     "frozen_meals": [],
@@ -183,7 +184,7 @@ class TestInfantFoodBlock:
         return _env.get_template(template).render(
             language="en",
             needs_name_en=False,
-            **{**_BASE, "diet_types": ["baby_food"]},
+            **{**_BASE, "diet_types": ["baby_food"], "youngest": "6_11_months"},
         )
 
     def test_both_templates_render_an_identical_block(self) -> None:

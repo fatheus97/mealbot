@@ -9,7 +9,7 @@ import random
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from app.core.dietary import DietType
+from app.core.ages import AgeBand
 from app.models.plan_models import MealPlanRequest
 
 #: How many of the single meals are one of the dishes named. The others follow
@@ -35,7 +35,7 @@ def favourites_for(
     Nothing when this request has a wish of its own, or may use
     only what is in the fridge, or is for an infant."""
     asked = req.taste_preferences or req.ingredients_to_use or req.stock_only
-    if req.tastes is None or asked or DietType.BABY_FOOD in req.diet_types:
+    if req.tastes is None or asked or req.youngest == AgeBand.BABY:
         return {}
     seen = " | ".join([*req.past_meals, *not_again]).lower()
     picks: dict[str, Favourite] = {}

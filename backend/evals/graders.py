@@ -153,10 +153,10 @@ def check_allergens(req: MealPlanRequest, meals: Sequence[PlannedMeal]) -> Check
 
 
 def check_infant(req: MealPlanRequest, meals: Sequence[PlannedMeal]) -> Check | None:
-    if DietType.BABY_FOOD not in req.diet_types:
+    if req.youngest is None:
         return None
     hits = [f"{v.meal_name}: {v.ingredient} ({v.rule.value}: {v.matched_term})"
-            for v in screen_meals_for_infant(meals, language=req.language)]
+            for v in screen_meals_for_infant(meals, language=req.language, youngest=req.youngest)]
     return Check("infant", not hits, "; ".join(hits))
 
 

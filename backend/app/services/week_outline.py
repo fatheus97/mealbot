@@ -24,8 +24,15 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Final, NamedTuple
 
-from app.core.diet_foods import STARCH_FREE, allergens_of, is_off_the_diet, with_diet_allergens
-from app.core.dietary import Allergen, DietType
+from app.core import diet_foods
+from app.core.diet_foods import (
+    STARCH_FREE,
+    allergens_of,
+    is_not_for_the_age,
+    is_off_the_diet,
+    with_diet_allergens,
+)
+from app.core.dietary import Allergen
 from app.core.dietary_reference import resolve_dietary_context
 from app.core.meal_types import MAIN_MEALS, MealType
 from app.llm.client import llm_client
@@ -36,6 +43,7 @@ from app.models.plan_models import (
     PlannedMeal,
     StockItemDTO,
 )
+from app.services import infant_screen
 from app.services.allergen_screen import screen_meals_for_allergens
 from app.services.infant_screen import screen_meals_for_infant
 from app.services.meal_planner import SYSTEM_PROMPT, HomeDay, _prompts_env
@@ -144,7 +152,7 @@ def _names_excluded_food(title: str, main_en: str, protein_en: str, req: MealPla
     allergens = with_diet_allergens(req.allergens, req.diet_types)
     return bool(
         (allergens and screen_meals_for_allergens([probe], allergens, language=req.language))
-        or (DietType.BABY_FOOD in req.diet_types and screen_meals_for_infant([probe], language=req.language))
+        or screen_meals_for_infant([probe], language=req.language, youngest=req.youngest)
     )
 
 
@@ -155,7 +163,8 @@ def _named(food: str, english: str) -> PlannedMeal:
     ])
 
 
-_GROUND = re.compile(r"\b(?:mlet|mouk|ground|flour)\w*", re.IGNORECASE)
+#: Said of any food; only for a nut does "ground" change what the screen answers.
+_GROUND = re.compile(r"\b(?:(?:na|u|po)?mlet|drcen|mouk|ground|flour)\w*", re.IGNORECASE)
 
 
 def _is_dairy(food: str) -> bool:
@@ -174,7 +183,7 @@ def may_be_eaten(food: str, req: MealPlanRequest) -> bool:
         for avoided in req.avoid_ingredients
     ):
         return False
-    if is_off_the_diet(food, req.diet_types):
+    if is_off_the_diet(food, req.diet_types) or is_not_for_the_age(food, req.youngest):
         return False
     allergens = sorted({*req.allergens, *allergens_of(req.diet_types)})
     # The fridge is in the language of the shop, the recipes in that of the app:
@@ -186,12 +195,12 @@ def may_be_eaten(food: str, req: MealPlanRequest) -> bool:
         # an allergy it says too much: gluten-free oats are "Oat flakes" there.
         if allergens and screen_meals_for_allergens([_named(food, food)], allergens, language=language):
             return False
-        if DietType.BABY_FOOD in req.diet_types:
+        if req.youngest:
             english = english_name(food, language)
             # The table has one row for a nut, whole or ground.
             if _GROUND.search(food):
                 english = f"ground {english}"
-            if screen_meals_for_infant([_named(food, english)], language=language):
+            if screen_meals_for_infant([_named(food, english)], language=language, youngest=req.youngest):
                 return False
     return True
 
@@ -200,7 +209,11 @@ def eatable(stock: Iterable[StockItemDTO], req: MealPlanRequest) -> list[StockIt
     """The fridge as a model may see it. Told of the diet and of the ham as well, it
     put the ham into a vegetarian breakfast: with a fridge a whole household shares,
     31 of 112 dishes held food off the diet (measured 2026-12-28)."""
-    return [item for item in stock if may_be_eaten(item.name, req)]
+    return [
+        item for item in stock if may_be_eaten(item.name, req)
+        and not diet_foods.is_better_not_offered(item.name, req.youngest)
+        and not infant_screen.is_better_not_offered(english_name(item.name, req.language), req.youngest)
+    ]
 
 
 def wanted_foods(req: MealPlanRequest) -> list[str]:
@@ -670,6 +683,7 @@ def render_outline_prompt(
 ) -> str:
     return _prompts_env.get_template("week_outline.jinja").render(
         **req.model_dump(),
+        youngest=req.youngest,
         tastes=req.tastes,
         days=days,
         slots=slots,

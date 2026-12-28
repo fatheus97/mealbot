@@ -41,7 +41,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Final
 
-from app.core.dietary import DietType
+from app.core.ages import AgeBand
 from app.core.food_key import is_water
 from app.core.food_state import line_fits
 from app.core.i18n import locale_for_language
@@ -387,7 +387,7 @@ def plan_nutrition(
     removed may have been built around an infant."""
     if request.health_data_removed:
         return unavailable("health_data_removed")
-    if DietType.BABY_FOOD in request.diet_types:
+    if request.youngest == AgeBand.BABY:
         return unavailable("infant")
     return PlanNutrition(
         available=True,
