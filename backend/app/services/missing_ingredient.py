@@ -47,6 +47,7 @@ from app.services.allergen_screen import (
     label_free_from_products,
     without_free_from_label,
 )
+from app.services.diet_screen import foods_off_the_diet
 from app.services.fridge_service import get_fridge_items
 from app.services.kitchen import Kitchen
 from app.services.meal_planner import _prompts_env, ask_and_screen
@@ -323,14 +324,16 @@ def _answer(
 
 def _checked_note(note: str, req: MealPlanRequest) -> str:
     """The note is prose the screens never see. One that names an allergen
-    somebody here avoids is dropped; the recipe itself has passed them. For a
-    baby there is no such check in Czech, so there is no note at all."""
+    somebody here avoids, or food off their diet, is dropped; the recipe itself has
+    passed them. For a baby there is no such check in Czech, so there is no note at all."""
     if DietType.BABY_FOOD in req.diet_types:
         return ""
     note = note[:300].strip()
     # As an ingredient, which is read with more words than a step ("beer").
     said = PlannedMeal(name="-", meal_type=MealType.MAIN_COURSE, ingredients=[], steps=[])
     said.ingredients = [IngredientAmount.model_construct(name=note)]
+    if foods_off_the_diet([said], req.diet_types, language=req.language):
+        return ""
     return "" if edit_warnings(said, with_diet_allergens(req.allergens, req.diet_types)) else note
 
 
