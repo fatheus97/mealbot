@@ -611,18 +611,18 @@ export function Fridge({
       return aDate.localeCompare(bDate);
     });
 
-  // A row's date with its kind: the pack's own words, or "Estimate" with a
-  // hint saying whose. An unknown kind (legacy, or typed by hand) and an
-  // undated row keep `plain`. A group's line stays plain: its batches carry
-  // the kinds.
+  // A row's date with its kind: the pack's own words, or, for an estimate,
+  // just the date — the hint icon (`dateHint` below) is what says it was
+  // estimated and whose, so the row text doesn't repeat it on every line
+  // (ticket fatheus97/mealbot-tickets#18). An unknown kind (legacy, or typed
+  // by hand) and an undated row keep `plain`. A group's line stays plain: its
+  // batches carry the kinds.
   const datePhrase = (item: StockItem, plain: string): string => {
     if (!item.expiration_date) return plain;
     const date = item.expiration_date ? formatISODate(item.expiration_date, locale) : "—";
     switch (item.date_kind) {
       case "use_by": return t("storage.rowUseBy", { date });
       case "best_before": return t("storage.rowBestBefore", { date });
-      case "estimated_table":
-      case "estimated_ai": return t("storage.rowEstimate", { date });
       default: return plain;
     }
   };
