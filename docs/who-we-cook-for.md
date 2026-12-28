@@ -111,13 +111,28 @@ Read on 2026-12-27 at the NHS:
 [what to feed young children](https://www.nhs.uk/conditions/baby/weaning-and-feeding/what-to-feed-young-children/),
 [first solid foods](https://www.nhs.uk/conditions/baby/weaning-and-feeding/babys-first-solid-foods/),
 [salt](https://www.nhs.uk/live-well/eat-well/food-types/salt-in-your-diet/). The second and the last are past
-their own review date (March and April 2026): read them again before building.
+their own review date (March and April 2026). Read again on 2026-12-28: unchanged and still not reviewed. The first
+was reviewed in February 2026.
+
+Czech guidance, read on 2026-12-28:
+
+- State Health Institute (SZÚ),
+  [meals for children from 1 to 3 years](https://mpsv.gov.cz/cms/documents/8f98d2b9-ab93-5f92-9e6c-e6229357282a/V%C3%BD%C5%BEivov%C3%A9%20normy%20pro%20d%C4%9Bti%20od%201%20roku%20v%C4%9Bku%20do%203%20let%20v%C4%9Bku,%20%C4%8Derven%202025.pdf),
+  June 2025. Rules for nurseries, so for a family they are advice. **Stricter than the NHS**: only spices that are not
+  hot, no meat products or semi-finished meat, no bouillon cubes, no sweeteners, no cheese in brine or with more than
+  1.5 g of salt in 100 g, no mould-ripened cheese at all (the NHS allows it cooked).
+- General University Hospital in Prague,
+  [feeding children up to 1 year](https://www.vfn.cz/files/vyziva/VFN_Pruvodce_vyzivou_deti_v2.pdf), no date. The
+  list matches the infant screen; new are raw seafood and undercooked meat, and liver at most one or two teaspoons
+  a week.
+- Ministry of Health, [first foods](https://mzd.gov.cz/doporuceni-k-zavadeni-komplementarni-vyzivy-prikrmuu-kojencu/),
+  2013: from 17 weeks at the earliest, by 26 weeks at the latest. We keep the later start, 6 months.
 
 | Age | Checked in code | Asked of the model |
 |---|---|---|
 | under 6 months | cannot be ticked. The NHS starts solid food at around 6 months | |
 | 6 to 11 months | the whole infant screen, as `baby_food` today | as `baby_food` today |
-| 1 to 4 years | the infant screen without honey, salt, sugar and milk as a drink, and without grapes, cherries and cherry tomatoes | little salt (NHS: at most 2 g a day from 1 to 3 years, 3 g from 4 to 6), no added sugar or sweetener (up to 4 years), small round food cut into quarters, no hot spices, no alcohol |
+| 1 to 4 years | the infant screen without honey, salt, sugar and milk as a drink, and without grapes, cherries and cherry tomatoes | little salt (NHS: at most 2 g a day from 1 to 3 years, 3 g from 4 to 6), no added sugar or sweetener (up to 4 years), small round food cut into quarters, no alcohol; up to 3 years also mild spices only, and no sausages, ham, bouillon cubes or brined cheese (SZÚ) |
 | 5 to 15 years | shark, swordfish and marlin (NHS: under 16) | no alcohol |
 
 - What stays checked from 1 to 4 years: whole nuts and rice drinks (NHS: under 5), the three fish, unpasteurised
@@ -125,8 +140,8 @@ their own review date (March and April 2026): read them again before building.
   infants), popcorn, hard sweets, frankfurters. Subtracting three words from the list is safer than writing a
   new one: the first draft kept only the nuts and would have let popcorn through.
 - Full-fat dairy up to 2 years, and not only wholegrain under 2 (NHS), go to the model for that age.
-- "No hot spices" and "no alcohol" have no source yet. They are a request to the model, and the app claims
-  nothing about them.
+- "No alcohol" has no source: none of the pages read mentions it. It is a request to the model, and the app claims
+  nothing about it.
 - **One function turns diets and ages into the active rules,** and everything asks it. Today each place looks for
   `DietType.BABY_FOOD` on its own (`meal_planner.py`, `week_outline.py`, `missing_ingredient.py`, `nutrition.py`,
   `leftovers.py`, `plan_repeat.py` and eight prompt templates), and a plan with no diet and no allergy skips the
@@ -135,7 +150,7 @@ their own review date (March and April 2026): read them again before building.
   the client sent. So a regenerated meal keeps them, also after the child was deleted. An age is not health data:
   the rules need no consent and stay after a withdrawal.
 - Not read: WHO's guideline on complementary feeding (the full text) and EFSA's energy figures (both refused
-  automated reading). Czech guidance has to be found before slice 2 and compared.
+  automated reading).
 
 ## Portions
 
