@@ -32,7 +32,9 @@ Household:
 
 Slots to fill, one dish each:
 {% for slot in slots %}
-{{ slot.number }}. day {{ slot.day + 1 }}, {{ slot.meal_type or "meal " ~ (slot.index + 1) }}
+{{ slot.number }}. day {{ slot.day + 1 }}, {{ slot.meal_type or "meal " ~ (slot.index + 1) }}{% if slot.again and "baby_food" not in diet_types %}, cooked for two meals
+({{ slot.again }}: the second half of dish {{ slot.number }}, warmed up. Nothing to plan there.){% endif %}
+
 {% endfor %}
 
 {% if spares %}
@@ -59,6 +61,9 @@ Rules, in this order:
 8) Every lunch, main course and dinner is a whole meal for an adult: a food with protein (meat, fish, eggs, cheese or legumes, whichever the rules above allow) and a filling side with it. A soup or a salad at such a meal has that food in it, and the title names it.
 9) Each dish fits the meal it is for:
 {% include "_meal_kinds.jinja" %}
+{% if slots | selectattr("again") | list %}
+10) A dish cooked for two meals is as good warmed up the next day: it is made in a pot, in a sauce or in the oven, and so is its side. Whatever is fried or crisp, and eggs, go into the other slots, where they are eaten fresh.
+{% endif %}
 {% endif %}
 
 Fill the slots in the order of their numbers, every slot once{% if spares %}, the spare ones last{% endif %}. "dish" is written in {{ language or "English" }}. "main_en" is always a plain English word, also for a food from the lists above ("mléko" -> "milk", "bezlepkový chléb" -> "gluten-free bread"). A food in "uses" is copied exactly as it is written in the lists above.
