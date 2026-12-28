@@ -275,14 +275,16 @@ this text there: whoever changes it here has to paste it there again.
       (Guideline 5.1.1), so it cannot wait for the release.
 - [x] Version release: "Manually release this version" (saved 2026-12-28). An approved app then waits for
       us, and the list below is done on the same day.
-- [ ] Sign-in and contact for App Review: name and password of the test account, first name, last name,
-      phone and e-mail. All six fields are empty, the owner fills them in himself.
+- [x] Contact for App Review: first name, last name, phone and e-mail (the owner filled them in on
+      2026-12-28).
+- [ ] Sign-in for App Review: name and password of the test account. Both fields are empty, the owner
+      fills them in right before this step.
 - [ ] The test account has a confirmed plan with a meal that has complete figures. Without a
       subscription it cannot make one: give it free access, make the plan, take the access away.
 - [ ] "Other declarations" above are filled in.
 - [x] The test list for a real iPhone (ledger T72) is done: 2026-12-24, iPhone 17 Pro, iOS 27.2.1.
 - [ ] Trader details (owner, 2026-12-23): the address from the trade register, the support e-mail and
-      the owner's own phone number, which he types in himself. It never goes into this repo.
+      the owner's own phone number, typed in by the owner only. It never goes into this repo.
 - [x] Countries: the 27 of the EU, Norway and Iceland for the first version (decided by the owner on
       2026-12-27, ledger Q106; set the same day, 29 on and 146 off, countries Apple adds later stay
       off). Liechtenstein was decided too, but Apple's list does not have it. The website sells
