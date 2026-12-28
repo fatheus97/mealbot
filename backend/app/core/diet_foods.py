@@ -25,7 +25,9 @@ _PIG: Final = (
     r"prosciut\w*|pancett\w*|pršut\w*|jitrnic\w*|jaternic\w*|jel[ií]t\w*|krvavni\w*|tlačen\w*|brawn|black pudding|coppa|"
     r"kie[lł]bas\w*|vysočin\w*|poličan\w*|jam[oó]n|head cheese|krkovi\w*|prejt|sulc|huspenin\w*|kan(?:čí|ec|ce)|divočák\w*|"
     r"(?:wild )?boar|lardo|capicola|soppressata|andouille|crackling|carnitas|prase\w*|praseč\w*|selátk\w*|selečí|"
-    r"diviač\w*|diviak\w*|anglická"
+    r"diviač\w*|diviak\w*|"
+    # "Anglická" alone is bacon; the mustard and the frozen vegetables are not.
+    r"anglická(?! (?:hořčic|zelenin|směs|omáčk|marmelád|okurk))"
 )
 #: Pork, unless the name says of what animal or plant they are.
 _PORK_SHAPED: Final = (
@@ -99,7 +101,7 @@ _ALCOHOL: Final = re.compile(
 _HONEY: Final = re.compile(r"\b(?:med|medu|medy|včelí\w*|honey)\b", re.IGNORECASE)
 #: Foods whose name borrows one of the words above.
 _NO_SUCH_THING: Final = re.compile(
-    r"\b(?:\w+ (?:vejc|vajec|vajíč|vajc|vajíčk)\w*|(?:vejc|vajec|vajíč|vajc)\w* (?:slepič|kuřec|křepelč|kach|kač|hus|od )\w*|"
+    r"\b(?:(?:slepič|slepač|kuřec|kurac|křepel|prepel|kach|kač|hus|krůt|pštros)\w* (?:vejc|vajec|vajíč|vajc)\w*|(?:vejc|vajec|vajíč|vajc)\w* (?:slepič|kuřec|křepelč|kach|kač|hus|od )\w*|"
     r"(?:hen|chicken|duck|goose|quail|turkey)(?:'?s'?)? eggs?|"
     r"fazol\w* (?:\w+ )?ledvin\w*|ledvin\w* fazol\w*|fazuľ\w* (?:\w+ )?obličk\w*|kidney beans?|kuřátk\w* \(?hou\w*|"
     r"(?:masit|masov|mäsit)\w* (?:rajč|paradaj)\w*|rajč\w* masit\w*|beef(?:steak)? tomato\w*|masa harina|"

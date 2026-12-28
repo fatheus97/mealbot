@@ -220,20 +220,29 @@ _SAFE_COMPOUNDS: dict[Allergen, frozenset[str]] = {
         "coconut milk", "almond milk", "oat milk", "soy milk", "soya milk",
         "rice milk", "cashew milk", "hemp milk", "hazelnut milk", "pea milk",
         "macadamia milk", "flax milk", "walnut milk",
+        # "Plant-based" is a qualifier of its own. Missing on purpose: "non-dairy"
+        # (such a creamer may hold casein, which is milk), and "plant cream" and
+        # "plant cheese" (the English names of "rostlinná šlehačka" and "rostlinný
+        # sýr", which often have milk protein).
+        "plant milk", "plant butter", "plant yogurt", "plant yoghurt",
         # non-dairy creams
-        "coconut cream", "cashew cream", "oat cream", "soy cream",
+        "coconut cream", "cashew cream", "oat cream", "soy cream", "soya cream",
+        "oat cooking cream", "soy cooking cream", "soya cooking cream", "coconut cooking cream",
+        "coconut whipped cream",
         # non-dairy fats that contain "butter"
         "peanut butter", "almond butter", "cashew butter", "sunflower butter",
         "seed butter", "nut butter", "cocoa butter", "shea butter",
         "coconut butter", "apple butter",
-        # legume / fruit homonyms
-        "butter beans", "butter bean", "custard apple",
+        # legume / fruit / leaf homonyms
+        "butter beans", "butter bean", "custard apple", "butter lettuce",
         # plant "cheese" / mineral
         "cashew cheese", "almond cheese", "coconut cheese", "nutritional yeast",
         "cream of tartar",
         # non-dairy yoghurts
         "coconut yoghurt", "coconut yogurt", "soy yoghurt", "soy yogurt",
         "oat yoghurt", "oat yogurt", "coconut kefir", "water kefir",
+        # Not almond or cashew: a dairy yoghurt with nuts goes by that name too.
+        "soya yoghurt", "soya yogurt",
     }),
     Allergen.MOLLUSCS: frozenset({
         # a fungus named after the shellfish it resembles — not a mollusc
@@ -265,8 +274,13 @@ _SAFE_COMPOUNDS: dict[Allergen, frozenset[str]] = {
         "rice cake", "rice cakes", "rice vermicelli", "rice noodle",
         "lettuce wrap", "ginger beer", "root beer",
         "corn cake", "corn wrap", "corn tortilla wrap", "potatoes for dumpling", "potatoes for gnocchi",
+        # Not here, because some hold wheat flour: buckwheat (soba) and sweet
+        # potato noodles, buckwheat and pea pasta, potato pancakes.
+        "zucchini noodle", "courgette noodle", "konjac noodle", "mung bean noodle",
+        "cassava tortilla", "almond flour tortilla",
     }),
-    Allergen.EGGS: frozenset({"custard apple"}),
+    # Not "egg substitute" or "egg replacer": the first is mostly egg white.
+    Allergen.EGGS: frozenset({"custard apple", "flax egg", "chia egg"}),
 }
 
 
@@ -457,6 +471,18 @@ def _czech_hit(text: str, allergen: Allergen) -> tuple[str | None, str]:
     return (found.group() if found else None), rest
 
 
+#: Czech words that name the allergen itself. No English name clears those: a
+#: "pšenično-kukuřičná tortilla" is a "corn tortilla" there.
+_CZECH_FOR_SURE: dict[Allergen, re.Pattern[str]] = {
+    allergen: _czech_pattern(words)
+    for allergen, words in {
+        Allergen.CEREALS_WITH_GLUTEN: "psenic|spald|zitn|jecmen|jecn|krupic|durum|semolin",
+        Allergen.MILK: "syrovatk|podmasl|kasein|mlecn",
+        Allergen.EGGS: "bilek|bilk(?!ovin)|zloutek|zloutk|vajec|vejce",
+    }.items()
+}
+
+
 def _cleared_in_english(name_en: str, terms: Sequence[str], allergen: Allergen) -> bool:
     """Whether the English name itself says which kind this is: it holds a term
     that the caller found to be safe ("coconut yoghurt", "rice noodles") or a
@@ -552,10 +578,15 @@ def screen_meals_for_allergens(
             # localized name says nothing about the English one, and vice versa.
             for allergen, terms in ingredient_terms.items():
                 safe = _SAFE_COMPOUNDS.get(allergen, frozenset())
-                for candidate in candidates:
+                # On a Czech plan the first candidate is the Czech name. Its safe
+                # phrases go before the English words are looked for in it: the
+                # "mozzarella" of "veganská mozzarella" is spelt the same there.
+                word, rest = _czech_hit(ing.name, allergen) if czech else (None, ing.name)
+                texts = [rest, *candidates[1:]] if czech else candidates
+                for candidate, text in zip(candidates, texts, strict=True):
                     if allergen in _qualifier_suppressed(candidate.lower()):
                         continue
-                    matched = _find_violation_term(candidate, terms, safe)
+                    matched = _find_violation_term(text, terms, safe)
                     if matched is not None:
                         violations.append(
                             AllergenViolation(
@@ -569,8 +600,10 @@ def screen_meals_for_allergens(
                 else:
                     # "kořenová zelenina (mrkev, celer)" comes with the English
                     # name "root vegetables".
-                    word = _czech_hit(ing.name, allergen)[0] if czech else None
-                    if word and not _cleared_in_english(ing.name_en or "", terms, allergen):
+                    sure = _CZECH_FOR_SURE.get(allergen)
+                    if word and (
+                        (sure and sure.search(rest)) or not _cleared_in_english(ing.name_en or "", terms, allergen)
+                    ):
                         violations.append(
                             AllergenViolation(
                                 meal_name=meal.name,

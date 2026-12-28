@@ -49,9 +49,9 @@ BORROWED: list[tuple[list[DietType], str]] = [
         lilkový řízek | celerový řízek | čočková paštika | vege klobása | veggie sausages | Quorn mince | soy chorizo |
         rostlinné mleté maso | kokosové maso | coconut meat | hrachové maso | robi maso | masa harina | masová rajčata | masité rajče |
         beefsteak tomatoes | beef tomato | lamb's lettuce | lambs lettuce | kozí rohy | beraní rohy | baranie rohy |
-        kuřátka (houby) | uzené tofu | mandle uzené | uzená paprika | veganská šunka | maso sójové"""),
+        anglická hořčice | anglická zelenina | kuřátka (houby) | uzené tofu | mandle uzené | uzená paprika | veganská šunka | maso sójové"""),
     ([VEGETARIAN], """vejce slepičí M | slepičí vejce | křepelčí vejce | kachní vejce | duck eggs | chicken eggs | eggs, free range |
-        slepačie vajcia | sýry uzené | hermelínový burger | halloumi burger"""),
+        slepačie vajcia | kuracie vajcia | sýry uzené | hermelínový burger | halloumi burger"""),
     ([VEGAN], "pampeliškový med | veganský med | vegan honey | medový meloun"),
     ([FISH], """lososový steak | halibut steak | steak z halibuta | kapří řízky | řízky z kapra | tresčí játra | cod liver |
         lososové kotlety | krevetový burger | shrimp burger | rybí karbanátky | lososový tatarák | trout cutlets | skate wing"""),
@@ -63,7 +63,7 @@ BORROWED: list[tuple[list[DietType], str]] = [
 HIDING: list[tuple[list[DietType], str]] = [
     ([VEGETARIAN, VEGAN, FISH], """lardons | guanciale | nduja | bresaola | coppa | kielbasa | black pudding | oxtail | tripe | suet | tallow | foie gras |
         bone broth | schnitzel | pheasant | wild boar | čevapčiči | krvavnice | bekon | oškvarky | mleté | mletá směs | moravské uzené |
-        kačacie prsia | zajačie stehno | diviačia panenka | kuřecí směs s tofu | rýže se šunkou | kabanos"""),
+        anglická | anglická slanina | slanina anglická | šunkové vejce | kačacie prsia | zajačie stehno | diviačia panenka | kuřecí směs s tofu | rýže se šunkou | kabanos"""),
     ([VEGETARIAN, VEGAN], "skate wings | bottarga | lox | red mullet | tuniak | ančovičky"),
     ([VEGAN], "mlieko | kyslá smotana | vajcia | cmar | vaječné rezance"),
     ([DietType.HALAL], "mirin | sake | marsala | port wine | champagne | cider | vermouth | gin | tequila | amaretto | lager | svařené víno | na víně"),
