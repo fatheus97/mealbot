@@ -22,6 +22,8 @@ Household:
   - empty
 {% endfor %}
 </user_content>
+{% set pulse_names = fridge | map(attribute="0.name") | list %}
+{% include "_dried_pulses.jinja" %}
 - Ingredients to avoid: <user_content type="avoid_ingredients">{{ avoid_ingredients | join(", ") or "none specified" }}</user_content>
 {% include "_dietary_constraints.jinja" %}
 - Eaten recently (choose other dishes): <user_content type="past_meals">{{ past_meals | join(" | ") or "none" }}</user_content>
