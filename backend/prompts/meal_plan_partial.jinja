@@ -37,7 +37,7 @@ User context:
 </user_content>
 {% set pulse_names = (stock_items or []) | map(attribute="name") | list %}
 {% include "_dried_pulses.jinja" %}
-— Taste preferences: <user_content type="taste_preferences">{{ taste_preferences | join(", ") or "none specified" }}</user_content> (for choosing and seasoning the dishes; these words do not go into meal names)
+— Taste preferences: <user_content type="taste_preferences">{{ taste_preferences | join(", ") or "none specified" }}</user_content> {% if frozen_meals or replaced_meals %}(for choosing and seasoning the dishes; these words do not go into meal names){% endif %}
 — Priority ingredients to use this run: <user_content type="priority_ingredients">{{ ingredients_to_use | join(", ") or "none specified" }}</user_content>
 — Ingredients to avoid: <user_content type="avoid_ingredients">{{ avoid_ingredients | join(", ") or "none specified" }}</user_content>
 {% include "_dietary_constraints.jinja" %}
@@ -145,10 +145,11 @@ Other rules:
 — EACH MEAL FITS ITS KIND:
 {% include "_meal_kinds.jinja" %}
 {% endif %}
-{% if favourites %}
-— COOK WHAT THIS PERSON LIKES TO EAT.{% for kind, pick in favourites.items() %} The {{ kind }} is {% if not pick.is_dish %}a dish of this kind: {% endif %}<user_content type="favourite">{{ pick.name }}</user_content>.{% endfor %}
+{% set asked = taste_preferences and not frozen_meals and not replaced_meals %}{# Cook Now #}
+{% if favourites or asked %}
+— COOK {% if favourites %}WHAT THIS PERSON LIKES TO EAT.{% for kind, pick in favourites.items() %} The {{ kind }} is {% if not pick.is_dish %}a dish of this kind: {% endif %}<user_content type="favourite">{{ pick.name }}</user_content>.{% endfor %}{% else %}WHAT THEY ASKED FOR.{% for slot in slots_to_generate %} The {{ slot }} is <user_content type="taste_preferences">{{ taste_preferences | join(", ") }}</user_content>.{% endfor %}{% endif %}
 
-  This decides the dish, also where it is not local cooking. The fridge comes second: use from it what belongs in the dish and buy the rest. Only allergies, diets and foods to avoid go before it.
+  This decides the dish, also where it is not local cooking. The fridge comes second: use from it what belongs in the dish{% if not stock_only %} and buy the rest{% endif %}. Only allergies, diets and foods to avoid go before it.
 {% endif %}
 {% include "_portions.jinja" %}
 — All ingredient amounts in grams as numeric "quantity_grams". No units in name or quantity.

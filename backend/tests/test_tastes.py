@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import select
+from sqlmodel import col, select, update
 
 from app.core.dietary import Allergen, DietType
 from app.core.meal_types import MealType
@@ -138,17 +138,48 @@ async def test_a_favourite_the_screen_refuses_is_dropped(drawn: bool) -> None:
     assert second["max_retries"] > 0
 
 
-async def test_cook_now_knows_them_and_what_was_cooked_lately(client: AsyncClient) -> None:
+@pytest.mark.parametrize(
+    ("kept", "replaced", "there"), [(False, [], True), (True, [], False), (False, ["Rýže"], False)]
+)
+async def test_a_dish_typed_in_cook_now_is_the_dish(kept: bool, replaced: list[str], there: bool) -> None:
+    """Not in a plan, where the wish is for the whole week."""
+    meal = PlannedMeal(name="Rýže", meal_type=MealType.LUNCH, steps=["Uvařte."], ingredients=[IngredientAmount(name="rýže", quantity_grams=200)])
+    with patch("app.services.meal_planner._generate_and_screen", new_callable=AsyncMock) as ask:
+        ask.return_value = SingleDayResponse(meals=[meal])
+        await generate_partial_day(_req(taste_preferences=["pizza"]), [meal] if kept else [], ["dinner"], replaced_meals=replaced)
+    assert ask.await_args is not None
+    prompt = ask.await_args.kwargs["user_prompt"]
+    assert ("The dinner is <user_content type=\"taste_preferences\">pizza</user_content>." in prompt) is there
+    # That rule kept the pizza out of a meal somebody asked a pizza for.
+    assert ("these words do not go into meal names" in prompt) is not there
+
+
+async def test_tastes_nobody_can_read_do_not_lock_the_account(
+    client: AsyncClient, db_session: AsyncSession, test_user: User
+) -> None:
+    await db_session.execute(
+        update(User).where(col(User.id) == test_user.id).values(tastes={"breakfasts": "not a list"})
+    )
+    await db_session.refresh(test_user)
+    resp = await client.get("/api/users")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["tastes"] is None
+
+
+@pytest.mark.parametrize(("wish", "lately"), [(None, ["Domácí Pizza", "guláš"]), ("pizza", ["guláš"])])
+async def test_cook_now_knows_them_and_what_was_cooked_lately(
+    client: AsyncClient, wish: str | None, lately: list[str]
+) -> None:
     await _save(client, TASTES)
     meal = PlannedMeal(name="Rýže", meal_type=MealType.DINNER, steps=["Uvařte."], ingredients=[IngredientAmount(name="rýže", quantity_grams=200)])
     with (
         patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock) as gen,
-        patch("app.api.recipe.recent_dishes", new_callable=AsyncMock, return_value=["guláš"]),
+        patch("app.api.recipe.recent_dishes", new_callable=AsyncMock, return_value=["Domácí Pizza", "guláš"]),
     ):
         gen.return_value = SingleDayResponse(meals=[meal])
-        resp = await client.post("/api/recipe/generate", json={"meal_type": "dinner", "people_count": 2})
+        resp = await client.post("/api/recipe/generate", json={"meal_type": "dinner", "people_count": 2, "taste_preferences": [wish] if wish else []})
     assert resp.status_code == 200, resp.text
     assert gen.await_args is not None
     asked: MealPlanRequest = gen.await_args.args[0]
     assert asked.tastes == Tastes.model_validate(TASTES)
-    assert asked.past_meals == ["guláš"]
+    assert asked.past_meals == lately
