@@ -691,6 +691,8 @@ A GS1 country-prefix rule was dropped. Its "000 to 139 is US and Canada" reading
 
 New in OFF 2: a tripwire that `app.core.nutrition_reference` and `app.services.nutrition` are imported only by `api/plan.py`, `services/nutrition.py`, `app/scripts` and `evals` (checked by parsing every module's imports), so OFF values never reach planning, a diet, infant or allergen check, or a prompt. Today's importers already match.
 
+Added on 2026-12-28: `services/stock_meals.py` reads the energy of a food to count how many meals the kitchen is enough for (GET /fridge/meals). It reads Ciqual rows only; an OFF food counts as one nobody knows (tests/test_stock_meals.py).
+
 Gaps tooling: `nutrition_gaps.py` and `missing_key` (nutrition.py:178-196) need no change. A key on an OFF row is "in the table" and leaves the ranking. The `nutrition_coverage` grader counts OFF rows as counted grams; OFF 4 reports the in-sample change.
 
 ### Confidence: a label, not a letter

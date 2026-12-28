@@ -1158,6 +1158,13 @@ export async function mergeFridgeItems(
   return res.json();
 }
 
+/** Roughly how many whole meals for `people` the food at home is enough for. */
+export async function fetchMealsAtHome(people: number): Promise<number> {
+  const res = await authFetch(`/fridge/meals?people=${people}`);
+  if (!res.ok) throw new Error(`Meals at home failed: ${res.status}`);
+  return ((await res.json()) as { meals: number }).meals;
+}
+
 // --- Start fresh prompt (docs/restock-design.md, "Return after an absence") ---
 
 export async function fetchRestockStatus(): Promise<RestockStatus> {

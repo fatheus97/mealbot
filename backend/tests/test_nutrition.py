@@ -713,6 +713,8 @@ _NUTRITION_MODULES = ("app.core.nutrition_reference", "app.services.nutrition")
 _ALLOWED_IMPORTERS = (
     "app/api/plan.py", "app/services/nutrition.py", "app/services/fridge_dates.py", "app/core/food_key.py",
     "app/services/food_lookup.py", "app/services/learned_foods.py", "app/scripts/", "evals/",
+    # Counts how far the food at home goes, from the Ciqual rows alone (tests/test_stock_meals.py).
+    "app/services/stock_meals.py",
 )
 BACKEND = Path(__file__).resolve().parents[1]
 

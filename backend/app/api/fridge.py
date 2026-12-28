@@ -38,6 +38,7 @@ from app.models.plan_models import (
     FridgeUnit,
     KeepTimeRequest,
     KeepTimeResponse,
+    MealsAtHome,
     ReceiptScanResponse,
     RestockStatus,
     ScannedItemDTO,
@@ -61,7 +62,7 @@ from app.services.fridge_service import (
     version_token,
 )
 from app.services.kitchen import Kitchen
-from app.services.planned_food import shown_fridge, with_planned
+from app.services.planned_food import shown_fridge, stock_for_generation, with_planned
 from app.services.receipt_scanner import (
     extract_items_from_food_photo,
     extract_items_from_pdf,
@@ -70,6 +71,7 @@ from app.services.receipt_scanner import (
 )
 from app.services.recipe_wording import EGG_GRAMS, is_egg
 from app.services.shopping import shared_shopping_list
+from app.services.stock_meals import meals_at_home
 from app.services.telemetry import (
     record_correction,
     record_generation,
@@ -243,6 +245,23 @@ async def put_fridge(
     await session.commit()
     response.headers[VERSION_HEADER] = saved.token
     return await with_planned(session, kitchen.household_id, saved.items)
+
+
+# //api/fridge/meals
+@router.get("/meals", response_model=MealsAtHome)
+async def get_meals_at_home(
+    request: Request,
+    people: int = Query(ge=1, le=20),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> MealsAtHome:
+    """How many whole meals for ``people`` the food at home is enough for, read
+    as a new plan reads it: without food past its date and without what the
+    meals ahead will use."""
+    stock, _ = await stock_for_generation(
+        session, Kitchen.of(current_user).household_id, current_user.need_to_use_enabled
+    )
+    return MealsAtHome(meals=meals_at_home(stock, people, app_language(request)))
 
 
 # //api/fridge/restock

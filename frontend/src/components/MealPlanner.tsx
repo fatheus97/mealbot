@@ -16,6 +16,7 @@ import { PlanDraft } from "./PlanDraft";
 import { currentView, navigate, useView } from "../navigation/view";
 import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
+import { useEnoughAtHome } from "./EnoughAtHome";
 import { DietChoice, MoreWishes, Stepper, SwitchRow } from "./NewFormParts";
 import { TastesLink } from "./Tastes";
 import { T } from "../theme/tokens";
@@ -505,6 +506,16 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     if (error instanceof ConflictError) setChosen(true);
   };
 
+  // As the server reads it: the saved layout before the count.
+  const mealsADay = profile?.default_day_layout?.length || mealsPerDay;
+  const atHome = useEnoughAtHome({
+    on: stockOnly,
+    people: peopleCount,
+    asked: customizeDays
+      ? resizeLayouts(dayLayouts, days, userDefaultLayout).reduce((sum, day) => sum + day.length, 0)
+      : days * mealsADay,
+  });
+
   const handleRegenerate = () => {
     if (!currentPlan?.plan_id) return;
 
@@ -978,6 +989,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           <SwitchRow
             label={t("planner.stockOnly")}
             hint={<InfoHint text={t("planner.stockOnlyHint")} label={t("planner.stockOnlyHintLabel")} />}
+            note={atHome.note}
             checked={stockOnly}
             onChange={setStockOnly}
           />
@@ -1041,12 +1053,13 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         <button
           ref={generateRef}
           type="button"
-          onClick={handleGenerate}
+          onClick={() => atHome.start(handleGenerate)}
           disabled={generatePlanMutation.isPending || (needsConsent && !healthConsent)}
           className={isMobile ? `${ui.primary} ${ui.tall} ${newForm.wide}` : ui.primary}
         >
           {generatePlanMutation.isPending ? t("planner.generating") : t("planner.generate")}
         </button>
+        {atHome.dialog}
         {generatePlanMutation.isError && !(generatePlanMutation.error instanceof PaywallError) && (
           <div role="alert" className={ui.alert}>
             <strong>{t("planner.errorPrefix")}</strong>{" "}

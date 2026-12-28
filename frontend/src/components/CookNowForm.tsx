@@ -30,6 +30,7 @@ import {
   MEAL_TYPES,
   type MealType,
 } from "../constants/mealTypes";
+import { useEnoughAtHome } from "./EnoughAtHome";
 import { DietChoice, MoreWishes, Stepper, SwitchRow } from "./NewFormParts";
 import { TastesLink } from "./Tastes";
 import ui from "../theme/ui.module.css";
@@ -153,6 +154,8 @@ export function CookNowForm() {
     const active = document.activeElement;
     if (cookedEntry && (active === null || active === document.body)) cookedRef.current?.focus();
   }, [cookedEntry]);
+
+  const atHome = useEnoughAtHome({ on: stockOnly, people: peopleCount, asked: 1 });
 
   if (!userId) return null;
 
@@ -374,7 +377,7 @@ export function CookNowForm() {
                 />
                 {isWide && soon.length > 0 && <p className={newForm.note}>{t("form.useUpPanelHint")}</p>}
               </div>
-              <SwitchRow label={t("cookNow.stockOnly")} checked={stockOnly} onChange={setStockOnly} />
+              <SwitchRow label={t("cookNow.stockOnly")} note={atHome.note} checked={stockOnly} onChange={setStockOnly} />
               <DietChoice
                 dietTypes={dietTypes}
                 allergens={allergens}
@@ -442,12 +445,13 @@ export function CookNowForm() {
             <button
               ref={generateRef}
               type="button"
-              onClick={handleGenerate}
+              onClick={() => atHome.start(handleGenerate)}
               disabled={generateMutation.isPending || (needsConsent && !healthConsent)}
               className={isMobile ? `${ui.primary} ${ui.tall} ${newForm.wide}` : ui.primary}
             >
               {generateMutation.isPending ? t("cookNow.generating") : t("cookNow.generate")}
             </button>
+            {atHome.dialog}
             {generateMutation.isError && !(generateMutation.error instanceof PaywallError) && (
               <div role="alert" className={ui.alert}>
                 {generateMutation.error?.message ?? t("cookNow.generateFailed")}

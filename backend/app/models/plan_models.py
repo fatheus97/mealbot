@@ -416,6 +416,14 @@ class RestockStatus(BaseModel):
     days_since_write: int | None = None
 
 
+class MealsAtHome(BaseModel):
+    """GET /fridge/meals: roughly how many whole meals the food at home is
+    enough for (app/services/stock_meals.py), said beside "only from what I
+    have" before a plan is made from it."""
+
+    meals: int
+
+
 class Tastes(BaseModel):
     """What a person said they like to eat, asked once after sign-up and
     editable in Settings. A taste, not a menu and not a constraint: diets and
