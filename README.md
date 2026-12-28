@@ -20,6 +20,7 @@ Live at **[trymealbot.com](https://trymealbot.com)** — open to everybody, paid
 - **Cooking mode** — fullscreen step-by-step checklist. Durations in the step text are tappable: "simmer for 5 minutes" starts a 5:00 countdown, in whatever language the recipe was generated in. Several timers run at once, survive leaving the screen in a floating bubble that returns you to the step you left, and are deadline-based so a backgrounded tab or locked phone can't stall them. Holds a screen wake-lock while you cook.
 - **Editable results** — rename a meal, fix its ingredients or steps, before or after confirming.
 - **Selective regeneration** — lock the meals you like, regenerate the rest.
+- **The cookbook comes back** — a favourite nobody has had for a while (14 days for a quick dish, 28 for a longer one) takes a meal of a new plan as it was saved, and no model writes that meal. At most one a day and a third of the plan, for the same kind of meal and number of people. It has to have been written for every diet, avoided food and taste wish of today, and passes the allergen screen again.
 
 ### Dietary safety
 

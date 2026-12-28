@@ -1063,6 +1063,7 @@ export const en = {
   "meal.leftoversShort": "↻ Leftovers",
   "meal.fromHome": "From what you have",
   "meal.homeShort": "Needs shopping",
+  "meal.fromCookbook": "From your cookbook",
   "meal.leftoversFromTitle": "Leftovers from {source}",
   "meal.leftoversFromBadge": "↻ Leftovers from {source}",
 
@@ -1669,6 +1670,7 @@ export const en = {
   "cookbook.moreFailed": "Couldn't load more recipes. Try again.",
   "cookbook.noMatches": "No recipes match your search.",
   "cookbook.empty": "Your cookbook is empty.",
+  "cookbook.inPlans": "Mealbot puts these into your plans now and then, once you haven't had them for a while.",
   "cookbook.emptyHint": "Tap the heart on a recipe in the planner or Cook Now to keep it here.",
   // Over a saved recipe, with the foods it was found in listed under it.
   "cookbook.allergens": "Watch out, someone in your household avoids this: {allergens}.",

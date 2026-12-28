@@ -960,6 +960,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "meal.leftoversShort": "↻ Zbytky",
   "meal.fromHome": "Jen ze zásob",
   "meal.homeShort": "Je potřeba dokoupit",
+  "meal.fromCookbook": "Z\u00a0vaší kuchařky",
   "meal.leftoversFromTitle": "Zbytky z jídla „{source}“",
   "meal.leftoversFromBadge": "↻ Zbytky z jídla „{source}“",
 
@@ -1563,6 +1564,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cookbook.moreFailed": "Další recepty se nepodařilo načíst. Zkuste to znovu.",
   "cookbook.noMatches": "Vašemu hledání neodpovídá žádný recept.",
   "cookbook.empty": "Vaše kuchařka je prázdná.",
+  "cookbook.inPlans": "Když jste některé z\u00a0těchto jídel dlouho neměli, Mealbot ho občas zařadí do jídelníčku.",
   "cookbook.emptyHint": "Klepněte na srdíčko u receptu v plánovači nebo v Uvařit hned a recept zůstane tady.",
   "cookbook.allergens": "Pozor, někdo z\u00a0vaší domácnosti se tomuhle vyhýbá: {allergens}.",
   "cookbook.ingredients": "Suroviny",

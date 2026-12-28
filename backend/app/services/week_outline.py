@@ -613,17 +613,18 @@ def split_fridge(
 
 def briefs_at_once(
     req: MealPlanRequest, week: Sequence[OutlineDay], batches: Sequence[int],
-    home: Sequence[HomeDay | None] = (), all_stock: Sequence[StockItemDTO] = (),
+    home: Sequence[HomeDay | None] = (), all_stock: Sequence[StockItemDTO] = (), covered: Collection[int] = (),
 ) -> list[DayBrief]:
     """What each day is told when they are written at the same time. No day can
     see what another cooked, so it gets its own part of the fridge and the other
     days' titles as dishes to stay away from. ``batches``: how many meals the
     biggest dish of each day makes. ``home``: the meals made only from home, per
     day; their food is out of ``req.stock_items`` already and ``all_stock`` still
-    has it, so that the days know its name."""
+    has it, so that the days know its name. ``covered``: the days with every dish
+    settled, which need no food."""
     fridge = split_fridge(
         req.stock_items, week, [req.people_count * n for n in batches],
-        supplied=[d for d, day in enumerate(home) if day and all(day.foods)],
+        supplied=[*covered, *(d for d, day in enumerate(home) if day and all(day.foods))],
     )
     briefs = []
     for d, (given, part) in enumerate(zip(week, fridge, strict=True)):
@@ -702,7 +703,8 @@ async def draft_week(
     """Ask for the outline of ``layouts`` (one per day, None = meals_per_day) and
     settle it. ``leftovers`` are the (day, slot) pairs that will reheat an
     earlier dish, so they get none, and the pair each of them reheats, which
-    has to be a dish that can be. ``only``: plan just these slots. ``from_home``:
+    has to be a dish that can be. A slot whose dish is settled already is among
+    them with itself. ``only``: plan just these slots. ``from_home``:
     of ``stock`` alone. None on any failure, never raises: the plan
     is then made without an outline. So is one day the food at home is enough
     for: there is no week to spread, and the day's call uses up what must go."""
