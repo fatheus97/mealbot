@@ -49,3 +49,10 @@ def favourites_for(
         elif req.tastes.likes:
             picks[slot] = Favourite(random.choice(req.tastes.likes), False)
     return picks
+
+
+def recent_without(recent: Sequence[str], wishes: Sequence[str]) -> list[str]:
+    """The dishes not to cook again, without those somebody asks for now:
+    whoever types "pizza" wants one, also the day after a pizza."""
+    asked = [wish.lower() for wish in wishes]
+    return [dish for dish in recent if not any(wish in dish.lower() for wish in asked)]

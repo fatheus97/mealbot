@@ -202,7 +202,9 @@ class TestGeneratePartialDay:
         mock_llm.chat_json = AsyncMock(return_value=_make_llm_day_response("New Dinner", MealType.HOT_DINNER))
         req = _make_request(taste_preferences=["Mediterranean"])
         await generate_single_day(req)
-        await generate_partial_day(req, frozen_meals=[], slots_to_generate=[MealType.HOT_DINNER.value])
+        await generate_partial_day(
+            req, frozen_meals=[], slots_to_generate=[MealType.HOT_DINNER.value], replaced_meals=["Old Dinner"]
+        )
 
         prompts = [c.kwargs["user_prompt"] for c in mock_llm.chat_json.call_args_list]
         assert len(prompts) == 2
