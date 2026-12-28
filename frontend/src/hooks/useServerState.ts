@@ -1,6 +1,6 @@
 import { keepPreviousData, matchMutation, notifyManager, onlineManager, queryOptions, skipToken, useInfiniteQuery, useIsMutating, useMutationState, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
-import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastMeal, PastDateAnswer, PlanScheduleResponse, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
+import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastMeal, PastDateAnswer, PlanScheduleResponse, MoveMealPreview, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
 import { acceptAdminFeedback, answerRestockPrompt, authFetch, checkEditedRecipe, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchMealsAtHome, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
 import { allowAi } from '../aiYes';
 import { ConflictError, extractErrorDetail, PaywallError } from '../utils/httpError';
@@ -301,9 +301,11 @@ export function useCountries() {
 // phone apps, which write cooked meals to the phone's health data.
 export const planNutritionKey = (planId: number) => ['plan', planId, 'nutrition'] as const;
 
-export function usePlanNutrition(planId: number | null, enabled: boolean) {
+/** `version` is the plan's content_version: the figures go by position, and
+ *  those of another version would stand under other meals. */
+export function usePlanNutrition(planId: number | null, version: string | null, enabled: boolean) {
   return useQuery({
-    queryKey: ['plan', planId, 'nutrition'],
+    queryKey: ['plan', planId, 'nutrition', version],
     queryFn: enabled && planId !== null ? () => fetchPlanNutrition(planId) : skipToken,
     gcTime: 0,
   });
@@ -916,6 +918,8 @@ export function useConfirmPlan() {
       changeOpenPlan(queryClient, planId, (plan) => ({
         // A cleared date ("") keeps the one the plan has, as on the server.
         ...plan, confirmed: true, start_date: startDate || plan.start_date,
+        // Every meal gets a new entry.
+        entry_ids: null,
       }));
       queryClient.invalidateQueries({ queryKey: ['planList'] });
       queryClient.invalidateQueries({ queryKey: ['fridge'] });
@@ -940,6 +944,53 @@ export function useConfirmPlan() {
 function readCookingAgain(queryClient: QueryClient, planId: number) {
   readOpenPlanAgain(queryClient, planId);
   void queryClient.invalidateQueries({ queryKey: ['mealEntries', planId] });
+}
+
+/** Which meals move when this one is not cooked on its day. Read each time it is asked. */
+export function useMoveMealPreview(planId: number, mealEntryId: number) {
+  return useQuery({
+    queryKey: ['moveMeal', planId, mealEntryId],
+    queryFn: async (): Promise<MoveMealPreview> => {
+      const res = await authFetch(`/plan/${planId}/meals/${mealEntryId}/later`);
+      if (!res.ok) throw new Error(await extractErrorDetail(res, getI18n().t("move.failed")));
+      return res.json();
+    },
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
+export function useMoveMeal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ planId, mealEntryId, contentVersion }: {
+      planId: number; mealEntryId: number; contentVersion: string;
+    }): Promise<MealPlanResponse> => {
+      const res = await authFetch(`/plan/${planId}/meals/${mealEntryId}/later`, {
+        method: "POST",
+        body: JSON.stringify({ content_version: contentVersion }),
+      });
+      if (!res.ok) throw new Error(await extractErrorDetail(res, getI18n().t("move.failed")));
+      return res.json();
+    },
+    onError: (_, { planId }) => {
+      readCookingAgain(queryClient, planId);
+      // What it would do now, to be agreed to again.
+      void queryClient.invalidateQueries({ queryKey: ['moveMeal', planId] });
+    },
+    onSuccess: (plan, { planId }) => {
+      changeOpenPlan(queryClient, planId, () => plan);
+      // By position, like the plan's days: the old ones would name other meals.
+      queryClient.invalidateQueries({ queryKey: ['mealEntries', planId] });
+      void queryClient.resetQueries({ queryKey: planNutritionKey(planId) });
+      queryClient.invalidateQueries({ queryKey: ['planList'] });
+      queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
+      // What is planned for which day.
+      refreshShopping(queryClient);
+      queryClient.invalidateQueries({ queryKey: ['fridge'] });
+    },
+  });
 }
 
 export function useCookMeal() {
@@ -1339,11 +1390,17 @@ export function useUpdateMeal() {
         // let Regenerate and Confirm act on meals that were never on screen.
         content_version: plan.content_version === meal.previous_content_version
           ? meal.content_version : plan.content_version,
-        days: plan.days.map((day, d) =>
-          d === variables.dayIndex
-            ? { ...day, meals: day.meals.map((m, i) => (i === variables.mealIndex ? meal : m)) }
-            : day,
-        ),
+        days: plan.days.map((day, d) => ({
+          ...day,
+          // Read again since, the plan can have the meal in another place.
+          meals: day.meals.map((m, i) => {
+            const id = plan.entry_ids?.[d]?.[i];
+            const edited = id != null && variables.body.meal_entry_id != null
+              ? id === variables.body.meal_entry_id
+              : d === variables.dayIndex && i === variables.mealIndex;
+            return edited ? meal : m;
+          }),
+        })),
       }));
       // For what the answer does not carry: that other change, and the text of
       // the leftovers of a meal that was renamed.

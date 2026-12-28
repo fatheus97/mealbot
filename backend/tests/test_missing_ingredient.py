@@ -304,6 +304,35 @@ async def test_an_answer_with_no_recipe_leaves_the_food_on_the_fridge_list(
     assert said["answers"][0]["on_fridge_list"] is True
 
 
+async def test_the_answer_is_about_the_meal_that_was_moved_meanwhile(
+    client: AsyncClient, model: AsyncMock, auth_headers: dict[str, str]
+) -> None:
+    """Asked and taken over from a screen that still shows the meal on day 1."""
+    plan_id = await _plan(client)
+    assert (await client.post(f"/api/plan/{plan_id}/confirm")).status_code == 200
+    seen = (await client.get(f"/api/plan/{plan_id}")).json()
+    entry_id = seen["entry_ids"][0][0]
+    later = f"/api/plan/{plan_id}/meals/{entry_id}/later"
+    shown = (await client.get(later, headers=auth_headers)).json()
+    moved = await client.post(later, headers=auth_headers, json={"content_version": shown["content_version"]})
+    assert [len(d["meals"]) for d in moved.json()["days"]] == [0, 1]
+
+    place = f"/api/plan/{plan_id}/days/0/meals/0"
+    assert (await client.post(f"{place}/missing", headers=CZECH, json={"missing": ["limetka"]})).status_code == 404
+    said = (await client.post(
+        f"{place}/missing", headers=CZECH, json={"missing": ["limetka"], "meal_entry_id": entry_id},
+    )).json()
+    recipe = said["recipe"]
+    body = {k: recipe[k] for k in ("name", "ingredients", "steps", "total_time_minutes")}
+    saved = await client.patch(place, headers=CZECH, json=body | {
+        "seen": seen["days"][0]["meals"][0], "suggestion_id": said["suggestion_id"], "meal_entry_id": entry_id,
+    })
+    assert saved.status_code == 200, saved.text
+    meal = (await client.get(f"/api/plan/{plan_id}")).json()["days"][1]["meals"][0]
+    # The English name is the stored answer's: it was found again.
+    assert {i["name"]: i["name_en"] for i in meal["ingredients"]}["citron"] == "lemon"
+
+
 async def test_cook_now_is_told_of_food_the_plans_count_on(client: AsyncClient, model: AsyncMock) -> None:
     # Tomorrow's meal needs all the limes on the list, and there are none.
     await _fridge(client, ("limetka", 60))

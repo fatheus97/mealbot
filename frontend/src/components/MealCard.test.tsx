@@ -416,6 +416,23 @@ describe("MealCard — leftovers", () => {
     expect(screen.queryByRole("button", { name: "Cooked" })).not.toBeInTheDocument();
   });
 
+  it("offers to move an ordinary meal, not one that is cooked or finished", async () => {
+    const onMove = vi.fn();
+    const button = (overrides: Partial<React.ComponentProps<typeof MealCard>>) => {
+      document.body.innerHTML = "";
+      renderCard({ isConfirmed: true, entry: ENTRY, onMove, ...overrides });
+      return screen.queryByRole("button", { name: /Not cooking today|Move to a later day/ });
+    };
+    expect(button({ isFinished: true })).toBeNull();
+    expect(button({ isConfirmed: false })).toBeNull();
+    expect(button({ isCooked: true })).toBeNull(); // hidden, and it keeps its place
+    expect(button({})).toHaveTextContent("Move to a later day");
+    const today = button({ isToday: true });
+    expect(today).toHaveTextContent("Not cooking today");
+    await userEvent.click(today!);
+    expect(onMove).toHaveBeenCalledOnce();
+  });
+
   it("says eaten, never cooked, in every state and in Czech", () => {
     useLocaleStore.setState({ locale: "cs", explicit: true });
     onTestFinished(() => void useLocaleStore.setState({ locale: "en", explicit: true }));

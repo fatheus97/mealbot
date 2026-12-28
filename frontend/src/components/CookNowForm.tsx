@@ -536,16 +536,17 @@ export function CookNowForm() {
                   {/* Saved or cooked, it keeps its place, so what is below
                       stays under the finger. */}
                   {!cooking && recipe.ingredients.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setMissing(true)}
-                      // The recipe on its way to the server has to stay the one here.
-                      disabled={favoriteRecipeMutation.isPending || cookMutation.isPending}
-                      className={`${ui.secondary} ${card.missing}`}
-                      style={cookedEntry || savedEntry ? { visibility: "hidden" } : undefined}
-                    >
-                      {t("missing.button")}
-                    </button>
+                    <div className={card.missing} style={cookedEntry || savedEntry ? { visibility: "hidden" } : undefined}>
+                      <button
+                        type="button"
+                        onClick={() => setMissing(true)}
+                        // The recipe on its way to the server has to stay the one here.
+                        disabled={favoriteRecipeMutation.isPending || cookMutation.isPending}
+                        className={ui.secondary}
+                      >
+                        {t("missing.button")}
+                      </button>
+                    </div>
                   )}
                 </section>
                 <section>

@@ -2515,7 +2515,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
       const two = plan({ days: [{ meals: [{ ...stew, meal_type: 'main_course' }, { ...stew, name: 'Borscht', meal_type: 'soup' }] }] });
       serve([two]);
       const entries = [1, 2].map((id) => (
-        { id, day_index: 1, meal_index: id, name: 'x', meal_type: 'dinner', cooked_at: null as string | null }));
+        { id, day_index: 1, meal_index: id, name: id === 1 ? stew.name : 'Borscht', meal_type: 'dinner', cooked_at: null as string | null }));
       const answers = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
       mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) => url.endsWith('/meals')
         ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([...entries]) } as unknown as Response)
@@ -2541,7 +2541,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
 
     it('says when the heart was not saved, until it is dismissed or saved', async () => {
       serve([plan()]);
-      const entry = { id: 1, day_index: 1, meal_index: 1, name: 'x', meal_type: 'dinner', cooked_at: null, is_favorite: false };
+      const entry = { id: 1, day_index: 1, meal_index: 1, name: plan().days[0].meals[0].name, meal_type: 'dinner', cooked_at: null, is_favorite: false };
       let saved = false;
       const answers = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
       const json = (body: unknown) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
@@ -2750,10 +2750,10 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
       mockedUpdateMeal.mockResolvedValue({ ...rewritten, name: 'Kari s citronem' });
       await change();
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-      expect(vi.mocked(missingFromMeal)).toHaveBeenCalledWith(ID, 0, 0, { missing: ['limetka'], have: {}, pieces: {} });
+      expect(vi.mocked(missingFromMeal)).toHaveBeenCalledWith(ID, 0, 0, { missing: ['limetka'], have: {}, pieces: {}, meal_entry_id: 5 });
       expect(mockedUpdateMeal.mock.calls[0].slice(1, 4)).toEqual([0, 0, {
         name: 'Kari s citronem', ingredients: rewritten.ingredients, steps: ['Stir.'], total_time_minutes: undefined,
-        seen: kari, suggestion_id: 9,
+        seen: kari, suggestion_id: 9, meal_entry_id: 5,
       }]);
     });
 

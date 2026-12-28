@@ -198,6 +198,8 @@ export interface PlanNutrition {
   available: boolean;
   unavailable_reason: PlanNutritionUnavailableReason | null;
   days: DayNutrition[];
+  /** MealPlanResponse.entry_ids for these days. */
+  entry_ids?: (number | null)[][] | null;
   source: SourceAttribution;
 }
 
@@ -218,6 +220,9 @@ export interface MealPlanResponse {
   // Which version of the meals this is. Regenerate and Confirm send it back:
   // the server refuses them once the meals are no longer the ones on screen.
   content_version?: string | null;
+  /** The meal entry of every meal, day by day; null for a draft. Positions
+   *  change when a meal moves, on another phone too: this is how it is known. */
+  entry_ids?: (number | null)[][] | null;
   days: SingleDayPlan[];
   shopping_list: IngredientAmount[];
   // Fridge rows left out of THIS generation because their date had passed.
@@ -246,6 +251,8 @@ export interface MealEditRequest {
   seen?: PlannedMeal;
   // The answer to "something's missing" this edit takes over.
   suggestion_id?: number | null;
+  /** entry_ids of the meal: the edit follows it when somebody moved it. */
+  meal_entry_id?: number | null;
 }
 
 /** What is missing of a recipe, by the names it has there. */
@@ -255,6 +262,8 @@ export interface MissingFoods {
   // it was counted.
   have: Record<string, number>;
   pieces: Record<string, number>;
+  // The planned meal it is about, wherever it stands by now.
+  meal_entry_id?: number;
 }
 
 export interface MissingIngredientAnswer {
@@ -1340,4 +1349,17 @@ export interface DietaryProfileBody {
   diet_types: string[];
   allergens: string[];
   avoid_ingredients: string[];
+}
+
+/** What moving a meal to the next day of its kind would do (GET .../later). Days are 1-based. */
+export interface MoveMealPreview {
+  /** The meal itself first, then the later ones that move with it. */
+  moves: { name: string; meal_type: string; is_leftover: boolean; from_day: number; to_day: number }[];
+  /** Food at home that a moved meal needs and that passes its date meanwhile. */
+  past_date: string[];
+  /** Such food that is past its date already. */
+  expired: string[];
+  /** The first day the plan gets that another plan covers. */
+  taken_day: number | null;
+  content_version: string;
 }
