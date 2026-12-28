@@ -112,6 +112,28 @@ describe("HouseholdPeople", () => {
     expect(ella.closest(`[${FEEDBACK_PRIVATE_ATTR}]`)).not.toBeNull();
   });
 
+  it("deletes what somebody else said only after a second yes", async () => {
+    const forget = vi.spyOn(api, "deletePersonDiet").mockResolvedValue(undefined);
+    const remove = vi.spyOn(api, "deletePerson");
+    renderWithProviders(<HouseholdPeople household={household([person({ diet: null, diet_hidden: true })])} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Delete it/ }));
+    expect(forget).not.toHaveBeenCalled();
+    expect(screen.getByText(/deleted for good/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(forget).toHaveBeenCalledWith(1, expect.anything()));
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("keeps the keyboard's place when the form opens and closes", async () => {
+    renderWithProviders(<HouseholdPeople household={household([person()])} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Edit Ella" }));
+    expect(screen.getByLabelText("Name")).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("heading", { name: "People you cook for" })).toHaveFocus();
+  });
+
   it("adds a child: age, what they avoid and your word for it are all asked", async () => {
     const add = vi.spyOn(api, "addPerson").mockResolvedValue(person({ id: 7, diet: null }));
     const diet = vi.spyOn(api, "savePersonDiet").mockResolvedValue(person({ id: 7 }));

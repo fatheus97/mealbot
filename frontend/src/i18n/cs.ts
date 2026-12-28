@@ -469,6 +469,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "people.hidden":
     "Co nesmí jíst, vyplnil jiný člen domácnosti. Uvidíte to, až znovu potvrdí svůj souhlas.",
   "people.startAgain": "Smazat a vyplnit znovu",
+  "people.startAgainConfirm":
+    "Co tam je vyplněné, se smaže natrvalo a předem to tu neuvidíte. Než to někdo vyplní znovu, nebudeme vědět, co tato osoba nesmí jíst.",
   "people.edit": "Upravit",
   "people.editNamed": "Upravit: {name}",
   "people.remove": "Odebrat",
@@ -484,7 +486,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "people.month": "Měsíc narození",
   "people.year": "Rok narození",
   "people.mustAvoid": "Co nesmí jíst",
-  "people.nothingNote": "Když nic nevyberete, počítáme s tím, že smí jíst všechno.",
+  "people.nothingNote": "Když nic nevyberete a zaškrtnete potvrzení níže, počítáme s tím, že smí jíst všechno.",
   "people.vouchChild": "Jsem rodič nebo opatrovník dítěte, nebo s uložením souhlasil jeho rodič.",
   "people.vouchAdult": "Tato osoba ví, že to o ní ukládám, a souhlasí s tím.",
   "people.save": "Uložit",

@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { addPerson, changePerson, deletePerson, deletePersonDiet, savePersonDiet } from "../api";
 import { DIET_TYPES } from "../constants/dietary";
 import { FIELD_LIMITS } from "../constants/fieldLimits";
@@ -39,6 +39,13 @@ export function HouseholdPeople({ household }: { household: Household }) {
   const people = household.people ?? [];
   // Whose form is open: a person's id, or "new".
   const [open, setOpen] = useState<number | "new" | null>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  // The button that opened the form is gone while it is open, and the form
+  // afterwards: the keyboard goes on from the heading.
+  const close = () => {
+    setOpen(null);
+    title.current?.focus();
+  };
 
   // Turned off again, whoever is saved can still be seen and deleted.
   if (!peopleEnabled && people.length === 0) return null;
@@ -47,7 +54,9 @@ export function HouseholdPeople({ household }: { household: Household }) {
   return (
     <div className={styles.stack}>
       <div className={styles.inline}>
-        <h3 className={ui.eyebrow}>{t("people.title")}</h3>
+        <h3 ref={title} tabIndex={-1} className={ui.eyebrow}>
+          {t("people.title")}
+        </h3>
         <InfoHint label={t("people.hintLabel")} text={t("people.hint")} />
       </div>
       {people.length > 0 && (
@@ -55,7 +64,7 @@ export function HouseholdPeople({ household }: { household: Household }) {
           {people.map((person) => (
             <li key={person.id} className={styles.stack}>
               {open === person.id ? (
-                <PersonForm person={person} onClose={() => setOpen(null)} />
+                <PersonForm person={person} onClose={close} />
               ) : (
                 <PersonRow
                   person={person}
@@ -67,7 +76,7 @@ export function HouseholdPeople({ household }: { household: Household }) {
         </ul>
       )}
       {open === "new" ? (
-        <PersonForm onClose={() => setOpen(null)} />
+        <PersonForm onClose={close} />
       ) : (
         peopleEnabled &&
         (full ? (
@@ -92,7 +101,8 @@ export function HouseholdPeople({ household }: { household: Household }) {
 function PersonRow({ person, onEdit }: { person: HouseholdPerson; onEdit?: () => void }) {
   const { t, tn } = useI18n();
   const write = usePeopleWrite();
-  const [confirming, setConfirming] = useState(false);
+  // What waits for a yes: the person, or only what somebody else said they avoid.
+  const [confirming, setConfirming] = useState<"person" | "diet" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const copy = { rateLimited: t("household.rateLimited"), fallback: t("household.failed") };
 
@@ -126,7 +136,7 @@ function PersonRow({ person, onEdit }: { person: HouseholdPerson; onEdit?: () =>
     setError(null);
     try {
       await write.mutateAsync(send);
-      setConfirming(false);
+      setConfirming(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : copy.fallback);
     }
@@ -145,11 +155,15 @@ function PersonRow({ person, onEdit }: { person: HouseholdPerson; onEdit?: () =>
       ))}
       {confirming ? (
         <>
-          <p className={styles.note}>{t("people.removeConfirm")}</p>
+          <p className={styles.note}>
+            {t(confirming === "person" ? "people.removeConfirm" : "people.startAgainConfirm")}
+          </p>
           <div className={styles.inline}>
             <button
               type="button"
-              onClick={() => void run(() => deletePerson(person.id, copy))}
+              onClick={() =>
+                void run(() => (confirming === "person" ? deletePerson : deletePersonDiet)(person.id, copy))
+              }
               disabled={write.isPending}
               className={ui.danger}
             >
@@ -157,7 +171,7 @@ function PersonRow({ person, onEdit }: { person: HouseholdPerson; onEdit?: () =>
             </button>
             <button
               type="button"
-              onClick={() => setConfirming(false)}
+              onClick={() => setConfirming(null)}
               disabled={write.isPending}
               className={ui.secondary}
             >
@@ -170,8 +184,7 @@ function PersonRow({ person, onEdit }: { person: HouseholdPerson; onEdit?: () =>
           {person.diet_hidden && (
             <button
               type="button"
-              onClick={() => void run(() => deletePersonDiet(person.id, copy))}
-              disabled={write.isPending}
+              onClick={() => setConfirming("diet")}
               className={ui.secondary}
             >
               {t("people.startAgain")}
@@ -189,7 +202,7 @@ function PersonRow({ person, onEdit }: { person: HouseholdPerson; onEdit?: () =>
           )}
           <button
             type="button"
-            onClick={() => setConfirming(true)}
+            onClick={() => setConfirming("person")}
             aria-label={t("people.removeNamed", { name: person.name })}
             className={ui.secondary}
           >
@@ -266,13 +279,20 @@ function PersonForm({ person, onClose }: { person?: HouseholdPerson; onClose: ()
   };
 
   return (
-    <form onSubmit={(e) => void submit(e)} {...FEEDBACK_PRIVATE} className={styles.box}>
+    <form
+      onSubmit={(e) => void submit(e)}
+      // Your own diets, with the same chips, stand above on the same screen.
+      aria-label={person ? t("people.editNamed", { name: person.name }) : t("people.add")}
+      {...FEEDBACK_PRIVATE}
+      className={styles.box}
+    >
       <label htmlFor={`${id}-name`} className={styles.strong}>
         {t("people.name")}
       </label>
       <input
         id={`${id}-name`}
         required
+        autoFocus
         maxLength={30}
         value={name}
         onChange={(e) => setName(e.target.value)}

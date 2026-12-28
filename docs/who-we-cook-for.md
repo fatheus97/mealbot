@@ -1,6 +1,6 @@
 # Who we cook for: design
 
-Status: designed 2026-12-27, the server part of slice 1 built 2026-12-28 and locked. The owner's idea of
+Status: designed 2026-12-27, slice 1 (saved people and their screen) built 2026-12-28 and locked. The owner's idea of
 2026-12-26. It replaces decision 8 of [`household-design.md`](household-design.md) (a child is a one-off entry).
 On 2026-12-28 the owner decided what is marked **(owner)**, as it is written here. The rest is decided here and he
 can overrule it. An adversarial review against the code changed fifteen places before this version; the traps it

@@ -522,6 +522,8 @@ export const en = {
   "people.hidden":
     "Another member filled in what they must avoid. You see it once that member confirms their consent again.",
   "people.startAgain": "Delete it and fill it in again",
+  "people.startAgainConfirm":
+    "What they filled in is deleted for good and you can't see it here first. Until somebody fills it in again, nothing is known about what this person must avoid.",
   "people.edit": "Edit",
   "people.editNamed": "Edit {name}",
   "people.remove": "Remove",
@@ -537,7 +539,7 @@ export const en = {
   "people.month": "Month of birth",
   "people.year": "Year of birth",
   "people.mustAvoid": "What they must avoid",
-  "people.nothingNote": "If you choose nothing, we take it that they can eat anything.",
+  "people.nothingNote": "If you choose nothing and tick the box below, we take it that they can eat anything.",
   "people.vouchChild": "I am this child's parent or guardian, or a parent agreed that I save this.",
   "people.vouchAdult": "This person knows that I save this about them, and agreed.",
   "people.save": "Save",
