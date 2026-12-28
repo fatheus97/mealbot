@@ -72,6 +72,7 @@ from app.services.missing_ingredient import (
 from app.services.plan_service import persist_meal_entries, recent_dishes
 from app.services.planned_food import stock_for_generation
 from app.services.recipe_retriever import EmbedProbe, embed_meal_entry, store_embedding
+from app.services.tastes import recent_without
 from app.services.telemetry import (
     record_correction,
     record_generation,
@@ -240,9 +241,9 @@ async def generate_recipe(
         session, kitchen.household_id, current_user.need_to_use_enabled
     )
 
-    if plan_req.tastes is not None:
-        # Not the favourite they have just had.
-        plan_req.past_meals = await recent_dishes(session, kitchen.household_id)
+    plan_req.past_meals = recent_without(
+        await recent_dishes(session, kitchen.household_id), plan_req.taste_preferences
+    )
     try:
         day_response = await generate_partial_day(plan_req, [], [payload.meal_type.value])
     except ScreenError as exc:

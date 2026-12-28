@@ -119,7 +119,10 @@ class TestHouseholdOfOne:
         await db_session.flush()
         on, gen_on = await _generate(client, db_session, TYPED)
         assert on.status_code == 200, on.text
-        assert _request_of(gen_on).model_dump() == _request_of(gen_off).model_dump()
+        # But for the dish cooked in between: that one is not proposed again.
+        assert _request_of(gen_off).past_meals == []
+        assert _request_of(gen_on).past_meals == [RECIPE["name"]]
+        assert _request_of(gen_on).model_dump(exclude={"past_meals"}) == _request_of(gen_off).model_dump(exclude={"past_meals"})
         assert await _cook(client, db_session, TYPED) == before
         assert before[1] == [(test_user.id, None, ["vegan"], ["milk"], ["peanuts"])]
 

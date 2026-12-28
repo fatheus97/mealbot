@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import logging
 import re
 from datetime import datetime
 from typing import TYPE_CHECKING, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, Field, ValidationInfo, field_validator
+from pydantic import BaseModel, EmailStr, Field, ValidationError, ValidationInfo, field_validator
 from sqlmodel import SQLModel
 
 from app.core.i18n import Locale
@@ -17,6 +18,8 @@ from app.models.plan_models import Tastes
 if TYPE_CHECKING:
     from app.models.db_models import User
     from app.services.stripe_service import HouseholdAccess
+
+logger = logging.getLogger(__name__)
 
 # These are pure Pydantic/SQLModel schemas for API communication
 # They do NOT have table=True because they aren't database tables
@@ -499,8 +502,13 @@ def user_to_read(
 
 
 def saved_tastes(u: User) -> Tastes | None:
-    """What ``u`` said they like to eat; None when they never did."""
-    return Tastes.model_validate(u.tastes) if u.tastes else None
+    """What ``u`` said they like to eat; None when they never did. A row nobody
+    can read counts as never: the profile, and with it the app, must open."""
+    try:
+        return Tastes.model_validate(u.tastes) if u.tastes else None
+    except ValidationError:
+        logger.warning("Could not read the tastes of user %s", u.id)
+        return None
 
 
 class UserUpdate(SQLModel):
