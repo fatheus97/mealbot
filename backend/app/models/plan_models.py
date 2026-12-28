@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime
-from typing import TYPE_CHECKING, Annotated, Final, Literal
+from typing import TYPE_CHECKING, Annotated, Final, Literal, Self
 
 from pydantic import (
     BaseModel,
@@ -1946,7 +1946,7 @@ class MealEntrySummary(BaseModel):
     is_favorite: bool = False
 
     @classmethod
-    def from_entry(cls, entry: MealEntry) -> MealEntrySummary:
+    def from_entry(cls, entry: MealEntry) -> Self:
         """Build a summary from a persisted MealEntry. Centralizes the field
         mapping and the entry.id not-None narrowing (the DB PK is int | None
         while this schema requires int) that were hand-written at 7 call sites."""
@@ -1960,6 +1960,14 @@ class MealEntrySummary(BaseModel):
             cooked_at=entry.cooked_at,
             is_favorite=entry.is_favorite,
         )
+
+
+class PlanMealEntry(MealEntrySummary):
+    """A plan's meal with what it holds of the allergies saved AFTER the plan
+    was made. A class of its own: the answers to cook and favourite check
+    nothing, and an empty list there would read as "checked, all clear"."""
+
+    allergen_warnings: list[AllergenWarning] = Field(default_factory=list)
 
 
 class PastMeal(BaseModel):

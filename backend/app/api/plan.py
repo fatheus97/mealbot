@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import json
 import logging
@@ -62,6 +63,7 @@ from app.models.plan_models import (
     MissingIngredientRequest,
     MissingIngredientResponse,
     PastMeal,
+    PlanMealEntry,
     PlannedMeal,
     PlanNutrition,
     PlanRepeatRequest,
@@ -2011,16 +2013,16 @@ async def edit_meal(
 
 
 # GET /api/plan/{plan_id}/meals — List meal entries for a plan
-@router.get("/{plan_id}/meals", response_model=list[MealEntrySummary])
+@router.get("/{plan_id}/meals", response_model=list[PlanMealEntry])
 async def list_meal_entries(
     request: Request,
     plan_id: int,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
-) -> list[MealEntrySummary]:
+) -> list[PlanMealEntry]:
     """List all meal entries for a plan (for cook/uncook UI)."""
     kitchen = Kitchen.of(current_user)
-    await load_plan(session, kitchen, plan_id)
+    plan = await load_plan(session, kitchen, plan_id)
 
     result = await session.execute(
         select(MealEntry)
@@ -2029,7 +2031,44 @@ async def list_meal_entries(
     )
     entries = result.scalars().all()
 
-    return [MealEntrySummary.from_entry(entry) for entry in entries]
+    meals = [PlanMealEntry.from_entry(entry) for entry in entries]
+    since = await _allergens_saved_since(session, current_user, plan)
+    if since:
+        # Off the event loop, as in the cookbook.
+        found: dict[tuple[int | None, int | None], list[AllergenWarning]] = await asyncio.to_thread(
+            lambda: {(e.day_index, e.meal_index): _stored_meal_warnings(e, since) for e in entries}
+        )
+        for entry, meal in zip(entries, meals, strict=True):
+            # A leftover lists no ingredients: it is the meal it comes from.
+            at = (entry.leftover_of_day_index, entry.leftover_of_meal_index)
+            meal.allergen_warnings = found.get(at, []) or found[(entry.day_index, entry.meal_index)]
+    return meals
+
+
+async def _allergens_saved_since(
+    session: AsyncSession, user: User, plan: MealPlan
+) -> list[Allergen]:
+    """What the people of a shared plan have saved since it was made. Without
+    the allergies it was made for: its meals were written around those, and an
+    edit that brings one back warns by itself."""
+    saved_now = await allergens_saved_now(session, user, plan)
+    if not saved_now:
+        return []
+    try:
+        request = MealPlanRequest.model_validate_json(await stored_request_json(session, plan))
+    except ValidationError:
+        return saved_now
+    return [a for a in saved_now if a not in request.allergens]
+
+
+def _stored_meal_warnings(
+    entry: MealEntry, allergens: Sequence[Allergen]
+) -> list[AllergenWarning]:
+    try:
+        return edit_warnings(PlannedMeal.model_validate_json(entry.meal_json), allergens)
+    except ValidationError:
+        logger.warning("Could not read meal entry %s, no allergy check", entry.id)
+        return []
 
 
 # GET /api/plan/{plan_id}/finish/preview

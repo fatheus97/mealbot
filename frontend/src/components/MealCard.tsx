@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { AllergenRecipeNote } from "./AllergenEditWarning";
 import { FavoriteHeart } from "./FavoriteHeart";
 import { InfoHint } from "./InfoHint";
 import { NutritionChip, NutritionChipPlaceholder, NutritionPanel } from "./MealNutrition";
@@ -195,6 +196,8 @@ export function MealCard({
       {isFinished && entry && (
         <p className={styles.state}>{isCooked ? `✓ ${t("meal.cooked")}` : t("meal.notCooked")}</p>
       )}
+
+      {!isEditing && <AllergenRecipeNote warnings={entry?.allergen_warnings ?? []} className={styles.notice} />}
 
       {/* The placeholder holds the chip's size while the figures load, so
           nothing below moves when they arrive. Hidden while editing. */}

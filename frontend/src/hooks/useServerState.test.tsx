@@ -606,6 +606,7 @@ describe('the saved dietary profile', () => {
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['household'] });
     // And the cookbook, which warns about the allergies saved in it.
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['cookbook'] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['mealEntries'] });
   });
 
   it('refreshes the household after a removal', async () => {
@@ -620,6 +621,7 @@ describe('the saved dietary profile', () => {
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['household'] });
     // And the cookbook, which warns about the allergies saved in it.
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['cookbook'] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['mealEntries'] });
   });
 });
 
