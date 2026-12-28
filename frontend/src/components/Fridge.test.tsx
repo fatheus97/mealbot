@@ -139,7 +139,9 @@ describe('Fridge', () => {
       await waitFor(() => expect(screen.getByText(/Balení 1/)).toBeInTheDocument());
       expect(untranslatedEnglishIn(container)).toEqual([]);
       // Both Rýže batches are estimates, and only their sub-rows carry a kind.
-      expect(screen.getAllByText(/^Odhad: /)).toHaveLength(2);
+      // The hint icon says so on hover; the row text itself stays a bare date
+      // (fatheus97/mealbot-tickets#18 — no repeated "Odhad:" on every row).
+      expect(screen.getAllByText(/^do /)).toHaveLength(2);
       expect(screen.getAllByRole('button', { name: 'O tomto datu' })).toHaveLength(2);
       expect(screen.getAllByText(/^Spotřebujte do /)).toHaveLength(1);
       // Written for the app's language, not the browser's (en-US here).
@@ -155,8 +157,9 @@ describe('Fridge', () => {
     ['mobile cards', true],
   ])('labels each date by its kind, with a hint on an estimate (%s)', async (_layout, mobile) => {
     // docs/food-storage-design.md, "What the user sees": the pack's own words
-    // for a pack date, "Estimate" with whose it is, and a bare date when the
-    // kind is unknown.
+    // for a pack date, a bare date plus a hover hint for an estimate (not a
+    // repeated "Estimate:" on every row — fatheus97/mealbot-tickets#18), and
+    // a bare date with no hint when the kind is unknown.
     loginUser();
     setMobileViewport(mobile);
     mockedAuthFetch.mockResolvedValueOnce({
@@ -174,7 +177,9 @@ describe('Fridge', () => {
     render(<Fridge />, { wrapper: createWrapper() });
     await waitFor(() => expect(screen.getByText('Eggs')).toBeInTheDocument());
 
-    expect(screen.getAllByText(/^Estimate: /)).toHaveLength(1);
+    // Eggs (estimated) and Ham (unknown kind) both render a bare "until
+    // {date}"; only the estimate also gets the hint icon below.
+    expect(screen.getAllByText(/^until /)).toHaveLength(2);
     expect(screen.getAllByText(/^Use by /)).toHaveLength(1);
     expect(screen.getAllByText(/^Best before /)).toHaveLength(1);
     // Only the estimate explains itself.
