@@ -1,6 +1,6 @@
 from collections import defaultdict
 
-from app.core.food_key import food_key, is_water
+from app.core.food_key import food_key, is_always_at_home, is_water
 from app.core.tins import Tin, tin_of
 from app.models.plan_models import (
     IngredientAmount,
@@ -72,6 +72,10 @@ def compute_shopping_list_from_plan(
             for ing in meal.ingredients:
                 if ing.is_spice and not include_spices:
                     # Seasoning, and the user asked to keep spices OFF the list.
+                    continue
+                if meal.from_home and is_always_at_home(ing.name, ing.name_en, ing.quantity_grams):
+                    # Cooked before anybody goes shopping: nothing to buy a pinch of
+                    # cumin for, and the hint at the switch says spices are assumed.
                     continue
                 key = food_key(ing.name)
                 if key in staple_keys or is_water(ing.name, ing.name_en):

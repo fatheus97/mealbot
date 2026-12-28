@@ -41,7 +41,7 @@ from app.models.plan_models import (
 from app.services.fridge_service import get_fridge_items, plannable_stock
 from app.services.kitchen import HouseholdId
 from app.services.pantry_service import load_staple_keys
-from app.services.planned_food import left_after, meals_ahead, plan_options
+from app.services.planned_food import meals_ahead, plan_options
 from app.utils import compute_shopping_list_from_plan
 
 logger = logging.getLogger(__name__)
@@ -88,7 +88,7 @@ def _without_spices(meal: PlannedMeal) -> PlannedMeal:
 class _Kitchen:
     """What the lists are worked out from."""
 
-    # The meals still to cook of the plans that buy food, by MealEntry id.
+    # The meals still to cook, by MealEntry id.
     meals: dict[int, PlannedMeal]
     # The fridge food they can count on.
     stock: list[StockItemDTO]
@@ -110,9 +110,8 @@ async def _kitchen(session: AsyncSession, household_id: HouseholdId, today: date
         meals={
             a.entry_id: a.meal if a.options.include_spices else _without_spices(a.meal)
             for a in ahead
-            if not a.options.stock_only
         },
-        stock=left_after(fridge, [a.meal for a in ahead if a.options.stock_only], today),
+        stock=fridge,
         staples=await load_staple_keys(session, household_id),
     )
 
@@ -150,13 +149,10 @@ async def draft_shopping_list(
 ) -> list[ShoppingListItem]:
     """What confirming a draft would add to the shared list (B9): the list
     worked out with the draft's meals in it, less the list without them. Fridge
-    food the confirmed plans need is not the draft's. Spices and stock-only as
-    the draft was made. Reads only."""
-    options = plan_options(plan_id, request_json)
-    if options.stock_only:
-        return []
+    food the confirmed plans need is not the draft's. Spices as the draft was
+    made. Reads only."""
     meals = [meal for day in days for meal in day.meals]
-    if not options.include_spices:
+    if not plan_options(plan_id, request_json).include_spices:
         meals = [_without_spices(meal) for meal in meals]
     kitchen = await _kitchen(session, household_id, today)
     without = {food_key(i.name): i.quantity_grams for i in kitchen.lacking()}

@@ -102,7 +102,7 @@ class TestWhatIsOnIt:
         expected = {name: before.get(name, 0) + added.get(name, 0) for name in {*before, *added}}
         assert after == expected
 
-    async def test_a_leftover_buys_nothing_spices_follow_the_draft_and_stock_only_buys_nothing(
+    async def test_a_leftover_buys_nothing_spices_follow_the_draft_and_what_is_missing_is_bought(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession
     ) -> None:
         plain = await _draft(
@@ -112,10 +112,11 @@ class TestWhatIsOnIt:
             request={"include_spices": False},
         )
         assert await _draft_list(client, plain) == {"beans": 400}
+        # Also in a plan made only from home: hidden, it was a dish nobody could cook.
         stock_only = await _draft(
             db_session, test_user, [[_meal(("lobster", 500))]], request={"stock_only": True}
         )
-        assert await _draft_list(client, stock_only) == {}
+        assert await _draft_list(client, stock_only) == {"lobster": 500}
 
     async def test_lines_are_grams_with_the_piece_key(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession

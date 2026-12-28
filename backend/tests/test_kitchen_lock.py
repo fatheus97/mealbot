@@ -711,6 +711,7 @@ class TestAWriteSaysWhichPlanItSaw:
             "total_time_minutes": 35,
             "generated_by": "gemini/some-model",
             "grams_basis": 1,
+            "from_home": True,
         })
         # Apart, because a leftover has no ingredients.
         leftover = PlannedMeal.model_validate({

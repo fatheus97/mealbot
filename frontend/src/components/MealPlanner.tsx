@@ -514,6 +514,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     asked: customizeDays
       ? resizeLayouts(dayLayouts, days, userDefaultLayout).reduce((sum, day) => sum + day.length, 0)
       : days * mealsADay,
+    plan: true,
   });
 
   const handleRegenerate = () => {

@@ -695,8 +695,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "atHome.shortTitle": "Doma na to není dost surovin",
   "atHome.shortNone":
     "Z\u00a0toho, co máte doma, se teď pořádné jídlo uvařit nedá. Vypněte vaření jen ze zásob a\u00a0chybějící suroviny se přidají na nákupní seznam.",
+  "atHome.shortNonePlan":
+    "Z\u00a0toho, co máte doma, se teď pořádné jídlo uvařit nedá. Plán můžete vytvořit i\u00a0tak, chybějící suroviny se přidají na nákupní seznam.",
   "atHome.shortSome":
-    "To, co máte doma, stačí asi na {meals} z\u00a0{asked} jídel, takže v\u00a0ostatních receptech by něco chybělo. Naplánujte méně dní, nebo vypněte vaření jen ze zásob a\u00a0chybějící suroviny se přidají na nákupní seznam.",
+    "To, co máte doma, stačí asi na {meals} z\u00a0{asked} jídel. První uvaříte jen ze zásob a\u00a0u\u00a0ostatních se chybějící suroviny přidají na nákupní seznam.",
   "atHome.back": "Zpět",
   "atHome.goOn": "Vytvořit i tak",
   "generating.eyebrow": "Generuje se",
@@ -725,7 +727,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.days": "Počet dní",
   "planner.mealsPerDay": "Jídel denně",
   "planner.people": "Počet osob",
-  "planner.stockOnly": "Použít jen suroviny ze zásob (bez nákupu)",
+  "planner.stockOnly": "Vařit jen z\u00a0toho, co máte doma",
   "planner.tastes": "Chuťové preference (oddělené čárkou)",
   "planner.tastesPlaceholder": "např. pikantní, slané, asijské",
   "planner.avoid": "Suroviny, kterým se vyhnout",
@@ -742,7 +744,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Tento počet se nepoužije, když platí rozvržení po dnech: buď je zapnuté „Upravit typy jídel pro jednotlivé dny“, nebo máte v Nastavení uložené výchozí rozvržení dne.",
   "planner.stockOnlyHintLabel": "Nápověda: jen ze zásob",
   "planner.stockOnlyHint":
-    "Do nákupního seznamu se nic nepřidá. Když zásoby nestačí na plnohodnotné jídlo, dostanete jednodušší, nikdy seznam věcí k nákupu.",
+    "Na kolik jídel zásoby stačí, tolik se jich uvaří jen z\u00a0nich, od nejbližších. Když jich naplánujete víc, u\u00a0ostatních se chybějící suroviny přidají na nákupní seznam. Počítáme s\u00a0tím, že sůl, pepř a\u00a0sušené koření doma máte.",
   "planner.tastesHintLabel": "Nápověda: chuťové preference",
   "planner.tastesHint":
     "Podle nich se jídla vybírají a dochucují. V jídelníčku na více dní se rozloží mezi dny a přání jako „ryba dvakrát týdně“ se počítá za celý jídelníček. Použije se prvních 20.",
@@ -952,6 +954,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "storage.keepsWeeksRange_many": "V lednici obvykle vydrží {low} až {count} týdne, podle USDA FoodKeeper (USA).",
   "storage.keepsWeeksRange_other": "V lednici obvykle vydrží {low} až {count} týdnů, podle USDA FoodKeeper (USA).",
   "meal.leftoversShort": "↻ Zbytky",
+  "meal.fromHome": "Jen ze zásob",
   "meal.leftoversFromTitle": "Zbytky z jídla „{source}“",
   "meal.leftoversFromBadge": "↻ Zbytky z jídla „{source}“",
 

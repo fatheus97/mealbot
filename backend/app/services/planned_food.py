@@ -37,11 +37,10 @@ logger = logging.getLogger(__name__)
 
 
 class PlanOptions(BaseModel):
-    """The two request fields a plan's food depends on, as the plan was made.
+    """The request field a plan's food depends on, as the plan was made.
     Never its diets: they are health data."""
 
     include_spices: bool = True
-    stock_only: bool = False
 
 
 def plan_options(plan_id: int, request_json: str) -> PlanOptions:

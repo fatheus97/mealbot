@@ -8,7 +8,13 @@ from httpx import AsyncClient
 from app.core.nutrition_reference import nutrition_reference
 from app.models.db_models import User
 from app.models.plan_models import StockItemDTO
-from app.services.stock_meals import _UNKNOWN_GRAMS, helping_grams, meals_at_home
+from app.services.stock_meals import (
+    _UNKNOWN_GRAMS,
+    helping_grams,
+    is_milk,
+    is_starch,
+    meals_at_home,
+)
 
 
 def _stock(**grams: float) -> list[StockItemDTO]:
@@ -21,15 +27,52 @@ SMALL = _stock(brambory=1000, cibule=300, vejce=330, tvrdý_sýr=150, chléb=300
 @pytest.mark.parametrize(("stock", "people", "meals"), [
     ([], 1, 0),
     # Made three plans of seven dishes each, a third of them without their food.
-    (SMALL, 1, 7), (SMALL, 2, 3), (SMALL, 4, 1),
+    (SMALL, 1, 6), (SMALL, 2, 3), (SMALL, 4, 1),
     # One food is no meal, however much of it there is.
     (_stock(hladká_mouka=10_000), 1, 0),
-    (_stock(hladká_mouka=10_000, rýže=1000), 2, 7),
+    # Nor are two sides, and eggs for two people go once.
+    (_stock(hladká_mouka=10_000, rýže=1000), 2, 0), (_stock(hladká_mouka=10_000, rýže=1000, vejce=400), 2, 1),
     # Sauces, drinks, fats and sweet things go with a dish.
     (_stock(kečup=500, hořčice=300, sójová_omáčka=300, olivový_olej=900, máslo=250, med=500, cukr=1000, káva=250, pivo=2000), 1, 0),
 ])
 def test_how_far_the_food_goes(stock: list[StockItemDTO], people: int, meals: int) -> None:
     assert meals_at_home(stock, people, "Czech") == meals
+
+
+@pytest.mark.parametrize("name", [
+    "sůl", "Mořská sůl", "sójová omáčka", "soy sauce", "olivový olej", "kečup jemný", "voda", "černý čaj", "bílé víno", "pivo",
+    "česnek", "citronová šťáva",
+])
+def test_what_only_goes_with_a_dish(name: str) -> None:
+    assert helping_grams(name, "Czech") is None
+
+
+@pytest.mark.parametrize("name", [
+    "Kuřecí maso s česnekem", "Chicken with garlic", "sole", "solanka", "sójové maso", "sójové boby", "teacakes",
+    "sardinky v oleji", "koláč", "vodní meloun",
+])
+def test_a_name_that_only_looks_like_a_sauce_is_food(name: str) -> None:
+    assert helping_grams(name, "Czech")
+
+
+@pytest.mark.parametrize(("name", "side"), [
+    *((n, True) for n in ("rýže", "chléb", "brambory", "těstoviny", "ovesné vločky", "kuskus")),
+    *((n, False) for n in ("červená čočka", "bílé fazole v nálevu", "hrášek", "banány", "mrkev", "passata", "vejce", "mléko", "neznámá věc")),
+])
+def test_what_is_only_a_side(name: str, side: bool) -> None:
+    assert is_starch(name, "Czech") is side
+
+
+@pytest.mark.parametrize(("name", "milk"), [
+    *((n, True) for n in ("mléko", "Mlieko polotučné", "ovesný nápoj", "kokosové mléko", "milk", "oat drink")),
+    *((n, False) for n in ("mléčná čokoláda", "melon", "mletá paprika", "tvaroh", "mlk")),
+])
+def test_what_is_milk(name: str, milk: bool) -> None:
+    assert is_milk(name) is milk
+
+
+def test_there_is_no_meal_of_milk() -> None:
+    assert meals_at_home(_stock(mléko=10_000, vejce=2000), 1, "Czech") == 0
 
 
 def test_two_packs_of_one_food_are_one_food() -> None:

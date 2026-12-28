@@ -35,7 +35,7 @@ from app.llm.client import _PROVIDER_KEY_ATTR, llm_client
 from app.llm.usage import capture_llm_usage
 from app.models.plan_models import LlmDayResponse, SingleDayResponse
 from app.services.llm_cost import MODEL_COST_RATES, cost_of
-from app.services.meal_planner import SYSTEM_PROMPT, render_day_prompt
+from app.services.meal_planner import SYSTEM_PROMPT, HomeDay, render_day_prompt
 from evals.graders import SAFETY_CHECKS, Check, grade
 from evals.meal_plan_cases import CASES, EvalCase
 
@@ -153,7 +153,10 @@ async def run_one(
     max_waits: int = 4,
 ) -> RunResult:
     result = RunResult(label(entry), case.id, repeat, ok=False)
-    prompt = render_day_prompt(case.request, slot_layout=None, slot_portions=None)
+    req = case.request
+    # Production deals the fridge to the meals; one day may take any of it here.
+    home = HomeDay([req.stock_items] * req.meals_per_day, [], shared=True) if req.stock_only else None
+    prompt = render_day_prompt(req, slot_layout=None, slot_portions=None, home=home)
     for attempt in range(max_waits + 1):
         if pacer and pacer.exhausted:
             result.rate_limited = True

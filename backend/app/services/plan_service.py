@@ -71,8 +71,10 @@ from app.services.leftovers import (
     validate_leftover_graph,
 )
 from app.services.meal_planner import (
+    HomeDay,
     generate_single_day,
     generate_single_day_with_rag,
+    settle_from_home,
 )
 from app.services.pantry_service import load_staple_keys
 from app.services.planned_food import (
@@ -84,12 +86,16 @@ from app.services.planned_food import (
     meals_ahead,
     stock_for_generation,
 )
+from app.services.stock_meals import helping_grams
 from app.services.week_outline import (
     DayBrief,
     OutlineDay,
     briefs_at_once,
     day_share,
+    draft_from_home,
     draft_week,
+    home_slots,
+    may_be_eaten,
 )
 from app.utils import compute_shopping_list_from_plan, subtract_used_from_fridge
 
@@ -637,9 +643,9 @@ async def _write_at_once(
     async def one_after_another(lane: list[int]) -> None:
         chosen: list[str] = []
         for day in lane:
-            req, dishes, kept = briefs[day]
-            brief = DayBrief(
-                req.model_copy(update={"past_meals": [*req.past_meals, *chosen]}), dishes, kept,
+            req = briefs[day].req
+            brief = briefs[day]._replace(
+                req=req.model_copy(update={"past_meals": [*req.past_meals, *chosen]}),
             )
             await gate.acquire()
             written[day] = await write(day, brief)
@@ -693,9 +699,10 @@ async def generate_plan_days(
     fridge rows were kept away from the model because their date had passed
     (stock_for_generation), for the planner's notice.
 
-    Honors ``payload.stock_only``: when true, drops any shopping-list items
-    the LLM hallucinated (and warns, since it means the LLM ignored the
-    no-shopping constraint).
+    Honors ``payload.stock_only``: the meals the food at home is enough for are
+    made only from it, the soonest first (week_outline.deal_home). Whatever is
+    missing after all is on the shopping list like for any other meal: hiding it
+    left people with a recipe they could not cook.
 
     Raises PlanGenerationError on LLM failure; lets HTTPException propagate
     (so downstream HTTP errors surface unchanged to the router).
@@ -779,19 +786,48 @@ async def generate_plan_days(
     # wanted food or a "once a week" lands on its days instead of on all of
     # them. None = no outline (one day, mock answers, switched off, or the call failed):
     # every day then gets the full request, as before outlines.
+    sizes = [len(layout) if layout else payload.meals_per_day for layout in layouts]
+    portions = [portions_for_day(leftover_plan, d, size) for d, size in enumerate(sizes)]
+    eatable = [s for s in remaining_ingredients if may_be_eaten(s.name, payload)] if payload.stock_only else []
+    home = home_slots(
+        ((d, i) for d, size in enumerate(sizes) for i in range(size) if i not in leftovers_by_day.get(d, {})),
+        portions, eatable, payload.people_count, payload.language,
+    )
     outline: list[OutlineDay] | None = None
-    if days > 1 and settings.week_outline_enabled and not settings.llm_mock:
-        with first_choice(arm):
-            outline = await draft_week(
-                payload, remaining_ingredients, layouts,
-                leftovers={
-                    (a.day_index, a.meal_index): (a.source.day_index, a.source.meal_index) for a in leftover_plan
-                },
+    dealt: dict[tuple[int, int], list[StockItemDTO]] = {}
+    ask = settings.week_outline_enabled and not settings.llm_mock
+    links = {(a.day_index, a.meal_index): (a.source.day_index, a.source.meal_index) for a in leftover_plan}
+    with first_choice(arm):
+        if home:
+            outline, dealt, remaining_ingredients = await draft_from_home(
+                payload, eatable, layouts, links, home, ask=ask,
             )
+        elif days > 1 and ask:
+            outline = await draft_week(payload, remaining_ingredients, layouts, leftovers=links)
+    staple_keys = await load_staple_keys(session, kitchen.household_id)
+    # What the meals of a day made only from home get, and the fridge without it.
+    from_home: list[HomeDay | None] = []
+    if dealt:
+        beside = [
+            *(s.name for s in eatable if helping_grams(s.name, payload.language) is None),
+            *(name for name in sorted(staple_keys) if may_be_eaten(name, payload)),
+        ]
+        from_home = [
+            HomeDay(
+                [
+                    [f.model_copy(update={"quantity_grams": round(f.quantity_grams / portions[d][i])}) for f in foods]
+                    if (foods := dealt.get((d, i))) else None
+                    for i in range(size)
+                ],
+                beside, portions[d],
+            )
+            if any((d, i) in dealt for i in range(size)) else None
+            for d, size in enumerate(sizes)
+        ]
 
     async def write_day(day_i0: int, brief: DayBrief) -> SingleDayResponse:
         day_index = day_i0 + 1
-        day_req, planned_dishes, kept = brief
+        day_req, planned_dishes, kept, home_day = brief
         slot_layout = _resolve_layout(day_i0)
         # Ask for a bigger batch of any slot that feeds a later leftover.
         slot_portions = (
@@ -803,7 +839,7 @@ async def generate_plan_days(
         try:
             with first_choice(arm):
                 single_day: SingleDayResponse | None = None
-                if settings.use_rag:
+                if settings.use_rag and not home:
                     try:
                         single_day = await generate_single_day_with_rag(
                             day_req, session, kitchen.household_id,
@@ -828,7 +864,7 @@ async def generate_plan_days(
                     single_day = await generate_single_day(
                         day_req, day_index=day_index,
                         slot_layout=slot_layout, slot_portions=slot_portions,
-                        planned_dishes=planned_dishes, kept_for_other_days=kept,
+                        planned_dishes=planned_dishes, kept_for_other_days=kept, home=home_day,
                     )
         except HTTPException:
             raise
@@ -846,26 +882,24 @@ async def generate_plan_days(
         return single_day
 
     # With an outline no day needs another one's answer, so they are written at
-    # the same time. Not with stock_only: there what a day really used must be
-    # gone before the next one cooks. Not with USE_RAG: it reads the cookbook on
+    # the same time. Not with USE_RAG: it reads the cookbook on
     # this request's session, which two tasks must never share.
     # ponytail: give that read its own session if USE_RAG is ever switched on.
     written: list[SingleDayResponse] = []
     if (
-        outline is not None and settings.plan_parallel_days > 1
-        and not payload.stock_only and not settings.use_rag
+        outline is not None and (home or settings.plan_parallel_days > 1 and not settings.use_rag)
     ):
         written = await _write_at_once(
             write_day,
             briefs_at_once(
                 payload.model_copy(update={"stock_items": remaining_ingredients}), outline,
-                batches=[
-                    max(portions_for_day(leftover_plan, d, len(day.dishes)), default=1)
-                    for d, day in enumerate(outline)
-                ],
+                batches=[max(day, default=1) for day in portions],
+                home=from_home, all_stock=eatable if from_home else initial_fridge,
             ),
             open_slots=[
-                {i for i, dish in enumerate(day.dishes) if dish is None} - leftovers_by_day.get(d, {}).keys()
+                # One from home chooses among the foods dealt to it alone.
+                {i for i, dish in enumerate(day.dishes) if dish is None and (d, i) not in dealt}
+                - leftovers_by_day.get(d, {}).keys()
                 for d, day in enumerate(outline)
             ],
         )
@@ -929,20 +963,14 @@ async def generate_plan_days(
                         d_i, m_i,
                     )
 
+    settle_from_home(meal_plan, initial_fridge, staple_keys)
+
     # Per-user "always have" staples are dropped from the list at generation
     # time (never on read), so older plans' frozen lists are untouched. The
     # user's include_spices preference is honored here deterministically too.
-    staple_keys = await load_staple_keys(session, kitchen.household_id)
     shopping_items: list[ShoppingListItem] = compute_shopping_list_from_plan(
         meal_plan, initial_fridge, staples=staple_keys, include_spices=user.include_spices
     )
-    if payload.stock_only:
-        if shopping_items:
-            logger.warning(
-                "stock_only plan produced %d non-stock items — LLM hallucinated ingredients",
-                len(shopping_items),
-            )
-        shopping_items = []
 
     return meal_plan, shopping_items, past_dated_left_out
 

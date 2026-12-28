@@ -69,6 +69,7 @@ from app.services.missing_ingredient import (
     NotInRecipeError,
     answer_missing,
 )
+from app.services.pantry_service import load_staple_keys
 from app.services.plan_service import persist_meal_entries, recent_dishes
 from app.services.planned_food import stock_for_generation
 from app.services.recipe_retriever import EmbedProbe, embed_meal_entry, store_embedding
@@ -79,6 +80,7 @@ from app.services.telemetry import (
     resolve_owned_generation,
 )
 from app.services.token_usage import record_llm_usage
+from app.services.week_outline import may_be_eaten
 
 logger = logging.getLogger(__name__)
 
@@ -127,10 +129,10 @@ def _recipe_was_edited(stored_output_json: str, submitted_json: str) -> bool:
 
 
 def _stamp_from_generation(recipe: PlannedMeal, gen: MachineGeneration | None) -> None:
-    """Set recipe.generated_by and recipe.grams_basis from the server's own
-    record of the generation.
+    """Set recipe.generated_by, recipe.grams_basis and recipe.from_home from the
+    server's own record of the generation.
 
-    Both fields are server-assigned, so the client's copy is never kept: it
+    All of them are server-assigned, so the client's copy is never kept: it
     would let a user attribute any recipe to any model, or pass off weights
     written to no rule as nutrition-ready. Plain nulling is wrong too: the
     stored generation carries the stamps, so _recipe_was_edited would see every
@@ -138,6 +140,7 @@ def _stamp_from_generation(recipe: PlannedMeal, gen: MachineGeneration | None) -
     """
     recipe.generated_by = None
     recipe.grams_basis = None
+    recipe.from_home = False
     if gen is None:
         return
     # An unreadable row has no known author or rule, which None already says.
@@ -145,6 +148,7 @@ def _stamp_from_generation(recipe: PlannedMeal, gen: MachineGeneration | None) -
         stored = PlannedMeal.model_validate_json(gen.output_json)
         recipe.generated_by = stored.generated_by
         recipe.grams_basis = stored.grams_basis
+        recipe.from_home = stored.from_home
 
 
 def _build_plan_request(req: SingleRecipeRequest, user: User, language: str) -> MealPlanRequest:
@@ -245,7 +249,12 @@ async def generate_recipe(
         await recent_dishes(session, kitchen.household_id), plan_req.taste_preferences
     )
     try:
-        day_response = await generate_partial_day(plan_req, [], [payload.meal_type.value])
+        day_response = await generate_partial_day(
+            plan_req, [], [payload.meal_type.value],
+            staples=[
+                name for name in await load_staple_keys(session, kitchen.household_id) if may_be_eaten(name, plan_req)
+            ] if plan_req.stock_only else (),
+        )
     except ScreenError as exc:
         # Fail-closed with a specific, honest 422 that names the allergen we
         # couldn't avoid — not the generic transient-retry 502 below (retrying

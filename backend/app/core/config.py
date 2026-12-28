@@ -129,8 +129,8 @@ class Settings(BaseSettings):
     week_outline_enabled: bool = True
     # How many days of one plan may be written at the same time, once the
     # outline has dealt the week out to them. 1 = one after another, the kill
-    # switch. Plans without an outline, stock_only plans and USE_RAG always run
-    # one day after another.
+    # switch. Plans without an outline and USE_RAG always run one day after
+    # another.
     plan_parallel_days: int = Field(default=4, ge=1, le=7)
 
     # Shared households (docs/household-design.md): saved dietary profiles so

@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import logging
+from collections import defaultdict
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Final, NamedTuple, Protocol
 
 from jinja2 import FileSystemLoader
 from jinja2.sandbox import SandboxedEnvironment
@@ -10,6 +11,7 @@ from jinja2.sandbox import SandboxedEnvironment
 from app.core.config import settings
 from app.core.dietary import Allergen, DietType
 from app.core.dietary_reference import resolve_dietary_context
+from app.core.food_key import food_key, is_always_at_home
 from app.core.i18n import locale_for_language
 from app.core.pulses import dried_pulses
 from app.core.tins import tin_of
@@ -43,7 +45,7 @@ from app.services.recipe_wording import mend_letters, tidy_wording
 from app.services.tastes import Favourite, favourites_for
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Mapping, Sequence
+    from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -99,6 +101,120 @@ _MAX_ALLERGEN_SCREEN_RETRIES = 2
 _RAG_MAX_ALLERGEN_SCREEN_RETRIES = 0
 
 
+class HomeDay(NamedTuple):
+    """The meals of one day that are cooked only from the food at home."""
+    #: Per slot the foods its dish is made of, for one meal of it even where a
+    #: larger batch is cooked; None = an ordinary meal.
+    foods: list[list[StockItemDTO] | None]
+    #: What is at home and goes with a dish: butter, mustard, the staples.
+    beside: list[str]
+    #: Per slot how many meals its dish makes. Empty = one.
+    batches: Sequence[int] = ()
+    #: Every meal may take from all of ``foods[0]``, as long as it lasts.
+    shared: bool = False
+
+    def missing(self, day: SingleDayResponse) -> list[list[str]]:
+        """Per meal, what it takes that it was not given, or takes more of."""
+        beside = {food_key(name) for name in self.beside}
+        found: list[list[str]] = []
+        given: dict[str, float] = {}
+        for n, (meal, foods) in enumerate(zip(day.meals, self.foods, strict=False)):
+            if n == 0 or not self.shared:
+                given = defaultdict(float)
+                for food in foods or []:
+                    given[food_key(food.name)] += food.quantity_grams * (self.batches[n] if self.batches else 1)
+            found.append([] if foods is None else _taken_beyond(meal, given, beside))
+        return found
+
+
+#: Grams the scales and the rounding to whole pieces forgive.
+_ENOUGH: Final = 1.1
+
+
+def _taken_beyond(
+    meal: PlannedMeal, given: dict[str, float], beside: Collection[str], enough: float = _ENOUGH,
+) -> list[str]:
+    """The foods of ``meal`` that ``given`` does not cover. Takes them out of it."""
+    taken: defaultdict[str, float] = defaultdict(float)
+    names: dict[str, str] = {}
+    for i in meal.ingredients:
+        key = food_key(i.name)
+        if not i.is_spice and key not in beside and not is_always_at_home(i.name, i.name_en, i.quantity_grams):
+            taken[key] += i.quantity_grams
+            names[key] = i.name
+    beyond = [names[key] for key, grams in taken.items() if grams > given.get(key, 0) * enough]
+    for key, grams in taken.items():
+        given[key] = given.get(key, 0) - grams
+    return beyond
+
+
+def takes_more(meal: PlannedMeal, than: PlannedMeal) -> bool:
+    """Whether ``meal`` needs food that ``than`` did not, or more of it."""
+    given: defaultdict[str, float] = defaultdict(float)
+    for i in than.ingredients:
+        given[food_key(i.name)] += i.quantity_grams
+    return bool(_taken_beyond(meal, given, (), enough=1))
+
+
+def settle_from_home(
+    days: Sequence[SingleDayResponse], fridge: Sequence[StockItemDTO], staples: Collection[str],
+    kept: Collection[tuple[int, int]] = (),
+) -> None:
+    """The last word on which meals need no shopping, once all are written: the
+    meals from home, the soonest first, eat the whole fridge once. That covers
+    what goes with every dish and is dealt to none, such as the butter. A few
+    grams above what is there are the rounding of the model and are taken off, or
+    they would be bought. ``kept``: meals nobody rewrote, left as they are."""
+    left: defaultdict[str, float] = defaultdict(float)
+    for food in fridge:
+        left[food_key(food.name)] += food.quantity_grams
+    always = {food_key(name) for name in staples}
+    for d, day in enumerate(days):
+        for n, meal in enumerate(day.meals):
+            if not meal.from_home:
+                continue
+            before = dict(left)
+            meal.from_home = not _taken_beyond(meal, left, always) or (d, n) in kept
+            if not meal.from_home:
+                left = defaultdict(float, before)
+            elif (d, n) not in kept:
+                for i in meal.ingredients:
+                    key = food_key(i.name)
+                    if key not in always and not i.is_spice and i.quantity_grams > (there := before.get(key, 0)) > 0:
+                        i.quantity_grams = there
+
+
+async def _kept_to_home(
+    home: HomeDay, day: SingleDayResponse, ask_again: Callable[[str], Awaitable[SingleDayResponse]],
+) -> SingleDayResponse:
+    """``day`` with its meals made only from home marked as such. Where one takes
+    food that is not there, or more of one than there is, the day is asked for
+    once more; what is missing after that is on the shopping list, and the meal is
+    not marked."""
+    if missing := [name for names in home.missing(day) for name in names]:
+        logger.info("A meal from home took %d food(s) that are not there, asking again", len(missing))
+        try:
+            again = await ask_again(_not_at_home_note(missing, len(day.meals)))
+        except Exception:
+            logger.warning("Asking again failed, the first answer stays", exc_info=True)
+        else:
+            # The model may answer with only the meals it was told off for.
+            if len(again.meals) >= len(day.meals) and sum(map(len, home.missing(again))) < len(missing):
+                day = again
+    for meal, foods, gone in zip(day.meals, home.foods, home.missing(day), strict=False):
+        meal.from_home = foods is not None and not gone
+    return day
+
+
+def _not_at_home_note(names: Iterable[str], meals: int) -> str:
+    foods = ", ".join(dict.fromkeys(" ".join(name.replace("<", "").replace(">", "").split())[:100] for name in names))
+    return (
+        "\n\n— An earlier answer was refused, because a meal from home used food that is not there for it, or more of it "
+        f'than there is: <user_content type="not_at_home">{foods}</user_content>. Write all {meals} meal(s) again, the '
+        "ones from home without it or with no more of it than their line or the fridge list says."
+    )
+
+
 def render_day_prompt(
     req: MealPlanRequest,
     *,
@@ -107,6 +223,7 @@ def render_day_prompt(
     retrieved_meals: list[dict[str, object]] | None = None,
     planned_dishes: list[str | None] | None = None,
     kept_for_other_days: Sequence[str] = (),
+    home: HomeDay | None = None,
 ) -> str:
     """The user prompt for one day, exactly as production sends it.
 
@@ -138,6 +255,8 @@ def render_day_prompt(
         slot_portions=slot_portions,
         planned_dishes=planned_dishes,
         kept_for_other_days=kept_for_other_days,
+        from_home=home.foods if home else None,
+        beside_home=home.beside if home else [],
         **extra,
     )
 
@@ -279,6 +398,7 @@ async def generate_single_day(
     slot_portions: list[int] | None = None,
     planned_dishes: list[str | None] | None = None,
     kept_for_other_days: Sequence[str] = (),
+    home: HomeDay | None = None,
 ) -> SingleDayResponse:
     """
     Generates a meal plan for a single day with strict schema enforcement.
@@ -318,13 +438,13 @@ async def generate_single_day(
     # the deterministic allergen screen + reject/regenerate loop.
     refused: list[str] = []
 
-    async def generate(planned: list[str | None] | None, max_retries: int) -> SingleDayResponse:
+    async def generate(planned: list[str | None] | None, max_retries: int, note: str = "") -> SingleDayResponse:
         return await _generate_and_screen(
             template_name="meal_plan.jinja" if planned is None else "meal_plan.jinja (outline)",
             user_prompt=render_day_prompt(
                 req, slot_layout=slot_layout, slot_portions=slot_portions, planned_dishes=planned,
-                kept_for_other_days=kept_for_other_days,
-            ),
+                kept_for_other_days=kept_for_other_days, home=home,
+            ) + note,
             allergens=req.allergens,
             diet_types=req.diet_types,
             language=req.language,
@@ -340,7 +460,11 @@ async def generate_single_day(
         if not planned_dishes:
             raise
         logger.warning("Day %d: its planned dishes hit the screen, asking without them", day_index)
+        planned_dishes = None
         response = await generate(None, _MAX_ALLERGEN_SCREEN_RETRIES)
+
+    if home:
+        response = await _kept_to_home(home, response, lambda note: generate(planned_dishes, 0, note))
 
     if slot_layout is not None:
         returned = [m.meal_type.value for m in response.meals]
@@ -360,6 +484,7 @@ async def generate_partial_day(
     slots_to_generate: list[str],
     replaced_meals: list[str] | None = None,
     slot_portions: list[int] | None = None,
+    staples: Collection[str] = (),
 ) -> SingleDayResponse:
     """
     Generates only the unfrozen meal slots for a single day,
@@ -371,8 +496,12 @@ async def generate_partial_day(
     `replaced_meals` are the names of meals the user just rejected in the
     slots we're about to re-roll — surfacing them in the prompt stops the
     LLM from returning near-identical reskins.
+
+    With ``req.stock_only`` a meal that takes food which is neither in the fridge
+    nor among the ``staples`` is asked for once more. ``from_home`` says which
+    meals of the answer keep to it.
     """
-    async def generate(favourites: dict[str, Favourite], max_retries: int) -> SingleDayResponse:
+    async def generate(favourites: dict[str, Favourite], max_retries: int, note: str = "") -> SingleDayResponse:
         return await _generate_and_screen(
             template_name="meal_plan_partial.jinja",
             user_prompt=_prompts_env.get_template("meal_plan_partial.jinja").render(
@@ -389,7 +518,8 @@ async def generate_partial_day(
                 replaced_meals=replaced_meals or [],
                 slot_portions=slot_portions,
                 favourites=favourites,
-            ),
+                staples=sorted(staples),
+            ) + note,
             allergens=req.allergens,
             diet_types=req.diet_types,
             language=req.language,
@@ -409,7 +539,12 @@ async def generate_partial_day(
         if not favourites:
             raise
         logger.warning("A favourite hit the screen, asking without it")
-        response = await generate({}, _MAX_ALLERGEN_SCREEN_RETRIES)
+        favourites = {}
+        response = await generate(favourites, _MAX_ALLERGEN_SCREEN_RETRIES)
+
+    if req.stock_only:
+        home = HomeDay([req.stock_items for _ in response.meals], [*staples], shared=True)
+        response = await _kept_to_home(home, response, lambda note: generate(favourites, 0, note))
 
     # Validate that returned meals match requested slots. ``.value`` gives the
     # raw enum string so the comparison is str-vs-str regardless of how the
