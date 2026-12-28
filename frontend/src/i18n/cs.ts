@@ -485,6 +485,34 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Za každé přijaté hlášení chyby nebo návrh funkce získáte slevu 1 €, nejvýš 3 € měsíčně. Objeví se jako kredit „Feedback reward“ na příští faktuře, takže ho můžete dostat, jen když máte vy nebo někdo z vaší domácnosti měsíční tarif (předplatné nebo zkušební dobu). Roční tarify už jsou zlevněné.",
 
   // ─── První spuštění: Welcome (board P-Welcome) ────────────────────────────
+  "tastes.step": "Vaše chutě, {n} ze {total}",
+  "tastes.lead": "Vyberte, co vám chutná, nebo připište vlastní. Mealbot to občas uvaří a\u00a0přidá jídla v\u00a0podobném duchu.",
+  "tastes.breakfasts.title": "Co rádi snídáte?",
+  "tastes.breakfasts.examples":
+    "míchaná vajíčka, ovesná kaše, jogurt s müsli, chléb se sýrem a šunkou, chléb s pomazánkou, palačinky, lívance, tvaroh s ovocem, vejce natvrdo, sladké pečivo",
+  "tastes.lunches.title": "Co rádi obědváte?",
+  "tastes.lunches.examples":
+    "kuře s rýží, těstoviny, řízek, guláš, svíčková, rizoto, ryba s bramborami, polévka, čočka, velký salát",
+  "tastes.dinners.title": "Co rádi večeříte?",
+  "tastes.dinners.examples":
+    "pizza, zapékané brambory, omeleta, polévka, kari, tortilla, burger, salát, zapékané těstoviny, pečená zelenina",
+  "tastes.likes.title": "Jaké jídlo máte rádi?",
+  "tastes.likes.examples":
+    "česká klasika, italská kuchyně, asijská kuchyně, indická kuchyně, mexická kuchyně, středomořská kuchyně, pikantní jídla, hodně zeleniny, hodně masa, jídla bez masa, rychlá jídla, jídla pro děti",
+  "tastes.dietsElsewhere": "Diety a\u00a0alergie sem nepište. Nastavíte je při tvorbě jídelníčku a\u00a0Mealbot podle nich zkontroluje každé jídlo.",
+  "tastes.none": "Zatím nic nevybráno",
+  "tastes.own": "Něco jiného",
+  "tastes.add": "Přidat",
+  "tastes.full": "Máte vybráno {max}, víc se jich do jednoho seznamu nevejde.",
+  "tastes.next": "Dál",
+  "tastes.done": "Hotovo",
+  "tastes.back": "Zpět",
+  "tastes.skip": "Přeskočit otázky",
+  "tastes.failed": "Odpovědi se nepodařilo uložit. Zkuste to znovu.",
+  "tastes.link": "Oblíbená jídla nastavíte v\u00a0Předvolbách",
+  "prefs.tastes": "Co rádi jíte",
+  "prefs.tastesHint": "Mealbot na to myslí v\u00a0každém jídelníčku, který vytvoříte. Nikdo jiný z\u00a0domácnosti to neuvidí.",
+
   "welcome.eyebrow": "Vítejte v\u00a0Mealbotu",
   "welcome.title": "Čím začneme?",
   "welcome.fridgeEmpty": "Lednice je zatím prázdná.",

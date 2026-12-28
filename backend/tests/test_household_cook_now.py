@@ -57,7 +57,7 @@ async def _generate(
 ) -> tuple[Response, AsyncMock]:
     """POST /api/recipe/generate with ``body``, the model mocked."""
     with patch(
-        "app.api.recipe.generate_single_day", new_callable=AsyncMock, return_value=_fake_day()
+        "app.api.recipe.generate_partial_day", new_callable=AsyncMock, return_value=_fake_day()
     ) as gen:
         resp = await client.post(
             "/api/recipe/generate",

@@ -31,7 +31,7 @@ def _fake_recipe(name: str = "Cook-Now Soup", meal_type: MealType = MealType.SOU
 
 
 class TestGenerateRecipe:
-    @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+    @patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
     async def test_generate_returns_recipe(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
     ) -> None:
@@ -52,11 +52,11 @@ class TestGenerateRecipe:
         assert body["recipe"]["name"] == "Cook-Now Soup"
         assert body["recipe"]["meal_type"] == "soup"
         mock_gen.assert_awaited_once()
-        # slot_layout is the single meal_type the user chose.
+        # Nothing kept, and the single meal_type the user chose.
         assert mock_gen.await_args is not None
-        assert mock_gen.await_args.kwargs["slot_layout"] == ["soup"]
+        assert mock_gen.await_args.args[1:] == ([], ["soup"])
 
-    @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+    @patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
     async def test_generate_does_not_persist(
         self,
         mock_gen: AsyncMock,
@@ -93,7 +93,7 @@ class TestGenerateRecipe:
         )
         assert resp.status_code == 422
 
-    @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+    @patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
     async def test_generate_502_on_llm_failure(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
     ) -> None:
@@ -105,7 +105,7 @@ class TestGenerateRecipe:
         )
         assert resp.status_code == 502
 
-    @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+    @patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
     async def test_generate_allergen_exhaustion_returns_friendly_422(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
     ) -> None:
@@ -142,7 +142,7 @@ class TestGenerateRecipe:
         assert czech.status_code == 422
         assert "mléko" in czech.json()["detail"]
 
-    @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+    @patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
     async def test_generate_note_flows_into_taste_preferences(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
     ) -> None:
@@ -169,7 +169,7 @@ class TestGenerateRecipe:
 
 
 class TestCookRecipe:
-    @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+    @patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
     async def test_cook_persists_plan_as_cook_now_and_debits_fridge(
         self,
         mock_gen: AsyncMock,
@@ -244,7 +244,7 @@ class TestCookRecipe:
         test_user: User,
     ) -> None:
         """Regression: the model may return a slot other than the one requested
-        (slot_layout is a prompt instruction, not a hard constraint). Cooking
+        (the slot is a prompt instruction, not a hard constraint). Cooking
         such a recipe used to 400 with "must match"; the recipe's own meal_type
         wins and is what gets persisted."""
         recipe = _fake_recipe(meal_type=MealType.DESSERT)

@@ -23,7 +23,7 @@ interface Props {
   disclaimer?: boolean;
 }
 
-function Chip({
+export function Chip({
   label,
   selected,
   onClick,

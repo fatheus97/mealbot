@@ -297,7 +297,7 @@ class TestRegenerate:
 
 
 class TestCookNow:
-    @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+    @patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
     async def test_past_dated_food_is_left_out(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str]
     ) -> None:

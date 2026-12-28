@@ -431,6 +431,16 @@ class Tastes(BaseModel):
     def sanitize_input(cls, v: object, info: ValidationInfo) -> list[str]:
         return _dedup_preserve_order(_sanitized_strings(cls, v, info.field_name))
 
+    def dishes_for(self, slot: str) -> list[str]:
+        """The favourites that suit a meal of this kind (a MealType value)."""
+        if slot.endswith("breakfast"):
+            return self.breakfasts
+        if slot.endswith("lunch"):
+            return self.lunches
+        if slot.endswith("dinner"):
+            return self.dinners
+        return _dedup_preserve_order(self.lunches + self.dinners) if slot == "main_course" else []
+
     def said(self) -> bool:
         return bool(self.breakfasts or self.lunches or self.dinners or self.likes)
 

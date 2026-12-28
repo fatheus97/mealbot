@@ -12,7 +12,7 @@ Household:
 - Country: {{ country or "not specified" }}
 - Style: {{ variability or "traditional" }}
 - Wishes for the week: <user_content type="taste_preferences">{{ taste_preferences | join(", ") or "none specified" }}</user_content>
-{% with week = true %}{% include "_tastes.jinja" %}{% endwith %}
+{% include "_tastes.jinja" %}
 - FOODS TO USE this week: <user_content type="foods_to_use">{{ ingredients_to_use | join(", ") or "none" }}</user_content>
 - FRIDGE:
 <user_content type="stock">

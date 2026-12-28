@@ -40,6 +40,7 @@ from app.services.infant_screen import (
 from app.services.kitchen import HouseholdId
 from app.services.recipe_retriever import MealHit, retrieve_rated_meals
 from app.services.recipe_wording import tidy_wording
+from app.services.tastes import Favourite, favourites_for
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -126,7 +127,6 @@ def render_day_prompt(
         extra["retrieved_meals"] = retrieved_meals
     return _prompts_env.get_template("meal_plan.jinja").render(
         **req.model_dump(),
-        tastes=req.tastes,
         dietary_context_lines=resolve_dietary_context(
             req.diet_types, req.allergens,
         ).prompt_lines(),
@@ -364,38 +364,51 @@ async def generate_partial_day(
     Generates only the unfrozen meal slots for a single day,
     using frozen meals as context so the LLM complements them.
 
+    A slot nobody asked anything for gets a favourite of the person who asks
+    (services/tastes.py). Cook Now is this too: one slot, nothing frozen.
+
     `replaced_meals` are the names of meals the user just rejected in the
     slots we're about to re-roll — surfacing them in the prompt stops the
     LLM from returning near-identical reskins.
     """
-    template = _prompts_env.get_template("meal_plan_partial.jinja")
-    user_prompt = template.render(
-        **req.model_dump(),
-        tastes=req.tastes,
-        dietary_context_lines=resolve_dietary_context(
-            req.diet_types, req.allergens,
-        ).prompt_lines(),
-        # Same predicate the screen uses, so the prompt can never ask for a
-        # field the screen doesn't require (or skip one it does).
-        needs_name_en=not is_english_language(req.language),
-        czech=locale_for_language(req.language) == "cs",
-        frozen_meals=[m.model_dump() for m in frozen_meals],
-        slots_to_generate=slots_to_generate,
-        replaced_meals=replaced_meals or [],
-        slot_portions=slot_portions,
-    )
+    async def generate(favourites: dict[str, Favourite], max_retries: int) -> SingleDayResponse:
+        return await _generate_and_screen(
+            template_name="meal_plan_partial.jinja",
+            user_prompt=_prompts_env.get_template("meal_plan_partial.jinja").render(
+                **req.model_dump(),
+                dietary_context_lines=resolve_dietary_context(
+                    req.diet_types, req.allergens,
+                ).prompt_lines(),
+                # Same predicate the screen uses, so the prompt can never ask for a
+                # field the screen doesn't require (or skip one it does).
+                needs_name_en=not is_english_language(req.language),
+                czech=locale_for_language(req.language) == "cs",
+                frozen_meals=[m.model_dump() for m in frozen_meals],
+                slots_to_generate=slots_to_generate,
+                replaced_meals=replaced_meals or [],
+                slot_portions=slot_portions,
+                favourites=favourites,
+            ),
+            allergens=req.allergens,
+            diet_types=req.diet_types,
+            language=req.language,
+            owned=[item.name for item in req.stock_items],
+            mock_context={
+                "slots": slots_to_generate, "language": req.language, "past_meals": req.past_meals,
+            },
+            max_retries=max_retries,
+        )
 
-    response = await _generate_and_screen(
-        template_name="meal_plan_partial.jinja",
-        user_prompt=user_prompt,
-        allergens=req.allergens,
-        diet_types=req.diet_types,
-        language=req.language,
-        owned=[item.name for item in req.stock_items],
-        mock_context={
-            "slots": slots_to_generate, "language": req.language, "past_meals": req.past_meals,
-        },
-    )
+    favourites = favourites_for(req, slots_to_generate, not_again=replaced_meals or ())
+    try:
+        # One try for a favourite, as for a planned dish: one that cannot be
+        # cooked without a declared allergen would fail every retry.
+        response = await generate(favourites, 0 if favourites else _MAX_ALLERGEN_SCREEN_RETRIES)
+    except ScreenError:
+        if not favourites:
+            raise
+        logger.warning("A favourite hit the screen, asking without it")
+        response = await generate({}, _MAX_ALLERGEN_SCREEN_RETRIES)
 
     # Validate that returned meals match requested slots. ``.value`` gives the
     # raw enum string so the comparison is str-vs-str regardless of how the
