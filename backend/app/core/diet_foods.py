@@ -33,7 +33,8 @@ _PIG: Final = (
 _PORK_SHAPED: Final = (
     r"slanin\w*|bacon|bekon|speck|sádl\w*|masť|šun(?:k|ek)\w*|hams?|klobás\w*|sal[áa]m\w*|chorizo|salsicci\w*|sausages?|\w*wurst|"
     r"párk\w*|párek|párečk\w*|špekáč\w*|frankfurt\w*|debrecín\w*|hot ?dogs?|wieners?|pepperoni|v[uú]řt\w*|buřt\w*|uzenin\w*|"
-    r"uzenk\w*|údenin\w*|gelatine?|želatin\w*|aspik|mortadell\w*|panenk\w*|tenderloins?|kolen[oa]|lančmít\w*|luncheon meat|cold cuts|charcuterie|spam|kabanos\w*"
+    r"uzenk\w*|údenin\w*|gelatine?|želatin\w*|aspik|mortadell\w*|panenk\w*|tenderloins?|kolen[oa]|lančmít\w*|luncheon meat|cold cuts|charcuterie|spam|kabanos\w*|"
+    r"uzené maso|smoked meat|spare ?ribs|marshmallow\w*"  # the last is gelatine
 )
 _BEAST: Final = (
     r"hověz\w*|hovädz\w*|(?:roast)?beef\w*|roastbíf|rostbíf|rib ?eye|svíčkov\w*|roštěn\w*|kližk\w*|brisket|sirloin|oxtail|"
@@ -77,26 +78,39 @@ _OF_PLANTS: Final = (
     r"beans?|čočk\w*|čočkov\w*|šošovic\w*|lentils?|cizrn\w*|cícer\w*|chickpeas?|hrach\w*|hrášk\w*|peas?|ovesn\w*|oats?|jáhl\w*|"
     r"pohank\w*|kokos\w*|coconuts?|jackfruit|sýr\w*|syrov\w*|hermelín\w*|camembert\w*|halloumi|paneer|cheese"
 )
-#: What goes with a burger or a steak.
+#: What goes with a burger or a steak, and what is only meant for meat.
 _GOES_WITH: Final = (
-    r"housk\w*|bulk\w*|žeml\w*|žemľ\w*|buns?|rolls?|omáčk\w*|sauces?|relish|fries|hranolk\w*|koření|korenie|kořenící|"
-    r"seasonings?|spices?|spice mix|rub"
+    r"housk\w*|bulk\w*|žeml\w*|žemľ\w*|rohlík\w*|buns?|rolls?|omáčk\w*|sauces?|relish|fries|hranolk\w*"
 )
+_FOR_MEAT: Final = r"koření|korenie|kořenící|seasonings?|spices?|spice mix|rub"
 _MADE_OF: Final = _words(_FISHY, _OF_PLANTS)
 _BESIDE_MEAT: Final = _words(_GOES_WITH)
+_A_SPICE: Final = _words(_FOR_MEAT)
+#: Animals that do not chew the cud, fish without scales. Pork and shellfish are read elsewhere.
+_NOT_KOSHER: Final = _words(
+    r"králi\w*|rabbits?|zajíc\w*|zaječ\w*|hares?|sum(?:ec|c)\w*|catfish|úhoř\w*|eels?|žralo\w*|shark|monkfish|mečoun\w*|swordfish"
+)
 _PLANT_MEAT: Final = re.compile(
-    r"\b(?:veg[aá]n\w*|vegán\w*|vege|veggie\w*|vegetari\w*|vegetarián\w*|rostlinn\w*|rastlinn\w*|sój\w*|soya?|bezmas\w*|"
+    r"\b(?:veg[aá]n\w*|vegán\w*|vege|veggie\w*|vegetari\w*|vegetarián\w*|rostlinn\w*|rastlinn\w*|sój\w*|soya?(?![- ](?:glazed|marinated|braised))|bezmas\w*|"
     r"plant(?:[- ]based)?|meat(?:[- ]free|less)|tofu|tempeh?|seitan|robi|quorn)\b",
     re.IGNORECASE,
 )
 # "Ham (contains soya)", "chicken with tofu": what comes after these is no word for what the food is.
-_AND_THEN: Final = re.compile(r"\s*[(,]|\s+(?:s|se|so|v|ve|na|z|ze|with|in|on|from|contains|obsahuje)\s+", re.IGNORECASE)
+_AND_THEN: Final = re.compile(r"\s*[(,]|\s+(?:s|se|so|v|ve|na|with|in|on|and|or|nebo|contains|obsahuje)\s+", re.IGNORECASE)
+#: "Klobása (halal)", "šunka (krůtí)": the kind, said after the name.
+_KIND_AFTER: Final = re.compile(
+    r"^([^(]+?)\s*\((?!(?:contains|obsahuje|with|without|s|se|so|bez|or|nebo|and|a|na|for)\b)(\w+(?:[- ]\w+)?)\)$", re.IGNORECASE
+)
 _ALCOHOL: Final = re.compile(
     r"\b(?:vín(?:o|a|u|em|ě)|wines?|piv(?:o|a|u|em|ě)|beers?|ale|lager|stout|ležák\w*|cider|rum|tuzemák|vodk\w*|whisk\w*|brandy|"
     r"koňak\w*|cognac|likér\w*|liqueurs?|sherry|marsala|port wine|portsk\w*|vermouth|vermut\w*|martini|mirin|sak[eé]|gin|tequila|"
-    r"amaretto|bourbon|calvados|madeira|limoncello|grappa|ouzo|triple sec|kirsch|absinthe?|aperol|campari|sangria|cointreau|baileys|(?:ruby|tawny) port|prosecco|champagne|šampaňsk\w*|sekt|slivovic\w*|becherovk\w*|fernet|griotk\w*|burčák\w*)\b"
-    r"(?! (?:vinegar|leaves|extract|essence|flavou?ring))",
+    r"amaretto|bourbon|calvados|madeira|limoncello|grappa|ouzo|triple sec|kirsch|absinthe?|aperol|campari|sangria|cointreau|baileys|(?:ruby|tawny) port|prosecco|champagne|šampaňsk\w*|sekt|slivovic\w*|becherovk\w*|fernet|griotk\w*|burčák\w*|grand marnier|kahl[uú]a|guinness|irish cream|pastis|"
+    r"pernod)\b(?! (?:vinegar|leaves|extract|essence|flavou?ring))",
     re.IGNORECASE,
+)
+_NO_ALCOHOL: Final = re.compile(
+    r"\b(?:nealko\w*|non[- ]alcoholic|alcohol[- ]free|dealcoholi[sz]ed|bez alkoholu|ocet|octa|octu|octem|vinegar|bourbon\w* vanil\w*|"
+    r"vanil\w* bourbon\w*)\b", re.IGNORECASE,
 )
 _HONEY: Final = re.compile(r"\b(?:med|medu|medy|včelí\w*|honey)\b", re.IGNORECASE)
 #: Foods whose name borrows one of the words above.
@@ -106,7 +120,9 @@ _NO_SUCH_THING: Final = re.compile(
     r"fazol\w* (?:\w+ )?ledvin\w*|ledvin\w* fazol\w*|fazuľ\w* (?:\w+ )?obličk\w*|kidney beans?|kuřátk\w* \(?hou\w*|"
     r"(?:masit|masov|mäsit)\w* (?:rajč|paradaj)\w*|rajč\w* masit\w*|beef(?:steak)? tomato\w*|masa harina|"
     r"pigeon peas?|lambs?['’]?s? lettuce|baran\w* roh\w*|beran\w* roh\w*|"
-    r"hroznov\w* vín\w*|(?:nealko\w*|non[- ]alcoholic|alcohol[- ]free) \w+|\w+ nealko\w*|(?:ginger|root) (?:beer|ale)|zázvorov\w* piv\w*|"
+    r"(?:tapiok|cukrov)\w* perličk\w*|perličk\w* (?:tapiok|cukrov)\w*|perličkov\w* cibul\w*|cibul\w* perličk\w*|"
+    r"rajč\w* beefsteak\w*|char[- ]?grilled|corn masa|masa (?:flour|dough)|chicken of the woods|(?:na|for) hot ?dog\w*|"
+    r"hroznov\w* vín\w*|(?:ginger|root) (?:beer|ale)|zázvorov\w* piv\w*|"
     r"pampeliškov\w* med\w*|dandelion honey)\b",
     re.IGNORECASE,
 )
@@ -157,26 +173,30 @@ def is_off_the_diet(name: str, diets: Iterable[DietType]) -> bool:
     name = " ".join(name.split())
     if DietType.BABY_FOOD in chosen and _NOT_FOR_INFANTS.search(_FOR_INFANTS.sub(" ", name)):
         return True
-    name = _NO_SUCH_THING.sub("-", name)
+    name = _KIND_AFTER.sub(r"\2 \1", _NO_SUCH_THING.sub("-", name))
     end = found.start() if (found := _AND_THEN.search(name)) else len(name)
     itself, beside = name[:end], name[end:]
     of_plants = _PLANT_MEAT.search(itself) is not None
     if (DietType.VEGAN in chosen and _HONEY.search(name) and not of_plants) or (
-        DietType.HALAL in chosen and _ALCOHOL.search(name)
+        DietType.HALAL in chosen and _ALCOHOL.search(name) and not _NO_ALCOHOL.search(name)
     ):
         return True
+    if _A_SPICE.search(itself):  # koření na kuře
+        return False
     if chosen & {DietType.VEGETARIAN, DietType.VEGAN, DietType.PESCATARIAN}:
-        if _BESIDE_MEAT.search(itself):  # koření na kuře
-            return False
+        meat_beside = bool(_AN_ANIMAL.search(beside) or _SHAPED_AS_PORK.search(beside))
+        if _BESIDE_MEAT.search(itself):
+            return meat_beside
         # A salmon burger is left to the check for fish.
         return bool(
             (DietType.PESCATARIAN not in chosen and _MORE_FISH.search(name)) or
-            _AN_ANIMAL.search(beside) or _SHAPED_AS_PORK.search(beside)
-            or (not of_plants and (
+            meat_beside or (not of_plants and (
                 _AN_ANIMAL.search(itself) or (_SHAPED.search(itself) and not _MADE_OF.search(name))
             ))
         )
     if chosen & {DietType.HALAL, DietType.KOSHER}:
+        if DietType.KOSHER in chosen and _NOT_KOSHER.search(name):
+            return True
         return any(
             _A_PIG.search(part) or (_SHAPED_AS_PORK.search(part) and not _NOT_OF_PORK.search(part))
             for part in ((beside,) if of_plants or _BESIDE_MEAT.search(itself) else (itself, beside))

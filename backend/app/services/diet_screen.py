@@ -3,7 +3,11 @@
 The prompt says what a diet leaves out, and the fridge a model sees holds nothing
 of it (week_outline.eatable). A classic dish still brings its own: 7 of 47 recorded
 halal days had wine or bacon in them, 2 of 49 kosher days pancetta or guanciale. So
-what the model writes is read once more.
+what the model writes is read once more, and it is asked again for what does not fit.
+
+Not a refusal like an allergen's: after the last try a dish is served as it is. A
+model told twice what to leave out and writing it a third time mostly has a word
+these lists read wrong, and no plan at all is worse than that.
 
 Only the diets people keep out of belief, and that rule a food out by its name
 (core/diet_foods.py). Gluten-free and dairy-free are read as strictly as the
@@ -18,36 +22,35 @@ from typing import TYPE_CHECKING, Final
 
 from app.core.diet_foods import allergens_of, is_off_the_diet
 from app.core.dietary import DietType
-from app.core.error_copy import ERROR_COPY
 from app.core.food_key import food_key
 from app.services.allergen_screen import ScreenError, screen_meals_for_allergens
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Sequence
 
-    from app.core.i18n import Locale
     from app.models.plan_models import IngredientAmount, PlannedMeal
 
 _BY_NAME: Final = frozenset({
     DietType.VEGETARIAN, DietType.VEGAN, DietType.PESCATARIAN, DietType.HALAL, DietType.KOSHER,
 })
-#: "Rostlinné mléko", "egg substitute", "vegetarian Worcestershire sauce": what the
-#: word names is not in it.
+#: "Rostlinné mléko", "egg substitute", "cashew parmesan": the milk or the egg of the
+#: name is not in it. Read for a diet only: an allergy asks for more than a name.
 _INSTEAD_OF_IT: Final = re.compile(
-    r"\b(?:rostlinn\w*|rastlinn\w*|veg[aá]n\w*|vegetari[aá]\w*|plant|dairy[- ]free|non[- ]dairy|egg[- ]?less|egg[- ]free|"
-    r"substitutes?|replacers?|alternatives?|alternativ[ay]|n[aá]hra(?:žk|d)\w*)\b",
+    r"\b(?:rostlinn\w*|rastlinn\w*|veg[aá]n\w*|plant|substitutes?|replacers?|alternatives?|alternativ[ay]|n[aá]hra(?:žk|d)\w*|"
+    r"(?:tofu|cashew|kešu|almond|mandlov\w*|coconut|kokosov\w*|soya?|sójov\w*|oat|ovesn\w*)(?: (?!with|and|s|se|a)\w+){0,2} "
+    r"(?:milk|cream|yogh?urt|cheese|parmesan|ricotta|feta|mozzarella|jogurt\w*|sýr\w*|smetan\w*|parmaz[aá]n\w*)|"
+    r"(?:hazelnut|walnut|pistachio|pecan|macadamia) butter|(?:flax(?:seed)?|chia) eggs?|lněn\w* vej\w*|custard powder|pudinkov\w* práš\w*|mateřsk\w* mlék\w*|breast ?milk|"
+    r"(?:těstovin\w*|cestovin\w*) mušl\w*|mušl\w* \(?těstovin\w*|pasta shells|shell pasta|oyster crackers)\b",
     re.IGNORECASE,
 )
+#: No meat or fish in it, but maybe milk and eggs.
+_VEGETARIAN: Final = re.compile(r"\bvegetari[aá]\w*", re.IGNORECASE)
+_OR: Final = re.compile(r"\b(?:or|nebo|či)\b", re.IGNORECASE)
 
 
 class DietScreenError(ScreenError):
-    """No answer kept to the diet. Its own text goes to the log and only counts."""
-
-    def __init__(self, foods: Sequence[str]) -> None:
-        super().__init__(f"could not generate a meal that keeps to the diet: {len(foods)} hit(s)")
-
-    def user_detail(self, locale: Locale) -> str:
-        return ERROR_COPY[locale]["screen_diet_found"]
+    """This one answer did not keep to the diet. Raised only where the caller asks
+    again without a planned dish, so it never reaches a route."""
 
 
 def read_by_name(diets: Collection[DietType]) -> frozenset[DietType]:
@@ -73,7 +76,10 @@ def foods_off_the_diet(
         names = (ing.name, ing.name_en or ing.name)
         if any(is_off_the_diet(name, kept) for name in names):
             return True
-        if any(_INSTEAD_OF_IT.search(name) for name in names):
+        said = " | ".join(names)
+        if not _OR.search(said) and (
+            _INSTEAD_OF_IT.search(said) or (_VEGETARIAN.search(said) and DietType.VEGAN not in kept)
+        ):
             return False
         alone = meal.model_copy(update={"steps": [], "ingredients": [ing.model_copy(update={"name_en": names[1]})]})
         return bool(allergens and screen_meals_for_allergens([alone], allergens, language=language))

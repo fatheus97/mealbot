@@ -264,10 +264,11 @@ This governs how the feature may **present and market** itself.
 - **Gluten-free and dairy-free diets are read like the allergy** (`with_diet_allergens` in
   `backend/app/core/diet_foods.py`): people keep them because the food makes them ill.
 - **Vegetarian, vegan, pescatarian, halal and kosher are read by name**
-  (`backend/app/services/diet_screen.py`): an ingredient the diet leaves out is refused
-  like an allergen and the dish asked for again. 7 of 47 recorded halal days had wine or
-  bacon in a classic French dish. Milder than for an allergy: ingredients only, not the
-  steps, a food without an English name is read by its own, and "plant milk" is no milk.
+  (`backend/app/services/diet_screen.py`): a dish with an ingredient the diet leaves out is
+  asked for again. 7 of 47 recorded halal days had wine or bacon in a classic French dish.
+  Milder than for an allergy: after three answers one is served as it is, only
+  ingredients are read, not the steps, a food without an English name is read by its own,
+  and "plant milk" is no milk.
   Kosher is pork and shellfish only, not meat with milk. Every other diet is about amounts
   or kinds a name does not tell, and stays with the prompt.
 - **Foods made with an allergen** whose name does not say so (gnocchi, rolls, skyr,

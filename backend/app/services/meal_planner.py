@@ -342,7 +342,8 @@ async def ask_and_screen[A: _DayAnswer](
     A request with no allergen and no diet that rules food out by its name skips
     the screens and does EXACTLY one call regardless of ``max_retries``.
     ``LLM_MOCK`` does NOT skip them: a canned dish with a declared allergen fails
-    closed, like any other answer. ``owned`` are the foods the model was shown:
+    closed, like any other answer. Food off a diet never ends in a refusal: of several
+    answers the last one without an allergen is served. ``owned`` are the foods the model was shown:
     what the fridge may offer is not refused here.
     ``template_name`` is carried only for log attribution.
     """
@@ -351,6 +352,14 @@ async def ask_and_screen[A: _DayAnswer](
     last: list[AllergenViolation] = []
     last_infant: list[InfantViolation] = []
     off_diet: list[str] = []
+    spare: tuple[A, SingleDayResponse] | None = None
+
+    def finished(raw: A, day: SingleDayResponse) -> tuple[A, SingleDayResponse]:
+        correct_czech_slips(day.meals)
+        tidy_wording(day.meals)
+        label_free_from_products(day.meals, allergens, language=language, owned=owned)
+        return raw, day
+
     for attempt in range(max_retries + 1):
         raw = await ask(_refused_note(refused))
         model = answered_by()
@@ -361,20 +370,17 @@ async def ask_and_screen[A: _DayAnswer](
         # alone would have shipped the infant screen inert.
         baby = DietType.BABY_FOOD in diet_types
         if not allergens and not baby and not read_by_name(diet_types):
-            correct_czech_slips(response.meals)
-            tidy_wording(response.meals)
-            return raw, response
+            return finished(raw, response)
 
         last = screen_meals_for_allergens(response.meals, allergens, language=language)
         last_infant = (
             screen_meals_for_infant(response.meals, language=language) if baby else []
         )
         off_diet = foods_off_the_diet(response.meals, diet_types, language=language, allowed=owned)
-        if not last and not last_infant and not off_diet:
-            correct_czech_slips(response.meals)
-            tidy_wording(response.meals)
-            label_free_from_products(response.meals, allergens, language=language, owned=owned)
-            return raw, response
+        if not last and not last_infant:
+            if not off_diet:
+                return finished(raw, response)
+            spare = raw, response
         logger.warning(
             "Screen rejected %s attempt %d/%d: allergens %s; infant %s; diet %d hit(s)",
             template_name,
@@ -398,13 +404,18 @@ async def ask_and_screen[A: _DayAnswer](
             for v in hits if v.matched_term != UNSCREENABLE_TERM
         ] + off_diet
 
+    # Not after a single try: its caller asks again without the planned dish.
+    if spare and max_retries:
+        logger.warning("Served %s with food off the diet", template_name)
+        return finished(*spare)
+
     # Allergen first when both tripped: the user explicitly declared those, so
     # naming them is the more actionable message.
     if last:
         raise AllergenScreenError(last)
     if last_infant:
         raise InfantScreenError(last_infant)
-    raise DietScreenError(off_diet)
+    raise DietScreenError(f"{len(off_diet)} food(s) off the diet")
 
 
 async def generate_single_day(

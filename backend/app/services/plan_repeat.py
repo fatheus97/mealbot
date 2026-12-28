@@ -135,8 +135,9 @@ def _screen_for_eaters(
       ingredients. An edit is not bound by that, so on a non-English plan a
       meal with steps and no ingredients is unreadable while a screen is on.
 
-    Gluten-free and dairy-free are read like the allergy. Other diets and the ingredients to avoid have no deterministic screen; the
-    copy stores them, so a regenerate applies them."""
+    Gluten-free and dairy-free are read like the allergy. Other diets and the ingredients
+    to avoid do not stop a copy: people repeat a week they have seen, and the copy stores
+    them, so a regenerate applies them."""
     diets, allergens, _ = merge_entries(entries)
     if Allergen.SULPHITES.value in allergens and Allergen.SULPHITES not in source_allergens:
         raise PlanUnsafeForEatersError(None, alone=alone)

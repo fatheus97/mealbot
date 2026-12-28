@@ -2,14 +2,14 @@
 is shown of the fridge is in tests/test_diet_fridge.py."""
 
 import logging
+from collections.abc import Sequence
 from unittest.mock import AsyncMock
 
 import pytest
 from httpx import AsyncClient
 
 from app.core.config import settings
-from app.core.dietary import DietType
-from app.core.error_copy import ERROR_COPY
+from app.core.dietary import Allergen, DietType
 from app.core.meal_types import MealType
 from app.llm.client import llm_client
 from app.models.plan_models import (
@@ -19,11 +19,13 @@ from app.models.plan_models import (
     LlmMissingResponse,
     MealPlanRequest,
     PlannedMeal,
-    StockItemDTO,
 )
+from app.services import meal_planner
 from app.services.allergen_screen import AllergenScreenError
-from app.services.diet_screen import DietScreenError, foods_off_the_diet
+from app.services.diet_screen import foods_off_the_diet
 from app.services.meal_planner import generate_partial_day
+from app.services.missing_ingredient import _checked_note
+from app.services.tastes import Favourite
 
 VEGAN, VEGETARIAN, HALAL = DietType.VEGAN, DietType.VEGETARIAN, DietType.HALAL
 
@@ -41,13 +43,21 @@ def _meal(*foods: tuple[str, str | None], steps: tuple[str, ...] = ("Uvařte.",)
      [("máslo", "butter"), ("mléko", "milk"), ("vejce", "egg"), ("med", "honey"), ("losos", "salmon"), ("šunka", "ham"), ("rosół", "chicken broth")],
      [("rostlinné mléko", "plant milk"), ("smetana rostlinná", "plant cream"), ("vejce náhražka", "egg substitute"), ("kokosové mléko", "coconut milk"),
       ("arašídové máslo", "peanut butter"), ("sójové maso", "soy meat"), ("veganský sýr", "vegan cheese"),
-      ("lahůdkové droždí (pro sýrovou chuť)", "nutritional yeast")]),
+      ("lahůdkové droždí (pro sýrovou chuť)", "nutritional yeast"), ("lněné vejce", "flax egg"), ("tofu ricotta", None), ("almond yogurt", None),
+      ("coconut milk yogurt", None), ("vanilkový pudinkový prášek", "vanilla custard powder"), ("máslo z lískových ořechů", "hazelnut butter"),
+      ("těstoviny mušle", "pasta shells"), ("mateřské mléko", "breast milk"), ("maso (sójové)", "soy mince")]),
+    # A word for "none of it" that clears less than it seems.
+    (VEGAN, [("vegetariánský sýr", "vegetarian cheese"), ("dairy-free mayonnaise", None), ("vejce nebo náhražka", "egg or egg substitute")], []),
     (VEGETARIAN,
      [("šunka", "ham"), ("krevety", "shrimp"), ("kuřecí vývar", "chicken stock"), ("worcesterová omáčka", "worcestershire sauce")],
      [("vejce", "egg"), ("máslo", "butter"), ("zeleninový vývar", "vegetable stock"), ("vegetariánská worcesterová omáčka", "vegetarian worcestershire sauce"),
       ("toor dal", "split pigeon peas")]),
     (HALAL, [("vepřová kýta", "pork leg"), ("bílé víno", "white wine"), ("slanina", "bacon")], [("kuřecí prsa", "chicken breast"), ("vinný ocet", "wine vinegar")]),
-    (DietType.KOSHER, [("krevety", "shrimp"), ("pancetta", "pancetta")], [("losos", "salmon")]),
+    (HALAL, [("portské", "port wine"), ("uzené maso", "smoked meat"), ("marshmallows", None)],
+     [("nealkoholické bílé víno", "non-alcoholic white wine"), ("bílé víno (nealkoholické)", None), ("víno bez alkoholu", None),
+      ("ocet z bílého vína", "white wine vinegar"), ("vanilka bourbon", "Bourbon vanilla"), ("klobása (halal)", "sausage (halal)"),
+      ("šunka (krůtí)", "ham (turkey)"), ("koření na vepřové", "pork seasoning"), ("rohlík na hot dog", "hot dog bun")]),
+    (DietType.KOSHER, [("krevety", "shrimp"), ("pancetta", "pancetta"), ("králík", "rabbit"), ("úhoř", "eel")], [("losos", "salmon")]),
     (DietType.PESCATARIAN, [("hovězí zadní", "beef round")], [("losos", "salmon")]),
     # Read elsewhere, or left to the prompt.
     (DietType.BALANCED, [], [("šunka", "ham")]),
@@ -90,10 +100,8 @@ def _dinner(*foods: tuple[str, str]) -> LlmDayResponse:
     ])
 
 
-async def _cook(diet: DietType, *at_home: str) -> list[str]:
-    req = MealPlanRequest(
-        language="Czech", stock_only=False, diet_types=[diet], stock_items=[StockItemDTO(name=n, quantity_grams=500) for n in at_home],
-    )
+async def _cook(diet: DietType, allergens: Sequence[Allergen] = ()) -> list[str]:
+    req = MealPlanRequest(language="Czech", stock_only=False, diet_types=[diet], allergens=[*allergens])
     return [i.name for i in (await generate_partial_day(req, [], ["dinner"])).meals[0].ingredients]
 
 
@@ -104,14 +112,32 @@ async def test_with_food_off_the_diet_it_is_asked_for_once_more(model: AsyncMock
     assert '<user_content type="refused">červené víno</user_content>' in second and "refused" not in first
 
 
-async def test_with_such_food_every_time_nothing_is_shown(model: AsyncMock, caplog: pytest.LogCaptureFixture) -> None:
-    model.return_value = _dinner(("šunka", "ham"))
-    with caplog.at_level(logging.INFO), pytest.raises(DietScreenError) as refused:
-        await _cook(VEGETARIAN)
+async def test_with_such_food_every_time_the_last_dish_is_served(model: AsyncMock, caplog: pytest.LogCaptureFixture) -> None:
+    model.side_effect = [_dinner(("šunka", "ham")), _dinner(("salám", "salami")), _dinner(("párky", "sausages"))]
+    with caplog.at_level(logging.INFO):
+        assert await _cook(VEGETARIAN) == ["párky"]
     assert model.await_count == 3
-    # What it was is health data or belief: neither the log nor the person is told.
-    assert "šunka" not in str(refused.value) + caplog.text and "diet 1 hit(s)" in caplog.text
-    assert refused.value.user_detail("cs") == ERROR_COPY["cs"]["screen_diet_found"]
+    # A food next to a diet is health data or belief, so the log only counts.
+    assert "diet 1 hit(s)" in caplog.text
+    assert not [food for food in ("šunka", "salám", "párky", "ham", "vegetarian") if food in caplog.text]
+
+
+async def test_a_dish_with_an_allergen_is_not_the_one_served(model: AsyncMock) -> None:
+    nuts = _dinner(("arašídy", "peanuts"))
+    model.side_effect = [nuts, _dinner(("šunka", "ham")), nuts]
+    assert await _cook(VEGETARIAN, allergens=[Allergen.PEANUTS]) == ["šunka"]
+    model.side_effect = [nuts, nuts, nuts]
+    with pytest.raises(AllergenScreenError):
+        await _cook(VEGETARIAN, allergens=[Allergen.PEANUTS])
+
+
+async def test_a_favourite_off_the_diet_is_left_out(model: AsyncMock, monkeypatch: pytest.MonkeyPatch) -> None:
+    """It gets one try, then the meal is asked for without it."""
+    monkeypatch.setattr(meal_planner, "favourites_for", lambda *a, **k: {"dinner": Favourite("Boeuf bourguignon", True)})
+    model.side_effect = [_dinner(("červené víno", "red wine")), _dinner(("hovězí maso", "beef"))]
+    assert await _cook(HALAL) == ["hovězí maso"]
+    first, second = (call.kwargs["user_prompt"] for call in model.await_args_list)
+    assert "bourguignon" in first and "bourguignon" not in second
 
 
 async def test_gluten_free_is_kept_like_an_allergy(model: AsyncMock) -> None:
@@ -143,8 +169,6 @@ async def test_a_recipe_may_keep_what_was_put_into_it_by_hand(client: AsyncClien
     assert [i["name"] for i in resp.json()["recipe"]["ingredients"]] == ["dýně", "šunka"]
 
 
-async def test_the_person_is_told_that_no_meal_kept_to_the_diet(client: AsyncClient, model: AsyncMock) -> None:
-    model.return_value = _dinner(("bílé víno", "white wine"))
-    resp = await client.post("/api/recipe/generate", json={"meal_type": "dinner", "people_count": 2, "diet_types": ["halal"]})
-    assert resp.status_code == 422, resp.text
-    assert resp.json()["detail"] == ERROR_COPY["en"]["screen_diet_found"]
+@pytest.mark.parametrize(("note", "kept"), [("Místo citronu použijte bílé víno.", ""), ("Použijte vinný ocet.", "Použijte vinný ocet.")])
+def test_a_note_does_not_suggest_food_off_the_diet(note: str, kept: str) -> None:
+    assert _checked_note(note, MealPlanRequest(language="Czech", diet_types=[HALAL])) == kept
