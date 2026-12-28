@@ -127,6 +127,31 @@ class TestFalsePositivesSuppressed:
         assert Allergen.EGGS not in _hit("egg-free mayo", [Allergen.EGGS])
 
 
+MILK, EGGS, GLUTEN, NUTS = Allergen.MILK, Allergen.EGGS, Allergen.CEREALS_WITH_GLUTEN, Allergen.TREE_NUTS
+
+
+@pytest.mark.parametrize(("allergen", "names"), [
+    (MILK, """plant milk | plant butter | soya cream | soya yoghurt | oat cooking cream | coconut whipped cream |
+        butter lettuce leaves"""),
+    (EGGS, "flax egg | chia eggs"),
+    (GLUTEN, "zucchini noodles | konjac noodles | mung bean noodles | red lentil pasta | almond flour tortillas | cassava tortilla"),
+])
+def test_a_plant_that_borrows_a_name_is_let_through(allergen: Allergen, names: str) -> None:
+    assert [name for name in map(str.strip, names.split("|")) if _hit(name, [allergen])] == []
+
+
+@pytest.mark.parametrize(("allergen", "names"), [
+    # Casein is allowed in a "non-dairy" creamer and usual in "plant cream".
+    (MILK, "non-dairy cream | plant cream | plant cheese | Greek almond yogurt | honey pecan butter | tofu feta | butter | lettuce with butter | milk for the plant | feta"),
+    (EGGS, "egg substitute | egg replacer | egg noodles | flax seeds and egg"),
+    # Wheat flour is usual in all of these.
+    (GLUTEN, "buckwheat noodles | soba noodles | pea pasta | flour tortillas | zucchini noodles with wheat noodles"),
+    (NUTS, "almond flour tortillas"),
+])
+def test_a_name_that_only_sounds_safe_is_not(allergen: Allergen, names: str) -> None:
+    assert [name for name in map(str.strip, names.split("|")) if not _hit(name, [allergen])] == []
+
+
 class TestPerAllergenSafeCompounds:
     def test_peanut_butter_safe_for_milk_but_flagged_for_peanuts(self) -> None:
         # The same phrase must resolve differently per allergen.
@@ -465,6 +490,43 @@ class TestNonEnglishScreening:
         # suppression has to be evaluated per name.
         meal = _meal_localized(("veganský sýr", "vegan cheese"))
         assert screen_meals_for_allergens([meal], [Allergen.MILK], language="cs") == []
+
+
+    @pytest.mark.parametrize(("allergen", "name", "name_en"), [
+        (MILK, "veganská mozzarella", "vegan mozzarella"),
+        (MILK, "nutriční droždí (pro sýrovou chuť)", "nutritional yeast"),
+        (MILK, "rostlinné mléko", "plant milk"),
+        (GLUTEN, "bezlepkové penne", "gluten-free penne"),
+        (GLUTEN, "bezlepková tortilla", "gluten-free tortilla"),
+        (GLUTEN, "bezlepkový bagel", "gluten-free bagel"),
+        (GLUTEN, "Gluten-free penne pasta", "gluten-free penne pasta"),
+        (GLUTEN, "kukuřičná tortilla", "corn tortilla"),
+        (GLUTEN, "červená kari pasta", "red curry paste"),
+        (GLUTEN, "mandlová pasta", "almond butter"),
+    ])
+    def test_a_loanword_with_a_czech_adjective_is_cleared(self, allergen: Allergen, name: str, name_en: str) -> None:
+        """The English words are looked for in what the Czech ones left over."""
+        assert screen_meals_for_allergens([_meal_localized((name, name_en))], [allergen], language="Czech") == []
+
+    @pytest.mark.parametrize(("allergen", "name", "name_en"), [
+        (MILK, "mozzarella", "vegetables"),
+        (MILK, "veganská mozzarella", "mozzarella"),
+        (MILK, "veganský chléb, mozzarella", "vegan bread"),
+        (MILK, "rostlinná šlehačka", "plant cream"),
+        (MILK, "rostlinný sýr", "plant cheese"),
+        (MILK, "rostlinné máslo se syrovátkou", "plant butter"),
+        (MILK, "koření pro sýrovou chuť", "seasoning"),
+        (GLUTEN, "pšenično-kukuřičná tortilla", "corn tortilla"),
+        (GLUTEN, "kukuřičná tortilla s pšeničnou moukou", "corn tortilla"),
+        (EGGS, "vaječné bílky", "vegan egg"),
+        (GLUTEN, "penne", "vegetables"),
+        (GLUTEN, "tortilla", "wrap"),
+        (GLUTEN, "bezlepková tortilla", "wheat tortilla"),
+        (GLUTEN, "kukuřičná tortilla, penne", "corn tortilla"),
+        (EGGS, "veganská majonéza a omelette", "vegan mayonnaise"),
+    ])
+    def test_either_name_can_still_refuse(self, allergen: Allergen, name: str, name_en: str) -> None:
+        assert screen_meals_for_allergens([_meal_localized((name, name_en))], [allergen], language="Czech") != []
 
 
 class TestUnscreenableFailsClosed:

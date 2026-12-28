@@ -54,7 +54,6 @@ QUIET = [
     ("cereals_with_gluten", r"skleněné", "bean starch, named 'vermicelli'"),
     ("cereals_with_gluten", r"tamari", "brewed without wheat; the English word is quiet too"),
     ("milk", r"^(?!.*kysan).*(rostlinn|s[oó]jov|vegansk)", "a plant drink or soy cream, no milk"),
-    ("milk", r"salát", "lettuce; one English alias is butter lettuce"),
     ("milk", r"krekry", "one English alias is cream crackers"),
     ("milk", r"tlačenka", "head cheese is meat"),
     ("milk", r"povidla|švestkový džem", "one English alias is plum butter"),
@@ -67,7 +66,6 @@ QUIET = [
 LOUD = [
     ("cereals_with_gluten", r"knedlík", "dumplings, or what the food is bought for"),
     ("cereals_with_gluten", r"^(miso|tahini) pasta$", "a paste, but an English dish too"),
-    ("milk", r"pro sýrovou chuť", "yeast, 'for a cheesy taste'"),
     ("milk", r"^rostlinný sýr$", "a cheese made with plant fat can still hold milk protein"),
 ]
 
