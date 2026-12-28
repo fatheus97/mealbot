@@ -12,6 +12,9 @@ Pinned here:
 * someone the plan is not for does not count;
 * a lapsed consent refuses the new meal by name, and is skipped by the warning
   after an edit;
+* the plan's list of meals names what each holds of the allergies saved since,
+  a leftover the same as the meal it comes from, and nothing the plan was made
+  for;
 * someone alone in their household, and households switched off, are unchanged.
 """
 from collections.abc import Mapping
@@ -20,12 +23,14 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from httpx import AsyncClient, Response
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import col, delete, select
+from sqlmodel import col, delete, select, update
 
-from app.models.db_models import DietaryProfile, PlanHealth, User
+from app.core.meal_types import MealType
+from app.models.db_models import DietaryProfile, MealEntry, PlanHealth, User
 from app.models.plan_models import (
     MealPlanRequest,
     MissingIngredientResponse,
+    PlannedMeal,
     avoid_ingredients_cap,
 )
 from tests.test_health_data_flows import CREAM_EDIT, _forget
@@ -97,8 +102,60 @@ async def _edit(client: AsyncClient, db: AsyncSession, plan_id: int) -> list[str
     return [w["allergen"] for w in resp.json()["allergen_warnings"]]
 
 
+async def _meals(client: AsyncClient, db: AsyncSession, plan_id: int) -> list[list[tuple[str, str]]]:
+    """Per meal of the plan, the allergens its card warns about and in what."""
+    resp = await client.get(f"/api/plan/{plan_id}/meals")
+    assert resp.status_code == 200, resp.text
+    _forget(db)
+    return [[(w["allergen"], w["ingredient"]) for w in m["allergen_warnings"]] for m in resp.json()]
+
+
+async def _confirmed(client: AsyncClient, db: AsyncSession) -> int:
+    """A confirmed plan with one meal, cream (milk) and egg yolk (eggs)."""
+    plan_id = await _plan(client, db)
+    assert await _edit(client, db, plan_id) == ["milk"]
+    resp = await client.post(f"/api/plan/{plan_id}/confirm", json={})
+    assert resp.status_code == 200, resp.text
+    _forget(db)
+    return plan_id
+
+
 @pytest.mark.usefixtures("households_on")
 class TestSharedPlan:
+    async def test_its_meals_warn_about_what_was_saved_since(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        partner = await _member(db_session, test_user.household_id, "partner")
+        plan_id = await _confirmed(client, db_session)
+        assert await _meals(client, db_session, plan_id) == [[]]
+        await _save(db_session, partner, CHANGED)
+        # Eggs. Not the milk: the plan was made without it and the edit warned.
+        assert await _meals(client, db_session, plan_id) == [[("eggs", "egg yolk")]]
+
+        entry = (
+            await db_session.execute(select(MealEntry).where(col(MealEntry.meal_plan_id) == plan_id))
+        ).scalar_one()
+        leftover = PlannedMeal(name="Leftovers", meal_type=MealType.HOT_DINNER, ingredients=[], steps=["Reheat"])
+        db_session.add(MealEntry(
+            **entry.model_dump(exclude={"id", "meal_index", "meal_json", "leftover_of_day_index", "leftover_of_meal_index"}),
+            meal_index=2, meal_json=leftover.model_dump_json(),
+            leftover_of_day_index=1, leftover_of_meal_index=1,
+        ))
+        await db_session.flush()
+        assert await _meals(client, db_session, plan_id) == [[("eggs", "egg yolk")]] * 2
+
+    async def test_a_meal_nobody_can_read_does_not_hide_the_plan(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        partner = await _member(db_session, test_user.household_id, "partner")
+        plan_id = await _confirmed(client, db_session)
+        await _save(db_session, partner, CHANGED)
+        await db_session.execute(
+            update(MealEntry).where(col(MealEntry.meal_plan_id) == plan_id).values(meal_json="{}")
+        )
+        _forget(db_session)
+        assert await _meals(client, db_session, plan_id) == [[]]
+
     async def test_regenerate_adds_what_was_saved_since_and_drops_nothing(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User
     ) -> None:
@@ -203,6 +260,10 @@ class TestUnchanged:
         assert resp.status_code == 200, resp.text
         assert _lists(model, 0) == (["vegan"], ["milk"], ["peanuts"])
         assert await _edit(client, db_session, plan_id) == ["milk"]
+        confirmed = await client.post(f"/api/plan/{plan_id}/confirm", json={})
+        assert confirmed.status_code == 200, confirmed.text
+        _forget(db_session)
+        assert await _meals(client, db_session, plan_id) == [[]]
 
     async def test_households_switched_off_after_the_plan(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User,

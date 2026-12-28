@@ -390,6 +390,9 @@ export interface MealEntrySummary {
   meal_type: string;
   cooked_at: string | null;
   is_favorite: boolean;
+  /** What it holds of the allergies saved since its plan was made. Only in the
+   *  plan's list of meals, never in the answer to cook or favourite. */
+  allergen_warnings?: AllergenWarning[];
 }
 
 export interface CookbookItem {

@@ -76,7 +76,7 @@
   color: var(--fg-muted);
 }
 
-/* Cook now's "left out, past its date" line. */
+/* Cook now's "left out, past its date" line, and an allergy saved since. */
 .article .notice {
   margin: 0;
   padding: 8px 12px;

@@ -127,6 +127,16 @@ describe("MealCard", () => {
     expect(onMissing).toHaveBeenCalledTimes(1);
   });
 
+  it("warns about an allergy saved after its plan was made", () => {
+    const allergen_warnings = [{ allergen: "eggs", label: "Eggs", ingredient: "egg yolk", source: "ingredient" as const }];
+    const { unmount } = renderCard({ isConfirmed: true, entry: { ...ENTRY, allergen_warnings } });
+    expect(screen.getByRole("note")).toHaveTextContent(/someone in your household avoids this: Eggs/);
+    expect(screen.getByRole("note")).toHaveTextContent("egg yolk");
+    unmount();
+    renderCard({ isConfirmed: true, entry: ENTRY });
+    expect(screen.queryByRole("note")).toBeNull();
+  });
+
   it("renders the meal type, name and total time", () => {
     renderCard();
     expect(screen.getByText("Hot dinner")).toBeInTheDocument();
