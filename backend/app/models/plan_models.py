@@ -1066,8 +1066,13 @@ class PlannedMeal(GeneratedMeal):
         return self
 
 
+#: AllergenWarning.allergen for food the youngest child at the table must not get.
+NOT_FOR_THE_CHILD: Final = "child"
+
+
 class AllergenWarning(BaseModel):
-    """One allergen the user's own edit reintroduced into a meal.
+    """One allergen the user's own edit reintroduced into a meal, or a food that
+    is not for the age of the youngest child who eats it (NOT_FOR_THE_CHILD).
 
     A WARNING, never a rejection. When generation produces something we cannot
     verify we withhold it — that is our output. An edit is the user's own recipe
@@ -1077,7 +1082,7 @@ class AllergenWarning(BaseModel):
     what it found.
     """
 
-    allergen: str = Field(..., description="Allergen enum value, e.g. 'milk'.")
+    allergen: str = Field(..., description="Allergen enum value, e.g. 'milk', or 'child'.")
     label: str = Field(..., description="Human label for the UI, e.g. 'Milk'.")
     ingredient: str = Field(
         ..., description="The ingredient name, or the step text for a step hit."

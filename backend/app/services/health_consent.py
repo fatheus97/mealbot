@@ -550,13 +550,15 @@ async def eater_entries(
     return replace(saved, entries=[typed, *saved.entries])
 
 
-async def household_allergens(session: AsyncSession, user: User) -> list[Allergen]:
-    """The allergies saved in ``user``'s household, to warn about in a recipe
-    that was made for nobody in particular (the cookbook). None for someone
-    alone, like everywhere else. Refuses nothing: someone whose consent lapsed
-    is left out."""
+async def saved_in_the_household(
+    session: AsyncSession, user: User
+) -> tuple[list[Allergen], AgeBand | None]:
+    """The allergies saved in ``user``'s household and the youngest child in it, to
+    warn about in a recipe that was made for nobody in particular (the cookbook).
+    Neither for someone alone, like everywhere else. Refuses nothing: someone
+    whose consent lapsed is left out."""
     everybody = await _eaters(session, user, WhoEats(), strict=False)
-    return _allergens_of(everybody.entries if everybody else [])
+    return (_allergens_of(everybody.entries), everybody.youngest) if everybody else ([], None)
 
 
 async def require_contributor_consent(
@@ -619,15 +621,16 @@ async def with_saved_now(
     })
 
 
-async def allergens_saved_now(
+async def saved_about_its_people(
     session: AsyncSession, user: User, plan: MealPlan
-) -> list[Allergen]:
-    """The allergies saved now about ``plan``'s people, for the warning after an
-    edit. Refuses nothing: someone whose consent lapsed is left out."""
+) -> tuple[list[Allergen], AgeBand | None]:
+    """The allergies saved now about ``plan``'s people and the youngest child among
+    them (_saved_now), for the warning after an edit. Refuses nothing: someone whose consent lapsed is left out."""
     if plan.id is None:
-        raise ValueError("allergens_saved_now needs a persisted plan")
+        raise ValueError("saved_about_its_people needs a persisted plan")
     rows = (await plan_health_rows(session, [plan.id])).get(plan.id, [])
-    return _allergens_of((await _saved_now(session, user, rows, strict=False)).entries)
+    now = await _saved_now(session, user, rows, strict=False)
+    return _allergens_of(now.entries), now.youngest
 
 
 def _allergens_of(entries: Sequence[HealthEntry]) -> list[Allergen]:

@@ -1,5 +1,5 @@
 """An allergy saved after a shared plan was made reaches that plan
-(app.services.health_consent.with_saved_now, allergens_saved_now).
+(app.services.health_consent.with_saved_now, saved_about_its_people).
 
 Pinned here:
 * regenerating and "something is missing" use what the plan's members have saved

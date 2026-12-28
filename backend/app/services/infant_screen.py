@@ -57,7 +57,7 @@ from enum import StrEnum
 from app.core.ages import SMALL_CHILD, UNDER_THREE, AgeBand
 from app.core.error_copy import ERROR_COPY
 from app.core.i18n import Locale, render
-from app.models.plan_models import PlannedMeal
+from app.models.plan_models import CookbookItem, PlannedMeal
 from app.services.allergen_screen import (
     ScreenError,
     _find_violation_term,
@@ -400,7 +400,10 @@ class InfantScreenError(ScreenError):
 
 
 def screen_meals_for_infant(
-    meals: Sequence[PlannedMeal], *, language: str | None, youngest: AgeBand | None = AgeBand.BABY
+    meals: Sequence[PlannedMeal | CookbookItem],
+    *,
+    language: str | None,
+    youngest: AgeBand | None = AgeBand.BABY,
 ) -> list[InfantViolation]:
     """Scan every ingredient and step against what the ``youngest`` who eats
     (``MealPlanRequest.youngest``) must not get. Nothing for None: no child eats.

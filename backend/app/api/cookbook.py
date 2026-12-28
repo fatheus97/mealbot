@@ -30,8 +30,9 @@ from app.models.plan_models import (
     PlannedMeal,
 )
 from app.services.allergen_screen import edit_warnings
-from app.services.health_consent import household_allergens
+from app.services.health_consent import saved_in_the_household
 from app.services.kitchen import Kitchen
+from app.services.week_outline import child_warnings
 
 logger = logging.getLogger(__name__)
 
@@ -117,10 +118,12 @@ async def list_cookbook(
         else:
             skipped += 1
 
-    allergens = await household_allergens(session, current_user)
-    if allergens:
+    allergens, youngest = await saved_in_the_household(session, current_user)
+    if allergens or youngest:
         # 50 long recipes take about half a second: off the event loop.
-        found = await asyncio.to_thread(lambda: [edit_warnings(i, allergens) for i in items])
+        found = await asyncio.to_thread(
+            lambda: [edit_warnings(i, allergens) + child_warnings(i, youngest) for i in items]
+        )
         for item, warnings in zip(items, found, strict=True):
             item.allergen_warnings = warnings
 

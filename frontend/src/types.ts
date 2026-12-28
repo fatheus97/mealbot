@@ -75,6 +75,7 @@ export type LeftoverStorage = "fridge" | "freezer";
 
 /** One allergen the user's own edit reintroduced. A warning, never a block. */
 export interface AllergenWarning {
+  /** An allergen, or "child": food that is not for the age of the youngest who eats. */
   allergen: string;
   label: string;
   /** Ingredient name, or the step text when `source` is "step". */
@@ -409,7 +410,8 @@ export interface MealEntrySummary {
   meal_type: string;
   cooked_at: string | null;
   is_favorite: boolean;
-  /** What it holds of the allergies saved since its plan was made. Only in the
+  /** What it holds of the allergies saved since its plan was made, or that is not
+   *  for a child younger than the plan knew of. Only in the
    *  plan's list of meals, never in the answer to cook or favourite. */
   allergen_warnings?: AllergenWarning[];
 }
@@ -424,7 +426,7 @@ export interface CookbookItem {
   steps: string[];
   created_at: string;
   cooked_at: string | null;
-  /** What it holds of the allergies saved in the household now. */
+  /** What it holds of the allergies saved in the household now, or that is not for its youngest child. */
   allergen_warnings?: AllergenWarning[];
 }
 

@@ -31,7 +31,13 @@ from app.services.meal_planner import (
     render_day_prompt,
 )
 from app.services.missing_ingredient import render_prompt
-from app.services.week_outline import Slot, eatable, may_be_eaten, render_outline_prompt
+from app.services.week_outline import (
+    Slot,
+    child_warnings,
+    eatable,
+    may_be_eaten,
+    render_outline_prompt,
+)
 
 BABY, ONE, TWO, THREE, SCHOOL = AgeBand
 EVERYBODY: tuple[AgeBand | None, ...] = (*AgeBand, None)
@@ -111,6 +117,29 @@ def test_what_is_only_asked_for_is_not_offered_either(
         *fine, *(sweet.split(" | ") if youngest in (SCHOOL, None) else ()),
         *(salty.split(" | ") if youngest in (THREE, SCHOOL, None) else ()),
     ]
+
+
+def test_an_edited_meal_warns_of_what_is_not_for_the_child() -> None:
+    meal = PlannedMeal(
+        name="Kaše", meal_type=MealType.DINNER, steps=["Posypte ořechy.", "Serve with whole walnuts."],
+        ingredients=[
+            IngredientAmount(name=name, name_en=english, quantity_grams=100) for name, english in (
+                ("rýže", "rice"), ("hrozny", None), ("vlašské ořechy", None), ("walnuts", None), ("med", None),
+                ("mandle", "ground almonds"), ("párky", "frankfurters"), ("neznámá věc", None), ("žraločí steak", None),
+            )
+        ],
+    )
+    def found(youngest: AgeBand | None) -> list[tuple[str, str]]:
+        warnings = child_warnings(meal, youngest)
+        assert {w.allergen for w in warnings} <= {"child"}
+        return [(w.ingredient, w.source) for w in warnings]
+
+    assert found(None) == []
+    assert found(SCHOOL) == [("žraločí steak", "ingredient")]
+    small = [*((n, "ingredient") for n in ("vlašské ořechy", "walnuts", "mandle", "párky", "žraločí steak")),
+             ("Serve with whole walnuts.", "step")]
+    assert found(THREE) == small
+    assert set(found(BABY)) == {*small, ("hrozny", "ingredient"), ("med", "ingredient")}
 
 
 def _prompts(req: MealPlanRequest) -> Iterator[str]:

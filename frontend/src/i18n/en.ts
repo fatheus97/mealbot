@@ -1773,7 +1773,8 @@ export const en = {
   "planner.editAllergenPlan": "This plan should avoid that.",
   "planner.editAllergenSaved": "It's your recipe, so we saved your change, but we wanted you to know.",
   "planner.editAllergenInStep": "In a step: {text}",
-  "planner.editAllergenDismiss": "Dismiss allergen warning",
+  "planner.notForTheChild": "Not for the youngest child who eats this:",
+  "planner.editAllergenDismiss": "Dismiss warning",
 
   // ─── Planner: an edit the allergen check could not run on ─────────────────
   // AllergenEditWarning, `unchecked`. The body is for shared households only.
