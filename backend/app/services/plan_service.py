@@ -78,6 +78,7 @@ from app.services.meal_planner import (
     settle_from_home,
 )
 from app.services.pantry_service import load_staple_keys
+from app.services.plan_shift import Position, rearranged
 from app.services.planned_food import (
     AtHome,
     as_said,
@@ -463,6 +464,25 @@ async def finish_plan_fridge(
     if waste:
         await replace_fridge_items(session, household_id, fridge, commit=False)
     return _with_own_food(await _uncooked_entries(session, plan.id)), waste
+
+
+def store_new_places(
+    plan: MealPlan, plan_obj: MealPlanResponse, entries: Iterable[MealEntry],
+    to: Mapping[Position, Position],
+) -> None:
+    """Write moved meals (app.services.plan_shift) to the plan and its entries.
+    Staged; the caller holds lock_kitchen and commits. The entries stay the same
+    rows, so cooked marks, favourites and what they took from the fridge stay."""
+    plan_obj.days = rearranged(plan_obj, to)
+    plan.days = len(plan_obj.days)
+    plan.response_json = plan_obj.model_dump_json()
+    for entry in entries:
+        day, index = to[entry.day_index - 1, entry.meal_index - 1]
+        entry.day_index, entry.meal_index = day + 1, index + 1
+        meal = plan_obj.days[day].meals[index]
+        if meal.leftover_of is not None:
+            entry.meal_json = meal.model_dump_json()
+            entry.leftover_of_day_index, entry.leftover_of_meal_index = _ref_to_entry_coords(meal.leftover_of)
 
 
 def persist_meal_entries(

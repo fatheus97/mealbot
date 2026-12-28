@@ -11,6 +11,7 @@ import { useTodayISO } from "../hooks/useTodayISO";
 import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUserProfile, usePlanList, useOpenPlanData, usePlanNutrition, useDraftShopping } from "../hooks/useServerState";
 import { MealCard } from "./MealCard";
 import { MissingIngredients, type SuggestedRecipe } from "./MissingIngredients";
+import { MoveMeal } from "./MoveMeal";
 import { missingFromMeal } from "../api";
 import { PlanDay } from "./PlanDay";
 import { PlanDraft } from "./PlanDraft";
@@ -162,7 +163,9 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // Which meal (if any) is open in real-time cooking mode, same "day-meal" key.
   const [cookingMeal, setCookingMeal] = useState<string | null>(null);
   // The meal "something's missing" is open on, as it was then.
-  const [missingFrom, setMissingFrom] = useState<{ at: string; meal: PlannedMeal } | null>(null);
+  const [missingFrom, setMissingFrom] = useState<
+    { at: string; meal: PlannedMeal; entryId: number | null; view: string } | null
+  >(null);
 
   // Derive initial state directly from the initialPlan prop. The parent
   // (App.tsx) remounts this component via its `key` on every plan it opens
@@ -290,8 +293,30 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // was finished or un-confirmed since is not taken.
   const serverPlan = runningPlan && (covers(runningPlan, today) || (currentPlan === null && !runningPlan.confirmed))
     ? runningPlan : heldPlan;
-  const takesPlanAway = serverPlan?.confirmed !== isConfirmed;
-  if (serverPlan !== undefined && serverPlan !== currentPlan && !(busy && takesPlanAway)) {
+  const { data: mealEntries, refetch: readEntriesAgain } = useMealEntries(isConfirmed ? planId : null, cookingMeal === null);
+  // A partner un-confirmed the plan and confirmed it again: its meals have new
+  // entries, and none of the ones read before.
+  const entriesOld = mealEntries !== undefined
+    && (currentPlan?.entry_ids?.flat().some((id) => id !== null && !mealEntries.some((e) => e.id === id)) ?? false);
+  useEffect(() => {
+    if (entriesOld) void readEntriesAgain();
+  }, [entriesOld, readEntriesAgain]);
+  // The entry of a meal on screen. A plan with no ids, just confirmed or kept
+  // offline from before them, finds it by place (1-based in entries) and name.
+  const entryIdAt = (dayIdx: number, mealIdx: number) =>
+    currentPlan?.entry_ids?.[dayIdx]?.[mealIdx] ?? mealEntries?.find((e) =>
+      e.day_index === dayIdx + 1 && e.meal_index === mealIdx + 1
+      && e.name === currentPlan?.days[dayIdx]?.meals[mealIdx]?.name)?.id ?? null;
+  // So does one in which that meal, or the one something is missing for, stands
+  // somewhere else. That question only on its own screen: Back on a phone
+  // leaves it open behind the others.
+  const askedFor = missingFrom?.view === view && serverPlan?.plan_id === planId ? missingFrom?.at : undefined;
+  const [busyDay, busyMeal] = (editingMeal ?? cookingMeal ?? askedFor ?? "").split("-").map(Number);
+  const busyId = entryIdAt(busyDay, busyMeal);
+  const takesPlanAway = (busy && serverPlan?.confirmed !== isConfirmed)
+    || (busyId !== null && serverPlan?.confirmed && serverPlan.entry_ids
+      && serverPlan.entry_ids[busyDay]?.[busyMeal] !== busyId);
+  if (serverPlan !== undefined && serverPlan !== currentPlan && !takesPlanAway) {
     setCurrentPlan(serverPlan);
     // Nothing left to finish.
     if (!serverPlan?.confirmed || serverPlan.finished_at != null) setFinishOpen(false);
@@ -337,16 +362,14 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   useEffect(() => {
     onDraftShopping?.(panel ? draftLines : null);
   }, [onDraftShopping, panel, draftLines]);
-  const { data: mealEntries } = useMealEntries(isConfirmed ? planId : null, cookingMeal === null);
   // Opt-in (Settings): while off, nothing renders, and the query runs only in
   // the phone apps, where a cooked meal goes to the phone's health data either way. Read
   // from the profile query, not an AuthContext mirror, so a Settings save shows
   // on the open plan without a reload.
   const showNutrition = profile?.show_nutrition ?? false;
-  const { data: nutrition, isLoading: nutritionLoading } = usePlanNutrition(planId, showNutrition || canSaveMeals());
-  // Positional, like the plan's own arrays: the server builds both from the
-  // same stored days. What shows is gated on the setting too: a disabled query
-  // still hands back its cached answer, which would outlive switching it off.
+  const { data: nutrition, isLoading: nutritionLoading } = usePlanNutrition(planId, currentPlan?.content_version ?? null, showNutrition || canSaveMeals());
+  // What shows is gated on the setting too: a disabled query still hands back
+  // its cached answer, which would outlive switching it off.
   const mealFigures = nutrition?.available ? nutrition.days : null;
   const nutritionDays = showNutrition ? mealFigures : null;
 
@@ -583,12 +606,23 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     if (planId) reopenMutation.mutate(planId);
   };
 
-  // Find the meal entry for a given day/meal index (1-based in entries, 0-based in UI)
-  const findEntry = (dayIdx: number, mealIdx: number) => {
-    if (!mealEntries) return null;
-    return mealEntries.find(
-      (e) => e.day_index === dayIdx + 1 && e.meal_index === mealIdx + 1
-    ) ?? null;
+  // By its id: the list of entries can be older or newer than the plan, and a
+  // moved meal has another place in it.
+  const findEntry = (dayIdx: number, mealIdx: number) =>
+    mealEntries?.find((e) => e.id === entryIdAt(dayIdx, mealIdx)) ?? null;
+
+  // Cook mode's saved steps and timers go with the meal, wherever it moves.
+  const cookKeyAt = (dayIdx: number, mealIdx: number) =>
+    `cookmode:${planId}:${entryIdAt(dayIdx, mealIdx) ?? `${dayIdx}:${mealIdx}`}`;
+
+  // The figures can be of a plan newer than the one on screen, when that one
+  // waits (takesPlanAway): by entry too, and by place while there are no ids.
+  const figuresAt = (dayIdx: number, mealIdx: number) => {
+    const id = entryIdAt(dayIdx, mealIdx);
+    const ids = nutrition?.entry_ids;
+    return (id === null || !ids
+      ? mealFigures?.[dayIdx]?.meals[mealIdx]
+      : mealFigures?.flatMap((d) => d.meals)[ids.flat().indexOf(id)]) ?? null;
   };
 
   const handleFavoriteToggle = (dayIdx: number, mealIdx: number, next: boolean) => {
@@ -601,8 +635,10 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // In the phone apps a cooked serving goes to Apple Health or Health Connect; in a browser
   // this does nothing (health/appleHealth.ts).
   const [healthTold, setHealthTold] = useState(false);
+  const [moving, setMoving] = useState<{ planId: number; entryId: number; name: string } | null>(null);
+  const [movedTo, setMovedTo] = useState<{ name: string; day: string } | null>(null);
   const recordCooked = async (dayIdx: number, mealIdx: number, entry: { id: number; name: string }) => {
-    const saved = await saveCookedMeal(entry.id, entry.name, mealFigures?.[dayIdx]?.meals[mealIdx] ?? null);
+    const saved = await saveCookedMeal(entry.id, entry.name, figuresAt(dayIdx, mealIdx));
     if (saved && firstMealSaved()) setHealthTold(true);
   };
 
@@ -626,6 +662,14 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
 
   const handleSaveEdit = (dayIdx: number, mealIdx: number, updated: PlannedMeal) => {
     if (!currentPlan?.plan_id) return;
+    const id = entryIdAt(dayIdx, mealIdx);
+    const onScreen = currentPlan.days[dayIdx]?.meals[mealIdx];
+    const inPlace = heldPlan?.days[dayIdx]?.meals[mealIdx];
+    // Its entry is gone when the plan was confirmed anew since: then only the
+    // same meal in its place may be saved over.
+    const newest = id === null ? inPlace
+      : heldPlan?.days.flatMap((d) => d.meals)[heldPlan.entry_ids?.flat().indexOf(id) ?? -1]
+        ?? (inPlace?.name === onScreen?.name ? inPlace : onScreen);
     updateMealMutation.mutate(
       {
         planId: currentPlan.plan_id,
@@ -636,7 +680,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           ingredients: updated.ingredients,
           steps: updated.steps,
           total_time_minutes: updated.total_time_minutes ?? null,
-          seen: editedFrom.current ?? heldPlan?.days[dayIdx]?.meals[mealIdx],
+          seen: editedFrom.current ?? newest,
+          meal_entry_id: id,
         },
       },
       {
@@ -655,14 +700,16 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   };
 
   // "Something's missing": the recipe rewritten without it takes the meal's place.
-  const takeOver = async (dayIdx: number, mealIdx: number, seen: PlannedMeal, suggested: SuggestedRecipe) => {
+  const takeOver = async (
+    dayIdx: number, mealIdx: number, { meal: seen, entryId }: NonNullable<typeof missingFrom>, suggested: SuggestedRecipe,
+  ) => {
     if (!planId) return;
     const { name, ingredients, steps, total_time_minutes } = suggested.recipe;
     const saved = await takeOverMutation.mutateAsync({
       planId,
       dayIndex: dayIdx,
       mealIndex: mealIdx,
-      body: { name, ingredients, steps, total_time_minutes, seen, suggestion_id: suggested.suggestion_id },
+      body: { name, ingredients, steps, total_time_minutes, seen, suggestion_id: suggested.suggestion_id, meal_entry_id: entryId },
     });
     setAllergenWarnings(saved.allergen_warnings ?? []);
     setEditUnchecked(saved.health_data_removed === true);
@@ -677,7 +724,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     if (!entry) return;
     const finish = () => {
       try {
-        localStorage.removeItem(`cookmode:${planId}:${dayIdx}:${mealIdx}`);
+        localStorage.removeItem(cookKeyAt(dayIdx, mealIdx));
       } catch {
         // ignore
       }
@@ -733,8 +780,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
             : leftoverStorageOf(currentPlan, idx, mealIdx)
         }
         isMobile={isMobile}
-        cookStorageKey={`cookmode:${planId}:${idx}:${mealIdx}`}
-        nutrition={nutritionDays?.[idx]?.meals[mealIdx] ?? null}
+        cookStorageKey={cookKeyAt(idx, mealIdx)}
+        nutrition={showNutrition ? figuresAt(idx, mealIdx) : null}
         nutritionSource={nutrition?.source ?? null}
         nutritionPending={showNutrition && nutritionLoading}
         cookTogglePending={cookMutation.isPending || uncookMutation.isPending}
@@ -758,7 +805,10 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         }}
         onCancelEdit={() => setEditingMeal(null)}
         onSave={(updated) => handleSaveEdit(idx, mealIdx, updated)}
-        onMissing={() => setMissingFrom({ at: `${idx}-${mealIdx}`, meal })}
+        onMissing={() => setMissingFrom({ at: `${idx}-${mealIdx}`, meal, entryId: entryIdAt(idx, mealIdx), view })}
+        isToday={planDayIndex(currentPlan.start_date, today, currentPlan.days.length) === idx}
+        onMove={planId && entry && !meal.leftover_of
+          ? () => setMoving({ planId, entryId: entry.id, name: meal.name }) : undefined}
         onStartCooking={() => {
           cookMutation.reset(); // clear any prior cook error so it can't bleed into this session
           setEditingMeal(null);
@@ -773,8 +823,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           ingredients={missingFrom.meal.ingredients}
           starred={entry?.is_favorite ?? false}
           feedsLeftovers={leftoverStorageOf(currentPlan, idx, mealIdx) != null}
-          ask={(asked) => missingFromMeal(planId, idx, mealIdx, asked)}
-          take={(suggested) => takeOver(idx, mealIdx, missingFrom.meal, suggested)}
+          ask={(asked) => missingFromMeal(planId, idx, mealIdx, { ...asked, meal_entry_id: missingFrom.entryId ?? undefined })}
+          take={(suggested) => takeOver(idx, mealIdx, missingFrom, suggested)}
           onClose={() => setMissingFrom(null)}
         />
       )}
@@ -1128,6 +1178,24 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         ) : empty)}
       {healthTold && (
         <Toast success onClose={() => setHealthTold(false)}>{t(`phoneHealth.${thisShop()}.added`)}</Toast>
+      )}
+      {movedTo && <Toast success onClose={() => setMovedTo(null)}>{t("move.done", movedTo)}</Toast>}
+      {moving && moving.planId === planId && currentPlan && (
+        <MoveMeal
+          plan={currentPlan}
+          planId={planId}
+          mealEntryId={moving.entryId}
+          name={moving.name}
+          onClose={() => setMoving(null)}
+          onMoved={(day) => {
+            setMovedTo({ name: moving.name, day });
+            flushSync(() => {
+              setMoving(null);
+              if (currentView() === "recipe") navigate("today", { replace: true });
+            });
+            focusIfLost(dayTitleRef.current, true);
+          }}
+        />
       )}
       <AllergenEditWarning
         warnings={allergenWarnings}

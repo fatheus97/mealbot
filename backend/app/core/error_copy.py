@@ -135,6 +135,7 @@ ErrorKey = Literal[
     "plan_meal_not_found_confirmed",
     "plan_leftovers_not_cookbookable",
     "plan_leftovers_no_ingredients",
+    "plan_meal_cannot_move",
     "finish_fridge_changed",
     "finish_keep_best_before_only",
     # ── Recipes (app/api/recipe.py) ────────────────────────────────────────
@@ -387,6 +388,9 @@ _EN: Final[dict[str, str]] = {
     "plan_meal_not_found_confirmed": "Meal entry not found for confirmed plan.",
     "plan_leftovers_not_cookbookable": (
         "Leftovers can't be saved to the cookbook. Save the original meal instead."
+    ),
+    "plan_meal_cannot_move": (
+        "This meal can't be moved. It is cooked, or eaten in part as leftovers, or the plan would get too long."
     ),
     "plan_leftovers_no_ingredients": (
         "This meal is leftovers from an earlier meal and carries no ingredients "
@@ -741,6 +745,10 @@ _CS: Final[dict[str, str]] = {
     "plan_meal_not_found_confirmed": "Jídlo v potvrzeném jídelníčku nenalezeno.",
     "plan_leftovers_not_cookbookable": (
         "Zbytky nelze uložit do kuchařky. Uložte místo nich původní jídlo."
+    ),
+    "plan_meal_cannot_move": (
+        "Tohle jídlo nejde posunout. Buď už je uvařené, nebo jste z něj už snědli zbytky, "
+        "nebo by byl jídelníček moc dlouhý."
     ),
     "plan_leftovers_no_ingredients": (
         "Toto jídlo jsou zbytky z dřívějšího jídla a nemá vlastní suroviny. "

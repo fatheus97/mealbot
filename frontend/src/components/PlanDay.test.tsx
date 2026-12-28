@@ -192,6 +192,17 @@ describe("PlanDay on a phone", () => {
     expect(recipe("Porridge")).not.toBeVisible();
   });
 
+  it("shows what is left of the day when the meal on screen moves to another", async () => {
+    setMobileViewport(false);
+    const plan = planFrom(null);
+    const { rerender } = renderDay(plan);
+    await userEvent.click(screen.getByRole("button", { name: "Hot dinner" }));
+    expect(recipe("Curry")).toBeVisible();
+    const moved = { ...plan, days: [{ meals: [plan.days[0].meals[0]] }, ...plan.days.slice(1)] };
+    rerender(<PlanDay plan={moved} isFinished={false} isCooked={() => false} renderMeal={(d, m) => <p>{moved.days[d].meals[m].name} recipe</p>} />);
+    expect(recipe("Porridge")).toBeVisible();
+  });
+
   it("says eaten of leftovers, on the card and on the tab", () => {
     const plan = planFrom(null);
     plan.days[0].meals[1].leftover_of = { day_index: 0, meal_index: 0 };

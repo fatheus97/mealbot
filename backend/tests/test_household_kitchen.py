@@ -123,6 +123,8 @@ _BODIES: dict[tuple[str, str], dict[str, object] | None] = {
     ("POST", "/api/plan/{plan_id}/meals/{meal_entry_id}/cook"): None,
     ("POST", "/api/plan/{plan_id}/meals/{meal_entry_id}/favorite"): {"is_favorite": False},
     ("POST", "/api/plan/{plan_id}/meals/{meal_entry_id}/uncook"): None,
+    ("GET", "/api/plan/{plan_id}/meals/{meal_entry_id}/later"): None,
+    ("POST", "/api/plan/{plan_id}/meals/{meal_entry_id}/later"): {"content_version": "x"},
     ("PATCH", "/api/plan/{plan_id}/days/{day_index}/meals/{meal_index}"): {
         "name": "x", "ingredients": [], "steps": []
     },

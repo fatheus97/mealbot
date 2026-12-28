@@ -361,6 +361,7 @@ _LOCKING_HANDLERS: list[tuple[str, str, str, object]] = [
     ("plan", "post", "/api/plan/999999/meals/999999/cook", None),
     ("plan", "post", "/api/plan/999999/meals/999999/uncook", None),
     ("plan", "post", "/api/plan/999999/meals/999999/favorite", {"is_favorite": True}),
+    ("plan", "post", "/api/plan/999999/meals/999999/later", {"content_version": "x"}),
     ("plan", "patch", "/api/plan/999999/days/0/meals/0", _EDIT),
     ("plan", "post", "/api/plan/999999/repeat", {"start_date": None}),
     (
@@ -715,6 +716,7 @@ class TestAWriteSaysWhichPlanItSaw:
             "home_asked": True,
             "from_cookbook": True,
             "as_generated": True,
+            "day_slot": "5 dinner 1",
         })
         # Apart, because a leftover has no ingredients.
         leftover = PlannedMeal.model_validate({

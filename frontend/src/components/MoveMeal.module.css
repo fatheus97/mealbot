@@ -1,0 +1,34 @@
+.body {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 16px;
+}
+
+.body p {
+  margin: 0;
+}
+
+.body ul {
+  display: grid;
+  gap: 6px;
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.day {
+  display: block;
+  color: var(--fg-muted);
+  font-size: 0.85rem;
+}
+
+.meal {
+  display: block;
+}
+
+.warning {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+}

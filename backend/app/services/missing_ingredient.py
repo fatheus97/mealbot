@@ -61,8 +61,8 @@ logger = logging.getLogger(__name__)
 #: The generation and usage surface of this call.
 SURFACE = "missing_ingredient"
 
-#: A planned meal: its plan's id, the day and the meal, both from 0.
-type MealAt = tuple[int, int, int]
+#: A planned meal: its plan's id and its entry's, or while it has none the day and the meal, both from 0.
+type MealAt = tuple[int, int, int] | tuple[int, int]
 
 _SYSTEM_PROMPT = "You are an experienced and honest home cook. ALWAYS return ONLY valid JSON."
 

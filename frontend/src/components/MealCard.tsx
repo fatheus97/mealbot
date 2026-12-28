@@ -77,6 +77,10 @@ interface MealCardProps {
   onSave: (updated: PlannedMeal) => void;
   /** "Something's missing"; left out where it cannot be asked. */
   onMissing?: () => void;
+  /** Opens "Not cooking today" for this meal. */
+  onMove?: () => void;
+  /** The meal is planned for today. */
+  isToday?: boolean;
   onStartCooking: () => void;
   onStopCooking: () => void;
   onFinishCooking: () => void;
@@ -112,6 +116,8 @@ export function MealCard({
   onCancelEdit,
   onSave,
   onMissing,
+  onMove,
+  isToday = false,
   onStartCooking,
   onStopCooking,
   onFinishCooking,
@@ -262,17 +268,22 @@ export function MealCard({
               <section>
                 <h4 className={styles.sectionLabel}>{t("editor.ingredients")}</h4>
                 <IngredientsList ingredients={meal.ingredients ?? []} />
-                {/* Where the ingredients are checked before cooking. Cooked, it
-                    keeps its place, so Cooked stays under the finger. */}
-                {onMissing && showCookToggle && meal.ingredients.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={onMissing}
-                    className={`${ui.secondary} ${styles.missing}`}
-                    style={isCooked ? { visibility: "hidden" } : undefined}
-                  >
-                    {t("missing.button")}
-                  </button>
+                {/* When it does not go to plan. Where the ingredients are
+                    checked before cooking. Cooked, they keep their place, so
+                    Cooked stays under the finger. */}
+                {showCookToggle && (
+                  <div className={styles.missing} style={isCooked ? { visibility: "hidden" } : undefined}>
+                    {onMissing && meal.ingredients.length > 0 && (
+                      <button type="button" onClick={onMissing} className={ui.secondary}>
+                        {t("missing.button")}
+                      </button>
+                    )}
+                    {onMove && (
+                      <button type="button" onClick={onMove} className={ui.secondary}>
+                        {t(isToday ? "move.today" : "move.other")}
+                      </button>
+                    )}
+                  </div>
                 )}
               </section>
             )}

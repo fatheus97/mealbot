@@ -10,7 +10,7 @@ A claim ends when the meal is cooked, its day is over, or its plan is finished,
 un-confirmed or deleted. Nothing is stored for it.
 """
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Final, NamedTuple
@@ -159,6 +159,18 @@ def in_date_grams(stock: Iterable[StockItemDTO], today: date) -> dict[str, float
             key = food_key(row.name)
             has[key] = has.get(key, 0.0) + row.quantity_grams
     return has
+
+
+def spoils_by_waiting(meal: PlannedMeal, stock: Sequence[StockItemDTO], planned: date, moved: date) -> list[str]:
+    """The foods of ``meal`` that are at home in date on the day it was planned
+    for and no longer, or not enough of them, on the day it is moved to."""
+    before, after = in_date_grams(stock, planned), in_date_grams(stock, moved)
+    needs = food_needs(meal)
+    return [
+        ing.name for ing in meal.ingredients
+        if not ing.is_spice
+        and after.get(key := food_key(ing.name), 0.0) < min(needs[key], before.get(key, 0.0))
+    ]
 
 
 class AtHome(NamedTuple):

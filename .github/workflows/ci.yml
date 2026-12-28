@@ -433,7 +433,7 @@ jobs:
           npm install --no-save --no-package-lock playwright-core@1.66.1 axe-core@4.14.1
           # Safari's engine comes down while the images build. The download can
           # stand still for good (twice on 2026-12-28, until the job's limit).
-          engine() { timeout 180 npx playwright-core install --with-deps webkit; }
+          engine() { timeout -k 10 180 npx playwright-core install --with-deps webkit; }
           { engine || engine || engine; } > webkit.log 2>&1 & webkit=$!
           docker compose -f docker-compose.yml up -d --build --wait frontend
           wait "$webkit" || { cat webkit.log; exit 1; }

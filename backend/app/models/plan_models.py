@@ -1010,6 +1010,10 @@ class PlannedMeal(GeneratedMeal):
     # the server; an edit ends it, and so does repeating the plan for more
     # diets or foods to avoid. False on recipes from before this field.
     as_generated: bool = False
+    # Which meal of its day this is ("dinner"), written down when a meal of the
+    # plan moves (services/plan_shift.py): a main course that was the second
+    # main meal of its day cannot be told from a lunch once it stands alone.
+    day_slot: str | None = Field(default=None, max_length=60)
 
     @property
     def is_leftover(self) -> bool:
@@ -1102,6 +1106,9 @@ class MealEditRequest(BaseModel):
     # The answer to "something is missing" this edit takes over
     # (MissingIngredientResponse.suggestion_id), owner-checked by the server.
     suggestion_id: int | None = None
+    # MealPlanResponse.entry_ids of the meal. A partner may have moved it since:
+    # then the edit follows it, and does not land on what stands there now.
+    meal_entry_id: int | None = None
 
     @field_validator("steps")
     @classmethod
@@ -1213,6 +1220,9 @@ class LlmWeekOutline(BaseModel):
 class SingleDayResponse(BaseModel):
     """A single day of a plan as stored and served."""
     meals: list[PlannedMeal]
+    # A day the plan got when a meal moved (services/plan_shift.py): unlike a
+    # planned day, it says nothing about who eats at home then.
+    added: bool = False
 
 
 class MealPlanResponse(BaseModel):
@@ -1233,6 +1243,9 @@ class MealPlanResponse(BaseModel):
     # write can say which one the person saw. Stamped the same way; the stored
     # copy says null.
     content_version: str | None = None
+    # The MealEntry of every meal, day by day as in `days`; null for a draft,
+    # which has none. Stamped the same way.
+    entry_ids: list[list[int | None]] | None = None
     days: list[SingleDayResponse]
     shopping_list: list[ShoppingListItem]
     # Fridge rows left out of THIS generation because their date had passed
@@ -1361,6 +1374,9 @@ class PlanNutrition(BaseModel):
     available: bool
     unavailable_reason: PlanUnavailableReason | None = None
     days: list[DayNutrition]
+    # MealPlanResponse.entry_ids for these days, so a figure is found by its
+    # meal and not by a place the meal may have left.
+    entry_ids: list[list[int | None]] | None = None
     source: SourceAttribution
 
 
@@ -1464,6 +1480,35 @@ class PlanScheduleResponse(BaseModel):
     """Result of a reschedule — the plan id and its new (possibly null) date."""
     plan_id: int
     start_date: date | None = None
+
+
+class MovedMeal(BaseModel):
+    """A meal that changes its day when another one is moved. Days are 1-based."""
+
+    name: str
+    meal_type: MealType
+    is_leftover: bool
+    from_day: int
+    to_day: int
+
+
+class MoveMealPreview(BaseModel):
+    """What moving a meal to a later day would do. Nothing is saved yet."""
+
+    #: The meal itself first, then the others in the order they will be eaten.
+    moves: list[MovedMeal]
+    #: Food at home that a moved meal needs and that passes its date meanwhile,
+    #: and food that has passed it already.
+    past_date: list[str]
+    expired: list[str]
+    #: The first of the days the plan gets (1-based) that another plan covers.
+    taken_day: int | None
+    content_version: str
+
+
+class MoveMealRequest(BaseModel):
+    #: Of the preview the person agreed to.
+    content_version: str = Field(max_length=64)
 
 
 class CalendarMeal(BaseModel):
@@ -1800,6 +1845,8 @@ class SingleRecipeResponse(BaseModel):
 
 class MissingIngredientRequest(BaseModel):
     """What of a planned meal is not at home, named as its recipe names it."""
+    # As on MealEditRequest: the question is about that meal, wherever it is now.
+    meal_entry_id: int | None = None
     missing: list[Annotated[str, Field(min_length=1, max_length=100)]] = Field(
         ..., min_length=1, max_length=40  # as many as a recipe can have
     )

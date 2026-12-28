@@ -82,6 +82,8 @@ export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, d
     }
   }
   const meals = plan.days[day]?.meals ?? [];
+  // The last meal of the day was moved to another one.
+  if (meal > 0 && meal >= meals.length) setMeal(0);
   const recipeOpen = !isMobile || view === "recipe";
   const listRef = useRef<HTMLUListElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);

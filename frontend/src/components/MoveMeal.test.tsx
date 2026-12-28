@@ -1,0 +1,113 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { authFetch } from "../api";
+import { useLocaleStore } from "../store/useLocaleStore";
+import { untranslatedEnglishIn } from "../test/i18nAssertions";
+import type { MealPlanResponse, MoveMealPreview } from "../types";
+import { MoveMeal } from "./MoveMeal";
+
+vi.mock("../api", async (original) => ({ ...(await original<typeof import("../api")>()), authFetch: vi.fn() }));
+const fetched = vi.mocked(authFetch);
+
+const PLAN = { plan_id: 7, start_date: "2026-12-27", days: [{ meals: [] }, { meals: [] }, { meals: [] }], shopping_list: [] } as unknown as MealPlanResponse;
+const PREVIEW: MoveMealPreview = {
+  moves: [
+    { name: "Chicken", meal_type: "hot_dinner", is_leftover: false, from_day: 2, to_day: 3 },
+    { name: "Leftovers: Chicken", meal_type: "main_course", is_leftover: true, from_day: 3, to_day: 4 },
+    { name: "Soup", meal_type: "hot_dinner", is_leftover: false, from_day: 3, to_day: 4 },
+  ],
+  past_date: ["chicken breast"], expired: [], taken_day: null, content_version: "v1",
+};
+const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+function show(plan = PLAN) {
+  const onMoved = vi.fn();
+  const onClose = vi.fn();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MoveMeal plan={plan} planId={7} mealEntryId={5} name="Chicken" onMoved={onMoved} onClose={onClose} />
+    </QueryClientProvider>,
+  );
+  return { onMoved, onClose };
+}
+
+describe("MoveMeal", () => {
+  beforeEach(() => {
+    fetched.mockReset();
+    useLocaleStore.setState({ locale: "en", explicit: true });
+  });
+
+  it("says what moves where, then moves what it showed", async () => {
+    const moved = { ...PLAN, content_version: "v2" };
+    fetched.mockImplementation(async (_path, init) => answer(init?.method === "POST" ? moved : PREVIEW));
+    const { onMoved } = show();
+    expect(await screen.findByText(/^Chicken moves to Tue, Dec 29\./)).toBeInTheDocument();
+    // The two meals of one day stand under it once.
+    const [day] = screen.getAllByRole("listitem");
+    expect(day).toHaveTextContent("Wednesday, December 30Leftovers: ChickenSoup");
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText("Your plan then ends on Wed, Dec 30.")).toBeInTheDocument();
+    expect(screen.getByText(/passes its date by then: chicken breast\./)).toBeInTheDocument();
+    expect(fetched).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "Move" }));
+    await waitFor(() => expect(onMoved).toHaveBeenCalledWith("Tue, Dec 29"));
+    const [path, init] = fetched.mock.calls.find(([, i]) => i?.method === "POST")!;
+    expect(path).toBe("/plan/7/meals/5/later");
+    expect(JSON.parse(String(init?.body))).toEqual({ content_version: "v1" });
+  });
+
+  it("says no more than needed when only this meal moves, and counts days without dates", async () => {
+    fetched.mockResolvedValue(answer({ ...PREVIEW, moves: PREVIEW.moves.slice(0, 1), past_date: [] }));
+    show({ ...PLAN, start_date: null });
+    expect(await screen.findByText(/^Chicken moves to Day 3\./)).toBeInTheDocument();
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Your plan then ends|passes its date/)).not.toBeInTheDocument();
+  });
+
+  it("says when food is past its date already and when another plan has the day", async () => {
+    fetched.mockResolvedValue(answer({ ...PREVIEW, past_date: [], expired: ["chicken breast"], taken_day: 4 }));
+    show();
+    expect(await screen.findByText(/^Past its date already: chicken breast\./)).toBeInTheDocument();
+    expect(screen.getByText("You have another plan for Wed, Dec 30. The calendar shows both.")).toBeInTheDocument();
+    expect(screen.queryByText(/Freeze/)).not.toBeInTheDocument();
+  });
+
+  it("asks again what it would do when the plan changed meanwhile", async () => {
+    let version = "v1";
+    fetched.mockImplementation(async (_path, init) => {
+      if (init?.method !== "POST") return answer({ ...PREVIEW, content_version: version });
+      if (JSON.parse(String(init.body)).content_version === "v2") return answer({ ...PLAN, content_version: "v3" });
+      version = "v2";
+      return answer({ detail: "The plan has changed." }, 409);
+    });
+    const { onMoved } = show();
+    await screen.findByText(/^Chicken moves to/);
+    await userEvent.click(screen.getByRole("button", { name: "Move" }));
+    expect(await screen.findByText("The plan has changed.")).toBeInTheDocument();
+    await waitFor(() => expect(fetched).toHaveBeenCalledTimes(3));
+    await userEvent.click(screen.getByRole("button", { name: "Move" }));
+    await waitFor(() => expect(onMoved).toHaveBeenCalledOnce());
+  });
+
+  it("shows why it cannot, and moves nothing", async () => {
+    fetched.mockResolvedValue(answer({ detail: "This meal can't be moved." }, 409));
+    const { onMoved } = show();
+    expect(await screen.findByText("This meal can't be moved.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Move" }));
+    expect(fetched).toHaveBeenCalledTimes(1);
+    expect(onMoved).not.toHaveBeenCalled();
+  });
+
+  it("is all in Czech", async () => {
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    fetched.mockResolvedValue(answer({ ...PREVIEW, moves: PREVIEW.moves.map((m) => ({ ...m, name: "Polévka" })), past_date: ["kuře"] }));
+    show();
+    // No sentence ends in a Czech date, which has a full stop of its own.
+    expect(await screen.findByText(/^Jídlo „Chicken“ se posune na út 29\. 12\. a suroviny/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("..");
+    expect(untranslatedEnglishIn(document.body).filter((s) => !s.includes("Chicken"))).toEqual([]);
+  });
+});
