@@ -199,5 +199,9 @@ Output JSON schema (must match exactly):
 — ALL output text (meal names, ingredient names, cooking steps, meal_type_label) MUST be written in {{ language or "English" }}. The internal lookup keys "canonical_name"{% if needs_name_en %} and "name_en"{% endif %} are the ONLY exception: they are ALWAYS plain English, must NOT be translated, and are never shown to the user{% if needs_name_en %} — "name_en" is what the allergen check reads, so translating it disables that check{% endif %}.
 — "meal_type" must ALWAYS be one of the English enum values above. "meal_type_label" is the display name in {{ language or "English" }}.
 — A meal "name" starts with the main ingredient or the kind of dish. No taste preference and no cuisine in it, unless the dish has no other name.
+{#- Told among the rules above, the model still cooked the potatoes at home alone (0 of 13). #}
+{%- for slot in bought if slot not in favourites and not asked %}
+— The {{ slot }} has a main ingredient that is not in the fridge list: food with protein, bought for this meal. Its "name" starts with it, and it is the first of the "ingredients".
+{%- endfor %}
 
 ALWAYS Return ONLY minified JSON. No explanations.

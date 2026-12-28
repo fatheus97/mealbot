@@ -13,6 +13,7 @@ from app.core.dietary import Allergen, DietType
 from app.core.dietary_reference import resolve_dietary_context
 from app.core.food_key import food_key, is_always_at_home
 from app.core.i18n import locale_for_language
+from app.core.meal_types import MAIN_MEALS
 from app.core.pulses import dried_pulses
 from app.core.tins import tin_of
 from app.llm.client import answered_by, llm_client
@@ -42,6 +43,7 @@ from app.services.infant_screen import (
 from app.services.kitchen import HouseholdId
 from app.services.recipe_retriever import MealHit, retrieve_rated_meals
 from app.services.recipe_wording import mend_letters, tidy_wording
+from app.services.stock_meals import not_enough_for
 from app.services.tastes import Favourite, favourites_for
 
 if TYPE_CHECKING:
@@ -503,6 +505,13 @@ async def generate_partial_day(
     nor among the ``staples`` is asked for once more. ``from_home`` says which
     meals of the answer keep to it.
     """
+    # A lunch or dinner the food at home is not enough for is built on bought food.
+    mains = [i for i, slot in enumerate(slots_to_generate) if slot in MAIN_MEALS]
+    portions = [slot_portions[i] if slot_portions else 1 for i in mains]
+    bought = [] if req.stock_only else [
+        slots_to_generate[mains[n]] for n in not_enough_for(req, req.stock_items, portions)
+    ]
+
     async def generate(favourites: dict[str, Favourite], max_retries: int, note: str = "") -> SingleDayResponse:
         return await _generate_and_screen(
             template_name="meal_plan_partial.jinja",
@@ -519,6 +528,7 @@ async def generate_partial_day(
                 slots_to_generate=slots_to_generate,
                 replaced_meals=replaced_meals or [],
                 slot_portions=slot_portions,
+                bought=bought,
                 favourites=favourites,
                 staples=sorted(staples),
             ) + note,

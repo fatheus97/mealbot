@@ -19,9 +19,10 @@ from collections.abc import Sequence
 from functools import lru_cache
 from typing import Final
 
+from app.core.dietary import DietType
 from app.core.food_key import food_key
 from app.core.nutrition_reference import Alias, Food, nutrition_reference
-from app.models.plan_models import StockItemDTO
+from app.models.plan_models import MealPlanRequest, StockItemDTO
 from app.services.nutrition import item_key
 
 #: One helping is this much energy, about half of a modest lunch, but never more
@@ -162,3 +163,18 @@ def meals_at_home(stock: Sequence[StockItemDTO], people: int, language: str | No
             break
         meals += 1
     return meals
+
+
+def not_enough_for(
+    req: MealPlanRequest, stock: Sequence[StockItemDTO], portions: Sequence[int],
+) -> list[int]:
+    """Which lunches and dinners, by their place in ``portions`` (how many meals each
+    is cooked for), ``stock`` is not enough for. Told nothing, the model builds them on
+    the few foods on the list: with five of them, 1 of 20 had meat or fish (measured
+    2026-12-28), with an empty fridge 15 of 15, so an empty one needs no telling. The
+    helpings are those of adults. Breakfasts are left out on purpose: they rarely take
+    the food of a dinner, and one mark too few costs less than buying what is at home."""
+    if not stock or DietType.BABY_FOOD in req.diet_types:
+        return []
+    left = meals_at_home(stock, req.people_count, req.language)
+    return [n for n, meals in enumerate(portions) if (left := left - meals) < 0]

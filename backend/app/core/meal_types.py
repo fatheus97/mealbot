@@ -6,6 +6,7 @@ Mirror: ``frontend/src/constants/mealTypes.ts`` — keep the two files in sync b
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Final
 
 
 class MealType(StrEnum):
@@ -30,3 +31,9 @@ class MealType(StrEnum):
     HOT_DINNER = "hot_dinner"
     COLD_DINNER = "cold_dinner"
     DESSERT = "dessert"
+
+
+#: The lunches and dinners that are a whole meal of their own.
+MAIN_MEALS: Final = frozenset({
+    MealType.LUNCH, MealType.LIGHT_LUNCH, MealType.MAIN_COURSE, MealType.DINNER, MealType.HOT_DINNER,
+})
