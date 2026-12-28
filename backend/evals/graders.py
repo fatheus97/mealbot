@@ -3,9 +3,9 @@
 Each grader returns a ``Check``, or ``None`` when it does not apply to the
 request (no allergens declared, English plan, ...). Allergen and infant checks
 are production's own screens, so the eval measures exactly what production
-would reject. The diet check is eval-only: production screens allergens and
-infant rules but leaves diets (vegan, halal, kosher, ...) to the prompt, so
-this is where a model's diet compliance gets measured at all.
+would reject. The diet check is eval-only and has word lists of its own: production
+reads vegan, halal, kosher and the like with other ones (services/diet_screen.py)
+and leaves the rest of the diets to the prompt, so the two check each other.
 
 A grader that flags an ingredient names it in ``detail``, so a false positive
 (a term list catching "beefsteak tomato") is visible in the report, not hidden

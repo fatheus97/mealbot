@@ -573,6 +573,7 @@ class TestPlan:
             {"name": s.name, "quantity_grams": s.quantity_grams} for s in [*SMALL, *_stock(šunka=900, slanina=300)]
         ])
         model = FakeModel().install(monkeypatch)
+        model.bought = "tofu"
         monkeypatch.setattr(settings, "week_outline_enabled", False)
         resp = await client.post("/api/plan?days=2", json=BODY | {"diet_types": ["vegetarian"]})
         assert resp.status_code == 200, resp.text
