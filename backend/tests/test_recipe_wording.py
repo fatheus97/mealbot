@@ -13,8 +13,9 @@ from app.models.plan_models import (
     MealPlanRequest,
     PlannedMeal,
 )
+from app.services.allergen_screen import AllergenScreenError
 from app.services.meal_planner import generate_partial_day, generate_single_day
-from app.services.recipe_wording import EGG_GRAMS, is_egg, tidy_wording
+from app.services.recipe_wording import EGG_GRAMS, is_egg, mend_letters, tidy_wording
 
 
 def _tidied(*steps: str, name: str = "Snídaně", **ingredients: float) -> PlannedMeal:
@@ -158,3 +159,21 @@ def test_what_should_be_washed_still_is(step: str) -> None:
     meal = PlannedMeal(name="-", meal_type=MealType.HOT_DINNER, ingredients=[], steps=[step, "Vařte v hrnci, dokud není měkké."])
     tidy_wording([meal])
     assert meal.steps[0] == step
+
+
+def test_broken_letters_are_mended() -> None:
+    meal = _tidied("Přidejte mlet½ pepř, 1½ lžíce ml©ka a ½ cibule.", "¡Listo! Foto © Eva", name="Gul¡š v asijsk© omáčce", **{"rostlinn½ olej": 10})
+    mend_letters([meal])
+    assert meal.name == "Guláš v asijské omáčce"
+    assert meal.steps == ["Přidejte mletý pepř, 1½ lžíce mléka a ½ cibule.", "¡Listo! Foto © Eva"]
+    assert meal.ingredients[0].name == "rostlinný olej"
+
+
+@patch("app.services.meal_planner.llm_client")
+async def test_the_allergen_screen_reads_the_mended_word(llm: MagicMock) -> None:
+    llm.chat_json = AsyncMock(return_value=LlmDayResponse(meals=[GeneratedMeal(
+        name="Kaše", meal_type=MealType.SAVORY_BREAKFAST, steps=["Uvařte."],
+        ingredients=[IngredientAmount(name="ml©ko", name_en="drink", quantity_grams=200)],
+    )]))
+    with pytest.raises(AllergenScreenError):
+        await generate_single_day(MealPlanRequest(meals_per_day=1, people_count=1, language="Czech", allergens=[Allergen.MILK]))
