@@ -162,9 +162,11 @@ from app.services.token_usage import record_llm_usage
 from app.services.week_outline import (
     OutlineDay,
     deal_home,
+    eatable,
     in_one,
     is_cooked,
     may_be_eaten,
+    wanted_foods,
 )
 from app.utils import (
     compute_shopping_list_from_plan,
@@ -1014,6 +1016,7 @@ async def regenerate_plan(
         session, kitchen.household_id, current_user.need_to_use_enabled
     )
     initial_fridge: list[StockItemDTO] = [ing.model_copy() for ing in remaining_ingredients]
+    remaining_ingredients = eatable(remaining_ingredients, original_req)
     staple_keys = await load_staple_keys(session, kitchen.household_id)
 
     # A day is written without seeing the others, so it is told what the whole
@@ -1026,7 +1029,7 @@ async def regenerate_plan(
         *(m.name for d in original_resp.days for m in d.meals),
     ]
     kept = [original_resp.days[d].meals[m] for d, m in sorted(frozen_set)]
-    still_wanted = [f for f in original_req.ingredients_to_use if not is_cooked(f, kept)]
+    still_wanted = [f for f in wanted_foods(original_req) if not is_cooked(f, kept)]
     days_to_write = sum(
         any((d, m) not in frozen_set for m in range(len(day.meals)))
         for d, day in enumerate(original_resp.days)
@@ -1042,7 +1045,7 @@ async def regenerate_plan(
         if (meal.from_home or meal.home_asked) and (d, m) not in frozen_set
     }:
         dealt, remaining_ingredients = deal_home(
-            [s for s in remaining_ingredients if may_be_eaten(s.name, original_req)],
+            remaining_ingredients,
             [OutlineDay(dishes=[None] * len(day.meals)) for day in original_resp.days],
             again_from_home, original_req.language,
             mains=[(d, m) for d, m in again_from_home if original_resp.days[d].meals[m].meal_type in MAIN_MEALS],
@@ -1096,10 +1099,7 @@ async def regenerate_plan(
                 day_req.stock_items = [
                     *in_one(row for i in from_home for row in dealt[day_index, i]),
                     # What goes with a dish is in nobody's part.
-                    *(
-                        s for s in remaining_ingredients
-                        if helping_grams(s.name, original_req.language) is None and may_be_eaten(s.name, original_req)
-                    ),
+                    *(s for s in remaining_ingredients if helping_grams(s.name, original_req.language) is None),
                 ] if day_req.stock_only else remaining_ingredients
                 there = {food_key(s.name) for s in day_req.stock_items}
                 day_req.ingredients_to_use = [

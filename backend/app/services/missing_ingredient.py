@@ -53,6 +53,7 @@ from app.services.pantry_service import get_staples
 from app.services.planned_food import AtHome, as_said, food_needs, stock_for_generation
 from app.services.telemetry import record_generation
 from app.services.token_usage import record_llm_usage
+from app.services.week_outline import eatable, may_be_eaten
 
 logger = logging.getLogger(__name__)
 
@@ -192,7 +193,7 @@ async def suggest_without(
     prompt = render_prompt(
         req.model_copy(update={"stock_items": stock}), recipe,
         [by_key[key] for key, said in at_home.items() if not said.grams],
-        [name for name in staples if food_key(name) not in at_home],
+        [name for name in staples if food_key(name) not in at_home and may_be_eaten(name, req)],
         [(by_key[key], said.grams, needs[key]) for key, said in at_home.items() if said.grams],
     )
     # What there is of it, over all the lines that take some.
@@ -362,9 +363,10 @@ async def answer_missing(
     and the missing foods from (``suggested``): the client's copy of either
     could call milk "water". A Cook Now recipe is the client's copy, so its
     answer is for no planned meal (None)."""
-    req.stock_items, _ = await stock_for_generation(
+    at_home_now, _ = await stock_for_generation(
         session, kitchen.household_id, user.need_to_use_enabled
     )
+    req.stock_items = eatable(at_home_now, req)
     staples = [s.name for s in await get_staples(session, kitchen.household_id)]
     # The whole list: what the plans will use of it is not in the stock above.
     fridge = await get_fridge_items(session, kitchen.household_id)

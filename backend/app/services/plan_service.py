@@ -94,8 +94,10 @@ from app.services.week_outline import (
     day_share,
     draft_from_home,
     draft_week,
+    eatable,
     home_slots,
     may_be_eaten,
+    wanted_foods,
 )
 from app.utils import compute_shopping_list_from_plan, subtract_used_from_fridge
 
@@ -722,6 +724,7 @@ async def generate_plan_days(
     # A copy: the caller stores its own, without these.
     payload = payload.model_copy(update={
         "past_meals": [*payload.past_meals, *await recent_dishes(session, kitchen.household_id)],
+        "ingredients_to_use": wanted_foods(payload),
     })
     past_meals: list[str] = list(payload.past_meals)
     meal_plan: list[SingleDayResponse] = []
@@ -789,14 +792,15 @@ async def generate_plan_days(
     # request, as before outlines.
     sizes = [len(layout) if layout else payload.meals_per_day for layout in layouts]
     portions = [portions_for_day(leftover_plan, d, size) for d, size in enumerate(sizes)]
-    eatable = [s for s in remaining_ingredients if may_be_eaten(s.name, payload)] if payload.stock_only else []
+    # What the diet leaves out is only in initial_fridge, for the shopping list.
+    remaining_ingredients = at_home = eatable(remaining_ingredients, payload)
     picked = dict(enumerate(payload.home_meals or ()))
     asked = [
         (d, i) for d, size in enumerate(sizes) for i in range(size)
         if i not in leftovers_by_day.get(d, {}) and (payload.home_meals is None or i in picked.get(d, ()))
     ]
     home = home_slots(
-        asked, portions, eatable, payload.people_count, payload.language,
+        asked if payload.stock_only else [], portions, at_home, payload.people_count, payload.language,
     )
     outline: list[OutlineDay] | None = None
     dealt: dict[tuple[int, int], list[StockItemDTO]] = {}
@@ -805,7 +809,7 @@ async def generate_plan_days(
     with first_choice(arm):
         if home:
             outline, dealt, remaining_ingredients = await draft_from_home(
-                payload, eatable, layouts, links, home, ask=ask,
+                payload, at_home, layouts, links, home, ask=ask,
             )
         elif ask:
             outline = await draft_week(payload, remaining_ingredients, layouts, leftovers=links)
@@ -814,7 +818,7 @@ async def generate_plan_days(
     from_home: list[HomeDay | None] = []
     if dealt:
         beside = [
-            *(s.name for s in eatable if helping_grams(s.name, payload.language) is None),
+            *(s.name for s in at_home if helping_grams(s.name, payload.language) is None),
             *(name for name in sorted(staple_keys) if may_be_eaten(name, payload)),
         ]
         from_home = [
@@ -899,7 +903,7 @@ async def generate_plan_days(
             briefs_at_once(
                 payload.model_copy(update={"stock_items": remaining_ingredients}), outline,
                 batches=[max(day, default=1) for day in portions],
-                home=from_home, all_stock=eatable if from_home else initial_fridge,
+                home=from_home, all_stock=at_home,
             ),
             open_slots=[
                 # One from home chooses among the foods dealt to it alone.
