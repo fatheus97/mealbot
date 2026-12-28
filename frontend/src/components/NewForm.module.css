@@ -49,6 +49,26 @@
   padding-bottom: 12px;
 }
 
+/* The meals cooked only from home: a row of chips per day. */
+.homeDays {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 12px;
+}
+
+.homeDay {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.homeChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 /* Title and the mode switch: one row on a desktop, stacked on a phone. */
 .head {
   display: flex;

@@ -51,6 +51,8 @@ export interface MealPlanRequest {
   people_count: number;
   past_meals: string[];
   stock_only?: boolean;
+  // Which meals stock_only is about: per day the 0-based slots. Null = all.
+  home_meals?: number[][] | null;
   // Phase 3+: per-day slot override. Outer length must equal `days` query
   // param. Null/undefined = fall back to user.default_day_layout → meals_per_day.
   day_layouts?: MealType[][] | null;
@@ -95,6 +97,8 @@ export interface PlannedMeal {
   leftover_of?: LeftoverRef | null;
   // Set only by the server: cooked only from what is at home, nothing to buy.
   from_home?: boolean;
+  // It was asked for as such a meal; without from_home it takes shopping.
+  home_asked?: boolean;
 }
 
 // GET /plan/{id}/nutrition (backend/app/models/plan_models.py, PlanNutrition).

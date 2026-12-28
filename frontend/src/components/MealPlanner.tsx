@@ -4,6 +4,7 @@ import type { AllergenWarning } from "../types";
 import { AllergenEditWarning } from "./AllergenEditWarning";
 import { useAuth } from "../contexts/AuthContext";
 import { useHasTimer } from "../contexts/CookTimerContext";
+import { useHomeMeals } from "../hooks/useHomeMeals";
 import { useIsMobile, useIsWide } from "../hooks/useIsMobile";
 import { useUseUpChips } from "../hooks/useUseUpChips";
 import { useTodayISO } from "../hooks/useTodayISO";
@@ -31,6 +32,7 @@ import { EndedPlanNotice } from "./EndedPlanNotice";
 import { useEaterChoice } from "../hooks/useEaterChoice";
 import type { PlanSpot, TodayAsk } from "../hooks/useOpenPlan";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
+import { HomeMeals } from "./HomeMeals";
 import { InfoHint } from "./InfoHint";
 import { DraftShoppingList, SharedShoppingList } from "./ShoppingList";
 import { parseList, usePreferencesStore } from "../store/usePreferencesStore";
@@ -459,7 +461,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
       meals_per_day: mealsPerDay,
       people_count: peopleCount,
       past_meals: [],
-      stock_only: stockOnly,
+      ...homeMeals.request,
       // Only send day_layouts when the user has opted into per-day
       // customization — otherwise backend falls back to user.default_day_layout
       // or the legacy meals_per_day path.
@@ -507,13 +509,17 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   };
 
   // As the server reads it: the saved layout before the count.
-  const mealsADay = profile?.default_day_layout?.length || mealsPerDay;
+  const everyDay: (MealType | null)[] = profile?.default_day_layout?.length
+    ? profile.default_day_layout
+    : Array.from({ length: mealsPerDay }, () => null);
+  const homeMeals = useHomeMeals(
+    customizeDays ? resizeLayouts(dayLayouts, days, userDefaultLayout) : Array.from({ length: days }, () => everyDay),
+    stockOnly,
+  );
   const atHome = useEnoughAtHome({
     on: stockOnly,
     people: peopleCount,
-    asked: customizeDays
-      ? resizeLayouts(dayLayouts, days, userDefaultLayout).reduce((sum, day) => sum + day.length, 0)
-      : days * mealsADay,
+    asked: homeMeals.asked,
     plan: true,
   });
 
@@ -994,6 +1000,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
             checked={stockOnly}
             onChange={setStockOnly}
           />
+          {stockOnly && <HomeMeals choice={homeMeals} startDate={startDate} />}
           <DietChoice
             dietTypes={dietTypes}
             allergens={allergens}
@@ -1097,7 +1104,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
       ...(req.ingredients_to_use.length > 0
         ? [{ label: t("generating.useUp"), value: req.ingredients_to_use.join(", ") }]
         : []),
-      { label: t("generating.stockOnly"), value: t(req.stock_only ? "generating.yes" : "generating.no") },
+      { label: t("generating.stockOnly"), value: t(req.home_meals ? "generating.someMeals" : req.stock_only ? "generating.yes" : "generating.no") },
       { label: t("form.dietTitle"), value: diets.length > 0 ? diets.join(", ") : t("form.dietNone") },
     ];
   };

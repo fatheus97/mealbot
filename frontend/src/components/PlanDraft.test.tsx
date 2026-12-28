@@ -71,7 +71,7 @@ afterEach(() => window.history.replaceState(null, "", "/"));
 describe("a meal made only from home", () => {
   const plan: MealPlanResponse = { ...PLAN, days: [{ meals: [
     meal("Toast", "breakfast", { total_time_minutes: 10, from_home: true }), meal("Curry", "hot_dinner", { from_home: true }),
-    meal("Soup", "soup", { from_home: false }),
+    meal("Soup", "soup", { from_home: false }), meal("Stew", "lunch", { from_home: false, home_asked: true }),
   ] }] };
 
   it.each([false, true])("says so beside its time (phone: %s)", (phone) => {
@@ -79,7 +79,9 @@ describe("a meal made only from home", () => {
     renderDraft({ plan });
     expect(opener(/Toast/)).toHaveTextContent(/From what you have · 10 min/);
     expect(opener(/Curry/)).toHaveTextContent(/From what you have/);
-    expect(opener(/Soup/)).not.toHaveTextContent(/have/);
+    expect(opener(/Soup/)).not.toHaveTextContent(/have|shopping/);
+    // Asked for from home, and the food was not enough for it.
+    expect(opener(/Stew/)).toHaveTextContent(/Needs shopping/);
   });
 });
 

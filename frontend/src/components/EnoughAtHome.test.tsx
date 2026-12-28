@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -31,7 +31,7 @@ function Wrapper({ children }: { children: ReactNode }) {
 /** The plans asked for: the bodies of POST /plan. */
 const asked = () => mockedFetch.mock.calls
   .filter(([url, init]) => url.startsWith('/plan?') && init?.method === 'POST')
-  .map(([, init]) => JSON.parse(String(init?.body)) as { stock_only: boolean });
+  .map(([, init]) => JSON.parse(String(init?.body)) as { stock_only: boolean; home_meals?: number[][] | null });
 
 beforeEach(() => {
   localStorage.clear();
@@ -102,6 +102,42 @@ describe('a plan made only from what is at home', () => {
     await user.click(generate());
     await waitFor(() => expect(asked()).toHaveLength(3));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('is about the picked meals only, once somebody wants some', async () => {
+    mockedMeals.mockResolvedValue(1);
+    const user = userEvent.setup();
+    render(<MealPlanner show="all" />, { wrapper: Wrapper });
+    expect(screen.queryByRole('switch', { name: 'Only for some meals' })).not.toBeInTheDocument();
+    await user.click(onlyStock());
+    await user.click(screen.getByRole('switch', { name: 'Only for some meals' }));
+    const picker = within(screen.getByRole('group', { name: 'Only for some meals' }));
+    expect(picker.getAllByRole('button')).toHaveLength(9);
+
+    // None picked is a plan with shopping, and the form says so.
+    expect(screen.getByText(/Until you do, the whole plan is cooked with shopping/)).toBeInTheDocument();
+    await user.click(generate());
+    await waitFor(() => expect(asked()).toHaveLength(1));
+    expect(asked()[0].stock_only).toBe(false);
+  });
+
+  it('sends the picked meals and counts only them', async () => {
+    mockedMeals.mockResolvedValue(1);
+    const user = userEvent.setup();
+    render(<MealPlanner show="all" />, { wrapper: Wrapper });
+    await user.click(onlyStock());
+    await user.click(screen.getByRole('switch', { name: 'Only for some meals' }));
+    const [breakfast, lunch, , , , , last] = within(screen.getByRole('group', { name: 'Only for some meals' })).getAllByRole('button');
+    expect(breakfast).toHaveAccessibleName(/^Meal 1, /);
+    for (const chip of [breakfast, lunch, last, last]) await user.click(chip);
+    expect(breakfast).toHaveAttribute('aria-pressed', 'true');
+    expect(last).toHaveAttribute('aria-pressed', 'false');
+    await screen.findByText(/about 1 meal\./);
+    await user.click(generate());
+    expect(screen.getByRole('dialog')).toHaveTextContent('about 1 of the 2 meals');
+    await user.click(screen.getByRole('button', { name: 'Generate anyway' }));
+    await waitFor(() => expect(asked()).toHaveLength(1));
+    expect(asked()[0]).toMatchObject({ stock_only: true, home_meals: [[0, 1], [], []] });
   });
 
   it('counts the meals of the saved day layout', async () => {

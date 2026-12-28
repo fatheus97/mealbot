@@ -723,6 +723,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "generating.fridgeOnly": "Jen z\u00a0lednice",
   "generating.yes": "Ano",
   "generating.no": "Ne",
+  "generating.someMeals": "U\u00a0vybraných jídel",
   "planner.planAhead": "Naplánovat dopředu",
   "planner.days": "Počet dní",
   "planner.mealsPerDay": "Jídel denně",
@@ -742,6 +743,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.mealsPerDayHintLabel": "Nápověda: jídel denně",
   "planner.mealsPerDayHint":
     "Tento počet se nepoužije, když platí rozvržení po dnech: buď je zapnuté „Upravit typy jídel pro jednotlivé dny“, nebo máte v Nastavení uložené výchozí rozvržení dne.",
+  "planner.homeMeals": "Jen u\u00a0některých jídel",
+  "planner.homeMealsHint": "Třeba dnešní snídaně a\u00a0oběd, než přijde nákup. Na ostatní jídla se nakoupí.",
+  "planner.homeMealsNone": "Klepněte na jídla, která chcete uvařit z\u00a0toho, co máte doma. Dokud žádné nevyberete, nakoupí se na celý plán.",
   "planner.stockOnlyHintLabel": "Nápověda: jen ze zásob",
   "planner.stockOnlyHint":
     "Na kolik jídel zásoby stačí, tolik se jich uvaří jen z\u00a0nich, od nejbližších. Když jich naplánujete víc, u\u00a0ostatních se chybějící suroviny přidají na nákupní seznam. Počítáme s\u00a0tím, že sůl, pepř a\u00a0sušené koření doma máte.",
@@ -955,6 +959,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "storage.keepsWeeksRange_other": "V lednici obvykle vydrží {low} až {count} týdnů, podle USDA FoodKeeper (USA).",
   "meal.leftoversShort": "↻ Zbytky",
   "meal.fromHome": "Jen ze zásob",
+  "meal.homeShort": "Je potřeba dokoupit",
   "meal.leftoversFromTitle": "Zbytky z jídla „{source}“",
   "meal.leftoversFromBadge": "↻ Zbytky z jídla „{source}“",
 

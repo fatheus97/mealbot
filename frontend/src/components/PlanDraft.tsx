@@ -133,7 +133,7 @@ export function PlanDraft({
   const typeOf = (m: PlannedMeal) => mealTypeLabel(m.meal_type, m.meal_type_label);
   // "Only from what you have · 25 min": which dishes wait for no shopping.
   const facts = (m: PlannedMeal) => [
-    m.from_home && t("meal.fromHome"),
+    m.from_home ? t("meal.fromHome") : m.home_asked && t("meal.homeShort"),
     m.total_time_minutes != null && formatDuration(m.total_time_minutes),
   ].filter(Boolean).join(" · ");
   // Where a leftover comes from, e.g. "Thu Dec 10 · Lunch".

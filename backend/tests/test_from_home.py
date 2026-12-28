@@ -272,6 +272,19 @@ class TestSettled:
         assert self._settle(meal, kuřecí_prsa=400, olej=5) == [True]
         assert [i.quantity_grams for i in meal.ingredients] == [400, 20]
 
+    def test_a_meal_that_took_more_than_its_share_is_from_home_when_there_is_enough(self) -> None:
+        dealt, more, bought, never_asked = (_made_of(rýže=grams) for grams in (140, 200, 200, 10))
+        dealt.from_home = dealt.home_asked = more.home_asked = bought.home_asked = True
+        # The dealt one comes first, though it is cooked last.
+        settle_from_home([SingleDayResponse(meals=[more, bought, never_asked, dealt])], _stock(rýže=350), [])
+        assert [meal.from_home for meal in (more, bought, never_asked, dealt)] == [True, False, False, True]
+
+    def test_a_kept_meal_that_needed_shopping_still_does(self) -> None:
+        kept = _made_of(rýže=100)
+        kept.home_asked = True
+        settle_from_home([SingleDayResponse(meals=[kept])], _stock(rýže=350), [], kept=[(0, 0)])
+        assert not kept.from_home
+
     def test_a_meal_nobody_rewrote_stays_as_it_is(self) -> None:
         kept, new = _made_of(vejce=230), _made_of(vejce=110)
         assert self._settle(kept, new, kept=[(0, 0)], vejce=220) == [True, False]
@@ -460,6 +473,44 @@ class TestPlan:
         assert "foods to choose from" in "".join(model.days)
         assert resp.json()["days"][0]["meals"][0]["from_home"]
 
+    async def test_only_the_meals_somebody_chose_are_from_home(
+        self, client: AsyncClient, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        model = FakeModel().install(monkeypatch)
+        # A slot and a day the plan does not have are ignored.
+        resp = await client.post("/api/plan?days=2", json=BODY | {"home_meals": [[2, 7], [0], [0]]})
+        assert resp.status_code == 200, resp.text
+        meals = [meal for day in resp.json()["days"] for meal in day["meals"]]
+        assert [meal["from_home"] for meal in meals] == [False, False, True, True, False, False]
+        assert [meal["home_asked"] for meal in meals] == [False, False, True, True, False, False]
+        # The outline of the meals from home was asked about those two only.
+        assert len(re.findall(r"^\d+\. day", model.outlines[0], re.MULTILINE)) == 2
+
+    async def test_a_chosen_meal_the_food_is_not_enough_for_says_so(
+        self, client: AsyncClient, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        await client.put("/api/fridge", json=[])
+        FakeModel().install(monkeypatch)
+        plan = (await client.post("/api/plan?days=2", json=BODY | {"home_meals": [[0], []]})).json()
+        first, second = plan["days"][0]["meals"][:2]
+        assert (first["from_home"], first["home_asked"]) == (False, True)
+        assert (second["from_home"], second["home_asked"]) == (False, False)
+
+        # Food came: another meal in its place is made from it, one in place of the others is not.
+        await client.put("/api/fridge", json=[{"name": s.name, "quantity_grams": s.quantity_grams} for s in SMALL])
+        resp = await client.post(
+            f"/api/plan/{plan['plan_id']}/regenerate",
+            json={"frozen_meals": [{"day_index": d, "meal_index": i} for d in (0, 1) for i in range(3) if d or i > 1]},
+        )
+        assert resp.status_code == 200, resp.text
+        first, second = resp.json()["days"][0]["meals"][:2]
+        assert (first["from_home"], first["home_asked"]) == (True, True)
+        assert (second["from_home"], second["home_asked"]) == (False, False)
+
+    @pytest.mark.parametrize("home_meals", [[[-1]], [[8]], [[0]] * 8, [[0] * 9], "all"])
+    async def test_a_choice_that_is_no_list_of_slots_is_refused(self, client: AsyncClient, home_meals: object) -> None:
+        assert (await client.post("/api/plan?days=2", json=BODY | {"home_meals": home_meals})).status_code == 422
+
     async def test_an_empty_fridge_makes_an_ordinary_plan(
         self, client: AsyncClient, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
@@ -542,7 +593,7 @@ class TestPlan:
         await client.post(f"/api/plan/{plan['plan_id']}/confirm")
         resp = await client.post(f"/api/plan/{plan['plan_id']}/repeat", json={})
         assert resp.status_code == 200, resp.text
-        assert not any(meal["from_home"] for meal in resp.json()["days"][0]["meals"])
+        assert not any(meal["from_home"] or meal["home_asked"] for meal in resp.json()["days"][0]["meals"])
 
     async def test_cook_now_asks_once_more_too(self, client: AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
         model = FakeModel("parmezán").install(monkeypatch)
