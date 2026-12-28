@@ -13,6 +13,10 @@ Counted in 2,116 generated recipes, 2026-12-27.
 Raw meat is patted dry, not washed: water splashes its bacteria around the sink
 (Food Safety Authority of Ireland, "Wash Your Hands Not Raw Chicken"). One stored
 recipe in eighteen washed it, all of them Czech.
+
+Broken letters. The model now and then gets the first of a letter's two bytes
+wrong and writes "asijsk©" for "asijské": 7 of 418 single recipes, 2026-12-28,
+in their names and ingredients alone.
 """
 
 import re
@@ -91,6 +95,24 @@ _WATER: Final = re.compile(r"^((?: \w+){0,2}?)(?:(?: pod| ve?)(?: \w+){0,2}?|(?:
 # "Omyjte maso a 200 g mrkve": the carrots still want washing.
 _AND_OTHERS: Final = re.compile(r"^((?: \w+){0,2}?) a (?!(?:\w+ ){0,3}\w+te\b)")
 _DRIED_TOO: Final = re.compile(r"(?:,| a)(?: důkladně)? osušte(?: (?:je|ho|ji|jej|maso))?\b")
+
+
+# C2 written for C3 as the first byte: each letter is 0x40 above its symbol.
+_BROKEN: Final = re.compile(r"(?<=[^\W\d_])[©½¡]")
+
+
+def mend_letters(meals: Iterable[PlannedMeal]) -> None:
+    """Put é, ý and á back where the model wrote ©, ½ and ¡ inside a word, in
+    place. Before the allergen screen: "ml©ko" is milk."""
+    def mended(text: str) -> str:
+        return _BROKEN.sub(lambda m: chr(ord(m[0]) + 0x40), text)
+
+    for meal in meals:
+        meal.name = mended(meal.name)
+        meal.meal_type_label = mended(meal.meal_type_label)
+        meal.steps = [mended(step) for step in meal.steps]
+        for ing in meal.ingredients:
+            ing.name = mended(ing.name)
 
 
 def is_egg(english: str | None) -> bool:

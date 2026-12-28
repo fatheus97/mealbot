@@ -39,7 +39,7 @@ from app.services.infant_screen import (
 )
 from app.services.kitchen import HouseholdId
 from app.services.recipe_retriever import MealHit, retrieve_rated_meals
-from app.services.recipe_wording import tidy_wording
+from app.services.recipe_wording import mend_letters, tidy_wording
 from app.services.tastes import Favourite, favourites_for
 
 if TYPE_CHECKING:
@@ -225,6 +225,7 @@ async def ask_and_screen[A: _DayAnswer](
         raw = await ask(_refused_note(refused))
         model = answered_by()
         response = raw.to_planned_day(generated_by=model.label if model else None)
+        mend_letters(response.meals)
         # baby_food must reach the screen even with NO declared allergen —
         # that is the COMMON case for an infant plan, and gating on `allergens`
         # alone would have shipped the infant screen inert.
