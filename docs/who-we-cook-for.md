@@ -100,9 +100,10 @@ Deleting a person says: "Plans you already have keep what they were made with."
 
 ## Age
 
-The card asks "adult or child". A child needs the month and year of birth, the day is never asked. The age is
-counted from the **last** day of that month: from the first, a child born on the 31st would lose the honey rule
-a month early.
+The card asks "adult or child", with neither chosen beforehand: a child saved as an adult would get no age rules. A
+child needs the month and year of birth, the day is never asked. The age is counted from the **last** day of that
+month: from the first, a child born on the 31st would lose the honey rule a month early. The card says so where a
+baby has to wait for it ("from 1 July").
 
 Read on 2026-12-27 at the NHS:
 [foods to avoid](https://www.nhs.uk/conditions/baby/weaning-and-feeding/foods-to-avoid-giving-babies-and-young-children/),
@@ -159,7 +160,7 @@ so already.
 - The device remembers only the people you **unticked yourself**. A new person starts ticked, and a lost memory
   means everybody. An untick for one evening must not become a habit nobody sees, so above the button it always
   says "Not counted: Max (eggs)" for anyone left out who has something saved.
-- A baby under one year starts unticked until slice 4, with the reason next to it: "Tick Ella and the whole plan is
+- A baby under one year starts unticked until slice 5, with the reason next to it: "Tick Ella and the whole plan is
   baby food." That is not an untick of yours, so it ends by itself on the first birthday.
 - An old client that sends no people gets the allergies of everybody saved, and the age rules of everybody from one
   year up. With a person nobody filled in, it gets a refusal that names them.
@@ -209,8 +210,12 @@ first. What it has to answer: does the small model fill `uses` and `cooks` truth
 
 ## Slices
 
-1. **Saved people.** Tables, Settings > Household > "People you cook for", leave, join, withdraw, export.
-2. **The pick, the age rules and the portions.** Plans, Cook Now, repeat, later meals of a plan, cookbook.
+1. **Saved people.** Tables, Settings > Household > "People you cook for", leave, join, withdraw, export. The
+   endpoints that save a person are behind the lock of slice 3 too, not only the screens: until the new texts are
+   there, nobody can save a child's allergies under the old consent.
+2. **The pick, the age rules and the portions.** Plans, Cook Now, repeat, later meals of a plan, cookbook. A baby
+   starts unticked until slice 5, so the tests of its rules tick it by hand. An old client with a person nobody
+   filled in is a test of its own.
 3. **The texts and the switch.** The consent label with its new version, the privacy policy. This is the last change
    before the switch, because on that day everybody with diets is asked again. `PEOPLE_ENABLED` has no effect until the
    texts are there, the same lock households had (`HOUSEHOLD_CONSENT_VERSION`).
