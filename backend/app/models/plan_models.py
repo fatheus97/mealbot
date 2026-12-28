@@ -587,7 +587,7 @@ class MealPlanRequest(BaseModel):
 
     # Which meals of a plan stock_only is about: per day the 0-based slots, e.g.
     # today's breakfast and lunch, before the shopping comes. None = all of them.
-    # A slot the plan does not have is ignored.
+    # A slot the plan does not have is ignored, and so is all of it without stock_only.
     home_meals: list[Annotated[list[Annotated[int, Field(ge=0, lt=8)]], Field(max_length=8)]] | None = Field(
         default=None, max_length=7,
     )
