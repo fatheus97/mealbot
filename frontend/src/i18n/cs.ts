@@ -499,7 +499,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "tastes.likes.title": "Jaké jídlo máte rádi?",
   "tastes.likes.examples":
     "česká klasika, italská kuchyně, asijská kuchyně, indická kuchyně, mexická kuchyně, středomořská kuchyně, pikantní jídla, hodně zeleniny, hodně masa, jídla bez masa, rychlá jídla, jídla pro děti",
-  "tastes.dietsElsewhere": "Diety a\u00a0alergie sem nepište. Nastavíte je při tvorbě jídelníčku a\u00a0Mealbot podle nich zkontroluje každé jídlo.",
+  "tastes.dietsElsewhere": "Diety a\u00a0alergie sem nepište. Nastavíte je při tvorbě jídelníčku a\u00a0platí pro každé jídlo.",
   "tastes.none": "Zatím nic nevybráno",
   "tastes.own": "Něco jiného",
   "tastes.add": "Přidat",

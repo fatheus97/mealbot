@@ -850,6 +850,20 @@ class TestAllergenScreenWiring:
         # bounded: _MAX_ALLERGEN_SCREEN_RETRIES (2) + 1 = 3 attempts, then closed.
         assert mock_llm.chat_json.await_count == 3
 
+    @pytest.mark.parametrize(("diet", "off", "fits", "labelled"), [
+        ("gluten_free", "wheat pasta", "beef stock", "beef stock (gluten-free)"),
+        ("dairy_free", "cheddar cheese", "dark chocolate", "dark chocolate (dairy-free)"),
+    ])
+    @patch("app.services.meal_planner.llm_client")
+    async def test_a_diet_that_is_one_allergen_is_checked_like_the_allergy(
+        self, mock_llm: MagicMock, diet: str, off: str, fits: str, labelled: str,
+    ) -> None:
+        mock_llm.chat_json = AsyncMock(
+            side_effect=[_llm_day_with_ingredient(off), _llm_day_with_ingredient(fits)]
+        )
+        result = await generate_single_day(_make_request(diet_types=[diet]))
+        assert result.meals[0].ingredients[0].name == labelled
+
     @patch("app.services.meal_planner.llm_client")
     async def test_partial_day_also_screened(self, mock_llm: MagicMock) -> None:
         from app.core.dietary import Allergen

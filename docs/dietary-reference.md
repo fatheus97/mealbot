@@ -262,6 +262,9 @@ This governs how the feature may **present and market** itself.
   `backend/app/core/diet_foods.py`). With ham at home it put ham into a vegetarian's
   breakfast (measured 2026-12-28). The shopping list still counts the whole fridge.
   The finished recipe is not read against a diet yet, only against allergens.
+- **Gluten-free and dairy-free diets are read like the allergy** (`with_diet_allergens` in
+  `backend/app/core/diet_foods.py`): people keep them because the food makes them ill.
+  No other diet is checked on the finished recipe; the prompt alone keeps them.
 - **Foods made with an allergen** whose name does not say so (gnocchi, rolls, skyr,
   teriyaki) are a second list, `PRODUCT_TERMS`, read in ingredient names only. Still
   open from the Part 1 table: stock and spice mixes (celery), dressings and mayonnaise

@@ -19,6 +19,7 @@ from collections.abc import Mapping, Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.diet_foods import with_diet_allergens
 from app.core.dietary import Allergen, DietType
 from app.core.dietary_reference import resolve_dietary_context
 from app.core.food_key import food_key
@@ -330,7 +331,7 @@ def _checked_note(note: str, req: MealPlanRequest) -> str:
     # As an ingredient, which is read with more words than a step ("beer").
     said = PlannedMeal(name="-", meal_type=MealType.MAIN_COURSE, ingredients=[], steps=[])
     said.ingredients = [IngredientAmount.model_construct(name=note)]
-    return "" if edit_warnings(said, req.allergens) else note
+    return "" if edit_warnings(said, with_diet_allergens(req.allergens, req.diet_types)) else note
 
 
 def mark_listed(

@@ -36,6 +36,7 @@ from datetime import date
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.diet_foods import with_diet_allergens
 from app.core.dietary import Allergen, DietType
 from app.models.db_models import MealPlan, User
 from app.models.plan_models import (
@@ -134,7 +135,7 @@ def _screen_for_eaters(
       ingredients. An edit is not bound by that, so on a non-English plan a
       meal with steps and no ingredients is unreadable while a screen is on.
 
-    Other diets and the ingredients to avoid have no deterministic screen; the
+    Gluten-free and dairy-free are read like the allergy. Other diets and the ingredients to avoid have no deterministic screen; the
     copy stores them, so a regenerate applies them."""
     diets, allergens, _ = merge_entries(entries)
     if Allergen.SULPHITES.value in allergens and Allergen.SULPHITES not in source_allergens:
@@ -143,7 +144,9 @@ def _screen_for_eaters(
         meal for day in original.days for meal in day.meals
         if not _generated_leftover(original, meal)
     ]
-    screened = [Allergen(a) for a in allergens if a != Allergen.SULPHITES.value]
+    screened = with_diet_allergens(
+        (Allergen(a) for a in allergens if a != Allergen.SULPHITES.value), map(DietType, diets)
+    )
     baby = DietType.BABY_FOOD.value in diets
     hits = [v.meal_name for v in screen_meals_for_allergens(meals, screened, language=language)]
     if baby:
@@ -261,7 +264,7 @@ async def repeat_plan(
         session, kitchen.household_id, user.need_to_use_enabled
     )
 
-    diets, _, avoid = merge_entries(entries)
+    diets, allergens_now, avoid = merge_entries(entries)
     same_wishes = {*diets} <= {*request.diet_types} and {*avoid} <= {*request.avoid_ingredients}
     for day in original.days:
         for meal in day.meals:
@@ -271,7 +274,7 @@ async def repeat_plan(
             meal.as_generated = meal.as_generated and same_wishes
     label_free_from_products(
         [meal for day in original.days for meal in day.meals],
-        [Allergen(a) for a in merge_entries(entries)[1]],
+        with_diet_allergens(map(Allergen, allergens_now), map(DietType, diets)),
         language=request.language, owned=[item.name for item in fridge],
     )
 

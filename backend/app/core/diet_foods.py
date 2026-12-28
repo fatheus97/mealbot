@@ -142,6 +142,15 @@ def allergens_of(diets: Iterable[DietType]) -> set[Allergen]:
     return {allergen for diet in diets for allergen in _BY_ALLERGEN.get(diet, ())}
 
 
+#: Diets people keep because the food makes them ill.
+_AS_AN_ALLERGY: Final = frozenset({DietType.GLUTEN_FREE, DietType.DAIRY_FREE})
+
+
+def with_diet_allergens(allergens: Iterable[Allergen], diets: Iterable[DietType]) -> list[Allergen]:
+    """The declared allergens, and those of a diet that is checked like an allergy."""
+    return sorted({*allergens, *allergens_of(_AS_AN_ALLERGY & set(diets))})
+
+
 def is_off_the_diet(name: str, diets: Iterable[DietType]) -> bool:
     """Whether a food is meat, pork, honey or alcohol one of the diets leaves out."""
     chosen = set(diets)

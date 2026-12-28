@@ -457,3 +457,16 @@ async def test_an_old_plan_names_the_stock_to_buy_for_a_new_allergy(
     body = resp.json()
     assert body["days"][0]["meals"][0]["ingredients"][0]["name"] == "beef stock (celery-free)"
     assert "beef stock (celery-free)" in [item["name"] for item in body["shopping_list"]]
+
+
+async def test_a_plan_with_milk_is_not_repeated_for_a_dairy_free_diet(
+    client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, test_user: User,
+) -> None:
+    for food, status in (("butter", 409), ("dark chocolate", 200)):
+        plan = await _plan(db_session, test_user, response_json=_response_json().replace('"lentils"', f'"{food}"'))
+        await db_session.commit()
+        resp = await client.post(
+            f"/api/plan/{plan.id}/repeat", headers=auth_headers, json={"diet_types": ["dairy_free"]},
+        )
+        assert resp.status_code == status, resp.text
+    assert "dark chocolate (dairy-free)" in [item["name"] for item in resp.json()["shopping_list"]]

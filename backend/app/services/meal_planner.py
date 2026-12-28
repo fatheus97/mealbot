@@ -9,6 +9,7 @@ from jinja2 import FileSystemLoader
 from jinja2.sandbox import SandboxedEnvironment
 
 from app.core.config import settings
+from app.core.diet_foods import with_diet_allergens
 from app.core.dietary import Allergen, DietType
 from app.core.dietary_reference import resolve_dietary_context
 from app.core.food_key import food_key, is_always_at_home
@@ -324,7 +325,8 @@ async def ask_and_screen[A: _DayAnswer](
     refused: list[str] | None = None,
 ) -> tuple[A, SingleDayResponse]:
     """Call the LLM (``ask``, given what was refused so far) and deterministically screen the result against
-    the declared allergens (``app.services.allergen_screen``). On a hit, reject
+    the declared allergens and those of a gluten-free or dairy-free diet
+    (``app.services.allergen_screen``). On a hit, reject
     and regenerate (same prompt plus what was refused) up to ``max_retries`` times; if no
     clean plan is produced, FAIL CLOSED (``AllergenScreenError``) — serving a
     declared allergen is the exact liability the screen prevents.
@@ -341,6 +343,7 @@ async def ask_and_screen[A: _DayAnswer](
     with a declared allergen fails closed, like any other answer.
     ``template_name`` is carried only for log attribution.
     """
+    allergens = with_diet_allergens(allergens, diet_types)
     refused = [] if refused is None else refused  # a caller's list keeps it for its next call
     last: list[AllergenViolation] = []
     last_infant: list[InfantViolation] = []
@@ -625,6 +628,7 @@ async def generate_single_day_with_rag(
 
     # Parse meal_json into PlannedMeal for template rendering
     retrieved_meals: list[dict[str, object]] = []
+    avoided = with_diet_allergens(req.allergens, req.diet_types)
     for hit in relevant:
         try:
             meal = PlannedMeal.model_validate_json(hit.meal_json)
@@ -641,8 +645,8 @@ async def generate_single_day_with_rag(
             # not filtered here at all; that only ever under-filters an ADVISORY
             # prompt example. The real gate is the post-generation screen, which
             # uses the true language and reads `name_en`.
-            if req.allergens and screen_meals_for_allergens(
-                [meal], req.allergens, language=None,
+            if avoided and screen_meals_for_allergens(
+                [meal], avoided, language=None,
             ):
                 continue
             # Same rationale for infant safety, and it is load-bearing here.

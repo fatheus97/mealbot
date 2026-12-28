@@ -257,6 +257,7 @@ class TestSettle:
         (MealPlanRequest(language="Czech", allergens=[Allergen.CRUSTACEANS]), "Krevetové rizoto", "shrimp"),
         (MealPlanRequest(language="Czech", allergens=[Allergen.MILK]), "Krupicová kaše", ""),
         (MealPlanRequest(allergens=[Allergen.MILK]), "Cheese omelette", "egg"),
+        (MealPlanRequest(diet_types=[DietType.DAIRY_FREE]), "Cheese omelette", "egg"),
         (MealPlanRequest(language="Czech", avoid_ingredients=["houby"]), "Kuře s houbami", "chicken"),
         (MealPlanRequest(diet_types=[DietType.BABY_FOOD]), "Porridge with honey", "oats"),
     ])

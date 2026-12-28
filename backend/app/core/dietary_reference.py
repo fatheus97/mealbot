@@ -435,7 +435,7 @@ FREE_FROM_PRODUCTS: dict[Allergen, str] = {
         "gravy|schnitzel|(?:instant|cream) soup|soup mix"
     ),
     Allergen.MILK: (
-        f"{_SAUSAGES}|chocolate|cocoa (?:mix|drink)|margarine|mashed potatoe?|pudding|"
+        f"{_SAUSAGES}|chocolate|cocoa (?:mix|drink)|margarine|mashed potatoe?|(?<!black )(?<!white )pudding(?! rice)|"
         "protein powder|caramel"
     ),
 }
