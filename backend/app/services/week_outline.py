@@ -149,6 +149,14 @@ def _is_in(food: str, text: str) -> bool:
     return bool(wanted := _stems(food)) and all(stem in said for stem in wanted)
 
 
+def _head(food: str) -> str:
+    """The word of a food's name that a dish title says: "fazole" of "bílé fazole
+    v nálevu", "beans" of "canned white beans". Empty where that is just "meat",
+    which half of the dishes are."""
+    words = [w for w in _words(re.split(r" ve? |[(,]", food)[0]) if w[-1] not in "ýáéí"]
+    return words[-1] if words and words[-1] not in ("maso", "mäso", "meat") else ""
+
+
 def is_cooked(food: str, meals: Iterable[PlannedMeal]) -> bool:
     """Whether one of ``meals`` has the wanted ``food`` in its name or its
     ingredients. Short words, which ``_is_in`` leaves to the model ("cod", "sýr"),
@@ -199,9 +207,15 @@ def settle_outline(
             logger.info("Week outline: dropped a title that names an excluded food (slot %d)", slot.number)
             continue
         titles[slot] = title
-        # The model now and then leaves a food out of "uses" that its title names.
+        # The model now and then leaves a food out of "uses" that its title names,
+        # and the day would be told to cook "rice with beans" and to leave the
+        # beans in the fridge to the other days. For a wanted food the short name
+        # is not enough: its days are counted below.
         listed = set(map(_key, meal.uses))
-        uses[slot] = {food for food in foods if food in listed or _is_in(food, title)}
+        uses[slot] = {
+            food for food in foods
+            if food in listed or _is_in(food, title) or (food not in wanted and _is_in(_head(food), title))
+        }
 
     # Out of the week until a slot needs them. One built on a wanted food after
     # all would bring back what the trim below takes out, and one that is in the
