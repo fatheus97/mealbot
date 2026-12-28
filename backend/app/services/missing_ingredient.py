@@ -19,8 +19,9 @@ from collections.abc import Mapping, Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.diet_foods import with_diet_allergens
-from app.core.dietary import Allergen, DietType
+from app.core.ages import AgeBand
+from app.core.diet_foods import is_not_for_the_age, with_diet_allergens
+from app.core.dietary import Allergen
 from app.core.dietary_reference import resolve_dietary_context
 from app.core.food_key import food_key
 from app.core.i18n import locale_for_language
@@ -49,6 +50,7 @@ from app.services.allergen_screen import (
 )
 from app.services.diet_screen import foods_off_the_diet
 from app.services.fridge_service import get_fridge_items
+from app.services.infant_screen import screen_meals_for_infant
 from app.services.kitchen import Kitchen
 from app.services.meal_planner import _prompts_env, ask_and_screen
 from app.services.pantry_service import get_staples
@@ -153,6 +155,7 @@ def render_prompt(
     )
     return _prompts_env.get_template("missing_ingredient.jinja").render(
         **req.model_dump(),
+        youngest=req.youngest,
         dietary_context_lines=resolve_dietary_context(req.diet_types, req.allergens).prompt_lines(),
         needs_name_en=not is_english_language(req.language),
         czech=locale_for_language(req.language) == "cs",
@@ -230,7 +233,7 @@ async def suggest_without(
 
     answer, day = await ask_and_screen(
         ask, template_name="missing_ingredient.jinja", allergens=req.allergens,
-        diet_types=req.diet_types, language=req.language,
+        diet_types=req.diet_types, youngest=req.youngest, language=req.language,
         # The recipe's own foods too: they were labelled, or not, when it was
         # written, and what a confirmed meal will use is not in this stock.
         # Not the staples: the kind of mayonnaise at home is not known.
@@ -326,13 +329,17 @@ def _checked_note(note: str, req: MealPlanRequest) -> str:
     """The note is prose the screens never see. One that names an allergen
     somebody here avoids, or food off their diet, is dropped; the recipe itself has
     passed them. For a baby there is no such check in Czech, so there is no note at all."""
-    if DietType.BABY_FOOD in req.diet_types:
+    if req.youngest == AgeBand.BABY:
         return ""
     note = note[:300].strip()
     # As an ingredient, which is read with more words than a step ("beer").
     said = PlannedMeal(name="-", meal_type=MealType.MAIN_COURSE, ingredients=[], steps=[])
     said.ingredients = [IngredientAmount.model_construct(name=note)]
-    if foods_off_the_diet([said], req.diet_types, language=req.language):
+    if foods_off_the_diet([said], req.diet_types, language=req.language) or is_not_for_the_age(note, req.youngest):
+        return ""
+    if is_english_language(req.language) and screen_meals_for_infant(
+        [said], language=req.language, youngest=req.youngest,
+    ):
         return ""
     return "" if edit_warnings(said, with_diet_allergens(req.allergens, req.diet_types)) else note
 

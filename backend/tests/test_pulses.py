@@ -44,7 +44,7 @@ def _prompts(name: str) -> dict[str, str]:
         name="Omeleta s chřestem", meal_type=MealType.BREAKFAST,
         ingredients=[IngredientAmount(name="zelený chřest", quantity_grams=100)], steps=["Osmažte chřest."],
     )
-    plan = {name: _prompts_env.get_template(f"{name}.jinja").render(**req.model_dump(), czech=True)
+    plan = {name: _prompts_env.get_template(f"{name}.jinja").render(**req.model_dump(), youngest=req.youngest, czech=True)
             for name in ("meal_plan", "meal_plan_partial")}
     return {
         **plan,

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Final, NamedTuple, Protocol
 from jinja2 import FileSystemLoader
 from jinja2.sandbox import SandboxedEnvironment
 
+from app.core.ages import AgeBand
 from app.core.config import settings
 from app.core.diet_foods import with_diet_allergens
 from app.core.dietary import Allergen, DietType
@@ -250,6 +251,7 @@ def render_day_prompt(
         extra["retrieved_meals"] = retrieved_meals
     return _prompts_env.get_template("meal_plan.jinja").render(
         **req.model_dump(),
+        youngest=req.youngest,
         dietary_context_lines=resolve_dietary_context(
             req.diet_types, req.allergens,
         ).prompt_lines(),
@@ -291,6 +293,7 @@ async def _generate_and_screen(
     user_prompt: str,
     allergens: list[Allergen],
     diet_types: list[DietType],
+    youngest: AgeBand | None,
     language: str | None,
     owned: Sequence[str],
     mock_context: dict[str, object] | None = None,
@@ -309,7 +312,7 @@ async def _generate_and_screen(
 
     _, day = await ask_and_screen(
         ask, template_name=template_name, allergens=allergens, diet_types=diet_types,
-        language=language, owned=owned, max_retries=max_retries, refused=refused,
+        youngest=youngest, language=language, owned=owned, max_retries=max_retries, refused=refused,
     )
     return day
 
@@ -320,6 +323,7 @@ async def ask_and_screen[A: _DayAnswer](
     template_name: str,
     allergens: Sequence[Allergen],
     diet_types: Sequence[DietType],
+    youngest: AgeBand | None,
     language: str | None,
     owned: Sequence[str],
     max_retries: int = _MAX_ALLERGEN_SCREEN_RETRIES,
@@ -327,7 +331,8 @@ async def ask_and_screen[A: _DayAnswer](
 ) -> tuple[A, SingleDayResponse]:
     """Call the LLM (``ask``, given what was refused so far) and deterministically screen the result against
     the declared allergens and those of a gluten-free or dairy-free diet
-    (``app.services.allergen_screen``), and for food another diet leaves out
+    (``app.services.allergen_screen``), for what the ``youngest`` who eats must not
+    get (``app.services.infant_screen``), and for food another diet leaves out
     (``app.services.diet_screen``). On a hit, reject
     and regenerate (same prompt plus what was refused) up to ``max_retries`` times; if no
     clean plan is produced, FAIL CLOSED (``AllergenScreenError``) — serving a
@@ -339,7 +344,7 @@ async def ask_and_screen[A: _DayAnswer](
     handing off to the full-budget standard pipeline behind it — see that
     constant for the latency rationale.
 
-    A request with no allergen and no diet that rules food out by its name skips
+    A request with no allergen, no child and no diet that rules food out by its name skips
     the screens and does EXACTLY one call regardless of ``max_retries``.
     ``LLM_MOCK`` does NOT skip them: a canned dish with a declared allergen fails
     closed, like any other answer. Food off a diet never ends in a refusal: of several
@@ -372,17 +377,14 @@ async def ask_and_screen[A: _DayAnswer](
         model = answered_by()
         response = raw.to_planned_day(generated_by=model.label if model else None)
         mend_letters(response.meals)
-        # baby_food must reach the screen even with NO declared allergen —
-        # that is the COMMON case for an infant plan, and gating on `allergens`
-        # alone would have shipped the infant screen inert.
-        baby = DietType.BABY_FOOD in diet_types
-        if not allergens and not baby and not read_by_name(diet_types):
+        # A child must reach the screen even with NO declared allergen —
+        # that is the COMMON case, and gating on `allergens` alone would have
+        # shipped the infant screen inert.
+        if not allergens and youngest is None and not read_by_name(diet_types):
             return finished(raw, response)
 
         last = screen_meals_for_allergens(response.meals, allergens, language=language)
-        last_infant = (
-            screen_meals_for_infant(response.meals, language=language) if baby else []
-        )
+        last_infant = screen_meals_for_infant(response.meals, language=language, youngest=youngest)
         off_diet = foods_off_the_diet(response.meals, diet_types, language=language, allowed=owned)
         if not last and not last_infant:
             if not off_diet:
@@ -420,8 +422,8 @@ async def ask_and_screen[A: _DayAnswer](
     # naming them is the more actionable message.
     if last:
         raise AllergenScreenError(last)
-    if last_infant:
-        raise InfantScreenError(last_infant)
+    if last_infant and youngest:
+        raise InfantScreenError(last_infant, youngest)
     raise DietScreenError(f"{len(off_diet)} food(s) off the diet")
 
 
@@ -481,6 +483,7 @@ async def generate_single_day(
             ) + note,
             allergens=req.allergens,
             diet_types=req.diet_types,
+            youngest=req.youngest,
             language=req.language,
             owned=[item.name for item in req.stock_items],
             mock_context=mock_context,
@@ -547,6 +550,7 @@ async def generate_partial_day(
             template_name="meal_plan_partial.jinja",
             user_prompt=_prompts_env.get_template("meal_plan_partial.jinja").render(
                 **req.model_dump(),
+                youngest=req.youngest,
                 dietary_context_lines=resolve_dietary_context(
                     req.diet_types, req.allergens,
                 ).prompt_lines(),
@@ -564,6 +568,7 @@ async def generate_partial_day(
             ) + note,
             allergens=req.allergens,
             diet_types=req.diet_types,
+            youngest=req.youngest,
             language=req.language,
             owned=[item.name for item in req.stock_items],
             mock_context={
@@ -686,9 +691,7 @@ async def generate_single_day_with_rag(
             # call on essentially EVERY RAG-eligible infant generation, not an
             # occasional one. The 0-retry budget is only justified while the
             # example pool is pre-screened for the same things the output is.
-            if DietType.BABY_FOOD in req.diet_types and screen_meals_for_infant(
-                [meal], language=None,
-            ):
+            if screen_meals_for_infant([meal], language=None, youngest=req.youngest):
                 continue
             retrieved_meals.append({
                 "name": meal.name,
@@ -722,6 +725,7 @@ async def generate_single_day_with_rag(
         user_prompt=user_prompt,
         allergens=req.allergens,
         diet_types=req.diet_types,
+        youngest=req.youngest,
         language=req.language,
         owned=[item.name for item in req.stock_items],
         # One shot on the RAG path — a screen hit falls back to the standard

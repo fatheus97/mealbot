@@ -958,10 +958,10 @@ async def anyone_lacks_consent(
     session: AsyncSession, household_ids: Sequence[HouseholdId]
 ) -> bool:
     """Whether someone holding health data on these households' plans, or about
-    the people without an account there, has not confirmed the current consent. A join shows each side's data to the other,
-    under a text they may not have agreed to. A row is whoever it names, and a
-    plan without rows whose blob carries the data is its creator's, as in
-    merged_request_json."""
+    the people without an account there, has not confirmed the current consent. A
+    join shows each side's data to the other, under a text they may not have
+    agreed to. A row is whoever it names, and a plan without rows whose blob
+    carries the data is its creator's, as in merged_request_json."""
     plans = (
         await session.execute(
             select(

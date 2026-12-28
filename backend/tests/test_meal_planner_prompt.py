@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from app.core.ages import AgeBand
 from app.core.meal_types import MealType
 from app.models.plan_models import StockItemDTO
 from app.services.meal_planner import _prompts_env as _env
@@ -34,6 +35,7 @@ def _render(**overrides: object) -> str:
         "ingredients_to_use": [],
         "avoid_ingredients": [],
         "diet_types": [],
+        "youngest": None,
         "dietary_context_lines": [],
         "past_meals": [],
         "retrieved_meals": [],
@@ -148,7 +150,7 @@ class TestDietaryConstraints:
     def test_baby_food_triggers_infant_mode_via_diet_types(self) -> None:
         from app.core.dietary import DietType
 
-        rendered = _render(diet_types=[DietType.BABY_FOOD])
+        rendered = _render(diet_types=[DietType.BABY_FOOD], youngest=AgeBand.BABY)
         assert "INFANT FOOD MODE" in rendered
         # Must NOT claim "no dietary restrictions" in the highest-stakes path —
         # baby_food's constraints ARE the infant block (regression guard).
@@ -180,7 +182,7 @@ class TestDietaryConstraints:
 
         diets = [DietType.VEGAN, DietType.BABY_FOOD]
         lines = resolve_dietary_context(diets, []).prompt_lines()
-        rendered = _render(dietary_context_lines=lines, diet_types=diets)
+        rendered = _render(dietary_context_lines=lines, diet_types=diets, youngest=AgeBand.BABY)
         assert "INFANT FOOD MODE" in rendered
         assert "Vegan" in rendered
 

@@ -385,7 +385,7 @@ class TestScan:
 def _stock_lines(template: str, stock: list[StockItemDTO]) -> list[str]:
     req = MealPlanRequest(meals_per_day=1, people_count=2, stock_items=stock)
     out = _prompts_env.get_template(template).render(
-        **req.model_dump(), frozen_meals=[], slots_to_generate=["main_course"], replaced_meals=[],
+        **req.model_dump(), youngest=None, frozen_meals=[], slots_to_generate=["main_course"], replaced_meals=[],
     )
     return [line.strip() for line in out.splitlines() if re.match(r"\s*— \w+: [\d.]+ g", line)]
 

@@ -133,7 +133,7 @@ class TestWhoEatsNow:
     @pytest.mark.parametrize("wishes", [
         {"diet_types": ["vegetarian"]}, {"diet_types": ["low_fodmap"]}, {"diet_types": ["vegan", "diabetic"]},
         {"diet_types": ["baby_food"]}, {"avoid_ingredients": ["ryby"]}, {"allergens": ["sulphites"]},
-        {"taste_preferences": ["Večeře do 20 minut"]},
+        {"taste_preferences": ["Večeře do 20 minut"]}, {"child_age": "1_year"}, {"child_age": "3_4_years"},
     ])
     def test_it_was_written_for_what_they_ask_now(self, wishes: dict[str, object]) -> None:
         """No list of words knows that a trout is a fish; the model that wrote it did."""
@@ -150,6 +150,12 @@ class TestWhoEatsNow:
     def test_a_cuisine_and_what_the_allergen_screen_settles_do_not_matter(self, wishes: dict[str, object]) -> None:
         dish, now = _dish(foods=(("hovězí maso", "beef"),)), _asked(**wishes)
         assert _served(dish, now) and _served(dish, now, _asked())
+
+    def test_a_family_with_a_child_gets_what_was_written_for_one(self) -> None:
+        dish = _dish("Cuketa", foods=(("cuketa", "courgette"),))
+        assert _served(dish, _asked(child_age="3_4_years"), _asked(child_age="1_year"))
+        assert not _served(dish, _asked(child_age="2_years"), _asked(child_age="3_4_years"))  # may hold ham
+        assert _served(dish, _asked(child_age="5_15_years"), _asked())  # its rules are all read by name
 
     @pytest.mark.parametrize(("diet", "food"), [("dairy_free", ("smetana", "cream")), ("gluten_free", ("chléb", "bread"))])
     def test_the_screen_does_settle_them(self, diet: str, food: tuple[str, str]) -> None:
@@ -173,6 +179,9 @@ class TestWhoEatsNow:
         ({"diet_types": ["keto"]}, ("rýže", "rice")),
         ({"diet_types": ["baby_food"]}, ("med", "honey")),
         ({"diet_types": ["baby_food"]}, ("sladká zálivka", "honey")),
+        ({"child_age": "3_4_years"}, ("vlašské ořechy", "walnuts")),
+        ({"child_age": "3_4_years"}, ("sypání", "chopped walnuts")),
+        ({"child_age": "5_15_years"}, ("ryba", "swordfish")),
         ({"diet_types": ["dairy_free"]}, ("smetana", "cream")),
         ({"avoid_ingredients": ["houby"]}, ("sušené houby", "dried mushrooms")),
     ])

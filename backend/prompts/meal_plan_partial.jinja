@@ -42,7 +42,7 @@ User context:
 — Ingredients to avoid: <user_content type="avoid_ingredients">{{ avoid_ingredients | join(", ") or "none specified" }}</user_content>
 {% include "_dietary_constraints.jinja" %}
 — Previously eaten meals (avoid similar ones): <user_content type="past_meals">{{ past_meals | join(" | ") or "none" }}</user_content>
-{% include "_infant_food.jinja" %}
+{% include "_children.jinja" %}
 
 The following meals are ALREADY PLANNED and LOCKED for this day. DO NOT regenerate them.
 Use them as context to ensure the new meals complement them (avoid duplicate ingredients, provide variety):
@@ -82,7 +82,7 @@ The output JSON must contain EXACTLY {{ slots_to_generate | length }} meal(s) wi
 
 Your priorities, IN THIS ORDER, are:
 1) AVOID ALL ingredients listed in "Ingredients to avoid" and their synonyms and hyponyms.
-2) Respect EVERY item under "DIETARY REQUIREMENTS" above as a HARD constraint, not a preference. For each line marked "ALLERGEN to EXCLUDE", the plan must contain NO ingredient that is, contains, or is derived from that allergen — check the listed derivatives/synonyms too. Honour the STRICTER side of any "Combination note". If "baby_food" is selected, the INFANT FOOD MODE rules above are hard constraints.
+2) Respect EVERY item under "DIETARY REQUIREMENTS" above as a HARD constraint, not a preference. For each line marked "ALLERGEN to EXCLUDE", the plan must contain NO ingredient that is, contains, or is derived from that allergen — check the listed derivatives/synonyms too. Honour the STRICTER side of any "Combination note". If "baby_food" is selected, the INFANT FOOD MODE rules above are hard constraints.{% if youngest and youngest != "6_11_months" %} So are the rules for the child who eats with the others.{% endif %}
 3) HONOR TASTE PREFERENCES STRONGLY. Treat flavor words ("sweet", "savory", "spicy", "mild") and preparation-method words ("baked", "grilled", "fried", "raw", "roasted", "boiled") as hard filters on dish style, not soft hints. Do NOT override with generic "variety" reasoning.
 4) USE PRIORITY INGREDIENTS. For each item in "Priority ingredients to use this run", build a meal around it or feature it prominently. Treat with urgency equal to or higher than URGENT stock items.
 5) DIFFER FROM THE REJECTED MEALS above. The user already saw those dishes and asked for replacements — do not return anything that is the rejected dish in a different outfit. Shift the main protein, cuisine, or cooking technique.
@@ -134,14 +134,14 @@ Other rules:
 — Mark an ingredient as "is_spice": true if it is a PANTRY FLAVORING — something a home cook
   typically has on hand, uses in small/imprecise amounts, and does not need to buy or weigh per recipe.
   Examples of is_spice=true: salt, pepper, cumin, paprika, dried herbs, chili flakes, spice blends,
-  {% if "baby_food" in diet_types %}sesame oil, garlic, ginger, lemon juice, mild herbs. (Soy sauce, fish sauce, mustard and honey are NOT options here — see INFANT FOOD MODE above.){% else %}soy sauce, fish sauce, sesame oil, vinegar, mustard, honey (as flavoring), garlic, ginger, lemon juice.{% endif %}
+  {% if youngest == "6_11_months" %}sesame oil, garlic, ginger, lemon juice, mild herbs. (Soy sauce, fish sauce, mustard and honey are NOT options here — see INFANT FOOD MODE above.){% else %}soy sauce, fish sauce, sesame oil, vinegar, mustard, honey (as flavoring), garlic, ginger, lemon juice.{% endif %}
   Examples of is_spice=false: chicken breast, rice, pasta, onion, bell pepper, canned tomatoes,
   olive oil (as cooking fat in quantity), butter (as main fat), cream, cheese, tofu.
   Rule of thumb: if you'd measure it in teaspoons/splashes rather than grams, it's is_spice=true.
 — Set "quantity_grams": 1 for all is_spice=true ingredients.
 — List all is_spice=true ingredients AFTER all is_spice=false ingredients in the array.
 {% endif %}
-{% if "baby_food" not in diet_types %}
+{% if youngest != "6_11_months" %}
 — EACH MEAL FITS ITS KIND:
 {% include "_meal_kinds.jinja" %}
 {% endif %}

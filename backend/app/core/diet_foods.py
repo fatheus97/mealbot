@@ -14,6 +14,7 @@ import re
 from collections.abc import Iterable
 from typing import Final
 
+from app.core.ages import SMALL_CHILD, UNDER_THREE, AgeBand
 from app.core.dietary import Allergen, DietType
 
 # Czech, Slovak and English, the languages plans are made in.
@@ -134,13 +135,23 @@ _NO_SUCH_THING: Final = re.compile(
 )
 # The screen for infants reads English; these are the ones the nutrition table has no English name for.
 _NOT_FOR_INFANTS: Final = re.compile(
-    r"\b(?:med|medu|uzen\w*|úden\w*|sal[áa]m\w*|klobás\w*|párk\w*|párek|šun(?:k|ek)\w*|slanin\w*|ořech\w*|orech\w*|oříš\w*|mandl\w*|"
-    r"kešu|arašíd\w*|solen\w*|slan\w*|nakládan\w*|cukr\w*|čokolád\w*|sirup\w*|bujón\w*)\b",
+    r"\b(?:med|medu|uzen\w*|úden\w*|sal[áa]m\w*|klobás\w*|šun(?:k|ek)\w*|slanin\w*|"
+    r"solen\w*|slan\w*|nakládan\w*|cukr\w*|čokolád\w*|sirup\w*|bujón\w*)\b",
     re.IGNORECASE,
 )
-#: Smooth or ground, nuts are wanted from six months on (templates/_infant_food.jinja).
+_SWEETENED: Final = re.compile(
+    r"\b(?:med|medu|cukr\w*|čokolád\w*|sirup\w*|džem\w*|marmelád\w*|sušenk\w*)\b", re.IGNORECASE,
+)
+_NOT_UNDER_FIVE: Final = re.compile(
+    r"\b(?:párk\w*|párek|ořech\w*|orech\w*|oříš\w*|mandl\w*|kešu|arašíd\w*|pistáci\w*|pekan\w*|"
+    r"popcorn\w*|pukanc\w*|bonb[oó]n\w*|lízát\w*|žvýkač\w*|marshmallow\w*|"
+    r"hermelín\w*|niv[auy]|plísňov\w*|nepasterizovan\w*|rýžov\w* (?:mlék|mliek|nápoj)\w*|tatarák\w*|tatarsk\w* biftek\w*)\b",
+    re.IGNORECASE,
+)
+_MERCURY_FISH: Final = re.compile(r"\b(?:žralo[kč]\w*|mečoun\w*|marlín\w*)\b", re.IGNORECASE)
+#: Smooth or ground, nuts are wanted from six months on (prompts/_children.jinja).
 _FOR_INFANTS: Final = re.compile(
-    r"\b(?:(?:arašíd|mandl|kešu|ořech|lísk|orech)\w* (?:másl|masl|olej)\w*|kokosov\w* ořech\w*|mlet\w* (?:\w+ )?(?:mandl|ořech|orech|arašíd|kešu)\w*|mandlov\w* mouk\w*|"
+    r"\b(?:(?:arašíd|mandl|kešu|ořech|lísk|orech)\w* (?:másl|masl|olej|mlék|mliek|nápoj)\w*|kokosov\w* ořech\w*|(?:(?:na|u|po)?mlet|drcen)\w* (?:\w+ )?(?:mandl|ořech|orech|arašíd|kešu)\w*|mandlov\w* mouk\w*|"
     r"cukrov\w* (?:kukuř|hráš|melou)\w*|muškátov\w* oříš\w*|bez (?:(?:přidan\w*|soli|cukru|a) )*(?:soli|cukru))\b",
     re.IGNORECASE,
 )
@@ -173,12 +184,34 @@ def with_diet_allergens(allergens: Iterable[Allergen], diets: Iterable[DietType]
     return sorted({*allergens, *allergens_of(_AS_AN_ALLERGY & set(diets))})
 
 
+def is_not_for_the_age(name: str, youngest: AgeBand | None) -> bool:
+    """Whether a Czech name says a food the youngest at the table must not get. The
+    screen of a finished recipe reads English only (services/infant_screen.py)."""
+    if youngest is None:
+        return False
+    name = " ".join(name.split())
+    if _MERCURY_FISH.search(name):
+        return True
+    if youngest == AgeBand.SCHOOL:
+        return False
+    name = _FOR_INFANTS.sub(" ", name)
+    return bool(_NOT_UNDER_FIVE.search(name) or (youngest == AgeBand.BABY and _NOT_FOR_INFANTS.search(name)))
+
+
+def is_better_not_offered(name: str, youngest: AgeBand | None) -> bool:
+    """Whether a Czech name says a food the prompt asks to leave out at this age (sweet,
+    under three salty too). No recipe is refused for it, but a model that is shown
+    the honey cooks with it (docs/who-we-cook-for.md, "Age")."""
+    if youngest not in SMALL_CHILD:
+        return False
+    name = _FOR_INFANTS.sub(" ", " ".join(name.split()))
+    return bool(_SWEETENED.search(name) or (youngest in UNDER_THREE and _NOT_FOR_INFANTS.search(name)))
+
+
 def is_off_the_diet(name: str, diets: Iterable[DietType]) -> bool:
     """Whether a food is meat, pork, honey or alcohol one of the diets leaves out."""
     chosen = set(diets)
     name = " ".join(name.split())
-    if DietType.BABY_FOOD in chosen and _NOT_FOR_INFANTS.search(_FOR_INFANTS.sub(" ", name)):
-        return True
     name = _KIND_AFTER.sub(r"\2 \1", _NO_SUCH_THING.sub("-", name))
     name = _ONE_SAUSAGE.sub(r"\1 ", name)
     end = found.start() if (found := _AND_THEN.search(name)) else len(name)

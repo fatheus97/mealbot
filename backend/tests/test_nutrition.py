@@ -18,6 +18,7 @@ from httpx import AsyncClient
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.ages import AgeBand
 from app.core.dietary import DietType
 from app.core.email_normalize import normalize_email
 from app.core.nutrition_reference import (
@@ -377,6 +378,11 @@ class TestPlanAvailability:
                                 people_count=2, ref=REF)
         assert (result.available, result.unavailable_reason, result.days) == (False, reason, [])
         assert result.source.doi == "10.57745/RDMHWY"
+
+    def test_an_infant_by_age_too_and_no_older_child(self) -> None:
+        for age in AgeBand:
+            result = plan_nutrition(MealPlanRequest(child_age=age), _days([_meal(RICE)]), people_count=2, ref=REF)
+            assert result.available == (age != AgeBand.BABY)
 
 
 class TestLoader:

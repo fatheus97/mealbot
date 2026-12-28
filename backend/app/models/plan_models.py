@@ -14,6 +14,7 @@ from pydantic import (
     model_validator,
 )
 
+from app.core.ages import AgeBand
 from app.core.dietary import Allergen, DietType
 from app.core.meal_types import MealType
 from app.core.storage_reference import CookCategory, SourceCode
@@ -504,6 +505,10 @@ class MealPlanRequest(BaseModel):
     # and repeat too: the copied meals could not be screened against any. A
     # client setting it only blocks regenerating or repeating its own new plan.
     health_data_removed: bool = False
+    # Server-set, from the people ticked: the youngest child at the table. An age
+    # is no health data, so it is stored with the plan and stays after a
+    # withdrawal. A client setting it only makes its own plan stricter.
+    child_age: AgeBand | None = None
     # Shared households (behind HOUSEHOLDS_ENABLED): the members whose saved
     # profiles this plan is generated with; missing means every member. Member
     # ids, so it never goes into the stored request, the prompt or telemetry
@@ -601,6 +606,12 @@ class MealPlanRequest(BaseModel):
         default=None,
         max_length=7,
     )
+
+    @property
+    def youngest(self) -> AgeBand | None:
+        """Whose rules every dish has to keep (app.core.ages). The ONE place that
+        reads the baby food diet and the ages together: ask this, never the diets."""
+        return AgeBand.BABY if DietType.BABY_FOOD in self.diet_types else self.child_age
 
     @field_validator("day_layouts")
     @classmethod

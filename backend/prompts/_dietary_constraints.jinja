@@ -12,7 +12,7 @@
    PATTERN_INFO), so they never appear in dietary_context_lines and must be
    handled here or their intent is silently dropped:
      - high_protein / low_carb — macro nudges, rendered inline below;
-     - baby_food — its hard constraints ARE the INFANT FOOD MODE block that
+     - baby_food — its hard constraints ARE the INFANT FOOD MODE block (_children.jinja) that
        follows, so we must NOT claim "no restrictions" for it;
      - balanced — genuinely no restriction. #}
 {% set _high_protein = "high_protein" in diet_types %}
@@ -28,8 +28,8 @@
 {% if _low_carb %}
   — Diet — LOW CARB: keep starchy and sugary carbohydrates low across the day's meals.
 {% endif %}
-{% elif "baby_food" in diet_types %}
+{% elif youngest == "6_11_months" %}
 — Diet: infant-appropriate — the hard constraints are the INFANT FOOD MODE rules below.
 {% else %}
-— Diet: aim for balanced, varied nutrition (no specific dietary restrictions).
+— Diet: aim for balanced, varied nutrition ({% if youngest %}the rules for the child below are hard constraints{% else %}no specific dietary restrictions{% endif %}).
 {% endif %}

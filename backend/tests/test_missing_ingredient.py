@@ -767,6 +767,7 @@ async def test_the_recipes_own_stock_is_labelled_for_an_allergy_saved_since(mode
     ({"allergens": ["cereals_with_gluten"]}, "A splash of beer brings the flavour back."),
     ({"diet_types": ["gluten_free"]}, "Serve it with a slice of wheat bread."),
     ({"diet_types": ["baby_food"]}, "Přidejte trochu medu."),
+    ({"child_age": "2_years"}, "Posypte to vlašskými ořechy."),
 ])
 async def test_a_note_nobody_checked_is_left_out(
     client: AsyncClient, model: AsyncMock, about: dict[str, object], note: str

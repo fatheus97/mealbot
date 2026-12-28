@@ -19,7 +19,7 @@ from collections.abc import Sequence
 from functools import lru_cache
 from typing import Final
 
-from app.core.dietary import DietType
+from app.core.ages import AgeBand
 from app.core.food_key import food_key
 from app.core.nutrition_reference import Alias, Food, nutrition_reference
 from app.models.plan_models import MealPlanRequest, StockItemDTO
@@ -174,7 +174,7 @@ def not_enough_for(
     2026-12-28), with an empty fridge 15 of 15, so an empty one needs no telling. The
     helpings are those of adults. Breakfasts are left out on purpose: they rarely take
     the food of a dinner, and one mark too few costs less than buying what is at home."""
-    if not stock or DietType.BABY_FOOD in req.diet_types:
+    if not stock or req.youngest == AgeBand.BABY:
         return []
     left = meals_at_home(stock, req.people_count, req.language)
     return [n for n, meals in enumerate(portions) if (left := left - meals) < 0]
