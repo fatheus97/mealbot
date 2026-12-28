@@ -789,9 +789,13 @@ async def generate_plan_days(
     sizes = [len(layout) if layout else payload.meals_per_day for layout in layouts]
     portions = [portions_for_day(leftover_plan, d, size) for d, size in enumerate(sizes)]
     eatable = [s for s in remaining_ingredients if may_be_eaten(s.name, payload)] if payload.stock_only else []
+    asked = [
+        (d, i) for d, size in enumerate(sizes) for i in range(size)
+        if i not in leftovers_by_day.get(d, {})
+        and (payload.home_meals is None or i in dict(enumerate(payload.home_meals)).get(d, ()))
+    ]
     home = home_slots(
-        ((d, i) for d, size in enumerate(sizes) for i in range(size) if i not in leftovers_by_day.get(d, {})),
-        portions, eatable, payload.people_count, payload.language,
+        asked, portions, eatable, payload.people_count, payload.language,
     )
     outline: list[OutlineDay] | None = None
     dealt: dict[tuple[int, int], list[StockItemDTO]] = {}
@@ -963,6 +967,10 @@ async def generate_plan_days(
                         d_i, m_i,
                     )
 
+    if payload.stock_only:
+        for d, i in asked:
+            if i < len(meal_plan[d].meals):
+                meal_plan[d].meals[i].home_asked = True
     settle_from_home(meal_plan, initial_fridge, staple_keys)
 
     # Per-user "always have" staples are dropped from the list at generation

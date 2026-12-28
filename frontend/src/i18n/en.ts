@@ -804,6 +804,7 @@ export const en = {
   "generating.fridgeOnly": "Only from the fridge",
   "generating.yes": "Yes",
   "generating.no": "No",
+  "generating.someMeals": "For the meals you chose",
   "planner.planAhead": "Plan Ahead",
   "planner.days": "Days to plan",
   "planner.mealsPerDay": "Meals per day",
@@ -830,6 +831,9 @@ export const en = {
   "planner.mealsPerDayHintLabel": "About meals per day",
   "planner.mealsPerDayHint":
     "Ignored whenever a per-day layout applies: either because \"Customize meal types per day\" is on, or because you saved a default day layout in Settings.",
+  "planner.homeMeals": "Only for some meals",
+  "planner.homeMealsHint": "For example today's breakfast and lunch, before the shopping comes. The rest is cooked with shopping.",
+  "planner.homeMealsNone": "Tap the meals to cook from what you have. Until you do, the whole plan is cooked with shopping.",
   "planner.stockOnlyHintLabel": "About stock-only mode",
   "planner.stockOnlyHint":
     "As many meals as your food is enough for are made only from it, the soonest ones first. If you plan more, the others are cooked with shopping and the missing food goes on your shopping list. Salt, pepper and dried spices count as things you have.",
@@ -1058,6 +1062,7 @@ export const en = {
   // The ↻ glyph carries the meaning on narrow screens; the word is the label.
   "meal.leftoversShort": "↻ Leftovers",
   "meal.fromHome": "From what you have",
+  "meal.homeShort": "Needs shopping",
   "meal.leftoversFromTitle": "Leftovers from {source}",
   "meal.leftoversFromBadge": "↻ Leftovers from {source}",
 

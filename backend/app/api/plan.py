@@ -1039,7 +1039,7 @@ async def regenerate_plan(
     if again_from_home := {
         (d, m): original_req.people_count
         for d, day in enumerate(original_resp.days) for m, meal in enumerate(day.meals)
-        if meal.from_home and (d, m) not in frozen_set
+        if (meal.from_home or meal.home_asked) and (d, m) not in frozen_set
     }:
         dealt, remaining_ingredients = deal_home(
             [s for s in remaining_ingredients if may_be_eaten(s.name, original_req)],
@@ -1117,6 +1117,7 @@ async def regenerate_plan(
                     )
                 # New meals fill their slots, frozen ones stay where they are.
                 for idx, new_meal in zip(indices, new_meals_response.meals, strict=False):
+                    new_meal.home_asked = day.meals[idx].home_asked
                     merged_meals[idx] = new_meal
                 new_only = [merged_meals[i] for i in indices]
                 frozen_only = [*frozen_only, *new_only]
@@ -1868,6 +1869,7 @@ async def edit_meal(
         leftover_of=existing.leftover_of,
         generated_by=proposal.generated_by if proposal else existing.generated_by,
         grams_basis=existing.grams_basis,
+        home_asked=existing.home_asked,
         # Food added by hand, or more of it, may have to be bought.
         from_home=existing.from_home and not takes_more(
             existing.model_copy(update={"ingredients": body.ingredients}), than=existing,

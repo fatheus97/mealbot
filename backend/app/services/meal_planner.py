@@ -164,24 +164,25 @@ def settle_from_home(
     meals from home, the soonest first, eat the whole fridge once. That covers
     what goes with every dish and is dealt to none, such as the butter. A few
     grams above what is there are the rounding of the model and are taken off, or
-    they would be bought. ``kept``: meals nobody rewrote, left as they are."""
+    they would be bought. A meal that was only asked for from home comes after
+    them: it may have taken more than it was dealt, and there is enough all the
+    same. ``kept``: meals nobody rewrote, left as they are."""
     left: defaultdict[str, float] = defaultdict(float)
     for food in fridge:
         left[food_key(food.name)] += food.quantity_grams
     always = {food_key(name) for name in staples}
-    for d, day in enumerate(days):
-        for n, meal in enumerate(day.meals):
-            if not meal.from_home:
-                continue
-            before = dict(left)
-            meal.from_home = not _taken_beyond(meal, left, always) or (d, n) in kept
-            if not meal.from_home:
-                left = defaultdict(float, before)
-            elif (d, n) not in kept:
-                for i in meal.ingredients:
-                    key = food_key(i.name)
-                    if key not in always and not i.is_spice and i.quantity_grams > (there := before.get(key, 0)) > 0:
-                        i.quantity_grams = there
+    cells = [((d, n), meal) for d, day in enumerate(days) for n, meal in enumerate(day.meals)]
+    made = [cell for cell in cells if cell[1].from_home]
+    for cell, meal in [*made, *(c for c in cells if c not in made and c[1].home_asked and c[0] not in kept)]:
+        before = dict(left)
+        meal.from_home = not _taken_beyond(meal, left, always) or cell in kept
+        if not meal.from_home:
+            left = defaultdict(float, before)
+        elif cell not in kept:
+            for i in meal.ingredients:
+                key = food_key(i.name)
+                if key not in always and not i.is_spice and i.quantity_grams > (there := before.get(key, 0)) > 0:
+                    i.quantity_grams = there
 
 
 async def _kept_to_home(

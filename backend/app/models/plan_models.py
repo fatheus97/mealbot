@@ -585,6 +585,13 @@ class MealPlanRequest(BaseModel):
         description="When true, only fridge/pantry ingredients may be used — no shopping.",
     )
 
+    # Which meals of a plan stock_only is about: per day the 0-based slots, e.g.
+    # today's breakfast and lunch, before the shopping comes. None = all of them.
+    # A slot the plan does not have is ignored.
+    home_meals: list[Annotated[list[Annotated[int, Field(ge=0, lt=8)]], Field(max_length=8)]] | None = Field(
+        default=None, max_length=7,
+    )
+
     # Per-day meal-slot override. Outer list = one entry per day; inner list =
     # the ordered MealType slots for that day (1-8 entries). When supplied it
     # takes precedence over both the user's saved default_day_layout and the
@@ -992,6 +999,9 @@ class PlannedMeal(GeneratedMeal):
     # Made only from the food that was at home (services/week_outline.py,
     # deal_home). Set by the server; replacing the meal keeps to it.
     from_home: bool = False
+    # Asked for as such a meal (stock_only, home_meals). Without from_home the
+    # food was not enough and it takes shopping, which the draft says.
+    home_asked: bool = False
 
     @property
     def is_leftover(self) -> bool:

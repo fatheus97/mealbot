@@ -25,17 +25,27 @@ interface Props {
 
 export function Chip({
   label,
+  about,
   selected,
   onClick,
   disabled,
 }: {
   label: string;
+  /** What the label is about, where many chips say the same: the day of a meal. */
+  about?: string;
   selected: boolean;
   onClick: () => void;
   disabled?: boolean;
 }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} aria-pressed={selected} className={styles.chip}>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={selected}
+      aria-label={about && `${label}, ${about}`}
+      className={styles.chip}
+    >
       {label}
     </button>
   );

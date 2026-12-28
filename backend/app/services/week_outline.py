@@ -415,7 +415,7 @@ def deal_home(
     those without a title share what is left, some foods each to choose from.
     Where that is not enough for a meal, the slot is left out of the answer and
     is cooked with shopping. So is one of the ``mains`` for which there are only
-    sides."""
+    sides. The titles are taken out of ``week`` itself."""
     left = [s.model_copy() for s in sorted(stock, key=lambda s: _last_day(s, len(week)))]
     ahead = Counter(food for day, index in home for food in week[day].uses.get(index, ()))
     dealt: dict[tuple[int, int], list[StockItemDTO]] = {}
