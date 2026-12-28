@@ -687,8 +687,9 @@ license tester's account and a phone or an emulator with the Play Store.
    contingent pricing, which we do not have, and can be switched off only after the first approval. A
    purchase made there carries no account token. It is logged as `apple_sync_no_account` and goes to
    whoever signs in to the app on that phone.
-6. Billing Grace Period: 16 days, all renewals. Apple wants it on in the sandbox first and in
-   production once it was tried there.
+6. Billing Grace Period: 3 days, all renewals, production and sandbox (one setting for both). On
+   since 2026-12-28. The app needs nothing for it: the end comes from Apple's
+   `gracePeriodExpiresDate`. A failed payment was never tried in the sandbox.
 7. The key: Users and Access, Integrations, In-App Purchase. The `.p8` file can be downloaded once.
    It goes straight into the production `.env`, never into a chat or the repo. Done on 2026-12-25:
    the sandbox accepts it, production answers 401. Other developers saw the same until their app was
