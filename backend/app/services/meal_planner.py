@@ -172,8 +172,9 @@ def settle_from_home(
         left[food_key(food.name)] += food.quantity_grams
     always = {food_key(name) for name in staples}
     cells = [((d, n), meal) for d, day in enumerate(days) for n, meal in enumerate(day.meals)]
-    made = [cell for cell in cells if cell[1].from_home]
-    for cell, meal in [*made, *(c for c in cells if c not in made and c[1].home_asked and c[0] not in kept)]:
+    dealt = [(cell, meal) for cell, meal in cells if meal.from_home]
+    asked = [(cell, meal) for cell, meal in cells if not meal.from_home and meal.home_asked and cell not in kept]
+    for cell, meal in [*dealt, *asked]:
         before = dict(left)
         meal.from_home = not _taken_beyond(meal, left, always) or cell in kept
         if not meal.from_home:

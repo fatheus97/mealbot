@@ -630,7 +630,7 @@ def _last_day(item: StockItemDTO, days: int) -> int:
 
 def render_outline_prompt(
     req: MealPlanRequest, slots: Sequence[Slot], stock: Sequence[StockItemDTO], days: int,
-    spares: Sequence[Slot] = (), from_home: bool = False,
+    spares: Sequence[Slot] = (), from_home: bool = False, bought: Collection[Slot] = (),
 ) -> str:
     return _prompts_env.get_template("week_outline.jinja").render(
         **req.model_dump(),
@@ -639,13 +639,34 @@ def render_outline_prompt(
         slots=slots,
         spares=spares,
         from_home=from_home,
+        bought=bought,
         fridge=sorted((
             (s, _last_day(s, days),
-             main_dishes(s.name, s.quantity_grams, req.people_count, req.language) if from_home else None)
+             main_dishes(s.name, s.quantity_grams, req.people_count, req.language) if from_home or bought else None)
             for s in stock
         ), key=lambda row: row[1]),
         dietary_context_lines=resolve_dietary_context(req.diet_types, req.allergens).prompt_lines(),
     )
+
+
+def _main_cells(layouts: Sequence[list[str] | None], sizes: Sequence[int]) -> list[tuple[int, int]]:
+    """The (day, slot) pairs that are a lunch or a dinner. Where a day's meals have
+    no types, every one after the first counts as such."""
+    return [
+        (d, i) for d, size in enumerate(sizes) for i in range(size)
+        if (layout[i] in MAIN_MEALS if (layout := layouts[d]) else i > 0 or size == 1)
+    ]
+
+
+def _bought(req: MealPlanRequest, mains: Sequence[Slot], stock: Sequence[StockItemDTO]) -> list[Slot]:
+    """The ``mains`` the food at home is not enough for. Told nothing, the model
+    built a week on the few foods on the list: with five of them, 1 of 20 lunches
+    and dinners had meat or fish (measured 2026-12-28), with an empty fridge 15 of 15,
+    so an empty one needs no telling."""
+    if not stock or DietType.BABY_FOOD in req.diet_types:
+        return []
+    left = meals_at_home(stock, req.people_count, req.language)
+    return [slot for slot in mains if (left := left - (2 if slot.again else 1)) < 0]
 
 
 async def draft_week(
@@ -661,7 +682,8 @@ async def draft_week(
     earlier dish, so they get none, and the pair each of them reheats, which
     has to be a dish that can be. ``only``: plan just these slots. ``from_home``:
     of ``stock`` alone. None on any failure, never raises: the plan
-    is then made without an outline."""
+    is then made without an outline. So is one day the food at home is enough
+    for: there is no week to spread, and the day's call uses up what must go."""
     sizes = [len(layout) if layout else req.meals_per_day for layout in layouts]
     cells = [(d, i) for d, size in enumerate(sizes) for i in range(size) if (d, i) not in leftovers]
     cells = [cell for cell in cells if only is None or cell in only]
@@ -682,11 +704,15 @@ async def draft_week(
         Slot(number=len(slots) + n, day=-1, index=n, meal_type=kind)
         for n, kind in enumerate(_SPARES, start=1)
     ] if req.ingredients_to_use and not from_home else []
+    mains = _main_cells(layouts, sizes)
+    bought = [] if from_home else _bought(req, [s for s in slots if (s.day, s.index) in mains], stock)
+    if len(layouts) == 1 and only is None and not bought:
+        return None
     try:
         async with asyncio.timeout(_OUTLINE_SECONDS):
             raw = await llm_client.chat_json(
                 system_prompt=SYSTEM_PROMPT,
-                user_prompt=render_outline_prompt(req, slots, stock, len(layouts), spares, from_home),
+                user_prompt=render_outline_prompt(req, slots, stock, len(layouts), spares, from_home, bought),
                 response_model=LlmWeekOutline,
             )
         return settle_outline(raw, slots, sizes, req, stock, spares)
@@ -720,10 +746,7 @@ async def draft_from_home(
     call the model built both on the same food. Without ``ask`` (mock answers,
     outlines switched off), or where a call fails, the days choose their dishes."""
     sizes = [len(layout) if layout else req.meals_per_day for layout in layouts]
-    mains = [
-        (d, i) for d, size in enumerate(sizes) for i in range(size)
-        if (layout[i] in MAIN_MEALS if (layout := layouts[d]) else i > 0 or size == 1)
-    ]
+    mains = _main_cells(layouts, sizes)
     names = {_key(s.name) for s in stock}
     first = req.model_copy(update={"ingredients_to_use": [f for f in req.ingredients_to_use if _key(f) in names]})
     week = await draft_week(first, stock, layouts, leftovers, only=home.keys(), from_home=True) if ask else None

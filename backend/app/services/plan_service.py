@@ -784,15 +784,16 @@ async def generate_plan_days(
 
     # One short call that sees the whole week before any day is written, so a
     # wanted food or a "once a week" lands on its days instead of on all of
-    # them. None = no outline (one day, mock answers, switched off, or the call failed):
-    # every day then gets the full request, as before outlines.
+    # them. None = no outline (one day with enough at home or with an empty fridge,
+    # mock answers, switched off, or the call failed): every day then gets the full
+    # request, as before outlines.
     sizes = [len(layout) if layout else payload.meals_per_day for layout in layouts]
     portions = [portions_for_day(leftover_plan, d, size) for d, size in enumerate(sizes)]
     eatable = [s for s in remaining_ingredients if may_be_eaten(s.name, payload)] if payload.stock_only else []
+    picked = dict(enumerate(payload.home_meals or ()))
     asked = [
         (d, i) for d, size in enumerate(sizes) for i in range(size)
-        if i not in leftovers_by_day.get(d, {})
-        and (payload.home_meals is None or i in dict(enumerate(payload.home_meals)).get(d, ()))
+        if i not in leftovers_by_day.get(d, {}) and (payload.home_meals is None or i in picked.get(d, ()))
     ]
     home = home_slots(
         asked, portions, eatable, payload.people_count, payload.language,
@@ -806,7 +807,7 @@ async def generate_plan_days(
             outline, dealt, remaining_ingredients = await draft_from_home(
                 payload, eatable, layouts, links, home, ask=ask,
             )
-        elif days > 1 and ask:
+        elif ask:
             outline = await draft_week(payload, remaining_ingredients, layouts, leftovers=links)
     staple_keys = await load_staple_keys(session, kitchen.household_id)
     # What the meals of a day made only from home get, and the fridge without it.

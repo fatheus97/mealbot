@@ -538,6 +538,62 @@ async def test_without_a_usable_outline_the_days_are_asked_as_before(
     assert len(model.outline_prompts) == 1
 
 
+FEW = [("potatoes", 500), ("tomatoes", 60), ("butter", 100)]
+MORE = [("potatoes", 1000), ("chicken breast", 800), ("carrots", 800)]
+
+
+async def _outline_of(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch, fridge: list[tuple[str, int]], days: int, **body: object,
+) -> list[str]:
+    monkeypatch.setattr(settings, "leftovers_enabled", False)
+    put = await client.put("/api/fridge", json=[{"name": n, "quantity_grams": g} for n, g in fridge])
+    assert put.status_code == 200, put.text
+    model = _install(monkeypatch, _varied)
+    resp = await client.post(f"/api/plan?days={days}", json={"people_count": 2, "day_layouts": [LAYOUT] * days, **body})
+    assert resp.status_code == 200, resp.text
+    return ["\n".join(re.findall(r"^\d+\. day .*", prompt, re.MULTILINE)) for prompt in model.outline_prompts]
+
+
+async def test_with_few_foods_at_home_the_lunches_and_dinners_are_built_on_bought_food(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    [slots] = await _outline_of(client, monkeypatch, FEW, 2)
+    assert slots.count("its main food is bought") == 4
+    assert "savory_breakfast, its main" not in slots
+    # With more at home the soonest ones are cooked from it.
+    [slots] = await _outline_of(client, monkeypatch, MORE, 3)
+    marked = ["its main food is bought" in line for line in slots.splitlines() if "breakfast" not in line]
+    assert marked[0] is False and marked[-1] is True and marked == sorted(marked)
+    # Without types every meal after the day's first is one of them.
+    [slots] = await _outline_of(client, monkeypatch, FEW, 2, day_layouts=None, meals_per_day=2)
+    assert ["bought" in line for line in slots.splitlines()] == [False, True, False, True]
+
+
+@pytest.mark.parametrize(("fridge", "outlines"), [(FEW, 1), (MORE, 0), ([], 0)])
+async def test_one_day_is_drafted_only_when_the_food_at_home_is_not_enough(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch, fridge: list[tuple[str, int]], outlines: int,
+) -> None:
+    assert len(await _outline_of(client, monkeypatch, fridge, 1)) == outlines
+
+
+async def test_enough_food_an_empty_fridge_and_an_infant_get_no_such_marks(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for fridge, diets in ((MORE * 3, []), ([], []), (FEW, ["baby_food"])):
+        [slots] = await _outline_of(client, monkeypatch, fridge, 2, diet_types=diets)
+        assert "its main food is bought" not in slots
+
+
+def test_how_often_a_fridge_food_can_be_the_main_one_is_said_only_where_food_is_bought() -> None:
+    stock = [StockItemDTO(name="potatoes", quantity_grams=500), StockItemDTO(name="butter", quantity_grams=100)]
+    slots = _slots(2)
+    prompt = render_outline_prompt(MealPlanRequest(people_count=2), slots, stock, 2, bought=slots[1:2])
+    assert "potatoes: 500 g, the main food of up to 2 dishes\n" in prompt and "butter: 100 g\n" in prompt
+    assert "in no more dishes than the list says" in prompt
+    assert prompt.count("its main food is bought") == 1
+    assert "more than once if the amount is large" in render_outline_prompt(MealPlanRequest(people_count=2), slots, stock, 2)
+
+
 @pytest.mark.parametrize("case", ["one day", "mock mode"])
 async def test_no_outline_where_none_is_wanted(
     client: AsyncClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch, case: str,
