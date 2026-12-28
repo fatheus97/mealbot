@@ -208,7 +208,7 @@ No photo permission: pictures come from the phone's own picker, so that form is 
       in.)
 - [ ] Trader status is declared (by 1 February 2027). The owner types his address and phone himself.
       They never go into this repo.
-- [ ] Countries: the EU only at first, without Norway, Iceland and Liechtenstein, where the iPhone app
+- [ ] Countries: the EU only at first, without Norway and Iceland, where the iPhone app
       sells: only countries that have a rule for Google's reports (docs/mobile-apps.md, "Google Play
       subscriptions on the server"). What other
       countries ask for: docs/app-store-page.md, last point.
