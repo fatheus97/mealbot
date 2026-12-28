@@ -111,6 +111,20 @@ _RULE_LABELS_CS: dict[InfantRule, str] = {
     InfantRule.MILK_AS_DRINK: "kravské mléko jako nápoj",
 }
 
+#: Nuts by their own names: bare ``nut`` reaches none of them ("walnut", "cashew").
+#: Read in the ingredients only. After "ground almonds" a step says "add the almonds".
+_NUTS = ("almond", "cashew", "hazelnut", "macadamia", "peanut", "pecan", "pistachio", "walnut")
+#: What is smooth or ground, and wanted from about six months on. NHS: "crushed or ground".
+_SMOOTH = (
+    "butter", "cheese", "cream", "drink", "extract", "flour", "meal", "milk", "oil", "paste", "powder",
+    "puff", "puree", "purée", "sauce", "spread", "yoghurt", "yogurt",
+)
+_FINE_NUTS = frozenset(
+    {f"{nut} {form}" for nut in _NUTS for form in _SMOOTH}
+    | {f"{ground} {nut}" for nut in _NUTS for ground in ("ground", "crushed", "powdered", "finely chopped")}
+    | {f"{nut}s, {ground}" for nut in _NUTS for ground in ("ground", "finely ground", "crushed")}
+)
+
 # --- Deny terms -------------------------------------------------------------
 # Lowercase, whole-word + plural-tolerant via allergen_screen._term_pattern.
 # Sources are named inline. Where authorities differ, the comment says so.
@@ -203,6 +217,7 @@ _DENY: dict[InfantRule, frozenset[str]] = {
         # "peanut butter" safe span, so containment fails and it flags.
         "crunchy peanut butter", "chunky peanut butter", "crunchy nut butter",
         "chunky nut butter", "crunchy almond butter", "chunky almond butter",
+        *_NUTS,
         # whole seeds / kernels. Small seeds (sesame/chia/flax/poppy/hemp) are
         # deliberately absent — accepted under-flag, see the docstring.
         "sunflower seed", "pumpkin seed", "pepita", "watermelon seed",
@@ -264,7 +279,7 @@ _SAFE: dict[InfantRule, frozenset[str]] = {
         "butter-nut",
         # The prepared forms the prompt asks for.
         "quartered grape", "quartered cherry tomato", "grape seed oil",
-    }),
+    }) | _FINE_NUTS,
     # `un-salted`/`no-salt` close the (?<!\w) hyphen hole. "unsalted" and
     # "salt-free" need no entry — the lookbehind and the `-free` negation in
     # _find_violation_term already handle them.
@@ -391,7 +406,7 @@ def screen_meals_for_infant(
         for step in meal.steps:
             for rule, terms in _DENY.items():
                 matched = _find_violation_term(
-                    step, sorted(terms), _SAFE.get(rule, frozenset())
+                    step, sorted(terms - set(_NUTS)), _SAFE.get(rule, frozenset())
                 )
                 if matched is None:
                     continue

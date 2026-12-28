@@ -155,6 +155,9 @@ def _named(food: str, english: str) -> PlannedMeal:
     ])
 
 
+_GROUND = re.compile(r"\b(?:mlet|mouk|ground|flour)\w*", re.IGNORECASE)
+
+
 def _is_dairy(food: str) -> bool:
     return bool(screen_meals_for_allergens([_named(food, food)], [Allergen.MILK], language="Czech"))
 
@@ -183,10 +186,13 @@ def may_be_eaten(food: str, req: MealPlanRequest) -> bool:
         # an allergy it says too much: gluten-free oats are "Oat flakes" there.
         if allergens and screen_meals_for_allergens([_named(food, food)], allergens, language=language):
             return False
-        if DietType.BABY_FOOD in req.diet_types and screen_meals_for_infant(
-            [_named(food, english_name(food, language))], language=language,
-        ):
-            return False
+        if DietType.BABY_FOOD in req.diet_types:
+            english = english_name(food, language)
+            # The table has one row for a nut, whole or ground.
+            if _GROUND.search(food):
+                english = f"ground {english}"
+            if screen_meals_for_infant([_named(food, english)], language=language):
+                return False
     return True
 
 
