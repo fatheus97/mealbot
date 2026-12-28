@@ -10,7 +10,7 @@ from sqlmodel import col, select
 from app.core.email_normalize import normalize_email
 from app.core.meal_types import MealType
 from app.core.security import get_password_hash
-from app.models.db_models import MealPlan, User
+from app.models.db_models import MealEntry, MealPlan, User
 from app.models.plan_models import (
     IngredientAmount,
     PlannedMeal,
@@ -327,6 +327,25 @@ class TestPlanStatus:
         plans = resp.json()
         assert plans[0]["status"] == "cooked"
         assert plans[0]["cooked_meals"] == 3
+
+    async def test_leftovers_are_not_counted_as_meals_to_cook(
+        self, client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession
+    ) -> None:
+        """All is cooked once the source meal is, whether or not the leftovers are ticked."""
+        plan_id = (await _create_and_confirm_plan(client, auth_headers, meals_per_day=2))["plan_id"]
+        source, leftover = (await client.get(f"/api/plan/{plan_id}/meals", headers=auth_headers)).json()
+        row = (await db_session.execute(select(MealEntry).where(col(MealEntry.id) == leftover["id"]))).scalar_one()
+        row.leftover_of_day_index, row.leftover_of_meal_index = 1, 1
+        await db_session.commit()
+
+        async def plan() -> tuple[str, int, int, int]:
+            [p] = (await client.get("/api/plan", headers=auth_headers)).json()
+            return p["status"], p["total_meals"], p["meals_to_cook"], p["cooked_meals"]
+
+        assert await plan() == ("planned", 2, 1, 0)
+        for entry in (source, leftover):
+            await client.post(f"/api/plan/{plan_id}/meals/{entry['id']}/cook", headers=auth_headers)
+            assert await plan() == ("cooked", 2, 1, 1)
 
 
 class TestGetPlanDetail:

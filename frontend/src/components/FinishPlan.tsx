@@ -216,7 +216,7 @@ export function FinishPlan({
         <div className={styles.body}>
           {plan && (
             <p className={ui.eyebrow}>
-              {names.title(plan)} · {t("plans.cooked", { cooked: plan.cooked_meals, total: plan.total_meals })}
+              {names.title(plan)} · {t("plans.cooked", { cooked: plan.cooked_meals, total: plan.meals_to_cook })}
             </p>
           )}
           <h3 className={styles.heading}>{t("finish.whatHappens")}</h3>

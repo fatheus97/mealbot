@@ -10,7 +10,7 @@ from typing import Literal, cast
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import delete, func
+from sqlalchemy import ColumnElement, delete, func
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
@@ -203,6 +203,13 @@ def _with_row(response: MealPlanResponse, plan: MealPlan) -> MealPlanResponse:
     return response
 
 
+def _cooking_counts() -> tuple[ColumnElement[int], ColumnElement[int]]:
+    """How many meals of a plan are to be cooked, and how many of those are.
+    Leftovers are in neither: they were cooked with their source meal."""
+    own = col(MealEntry.leftover_of_day_index).is_(None)
+    return func.count(col(MealEntry.id)).filter(own), func.count(col(MealEntry.cooked_at)).filter(own)
+
+
 # GET /api/plan — List user's plans
 @router.get("", response_model=list[MealPlanSummary])
 async def list_plans(
@@ -223,12 +230,13 @@ async def list_plans(
     """
     kitchen = Kitchen.of(current_user)
     total_count = func.count(MealEntry.id).label("total_meals")  # type: ignore[arg-type]
-    cooked_count = func.count(MealEntry.cooked_at).label("cooked_meals")  # type: ignore[arg-type]
+    to_cook, cooked_count = _cooking_counts()
 
     stmt = (
         select(
             MealPlan,
             total_count,
+            to_cook,
             cooked_count,
         )
         .outerjoin(MealEntry, MealEntry.meal_plan_id == MealPlan.id)  # type: ignore[arg-type]
@@ -265,16 +273,17 @@ async def list_plans(
             people_count=plan.people_count,
             start_date=plan.start_date,
             status=derive_plan_status(
-                total_meals,
+                meals_to_cook,
                 cooked_meals,
                 plan.finished_at,
                 confirmed=plan.confirmed_at is not None,
             ),
             total_meals=total_meals,
+            meals_to_cook=meals_to_cook,
             cooked_meals=cooked_meals,
             finished_at=plan.finished_at,
         )
-        for plan, total_meals, cooked_meals in rows
+        for plan, total_meals, meals_to_cook, cooked_meals in rows
         if plan.id is not None  # a selected row always has one
     ]
 
@@ -335,10 +344,9 @@ async def plan_calendar(
     # over-included.
     lower_bound = from_date - timedelta(days=7)
 
-    total_count = func.count(col(MealEntry.id)).label("total_meals")
-    cooked_count = func.count(col(MealEntry.cooked_at)).label("cooked_meals")
+    to_cook, cooked_count = _cooking_counts()
     stmt = (
-        select(MealPlan, total_count, cooked_count)
+        select(MealPlan, to_cook, cooked_count)
         .outerjoin(MealEntry, col(MealEntry.meal_plan_id) == col(MealPlan.id))
         .where(
             visible_to(kitchen),
@@ -384,7 +392,7 @@ async def plan_calendar(
             meals_by_plan[plan.id] = draft_calendar_meals(plan)
 
     plans: list[CalendarPlanEntry] = []
-    for plan, total_meals, cooked_meals in rows:
+    for plan, meals_to_cook, cooked_meals in rows:
         # Narrowed by the WHERE (id assigned post-flush; start_date IS NOT NULL).
         assert plan.id is not None and plan.start_date is not None
         # Exact overlap re-check: the SQL band is a loose superset, so drop any
@@ -425,7 +433,7 @@ async def plan_calendar(
                 plan_id=plan.id,
                 start_date=plan.start_date,
                 status=derive_plan_status(
-                    total_meals,
+                    meals_to_cook,
                     cooked_meals,
                     plan.finished_at,
                     confirmed=plan.confirmed_at is not None,

@@ -101,7 +101,7 @@ const PLAN_LIST = [
     people_count: 2,
     start_date: PLAN_START,
     status: "active",
-    total_meals: 3,
+    total_meals: 3, meals_to_cook: 3,
     cooked_meals: 1,
     finished_at: null,
   },
@@ -696,6 +696,23 @@ describe("PlanCalendar on a phone", () => {
     const leftover = chip(/: Leftovers: Tomato Soup/);
     expect(leftover).toHaveTextContent(/^Hot dinner↻ Leftovers: Tomato SoupFrom leftovers$/);
     expect(leftover).toHaveAccessibleName(/planned: Leftovers: Tomato Soup \(leftovers from/);
+  });
+
+  it("says of leftovers whether they were eaten, not cooked", async () => {
+    const over = (cooked: boolean) => ({
+      plans: [{
+        ...CALENDAR.plans[0], status: "finished" as const,
+        days: [{ date: PLAN_DAY2, day_index: 2, meals: [meal("Soup again", "hot_dinner", { cooked, is_leftover: true, source_date: PLAN_START, source_name: "Soup" })] }],
+      }],
+    });
+    for (const [cooked, word] of [[true, "Eaten"], [false, "Not eaten"]] as const) {
+      loginUser();
+      routeDefault(over(cooked));
+      const { unmount } = render(<PlanCalendar onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+      const row = await screen.findByRole("button", { name: new RegExp(`, ${word.toLowerCase()}: Soup again`) });
+      expect(row.querySelector(`.${styles.rowWord}`)).toHaveTextContent(word);
+      unmount();
+    }
   });
 
   it("says Draft and Not cooked in words on the rows", async () => {

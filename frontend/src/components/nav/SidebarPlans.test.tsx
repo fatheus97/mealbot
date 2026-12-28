@@ -48,7 +48,7 @@ const UNDATED: MealPlanSummary = {
   people_count: 2,
   start_date: null,
   status: "planned",
-  total_meals: 6,
+  total_meals: 6, meals_to_cook: 6,
   cooked_meals: 0,
   finished_at: null,
 };
@@ -58,7 +58,7 @@ const WEEK: MealPlanSummary = {
   days: 7,
   start_date: "2026-12-03",
   status: "active",
-  total_meals: 21,
+  total_meals: 21, meals_to_cook: 21,
   cooked_meals: 5,
 };
 const DONE: MealPlanSummary = {
@@ -77,7 +77,7 @@ const DRAFT: MealPlanSummary = {
   days: 7,
   start_date: "2026-12-10",
   status: "draft",
-  total_meals: 0,
+  total_meals: 0, meals_to_cook: 0,
   cooked_meals: 0,
 };
 
@@ -93,7 +93,7 @@ const OLD: MealPlanSummary = {
   id: 5,
   days: 4,
   start_date: "2026-07-18",
-  total_meals: 8,
+  total_meals: 8, meals_to_cook: 8,
 };
 
 beforeEach(() => {

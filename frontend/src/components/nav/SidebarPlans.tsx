@@ -75,7 +75,7 @@ export function SidebarPlans({ onOpenPlan, shownPlanId }: { onOpenPlan: OnOpenPl
                             ? t("plans.upcoming")
                             : t(isPast(plan, today) ? "nav.planEnded" : "nav.planInProgress", {
                                 cooked: plan.cooked_meals,
-                                total: plan.total_meals,
+                                total: plan.meals_to_cook,
                               })}
                   </span>
                 </button>
