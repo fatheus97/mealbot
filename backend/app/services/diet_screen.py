@@ -36,16 +36,19 @@ _BY_NAME: Final = frozenset({
 #: "Rostlinné mléko", "egg substitute", "cashew parmesan": the milk or the egg of the
 #: name is not in it. Read for a diet only: an allergy asks for more than a name.
 _INSTEAD_OF_IT: Final = re.compile(
-    r"\b(?:rostlinn\w*|rastlinn\w*|veg[aá]n\w*|plant|substitutes?|replacers?|alternatives?|alternativ[ay]|n[aá]hra(?:žk|d)\w*|"
-    r"(?:tofu|cashew|kešu|almond|mandlov\w*|coconut|kokosov\w*|soya?|sójov\w*|oat|ovesn\w*)(?: (?!with|and|s|se|a)\w+){0,2} "
+    r"\b(?:rostlinn\w*|rastlinn\w*|veg[aá]n\w*|plant|non[- ]dairy|substitutes?|replacers?|alternatives?|alternativ[ay]|n[aá]hra(?:žk|d)\w*|"
+    r"(?:tofu|cashew|kešu|almond|mandlov\w*|coconut|kokosov\w*|soya?|sójov\w*|oat|ovesn\w*)(?: (?!(?:with|and|s|se|a)\b)\w+){0,2} "
     r"(?:milk|cream|yogh?urt|cheese|parmesan|ricotta|feta|mozzarella|jogurt\w*|sýr\w*|smetan\w*|parmaz[aá]n\w*)|"
-    r"(?:hazelnut|walnut|pistachio|pecan|macadamia) butter|(?:flax(?:seed)?|chia) eggs?|lněn\w* vej\w*|custard powder|pudinkov\w* práš\w*|mateřsk\w* mlék\w*|breast ?milk|"
+    r"(?:hazelnut|walnut|pistachio|pecan|macadamia) butter|(?:flax(?:seed)?|chia) eggs?|lněn\w* vej\w*|custard powder|pudinkov\w* práš\w*|puding?k? v prášku|mateřsk\w* mlék\w*|breast ?milk|"
     r"(?:těstovin\w*|cestovin\w*) mušl\w*|mušl\w* \(?těstovin\w*|pasta shells|shell pasta|oyster crackers)\b",
     re.IGNORECASE,
 )
 #: No meat or fish in it, but maybe milk and eggs.
 _VEGETARIAN: Final = re.compile(r"\bvegetari[aá]\w*", re.IGNORECASE)
-_OR: Final = re.compile(r"\b(?:or|nebo|či)\b", re.IGNORECASE)
+#: The food itself may be meant after all. "Rostlinná smetana (sójová nebo ovesná)" names only plants.
+_OR: Final = re.compile(
+    r"\b(?:or|nebo|či|with|s|se) (?!(?:soya?|oat|almond|coconut|rice|cashew|sójov|ovesn|mandlov|kokosov|rýžov|kešu)\w*)", re.IGNORECASE
+)
 
 
 class DietScreenError(ScreenError):

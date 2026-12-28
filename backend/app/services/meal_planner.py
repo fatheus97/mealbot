@@ -361,7 +361,14 @@ async def ask_and_screen[A: _DayAnswer](
         return raw, day
 
     for attempt in range(max_retries + 1):
-        raw = await ask(_refused_note(refused))
+        try:
+            raw = await ask(_refused_note(refused))
+        except Exception:
+            # The model is down, or answered nothing usable: a dish that broke only the diet is at hand.
+            if spare is None:
+                raise
+            logger.warning("Asking %s again failed", template_name, exc_info=True)
+            break
         model = answered_by()
         response = raw.to_planned_day(generated_by=model.label if model else None)
         mend_letters(response.meals)

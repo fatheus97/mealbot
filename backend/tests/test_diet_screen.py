@@ -45,18 +45,22 @@ def _meal(*foods: tuple[str, str | None], steps: tuple[str, ...] = ("Uvařte.",)
       ("arašídové máslo", "peanut butter"), ("sójové maso", "soy meat"), ("veganský sýr", "vegan cheese"),
       ("lahůdkové droždí (pro sýrovou chuť)", "nutritional yeast"), ("lněné vejce", "flax egg"), ("tofu ricotta", None), ("almond yogurt", None),
       ("coconut milk yogurt", None), ("vanilkový pudinkový prášek", "vanilla custard powder"), ("máslo z lískových ořechů", "hazelnut butter"),
-      ("těstoviny mušle", "pasta shells"), ("mateřské mléko", "breast milk"), ("maso (sójové)", "soy mince")]),
+      ("těstoviny mušle", "pasta shells"), ("mateřské mléko", "breast milk"), ("maso (sójové)", "soy mince"),
+      ("non-dairy milk", None), ("rostlinná smetana (sójová nebo ovesná)", "plant cream"), ("cashew sour cream", None), ("housky na párek", "buns")]),
     # A word for "none of it" that clears less than it seems.
-    (VEGAN, [("vegetariánský sýr", "vegetarian cheese"), ("dairy-free mayonnaise", None), ("vejce nebo náhražka", "egg or egg substitute")], []),
+    (VEGAN, [("vegetariánský sýr", "vegetarian cheese"), ("dairy-free mayonnaise", None), ("vejce nebo náhražka", "egg or egg substitute"), ("coconut milk with egg", None)], []),
+    (VEGETARIAN, [("šunkový rohlík", "ham roll"), ("šunka (sójový lecitin)", "ham"), ("spaghetti and meatballs", None)], [("omáčka na kuře", "sauce")]),
     (VEGETARIAN,
      [("šunka", "ham"), ("krevety", "shrimp"), ("kuřecí vývar", "chicken stock"), ("worcesterová omáčka", "worcestershire sauce")],
      [("vejce", "egg"), ("máslo", "butter"), ("zeleninový vývar", "vegetable stock"), ("vegetariánská worcesterová omáčka", "vegetarian worcestershire sauce"),
       ("toor dal", "split pigeon peas")]),
     (HALAL, [("vepřová kýta", "pork leg"), ("bílé víno", "white wine"), ("slanina", "bacon")], [("kuřecí prsa", "chicken breast"), ("vinný ocet", "wine vinegar")]),
-    (HALAL, [("portské", "port wine"), ("uzené maso", "smoked meat"), ("marshmallows", None)],
+    (HALAL, [("portské", "port wine"), ("uzené maso", "smoked meat"), ("marshmallows", None), ("white wine (or white wine vinegar)", None),
+             ("bílé víno nebo vinný ocet", "white wine")],
      [("nealkoholické bílé víno", "non-alcoholic white wine"), ("bílé víno (nealkoholické)", None), ("víno bez alkoholu", None),
       ("ocet z bílého vína", "white wine vinegar"), ("vanilka bourbon", "Bourbon vanilla"), ("klobása (halal)", "sausage (halal)"),
-      ("šunka (krůtí)", "ham (turkey)"), ("koření na vepřové", "pork seasoning"), ("rohlík na hot dog", "hot dog bun")]),
+      ("šunka (krůtí)", "ham (turkey)"), ("koření na vepřové", "pork seasoning"), ("rohlík na hot dog", "hot dog bun"),
+      ("lamb and mint sausages", None), ("klobása (halal, hovězí)", None), ("ocet z červeného vína", None)]),
     (DietType.KOSHER, [("krevety", "shrimp"), ("pancetta", "pancetta"), ("králík", "rabbit"), ("úhoř", "eel")], [("losos", "salmon")]),
     (DietType.PESCATARIAN, [("hovězí zadní", "beef round")], [("losos", "salmon")]),
     # Read elsewhere, or left to the prompt.
@@ -129,6 +133,11 @@ async def test_a_dish_with_an_allergen_is_not_the_one_served(model: AsyncMock) -
     model.side_effect = [nuts, nuts, nuts]
     with pytest.raises(AllergenScreenError):
         await _cook(VEGETARIAN, allergens=[Allergen.PEANUTS])
+
+
+async def test_with_the_model_down_the_dish_at_hand_is_served(model: AsyncMock) -> None:
+    model.side_effect = [_dinner(("šunka", "ham")), RuntimeError("overloaded")]
+    assert await _cook(VEGETARIAN) == ["šunka"]
 
 
 async def test_a_favourite_off_the_diet_is_left_out(model: AsyncMock, monkeypatch: pytest.MonkeyPatch) -> None:
