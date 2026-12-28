@@ -101,6 +101,7 @@ class TestAmounts:
         ("Opečte 300 g kuřecí prsa a 240 g bílé fazole.", "Opečte 300 g kuřecích prsou a 240 g bílých fazolí."),
         ("Propláchněte 120 g jasmínová rýže studenou vodou.", "Propláchněte 120 g jasmínové rýže studenou vodou."),
         ("Přidejte 1 lžičku mletá sladká paprika.", "Přidejte 1 lžičku mleté sladké papriky."),
+        ("Přidejte 5 lžic hladká mouka.", "Přidejte 5 lžic hladké mouky."),
         ("Ochuťte je 1 lžičkou čerstvě mletý pepř.", "Ochuťte je 1 lžičkou čerstvě mletého pepře."),
     ])
     def test_the_food_after_an_amount_gets_its_case(self, written: str, read: str) -> None:

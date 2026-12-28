@@ -8,7 +8,8 @@ beside them (frontend/src/utils/pieces.ts).
 
 In Czech a gram hides the case and a spoon does not ("potřete 30 g másla",
 "potřete 2 lžícemi másla"), so the case is read from the preposition or the verb
-before. Where that is not clear the weight stays.
+before. Where that is not clear the weight stays. A spoon the model wrote itself
+gets its case the same way ("přidejte 1 lžíce medu").
 """
 
 import re
@@ -93,6 +94,11 @@ _STROUZEK: Final = {
 _CZECH_GARLIC: Final = re.compile(r"(?!.*(?:sušen|mlet))(?:.* )?česneku")
 _ENGLISH_GARLIC: Final = re.compile(r"((?:(?:finely|roughly|minced|crushed|chopped|sliced|grated|peeled|fresh) )*)garlic(?: cloves?)?")
 _SPETKA: Final = ("špetku", "špetky", "špetce", "špetce", "špetkou")
+# What the model writes where it forgets the case.
+_AS_SAID: Final = {
+    "1 lžíce": _LZICE[1.0], "1 lžička": _LZICKA[1.0], "špetka": _SPETKA, "1 špetka": tuple(f"1 {form}" for form in _SPETKA),
+    "půl lžičky": _LZICKA[0.5], "čtvrt lžičky": tuple(form.replace("půl", "čtvrt") for form in _LZICKA[0.5]),
+}
 _ACCUSATIVE, _GENITIVE, _DATIVE, _LOCATIVE, _INSTRUMENTAL = range(5)
 _CASE_AFTER: Final = {
     **dict.fromkeys(("z", "ze", "do", "od", "bez", "u", "polovinu", "zbytek", "pomocí", "použitím", "přidáním"), _GENITIVE),
@@ -109,7 +115,10 @@ _VERB_WITH: Final = re.compile(
     r"|dochu|ochu|osol|opepř|oslaď|okořeň|okysel|zakáp|zakap|pokap|zahus|zjemn|zastřík|naplň|doplň|spoj|obal)",
     re.IGNORECASE,
 )
-_AMOUNT: Final = re.compile(r"\d+(?:[.,]\d+)? ?(?:g|ml|ks)\b|\blž[ií][cč]\w*|\bšpetk\w*|\bstrouž\w*|\bplechov\w*")
+_AMOUNT: Final = re.compile(
+    r"\d+(?:[.,]\d+)? ?(?:g|ml|ks)\b|(?:(?<![\w.,/-])(?:\d+(?:[.,]\d+)?|půl|čtvrt) )?\b(?:lž[ií][cč]|špetk)\w*|\bstrouž\w*|\bplechov\w*"
+)
+_CLAUSE: Final = re.compile(r", | a ")
 
 
 def _spoons(food: str, foods: tuple[tuple[re.Pattern[str], _Kind], ...], grams: float) -> tuple[str, float] | None:
@@ -149,7 +158,8 @@ def _case(sentence: str, start: int, last: tuple[int, int | None]) -> int | None
     if verb is None:
         return _ACCUSATIVE
     if verb[0].lower() == "namažte":
-        return _ACCUSATIVE if re.search(r"\bna\b", before, re.IGNORECASE) else _INSTRUMENTAL
+        # "Nakrájejte chléb na plátky a namažte je": that "na" is the other verb's.
+        return _ACCUSATIVE if re.search(r"\bna\b", _CLAUSE.split(before)[-1], re.IGNORECASE) else _INSTRUMENTAL
     return _INSTRUMENTAL if _VERB_WITH.match(verb[0]) else _ACCUSATIVE
 
 
@@ -160,6 +170,11 @@ def _czech_sentence(sentence: str) -> str:
     for amount in _AMOUNT.finditer(sentence):
         case = _case(sentence, amount.start(), last)
         last = (amount.end(), case)
+        said = _AS_SAID.get(amount[0])
+        if said and case is not None and _VERB.search(sentence, 0, amount.start()) and sentence[amount.start() - 1] != "(":
+            out += sentence[done : amount.start()] + said[case]
+            done = amount.end()
+            continue
         match = found.get(amount.start())
         if match is None or case is None or RANGE_BEFORE.search(sentence[: amount.start()]):
             continue
@@ -215,6 +230,7 @@ def _english(match: re.Match[str]) -> str:
 
 
 def czech_spoons(step: str) -> str:
+    step = re.sub(r"\b([Ll])ži(?=c(?:e|i|í|emi|ím|ích)\b)", r"\1ží", step).replace("lžički ", "lžičky ")
     return " ".join(_czech_sentence(sentence) for sentence in re.split(r"(?<=[.;!]) ", step))
 
 

@@ -27,6 +27,13 @@ from app.services.spoons import czech_spoons, english_spoons
     ("Kaši přelijte 40 g rozpuštěného másla.", "Kaši přelijte 2,5 lžíce rozpuštěného másla."),
     ("Chléb namažte 30 g másla.", "Chléb namažte 2 lžícemi másla."),
     ("Na chléb namažte 30 g másla.", "Na chléb namažte 2 lžíce másla."),
+    ("Nakrájejte 200 g vánočky na plátky a namažte je 30 g másla.",
+     "Nakrájejte 200 g vánočky na plátky a namažte je 2 lžícemi másla."),
+    # A spoon the model wrote itself, without its case or its accent.
+    ("Vmíchejte 1 lžíce hořčice, 1 lžička medu a špetka kmínu.", "Vmíchejte 1 lžíci hořčice, 1 lžičku medu a špetku kmínu."),
+    ("Ochuťte 1 lžičkou soli a půl lžičky mletého pepře.", "Ochuťte 1 lžičkou soli a půl lžičkou mletého pepře."),
+    ("Promíchejte zeleninu s 1 lžíce oleje.", "Promíchejte zeleninu s 1 lžící oleje."),
+    ("Rozehřejte 1 lžici oleje a přidejte půl lžički soli.", "Rozehřejte 1 lžíci oleje a přidejte půl lžičky soli."),
     # After a preposition, which grows an e before "dvě" and "tři".
     ("Smíchejte tvaroh s 30 g medu a 1 g skořice.", "Smíchejte tvaroh se 2 lžícemi medu a půl lžičkou skořice."),
     ("Cibuli orestujte na 30 g oleje.", "Cibuli orestujte na 2 lžících oleje."),
@@ -48,6 +55,8 @@ def test_czech_steps(written: str, read: str) -> None:
 
 @pytest.mark.parametrize("step", [
     "Přidejte 2 lžíce oleje, 1 lžičku soli a špetku pepře.",  # already right
+    "Ze 100 g mouky odeberte 5 lžic.", "Přidejte sůl z 1 lžíce mořské soli.",
+    "Stačí 1 lžíce oleje.", "Přidejte olej (1 lžíce).", "Přidejte 1-1 lžíce oleje.",  # no verb that asks for a case, or no whole number
     "Přidejte 60 g másla.", "Přilijte 500 ml vody.",  # for the scale and the jug
     "Nakrájejte 40 g červené papriky.", "Nasekejte 10 g čerstvé bazalky.", "Nastrouhejte 10 g čerstvého zázvoru.",
     "Přidejte 7 g sušeného droždí a 40 g strouhanky.", "Obalte maso v 40 g hladké mouky.",

@@ -60,7 +60,7 @@ _NOUNS: Final = {
     for noun, genitive in nouns.items()
 }
 _AFTER_AMOUNT: Final = re.compile(
-    r"(?P<amount>\b\d+(?:[.,]\d+)? ?(?:g|kg|ml|dl|l)|\b(?:lž[ií][cč]|špet)\w+) "
+    r"(?P<amount>\b\d+(?:[.,]\d+)? ?(?:g|kg|ml|dl|l)|\b(?:lž[ií][cč]|špet)\w*) "
     rf"(?P<adjectives>(?:(?:extra|\w+[ěýáéí]) ){{0,3}})(?P<noun>{'|'.join(_NOUNS)})\b"
     r"(?!-| \w+[ýáé]\b)"  # "100 g sýr nastrouhaný": half of it put right reads no better
 )
