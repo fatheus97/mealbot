@@ -767,6 +767,18 @@ export const en = {
   // Under the use-up chips, only where the right panel stands beside the form (B6).
   "form.useUpPanelHint": "Add “use soon” items from the fridge on the right with the + button.",
   "form.morePlan": "tastes, foods to avoid",
+  // "Only from what I have": the line under the switch and the question before
+  // generating more than that (EnoughAtHome). A rough count, hence "about".
+  "atHome.meals_one": "For this many people, the food you have is enough for about {count} meal.",
+  "atHome.meals_other": "For this many people, the food you have is enough for about {count} meals.",
+  "atHome.none": "The food you have is not enough for a whole meal right now.",
+  "atHome.shortTitle": "Not enough food at home",
+  "atHome.shortNone":
+    "What you have at home does not realistically make a whole meal. Turn off “only what you have” and the missing food goes on your shopping list.",
+  "atHome.shortSome":
+    "What you have at home is enough for about {meals} of the {asked} meals, so the other recipes would lack something. Plan fewer days, or turn off “only what you have” and the missing food goes on your shopping list.",
+  "atHome.back": "Go back",
+  "atHome.goOn": "Generate anyway",
   // The wait while a plan or a recipe is generated (boards P-Generating,
   // D-Generating). Only marking a meal or a Cook now recipe cooked takes food
   // from the fridge.

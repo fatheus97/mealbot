@@ -687,6 +687,18 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "form.moreCook": "chutě, čemu se vyhnout, poznámka",
   "form.useUpPanelHint": "Položky „spotřebovat brzy“ přidáte z lednice vpravo tlačítkem +.",
   "form.morePlan": "chutě, čemu se vyhnout",
+  "atHome.meals_one": "Při tomto počtu osob zásoby stačí asi na {count}\u00a0jídlo.",
+  "atHome.meals_few": "Při tomto počtu osob zásoby stačí asi na {count}\u00a0jídla.",
+  "atHome.meals_many": "Při tomto počtu osob zásoby stačí asi na {count}\u00a0jídla.",
+  "atHome.meals_other": "Při tomto počtu osob zásoby stačí asi na {count}\u00a0jídel.",
+  "atHome.none": "Zásoby teď nestačí ani na jedno celé jídlo.",
+  "atHome.shortTitle": "Doma na to není dost surovin",
+  "atHome.shortNone":
+    "Z\u00a0toho, co máte doma, se teď pořádné jídlo uvařit nedá. Vypněte vaření jen ze zásob a\u00a0chybějící suroviny se přidají na nákupní seznam.",
+  "atHome.shortSome":
+    "To, co máte doma, stačí asi na {meals} z\u00a0{asked} jídel, takže v\u00a0ostatních receptech by něco chybělo. Naplánujte méně dní, nebo vypněte vaření jen ze zásob a\u00a0chybějící suroviny se přidají na nákupní seznam.",
+  "atHome.back": "Zpět",
+  "atHome.goOn": "Vytvořit i tak",
   "generating.eyebrow": "Generuje se",
   "generating.inProgress": "Probíhá",
   "generating.asked": "Vaše zadání",
