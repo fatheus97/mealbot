@@ -193,6 +193,23 @@ class TestSettle:
         week = _settle(meals, MealPlanRequest(language="Czech", ingredients_to_use=["Uzené tofu"]))
         assert len(_days_with(week, "uzené tofu")) == 2
 
+    @pytest.mark.parametrize(("fridge", "title", "found"), [
+        ("bílé fazole v nálevu", "Quinoa zapečená s fazolemi", True),
+        ("červená čočka", "Čočková polévka s chlebem", True),
+        ("canned white beans", "Baked beans on toast", True),
+        ("celozrnný chléb", "Rýže s fazolemi", False),
+        # "Meat" alone says nothing about which one.
+        ("mleté maso", "Zapečené maso s bramborami", False),
+    ])
+    def test_a_fridge_food_goes_to_the_day_whose_title_says_it_in_short(
+        self, fridge: str, title: str, found: bool,
+    ) -> None:
+        """Without it the day cooked "quinoa with beans" and was told to leave the
+        beans to the other days, so the recipe had none (18 of 100 test days)."""
+        week = _settle([_meal(1, title)], req=MealPlanRequest(), stock=[StockItemDTO(name=fridge, quantity_grams=700)], days=1,
+                       layout=["dinner"])
+        assert _days_with(week, fridge) == ([1] if found else [])
+
     @pytest.mark.parametrize("layout", [LAYOUT, PLAIN])
     def test_a_forgotten_food_takes_a_main_meal_not_a_breakfast(self, layout: list[str]) -> None:
         week = _settle(
