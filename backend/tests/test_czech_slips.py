@@ -112,7 +112,7 @@ class TestEveryGeneratingPath:
         ]
         for day in days:
             assert [i.name for i in day.meals[0].ingredients] == ["celer"]
-            assert day.meals[0].steps == ["Vařte 50 g celer."]
+            assert day.meals[0].steps == ["Vařte 50 g celeru."]
 
     @patch("app.services.meal_planner.llm_client")
     async def test_the_allergen_screen_still_refuses_the_food_itself(self, llm: MagicMock) -> None:
