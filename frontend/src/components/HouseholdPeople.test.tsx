@@ -7,6 +7,7 @@ import { stubLocationReload } from "../test/location";
 import { FEEDBACK_PRIVATE_ATTR } from "../feedback/context";
 import * as AuthCtx from "../contexts/AuthContext";
 import * as api from "../api";
+import { en } from "../i18n/en";
 import { DEFAULT_LOCALE, useLocaleStore } from "../store/useLocaleStore";
 import type { AuthState, Household, HouseholdPerson } from "../types";
 import { monthsOld } from "../utils/personAge";
@@ -149,7 +150,11 @@ describe("HouseholdPeople", () => {
     await user.click(screen.getByRole("radio", { name: /Child/ }));
     await user.selectOptions(screen.getByLabelText("Month of birth"), "May");
     await user.selectOptions(screen.getByLabelText("Year of birth"), String(new Date().getFullYear() - 1));
-    expect(screen.queryByRole("button", { name: "Baby food" })).not.toBeInTheDocument();
+    // Baby food follows from the age.
+    expect(screen.queryByRole("button", { name: en["diet.baby_food"] })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: en["diet.vegan"] })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(add).not.toHaveBeenCalled(); // "nothing to avoid" is an answer too, and needs your word
     await user.click(screen.getByRole("button", { name: "Eggs" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(add).not.toHaveBeenCalled(); // not vouched for yet
