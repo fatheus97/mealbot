@@ -27,7 +27,7 @@ from typing import Final, NamedTuple
 from app.core.diet_foods import STARCH_FREE, allergens_of, is_off_the_diet
 from app.core.dietary import DietType
 from app.core.dietary_reference import resolve_dietary_context
-from app.core.meal_types import MealType
+from app.core.meal_types import MAIN_MEALS, MealType
 from app.llm.client import llm_client
 from app.models.plan_models import (
     IngredientAmount,
@@ -47,6 +47,7 @@ from app.services.stock_meals import (
     is_vegetable,
     main_dishes,
     meals_at_home,
+    not_enough_for,
     portion_grams,
 )
 
@@ -60,10 +61,6 @@ _OUTLINE_SECONDS: Final = 20.0
 #: than that (then one day per _PORTION_GRAMS a head) or a wish names it.
 _MAX_DAYS_PER_FOOD: Final = 2
 _PORTION_GRAMS: Final = 150
-#: Where a wanted food the outline forgot is cooked, if there is a choice.
-MAIN_MEALS: Final = frozenset({
-    MealType.LUNCH, MealType.LIGHT_LUNCH, MealType.MAIN_COURSE, MealType.DINNER, MealType.HOT_DINNER,
-})
 _BREAKFASTS: Final = frozenset({
     MealType.BREAKFAST, MealType.SWEET_BREAKFAST, MealType.SAVORY_BREAKFAST, MealType.BRUNCH,
 })
@@ -659,14 +656,8 @@ def _main_cells(layouts: Sequence[list[str] | None], sizes: Sequence[int]) -> li
 
 
 def _bought(req: MealPlanRequest, mains: Sequence[Slot], stock: Sequence[StockItemDTO]) -> list[Slot]:
-    """The ``mains`` the food at home is not enough for. Told nothing, the model
-    built a week on the few foods on the list: with five of them, 1 of 20 lunches
-    and dinners had meat or fish (measured 2026-12-28), with an empty fridge 15 of 15,
-    so an empty one needs no telling."""
-    if not stock or DietType.BABY_FOOD in req.diet_types:
-        return []
-    left = meals_at_home(stock, req.people_count, req.language)
-    return [slot for slot in mains if (left := left - (2 if slot.again else 1)) < 0]
+    """The ``mains`` the food at home is not enough for."""
+    return [mains[n] for n in not_enough_for(req, stock, [2 if slot.again else 1 for slot in mains])]
 
 
 async def draft_week(

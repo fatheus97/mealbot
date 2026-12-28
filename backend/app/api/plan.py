@@ -28,6 +28,7 @@ from app.core.dietary import Allergen
 from app.core.errors import LocalizedHTTPException, resolve_locale
 from app.core.food_key import food_key
 from app.core.language_whitelist import normalize_language
+from app.core.meal_types import MAIN_MEALS
 from app.core.nutrition_reference import NutritionReference, nutrition_reference, sorted_form
 from app.core.rate_limit import limiter, user_id_key_func
 from app.core.request_context import user_date_var
@@ -159,7 +160,6 @@ from app.services.telemetry import (
 )
 from app.services.token_usage import record_llm_usage
 from app.services.week_outline import (
-    MAIN_MEALS,
     OutlineDay,
     deal_home,
     in_one,
