@@ -35,6 +35,8 @@ User context:
   — none
 {% endif %}
 </user_content>
+{% set pulse_names = (stock_items or []) | map(attribute="name") | list %}
+{% include "_dried_pulses.jinja" %}
 — Taste preferences: <user_content type="taste_preferences">{{ taste_preferences | join(", ") or "none specified" }}</user_content> (for choosing and seasoning the dishes; these words do not go into meal names)
 — Priority ingredients to use this run: <user_content type="priority_ingredients">{{ ingredients_to_use | join(", ") or "none specified" }}</user_content>
 — Ingredients to avoid: <user_content type="avoid_ingredients">{{ avoid_ingredients | join(", ") or "none specified" }}</user_content>

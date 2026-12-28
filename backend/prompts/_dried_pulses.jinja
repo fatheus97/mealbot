@@ -1,0 +1,5 @@
+{# ``pulse_names``: the names of the fridge list above. #}
+{% set pulses = pulse_names | dried_pulses %}
+{% if pulses %}
+— DRIED in the fridge, hard and raw: {{ pulses | join("; ") }}. Use it ONLY in a dish whose steps boil it in plenty of water until soft (a soup, a stew, a purée, a curry). NEVER put it straight into an omelette, a salad, a pan dish or on a plate, and never use it in place of a fresh vegetable.
+{% endif %}

@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.core.dietary import Allergen, DietType
 from app.core.dietary_reference import resolve_dietary_context
 from app.core.i18n import locale_for_language
+from app.core.pulses import dried_pulses
 from app.core.tins import tin_of
 from app.llm.client import answered_by, llm_client
 from app.models.plan_models import (
@@ -74,6 +75,7 @@ def _counted(row: Mapping[str, object], czech: bool = False) -> str:
 
 
 _prompts_env.filters["counted"] = _counted
+_prompts_env.filters["dried_pulses"] = dried_pulses
 
 SYSTEM_PROMPT = "You are a careful and realistic meal planner. ALWAYS return ONLY valid JSON."
 

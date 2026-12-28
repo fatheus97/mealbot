@@ -50,7 +50,7 @@ class TestCorrection:
 
     @pytest.mark.parametrize(("name", "name_en", "right"), [
         ("cizrna", "celery root", "celer"), ("Cizrna", "Celery", "Celer"), ("cizrna", "onion", "cibule"),
-        ("mungo", "mango", "mango"),
+        ("mungo", "mango", "mango"), ("hrách", "green peas", "hrášek"), ("Mražený hrách", "frozen peas", "Mražený hrášek"),
     ])
     def test_each_pair_seen(self, name: str, name_en: str, right: str) -> None:
         assert _corrected(_meal({name: name_en}))[0] == [right]
