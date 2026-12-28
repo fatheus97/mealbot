@@ -229,9 +229,10 @@ export function CookNowForm() {
 
   const checkForAllergens = (updated: PlannedMeal) => {
     // Nothing to check against, and "not checked" would alarm for nothing.
-    if (!pendingRequest || (!pendingRequest.allergens?.length && eaterChoice.members.length < 2)) return;
-    const { meal_type, allergens, eaters } = pendingRequest;
-    checkEditMutation.mutate({ meal_type, allergens, eaters, recipe: updated });
+    if (!pendingRequest) return;
+    const { meal_type, diet_types, allergens, eaters } = pendingRequest;
+    if (!allergens?.length && !diet_types?.length && eaterChoice.members.length < 2) return;
+    checkEditMutation.mutate({ meal_type, diet_types, allergens, eaters, recipe: updated });
   };
 
   const handleCook = () => {

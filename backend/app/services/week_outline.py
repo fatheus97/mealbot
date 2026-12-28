@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Final, NamedTuple
 
-from app.core.diet_foods import STARCH_FREE, allergens_of, is_off_the_diet
+from app.core.diet_foods import STARCH_FREE, allergens_of, is_off_the_diet, with_diet_allergens
 from app.core.dietary import Allergen, DietType
 from app.core.dietary_reference import resolve_dietary_context
 from app.core.meal_types import MAIN_MEALS, MealType
@@ -141,8 +141,9 @@ def _names_excluded_food(title: str, main_en: str, protein_en: str, req: MealPla
               if (protein := protein_en.strip()[:100]) else []),
         ],
     )
+    allergens = with_diet_allergens(req.allergens, req.diet_types)
     return bool(
-        (req.allergens and screen_meals_for_allergens([probe], req.allergens, language=req.language))
+        (allergens and screen_meals_for_allergens([probe], allergens, language=req.language))
         or (DietType.BABY_FOOD in req.diet_types and screen_meals_for_infant([probe], language=req.language))
     )
 

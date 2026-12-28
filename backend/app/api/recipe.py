@@ -23,6 +23,7 @@ from sqlmodel import col
 
 from app.api.deps import app_language, get_current_user, require_generation_budget, usage_capture
 from app.core.country_whitelist import normalize_country
+from app.core.diet_foods import with_diet_allergens
 from app.core.errors import LocalizedHTTPException, resolve_locale
 from app.core.rate_limit import limiter, user_id_key_func
 from app.db import get_session
@@ -364,7 +365,7 @@ async def check_edited_recipe(
     """
     require_health_consent(current_user, payload)
     eaten_for, _ = await resolve_eaters(session, current_user, payload)
-    return edit_warnings(payload.recipe, eaten_for.allergens)
+    return edit_warnings(payload.recipe, with_diet_allergens(eaten_for.allergens, eaten_for.diet_types))
 
 
 @router.post("/cook", response_model=MealEntrySummary)

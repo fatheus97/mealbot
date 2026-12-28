@@ -278,10 +278,56 @@ _SAFE_COMPOUNDS: dict[Allergen, frozenset[str]] = {
         # potato noodles, buckwheat and pea pasta, potato pancakes.
         "zucchini noodle", "courgette noodle", "konjac noodle", "mung bean noodle",
         "cassava tortilla", "almond flour tortilla",
+        "spaghetti squash", "gold nugget potato", "nugget potato",
     }),
     # Not "egg substitute" or "egg replacer": the first is mostly egg white.
     Allergen.EGGS: frozenset({"custard apple", "flax egg", "chia egg"}),
 }
+
+
+#: Step words that mean a food the meal lists, which was screened by its own name:
+#: "the drained noodles" of rice noodles, a batter of chickpea flour. Each with the
+#: word a listed food must have ("" = none, a batter is always mixed from the list).
+#: Of 3,793 recorded English meals with clean ingredients these refused about 170.
+#: ✍️ Curated and short: "serve with bread" on a meal without bread is still a hit,
+#: and so are flour, butter and milk, which a cook adds without listing them.
+_MEANS_A_LISTED_FOOD: dict[Allergen, dict[str, str]] = {
+    Allergen.CEREALS_WITH_GLUTEN: {
+        "batter": "", "dough": "flour", "oatmeal": "oat",
+        **{word: word for word in ("oat", "noodle", "pasta", "spaghetti", "tortilla", "bread")},
+    },
+    Allergen.MILK: {"curds": "egg"},  # scrambled eggs
+}
+#: The omelette, not the flatbread.
+_SPANISH_TORTILLA = re.compile(
+    r"\bspanish\b.*\btortilla\b(?! wrap)|\btortilla (?:espa[nñ]ola|de pata)|\bšpanělsk\w* .*\btortill", re.IGNORECASE
+)
+#: A step that names another kind than the listed one: "or with egg noodles".
+_ANOTHER_KIND = re.compile(
+    r"\b(?:(?:beer|tempura) batter|(?:egg|wheat|instant|ramen) noodle|(?:regular|normal|wheat) pasta|(?:crusty|pita|wheat) bread"
+    r"|(?:store-bought|shop-bought|ready-made) (?:pizza )?dough|fresh curds)|\d ?(?:g|ml)\b[^.,;]*\bcurds\b",
+    re.IGNORECASE,
+)
+
+
+def _step_terms(meal: PlannedMeal | CookbookItem, allergen: Allergen, terms: Sequence[str]) -> tuple[str, ...]:
+    """``terms`` without the words that mean a food this meal lists."""
+    means = _MEANS_A_LISTED_FOOD.get(allergen)
+    if means is None:
+        return tuple(terms)
+    dish = meal.name.lower()
+    listed = " | ".join([
+        *(f"{i.name} | {i.name_en or ''}".lower() for i in meal.ingredients),
+        # A "Rice Noodle Salad" lists rice vermicelli.
+        *(dish[start:end] for start, end in _safe_spans(dish, _SAFE_COMPOUNDS[allergen])),
+    ])
+    return tuple(
+        term for term in terms
+        if not (term in means and (
+            not means[term] or any(_term_pattern(word).search(listed) for word in (term, means[term]))
+        ))
+        and not (term == "tortilla" and _SPANISH_TORTILLA.search(meal.name))
+    )
 
 
 # Kept for good: with all 14 allergens there are more patterns than the 512 that
@@ -615,8 +661,9 @@ def screen_meals_for_allergens(
 
         # Steps. An allergen that only ever appears in the method — "brush with
         # butter", "serve with bread" — never reaches the ingredient loop above.
+        step_terms = {a: _step_terms(meal, a, terms) for a, terms in terms_by_allergen.items()}
         for step in meal.steps:
-            for allergen, terms in terms_by_allergen.items():
+            for allergen, terms in (terms_by_allergen if _ANOTHER_KIND.search(step) else step_terms).items():
                 if allergen in _qualifier_suppressed(step.lower()):
                     continue
                 matched = _find_violation_term(
@@ -719,10 +766,12 @@ def edit_warnings(
     texts = [("ingredient", ing.name) for ing in meal.ingredients]
     texts += [("step", step) for step in meal.steps]
 
+    listed_food = {a: _step_terms(meal, a, terms) for a, terms in terms_for["step"].items()}
     warnings: list[AllergenWarning] = []
     for source, text in texts:
         free_in_english = _qualifier_suppressed(text.lower())
-        for allergen, terms in terms_for[source].items():
+        looked_for = terms_for[source] if source == "ingredient" or _ANOTHER_KIND.search(text) else listed_food
+        for allergen, terms in looked_for.items():
             word, rest = _czech_hit(text, allergen)
             safe_english = _SAFE_COMPOUNDS.get(allergen, frozenset())
             if word or (

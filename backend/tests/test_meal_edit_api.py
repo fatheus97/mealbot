@@ -898,15 +898,16 @@ class TestEditAllergenWarning:
     "real" copy somewhere we cannot check at all.
     """
 
+    @pytest.mark.parametrize("avoids", [{"allergens": ["milk"]}, {"diet_types": ["dairy_free"]}])
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
     async def test_edit_that_adds_a_declared_allergen_saves_and_warns(
-        self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str]
+        self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str], avoids: dict[str, list[str]],
     ) -> None:
         mock_gen.return_value = _fake_day()
         resp = await client.post(
             "/api/plan?days=1",
             headers=auth_headers,
-            json={"meals_per_day": 1, "people_count": 2, "allergens": ["milk"]},
+            json={"meals_per_day": 1, "people_count": 2, **avoids},
         )
         assert resp.status_code == 200
         plan_id = resp.json()["plan_id"]

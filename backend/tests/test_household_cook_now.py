@@ -149,6 +149,7 @@ class TestCheckEdit:
         czech = {**CREAMY, "ingredients": [{"name": "smetana", "quantity_grams": 100}]}
         resp = await _check(client, allergens=["milk"], recipe=czech)
         assert [(w["allergen"], w["ingredient"]) for w in resp.json()] == [("milk", "smetana")]
+        assert [w["allergen"] for w in (await _check(client, diet_types=["dairy_free"])).json()] == ["milk"]
         assert (await _check(client)).json() == []
         assert (await _check(client, allergens=["fish"])).json() == []
         for table in (MealPlan, PlanHealth, MachineGeneration):

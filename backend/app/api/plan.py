@@ -24,6 +24,7 @@ from app.api.deps import (
 )
 from app.core.config import settings
 from app.core.country_whitelist import normalize_country
+from app.core.diet_foods import with_diet_allergens
 from app.core.dietary import Allergen
 from app.core.errors import LocalizedHTTPException, resolve_locale
 from app.core.food_key import food_key
@@ -1647,7 +1648,7 @@ def _screen_edited_meal(
         )
         return []
 
-    return edit_warnings(meal, list(dict.fromkeys([*original.allergens, *saved_now])))
+    return edit_warnings(meal, with_diet_allergens([*original.allergens, *saved_now], original.diet_types))
 
 
 def _keep_english_keys(

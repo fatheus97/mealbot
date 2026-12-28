@@ -561,7 +561,7 @@ export const en = {
   "tastes.likes.title": "What kind of food do you like?",
   "tastes.likes.examples":
     "home classics, Italian, Asian, Indian, Mexican, Mediterranean, spicy food, plenty of vegetables, plenty of meat, meals without meat, quick meals, meals kids like",
-  "tastes.dietsElsewhere": "Diets and allergies don't belong here. Those you set when you make a plan, and Mealbot checks every meal against them.",
+  "tastes.dietsElsewhere": "Diets and allergies don't belong here. Those you set when you make a plan, and they apply to every meal.",
   "tastes.none": "Nothing picked yet",
   "tastes.own": "Something else",
   "tastes.add": "Add",

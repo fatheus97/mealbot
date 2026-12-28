@@ -496,7 +496,7 @@ export function missingFromRecipe(
 
 /** The allergens an edit brought back into a Cook Now recipe. Nothing is saved. */
 export async function checkEditedRecipe(
-  payload: Pick<CookRecipeRequest, "meal_type" | "allergens" | "eaters" | "recipe">,
+  payload: Pick<CookRecipeRequest, "meal_type" | "diet_types" | "allergens" | "eaters" | "recipe">,
 ): Promise<AllergenWarning[]> {
   const res = await authFetch("/recipe/check-edit", {
     method: "POST",

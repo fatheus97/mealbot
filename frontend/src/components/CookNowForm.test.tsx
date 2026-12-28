@@ -1021,6 +1021,7 @@ describe('an edited Cook now recipe', () => {
     expect(alert).toHaveTextContent('This recipe was meant to avoid that.');
     expect(check.mock.calls[0][0]).toEqual({
       meal_type: 'main_course',
+      diet_types: [],
       allergens: ['milk'],
       recipe: { ...recipe, ingredients: [{ name: 'cream', quantity_grams: 100, is_spice: false }] },
     });
@@ -1028,6 +1029,14 @@ describe('an edited Cook now recipe', () => {
     expect(screen.getByText('cream', { selector: 'article *' })).toBeInTheDocument();
     await userEvent.click(within(alert).getByRole('button'));
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('is checked against a diet without an allergy too', async () => {
+    usePreferencesStore.setState({ dietTypes: ['dairy_free'] });
+    check.mockResolvedValue([]);
+    await edit();
+    await waitFor(() => expect(check).toHaveBeenCalled());
+    expect(check.mock.calls[0][0]).toMatchObject({ diet_types: ['dairy_free'] });
   });
 
   it('keeps the edit and says so when the check did not run', async () => {
