@@ -289,6 +289,7 @@ describe("Cookbook", () => {
     expect(screen.queryByRole("article")).not.toBeInTheDocument();
     expect(screen.getByText("Main Course · 1")).toBeInTheDocument();
     expect(screen.getByText("2 saved recipes")).toBeInTheDocument();
+    expect(screen.getByText(/puts these into your plans now and then/)).toBeInTheDocument();
   });
 
   it("searches after the typing stops", async () => {
@@ -314,6 +315,7 @@ describe("Cookbook", () => {
     mockedAuthFetch.mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve({ total: 0, items: [] }) });
     render(<Cookbook />, { wrapper: createWrapper() });
     await waitFor(() => screen.getByText(/Your cookbook is empty/));
+    expect(screen.queryByText(/into your plans now and then/)).toBeNull();
     expect(screen.getByText(/Tap the heart on a recipe in the planner/)).toBeInTheDocument();
     expect(screen.queryByRole("article")).not.toBeInTheDocument();
   });

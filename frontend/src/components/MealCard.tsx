@@ -172,6 +172,7 @@ export function MealCard({
               : t("meal.leftoversFromBadge", { source: leftoverSource })}
           </span>
         )}
+        {meal.from_cookbook && <span className={ui.tag}>{t("meal.fromCookbook")}</span>}
         {/* A leftover has no Lock toggle to say "Locked", so without this a
             screen reader could not find the meal the lock count includes. */}
         {isLeftover && isFrozen && <span className={ui.tag}>{t("meal.lockedWithSource")}</span>}
@@ -180,7 +181,9 @@ export function MealCard({
       <div className={styles.titleRow}>
         {/* Today's day and the draft's recipe screen are h2. */}
         <h3 className={wide ? `${styles.title} ${styles.titleWide}` : styles.title}>{meal.name}</h3>
-        {entry && (
+        {entry && !meal.from_cookbook && (
+          // Not on a dish from the cookbook: it is saved there already, and a
+          // heart would save it a second time.
           // Disabled, not hidden, on a leftover. The backend 422s a favorite on
           // one (a content-free "reheat of X" in the RAG corpus would be served
           // back as a proven recipe), so an enabled heart would never work.

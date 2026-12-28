@@ -713,6 +713,7 @@ class TestAWriteSaysWhichPlanItSaw:
             "grams_basis": 1,
             "from_home": True,
             "home_asked": True,
+            "from_cookbook": True,
         })
         # Apart, because a leftover has no ingredients.
         leftover = PlannedMeal.model_validate({

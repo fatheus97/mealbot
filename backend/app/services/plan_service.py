@@ -50,6 +50,7 @@ from app.models.plan_models import (
     WasteEntryDTO,
 )
 from app.services.allergen_screen import ScreenError
+from app.services.cookbook_dishes import dishes_from_cookbook
 from app.services.fridge_service import (
     allocate_fifo,
     flatten_fridge_batches,
@@ -694,6 +695,7 @@ async def generate_plan_days(
     user: User,
     payload: MealPlanRequest,
     days: int,
+    start_date: date | None = None,
 ) -> tuple[list[SingleDayResponse], list[ShoppingListItem], int]:
     """Generate a day-by-day meal plan.
 
@@ -705,6 +707,9 @@ async def generate_plan_days(
     made only from it, the soonest first (week_outline.deal_home). Whatever is
     missing after all is on the shopping list like for any other meal: hiding it
     left people with a recipe they could not cook.
+
+    Some meals are dishes of the household's cookbook that they have not had for
+    a while (cookbook_dishes); no model is asked for those.
 
     Raises PlanGenerationError on LLM failure; lets HTTPException propagate
     (so downstream HTTP errors surface unchanged to the router).
@@ -802,15 +807,35 @@ async def generate_plan_days(
     home = home_slots(
         asked if payload.stock_only else [], portions, at_home, payload.people_count, payload.language,
     )
+    favourites = await dishes_from_cookbook(
+        session, kitchen.household_id, payload.model_copy(update={"stock_items": at_home}), layouts, portions,
+        taken={
+            *((d, i) for d, slots in leftovers_by_day.items() for i in slots), *(asked if payload.stock_only else ()),
+        },
+        first_day=start_date or date.today(),
+    )
+    if favourites:
+        logger.info("%d meal(s) of the plan come from the cookbook", len(favourites))
+        past_meals = [*(meal.name for meal in favourites.values()), *past_meals]
+        payload.past_meals = [*past_meals]
+        if not home:  # else the meals cooked only from home are dealt their food first
+            had = {item.name for item in at_home}
+            remaining_ingredients = at_home = subtract_used_from_fridge(at_home, [*favourites.values()])
+            gone = had - {item.name for item in at_home}
+            payload.ingredients_to_use = [food for food in payload.ingredients_to_use if food not in gone]
     outline: list[OutlineDay] | None = None
     dealt: dict[tuple[int, int], list[StockItemDTO]] = {}
     ask = settings.week_outline_enabled and not settings.llm_mock
+    # The meals nobody has to think of a dish for: those that reheat another one,
+    # each with the one it reheats, and those from the cookbook.
     links = {(a.day_index, a.meal_index): (a.source.day_index, a.source.meal_index) for a in leftover_plan}
+    links |= {cell: cell for cell in favourites}
     with first_choice(arm):
         if home:
             outline, dealt, remaining_ingredients = await draft_from_home(
                 payload, at_home, layouts, links, home, ask=ask,
             )
+            remaining_ingredients = subtract_used_from_fridge(remaining_ingredients, [*favourites.values()])
         elif ask:
             outline = await draft_week(payload, remaining_ingredients, layouts, leftovers=links)
     staple_keys = await load_staple_keys(session, kitchen.household_id)
@@ -844,6 +869,22 @@ async def generate_plan_days(
             if slot_layout
             else None
         )
+        given = {i: meal for (d, i), meal in favourites.items() if d == day_i0}
+        if given and slot_layout and slot_portions:
+            # The model writes the other meals only, as if the day had no more.
+            rest = [i for i in range(len(slot_layout)) if i not in given]
+            if not rest:
+                return SingleDayResponse(meals=[given[i] for i in sorted(given)])
+            slot_layout = [slot_layout[i] for i in rest]
+            slot_portions = [slot_portions[i] for i in rest]
+            if planned_dishes:
+                planned_dishes = [planned_dishes[i] for i in rest]
+                planned_dishes = planned_dishes if any(planned_dishes) else None
+            if home_day:
+                home_day = home_day._replace(
+                    foods=[home_day.foods[i] for i in rest], batches=[home_day.batches[i] for i in rest],
+                )
+            day_req = day_req.model_copy(update={"meals_per_day": len(rest)})
 
         try:
             with first_choice(arm):
@@ -888,6 +929,8 @@ async def generate_plan_days(
         except Exception as exc:
             logger.exception("Plan generation failed at day %d", day_index)
             raise PlanGenerationError(day_index) from exc
+        for i in sorted(given):
+            single_day.meals.insert(i, given[i])
         return single_day
 
     # With an outline no day needs another one's answer, so they are written at
@@ -902,13 +945,21 @@ async def generate_plan_days(
             write_day,
             briefs_at_once(
                 payload.model_copy(update={"stock_items": remaining_ingredients}), outline,
-                batches=[max(day, default=1) for day in portions],
+                batches=[
+                    max((n for i, n in enumerate(day) if (d, i) not in favourites), default=1)
+                    for d, day in enumerate(portions)
+                ],
                 home=from_home, all_stock=at_home,
+                # Every meal that is eaten there is cooked already.
+                covered=[
+                    d for d, size in enumerate(sizes) if any((d, i) in favourites for i in range(size))
+                    and all((d, i) in favourites or i in leftovers_by_day.get(d, {}) for i in range(size))
+                ],
             ),
             open_slots=[
                 # One from home chooses among the foods dealt to it alone.
                 {i for i, dish in enumerate(day.dishes) if dish is None and (d, i) not in dealt}
-                - leftovers_by_day.get(d, {}).keys()
+                - leftovers_by_day.get(d, {}).keys() - {i for i in range(sizes[d]) if (d, i) in favourites}
                 for d, day in enumerate(outline)
             ],
         )
@@ -935,7 +986,9 @@ async def generate_plan_days(
                 displaced[(day_i0, slot_i)] = replaced
 
         meal_plan.append(single_day)
-        remaining_ingredients = subtract_used_from_fridge(remaining_ingredients, single_day.meals)
+        remaining_ingredients = subtract_used_from_fridge(
+            remaining_ingredients, [m for m in single_day.meals if not m.from_cookbook],  # those took theirs above
+        )
         # Leftovers are deliberately EXCLUDED from past_meals: that list is an
         # anti-repetition signal, and a leftover reading as "already eaten"
         # pushes the model away from the very dish it just planned to reuse.

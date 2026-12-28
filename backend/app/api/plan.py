@@ -838,7 +838,7 @@ async def plan_meals_for_user(
 
     try:
         meal_plan, shopping_items, past_dated_left_out = await generate_plan_days(
-            session, current_user, generation_request, days,
+            session, current_user, generation_request, days, start_date,
         )
     except ScreenError as exc:
         # Fail-closed with a specific, honest message that names the allergen we

@@ -140,7 +140,7 @@ def _stamp_from_generation(recipe: PlannedMeal, gen: MachineGeneration | None) -
     """
     recipe.generated_by = None
     recipe.grams_basis = None
-    recipe.from_home = recipe.home_asked = False
+    recipe.from_home = recipe.home_asked = recipe.from_cookbook = False
     if gen is None:
         return
     # An unreadable row has no known author or rule, which None already says.

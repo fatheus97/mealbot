@@ -85,6 +85,15 @@ describe("a meal made only from home", () => {
   });
 });
 
+it.each([false, true])("says which dish comes from the cookbook (phone: %s)", (phone) => {
+  setMobileViewport(phone);
+  renderDraft({ plan: { ...PLAN, days: [{ meals: [
+    meal("Goulash", "dinner", { total_time_minutes: 90, from_cookbook: true }), meal("Soup", "soup", { from_cookbook: false }),
+  ] }] } });
+  expect(opener(/Goulash/)).toHaveTextContent(/From your cookbook · 1 h 30 min/);
+  expect(opener(/Soup/)).not.toHaveTextContent(/cookbook/);
+});
+
 describe("PlanDraft on a desktop", () => {
   it("lays the days out against their meal types", () => {
     renderDraft();

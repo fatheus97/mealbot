@@ -496,6 +496,7 @@ export function Cookbook() {
         />
       </div>
       {isMobile && count}
+      {count && !query && <p className={styles.muted}>{t("cookbook.inPlans")}</p>}
       {isLoading && <p className={styles.muted}>{t("cookbook.loading")}</p>}
       {/* Only with no list to show: a failed background refresh keeps it. */}
       {isError && !data && <p role="alert" className={ui.alert}>{t("cookbook.loadFailed")}</p>}

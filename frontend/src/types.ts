@@ -99,6 +99,8 @@ export interface PlannedMeal {
   from_home?: boolean;
   // It was asked for as such a meal; without from_home it takes shopping.
   home_asked?: boolean;
+  // Taken from the household's cookbook as it is; an edit makes it theirs again.
+  from_cookbook?: boolean;
 }
 
 // GET /plan/{id}/nutrition (backend/app/models/plan_models.py, PlanNutrition).

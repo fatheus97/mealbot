@@ -1002,6 +1002,9 @@ class PlannedMeal(GeneratedMeal):
     # Asked for as such a meal (stock_only, home_meals). Without from_home the
     # food was not enough and it takes shopping, which the draft says.
     home_asked: bool = False
+    # Taken from the household's cookbook as it is, no model wrote it for this
+    # plan (services/cookbook_dishes.py). An edit makes it their own again.
+    from_cookbook: bool = False
 
     @property
     def is_leftover(self) -> bool:

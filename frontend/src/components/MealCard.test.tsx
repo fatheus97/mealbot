@@ -191,6 +191,12 @@ describe("MealCard", () => {
       expect(screen.getByRole("switch", { name: "Add to cookbook" })).toBeInTheDocument();
     });
 
+    it("says a dish is from the cookbook instead of offering to save it again", () => {
+      renderCard({ meal: { ...MEAL, from_cookbook: true }, entry: ENTRY, isConfirmed: true });
+      expect(screen.getByText("From your cookbook")).toBeInTheDocument();
+      expect(screen.queryByRole("switch", { name: "Add to cookbook" })).toBeNull();
+    });
+
     it("disables the cook toggle while either direction is in flight", () => {
       renderCard({ isConfirmed: true, entry: ENTRY, cookTogglePending: true });
       expect(screen.getByRole("button", { name: "Cooked", pressed: false })).toBeDisabled();
