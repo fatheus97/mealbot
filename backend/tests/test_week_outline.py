@@ -412,9 +412,33 @@ async def test_a_leftover_slot_gets_no_dish(
     assert leftovers == [2, 3]
     [prompt] = model.outline_prompts
     assert len(re.findall(r"^\d+\. day ", prompt, re.MULTILINE)) == 19
-    assert not re.search(r"day [23], light_lunch", prompt)
+    # It says so in its place: with a gap there, the dish cooked for two meals
+    # was put on the list once more, on a day after that.
+    assert (
+        "3. day 1, hot_dinner, cooked for two meals\n"
+        "(day 2, light_lunch: the second half of dish 3, warmed up. Nothing to plan there.)\n"
+        "4. day 2, savory_breakfast\n"
+        "5. day 2, hot_dinner, cooked for two meals\n"
+        "(day 3, light_lunch: the second half of dish 5, warmed up. Nothing to plan there.)\n"
+        "6. day 3, savory_breakfast\n"
+    ) in re.sub(r"\n\s*\n", "\n", prompt)
+    assert "A dish cooked for two meals is as good warmed up the next day" in prompt
     lunch = re.search(r"2\. light_lunch: (.*)", model.day_prompts[1])
     assert lunch is not None and "your choice" in lunch.group(1)
+
+
+@pytest.mark.parametrize(("leftovers", "diet_types"), [(False, []), (True, ["baby_food"])])
+async def test_where_nothing_is_warmed_up_the_next_day_the_menu_is_not_told_so(
+    client: AsyncClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch,
+    leftovers: bool, diet_types: list[str],
+) -> None:
+    """A second portion for an infant waits in the freezer, where any puree is fine."""
+    monkeypatch.setattr(settings, "leftovers_enabled", leftovers)
+    model = _install(monkeypatch, _varied)
+
+    await client.post("/api/plan?days=7", headers=auth_headers, json={**BODY, "diet_types": diet_types})
+
+    assert "cooked for two meals" not in model.outline_prompts[0]
 
 
 async def test_the_meals_per_day_path_gets_its_dishes_in_order(

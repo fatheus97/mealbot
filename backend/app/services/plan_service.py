@@ -784,7 +784,9 @@ async def generate_plan_days(
         with first_choice(arm):
             outline = await draft_week(
                 payload, remaining_ingredients, layouts,
-                leftovers={(a.day_index, a.meal_index) for a in leftover_plan},
+                leftovers={
+                    (a.day_index, a.meal_index): (a.source.day_index, a.source.meal_index) for a in leftover_plan
+                },
             )
 
     async def write_day(day_i0: int, brief: DayBrief) -> SingleDayResponse:
