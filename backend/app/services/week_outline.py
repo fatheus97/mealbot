@@ -19,7 +19,7 @@ import logging
 import math
 import re
 from collections import Counter
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Final, NamedTuple
@@ -74,6 +74,8 @@ class Slot:
     day: int
     index: int
     meal_type: str | None
+    #: The meal that is the second half of this dish ("day 2, lunch"), if any.
+    again: str | None = None
 
 
 @dataclass
@@ -371,16 +373,24 @@ async def draft_week(
     req: MealPlanRequest,
     stock: Sequence[StockItemDTO],
     layouts: Sequence[list[str] | None],
-    leftovers: Collection[tuple[int, int]],
+    leftovers: Mapping[tuple[int, int], tuple[int, int]],
 ) -> list[OutlineDay] | None:
     """Ask for the outline of ``layouts`` (one per day, None = meals_per_day) and
     settle it. ``leftovers`` are the (day, slot) pairs that will reheat an
-    earlier dish, so they get none. None on any failure, never raises: the plan
+    earlier dish, so they get none, and the pair each of them reheats, which
+    has to be a dish that can be. None on any failure, never raises: the plan
     is then made without an outline."""
     sizes = [len(layout) if layout else req.meals_per_day for layout in layouts]
     cells = [(d, i) for d, size in enumerate(sizes) for i in range(size) if (d, i) not in leftovers]
+    again = {
+        source: f"day {day + 1}, {layout[index]}"
+        for (day, index), source in leftovers.items() if (layout := layouts[day])
+    }
     slots = [
-        Slot(number=n, day=d, index=i, meal_type=layout[i] if (layout := layouts[d]) else None)
+        Slot(
+            number=n, day=d, index=i, meal_type=layout[i] if (layout := layouts[d]) else None,
+            again=again.get((d, i)),
+        )
         for n, (d, i) in enumerate(cells, start=1)
     ]
     # Titles are dropped for wanted foods only, and "only from the fridge" leaves
