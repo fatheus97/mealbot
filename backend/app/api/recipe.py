@@ -44,6 +44,7 @@ from app.models.plan_models import (
     SingleRecipeRequest,
     SingleRecipeResponse,
 )
+from app.models.user_schemas import saved_tastes
 from app.services.allergen_screen import ScreenError, edit_warnings
 from app.services.fridge_service import (
     allocate_fifo,
@@ -197,6 +198,7 @@ def _build_plan_request(req: SingleRecipeRequest, user: User, language: str) -> 
         variability=variability,
         include_spices=bool(user.include_spices),
         stock_only=req.stock_only,
+        tastes=saved_tastes(user),
     )
 
 

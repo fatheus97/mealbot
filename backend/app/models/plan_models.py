@@ -77,6 +77,8 @@ _SINGLE_RECIPE_SANITIZED_FIELDS = (
     "ingredients_to_use",
 )
 
+_TASTE_FIELDS = ("breakfasts", "lunches", "dinners", "likes")
+
 # Fallback only for a field that somehow declares no max_length; the guard test
 # fails the build before that can reach production.
 _DEFAULT_SANITIZED_MAX_ITEMS = 20
@@ -414,6 +416,25 @@ class RestockStatus(BaseModel):
     days_since_write: int | None = None
 
 
+class Tastes(BaseModel):
+    """What a person said they like to eat, asked once after sign-up and
+    editable in Settings. A taste, not a menu and not a constraint: diets and
+    allergies have their own fields, behind their own consent."""
+
+    breakfasts: list[str] = Field(default_factory=list, max_length=10)
+    lunches: list[str] = Field(default_factory=list, max_length=10)
+    dinners: list[str] = Field(default_factory=list, max_length=10)
+    likes: list[str] = Field(default_factory=list, max_length=10, description="Cuisines and ways of eating.")
+
+    @field_validator(*_TASTE_FIELDS, mode="before")
+    @classmethod
+    def sanitize_input(cls, v: object, info: ValidationInfo) -> list[str]:
+        return _dedup_preserve_order(_sanitized_strings(cls, v, info.field_name))
+
+    def said(self) -> bool:
+        return bool(self.breakfasts or self.lunches or self.dinners or self.likes)
+
+
 class MealPlanRequest(BaseModel):
     """Request for planning meals (potentially multiple days, one day per LLM call)."""
     stock_items: list[StockItemDTO] = Field(
@@ -473,6 +494,11 @@ class MealPlanRequest(BaseModel):
     # empty: cooking for nobody would check the plan against nobody's saved
     # allergies, and the picker always keeps someone ticked.
     eaters: list[int] | None = Field(default=None, min_length=1, max_length=6, exclude=True)
+    # What the person making this plan likes (User.tastes). Server-owned: the
+    # endpoint overwrites what a client sends. Never stored with the plan
+    # (exclude), which others in the household share: the privacy policy says
+    # that everyone's preferences stay their own.
+    tastes: Tastes | None = Field(default=None, exclude=True)
     meals_per_day: int = Field(
         ge=1,
         le=6,

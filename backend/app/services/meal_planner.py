@@ -126,6 +126,7 @@ def render_day_prompt(
         extra["retrieved_meals"] = retrieved_meals
     return _prompts_env.get_template("meal_plan.jinja").render(
         **req.model_dump(),
+        tastes=req.tastes,
         dietary_context_lines=resolve_dietary_context(
             req.diet_types, req.allergens,
         ).prompt_lines(),
@@ -370,6 +371,7 @@ async def generate_partial_day(
     template = _prompts_env.get_template("meal_plan_partial.jinja")
     user_prompt = template.render(
         **req.model_dump(),
+        tastes=req.tastes,
         dietary_context_lines=resolve_dietary_context(
             req.diet_types, req.allergens,
         ).prompt_lines(),

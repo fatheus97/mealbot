@@ -358,6 +358,7 @@ def render_outline_prompt(
 ) -> str:
     return _prompts_env.get_template("week_outline.jinja").render(
         **req.model_dump(),
+        tastes=req.tastes,
         days=days,
         slots=slots,
         spares=spares,
