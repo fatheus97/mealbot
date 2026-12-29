@@ -50,6 +50,8 @@ describe("MoveMeal", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
     expect(screen.getByText("Your plan then ends on Wed, Dec 30.")).toBeInTheDocument();
     expect(screen.getByText(/passes its date by then: chicken breast\./)).toBeInTheDocument();
+    // The leftovers were Tuesday's lunch, and only a dinner comes in their place.
+    expect(screen.getByText('The plan will then be missing a main course (Tue, Dec 29). Fill it with "Add a meal".')).toBeInTheDocument();
     expect(fetched).toHaveBeenCalledTimes(1);
 
     await userEvent.click(screen.getByRole("button", { name: "Move" }));

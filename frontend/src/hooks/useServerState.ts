@@ -1,4 +1,5 @@
 import { keepPreviousData, matchMutation, notifyManager, onlineManager, queryOptions, skipToken, useInfiniteQuery, useIsMutating, useMutationState, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
+import type { MealType } from "../constants/mealTypes";
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastMeal, PastDateAnswer, PlanScheduleResponse, MoveMealPreview, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
 import { acceptAdminFeedback, answerRestockPrompt, authFetch, checkEditedRecipe, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchMealsAtHome, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
@@ -971,6 +972,36 @@ export function useMoveMealPreview(planId: number, mealEntryId: number) {
   });
 }
 
+/** After meals changed places: by position the old answers would name other meals. */
+function takeNewPlaces(queryClient: QueryClient, planId: number, plan: MealPlanResponse) {
+  changeOpenPlan(queryClient, planId, () => plan);
+  queryClient.invalidateQueries({ queryKey: ['mealEntries', planId] });
+  void queryClient.resetQueries({ queryKey: planNutritionKey(planId) });
+  queryClient.invalidateQueries({ queryKey: ['planList'] });
+  queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
+  // What is planned for which day.
+  refreshShopping(queryClient);
+  queryClient.invalidateQueries({ queryKey: ['fridge'] });
+}
+
+export function useAddMeal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ planId, day, mealType, contentVersion }: {
+      planId: number; day: number; mealType: MealType; contentVersion: string;
+    }): Promise<MealPlanResponse> => {
+      const res = await authFetch(`/plan/${planId}/days/${day}/meals`, {
+        method: "POST",
+        body: JSON.stringify({ meal_type: mealType, content_version: contentVersion }),
+      });
+      if (!res.ok) throw new Error(await extractErrorDetail(res, getI18n().t("addMeal.failed")));
+      return res.json();
+    },
+    onError: (_, { planId }) => readCookingAgain(queryClient, planId),
+    onSuccess: (plan, { planId }) => takeNewPlaces(queryClient, planId, plan),
+  });
+}
+
 export function useMoveMeal() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -989,17 +1020,7 @@ export function useMoveMeal() {
       // What it would do now, to be agreed to again.
       void queryClient.invalidateQueries({ queryKey: ['moveMeal', planId] });
     },
-    onSuccess: (plan, { planId }) => {
-      changeOpenPlan(queryClient, planId, () => plan);
-      // By position, like the plan's days: the old ones would name other meals.
-      queryClient.invalidateQueries({ queryKey: ['mealEntries', planId] });
-      void queryClient.resetQueries({ queryKey: planNutritionKey(planId) });
-      queryClient.invalidateQueries({ queryKey: ['planList'] });
-      queryClient.invalidateQueries({ queryKey: ['planCalendar'] });
-      // What is planned for which day.
-      refreshShopping(queryClient);
-      queryClient.invalidateQueries({ queryKey: ['fridge'] });
-    },
+    onSuccess: (plan, { planId }) => takeNewPlaces(queryClient, planId, plan),
   });
 }
 

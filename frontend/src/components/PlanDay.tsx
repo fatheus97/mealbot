@@ -3,6 +3,7 @@ import { useI18n, useMealTypeLabel } from "../i18n";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useTodayISO } from "../hooks/useTodayISO";
 import { cameFrom, navigate, useView } from "../navigation/view";
+import { AddMeal } from "./AddMeal";
 import { Menu } from "./Menu";
 import { dayTitleLabel, formatISODate, planDayIndex } from "../utils/planDates";
 import { formatDuration } from "../utils/duration";
@@ -32,6 +33,8 @@ interface PlanDayProps {
   titleRef?: Ref<HTMLHeadingElement>;
   /** A meal is being edited or cooked: the day on screen stays under it. */
   busy?: boolean;
+  /** A meal was added to the day on screen. */
+  onAdded?: () => void;
 }
 
 /** The spot as indices into this plan, or null when it names another plan
@@ -47,7 +50,7 @@ function spotIn(plan: MealPlanResponse, spot: PlanSpot | null): { day: number; m
  * (`/app/recipe`, so Back returns to the day); a desktop shows the day's meals
  * as tabs over the open recipe.
  */
-export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, dayExtra, menu, titleRef, busy = false }: PlanDayProps) {
+export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, dayExtra, menu, titleRef, busy = false, onAdded }: PlanDayProps) {
   const { t, locale } = useI18n();
   const mealTypeLabel = useMealTypeLabel();
   const isMobile = useIsMobile();
@@ -56,7 +59,8 @@ export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, d
   // Opens on the spot a calendar chip names, else on the calendar's today
   // when the plan covers it, else on day 1.
   const target = spotIn(plan, spot);
-  const todayIndex = planDayIndex(plan.start_date, useTodayISO(), total);
+  const today = useTodayISO();
+  const todayIndex = planDayIndex(plan.start_date, today, total);
   const [day, setDay] = useState(target?.day ?? todayIndex ?? 0);
   const [meal, setMeal] = useState(target?.meal ?? 0);
   // The plan's today moved (the app left open over midnight, or the plan given
@@ -100,6 +104,12 @@ export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, d
       listRef.current?.querySelectorAll("button")[meal]?.focus();
     }
   }, [view, meal]);
+
+  const [adding, setAdding] = useState(false);
+  // A meal for a day that is over helps nobody, and a new one moves the places
+  // that an open editor and the cook mode go by.
+  const over = todayIndex !== null ? day < todayIndex : plan.start_date !== null && plan.start_date <= today;
+  const planId = isFinished || busy || over ? null : plan.plan_id;
 
   const goToDay = (next: number) => {
     setDay(next);
@@ -214,6 +224,22 @@ export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, d
       )}
 
       {meals.length === 0 && <p className={styles.empty}>{t("planner.dayEmpty")}</p>}
+      {planId !== null && plan.content_version && !(isMobile && view === "recipe") && (
+        <button type="button" onClick={() => setAdding(true)} className={`${ui.secondary} ${styles.add}`}>{t("addMeal.open")}</button>
+      )}
+      {adding && planId !== null && (
+        <AddMeal
+          plan={plan}
+          planId={planId}
+          day={day}
+          onClose={() => setAdding(false)}
+          onAdded={(index) => {
+            setAdding(false);
+            setMeal(index);
+            onAdded?.();
+          }}
+        />
+      )}
       {recipeOpen && meals.length > 1 && tabs}
 
       {plan.days.map((d, di) =>

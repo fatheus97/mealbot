@@ -1284,7 +1284,7 @@ class MachineGeneration(SQLModel, table=True):
         foreign_key="user.id", index=True, nullable=False, ondelete="CASCADE"
     )
     # Which flow produced this: "meal_plan" | "single_recipe" | "receipt_scan"
-    # | "regenerate" | "missing_ingredient". Loose str (not an enum column) so new surfaces need no
+    # | "regenerate" | "add_meal" | "missing_ingredient". Loose str (not an enum column) so new surfaces need no
     # migration; the value is set from a server-side constant set (never user
     # input) — see telemetry.GENERATION_SURFACES.
     surface: str = Field(index=True, nullable=False)
@@ -1349,7 +1349,7 @@ class LlmUsage(SQLModel, table=True):
         default=None, foreign_key="household.id", ondelete="CASCADE"
     )
     # Which flow the call served: "meal_plan" | "single_recipe" | "receipt_scan"
-    # | "regenerate" | "missing_ingredient" | "food_lookup" (the nightly job,
+    # | "regenerate" | "add_meal" | "missing_ingredient" | "food_lookup" (the nightly job,
     # which has no user). Loose str, server-set from token_usage.USAGE_SURFACES.
     surface: str = Field(index=True, nullable=False)
     # "gemini" | "openai" | "deepseek" | "anthropic".

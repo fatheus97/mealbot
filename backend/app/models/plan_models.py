@@ -1550,6 +1550,13 @@ class MoveMealRequest(BaseModel):
     content_version: str = Field(max_length=64)
 
 
+class AddMealRequest(BaseModel):
+    """One more meal for a day of a running plan."""
+    meal_type: MealType
+    #: The version of the plan the person looked at.
+    content_version: str = Field(max_length=64)
+
+
 class CalendarMeal(BaseModel):
     """One meal on a calendar day.
 

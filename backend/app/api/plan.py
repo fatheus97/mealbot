@@ -42,6 +42,7 @@ from app.llm.experiment import pick_arm
 from app.llm.usage import LlmCallUsage
 from app.models.db_models import MealEntry, MealPlan, User
 from app.models.plan_models import (
+    AddMealRequest,
     AllergenWarning,
     CalendarDay,
     CalendarMeal,
@@ -155,7 +156,13 @@ from app.services.plan_service import (
     use_food,
     without_missing,
 )
-from app.services.plan_shift import CannotMoveError, Position, move_later
+from app.services.plan_shift import (
+    MAX_MEALS_A_DAY,
+    CannotMoveError,
+    Position,
+    move_later,
+    place_for,
+)
 from app.services.planned_food import (
     past_uncooked,
     shown_fridge,
@@ -961,6 +968,36 @@ async def plan_meals_for_user(
     return _with_row(response_obj, plan)
 
 
+async def _asked_for(session: AsyncSession, current_user: User, plan: MealPlan) -> tuple[MealPlanRequest, MealPlanResponse]:
+    """What a stored plan was made for, as a model may be asked for more meals of
+    it: with its health data, everybody's consent and what they have saved since."""
+    assert plan.id is not None  # loaded by load_plan
+    health_rows = (await plan_health_rows(session, [plan.id])).get(plan.id, [])
+    try:
+        original_req = MealPlanRequest.model_validate_json(
+            merged_request_json(plan, health_rows)
+        )
+        original_resp = MealPlanResponse.model_validate_json(plan.response_json)
+    except ValidationError as exc:
+        logger.exception("Failed to parse stored data for plan %d", plan.id)
+        raise LocalizedHTTPException(500, "plan_data_unreadable") from exc
+    if original_req.health_data_removed:
+        # Its allergens are gone: new meals could not be screened against them.
+        raise LocalizedHTTPException(409, "plan_health_data_removed")
+    # The stored request goes back to the LLM, so it needs the consent of each
+    # person whose data it holds, as a new one would (see health_consent).
+    await require_contributor_consent(session, current_user, health_rows, original_req)
+    original_req = await with_saved_now(session, current_user, health_rows, original_req)
+    original_req.tastes = saved_tastes(current_user)  # whoever asks now: nobody's are stored
+
+    # Plans stored before the whitelists landed can carry arbitrary strings.
+    # Normalize before templating into the system prompt, same as
+    # plan_meals_for_user does for the live-user path.
+    original_req.language = normalize_language(original_req.language or "") or "English"
+    original_req.country = normalize_country(original_req.country or "")
+    return original_req, original_resp
+
+
 # POST /api/plan/{plan_id}/regenerate
 @router.post("/{plan_id}/regenerate", response_model=MealPlanResponse)
 @limiter.limit("3/minute", key_func=user_id_key_func)
@@ -988,31 +1025,8 @@ async def regenerate_plan(
     if body.content_version not in (None, content_version(response_json_read)):
         raise LocalizedHTTPException(409, "plan_changed_meanwhile")
 
-    # 2) Deserialize stored request (its health data from planhealth) & response
-    assert plan.id is not None  # loaded by load_plan
-    health_rows = (await plan_health_rows(session, [plan.id])).get(plan.id, [])
-    try:
-        original_req = MealPlanRequest.model_validate_json(
-            merged_request_json(plan, health_rows)
-        )
-        original_resp = MealPlanResponse.model_validate_json(plan.response_json)
-    except ValidationError as exc:
-        logger.exception("Failed to parse stored data for plan %d", plan_id)
-        raise LocalizedHTTPException(500, "plan_data_unreadable") from exc
-    if original_req.health_data_removed:
-        # Its allergens are gone: new meals could not be screened against them.
-        raise LocalizedHTTPException(409, "plan_health_data_removed")
-    # The stored request goes back to the LLM, so it needs the consent of each
-    # person whose data it holds, as a new one would (see health_consent).
-    await require_contributor_consent(session, current_user, health_rows, original_req)
-    original_req = await with_saved_now(session, current_user, health_rows, original_req)
-    original_req.tastes = saved_tastes(current_user)  # whoever asks now: nobody's are stored
-
-    # Plans stored before the whitelists landed can carry arbitrary strings.
-    # Normalize before templating into the system prompt, same as
-    # plan_meals_for_user does for the live-user path.
-    original_req.language = normalize_language(original_req.language or "") or "English"
-    original_req.country = normalize_country(original_req.country or "")
+    # 2) What the plan was made for, and its meals
+    original_req, original_resp = await _asked_for(session, current_user, plan)
 
     # 3) Build frozen set for fast lookup
     frozen_set: set[tuple[int, int]] = {
@@ -1331,6 +1345,97 @@ async def regenerate_plan(
     await session.commit()
 
     return response_obj
+
+
+# POST /api/plan/{plan_id}/days/{day_index}/meals
+@router.post("/{plan_id}/days/{day_index}/meals", response_model=MealPlanResponse)
+@limiter.limit("3/minute", key_func=user_id_key_func)
+async def add_meal(
+    request: Request,
+    plan_id: int,
+    day_index: int,
+    body: AddMealRequest,
+    current_user: User = Depends(require_generation_budget),
+    session: AsyncSession = Depends(get_session),
+    usages: list[LlmCallUsage] = Depends(usage_capture("add_meal")),
+) -> MealPlanResponse:
+    """One more meal for a day (0-based) of a running plan, for the same people
+    and wishes. Its food joins the shopping list, which is worked out from the
+    entries, and the plan's other meals keep theirs."""
+    kitchen = Kitchen.of(current_user)
+
+    async def running() -> MealPlan:
+        plan = await load_plan(session, kitchen, plan_id)
+        await session.refresh(plan)
+        if plan.confirmed_at is None or plan.kind != "planned":
+            raise LocalizedHTTPException(409, "plan_not_confirmed")
+        if plan.finished_at is not None:
+            raise LocalizedHTTPException(409, "plan_finished")
+        if content_version(plan.response_json) != body.content_version:
+            raise LocalizedHTTPException(409, "plan_changed_meanwhile")
+        return plan
+
+    asked, plan_obj = await _asked_for(session, current_user, await running())
+    if not 0 <= day_index < len(plan_obj.days):
+        raise LocalizedHTTPException(404, "plan_meal_not_found")
+    there = plan_obj.days[day_index].meals
+    if len(there) >= MAX_MEALS_A_DAY:
+        raise LocalizedHTTPException(409, "plan_day_full")
+
+    # Without what the meals ahead will use, those of this plan included.
+    stock, _left_out = await stock_for_generation(session, kitchen.household_id, current_user.need_to_use_enabled)
+    staples = await load_staple_keys(session, kitchen.household_id)
+    asked.stock_items = eatable(stock, asked)
+    asked.past_meals = [
+        *asked.past_meals, *await recent_dishes(session, kitchen.household_id),
+        *(meal.name for day in plan_obj.days for meal in day.meals),
+    ]
+    # Both were about the plan as a whole.
+    asked.ingredients_to_use, asked.stock_only = [], False
+    try:
+        with first_choice(pick_arm()):
+            answer = await generate_partial_day(
+                asked, there, [body.meal_type.value],
+                staples=[name for name in staples if may_be_eaten(name, asked)],
+            )
+        meal = answer.meals[0]
+    except HTTPException:
+        raise
+    except ScreenError as exc:
+        raise HTTPException(422, exc.user_detail(resolve_locale(request))) from exc
+    except Exception as exc:
+        logger.exception("Adding a meal to plan %d failed", plan_id)
+        raise LocalizedHTTPException(502, "plan_regeneration_failed") from exc
+
+    # Never held across the model; what changed meanwhile shows in the version.
+    await lock_kitchen(session, kitchen)
+    plan = await running()
+    entries = list((
+        await session.execute(select(MealEntry).where(col(MealEntry.meal_plan_id) == plan_id))
+    ).scalars())
+    index, meal.day_slot = place_for(plan_obj, day_index, body.meal_type)
+    store_new_places(
+        plan, plan_obj, entries,
+        {
+            (d, i): (d, i + (d == day_index and i >= index))
+            for d, day in enumerate(plan_obj.days) for i in range(len(day.meals))
+        },
+        added=((day_index, index), meal),
+    )
+    session.add_all([plan, *entries, MealEntry(
+        household_id=kitchen.household_id, meal_plan_id=plan_id, day_index=day_index + 1, meal_index=index + 1,
+        name=meal.name, meal_type=meal.meal_type, meal_json=meal.model_dump_json(), consumed_snapshot_json="[]",
+    )])
+    if current_user.id is not None:
+        record_generation(
+            session, user_id=current_user.id, surface="add_meal", output_json=plan.response_json,
+            request_json=body.model_dump_json(), meal_plan_id=plan_id,
+        )
+        record_llm_usage(session, user_id=current_user.id, surface="add_meal", usages=usages, meal_plan_id=plan_id)
+    await session.commit()
+    await session.refresh(plan)
+    plan_obj.entry_ids = await _entry_ids(session, plan, plan_obj.days)
+    return _with_row(plan_obj, plan)
 
 
 # POST /api/plan/{plan_id}/confirm
