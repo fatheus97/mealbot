@@ -49,7 +49,7 @@ export const SETTINGS_SECTIONS = [
   "pantry",
   "household",
   "health",
-  "phoneHealth",
+  "nutrition",
   "account",
   "subscription",
   "data",

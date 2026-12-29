@@ -303,6 +303,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.section.feedback": "Zpětná vazba",
   "settings.section.language": "Jazyk aplikace",
   "settings.section.pantry": "Spíž",
+  "settings.section.nutrition": "Výživové hodnoty",
+  "settings.summary.on": "{name}: zapnuto",
+  "settings.summary.off": "{name}: vypnuto",
+  "settings.summary.onScreen": "Na obrazovce",
   "settings.preferencesText": "Podle nich Mealbot vytváří jídla a ukazuje lednici a nákup.",
   "settings.summary.pantry_one": "{count} položka, nikdy na nákupním seznamu",
   "settings.summary.pantry_few": "{count} položky, nikdy na nákupním seznamu",
@@ -375,7 +379,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "staples.loadFailed": "Zásoby spíže se nepodařilo načíst: {message}",
   "prefs.groupRecipes": "Recepty",
   "prefs.groupFridge": "Lednice a nákup",
-  "prefs.groupPlan": "Jídelníček",
   "eaters.title": "Kdo bude jíst",
   "eaters.titleRepeat": "Pro koho zopakovat jídelníček",
   "eaters.hintLabel": "Jak se vaří pro víc lidí",
@@ -517,19 +520,23 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Co jste o nich vyplnili vy, odejde s vámi, i když tu zůstanou. Co vyplnili ostatní, zůstane tady. Jména a věk tu zůstanou taky.",
   "phoneHealth.apple.title": "Aplikace Zdraví",
   "phoneHealth.google.title": "Health Connect",
-  "phoneHealth.summary": "Přidávají se tam uvařená jídla",
+  "phoneHealth.alone": "Každý přepínač funguje sám za sebe.",
+  "phoneHealth.apple.switch": "Přidávat uvařená jídla do aplikace Zdraví",
+  "phoneHealth.google.switch": "Přidávat uvařená jídla do Health Connect",
+  "phoneHealth.off":
+    "Nic nového se nepřidává. Jídla přidaná dřív tam zůstanou, dokud u\u00a0nich označení Uvařeno nezrušíte.",
   "phoneHealth.apple.text":
     "Když označíte jídlo jako uvařené, Mealbot přidá jednu jeho porci do aplikace Zdraví od Applu: energii, bílkoviny, tuky a\u00a0sacharidy. Když označení na stejném iPhonu zrušíte, záznam zmizí. Jídla s\u00a0neúplnými údaji se nepřidávají. Mealbot z\u00a0aplikace Zdraví nic nečte.",
   "phoneHealth.google.text":
     "Když označíte jídlo jako uvařené, Mealbot přidá jednu jeho porci do Health Connect: energii, bílkoviny, tuky a\u00a0sacharidy. Když označení na stejném telefonu zrušíte, záznam zmizí. Jídla s\u00a0neúplnými údaji se nepřidávají. Mealbot z\u00a0Health Connect nic nečte.",
   "phoneHealth.apple.change":
-    "Poprvé se vás iPhone zeptá. Později to změníte v\u00a0aplikaci Zdraví: klepněte na svůj profil, pak na Aplikace a\u00a0na Mealbot.",
+    "Poprvé se vás iPhone zeptá. Pokud jste to odmítli a\u00a0chcete to povolit, otevřete aplikaci Zdraví, klepněte na svůj profil, pak na Aplikace a\u00a0na Mealbot.",
   "phoneHealth.google.change":
-    "Poprvé se vás telefon zeptá. Později to změníte tak, že v\u00a0nastavení telefonu vyhledáte Health Connect a\u00a0otevřete Oprávnění aplikací a\u00a0Mealbot.",
+    "Poprvé se vás telefon zeptá. Pokud jste to odmítli a\u00a0chcete to povolit, vyhledejte v\u00a0nastavení telefonu Health Connect a\u00a0otevřete Oprávnění aplikací a\u00a0Mealbot.",
   "phoneHealth.apple.added":
-    "Jedna porce tohoto jídla je teď v\u00a0aplikaci Zdraví. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Víc najdete v\u00a0Nastavení.",
+    "Jedna porce tohoto jídla je teď v\u00a0aplikaci Zdraví. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Vypnout to můžete v\u00a0Nastavení, v\u00a0oddílu Výživové hodnoty.",
   "phoneHealth.google.added":
-    "Jedna porce tohoto jídla je teď v\u00a0Health Connect. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Víc najdete v\u00a0Nastavení.",
+    "Jedna porce tohoto jídla je teď v\u00a0Health Connect. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Vypnout to můžete v\u00a0Nastavení, v\u00a0oddílu Výživové hodnoty.",
   "settings.healthConsent.givenOn":
     "Dne {date} jste souhlasili se zpracováním svých typů stravy, alergií a surovin, kterým se chcete vyhnout.",
   "settings.healthConsent.given":

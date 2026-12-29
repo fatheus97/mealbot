@@ -33,6 +33,7 @@ vi.mock('../api', () => ({
 
 vi.mock('../health/appleHealth', () => ({ canSaveMeals: vi.fn(() => false) }));
 import { canSaveMeals } from '../health/appleHealth';
+import { useHealthStore } from '../store/useHealthStore';
 vi.mock('../appstore/mealbotStore', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../appstore/mealbotStore')>()),
   inApp: vi.fn(() => false),
@@ -148,6 +149,7 @@ describe('Settings on a desktop', () => {
       'Preferences',
       'Pantry',
       'Diet and allergy data',
+      'Nutrition',
       'Account',
       'Subscription',
       'Your data',
@@ -230,7 +232,6 @@ describe('Settings on a desktop', () => {
     await user.click(screen.getByRole('checkbox', { name: /track snacks/i }));
     await user.click(screen.getByRole('checkbox', { name: /enable "need to use" tracking/i }));
     await user.click(screen.getByRole('checkbox', { name: /ask where food went/i }));
-    await user.click(screen.getByRole('checkbox', { name: /show approximate nutrition/i }));
     // The day layout's buttons fire no change event of their own.
     await user.click(screen.getByRole('button', { name: /add slot/i }));
     // Taste: the whole answer each time, so nothing else in it is lost.
@@ -240,7 +241,7 @@ describe('Settings on a desktop', () => {
     await user.click(screen.getByRole('button', { name: 'pizza' }));
     await user.click(screen.getByRole('button', { name: 'porridge' }));
 
-    await waitFor(() => expect(mockedUpdateProfile).toHaveBeenCalledTimes(14));
+    await waitFor(() => expect(mockedUpdateProfile).toHaveBeenCalledTimes(13));
     expect(patches()).toEqual([
       { country: 'France' },
       // Blank is "no country", stored NULL.
@@ -252,7 +253,6 @@ describe('Settings on a desktop', () => {
       { track_snacks: false },
       { need_to_use_enabled: false },
       { waste_tracking_enabled: true },
-      { show_nutrition: true },
       { default_day_layout: ['main_course'] },
       { tastes: { breakfasts: ['porridge'], lunches: [], dinners: [], likes: [] } },
       { tastes: { breakfasts: ['porridge'], lunches: [], dinners: ['pizza'], likes: [] } },
@@ -298,16 +298,16 @@ describe('Settings on a desktop', () => {
     renderSettings();
     await formReady();
 
-    await user.click(screen.getByRole('checkbox', { name: /show approximate nutrition/i }));
+    await user.click(piecesSwitch());
     expect(saveStatus()).toHaveTextContent('Saving...');
-    const group = screen.getByRole('group', { name: 'Meal plan' });
+    const group = screen.getByRole('group', { name: /fridge/i });
     expect(within(group).getByText('Saving...')).toBeInTheDocument();
 
     await act(async () => finish(mockProfile));
     await waitFor(() => expect(saveStatus()).toHaveTextContent('Saved'));
     expect(within(group).getByText('Saved')).toBeInTheDocument();
     // In the group's heading, but not in its name.
-    expect(screen.getByRole('group', { name: 'Meal plan' })).toBe(group);
+    expect(screen.getByRole('group', { name: /fridge/i })).toBe(group);
     expect(within(screen.getByRole('group', { name: /recipes/i })).queryByText('Saved')).not.toBeInTheDocument();
   });
 
@@ -338,7 +338,7 @@ describe('Settings on a desktop', () => {
   // The refetch between two saves lacks the second change: restarting the
   // form on it would show the switch off until the second save came back.
   it('keeps a change made while an earlier one is saving', async () => {
-    let server = { ...mockProfile, show_pieces: false, show_nutrition: false };
+    let server = { ...mockProfile, show_pieces: false, waste_tracking_enabled: false };
     // Each PATCH lands when the test answers it.
     const answers: (() => void)[] = [];
     mockedUpdateProfile.mockImplementation((change: object) => new Promise((resolve) => {
@@ -348,25 +348,25 @@ describe('Settings on a desktop', () => {
     const user = userEvent.setup();
     renderSettings();
     await formReady();
-    const nutrition = () => screen.getByRole('checkbox', { name: /show approximate nutrition/i });
+    const waste = () => screen.getByRole('checkbox', { name: /ask where food went/i });
 
     await user.click(piecesSwitch());
-    await user.click(nutrition());
+    await user.click(waste());
     // One at a time: the second waits for the first.
     expect(patches()).toEqual([{ show_pieces: true }]);
 
     await act(async () => answers[0]());
     await waitFor(() => expect(patches()).toHaveLength(2));
-    // The first save's refetch (nutrition still off) has rendered by now.
+    // The first save's refetch (the second switch still off) has rendered by now.
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
-    expect(nutrition()).toBeChecked();
+    expect(waste()).toBeChecked();
 
     await act(async () => answers[1]());
     await waitFor(() => expect(saveStatus()).toHaveTextContent('Saved'));
-    expect(patches()).toEqual([{ show_pieces: true }, { show_nutrition: true }]);
+    expect(patches()).toEqual([{ show_pieces: true }, { waste_tracking_enabled: true }]);
     expect(piecesSwitch()).toBeChecked();
-    expect(nutrition()).toBeChecked();
-    expect(server).toMatchObject({ show_pieces: true, show_nutrition: true });
+    expect(waste()).toBeChecked();
+    expect(server).toMatchObject({ show_pieces: true, waste_tracking_enabled: true });
   });
 
   // Two quick taps on one switch, against a server that applies a PATCH when
@@ -413,7 +413,7 @@ describe('Settings on a desktop', () => {
   // The changes are separate PATCHes: one that failed is not in a later one,
   // so "Saved" after the last would be false, and the switch must go back.
   it('says it failed, and puts back only what failed, when a later save succeeds', async () => {
-    let server = { ...mockProfile, show_pieces: false, show_nutrition: false };
+    let server = { ...mockProfile, show_pieces: false, waste_tracking_enabled: false };
     let failFirst: () => void = () => {};
     mockedUpdateProfile
       .mockImplementationOnce(() => new Promise((_, reject) => (failFirst = () => reject(new Error('down')))))
@@ -425,15 +425,15 @@ describe('Settings on a desktop', () => {
     const user = userEvent.setup();
     renderSettings();
     await formReady();
-    const nutrition = () => screen.getByRole('checkbox', { name: /show approximate nutrition/i });
+    const waste = () => screen.getByRole('checkbox', { name: /ask where food went/i });
 
     await user.click(piecesSwitch());
-    await user.click(nutrition());
+    await user.click(waste());
     await act(async () => failFirst());
 
     await waitFor(() => expect(saveStatus()).toHaveTextContent('Failed to save preferences. Please try again.'));
     expect(piecesSwitch()).not.toBeChecked();
-    expect(nutrition()).toBeChecked();
+    expect(waste()).toBeChecked();
   });
 
   // Its own saves are recognised while they run. After that, values arriving
@@ -513,15 +513,56 @@ describe('Settings on a desktop', () => {
   });
 });
 
-describe('Settings: Apple Health in the phone app', () => {
-  beforeEach(() => vi.mocked(canSaveMeals).mockReturnValue(true));
-  afterEach(() => vi.mocked(canSaveMeals).mockReturnValue(false));
+describe('Settings: nutrition section', () => {
+  beforeEach(() => window.history.replaceState(null, '', '/app/settings/nutrition'));
+  afterEach(() => {
+    vi.mocked(canSaveMeals).mockReturnValue(false);
+    useHealthStore.setState({ on: true });
+  });
+  const shown = () => screen.findByRole('switch', { name: 'Show approximate nutrition' });
+  const toHealth = () => screen.queryByRole('switch', { name: 'Add cooked meals to Apple Health' });
 
-  it('says what goes there and where to stop it', async () => {
+  it('saves whether figures are shown, and in a browser offers nothing else', async () => {
+    let server = { ...mockProfile, show_nutrition: false };
+    mockedFetchProfile.mockImplementation(() => Promise.resolve(server));
+    mockedUpdateProfile.mockImplementation((change: object) => {
+      server = { ...server, ...change };
+      return Promise.resolve(server);
+    });
     renderSettings();
-    await userEvent.click(await screen.findByRole('button', { name: 'Apple Health' }));
-    expect(screen.getByText(/energy, protein, fat and carbohydrate/)).toBeVisible();
+    expect(await shown()).not.toBeChecked();
+    expect(toHealth()).not.toBeInTheDocument();
+
+    await userEvent.click(await shown());
+
+    await waitFor(() => expect(saveStatus()).toHaveTextContent('Saved'));
+    expect(await shown()).toBeChecked();
+    expect(patches()).toEqual([{ show_nutrition: true }]);
+  });
+
+  it('puts the switch back, and says why, when its save fails', async () => {
+    mockedUpdateProfile.mockRejectedValueOnce(new Error('down'));
+    renderSettings();
+    await userEvent.click(await shown());
+
+    await waitFor(() => expect(saveStatus()).toHaveTextContent('Failed to save preferences. Please try again.'));
+    expect(await shown()).not.toBeChecked();
+  });
+
+  it('in the phone app switches Apple Health on its own, on this phone', async () => {
+    vi.mocked(canSaveMeals).mockReturnValue(true);
+    renderSettings();
+    await shown();
+    expect(toHealth()).toBeChecked();
     expect(screen.getByText(/then Apps, then Mealbot/)).toBeVisible();
+
+    await userEvent.click(toHealth()!);
+
+    expect(toHealth()).not.toBeChecked();
+    expect(screen.getByText(/^Nothing new is added/)).toBeVisible();
+    expect(await shown()).not.toBeChecked();
+    expect(mockedUpdateProfile).not.toHaveBeenCalled();
+    expect(JSON.parse(window.localStorage.getItem('mealbot_health')!).state).toEqual({ on: false });
   });
 });
 
@@ -805,6 +846,7 @@ describe('Settings on a phone', () => {
     expect(
       await screen.findByRole('button', { name: 'Pantry 0 items, never on the shopping list' }),
     ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nutrition On screen: off' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Account test@test.com, password' })).toBeInTheDocument();
     // The stubbed profile has no subscription, and billing is on for it.
     expect(screen.getByRole('button', { name: 'Subscription No subscription' })).toBeInTheDocument();

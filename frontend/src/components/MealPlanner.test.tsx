@@ -49,6 +49,7 @@ vi.mock('../health/appleHealth', () => ({
   removeCookedMeal: vi.fn().mockResolvedValue(undefined),
 }));
 import { canSaveMeals, firstMealSaved, removeCookedMeal, saveCookedMeal } from '../health/appleHealth';
+import { useHealthStore } from '../store/useHealthStore';
 const mockedSaveCookedMeal = saveCookedMeal as ReturnType<typeof vi.fn>;
 
 import { authFetch, fetchHousehold, fetchPlanNutrition, fetchUserProfile, missingFromMeal, recordWaste, updateMeal } from '../api';
@@ -3682,6 +3683,22 @@ describe('MealPlanner nutrition (opt-in)', () => {
     expect(mockedSaveCookedMeal).toHaveBeenCalledWith(5, 'Opened Meal', figure(540).days[0].meals[0]);
     expect(screen.queryAllByRole('button', { name: /kcal/ }).length > 0).toBe(shown);
     vi.mocked(canSaveMeals).mockReturnValue(false);
+  });
+
+  it('in the app asks for no figures while both switches are off', async () => {
+    withProfile(false);
+    vi.mocked(canSaveMeals).mockReturnValue(true);
+    useHealthStore.setState({ on: false });
+    mockedFetchNutrition.mockClear();
+    try {
+      render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
+      await screen.findAllByText('Opened Meal');
+      await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+      expect(mockedFetchNutrition).not.toHaveBeenCalled();
+    } finally {
+      useHealthStore.setState({ on: true });
+      vi.mocked(canSaveMeals).mockReturnValue(false);
+    }
   });
 
   describe('what the app says about Apple Health', () => {
