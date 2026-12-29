@@ -151,6 +151,7 @@ def _stamp_from_generation(recipe: PlannedMeal, gen: MachineGeneration | None) -
         recipe.grams_basis = stored.grams_basis
         recipe.from_home = stored.from_home
         recipe.as_generated = stored.as_generated
+        recipe.wording = stored.wording
 
 
 def _build_plan_request(req: SingleRecipeRequest, user: User, language: str) -> MealPlanRequest:

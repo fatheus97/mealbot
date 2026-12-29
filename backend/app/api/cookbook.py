@@ -32,6 +32,7 @@ from app.models.plan_models import (
 from app.services.allergen_screen import edit_warnings
 from app.services.health_consent import saved_in_the_household
 from app.services.kitchen import Kitchen
+from app.services.recipe_wording import with_tidy_steps
 from app.services.week_outline import child_warnings
 
 logger = logging.getLogger(__name__)
@@ -47,7 +48,7 @@ def _to_cookbook_item(entry: MealEntry) -> CookbookItem | None:
     corrupt — we skip those rather than 500 the whole listing.
     """
     try:
-        meal = PlannedMeal.model_validate_json(entry.meal_json)
+        meal = with_tidy_steps(PlannedMeal.model_validate_json(entry.meal_json))
     except ValidationError:
         logger.exception("Corrupt meal_json on favorite entry %d — skipping", entry.id)
         return None

@@ -11,6 +11,7 @@ from app.models.plan_models import (
     IngredientAmount,
     LlmDayResponse,
     MealPlanRequest,
+    MealPlanResponse,
     PlannedMeal,
 )
 from app.services.allergen_screen import AllergenScreenError
@@ -208,3 +209,58 @@ async def test_the_allergen_screen_reads_the_mended_word(llm: MagicMock) -> None
     )]))
     with pytest.raises(AllergenScreenError):
         await generate_single_day(MealPlanRequest(meals_per_day=1, people_count=1, language="Czech", allergens=[Allergen.MILK]))
+
+
+# ── A tin is drained, and the steps say so ──────────────────────────────────
+
+
+@pytest.mark.parametrize("food, step, read", [
+    # The owner's breakfast of 2026-12-29.
+    ("bílé fazole v nálevu", "Přidejte 200 g bílých fazolí v nálevu a prohřívejte 5 minut.",
+     "Fazole z plechovky slijte a propláchněte vodou. Přidejte 200 g bílých fazolí a prohřívejte 5 minut."),
+    # The weight after draining asks for nothing.
+    ("konzervovaná cizrna", "Přidejte 1 plechovku cizrny (240 g po slití).",
+     "Cizrnu z plechovky slijte a propláchněte vodou. Přidejte 1 plechovku cizrny (240 g po slití)."),
+    ("tuňák v konzervě", "Vmíchejte tuňáka.", "Tuňáka z plechovky slijte. Vmíchejte tuňáka."),
+    ("canned chickpeas", "Stir in the chickpeas.", "Drain and rinse the canned chickpeas. Stir in the chickpeas."),
+    ("canned beans", "Stir in 1 can of beans (240 g drained).", "Drain and rinse the canned beans. Stir in 1 can of beans (240 g drained)."),
+])
+def test_a_tin_is_drained_where_it_is_first_used(food: str, step: str, read: str) -> None:
+    grams = {food: 240.0}
+    last = "Serve with the rest." if step.startswith("Stir") else "Podávejte, dokud je teplé."
+    meal = _tidied("Heat the pan." if step.startswith("Stir") else "Rozehřejte pánev.", step, last, name="Snídaně", **grams)
+    assert meal.steps[1:] == [read, last]
+
+
+@pytest.mark.parametrize("food, step", [
+    ("konzervované fazole", "Otevřete 1 plechovku fazolí (240 g po slití), slijte je a propláchněte."),
+    ("konzervované fazole", "Přidejte 240 g slitých a propláchnutých fazolí."),
+    ("canned tuna", "Top with 160 g drained tuna and the eggs."),
+    # All of the tin is used, or there is no tin.
+    ("loupaná rajčata", "Přidejte 1 plechovku loupaných rajčat (400 g)."),
+    ("fazole v tomatové omáčce", "Ohřejte 1 plechovku fazolí."),
+    ("fazolové lusky", "Uvařte 200 g fazolových lusků."),
+])
+def test_nothing_is_said_about_draining_when_it_need_not_be(food: str, step: str) -> None:
+    last = "Serve with the rest." if step.startswith("Top") else "Podávejte, dokud je teplé."
+    grams = {food: 240.0}
+    assert _tidied(step, last, name="Snídaně", **grams).steps[0] == step
+
+
+def test_a_plan_stored_before_the_rules_reads_like_a_new_one_once() -> None:
+    old = PlannedMeal(
+        name="Fazolová snídaně", meal_type=MealType.SAVORY_BREAKFAST,
+        ingredients=[IngredientAmount(name="bílé fazole v nálevu", quantity_grams=200), IngredientAmount(name="vejce", name_en="egg", quantity_grams=130)],
+        steps=["Oloupejte 60 g cibule.", "Přidejte 200 g bílých fazolí v nálevu a 5 g soli."],
+    )
+    def read(meal: PlannedMeal) -> PlannedMeal:
+        stored = {"plan_id": 1, "days": [{"meals": [meal.model_dump(mode="json")]}], "shopping_list": []}
+        return MealPlanResponse.model_validate(stored).days[0].meals[0]
+
+    now = read(old)
+    assert now.steps[1] == "Fazole z plechovky slijte a propláchněte vodou. Přidejte 200 g bílých fazolí a 1 lžičku soli."
+    # The list and the fridge went by the amounts.
+    assert [i.quantity_grams for i in now.ingredients] == [200, 130]
+    # What somebody writes into it afterwards is left alone.
+    theirs = now.model_copy(update={"steps": ["Oloupejte cibuli.", "Přidejte fazole i s nálevem a 5 g soli."]})
+    assert read(theirs).steps == theirs.steps

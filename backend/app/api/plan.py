@@ -2039,6 +2039,7 @@ async def edit_meal(
         grams_basis=existing.grams_basis,
         home_asked=existing.home_asked,
         day_slot=existing.day_slot,
+        wording=existing.wording,
         # Food added by hand, or more of it, may have to be bought.
         from_home=existing.from_home and not takes_more(
             existing.model_copy(update={"ingredients": body.ingredients}), than=existing,
