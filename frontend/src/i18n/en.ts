@@ -583,9 +583,9 @@ export const en = {
   "phoneHealth.google.added":
     "One serving of this meal is now in Health Connect. Mealbot does this when you mark a meal as cooked. More about it in Settings.",
   "settings.healthConsent.givenOn":
-    "On {date} you consented to Mealbot processing the diets, allergies and ingredients to avoid that you enter for yourself and the people you cook for.",
+    "On {date} you consented to Mealbot processing the diets, allergies and ingredients to avoid that you enter.",
   "settings.healthConsent.given":
-    "You consented to Mealbot processing the diets, allergies and ingredients to avoid that you enter for yourself and the people you cook for.",
+    "You consented to Mealbot processing the diets, allergies and ingredients to avoid that you enter.",
   "settings.healthConsent.none":
     "You haven't consented to Mealbot processing diets, allergies or ingredients to avoid. Mealbot asks when you add them, or you can consent here.",
   "settings.healthConsent.changed":

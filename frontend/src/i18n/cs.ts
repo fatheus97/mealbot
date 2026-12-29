@@ -530,9 +530,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "phoneHealth.google.added":
     "Jedna porce tohoto jídla je teď v\u00a0Health Connect. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Víc najdete v\u00a0Nastavení.",
   "settings.healthConsent.givenOn":
-    "Dne {date} jste souhlasili se zpracováním typů stravy, alergií a surovin k vynechání, které zadáte pro sebe a pro lidi, pro které vaříte.",
+    "Dne {date} jste souhlasili se zpracováním typů stravy, alergií a surovin k vynechání, které zadáte.",
   "settings.healthConsent.given":
-    "Souhlasili jste se zpracováním typů stravy, alergií a surovin k vynechání, které zadáte pro sebe a pro lidi, pro které vaříte.",
+    "Souhlasili jste se zpracováním typů stravy, alergií a surovin k vynechání, které zadáte.",
   "settings.healthConsent.none":
     "Se zpracováním typů stravy, alergií ani surovin, kterým se chcete vyhnout, jste zatím nesouhlasili. Mealbot se zeptá, až je přidáte, nebo můžete souhlas udělit zde.",
   "settings.healthConsent.changed":
