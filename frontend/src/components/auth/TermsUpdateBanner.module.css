@@ -15,10 +15,18 @@
 }
 
 .title {
-  display: block;
-  margin-bottom: 6px;
+  /* A 44px target with the banner's own padding. */
+  margin: -12px -14px;
+  padding: 12px 14px;
   font-size: 15px;
   font-weight: 600;
+  cursor: pointer;
+}
+
+/* The focus ring stays clear of the first line of text. */
+details[open] > .title {
+  margin-bottom: 4px;
+  padding-bottom: 6px;
 }
 
 .para {
