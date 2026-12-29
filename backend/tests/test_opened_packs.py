@@ -49,7 +49,7 @@ class TestWhatIsLeftOpen:
         ("name", "days"),
         [
             ("olivy", 14), ("black olives", 14), ("olivy z trhu", None), ("hummus", 7), ("pesto", 3),
-            ("eidam", 21), ("strouhaný eidam", 0), ("smetana na vaření", 0),
+            ("eidam", 21), ("strouhaný eidam", 0), ("čedar v plátcích", 0), ("smetana na vaření", 0),
             ("smetana ke šlehání", 7), ("mléko", 5), ("rajčatový protlak", 5), ("passata", 5),
             ("fazole v nálevu", 3), ("kokosové mléko", 4), ("šunka", 3), ("ovesné mléko", 7), ("ham", 3),
         ],
@@ -134,7 +134,7 @@ class TestHowMuchIsOpen:
         ("name", "piece", "opens"),
         [
             ("rajčatový protlak", 70, False), ("sardinky v oleji", 90, False), ("droždí", 42, False),
-            ("párky", 50, True), ("párky", 100, True), ("tortilla", 62, True), ("šunka", 15, True),
+            ("párky", 50, True), ("párky", 100, True), ("tortilla", 62, True), ("houskový knedlík", 50, True), ("šunka", 15, True),
         ],
     )
     def test_a_whole_tub_eaten_opens_no_other(self, name: str, piece: float, opens: bool) -> None:
@@ -150,11 +150,11 @@ class TestHowMuchIsOpen:
 
 
 def _meals_on(
-    stock: list[StockItemDTO], pick: random.Random, days: list[int]
+    stock: list[StockItemDTO], pick: random.Random, days: list[int], grams: float | None = None
 ) -> tuple[list[StockItemDTO], list[list[ConsumedBatch]]]:
     records = []
     for day in days:
-        needs = [IngredientAmount(name=stock[0].name, quantity_grams=pick.choice([30, 70, 120, 200, 240, 250]))]
+        needs = [IngredientAmount(name=stock[0].name, quantity_grams=grams or pick.choice([30, 70, 120, 200, 240, 250]))]
         by_name = group_and_sort_fridge(stock, past_last=_in(day))
         stock, used = cook_from(by_name, needs, day=_in(day), dates=shipped_dates())
         records.append(used)
@@ -191,6 +191,39 @@ class TestUncookInAnyOrder:
             left = put_back(left, used, shipped_dates())
             assert sum(i.quantity_grams for i in left if i.opened_on is None) % 240 == 0
         assert sum(i.quantity_grams for i in left) == 960
+
+    @pytest.mark.parametrize("seed", range(60))
+    def test_closed_food_never_gets_a_later_date(self, seed: int) -> None:
+        pick = random.Random(seed)
+        stock = [_row("olivy", 500, expiration_date=_in(60)), _row("olivy", 700), _row("olivy", 300, expiration_date=None)]
+        left, records = _meals_on(stock, pick, [pick.randint(-3, 0) for _ in range(5)])
+        pick.shuffle(records)
+        for used in records:
+            left = put_back(left, used, shipped_dates())
+        assert sum(i.quantity_grams for i in left) == 1500
+        for before in stock:
+            again = [i for i in left if i.opened_on is None and i.expiration_date == before.expiration_date]
+            assert sum(i.quantity_grams for i in again) <= before.quantity_grams
+
+    def test_two_dates_do_not_become_one(self) -> None:
+        """Both packs opened today share the row of what is open."""
+        stock = [_row("olivy", 500, expiration_date=_in(60)), _row("olivy", 500)]
+        left, records = _meals_on(stock, random.Random(), [0, 0], grams=300)
+        for used in records:
+            left = put_back(left, used, shipped_dates())
+        assert [(g, d) for _, g, _, d, *_ in _said(left)] == [(500, FAR), (500, _in(14))]
+
+    def test_grams_go_back_to_a_pack_whose_day_moved_back(self) -> None:
+        left, records = _meals_on([_row("mléko", 1000)], random.Random(), [0, -4], grams=200)
+        assert _said(put_back(left, records[0], shipped_dates())) == [
+            ("mléko", 800, _in(-4), _in(1), "estimated_table", False)
+        ]
+
+    def test_a_pack_opened_since_is_another_one(self) -> None:
+        """What the cook left was thrown away, and today a new pack opened."""
+        _, [used] = _meals_on([_row("mléko", 1000)], random.Random(), [-4], grams=200)
+        today = _row("mléko", 900, opened_on=TODAY, expiration_date=_in(5), date_kind="estimated_table")
+        assert [(g, o) for _, g, o, *_ in _said(put_back([today], used, shipped_dates()))] == [(200, _in(-4)), (900, TODAY)]
 
     def test_two_meals_of_one_day_undone_in_the_order_they_were_cooked(self) -> None:
         stock = [_row("cizrna v konzervě", 480, unit="ks", piece_grams=240)]

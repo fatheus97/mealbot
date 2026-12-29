@@ -17,6 +17,7 @@ from app.services.fridge_service import (
     allocate_fifo,
     fridge_bucket,
     merge_into_fridge_buckets,
+    stock_key,
     taken_from,
 )
 
@@ -102,12 +103,12 @@ def put_back(stock: list[StockItemDTO], used: list[ConsumedBatch], dates: Fridge
 
     A pack this cook opened is closed again when what it left is still there as
     it left it. When another meal took from it since, the packs that are whole
-    again close and the rest stays open.
+    again close, at most as much as this cook found, and the rest stays open.
 
-    ponytail: a pack that two meals used can stay open when the first of them
-    is undone first. Only the cook that opened it recorded its date as a closed
-    one, and that record is used up by then. It is used sooner than it must be,
-    never later."""
+    ponytail: packs that several meals used can stay open when those are not
+    undone last one first. Only the cook that opened a pack recorded its date as
+    a closed one, and that record can be used up by then. It is used sooner than
+    it must be, never later."""
     # A rest that is as the cook left it goes first, before anything joins its
     # row. One that is not goes last: what came out of an open pack may be the
     # same pack, and only together do they make it whole.
@@ -122,14 +123,21 @@ def put_back(stock: list[StockItemDTO], used: list[ConsumedBatch], dates: Fridge
             stock = merge_into_fridge_buckets(stock, [batch])
             continue
         there = _row_of(stock, rest)
+        if there is None:
+            # A meal of an earlier day moved the day back since: the same pack.
+            there = next((row for row in stock if _opened_before(row, rest)), None)
+            rest = there or rest
+            closed_at_most = 0.0
+        else:
+            closed_at_most = batch.quantity_grams + rest.quantity_grams
         total = batch.quantity_grams + (there.quantity_grams if there else 0.0)
-        if _as_left(there, rest):
+        if closed_at_most and _as_left(there, rest):
             closed = total
         elif batch.opened_on is not None:
             closed = 0.0
         else:
             pack = _pack_grams(batch, dates)
-            closed = min(total, (total + _NOISE_GRAMS) // pack * pack)
+            closed = min(total, closed_at_most, (total + _NOISE_GRAMS) // pack * pack)
         back: list[StockItemDTO | ConsumedBatch] = []
         if closed:
             back.append(batch.model_copy(update={"quantity_grams": closed}))
@@ -141,6 +149,15 @@ def put_back(stock: list[StockItemDTO], used: list[ConsumedBatch], dates: Fridge
 
 def _row_of(stock: list[StockItemDTO], rest: StockItemDTO) -> StockItemDTO | None:
     return next((row for row in stock if fridge_bucket(row) == fridge_bucket(rest)), None)
+
+
+def _opened_before(row: StockItemDTO, rest: StockItemDTO) -> bool:
+    return (
+        stock_key(row.name) == stock_key(rest.name)
+        and row.opened_on is not None
+        and rest.opened_on is not None
+        and row.opened_on < rest.opened_on
+    )
 
 
 def _as_left(row: StockItemDTO | None, rest: StockItemDTO) -> bool:

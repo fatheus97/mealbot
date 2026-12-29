@@ -34,7 +34,8 @@ So two 100 g packs of cheese, scanned as 200 g, count as one until slice 2.
 
 ## Known limits
 
-- Two meals used one pack, and the first of them is uncooked first: the pack can stay open, because its date as a closed one is known only to the cook that opened it. It is used sooner than it must be, never later.
+- Several meals used the same packs and are not uncooked last one first: a pack that is whole again can stay open, because its date as a closed one is known only to the cook that opened it. It is used sooner than it must be, never later.
+- A past day's meal ticked on its card opened its packs that day. Somebody who cooks Monday's dinner on Friday sees too early a date, which they can change.
 - FoodKeeper times a block of hard cheese. A name that says the cheese is grated or sliced gets no figure, but most names do not say so.
 - A pack opened without cooking (a sandwich, a snack) stays closed in the app. Marking one by hand is slice 5.
 - The food the coming meals will take is worked out with the dates of today. A pack that Monday's dinner will open is not given a shorter date for Wednesday.

@@ -32,10 +32,11 @@ STATE_FACTOR = 3
 #: "canned chickpeas" to the dried ones): canned beans, the shortest of the tins.
 _ANY_TIN: Final = "20511"
 
-#: Tortillas, rollmops and frankfurters: counted in pieces, sold several in a pack.
-_SEVERAL_A_PACK: Final = frozenset({"7813", "7815", "26010", "30134"})
+#: Counted in pieces, slices or sheets, sold several in a pack: tortillas,
+#: rollmops, frankfurters, raclette, filo and bread dumplings.
+_SEVERAL_A_PACK: Final = frozenset({"7813", "7815", "26010", "30134", "12749", "51550", "off:houskovy-knedlik"})
 
-_CUT: Final = re.compile(r"strouhan|plátk|nastrouh|grated|shredded|slice", re.IGNORECASE)
+_CUT: Final = re.compile(r"strouhan|plát[kc]|nastrouh|grated|shredded|slice", re.IGNORECASE)
 _BLOCK_OF_CHEESE_DAYS: Final = 21
 
 
