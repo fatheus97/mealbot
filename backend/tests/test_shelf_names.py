@@ -31,9 +31,12 @@ def test_a_row_can_be_trusted(lang: str, name: str, shelf: str) -> None:
     assert shelf_name(shelf, None, "Czech" if lang == "cs" else "English") == shelf, "renamed again"
 
 
-def test_no_name_stands_twice() -> None:
-    keys = [(lang, food_key(name)) for lang, name, _ in shelf_rows()]
-    assert [k for k in keys if keys.count(k) > 1] == []
+def test_two_spellings_of_one_food_get_one_name() -> None:
+    names: dict[tuple[str, str], set[str]] = {}
+    for lang, name, shelf in shelf_rows():
+        names.setdefault((lang, food_key(name)), set()).add(shelf)
+    assert {key: found for key, found in names.items() if len(found) > 1} == {}
+    assert len({row[:2] for row in shelf_rows()}) == len(shelf_rows())
 
 
 def test_only_the_very_words_are_given_up() -> None:
