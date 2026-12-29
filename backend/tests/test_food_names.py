@@ -158,10 +158,11 @@ class TestTheQueue:
         assert body["question"] is None
         assert (await _rows(db_session))[NEW].seen == 1
 
-    async def test_the_owner_goes_before_the_table(self, client: AsyncClient) -> None:
+    @pytest.mark.parametrize("shelf", ["grana padano", None])
+    async def test_the_owner_goes_before_the_table(self, client: AsyncClient, shelf: str | None) -> None:
         await client.post("/api/fridge/name-answer", json={"name": "grana padano", "good": False}, headers=CZECH)
         row = (await self._queue(client))[0]
-        await client.patch(f"/api/admin/food-names/{row['id']}", json={"shelf": "grana padano"})
+        await client.patch(f"/api/admin/food-names/{row['id']}", json={"shelf": shelf})
         body = await _scan(client, "Grana Padano")
         assert [i["name"].lower() for i in body["items"]] == ["grana padano"]  # type: ignore[attr-defined]
 

@@ -181,8 +181,7 @@ def named_as_at_home(
     decided = decided or {}
     known = {
         food_key(name): name for name in reversed(fridge_names)
-        if decided.get(name.lower(), name.lower()) == name.lower()
-        and (name.lower() in decided or not is_given_up(name, language))
+        if name.lower() in decided or not is_given_up(name, language)
     }
     by_key = {food_key(name): shelf for name, shelf in decided.items()}
     # Validated again (model_copy would not), so the name gets the same checks;
