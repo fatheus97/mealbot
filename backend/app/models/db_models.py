@@ -243,6 +243,11 @@ class User(SQLModel, table=True):
         sa_column=Column(JSONB, nullable=True),
     )
 
+    # Which version of the first-run questions they have had, answered or not
+    # (QUESTIONS_VERSION in the frontend's utils/tastes.ts). A question added
+    # later is put once to everybody below its number.
+    questions_seen: int = Field(default=0, sa_column_kwargs={"server_default": "0"}, nullable=False)
+
     # Incremented on logout to revoke all outstanding JWTs for this user.
     # Tokens carry the version they were issued under ("tv" claim); requests
     # with a mismatched version are rejected in get_current_user.

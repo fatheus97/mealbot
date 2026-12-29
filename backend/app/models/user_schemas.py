@@ -333,6 +333,7 @@ class UserRead(UserBase):
     is_admin: bool = False
     default_day_layout: list[MealType] | None = None
     tastes: Tastes | None = None
+    questions_seen: int = 0
     # Billing: the raw mirrored fields drive the status banner; ``is_subscribed``
     # is the single server-computed entitlement the SPA gates paid UI on (so it
     # never has to re-derive billing_enabled / admin bypass rules).
@@ -445,6 +446,7 @@ def user_to_read(
         is_admin=u.is_admin,
         default_day_layout=default_day_layout,
         tastes=saved_tastes(u),
+        questions_seen=u.questions_seen,
         subscription_status=u.subscription_status,
         current_period_end=u.current_period_end,
         cancel_at_period_end=u.cancel_at_period_end,
@@ -532,6 +534,7 @@ class UserUpdate(SQLModel):
     )
     # Replaces all of it; one with nothing in it clears it.
     tastes: Tastes | None = None
+    questions_seen: int | None = Field(default=None, ge=0, le=1000)
 
 class MessageResponse(BaseModel):
     message: str
