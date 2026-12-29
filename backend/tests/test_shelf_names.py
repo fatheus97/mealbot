@@ -6,10 +6,11 @@ from typing import Literal
 import pytest
 
 from app.core.dietary import Allergen, DietType
-from app.core.food_key import does_as_well, food_key
+from app.core.food_key import does_as_well, food_key, own_key
 from app.core.meal_types import MealType
+from app.core.names_table import shelf_rows
 from app.core.nutrition_reference import nutrition_reference
-from app.core.shelf_names import is_given_up, shelf_name, shelf_rows
+from app.core.shelf_names import is_given_up, shelf_name
 from app.core.tins import tin_of
 from app.models.plan_models import IngredientAmount, PlannedMeal
 from app.services.allergen_screen import edit_warnings
@@ -86,9 +87,26 @@ def test_a_new_name_is_final() -> None:
 def test_two_spellings_of_one_food_get_one_name() -> None:
     names: dict[tuple[str, str], set[str]] = {}
     for lang, name, shelf in shelf_rows():
-        names.setdefault((lang, food_key(name)), set()).add(shelf)
+        names.setdefault((lang, own_key(name)), set()).add(shelf)
     assert {key: found for key, found in names.items() if len(found) > 1} == {}
     assert len({row[:2] for row in shelf_rows()}) == len(shelf_rows())
+
+
+def test_the_shopping_list_and_the_cook_go_by_the_table() -> None:
+    # All but "sweet paprika", which is "paprika": in Czech that is the vegetable.
+    assert [(n, s) for _, n, s in RENAMED if food_key(n) != food_key(s)] == [("sweet paprika", "paprika")]
+    assert food_key("paprika") == own_key("paprika")
+
+
+def test_two_foods_of_the_table_stay_two() -> None:
+    # The languages meet ("cheddar" is "čedar"), and a wrong meeting would make
+    # one food of two that a shopper of one language tells apart.
+    foods: dict[tuple[str, str], set[str]] = {}
+    for lang, _, shelf in shelf_rows():
+        foods.setdefault((lang, food_key(shelf)), set()).add(shelf)
+    assert [sorted(found) for found in foods.values() if len({own_key(s) for s in found}) > 1] == [
+        ["pepperoni", "spicy salami"],  # both are "pikantní salám" in Czech
+    ]
 
 
 def test_every_name_can_be_kept() -> None:
