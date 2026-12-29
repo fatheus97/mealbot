@@ -216,6 +216,11 @@ class TestTheOtherWriters:
         rows, _ = as_said(stock, "olivy", AtHome(grams=said), TODAY)
         assert [(i.quantity_grams, i.opened_on) for i in rows] == left
 
+    def test_i_have_less_takes_it_from_the_open_pack_whichever_goes_off_first(self) -> None:
+        stock = [_row("olivy", 200, expiration_date=_in(3)), _row("olivy", 100, opened_on=TODAY, expiration_date=_in(14))]
+        rows, _ = as_said(stock, "olivy", AtHome(grams=250), TODAY)
+        assert [i.quantity_grams for i in rows] == [200, 50]
+
     def test_an_open_and_a_closed_pack_of_one_date_stay_two_rows(self) -> None:
         rows = [_row("olivy", 100, opened_on=TODAY), _row("olivy", 200)]
         merged = merge_into_fridge_buckets(rows, [_row("olivy", 50), _row("Olivy", 7, opened_on=TODAY)])
