@@ -45,7 +45,8 @@ def test_the_table_is_large() -> None:
 
 
 def test_no_new_name_hides_an_allergen() -> None:
-    # The name in the fridge is what a recipe is screened by.
+    # The name in the fridge is what a recipe is screened by. It may say more than
+    # the old one ("horalky" are peanut wafers): that warns, and hides nothing.
     assert [(name, shelf, lost) for _, name, shelf in RENAMED if (lost := _allergens(name) - _allergens(shelf))] == []
 
 

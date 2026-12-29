@@ -43,7 +43,7 @@ The first 6,083 rows were written in four parts by Claude from general knowledge
 - **One question.** At most one row of a scan asks whether its name is right: a name we do not know, the most seen first, else one the table changed. After one answer nobody is asked about that name again. The answer is counted and changes nothing by itself. The server takes answers only for names it could have asked about, so nobody can fill the list with words.
 - **The queue** is the admin tab "Food names": names people called wrong first, then the most seen. The owner writes what the fridge should call the food, keeps it as it is, or says it is no food. That works from the next scan on, in every kitchen and in any spelling of the name, and goes before the table. A name that would hide an allergen of the old one is refused.
 
-Decided names that prove right belong into `shelf.csv`, where the tests read them. The tab shows them to nobody but the owner; a session works only with names seen in at least three households.
+Decided names that prove right belong into `shelf.csv`, where the tests read them. Only the owner sees the names; nothing here says how many households a name came from, so a Claude session does not read the rows.
 
 ## Not built yet
 
