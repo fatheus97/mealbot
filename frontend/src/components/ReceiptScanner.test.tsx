@@ -1386,7 +1386,7 @@ describe('from the clipboard', () => {
   it('scans nothing pasted while a scan runs or on another screen', async () => {
     mockedScanReceipt.mockReturnValue(new Promise(() => {}));
     const { rerender } = renderWithProviders(<ReceiptScanner currentFridge={[]} active={false} />);
-    paste(document.body, { files: [pdf] });
+    expect(paste(document.body, { files: [pdf] })).toBe(true); // not taken from the screen that is on
     await act(async () => {});
     expect(mockedScanReceipt).not.toHaveBeenCalled();
     rerender(<ReceiptScanner currentFridge={[]} />);
