@@ -261,6 +261,20 @@ describe("en/cs structural parity", () => {
       expect(count(en)).toBe(14);
     });
 
+    it("both pages show the app itself, each in its own language", () => {
+      for (const [html, lang] of [[en, "en"], [csHtml, "cs"]]) {
+        const imgs = [...html.matchAll(/<img ([^>]*)\/>/g)].map((m) => m[1]);
+        expect(imgs).toHaveLength(3);
+        for (const attrs of imgs) {
+          expect(attrs).toMatch(new RegExp(`src="/assets/${lang}-[a-z]+-[^"]+\\.webp"`));
+          expect(attrs).toMatch(/width="540" height="1150"/); // reserved, so nothing jumps
+          expect(/alt="([^"]+)"/.exec(attrs)?.[1].length ?? 0).toBeGreaterThan(20);
+        }
+        // The one that stays with reduced motion: the meals.
+        expect(imgs.map((a) => a.includes("still"))).toEqual([true, false, false]);
+      }
+    });
+
     it("each page offers a visible link to the other language", () => {
       // hreflang is machine-only. A visitor who lands on the wrong one has no
       // way across without this, and the sitemap/link tags give them nothing.
