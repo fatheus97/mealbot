@@ -32,7 +32,7 @@ A row `x,x` says that somebody looked at the name and it is right as it is.
 
 `tests/test_shelf_names.py` reads the whole table on every pull request: no new name hides an allergen or a food a diet leaves out, turns frozen into fresh, or is another food in the nutrition table; every new name is final and has a row of its own; two spellings of one food get one name.
 
-The first 6,085 rows were written in four parts by Claude from general knowledge, without a shop's catalogue, and two readers who had not written them went through every rename. They found 78 of 3,359 wrong or doubtful, and those are corrected. No person has read the list.
+The first 6,083 rows were written in four parts by Claude from general knowledge, without a shop's catalogue, and two readers who had not written them went through every rename. They found 78 of 3,359 wrong or doubtful, and those are corrected. No person has read the list.
 
 ## Not built yet
 
