@@ -14,7 +14,14 @@ from app.models.plan_models import (
     SingleDayResponse,
 )
 from app.services.leftovers import validate_leftover_graph
-from app.services.plan_shift import CannotMoveError, Position, move_later, rearranged, slots_of
+from app.services.plan_shift import (
+    CannotMoveError,
+    Position,
+    move_later,
+    place_for,
+    rearranged,
+    slots_of,
+)
 
 _TYPES = {
     "B": MealType.SAVORY_BREAKFAST, "S": MealType.SNACK, "L": MealType.LIGHT_LUNCH,
@@ -68,6 +75,22 @@ def _after(plan: MealPlanResponse, day: int, meal: int, cooked: set[Position] | 
 ])
 def test_where_the_meals_go(days: list[str], move: Position, after: list[str]) -> None:
     assert _after(_plan(*days), *move) == after
+
+
+@pytest.mark.parametrize("days, letter, place", [
+    # The lunch that day 2 lacks, whatever main meal is picked for it.
+    (["B M D", "B D"], "L", (1, "3 lunch 1")),
+    (["B M D", "B D"], "M", (1, "3 lunch 1")),
+    # A main course beside a lunch is dinner.
+    (["B M D", "B L"], "M", (2, "5 dinner 1")),
+    # The snack of this plan is a morning one.
+    (["B S M D", "B M D"], "S", (1, "2 snack 1")),
+    (["B M D", "B M D"], "S", (2, "4 snack 1")),
+    (["M D", "M D"], "L", (1, "3 lunch 2")),
+    (["M D", ""], "B", (0, "1 breakfast 1")),
+])
+def test_where_a_new_meal_goes(days: list[str], letter: str, place: tuple[int, str]) -> None:
+    assert place_for(_plan(*days), 1, _TYPES[letter]) == place
 
 
 @pytest.mark.parametrize("day", ["O M D E", "B S M D", "B O M E D", "M D S", "M D"])

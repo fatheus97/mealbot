@@ -18,10 +18,15 @@ type Position = tuple[int, int]
 #: moves this often wants another plan.
 MAX_PLAN_DAYS: Final = 14
 
+#: Meals are added one by one, so somebody has to say stop.
+MAX_MEALS_A_DAY: Final = 10
+
 _BREAKFASTS: Final = frozenset({
     MealType.BREAKFAST, MealType.SWEET_BREAKFAST, MealType.SAVORY_BREAKFAST, MealType.BRUNCH,
 })
 _DINNERS: Final = frozenset({MealType.DINNER, MealType.HOT_DINNER, MealType.COLD_DINNER})
+# When a kind no other day of the plan has is eaten, in the numbers of slots_of.
+_USUAL: Final = {"breakfast": 1, "soup": 2, "lunch": 3, "side_dish": 3, "snack": 4, "dinner": 5, "dessert": 6}
 
 
 class CannotMoveError(Exception):
@@ -125,6 +130,23 @@ def move_later(
 
     ordered = sorted(kind, key=lambda p: (at[p], place(p)))
     return {p: (at[p], sum(at[q] == at[p] for q in ordered[:i])) for i, p in enumerate(ordered)}
+
+
+def place_for(plan: MealPlanResponse, day: int, meal_type: MealType) -> tuple[int, str]:
+    """Where in its day a new meal goes, and its slot (slots_of): one that other
+    days have and this one lacks, such as the lunch a move took away."""
+    slots = slots_of(plan)
+    here = [slots[day, i] for i in range(len(plan.days[day].meals))]
+    kinds = [slot.split()[1] for slot in here]
+    if meal_type in _BREAKFASTS:
+        kind = "breakfast"
+    elif meal_type in _DINNERS or (meal_type == MealType.MAIN_COURSE and "lunch" in kinds and "dinner" not in kinds):
+        kind = "dinner"
+    else:
+        kind = "lunch" if meal_type in MAIN_MEALS else meal_type.value
+    lacking = sorted(slot for slot in {*slots.values()} - {*here} if slot.split()[1] == kind)
+    slot = lacking[0] if lacking else f"{_USUAL.get(kind, 4)} {kind} {kinds.count(kind) + 1}"
+    return next((i for i, other in enumerate(here) if other > slot), len(here)), slot
 
 
 def rearranged(plan: MealPlanResponse, to: Mapping[Position, Position]) -> list[SingleDayResponse]:

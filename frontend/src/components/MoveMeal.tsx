@@ -1,5 +1,6 @@
 import { useMoveMeal, useMoveMealPreview } from "../hooks/useServerState";
-import { useI18n } from "../i18n";
+import { useI18n, useMealTypeLabel } from "../i18n";
+import { mealOfDay } from "../constants/mealTypes";
 import type { MealPlanResponse } from "../types";
 import { dayDateLabel, dayTitleLabel } from "../utils/planDates";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -16,6 +17,7 @@ export function MoveMeal({ plan, planId, mealEntryId, name, onMoved, onClose }: 
   onClose: () => void;
 }) {
   const { t, locale } = useI18n();
+  const mealTypeLabel = useMealTypeLabel();
   const preview = useMoveMealPreview(planId, mealEntryId);
   const move = useMoveMeal();
   // 1-based, as the server counts them. The long name opens a line, the short one fits a sentence.
@@ -24,6 +26,9 @@ export function MoveMeal({ plan, planId, mealEntryId, name, onMoved, onClose }: 
   const [first, ...others] = preview.data?.moves ?? [];
   const lastDay = Math.max(0, ...(preview.data?.moves ?? []).map((m) => m.to_day));
   const days = [...new Set(others.map((m) => m.to_day))];
+  // Leftovers go with their source, and nothing takes their place.
+  const empty = others.filter((m) => m.is_leftover
+    && !others.concat(first ?? []).some((o) => o.to_day === m.from_day && mealOfDay(o.meal_type) === mealOfDay(m.meal_type)));
   return (
     <ConfirmDialog
       title={t("move.title")}
@@ -58,6 +63,11 @@ export function MoveMeal({ plan, planId, mealEntryId, name, onMoved, onClose }: 
               </ul>
             </>
           )}
+          {empty.map((m) => (
+            <p key={m.from_day}>
+              {t("move.empty", { day: dayName(m.from_day), meal: mealTypeLabel(m.meal_type).toLocaleLowerCase(locale), button: t("addMeal.open") })}
+            </p>
+          ))}
           {lastDay > plan.days.length && <p>{t("move.longer", { day: dayName(lastDay) })}</p>}
           {preview.data!.taken_day !== null && (
             <p>{t("move.taken", { day: dayName(preview.data!.taken_day) })}</p>

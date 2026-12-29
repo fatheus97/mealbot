@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 # generation surface. Checked so a typo'd surface is logged-and-skipped.
 USAGE_SURFACES = frozenset(
     # food_lookup is the nightly job's own (learned_foods.py): no user, no household.
-    {"meal_plan", "single_recipe", "receipt_scan", "regenerate", "missing_ingredient", "food_lookup"}
+    {"meal_plan", "single_recipe", "receipt_scan", "regenerate", "add_meal", "missing_ingredient", "food_lookup"}
 )
 
 
