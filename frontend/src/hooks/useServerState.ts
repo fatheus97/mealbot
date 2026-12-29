@@ -587,20 +587,20 @@ export function useRepeatPlan() {
     mutationFn: async ({
       planId,
       startDate,
-      eaters = null,
+      who,
       now,
     }: {
       planId: number;
       startDate: string | null;
-      // Shared households: who the copy is for; null = every member (EaterPicker).
-      eaters?: number[] | null;
+      // Who the copy is for (useEaterChoice's request).
+      who?: Pick<MealPlanRequest, "eaters" | "people">;
       // What the planner's form says now: for someone alone the server checks
       // the copied meals against whatever of it the plan was not made for.
       now?: Pick<MealPlanRequest, "diet_types" | "allergens">;
     }): Promise<MealPlanResponse> => {
       const res = await authFetch(`/plan/${planId}/repeat`, {
         method: "POST",
-        body: JSON.stringify({ start_date: startDate, ...(eaters !== null && { eaters }), ...now }),
+        body: JSON.stringify({ start_date: startDate, ...who, ...now }),
       });
       if (res.status === 402 || res.status === 403 || res.status === 409) {
         throw new PlanActionRefusedError(await extractErrorDetail(res));

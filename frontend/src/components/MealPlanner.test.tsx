@@ -156,6 +156,7 @@ const backToDraft = async () => {
 
 beforeEach(() => {
   stubLocationReload();
+  usePreferencesStore.setState({ leftOut: [], peopleCountFor: null }); // an untick stays on the device
   mockedAuthFetch.mockImplementation((url: string) => {
     if (url === '/config') return Promise.resolve(okEmpty());
     return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
@@ -711,6 +712,41 @@ describe('MealPlanner', () => {
       await user.click(screen.getByRole('button', { name: /generate plan/i }));
       await waitFor(() => expect(bodies()).toHaveLength(2));
       expect(bodies()[1].eaters).toEqual([1]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('cooks for a child without an account, and says beside Generate when it is left out', async () => {
+    vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({ userId: 1, healthConsent: true, householdsEnabled: true } as unknown as AuthState);
+    vi.mocked(fetchHousehold).mockResolvedValue({
+      members: [{ id: 1, email: 'me@example.com', profile: null, needs_consent: false }],
+      people: ['Max', 'Eva', 'Tom'].map((name, i) => ({
+        id: i + 5, name, born: null, diet_hidden: false, diet_yours: true,
+        diet: { diet_types: [], allergens: name === 'Max' ? ['eggs'] : [], avoid_ingredients: [], updated_at: null },
+      })),
+      invites: [],
+      max_members: 6,
+      max_live_invites: 3,
+    });
+    mockedAuthFetch.mockReset();
+    mockedAuthFetch.mockImplementation((url: string) => Promise.resolve(url === '/config' ? okEmpty() : ({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({ plan_id: 7, start_date: null, days: [{ meals: [] }], shopping_list: [] }),
+    } as unknown as Response)));
+    const sent = () => mockedAuthFetch.mock.calls
+      .filter(([url]) => typeof url === 'string' && url.startsWith('/plan?'))
+      .map(([, init]) => JSON.parse((init as RequestInit).body as string) as Record<string, unknown>);
+    try {
+      const user = userEvent.setup();
+      render(<MealPlanner />, { wrapper: createWrapper() });
+      await user.click(await screen.findByLabelText('Max'));
+      expect(screen.getByText('Not cooking for: Max (Eggs).')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /generate plan/i }));
+      await waitFor(() => expect(sent()).toHaveLength(1));
+      expect(sent()[0]).toMatchObject({ people: [6, 7], people_count: 3 });
+      expect(sent()[0]).not.toHaveProperty('eaters');
     } finally {
       vi.restoreAllMocks();
     }

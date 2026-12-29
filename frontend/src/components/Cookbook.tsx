@@ -11,6 +11,7 @@ import { Stepper } from "./NewFormParts";
 import { HEART_PATH } from "./FavoriteHeart";
 import { mealTypeLabel, toMealType } from "../constants/mealTypes";
 import { useReopenTarget } from "../contexts/CookTimerContext";
+import { headCount, useEaterChoice } from "../hooks/useEaterChoice";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import type { CookbookItem, CookRecipeRequest } from "../types";
@@ -134,7 +135,8 @@ export function Cookbook() {
   } = useCookbook({ q: query || undefined });
   const removeMutation = useRemoveFromCookbook();
   const cookMutation = useCookRecipe();
-  const peopleCount = usePreferencesStore((s) => s.peopleCount);
+  const { peopleCount: byHand, peopleCountFor } = usePreferencesStore();
+  const peopleCount = headCount(useEaterChoice(), byHand, peopleCountFor);
   // The recipe open in cook mode, and the one last marked cooked here.
   const [cooking, setCooking] = useState<CookbookItem | null>(null);
   const [cookedId, setCookedId] = useState<number | null>(null);
@@ -171,11 +173,13 @@ export function Cookbook() {
   // its validation. Using the same clamped number for both keeps "at the
   // default, scale is exactly 1" true regardless.
   const defaultServings = clampServings(peopleCount);
-  const [seenRecipeId, setSeenRecipeId] = useState(shown?.meal_entry_id ?? null);
+  // The default too: it arrives with the household, or moves with who is ticked.
+  const seen = `${shown?.meal_entry_id ?? null} ${defaultServings}`;
+  const [seenBefore, setSeenBefore] = useState(seen);
   const [servings, setServings] = useState(defaultServings);
   const [copied, setCopied] = useState<"cookbook.copied" | "cookbook.copyFailed" | null>(null);
-  if ((shown?.meal_entry_id ?? null) !== seenRecipeId) {
-    setSeenRecipeId(shown?.meal_entry_id ?? null);
+  if (seen !== seenBefore) {
+    setSeenBefore(seen);
     setServings(defaultServings);
     setCopied(null);
   }

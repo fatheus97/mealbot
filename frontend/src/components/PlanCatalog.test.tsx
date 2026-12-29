@@ -810,7 +810,27 @@ describe("PlanCatalog — repeat this week", () => {
       });
     }
 
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => {
+      vi.restoreAllMocks();
+      usePreferencesStore.getState().reset(); // an untick stays on the device
+    });
+
+    it("copies for a child without an account, and reads its allergies instead of the form's", async () => {
+      const [me] = shared().members;
+      setUp({ ...shared(), members: [me], people: [{
+        id: 5, name: "Max", born: null, diet_hidden: false, diet_yours: true,
+        diet: { diet_types: [], allergens: ["eggs"], avoid_ingredients: [], updated_at: null },
+      }] }, false);
+      usePreferencesStore.setState({ allergens: ["milk"] });
+      render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+      const user = userEvent.setup();
+      await user.click(await screen.findByLabelText("me@example.com (you)"));
+      // The form's allergy is not used here, so it needs no consent either.
+      expect(screen.queryByRole("checkbox", { name: /i consent/i })).toBeNull();
+      await user.click(screen.getByRole("button", { name: /repeat/i }));
+      await waitFor(() => expect(repeatBodies()).toHaveLength(1));
+      expect(repeatBodies()[0]).toMatchObject({ eaters: [], people: [5] });
+    });
 
     it("copies for the members ticked, and sends nobody while everyone is", async () => {
       setUp(shared());

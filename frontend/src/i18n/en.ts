@@ -433,11 +433,11 @@ export const en = {
   "prefs.groupPlan": "Meal plan",
   "eaters.title": "Who's eating",
   "eaters.titleRepeat": "Who to repeat a plan for",
-  "eaters.hintLabel": "How meals for a shared household are cooked",
+  "eaters.hintLabel": "How meals for several people are cooked",
   "eaters.hint":
-    "The meals are cooked for everyone ticked here, with their saved diets, allergies and ingredients to avoid, plus anything you pick below. Each person sets their own in Settings. At least one person always stays ticked.",
+    "The meals are cooked for everyone ticked here, with their saved diets, allergies and ingredients to avoid, plus anything you pick below. You find those in Settings, under Household. At least one person always stays ticked, and this device remembers whom you untick.",
   "eaters.hintRepeat":
-    "A repeated plan is copied for everyone ticked here. Its meals are checked against their saved allergies and baby food, and the copy is refused if one does not fit. Each person sets their own in Settings. At least one person always stays ticked.",
+    "A repeated plan is copied for everyone ticked here. Its meals are checked against their saved allergies and baby food, and the copy is refused if one does not fit. You find those in Settings, under Household. At least one person always stays ticked, and this device remembers whom you untick.",
   "eaters.you": "{email} (you)",
   "eaters.summaryTitle": "Their saved diets and allergies, added to what you pick below:",
   "eaters.summaryTitleRepeat": "Their saved diets and allergies, which the copy is made for:",
@@ -446,6 +446,17 @@ export const en = {
   "eaters.summaryAvoid": "Avoid: {list}",
   "eaters.summaryNone": "The people ticked have no diets or allergies saved.",
   "eaters.babyFood": "Baby food applies to every meal for everyone eating, not just one person.",
+  "eaters.smallChild": "The food is also checked for what a child under 5 should not get, such as whole nuts.",
+  "eaters.baby": "{name}: tick a baby and everything is cooked as baby food, for everyone.",
+  "eaters.babyRepeat": "{name}: tick a baby and only plans of baby food can be copied.",
+  "eaters.tooYoung": "{name}: we don't plan meals for a baby under six months.",
+  "eaters.unknown": "{name}: nobody has filled in what to avoid yet. Fill it in in Settings, under Household, or untick them.",
+  "eaters.needsYourConsentFor":
+    "{name}: what you saved is used only with your consent. Tick the consent box below, or untick them.",
+  "eaters.needsConsentFor":
+    "{name}: the member who filled in what to avoid hasn't confirmed consent to use it. Untick this person, or ask that member to confirm it in Settings.",
+  "eaters.people": "Children and guests you cook for",
+  "eaters.notCookedFor": "Not cooking for: {list}.",
   "eaters.needsYourConsent":
     "Your saved diets and allergies are used only with your consent: tick the consent box below, or untick yourself to cook without them.",
   "eaters.needsConsent":
@@ -492,7 +503,7 @@ export const en = {
   "household.profileTitle": "Your saved diets and allergies",
   "household.profileHintLabel": "How your saved diets and allergies are used",
   "household.profileHint":
-    "Plans for a shared household are cooked for everyone eating, with each person's saved diets, allergies and ingredients to avoid. The others in your household see what you save here. While you are alone in a household, only what you type before Generate counts.",
+    "Plans for a shared household are cooked for everyone eating, with each person's saved diets, allergies and ingredients to avoid. The others in your household see what you save here. While you cook only for yourself, only what you type before Generate counts.",
   "household.profileSaving": "Saving…",
   "household.profileSaved": "Saved.",
   "household.profileSavedOn": "Last saved {date}.",

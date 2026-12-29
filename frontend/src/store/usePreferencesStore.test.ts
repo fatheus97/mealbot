@@ -54,8 +54,17 @@ describe('usePreferencesStore', () => {
     expect(usePreferencesStore.getState().mealsPerDay).toBe(4);
   });
 
+  it("keeps the number of people somebody set before it followed from who is ticked", () => {
+    for (const [peopleCount, kept] of [[4, ""], [2, null]] as const) {
+      usePreferencesStore.setState({ peopleCountFor: null }); // writes to the storage itself
+      localStorage.setItem('mealbot-preferences', JSON.stringify({ state: { peopleCount }, version: 2 }));
+      usePreferencesStore.persist.rehydrate();
+      expect(usePreferencesStore.getState()).toMatchObject({ peopleCount, peopleCountFor: kept, leftOut: [] });
+    }
+  });
+
   it('setPeopleCount updates peopleCount', () => {
-    usePreferencesStore.getState().setPeopleCount(6);
+    usePreferencesStore.getState().setPeopleCount(6, "");
     expect(usePreferencesStore.getState().peopleCount).toBe(6);
   });
 

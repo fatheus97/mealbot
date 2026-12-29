@@ -450,10 +450,10 @@ describe("FridgeItemEditor table suggestion", () => {
 
   it("makes a date typed over the suggestion unknown", async () => {
     const { onOk, user, container } = await addWithSuggestion();
-    fireEvent.change(dateInput(container), { target: { value: "2027-01-02" } });
+    fireEvent.change(dateInput(container), { target: { value: "2099-01-02" } });
     expect(screen.queryByText(/USDA FoodKeeper/)).not.toBeInTheDocument();
     await user.click(ok());
-    expect(onOk).toHaveBeenCalledWith(expect.objectContaining({ expiration_date: "2027-01-02", date_kind: null }));
+    expect(onOk).toHaveBeenCalledWith(expect.objectContaining({ expiration_date: "2099-01-02", date_kind: null }));
   });
 
   it("never saves an answer for an earlier name", async () => {

@@ -13,6 +13,11 @@ interface PreferencesState {
   allergens: Allergen[];
   mealsPerDay: number;
   peopleCount: number;
+  // Which people peopleCount was set by hand for (EaterChoice's `who`): for any
+  // others the number follows from the ticks (headCount). Null: never set.
+  peopleCountFor: string | null;
+  // Whom this device leaves out of the cooking, as unticked (useEaterChoice).
+  leftOut: string[];
   tastePreferences: string;
   avoidIngredients: string;
   stockOnly: boolean;
@@ -24,7 +29,8 @@ interface PreferencesState {
   toggleDietType: (diet: DietType) => void;
   toggleAllergen: (allergen: Allergen) => void;
   setMealsPerDay: (meals: number) => void;
-  setPeopleCount: (count: number) => void;
+  setPeopleCount: (count: number, who: string) => void;
+  toggleLeftOut: (key: string) => void;
   setTastePreferences: (tastes: string) => void;
   setAvoidIngredients: (avoids: string) => void;
   setStockOnly: (stockOnly: boolean) => void;
@@ -40,6 +46,8 @@ export const DEFAULT_PREFERENCES = {
   allergens: [] as Allergen[],
   mealsPerDay: 3,
   peopleCount: 2,
+  peopleCountFor: null as string | null,
+  leftOut: [] as string[],
   tastePreferences: "",
   avoidIngredients: "",
   stockOnly: false,
@@ -70,7 +78,8 @@ export const usePreferencesStore = create<PreferencesState>()(
       toggleAllergen: (allergen) =>
         set((s) => ({ allergens: toggle(s.allergens, allergen) })),
       setMealsPerDay: (mealsPerDay) => set({ mealsPerDay }),
-      setPeopleCount: (peopleCount) => set({ peopleCount }),
+      setPeopleCount: (peopleCount, who) => set({ peopleCount, peopleCountFor: who }),
+      toggleLeftOut: (key) => set((s) => ({ leftOut: toggle(s.leftOut, key) })),
       setTastePreferences: (tastePreferences) => set({ tastePreferences }),
       setAvoidIngredients: (avoidIngredients) => set({ avoidIngredients }),
       setStockOnly: (stockOnly) => set({ stockOnly }),
@@ -79,8 +88,14 @@ export const usePreferencesStore = create<PreferencesState>()(
     }),
     {
       name: 'mealbot-preferences', // The key used in localStorage
-      version: 2,
+      version: 3,
       migrate: (persisted, version) => {
+        // Until version 3 the number was always set by hand. One that is not the
+        // default was meant, so a household of two that cooks for four keeps it.
+        if (persisted && typeof persisted === 'object' && 'peopleCount' in persisted
+            && persisted.peopleCount !== DEFAULT_PREFERENCES.peopleCount) {
+          Object.assign(persisted, { peopleCountFor: "" });
+        }
         if (persisted && typeof persisted === 'object' && 'tastePreferences' in persisted
             && persisted.tastePreferences === OLD_PRESET_TASTES) {
           persisted.tastePreferences = "";

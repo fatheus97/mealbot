@@ -293,7 +293,7 @@ function PersonForm({ person, onClose }: { person?: HouseholdPerson; onClose: ()
         id={`${id}-name`}
         required
         autoFocus
-        maxLength={30}
+        maxLength={FIELD_LIMITS.personName}
         value={name}
         onChange={(e) => setName(e.target.value)}
         autoComplete="off"

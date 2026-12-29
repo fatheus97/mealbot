@@ -652,6 +652,14 @@ jobs:
               else:
                   print(f"ok  {be_name}={be_val} ({len(decls)} declarations agree)")
 
+          # A length, not a list: the browser stops typing where the server would refuse.
+          person = re.search(r"name: str = Field\(min_length=1, max_length=(\d+)\)",
+                             open("backend/app/models/people_schemas.py", encoding="utf-8").read())
+          shown = re.search(r"\bpersonName\s*:\s*(\d+)", limits)
+          if not person or not shown or person.group(1) != shown.group(1):
+              print("::error::PersonBody.name and FIELD_LIMITS.personName differ, or one is gone")
+              failed = True
+
           sys.exit(1 if failed else 0)
           PY
 

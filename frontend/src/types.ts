@@ -56,8 +56,10 @@ export interface MealPlanRequest {
   // Phase 3+: per-day slot override. Outer length must equal `days` query
   // param. Null/undefined = fall back to user.default_day_layout → meals_per_day.
   day_layouts?: MealType[][] | null;
-  // Shared households: who the plan is cooked for. Missing = every member.
+  // Who the plan is cooked for: members, and saved people without an account.
+  // A missing list means all of them (useEaterChoice).
   eaters?: number[];
+  people?: number[];
 }
 
 // Pointer to the meal a leftover was cooked as part of. 0-BASED, addressing
@@ -461,8 +463,10 @@ export interface SingleRecipeRequest {
   ingredients_to_use: string[];
   stock_only: boolean;
   note: string | null;
-  // Shared households: who the recipe is cooked for. Missing = every member.
+  // Who the recipe is cooked for: members, and saved people without an account.
+  // A missing list means all of them (useEaterChoice).
   eaters?: number[];
+  people?: number[];
 }
 
 export interface CookRecipeRequest extends SingleRecipeRequest {
