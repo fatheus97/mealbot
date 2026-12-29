@@ -63,10 +63,12 @@ interface ReviewItem {
   needToUse: boolean;
   itemType?: ScannedItemType;
   expirationDate: string | null;
-  // "estimated_table" or "estimated_ai" from the scan, null for an opened
-  // pack (no date). A date the user retypes becomes null (unknown): it may
-  // come from the pack, but not which kind it is. A rename makes it null too.
+  // "estimated_table" or "estimated_ai" from the scan, null for a pack with no
+  // date. A date the user retypes becomes null (unknown): it may come from the
+  // pack, but not which kind it is. A rename makes it null too.
   dateKind: DateKind | null;
+  // The day of the photo for an opened pack, else null.
+  openedOn: string | null;
   // Set for an opened package from a food photo: its full size in grams. The
   // row asks how much is left, and addedQty starts empty until answered.
   packageGrams?: number;
@@ -83,8 +85,11 @@ const ALMOST_EMPTY_FRACTION = 0.05;
 
 const parseQty = (s: string): number => parseAmount(s) || NaN;
 
-// Review rows for `scanned`, each with the fridge row it merges into, matched
-// by (name, expiration date) as the merge does.
+// The merge's key: an opened and a closed pack of one date stay two rows.
+const rowKey = (item: StockItem) =>
+  `${item.name.trim().toLowerCase()}|${item.expiration_date ?? ""}|${item.opened_on ?? ""}`;
+
+// Review rows for `scanned`, each with the fridge row it merges into.
 const toReviewItems = (
   scanned: ScannedItem[],
   fridge: StockItem[],
@@ -93,11 +98,10 @@ const toReviewItems = (
 ): ReviewItem[] => {
   const fridgeLookup = new Map<string, StockItem>();
   for (const item of fridge) {
-    fridgeLookup.set(`${item.name.trim().toLowerCase()}|${item.expiration_date ?? ""}`, item);
+    fridgeLookup.set(rowKey(item), item);
   }
   return scanned.map((item) => {
-    const expDate = item.expiration_date ?? null;
-    const existing = fridgeLookup.get(`${item.name.trim().toLowerCase()}|${expDate ?? ""}`);
+    const existing = fridgeLookup.get(rowKey(item));
     const unit = shownUnit(item.unit, item.piece_grams);
     const pieceGrams = unit === "ks" ? (item.piece_grams ?? null) : null;
     return {
@@ -110,12 +114,13 @@ const toReviewItems = (
       existingQty: existing?.quantity_grams ?? 0,
       existingUnit: shownUnit(existing?.unit, existing?.piece_grams),
       existingPieceGrams: existing?.piece_grams ?? null,
-      // The server marks an opened pack use soon instead of dating it
-      // (design check 4); an existing row's flag still carries over.
+      // The server marks an opened pack use soon; an existing row's flag
+      // still carries over.
       needToUse: item.need_to_use || (existing?.need_to_use ?? false),
       itemType: item.item_type,
-      expirationDate: expDate,
+      expirationDate: item.expiration_date ?? null,
       dateKind: item.date_kind ?? null,
+      openedOn: item.opened_on ?? null,
       packageGrams: item.opened ? item.quantity_grams : undefined,
       scan,
       source,
@@ -442,6 +447,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
       need_to_use: item.needToUse,
       expiration_date: item.expirationDate,
       date_kind: item.dateKind,
+      opened_on: item.openedOn,
       unit: item.unit,
       piece_grams: item.pieceGrams,
     }));
@@ -679,12 +685,12 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
   };
   // Which estimate a row's date is: the intro hint explains the dates in
   // general, this says per row whether the table or the AI set it. A retyped
-  // date and an opened pack have no kind and show nothing.
+  // date and a pack with no date have no kind and show nothing.
   const estimateTag = (item: ReviewItem) =>
     item.dateKind === "estimated_table" || item.dateKind === "estimated_ai" ? (
       <span className={styles.estimate}>
         <span className={ui.tag}>{t("storage.kindEstimate")}</span>
-        <DateKindHint kind={item.dateKind} />
+        <DateKindHint kind={item.dateKind} opened={item.openedOn !== null} />
       </span>
     ) : null;
   const onQtyChange = (index: number) => (e: ChangeEvent<HTMLInputElement>) => {

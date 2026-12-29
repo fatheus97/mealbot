@@ -190,6 +190,43 @@ describe('Fridge', () => {
     localStorage.clear();
   });
 
+  it('says which pack is open, and that its date is the one of an open pack', async () => {
+    localStorage.setItem('mealbot_user_id', '1');
+    const olives = { name: 'Olives', need_to_use: false, date_kind: 'estimated_table' };
+    mockedAuthFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: () =>
+        Promise.resolve([
+          { ...olives, quantity_grams: 140, expiration_date: addDaysISO(todayISO(), 14), opened_on: todayISO() },
+          { ...olives, quantity_grams: 200, expiration_date: addDaysISO(todayISO(), 400), opened_on: null },
+          { name: 'Yogurt', quantity_grams: 150, need_to_use: true, expiration_date: null, opened_on: todayISO() },
+          { name: 'Rice', quantity_grams: 500, need_to_use: false, expiration_date: null },
+        ]),
+    });
+    const user = userEvent.setup();
+    render(<Fridge />, { wrapper: createWrapper() });
+
+    const olivesRow = (await screen.findByRole('button', { name: /^Olives, / })).closest('li')!;
+    expect(within(olivesRow).getByText('opened')).toBeInTheDocument();
+    const yogurt = screen.getByText('Yogurt').closest('li')!;
+    expect(within(yogurt).getByText('opened')).toBeInTheDocument();
+    expect(within(yogurt).getByText('use soon')).toBeInTheDocument();
+    expect(within(screen.getByText('Rice').closest('li')!).queryByText('opened')).not.toBeInTheDocument();
+
+    // Its two packs: the open one says so, and why it goes off first.
+    await user.click(screen.getByRole('button', { name: /^Olives, / }));
+    const [open, closed] = within(olivesRow).getAllByRole('listitem');
+    expect(within(open).getByText('opened')).toBeInTheDocument();
+    expect(within(closed).queryByText('opened')).not.toBeInTheDocument();
+    await user.click(within(open).getByRole('button', { name: 'About this date' }));
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/This pack is open/);
+    await user.keyboard('{Escape}');
+    await user.click(within(closed).getByRole('button', { name: 'About this date' }));
+    expect(screen.getByRole('tooltip')).not.toHaveTextContent(/This pack is open/);
+    localStorage.clear();
+  });
+
   it('shows "Please log in" when no userId', () => {
     render(<Fridge />, { wrapper: createWrapper() });
     expect(screen.getByText(/please log in/i)).toBeInTheDocument();

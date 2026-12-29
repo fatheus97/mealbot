@@ -475,8 +475,13 @@
         a product in USDA FoodKeeper (version 128 of 2018, a US table in the public domain) that
         gives a fridge time in days or weeks, the estimate is the short end of that time. Any
         other food, and a pack that AI judges to keep far longer than that time, such as a frozen
-        or tinned one, gets an estimate from AI. An opened pack in a photo of food gets no date
-        and is marked to use soon instead. When you add a food by hand without a date from its
+        or tinned one, gets an estimate from AI. When a meal you mark as cooked uses only part of a
+        pack, Mealbot counts the rest as opened if it knows that the food goes off sooner that way.
+        The date is then the short end of the time FoodKeeper gives for that food once opened, and
+        never later than the date it already had. If FoodKeeper gives no time that Mealbot can use,
+        the date stays and the food is marked to use soon. An opened pack in a photo of food is
+        marked to use soon too, and gets a date only if FoodKeeper gives one for it once opened.
+        When you add a food by hand without a date from its
         pack, Mealbot suggests one from USDA FoodKeeper in the same way if it matches the food,
         and you can change it. Such a suggestion never comes from AI.
       </p>

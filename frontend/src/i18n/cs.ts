@@ -1026,6 +1026,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "storage.kindHintLabel": "O tomto datu",
   "storage.kindHintTable":
     "Odhad podle americké tabulky USDA FoodKeeper: spodní hranice doby, po kterou tato potravina v lednici obvykle vydrží. Datum na obalu má vždy přednost.",
+  "storage.kindHintOpened":
+    "Balení je otevřené. Datum je odhad podle americké tabulky USDA FoodKeeper: spodní hranice doby, po kterou tato potravina po otevření v lednici obvykle vydrží. Pokyny na obalu mají vždy přednost.",
   "storage.kindHintAi": "Datum odhadla AI, z obalu se nečte. Datum na obalu má vždy přednost.",
   "storage.keepsDays_one": "V lednici obvykle vydrží {count} den, podle USDA FoodKeeper (USA).",
   "storage.keepsDays_few": "V lednici obvykle vydrží {count} dny, podle USDA FoodKeeper (USA).",
@@ -1255,6 +1257,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridge.sortQty": "Množství",
   "fridge.sortExpires": "Datum",
   "fridge.useSoon": "spotřebovat brzy",
+  "fridge.opened": "otevřené",
   "fridge.addToPlan": "Přidat {name} mezi suroviny ke spotřebování",
   "fridge.addToCook": "Přidat {name} mezi suroviny, které použít",
   "fridge.expires": "do {date}",
@@ -1417,7 +1420,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "receipt.reviewIntro": "Než položky přidáte do lednice, zkontrolujte je.",
   "receipt.expiresHintLabel": "O datu",
   "receipt.expiresHint":
-    "Data jsou odhad, nečtou se z obalu. Když Mealbot přiřadí potravinu k americké tabulce USDA FoodKeeper a ta uvádí dobu v lednici ve dnech nebo týdnech, datum vychází ze spodní hranice této doby. U ostatních potravin, nebo když AI usoudí, že balení vydrží mnohem déle (třeba mražené), datum odhadne AI. Obojí se počítá od data na účtence, nebo od dneška. Otevřené balení datum nedostane a označí se jako „spotřebovat brzy“. Pokud je na obalu jiné datum, opravte ho.",
+    "Data jsou odhad, nečtou se z obalu. Když Mealbot přiřadí potravinu k americké tabulce USDA FoodKeeper a ta uvádí dobu v lednici ve dnech nebo týdnech, datum vychází ze spodní hranice této doby. U ostatních potravin, nebo když AI usoudí, že balení vydrží mnohem déle (třeba mražené), datum odhadne AI. Obojí se počítá od data na účtence, nebo od dneška. Otevřené balení se označí jako „spotřebovat brzy“ a datum dostane, jen když tabulka uvádí dobu po otevření. Pokud je na obalu jiné datum, opravte ho.",
   "receipt.noItems": "Na účtence nebyly nalezeny žádné potraviny.",
   "receipt.qty": "Množství",
   "receipt.expires": "Datum",
@@ -1461,7 +1464,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "receipt.sourceReceipt": "Účtenku",
   "receipt.sourceFoodPhoto": "Fotku jídla",
   "receipt.foodPhotoHintLabel": "O fotkách jídla",
-  "receipt.foodPhotoHint": "Vyfoťte přímo jídlo: polici, tašku s nákupem nebo jedno balení. Množství jsou odhady, proto je zkontrolujte. U otevřeného balení se zeptáme, kolik zbývá. Datum nedostane a označí se jako „spotřebovat brzy“.",
+  "receipt.foodPhotoHint": "Vyfoťte přímo jídlo: polici, tašku s nákupem nebo jedno balení. Množství jsou odhady, proto je zkontrolujte. U otevřeného balení se zeptáme, kolik zbývá, a označíme ho jako „spotřebovat brzy“.",
   "receipt.selectFoodPhoto": "Vyberte fotku jídla",
   "receipt.scanningFoodPhoto": "Prohlížím fotku... Může to pár sekund trvat.",
   "receipt.noItemsFoodPhoto": "Na fotce nebylo nalezeno žádné jídlo.",

@@ -531,6 +531,9 @@ export interface StockItem {
   // without them keeps the stored unit. piece_grams is set only for "ks".
   unit?: FridgeUnit;
   piece_grams?: number | null;
+  // The day the pack was opened, null for a closed one: set by a cook that
+  // took part of it, or by a food photo. A PUT without it keeps the stored day.
+  opened_on?: string | null;
   // How much of the row the confirmed plans' meals still to cook will use
   // (GET /fridge and every answer with the fridge). Read only: the server
   // works it out on each read and ignores it in a PUT.
