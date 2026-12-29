@@ -681,9 +681,9 @@ describe("Cookbook", () => {
     try {
       render(<Cookbook />, { wrapper: createWrapper() });
       const user = userEvent.setup();
-      expect(await screen.findByText(/Nothing is checked right now.*partner@example.com/)).toBeInTheDocument();
+      expect(await screen.findByText(/must avoid, or can't use it.*partner@example.com/)).toBeInTheDocument();
       await user.click(await screen.findByRole("button", { name: /^Tomato Soup/ }));
-      expect(screen.getByText(/Nothing is checked right now.*partner@example.com/)).toBeInTheDocument();
+      expect(screen.getByText(/must avoid, or can't use it.*partner@example.com/)).toBeInTheDocument();
     } finally {
       signedIn = alone;
     }

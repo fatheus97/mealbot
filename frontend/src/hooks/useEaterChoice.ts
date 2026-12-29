@@ -105,7 +105,8 @@ export function savedAbout(eaters: Eater[], t: I18n["t"]) {
 
 /** Whose diets and allergies nothing is checked against now, although somebody
  *  saved them or should have: you ("yours", with what you saved about others)
- *  and the names of the rest. */
+ *  and the names of the rest. Nobody for someone alone: a saved profile is used
+ *  only where people eat together, confirmed or not. */
 export function useNotChecked(): { yours: boolean; others: string[] } {
   const { userId, householdsEnabled, healthConsent } = useAuth();
   const { data: household } = useHousehold(userId, householdsEnabled);
@@ -113,6 +114,7 @@ export function useNotChecked(): { yours: boolean; others: string[] } {
     ...(household?.members ?? []).map((m) => ofMember(m, userId)),
     ...(household?.people ?? []).map((p) => ofPerson(p, healthConsent)),
   ];
+  if (everybody.length < 2) return { yours: false, others: [] };
   return {
     yours: everybody.some((e) => e.stops === "yours"),
     others: everybody.filter((e) => e.stops === "others" || e.stops === "unknown").map((e) => e.name),

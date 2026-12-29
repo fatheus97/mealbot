@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../test/test-utils";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
@@ -488,8 +488,15 @@ describe("NotChecked", () => {
     expect(screen.queryByRole("note")).toBeNull();
   });
 
-  it("says that your own is not used, alone too, and leads to the consent", async () => {
+  it("says nothing to somebody alone, whose saved profile is not used anyway", async () => {
     setUp([{ ...ME, profile: null, needs_consent: true }], authState({ healthConsent: false }));
+    const { queryClient } = renderWithProviders(<NotChecked />);
+    await waitFor(() => expect(queryClient.getQueryData(["household", 1])).toBeDefined());
+    expect(screen.queryByRole("note")).toBeNull();
+  });
+
+  it("says that your own is not used, and leads to the consent", async () => {
+    setUp([{ ...ME, profile: null, needs_consent: true }, PARTNER], authState({ healthConsent: false }));
     renderWithProviders(<NotChecked />);
     expect(await screen.findByRole("note")).toHaveTextContent(/^The diets and allergies you saved are not used/);
     await userEvent.setup().click(screen.getByRole("button", { name: "Confirm it again" }));
@@ -505,7 +512,7 @@ describe("NotChecked", () => {
     renderWithProviders(<NotChecked />);
     const [yours, others] = await screen.findAllByRole("note");
     expect(yours).toHaveTextContent(/Potvrdit znovu$/);
-    expect(others).toHaveTextContent("vyhnout: partner@example.com, Eva, Jan.");
+    expect(others).toHaveTextContent("použít: partner@example.com, Eva, Jan.");
     expect(others).toHaveAttribute(FEEDBACK_PRIVATE_ATTR);
     expect(untranslatedEnglishIn(document.body)).toEqual([]);
   });

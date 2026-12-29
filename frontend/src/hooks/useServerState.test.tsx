@@ -464,6 +464,20 @@ describe('plan writes refresh both the plan list and the calendar', () => {
   });
 });
 
+describe('useRepeatPlan', () => {
+  it('reads the household again when refused: somebody it names may be gone', async () => {
+    mockedAuthFetch.mockResolvedValueOnce({ ok: false, status: 422, json: () => Promise.resolve({ detail: 'Somebody is gone.' }) });
+    const { wrapper, queryClient } = createWrapper();
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+
+    const { result } = renderHook(() => useRepeatPlan(), { wrapper });
+    act(() => result.current.mutate({ planId: 3, startDate: null, who: { eaters: [1], people: [5] } }));
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['household'] });
+  });
+});
+
 describe('useDeletePlan', () => {
   it('refetches the fridge, since deleting an unfinished plan returns food to it', async () => {
     mockedAuthFetch.mockResolvedValueOnce({ ok: true, status: 204 });

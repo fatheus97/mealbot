@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from "vitest";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../test/test-utils";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
@@ -68,6 +68,15 @@ describe("HouseholdSettings", () => {
     expect(list).toHaveTextContent("me@example.com (you)");
     expect(list).toHaveTextContent("partner@example.com");
     expect(list).not.toHaveTextContent("partner@example.com (you)");
+    expect(list).not.toHaveTextContent("confirm their consent");
+  });
+
+  it("says who has to confirm the consent, and not beside you: your own Settings say it", async () => {
+    setUp(authState(), household({ members: SHARED.members.map((m) => ({ ...m, needs_consent: true })) }));
+    renderWithProviders(<HouseholdSettings />);
+    const [me, partner] = within(await screen.findByRole("list", { name: "Members" })).getAllByRole("listitem");
+    expect(partner).toHaveTextContent(/partner@example.com.*not used until they confirm their consent/);
+    expect(me).not.toHaveTextContent("consent");
   });
 
   it("keeps emails and codes out of a feedback report", async () => {

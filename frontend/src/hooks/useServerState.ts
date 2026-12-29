@@ -627,6 +627,7 @@ export function useRepeatPlan() {
       if (!res.ok) throw new Error(`Repeat failed: ${res.status}`);
       return res.json();
     },
+    onError: () => readHouseholdAgain(queryClient),
     onSuccess: () => {
       // The copy is a new draft, which both lists show.
       queryClient.invalidateQueries({ queryKey: ['planList'] });

@@ -465,8 +465,10 @@ export const en = {
     "{email} hasn't confirmed consent to use their diets and allergies. Untick them to cook without them, or ask them to confirm it in Settings.",
   "notChecked.yours": "The diets and allergies you saved are not used right now, because the consent text has changed.",
   "notChecked.confirm": "Confirm it again",
-  "notChecked.others": "Nothing is checked right now for what these people must avoid: {list}.",
+  "notChecked.others": "We don't know what these people must avoid, or can't use it right now: {list}.",
   "notChecked.settings": "Show in Settings",
+  "household.memberNeedsConsent":
+    "Their diets and allergies are not used until they confirm their consent, in their own Settings under Diet and allergy data.",
   "household.title": "Household",
   "household.hint":
     "Everyone in a household shares one fridge, pantry staples, confirmed plans and cookbook, and sees each other's saved diets and allergies. Plans made before someone joined don't take theirs into account. Each of you keeps your own account, and one subscription covers everyone.",
@@ -1820,9 +1822,9 @@ export const en = {
   // AllergenEditWarning, `unchecked`. The body is for shared households only.
   "planner.editUncheckedHeadline": "This edit was not checked for allergies.",
   "planner.editUncheckedBody":
-    "Somebody this plan is for has diets or allergies we can't use right now, or they were deleted. We could not compare your edit with those. We saved your change.",
+    "Somebody this plan is for has diets or allergies we can't use right now, or they were deleted. We may not have compared your edit with everything they must avoid. We saved your change.",
   "planner.editUncheckedAlso":
-    "It was not checked for everybody: some saved diets or allergies can't be used right now.",
+    "We may not have checked it for everybody: some diets or allergies can't be used right now, or were deleted.",
 
   // ─── The crash screen (ErrorBoundary) ─────────────────────────────────────
   "crash.title": "Something went wrong",

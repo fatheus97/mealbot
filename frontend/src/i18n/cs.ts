@@ -464,8 +464,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // Lidé bez účtu (docs/who-we-cook-for.md)
   "notChecked.yours": "Diety a\u00a0alergie, které jste uložili, teď nepoužíváme, protože se změnil text souhlasu.",
   "notChecked.confirm": "Potvrdit znovu",
-  "notChecked.others": "U\u00a0těchto lidí teď nehlídáme, čemu se mají vyhnout: {list}.",
+  "notChecked.others": "Čemu se mají vyhnout tito lidé, nevíme, nebo to teď nemůžeme použít: {list}.",
   "notChecked.settings": "Zobrazit v\u00a0Nastavení",
+  "household.memberNeedsConsent":
+    "Uložené diety a\u00a0alergie tohoto člena se nepoužívají, dokud nepotvrdí souhlas ve svém Nastavení v\u00a0části Údaje o\u00a0dietách a\u00a0alergiích.",
   "people.title": "Pro koho vaříte",
   "people.hintLabel": "Kdo sem patří",
   "people.hint":
@@ -1711,9 +1713,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // ─── Planner: an edit the allergen check could not run on ─────────────────
   "planner.editUncheckedHeadline": "Tato úprava nebyla zkontrolována na alergie.",
   "planner.editUncheckedBody":
-    "Někdo, pro koho jídelníček je, má diety nebo alergie, které teď nemůžeme použít, nebo byly smazány. S\u00a0těmi jsme úpravu neporovnali. Změnu jsme uložili.",
+    "Někdo, pro koho jídelníček je, má diety nebo alergie, které teď nemůžeme použít, nebo byly smazány. Úpravu jsme možná neporovnali se vším, čemu se má vyhnout. Změnu jsme uložili.",
   "planner.editUncheckedAlso":
-    "Pro všechny zkontrolovaná nebyla: některé uložené diety nebo alergie teď nemůžeme použít.",
+    "U\u00a0někoho jsme ji možná nezkontrolovali celou: některé diety nebo alergie teď nemůžeme použít, nebo byly smazány.",
 
   // ─── The crash screen (ErrorBoundary) ─────────────────────────────────────
   "crash.title": "Něco se pokazilo",
