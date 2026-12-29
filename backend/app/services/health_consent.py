@@ -704,7 +704,8 @@ async def traces_to_avoid(session: AsyncSession, user: User, plans: Sequence[Mea
     """What somebody ``plans`` are for must avoid even in traces, for the line at a
     recipe and in the shopping list: as the plans were made, and as saved about
     their people since. About everybody in the household where a plan no longer
-    says whom it is for: one line too many harms nobody."""
+    says whom it is for, also about the only one left in it: one line too many
+    harms nobody."""
     by_plan = await plan_health_rows(session, [p.id for p in plans if p.id is not None])
     rows: list[PlanHealth] = []
     lost = False
@@ -712,9 +713,13 @@ async def traces_to_avoid(session: AsyncSession, user: User, plans: Sequence[Mea
         theirs = by_plan.get(plan.id, []) if plan.id is not None else []
         rows += theirs
         lost = lost or _lost(plan, theirs)
-    saved = await _eaters(session, user, WhoEats(), strict=False) if lost else None
-    now = saved or await _saved_now(session, user, rows, strict=False)
-    traces = set(merged_traces([*map(HealthEntry.of, rows), *now.entries]))
+    if not lost:
+        now = (await _saved_now(session, user, rows, strict=False)).entries
+    elif everybody := await _eaters(session, user, WhoEats(), strict=False):
+        now = everybody.entries
+    else:
+        now = await _saved_entries(session, user, {Kitchen.of(user).user_id: user}, strict=False)
+    traces = set(merged_traces([*map(HealthEntry.of, rows), *now]))
     return [a for a in Allergen if a.value in traces]
 
 
@@ -1378,8 +1383,10 @@ def profile_read(profile: DietaryProfile | None) -> DietaryProfileRead | None:
 
 def kept_traces(sent: list[str] | None, allergens: list[str], saved: Sequence[str]) -> list[str]:
     """The traces to save: as sent, or by a screen that does not know them yet, as
-    they were."""
-    return [a for a in allergens if a in saved] if sent is None else sent
+    they were. One tick stands for all the allergies, a new one too."""
+    if sent is not None:
+        return sent
+    return allergens if saved else []
 
 
 def profile_carries(profile: DietaryProfile | None) -> bool:

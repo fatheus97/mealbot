@@ -81,6 +81,12 @@ describe("HouseholdProfile", () => {
     await waitFor(() =>
       expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ traces: ["milk", "eggs"] }), expect.anything()),
     );
+    // A slip put right: with no allergy left for a moment, the tick is not lost.
+    for (const name of ["Milk / dairy", "Eggs", "Fish"]) {
+      await user.click(screen.getByRole("button", { name }));
+      expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    }
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ allergens: ["fish"], traces: ["fish"] }), expect.anything());
   });
 
   it("saves an ingredient to avoid once it is added", async () => {

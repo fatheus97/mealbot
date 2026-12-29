@@ -334,6 +334,21 @@ describe('MealPlanner', () => {
     await waitFor(() => expect(screen.getByText('Porridge')).toBeInTheDocument());
   }
 
+  it('says at each recipe, and in the list of a draft, what must be avoided even in traces', async () => {
+    const line = /^Even traces must be avoided: Peanuts\./;
+    const meal = { name: 'Porridge', meal_type: 'breakfast', ingredients: [{ name: 'oats', quantity_grams: 100 }], steps: ['Cook'] };
+    const plan = { plan_id: 1, start_date: null, confirmed: false, traces: ['peanuts'], days: [{ meals: [meal] }], shopping_list: [] };
+    loginUser();
+    mockedAuthFetch.mockImplementation(sharedServer([], draftListRoute({ 1: [{ name: 'oats', quantity_grams: 100 }] })));
+    const { unmount } = render(<MealPlanner initialPlan={plan} show="shopping" />, { wrapper: createWrapper() });
+    expect(await screen.findByText(line)).toBeInTheDocument();
+    unmount();
+    await generateWith({ traces: ['peanuts'] });
+    expect(screen.queryByText(line)).toBeNull();
+    await openDraftMeal('Porridge');
+    expect(await screen.findByText(line)).toBeInTheDocument();
+  });
+
   it('says how many past-dated fridge items the generation left out', async () => {
     await generateWith({ past_dated_left_out: 2 });
     expect(

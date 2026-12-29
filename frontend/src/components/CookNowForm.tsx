@@ -541,9 +541,16 @@ export function CookNowForm() {
                 <section>
                   <h4 className={card.sectionLabel}>{t("editor.ingredients")}</h4>
                   <IngredientsList ingredients={recipe.ingredients} />
-                  {/* What was asked for, and what is saved about whoever eats. */}
+                  {/* What was asked for, and what is saved about whoever it was
+                      made for: a missing list is everybody. The ticks can have
+                      changed since. */}
                   <TracesNote
-                    traces={tracesOf([pendingRequest, ...eaterChoice.all.filter((e) => e.ticked).map((e) => e.profile)])}
+                    traces={tracesOf([
+                      pendingRequest,
+                      ...eaterChoice.all
+                        .filter((e) => (e.isPerson ? pendingRequest?.people : pendingRequest?.eaters)?.includes(e.id) ?? true)
+                        .map((e) => e.profile),
+                    ])}
                     className={card.notice}
                   />
                   {/* Saved or cooked, it keeps its place, so what is below

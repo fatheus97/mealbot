@@ -691,7 +691,7 @@ function readShoppingAgain(queryClient: QueryClient) {
  *  phone is out of date with it, so a new one is read even when none is on
  *  screen: on a phone it has a tab of its own, and the next look at it can be in
  *  a shop without a signal. */
-function refreshShopping(queryClient: QueryClient) {
+export function refreshShopping(queryClient: QueryClient) {
   dropKeptList();
   const read = readShoppingAgain(queryClient);
   // The same changes make a past meal cooked, or its plan finished or gone.

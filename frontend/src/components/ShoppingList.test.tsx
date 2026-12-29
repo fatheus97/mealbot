@@ -516,7 +516,8 @@ describe('SharedShoppingList', () => {
     });
 
     it('keeps a saved tick on the list it keeps, though no read came after it', async () => {
-      const { net } = sharedServer();
+      const { net, saved } = sharedServer();
+      saved.traces = ['peanuts'];
       const { user, unmount } = showShared((ms) => vi.advanceTimersByTime(ms));
       const chicken = await screen.findByRole('checkbox', { name: 'chicken 350 g' });
       net.failGets = true;
@@ -526,6 +527,7 @@ describe('SharedShoppingList', () => {
       net.noSignal = true;
       showShared((ms) => vi.advanceTimersByTime(ms));
       expect(await screen.findByRole('checkbox', { name: 'chicken 350 g' })).toBeChecked();
+      expect(screen.getByText(/^Even traces must be avoided: Peanuts\./)).toBeInTheDocument();
     });
 
     it('shows a waiting tick when the list comes back after its copy in memory is gone', async () => {

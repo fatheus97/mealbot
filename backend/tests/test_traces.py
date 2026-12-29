@@ -3,6 +3,7 @@ kept beside the allergens, read by no check, and said at a recipe and in the
 shopping list."""
 import json
 from collections.abc import Mapping
+from datetime import UTC, datetime
 
 import pytest
 from httpx import AsyncClient
@@ -14,6 +15,7 @@ from app.models.db_models import MachineGeneration, MealPlan, PersonDiet, PlanHe
 from app.services.health_consent import _cleared
 from tests.test_health_data_flows import _forget
 from tests.test_household_eaters import _generate, _member
+from tests.test_people import _act_as
 from tests.test_people_eat import _person
 
 PROFILE_URL = "/api/users/dietary-profile"
@@ -110,7 +112,7 @@ class TestSaved:
             return traces
 
         assert await save({"allergens": ["milk", "peanuts"], "traces": ["milk", "peanuts"]}) == ["milk", "peanuts"]
-        assert await save({"allergens": ["peanuts", "eggs"]}) == ["peanuts"]
+        assert await save({"allergens": ["peanuts", "eggs"]}) == ["peanuts", "eggs"]
         assert await save({"allergens": ["peanuts"], "traces": []}) == []
         exported = (await client.get("/api/users/export")).json()
         assert exported["dietary_profile"]["traces"] == []
@@ -160,6 +162,27 @@ class TestTogether:
         await db_session.flush()
         _forget(db_session)
         assert await _traces(client, db_session, plan_id) == ["eggs"]
+
+    async def test_the_one_left_behind_keeps_theirs(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        # The partner made the plan and typed an allergy into it, so leaving takes
+        # all it says about anybody. What is saved about the other one stays true.
+        partner = await _member(db_session, test_user.household_id, "partner")
+        partner.email_verified_at, partner.is_comped = datetime.now(UTC), True
+        saved = await client.put(PROFILE_URL, json={"allergens": ["peanuts"], "traces": ["peanuts"]})
+        assert saved.status_code == 200, saved.text
+        _act_as(partner)
+        plan_id, traces = await _plan(client, db_session, {"allergens": ["milk"]})
+        assert traces == ["peanuts"]
+        await _confirm(client, db_session, plan_id)
+        left = await client.post("/api/household/leave", json={})
+        assert left.status_code in (200, 204), left.text
+        _forget(db_session)
+        _act_as(test_user)
+        assert await _traces(client, db_session, plan_id) == ["peanuts"]
+        listed = (await client.get("/api/shopping")).json()
+        assert listed["items"] and listed["traces"] == ["peanuts"]
 
     async def test_they_go_along_when_a_parent_leaves(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User
