@@ -154,6 +154,24 @@ def food_needs(recipe: PlannedMeal) -> dict[str, float]:
     return needs
 
 
+async def asked_by_name(
+    session: AsyncSession, household_id: HouseholdId, but: int | None = None
+) -> dict[str, float]:
+    """The grams the meals ahead, without the entry ``but``, ask for of each
+    food, by food_key: what a cook now must not take for another food."""
+    ahead = await meals_ahead(session, household_id, users_today(user_date_var.get()))
+    return _all_needs(a.meal for a in ahead if a.entry_id != but)
+
+
+def _all_needs(meals: Iterable[PlannedMeal]) -> dict[str, float]:
+    needs: dict[str, float] = {}
+    for meal in meals:
+        # A leftover needs nothing of its own: its source meal claims the food.
+        for key, grams in ({} if meal.is_leftover else food_needs(meal)).items():
+            needs[key] = needs.get(key, 0.0) + grams
+    return needs
+
+
 def in_date_grams(stock: Iterable[StockItemDTO], today: date) -> dict[str, float]:
     """The grams of each food in ``stock``, by food_key, without what is past its date."""
     has: dict[str, float] = {}
@@ -201,9 +219,7 @@ def as_said(
     stays. Counted pieces weigh in the fridge what they weigh in the recipe, so
     that "4" stays 4 there and is as much as the recipe takes."""
     rows = list(stock)
-    asked = food_key(name)
-    good = {asked, *does_as_well(asked)}
-    mine = [n for n, row in enumerate(rows) if food_key(row.name) in good and row.quantity_grams > 0]
+    mine = [n for n, row in enumerate(rows) if food_key(row.name) == food_key(name) and row.quantity_grams > 0]
     fresh = sorted(
         (n for n in mine if (rows[n].expiration_date or today) >= today),
         key=lambda n: (rows[n].opened_on is None, rows[n].expiration_date or date.max),
@@ -233,17 +249,18 @@ def as_said(
 
 
 def left_after(
-    stock: list[StockItemDTO], meals: Iterable[PlannedMeal], today: date
+    stock: list[StockItemDTO], meals: Sequence[PlannedMeal], today: date, later: Sequence[PlannedMeal] = ()
 ) -> list[StockItemDTO]:
     """``stock`` as cooking ``meals`` would leave it: the same rows in the same
     order, each with what is left of it (0 when all of it goes). They take food
-    as a cook does (allocate_fifo), nothing past its date and no spices."""
+    as a cook does (allocate_fifo), nothing past its date and no spices, and
+    leave what the ones after them, ``later`` too, ask for by name."""
     by_name = group_and_sort_fridge(stock)
-    for meal in meals:
-        # A leftover needs nothing of its own: its source meal claims the food.
+    for n, meal in enumerate(meals):
         if not meal.is_leftover:
             allocate_fifo(
-                by_name, [i for i in meal.ingredients if not i.is_spice], skip_dated_before=today
+                by_name, [i for i in meal.ingredients if not i.is_spice], skip_dated_before=today,
+                spoken_for=_all_needs([*meals[n + 1:], *later]),
             )
     left = {i.id: i.quantity_grams for batches in by_name.values() for i in batches}
     return [i.model_copy(update={"quantity_grams": left[i.id]}) for i in stock]

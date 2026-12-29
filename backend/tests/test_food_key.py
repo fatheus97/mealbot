@@ -6,6 +6,7 @@ nuisance; one line for two foods buys the wrong thing.
 """
 import itertools
 from collections import defaultdict
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
@@ -22,6 +23,7 @@ from app.services.fridge_service import (
 )
 from app.utils import compute_shopping_list_from_plan, subtract_used_from_fridge
 
+TODAY = datetime.now(UTC).date()
 STAPLES = frozenset({
     "sůl", "černý pepř", "řepkový olej", "olivový olej", "mletá sladká paprika", "kmín", "cukr", "ocet",
 })
@@ -269,7 +271,9 @@ class TestWhatDoesAsWell:
         ("strouhaný sýr", "eidam"), ("strouhaný sýr", "parmazán"), ("strouhaný eidam", "eidam"),
         ("loupaná rajčata v plechovce", "krájená rajčata v konzervě"), ("drcená rajčata", "konzervovaná rajčata"),
         ("canned diced tomatoes", "tinned whole tomatoes"), ("dušená šunka", "šunka"), ("šunka", "šunka od kosti"),
-        ("olivy", "černé olivy"), ("těstoviny", "penne"), ("chléb", "kváskový chléb"), ("listový salát", "ledový salát"),
+        ("olivy", "černé olivy"), ("olivy", "zelené olivy bez pecky"), ("těstoviny", "penne"), ("penne", "těstoviny penne"),
+        ("eidam", "eidam 30 %"), ("polotvrdý sýr", "Eidam 30%"), ("parmazán", "gran moravia"), ("strouhaný čedar", "čedar"),
+        ("rajčata v konzervě", "krájená rajčata ve vlastní šťávě"), ("sýr", "gouda"), ("chléb", "kváskový chléb"), ("listový salát", "ledový salát"),
     ])
     def test_nobody_buys_it_and_the_cook_takes_it(self, asked: str, at_home: str) -> None:
         fridge = [StockItemDTO(name=at_home, quantity_grams=200)]
@@ -284,11 +288,44 @@ class TestWhatDoesAsWell:
         ("eidam", "polotvrdý sýr"), ("eidam", "gouda"), ("černé olivy", "zelené olivy"), ("penne", "špagety"),
         ("rajčata", "rajčata v konzervě"), ("rajčata v konzervě", "rajčata"), ("krájená rajčata", "rajčata"),
         ("šunka", "sušená šunka"), ("šunka", "krůtí šunka"), ("chléb", "toustový chléb"), ("těstoviny", "celozrnné těstoviny"),
-        ("bezlepkové těstoviny", "penne"), ("tvrdý sýr", "veganský sýr"), ("tvrdý sýr", "uzený sýr"),
+        ("bezlepkové těstoviny", "penne"), ("těstoviny", "tagliatelle"), ("gran moravia", "parmazán"), ("tvrdý sýr", "veganský sýr"), ("tvrdý sýr", "uzený sýr"),
         ("smetana", "zakysaná smetana"),
     ])
     def test_what_does_not(self, asked: str, at_home: str) -> None:
         assert _list([_meal((asked, 150))], [StockItemDTO(name=at_home, quantity_grams=200)]) == {asked: 150}
+
+    def test_an_open_pack_goes_first_then_the_food_itself(self) -> None:
+        def took(asked: str, *fridge: StockItemDTO) -> list[tuple[str, float]]:
+            by_name = group_and_sort_fridge(list(fridge), past_last=TODAY)
+            taken = allocate_fifo(by_name, [IngredientAmount(name=asked, quantity_grams=150)], day=TODAY)
+            return [(b.name, b.quantity_grams) for b in taken]
+
+        def row(name: str, grams: float, days: int = 30, opened: date | None = None) -> StockItemDTO:
+            return StockItemDTO(
+                name=name, quantity_grams=grams, expiration_date=TODAY + timedelta(days=days), opened_on=opened
+            )
+
+        assert took("olivy", row("olivy", 200, 5), row("černé olivy", 100, opened=TODAY)) == [("černé olivy", 100), ("olivy", 50)]
+        assert took("polotvrdý sýr", row("eidam", 200, 5), row("gouda", 200, opened=TODAY)) == [("gouda", 150)]
+        # Good Parmesan before the hard cheese past its date, which goes last.
+        assert took("tvrdý sýr", row("tvrdý sýr", 200, -9), row("parmazán", 100)) == [("parmazán", 100), ("tvrdý sýr", 50)]
+        # Nobody counts on another food past its date.
+        assert took("polotvrdý sýr", row("eidam", 200, -9)) == []
+        # Edam is what a pizza gets grated, whichever goes off first.
+        assert took("strouhaný sýr", row("parmazán", 200, 5), row("eidam", 200)) == [("eidam", 150)]
+
+    def test_what_another_recipe_asks_for_by_name_stays(self) -> None:
+        fridge = [StockItemDTO(name="parmazán", quantity_grams=120)]
+        asked = [IngredientAmount(name="tvrdý sýr", quantity_grams=100)]
+        parmesan = food_key("parmazán")
+        for spoken_for, taken in ((0.0, 100), (50.0, 70), (100.0, 20), (500.0, 0)):
+            used = allocate_fifo(group_and_sort_fridge(fridge), asked, spoken_for={parmesan: spoken_for})
+            assert sum(b.quantity_grams for b in used) == pytest.approx(taken)
+        # This recipe too, whichever line comes first.
+        used = allocate_fifo(
+            group_and_sort_fridge(fridge), [*asked, IngredientAmount(name="strouhaný parmazán", quantity_grams=100)]
+        )
+        assert [b.quantity_grams for b in used] == pytest.approx([20, 100])
 
     def test_the_food_itself_goes_first_and_the_rest_fills_up(self) -> None:
         fridge = _stock(gouda=200, polotvrdý_sýr=50, eidam=60)
@@ -299,6 +336,9 @@ class TestWhatDoesAsWell:
         meals = [_meal(("polotvrdý sýr", 100)), _meal(("eidam", 150))]
         assert _list(meals, _stock(eidam=200)) == {"polotvrdý sýr": 50}
         assert _list(meals, _stock(eidam=100)) == {"polotvrdý sýr": 100, "eidam": 50}
+        # Nor is more of it taken than the recipe needs.
+        left = subtract_used_from_fridge(_stock(eidam=100, gouda=100), meals[:1] + [_meal(("polotvrdý sýr", 50))])
+        assert sum(i.quantity_grams for i in left) == 50
         # One spare piece is not counted for two foods.
         assert _list([_meal(("polotvrdý sýr", 100), ("strouhaný eidam", 100))], _stock(eidam=150)) == {"strouhaný eidam": 50}
 
@@ -312,4 +352,5 @@ class TestWhatDoesAsWell:
 
     def test_the_table_is_of_different_foods(self) -> None:
         assert food_key("eidam") in does_as_well(food_key("polotvrdý sýr"))
+        assert food_key("eidam") not in does_as_well(food_key("eidam"))
         assert does_as_well(food_key("mléko")) == ()

@@ -304,9 +304,10 @@ class TestTheOtherWriters:
         rows, _ = as_said(stock, "olivy", AtHome(grams=250), TODAY)
         assert [i.quantity_grams for i in rows] == [200, 50]
 
-    def test_i_have_none_of_it_counts_what_does_as_well(self) -> None:
-        rows, _ = as_said([_row("eidam", 200), _row("gouda", 100)], "polotvrdý sýr", AtHome(grams=50), TODAY)
-        assert sum(i.quantity_grams for i in rows) == 50
+    def test_i_have_this_much_is_about_that_food_alone(self) -> None:
+        rows, too_much = as_said([_row("parmazán", 100)], "tvrdý sýr", AtHome(grams=40), TODAY)
+        assert [(i.name, i.quantity_grams) for i in rows] == [("parmazán", 100), ("tvrdý sýr", 40)]
+        assert too_much == -40
 
     def test_an_open_and_a_closed_pack_of_one_date_stay_two_rows(self) -> None:
         rows = [_row("olivy", 100, opened_on=TODAY), _row("olivy", 200)]

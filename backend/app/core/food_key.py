@@ -148,7 +148,7 @@ class _Row(NamedTuple):
 def _tokens(name: str) -> list[str]:
     # "citrón" is "citron" and "sójový" "sojový". The plural "peppers" is the
     # vegetable, "pepper" the spice.
-    text = _PURPOSE.sub(" ", normalize_key(name)).replace("ó", "o").replace("peppers", "bell pepper")
+    text = _PURPOSE.sub(" ", normalize_key(name)).replace("ó", "o").replace("peppers", "bell pepper").replace(" %", "%")
     return [w for w in words(text) if w not in _IN]
 
 
@@ -239,40 +239,48 @@ def food_key(name: str) -> str:
 _TINNED_TOMATOES: Final = tuple(
     name
     for how in ("", "loupaná ", "celá loupaná ", "krájená ", "sekaná ", "drcená ")
-    for name in (f"{how}rajčata v konzervě", f"konzervovaná {how}rajčata")
+    for name in (f"{how}rajčata v konzervě", f"konzervovaná {how}rajčata", f"{how}rajčata ve vlastní šťávě")
 ) + ("loupaná rajčata", "celá loupaná rajčata", "drcená rajčata", "peeled tomatoes", "crushed tomatoes") + tuple(
     f"{tin} {how}tomatoes" for tin in ("canned", "tinned")
     for how in ("", "whole ", "whole peeled ", "peeled ", "plum ", "chopped ", "diced ", "crushed ")
 )
+# Not tagliatelle or fettuccine: they are often made with egg, and the name does
+# not say so.
+_PASTA: Final = (
+    "penne", "fusilli", "farfalle", "rigatoni", "kolínka", "vřetena", "vrtule", "makarony", "špagety", "linguine",
+    "macaroni", "spaghetti",
+)
+_EDAM: Final = (
+    "eidam", "eidam 20%", "eidam 30%", "eidam 40%", "eidam 45%", "eidamský sýr", "eidam (plátky)", "plátky eidamu",
+    "strouhaný eidam", "edam", "edam cheese", "grated edam",
+)
+_GOUDA: Final = ("gouda", "gouda 48%", "strouhaná gouda", "gouda (plátky)", "gouda cheese")
+_EMMENTAL: Final = ("ementál", "strouhaný ementál", "emmental", "emmental cheese")
+_CHEDDAR: Final = ("čedar", "strouhaný čedar", "cheddar", "cheddar cheese", "grated cheddar")
+_LIKE_PARMESAN: Final = ("grana padano", "gran moravia")
+# Edam is no hard cheese, whatever recipes call it, and Parmesan is one.
+_HARD_CHEESE: Final = ("parmazán", *_LIKE_PARMESAN, "pecorino", "pecorino romano", *_EMMENTAL, *_CHEDDAR)
+_SEMI_HARD_CHEESE: Final = (*_EDAM, *_GOUDA)
+_BLACK_OLIVES: Final = ("černé olivy", "černé olivy bez pecky", "kalamata olivy", "black olives", "kalamata olives")
+_GREEN_OLIVES: Final = ("zelené olivy", "zelené olivy bez pecky", "green olives")
 _ANY_OF: Final[tuple[tuple[str, ...], ...]] = (
     _TINNED_TOMATOES,
     ("šunka", "dušená šunka", "vařená šunka", "vepřová šunka", "libová šunka", "výběrová šunka", "dušená šunka výběrová",
      "šunka nejvyšší jakosti", "šunka od kosti", "ham", "cooked ham", "deli ham", "sliced ham", "pork ham"),
-    ("eidam", "eidamský sýr", "eidam (plátky)", "plátky eidamu", "strouhaný eidam", "edam", "edam cheese", "grated edam"),
-    ("gouda", "strouhaná gouda", "gouda (plátky)"),
+    _EDAM, _GOUDA, _EMMENTAL, _CHEDDAR, _BLACK_OLIVES, _GREEN_OLIVES,
+    *((shape, f"těstoviny {shape}") for shape in _PASTA),
     ("listový salát", "hlávkový salát", "salát"),
     ("toustový chléb", "toastový chléb", "celozrnný toustový chléb", "celozrnný toastový chléb"),
-)
-_PASTA: Final = (
-    "penne", "fusilli", "farfalle", "rigatoni", "kolínka", "vřetena", "vrtule", "makarony", "špagety", "linguine",
-    "tagliatelle", "fettuccine", "macaroni", "spaghetti",
-)
-# Edam is no hard cheese, whatever recipes call it, and Parmesan is one.
-_HARD_CHEESE: Final = (
-    "parmazán", "strouhaný parmazán", "grana padano", "gran moravia", "pecorino", "pecorino romano", "ementál",
-    "strouhaný ementál", "čedar", "strouhaný čedar", "parmesan", "parmesan cheese", "emmental", "cheddar",
-)
-_SEMI_HARD_CHEESE: Final = (
-    "eidam", "eidamský sýr", "eidam (plátky)", "eidam 30%", "strouhaný eidam", "gouda", "gouda (plátky)", "strouhaná gouda",
-    "edam", "edam cheese", "grated edam", "gouda cheese",
 )
 # What a recipe asks for, and what else does. One way: "olives" are any olives,
 # but black ones are not green.
 _ALSO: Final[tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]] = (
     (("tvrdý sýr", "strouhaný tvrdý sýr", "tvrdý strouhaný sýr", "hard cheese"), ("tvrdý sýr", *_HARD_CHEESE)),
     (("polotvrdý sýr", "semi-hard cheese"), _SEMI_HARD_CHEESE),
-    (("strouhaný sýr", "grated cheese"), ("tvrdý sýr", "polotvrdý sýr", *_HARD_CHEESE, *_SEMI_HARD_CHEESE)),
-    (("olivy", "olives"), ("černé olivy", "zelené olivy", "kalamata olivy", "black olives", "green olives", "kalamata olives")),
+    # The one a kitchen grates by the handful first, Parmesan after it.
+    (("strouhaný sýr", "grated cheese", "sýr", "cheese"), ("polotvrdý sýr", *_SEMI_HARD_CHEESE, "tvrdý sýr", *_HARD_CHEESE)),
+    (("parmazán",), _LIKE_PARMESAN),
+    (("olivy", "olivy bez pecky", "olives"), ("olivy", "olivy bez pecky", *_BLACK_OLIVES, *_GREEN_OLIVES)),
     (("těstoviny", "suché těstoviny", "pasta", "dried pasta"), (*_PASTA, *(f"těstoviny {p}" for p in _PASTA))),
     (("chléb",), ("žitný chléb", "kváskový chléb", "konzumní chléb", "kmínový chléb", "pšenično-žitný chléb",
                   "žitno-pšeničný chléb", "celozrnný chléb")),

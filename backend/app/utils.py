@@ -172,8 +172,7 @@ def subtract_used_from_fridge(
     available: defaultdict[str, float] = defaultdict(float)
     for item in fridge:
         available[food_key(item.name)] += item.quantity_grams
-    for asked, other, grams in _stand_ins(used_grams, available):
-        used_grams[asked] -= grams
+    for _, other, grams in _stand_ins(used_grams, available):
         used_grams[other] += grams
 
     new_fridge: list[StockItemDTO] = []
