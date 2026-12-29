@@ -103,6 +103,16 @@ _SAME: Final = {
     "mletá uzená paprika": "uzená paprika",
     "sweet paprika powder": "sweet paprika",
     "minced garlic": "garlic",
+    **dict.fromkeys((
+        "mleté vepřové a hovězí", "mletá směs", "mletá směs vepřového a hovězího", "mletá směs vepřového a hovězího masa",
+        "směs mletého masa", "mix mletého masa", "míchané mleté maso", "mleté maso mix vepřové a hovězí",
+    ), "mleté vepřové a hovězí maso"),
+    **dict.fromkeys((
+        "minced pork and beef", "minced pork and beef mix", "minced pork and beef meat", "minced pork and beef meat mix",
+        "minced pork and beef mixture", "minced meat mix", "mixed minced meat", "ground pork and beef mix",
+        "ground pork and beef meat", "ground pork and beef meat mix", "ground pork and beef mixture", "ground meat mix",
+        "mixed ground meat",
+    ), "ground pork and beef"),
     **{f"{dry} {shape}": shape for shape in _PASTA for dry in ("suché", "sušené", "dried", "dry")},
 }
 
@@ -131,7 +141,7 @@ _CANNED: Final = ("plechovka", "plechovce", "plechovky", "konzervovaná", "konze
                   "sterilovaná", "sterilované", "sterilovaný", "nálev", "nálevu")
 _IRREGULAR: Final = {
     "rajčata": "rajče", "vajíčko": "vejce", "vajíčka": "vejce", "vajec": "vejce", "prso": "prsa",
-    "majeránka": "majoránka", "majránka": "majoránka",
+    "masa": "maso", "majeránka": "majoránka", "majránka": "majoránka",
     # Their Czech stem is the English word "pork".
     **dict.fromkeys(("porek", "porky", "porku", "porkem"), "leek"),
     **dict.fromkeys(_CANNED, "konzerva"),
@@ -170,6 +180,8 @@ def _stem(word: str) -> str:
     (lilek, lilky). Not the long í: "koření" is not "kořen", "vaření" not
     "vařená"."""
     word = _IRREGULAR.get(word, word)
+    if word.endswith(("ého", "ího")):  # "směs hovězího a vepřového", "300 g mletého masa"
+        word = word[:-2]
     if len(word) > 4 and word[-1] in "aeiouyáéěúůý":
         word = word[:-1]
     if len(word) > 4 and word.endswith(("ek", "ev")):
@@ -282,6 +294,10 @@ _ANY_OF: Final[tuple[tuple[str, ...], ...]] = (
     ("listový salát", "hlávkový salát", "salát"),
     ("toustový chléb", "toastový chléb", "celozrnný toustový chléb", "celozrnný toastový chléb"),
 )
+_MINCED: Final = (
+    "mleté vepřové a hovězí maso", "mleté hovězí maso", "mleté hovězí", "mleté vepřové maso", "mleté vepřové",
+    "ground pork and beef", "ground beef", "minced beef", "ground pork", "minced pork",
+)
 # What a recipe asks for, and what else does. One way: "olives" are any olives,
 # but black ones are not green.
 _ALSO: Final[tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]] = (
@@ -291,6 +307,8 @@ _ALSO: Final[tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]] = (
     (("strouhaný sýr", "grated cheese", "sýr", "cheese"), ("polotvrdý sýr", *_SEMI_HARD_CHEESE, "tvrdý sýr", *_HARD_CHEESE)),
     (("olivy", "olivy bez pecky", "olives"), ("olivy", "olivy bez pecky", *_BLACK_OLIVES, *_GREEN_OLIVES)),
     (("těstoviny", "suché těstoviny", "pasta", "dried pasta"), (*_PASTA, *(f"těstoviny {p}" for p in _PASTA))),
+    # Not poultry: a recipe that means it says so.
+    (("mleté maso", "ground meat", "minced meat"), _MINCED),
     (("chléb",), ("žitný chléb", "kváskový chléb", "konzumní chléb", "kmínový chléb", "pšenično-žitný chléb",
                   "žitno-pšeničný chléb", "celozrnný chléb")),
     (("listový salát", "hlávkový salát", "salát"), ("ledový salát", "římský salát")),
